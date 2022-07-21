@@ -31,7 +31,7 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
   }
   session_ = InferSession::CreateSession(model_context);
   session_->Init(model_context);
-  return session_->CompileGraph(graph_->graph_data_->GetFuncGraph());
+  return session_->CompileGraph(graph_->graph_data_->GetFuncGraph(), model_data, data_size);
 }
 
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,

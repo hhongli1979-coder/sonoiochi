@@ -32,7 +32,8 @@ namespace mindspore {
 static const std::vector<PrimitivePtr> ms_infer_cut_list = {prim::kPrimReturn,   prim::kPrimPartial,
                                                             prim::kPrimSwitch,   prim::kPrimMakeTuple,
                                                             prim::kPrimBpropCut, prim::kPrimSwitchLayer};
-static bool is_infer_single_op = true;
+static bool is_infer_single_op = false;
+static bool is_use_lite_session = true;
 
 class DefaultInferSession : public InferSession {
  public:
@@ -116,6 +117,10 @@ SessionConfig InferSession::SelectSessionArg(const std::shared_ptr<Context> cont
   }
   if (is_infer_single_op) {
     config.type_ = kSingleOpSession;
+    return config;
+  }
+  if (is_use_lite_session) {
+    config.type_ = kLiteInferSession;
     return config;
   }
   config.type_ = kDefaultSession;

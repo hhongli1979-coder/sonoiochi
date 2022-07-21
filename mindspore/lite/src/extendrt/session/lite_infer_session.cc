@@ -21,15 +21,17 @@
 
 #include "src/extendrt/session/lite_infer_session.h"
 
-#include "runtime/cxx_api/converters.h"
+#include "extendrt/mock/lite_runtime/converters.h"
 #include "extendrt/session/factory.h"
 #include "extendrt/utils/runtime_utils.h"
+#include "extendrt/utils/tensor_utils.h"
 
 namespace mindspore {
 const size_t tensor_max_size = 0x1000000;
 
 Status LiteInferSession::Init(const std::shared_ptr<Context> context) {
   MS_LOG(INFO) << "SingleOpInferSession::Init";
+  context_ = context;
   return kSuccess;
 }
 
@@ -38,23 +40,170 @@ Status LiteInferSession::CompileGraph(FuncGraphPtr graph, const void *data, size
   MS_LOG(INFO) << "LiteInferSession::CompileGraph";
   MS_EXCEPTION_IF_NULL(data);
   MS_EXCEPTION_IF_ZERO("size", size);
-  auto lite_session = CreateLiteSession(ContextUtils::Convert(context_.get()));
-  if (lite_session == nullptr) {
-    MS_LOG(ERROR) << "Allocate session failed.";
-    return kLiteNullptr;
+  lite_session_ = CreateLiteSession(ContextUtils::Convert(context_.get()));
+  MS_EXCEPTION_IF_NULL(lite_session_);
+
+  auto ret = lite_session_->LoadModelAndCompileByBuf(static_cast<const char *>(data), kMindIR, size);
+  if (ret != RET_OK) {
+    MS_LOG(EXCEPTION) << "Init session failed";
   }
 
   return kSuccess;
 }
 
-Status LiteInferSession::RunGraph() { return kSuccess; }
+void LiteInferSession::ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors) {
+  for (size_t j = 0; j < old_data.size(); j++) {
+    tensors.at(j)->set_data(old_data.at(j));
+  }
+}
+
+std::vector<MSTensor> LiteInferSession::GetLiteSessionOutputs() {
+  std::vector<MSTensor> empty;
+  if (lite_session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return empty;
+  }
+  std::vector<MSTensor> res;
+  auto names = lite_session_->GetOutputTensorNames();
+  if (names.empty()) {
+    MS_LOG(ERROR) << "The output tensor name of this model is null.";
+    return empty;
+  }
+  auto outputs = lite_session_->GetOutputs();
+  if (outputs.empty()) {
+    MS_LOG(ERROR) << "The outputs of model is null.";
+    return empty;
+  }
+  if (names.size() != outputs.size()) {
+    MS_LOG(ERROR) << "The size of outputs dose not match the size of names.";
+    return empty;
+  }
+  res.resize(names.size());
+  for (size_t i = 0; i < names.size(); i++) {
+    auto impl = std::make_shared<LiteTensorImpl>(outputs[names[i]]);
+    if (impl == nullptr || impl->lite_tensor() == nullptr) {
+      MS_LOG(ERROR) << "Create tensor failed.";
+      return empty;
+    }
+    auto tensor = MSTensor(impl);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "Create tensor failed.";
+      return empty;
+    }
+    res[i] = tensor;
+  }
+  return res;
+}
+
+std::vector<int32_t> LiteInferSession::TruncateShape(const std::vector<int64_t> &shape, enum TypeId type,
+                                                     size_t data_len, bool verify_size) {
+  std::vector<int32_t> empty;
+  if (shape.empty()) {
+    return empty;
+  }
+  std::vector<int32_t> truncated_shape;
+  truncated_shape.resize(shape.size());
+  size_t element_size = lite::DataTypeSize(type);
+  for (size_t i = 0; i < shape.size(); i++) {
+    auto dim = shape[i];
+    if (dim < 0 || dim > INT_MAX || (dim != 0 && element_size > INT_MAX / static_cast<size_t>(dim))) {
+      MS_LOG(ERROR) << "Invalid shape!dim: " << dim << ", element_size: " << element_size;
+      return empty;
+    } else {
+      element_size *= static_cast<size_t>(dim);
+      truncated_shape[i] = static_cast<int32_t>(dim);
+    }
+  }
+  if (verify_size) {
+    if (element_size != data_len) {
+      MS_LOG(ERROR) << "Invalid data size!element_size: " << element_size << ", data_len: " << data_len;
+      return empty;
+    }
+  }
+  return truncated_shape;
+}
+
+Status LiteInferSession::RunGraph() {
+  auto ret = lite_session_->RunGraph();
+  return static_cast<StatusCode>(ret);
+}
 Status LiteInferSession::RunGraph(const std::vector<tensor::TensorPtr> &inputs,
-                                      std::vector<tensor::TensorPtr> *outputs) {
+                                  std::vector<tensor::TensorPtr> *outputs) {
   MS_LOG(INFO) << "SingleOpInferSession::RunGraph with input and outputs";
+  MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(lite_session_);
+
+  auto input_tensors = lite_session_->GetInputs();
+  if (input_tensors.empty()) {
+    MS_LOG(EXCEPTION) << "Failed to get input tensor.";
+  }
+  if (input_tensors.size() != inputs.size()) {
+    MS_LOG(EXCEPTION) << "Wrong input size.";
+  }
+  std::vector<void *> old_data;
+  for (size_t i = 0; i < inputs.size(); i++) {
+    auto input = input_tensors.at(i);
+    auto user_input = inputs.at(i);
+    if (user_input->data_type() != input->data_type()) {
+      ResetTensorData(old_data, input_tensors);
+      MS_LOG(EXCEPTION) << "Tensor " << user_input->id() << " has a different data type from input"
+                        << input->tensor_name() << ".";
+    }
+    if (user_input->data_c() == nullptr) {
+      ResetTensorData(old_data, input_tensors);
+      MS_LOG(EXCEPTION) << "Tensor " << user_input->id() << " has no data.";
+    }
+    old_data.push_back(input->data());
+    if (input->data_type() == kObjectTypeString) {
+#ifndef STRING_KERNEL_CLIP
+      std::vector<int32_t> shape =
+        TruncateShape(user_input->shape_c(), input->data_type(), user_input->DataSize(), false);
+      if (shape.empty() && !(user_input->shape_c().empty())) {
+        ResetTensorData(old_data, input_tensors);
+        MS_LOG(EXCEPTION) << "Input dims of tensor " << user_input->id() << " is invalid.";
+      }
+      input->set_shape(shape);
+      input->set_data(user_input->data_c());
+#else
+      MS_LOG(ERROR) << unsupport_string_tensor_log;
+      return kLiteError;
+#endif
+    } else {
+      if (user_input->data_c() != input->data()) {
+        if (input->Size() != user_input->DataSize()) {
+          ResetTensorData(old_data, input_tensors);
+#ifndef ENABLE_LITE_ACL
+          MS_LOG(EXCEPTION) << "Tensor " << user_input->id() << " has wrong data size.";
+#else
+          MS_LOG(WARNING) << "Please check tensor " << user_input->id()
+                          << " has been modified data size by DVPP method.";
+          std::vector<int> truncate_shape = {static_cast<int>(user_input->DataSize())};
+          input->set_shape(truncate_shape);
+#endif
+        }
+        input->set_data(user_input->data_c());
+      }
+    }
+  }
+  auto ret = RunGraph();
+  ResetTensorData(old_data, input_tensors);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Run graph failed.";
+    return ret;
+  }
+  MS_LOG(DEBUG) << "Run graph success.";
+  auto res = GetLiteSessionOutputs();
+  if (res.empty()) {
+    MS_LOG(DEBUG) << "Empty outputs.";
+    return kLiteError;
+  }
+  outputs->clear();
+  *outputs = TensorUtils::MSTensorToTensorPtr(res);
+  // outputs->insert(outputs->end(), res.begin(), res.end());
   return kSuccess;
 }
 Status LiteInferSession::Resize(const std::vector<tensor::TensorPtr> &inputs,
-                                    const std::vector<std::vector<int64_t>> &dims) {
+                                const std::vector<std::vector<int64_t>> &dims) {
   return kSuccess;
 }
 std::vector<tensor::TensorPtr> LiteInferSession::GetOutputs() { return outputs_; }
@@ -65,7 +214,6 @@ tensor::TensorPtr LiteInferSession::GetOutputByTensorName(const std::string &ten
 tensor::TensorPtr LiteInferSession::GetInputByTensorName(const std::string &name) { return nullptr; }
 
 std::shared_ptr<lite::LiteSession> LiteInferSession::CreateLiteSession(lite::InnerContext *context) {
-  // auto session = new (std::nothrow) lite::LiteSession();
   auto session = std::make_shared<lite::LiteSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";

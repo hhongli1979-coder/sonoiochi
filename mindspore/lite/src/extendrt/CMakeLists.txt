@@ -139,6 +139,10 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_dependencies(mindspore-extendrt mindspore-kernel-graph)
     add_subdirectory(cxx_api)
 
+    add_subdirectory(mock/lite_runtime)
+
+    add_dependencies(mindspore-extendrt mindspore-infer-lite)
+
     # add_subdirectory(${CCSRC_DIR}/transform/graph_ir graph_ir)
     # add_subdirectory(${CCSRC_DIR}/backend/common/session common_session)
     add_subdirectory(${CCSRC_DIR}/backend/common/pass common_pass)
@@ -156,6 +160,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     # add_subdirectory(${CCSRC_DIR}/ps mindspore_ccsrc_ps)
 
     target_link_libraries(mindspore-extendrt mindspore_infer_shared_lib_obj)
+    target_link_libraries(mindspore-extendrt mindspore-infer-lite)
     # target_link_libraries(mindspore-extendrt _mindspore_backend_common_session_obj _mindspore_transform_graph_ir_obj)
     # target_link_libraries(mindspore-extendrt _mindspore_backend_common_session_obj
     #                     _mindspore_backend_common_optimizer_obj _mindspore_runtime_device_obj

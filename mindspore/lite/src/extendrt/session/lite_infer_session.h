@@ -44,9 +44,14 @@ class LiteInferSession : public InferSession {
 
  private:
   std::shared_ptr<lite::LiteSession> CreateLiteSession(lite::InnerContext *context);
+  std::vector<MSTensor> GetLiteSessionOutputs();
+  void ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors);
+  std::vector<int32_t> TruncateShape(const std::vector<int64_t> &shape, enum TypeId type, size_t data_len,
+                                     bool verify_size);
 
  private:
-  const std::shared_ptr<Context> context_;
+  std::shared_ptr<lite::LiteSession> lite_session_;
+  std::shared_ptr<Context> context_;
   std::vector<tensor::TensorPtr> inputs_;
   std::vector<std::string> input_names_;
   std::vector<tensor::TensorPtr> outputs_;
