@@ -25,7 +25,6 @@ from mindspore.common.parameter import Parameter
 from .._c_expression import Primitive_, real_run_op, prim_type
 from .._checkparam import Validator
 from . import signature as sig
-from . import run_op_cnt
 
 
 class Primitive(Primitive_):
@@ -749,6 +748,7 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
         return deco(fn)
     return deco
 
+run_op_cnt = 0
 
 @_wrap_func
 def _run_op(obj, op_name, args):
