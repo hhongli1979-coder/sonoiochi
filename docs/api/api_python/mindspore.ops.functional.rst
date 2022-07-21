@@ -208,6 +208,7 @@ Reduction算子
     :template: classtemplate.rst
 
     mindspore.ops.logsumexp
+    mindspore.ops.max
     mindspore.ops.norm
 
 .. list-table::
@@ -218,6 +219,8 @@ Reduction算子
      - Description
    * - mindspore.ops.amax
      - Refer to :class:`mindspore.ops.ReduceMax`.
+   * - mindspore.ops.max
+     - Refer to :class:`mindspore.ops.ArgMaxWithValue`.
    * - mindspore.ops.mean
      - Refer to :class:`mindspore.ops.ReduceMean`.
    * - mindspore.ops.amin
