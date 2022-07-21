@@ -43,6 +43,38 @@ int64_t UniformReal::get_seed2() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-REGISTER_PRIMITIVE_C(kNameUniformReal, UniformReal);
+abstract::AbstractBasePtr UniformRealInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const std::vector<abstract::AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  const std::string &op_name = primitive->name();
+  const int64_t kMinInputNum = 1;
+  const int64_t kMaxInputNum = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, kMinInputNum,
+                                           op_name);
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kLessEqual, kMaxInputNum,
+                                           op_name);
+
+  ShapeVector shape;
+  abstract::ShapePtr output_shape;
+  auto shape_value = input_args[0]->BuildValue();
+  if (!shape_value->isa<AnyValue>() && !shape_value->isa<None>()) {
+    shape = shape_value->isa<tensor::Tensor>()
+              ? CheckAndConvertUtils::CheckTensorIntValue("input[shape]", shape_value, op_name)
+              : CheckAndConvertUtils::CheckTupleInt("input[shape]", shape_value, op_name);
+    output_shape = std::make_shared<abstract::Shape>(shape);
+  } else {
+    shape = {-2};  // unknown dimension.
+    ShapeVector min_shape = {0};
+    ShapeVector max_shape = {-1};
+    output_shape = std::make_shared<abstract::Shape>(shape, min_shape, max_shape);
+  }
+  return abstract::MakeAbstract(output_shape, kFloat32);
+}
+
+REGISTER_HOST_DEPENDS(kNameUniformReal, {0});
+REGISTER_PRIMITIVE_EVAL_IMPL(UniformReal, prim::kPrimUniformReal, UniformRealInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
