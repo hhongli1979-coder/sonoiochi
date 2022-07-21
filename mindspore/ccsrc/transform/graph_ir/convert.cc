@@ -2106,6 +2106,11 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
   auto pred_adpt = FindAdapter(input, training_);
   MS_EXCEPTION_IF_NULL(pred_adpt);
   auto handles = pred_adpt->getOutputs(Convert(input));
+  if (handles.empty() && input->isa<Parameter>()) {
+    OutHandler handler;
+    handler.op = Convert(input);
+    handles.emplace_back(handler);
+  }
   auto ret = adpt->setInput(Convert(node), input_index, std::make_shared<std::vector<OutHandler>>(handles));
   if (ret != SUCCESS) {
     MS_LOG(ERROR) << "Set node input handle failed, node:" << node->fullname_with_scope()
