@@ -1,134 +1,134 @@
-# MindSpore contributing guidelines
+# MindSpore贡献指南
 
 <!-- TOC -->
 
-- [MindSpore contributing guidelines](#mindspore-contributing-guidelines)
-    - [Contributor License Agreement](#contributor-license-agreement)
-    - [Getting Started](#getting-started)
-    - [Contribution workflow](#contribution-workflow)
-        - [Code style](#code-style)
-        - [Fork-Pull development model](#fork-pull-development-model)
-        - [Report issues](#report-issues)
-        - [Propose PRs](#propose-prs)
+- [MindSpore贡献指南](#MindSpore贡献指南)
+    - [贡献者许可协议](#贡献者许可协议)
+    - [快速入门](#快速入门)
+    - [贡献流程](#贡献流程)
+        - [代码风格](#代码风格)
+        - [Fork-Pull开发模型](#fork-pull开发模型)
+        - [报告Issue](#报告issue)
+        - [提交PR](#提交pr)
 
 <!-- /TOC -->
 
-## Contributor License Agreement
+## 贡献者许可协议
 
-It's required to sign CLA before your first code submission to MindSpore community.
+向MindSpore社区提交代码之前，您需要签署《贡献者许可协议（CLA）》。
 
-For individual contributor, please refer to [ICLA online document](https://www.mindspore.cn/icla) for the detailed information.
+个人贡献者请参见[ICLA在线文件](https://www.mindspore.cn/icla)。
 
-## Getting Started
+## 快速入门
 
-- Fork the repository on [Github](https://github.com/mindspore-ai/mindspore) or [Gitee](https://gitee.com/mindspore/mindspore).
-- Read the [README.md](README.md) and [install page](https://www.mindspore.cn/install/en) for project information and build instructions.
+- 在[Github](https://github.com/mindspore-ai/mindspore)或[Gitee](https://gitee.com/mindspore/mindspore)上fork代码仓。
+- 参见[README.md](README.md)和[安装页面](https://www.mindspore.cn/install)了解项目信息和构建说明。
 
-## Contribution Workflow
+## 贡献流程
 
-### Code style
+### 代码风格
 
-Please follow this style to make MindSpore easy to review, maintain and develop.
+请遵循此风格，以便MindSpore审查、维护和开发。
 
-- Coding guidelines
+- 编码指南
 
-    The *Python* coding style suggested by [Python PEP 8 Coding Style](https://pep8.org/) and *C++* coding style suggested by [Google C++ Coding Guidelines](http://google.github.io/styleguide/cppguide.html) are used in MindSpore community. The [CppLint](https://github.com/cpplint/cpplint), [CppCheck](http://cppcheck.sourceforge.net), [CMakeLint](https://github.com/cmake-lint/cmake-lint), [CodeSpell](https://github.com/codespell-project/codespell), [Lizard](http://www.lizard.ws), [ShellCheck](https://github.com/koalaman/shellcheck) and [PyLint](https://pylint.org) are used to check the format of codes, installing these plugins in your IDE is recommended.
+    MindSpore社区使用[Python PEP 8编码风格](https://pep8.org/)和[谷歌C++编码风格](http://google.github.io/styleguide/cppguide.html)。建议在IDE中安装以下插件，用于检查代码格式：[CppLint](https://github.com/cpplint/cpplint)、[CppCheck](http://cppcheck.sourceforge.net)、[CMakeLint](https://github.com/cmake-lint/cmake-lint)、[CodeSpell](https://github.com/codespell-project/codespell)、[Lizard](http://www.lizard.ws)、[ShellCheck](https://github.com/koalaman/shellcheck)和[PyLint](https://pylint.org)。
 
-- Unittest guidelines
+- 单元测试指南
 
-    The *Python* unittest style suggested by [pytest](http://www.pytest.org/en/latest/) and *C++* unittest style suggested by [Googletest Primer](https://github.com/google/googletest/blob/master/docs/primer.md) are used in MindSpore community. The design intent of a testcase should be reflected by its name of comment.
+    MindSpore社区使用Python单元测试框架[pytest](http://www.pytest.org/en/latest/)和C++单元测试框架[Google Test Primer](https://github.com/google/googletest/blob/master/docs/primer.md)。注释名称需反映测试用例的设计意图。
 
-- Refactoring guidelines
+- 重构指南
 
-    We encourage developers to refactor our code to eliminate the [code smell](https://en.wikipedia.org/wiki/Code_smell). All codes should conform to needs to the coding style and testing style, and refactoring codes are no exception. [Lizard](http://www.lizard.ws) threshold for nloc (lines of code without comments) is 100 and for cnc (cyclomatic complexity number) is 20, when you receive a *Lizard* warning, you have to refactor the code you want to merge.
+    我们鼓励开发人员重构我们的代码，以消除[代码异味](https://zh.wikipedia.org/wiki/%E4%BB%A3%E7%A0%81%E5%BC%82%E5%91%B3)。所有代码都要符合编码风格和测试风格，重构代码也不例外。无注释的代码行（nloc）的[Lizard](http://www.lizard.ws)阈值为100，圈复杂度（cnc）的阈值为20。当收到Lizard警告时，必须重构要合并的代码。
 
-- Document guidelines
+- 文档指南
 
-    We use *MarkdownLint* to check the format of markdown documents. MindSpore CI modifies the following rules based on the default configuration.
-    - MD007 (unordered list indentation): The **indent** parameter is set to **4**, indicating that all content in the unordered list needs to be indented using four spaces.
-    - MD009 (spaces at the line end): The **br_spaces** parameter is set to **2**, indicating that there can be 0 or 2 spaces at the end of a line.
-    - MD029 (sequence numbers of an ordered list): The **style** parameter is set to **ordered**, indicating that the sequence numbers of the ordered list are in ascending order.
+    我们使用MarkdownLint来检查Markdown文档格式。MindSpore CI根据默认配置修改以下规则。
+    - MD007（无序列表缩进）：参数**indent**设置为**4**，表示无序列表中的所有内容都需要缩进4个空格。
+    - MD009（行尾空格）：参数**br_spaces**设置为**2**，表示行尾可以有0或2个空格。
+    - MD029（有序列表的序列号）：参数**style**设置为**ordered**，表示升序。
 
-    For details, please refer to [RULES](https://github.com/markdownlint/markdownlint/blob/master/docs/RULES.md).
+    有关详细信息，请参见[规则](https://github.com/markdownlint/markdownlint/blob/master/docs/RULES.md)。
 
-### Fork-Pull development model
+### Fork-Pull开发模型
 
-- Fork MindSpore repository
+- Fork MindSpore代码仓
 
-    Before submitting code to MindSpore project, please make sure that this project have been forked to your own repository. It means that there will be parallel development between MindSpore repository and your own repository, so be careful to avoid the inconsistency between them.
+    在提交代码至MindSpore项目之前，请确保已fork此项目到您自己的代码仓。MindSpore代码仓和您自己的代码仓之间可能会并行开发，请注意它们之间的一致性。
 
-- Clone the remote repository
+- 克隆远程代码仓
 
-    If you want to download the code to the local machine, `git` is the best way:
+    如果您想将代码下载到本地计算机，最好使用git方法：
 
     ```shell
-    # For GitHub
+    # 在GitHub上：
     git clone https://github.com/{insert_your_forked_repo}/mindspore.git
     git remote add upstream https://github.com/mindspore-ai/mindspore.git
-    # For Gitee
+    # 在Gitee上：
     git clone https://gitee.com/{insert_your_forked_repo}/mindspore.git
     git remote add upstream https://gitee.com/mindspore/mindspore.git
     ```
 
-- Develop code locally
+- 本地开发代码。
 
-    To avoid inconsistency between multiple branches, checking out to a new branch is `SUGGESTED`:
+    为避免分支不一致，建议切换到新分支：
 
     ```shell
-    git checkout -b {new_branch_name} origin/master
+    git checkout -b {新分支名称} origin/master
     ```
 
-    Taking the master branch as an example, MindSpore may create version branches and downstream development branches as needed, please fix bugs upstream first.
-    Then you can change the code arbitrarily.
+    以master分支为例，如果MindSpore需要创建版本分支和下游开发分支，请先修复上游的bug，
+    再更改代码。
 
-- Push the code to the remote repository
+- 将代码推送到远程代码仓。
 
-    After updating the code, you should push the update in the formal way:
+    更新代码后，以正式的方式推送更新：
 
     ```shell
     git add .
-    git status # Check the update status
-    git commit -m "Your commit title"
-    git commit -s --amend #Add the concrete description of your commit
-    git push origin {new_branch_name}
+    git status #查看更新状态。
+    git commit -m "你的commit标题"
+    git commit -s --amend #添加commit的具体描述。
+    git push origin {新分支名称}
     ```
 
-- Pull a request to MindSpore repository
+- 将请求拉取到MindSpore代码仓。
 
-    In the last step, your need to pull a compare request between your new branch and MindSpore `master` branch. After finishing the pull request, the Jenkins CI will be automatically set up for building test. Your pull request should be merged into the upstream master branch as soon as possible to reduce the risk of merging.
+    在最后一步中，您需要在新分支和MindSpore主分支之间拉取比较请求。完成拉取请求后，Jenkins CI将自动设置，进行构建测试。拉取请求应该尽快合并到上游master分支中，以降低合并的风险。
 
-### Report issues
+### 报告Issue
 
-A great way to contribute to the project is to send a detailed report when you encounter an issue. We always appreciate a well-written, thorough bug report, and will thank you for it!
+发现问题后，建议以报告issue的方式为项目作出贡献。错误报告应尽量书写规范，内容详尽，感谢您对项目作出的贡献。
 
-When reporting issues, refer to this format:
+报告issue时，请参考以下格式：
 
-- What version of env (mindspore, os, python etc) are you using?
-- Is this a BUG REPORT or FEATURE REQUEST?
-- What kind of issue is, add the labels to highlight it on the issue dashboard.
-- What happened?
-- What you expected to happen?
-- How to reproduce it?(as minimally and precisely as possible)
-- Special notes for your reviewers?
+- 说明您使用的环境版本（MindSpore、OS、Python等）。
+- 说明是错误报告还是功能需求。
+- 说明issue类型，添加标签可以在issue板上突出显示该issue。
+- 问题是什么？
+- 期望如何处理？
+- 如何复现？（尽可能精确具体地描述）
+- 给审核员的特别说明
 
-**Issues advisory:**
+**Issue咨询：**
 
-- **If you find an unclosed issue, which is exactly what you are going to solve,** please put some comments on that issue to tell others you would be in charge of it.
-- **If an issue is opened for a while,** it's recommended for contributors to precheck before working on solving that issue.
-- **If you resolve an issue which is reported by yourself,** it's also required to let others know before closing that issue.
-- **If you want the issue to be responded as quickly as possible,** please try to label it, you can find kinds of labels on [Label List](https://gitee.com/mindspore/community/blob/master/sigs/dx/docs/labels.md)
+- **解决issue时，请先评论**，告知他人由您来负责解决该issue。
+- **对于长时间未关闭的issue**，建议贡献者在解决该issue之前进行预先检查。
+- **如您自行解决了自己报告的issue**，仍需在关闭该issue之前告知他人。
+- **如需issue快速响应**，可为issue添加标签。标签详情，参见[标签列表](https://gitee.com/mindspore/community/blob/master/sigs/dx/docs/labels.md)。
 
-### Propose PRs
+### 提交PR
 
-- Raise your idea as an *issue* on [GitHub](https://github.com/mindspore-ai/mindspore/issues) or [Gitee](https://gitee.com/mindspore/mindspore/issues)
-- If it is a new feature that needs lots of design details, a design proposal should also be submitted.
-- After reaching consensus in the issue discussions and design proposal reviews, complete the development on the forked repo and submit a PR.
-- None of PRs is not permitted until it receives **2+ LGTM** from approvers. Please NOTICE that approver is NOT allowed to add *LGTM* on his own PR.
-- After PR is sufficiently discussed, it will get merged, abandoned or rejected depending on the outcome of the discussion.
+- 在[GitHub](https://github.com/mindspore-ai/mindspore/issues)或[Gitee](https://gitee.com/mindspore/mindspore/issues)上通过issue提出您的想法。
+- 如果是需要大量设计细节的新功能，还应提交设计方案。
+- 经issue讨论和设计方案评审达成共识后，在已fork的代码仓开发，并提交PR。
+- 任何PR至少需要位2位审批人的LGTM标签。请注意，审批人不允许在自己的PR上添加LGTM标签。
+- 经充分讨论后，根据讨论的结果合并、放弃或拒绝PR。
 
-**PRs advisory:**
+**PR咨询：**
 
-- Any irrelevant changes should be avoided.
-- Make sure your commit history being ordered.
-- Always keep your branch up with the master branch.
-- For bug-fix PRs, make sure all related issues being linked.
+- 避免不相关的更改。
+- 确保您的commit历史记录有序。
+- 确保您的分支与主分支始终一致。
+- 用于修复错误的PR中，确保已关联所有相关问题。
