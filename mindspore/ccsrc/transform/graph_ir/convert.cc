@@ -1562,12 +1562,6 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
     }
   }
 
-  MS_LOG(DEBUG) << "trace output";
-  if (cur_while_node_ == nullptr) {
-    graph_outputs_.clear();
-    TraceOutput(anf_graph_->get_return()->input(1));
-  }
-
   // Add const nodes as graph input for some operator work with constant
   MS_LOG(INFO) << "graph const input size: " << graph_const_inputs_.size();
   (void)std::transform(graph_const_inputs_.begin(), graph_const_inputs_.end(), std::back_inserter(inputs),
@@ -1576,11 +1570,7 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
   MS_LOG(INFO) << "set graph input num: " << inputs.size();
   (void)df_graph_->SetInputs(inputs);
 
-  // set graph output
-  // set the value of finale return apply node as the output of dataflow graph
-  MS_LOG(DEBUG) << "set output";
-  MS_LOG(INFO) << "set graph output num: " << graph_outputs_.size();
-  (void)df_graph_->SetOutputs(graph_outputs_);
+  SetGraphOutput();
 
   compute_sout_ << "}" << endl;
   // For the graph(e.g. eval_subgraph) whose IterNum is 1, donot set NeedIteration flag.
@@ -1588,6 +1578,29 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
     df_graph_->SetNeedIteration(true);
   }
   return *this;
+}
+
+void DfGraphConvertor::SetGraphOutput() {
+  MS_LOG(DEBUG) << "trace output";
+  if (cur_while_node_ == nullptr) {
+    graph_outputs_.clear();
+    auto ret_node = anf_graph_->get_return();
+    auto adpt = FindAdapter(ret_node, training_);
+    MS_EXCEPTION_IF_NULL(adpt);
+    auto handles = adpt->getOutputs(Convert(ret_node));
+    for (const auto &handle : handles) {
+      graph_outputs_.emplace_back(std::make_pair(*handle.op, handle.out));
+    }
+  }
+
+  // set graph output
+  // set the value of finale return apply node as the output of dataflow graph
+  MS_LOG(INFO) << "set graph output num: " << graph_outputs_.size();
+  for (size_t i = 0; i < graph_outputs_.size(); i++) {
+    MS_LOG(INFO) << "graph output " << i << ": node: " << graph_outputs_[i].first.GetName()
+                 << ", out: " << graph_outputs_[i].second;
+  }
+  (void)df_graph_->SetOutputs(graph_outputs_);
 }
 
 void DfGraphConvertor::UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const {
