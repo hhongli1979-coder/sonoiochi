@@ -121,6 +121,7 @@ bool QuantTypeDeterminer::DetermineQuantWeight(const CNodePtr &cnode) {
 }
 
 int QuantTypeDeterminer::Determine() {
+  CHECK_NULL_RETURN(func_graph_);
   auto nodes = func_graph_->GetOrderedCnodes();
   for (auto const &cnode : nodes) {
     auto quant_holder = GetCNodeQuantHolder(cnode);

@@ -58,6 +58,8 @@ class AnfTransform {
   static STATUS MarkTrainWeightSharingOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
 
   static STATUS MarkTrainOp(const FuncGraphPtr &func_graph);
+
+  static STATUS QATTransform(const FuncGraphPtr &func_graph);
 };
 }  // namespace lite
 }  // namespace mindspore
