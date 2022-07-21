@@ -8,7 +8,10 @@ set(LITE_SRC "")
 
 set(MOCK_SRC 
         ${MOCK_SRC}
-        ${LITE_DIR}/src/extendrt/mock/lite_runtime/converters.cc)
+        ${LITE_DIR}/src/extendrt/mock/lite_runtime/converters.cc
+        ${LITE_DIR}/src/extendrt/mock/lite_runtime/populate/base_operator_populate_register.cc
+        ${LITE_DIR}/src/extendrt/mock/lite_runtime/populate/arithmetic_populate.cc
+        )
 
 set(LITE_SRC
         ${LITE_SRC}
@@ -277,7 +280,6 @@ if(NOT MSLITE_ENABLE_COREML)
         ${LITE_DIR}/src/runtime/delegate/coreml/stub/coreml_delegate_stub.cc)
 endif()
 
-message(${LITE_SRC})
 add_library(infer_lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(infer_lite_src_mid fbs_src)
 
