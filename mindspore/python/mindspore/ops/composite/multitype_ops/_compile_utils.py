@@ -36,12 +36,19 @@ cnt_dict = {
     'cnt': 0,
     'run_op': 0,
     'tensor': 0,
+    'tensor_run_op': 0,
     'list': 0,
+    'list_run_op': 0,
     'tuple': 0,
+    'tuple_run_op': 0,
     'bool': 0,
+    'bool_run_op': 0,
     'int': 0,
+    'int_run_op': 0,
     'slice': 0,
-    'none': 0
+    'slice_run_op': 0,
+    'none': 0,
+    'none_run_op': 0
 }
 
 
@@ -54,31 +61,40 @@ def _tensor_getitem(self, index):
     if isinstance(index, Tensor):
         cnt_dict['tensor'] = cnt_dict['tensor'] + 1
         ret = tensor_index_by_tensor(self, index)
+        op_key = 'tensor_run_op'
     elif isinstance(index, list):
         cnt_dict['list'] = cnt_dict['list'] + 1
         ret = tensor_index_by_list(self, index)
+        op_key = 'list_run_op'
     elif isinstance(index, tuple):
         cnt_dict['tuple'] = cnt_dict['tuple'] + 1
         ret = tensor_index_by_tuple(self, index)
+        op_key = 'index_run_op'
     elif isinstance(index, bool):
         cnt_dict['bool'] = cnt_dict['bool'] + 1
         ret = _tensor_index_by_bool(self, index)
+        op_key = 'bool_run_op'
     elif isinstance(index, int):
         cnt_dict['int'] = cnt_dict['int'] + 1
         ret = _tensor_index_by_integer(self, index)
+        op_key = 'int_run_op'
     elif isinstance(index, slice):
         cnt_dict['slice'] = cnt_dict['slice'] + 1
         ret = tensor_index_by_slice(self, index)
+        op_key = 'slice_run_op'
     elif index is None:
         cnt_dict['none'] = cnt_dict['none'] + 1
         ret = F.expand_dims(self, 0)
+        op_key = 'none_run_op'
     elif index is ...:
         ret = self
+        op_key = 'none_run_op'
     else:
         raise IndexError(f"Only support integers, slices(`:`), ellipsis(`...`), None, bool, tensor with int, "
                          f"list and tuple ,but got {index} with type {type(index)}.")
     from ...primitive import run_op_cnt
     cnt_dict['run_op'] = cnt_dict['run_op'] + run_op_cnt - tmp_run_op
+    cnt_dict[op_key] = cnt_dict[op_key] + run_op_cnt - tmp_run_op
     return ret
 
 
