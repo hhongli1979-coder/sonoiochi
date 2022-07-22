@@ -309,28 +309,20 @@ def get_pos_of_indexes_types(indexes_types, op_name):
     slice_positions, ellipsis_positions, none_positions, int_positions, bool_positions, tensor_positions, \
         sequence_positions = (), (), (), (), (), (), ()
     for i, index_type in enumerate(indexes_types):
-        print(i, index_type, index_type.__name__)
         if index_type.__name__ == 'slice':
             slice_positions += (i,)
-            print("slice", i)
         elif index_type.__name__ == 'ellipsis':
             ellipsis_positions += (i,)
-            print("ellipsis", i)
         elif index_type.__name__ == 'NoneType':
             none_positions += (i,)
-            print("none", i)
         elif index_type.__name__ == 'int':
             int_positions += (i,)
-            print("int", i)
         elif index_type.__name__ == 'bool':
             bool_positions += (i,)
-            print("bool", i)
         elif 'Tensor' in index_type.__name__:
             tensor_positions += (i,)
-            print("tensor", i)
         elif index_type.__name__ in ('list', 'tuple'):
             sequence_positions += (i,)
-            print("sequence", i)
         else:
             raise TypeError(f"For '{op_name}', the types only support 'Slice', 'Ellipsis', 'None', 'Tensor', 'int', "
                             f"'List', 'Tuple', 'bool', but got {index_type}.")
