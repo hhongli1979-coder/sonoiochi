@@ -4533,7 +4533,6 @@ __all__ = [
     'bessel_k1e',
     'exp2',
     'deg2rad',
-    'stft',
     'rad2deg',
     'gumbel_softmax',
     'matmul',
