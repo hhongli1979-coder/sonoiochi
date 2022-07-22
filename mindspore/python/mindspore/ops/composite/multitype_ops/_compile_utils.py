@@ -32,27 +32,39 @@ stack = P.Stack(axis=-1)
 copy_slice = TensorCopySlices()
 dynamic_broadcast_to = DynamicBroadcastTo()
 
+getitem_cnt = 0
+getitem_run_op = 0
 
 def _tensor_getitem(self, index):
+    global getitem_cnt
+    global getitem_run_op
+    from ...primitive import run_op_cnt
+    getitem_cnt = getitem_cnt + 1
+    tmp_run_op = run_op_cnt
+    ret = self
     """Handle tensor getitem"""
     if isinstance(index, Tensor):
-        return tensor_index_by_tensor(self, index)
-    if isinstance(index, list):
-        return tensor_index_by_list(self, index)
-    if isinstance(index, tuple):
-        return tensor_index_by_tuple(self, index)
-    if isinstance(index, bool):
-        return _tensor_index_by_bool(self, index)
-    if isinstance(index, int):
-        return _tensor_index_by_integer(self, index)
-    if isinstance(index, slice):
-        return tensor_index_by_slice(self, index)
-    if index is None:
-        return F.expand_dims(self, 0)
-    if index is ...:
-        return self
-    raise IndexError(f"Only support integers, slices(`:`), ellipsis(`...`), None, bool, tensor with int, "
-                     f"list and tuple ,but got {index} with type {type(index)}.")
+        ret = tensor_index_by_tensor(self, index)
+    elif isinstance(index, list):
+        ret = tensor_index_by_list(self, index)
+    elif isinstance(index, tuple):
+        ret = tensor_index_by_tuple(self, index)
+    elif isinstance(index, bool):
+        ret = _tensor_index_by_bool(self, index)
+    elif isinstance(index, int):
+        ret = _tensor_index_by_integer(self, index)
+    elif isinstance(index, slice):
+        ret = tensor_index_by_slice(self, index)
+    elif index is None:
+        ret = F.expand_dims(self, 0)
+    elif index is ...:
+        ret = self
+    else:
+        raise IndexError(f"Only support integers, slices(`:`), ellipsis(`...`), None, bool, tensor with int, "
+                         f"list and tuple ,but got {index} with type {type(index)}.")
+    from ...primitive import run_op_cnt
+    getitem_run_op = getitem_run_op + run_op_cnt - tmp_run_op
+    return ret
 
 
 def _tensor_setitem(self, index, value):
