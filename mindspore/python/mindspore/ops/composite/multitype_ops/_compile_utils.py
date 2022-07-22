@@ -32,30 +32,45 @@ stack = P.Stack(axis=-1)
 copy_slice = TensorCopySlices()
 dynamic_broadcast_to = DynamicBroadcastTo()
 
-getitem_cnt = 0
-getitem_run_op = 0
+cnt_dict = {
+    'cnt': 0,
+    'run_op': 0,
+    'tensor': 0,
+    'list': 0,
+    'tuple': 0,
+    'bool': 0,
+    'int': 0,
+    'slice': 0,
+    'none': 0
+}
+
 
 def _tensor_getitem(self, index):
-    global getitem_cnt
-    global getitem_run_op
+    global cnt_dict
     from ...primitive import run_op_cnt
-    getitem_cnt = getitem_cnt + 1
+    cnt_dict['cnt'] = cnt_dict['cnt'] + 1
     tmp_run_op = run_op_cnt
-    ret = self
     """Handle tensor getitem"""
     if isinstance(index, Tensor):
+        cnt_dict['tensor'] = cnt_dict['tensor'] + 1
         ret = tensor_index_by_tensor(self, index)
     elif isinstance(index, list):
+        cnt_dict['list'] = cnt_dict['list'] + 1
         ret = tensor_index_by_list(self, index)
     elif isinstance(index, tuple):
+        cnt_dict['tuple'] = cnt_dict['tuple'] + 1
         ret = tensor_index_by_tuple(self, index)
     elif isinstance(index, bool):
+        cnt_dict['bool'] = cnt_dict['bool'] + 1
         ret = _tensor_index_by_bool(self, index)
     elif isinstance(index, int):
+        cnt_dict['int'] = cnt_dict['int'] + 1
         ret = _tensor_index_by_integer(self, index)
     elif isinstance(index, slice):
+        cnt_dict['slice'] = cnt_dict['slice'] + 1
         ret = tensor_index_by_slice(self, index)
     elif index is None:
+        cnt_dict['none'] = cnt_dict['none'] + 1
         ret = F.expand_dims(self, 0)
     elif index is ...:
         ret = self
@@ -63,7 +78,7 @@ def _tensor_getitem(self, index):
         raise IndexError(f"Only support integers, slices(`:`), ellipsis(`...`), None, bool, tensor with int, "
                          f"list and tuple ,but got {index} with type {type(index)}.")
     from ...primitive import run_op_cnt
-    getitem_run_op = getitem_run_op + run_op_cnt - tmp_run_op
+    cnt_dict['run_op'] = cnt_dict['run_op'] + run_op_cnt - tmp_run_op
     return ret
 
 
