@@ -91,7 +91,7 @@ class UnravelIndex(Primitive):
         ValueError: All dimensions must be greater than 0.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Example:
         >>> indices = Tensor(np.array([2, 5]), mindspore.int32)
@@ -105,6 +105,7 @@ class UnravelIndex(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Shape"""
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class _ScatterOpDynamic(PrimitiveWithCheck):
