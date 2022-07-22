@@ -638,7 +638,7 @@ def _tensor_getitem_by_tuple_slice(data, tuple_index):
             used_cnt = used_cnt + 1
 
     if used_cnt == 1 and last_used != -1 and end_v[last_used] - begin_v[last_used] == 1 and step_v[last_used] == 1:
-        print("!!!!!!!", begin_v[last_used], end_v[last_used], step_v[last_used])
+        return F.gather(data, begin_v[last_used], last_used)
 
     if (begin_mask, end_mask, 0, 0, shrink_axis_mask) not in StridedSlice_Cache:
         StridedSlice_Cache[(begin_mask, end_mask, 0, 0, shrink_axis_mask)] = P.StridedSlice(begin_mask, end_mask, 0, 0,
