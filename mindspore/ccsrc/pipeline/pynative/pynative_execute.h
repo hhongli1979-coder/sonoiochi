@@ -512,6 +512,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   py::object CheckGraph(const py::object &cell, const py::args &args);
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args);
   void set_grad_position(const prim::GradOperationPtr &grad, const py::object &grad_position);
+  void set_weights_id(const prim::GradOperationPtr &grad, const py::object &weights);
   py::object Run(const py::object &cell, const py::object &sens_param, const py::tuple &args);
 
   // Used by graph clean
