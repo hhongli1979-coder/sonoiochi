@@ -67,7 +67,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
 
     add_library(mindspore-lite-proto OBJECT ${MSLITE_PROTO_SRC})
 
-
     set(ANF_ALG_SRC ${ANF_ALG_SRC}
         ${CCSRC_DIR}/utils/anfalgo.cc
         ${CCSRC_DIR}/utils/parallel_context.cc
@@ -121,11 +120,15 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_dependencies(mindspore-extendrt mindspore-kernel-graph)
     add_subdirectory(cxx_api)
 
+    add_subdirectory(mock/lite_runtime)
+    add_dependencies(mindspore-extendrt mindspore-infer-lite)
+
     add_subdirectory(${CCSRC_DIR}/backend/common/pass common_pass)
     add_subdirectory(${CCSRC_DIR}/backend/common/optimizer mindspore_ccsrc_backend_cmmon_optimizer)
 
     target_link_libraries(mindspore-extendrt mindspore_infer_shared_lib_obj)
-
+    target_link_libraries(mindspore-extendrt mindspore-infer-lite)
+ 
     target_link_libraries(mindspore-extendrt mindspore-infer-anfalgo
                           mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
                           _mindspore_backend_common_pass_obj)
