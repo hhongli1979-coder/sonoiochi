@@ -283,12 +283,13 @@ def _transform_indexing_tensor(broadcast_shape, final_shape, new_shape, item):
     return _broadcast(final_shape, F.reshape(item, new_shape))
 
 
-def _transform_ellipsis_to_slice(data, tuple_index, indexes_types, op_name):
+def _transform_ellipsis_to_slice(data, tuple_index, op_name):
     """
     Check if the tuple index len is longer than the data's dims and transform ellipsis in the indices
     to several slice.
     """
     data_shape = data.shape
+    indexes_types = map(type, tuple_index)
     slice_positions, ellipsis_positions, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
 
@@ -313,9 +314,10 @@ def _transform_ellipsis_to_slice(data, tuple_index, indexes_types, op_name):
     return tuple_index_new
 
 
-def _expand_data_dims(data, tuple_index, indexes_types):
+def _expand_data_dims(data, tuple_index):
     """expand the data's dim with 'None' and 'Boolean' in tuple_index"""
     expand_positions, tuple_index_new = (), ()
+    indexes_types = map(type, tuple_index)
     for i, (index, index_type) in enumerate(zip(tuple_index, indexes_types)):
         if index_type.__name__ == 'NoneType':
             tuple_index_new += (const_utils.make_empty_slice(),)
@@ -472,9 +474,8 @@ def tensor_index_by_tuple(data, tuple_index):
         return data
 
     op_name = const_utils.TENSOR_GETITEM
-    indexes_types = map(type, tuple_index)
-    tuple_index = _transform_ellipsis_to_slice(data, tuple_index, indexes_types, op_name)
-    data, tuple_index = _expand_data_dims(data, tuple_index, indexes_types)
+    tuple_index = _transform_ellipsis_to_slice(data, tuple_index, op_name)
+    data, tuple_index = _expand_data_dims(data, tuple_index)
 
     min_data_dim, max_data_dim = 1, 8
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
@@ -1017,8 +1018,7 @@ def tensor_copy_slice_from_tuple(data, tuple_index, value):
 def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     """Assigns the tensor by tuple with tensor value."""
     op_name = const_utils.TENSOR_SETITEM
-    indexes_types = map(type, tuple_index)
-    tuple_index = _transform_ellipsis_to_slice(data, tuple_index, indexes_types, op_name)
+    tuple_index = _transform_ellipsis_to_slice(data, tuple_index, op_name)
 
     if const_utils.use_copy_slice(tuple_index):
         if is_shape_unknown(F.shape(data)):
