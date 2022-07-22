@@ -261,6 +261,7 @@ from .ctc_loss_v2 import _ctc_loss_v2_aicpu
 from .ctc_loss_v2_grad import _ctc_loss_v2_grad_aicpu
 from .scatter_nd_min import _scatter_nd_min_aicpu
 from .cholesky import _cholesky_aicpu
+from .pad_v3 import _pad_v3_aicpu
 from .sspaddmm import _sspaddmm_aicpu
 from .cholesky_solve import _cholesky_solve_aicpu
 from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
