@@ -624,7 +624,7 @@ def _tensor_getitem_by_tuple_slice(data, tuple_index):
     begin_v = strides_v['begin']
     end_v = strides_v['end']
     step_v = strides_v['step']
-    if StridedSlice_Cache.has_key((begin_mask, end_mask, 0, 0, shrink_axis_mask)) is False:
+    if (begin_mask, end_mask, 0, 0, shrink_axis_mask) in StridedSlice_Cache is False:
         StridedSlice_Cache[(begin_mask, end_mask, 0, 0, shrink_axis_mask)] = P.StridedSlice(begin_mask, end_mask, 0, 0,
                                                                                             shrink_axis_mask)
     return StridedSlice_Cache[(begin_mask, end_mask, 0, 0, shrink_axis_mask)](data, begin_v, end_v, step_v)
