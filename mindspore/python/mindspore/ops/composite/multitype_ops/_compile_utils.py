@@ -52,48 +52,48 @@ cnt_dict = {
 
 
 def _tensor_getitem(self, index):
-    global cnt_dict
-    from ...primitive import run_op_cnt
-    cnt_dict['cnt'] = cnt_dict['cnt'] + 1
-    tmp_run_op = run_op_cnt
+    # global cnt_dict
+    # from ...primitive import run_op_cnt
+    # cnt_dict['cnt'] = cnt_dict['cnt'] + 1
+    # tmp_run_op = run_op_cnt
     """Handle tensor getitem"""
     if isinstance(index, Tensor):
-        cnt_dict['tensor'] = cnt_dict['tensor'] + 1
+        # cnt_dict['tensor'] = cnt_dict['tensor'] + 1
         ret = tensor_index_by_tensor(self, index)
-        op_key = 'tensor_run_op'
+        # op_key = 'tensor_run_op'
     elif isinstance(index, list):
-        cnt_dict['list'] = cnt_dict['list'] + 1
+        # cnt_dict['list'] = cnt_dict['list'] + 1
         ret = tensor_index_by_list(self, index)
-        op_key = 'list_run_op'
+        # op_key = 'list_run_op'
     elif isinstance(index, tuple):
-        cnt_dict['tuple'] = cnt_dict['tuple'] + 1
+        # cnt_dict['tuple'] = cnt_dict['tuple'] + 1
         ret = tensor_index_by_tuple(self, index)
-        op_key = 'tuple_run_op'
+        # op_key = 'tuple_run_op'
     elif isinstance(index, bool):
-        cnt_dict['bool'] = cnt_dict['bool'] + 1
+        # cnt_dict['bool'] = cnt_dict['bool'] + 1
         ret = _tensor_index_by_bool(self, index)
-        op_key = 'bool_run_op'
+        # op_key = 'bool_run_op'
     elif isinstance(index, int):
-        cnt_dict['int'] = cnt_dict['int'] + 1
+        # cnt_dict['int'] = cnt_dict['int'] + 1
         ret = _tensor_index_by_integer(self, index)
-        op_key = 'int_run_op'
+        # op_key = 'int_run_op'
     elif isinstance(index, slice):
-        cnt_dict['slice'] = cnt_dict['slice'] + 1
+        # cnt_dict['slice'] = cnt_dict['slice'] + 1
         ret = tensor_index_by_slice(self, index)
-        op_key = 'slice_run_op'
+        # op_key = 'slice_run_op'
     elif index is None:
-        cnt_dict['none'] = cnt_dict['none'] + 1
+        # cnt_dict['none'] = cnt_dict['none'] + 1
         ret = F.expand_dims(self, 0)
-        op_key = 'none_run_op'
+        # op_key = 'none_run_op'
     elif index is ...:
         ret = self
-        op_key = 'none_run_op'
+        # op_key = 'none_run_op'
     else:
         raise IndexError(f"Only support integers, slices(`:`), ellipsis(`...`), None, bool, tensor with int, "
                          f"list and tuple ,but got {index} with type {type(index)}.")
-    from ...primitive import run_op_cnt
-    cnt_dict['run_op'] = cnt_dict['run_op'] + run_op_cnt - tmp_run_op
-    cnt_dict[op_key] = cnt_dict[op_key] + run_op_cnt - tmp_run_op
+    # from ...primitive import run_op_cnt
+    # cnt_dict['run_op'] = cnt_dict['run_op'] + run_op_cnt - tmp_run_op
+    # cnt_dict[op_key] = cnt_dict[op_key] + run_op_cnt - tmp_run_op
     return ret
 
 
@@ -624,22 +624,6 @@ def _tensor_getitem_by_tuple_slice(data, tuple_index):
     begin_v = strides_v['begin']
     end_v = strides_v['end']
     step_v = strides_v['step']
-
-
-    begin_pos = bin(begin_mask)[-1:1:-1]
-    end_pos = bin(end_mask)[-1:1:-1]
-    used_cnt = 0
-    last_used = -1
-    for i in range(len(tuple_index)):
-        if i < len(begin_pos) and begin_pos[i] == '0' and i < len(end_pos) and end_pos[i] == '0':
-            used_cnt = used_cnt + 1
-            last_used = i
-        elif (i < len(begin_pos) and begin_pos[i] == '0') or (i < len(end_pos) and end_pos[i]) == '0':
-            used_cnt = used_cnt + 1
-
-    if used_cnt == 1 and last_used != -1 and end_v[last_used] - begin_v[last_used] == 1 and step_v[last_used] == 1:
-        return F.gather(data, Tensor(np.asarray([begin_v[last_used]]), mstype.int64), last_used)
-
     if (begin_mask, end_mask, 0, 0, shrink_axis_mask) not in StridedSlice_Cache:
         StridedSlice_Cache[(begin_mask, end_mask, 0, 0, shrink_axis_mask)] = P.StridedSlice(begin_mask, end_mask, 0, 0,
                                                                                             shrink_axis_mask)
