@@ -30,6 +30,9 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
     return ret;
   }
   session_ = InferSession::CreateSession(model_context);
+  if (session_ == nullptr) {
+    return kLiteNullptr;
+  }
   session_->Init(model_context);
   return session_->CompileGraph(graph_->graph_data_->GetFuncGraph(), model_data, data_size);
 }

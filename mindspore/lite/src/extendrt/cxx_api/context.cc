@@ -48,8 +48,6 @@ constexpr auto KModelOptionAscendFusionSwitchCfgPath = "mindspore.option.ascend.
 constexpr auto kModelOptionAscendDynamicBatchSize = "mindspore.option.ascend.dynamic_batch_size";
 constexpr auto kModelOptionAscendDynamicImageSize = "mindspore.option.ascend.dynamic_image_size";
 constexpr auto kModelOptionAscendBufferOptimize = "mindspore.option.ascend.buffer_optimize";
-constexpr auto kModelOptionProvider = "mindspore.option.provider";
-constexpr auto kModelOptionGPUDeviceID = kModelOptionDeviceID;
 constexpr auto kModelOptionGPUPrecisionMode = "mindspore.option.gpu.precision_mode";
 constexpr auto kModelOptionAscend910DeviceID = kModelOptionDeviceID;
 constexpr auto kModelOptionAscend310DeviceID = kModelOptionDeviceID;
@@ -63,7 +61,6 @@ constexpr auto kModelOptionAscend310OpSelectImplMode = "mindspore.option.ascend3
 constexpr auto KModelOptionAscend310FusionSwitchCfgPath = "mindspore.option.ascend310.fusion_switch_config_file_path";
 constexpr auto kModelOptionAscend310DynamicBatchSize = "mindspore.option.ascend310.dynamic_batch_size";
 constexpr auto kModelOptionAscend310BufferOptimize = "mindspore.option.ascend310.buffer_optimize";
-constexpr auto kModelOptionProviderDevice = "mindspore.option.provider.device";
 
 Context::Context() : data_(std::make_shared<Data>()) {}
 
@@ -188,22 +185,6 @@ std::shared_ptr<Delegate> Context::GetDelegate() const {
     return nullptr;
   }
   return data_->delegate;
-}
-
-void Context::SetInterOpParallelNum(int32_t parallel_num) {
-  if (data_ == nullptr) {
-    MS_LOG(ERROR) << "Invalid context.";
-    return;
-  }
-  data_->inter_op_parallel_num_ = parallel_num;
-}
-
-int32_t Context::GetInterOpParallelNum() const {
-  if (data_ == nullptr) {
-    MS_LOG(ERROR) << "Invalid context.";
-    return 0;
-  }
-  return data_->inter_op_parallel_num_;
 }
 
 void Context::SetMultiModalHW(bool float_mode) {
