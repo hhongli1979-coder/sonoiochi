@@ -630,11 +630,11 @@ def _tensor_getitem_by_tuple_slice(data, tuple_index):
     end_pos = bin(end_mask)[-1:1:-1]
     used_cnt = 0
     last_used = -1
-    for i in range(len(data_shape)):
-        if begin_pos[i] == '1' and end_pos[i] == '1':
+    for i in range(len(tuple_index)):
+        if i < len(begin_pos) and begin_pos[i] == '0' and i < len(end_pos) and end_pos[i] == '0':
             used_cnt = used_cnt + 1
             last_used = i
-        elif begin_pos[i] == '1' or end_pos[i] == '1':
+        elif (i < len(begin_pos) and begin_pos[i] == '0') or (i < len(end_pos) and end_pos[i]) == '0':
             used_cnt = used_cnt + 1
 
     if used_cnt == 1 and last_used != -1 and end_v[last_used] - begin_v[last_used] == 1 and step_v[last_used] == 1:
