@@ -128,6 +128,10 @@ AbstractBasePtr PadV3Infer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   auto infer_shape = PadV3InferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+bool PadV3::get_paddings_contiguous() const { return GetValue<bool>(GetAttr("paddings_contiguous")); }
+std::string PadV3::get_mode() const { return GetValue<string>(GetAttr("mode")); }
+std::vector<int64_t> PadV3::get_paddings() const { return GetValue<std::vector<int64_t>>(GetAttr("padding_switched")); }
 // MIND_API_BASE_IMPL(PadV3, PrimitiveC, BaseOperator);
 MIND_API_OPERATOR_IMPL(PadV3, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(PadV3, prim::kPrimPadV3, PadV3Infer, nullptr, true);
