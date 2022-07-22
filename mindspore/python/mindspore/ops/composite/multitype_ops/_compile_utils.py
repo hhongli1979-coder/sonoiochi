@@ -25,7 +25,6 @@ from ....common._register_for_tensor import tensor_operator_registry
 from ....common.tensor import Tensor, CSRTensor
 from ....common._utils import is_shape_unknown
 
-
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
 stack = P.Stack(axis=-1)
@@ -352,8 +351,8 @@ def tensor_index_by_slice(data, slice_index):
     begin_mask = 1 if slice_get_item(slice_index, "start") is None else 0
     end_mask = 1 if slice_get_item(slice_index, "stop") is None else 0
     for i in range(1, len(data_shape)):
-        begin_mask += 2**i
-        end_mask += 2**i
+        begin_mask += 2 ** i
+        end_mask += 2 ** i
     if begin_mask or end_mask:
         return P.StridedSlice(begin_mask, end_mask, 0, 0, 0)(data, begin_strides, end_strides, step_strides)
     return F.strided_slice(data, begin_strides, end_strides, step_strides)
@@ -429,8 +428,8 @@ def _tensor_index_by_integer(data, int_index):
     begin_mask = 0
     end_mask = 0
     for i in range(1, len(data_shape)):
-        begin_mask += 2**i
-        end_mask += 2**i
+        begin_mask += 2 ** i
+        end_mask += 2 ** i
     return P.StridedSlice(begin_mask, end_mask, 0, 0, shrink_axis_mask)(data, begin_strides, end_strides, step_strides)
 
 
@@ -543,11 +542,11 @@ def cal_tuple_slice_mask(data_shape, tuple_index):
     end_mask = 0
     for i, slice_index in enumerate(tuple_index):
         if isinstance(slice_index, slice):
-            begin_mask += 2**i if slice_get_item(slice_index, "start") is None else 0
-            end_mask += 2**i if slice_get_item(slice_index, "stop") is None else 0
+            begin_mask += 2 ** i if slice_get_item(slice_index, "start") is None else 0
+            end_mask += 2 ** i if slice_get_item(slice_index, "stop") is None else 0
     for i in range(len(tuple_index), len(data_shape)):
-        begin_mask += 2**i
-        end_mask += 2**i
+        begin_mask += 2 ** i
+        end_mask += 2 ** i
     return begin_mask, end_mask
 
 
@@ -601,6 +600,8 @@ def _get_stride_info_from_tuple(data, tuple_index):
     return strides_v, shrink_axis
 
 
+StridedSlice_Cache = dict()
+
 def _tensor_getitem_by_tuple_slice(data, tuple_index):
     """Tensor getitem by a tuple of slice"""
     data_shape = data.shape
@@ -623,7 +624,10 @@ def _tensor_getitem_by_tuple_slice(data, tuple_index):
     begin_v = strides_v['begin']
     end_v = strides_v['end']
     step_v = strides_v['step']
-    return P.StridedSlice(begin_mask, end_mask, 0, 0, shrink_axis_mask)(data, begin_v, end_v, step_v)
+    if StridedSlice_Cache.has_key((begin_mask, end_mask, 0, 0, shrink_axis_mask)) is False:
+        StridedSlice_Cache[(begin_mask, end_mask, 0, 0, shrink_axis_mask)] = P.StridedSlice(begin_mask, end_mask, 0, 0,
+                                                                                            shrink_axis_mask)
+    return StridedSlice_Cache[(begin_mask, end_mask, 0, 0, shrink_axis_mask)](data, begin_v, end_v, step_v)
 
 
 def _tensor_getitem_by_tuple(data, tuple_index, op_name):
