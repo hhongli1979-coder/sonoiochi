@@ -603,7 +603,7 @@ def _get_stride_info_from_tuple(data, tuple_index):
 
 def _tensor_getitem_by_tuple_slice(data, tuple_index):
     """Tensor getitem by a tuple of slice"""
-    data_shape = F.shape(data)
+    data_shape = data.shape
     is_dynamic = is_shape_unknown(data_shape)
     for item in tuple_index:
         if isinstance(item, slice):
