@@ -399,9 +399,6 @@ def check_indices_value_size(indices_size, value_size):
 
 @constexpr
 def tuple_index_type_cnt(types, op_name):
-    a = ['Tensor' in ele.__name__ for ele in types]
-    for i in a:
-        print(i)
     """count the tensor type of types which contains the tuple elements' type."""
     if all('Tensor' in ele.__name__ for ele in types):
         print("TENSOR")

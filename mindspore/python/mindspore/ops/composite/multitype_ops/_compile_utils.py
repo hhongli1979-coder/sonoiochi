@@ -481,8 +481,6 @@ def tensor_index_by_tuple(data, tuple_index):
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
 
     indexes_types = list(map(type, tuple_index))
-    for e in indexes_types:
-        print(e.__name__)
     contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
     if contain_type == const_utils.ALL_BASIC:
         return _tensor_getitem_by_tuple_slice(data, tuple_index)
@@ -1045,8 +1043,6 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
         return data
 
     indexes_types = list(map(type, tuple_index))
-    for e in indexes_types:
-        print(e.__name__)
     contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
 
     if contain_type == const_utils.ALL_TENSOR:
