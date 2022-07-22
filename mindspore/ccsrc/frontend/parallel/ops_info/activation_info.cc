@@ -149,7 +149,7 @@ Status Softmax::GetAttrs() {
         return FAILED;
       }
       std::vector<ValuePtr> value_vector = value_tuple->value();
-      (void)std::transform(value_vector.begin(), value_vector.end(), std::back_inserter(axis_),
+      (void)std::transform(value_vector.cbegin(), value_vector.end(), std::back_inserter(axis_),
                            [](const ValuePtr &value) { return static_cast<int64_t>(GetValue<int64_t>(value)); });
       if (axis_.empty()) {
         MS_LOG(ERROR) << name_ << " : The axis tuple is empty.";
@@ -169,8 +169,8 @@ Status Softmax::GetAttrs() {
 
   // for example: tensor dimension is 4, then axis range [-4, 3]
   int64_t dim = SizeToLong(inputs_shape_.at(0).size());
-  auto it =
-    std::find_if(axis_.begin(), axis_.end(), [dim](int64_t element) { return ((element >= dim) || (element < -dim)); });
+  auto it = std::find_if(axis_.cbegin(), axis_.cend(),
+                         [dim](int64_t element) { return ((element >= dim) || (element < -dim)); });
   if (it != axis_.end()) {
     MS_LOG(ERROR) << name_ << " : The axis(" << *it << ") is out of range[" << (-dim) << ", " << (dim - 1) << "].";
     return FAILED;
@@ -187,7 +187,7 @@ std::vector<StrategyPtr> Softmax::GenerateOpStrategies(int64_t stage_id) {
   }
 
   Shape input0_split;
-  (void)input0_split.insert(input0_split.begin(), inputs_shape_[0].size(), 1);
+  (void)input0_split.insert(input0_split.cbegin(), inputs_shape_[0].size(), 1);
   for (auto &element : axis_) {
     int64_t axis_index = element;
     if (element < 0) {
@@ -334,7 +334,7 @@ Status ActivationBase::InferTensorMap() {
   size_t size = inputs_shape_.at(0).size();
   // such as 4: tensor_map_index [3,2,1,0]
   for (size_t i = 0; i < size; ++i) {
-    tensor_map_index.push_back((int64_t)(size - i - 1));
+    tensor_map_index.push_back(static_cast<int64_t>(size - i - 1));
   }
 
   inputs_tensor_map_.push_back(tensor_map_index);
@@ -371,7 +371,7 @@ Status DropoutInfo::InferTensorMap() {
   size_t size = inputs_shape_.at(0).size();
   // such as 4: tensor_map_index [3,2,1,0]
   for (size_t i = 0; i < size; ++i) {
-    tensor_map_in.push_back((int64_t)(size - i - 1));
+    tensor_map_in.push_back(static_cast<int64_t>(size - i - 1));
   }
 
   inputs_tensor_map_.push_back(tensor_map_in);
@@ -488,7 +488,7 @@ Status ExpandDimsInfo::InferTensorMap() {
     MS_LOG(ERROR) << name_ << ": Invalid positive axis " << positive_axis_;
     return FAILED;
   }
-  (void)output_tensor_map.insert(output_tensor_map.begin() + positive_axis_, NO_SPLIT_MAP);
+  (void)output_tensor_map.insert(output_tensor_map.cbegin() + positive_axis_, NO_SPLIT_MAP);
   outputs_tensor_map_.push_back(output_tensor_map);
 
   MS_LOG(INFO) << name_ << ": The tensor map of input is " << ShapeToString(input_tensor_map)
@@ -593,7 +593,7 @@ Status SqueezeInfo::InferTensorMap() {
   std::vector<int64_t> axis = GetValue<const std::vector<int64_t>>(axis_);
   for (size_t i = 0; i < size; ++i) {
     size_t index = size - i - 1;
-    auto iter = std::find(axis.begin(), axis.end(), SizeToLong(i));
+    auto iter = std::find(axis.cbegin(), axis.cend(), SizeToLong(i));
     if (iter == axis.end()) {
       output_tensor_map.push_back(SizeToLong(index));
     }
