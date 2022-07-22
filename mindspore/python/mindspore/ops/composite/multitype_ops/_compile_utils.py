@@ -69,7 +69,7 @@ def _tensor_getitem(self, index):
     elif isinstance(index, tuple):
         cnt_dict['tuple'] = cnt_dict['tuple'] + 1
         ret = tensor_index_by_tuple(self, index)
-        op_key = 'index_run_op'
+        op_key = 'tuple_run_op'
     elif isinstance(index, bool):
         cnt_dict['bool'] = cnt_dict['bool'] + 1
         ret = _tensor_index_by_bool(self, index)
