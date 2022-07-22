@@ -24,6 +24,7 @@
 #include "backend/common/session/session_factory.h"
 #include "runtime/pynative/op_executor.h"
 #include "backend/common/optimizer/helper.h"
+#include "backend/common/somas/somas_allocator.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -582,6 +583,53 @@ void MindRTBackend::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
   }
 }
 
+void MindRTBackend::AllocateSomasMemory() {
+  std::map<DeviceContext *, std::vector<KernelGraph *>> context_graphs_map;
+  for (const auto &graph_id_to_context : graph_id_to_device_context_) {
+    auto context = graph_id_to_context.second;
+    auto graph = graph_compiler_->Fetch(graph_id_to_context.first);
+    auto iter = context_graphs_map.find(context);
+    if (iter == context_graphs_map.end()) {
+      context_graphs_map[context] = {graph.get()};
+    } else {
+      iter->second.push_back(graph.get());
+    }
+  }
+
+  for (auto &iter : context_graphs_map) {
+    auto context = iter.first;
+    std::vector<KernelGraph *> graphs;
+    for (auto &g : iter.second) {
+      if (!g->is_dynamic_shape()) {
+        graphs.emplace_back(g);
+      } else {
+        MS_LOG(WARNING) << "SOMAS can't allocate dynamic shape graph: " << g->graph_id();
+      }
+    }
+    auto graphs_parallel = true;
+    if (graphs_parallel) {
+      MS_LOG(INFO) << "SOMAS suppose graph will be run parallel, all graphs using separate memory space.";
+      for (size_t index = 0; index < graphs.size(); ++index) {
+        auto somas_allocator = std::make_shared<somas::SomasAllocator>();
+        std::vector<KernelGraph *> graph{graphs[index]};
+        bool ret = somas_allocator->Allocate(*context, graph);
+        if (!ret) {
+          MS_LOG(WARNING) << "Failed to allocate memory for somas offset on "
+                          << context->device_context_key().device_name_;
+        }
+      }
+    } else {
+      MS_LOG(INFO) << "SOMAS suppose graph won't be run parallel, all graphs using the same memory space.";
+      auto somas_allocator = std::make_shared<somas::SomasAllocator>();
+      bool ret = somas_allocator->Allocate(*context, graphs);
+      if (!ret) {
+        MS_LOG(WARNING) << "Failed to allocate memory for somas offset on "
+                        << context->device_context_key().device_name_;
+      }
+    }
+  }
+}
+
 const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -607,8 +655,8 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   bool all_support = device_context->PartitionGraph(func_graph);
+  auto run_mode = device_context->GetRunMode(func_graph);
   if (all_support) {
-    auto run_mode = device_context->GetRunMode(func_graph);
     if (run_mode == device::RunMode::kGraphMode) {
       auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
       graph_id_to_device_context_[graph_id] = device_context;
@@ -618,6 +666,12 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   } else {
     ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
     CompileSubGraph(func_graph);
+  }
+
+  // try to allocate device memory for somas
+  if (run_mode != device::RunMode::kGraphMode &&
+      context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+    AllocateSomasMemory();
   }
 
   // Construct the graph compiler info.
@@ -1384,9 +1438,15 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
 
   std::vector<std::vector<int64_t> *> tensors_mask;
   std::vector<std::vector<tensor::TensorPtr> *> input_tensors;
+  auto strategy = runtime::GraphExecutionStrategy::kPipeline;
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+    strategy = runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
+  }
   return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,
                                              root_graph->parameters(), parser, outputs_order, outputs_num, name, false,
-                                             runtime::GraphExecutionStrategy::kPipeline);
+                                             strategy);
 }
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
