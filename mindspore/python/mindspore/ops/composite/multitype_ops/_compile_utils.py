@@ -288,8 +288,8 @@ def _transform_ellipsis_to_slice(data, tuple_index, op_name):
     Check if the tuple index len is longer than the data's dims and transform ellipsis in the indices
     to several slice.
     """
-    data_shape = F.shape(data)
-    indexes_types = hyper_map(F.typeof, tuple_index)
+    data_shape = data.shape
+    indexes_types = map(type, tuple_index)
     slice_positions, ellipsis_positions, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
 
@@ -638,7 +638,7 @@ def _tensor_getitem_by_tuple(data, tuple_index, op_name):
         const_utils.raise_index_error("Not supported when slice has tensor")
     tuple_index_len = len(tuple_index)
     tensor_indexes, slice_indexes = [], []
-    indexes_types = hyper_map(F.typeof, tuple_index)
+    indexes_types = map(type, tuple_index)
     slice_positions, _, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
     tuple_index_new, slice_shapes = (), ()
@@ -724,7 +724,7 @@ def _generate_indices_from_tuple(data, tuple_index, op_name, fancy_position):
     """Generate an indices tensor from a tuple that contains slice, int, ellipsis, tensor."""
     data_shape = F.shape(data)
     tensor_indexes, slice_indexes = [], []
-    indexes_types = hyper_map(F.typeof, tuple_index)
+    indexes_types = map(type, tuple_index)
     slice_positions, _, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
     tuple_index_new, slice_shapes = (), ()
