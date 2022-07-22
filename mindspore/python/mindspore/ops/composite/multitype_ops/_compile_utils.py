@@ -340,7 +340,7 @@ def tensor_index_by_slice(data, slice_index):
     """Tensor getitem by a slice."""
     min_data_dim, max_data_dim = 1, 8
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
-    data_shape = F.shape(data)
+    data_shape = data.shape
     is_dynamic = (is_shape_unknown(data_shape)
                   or isinstance(slice_get_item(slice_index, "start"), Tensor)
                   or isinstance(slice_get_item(slice_index, "stop"), Tensor)
