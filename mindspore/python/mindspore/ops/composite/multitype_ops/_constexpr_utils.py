@@ -401,12 +401,9 @@ def check_indices_value_size(indices_size, value_size):
 def tuple_index_type_cnt(types, op_name):
     """count the tensor type of types which contains the tuple elements' type."""
     if all('Tensor' in ele.__name__ for ele in types):
-        print("TENSOR")
         return ALL_TENSOR
     if all(ele.__name__ in ('int', 'ellipsis', 'slice') for ele in types):
-        print("BASIC")
         return ALL_BASIC
-    print("MIXED")
     return MIXED
 
 
