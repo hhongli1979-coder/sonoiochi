@@ -31,6 +31,7 @@ from ..operations.array_ops import (
     ScatterNdMax,
     ScatterNdMul,
     IndexFill,
+    CountNonZero,
 )
 from ..operations.nn_ops import AdaptiveMaxPool2D
 from ..operations.array_ops import TensorScatterElements
@@ -4000,6 +4001,46 @@ def unsorted_segment_sum(input_x, segment_ids, num_segments):
     return unsorted_segment_sum_(input_x, segment_ids, num_segments)
 
 
+def count_nonzero(x, dims=[]):
+    """
+    Counts the number of non-zero values in the input tensor along the given dims. 
+    If no dim is specified then all non-zeros in the tensor are counted.
+
+    Note:
+        The value range of "dims" is [-x_dims, x_dims - 1]. "x_dims" is the dimension length of input "x".
+    
+    Args:
+        dims (int, list[int], tuple[int]): The dimension to count the number of non-zero values along.
+        Default: [].
+
+    Inputs:
+        - **x** (Tensor) - A N-D Tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)` .
+          Supported data types include {int8, int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32, float64,
+          :complex64, complex128}. 
+    Outputs:
+        - **y** (Tensor) - A N-D Tensor, represents the number of the nonzero elements of the input tensor along the dims.
+          Shape depends on the args dims. For example, if the size of input is (2, 3, 4), dims is [0, 1], y' shape will be (4,).
+          Data type is int64.
+
+    Raises:
+        TypeError: If the data type of `x` is not support.
+        TypeError: If the data type of `dims` is not int64 or int32.
+        ValueError: If any of the values of "dims" is not in [-x_dims, x_dims - 1].
+
+    Supported Platforms:
+         ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 0, 1], [1, 1, 2], [0, 0, 1]], mindspore.int64)
+        >>> y = ops.count_nonzero(x, dims=[1])
+        >>> print(y)
+        [1 3 1]
+    """
+    count_nonzero_ = P.CountNonZero(dims)
+    return count_nonzero_(x)
+
+
 __all__ = [
     'unique',
     'unique_with_pad',
@@ -4083,5 +4124,6 @@ __all__ = [
     'max',
     'min',
     'unsorted_segment_sum',
+    'count_nonzero',
 ]
 __all__.sort()

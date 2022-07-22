@@ -377,6 +377,14 @@ class NetForFlattenConcat(Cell):
         return self.flatten_concat([x1, x2, x3])
 
 
+class CountNonZeroFunc(Cell):
+    def __init__(self):
+        super(CountNonZeroFunc, self).__init__()
+        self.count_nonzero_ = P.CountNonZero()
+
+    def construct(self, x):
+        return self.count_nonzero_(x,dims=[0,1])
+
 test_case_array_ops = [
     ('CustNet1', {
         'block': CustNet1(),
@@ -423,6 +431,10 @@ test_case_array_ops = [
     ('BatchToSpaceNDNet', {
         'block': BatchToSpaceNDNet(),
         'desc_inputs': [Tensor(np.random.rand(4, 1, 1, 1).astype(np.float16))]}),
+    ('CountNonZero', {
+        'block': CountNonZeroFunc(),
+        'desc_inputs': [Tensor(np.random.rand(3, 4, 5, 6).astype(np.float16))],
+        'skip': ['backward']}),
     ('RangeNet', {
         'block': RangeNet(),
         'desc_inputs': [Tensor(np.array([1, 2, 3, 2]), ms.int32)]}),

@@ -98,6 +98,7 @@ from .sparse_apply_centered_rms_prop import _sparse_apply_centered_rms_prop_aicp
 from .uniform_candidate_sampler import _uniform_candidate_sampler_aicpu
 from .log_uniform_candidate_sampler import _log_uniform_candidate_sampler_aicpu
 from .compute_accidental_hits import _compute_accidental_hits_aicpu
+from .count_nonzero import _count_nonzero_aicpu
 from .ctcloss import _ctcloss_aicpu
 from .multi_margin_loss import _multi_margin_loss_aicpu
 from .multi_margin_loss_grad import _multi_margin_loss_grad_aicpu

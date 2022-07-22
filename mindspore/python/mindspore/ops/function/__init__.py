@@ -108,6 +108,7 @@ from .array_func import (
     index_fill,
     max,
     min,
+    count_nonzero,
 )
 from .parameter_func import (
     assign,
