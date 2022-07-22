@@ -289,7 +289,7 @@ def _transform_ellipsis_to_slice(data, tuple_index, op_name):
     to several slice.
     """
     data_shape = data.shape
-    indexes_types = map(type, tuple_index)
+    indexes_types = list(map(type, tuple_index))
     slice_positions, ellipsis_positions, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
 
@@ -317,7 +317,7 @@ def _transform_ellipsis_to_slice(data, tuple_index, op_name):
 def _expand_data_dims(data, tuple_index):
     """expand the data's dim with 'None' and 'Boolean' in tuple_index"""
     expand_positions, tuple_index_new = (), ()
-    indexes_types = map(type, tuple_index)
+    indexes_types = list(map(type, tuple_index))
     for i, (index, index_type) in enumerate(zip(tuple_index, indexes_types)):
         if index_type.__name__ == 'NoneType':
             tuple_index_new += (const_utils.make_empty_slice(),)
@@ -480,7 +480,7 @@ def tensor_index_by_tuple(data, tuple_index):
     min_data_dim, max_data_dim = 1, 8
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
 
-    indexes_types = map(type, tuple_index)
+    indexes_types = list(map(type, tuple_index))
     for e in indexes_types:
         print(e.__name__)
     contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
@@ -640,7 +640,7 @@ def _tensor_getitem_by_tuple(data, tuple_index, op_name):
         const_utils.raise_index_error("Not supported when slice has tensor")
     tuple_index_len = len(tuple_index)
     tensor_indexes, slice_indexes = [], []
-    indexes_types = map(type, tuple_index)
+    indexes_types = list(map(type, tuple_index))
     slice_positions, _, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
     tuple_index_new, slice_shapes = (), ()
@@ -726,7 +726,7 @@ def _generate_indices_from_tuple(data, tuple_index, op_name, fancy_position):
     """Generate an indices tensor from a tuple that contains slice, int, ellipsis, tensor."""
     data_shape = F.shape(data)
     tensor_indexes, slice_indexes = [], []
-    indexes_types = map(type, tuple_index)
+    indexes_types = list(map(type, tuple_index))
     slice_positions, _, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
     tuple_index_new, slice_shapes = (), ()
@@ -1044,7 +1044,7 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
         data[tuple_index[0]] = value
         return data
 
-    indexes_types = map(type, tuple_index)
+    indexes_types = list(map(type, tuple_index))
     for e in indexes_types:
         print(e.__name__)
     contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
