@@ -203,7 +203,7 @@ void TagAllReduceDependentsNodesSearchSpace(
         continue;
       }
       auto tag_cnode = (*anf_iter)->cast<CNodePtr>();
-      tag_cnode->AddPrimalAttr(fusion_key, MakeValue(True));
+      tag_cnode->AddPrimalAttr(fusion_key, MakeValue(true));
     }
   }
 }
@@ -296,7 +296,7 @@ void InsertFirstDependNode(const FuncGraphPtr &graph, const CNodePtr &last_grad_
       NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
       common::AnfAlgo::GetInputNode(last_grad_node_allreduce_no_dependent, 0), allreduce_next_node};
     auto first_depend = graph->NewCNode(first_depend_inputs);
-    first_depend->AddPrimalAttr("first_depend", MakeValue(True));
+    first_depend->AddPrimalAttr("first_depend", MakeValue(true));
     manager->SetEdge(last_grad_node_allreduce_no_dependent, 1, first_depend);
   }
 }
@@ -336,7 +336,7 @@ void InsertSecondDependNode(const FuncGraphPtr &graph, const CNodePtr &last_node
       NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())), allreduce_next_cnode_input,
       last_node_not_downstream};
     auto second_depend = graph->NewCNode(second_depend_inputs);
-    second_depend->AddPrimalAttr("second_depend", MakeValue(True));
+    second_depend->AddPrimalAttr("second_depend", MakeValue(true));
     manager->SetEdge(allreduce_next_cnode, 1, second_depend);
   }
 }

@@ -843,7 +843,7 @@ class MultiHeadAttention(Cell):
                  use_past=False,
                  parallel_config=default_dpmp_config):
         super(MultiHeadAttention, self).__init__()
-        self._using_softmax_3d = hidden_size > 5120
+        self._using_softmax_3d = hidden_size > 1024
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
             _check_config(parallel_config)
             self.is_parallel_mode = _get_parallel_mode() in (

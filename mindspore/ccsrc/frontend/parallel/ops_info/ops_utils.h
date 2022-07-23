@@ -500,6 +500,9 @@ constexpr char PARAMETER_START[] = "parameter_start";
 constexpr char PARAM_INDEX[] = "param_index";
 constexpr char PARAMETER[] = "parameter";
 constexpr char FUNC_GRAPH_FLAG_STRIDED_SLICE[] = "strided_slice_flag";
+constexpr char FORWARD_NODE_UNIQUE_ID[] = "forward_node_unique_id";
+constexpr char MICRO_INTERLEAVED_INDEX[] = "micro_interleaved_index";
+constexpr char MICRO_INTERLEAVED_FORWARD_COMM_ORDER[] = "micro_interleaved_forward_comm_order";
 
 // Parallel don't care
 constexpr char STRING_EQUAL[] = "string_equal";

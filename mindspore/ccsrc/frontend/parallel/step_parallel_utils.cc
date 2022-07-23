@@ -359,6 +359,7 @@ void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
     auto slice_prim = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(slice_prim);
     if (slice_prim->HasAttr(FUNC_GRAPH_FLAG_STRIDED_SLICE)) {
+      ParallelContext::GetInstance()->set_enable_micro_interleaved(true);
       SetStridedSliceStrategy(cnode);
     }
   }
