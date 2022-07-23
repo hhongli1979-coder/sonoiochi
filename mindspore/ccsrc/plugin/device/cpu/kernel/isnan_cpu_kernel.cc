@@ -28,7 +28,7 @@ constexpr size_t kIsNanOutputsNum = 1;
 
 }  // namespace
 
-bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+bool IsNanCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) {
   
   auto kernel_ptr = std::dynamic_pointer_cast<ops::IsNan>(base_operator);
@@ -36,7 +36,8 @@ bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPt
     MS_LOG(ERROR) << "cast IsNan ops failed!";
     return false;
   }
-  kernel_name_ = kernel_ptr->name();
+  kernel_name_ = kernel_ptr->GetPrim()->name();
+  input_dtype_ = kernel_ptr->GetPrim()->type();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsNanInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsNanOutputsNum, kernel_name_);
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {

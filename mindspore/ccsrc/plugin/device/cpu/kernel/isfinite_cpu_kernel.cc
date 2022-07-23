@@ -28,7 +28,7 @@ constexpr size_t kIsFiniteOutputsNum = 1;
 
 }  // namespace
 
-bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+bool IsFiniteCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) {
   
   auto kernel_ptr = std::dynamic_pointer_cast<ops::IsFinite>(base_operator);
@@ -36,7 +36,8 @@ bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPt
     MS_LOG(ERROR) << "cast IsFinite ops failed!";
     return false;
   }
-  kernel_name_ = base_operator->name();
+  kernel_name_ = base_operator->GetPrim()->name();
+  input_dtype_ = kernel_ptr->GetPrim()->type();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsFiniteInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsFiniteOutputsNum, kernel_name_);
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
@@ -57,7 +58,7 @@ int IsFiniteCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
 }
 
 bool IsFiniteCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> &workspace,
+                                  const std::vector<kernel::AddressPtr> &,
                                   const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsFiniteInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsFiniteOutputsNum, kernel_name_);
@@ -86,7 +87,6 @@ void IsFiniteCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &in
   }
 }
 
-template <typename T>
 void IsFiniteCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
                                              const std::vector<kernel::AddressPtr> &outputs) {
   T *input = reinterpret_cast<T *>(inputs[0]->addr);

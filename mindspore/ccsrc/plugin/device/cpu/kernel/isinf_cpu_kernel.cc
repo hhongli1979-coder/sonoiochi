@@ -28,7 +28,7 @@ constexpr size_t kIsInfOutputsNum = 1;
 
 }  // namespace
 
-bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+bool IsInfCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) {
   
   auto kernel_ptr = std::dynamic_pointer_cast<ops::IsInf>(base_operator);
@@ -36,7 +36,8 @@ bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPt
     MS_LOG(ERROR) << "cast IsInf ops failed!";
     return false;
   }
-  kernel_name_ = kernel_ptr->name();
+  kernel_name_ = kernel_ptr->GetPrim()->name();
+  input_dtype_ = kernel_ptr->GetPrim()->type();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsInfInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsInfOutputsNum, kernel_name_);
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
@@ -85,7 +86,6 @@ void IsInfCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &input
   }
 }
 
-template <typename T>
 void IsInfCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
                                           const std::vector<kernel::AddressPtr> &outputs) {
   T *input = reinterpret_cast<T *>(inputs[0]->addr);
