@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/isnan_cpu_kernel.h"
+#include "mindspore/core/ops/is_nan.h"
 #include <cmath>
 #include "abstract/utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
@@ -24,13 +25,7 @@ namespace kernel {
 namespace {
 constexpr size_t kIsNanInputsNum = 1;
 constexpr size_t kIsNanOutputsNum = 1;
-std::map<TypeId, size_t> dtype_map_ = {{kNumberTypeBool, sizeof(bool)},       {kNumberTypeInt8, sizeof(int8_t)},
-                                         {kNumberTypeInt16, sizeof(int16_t)},   {kNumberTypeInt32, sizeof(int32_t)},
-                                         {kNumberTypeInt64, sizeof(int64_t)},   {kNumberTypeFloat16, sizeof(float16)},
-                                         {kNumberTypeFloat32, sizeof(float)},   {kNumberTypeFloat64, sizeof(double)},
-                                         {kNumberTypeUInt8, sizeof(uint8_t)},   {kNumberTypeUInt16, sizeof(uint16_t)},
-                                         {kNumberTypeUInt32, sizeof(uint32_t)}, {kNumberTypeUInt64, sizeof(uint64_t)}};
-TypeId input_dtype_{kTypeUnknown};
+
 }  // namespace
 
 bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -62,7 +57,7 @@ int IsNanCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
 }
 
 bool IsNanCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> &,
+                                  const std::vector<kernel::AddressPtr> &workspace,
                                   const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsNanInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsNanOutputsNum, kernel_name_);

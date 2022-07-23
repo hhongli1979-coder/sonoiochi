@@ -36,7 +36,7 @@ abstract::ShapePtr IsFiniteInferShape(const PrimitivePtr &primitive, const std::
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
-TypePtr IsFiniteInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr IsFiniteInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -44,6 +44,7 @@ TypePtr IsFiniteInferType(const PrimitivePtr &primitive, const std::vector<Abstr
   const std::set<TypePtr> valid_types = {kBool, kInt8, kInt16, kInt32, kInt64, kUInt8,
                                 kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat64};
   auto x_type = input_args[kInputIndex0]->BuildType();
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kIsFiniteInputNum, prim->name());
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
   return std::make_shared<TensorType>(kBool);
 }

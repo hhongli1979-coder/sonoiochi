@@ -39,7 +39,7 @@ abstract::ShapePtr IsNanInferShape(const PrimitivePtr &primitive, const std::vec
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
-TypePtr IsNanInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr IsNanInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

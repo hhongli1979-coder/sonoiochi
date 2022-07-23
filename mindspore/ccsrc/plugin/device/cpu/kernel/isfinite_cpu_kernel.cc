@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/isfinite_cpu_kernel.h"
 #include "mindspore/core/ops/is_finite.h"
 #include <cmath>
-#include "abstract/utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
@@ -25,13 +24,7 @@ namespace kernel {
 namespace {
 constexpr size_t kIsFiniteInputsNum = 1;
 constexpr size_t kIsFiniteOutputsNum = 1;
-std::map<TypeId, size_t> dtype_map_ = {{kNumberTypeBool, sizeof(bool)},       {kNumberTypeInt8, sizeof(int8_t)},
-                                         {kNumberTypeInt16, sizeof(int16_t)},   {kNumberTypeInt32, sizeof(int32_t)},
-                                         {kNumberTypeInt64, sizeof(int64_t)},   {kNumberTypeFloat16, sizeof(float16)},
-                                         {kNumberTypeFloat32, sizeof(float)},   {kNumberTypeFloat64, sizeof(double)},
-                                         {kNumberTypeUInt8, sizeof(uint8_t)},   {kNumberTypeUInt16, sizeof(uint16_t)},
-                                         {kNumberTypeUInt32, sizeof(uint32_t)}, {kNumberTypeUInt64, sizeof(uint64_t)}};
-TypeId input_dtype_{kTypeUnknown};
+
 }  // namespace
 
 bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -42,7 +35,7 @@ bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPt
     MS_LOG(ERROR) << "cast IsFinite ops failed!";
     return false;
   }
-  kernel_name_ = kernel_ptr->name();
+  auto kernel_name_ = kernel_ptr->name();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsFiniteInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsFiniteOutputsNum, kernel_name_);
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
@@ -63,7 +56,7 @@ int IsFiniteCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
 }
 
 bool IsFiniteCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> &,
+                                  const std::vector<kernel::AddressPtr> &workspace,
                                   const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsFiniteInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsFiniteOutputsNum, kernel_name_);
@@ -80,7 +73,7 @@ bool IsFiniteCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
 }
 
 void IsFiniteCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
-                                               const std::vector<kernel::AddressPtr> &outputs) const {
+                                               const std::vector<kernel::AddressPtr> &outputs) {
   const auto *input = reinterpret_cast<float16 *>(inputs[0]->addr);
   auto *output = reinterpret_cast<bool *>(outputs[0]->addr);
 
@@ -92,7 +85,6 @@ void IsFiniteCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &in
   }
 }
 
-template <typename T>
 void IsFiniteCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
                                              const std::vector<kernel::AddressPtr> &outputs) {
   T *input = reinterpret_cast<T *>(inputs[0]->addr);
@@ -140,8 +132,7 @@ std::vector<KernelAttr> IsFiniteCpuKernelMod::GetOpSupport() {
                        [](const std::pair<KernelAttr, KernelRunFunc> &item) { return item.first; });
   return support_list;
 }
-MS_REG_GPU_KERNEL_ONE(Softmax, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-                      SoftmaxGpuKernelMod, half)
+
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, IsFinite, IsFiniteCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
