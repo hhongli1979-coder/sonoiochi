@@ -116,8 +116,6 @@ void AscendGraphOptimization::OptimizeGraphWithoutDeviceInfo(const KernelGraphPt
   memo_.clear();
   AddGraphToManager(NOT_NULL(graph), NOT_NULL(graph_manager_));
 
-  PlatformInfoInitialization();
-
   memo_.clear();
   IRFusionOptimization(graph);
 }
