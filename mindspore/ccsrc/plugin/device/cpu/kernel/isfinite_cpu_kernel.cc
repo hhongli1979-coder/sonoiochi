@@ -18,7 +18,6 @@
 #include "mindspore/core/ops/is_finite.h"
 #include <cmath>
 #include "abstract/utils.h"
-#include "ccsrc/kernel/kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
