@@ -36,8 +36,8 @@ class MIND_API IsFinite : public BaseOperator {
   void Init() const {}
 };
 
-AbstractBasePtr IsFiniteInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, 
-                              const std::vector<AbstractBasePtr> &input_args);
+abstract::AbstractBasePtr IsFiniteInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<abstract::AbstractBasePtr> &input_args);
 using PrimIsFinitePtr = std::shared_ptr<IsFinite>;
 
 }  // namespace ops
