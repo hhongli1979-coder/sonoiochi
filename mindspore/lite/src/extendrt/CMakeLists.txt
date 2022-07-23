@@ -31,6 +31,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
 
     set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
             ${MSLITE_KERNEL_PLUGIN}
+            ${MINDIR_KERNEL_SRC}
+            ${MINDIR_MODEL_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/less_test_kernel_mod.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/transpose_kernel_mod.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/infer_session.cc

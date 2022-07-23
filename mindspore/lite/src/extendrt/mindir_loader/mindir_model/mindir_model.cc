@@ -105,8 +105,9 @@ mindspore::kernel::KernelExec *MindirModel::FindLiteKernel(const std::vector<min
     return nullptr;
   }
   OpParameter *op_parameter = parame_gen(node->base_operator_.get());
-  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, prefer_data_type, NHWC, op_type, "", ""};
-  mindspore::lite::InnerContext *inner_context = new (std::nothrow) mindspore::lite::InnerContext(context);
+  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, kNumberTypeInt32, NHWC, op_type, "", kernel::kBuiltin};
+  auto inner_context = static_cast<mindspore::lite::InnerContext *>(context);
+  // mindspore::lite::InnerContext *inner_context = new (std::nothrow) mindspore::lite::InnerContext(context);
   if (inner_context == nullptr) {
     MS_LOG(ERROR) << "new inner context failed";
     return nullptr;

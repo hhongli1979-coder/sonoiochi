@@ -32,6 +32,8 @@ const size_t tensor_max_size = 0x1000000;
 Status LiteInferSession::Init(const std::shared_ptr<Context> context) {
   MS_LOG(INFO) << "SingleOpInferSession::Init";
   context_ = context;
+  lite_session_ = CreateLiteSession(ContextUtils::Convert(context_.get()));
+  MS_EXCEPTION_IF_NULL(lite_session_);
   return kSuccess;
 }
 
@@ -45,7 +47,7 @@ Status LiteInferSession::CompileGraph(FuncGraphPtr graph, const void *data, size
 
   auto ret = lite_session_->LoadModelAndCompileByBuf(static_cast<const char *>(data), kMindIR, size);
   if (ret != RET_OK) {
-    MS_LOG(EXCEPTION) << "Init session failed";
+    MS_LOG(EXCEPTION) << "load model and compile failed";
   }
 
   return kSuccess;
@@ -170,7 +172,7 @@ Status LiteInferSession::RunGraph(const std::vector<tensor::TensorPtr> &inputs,
 #endif
     } else {
       if (user_input->data_c() != input->data()) {
-        if (input->Size() != user_input->DataSize()) {
+        if (input->Size() != user_input->Size()) {
           ResetTensorData(old_data, input_tensors);
 #ifndef ENABLE_LITE_ACL
           MS_LOG(EXCEPTION) << "Tensor " << user_input->id() << " has wrong data size.";
@@ -206,10 +208,61 @@ Status LiteInferSession::Resize(const std::vector<tensor::TensorPtr> &inputs,
                                 const std::vector<std::vector<int64_t>> &dims) {
   return kSuccess;
 }
-std::vector<tensor::TensorPtr> LiteInferSession::GetOutputs() { return outputs_; }
-std::vector<tensor::TensorPtr> LiteInferSession::GetInputs() { return inputs_; }
-std::vector<std::string> LiteInferSession::GetOutputNames() { return output_names_; }
-std::vector<std::string> LiteInferSession::GetInputNames() { return input_names_; }
+
+std::vector<tensor::TensorPtr> LiteInferSession::GetOutputs() {
+  auto outputs = lite_session_->GetOutputs();
+  std::vector<tensor::TensorPtr> output_tensors;
+  for (auto &iter : outputs) {
+    auto output = iter.second;
+    auto type_id = output->data_type();
+    auto shape = output->shape();
+    ShapeVector shape_vec;
+    for (auto s : shape) {
+      shape_vec.emplace_back(static_cast<int64_t>(s));
+    }
+    auto data = output->data();
+    auto data_size = output->Size();
+    auto tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(type_id, shape_vec, data, data_size);
+    output_tensors.emplace_back(tensor_ptr);
+  }
+  return output_tensors;
+}
+
+std::vector<tensor::TensorPtr> LiteInferSession::GetInputs() {
+  auto inputs = lite_session_->GetInputs();
+  std::vector<tensor::TensorPtr> input_tensors;
+  for (auto &input : inputs) {
+    auto type_id = input->data_type();
+    auto shape = input->shape();
+    ShapeVector shape_vec;
+    for (auto s : shape) {
+      shape_vec.emplace_back(static_cast<int64_t>(s));
+    }
+    auto data = input->data();
+    auto data_size = input->Size();
+    auto tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(type_id, shape_vec, data, data_size);
+    input_tensors.emplace_back(tensor_ptr);
+  }
+  return input_tensors;
+}
+
+std::vector<std::string> LiteInferSession::GetOutputNames() {
+  auto outputs = lite_session_->GetOutputs();
+  std::vector<std::string> output_names;
+  for (auto &output : outputs) {
+    output_names.emplace_back(output.first);
+  }
+  return output_names;
+}
+
+std::vector<std::string> LiteInferSession::GetInputNames() {
+  // auto inputs = lite_session_->GetInputs();
+  // std::vector<std::string>  input_names;
+  // for (auto &input : inputs) {
+  //   input_names.emplace_back(input->tensor_name());
+  // }
+  return ConvertToTensorNames(lite_session_->GetInputs());
+}
 tensor::TensorPtr LiteInferSession::GetOutputByTensorName(const std::string &tensorName) { return nullptr; }
 tensor::TensorPtr LiteInferSession::GetInputByTensorName(const std::string &name) { return nullptr; }
 
@@ -227,6 +280,38 @@ std::shared_ptr<lite::LiteSession> LiteInferSession::CreateLiteSession(lite::Inn
     return nullptr;
   }
   return session;
+}
+
+std::vector<std::string> LiteInferSession::ConvertToTensorNames(
+  const std::vector<mindspore::lite::Tensor *> &lite_tensors) {
+  std::vector<std::string> tensor_names;
+  std::transform(lite_tensors.begin(), lite_tensors.end(), std::back_inserter(tensor_names),
+                 [](mindspore::lite::Tensor *lite_tensor) {
+                   MS_EXCEPTION_IF_NULL(lite_tensor);
+                   return lite_tensor->tensor_name();
+                 });
+  // for (auto &lite_tensor : lite_tensors) {
+  //   tensor_names.emplace_back(lite_tensor->tensor_name());
+  // }
+  return tensor_names;
+}
+
+std::vector<tensor::TensorPtr> LiteInferSession::ConvertToTensors(
+  const std::vector<mindspore::lite::Tensor *> &lite_tensors) {
+  std::vector<tensor::TensorPtr> tensors;
+  for (auto lite_tensor : lite_tensors) {
+    auto type_id = lite_tensor->data_type();
+    auto shape = lite_tensor->shape();
+    ShapeVector shape_vec;
+    for (auto s : shape) {
+      shape_vec.emplace_back(static_cast<int64_t>(s));
+    }
+    auto data = lite_tensor->data();
+    auto data_size = lite_tensor->Size();
+    auto tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(type_id, shape_vec, data, data_size);
+    tensors.emplace_back(tensor_ptr);
+  }
+  return tensors;
 }
 
 static std::shared_ptr<InferSession> LiteInferSessionCreator(const SessionConfig &config) {

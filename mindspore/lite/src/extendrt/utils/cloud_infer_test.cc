@@ -63,7 +63,7 @@ int main(int argc, const char **argv) {
   }
 
   for (auto output : outputs) {
-    auto z = static_cast<int *>(output.MutableData());
+    auto z = static_cast<bool *>(output.MutableData());
     for (int i = 0; i < test_input_shape; i++) {
       std::cout << z[i] << " ";
     }
