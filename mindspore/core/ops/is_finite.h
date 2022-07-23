@@ -20,7 +20,7 @@
 #include <vector>
 #include <memory>
 #include "ops/base_operator.h"
-#include "abstract/abstract_value.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {

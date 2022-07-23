@@ -17,6 +17,8 @@
 #include "plugin/device/cpu/kernel/isfinite_cpu_kernel.h"
 #include "mindspore/core/ops/is_finite.h"
 #include <cmath>
+#include "abstract/utils.h"
+#include "ccsrc/kernel/kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
@@ -35,7 +37,7 @@ bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPt
     MS_LOG(ERROR) << "cast IsFinite ops failed!";
     return false;
   }
-  auto kernel_name_ = kernel_ptr->name();
+  kernel_name_ = base_operator->name();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsFiniteInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsFiniteOutputsNum, kernel_name_);
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
@@ -85,6 +87,7 @@ void IsFiniteCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &in
   }
 }
 
+template <typename T>
 void IsFiniteCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
                                              const std::vector<kernel::AddressPtr> &outputs) {
   T *input = reinterpret_cast<T *>(inputs[0]->addr);
