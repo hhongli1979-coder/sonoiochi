@@ -15,6 +15,7 @@
  */
 
 #include <map>
+#include <set>
 #include <string>
 
 #include "ops/is_inf.h"
@@ -26,13 +27,13 @@
 namespace mindspore {
 namespace ops {
 namespace {
+constexpr int64_t kIsInfInputNum = 1;
+
 abstract::ShapePtr IsInfInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t input_num = 1;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kIsInfInputNum, primitive->name());
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   return std::make_shared<abstract::Shape>(x_shape);
 }
@@ -41,21 +42,25 @@ TypePtr IsInfInferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const int64_t input_num = 1;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim->name());
-  CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), {kFloat16, kFloat32, kFloat64},
+  const std::set<TypePtr> valid_types = {kBool, kInt8, kInt16, kInt32, kInt64, kUInt8,
+                                kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat64};
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kIsInfInputNum, prim->name());
+  CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types,
                                              prim->name());
   return std::make_shared<TensorType>(kBool);
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(IsInf, BaseOperator);
 AbstractBasePtr IsInfInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kIsInfInputNum, primitive->name());
   auto infertype = IsInfInferType(primitive, input_args);
   auto infershape = IsInfInferShape(primitive, input_args);
   return abstract::MakeAbstract(infershape, infertype);
 }
+
+MIND_API_OPERATOR_IMPL(IsInf, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(IsInf, prim::kPrimIsInf, IsInfInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

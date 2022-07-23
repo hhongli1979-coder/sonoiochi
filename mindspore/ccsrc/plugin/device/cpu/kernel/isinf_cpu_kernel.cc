@@ -21,26 +21,49 @@
 
 namespace mindspore {
 namespace kernel {
-void IsInfCpuKernelMod::InitKernel(const CNodePtr &kernelNode) {
-  MS_EXCEPTION_IF_NULL(kernelNode);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernelNode);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernelNode);
-  if (input_num != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got: " << input_num;
-  }
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernelNode);
-  if (output_num != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got: " << output_num;
-  }
+namespace {
+constexpr size_t kIsInfInputsNum = 1;
+constexpr size_t kIsInfOutputsNum = 1;
+std::map<TypeId, size_t> dtype_map_ = {{kNumberTypeBool, sizeof(bool)},       {kNumberTypeInt8, sizeof(int8_t)},
+                                         {kNumberTypeInt16, sizeof(int16_t)},   {kNumberTypeInt32, sizeof(int32_t)},
+                                         {kNumberTypeInt64, sizeof(int64_t)},   {kNumberTypeFloat16, sizeof(float16)},
+                                         {kNumberTypeFloat32, sizeof(float)},   {kNumberTypeFloat64, sizeof(double)},
+                                         {kNumberTypeUInt8, sizeof(uint8_t)},   {kNumberTypeUInt16, sizeof(uint16_t)},
+                                         {kNumberTypeUInt32, sizeof(uint32_t)}, {kNumberTypeUInt64, sizeof(uint64_t)}};
+TypeId input_dtype_{kTypeUnknown};
+}  // namespace
 
-  input_dtype_ = AnfAlgo::GetInputDeviceDataType(kernelNode, 0);
-  if (dtype_map_.find(input_dtype_) == dtype_map_.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of 'x' must be float, but got: " << input_dtype_;
+bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) {
+  
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::IsInf>(base_operator);
+  if (!kernel_ptr) {
+    MS_LOG(ERROR) << "cast IsInf ops failed!";
+    return false;
   }
+  kernel_name_ = kernel_ptr->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsInfInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsInfOutputsNum, kernel_name_);
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
+    return false;
+  }
+  return true;
 }
 
-bool IsInfCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                               const std::vector<kernel::AddressPtr> &outputs) {
+int IsInfCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs,
+                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+  input_shape_ = inputs.at(kIndex0)->GetShapeVector();
+  output_shape_ = outputs.at(kIndex0)->GetShapeVector();
+  return KRET_OK;
+}
+
+bool IsInfCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                  const std::vector<kernel::AddressPtr> &,
+                                  const std::vector<kernel::AddressPtr> &outputs) {
   if (input_dtype_ == kNumberTypeFloat16) {
     LaunchKernelFloat16(inputs, outputs);
   } else if (input_dtype_ == kNumberTypeFloat32 || input_dtype_ == kNumberTypeFloat) {
@@ -78,6 +101,32 @@ void IsInfCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
   for (size_t i = 0; i < elem_num; i++) {
     output[i] = std::isinf(input[i]);
   }
+}
+
+const std::vector<std::pair<KernelAttr, IsInfCpuKernelMod::KernelRunFunc>> &IsInfCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, IsInfCpuKernelMod::KernelRunFunc>> func_list_ = {
+    {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<int32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<float16>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<uint8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<uint16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<uint64_t>},
+  };
+  return func_list_;
+}
+
+std::vector<KernelAttr> IsInfCpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  auto func_list = GetFuncList();
+  (void)std::transform(func_list.begin(), func_list.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, KernelRunFunc> &item) { return item.first; });
+  return support_list;
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, IsInf, IsInfCpuKernelMod);
