@@ -3075,6 +3075,55 @@ class Coalesce(Primitive):
         self.init_prim_io_names(inputs=['x_indices', 'x_values', 'x_shape'],
                                 outputs=['y_indices', 'y_values', 'y_shape'])
 
+class CountNonZero(Primitive):
+    """
+    Counts the number of non-zero values in the input tensor along the given dims. 
+    If no dim is specified then all non-zeros in the tensor are counted.
+
+    Note:
+        The value range of "dims" is [-x_dims, x_dims - 1]. "x_dims" is the dimension length of input "x".
+    
+    Args:
+        dims (int, list[int], tuple[int]): The dimension to count the number of non-zero values along.
+        Default: [].
+
+    Inputs:
+        - **x** (Tensor) - A N-D Tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)` .
+          Supported data types include {int8, int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32, float64,
+          :complex64, complex128}. 
+    Outputs:
+        - **y** (Tensor) - A N-D Tensor, represents the number of the nonzero elements of the input tensor along the dims.
+          Shape depends on the args dims. For example, if the size of input is (2, 3, 4), dims is [0, 1], y' shape will be (4,).
+          Data type is int64.
+
+    Raises:
+        TypeError: If the data type of `x` is not support.
+        TypeError: If the data type of `dims` is not int64 or int32.
+        ValueError: If any of the values of "dims" is not in [-x_dims, x_dims - 1].
+
+    Supported Platforms:
+         ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 0, 1], [1, 1, 2], [0, 0, 1]], dtype=mindspore.int64)
+        >>> countnonzero = ops.CountNonZero(dims=[1])
+        >>> y = countnonzero(x)
+        >>> print(y)
+        [1 3 1]
+    """
+
+    @prim_attr_register
+    def __init__(self, dims=[]):
+        self.add_prim_attr("cust_aicpu", "CountNonZero")
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        validator.check_value_type('dims', dims, [int, list, tuple], "CountNonZero")
+        if isinstance(dims, (list, tuple)):
+            for i, each in enumerate(dims):
+                validator.check_value_type(f'dims[{i}]', each, [int], "CountNonZero")
+        self.dims = dims
+        self.add_prim_attr("dims", self.dims)
+
 
 class ReverseV2(PrimitiveWithInfer):
     """
