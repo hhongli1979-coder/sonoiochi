@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+ 
 #include <mindspore/core/abstract/utils.h>
 #include <memory>
 #include <utility>
@@ -33,14 +34,11 @@ void AdagradV2GpuKernelMod::InOutputResize(const BaseOperatorPtr &base_operator,
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   t_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
   s_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex2).first);
-  g_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex3).first);
 
   std::vector<int64_t> variable_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
                                                               inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
   std::vector<int64_t> accumulation_shape_ = std::vector<int64_t>(
     inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(), inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
-//   std::vector<int64_t> learning_rate_shape_ = std::vector<int64_t>(
-//     inputs.at(kIndex2)->GetDeviceShapeAdaptively().begin(), inputs.at(kIndex2)->GetDeviceShapeAdaptively().end());
   std::vector<int64_t> gradient_shape_ = std::vector<int64_t>(inputs.at(kIndex3)->GetDeviceShapeAdaptively().begin(),
                                                               inputs.at(kIndex3)->GetDeviceShapeAdaptively().end());
   input_elements_ = std::accumulate(variable_shape_.begin(), variable_shape_.end(), 1, std::multiplies<int64_t>());
@@ -57,15 +55,10 @@ void AdagradV2GpuKernelMod::InOutputResize(const BaseOperatorPtr &base_operator,
     return;
   }
 
-  // variable_size_ = input_elements_ * t_size_;
-  // accumulation_size_ = input_elements_ * t_size_;
-  // learning_rate_size_ = s_size_;
-  // gradient_size_ = input_elements_ * g_size_;
-
   variable_size_ = t_size_;
   accumulation_size_ = t_size_;
   learning_rate_size_ = s_size_;
-  gradient_size_ = g_size_;
+  gradient_size_ = t_size_;
 
   for (int64_t i = 0; i < static_cast<int64_t>(variable_shape_.size()); i++) {
     variable_size_ *= variable_shape_[i];
@@ -116,14 +109,15 @@ int AdagradV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   return KRET_OK;
 }
 
-template <typename T, typename S, typename G>
+template <typename T, typename S>
 bool AdagradV2GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                         const std::vector<AddressPtr> &workspace,
                                         const std::vector<AddressPtr> &outputs) {
   T *variable = GetDeviceAddress<T>(inputs, kIndex0);
   T *accumulation = GetDeviceAddress<T>(inputs, kIndex1);
   S *learning_rate = GetDeviceAddress<S>(inputs, kIndex2);
-  G *gradient = GetDeviceAddress<G>(inputs, kIndex3);
+  // G *gradient = GetDeviceAddress<G>(inputs, kIndex3);
+  T *gradient = GetDeviceAddress<T>(inputs, kIndex3);
   T *variable_out = GetDeviceAddress<T>(outputs, kIndex0);
   T *accumulation_out = GetDeviceAddress<T>(outputs, kIndex1);
   ApplyAdagradV2(size_t(inputs[0]->size / sizeof(T)), epsilon_, update_slots_, variable,
@@ -154,7 +148,7 @@ std::vector<std::pair<KernelAttr, AdagradV2GpuKernelMod::ApplyAdagradV2Func>> Ad
      .AddInputAttr(kNumberTypeFloat64)
      .AddOutputAttr(kNumberTypeFloat64)
      .AddOutputAttr(kNumberTypeFloat64),
-   &AdagradV2GpuKernelMod::LaunchKernel<double, double, double>},
+   &AdagradV2GpuKernelMod::LaunchKernel<double, double>},
 
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat32)
@@ -163,7 +157,7 @@ std::vector<std::pair<KernelAttr, AdagradV2GpuKernelMod::ApplyAdagradV2Func>> Ad
      .AddInputAttr(kNumberTypeFloat32)
      .AddOutputAttr(kNumberTypeFloat32)
      .AddOutputAttr(kNumberTypeFloat32),
-   &AdagradV2GpuKernelMod::LaunchKernel<float, float, float>},
+   &AdagradV2GpuKernelMod::LaunchKernel<float, float>},
 
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat16)
@@ -172,7 +166,7 @@ std::vector<std::pair<KernelAttr, AdagradV2GpuKernelMod::ApplyAdagradV2Func>> Ad
      .AddInputAttr(kNumberTypeFloat16)
      .AddOutputAttr(kNumberTypeFloat16)
      .AddOutputAttr(kNumberTypeFloat16),
-   &AdagradV2GpuKernelMod::LaunchKernel<half, half, half>},
+   &AdagradV2GpuKernelMod::LaunchKernel<half, half>},
 
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat16)
@@ -181,34 +175,7 @@ std::vector<std::pair<KernelAttr, AdagradV2GpuKernelMod::ApplyAdagradV2Func>> Ad
      .AddInputAttr(kNumberTypeFloat16)
      .AddOutputAttr(kNumberTypeFloat16)
      .AddOutputAttr(kNumberTypeFloat16),
-   &AdagradV2GpuKernelMod::LaunchKernel<half, float, half>},
-
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddOutputAttr(kNumberTypeFloat32)
-     .AddOutputAttr(kNumberTypeFloat32),
-   &AdagradV2GpuKernelMod::LaunchKernel<float, float, half>},
-
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddOutputAttr(kNumberTypeFloat32)
-     .AddOutputAttr(kNumberTypeFloat32),
-   &AdagradV2GpuKernelMod::LaunchKernel<float, half, half>},
-
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddOutputAttr(kNumberTypeFloat16)
-     .AddOutputAttr(kNumberTypeFloat16),
-   &AdagradV2GpuKernelMod::LaunchKernel<half, half, float>},
+   &AdagradV2GpuKernelMod::LaunchKernel<half, float>},
 
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat32)
@@ -217,16 +184,43 @@ std::vector<std::pair<KernelAttr, AdagradV2GpuKernelMod::ApplyAdagradV2Func>> Ad
      .AddInputAttr(kNumberTypeFloat32)
      .AddOutputAttr(kNumberTypeFloat32)
      .AddOutputAttr(kNumberTypeFloat32),
-   &AdagradV2GpuKernelMod::LaunchKernel<float, half, float>},
+   &AdagradV2GpuKernelMod::LaunchKernel<float, half>},
+
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32),
+   &AdagradV2GpuKernelMod::LaunchKernel<float, double>},
 
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat16)
      .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kNumberTypeFloat16)
      .AddOutputAttr(kNumberTypeFloat16)
      .AddOutputAttr(kNumberTypeFloat16),
-   &AdagradV2GpuKernelMod::LaunchKernel<half, float, float>}};
+   &AdagradV2GpuKernelMod::LaunchKernel<half, double>},
+
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddOutputAttr(kNumberTypeFloat64)
+     .AddOutputAttr(kNumberTypeFloat64),
+   &AdagradV2GpuKernelMod::LaunchKernel<double, float>},
+
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddOutputAttr(kNumberTypeFloat64)
+     .AddOutputAttr(kNumberTypeFloat64),
+   &AdagradV2GpuKernelMod::LaunchKernel<double, half>}};
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, ApplyAdagradV2, AdagradV2GpuKernelMod);
 }  // namespace kernel
