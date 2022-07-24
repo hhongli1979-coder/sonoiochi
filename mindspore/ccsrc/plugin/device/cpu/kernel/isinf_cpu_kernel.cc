@@ -26,6 +26,31 @@ namespace {
 constexpr size_t kIsInfInputsNum = 1;
 constexpr size_t kIsInfOutputsNum = 1;
 
+template <typename T>
+inline void IsInfCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
+                                            const std::vector<kernel::AddressPtr> &outputs) {
+  float16 *input = reinterpret_cast<float16 *>(inputs[0]->addr);
+  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
+
+  size_t elem_num = inputs[0]->size / sizeof(float16);
+
+  for (size_t i = 0; i < elem_num; i++) {
+    float temp_num = static_cast<float>(input[i]);
+    output[i] = std::isinf(temp_num);
+  }
+}
+template <typename T>
+inline void IsInfCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
+                                          const std::vector<kernel::AddressPtr> &outputs) {
+  T *input = reinterpret_cast<T *>(inputs[0]->addr);
+  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
+
+  size_t elem_num = inputs[0]->size / sizeof(T);
+
+  for (size_t i = 0; i < elem_num; i++) {
+    output[i] = std::isinf(input[i]);
+  }
+}
 }  // namespace
 
 bool IsInfCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -37,7 +62,7 @@ bool IsInfCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
     return false;
   }
   kernel_name_ = kernel_ptr->GetPrim()->name();
-  input_dtype_ = kernel_ptr->GetPrim()->type_name;
+  input_dtype_ = base_operator->type();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsInfInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsInfOutputsNum, kernel_name_);
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
@@ -72,31 +97,6 @@ bool IsInfCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inpu
                       << TypeIdLabel(input_dtype_);
   }
   return true;
-}
-template <typename T>
-void IsInfCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
-                                            const std::vector<kernel::AddressPtr> &outputs) {
-  float16 *input = reinterpret_cast<float16 *>(inputs[0]->addr);
-  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
-
-  size_t elem_num = inputs[0]->size / sizeof(float16);
-
-  for (size_t i = 0; i < elem_num; i++) {
-    float temp_num = static_cast<float>(input[i]);
-    output[i] = std::isinf(temp_num);
-  }
-}
-template <typename T>
-void IsInfCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<kernel::AddressPtr> &outputs) {
-  T *input = reinterpret_cast<T *>(inputs[0]->addr);
-  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
-
-  size_t elem_num = inputs[0]->size / sizeof(T);
-
-  for (size_t i = 0; i < elem_num; i++) {
-    output[i] = std::isinf(input[i]);
-  }
 }
 
 const std::vector<std::pair<KernelAttr, IsInfCpuKernelMod::KernelRunFunc>> &IsInfCpuKernelMod::GetFuncList() const {
