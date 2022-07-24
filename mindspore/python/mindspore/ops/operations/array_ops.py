@@ -2753,42 +2753,38 @@ class ConcatOffsetV1(Primitive):
         The input tensors are all required to be a vector, in other word, 1-D Tensor object.
         The input tensors are all required to be dtype int32.
 
-    Args:
-        N (int): The parameter will get the number of dynamic inputs and
-            determine the number of dynamic outputs. Default: 2.
-        axis (int): The specified axis. Default: 0.
-
     Inputs:
+        - **axis** (int): The specified axis. Input axis should fall in :math:`[-numelement, numelement - 1]`, say numelement is the element number of first element in input_x.
         - **input_x** (tuple, list) - A tuple or a list of input tensors.
           Suppose there are two tensors in this tuple or list, namely x1 and x2.
-          To perform `ConcatOffset` in the axis 0 direction, except for the 0th axis, all elements in other axes should be equal,
+          To perform `ConcatOffsetV1` in the axis 0 direction, except for the 0th axis, all elements in other axes should be equal,
           that is, :math:`x1[1] == x2[1], x1[2] == x2[2], ..., x1[R] == x2[R]`,
           where the :math:`R` indicates the last axis.
 
     Outputs:
-        Tensors. A Tuple of N 1-D Tensor objects. The data type is the same with the Inputs, dtype int32.
+        Tensors. A Tuple of N 1-D Tensor objects. The data type is the same with the Inputs, dtype int32. The shape is the same with the Inputs.
 
     Raises:
-        TypeError: If `N` is not an int.
-        TypeError: If `axis` is not an int.
-        TypeError: If dtype of tensor in `input_x` is not int32.
+        TypeError: If `axis` is not a tensor.
+        TypeError: If dtype of tensor in `axis` is not int32.
         TypeError: If `input_x` have different type of tensor.
-        ValueError: If `N` is less than 2.
+        TypeError: If dtype of tensor in `input_x` is not int32.
+        ValueError: If the shape rank of `axis` does not equal to 0.
+        ValueError: If the number of elements in `input_x` is less than 2.
         ValueError: If the shape rank of element in `input_x` does not equal to 1.
         ValueError: If numelement is less than 1, say numelement is the element number of first element.
-        ValueError: If `axis` not in [-numelement, numelement - 1], say numelement is the element number of first element.
-        ValueError: If `input_x` have different shape of tensor.
-        RuntimeError: If tensor's element in `input_x` except for `axis` are different.
+        ValueError: If `input_x` have different shape of tensors.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend``
 
     Examples:
+        >>> axis = Tensor(1, dtype=mstype.int32)
         >>> input_x1 = Tensor(np.array([1, 2, 3]).astype(np.int32))
         >>> input_x2 = Tensor(np.array([1, 5, 3]).astype(np.int32))
         >>> input_x3 = Tensor(np.array([1, 4, 3]).astype(np.int32))
-        >>> op = ops.ConcatOffset(axis=1)
-        >>> output = op((input_x1, input_x2, input_x3))
+        >>> op = ops.ConcatOffsetV1()
+        >>> output = op(axis, (input_x1, input_x2, input_x3))
         >>> print(output)
         (Tensor(shape=[3,], dtype=Int32, value=[0, 0, 0]),
          Tensor(shape=[3,], dtype=Int32, value=[0, 2, 0]),

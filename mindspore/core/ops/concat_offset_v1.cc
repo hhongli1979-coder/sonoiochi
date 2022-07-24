@@ -36,7 +36,7 @@ abstract::TupleShapePtr ConcatOffsetV1InferShape(const PrimitivePtr &primitive, 
   MS_EXCEPTION_IF_NULL(axis);
   auto axis_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(axis->BuildShape())[kShape];
   auto axis_rank = axis_shape.size();
-  (void)CheckAndConvertUtils::CheckInteger("ConcatOffset axis shape rank", SizeToLong(axis_rank), kEqual, kZeroNum,
+  (void)CheckAndConvertUtils::CheckInteger("ConcatOffsetV1 axis shape rank", SizeToLong(axis_rank), kEqual, kZeroNum,
                                            prim_name);
   // check input_x shape and infer output shape
   auto input_x_shape_ptr = input_args[1]->isa<abstract::AbstractTuple>()
@@ -45,7 +45,7 @@ abstract::TupleShapePtr ConcatOffsetV1InferShape(const PrimitivePtr &primitive, 
   auto elements = input_args[1]->isa<abstract::AbstractTuple>()
                     ? input_args[1]->cast<abstract::AbstractTuplePtr>()->elements()
                     : input_args[1]->cast<abstract::AbstractListPtr>()->elements();
-  (void)CheckAndConvertUtils::CheckInteger("ConcatOffset element num", SizeToLong(elements.size()), kGreaterEqual, kTwoNum,
+  (void)CheckAndConvertUtils::CheckInteger("ConcatOffsetV1 element num", SizeToLong(elements.size()), kGreaterEqual, kTwoNum,
                                            prim_name);
   (void)primitive->AddAttr("N", MakeValue(SizeToLong(elements.size())));
   (void)primitive->AddAttr("inputNums", MakeValue(SizeToLong(elements.size())));
@@ -53,7 +53,7 @@ abstract::TupleShapePtr ConcatOffsetV1InferShape(const PrimitivePtr &primitive, 
   MS_EXCEPTION_IF_NULL(element0);
   auto element0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kShape];
   auto element0_rank = element0_shape.size();
-  (void)CheckAndConvertUtils::CheckInteger("ConcatOffset element shape rank", SizeToLong(element0_rank), kEqual, kOneNum,
+  (void)CheckAndConvertUtils::CheckInteger("ConcatOffsetV1 element0 shape rank", SizeToLong(element0_rank), kEqual, kOneNum,
                                            prim_name);
   auto element0_numelement = element0_shape[0];
   (void)CheckAndConvertUtils::CheckInteger("Element num in first element", SizeToLong(element0_numelement), kGreaterEqual, kOneNum,
@@ -62,7 +62,7 @@ abstract::TupleShapePtr ConcatOffsetV1InferShape(const PrimitivePtr &primitive, 
     std::string elementi = "element" + std::to_string(i);
     auto elementi_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kShape];
     auto elementi_rank = elementi_shape.size();
-    (void)CheckAndConvertUtils::CheckInteger(elementi + "shape rank", SizeToLong(elementi_rank), kEqual, kOneNum,
+    (void)CheckAndConvertUtils::CheckInteger(elementi + " shape rank", SizeToLong(elementi_rank), kEqual, kOneNum,
                                            prim_name);
     auto elementi_numelement = elementi_shape[0];
     if (elementi_numelement != element0_numelement) {
@@ -78,10 +78,10 @@ TuplePtr ConcatOffsetV1InferType(const PrimitivePtr &primitive, const std::vecto
   auto prim_name = primitive->name();
   const std::set<TypePtr> valid_types = {kInt32};
   // check axis type
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("axis type", input_args[0]->BuildType(), valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("axis", input_args[0]->BuildType(), valid_types, prim_name);
   // check input_x type and infer output type
   if (!input_args[1]->isa<abstract::AbstractTuple>() && !input_args[1]->isa<abstract::AbstractList>()) {
-    MS_EXCEPTION(TypeError) << "The input of ConcatOffset must be list or tuple of tensors.";
+    MS_EXCEPTION(TypeError) << "The input of ConcatOffsetV1 must be list or tuple of tensors.";
   }
   auto elements = input_args[1]->isa<abstract::AbstractTuple>()
                     ? input_args[1]->cast<abstract::AbstractTuplePtr>()->elements()
