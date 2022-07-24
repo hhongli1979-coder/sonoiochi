@@ -26,7 +26,6 @@ namespace {
 constexpr size_t kIsInfInputsNum = 1;
 constexpr size_t kIsInfOutputsNum = 1;
 
-template <typename T>
 inline void LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
                                             const std::vector<kernel::AddressPtr> &outputs) {
   float16 *input = reinterpret_cast<float16 *>(inputs[0]->addr);
