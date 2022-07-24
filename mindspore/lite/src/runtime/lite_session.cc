@@ -52,7 +52,7 @@
 #if GPU_TENSORRT
 #include "src/extendrt/delegate/tensorrt/tensorrt_delegate.h"
 #endif
-#include "src/runtime/runtime_convert.h"
+#include "src/runtime/convert/runtime_convert.h"
 #include "extendrt/mindir_loader/model_loader.h"
 
 using AbstractBaseModel = mindspore::infer::AbstractBaseModel;
@@ -1590,11 +1590,7 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
   }
   MS_LOG(WARNING) << "Invalid mslite model.";
 
-#ifdef RUNTIME_CONVERT
   *lite_buf = RuntimeConvert(model_buf, buf_size, size, ms_context_);
-#else
-  MS_LOG(WARNING) << "Please enable runtime convert.";
-#endif
 #ifdef ENABLE_CLOUD_FUSION_INFERENCE
   *size = buf_size;
   *lite_buf = const_cast<char *>(model_buf);
