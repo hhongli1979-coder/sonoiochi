@@ -1,9 +1,3 @@
-file(GLOB_RECURSE MINDIR_EXPORTER_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        *.cc
-        )
-set_property(SOURCE ${MINDIR_EXPORTER_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
-        SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
-
 file(GLOB PROTO_FILE ""
         ${CORE_DIR}/proto/mind_ir.proto
         ${CCSRC_DIR}/utils/*.proto
@@ -19,16 +13,12 @@ add_subdirectory(${MINDIR_EXPORT_DIR} mindir_exporter)
 add_dependencies(_mindspore_transform_express_ir_obj mindir_proto_mid)
 
 add_library(mindir_serializer_mid OBJECT
-        ${MINDIR_EXPORTER_SRC_LIST}
+        ${CMAKE_CURRENT_SOURCE_DIR}/mindir_serializer.cc
+        ${CCSRC_DIR}/common/debug/common.cc
         )
 add_dependencies(mindir_serializer_mid fbs_src fbs_inner_src)
 
-add_library(ccsrc_debug_common_mid_ OBJECT
-        ${CCSRC_DIR}/common/debug/common.cc
-        )
-
 target_link_libraries(mindir_serializer_mid
         _mindspore_transform_express_ir_obj
-        ccsrc_debug_common_mid_
         mindir_proto_mid
         )

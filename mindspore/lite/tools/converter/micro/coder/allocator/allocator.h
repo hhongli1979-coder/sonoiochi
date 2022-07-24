@@ -88,6 +88,8 @@ class MemoryAllocator {
    * get the actual runtime address with it's type,
    * including tensor, workspace
    */
+  std::string GetRuntimeAddr(Tensor *t, bool immutable = false);
+
   template <typename T>
   std::string GetRuntimeAddr(T t, bool immutable = false) {
     if (!t) {

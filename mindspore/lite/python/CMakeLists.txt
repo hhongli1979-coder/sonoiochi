@@ -23,7 +23,6 @@ if(Python3_FOUND)
     endif()
     pybind11_add_module(_c_lite_wrapper NO_EXTRAS ${PY_SRC_LIST})
 
-    target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-lite_static -Wl,--no-whole-archive)
     if(MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_RUNTIME_GLOG)
       target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--no-as-needed mindspore::glog)
     endif()
@@ -31,12 +30,13 @@ if(Python3_FOUND)
       target_link_libraries(_c_lite_wrapper PRIVATE
               -Wl,-no-as-need
               mindspore_core
-              mslite_converter_plugin
               mindspore::opencv_core
               mindspore::opencv_imgcodecs
               mindspore::opencv_imgproc
               mindspore_converter
               )
+    else()
+      target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-lite_static -Wl,--no-whole-archive)
     endif()
   else()
     message(WARNING "NumPy not found, so Python API will not be compiled.")

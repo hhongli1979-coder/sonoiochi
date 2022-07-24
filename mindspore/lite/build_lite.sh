@@ -47,7 +47,6 @@ build_lite_jni_and_jar() {
     local JNI_CMAKE_ARGS=$1
     local local_lite_platform=$2
     echo "============ mindspore lite: start building jni and jar ${VERSION_STR} ${local_lite_platform} ============"
-    export MSLITE_ENABLE_RUNTIME_CONVERT=off
 
     local PKG_NAME
     local NATIVE_PATH_ARCH

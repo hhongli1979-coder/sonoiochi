@@ -197,7 +197,7 @@ enum SubModuleId : int {
 };
 
 #ifndef SUBMODULE_ID
-#ifndef BUILD_LITE_INFERENCE
+#ifndef BUILD_LITE
 #define SUBMODULE_ID mindspore::SubModuleId::SM_ME
 #else
 #define SUBMODULE_ID mindspore::SubModuleId::SM_LITE
