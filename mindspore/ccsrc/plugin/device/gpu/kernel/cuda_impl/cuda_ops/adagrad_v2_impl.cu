@@ -27,14 +27,14 @@ __device__ __forceinline__ half SqrtFunc(half input) {
   return hsqrt(input);
 }
 
-template <typename T, typename S, typename G>
+template <typename T, typename S>
 __global__ void ApplyAdagradV2Kernel(const size_t size,
                                    const float epsilon,
                                    const bool update_slots,
                                    T *variable,
                                    T *accumulation,
                                    const S *learning_rate,
-                                   const G *gradient) {
+                                   const T *gradient) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     if (update_slots) {
       accumulation[i] += gradient[i] * gradient[i];
@@ -82,48 +82,45 @@ __global__ void ApplyAdagradV2Kernel(const size_t size,
                                    const bool update_slots,
                                    half *variable,
                                    half *accumulation,
-                                   const half *learning_rate,
-                                   const float *gradient) {
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
-    if (update_slots) {
-      accumulation[i] += __float2half(gradient[i]) * __float2half(gradient[i]);
-    }
-    variable[i] -= learning_rate[0] * __float2half(gradient[i]) / (SqrtFunc(accumulation[i] + __float2half(epsilon)));
-  }
-}
-
-
-template <>
-__global__ void ApplyAdagradV2Kernel(const size_t size,
-                                   const float epsilon,
-                                   const bool update_slots,
-                                   half *variable,
-                                   half *accumulation,
-                                   const float *learning_rate,
-                                   const float *gradient) {
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
-    if (update_slots) {
-      accumulation[i] += __float2half(gradient[i]) * __float2half(gradient[i]);
-    }
-    variable[i] -= __float2half(learning_rate[0]) * __float2half(gradient[i]) /
-                                (SqrtFunc(accumulation[i] + __float2half(epsilon)));
-  }
-}
-
-
-template <>
-__global__ void ApplyAdagradV2Kernel(const size_t size,
-                                   const float epsilon,
-                                   const bool update_slots,
-                                   float *variable,
-                                   float *accumulation,
-                                   const float *learning_rate,
+                                   const double *learning_rate,
                                    const half *gradient) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     if (update_slots) {
-      accumulation[i] += __half2float(gradient[i]) * __half2float(gradient[i]);
+      accumulation[i] += gradient[i] * gradient[i];
     }
-    variable[i] -= learning_rate[0] * __half2float(gradient[i]) / (SqrtFunc(accumulation[i] + epsilon));
+    variable[i] -= __double2half(learning_rate[0]) * gradient[i] / (SqrtFunc(accumulation[i] + __float2half(epsilon)));
+  }
+}
+
+template <>
+__global__ void ApplyAdagradV2Kernel(const size_t size,
+                                   const float epsilon,
+                                   const bool update_slots,
+                                   double *variable,
+                                   double *accumulation,
+                                   const half *learning_rate,
+                                   const double *gradient) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
+    if (update_slots) {
+      accumulation[i] += gradient[i] * gradient[i];
+    }
+    variable[i] -= (double)learning_rate[0] * gradient[i] / (SqrtFunc(accumulation[i] + (double)epsilon));
+  }
+}
+
+template <>
+__global__ void ApplyAdagradV2Kernel(const size_t size,
+                                   const float epsilon,
+                                   const bool update_slots,
+                                   double *variable,
+                                   double *accumulation,
+                                   const float *learning_rate,
+                                   const double *gradient) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
+    if (update_slots) {
+      accumulation[i] += gradient[i] * gradient[i];
+    }
+    variable[i] -= (double)learning_rate[0] * gradient[i] / (SqrtFunc(accumulation[i] + (double)epsilon));
   }
 }
 
@@ -149,31 +146,31 @@ __global__ void ApplyAdagradV2Kernel(const size_t size,
                                    const bool update_slots,
                                    float *variable,
                                    float *accumulation,
-                                   const half *learning_rate,
-                                   const half *gradient) {
+                                   const double *learning_rate,
+                                   const float *gradient) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     if (update_slots) {
-      accumulation[i] += __half2float(gradient[i]) * __half2float(gradient[i]);
+      accumulation[i] += gradient[i] * gradient[i];
     }
-    variable[i] -= __half2float(learning_rate[0]) * __half2float(gradient[i]) / (SqrtFunc(accumulation[i] + epsilon));
+    variable[i] -= learning_rate[0] * gradient[i] / (SqrtFunc(accumulation[i] + epsilon));
   }
 }
 
-template <typename T, typename S, typename G>
+template <typename T, typename S>
 void ApplyAdagradV2(const size_t size,
                   const float epsilon,
                   const bool update_slots,
                   T *variable,
                   T *accumulation,
                   const S *learning_rate,
-                  const G *gradient,
+                  const T *gradient,
                   const uint32_t &device_id,
                   cudaStream_t cuda_stream) {
   ApplyAdagradV2Kernel<<< CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
           size, epsilon, update_slots, variable, accumulation, learning_rate, gradient);
 }
 
-template CUDA_LIB_EXPORT void ApplyAdagradV2<double, double, double>(const size_t size,
+template CUDA_LIB_EXPORT void ApplyAdagradV2<double, double>(const size_t size,
                                                                 const float epsilon,
                                                                 const bool update_slots,
                                                                 double *variable,
@@ -183,7 +180,7 @@ template CUDA_LIB_EXPORT void ApplyAdagradV2<double, double, double>(const size_
                                                                 const uint32_t &device_id,
                                                                 cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void ApplyAdagradV2<float, float, float>(const size_t size,
+template CUDA_LIB_EXPORT void ApplyAdagradV2<float, float>(const size_t size,
                                                                 const float epsilon,
                                                                 const bool update_slots,
                                                                 float *variable,
@@ -193,17 +190,17 @@ template CUDA_LIB_EXPORT void ApplyAdagradV2<float, float, float>(const size_t s
                                                                 const uint32_t &device_id,
                                                                 cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void ApplyAdagradV2<float, float, half>(const size_t size,
+template CUDA_LIB_EXPORT void ApplyAdagradV2<half, half>(const size_t size,
                                                                const float epsilon,
                                                                const bool update_slots,
-                                                               float *variable,
-                                                               float *accumulation,
-                                                               const float *learning_rate,
+                                                               half *variable,
+                                                               half *accumulation,
+                                                               const half *learning_rate,
                                                                const half *gradient,
                                                                const uint32_t &device_id,
                                                                cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void ApplyAdagradV2<float, half, float>(const size_t size,
+template CUDA_LIB_EXPORT void ApplyAdagradV2<float, half>(const size_t size,
                                                                const float epsilon,
                                                                const bool update_slots,
                                                                float *variable,
@@ -213,53 +210,53 @@ template CUDA_LIB_EXPORT void ApplyAdagradV2<float, half, float>(const size_t si
                                                                const uint32_t &device_id,
                                                                cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void ApplyAdagradV2<float, half, half>(const size_t size,
-                                                               const float epsilon,
-                                                               const bool update_slots,
-                                                               float *variable,
-                                                               float *accumulation,
-                                                               const half *learning_rate,
-                                                               const half *gradient,
-                                                               const uint32_t &device_id,
-                                                               cudaStream_t cuda_stream);
-
-template CUDA_LIB_EXPORT void ApplyAdagradV2<half, half, half>(const size_t size,
-                                                             const float epsilon,
-                                                             const bool update_slots,
-                                                             half *variable,
-                                                             half *accumulation,
-                                                             const half *learning_rate,
-                                                             const half *gradient,
-                                                             const uint32_t &device_id,
-                                                             cudaStream_t cuda_stream);
-
-template CUDA_LIB_EXPORT void ApplyAdagradV2<half, float, float>(const size_t size,
+template CUDA_LIB_EXPORT void ApplyAdagradV2<half, float>(const size_t size,
                                                                const float epsilon,
                                                                const bool update_slots,
                                                                half *variable,
                                                                half *accumulation,
                                                                const float *learning_rate,
-                                                               const float *gradient,
+                                                               const half *gradient,
+                                                               const uint32_t &device_id,
+                                                               cudaStream_t cuda_stream);
+
+template CUDA_LIB_EXPORT void ApplyAdagradV2<half, double>(const size_t size,
+                                                             const float epsilon,
+                                                             const bool update_slots,
+                                                             half *variable,
+                                                             half *accumulation,
+                                                             const double *learning_rate,
+                                                             const half *gradient,
+                                                             const uint32_t &device_id,
+                                                             cudaStream_t cuda_stream);
+
+template CUDA_LIB_EXPORT void ApplyAdagradV2<double, float>(const size_t size,
+                                                               const float epsilon,
+                                                               const bool update_slots,
+                                                               double *variable,
+                                                               double*accumulation,
+                                                               const float *learning_rate,
+                                                               const double *gradient,
                                                                const uint32_t &device_id,
                                                                cudaStream_t cuda_stream);
 
 
-template CUDA_LIB_EXPORT void ApplyAdagradV2<half, float, half>(const size_t size,
+template CUDA_LIB_EXPORT void ApplyAdagradV2<double, half>(const size_t size,
                                                               const float epsilon,
                                                               const bool update_slots,
-                                                              half *variable,
-                                                              half *accumulation,
-                                                              const float *learning_rate,
-                                                              const half *gradient,
+                                                              double *variable,
+                                                              double *accumulation,
+                                                              const half *learning_rate,
+                                                              const double *gradient,
                                                               const uint32_t &device_id,
                                                               cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void ApplyAdagradV2<half, half, float>(const size_t size,
+template CUDA_LIB_EXPORT void ApplyAdagradV2<float, double>(const size_t size,
                                                               const float epsilon,
                                                               const bool update_slots,
-                                                              half *variable,
-                                                              half *accumulation,
-                                                              const half *learning_rate,
+                                                              float *variable,
+                                                              float *accumulation,
+                                                              const double *learning_rate,
                                                               const float *gradient,
                                                               const uint32_t &device_id,
                                                               cudaStream_t cuda_stream);
