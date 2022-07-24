@@ -27,7 +27,7 @@ constexpr size_t kIsInfInputsNum = 1;
 constexpr size_t kIsInfOutputsNum = 1;
 
 template <typename T>
-inline void IsInfCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
+inline void LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
                                             const std::vector<kernel::AddressPtr> &outputs) {
   float16 *input = reinterpret_cast<float16 *>(inputs[0]->addr);
   bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
@@ -40,7 +40,7 @@ inline void IsInfCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr>
   }
 }
 template <typename T>
-inline void IsInfCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
+inline void LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
                                           const std::vector<kernel::AddressPtr> &outputs) {
   T *input = reinterpret_cast<T *>(inputs[0]->addr);
   bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
