@@ -25,58 +25,6 @@ context.set_context(mode=context.GRAPH_MODE)
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_for_after_for_in_if_1():
-    """
-    Feature: JIT Fallback
-    Description: Test fallback with control flow.
-    Expectation: No exception.
-    """
-
-    @ms_function
-    def func3301():
-        x = Tensor([0])
-        y = Tensor([0])
-        if x == y:
-            x = x + 3
-            for _ in range(2):
-                x = x + 1
-        for _ in range(3):
-            y = y + 1
-        return x + y
-
-    res = func3301()
-    assert res == 8
-
-
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_for_after_for_in_if_2():
-    """
-    Feature: JIT Fallback
-    Description: Test fallback with control flow.
-    Expectation: No exception.
-    """
-
-    @ms_function
-    def func3302():
-        x = np.array([1])
-        y = np.array([1])
-        if x + y == np.array([3]):
-            x = np.array([0])
-        else:
-            for i in range(3):
-                x = x + i
-
-        for i in range(3):
-            y = y + i
-
-        return x, y
-
-    res_x, res_y = func3302()
-    assert res_x == 4
-    assert res_y == 4
-
-
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
 def test_for_after_for_in_if_3():
     """
     Feature: JIT Fallback
@@ -95,39 +43,10 @@ def test_for_after_for_in_if_3():
                 k.append(i)
 
         z = Tensor(k)
-        out = 0
+        out = 1
         for i in z:
             out = out * i
         return out
 
     res = func3303()
     assert res == 64
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_for_after_for_in_if_4():
-    """
-    Feature: JIT Fallback
-    Description: Test fallback with control flow.
-    Expectation: No exception.
-    """
-
-    @ms_function
-    def func3304():
-        x = Tensor([1])
-        y = Tensor([2])
-        if max(x, y) == Tensor([1]) or min(x, y) == Tensor([2]):
-            for _ in range(5):
-                raise TypeError("Not expect to enter this branch")
-
-        z = (Tensor(1), Tensor(2), Tensor(3))
-        for i in zip(z):
-            x = x * i
-        return x
-
-    res = func3304()
-    assert res == 6

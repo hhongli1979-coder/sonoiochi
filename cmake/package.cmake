@@ -197,11 +197,6 @@ if(ENABLE_GPU)
         endif()
     endif()
     install(
-        TARGETS gpu_queue
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
-    install(
             TARGETS cuda_ops
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
@@ -267,14 +262,6 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     file(GLOB SQLITE_LIB_LIST ${sqlite_LIBPATH}/*.dll)
     install(
         FILES ${CXX_LIB_LIST} ${JPEG_LIB_LIST} ${SQLITE_LIB_LIST} ${VC_LIB_LIST}
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
-endif()
-
-if(ENABLE_CLOUD_AND_LITE)
-    install(
-        TARGETS mindspore-lite mslite_converter_plugin
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )

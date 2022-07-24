@@ -16,22 +16,7 @@
 
 #include "nnacl/fp32/arithmetic_fp32.h"
 #include <math.h>
-#include "nnacl/intrinsics/ms_simd_instructions.h"
-#ifdef ENABLE_AVX512
-#include "nnacl/avx512/arithmetic_fp32_avx512.h"
-#endif
-
-#ifdef ENABLE_AVX
-#include "nnacl/avx/arithmetic_fp32_avx.h"
-#endif
-
-#ifdef ENABLE_SSE
-#include "nnacl/sse/arithmetic_fp32_sse.h"
-#endif
-
-#ifdef ENABLE_ARM
-#include "nnacl/neon/arithmetic_fp32_neon.h"
-#endif
+#include "nnacl/arithmetic_fp32_simd.h"
 
 #define ACCURACY_DATA 0.00000001
 
@@ -490,4 +475,15 @@ void TileDimensionsFp32(const float *data0, const float *data1, float *tile_data
                        param->multiples0_);
   TileOneDimensionFp32(data1, tile_data1, 0, param->ndim_, param->in_shape1_, param->in_strides1_, param->out_strides_,
                        param->multiples1_);
+}
+
+void AssignSubOpt(float *in0, const float *in1, size_t size) {
+  size_t index = 0;
+
+  SIMD_RUN_NO_SCALAR(AssignSubOpt, index, in0, in1, size);
+
+  for (; index < size; index++) {
+    in0[index] = in0[index] - in1[index];
+  }
+  return;
 }

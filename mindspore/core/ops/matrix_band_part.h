@@ -25,6 +25,17 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameMatrixBandPart = "MatrixBandPart";
+
+template <typename T>
+std::vector<T> GetExpandedShape(const std::vector<T> &shape, const size_t expended_rank) {
+  std::vector<T> expanded_shape;
+  expanded_shape.resize(expended_rank, 1);
+  for (size_t i = 0; i < shape.size(); i++) {
+    expanded_shape[i] = shape[i];
+  }
+  return expanded_shape;
+}
+
 class MIND_API MatrixBandPart : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(MatrixBandPart);

@@ -21,9 +21,9 @@
 #include <map>
 #include <vector>
 
-#include "utils/hash_map.h"
 #include "ir/anf.h"
 #include "distributed/constants.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace parallel {
@@ -73,8 +73,11 @@ class PsEmbeddingCacheInserter {
   // of each subgraph is the same.
   CNodePtr CreateReturnNode(const FuncGraphPtr graph, const AnfNodePtr &output_node) const;
 
-  // Set device target attr to cpu, set graph split label(rank id and node role, such as (0, "MS_SERVER")).
-  void SetNodeAttr(const CNodePtr &node, const std::string &node_role = distributed::kEnvRoleOfServer) const;
+  // Set attr(device target attr and graph split label) for all CNodes.
+  void SetAttrForAllNodes() const;
+
+  // Set device target attr to cpu, set graph split label(rank id and node role, such as (0, "MS_PSERVER")).
+  void SetNodeAttr(const CNodePtr &node, const std::string &node_role = distributed::kEnvRoleOfPServer) const;
 
   // Set attrs for send node, such as:inter process edges, send dst ranks, send dst roles.
   void SetSendNodeAttr(const CNodePtr &send_node, int32_t param_key, const std::string &embedding_cache_op,
@@ -87,7 +90,7 @@ class PsEmbeddingCacheInserter {
   void GetEmbeddingLookupNodes();
 
   // Get parameters enabled embedding cache of origin function graph.
-  void GetCachedParameters();
+  void GetCacheEnableParameters();
 
   // Origin root function graph.
   FuncGraphPtr root_graph_;
@@ -101,11 +104,11 @@ class PsEmbeddingCacheInserter {
 
   // Record parameters enabled embedding cache of origin function graph.
   // Key: parameter key, Value: ParameterPtr
-  mindspore::HashMap<int32_t, ParameterPtr> keys_to_params_;
+  std::map<int32_t, ParameterPtr> keys_to_params_;
 
   // Record EmbeddingLookup nodes which are executed on server from origin function graph.
   // Key: shape of EmbeddingLookup node, Value: EmbeddingLookup AnfNodePtr.
-  std::map<std::vector<size_t>, AnfNodePtr> shapes_to_nodes_;
+  std::map<ShapeVector, AnfNodePtr> shapes_to_nodes_;
 };
 }  // namespace parallel
 }  // namespace mindspore

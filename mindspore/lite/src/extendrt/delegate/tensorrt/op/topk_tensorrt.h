@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_TOPK_TENSORRT_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_TOPK_TENSORRT_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_TOPK_TENSORRT_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_TOPK_TENSORRT_H_
 #include <string>
 #include <vector>
 #include <map>
@@ -30,10 +30,20 @@ class TopKTensorRT : public TensorRTOp {
 
   ~TopKTensorRT() override = default;
 
-  int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
+  int AddInnerOp(TensorRTContext *ctx) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
+
+ private:
+  int ParseParams(TensorRTContext *ctx);
+
+  int PreprocessInputs(TensorRTContext *ctx, ITensorHelper *topk_input);
+
+  nvinfer1::TopKOperation topk_op_{nvinfer1::TopKOperation::kMAX};
+  uint32_t axis_{0};
+  int axis_value_{0};
+  int32_t top_k_{0};
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_TOPK_TENSORRT_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_TOPK_TENSORRT_H_

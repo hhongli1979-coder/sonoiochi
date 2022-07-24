@@ -24,7 +24,6 @@
 #include <set>
 #include <functional>
 #include "tools/common/graph_util.h"
-#include "include/version.h"
 #include "ops/fusion/mat_mul_fusion.h"
 #include "ops/fusion/conv2d_transpose_fusion.h"
 #include "ops/gather.h"
@@ -50,7 +49,6 @@ constexpr int kLstmWeightShapeSize = 3;
 constexpr int kSingleDirBiasTensorSize = 4;
 constexpr int kLstmBiasShapeSize = 2;
 constexpr int kLstmBiasIndex = 3;
-constexpr size_t kBitNumPerByte = 8;
 constexpr size_t kGatherAxisIndex = 3;
 
 int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const std::vector<double> &input_scales,
@@ -83,7 +81,7 @@ int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const s
         quant_params->at(i).scale = bias_scale_tmp;
         MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
       }
-      auto quant_data = (int32_t)std::round(raw_datas[i] / bias_scale_tmp);
+      auto quant_data = static_cast<int32_t>(std::round(raw_datas[i] / bias_scale_tmp));
       quant_datas->at(i) = quant_data;
     }
     return RET_OK;
@@ -124,6 +122,16 @@ int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const s
   return RET_ERROR;
 }
 }  // namespace
+
+QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode) {
+  MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
+  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr";
+    return nullptr;
+  }
+  return GetCNodeQuantHolder(primitive);
+}
 
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
   MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
@@ -255,7 +263,7 @@ std::string NodePrimitiveType(const CNodePtr &cnode) {
 }
 
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
-                             const std::shared_ptr<ConverterPara> &param, int *size) {
+                             const std::shared_ptr<ConverterPara> &param, size_t *size) {
   auto meta_graph = Export(func_graph, true, true);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph failed";
@@ -556,15 +564,6 @@ int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
   MixedBitWeightQuantizer quantizer(init_scale);
   auto ret =
     quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params, &quant_data);
-  if (ret == RET_NO_CHANGE) {
-    const int quant_min = QuantMin(k8Bit, false, false);  // -128
-    const int quant_max = QuantMax(k8Bit);                // 127
-    MS_LOG(WARNING)
-      << parameter_node->fullname_with_scope()
-      << " mixed bit quantization search failed, the current layer rolls back to 8 bit fixed quantization.";
-    return FixedBitQuantFilter<int8_t>(parameter_node, weight, primitive, QuantType_QUANT_WEIGHT, quant_max, quant_min,
-                                       k8Bit, FIXED_BIT_PER_CHANNEL, kNumberTypeInt8, index, preferred_dim, symmetric);
-  }
   if (ret != RET_OK) {
     return ret;
   }
@@ -593,21 +592,6 @@ bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support
     }
   }
   return false;
-}
-
-std::string BoolVectorToString(const std::vector<bool> &bool_vec) {
-  size_t size_in_byte = static_cast<size_t>(ceil(bool_vec.size() / kBitNumPerByte));
-  std::string str(size_in_byte, '\0');
-  auto iter = str.begin();
-  size_t shift = kBitNumPerByte;
-  for (bool bit : bool_vec) {
-    *iter |= bit << (shift - 1);
-    if (--shift == 0) {
-      iter++;
-      shift = kBitNumPerByte;
-    }
-  }
-  return str;
 }
 
 int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive) {
@@ -698,50 +682,9 @@ int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive
   return RET_OK;
 }
 
-int DeQuantData(mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim) {
+int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim) {
   return DeQuantData(reinterpret_cast<const int8_t *>(tensor->Data().get()), tensor->ElementNum(),
                      tensor->QuantParams(), dequant_data, preferred_dim);
-}
-
-int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input) {
-  if (bit_num > 0 && bit_num < k8Bit) {
-    std::vector<int8_t> origin_data(tensor_input->data.size());
-    auto status = memcpy_s(origin_data.data(), origin_data.size() * sizeof(int8_t), tensor_input->data.data(),
-                           tensor_input->data.size() * sizeof(uint8_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << tensor_input->name << " memcpy failed. " << status;
-      return RET_ERROR;
-    }
-    std::vector<uint8_t> pack_data{};
-    BitPack::BitPacking<int8_t, uint8_t>(bit_num, origin_data, &pack_data);
-    tensor_input->data.resize(pack_data.size() * sizeof(uint8_t));
-    status = memcpy_s(tensor_input->data.data(), tensor_input->data.size() * sizeof(uint8_t), pack_data.data(),
-                      pack_data.size() * sizeof(uint8_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy_s failed. " << status;
-      return RET_ERROR;
-    }
-  } else if (bit_num > k8Bit && bit_num < k16Bit) {
-    auto shape_size =
-      std::accumulate(tensor_input->dims.begin(), tensor_input->dims.end(), size_t(1), std::multiplies<size_t>());
-    std::vector<int16_t> origin_data(shape_size);
-    auto status = memcpy_s(origin_data.data(), origin_data.size() * sizeof(int16_t), tensor_input->data.data(),
-                           tensor_input->data.size() * sizeof(uint8_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy failed. " << status;
-      return RET_ERROR;
-    }
-    std::vector<uint16_t> pack_data{};
-    BitPack::BitPacking<int16_t, uint16_t>(bit_num, origin_data, &pack_data);
-    tensor_input->data.resize(pack_data.size() * sizeof(uint16_t));
-    status = memcpy_s(tensor_input->data.data(), tensor_input->data.size() * sizeof(uint8_t), pack_data.data(),
-                      pack_data.size() * sizeof(uint16_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy_s failed. " << status;
-      return RET_ERROR;
-    }
-  }
-  return RET_OK;
 }
 
 int GetElementNumFromShape(const std::vector<int> &dims, int *total_size) {

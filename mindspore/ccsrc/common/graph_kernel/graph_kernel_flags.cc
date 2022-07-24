@@ -92,7 +92,7 @@ class FlagRegister {
 
   template <typename T>
   void AddFlag(const std::string &flag_name, T *flag_var, T default_value = T()) const {
-    auto iter = flag_map_.find(flag_name);
+    const auto iter = flag_map_.find(flag_name);
     if (iter != flag_map_.end()) {
       T var;
       bool ret = ParseValue(iter->second, &var);
@@ -193,14 +193,9 @@ std::pair<std::string, bool> GraphKernelFlags::GetGraphKernelContext() {
 void GraphKernelFlags::CheckSupport() const {
 #ifndef MSLITE_ENABLE_GRAPH_KERNEL
   if (IsEnableGraphKernel()) {
+#ifndef USE_LLVM
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
-    if (context->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode) {
-      MS_LOG(WARNING) << "Graph Kernel Fusion only supports GRAPH_MODE, and it will be turned off now.";
-      const_cast<GraphKernelFlags *>(this)->opt_level = OptLevel_0;
-      return;
-    }
-#ifndef USE_LLVM
     auto is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
     if (is_cpu) {
       MS_LOG(WARNING)
@@ -216,7 +211,7 @@ void GraphKernelFlags::CheckSupport() const {
 void GraphKernelFlags::Refresh() {
   auto flag_map = ParseFlags(flags_cache_);
   RegisterFlags(&flag_map);
-  for (auto &item : flag_map) {
+  for (const auto &item : flag_map) {
     MS_LOG(WARNING) << "Unknown flag: " << item.first;
   }
   if (!flag_map.empty()) {
@@ -269,10 +264,13 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_recompute_fusion", &enable_recompute_fusion, opt_level >= OptLevel_2);
   reg.AddFlag("enable_parallel_fusion", &enable_parallel_fusion, opt_level == OptLevel_3);
   reg.AddFlag("enable_horizontal_fusion", &enable_horizontal_fusion, false);
+  reg.AddFlag("enable_auto_tensor_inplace", &enable_auto_tensor_inplace, false);
   reg.AddFlag("enable_low_precision", &enable_low_precision);
-  reg.AddFlag("enable_trans_op_optimize", &enable_trans_op_optimize);
+  reg.AddFlag("enable_csr_fusion", &enable_csr_fusion);
+  reg.AddFlag("enable_debug_mode", &enable_debug_mode);
 
   // Integer flags
+  reg.AddFlag("reduce_fuse_depth", &reduce_fuse_depth, -1);
   reg.AddFlag("online_tuning", &online_tuning);
   reg.AddFlag("fusion_ops_level", &fusion_ops_level, is_ascend ? OpLevel_0 : OpLevel_MAX);
   reg.AddFlag("parallel_ops_level", &parallel_ops_level);
@@ -303,12 +301,15 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_recompute_fusion"] = enable_recompute_fusion;
   json["enable_parallel_fusion"] = enable_parallel_fusion;
   json["enable_horizontal_fusion"] = enable_horizontal_fusion;
+  json["enable_auto_tensor_inplace"] = enable_auto_tensor_inplace;
+  json["enable_csr_fusion"] = enable_csr_fusion;
   json["enable_low_precision"] = enable_low_precision;
-  json["enable_trans_op_optimize"] = enable_trans_op_optimize;
+  json["enable_debug_mode"] = enable_debug_mode;
 
   json["opt_level"] = opt_level;
   json["fusion_ops_level"] = fusion_ops_level;
   json["parallel_ops_level"] = parallel_ops_level;
+  json["reduce_fuse_depth"] = reduce_fuse_depth;
   json["online_tuning"] = online_tuning;
   json["recompute_increment_threshold"] = recompute_increment_threshold;
   json["recompute_peak_threshold"] = recompute_peak_threshold;

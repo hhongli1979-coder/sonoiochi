@@ -19,15 +19,20 @@
 
 #include <vector>
 #include "backend/common/session/kernel_graph.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore::pynative {
 class GraphAdapter {
  public:
-  static void UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph);
-  static bool ReplaceBpropGraphParameter(const KernelGraphPtr &graph,
-                                         const std::vector<tensor::TensorPtr> &input_tensors);
+  static void UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph, const device::DeviceContext *device_context);
+  static void ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
+                                              const std::vector<tensor::TensorPtr> &input_tensors,
+                                              const device::DeviceContext *device_context);
   static void GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph);
   static void ClearForwardOutputValueNodeDeviceAddress(const KernelGraphPtr &graph);
+  static void RemoveUnusedValueNodes(const KernelGraphPtr &graph);
+  static void HandleHeterogeneousTensors(const std::vector<std::vector<tensor::TensorPtr>> &tensors,
+                                         const std::vector<device::DeviceContext *> &device_contexts);
 };
 }  // namespace mindspore::pynative
 #endif  // MINDSPORE_MINDSPORE_CCSRC_RUNTIME_PYNATIVE_GRAPH_ADAPTER_H_

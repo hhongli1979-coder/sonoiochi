@@ -13,10 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_TF_MULTI_HEAD_ATTENTION_FUSION_H_
-#define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_TF_MULTI_HEAD_ATTENTION_FUSION_H_
+#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_MULTI_HEAD_ATTENTION_FUSION_H_
+#define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_MULTI_HEAD_ATTENTION_FUSION_H_
 
-#include <vector>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -83,4 +82,4 @@ class MultiHeadAttentionFusion : public MultiplePatternProcessPass {
 
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_TF_MULTI_HEAD_ATTENTION_FUSION_H_
+#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_MULTI_HEAD_ATTENTION_FUSION_H_

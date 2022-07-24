@@ -52,8 +52,8 @@ int ReduceScatterTensorRT::IsSupport(const schema::Primitive *primitive,
 #endif
 }
 
-int ReduceScatterTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
-  nvinfer1::ITensor *inputTensors[] = {tensorrt_in_tensors_[0].trt_tensor_};
+int ReduceScatterTensorRT::AddInnerOp(TensorRTContext *ctx) {
+  nvinfer1::ITensor *inputTensors[] = {input(ctx, 0).trt_tensor_};
   auto reduce_op = op_primitive_->value_as_ReduceScatter();
   if (reduce_op == nullptr) {
     MS_LOG(ERROR) << "convert failed for " << op_name_;
@@ -61,19 +61,18 @@ int ReduceScatterTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
   auto reduce_mode = reduce_op->mode();
   auto rank = GetGPUGroupSize();
-  auto plugin = std::make_shared<ReduceScatterPlugin>(op_name_, reduce_mode, rank);
+  auto plugin = std::make_shared<ReduceScatterPlugin>(op_name_, reduce_mode, rank, device_id_);
   MS_LOG(INFO) << op_name_ << " group size: " << rank << ", rank id: " << GetRankID();
-  nvinfer1::IPluginV2Layer *reduce_scatter_layer = network->addPluginV2(inputTensors, 1, *plugin);
+  nvinfer1::IPluginV2Layer *reduce_scatter_layer = ctx->network()->addPluginV2(inputTensors, 1, *plugin);
   if (reduce_scatter_layer == nullptr) {
     MS_LOG(ERROR) << "create ReduceScatter layer failed for: " << op_name_;
     return RET_ERROR;
   }
   nvinfer1::ITensor *reduce_scatter_out = reduce_scatter_layer->getOutput(0);
   reduce_scatter_layer->setName(op_name_.c_str());
-  reduce_scatter_out->setName((op_name_ + "_output").c_str());
+  ctx->RegisterTensor(ITensorHelper{reduce_scatter_out, input(ctx, 0).format_, input(ctx, 0).same_format_},
+                      out_tensors_[0].Name());
   this->layer_ = reduce_scatter_layer;
-  this->AddInnerOutTensors(
-    ITensorHelper{reduce_scatter_out, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});
   return RET_OK;
 }
 

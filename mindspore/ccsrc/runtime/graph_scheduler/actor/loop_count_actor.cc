@@ -27,6 +27,9 @@
 #include "runtime/device/stream_synchronizer.h"
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
+#ifdef WITH_BACKEND
+#include "runtime/graph_scheduler/rpc_node_scheduler.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
@@ -82,7 +85,8 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
 }
 
 void LoopCountActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
-  ActorDispatcher::Send(*debug_aid_, &DebugActor::DebugOnStepEnd, context, &GetAID());
+  ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugOnStepEnd, context, &GetAID());
+  OnDebugFinish(context);
 }
 
 void LoopCountActor::SendOutput(OpContext<DeviceTensor> *const context) {
@@ -94,13 +98,19 @@ void LoopCountActor::SendOutput(OpContext<DeviceTensor> *const context) {
   // Send output control.
   auto from_aid = const_cast<AID *>(&GetAID());
   for (auto &output_control : output_control_arrows_) {
-    ActorDispatcher::Send(output_control, &OpActor::RunOpControl, from_aid, context);
+    MS_EXCEPTION_IF_NULL(output_control);
+    ActorDispatcher::Send(output_control->to_op_id_, &OpActor::RunOpControl, from_aid, context);
   }
 
   // Send to EntranceActor to clear the data which are generated in the loop body execution.
   for (auto &entrance_aid : entrance_aids_) {
     ActorDispatcher::Send(entrance_aid, &EntranceActor::ClearDataOnStepEnd, from_aid, context);
   }
+
+#ifdef WITH_BACKEND
+  // Update rpc actors' status.
+  RpcActorStatusUpdater::GetInstance().UpdateRpcActorStatus();
+#endif
 
   // The LoopCountActor exits.
   if (current_count_ == loop_count_) {

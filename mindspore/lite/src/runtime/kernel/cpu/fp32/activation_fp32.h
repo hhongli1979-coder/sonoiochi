@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ACTIVATION_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ACTIVATION_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_ACTIVATION_FP32_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_ACTIVATION_FP32_H_
 
 #include <vector>
 #include <map>
@@ -33,6 +33,7 @@ class ActivationCPUKernel : public LiteKernel {
     alpha_ = (reinterpret_cast<ActivationParameter *>(param))->alpha_;
     min_val_ = (reinterpret_cast<ActivationParameter *>(param))->min_val_;
     max_val_ = (reinterpret_cast<ActivationParameter *>(param))->max_val_;
+    approximate_ = (reinterpret_cast<ActivationParameter *>(param))->approximate_;
   }
   ~ActivationCPUKernel() override = default;
 
@@ -50,7 +51,8 @@ class ActivationCPUKernel : public LiteKernel {
   float alpha_;
   float min_val_;
   float max_val_;
+  bool approximate_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ACTIVATION_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_ACTIVATION_FP32_H_

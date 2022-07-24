@@ -19,6 +19,7 @@
 #include <dirent.h>
 #include <algorithm>
 #include <utility>
+#include <map>
 
 #include "nlohmann/json.hpp"
 #include "ps/ps_context.h"
@@ -26,6 +27,10 @@
 #include "utils/file_utils.h"
 #include "distributed/constants.h"
 #include "distributed/cluster/topology/common.h"
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+#include "distributed/cluster/cluster_context.h"
+#include "distributed/cluster/topology/compute_graph_node.h"
+#endif
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
@@ -39,6 +44,9 @@ constexpr char kJsonSuffix[] = ".json";
 constexpr char kConfigJson[] = "/config.json";
 
 const uint32_t kSendBufferLen = 2;
+
+constexpr char kCkptEpochInfoPrefix[] = "ckpt_epoch_rank_";
+constexpr char kCkptStepInfoPrefix[] = "ckpt_step_rank_";
 
 namespace {
 std::pair<int, int> ParseCkptEpochStep(const std::string &checkpoint) {
@@ -133,7 +141,7 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
   device::DeviceContextKey host_key = {"CPU", 0};
   device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_context);
-  device::CollectiveCommunicationLib *host_comm_lib_instance = host_context->collective_comm_lib();
+  device::CollectiveCommunicationLib *host_comm_lib_instance = host_context->device_res_manager_->collective_comm_lib();
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance);
 
   if (global_rank_id_ >= global_rank_size_) {
@@ -141,19 +149,45 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
                       << global_rank_size_;
   }
 
-  const uint32_t kRecvBufferLen = kSendBufferLen * global_rank_size_;
+  const std::size_t kRecvBufferLen = kSendBufferLen * global_rank_size_;
 
-  int send_buffer[kSendBufferLen] = {latest_ckpt_epoch_, latest_ckpt_step_};
-  int recv_buffer[kRecvBufferLen];
-  (void)std::fill_n(recv_buffer, kRecvBufferLen, 0);
-  recv_buffer[kSendBufferLen * global_rank_id_] = latest_ckpt_epoch_;
-  recv_buffer[kSendBufferLen * global_rank_id_ + 1] = latest_ckpt_step_;
+  std::vector<int> recv_buffer(kRecvBufferLen, 0);
 
-  const std::string &host_global_group_name = host_comm_lib_instance->global_group_name();
-  if (!host_comm_lib_instance->AllGather(send_buffer, recv_buffer, kSendBufferLen, TypeId::kNumberTypeInt,
-                                         host_global_group_name)) {
-    MS_LOG(EXCEPTION) << "AllGather latest ckpt step failed";
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  // Synchronize the checkpoint information between all the other nodes to ensure the accuracy of training.
+  auto node = cluster::ClusterContext::instance()->node();
+  MS_EXCEPTION_IF_NULL(node);
+  auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node);
+  MS_EXCEPTION_IF_NULL(cgn);
+
+  // Start the ckpt file info exchange process.
+  std::map<std::string, std::string> results;
+  const std::string biz = "sync_ckpt";
+
+  std::vector<std::string> names_prefix;
+  names_prefix.push_back(kCkptEpochInfoPrefix);
+  names_prefix.push_back(kCkptStepInfoPrefix);
+
+  std::vector<std::string> values;
+  values.push_back(std::to_string(latest_ckpt_epoch_));
+  values.push_back(std::to_string(latest_ckpt_step_));
+
+  if (cgn->ExchangeMetadata(biz, global_rank_size_, names_prefix, values, &results, INT_MAX)) {
+    for (uint32_t i = 0; i < global_rank_size_; ++i) {
+      auto epoch_key = kCkptEpochInfoPrefix + std::to_string(i);
+      auto step_key = kCkptStepInfoPrefix + std::to_string(i);
+      auto ckpt_epoch = results[epoch_key];
+      auto ckpt_step = results[step_key];
+      if (ckpt_epoch.length() > 0 && ckpt_step.length() > 0) {
+        recv_buffer[kSendBufferLen * i] = std::stoi(ckpt_epoch);
+        recv_buffer[kSendBufferLen * i + 1] = std::stoi(ckpt_step);
+        MS_LOG(INFO) << "The latest checkpoint for rank " << i << "is that epoch: " << ckpt_epoch
+                     << ", step: " << ckpt_step;
+      }
+    }
+    MS_LOG(INFO) << "The checkpoint information of all the ranks have been synchronized.";
   }
+#endif
 
   // 3. Check whether save checkpoint successfully on every workers.
   uint32_t save_ckpt_success_num = 0;
@@ -175,7 +209,7 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
   }
 
   // 4. Parse latest epoch and step info.
-  ParseLatestCkptInfo(recv_buffer, kRecvBufferLen);
+  ParseLatestCkptInfo(recv_buffer);
 
   // 5. Remove useless ckpt
   for (int i = SizeToInt(ckpt_files_.size()) - 1; i >= 0; i--) {
@@ -243,9 +277,9 @@ void RecoveryContext::ObtainLocalLatestCkptInfo() {
   latest_ckpt_step_ = ckpt_epoch_step.second;
 }
 
-void RecoveryContext::ParseLatestCkptInfo(const int *recv_buffer, const uint32_t buffer_len) {
+void RecoveryContext::ParseLatestCkptInfo(const std::vector<int> &recv_buffer) {
   std::vector<std::pair<int, int>> ckpts_epoch_step;
-  for (uint32_t i = 0; i < buffer_len; i += kSendBufferLen) {
+  for (std::size_t i = 0; i < recv_buffer.size(); i += kSendBufferLen) {
     ckpts_epoch_step.emplace_back(recv_buffer[i], recv_buffer[i + 1]);
   }
   sort(ckpts_epoch_step.begin(), ckpts_epoch_step.end(),

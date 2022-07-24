@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
-import shutil
 import glob
 
 import numpy as np
@@ -26,13 +25,15 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 import mindspore.ops as P
 from mindspore.parallel.nn import TransformerEncoder, TransformerDecoder, Transformer, TransformerOpParallelConfig, \
-    VocabEmbedding, CrossEntropyLoss, OpParallelConfig, EmbeddingOpParallelConfig, FixedSparseAttention
+    VocabEmbedding, CrossEntropyLoss, OpParallelConfig, EmbeddingOpParallelConfig, FixedSparseAttention,\
+    TransformerRecomputeConfig
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
 from mindspore.nn.optim import AdamWeightDecay
 from mindspore.nn.wrap.cell_wrapper import PipelineCell, _VirtualDatasetCell, TrainOneStepCell
 from mindspore.nn.wrap.loss_scale import _TrainPipelineWithLossScaleCell
 from mindspore.train import Model
 from mindspore.parallel import set_algo_parameters
+from parallel.utils.utils import BasicValidator
 from tests.dataset_mock import MindData
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
@@ -105,8 +106,26 @@ class TransformerEncoderNet(nn.Cell):
 
 
 config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8, vocab_emb_dp=False)
+slice_activation_recompute_config = TransformerRecomputeConfig(recompute=True, recompute_slice_activation=True)
+parallel_opt_recompute_config = TransformerRecomputeConfig(recompute=True, parallel_optimizer_comm_recompute=True)
+slice_activtion_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8, vocab_emb_dp=False,
+                                                     recompute=slice_activation_recompute_config)
+parallel_opt_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8, vocab_emb_dp=False,
+                                                  recompute=parallel_opt_recompute_config)
 pipeline_config = TransformerOpParallelConfig(data_parallel=2, model_parallel=8, pipeline_stage=4,
                                               micro_batch_num=4, vocab_emb_dp=False)
+
+
+class NetWithLossThreeInputs(nn.Cell):
+    def __init__(self, network, config_setting):
+        super(NetWithLossThreeInputs, self).__init__()
+        self.loss = CrossEntropyLoss(config_setting)
+        self.network = network
+
+    def construct(self, x1, x2, x3):
+        predict, _ = self.network(x1)
+        predict = P.Reshape()(predict, (-1, 16))
+        return self.loss(predict, x2, x3)
 
 
 class NetWithLossFiveInputs(nn.Cell):
@@ -166,10 +185,7 @@ def run_total_transformer_model_head(e_layer,
     model.train(1, dataset, dataset_sink_mode=False)
 
 
-def test_transformer_model():
-    set_auto_parallel_context(device_num=8, global_rank=0,
-                              full_batch=True,
-                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+def run_transformer_model():
     net = Transformer(encoder_layers=1,
                       decoder_layers=2,
                       batch_size=2,
@@ -197,10 +213,32 @@ def test_transformer_model():
     model.train(1, dataset, dataset_sink_mode=False)
 
 
-def test_transformer_model_2d_inputs():
+def test_transformer_model_semi():
+    """
+    Feature: Test Transformer.
+    Description: 3-dim input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0,
                               full_batch=True,
                               parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    run_transformer_model()
+
+
+def test_transformer_model_sp():
+    """
+    Feature: Test Transformer with sharding propagation.
+    Description: 3-dim input.
+    Expectation: Successful graph compilation.
+    """
+    set_auto_parallel_context(device_num=8, global_rank=0,
+                              full_batch=True, search_mode="sharding_propagation",
+                              parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
+    run_transformer_model()
+
+
+def run_transformer_model_2d_inputs():
     net = Transformer(encoder_layers=1,
                       decoder_layers=2,
                       batch_size=2,
@@ -228,18 +266,32 @@ def test_transformer_model_2d_inputs():
     model.train(1, dataset, dataset_sink_mode=False)
 
 
-class TestTransformerEmbeddingHead:
-    def __init__(self):
-        self.output_path = None
+def test_transformer_model_2d_semi():
+    """
+    Feature: Test Transformer.
+    Description: 2-dim input.
+    Expectation: Successful graph compilation.
+    """
+    set_auto_parallel_context(device_num=8, global_rank=0,
+                              full_batch=True,
+                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    run_transformer_model_2d_inputs()
 
-    def setup_method(self):
-        self.output_path = './graphs' + self.__str__()
-        context.set_context(save_graphs=True,
-                            save_graphs_path=self.output_path)
 
-    def teardown_method(self):
-        shutil.rmtree(self.output_path)
+def test_transformer_model_2d_sp():
+    """
+    Feature: Test Transformer with sharding propagation.
+    Description: 2-dim input.
+    Expectation: Successful graph compilation.
+    """
+    set_auto_parallel_context(device_num=8, global_rank=0,
+                              full_batch=True, search_mode="sharding_propagation",
+                              parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
+    run_transformer_model_2d_inputs()
 
+
+class TestTransformerEmbeddingHead(BasicValidator):
     def virtual_assign_add_from_ir(self, pattern, target_count):
         """
         This function will check the assign aa count with the golden one.
@@ -255,19 +307,12 @@ class TestTransformerEmbeddingHead:
                     appear_count += 1
         assert appear_count == target_count
 
-    def test_pipeline_with_embedding(self):
-        """
-        Feature: Test Transformer with embedding as shared
-        Description: When do pipeline training and applied optimzier shard, the embedding which is model parallel will
-                     raise the shape error. This test cast is ensure there is no error raised.
-        Expectation: The number of AssignAdd is not as expected.
-        """
+    def run_pipeline_with_embedding(self):
         bs = 16
         pp = 2
         context.set_auto_parallel_context(device_num=8, global_rank=0, pipeline_stages=pp,
                                           full_batch=True,
                                           enable_parallel_optimizer=True)
-        context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
         cf = TransformerOpParallelConfig(data_parallel=1, model_parallel=4, pipeline_stage=pp, vocab_emb_dp=False)
         pipeline_net = TransformerEncoderNet(batch_size=bs // pp,
                                              en_layer=2, de_layer=0, parallel_config=cf)
@@ -284,11 +329,29 @@ class TestTransformerEmbeddingHead:
         run_network_function(dataset, pipeline_cell_net)
         self.virtual_assign_add_from_ir(pattern=r'AssignAdd(', target_count=35)
 
+    def test_pipeline_with_embedding_semi(self):
+        """
+        Feature: Test Transformer with embedding as shared
+        Description: When do pipeline training and applied optimzier shard, the embedding which is model parallel will
+                     raise the shape error. This test cast is ensure there is no error raised.
+        Expectation: The number of AssignAdd is not as expected.
+        """
+        context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+        self.run_pipeline_with_embedding()
 
-def test_transformer_model_int64_inputs():
-    set_auto_parallel_context(device_num=8, global_rank=0,
-                              full_batch=True,
-                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    def test_pipeline_with_embedding_sp(self):
+        """
+        Feature: Test Transformer with embedding as shared, using sharding propagation.
+        Description: When do pipeline training and applied optimzier shard, the embedding which is model parallel will
+                     raise the shape error. This test cast is ensure there is no error raised.
+        Expectation: The number of AssignAdd is not as expected.
+        """
+        context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation")
+        set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
+        self.run_pipeline_with_embedding()
+
+
+def run_transformer_model_int64_inputs():
     net = Transformer(encoder_layers=1,
                       decoder_layers=2,
                       batch_size=2,
@@ -317,28 +380,106 @@ def test_transformer_model_int64_inputs():
         model.train(1, dataset, dataset_sink_mode=False)
 
 
+def test_transformer_model_int64_semi():
+    """
+    Feature: Test Transformer.
+    Description: int64 input.
+    Expectation: Successful graph compilation.
+    """
+    set_auto_parallel_context(device_num=8, global_rank=0,
+                              full_batch=True,
+                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    run_transformer_model_int64_inputs()
+
+
+def test_transformer_model_int64_sp():
+    """
+    Feature: Test Transformer with sharding propagation.
+    Description: int64 input.
+    Expectation: Successful graph compilation.
+    """
+    set_auto_parallel_context(device_num=8, global_rank=0,
+                              full_batch=True, search_mode="sharding_propagation",
+                              parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
+    run_transformer_model_int64_inputs()
+
+
 def test_transformer_model_head_parallel_only_encoder():
+    """
+    Feature: Test Transformer.
+    Description: only encoder.
+    Expectation: Successful graph compilation.
+    """
     local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8)
     run_total_transformer_model_head(e_layer=2, d_layer=0, arg_parallel_config=local_config)
 
 
+def test_transformer_model_head_parallel_only_encoder_sp():
+    """
+    Feature: Test Transformer with sharding propagation.
+    Description: only encoder.
+    Expectation: Successful graph compilation.
+    """
+    local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8)
+    set_auto_parallel_context(search_mode="sharding_propagation",
+                              parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
+    run_total_transformer_model_head(e_layer=2, d_layer=0, arg_parallel_config=local_config,
+                                     mode=ParallelMode.AUTO_PARALLEL)
+
+
 def test_transformer_model_head_parallel():
+    """
+    Feature: Test Transformer
+    Description: model parallel.
+    Expectation: Successful graph compilation.
+    """
     local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8)
     run_total_transformer_model_head(e_layer=1, d_layer=1, arg_parallel_config=local_config)
 
 
+def test_transformer_model_head_parallel_sp():
+    """
+    Feature: Test Transformer with sharding propagation.
+    Description: 1 encode and 1 decode.
+    Expectation: Successful graph compilation.
+    """
+    local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8)
+    set_auto_parallel_context(search_mode="sharding_propagation",
+                              parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
+    run_total_transformer_model_head(e_layer=1, d_layer=1, arg_parallel_config=local_config,
+                                     mode=ParallelMode.AUTO_PARALLEL)
+
+
 def test_transformer_model_head_parallel_decoder():
+    """
+    Feature: Test Transformer
+    Description: model parallel.
+    Expectation: Successful graph compilation.
+    """
     local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8)
     with pytest.raises(ValueError):
         run_total_transformer_model_head(e_layer=0, d_layer=1, arg_parallel_config=local_config)
 
 
 def test_transformer_model_head_stand_alone():
+    """
+    Feature: Test Transformer
+    Description: stand alone.
+    Expectation: Successful graph compilation.
+    """
     local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=1)
     run_total_transformer_model_head(e_layer=2, d_layer=2, arg_parallel_config=local_config)
 
 
 def test_transformer_model_auto_parallel_no_support():
+    """
+    Feature: Test Transformer
+    Description: auto parallel no support.
+    Expectation: Successful graph compilation.
+    """
     local_config = TransformerOpParallelConfig(data_parallel=8, model_parallel=1)
     with pytest.raises(RuntimeError):
         run_total_transformer_model_head(e_layer=2, d_layer=2, arg_parallel_config=local_config,
@@ -353,8 +494,7 @@ def pipeline_single_transformer(grad_accumulation_shard=False):
     """
     set_auto_parallel_context(device_num=64,
                               full_batch=True,
-                              pipeline_stages=pipeline_config.pipeline_stage, global_rank=0,
-                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              pipeline_stages=pipeline_config.pipeline_stage, global_rank=0)
     context.set_auto_parallel_context(parallel_optimizer_config=
                                       {"gradient_accumulation_shard": grad_accumulation_shard})
 
@@ -394,6 +534,19 @@ def test_pipeline_transformer_gradient_shard_true():
     Description: Test a single transformer model with pipeline parallel with grad_accumulation_shard True
     Expectation: The compile passed
     """
+    set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    pipeline_single_transformer(grad_accumulation_shard=True)
+
+
+def test_pipeline_transformer_gradient_shard_true_sp():
+    """
+    Feature: Gradient Accumulation Shard for Pipeline and Gradient Accumulation with sharding propagation
+    Description: Test a single transformer model with pipeline parallel with grad_accumulation_shard True
+    Expectation: The compile passed
+    """
+    set_auto_parallel_context(search_mode="sharding_propagation",
+                              parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
     pipeline_single_transformer(grad_accumulation_shard=True)
 
 
@@ -403,10 +556,28 @@ def test_pipeline_transformer_gradient_shard_false():
     Description: Test a single transformer model with pipeline parallel with grad_accumulation_shard False
     Expectation: The compile passed
     """
+    set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    pipeline_single_transformer(grad_accumulation_shard=False)
+
+
+def test_pipeline_transformer_gradient_shard_false_sp():
+    """
+    Feature: Gradient Accumulation Shard for Pipeline and Gradient Accumulation with sharding propagation
+    Description: Test a single transformer model with pipeline parallel with grad_accumulation_shard False
+    Expectation: The compile passed
+    """
+    set_auto_parallel_context(search_mode="sharding_propagation",
+                              parallel_mode=ParallelMode.AUTO_PARALLEL)
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
     pipeline_single_transformer(grad_accumulation_shard=False)
 
 
 def test_transformer_wrong_head():
+    """
+    Feature: test transformer api
+    Description: Test transformer exception scene
+    Expectation: Raise correct error.
+    """
     set_auto_parallel_context(device_num=64,
                               full_batch=True,
                               pipeline_stages=pipeline_config.pipeline_stage, global_rank=0,
@@ -437,6 +608,11 @@ def test_transformer_wrong_head():
 
 
 def test_transformer_wrong_dp_no_error():
+    """
+    Feature: test transformer api
+    Description: Test transformer correct scene
+    Expectation: no error.
+    """
     set_auto_parallel_context(device_num=64, full_batch=False, parallel_mode=ParallelMode.DATA_PARALLEL,
                               pipeline_stages=pipeline_config.pipeline_stage, global_rank=0)
     check_config = TransformerOpParallelConfig(data_parallel=8, model_parallel=1, vocab_emb_dp=False)
@@ -447,6 +623,11 @@ def test_transformer_wrong_dp_no_error():
 
 
 def test_transformer_wrong_semi_auto_dp_error():
+    """
+    Feature: test transformer api
+    Description: Test transformer exception scene
+    Expectation: Raise correct error.
+    """
     set_auto_parallel_context(device_num=64, full_batch=False, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                               pipeline_stages=pipeline_config.pipeline_stage, global_rank=0)
     check_config = TransformerOpParallelConfig(data_parallel=16, model_parallel=1, vocab_emb_dp=False)
@@ -458,6 +639,11 @@ def test_transformer_wrong_semi_auto_dp_error():
 
 
 def test_encoder():
+    """
+    Feature: test transformer api
+    Description: Test encoder layers
+    Expectation: Compile ok.
+    """
     class NetWithLoss(nn.Cell):
         def __init__(self, network):
             super(NetWithLoss, self).__init__()
@@ -493,7 +679,96 @@ def test_encoder():
     model.train(1, dataset, dataset_sink_mode=False)
 
 
+def test_encoder_recompute_slice():
+    """
+    Feature: test transformer api
+    Description: Test encoder layers with slice recompute activation
+    Expectation: Compile ok.
+    """
+    class NetWithLoss(nn.Cell):
+        def __init__(self, network):
+            super(NetWithLoss, self).__init__()
+            self.loss = VirtualLoss()
+            self.network = network
+
+        def construct(self, x1, x2):
+            predict, _ = self.network(x1, x2)
+            return self.loss(predict)
+
+    set_auto_parallel_context(device_num=8,
+                              full_batch=True,
+                              global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    net = TransformerEncoder(num_layers=2,
+                             batch_size=2,
+                             seq_length=16,
+                             hidden_size=8,
+                             ffn_hidden_size=64,
+                             num_heads=8,
+                             parallel_config=slice_activtion_config)
+
+    encoder_input_value = Tensor(np.ones((2, 16, 8)), mstype.float32)
+    encoder_input_mask = Tensor(np.ones((2, 16, 16)), mstype.float16)
+
+    net = NetWithLoss(net)
+
+    net = _VirtualDatasetCell(net)
+
+    dataset = Dataset(encoder_input_value, encoder_input_mask)
+
+    model = Model(net)
+
+    model.train(1, dataset, dataset_sink_mode=False)
+
+
 def test_decoder():
+    """
+    Feature: test transformer api
+    Description: Test decoder layers
+    Expectation: Compile ok.
+    """
+    class NetWithLoss(nn.Cell):
+        def __init__(self, network):
+            super(NetWithLoss, self).__init__()
+            self.loss = VirtualLoss()
+            self.network = network
+
+        def construct(self, x1, x2, x3, x4):
+            predict, _, _ = self.network(x1, x2, x3, x4)
+            return self.loss(predict)
+
+    set_auto_parallel_context(device_num=8,
+                              full_batch=True,
+                              global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+    net = TransformerDecoder(num_layers=1,
+                             batch_size=8,
+                             hidden_size=16,
+                             ffn_hidden_size=8,
+                             num_heads=8,
+                             src_seq_length=20,
+                             tgt_seq_length=10,
+                             parallel_config=parallel_opt_config)
+
+    encoder_input_value = Tensor(np.ones((8, 20, 16)), mstype.float32)
+    decoder_input_value = Tensor(np.ones((8, 10, 16)), mstype.float32)
+    decoder_input_mask = Tensor(np.ones((8, 10, 10)), mstype.float16)
+    memory_mask = Tensor(np.ones((8, 10, 20)), mstype.float16)
+
+    net = NetWithLoss(net)
+
+    net = _VirtualDatasetCell(net)
+
+    dataset = Dataset(decoder_input_value, decoder_input_mask, encoder_input_value, memory_mask)
+
+    model = Model(net)
+    model.train(1, dataset, dataset_sink_mode=False)
+
+
+def test_decoder_parallel_opt_recompute():
+    """
+    Feature: test transformer api
+    Description: Test decoder layers with parallel optimizer recompute
+    Expectation: Compile ok.
+    """
     class NetWithLoss(nn.Cell):
         def __init__(self, network):
             super(NetWithLoss, self).__init__()
@@ -532,6 +807,11 @@ def test_decoder():
 
 
 def test_vocabembedding_dp_true():
+    """
+    Feature: test transformer api
+    Description: Test vocab embedding
+    Expectation: Compile ok.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
 
     class NetWithLoss(nn.Cell):
@@ -555,6 +835,11 @@ def test_vocabembedding_dp_true():
 
 
 def test_vocabembedding_dp_false():
+    """
+    Feature: test transformer api
+    Description: Test vocab embedding
+    Expectation: Compile ok.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
 
     class NetWithLoss(nn.Cell):
@@ -578,6 +863,11 @@ def test_vocabembedding_dp_false():
 
 
 def test_sparse_attention_parallel_mp():
+    """
+    Feature: test transformer api
+    Description: Test sparse attention
+    Expectation: Compile ok.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
     set_algo_parameters(fully_use_devices=False)
     sparse_attention_config = OpParallelConfig(model_parallel=8)
@@ -597,6 +887,11 @@ def test_sparse_attention_parallel_mp():
 
 
 def test_sparse_attention_parallel_mix():
+    """
+    Feature: test transformer api
+    Description: Test sparse attention
+    Expectation: Compile ok.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
     set_algo_parameters(fully_use_devices=False)
     sparse_attention_config = OpParallelConfig(data_parallel=2, model_parallel=4)
@@ -616,6 +911,11 @@ def test_sparse_attention_parallel_mix():
 
 
 def test_sparse_attention_parallel_mix1():
+    """
+    Feature: test transformer api
+    Description: Test sparse attention
+    Expectation: Compile ok.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
     set_algo_parameters(fully_use_devices=False)
     sparse_attention_config = OpParallelConfig(data_parallel=4, model_parallel=2)
@@ -635,6 +935,11 @@ def test_sparse_attention_parallel_mix1():
 
 
 def test_sparse_attention_parallel_dp():
+    """
+    Feature: test transformer api
+    Description: Test sparse attention
+    Expectation: Compile ok.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
     set_algo_parameters(fully_use_devices=False)
     sparse_attention_config = OpParallelConfig(data_parallel=8, model_parallel=1)
@@ -654,34 +959,12 @@ def test_sparse_attention_parallel_dp():
     model.train(1, dataset, dataset_sink_mode=False)
 
 
-def test_parallel_cross_entroy_loss_semi_auto_parallel():
-    set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
-
-    class NetWithLoss(nn.Cell):
-        def __init__(self, network, config_setting):
-            super(NetWithLoss, self).__init__()
-            self.loss = CrossEntropyLoss(config_setting)
-            self.network = network
-
-        def construct(self, x1, x2, x3):
-            predict, _ = self.network(x1)
-            predict = P.Reshape()(predict, (-1, 16))
-            return self.loss(predict, x2, x3)
-
-    net = VocabEmbedding(vocab_size=160, embedding_size=16, parallel_config=config.embedding_dp_mp_config)
-    net = NetWithLoss(net, config.dp_mp_config)
-    net = _VirtualDatasetCell(net)
-    embed_ids = Tensor(np.ones((2, 64)), mstype.int32)
-    labels = Tensor(np.ones((2 * 64,)), mstype.int32)
-    input_mask = Tensor(np.ones((2 * 64,)), mstype.float32)
-    dataset = Dataset(embed_ids, labels, input_mask)
-
-    model = Model(net)
-    model.train(1, dataset, dataset_sink_mode=False)
-
-
 def test_transformer_args():
-
+    """
+    Feature: test transformer api
+    Description: Test transformer args
+    Expectation: Assert ok.
+    """
     with pytest.raises(TypeError):
         Transformer(hidden_size=10, batch_size=2, ffn_hidden_size=20, src_seq_length=10,
                     tgt_seq_length=20, decoder_layers="aa")
@@ -711,6 +994,11 @@ def test_transformer_args():
 
 
 def test_transformer_parallel_config():
+    """
+    Feature: test transformer api
+    Description: Test transformer op parallel config
+    Expectation: Assert ok.
+    """
     parallel_test_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=3)
 
     with pytest.raises(TypeError):
@@ -752,6 +1040,11 @@ def test_transformer_parallel_config():
 
 
 def test_parallel_config():
+    """
+    Feature: test transformer api
+    Description: Test op parallel config
+    Expectation: Assert ok.
+    """
     parallel_test_config = OpParallelConfig(data_parallel=1, model_parallel=3)
 
     with pytest.raises(ValueError):
@@ -767,6 +1060,11 @@ def test_parallel_config():
 
 
 def test_embedding_parallel_config():
+    """
+    Feature: test transformer api
+    Description: Test embedding parallel config
+    Expectation: Assert ok.
+    """
     parallel_test_config = EmbeddingOpParallelConfig(data_parallel=1, model_parallel=3, vocab_emb_dp=False)
 
     with pytest.raises(ValueError):
@@ -782,3 +1080,121 @@ def test_embedding_parallel_config():
         parallel_test_config.vocab_emb_dp = 0
 
     assert not parallel_test_config.vocab_emb_dp
+
+
+class TestCrossEntropyLoss(BasicValidator):
+    def test_parallel_cross_entropy_loss_auto_parallel(self):
+        """
+        Feature: Optimizer the memory usage for cross entropy loss
+        Description: Test cross entropy loss in auto parallel, except work well as there will be sub graphs with
+                 no bprop. This case will cause there is no J in the forward graphs, thus the forward marker will
+                 be used for each subgraph. And there should be only one Virtual dataset.
+        Expectation: When there are many virtual datasets, or there are no forward operators.
+        """
+        set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
+        net = VocabEmbedding(vocab_size=160, embedding_size=16, parallel_config=config.embedding_dp_mp_config)
+        net = NetWithLossThreeInputs(net, config.dp_mp_config)
+        embed_ids = Tensor(np.ones((2, 64)), mstype.int32)
+        labels = Tensor(np.ones((2 * 64,)), mstype.int32)
+        input_mask = Tensor(np.ones((2 * 64,)), mstype.float32)
+        dataset = Dataset(embed_ids, labels, input_mask)
+
+        model = Model(net)
+        model.train(1, dataset, dataset_sink_mode=False)
+        self.validate_pattern_from_ir("= _VirtualDataset", target_count=1, file_name="step_parallel_end")
+        self.validate_pattern_from_ir("= forward_op", target_count=3, file_name="step_parallel_end")
+
+    def test_parallel_cross_entropy_loss_semi_auto_parallel_dp1_mp8(self):
+        """
+        Feature: Optimizer the memory usage for cross entropy loss
+        Description: Test cross entropy loss in semi auto parallel, except work well as there will be sub graphs.
+                 In the case, there should be less redistribution operator between the context of the subgraph.
+        Expectation: When there are many virtual datasets and not expected redistribution operators.
+        """
+        set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+
+        dp_mp_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8, vocab_emb_dp=False)
+        net = VocabEmbedding(vocab_size=160, embedding_size=16, parallel_config=dp_mp_config.embedding_dp_mp_config)
+        net = NetWithLossThreeInputs(net, dp_mp_config.dp_mp_config)
+        embed_ids = Tensor(np.ones((2, 64)), mstype.int32)
+        labels = Tensor(np.ones((2 * 64,)), mstype.int32)
+        input_mask = Tensor(np.ones((2 * 64,)), mstype.float32)
+        dataset = Dataset(embed_ids, labels, input_mask)
+
+        model = Model(net, optimizer=AdamWeightDecay(net.trainable_params()))
+        model.train(1, dataset, dataset_sink_mode=False)
+        self.validate_pattern_from_ir("= _VirtualDataset", target_count=1, file_name="step_parallel_end")
+        self.validate_pattern_from_ir("= _redistribution_op", target_count=4, file_name="step_parallel_end")
+
+    def test_parallel_cross_entropy_loss_semi_auto_parallel_dp2_mp4(self):
+        """
+        Feature: Optimizer the memory usage for cross entropy loss
+        Description: Test cross entropy loss in semi auto parallel, except work well as there will be sub graphs.
+                 In the case, there should be some redistribution operators after the final subgraph, as the
+                 redistributionPreNode should search the sub graphs and skip an AllReduce produced by model parallel.
+        Expectation: When there are many virtual datasets and not expected redistribution operators.
+        """
+        set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+
+        dp_mp_config = TransformerOpParallelConfig(data_parallel=2, model_parallel=4, vocab_emb_dp=False)
+        net = VocabEmbedding(vocab_size=160, embedding_size=16, parallel_config=dp_mp_config.embedding_dp_mp_config)
+        net = NetWithLossThreeInputs(net, dp_mp_config.dp_mp_config)
+        embed_ids = Tensor(np.ones((2, 64)), mstype.int32)
+        labels = Tensor(np.ones((2 * 64,)), mstype.int32)
+        input_mask = Tensor(np.ones((2 * 64,)), mstype.float32)
+        dataset = Dataset(embed_ids, labels, input_mask)
+
+        model = Model(net, optimizer=AdamWeightDecay(net.trainable_params()))
+        model.train(1, dataset, dataset_sink_mode=False)
+        self.validate_pattern_from_ir("= _VirtualDataset", target_count=1, file_name="step_parallel_end")
+        self.validate_pattern_from_ir("= _redistribution_op", target_count=14, file_name="step_parallel_end")
+
+    def test_parallel_cross_entropy_loss_semi_auto_parallel_dp2_mp4_pipeline_global_rank0(self):
+        """
+        Feature: Optimizer the memory usage for cross entropy loss
+        Description: Test cross entropy loss in semi auto parallel, except work well as there will be sub graphs.
+                 In the case, test the pipeline training when the loss used.
+        Expectation: When there are many virtual datasets and not expected redistribution operators.
+        """
+        set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
+                                  pipeline_stages=2)
+
+        dp_mp_config = TransformerOpParallelConfig(data_parallel=2, model_parallel=2, vocab_emb_dp=False)
+        net = VocabEmbedding(vocab_size=160, embedding_size=16, parallel_config=dp_mp_config.embedding_dp_mp_config)
+        net = NetWithLossThreeInputs(net, dp_mp_config.dp_mp_config)
+        net.network.pipeline_stage = 0
+        net.network.loss = 1
+        embed_ids = Tensor(np.ones((2, 64)), mstype.int32)
+        labels = Tensor(np.ones((2 * 64,)), mstype.int32)
+        input_mask = Tensor(np.ones((2 * 64,)), mstype.float32)
+        dataset = Dataset(embed_ids, labels, input_mask)
+
+        model = Model(net, optimizer=AdamWeightDecay(net.trainable_params()))
+        model.train(1, dataset, dataset_sink_mode=False)
+        self.validate_pattern_from_ir("= _VirtualDataset", target_count=1, file_name="step_parallel_end")
+        self.validate_pattern_from_ir("= _redistribution_op", target_count=19, file_name="step_parallel_end")
+
+    def test_parallel_cross_entropy_loss_semi_auto_parallel_dp2_mp4_pipeline_global_rank4(self):
+        """
+        Feature: Optimizer the memory usage for cross entropy loss
+        Description: Test cross entropy loss in semi auto parallel, except work well as there will be sub graphs.
+                 In the case, test the pipeline training when the loss used in the last stage.
+        Expectation: When there are many virtual datasets and not expected redistribution operators.
+        """
+        set_auto_parallel_context(device_num=8, global_rank=4, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
+                                  pipeline_stages=2)
+
+        dp_mp_config = TransformerOpParallelConfig(data_parallel=2, model_parallel=2, vocab_emb_dp=False)
+        net = VocabEmbedding(vocab_size=160, embedding_size=16, parallel_config=dp_mp_config.embedding_dp_mp_config)
+        net = NetWithLossThreeInputs(net, dp_mp_config.dp_mp_config)
+        net.network.pipeline_stage = 0
+        net.network.loss = 1
+        embed_ids = Tensor(np.ones((2, 64)), mstype.int32)
+        labels = Tensor(np.ones((2 * 64,)), mstype.int32)
+        input_mask = Tensor(np.ones((2 * 64,)), mstype.float32)
+        dataset = Dataset(embed_ids, labels, input_mask)
+
+        model = Model(net, optimizer=AdamWeightDecay(net.trainable_params()))
+        model.train(1, dataset, dataset_sink_mode=False)
+        self.validate_pattern_from_ir("= _VirtualDataset", target_count=1, file_name="step_parallel_end")
+        self.validate_pattern_from_ir("= _redistribution_op", target_count=19, file_name="step_parallel_end")

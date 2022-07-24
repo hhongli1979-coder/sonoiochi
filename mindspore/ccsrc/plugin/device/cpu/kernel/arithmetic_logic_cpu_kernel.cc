@@ -62,7 +62,7 @@ class ArithLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
 
     output_size_ = 1;
     for (size_t i = 0; i < output_shape_.size(); ++i) {
-      output_size_ *= output_shape_[i];
+      output_size_ *= LongToSize(output_shape_[i]);
     }
 
     size_t l = input_shape1_.size();
@@ -83,18 +83,22 @@ class ArithLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
                         << "', the 'input1' and 'input2' must have the same data type, but got type of 'input1': "
                         << dtype_ << ", and the type of 'input2': " << dtype_1;
     }
-    static const std::unordered_map<std::string, TypeComputeFunc> arithmetic_logic_func_map{
-      {prim::kPrimGreater->name(), &ArithLogicCpuTypeFunc<T>::Greater},
-      {prim::kPrimGreaterEqual->name(), &ArithLogicCpuTypeFunc<T>::GreaterEqual},
-      {prim::kPrimLogicalAnd->name(), &ArithLogicCpuTypeFunc<T>::LogicalAnd},
-      {prim::kPrimLessEqual->name(), &ArithLogicCpuTypeFunc<T>::LessEqual},
-      {prim::kPrimLogicalOr->name(), &ArithLogicCpuTypeFunc<T>::LogicalOr},
-      {prim::kPrimLogicalXor->name(), &ArithLogicCpuTypeFunc<T>::LogicalXor},
-      {prim::kPrimLess->name(), &ArithLogicCpuTypeFunc<T>::Less},
-      {prim::kPrimNotEqual->name(), &ArithLogicCpuTypeFunc<T>::NotEqual}};
+    static std::unordered_map<std::string, TypeComputeFunc> arithmetic_logic_func_map;
+    if constexpr (!((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>))) {
+      arithmetic_logic_func_map = {{prim::kPrimGreater->name(), &ArithLogicCpuTypeFunc<T>::Greater},
+                                   {prim::kPrimGreaterEqual->name(), &ArithLogicCpuTypeFunc<T>::GreaterEqual},
+                                   {prim::kPrimLogicalAnd->name(), &ArithLogicCpuTypeFunc<T>::LogicalAnd},
+                                   {prim::kPrimLessEqual->name(), &ArithLogicCpuTypeFunc<T>::LessEqual},
+                                   {prim::kPrimLogicalOr->name(), &ArithLogicCpuTypeFunc<T>::LogicalOr},
+                                   {prim::kPrimLogicalXor->name(), &ArithLogicCpuTypeFunc<T>::LogicalXor},
+                                   {prim::kPrimLess->name(), &ArithLogicCpuTypeFunc<T>::Less},
+                                   {prim::kPrimNotEqual->name(), &ArithLogicCpuTypeFunc<T>::NotEqual}};
+    } else {
+      arithmetic_logic_func_map = {{prim::kPrimNotEqual->name(), &ArithLogicCpuTypeFunc<T>::NotEqual}};
+    }
     if (arithmetic_logic_func_map.find(kernel_name_) == arithmetic_logic_func_map.end()) {
-      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in "
-                        << Unorderedmap2Str(arithmetic_logic_func_map) << ", but got " << kernel_name_;
+      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in " << Map2Str(arithmetic_logic_func_map)
+                        << ", but got " << kernel_name_;
     }
     compute_func_ = arithmetic_logic_func_map.at(kernel_name_);
   }
@@ -119,11 +123,11 @@ class ArithLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
   size_t output_size_{1};
   TypeId dtype_{kTypeUnknown};
 
-  std::vector<size_t> input_shape1_;
-  std::vector<size_t> input_shape2_;
+  ShapeVector input_shape1_;
+  ShapeVector input_shape2_;
   std::vector<size_t> input_element_num1_;
   std::vector<size_t> input_element_num2_;
-  std::vector<size_t> output_shape_;
+  ShapeVector output_shape_;
   std::vector<size_t> output_element_num_;
 };
 
@@ -176,8 +180,8 @@ class ArithComplexLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
     static const std::unordered_map<std::string, ComplexTypeComputeFunc> arithmetic_logic_func_map{
       {prim::kPrimEqual->name(), &ArithComplexLogicCpuTypeFunc<T>::Equal}};
     if (arithmetic_logic_func_map.find(kernel_name_) == arithmetic_logic_func_map.end()) {
-      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in "
-                        << Unorderedmap2Str(arithmetic_logic_func_map) << ", but got " << kernel_name_;
+      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in " << Map2Str(arithmetic_logic_func_map)
+                        << ", but got " << kernel_name_;
     }
     compute_func_ = arithmetic_logic_func_map.at(kernel_name_);
   }
@@ -195,19 +199,19 @@ class ArithComplexLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
   size_t output_size_{1};
   TypeId dtype_{kTypeUnknown};
 
-  std::vector<size_t> input_shape1_;
-  std::vector<size_t> input_shape2_;
+  ShapeVector input_shape1_;
+  ShapeVector input_shape2_;
   std::vector<size_t> input_element_num1_;
   std::vector<size_t> input_element_num2_;
-  std::vector<size_t> output_shape_;
+  ShapeVector output_shape_;
   std::vector<size_t> output_element_num_;
 };
 
 template <typename T>
 template <typename Op>
 void ArithLogicCpuTypeFunc<T>::BinaryOp(const T *input1, const T *input2, bool *out, Op op) {
-  size_t input1_size = 1;
-  size_t input2_size = 2;
+  int64_t input1_size = 1;
+  int64_t input2_size = 2;
 
   for (size_t i = 0; i < output_shape_.size(); i++) {
     input1_size *= input_shape1_[i];
@@ -424,7 +428,16 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithLogicCpuFunc
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
-     SpecializeArithLogFunc<double>}}},
+     SpecializeArithLogFunc<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<uint64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<complex64>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<complex128>}}},
   {prim::kPrimGreater->name(),
    {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<int>},

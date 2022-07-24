@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef ACL_MAPPER_TBE_OP_DEF_H
-#define ACL_MAPPER_TBE_OP_DEF_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_MAPPER_TBE_OP_DEF_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_MAPPER_TBE_OP_DEF_H_
 
 #include "ops/primitive_c.h"
 
@@ -50,7 +50,9 @@ ADD_CONVERTER_TBE_OP(ResizeNearestNeighborV2)
 ADD_CONVERTER_TBE_OP(Conv2DBackpropInputV2)
 ADD_CONVERTER_TBE_OP(ConcatV2D)
 ADD_CONVERTER_TBE_OP(FillV1)
+ADD_CONVERTER_TBE_OP(Quant)
+ADD_CONVERTER_TBE_OP(Dequant)
 }  // namespace acl
 }  // namespace lite
 }  // namespace mindspore
-#endif  // ACL_MAPPER_TBE_OP_DEF_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_MAPPER_TBE_OP_DEF_H_

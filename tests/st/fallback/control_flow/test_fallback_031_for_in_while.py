@@ -48,7 +48,11 @@ def test_for_in_while_tensor():
     assert res == 37
 
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_for_in_while_numpy_append():
     """
     Feature: JIT Fallback
@@ -69,7 +73,7 @@ def test_for_in_while_numpy_append():
     assert res == 54
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -104,7 +108,7 @@ def test_for_in_while_sum():
     assert res == 26
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -130,7 +134,7 @@ def test_for_in_while_print():
     assert res2 == 8
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -154,24 +158,3 @@ def test_for_in_while_round():
         return Tensor(res)
     out = control_flow_for_in_while()
     assert out == -2.85841
-
-
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_for_in_while_numpy():
-    """
-    Feature: JIT Fallback
-    Description: Test fallback with control flow.
-    Expectation: No exception.
-    """
-    @ms_function
-    def control_flow_for_in_while():
-        x = np.array([1, 3, 5, 7, 9])
-        y = np.array([2, 4, 6, 8, 10])
-        while (x < y).all():
-            x += y
-            for _ in range(2):
-                y = x - 2
-        x = x * 2
-        return Tensor(x + y)
-    res = control_flow_for_in_while()
-    assert (res.asnumpy() == [7, 19, 31, 43, 55]).all()

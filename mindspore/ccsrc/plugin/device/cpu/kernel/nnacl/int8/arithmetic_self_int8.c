@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#include <math.h>
 #include "nnacl/int8/arithmetic_self_int8.h"
+#include <math.h>
+#include <float.h>
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #include "nnacl/int8/common_func_int8.h"
@@ -216,7 +217,7 @@ int16x4_t ClacSumHalfWord(int32x4_t scaled_input, int32x4_t left_shift_out_vec, 
 }
 
 void SquareInt8NEON(const int8_t *input_data, int8_t *output_data, int64_t element_size, ArithSelfQuantArg para,
-                    int *index) {
+                    int32_t *index) {
   int32x4_t output_multiplier_vec = vdupq_n_s32(para.output_multiplier_);
   int32x4_t left_shift_out_vec = vdupq_n_s32(1 << (size_t)para.shift_left_);
 
@@ -288,7 +289,7 @@ int Int8ElementReciprocal(const int8_t *input, int8_t *output, int element_size,
   float bias = in_zp * in_scale;
   for (int i = 0; i < element_size; i++) {
     float input_f32 = input[i] * in_scale + bias;
-    if (input_f32 == 0.0f) {
+    if (fabs(input_f32) <= FLT_EPSILON) {
       return NNACL_ERR;
     }
     int32_t output_tmp = round(1.f / (input_f32 * out_scale)) + out_zp;

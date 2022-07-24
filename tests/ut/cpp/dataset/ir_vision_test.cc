@@ -59,8 +59,6 @@
 #include "minddata/dataset/kernels/ir/vision/rgba_to_rgb_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rgb_to_gray_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
-#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.h"
-#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 
@@ -71,72 +69,88 @@ class MindDataTestIRVision : public UT::DatasetOpTesting {
   MindDataTestIRVision() = default;
 };
 
+/// Feature: AutoContrast op
+/// Description: Test AutoContrast op with invalid cutoff
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestIRVision, TestAutoContrastFail1) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestAutoContrastFail1.";
 
   // Testing invalid cutoff < 0
-  std::shared_ptr<TensorOperation> auto_contrast1(new vision::AutoContrastOperation(-1.0, {}));
+  auto auto_contrast1 = std::make_shared<vision::AutoContrastOperation>(-1.0, std::vector<uint32_t>{});
   Status rc1 = auto_contrast1->ValidateParams();
   EXPECT_ERROR(rc1);
 
   // Testing invalid cutoff > 100
-  std::shared_ptr<TensorOperation> auto_contrast2(new vision::AutoContrastOperation(110.0, {10, 20}));
+  auto auto_contrast2 = std::make_shared<vision::AutoContrastOperation>(110.0, std::vector<uint32_t>{10, 20});
   Status rc2 = auto_contrast2->ValidateParams();
   EXPECT_ERROR(rc2);
 }
 
+/// Feature: CenterCrop op
+/// Description: Test CenterCrop op with invalid parameters
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestIRVision, TestCenterCropFail) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestCenterCrop with invalid parameters.";
 
   Status rc;
 
   // center crop height value negative
-  std::shared_ptr<TensorOperation> center_crop1(new vision::CenterCropOperation({-32, 32}));
+  auto center_crop1 = std::make_shared<vision::CenterCropOperation>(std::vector<int32_t>{-32, 32});
   rc = center_crop1->ValidateParams();
   EXPECT_ERROR(rc);
 
   // center crop width value negative
-  std::shared_ptr<TensorOperation> center_crop2(new vision::CenterCropOperation({32, -32}));
+  auto center_crop2 = std::make_shared<vision::CenterCropOperation>(std::vector<int32_t>{32, -32});
   rc = center_crop2->ValidateParams();
   EXPECT_ERROR(rc);
 
   // 0 value would result in nullptr
-  std::shared_ptr<TensorOperation> center_crop3(new vision::CenterCropOperation({0, 32}));
+  auto center_crop3 = std::make_shared<vision::CenterCropOperation>(std::vector<int32_t>{0, 32});
   rc = center_crop3->ValidateParams();
   EXPECT_ERROR(rc);
 
   // center crop with 3 values
-  std::shared_ptr<TensorOperation> center_crop4(new vision::CenterCropOperation({10, 20, 30}));
+  auto center_crop4 = std::make_shared<vision::CenterCropOperation>(std::vector<int32_t>{10, 20, 30});
   rc = center_crop4->ValidateParams();
   EXPECT_ERROR(rc);
 }
 
+/// Feature: Crop op
+/// Description: Test Crop op with invalid parameters
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestIRVision, TestCropFail) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestCrop with invalid parameters.";
 
   Status rc;
 
   // wrong width
-  std::shared_ptr<TensorOperation> crop1(new vision::CropOperation({0, 0}, {32, -32}));
+  auto crop1 = std::make_shared<vision::CropOperation>(
+    std::vector<int32_t>{0, 0}, std::vector<int32_t>{32, -32});
   rc = crop1->ValidateParams();
   EXPECT_ERROR(rc);
 
   // wrong height
-  std::shared_ptr<TensorOperation> crop2(new vision::CropOperation({0, 0}, {-32, -32}));
+  auto crop2 = std::make_shared<vision::CropOperation>(
+    std::vector<int32_t>{0, 0}, std::vector<int32_t>{-32, -32});
   rc = crop2->ValidateParams();
   EXPECT_ERROR(rc);
 
   // zero height
-  std::shared_ptr<TensorOperation> crop3(new vision::CropOperation({0, 0}, {0, 32}));
+  auto crop3 = std::make_shared<vision::CropOperation>(
+    std::vector<int32_t>{0, 0}, std::vector<int32_t>{0, 32});
   rc = crop3->ValidateParams();
   EXPECT_ERROR(rc);
 
   // negative coordinates
-  std::shared_ptr<TensorOperation> crop4(new vision::CropOperation({-1, 0}, {32, 32}));
+  auto crop4 = std::make_shared<vision::CropOperation>(
+    std::vector<int32_t>{-1, 0}, std::vector<int32_t>{32, 32});
   rc = crop4->ValidateParams();
   EXPECT_ERROR(rc);
 }
 
+/// Feature: CutOut op
+/// Description: Test CutOut op with invalid parameters (negative length and number of patches)
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestIRVision, TestCutOutFail1) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestCutOutFail1 with invalid parameters.";
 
@@ -154,6 +168,9 @@ TEST_F(MindDataTestIRVision, TestCutOutFail1) {
   EXPECT_ERROR(rc);
 }
 
+/// Feature: CutOut op
+/// Description: Test CutOut op with invalid parameters (zero length and number of patches)
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestIRVision, TestCutOutFail2) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestCutOutFail2 with invalid params, boundary cases.";
 
@@ -172,8 +189,8 @@ TEST_F(MindDataTestIRVision, TestCutOutFail2) {
 }
 
 /// Feature: Normalize op
-/// Description: test invalid input parameters at IR level
-/// Expectation: throw correct error and message
+/// Description: Test invalid input parameters at IR level
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestIRVision, TestNormalizeFail) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestNormalizeFail with invalid parameters.";
 
@@ -225,8 +242,8 @@ TEST_F(MindDataTestIRVision, TestNormalizeFail) {
 }
 
 /// Feature: NormalizePad op
-/// Description: test invalid input parameters at IR level
-/// Expectation: throw correct error and message
+/// Description: Test invalid input parameters at IR level
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestIRVision, TestNormalizePadFail) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestNormalizePadFail with invalid parameters.";
 
@@ -267,165 +284,87 @@ TEST_F(MindDataTestIRVision, TestNormalizePadFail) {
   EXPECT_ERROR(rc);
 }
 
+/// Feature: Rescale op
+/// Description: Test Rescale op with negative rescale parameter
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestIRVision, TestRescaleFail) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestRescaleFail with invalid params.";
 
   Status rc;
 
   // incorrect negative rescale parameter
-  std::shared_ptr<TensorOperation> rescale(new vision::RescaleOperation(-1.0, 0.0));
+  auto rescale = std::make_shared<vision::RescaleOperation>(-1.0, 0.0);
   rc = rescale->ValidateParams();
   EXPECT_ERROR(rc);
 }
 
+/// Feature: Resize op
+/// Description: Test Resize op with invalid resize values
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestIRVision, TestResizeFail) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestResize with invalid parameters.";
 
   Status rc;
 
   // negative resize value
-  std::shared_ptr<TensorOperation> resize_op1(new vision::ResizeOperation({30, -30}, InterpolationMode::kLinear));
+  auto resize_op1 = std::make_shared<vision::ResizeOperation>(
+    std::vector<int32_t>{30, -30}, InterpolationMode::kLinear);
   rc = resize_op1->ValidateParams();
   EXPECT_ERROR(rc);
 
   // zero resize value
-  std::shared_ptr<TensorOperation> resize_op2(new vision::ResizeOperation({0, 30}, InterpolationMode::kLinear));
+  auto resize_op2 = std::make_shared<vision::ResizeOperation>(
+    std::vector<int32_t>{0, 30}, InterpolationMode::kLinear);
   rc = resize_op2->ValidateParams();
   EXPECT_ERROR(rc);
 
   // resize with 3 values
-  std::shared_ptr<TensorOperation> resize_op3(new vision::ResizeOperation({30, 20, 10}, InterpolationMode::kLinear));
+  auto resize_op3 = std::make_shared<vision::ResizeOperation>(
+    std::vector<int32_t>{30, 20, 10}, InterpolationMode::kLinear);
   rc = resize_op3->ValidateParams();
   EXPECT_ERROR(rc);
 }
 
+/// Feature: ResizeWithBBox op
+/// Description: Test ResizeWithBBox op with invalid resize values
+/// Expectation: Throw correct error and message
 TEST_F(MindDataTestIRVision, TestResizeWithBBoxFail) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestResizeWithBBoxFail with invalid parameters.";
 
   Status rc;
 
   // Testing negative resize value
-  std::shared_ptr<TensorOperation> resize_with_bbox_op(
-    new vision::ResizeWithBBoxOperation({10, -10}, InterpolationMode::kLinear));
+  auto resize_with_bbox_op = std::make_shared<vision::ResizeWithBBoxOperation>(
+    std::vector<int32_t>{10, -10}, InterpolationMode::kLinear);
   EXPECT_NE(resize_with_bbox_op, nullptr);
   rc = resize_with_bbox_op->ValidateParams();
   EXPECT_ERROR(rc);
 
   // Testing negative resize value
-  std::shared_ptr<TensorOperation> resize_with_bbox_op1(
-    new vision::ResizeWithBBoxOperation({-10}, InterpolationMode::kLinear));
+  auto resize_with_bbox_op1 = std::make_shared<vision::ResizeWithBBoxOperation>(
+    std::vector<int32_t>{-10}, InterpolationMode::kLinear);
   EXPECT_NE(resize_with_bbox_op1, nullptr);
   rc = resize_with_bbox_op1->ValidateParams();
   EXPECT_ERROR(rc);
 
   // Testing zero resize value
-  std::shared_ptr<TensorOperation> resize_with_bbox_op2(
-    new vision::ResizeWithBBoxOperation({0, 10}, InterpolationMode::kLinear));
+  auto resize_with_bbox_op2 = std::make_shared<vision::ResizeWithBBoxOperation>(
+    std::vector<int32_t>{0, 10}, InterpolationMode::kLinear);
   EXPECT_NE(resize_with_bbox_op2, nullptr);
   rc = resize_with_bbox_op2->ValidateParams();
   EXPECT_ERROR(rc);
 
   // Testing resize with 3 values
-  std::shared_ptr<TensorOperation> resize_with_bbox_op3(
-    new vision::ResizeWithBBoxOperation({10, 10, 10}, InterpolationMode::kLinear));
+  auto resize_with_bbox_op3 = std::make_shared<vision::ResizeWithBBoxOperation>(
+    std::vector<int32_t>{10, 10, 10}, InterpolationMode::kLinear);
   EXPECT_NE(resize_with_bbox_op3, nullptr);
   rc = resize_with_bbox_op3->ValidateParams();
   EXPECT_ERROR(rc);
 }
 
-TEST_F(MindDataTestIRVision, TestSoftDvppDecodeRandomCropResizeJpegFail) {
-  MS_LOG(INFO) << "Doing MindDataTestIRVision-TestSoftDvppDecodeRandomCropResizeJpegFail with incorrect parameters.";
-
-  Status rc;
-
-  // SoftDvppDecodeRandomCropResizeJpeg: size must only contain positive integers
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg1(
-    new vision::SoftDvppDecodeRandomCropResizeJpegOperation({-500, 600}, {0.08, 1.0}, {3. / 4., 4. / 3.}, 10));
-  rc = soft_dvpp_decode_random_crop_resize_jpeg1->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeRandomCropResizeJpeg: size must only contain positive integers
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg2(
-    new vision::SoftDvppDecodeRandomCropResizeJpegOperation({-500}, {0.08, 1.0}, {3. / 4., 4. / 3.}, 10));
-  rc = soft_dvpp_decode_random_crop_resize_jpeg2->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeRandomCropResizeJpeg: size must be a vector of one or two values
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg3(
-    new vision::SoftDvppDecodeRandomCropResizeJpegOperation({500, 600, 700}, {0.08, 1.0}, {3. / 4., 4. / 3.}, 10));
-  rc = soft_dvpp_decode_random_crop_resize_jpeg3->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeRandomCropResizeJpeg: scale must be greater than or equal to 0
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg4(
-    new vision::SoftDvppDecodeRandomCropResizeJpegOperation({500}, {-0.1, 0.9}, {3. / 4., 4. / 3.}, 1));
-  rc = soft_dvpp_decode_random_crop_resize_jpeg4->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeRandomCropResizeJpeg: scale must be in the format of (min, max)
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg5(
-    new vision::SoftDvppDecodeRandomCropResizeJpegOperation({500}, {0.6, 0.2}, {3. / 4., 4. / 3.}, 1));
-  rc = soft_dvpp_decode_random_crop_resize_jpeg5->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeRandomCropResizeJpeg: scale must be a vector of two values
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg6(
-    new vision::SoftDvppDecodeRandomCropResizeJpegOperation({500}, {0.5, 0.6, 0.7}, {3. / 4., 4. / 3.}, 1));
-  rc = soft_dvpp_decode_random_crop_resize_jpeg6->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeRandomCropResizeJpeg: ratio must be greater than or equal to 0
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg7(
-    new vision::SoftDvppDecodeRandomCropResizeJpegOperation({500}, {0.5, 0.9}, {-0.2, 0.4}, 5));
-  rc = soft_dvpp_decode_random_crop_resize_jpeg7->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeRandomCropResizeJpeg: ratio must be in the format of (min, max)
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg8(
-    new vision::SoftDvppDecodeRandomCropResizeJpegOperation({500}, {0.5, 0.9}, {0.4, 0.2}, 5));
-  rc = soft_dvpp_decode_random_crop_resize_jpeg8->ValidateParams();
-  EXPECT_ERROR(rc);
-  // SoftDvppDecodeRandomCropResizeJpeg: ratio must be a vector of two values
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg9(
-    new vision::SoftDvppDecodeRandomCropResizeJpegOperation({500}, {0.5, 0.9}, {0.1, 0.2, 0.3}, 5));
-  rc = soft_dvpp_decode_random_crop_resize_jpeg9->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeRandomCropResizeJpeg: max_attempts must be greater than or equal to 1
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_random_crop_resize_jpeg10(
-    new vision::SoftDvppDecodeRandomCropResizeJpegOperation({500}, {0.5, 0.9}, {0.1, 0.2}, 0));
-  rc = soft_dvpp_decode_random_crop_resize_jpeg10->ValidateParams();
-  EXPECT_ERROR(rc);
-}
-
-TEST_F(MindDataTestIRVision, TestSoftDvppDecodeResizeJpegFail) {
-  MS_LOG(INFO) << "Doing MindDataTestIRVision-TestSoftDvppDecodeResizeJpegFail with incorrect size.";
-
-  Status rc;
-
-  // SoftDvppDecodeResizeJpeg: size must be a vector of one or two values
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_resize_jpeg_op1(new vision::SoftDvppDecodeResizeJpegOperation({}));
-  rc = soft_dvpp_decode_resize_jpeg_op1->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeResizeJpeg: size must be a vector of one or two values
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_resize_jpeg_op2(
-    new vision::SoftDvppDecodeResizeJpegOperation({1, 2, 3}));
-  rc = soft_dvpp_decode_resize_jpeg_op2->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeResizeJpeg: size must only contain positive integers
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_resize_jpeg_op3(
-    new vision::SoftDvppDecodeResizeJpegOperation({20, -20}));
-  rc = soft_dvpp_decode_resize_jpeg_op3->ValidateParams();
-  EXPECT_ERROR(rc);
-
-  // SoftDvppDecodeResizeJpeg: size must only contain positive integers
-  std::shared_ptr<TensorOperation> soft_dvpp_decode_resize_jpeg_op4(new vision::SoftDvppDecodeResizeJpegOperation({0}));
-  rc = soft_dvpp_decode_resize_jpeg_op4->ValidateParams();
-  EXPECT_ERROR(rc);
-}
-
+/// Feature: Vision operation name
+/// Description: Create a vision tensor operation and check the name
+/// Expectation: Output is equal to the expected output
 TEST_F(MindDataTestIRVision, TestVisionOperationName) {
   MS_LOG(INFO) << "Doing MindDataTestIRVision-TestVisionOperationName.";
 
@@ -435,10 +374,4 @@ TEST_F(MindDataTestIRVision, TestVisionOperationName) {
   std::shared_ptr<TensorOperation> random_vertical_flip_op = std::make_shared<vision::RandomVerticalFlipOperation>(0.5);
   correct_name = "RandomVerticalFlip";
   EXPECT_EQ(correct_name, random_vertical_flip_op->Name());
-
-  // Create object for the tensor op, and check the name
-  std::shared_ptr<TensorOperation> softDvpp_decode_resize_jpeg_op(
-    new vision::SoftDvppDecodeResizeJpegOperation({1, 1}));
-  correct_name = "SoftDvppDecodeResizeJpeg";
-  EXPECT_EQ(correct_name, softDvpp_decode_resize_jpeg_op->Name());
 }

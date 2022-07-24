@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/transform/graph_ir/op_adapter_map.h"
+#include "transform/graph_ir/op_adapter_map.h"
 #include <memory>
 #include "graph/operator.h"
 #include "transform/graph_ir/op_adapter_desc.h"
@@ -26,9 +26,9 @@ mindspore::HashMap<std::string, OpAdapterDescPtr> adpt_map_ = {
 }  // namespace
 
 template <>
-mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> OpAdapter<ge::Operator>::cus_input_map_{};
+mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> OpAdapter<::ge::Operator>::cus_input_map_{};
 template <>
-mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> OpAdapter<ge::Operator>::cus_output_map_{};
+mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> OpAdapter<::ge::Operator>::cus_output_map_{};
 
 mindspore::HashMap<std::string, OpAdapterDescPtr> &OpAdapterMap::get() { return adpt_map_; }
 }  // namespace transform

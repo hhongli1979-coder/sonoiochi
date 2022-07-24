@@ -29,14 +29,12 @@
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/log_adapter.h"
-#include "securec/include/securec.h"
 #include "tools/common/tensor_util.h"
 #include "src/common/utils.h"
 #include "tools/common/node_util.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
 #include "tools/converter/quantizer/bias_correction_strategy.h"
-#include "tools/lite_exporter/anf_exporter.h"
 
 using std::string;
 using std::vector;
@@ -303,7 +301,7 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
   auto outputs_diverg_info = calibrator_->GetOutputDivergInfo();
 
   auto cnodes = func_graph->GetOrderedCnodes();
-  for (auto &cnode : cnodes) {
+  for (const auto &cnode : cnodes) {
     auto op_name = cnode->fullname_with_scope();
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
     if (primitive == nullptr) {
@@ -467,11 +465,62 @@ void FullQuantQuantizer::InitDSPConfig() {
   activation_symmetric_ = false;
   weight_channel_symmetric_ = true;
   weight_layer_symmetric_ = false;
-  // support all layers
-  support_int8_ops_ = {};
+  // support 52 operators
+  support_int8_ops_ = {prim::kPrimAbs,
+                       prim::kPrimActivation,
+                       prim::kPrimAddFusion,
+                       prim::kPrimArgMaxFusion,
+                       prim::kPrimAvgPoolFusion,
+                       prim::kPrimBatchNorm,
+                       prim::kPrimBatchToSpace,
+                       prim::kPrimBatchToSpaceND,
+                       prim::kPrimCeil,
+                       prim::kPrimConcat,
+                       prim::kPrimConv2DFusion,
+                       prim::kPrimConv2dTransposeFusion,
+                       prim::kPrimDepthToSpace,
+                       prim::kPrimDivFusion,
+                       prim::kPrimExpFusion,
+                       prim::kPrimFloor,
+                       prim::kPrimFullConnection,
+                       prim::kPrimGather,
+                       prim::kPrimInstanceNorm,
+                       prim::kPrimLeakyRelu,
+                       prim::kPrimMatMulFusion,
+                       prim::kPrimMaximum,
+                       prim::kPrimMaxPoolFusion,
+                       prim::kPrimMinimum,
+                       prim::kPrimMulFusion,
+                       prim::kPrimNeg,
+                       prim::kPrimPadFusion,
+                       prim::kPrimPReLUFusion,
+                       prim::kPrimReduceFusion,
+                       prim::kPrimReduceMax,
+                       prim::kPrimReduceMean,
+                       prim::kPrimReduceMin,
+                       prim::kPrimReduceSum,
+                       prim::kPrimReduceMax,
+                       prim::kPrimReshape,
+                       prim::kPrimResize,
+                       prim::kPrimResizeBilinear,
+                       prim::kPrimResizeNearestNeighbor,
+                       prim::kPrimRound,
+                       prim::kPrimScaleFusion,
+                       prim::kPrimSoftmax,
+                       prim::kPrimSpaceToBatch,
+                       prim::kPrimSpaceToBatchND,
+                       prim::kPrimSpaceToDepth,
+                       prim::kPrimSplit,
+                       prim::kPrimSqrt,
+                       prim::kPrimSqueeze,
+                       prim::kPrimStridedSlice,
+                       prim::kPrimStack,
+                       prim::kPrimSubFusion,
+                       prim::kPrimTileFusion,
+                       prim::kPrimTranspose};
   skip_check_dtype_ops_ = {prim::kPrimTupleGetItem, prim::kPrimShape};
   per_channel_ops_ = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};
-  support_activation_ = {};
+  support_activation_ = {RELU, RELU6, SIGMOID, TANH};
 }
 
 void FullQuantQuantizer::InitQMinMax() {
@@ -628,7 +677,7 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     MS_LOG(ERROR) << "New model failed.";
     return RET_ERROR;
   }
-  int size = 0;
+  size_t size = 0;
   auto ret = BuildModelByFuncGraph(fp32_ms_model_, func_graph, param_, &size);
   if (ret != mindspore::kSuccess) {
     MS_LOG(ERROR) << "Build model failed.";

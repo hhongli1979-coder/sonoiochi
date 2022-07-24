@@ -48,7 +48,7 @@ class FastGeLUGradCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHe
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() override { return MatchKernelHelper::GetOpSupport(); }
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
   template <typename T>
@@ -57,6 +57,7 @@ class FastGeLUGradCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHe
 
  private:
   std::string kernel_type_{kUnknown};
+  const size_t max_dims_{7};
 };
 }  // namespace mindspore::kernel
 

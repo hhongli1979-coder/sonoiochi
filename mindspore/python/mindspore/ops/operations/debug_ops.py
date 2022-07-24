@@ -355,12 +355,11 @@ class HookBackward(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore
+        >>> import mindspore as ms
         >>> from mindspore import ops
         >>> from mindspore import Tensor
-        >>> from mindspore import set_context, PYNATIVE_MODE
         >>> from mindspore.ops import GradOperation
-        >>> set_context(mode=PYNATIVE_MODE)
+        >>> ms.set_context(mode=ms.PYNATIVE_MODE)
         >>> def hook_fn(grad):
         ...     print(grad)
         ...
@@ -375,7 +374,7 @@ class HookBackward(PrimitiveWithInfer):
         >>> def backward(x, y):
         ...     return grad_all(hook_test)(x, y)
         ...
-        >>> output = backward(Tensor(1, mindspore.float32), Tensor(2, mindspore.float32))
+        >>> output = backward(Tensor(1, ms.float32), Tensor(2, ms.float32))
         (Tensor(shape=[], dtype=Float32, value= 2),)
         >>> print(output)
         (Tensor(shape=[], dtype=Float32, value= 4), Tensor(shape=[], dtype=Float32, value= 4))
@@ -519,6 +518,10 @@ class Assert(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, summarize=3):
         """Initialize Assert"""
+        if security.enable_security():
+            raise ValueError(
+                'The Assert is not supported, please without `-s on` and recompile source.')
+        self.add_prim_attr("side_effect_io", True)
         self.summarize = validator.check_value_type("summarize", summarize, [int], self.name)
 
     def infer_shape(self, condition, inputs):

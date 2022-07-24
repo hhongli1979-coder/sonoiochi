@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -50,15 +50,15 @@ def add_flags(fn=None, **flags):
     Examples:
         >>> net = Net();
         >>> net = add_flags(net, predit=True)
-        >>> print(hasattr(net, '_mindspore_flags'))
+        >>> print(hasattr(net, '_func_graph_flags'))
         True
     """
     def deco(fn):
         # need set the attr and access on c++
-        if not hasattr(fn, "_mindspore_flags"):
-            fn._mindspore_flags = {}
+        if not hasattr(fn, "_func_graph_flags"):
+            fn._func_graph_flags = {}
 
-        fn._mindspore_flags.update({**flags})
+        fn._func_graph_flags.update({**flags})
         return fn
     ret = deco
     if fn is not None:
@@ -84,13 +84,13 @@ def core(fn=None, **flags):
     Examples:
         >>> net = Net()
         >>> net = core(net, predit=True)
-        >>> print(hasattr(net, '_mindspore_flags'))
+        >>> print(hasattr(net, '_func_graph_flags'))
         True
     """
     # need set the attr and access on c++
 
     def deco(fn):
-        fn._mindspore_flags = {
+        fn._func_graph_flags = {
             'core': True,
             **flags,
         }
@@ -168,6 +168,8 @@ class GradOperation(GradOperation_):
     4. Call the gradient function with input function's inputs
        to get the gradients with respect to all inputs and given parameters: `gradient_function(x, y)`.
 
+    To be noticed, for above gradient functions, the returned gradient result may vary for grad result element number:
+    A single value if only one result, a tuple for multiple results, or an empty tuple for no result.
 
     We can configure the sensitivity(gradient with respect to output) by setting `sens_param` as True and
     passing an extra sensitivity input to the gradient function, the sensitivity input should has the
@@ -188,11 +190,11 @@ class GradOperation(GradOperation_):
 
     Args:
         get_all (bool): If True, get all the gradients with respect to inputs. Default: False.
-        get_by_list (bool): If True, get all the gradients with respect to Parameter variables.
+        get_by_list (bool): If True, get all the gradients with respect to Parameter free variables.
             If get_all and get_by_list are both False, get the gradient with respect to first input.
-            If get_all and get_by_list are both True, get the gradients with respect to inputs and Parameter variables
-            at the same time in the form of ((gradients with respect to inputs),
-            (gradients with respect to parameters)). Default: False.
+            If get_all and get_by_list are both True, get the gradients with respect to inputs and
+            Parameter free variables at the same time in the form of ("gradients with respect to inputs",
+            "gradients with respect to parameter free variables"). Default: False.
         sens_param (bool): Whether to append sensitivity (gradient with respect to output) as input.
             If sens_param is False, a 'ones_like(outputs)' sensitivity will be attached automatically.
             Default: False.
@@ -371,6 +373,7 @@ class GradOperation(GradOperation_):
             dynamic_shape_inputs = None
             if isinstance(fn, ms.nn.Cell):
                 dynamic_shape_inputs = fn.get_inputs()
+                fn.grad_ops_label = True
             if self.get_by_list:
                 @ms_function(input_signature=dynamic_shape_inputs)
                 def after_grad(*args):
@@ -881,7 +884,7 @@ class _ListInsert(ListInsert_):
     """
 
     def __init__(self, name):
-        """Initialize _ListAppend."""
+        """Initialize _ListInsert."""
         ListInsert_.__init__(self, name)
 
     def __call__(self, *args):

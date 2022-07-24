@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_BENCHMARK_BENCHMARK_BASE_H_
-#define MINNIE_BENCHMARK_BENCHMARK_BASE_H_
+#ifndef MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_BASE_H_
+#define MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_BASE_H_
 
 #include <signal.h>
 #include <random>
@@ -121,7 +121,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::model_type_, "modelType", "Input model type. MindIR | MindIR_Lite", "MindIR");
     AddFlag(&BenchmarkFlags::in_data_file_, "inDataFile", "Input data file, if not set, use random input", "");
     AddFlag(&BenchmarkFlags::config_file_, "configFile", "Config file", "");
-    AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU | Ascend310 | Ascend710", "CPU");
+    AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU | Ascend310 | Ascend310P", "CPU");
     AddFlag(&BenchmarkFlags::cpu_bind_mode_, "cpuBindMode", "Input 0 for NO_BIND, 1 for HIGHER_CPU, 2 for MID_CPU.", 1);
     // MarkPerformance
     AddFlag(&BenchmarkFlags::loop_count_, "loopCount", "Run loop count", 10);
@@ -149,8 +149,10 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::enable_parallel_predict_, "enableParallelPredict", "Enable model parallel : true | false",
             false);
     AddFlag(&BenchmarkFlags::parallel_num_, "parallelNum", "parallel num of parallel predict", 2);
-    AddFlag(&BenchmarkFlags::parallel_task_num_, "parallelTaskNum", "parallel task num of parallel predict", 2);
+    AddFlag(&BenchmarkFlags::parallel_task_num_, "parallelTaskNum",
+            "parallel task num of parallel predict, unlimited number of tasks when the value is -1", 2);
     AddFlag(&BenchmarkFlags::workers_num_, "workersNum", "works num of parallel predict", 2);
+    AddFlag(&BenchmarkFlags::core_list_str_, "cpuCoreList", "The core id of the bundled core, e.g. 0,1,2,3", "");
     AddFlag(&BenchmarkFlags::inter_op_parallel_num_, "interOpParallelNum", "parallel number of operators in predict",
             1);
     AddFlag(&BenchmarkFlags::enable_gl_texture_, "enableGLTexture", "Enable GlTexture2D", false);
@@ -161,6 +163,8 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   void InitInputDataList();
 
   void InitResizeDimsList();
+
+  void InitCoreList();
 
  public:
   // common
@@ -177,6 +181,8 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   InDataType in_data_type_ = kBinary;
   std::string in_data_type_in_ = "bin";
   int cpu_bind_mode_ = 1;
+  std::string core_list_str_;
+  std::vector<int> core_list_;
   // MarkPerformance
   int loop_count_ = 10;
   int num_threads_ = 2;
@@ -469,4 +475,4 @@ int SvpSysExit();
 #endif
 
 }  // namespace mindspore::lite
-#endif  // MINNIE_BENCHMARK_BENCHMARK_BASE_H_
+#endif  // MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_BASE_H_

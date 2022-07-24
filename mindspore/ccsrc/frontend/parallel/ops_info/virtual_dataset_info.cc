@@ -35,7 +35,7 @@ Status VirtualDatasetInfo::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  Strategys stra = strategy->GetInputDim();
+  Strategies stra = strategy->GetInputDim();
   if (stra.size() < 1) {
     MS_LOG(ERROR) << name_ << ": Strategy size must be larger than 1.";
     return FAILED;
@@ -84,7 +84,7 @@ Status VirtualDatasetInfo::CheckStrategy(const StrategyPtr &strategy) {
 }
 
 Status VirtualDatasetInfo::InferDevMatrixShape() {
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   dev_matrix_shape_ = stra[max_size_strategy_dim_];
   return SUCCESS;
 }
@@ -159,10 +159,10 @@ Status VirtualDatasetInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
   return SetCostUnderStrategyBase(strategy);
 }
 
-Status VirtualDatasetInfo::GenerateStrategies(int64_t stage_id) {
+std::vector<StrategyPtr> VirtualDatasetInfo::GenerateOpStrategies(int64_t stage_id) {
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   StrategyPtr sp;
-  Strategys strategy;
+  Strategies strategy;
   if (!ParallelContext::GetInstance()->dataset_strategy().empty()) {
     strategy = ParallelContext::GetInstance()->dataset_strategy();
   } else {
@@ -183,18 +183,8 @@ Status VirtualDatasetInfo::GenerateStrategies(int64_t stage_id) {
     }
   }
   sp = std::make_shared<Strategy>(stage_id, strategy);
-  if (SetCostUnderStrategy(sp) == SUCCESS) {
-    MS_LOG(INFO) << name_ << ": Successfully dataset strategy.";
-    PrintStrategy(sp);
-  } else {
-    MS_LOG(ERROR) << name_ << ": Generating dataset strategy failed.";
-    return FAILED;
-  }
-  return SUCCESS;
-}
-
-std::vector<StrategyPtr> VirtualDatasetInfo::GenerateOpStrategies(int64_t) {
   std::vector<StrategyPtr> sp_vector;
+  sp_vector.push_back(sp);
   return sp_vector;
 }
 

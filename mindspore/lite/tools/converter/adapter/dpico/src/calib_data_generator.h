@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef DPICO_SRC_CALIB_DATA_GENERATOR_H_
-#define DPICO_SRC_CALIB_DATA_GENERATOR_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_CALIB_DATA_GENERATOR_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_CALIB_DATA_GENERATOR_H_
 
 #include <fstream>
 #include <numeric>
@@ -85,7 +85,7 @@ class CalibDataGenerator {
       shape_size *= static_cast<size_t>(op_attr.shape.at(i));
     }
     ifs.seekg(0, std::ios::end);
-    size_t file_size = ifs.tellg();
+    size_t file_size = static_cast<size_t>(ifs.tellg());
     if (file_size != shape_size * sizeof(T)) {
       MS_LOG(ERROR) << "file size " << file_size << " is not equal to shape size " << shape_size;
       return RET_ERROR;
@@ -129,4 +129,4 @@ class CalibDataGenerator {
 }  // namespace dpico
 }  // namespace mindspore
 
-#endif  // DPICO_SRC_CALIB_DATA_GENERATOR_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_CALIB_DATA_GENERATOR_H_

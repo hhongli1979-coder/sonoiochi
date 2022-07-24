@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_DELEGATE_UTILS
-#define MINDSPORE_LITE_SRC_DELEGATE_DELEGATE_UTILS
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_DELEGATE_UTILS_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_DELEGATE_UTILS_H_
 #include <vector>
 #include "include/api/delegate.h"
 #include "src/common/log_adapter.h"
@@ -22,6 +22,10 @@
 
 namespace mindspore::lite {
 bool IsSubGraphInputTensor(const std::vector<mindspore::MSTensor> &inputs, mindspore::MSTensor input);
+
+void PackNHWCToNCHWFp32(const void *src, void *dst, int batches, int plane, int channel);
+
+void PackNCHWToNHWCFp32(const void *src, void *dst, int batch, int plane, int channel);
 
 template <typename T>
 std::vector<mindspore::MSTensor> GetGraphInTensors(std::vector<T *> ops, std::vector<size_t> *input_index) {
@@ -220,4 +224,4 @@ int GetGraphInOutOps(const std::vector<mindspore::MSTensor> &inputs, const std::
 }
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_DELEGATE_UTILS
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_DELEGATE_UTILS_H_

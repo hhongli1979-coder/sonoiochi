@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FORMAT_TYPE_INSERT_TRANSPOSE_FOR_BASICLSTM_OP_H
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FORMAT_TYPE_INSERT_TRANSPOSE_FOR_BASICLSTM_OP_H
 #include <string>
-#include <utility>
 #include <memory>
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/helper.h"
@@ -31,7 +30,7 @@ class InsertTranspose : public PatternProcessPass {
       : PatternProcessPass("insert_transpose_for_basiclstm_op", multigraph) {}
   ~InsertTranspose() override = default;
   const BaseRef DefinePattern() const override;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  const AnfNodePtr Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const override;
 };
 }  // namespace opt
 }  // namespace mindspore

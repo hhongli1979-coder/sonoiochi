@@ -20,7 +20,7 @@
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
 #include "minddata/dataset/engine/datasetops/device_queue_op.h"
 #if defined(ENABLE_GPUQUE) || defined(ENABLE_TDTQUE)
-#include "minddata/dataset/util/numa_interface.h"
+#include "mindspore/core/utils/numa_interface.h"
 #endif
 #include "minddata/dataset/util/task_manager.h"
 #include "minddata/dataset/util/service.h"
@@ -28,26 +28,33 @@
 namespace mindspore {
 namespace dataset {
 // Constructor
-ExecutionTree::ExecutionTree() : id_count_(0), tree_state_(kDeTStateInit) {
+#if defined(ENABLE_GPUQUE) || defined(ENABLE_TDTQUE)
+ExecutionTree::ExecutionTree() : ExecutionTree(GlobalContext::config_manager()) {}
+
+ExecutionTree::ExecutionTree(std::shared_ptr<ConfigManager> cfg)
+    : rank_id_(cfg->rank_id()),
+      numa_enable_(cfg->numa_enable()),
+      handle_(nullptr),
+      id_count_(0),
+      tree_state_(kDeTStateInit),
+      prepare_flags_(0) {
   tg_ = std::make_unique<TaskGroup>();
   root_ = nullptr;
-  prepare_flags_ = 0;
   unique_id_ = Services::GetUniqueID();
-#if defined(ENABLE_GPUQUE) || defined(ENABLE_TDTQUE)
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  rank_id_ = cfg->rank_id();
-  numa_enable_ = cfg->numa_enable();
-  handle_ = nullptr;
-#endif
 }
+#else
+ExecutionTree::ExecutionTree() : id_count_(0), tree_state_(kDeTStateInit), prepare_flags_(0) {
+  tg_ = std::make_unique<TaskGroup>();
+  root_ = nullptr;
+  unique_id_ = Services::GetUniqueID();
+}
+#endif
 
 // Destructor
 ExecutionTree::~ExecutionTree() {
 #if defined(ENABLE_GPUQUE) || defined(ENABLE_TDTQUE)
   if (numa_enable_) {
-    if (handle_ != nullptr) {
-      ReleaseLibrary(handle_);
-    }
+    handle_ = nullptr;
   }
 #if defined(ENABLE_TDTQUE)
   DeviceQueueOp *op = dynamic_cast<DeviceQueueOp *>(root_.get());
@@ -162,7 +169,7 @@ Status ExecutionTree::Launch() {
         RETURN_STATUS_UNEXPECTED("Numa package (libnuma.so) not found.");
       }
     }
-    RETURN_IF_NOT_OK(NumaBind(handle_, rank_id_));
+    RETURN_IF_NOT_OK(NumaBind(handle_.get(), rank_id_));
     MS_LOG(INFO) << "Numa bind memory and cpu successful.";
   }
 #endif
@@ -236,7 +243,7 @@ Status ExecutionTree::LaunchWorkers(int32_t num_workers, std::function<Status(ui
                     << std::to_string(num_cpu_threads) << ", the maximum number of threads on this CPU.";
   }
   worker_tasks->resize(num_workers);
-  for (int32_t i = 0; i < num_workers; ++i) {
+  for (size_t i = 0; i < num_workers; ++i) {
     Task *task = nullptr;
     RETURN_IF_NOT_OK(tg_->CreateAsyncTask(name, std::bind(func, i), &task, operator_id));
     CHECK_FAIL_RETURN_UNEXPECTED(task != nullptr, "Failed to create a new worker");

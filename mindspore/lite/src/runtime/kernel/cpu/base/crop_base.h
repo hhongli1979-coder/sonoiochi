@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CROP_BASE_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CROP_BASE_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_CROP_BASE_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_CROP_BASE_H_
 
 #include <vector>
 #include "src/runtime/lite_kernel.h"
@@ -38,10 +38,11 @@ class CropBaseCPUKernel : public LiteKernel {
 
  protected:
   std::vector<int> input_shape_;
+  std::vector<int> crop_shape_;
   std::vector<int> output_shape_;
   CropParameter *crop_para_ = nullptr;
   int PadOffset(int input_dim, CropParameter *crop_para) const;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_BASE_CROP_BASE_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_CROP_BASE_H_

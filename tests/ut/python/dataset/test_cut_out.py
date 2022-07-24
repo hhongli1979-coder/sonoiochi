@@ -16,6 +16,7 @@
 Testing CutOut op in DE
 """
 import numpy as np
+import pytest
 
 import mindspore.dataset as ds
 import mindspore.dataset.transforms
@@ -32,7 +33,9 @@ GENERATE_GOLDEN = False
 
 def test_cut_out_op(plot=False):
     """
-    Test CutOut
+    Feature: CutOut op
+    Description: Test CutOut op by comparing between Python and Cpp implementation
+    Expectation: Both outputs are equal to each other
     """
     logger.info("test_cut_out")
 
@@ -80,7 +83,9 @@ def test_cut_out_op(plot=False):
 
 def test_cut_out_op_multicut(plot=False):
     """
-    Test CutOut
+    Feature: CutOut op
+    Description: Test CutOut where Python is implemented without RandomErasing and Cpp is implemented with num_patches
+    Expectation: Both outputs are equal to each other
     """
     logger.info("test_cut_out")
 
@@ -128,7 +133,9 @@ def test_cut_out_op_multicut(plot=False):
 
 def test_cut_out_md5():
     """
-    Test CutOut with md5 check
+    Feature: CutOut op
+    Description: Test CutOut with md5 comparison check
+    Expectation: Passes the md5 check test
     """
     logger.info("test_cut_out_md5")
     original_seed = config_get_set_seed(2)
@@ -165,7 +172,7 @@ def test_cut_out_comp_hwc(plot=False):
     """
     Feature: CutOut op
     Description: Test CutOut with HWC input, Decode(to_pil=True) & ToTensor versus Decode(to_pil=False) comparison
-    Expectation: Test succeeds. Manual confirmation of logged info. Manual visualization confirmation.
+    Expectation: Test succeeds. Manual confirmation of logged info. Manual visualization confirmation
     """
     logger.info("test_cut_out_comp")
 
@@ -207,15 +214,15 @@ def test_cut_out_comp_hwc(plot=False):
         logger.info("dtype of image_1: {}".format(image_1.dtype))
         logger.info("dtype of image_2: {}".format(image_2.dtype))
     if plot:
-        visualize_list(image_list_1, image_list_2, visualize_mode=2)
+        visualize_list(image_list_2, image_list_1, visualize_mode=2)
 
 
-def test_cut_out_comp_chw():
+def test_cut_out_comp_chw(plot=False):
     """
     Feature: CutOut op
     Description: Test CutOut with CHW input, Decode(to_pil=True) & ToTensor versus Decode(to_pil=False) & HWC2CHW
-                 comparison.
-    Expectation: Test succeeds.  Manual confirmation of logged info.
+                 comparison
+    Expectation: Test succeeds. Manual confirmation of logged info
     """
     logger.info("test_cut_out_comp_chw")
 
@@ -225,7 +232,7 @@ def test_cut_out_comp_chw():
     transforms_1 = [
         vision.Decode(),
         vision.HWC2CHW(),
-        vision.CutOut(200, is_hwc=False)
+        vision.CutOut(500, num_patches=3, is_hwc=False)
     ]
     transform_1 = mindspore.dataset.transforms.Compose(transforms_1)
     data1 = data1.map(operations=transform_1, input_columns=["image"])
@@ -236,7 +243,7 @@ def test_cut_out_comp_chw():
     transforms_2 = [
         vision.Decode(True),
         vision.ToTensor(),
-        vision.CutOut(200, is_hwc=False)
+        vision.CutOut(500, num_patches=5, is_hwc=False)
     ]
 
     data2 = data2.map(operations=transforms_2, input_columns=["image"])
@@ -246,8 +253,8 @@ def test_cut_out_comp_chw():
     for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
                             data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
         num_iter += 1
-        image_1 = item1["image"]
-        image_2 = item2["image"]
+        image_1 = (item1["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
+        image_2 = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
         if image_1.shape != image_2.shape:
             raise RuntimeError("image_1.shape != image_2.shape: " + str(image_1.shape) + " " + str(image_2.shape))
         image_list_1.append(image_1)
@@ -259,10 +266,51 @@ def test_cut_out_comp_chw():
         logger.info("dtype of image_1: {}".format(image_1.dtype))
         logger.info("dtype of image_2: {}".format(image_2.dtype))
 
+    if plot:
+        visualize_list(image_list_1, image_list_2, visualize_mode=1)
+
+
+def test_cutout_4channel_chw():
+    """
+    Feature: CutOut op
+    Description: Test CutOut Op with multi-channel CHW input
+    Expectation: Test succeeds.
+    """
+    image = np.random.randn(4, 1024, 856).astype(np.uint8)
+    op = vision.CutOut(length=500, num_patches=3, is_hwc=False)
+    op(image)
+
+
+def test_cutout_4channel_hwc():
+    """
+    Feature: CutOut op
+    Description: Test CutOut Op with multi-channel HWC input
+    Expectation: Test succeeds.
+    """
+    image = np.random.randn(1024, 856, 4).astype(np.uint8)
+    op = vision.CutOut(length=500, num_patches=3, is_hwc=True)
+    op(image)
+
+
+def test_cut_out_validation():
+    """
+    Feature: CutOut op
+    Description: Test CutOut Op with patch length greater than image dimensions
+    Expectation: Raises an exception
+    """
+    image = np.random.randn(3, 1024, 856).astype(np.uint8)
+    op = vision.CutOut(length=1500, num_patches=3, is_hwc=False)
+    with pytest.raises(RuntimeError) as errinfo:
+        op(image)
+    assert 'box size is too large for image erase' in str(errinfo.value)
+
 
 if __name__ == "__main__":
     test_cut_out_op(plot=True)
     test_cut_out_op_multicut(plot=True)
     test_cut_out_md5()
     test_cut_out_comp_hwc(plot=True)
-    test_cut_out_comp_chw()
+    test_cut_out_comp_chw(plot=True)
+    test_cutout_4channel_chw()
+    test_cutout_4channel_hwc()
+    test_cut_out_validation()

@@ -21,6 +21,8 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
+size_t ActorThreadPool::actor_queue_size_ = kMaxHqueueSize;
+
 void ActorWorker::CreateThread() { thread_ = std::thread(&ActorWorker::RunWithSpin, this); }
 
 void ActorWorker::RunWithSpin() {
@@ -56,17 +58,9 @@ bool ActorWorker::RunQueueActorTask() {
   if (actor == nullptr) {
     return false;
   }
-  bool ret = false;
-  if (available() || check_task_nullptr()) {
-    status_ = kThreadBusy;
-    set_task_free(true);
-    ret = true;
-  } else {
-    set_task_free(false);
-  }
 
   actor->Run();
-  return ret;
+  return true;
 }
 
 bool ActorWorker::ActorActive() {
@@ -151,7 +145,7 @@ void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
 
 int ActorThreadPool::ActorQueueInit() {
 #ifdef USE_HQUEUE
-  if (actor_queue_.Init(MAX_READY_ACTOR_NR) != true) {
+  if (actor_queue_.Init(actor_queue_size_) != true) {
     THREAD_ERROR("init actor queue failed.");
     return THREAD_ERROR;
   }
@@ -174,12 +168,17 @@ int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_nu
   THREAD_INFO("ThreadInfo, Actor: [%zu], All: [%zu], CoreNum: [%zu]", actor_thread_num, all_thread_num, core_num);
   actor_thread_num_ = actor_thread_num < core_num ? actor_thread_num : core_num;
   core_num -= actor_thread_num_;
+  size_t kernel_thread_num =
+    (all_thread_num - actor_thread_num_) < core_num ? (all_thread_num - actor_thread_num_) : core_num;
+  size_t total_thread_num = actor_thread_num_ + kernel_thread_num;
+  if (TaskQueuesInit(total_thread_num) != THREAD_OK) {
+    return THREAD_ERROR;
+  }
+
   if (ThreadPool::CreateThreads<ActorWorker>(actor_thread_num_, core_list) != THREAD_OK) {
     return THREAD_ERROR;
   }
 
-  size_t kernel_thread_num =
-    (all_thread_num - actor_thread_num_) < core_num ? (all_thread_num - actor_thread_num_) : core_num;
   if (kernel_thread_num > 0) {
     return ThreadPool::CreateThreads<Worker>(kernel_thread_num, core_list);
   }
@@ -188,6 +187,7 @@ int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_nu
 
 ActorThreadPool *ActorThreadPool::CreateThreadPool(size_t actor_thread_num, size_t all_thread_num,
                                                    const std::vector<int> &core_list, BindMode bind_mode) {
+  std::lock_guard<std::mutex> lock(create_thread_pool_muntex_);
   ActorThreadPool *pool = new (std::nothrow) ActorThreadPool();
   if (pool == nullptr) {
     return nullptr;

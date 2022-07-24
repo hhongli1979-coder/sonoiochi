@@ -16,7 +16,6 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FISSION_DIAG_FISSION_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FISSION_DIAG_FISSION_H_
 
-#include <vector>
 #include <string>
 #include "backend/common/optimizer/optimizer.h"
 
@@ -28,11 +27,11 @@ class DiagFission : public PatternProcessPass {
       : PatternProcessPass(name, multigraph) {}
   ~DiagFission() override = default;
   const BaseRef DefinePattern() const override;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  const AnfNodePtr Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const override;
 
  protected:
   ValueNodePtr CreateAssistNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                const std::vector<size_t> &ori_shape) const;
+                                const ShapeVector &ori_shape) const;
 };
 }  // namespace opt
 }  // namespace mindspore

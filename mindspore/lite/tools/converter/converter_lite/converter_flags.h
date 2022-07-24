@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_
-#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_LITE_CONVERTER_FLAGS_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_LITE_CONVERTER_FLAGS_H_
 
 #include <string>
 #include <vector>
@@ -33,7 +33,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   int InitInputOutputDataType();
   int InitFmk();
   int InitTrainModel();
-  int InitConfigFile();
+  int InitConfigParam();
   int InitInTensorShape() const;
   int InitGraphInputFormat();
   int InitEncrypt();
@@ -71,7 +71,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string inferStr;
   bool infer = false;
   std::string exportMindIR;
-  bool export_mindir = false;
+  ModelType export_mindir = kMindIR_Lite;
 #ifdef ENABLE_OPENSSL
   std::string encryptionStr = "true";
   bool encryption = true;
@@ -79,8 +79,9 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string encryptionStr = "false";
   bool encryption = false;
 #endif
+  std::string device;
 };
 }  // namespace converter
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_LITE_CONVERTER_FLAGS_H_

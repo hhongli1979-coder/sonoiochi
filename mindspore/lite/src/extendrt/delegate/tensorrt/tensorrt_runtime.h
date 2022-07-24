@@ -13,12 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_RUNTIME_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_RUNTIME_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_RUNTIME_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_RUNTIME_H_
 #include <NvInfer.h>
 #include "include/errorcode.h"
-#include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_allocator.h"
+#include "src/common/log_adapter.h"
 #define MAX_BATCH_SIZE 64
 
 using mindspore::lite::RET_ERROR;
@@ -55,6 +55,8 @@ class TensorRTRuntime {
 
   void SetBatchSize(int batch_size) { batch_size_ = batch_size; }
 
+  void SetCudaStream(cudaStream_t stream) { allocator_->SetCudaStream(stream); }
+
   RuntimePrecisionMode GetRuntimePrecisionMode() { return runtime_percision_mode_; }
 
   void SetRuntimePrecisionMode(RuntimePrecisionMode runtime_percision_mode) {
@@ -77,4 +79,4 @@ class TensorRTRuntime {
   RuntimePrecisionMode runtime_percision_mode_{RuntimePrecisionMode::RuntimePrecisionMode_FP32};
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_RUNTIME_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_RUNTIME_H_

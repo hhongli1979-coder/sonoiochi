@@ -71,9 +71,8 @@ int64_t MemReuseChecker::CalculOriInput(const KernelGraph *graph) const {
         ou_type = common::AnfAlgo::GetOutputInferDataType(item, index);
       }
       size_t type_size = GetTypeByte(TypeIdToType(ou_type));
-      std::vector<size_t> shape = AnfAlgo::GetOutputDeviceShape(item, index);
-      size_t tensor_size =
-        shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
+      auto shape = AnfAlgo::GetOutputDeviceShape(item, index);
+      size_t tensor_size = type_size * SizeOf(shape);
       auto checker_size = SizeToLong(tensor_size);
       static_input_size += checker_size;
     }
@@ -380,7 +379,7 @@ void MemReuseChecker::CheckNormalIR(const session::KernelGraph *graph) {
                           << " is larger than input number: " << common::AnfAlgo::GetInputTensorNum(node)
                           << trace::DumpSourceLines(node);
       }
-      auto real_input_index = AnfAlgo::GetRealInputIndex(node, i);
+      auto real_input_index = AnfAlgo::GetInputIndexInGraph(node, i);
       auto input = node->input(real_input_index + 1);
       MS_EXCEPTION_IF_NULL(input);
       auto kernel_with_index = common::AnfAlgo::VisitKernel(input, 0);

@@ -36,6 +36,7 @@ from .dropout_grad import _dropout_grad_cpu
 from .gather_d import _gather_cpu
 from .tensor_shape import _tensor_shape_cpu
 from .gather_d_grad import _gather_d_grad_cpu
+from .gather_d_grad_v2 import _gather_d_grad_v2_cpu
 from .gather_v2 import _gather_v2_cpu
 from .gather_nd import _gather_nd_cpu
 from .maximum import _maximum_cpu
@@ -46,6 +47,7 @@ from .hsigmoid import _hsigmoid_cpu
 from .hsigmoid_grad import _hsigmoid_grad_cpu
 from .hswish import _hswish_cpu
 from .hswish_grad import _hswish_grad_cpu
+from .identity_n import _identity_n_cpu
 from .is_finite import _is_finite_cpu
 from .layer_norm import _layer_norm_cpu
 from .layer_norm_grad import _layer_norm_grad_cpu
@@ -77,3 +79,4 @@ from .buffer_sample import _buffer_sample_cpu
 from .priority_replay_buffer import _prb_push_op_cpu
 from .priority_replay_buffer import _prb_sample_op_cpu
 from .space_to_batch_nd import _space_to_batch_nd_cpu
+from .sspaddmm import _sspaddmm_cpu

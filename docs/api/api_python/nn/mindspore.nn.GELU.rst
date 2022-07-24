@@ -19,7 +19,7 @@ mindspore.nn.GELU
 
     **参数：**
 
-    **approximate** (bool): 是否启用approximation，默认值：True。如果approximate的值为True，则高斯误差线性激活函数为:
+    - **approximate** (bool) - 是否启用approximation，默认值：True。如果approximate的值为True，则高斯误差线性激活函数为:
     
     :math:`0.5 * x * (1 + tanh(sqrt(2 / pi) * (x + 0.044715 * x^3)))` ，
 
@@ -27,7 +27,7 @@ mindspore.nn.GELU
 
     **输入：**
 
-    **x** （Tensor） - 用于计算GELU的Tensor。数据类型为float16或float32。shape是 :math:`(N,*)` ， :math:`*` 表示任意的附加维度数。
+    - **x** （Tensor） - 用于计算GELU的Tensor。数据类型为float16或float32。shape是 :math:`(N,*)` ， :math:`*` 表示任意的附加维度数。
 
     **输出：**
 
@@ -35,4 +35,4 @@ mindspore.nn.GELU
 
     **异常：**
 
-    **TypeError** - `x` 的数据类型既不是float16也不是float32。
+    - **TypeError** - `x` 的数据类型既不是float16也不是float32。

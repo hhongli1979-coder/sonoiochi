@@ -26,11 +26,7 @@ using LabelSwitchTaskInfoPtr = std::shared_ptr<LabelSwitchTaskInfo>;
 
 namespace mindspore {
 namespace kernel {
-LabelSwitchKernel::LabelSwitchKernel() {
-  label_list_ = {};
-  cond_ = nullptr;
-  label_size_ = 0;
-}
+LabelSwitchKernel::LabelSwitchKernel() { label_list_ = {}; }
 
 LabelSwitchKernel::~LabelSwitchKernel() { cond_ = nullptr; }
 
@@ -74,7 +70,7 @@ std::vector<TaskInfoPtr> LabelSwitchKernel::GenTask(const std::vector<AddressPtr
   return task_info_list;
 }
 
-std::vector<std::shared_ptr<kernel::KernelBuildInfo>> LabelSwitchDesc::GetKernelInfo() {
+std::vector<std::shared_ptr<kernel::KernelBuildInfo>> LabelSwitchDesc::GetKernelInfo(const CNodePtr &) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> label_switch_build_info{};
   std::vector<string> input_format{kOpFormat_DEFAULT};
   std::vector<TypeId> input_type{kNumberTypeInt32};

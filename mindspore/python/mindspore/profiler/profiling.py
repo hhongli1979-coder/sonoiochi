@@ -32,7 +32,7 @@ from mindspore.profiler.common.util import get_file_path, fwrite_format
 from mindspore.profiler.common.validator.validate_path import \
     validate_and_normalize_path
 from mindspore.profiler.parser.aicpu_data_parser import DataPreProcessParser
-from mindspore.profiler.parser.framework_parser import FrameworkParser, GpuFrameWorkParser
+from mindspore.profiler.parser.framework_parser import FrameworkParser, GpuFrameWorkParser, DynamicFrameWorkParser
 from mindspore.profiler.parser.hwts_log_parser import HWTSLogParser
 from mindspore.profiler.parser.integrator import Integrator, DeviceTarget
 from mindspore.profiler.parser.integrator import GpuTimelineGenerator, CpuTimelineGenerator, AscendTimelineGenerator
@@ -46,6 +46,7 @@ from mindspore.profiler.parser.optime_parser import OPComputeTimeParser
 from mindspore.profiler.parser.step_trace_parser import GpuStepTraceParser, AscendStepTraceParser
 from mindspore.profiler.parser.hccl_parser import HcclParser
 from mindspore.profiler.parser.op_intermediate_parser import OPIntermediateParser
+from mindspore.profiler.parser.msadvisor_analyzer import Msadvisor
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
@@ -83,8 +84,8 @@ class Profiler:
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> from mindspore import nn
-        >>> from mindspore import Model, set_context, GRAPH_MODE
         >>> import mindspore.dataset as ds
         >>> from mindspore import Profiler
         >>>
@@ -104,12 +105,12 @@ class Profiler:
         ...     optimizer = nn.Momentum(net.trainable_params(), 1, 0.9)
         ...     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
         ...     data = ds.GeneratorDataset(generator, ["data", "label"])
-        ...     model = Model(net, loss, optimizer)
+        ...     model = ms.Model(net, loss, optimizer)
         ...     model.train(1, data)
         >>>
         >>> if __name__ == '__main__':
         ...     # If the device_target is GPU, set the device_target to "GPU"
-        ...     set_context(mode=GRAPH_MODE, device_target="Ascend")
+        ...     ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
         ...
         ...     # Init Profiler
         ...     # Note that the Profiler should be initialized before model.train
@@ -139,6 +140,8 @@ class Profiler:
         self._dev_id = None
         self._cpu_profiler = None
         self._gpu_profiler = None
+        self._md_profiler = None
+        self._profiler_manager = None
         self._init_time = None
         self._ascend_job_id = ''
         self._job_id_env = None
@@ -155,10 +158,7 @@ class Profiler:
         self.start_profile = True
         self._profile_memory = False
         self._stop_time = 0
-
-        # Setup and start MindData Profiling
-        self._md_profiler = cde.GlobalContext.profiling_manager()
-        self._md_profiler.init()
+        self._dynamic_status = False
         self._decide_device_target(kwargs)
         if self.start_profile:
             self.start()
@@ -168,15 +168,14 @@ class Profiler:
         Profiler users can use this interface to obtain operator performance data.
 
         Args:
-            op_name (str, list): The primitive operator name.
-            device_id (int): ID of the target device, users can use device_id parameter to specify which card operator
-                performance data to parse, Default: 0.
+            op_name (str or list): The primitive operator name to query.
+            device_id (int, optional): ID of the target device. This parameter is optional during network training or
+                inference, and users can use device_id parameter to specify which card operator performance data to
+                parse. If this interface is used for offline data parsing, Default: 0.
 
         Raises:
-            TypeError: If the op_name parameter type is incorrect,
-                Profiler cannot parse the generated operator performance data.
-            TypeError: If the device_id parameter type is incorrect,
-                Profiler cannot parse the generated operator performance data.
+            TypeError: If the op_name parameter type is incorrect.
+            TypeError: If the device_id parameter type is incorrect.
             RunTimeError: If MindSpore runs on Ascend, this interface cannot be used.
 
         Supported Platforms:
@@ -209,21 +208,33 @@ class Profiler:
         if device_id and not isinstance(device_id, int):
             raise TypeError(f"For 'Profiler.op_analyse()', the parameter device_id must be int, "
                             f"but got type {type(device_id)}")
+        online_device_id = int(self._dev_id)
         self._dev_id = self._dev_id if device_id is None else device_id
         if self._dev_id is None:
             self._dev_id = 0
         if not isinstance(op_name, str) and not isinstance(op_name, list):
             raise TypeError(f"For 'Profiler.op_analyse()', the parameter op_name must be str or list, "
                             f"but got type {type(op_name)}")
+        if not op_name:
+            raise TypeError(f"For 'Profiler.op_analyse()', the parameter op_name cannot be "", '' or [].")
         parser = GpuFrameWorkParser(self._output_path, self._dev_id, op_name)
         op_info = parser.parse()
+        if self._rank_size > 1:
+            if online_device_id == int(self._dev_id):
+                return op_info
+            if online_device_id != int(self._dev_id):
+                message = f"For 'Profiler.op_analyse()', the parameter device_id is equal to {self._dev_id}, but the " \
+                          f"current device id is {online_device_id}, so no operator performance information is queried."
+                return message
         return op_info
 
     def _decide_device_target(self, kwargs):
         """Complete Profiler initialization according to device_target"""
+        profiler_manager = c_expression.ProfilerManager
+        self._profiler_manager = profiler_manager.get_instance()
         if self._device_target:
-            cpu_profiler = c_expression.CPUProfiler
-            self._cpu_profiler = cpu_profiler.get_instance()
+            cpu_profiler = c_expression.Profiler
+            self._cpu_profiler = cpu_profiler.get_instance("CPU")
             self._cpu_profiler.init(self._output_path)
 
         if self._device_target and self._device_target == DeviceTarget.CPU.value:
@@ -247,12 +258,15 @@ class Profiler:
 
     def _gpu_profiler_init(self, kwargs):
         """Gpu profiler init."""
+        # Setup and start MindData Profiling
+        self._md_profiler = cde.GlobalContext.profiling_manager()
+        self._md_profiler.init()
         if context.get_context("mode") == context.PYNATIVE_MODE:
             raise RuntimeError("Pynative model is not supported on GPU currently.")
         self._parse_parameter_for_gpu(kwargs)
 
-        gpu_profiler = c_expression.GPUProfiler
-        self._gpu_profiler = gpu_profiler.get_instance()
+        gpu_profiler = c_expression.Profiler
+        self._gpu_profiler = gpu_profiler.get_instance("GPU")
         self._gpu_profiler.init(self._output_path)
         if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
             self._dev_id = str(get_rank())
@@ -260,6 +274,9 @@ class Profiler:
 
     def _ascend_profiler_init(self, kwargs):
         """Ascend profiler init."""
+        # Setup and start MindData Profiling
+        self._md_profiler = cde.GlobalContext.profiling_manager()
+        self._md_profiler.init()
         self._init_time = int(time.time() * 10000000)
         logger.info("Profiling: profiling init time: %d", self._init_time)
         self._parse_parameter_for_ascend(kwargs)
@@ -273,7 +290,7 @@ class Profiler:
             logger.critical(msg)
             raise ValueError(msg)
         # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
-        self._ascend_profiler = c_expression.AscendProfiler.get_instance()
+        self._ascend_profiler = c_expression.Profiler.get_instance("Ascend")
         self._ascend_profiler.init(self._output_path, int(self._dev_id), self._ascend_profiling_options)
         base_profiling_container_path = os.path.join(self._output_path, "container")
         container_path = os.path.join(base_profiling_container_path, self._dev_id)
@@ -381,11 +398,8 @@ class Profiler:
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
         """
-        if Profiler._has_analysed:
-            msg = "Do not analyze twice in the profiler."
-            raise RuntimeError(msg)
-        Profiler._has_analysed = True
-
+        Profiler._has_initialized = False
+        self._dynamic_status = self._profiler_manager.dynamic_status()
         _environment_check()
 
         self._cpu_profiler.stop()
@@ -402,6 +416,7 @@ class Profiler:
 
     def _ascend_pynative_analyse(self):
         """Collect and analyse ascend pynative model performance data."""
+        self._ascend_profiler.finalize()
         op_intermediate_parser = OPIntermediateParser(self._output_path, self._rank_id)
         op_intermediate_parser.parser_pynative_op_type()
         op_intermediate_parser.parser_pynative_op_intermediate_detail()
@@ -442,6 +457,16 @@ class Profiler:
         else:
             self._ascend_graph_analyse()
 
+        # Call msadvisor function
+        try:
+            msadvisor = Msadvisor(self._get_profiling_job_id(), self._rank_id, self._output_path)
+            logger.info("Msadvisor is running")
+            msadvisor.analyse()
+        except (ProfilerFileNotFoundException, ValueError) as err:
+            logger.warning("Running Msadvisor failed. %s", err)
+        finally:
+            pass
+
     def _ascend_graph_memory_analyse(self, points):
         """Analyse memory usage info."""
         if not self._profile_memory:
@@ -478,7 +503,7 @@ class Profiler:
         hwts_output_filename = os.path.join(self._output_path, hwts_output_filename)
         source_path = validate_and_normalize_path(source_path)
         hwts_output_filename = validate_and_normalize_path(hwts_output_filename)
-        hwtslog_parser = HWTSLogParser(source_path, hwts_output_filename)
+        hwtslog_parser = HWTSLogParser(source_path, hwts_output_filename, self._dynamic_status)
         logger.info("Profiling: analyzing hwts data.")
         hwtslog_parser.execute()
 
@@ -563,17 +588,22 @@ class Profiler:
         finally:
             pass
 
+        if self._dynamic_status and self._profile_communication:
+            raise RuntimeError("The profile_communication parameter cannot be set on the dynamic shape network.")
+        if self._dynamic_status and self._profile_memory:
+            raise RuntimeError("The profile_memory parameter cannot be set on the dynamic shape network.")
+
         # analyse step trace info
         points = None
         is_training_mode_flag = False
-
-        try:
-            logger.info("Profiling: analyzing the step trace data.")
-            points, is_training_mode_flag = self._analyse_step_trace(source_path, framework_parser)
-        except ProfilerException as err:
-            logger.warning(err.message)
-        finally:
-            pass
+        if not self._dynamic_status:
+            try:
+                logger.info("Profiling: analyzing the step trace data.")
+                points, is_training_mode_flag = self._analyse_step_trace(source_path, framework_parser)
+            except ProfilerException as err:
+                logger.warning(err.message)
+            finally:
+                pass
 
         # analyse timeline info
         try:
@@ -588,12 +618,16 @@ class Profiler:
         self._ascend_graph_hccl_analyse()
 
         # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
-        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
-                                   self._dev_id, self._rank_id, is_training_mode_flag)
-        logger.info("Profiling: analyzing the operation FLOPs.")
-        flops_parser.execute()
-        logger.info("Profiling: analyzing the parallel strategy.")
+        if not self._dynamic_status:
+            flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
+                                       self._dev_id, self._rank_id, is_training_mode_flag)
+            logger.info("Profiling: analyzing the operation FLOPs.")
+            flops_parser.execute()
+            logger.info("Profiling: analyzing the parallel strategy.")
         self._analyse_parallel_strategy()
+        if self._dynamic_status:
+            dynamic_parser = DynamicFrameWorkParser(self._output_path, self._rank_id)
+            dynamic_parser.write_dynamic_shape_data()
 
     @staticmethod
     def _check_output_path(output_path):
@@ -661,12 +695,13 @@ class Profiler:
         if self._is_offline_parser():
             return
 
-        self._md_profiler.start()
         self._cpu_profiler.step_profiling_enable(True)
 
         if self._device_target and self._device_target == DeviceTarget.GPU.value:
+            self._md_profiler.start()
             self._gpu_profiler.step_profiling_enable(True)
         elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
+            self._md_profiler.start()
             if context.get_context("mode") == context.PYNATIVE_MODE:
                 self._ascend_pynative_start()
             else:
@@ -674,8 +709,8 @@ class Profiler:
 
     def _ascend_pynative_start(self):
         """Ascend pynative mode start profiling."""
-        pynative_profiler = c_expression.PynativeProfiler
-        self._pynative_profiler = pynative_profiler.get_instance()
+        pynative_profiler = c_expression.Profiler
+        self._pynative_profiler = pynative_profiler.get_instance("PyNative")
         self._pynative_profiler.init(self._output_path)
         self._ascend_profiler.start()
 
@@ -781,7 +816,8 @@ class Profiler:
             logger.warning(err.message)
         finally:
             pass
-
+        if self._dynamic_status:
+            raise RuntimeError('Profiler does not support dynamic shape network on GPU platform currently.')
         logger.warning(
             '\nThe GPU supports only the training mode or inference mode, '
             'it does not support train and infer at the same time.'
@@ -810,10 +846,11 @@ class Profiler:
             timeline_generator.init_timeline()
             timeline_generator.write_timeline(size_limit)
             timeline_generator.write_timeline_summary()
-            return timeline_generator
         except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
             logger.warning('Fail to write timeline data: %s', err)
             raise RuntimeError('Fail to write timeline data.')
+        if self._dynamic_status:
+            raise RuntimeError('Profiler does not support dynamic shape network on CPU platform currently.')
 
     def _analyse_step_trace(self, source_path=None, framework_parser=None, is_training_mode_flag=True,
                             is_gpu_kernel_async_launch_flag=False):

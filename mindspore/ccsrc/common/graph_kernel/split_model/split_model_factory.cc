@@ -16,12 +16,11 @@
 #include "common/graph_kernel/split_model/split_model_factory.h"
 #include <memory>
 #include "utils/ms_context.h"
-#include "common/graph_kernel/split_model/split_model_cpu.h"
 
 namespace mindspore::graphkernel::inner {
 SplitModelPtr SplitModelFactory::CreateSplitModel(const std::string &processor) {
-  if (processor == kCPUDevice) {
-    return std::make_shared<SplitModelCpu>();
+  if (creators.count(processor) != 0) {
+    return creators[processor]();
   }
   return nullptr;
 }

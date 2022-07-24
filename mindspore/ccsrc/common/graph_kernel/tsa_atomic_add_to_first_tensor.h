@@ -49,16 +49,16 @@ class TsaAtomicAddToFirstTensor : public AtomicCleanInserter {
 
  private:
   void ProcessOriginalCNode(const AnfNodePtr &composite_node,
-                            const std::vector<std::tuple<CleanZeroUserInfo, AnfNodePtr, size_t>> &outer_nodes);
+                            const std::vector<std::tuple<InplaceAssignerInfo, AnfNodePtr, size_t>> &outer_nodes) const;
   void ChangeKernelBuildInfo(const AnfNodePtr &composite_node,
-                             const std::vector<std::tuple<CleanZeroUserInfo, AnfNodePtr, size_t>> &outer_infos);
+                             const std::vector<std::tuple<InplaceAssignerInfo, AnfNodePtr, size_t>> &outer_infos) const;
   void ProcessTsa(const KernelGraphPtr &main_graph, const AnfNodePtr &anf_node,
-                  const std::vector<CleanZeroUserInfo> &atomic_add_infos, const FuncGraphManagerPtr &mng);
+                  const std::vector<InplaceAssignerInfo> &atomic_add_infos, const FuncGraphManagerPtr &mng) const;
   std::pair<AnfNodePtr, size_t> GetOrCreateNewTsaFirstNode(const KernelGraphPtr &main_graph,
-                                                           const CleanZeroUserInfo &atomic_add_info,
-                                                           const AnfNodePtr &node);
+                                                           const InplaceAssignerInfo &atomic_add_info,
+                                                           const AnfNodePtr &node) const;
   std::pair<AnfNodePtr, size_t> FindTsaFirstRealInputInGraph(const KernelGraphPtr &, const CNodePtr &tsa_node,
-                                                             const AnfNodePtr &node);
+                                                             const AnfNodePtr &node) const;
 
   size_t tsa_first_input_index_{0};  // sub-graph parameter index.
 };

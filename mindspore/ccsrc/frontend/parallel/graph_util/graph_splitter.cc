@@ -27,6 +27,9 @@
 #include "mindspore/core/utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/draw.h"
+#ifdef WITH_BACKEND
+#include "ps/ps_context.h"
+#endif
 
 namespace mindspore {
 namespace parallel {
@@ -310,6 +313,13 @@ std::map<size_t, size_t> GetRealIndexToSeg(const std::vector<size_t> &split_segm
   return result;
 }
 
+bool IsOneOfRealGraphInput(const FuncGraphPtr &func_graph, const AnfNodePtr &input) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(input);
+  auto all_inputs = func_graph->get_inputs();
+  return std::count(all_inputs.begin(), all_inputs.end(), input) != 0;
+}
+
 void ParameterServerMode::PreBuildDistributedGraph() {
   MS_LOG(INFO) << "Start pre-building distribtued graph in Parameter Server mode.";
   MS_EXCEPTION_IF_NULL(node_labels_);
@@ -478,8 +488,14 @@ void ParameterServerMode::ProcessForSplitOptimizer() {
     for (size_t i = 0; i < common::AnfAlgo::GetInputNum(ps_optimizer); i++) {
       auto input = common::AnfAlgo::GetInputNode(ps_optimizer, i);
       // If the input is not a cnode, no inter-process edge is added so no node with multiple inputs should be created.
+      // Unless it's a real input.
       if (!input->isa<CNode>()) {
-        continue;
+        if (IsOneOfRealGraphInput(func_graph_, input)) {
+          MS_LOG(INFO) << "The input " << i << " of optimizer " << ps_optimizer->fullname_with_scope() << ": "
+                       << input->fullname_with_scope() << " is a real input from data.";
+        } else {
+          continue;
+        }
       }
 
       if (i == gradient_index) {
@@ -835,12 +851,85 @@ GraphSplitter::GraphSplitter(const FuncGraphPtr &func_graph, uint32_t rank_id, c
     : func_graph_(func_graph),
       rank_id_(rank_id),
       role_(role),
-      mode_(distributed::DistExecutionMode::kPSMode),
       exec_mode_(nullptr),
       this_process_label_({rank_id, role}),
       node_labels_{},
       need_fuse_rpc_nodes_(true) {
+  bool enable_embedding_cache = false;
+#ifdef WITH_BACKEND
+  enable_embedding_cache = ps::PSContext::instance()->cache_enable();
+#endif
+  mode_ = enable_embedding_cache ? distributed::DistExecutionMode::kEmbeddingCacheMode
+                                 : distributed::DistExecutionMode::kPSMode;
   default_label_ = {0, distributed::kEnvRoleOfWorker};
+}
+
+void EmbeddingCacheMode::PreBuildDistributedGraph() {
+  // Only need add embedding cache ops of remote cache.
+  if (role_ != distributed::kEnvRoleOfPServer) {
+    return;
+  }
+
+  // 1. Add embedding cache ops of remote cache, and build service-side graph.
+  AddEmbeddingCacheOps();
+
+  // 2. Get node labels.
+  MS_EXCEPTION_IF_NULL(node_labels_);
+  node_labels_->clear();
+
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
+  (void)std::for_each(all_nodes.begin(), all_nodes.end(), [this](const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (node->isa<CNode>()) {
+      CNodePtr cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      OperatorLabel label = GetNodeLabel(cnode);
+      node_labels_->emplace(node, label);
+    }
+  });
+}
+
+void EmbeddingCacheMode::AddEmbeddingCacheOps() const {
+  uint32_t worker_num = ClusterContext::instance()->node_num(distributed::kEnvRoleOfWorker);
+  if (worker_num == 0) {
+    MS_LOG(EXCEPTION) << "In embedding cache mode, worker number should be greater than 0.";
+  }
+
+  // Build service-side graph.
+  std::shared_ptr<parallel::PsEmbeddingCacheInserter> embedding_cache_inserter =
+    std::make_shared<parallel::PsEmbeddingCacheInserter>(func_graph_, static_cast<int64_t>(rank_id_), role_,
+                                                         worker_num);
+  if (!embedding_cache_inserter->Run()) {
+    MS_LOG(EXCEPTION) << "Insert ps embedding cache failed.";
+  }
+}
+
+OperatorLabel EmbeddingCacheMode::GetNodeLabel(const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "Only CNode has distributed split label.";
+  }
+
+  CNodePtr cnode = node->cast<CNodePtr>();
+  auto prim_node = cnode->input(0);
+  if (IsValueNode<Primitive>(prim_node)) {
+    auto prim = GetValueNode<PrimitivePtr>(prim_node);
+    MS_EXCEPTION_IF_NULL(prim);
+    if (prim->HasAttr(distributed::kOpLabelRankId) && prim->HasAttr(distributed::kOpLabelRole)) {
+      MS_LOG(INFO) << "CNode which has distributed split label: " << cnode->fullname_with_scope();
+      uint32_t rank_id = static_cast<uint32_t>(GetValue<int64_t>(prim->GetAttr(distributed::kOpLabelRankId)));
+      std::string ms_role = GetValue<std::string>(prim->GetAttr(distributed::kOpLabelRole));
+      return {rank_id, ms_role};
+    }
+  } else {
+    // Get label for call node, 'call' node hasn't primitive to save attrs, so get attrs of 'call' from cnode.
+    if (cnode->HasAttr(distributed::kOpLabelRankId) && cnode->HasAttr(distributed::kOpLabelRole)) {
+      uint32_t rank_id = static_cast<uint32_t>(GetValue<int64_t>(cnode->GetAttr(distributed::kOpLabelRankId)));
+      std::string ms_role = GetValue<std::string>(cnode->GetAttr(distributed::kOpLabelRole));
+      return {rank_id, ms_role};
+    }
+  }
+  return {rank_id_, role_};
 }
 
 GraphSplitter::~GraphSplitter() { node_labels_.clear(); }
@@ -852,9 +941,7 @@ void GraphSplitter::Run() {
   // Step 1: Dye all the nodes of the whole func_graph_.
   DyeGraph();
   // If all nodes are all on this process, no need to split the graph. So return.
-  if (std::find_if(node_labels_.begin(), node_labels_.end(), [&](const auto &node_to_label) {
-        return node_to_label.second != this_process_label_;
-      }) == node_labels_.end()) {
+  if (!NeedSplitGraph()) {
     MS_LOG(INFO) << "No need to build and split distributed graph.";
     return;
   }
@@ -864,6 +951,11 @@ void GraphSplitter::Run() {
 
   // Step 3: Prebuild the distributed graph before it gets split.
   exec_mode_->PreBuildDistributedGraph();
+
+  if (!NeedSplitGraph()) {
+    MS_LOG(INFO) << "No need to build and split distributed graph.";
+    return;
+  }
 
   // Step 4: Create inter-process operators for segments with different labels.
   InterProcessOpEdgesInfo comm_edges = GenerateInterProcessOperators();
@@ -924,6 +1016,8 @@ void GraphSplitter::CreateExecutionMode() {
   }
   if (mode_ == distributed::DistExecutionMode::kPSMode) {
     exec_mode_ = std::make_unique<ParameterServerMode>(func_graph_, &node_labels_, rank_id_, role_);
+  } else if (mode_ == distributed::DistExecutionMode::kEmbeddingCacheMode) {
+    exec_mode_ = std::make_unique<EmbeddingCacheMode>(func_graph_, &node_labels_, rank_id_, role_);
   }
   MS_EXCEPTION_IF_NULL(exec_mode_);
 }
@@ -1070,7 +1164,11 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeInputs(cons
     // there's no need to add communication nodes.
     if (!input_i->isa<CNode>() || IsNodesWithSameLabel(input_i, cnode) ||
         common::AnfAlgo::GetCNodeName(input_i) == "Load") {
-      continue;
+      if (IsOneOfRealGraphInput(func_graph_, input_i) && !IsNodesWithSameLabel(input_i, cnode)) {
+        MS_LOG(INFO) << "The input " << input_i->fullname_with_scope() << " needs to be split.";
+      } else {
+        continue;
+      }
     }
 
     InterProcessEdgeLabel edge_label = GenerateEdgeLabel(input_i, cnode);
@@ -1095,12 +1193,18 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeInputs(cons
 InterProcessEdgeLabel GraphSplitter::GenerateEdgeLabel(const AnfNodePtr &src_node, const AnfNodePtr &dst_node) {
   MS_EXCEPTION_IF_NULL(src_node);
   MS_EXCEPTION_IF_NULL(dst_node);
-  std::string src_node_edge_label = common::AnfAlgo::HasNodeAttr(kAttrInterProcessEdgeLabel, src_node->cast<CNodePtr>())
-                                      ? common::AnfAlgo::GetNodeAttr<std::string>(src_node, kAttrInterProcessEdgeLabel)
-                                      : "";
-  std::string dst_node_edge_label = common::AnfAlgo::HasNodeAttr(kAttrInterProcessEdgeLabel, dst_node->cast<CNodePtr>())
-                                      ? common::AnfAlgo::GetNodeAttr<std::string>(dst_node, kAttrInterProcessEdgeLabel)
-                                      : "";
+  std::string src_node_edge_label = "";
+  std::string dst_node_edge_label = "";
+  if (src_node->isa<CNode>()) {
+    src_node_edge_label = common::AnfAlgo::HasNodeAttr(kAttrInterProcessEdgeLabel, src_node->cast<CNodePtr>())
+                            ? common::AnfAlgo::GetNodeAttr<std::string>(src_node, kAttrInterProcessEdgeLabel)
+                            : "";
+  }
+  if (dst_node->isa<CNode>()) {
+    dst_node_edge_label = common::AnfAlgo::HasNodeAttr(kAttrInterProcessEdgeLabel, dst_node->cast<CNodePtr>())
+                            ? common::AnfAlgo::GetNodeAttr<std::string>(dst_node, kAttrInterProcessEdgeLabel)
+                            : "";
+  }
   if (!src_node_edge_label.empty() && !dst_node_edge_label.empty()) {
     if (src_node_edge_label != dst_node_edge_label) {
       MS_LOG(EXCEPTION) << "The edge label name of src node and dst node should be same."
@@ -1349,6 +1453,12 @@ bool GraphSplitter::IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodeP
                       << " or 'node2': " << node2->fullname_with_scope() << " is not marked with split label.";
   }
   return node_labels_[node1] == node_labels_[node2];
+}
+
+bool GraphSplitter::NeedSplitGraph() const {
+  return std::find_if(node_labels_.begin(), node_labels_.end(), [&](const auto &node_to_label) {
+           return node_to_label.second != this_process_label_;
+         }) != node_labels_.end();
 }
 }  // namespace parallel
 }  // namespace mindspore

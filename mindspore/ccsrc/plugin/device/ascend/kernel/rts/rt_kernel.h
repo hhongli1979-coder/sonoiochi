@@ -22,7 +22,7 @@
 #include <memory>
 #include <map>
 #include <string>
-#include "kernel/ascend_kernel_mod.h"
+#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "kernel/task_stream.h"
 
 namespace mindspore {
@@ -32,7 +32,6 @@ class RtKernel : public AscendKernelMod {
   RtKernel();
   ~RtKernel() override;
   virtual bool Init(const AnfNodePtr &anf_node);
-
   void SetInputSizeList(const std::vector<size_t> &size_list) override;
   void SetOutputSizeList(const std::vector<size_t> &size_list) override;
   void SetWorkspaceSizeList(const std::vector<size_t> &size_list) override;

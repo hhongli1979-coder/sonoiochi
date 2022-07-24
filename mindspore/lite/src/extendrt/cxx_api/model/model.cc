@@ -15,52 +15,62 @@
  */
 #include "include/api/model.h"
 #include "include/api/context.h"
-#include "cxx_api/model/model_impl.h"
-#include "cxx_api/factory.h"
-#include "include/common/utils/utils.h"
+#include "extendrt/cxx_api/model/model_impl.h"
 
 namespace mindspore {
-Status Model::Build(GraphCell graph_cell, const std::shared_ptr<Context> &model_context,
-                    const std::shared_ptr<TrainCfg> &) {
-  if (graph_cell.GetGraph() == nullptr) {
-    MS_LOG(ERROR) << "Invalid graph input.";
-    return kMCInvalidInput;
-  }
+std::mutex g_impl_init_lock;
 
-  if (model_context == nullptr) {
-    MS_LOG(ERROR) << "Invalid model context.";
-    return kMCInvalidInput;
-  }
-  auto &device_info = model_context->MutableDeviceInfo();
-  if (device_info.size() != 1) {
-    MS_LOG(ERROR) << "Invalid model context, only single device info is supported.";
-    return kMCInvalidInput;
-  }
+Model::Model() : impl_(nullptr) {}
 
-  auto device_target = device_info[0]->GetDeviceType();
-  impl_ = Factory<ModelImpl>::Instance().Create(device_target);
+Model::~Model() {}
+
+Status Model::Build(const void *model_data, size_t data_size, ModelType model_type,
+                    const std::shared_ptr<Context> &model_context) {
   if (impl_ == nullptr) {
-    MS_LOG(ERROR) << "Create session type " << device_target << " failed";
-    return kMEFailed;
+    std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
+    impl_ = std::make_shared<ModelImpl>();
+    if (impl_ == nullptr) {
+      MS_LOG(ERROR) << "Model implement is null.";
+      return kLiteFileError;
+    }
   }
 
-  g_device_target = device_target;
-
-  impl_->SetGraph(std::make_shared<Graph>(*graph_cell.GetGraph()));
-  impl_->SetContext(model_context);
-
-  return impl_->Build();
+  Status ret = impl_->Build(model_data, data_size, model_type, model_context);
+  if (ret != kSuccess) {
+    return ret;
+  }
+  return kSuccess;
 }
 
-Status Model::Build(const std::vector<char> &, ModelType, const std::shared_ptr<Context> &, const Key &,
-                    const std::string &, const std::vector<char> &) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return kMCFailed;
+Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
+                    const std::shared_ptr<Context> &model_context) {
+  if (impl_ == nullptr) {
+    std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
+    impl_ = std::make_shared<ModelImpl>();
+    if (impl_ == nullptr) {
+      MS_LOG(ERROR) << "Model implement is null.";
+      return kLiteFileError;
+    }
+  }
+
+  Status ret = impl_->Build(CharToString(model_path), model_type, model_context);
+  if (ret != kSuccess) {
+    return ret;
+  }
+  return kSuccess;
 }
 
-Status Model::Build(const std::vector<char> &, ModelType, const std::shared_ptr<Context> &) {
+// to do, now just to adapter benchmark
+Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
+                    const std::shared_ptr<Context> &model_context, const Key &dec_key, const std::string &dec_mode,
+                    const std::vector<char> &cropto_lib_path) {
+  return Build(model_path, model_type, model_context);
+}
+
+Status Model::Build(GraphCell graph, const std::shared_ptr<Context> &model_context,
+                    const std::shared_ptr<TrainCfg> &train_cfg) {
   MS_LOG(ERROR) << "Unsupported Feature.";
-  return kMCFailed;
+  return kLiteNotSupport;
 }
 
 Status Model::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
@@ -121,55 +131,44 @@ std::vector<MSTensor> Model::GetOutputs() {
   return impl_->GetOutputs();
 }
 
-MSTensor Model::GetInputByTensorName(const std::vector<char> &tensor_name) {
-  std::string tensor_name_str = CharToString(tensor_name);
-  auto inputs = GetInputs();
-  for (auto in : inputs) {
-    if (in.Name() == tensor_name_str) {
-      return in;
-    }
+MSTensor Model::GetInputByTensorName(const std::vector<char> &name) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return MSTensor(nullptr);
   }
-
-  return MSTensor(nullptr);
+  return impl_->GetInputByTensorName(CharToString(name));
 }
 
 std::vector<std::vector<char>> Model::GetOutputTensorNamesChar() {
-  std::vector<std::vector<char>> ret;
-  auto outputs = GetOutputs();
-  std::transform(outputs.begin(), outputs.end(), std::back_inserter(ret),
-                 [](const MSTensor &item) -> std::vector<char> { return StringToChar(item.Name()); });
-  return ret;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    std::vector<std::vector<char>> empty;
+    return empty;
+  }
+  return VectorStringToChar(impl_->GetOutputTensorNames());
 }
 
-MSTensor Model::GetOutputByTensorName(const std::vector<char> &tensor_name) {
-  std::string tensor_name_str = CharToString(tensor_name);
-  auto outputs = GetOutputs();
-  for (auto out : outputs) {
-    if (out.Name() == tensor_name_str) {
-      return out;
-    }
+MSTensor Model::GetOutputByTensorName(const std::vector<char> &name) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return MSTensor(nullptr);
   }
-
-  return MSTensor(nullptr);
+  return impl_->GetOutputByTensorName(CharToString(name));
 }
 
 std::vector<MSTensor> Model::GetOutputsByNodeName(const std::vector<char> &node_name) {
-  return std::vector<MSTensor>{GetOutputByTensorName(node_name)};
+  return std::vector<MSTensor>();
 }
 
-Model::Model() : impl_(nullptr) {}
-Model::~Model() {}
-
-bool Model::CheckModelSupport(enum DeviceType device_type, ModelType model_type) {
-  auto check_model = Factory<ModelImpl>::Instance().Create(device_type);
-  if (check_model == nullptr) {
-    return false;
-  }
-  return check_model->CheckModelSupport(model_type);
+Status Model::BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
+                                    std::map<std::string, unsigned int> *outputGLTexture) {
+  return kSuccess;
 }
 
-Status Model::LoadConfig(const std::vector<char> &config_path) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return kMCFailed;
+Status Model::LoadConfig(const std::vector<char> &config_path) { return kSuccess; }
+
+Status Model::UpdateConfig(const std::vector<char> &section,
+                           const std::pair<std::vector<char>, std::vector<char>> &config) {
+  return kSuccess;
 }
 }  // namespace mindspore

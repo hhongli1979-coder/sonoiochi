@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIASCORRECTION_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIASCORRECTION_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIAS_CORRECTION_STRATEGY_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIAS_CORRECTION_STRATEGY_H_
 
 #include <memory>
 #include <map>
@@ -41,7 +41,8 @@ class BiasCorrectionStrategy {
  public:
   BiasCorrectionStrategy(const std::shared_ptr<ConverterPara> &param, const std::shared_ptr<Calibrator> &calibrator,
                          const std::shared_ptr<QuantStrategy> &quant_strategy,
-                         std::shared_ptr<mindspore::Model> fp32_ms_model, int activation_q_min, int activation_q_max)
+                         const std::shared_ptr<mindspore::Model> fp32_ms_model, int activation_q_min,
+                         int activation_q_max)
       : param_(param),
         calibrator_(calibrator),
         quant_strategy_(quant_strategy),
@@ -107,7 +108,7 @@ class BiasCorrectionStrategy {
 
   template <typename T>
   int CalculatePerChannelMeans(const T *tensor_data, size_t elem_count, std::vector<int64_t> shapes,
-                               std::vector<float> *per_channel_mean) {
+                               std::vector<float> *per_channel_mean) const {
     CHECK_NULL_RETURN(tensor_data);
     MS_CHECK_GT(elem_count, 0, RET_ERROR);
     // suppose the activation format: NHWC
@@ -152,4 +153,4 @@ class BiasCorrectionStrategy {
   std::mutex mutex_op_output_;
 };
 }  // namespace mindspore::lite::quant
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIASCORRECTION_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_BIAS_CORRECTION_STRATEGY_H_

@@ -16,8 +16,6 @@
 #include "kernel/akg/akg_kernel_build.h"
 
 #include <sys/shm.h>
-#include <stdio.h>
-#include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -30,7 +28,6 @@
 #include <utility>
 #include <vector>
 #include <iostream>
-#include "nlohmann/json.hpp"
 #include "ir/dtype.h"
 #include "ir/func_graph.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
@@ -44,6 +41,7 @@ namespace kernel {
 constexpr int32_t MAX_ERROR_LEN = 1024;
 constexpr int32_t PROCESS_NUM = 16;
 constexpr int32_t TIME_OUT = 300;
+constexpr auto kLogLevel = "log_level";
 
 #define ACQUIRE_LOCK LockMng lock(fd_, __func__, __LINE__)
 
@@ -231,7 +229,7 @@ int32_t AkgKernelPool::Release() const {
     }
 
     // Detach shared memory
-    ret = shmdt(reinterpret_cast<void *>(kernel_lists_[0]));
+    ret = shmdt(static_cast<void *>(kernel_lists_[0]));
     if (ret < 0) {
       MS_LOG(ERROR) << "Shared_mem detach failed, error msg:" << GetErrorInfo();
       return -1;
@@ -456,7 +454,7 @@ bool AkgKernelBuilder::HandleRepeatNodes() {
 }
 
 std::vector<std::string> AkgKernelBuilder::GetKernelJsonsByHashId(const std::vector<JsonNodePair> &build_args,
-                                                                  const std::set<size_t> fetched_ids) {
+                                                                  const std::set<size_t> &fetched_ids) {
   std::vector<std::string> jsons;
   for (const auto &[json_generator, anf_node] : build_args) {
     MS_EXCEPTION_IF_NULL(anf_node);
@@ -542,6 +540,7 @@ bool AkgKernelBuilder::AkgOpParallelBuild(const std::vector<JsonNodePair> &build
     return true;
   }
 
+  build_attrs_[kLogLevel] = "ERROR";
   if (!ParallelBuild(new_build_args)) {
     return false;
   }
@@ -600,9 +599,11 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
   for (const auto &anf_node : anf_nodes) {
     MS_EXCEPTION_IF_NULL(anf_node);
     // Node already has kernel mod, no need to process it.
-    if (AnfAlgo::GetKernelMod(anf_node) != nullptr) continue;
+    if (AnfAlgo::GetKernelMod(anf_node) != nullptr) {
+      continue;
+    }
     graphkernel::DumpOption option;
-    option.get_compute_capability = true;
+    option.get_target_info = true;
     AkgKernelJsonGenerator akg_kernel_json_generator(option);
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
@@ -653,14 +654,13 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
 
 std::string AkgKernelBuilder::CollectBuildAttrs() {
   auto &flags = graphkernel::GraphKernelFlags::GetInstance();
-  nlohmann::json attrs;
   if (flags.online_tuning > 0) {
-    attrs["online_tuning"] = flags.online_tuning;
+    build_attrs_["online_tuning"] = flags.online_tuning;
   }
   if (!flags.repository_path.empty()) {
-    attrs["repository_path"] = flags.repository_path;
+    build_attrs_["repository_path"] = flags.repository_path;
   }
-  return attrs.empty() ? "" : attrs.dump();
+  return build_attrs_.empty() ? "" : build_attrs_.dump();
 }
 }  // namespace kernel
 }  // namespace mindspore

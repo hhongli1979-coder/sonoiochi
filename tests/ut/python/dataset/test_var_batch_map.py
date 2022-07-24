@@ -19,6 +19,13 @@ from mindspore import log as logger
 
 
 def test_batch_corner_cases():
+    """
+    Feature: Batch op
+    Description: Test batch variations using corner cases:
+        - where batch_size is greater than the entire epoch, with drop equals to both val
+        - where Batch op is done before Repeat op with different drop
+    Expectation: Output is equal to the expected output
+    """
     def gen(num):
         for i in range(num):
             yield (np.array([i]),)
@@ -192,6 +199,11 @@ def test_get_batchsize_on_callable_batchsize():
 
 
 def test_basic_batch_map():
+    """
+    Feature: Batch op
+    Description: Test basic map Batch op with per_batch_map
+    Expectation: Output is equal to the expected output
+    """
     def check_res(arr1, arr2):
         for ind, _ in enumerate(arr1):
             if not np.array_equal(arr1[ind], np.array(arr2[ind])):
@@ -225,6 +237,11 @@ def test_basic_batch_map():
 
 
 def test_batch_multi_col_map():
+    """
+    Feature: Batch op
+    Description: Test map Batch op with multiple columns input with per_batch_map
+    Expectation: Output is equal to the expected output
+    """
     def check_res(arr1, arr2):
         for ind, _ in enumerate(arr1):
             if not np.array_equal(arr1[ind], np.array(arr2[ind])):
@@ -274,6 +291,11 @@ def test_batch_multi_col_map():
 
 
 def test_var_batch_multi_col_map():
+    """
+    Feature: Batch op
+    Description: Test Batch op with a function arg for batch_size using multiple columns input with per_batch_map
+    Expectation: Output is equal to the expected output
+    """
     def check_res(arr1, arr2):
         for ind, _ in enumerate(arr1):
             if not np.array_equal(arr1[ind], np.array(arr2[ind])):
@@ -314,6 +336,11 @@ def test_var_batch_multi_col_map():
 
 
 def test_var_batch_var_resize():
+    """
+    Feature: Batch op
+    Description: Test Batch op with a function arg for batch_size with resize as per_batch_map
+    Expectation: Output is equal to the expected output
+    """
     # fake resize image according to its batch number, if it's 5-th batch, resize to (5^2, 5^2) = (25, 25)
     def np_psedo_resize(col, batchInfo):
         s = (batchInfo.get_batch_num() + 1) ** 2
@@ -332,6 +359,11 @@ def test_var_batch_var_resize():
 
 
 def test_exception():
+    """
+    Feature: Batch op
+    Description: Test Batch op with bad batch size and bad map function
+    Expectation: Error is raised as expected
+    """
     def gen(num):
         for i in range(num):
             yield (np.array([i]),)
@@ -362,6 +394,11 @@ def test_exception():
 
 
 def test_multi_col_map():
+    """
+    Feature: Batch op
+    Description: Test Batch op with multiple columns with various per_batch_map args with valid and invalid inputs
+    Expectation: Output is equal to the expected output for valid input and error is raised otherwise
+    """
     def gen_2_cols(num):
         for i in range(1, 1 + num):
             yield (np.array([i]), np.array([i ** 2]))
@@ -426,7 +463,143 @@ def test_multi_col_map():
            in batch_map_config(2, 2, split_col, ["col-1"], ["col_x", "col_y"])
 
 
+def test_multi_col_concat_map():
+    """
+    Feature: Batch op
+    Description: Test Batch op with multiple columns with concat per_batch_map args with valid inputs
+    Expectation: Output is equal to the expected output for valid input
+    """
+    def gen_2_cols(num):
+        for i in range(1, 1 + num):
+            yield np.array([i]), np.array([i * 2]), np.array([i ** 2])
+
+    def concat(args):
+        arg_list = []
+        for arg in args:
+            rows = []
+            for value in arg:
+                rows.append(value)
+            arg_list.append(np.array(np.concatenate(rows, axis=0)))
+        return arg_list
+
+    def append_batch_array(args):
+        arg_list = []
+        for arg in args:
+            rows = []
+            for value in arg:
+                rows.append(value)
+            arg_list.append(np.array(rows))
+        return arg_list
+
+    def append_batch_list(args):
+        arg_list = []
+        for arg in args:
+            rows = []
+            for value in arg:
+                rows.append(value)
+            arg_list.append(rows)
+        return arg_list
+
+    def concat_all_col(col1, col2, col3, batch_info):
+        return tuple(concat([col1, col2, col3]))
+
+    def concat_less_col(col1, col2, batch_info):
+        return tuple(concat([col1, col2]))
+
+    def concat_more_col(col1, col2, batch_info):
+        return tuple(concat([col1, col2, col1]))
+
+    def append_all_col_list(col1, col2, col3, batch_info):
+        return tuple(append_batch_list([col1, col2, col3]))
+
+    def append_less_col_list(col1, col2, batch_info):
+        return tuple(append_batch_list([col1, col2]))
+
+    def append_more_col_list(col1, col2, batch_info):
+        return tuple(append_batch_list([col1, col2, col1]))
+
+    def append_all_col_array(col1, col2, col3, batch_info):
+        return tuple(append_batch_array([col1, col2, col3]))
+
+    def append_less_col_array(col1, col2, batch_info):
+        return tuple(append_batch_array([col1, col2]))
+
+    def append_more_col_array(col1, col2, batch_info):
+        return tuple(append_batch_array([col1, col2, col1]))
+
+    def batch_map(num, all_col, batch_size, icol, ocol, pfunc, res):
+        dst = ds.GeneratorDataset((lambda: gen_2_cols(num)), all_col)
+        dst = dst.batch(batch_size=batch_size, input_columns=icol, output_columns=ocol,
+                        per_batch_map=pfunc)
+        for row in dst.create_dict_iterator(num_epochs=1, output_numpy=True):
+            res.append(row)
+
+    # test all column
+    res = []
+    batch_map(3, ["col1", "col2", "col3"], 3, ["col1", "col2", "col3"], ["col1", "col2", "col3"], concat_all_col, res)
+    assert np.array_equal(res[0]["col1"], [1, 2, 3]) and np.array_equal(res[0]["col2"], [2, 4, 6]) and \
+           np.array_equal(res[0]["col3"], [1, 4, 9])
+    # test less column
+    res = []
+    batch_map(6, ["col1", "col2", "col3"], 3, ["col1", "col2"], ["col1", "col2"], concat_less_col, res)
+    assert np.array_equal(res[1]["col1"], [4, 5, 6]) and np.array_equal(res[1]["col2"], [8, 10, 12]) and \
+           np.array_equal(res[1]["col3"], [[16], [25], [36]])
+    # test more column
+    res = []
+    batch_map(8, ["col1", "col2", "col3"], 3, ["col1", "col2"], ["col1", "col2", "col4"], concat_more_col, res)
+    assert np.array_equal(res[0]["col1"], [1, 2, 3]) and np.array_equal(res[0]["col2"], [2, 4, 6]) and \
+           np.array_equal(res[0]["col3"], [[1], [4], [9]]) and np.array_equal(res[0]["col4"], [1, 2, 3])
+    assert np.array_equal(res[2]["col1"], [7, 8]) and np.array_equal(res[2]["col2"], [14, 16]) and \
+           np.array_equal(res[2]["col3"], [[49], [64]]) and np.array_equal(res[2]["col4"], [7, 8])
+
+    # test all column
+    res = []
+    batch_map(3, ["col1", "col2", "col3"], 3, ["col1", "col2", "col3"], ["col1", "col2", "col3"],
+              append_all_col_array, res)
+    assert np.array_equal(res[0]["col1"], [[1], [2], [3]]) and np.array_equal(res[0]["col2"], [[2], [4], [6]]) and \
+           np.array_equal(res[0]["col3"], [[1], [4], [9]])
+    list_res = []
+    batch_map(3, ["col1", "col2", "col3"], 3, ["col1", "col2", "col3"], ["col1", "col2", "col3"],
+              append_all_col_list, list_res)
+    assert np.array_equal(res[0]["col1"], list_res[0]["col1"]) and \
+           np.array_equal(res[0]["col2"], list_res[0]["col2"]) \
+           and np.array_equal(res[0]["col3"], list_res[0]["col3"])
+
+    # test less column
+    res = []
+    batch_map(6, ["col1", "col2", "col3"], 3, ["col1", "col2"], ["col1", "col2"], append_less_col_array, res)
+    assert np.array_equal(res[1]["col1"], [[4], [5], [6]]) and np.array_equal(res[1]["col2"], [[8], [10], [12]]) and \
+           np.array_equal(res[1]["col3"], [[16], [25], [36]])
+    list_res = []
+    batch_map(6, ["col1", "col2", "col3"], 3, ["col1", "col2"], ["col1", "col2"], append_less_col_list, list_res)
+    assert np.array_equal(res[1]["col1"], list_res[1]["col1"]) and \
+           np.array_equal(res[1]["col2"], list_res[1]["col2"]) \
+           and np.array_equal(res[1]["col3"], list_res[1]["col3"])
+
+    # test more column
+    res = []
+    batch_map(8, ["col1", "col2", "col3"], 3, ["col1", "col2"], ["col1", "col2", "col4"], append_more_col_array, res)
+    assert np.array_equal(res[0]["col1"], [[1], [2], [3]]) and np.array_equal(res[0]["col2"], [[2], [4], [6]]) and \
+           np.array_equal(res[0]["col3"], [[1], [4], [9]]) and np.array_equal(res[0]["col4"], [[1], [2], [3]])
+    assert np.array_equal(res[2]["col1"], [[7], [8]]) and np.array_equal(res[2]["col2"], [[14], [16]]) and \
+           np.array_equal(res[2]["col3"], [[49], [64]]) and np.array_equal(res[2]["col4"], [[7], [8]])
+    list_res = []
+    batch_map(8, ["col1", "col2", "col3"], 3, ["col1", "col2"], ["col1", "col2", "col4"], append_more_col_list,
+              list_res)
+    assert np.array_equal(res[0]["col1"], list_res[0]["col1"]) and \
+           np.array_equal(res[0]["col2"], list_res[0]["col2"]) \
+           and np.array_equal(res[0]["col3"], list_res[0]["col3"])
+    assert np.array_equal(res[2]["col1"], list_res[2]["col1"]) and \
+           np.array_equal(res[2]["col2"], list_res[2]["col2"]) \
+           and np.array_equal(res[2]["col3"], list_res[2]["col3"])
+
+
 def test_exceptions_2():
+    """
+    Feature: Batch op
+    Description: Test Batch op with invalid column name and invalid per_batch_map function argument
+    Expectation: Error is raised as expected
+    """
     def gen(num):
         for i in range(num):
             yield (np.array([i]),)

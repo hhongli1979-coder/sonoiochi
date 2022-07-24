@@ -13,19 +13,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_UTILS_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_UTILS_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_UTILS_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_TENSORRT_UTILS_H_
 #include <experimental/optional>
 #include <vector>
 #include <NvInfer.h>
 #include <NvInferVersion.h>
 #include <memory>
 #include <string>
-#include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
+#include "src/extendrt/delegate/tensorrt/tensorrt_context.h"
 #include "src/extendrt/delegate/tensorrt/cuda_impl/cublas_utils.h"
 #include "mindspore/core/ir/dtype/type_id.h"
 #include "schema/ops_generated.h"
 #include "nnacl/pack.h"
+#include "include/api/context.h"
 
 #define kNCHW_N 0
 #define kNCHW_C 1
@@ -39,7 +40,8 @@
 namespace mindspore::lite {
 #define TRT_VERSION_GE(major, minor) \
   (NV_TENSORRT_MAJOR > major) || ((NV_TENSORRT_MAJOR == major && NV_TENSORRT_MINOR >= minor))
-struct ITensorHelper;
+#define TRT_VERSION_LS(major, minor) \
+  (NV_TENSORRT_MAJOR < major) || ((NV_TENSORRT_MAJOR == major && NV_TENSORRT_MINOR < minor))
 struct ActivationParams {
   nvinfer1::ActivationType activation_type;
   bool has_alpha;
@@ -68,27 +70,35 @@ nvinfer1::DataType ConvertDataType(DataType type_id);
 
 cudaDataType ConvertDataType(nvinfer1::DataType type_id);
 
-nvinfer1::IShuffleLayer *NHWC2NCHW(nvinfer1::INetworkDefinition *network, const nvinfer1::ITensor &input);
+nvinfer1::IShuffleLayer *NHWC2NCHW(TensorRTContext *ctx, const nvinfer1::ITensor &input);
 
-nvinfer1::IShuffleLayer *NCHW2NHWC(nvinfer1::INetworkDefinition *network, const nvinfer1::ITensor &input);
+nvinfer1::IShuffleLayer *NCHW2NHWC(TensorRTContext *ctx, const nvinfer1::ITensor &input);
 
 std::experimental::optional<ActivationParams> TryConvertActivationType(schema::ActivationType activation_type);
 
-nvinfer1::ITensor *ConvertConstantTensor(nvinfer1::INetworkDefinition *network, const mindspore::MSTensor &ms_tensor,
+nvinfer1::ITensor *ConvertConstantTensor(TensorRTContext *ctx, const mindspore::MSTensor &ms_tensor,
                                          const std::string &op_name);
 
-nvinfer1::ITensor *ConvertTensorWithExpandDims(nvinfer1::INetworkDefinition *network,
-                                               const mindspore::MSTensor &ms_tensor, size_t expand_shape_size,
-                                               const std::string &op_name);
+nvinfer1::ITensor *ConvertTensorWithExpandDims(TensorRTContext *ctx, const mindspore::MSTensor &ms_tensor,
+                                               const std::vector<int64_t> &expect_shape, const std::string &op_name);
 
-nvinfer1::ITensor *ConvertScalarToITensor(nvinfer1::INetworkDefinition *network, size_t shape_size, const void *value,
+nvinfer1::ITensor *ConvertScalarToITensor(TensorRTContext *ctx, size_t shape_size, const void *value,
                                           const DataType data_type, const std::string &op_name);
+
+nvinfer1::ITensor *ConvertScalarToITensor(TensorRTContext *ctx, size_t shape_size, const mindspore::MSTensor &ms_tensor,
+                                          const DataType data_type, const std::string &op_name);
+
+nvinfer1::ITensor *ConvertConstantTensorWithDims(TensorRTContext *ctx, const mindspore::MSTensor &ms_tensor,
+                                                 const std::vector<int64_t> &expect_shape, const std::string &op_name);
 
 nvinfer1::Weights TransposeWeight4D(const mindspore::MSTensor &ms_tensor, void **pack_weight);
 
 nvinfer1::Weights TransposeWeight2D(const mindspore::MSTensor &ms_tensor, void **pack_weight);
 
 nvinfer1::Weights ConvertWeight(const mindspore::MSTensor &ms_tensor);
+
+nvinfer1::ITensor *TRTTensorCast(TensorRTContext *ctx, nvinfer1::ITensor *tensor, nvinfer1::DataType data_type,
+                                 const std::string &name);
 
 int SetCudaDevice(std::shared_ptr<GPUDeviceInfo> device_info_);
 
@@ -109,8 +119,7 @@ std::string GetTensorFormat(nvinfer1::ITensor *trt_tensors);
 
 std::experimental::optional<nvinfer1::ReduceOperation> TryConvertTRTReduceMode(schema::ReduceMode mode);
 
-int PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network, const ITensorHelper &input_tensor_helper,
-                             ITensorHelper *out_tensor_helper);
+int PreprocessInputs2SameDim(TensorRTContext *ctx, ITensorHelper input_tensor_helper, ITensorHelper *out_tensor_helper);
 
 int GetDimsVolume(const nvinfer1::Dims &dims);
 
@@ -120,15 +129,13 @@ std::experimental::optional<nvinfer1::Dims> SqueezeDims(const nvinfer1::Dims &in
 
 std::experimental::optional<nvinfer1::Dims> UnsqueezeDims(const nvinfer1::Dims &in_dims, int pos, int val);
 
-void SerializeValue(void **buffer, const void *value, size_t cpy_size);
+nvinfer1::ITensor *Reshape(TensorRTContext *ctx, nvinfer1::ITensor *input, const std::vector<int64_t> &shape);
 
-void DeserializeValue(void const **buffer, size_t *buffer_size, void *value, size_t cpy_size);
+nvinfer1::ITensor *Reshape(TensorRTContext *ctx, nvinfer1::ITensor *input, const nvinfer1::Dims &shape);
 
-nvinfer1::ITensor *Reshape(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor *input,
-                           const std::vector<int64_t> &shape);
+int ParseData2Vector(const mindspore::MSTensor &ms_tensor, std::vector<float> *dst);
 
-nvinfer1::ITensor *Reshape(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor *input,
-                           const nvinfer1::Dims &shape);
+void DebugDims(const nvinfer1::Dims &dims);
 
 template <typename T1, typename T2>
 bool SameDims(const std::vector<T1> &shape1, const std::vector<T2> &shape2) {
@@ -164,6 +171,13 @@ inline size_t IntToSize(int u) {
     return SIZE_MAX;
   }
   return static_cast<size_t>(u);
+}
+template <typename T>
+void Data2Vector(std::vector<float> *dst, const void *src) {
+  auto src_ptr = static_cast<const T *>(src);
+  for (int i = 0; i < dst->size(); i++) {
+    dst->at(i) = static_cast<float>(src_ptr[i]);
+  }
 }
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_H_

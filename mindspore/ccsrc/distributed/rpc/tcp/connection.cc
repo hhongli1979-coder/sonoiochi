@@ -20,6 +20,7 @@
 #include <utility>
 
 #include "distributed/rpc/tcp/tcp_socket_operation.h"
+#include "distributed/rpc/tcp/ssl_socket_operation.h"
 #include "distributed/rpc/tcp/connection_pool.h"
 
 namespace mindspore {
@@ -27,6 +28,7 @@ namespace distributed {
 namespace rpc {
 // Print error message every 1000 times and sleep for 5ms in case the log file is too large.
 static size_t kPrintCount = 0;
+static std::mutex kPrintCountMutex;
 size_t kPrintCountInterval = 1000;
 size_t kPrintTimeInterval = 50000;
 
@@ -61,13 +63,19 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
       conn->read_callback(conn);
     }
   }
+
+  std::lock_guard<std::mutex> conn_lock(conn->conn_owned_mutex_);
   // Handle disconnect event.
   if (conn->state == ConnectionState::kDisconnecting || (events & (uint32_t)(EPOLLHUP | EPOLLRDHUP | EPOLLERR))) {
-    if (kPrintCount++ % kPrintCountInterval == 0) {
-      MS_LOG(INFO) << "Event value fd: " << fd << ", events: " << events << ", state: " << conn->state
-                   << ", errcode: " << conn->error_code << ", errno: " << errno << ", to: " << conn->destination.c_str()
-                   << ", type:" << conn->recv_message_type << ", remote: " << conn->is_remote;
-      usleep(kPrintTimeInterval);
+    {
+      std::lock_guard<std::mutex> count_lock(kPrintCountMutex);
+      if (kPrintCount++ % kPrintCountInterval == 0) {
+        MS_LOG(INFO) << "Event value fd: " << fd << ", events: " << events << ", state: " << conn->state
+                     << ", errcode: " << conn->error_code << ", errno: " << errno
+                     << ", to: " << conn->destination.c_str() << ", type:" << conn->recv_message_type
+                     << ", remote: " << conn->is_remote;
+        usleep(kPrintTimeInterval);
+      }
     }
     conn->state = ConnectionState::kDisconnecting;
     if (conn->event_callback != nullptr) {
@@ -82,7 +90,7 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
 void NewConnectEventHandler(int fd, uint32_t events, void *context) {
   int retval = 0;
   Connection *conn = reinterpret_cast<Connection *>(context);
-  conn->socket_operation->NewConnEventHandler(context);
+  conn->socket_operation->NewConnEventHandler(fd, events, context);
 
   if (conn->state == ConnectionState::kDisconnecting) {
     conn->Disconnect(fd);
@@ -171,8 +179,15 @@ void Connection::InitSocketOperation() {
   if (socket_operation != nullptr) {
     return;
   }
-  socket_operation = new (std::nothrow) TCPSocketOperation();
+  if (!enable_ssl) {
+    socket_operation = new (std::nothrow) TCPSocketOperation();
+  } else {
+    socket_operation = new (std::nothrow) SSLSocketOperation();
+  }
   MS_EXCEPTION_IF_NULL(socket_operation);
+  if (!socket_operation->Initialize()) {
+    MS_LOG(EXCEPTION) << "Failed to initialize the socket operation.";
+  }
 }
 
 bool Connection::ReconnectSourceSocket(int fd, uint32_t events, int *soError, uint32_t error) {
@@ -513,11 +528,33 @@ bool Connection::ParseMessage() {
         total_recv_len -= recvLen;
         return false;
       }
+      if (!SetUrlForRecvMessage()) {
+        MS_LOG(ERROR) << "Set url info for recv message failed.";
+        return false;
+      }
       recv_state = State::kMsgHeader;
       break;
     default:
       return false;
   }
+  return true;
+}
+
+bool Connection::SetUrlForRecvMessage() {
+  auto recv_from_separator_pos = recv_from.find('@');
+  auto recv_to_separator_pos = recv_to.find('@');
+  if (recv_from_separator_pos == std::string::npos && recv_to_separator_pos == std::string::npos) {
+    MS_LOG(ERROR) << "Invalid message format, can not find separator '@'";
+    return false;
+  }
+
+  std::string from_name = recv_from.substr(0, recv_from_separator_pos);
+  std::string from_url = recv_from.substr(recv_from_separator_pos + 1);
+  std::string to_name = recv_to.substr(0, recv_to_separator_pos);
+  std::string to_url = recv_to.substr(recv_to_separator_pos + 1);
+  recv_message->from = AID(from_name, from_url);
+  recv_message->to = AID(to_name, to_url);
+
   return true;
 }
 

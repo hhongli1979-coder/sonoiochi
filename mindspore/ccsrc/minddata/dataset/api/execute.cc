@@ -180,7 +180,7 @@ Status Execute::BuildTransforms() {
     {MapTargetDevice::kCpu, "kCpu"}, {MapTargetDevice::kGpu, "kGpu"}, {MapTargetDevice::kAscend310, "kAscend310"}};
 
   // Validate and build runtime ops
-  for (int32_t i = 0; i < ops_.size(); i++) {
+  for (size_t i = 0; i < ops_.size(); i++) {
     if (ops_[i] == nullptr) {
       std::string err_msg = "Input TensorOperation[" + std::to_string(i) +
                             "] is unsupported on your input device:" + env_list.at(device_type_);
@@ -188,7 +188,7 @@ Status Execute::BuildTransforms() {
       RETURN_STATUS_UNEXPECTED(err_msg);
     }
     RETURN_IF_NOT_OK(ops_[i]->ValidateParams());
-    transforms_rt_.emplace_back(ops_[i]->Build());
+    (void)transforms_rt_.emplace_back(ops_[i]->Build());
   }
   return Status::OK();
 }
@@ -309,7 +309,7 @@ Status Execute::operator()(const std::vector<MSTensor> &input_tensor_list, std::
         std::stringstream ss;
         ss << "Transformation returned an empty tensor at location " << idx << ". ";
         ss << "The shape of the tensor is " << tensor->shape();
-        RETURN_STATUS_UNEXPECTED(ss.str());
+        MS_LOG(WARNING) << ss.str();
       }
       auto ms_tensor = mindspore::MSTensor(std::make_shared<DETensor>(tensor));
       output_tensor_list->emplace_back(ms_tensor);
@@ -349,6 +349,74 @@ Status Execute::operator()(const std::vector<MSTensor> &input_tensor_list, std::
 #endif
   } else {
     std::string err_msg = "Your input device is not supported. (Option: CPU or Ascend310)";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  return Status::OK();
+}
+
+Status PyExecute::operator()(const std::shared_ptr<Tensor> &input_tensor, std::shared_ptr<Tensor> *out) {
+  // Validate input tensors
+  CHECK_FAIL_RETURN_UNEXPECTED(input_tensor->Size() > 0, "Input Tensor has no data.");
+  RETURN_UNEXPECTED_IF_NULL(out);
+  CHECK_FAIL_RETURN_UNEXPECTED(ValidateDevice(), "Device Type should be 'CPU'.");
+
+  if (!ops_created) {
+    CHECK_FAIL_RETURN_UNEXPECTED(BuildTransforms(), "Building Transform ops failed!");
+    ops_created = true;
+  }
+
+  if (device_type_ == MapTargetDevice::kCpu) {
+    TensorRow de_tensor_list({input_tensor});
+
+    // Apply transforms on tensor
+    for (auto &t : transforms_rt_) {
+      TensorRow de_output_list;
+      RETURN_IF_NOT_OK(t->Compute(de_tensor_list, &de_output_list));
+      // For next transform
+      de_tensor_list = std::move(de_output_list);
+    }
+    CHECK_FAIL_RETURN_UNEXPECTED(de_tensor_list.size() > 0,
+                                 "[Internal] Transformation resulted in a tensor with size=0!");
+    *out = std::move(de_tensor_list.getRow())[0];
+  } else {
+    std::string err_msg = "Your input device is not supported. (Option: CPU)";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  return Status::OK();
+}
+
+Status PyExecute::operator()(const std::vector<std::shared_ptr<Tensor>> &input_tensor_list,
+                             std::vector<std::shared_ptr<Tensor>> *out) {
+  // Validate input tensor
+  CHECK_FAIL_RETURN_UNEXPECTED(!input_tensor_list.empty(), "Input Tensor is not valid.");
+  RETURN_UNEXPECTED_IF_NULL(out);
+  out->clear();
+  for (auto &tensor : input_tensor_list) {
+    CHECK_FAIL_RETURN_UNEXPECTED(tensor->Size() > 0, "Input Tensor has no data.");
+  }
+  CHECK_FAIL_RETURN_UNEXPECTED(ValidateDevice(), "Device Type should be 'CPU'.");
+
+  if (!ops_created) {
+    CHECK_FAIL_RETURN_UNEXPECTED(BuildTransforms(), "Building Transform ops failed!");
+    ops_created = true;
+  }
+
+  if (device_type_ == MapTargetDevice::kCpu) {
+    TensorRow de_tensor_list(input_tensor_list);
+
+    // Apply transforms on tensor
+    for (auto &t : transforms_rt_) {
+      TensorRow de_output_list;
+      RETURN_IF_NOT_OK(t->Compute(de_tensor_list, &de_output_list));
+      // For next transform
+      de_tensor_list = std::move(de_output_list);
+    }
+    *out = std::move(de_tensor_list.getRow());
+    CHECK_FAIL_RETURN_UNEXPECTED(!out->empty(), "Output Tensor is not valid.");
+  } else {
+    std::string err_msg = "Your input device is not supported. (Option: CPU)";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }

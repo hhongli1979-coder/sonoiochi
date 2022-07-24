@@ -49,13 +49,13 @@ class IndexAddCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() override { return MatchKernelHelper::GetOpSupport(); }
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
   void CheckParams();
   template <typename T>
-  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
-                    const std::vector<kernel::AddressPtr> &outputs);
+  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+                    const std::vector<kernel::AddressPtr> &);
   BaseOperatorPtr base_operator_;
   std::vector<int64_t> x_shape_;
   std::vector<int64_t> y_shape_;

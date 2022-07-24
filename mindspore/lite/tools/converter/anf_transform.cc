@@ -89,9 +89,15 @@
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/format/to_nchw_format.h"
 #include "tools/optimizer/format/to_nhwc_format.h"
+#ifndef ENABLE_CLOUD_FUSION_INFERENCE
 #include "tools/converter/adapter/acl/acl_pass.h"
+#endif
 #include "src/common/log_util.h"
 #include "tools/optimizer/fusion/groupnorm_fusion.h"
+#include "tools/optimizer/fusion/mul_reduce_fusion.h"
+#include "tools/converter/import/cast_op_adjust.h"
+#include "tools/converter/quantizer/quant_helper/remove_unused_quant_param.h"
+#include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -184,51 +190,64 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
 
   // The training model only does the fusion of the inference part
   // remove quantdtype when awaretraining
-  fusion_pm->AddPass(std::make_shared<opt::AddConcatActivationFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::SqueezeFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TransposeFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ReshapeReshapeFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvBatchNormFusion>(param->fmk_type));
-  fusion_pm->AddPass(std::make_shared<opt::ConvScaleFusion>(param->fmk_type));
-  fusion_pm->AddPass(std::make_shared<opt::GroupNormFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfNormFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::OnnxLayerNormFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::OnnxLayerNormFusion2>());
-  fusion_pm->AddPass(std::make_shared<opt::BatchMatMulFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::BatchNormToScaleFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::SigmoidMulFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ActivationFusion>());
-  if (param->fullQuantParam.target_device != quant::NVGPU) {
-    fusion_pm->AddPass(std::make_shared<opt::ConvActivationFusion>());
+  std::vector<opt::PassPtr> fusions{std::make_shared<opt::AddConcatActivationFusion>(),
+                                    std::make_shared<opt::SqueezeFusion>(),
+                                    std::make_shared<opt::TransposeFusion>(),
+                                    std::make_shared<opt::ReshapeReshapeFusion>(),
+                                    std::make_shared<opt::ConvBiasaddFusion>(),
+                                    std::make_shared<opt::ConvBatchNormFusion>(param->fmk_type),
+                                    std::make_shared<opt::ConvScaleFusion>(param->fmk_type),
+                                    std::make_shared<opt::GroupNormFusion>(),
+                                    std::make_shared<opt::TfNormFusion>(),
+                                    std::make_shared<opt::OnnxLayerNormFusion>(),
+                                    std::make_shared<opt::OnnxLayerNormFusion2>(),
+                                    std::make_shared<opt::BatchMatMulFusion>(),
+                                    std::make_shared<opt::BatchNormToScaleFusion>(),
+                                    std::make_shared<opt::SigmoidMulFusion>(),
+                                    std::make_shared<opt::ActivationFusion>(),
+                                    std::make_shared<opt::ConvActivationFusion>(param),
+                                    std::make_shared<opt::ConvTupleGetItemFusion>(),
+                                    std::make_shared<opt::ConvTupleActivationFusion>(),
+                                    std::make_shared<opt::TfliteLstmCellFusion>(),
+                                    std::make_shared<opt::TfLstmCellFusion>(),
+                                    std::make_shared<opt::TfBidirectionGruFusion>(),
+                                    std::make_shared<opt::TfGeLUFusion>(),
+                                    std::make_shared<opt::OnnxGeLUFusion>(),
+                                    std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>(),
+                                    std::make_shared<opt::GLUFusion>(),
+                                    std::make_shared<opt::ConstFoldPass>(param->fmk_type, param->train_model),
+                                    std::make_shared<opt::AffineFusion>(),
+                                    std::make_shared<opt::AffineActivationFusion>(),
+                                    std::make_shared<opt::ConvConvFusion>(),
+                                    std::make_shared<opt::ConvPadFusion>(),
+                                    std::make_shared<opt::MatMulAddFusion>(),
+                                    std::make_shared<opt::MatMulMulFusion>(),
+                                    std::make_shared<opt::TransposeMatMulFusion>(),
+                                    std::make_shared<opt::MulAddFusion>(),
+                                    std::make_shared<opt::ScaleActivationFusion>(),
+                                    std::make_shared<opt::ScaleScaleFusion>(),
+                                    std::make_shared<opt::FullConnectedFusion>(),
+                                    std::make_shared<opt::FullconnectedAddFusion>(),
+                                    std::make_shared<opt::TensorDotFusion>(),
+                                    std::make_shared<opt::MatMulActivationFusion>(param)};
+  for (size_t index = 0; index < fusions.size(); index++) {
+    auto pass_ptr = fusions.at(index);
+    auto pass_name = pass_ptr->name();
+    if (param->fusion_blacklists.find(pass_name) != param->fusion_blacklists.end()) {
+      MS_LOG(INFO) << "Disable fusion: " << pass_name;
+      continue;
+    }
+    fusion_pm->AddPass(pass_ptr);
   }
-  fusion_pm->AddPass(std::make_shared<opt::ConvTupleGetItemFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvTupleActivationFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfliteLstmCellFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfLstmCellFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfBidirectionGruFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfGeLUFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::OnnxGeLUFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::GLUFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConstFoldPass>(param->fmk_type, param->train_model));
-  fusion_pm->AddPass(std::make_shared<opt::AffineFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::AffineActivationFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvConvFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvPadFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::MatMulAddFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::MatMulMulFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TransposeMatMulFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::MulAddFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ScaleActivationFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ScaleScaleFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::FullConnectedFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::FullconnectedAddFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::TensorDotFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::MatMulActivationFusion>(param));
   optimizer->AddPassManager(fusion_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run op fusion failed.";
+    return RET_ERROR;
+  }
+  auto mul_reduce_fusion = std::make_shared<opt::MulReduceFusion>();  // the pass needs to check the return value.
+  MS_CHECK_TRUE_MSG(mul_reduce_fusion != nullptr, RET_ERROR, "mul-reduce-fusion create failed.");
+  if (!mul_reduce_fusion->Run(old_graph)) {
+    MS_LOG(ERROR) << "mul-reduce-fusion running failed.";
     return RET_ERROR;
   }
   return RET_OK;
@@ -313,19 +332,34 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const std::shared_
 }
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+#ifndef ENABLE_CLOUD_FUSION_INFERENCE
   auto acl_pass = std::make_shared<opt::AclPass>(param);
   CHECK_NULL_RETURN(acl_pass);
   if (!acl_pass->Run(old_graph)) {
     MS_LOG(ERROR) << "Acl pass failed.";
     return RET_ERROR;
   }
-
+#endif
+  if (opt::AclPassPlugin::GetInstance().HasPluginSo()) {
+    auto acl_pass_ptr = opt::AclPassPlugin::GetInstance().CreateAclPass(param);
+    if (acl_pass_ptr == nullptr) {
+      MS_LOG(ERROR) << "Acl pass ptr is nullptr.";
+      return RET_ERROR;
+    }
+    if (!acl_pass_ptr->Run(old_graph)) {
+      MS_LOG(ERROR) << "Acl pass failed.";
+      opt::AclPassPlugin::GetInstance().DestroyAclPass(acl_pass_ptr);
+      return RET_ERROR;
+    }
+    opt::AclPassPlugin::GetInstance().DestroyAclPass(acl_pass_ptr);
+  }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
   CHECK_NULL_RETURN(convert_pm);
   convert_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>(param->train_model));
   convert_pm->AddPass(std::make_shared<opt::InferShapePass>(param->fmk_type, param->train_model));
+  convert_pm->AddPass(std::make_shared<opt::CastOpAdjust>());
   convert_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
   optimizer->AddPassManager(convert_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
@@ -350,6 +384,19 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const std::sha
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run const fold failed.";
     return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
+  if (param->fullQuantParam.target_device == quant::TargetDevice::DSP &&
+      param->commonQuantParam.quant_type != schema::QuantType_QUANT_ALL) {
+    auto remove_pass = quant::RemoveUnusedQuantParam(func_graph);
+    auto ret = remove_pass.Remove();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "remove unused quant param failed.";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
@@ -466,6 +513,7 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     MS_LOG(ERROR) << "Unsupported external extension with quantization.";
     return nullptr;
   }
+
   status = DoQuantize(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do Quantize failed.";
@@ -477,7 +525,7 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
 
 bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param) {
   if (param == nullptr) {
-    MS_LOG(ERROR) << "config is nullptr";
+    MS_LOG(ERROR) << "param is nullptr";
     return false;
   }
   auto fmk = param->fmk_type;

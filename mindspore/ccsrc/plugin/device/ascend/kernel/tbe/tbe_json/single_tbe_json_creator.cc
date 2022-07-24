@@ -22,7 +22,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "runtime/dev.h"
 #include "utils/ms_utils.h"
@@ -56,22 +56,6 @@ bool SingleTbeJsonCreator::GenJson(const AnfNodePtr &anf_node, nlohmann::json *k
   return true;
 }
 
-bool SingleTbeJsonCreator::GenNodeHash(const AnfNodePtr &anf_node, nlohmann::json *kernel_json) {
-  // use in tbe kernel select
-  MS_EXCEPTION_IF_NULL(anf_node);
-  MS_EXCEPTION_IF_NULL(kernel_json);
-  auto op_name = common::AnfAlgo::GetCNodeName(anf_node);
-  MS_LOG(DEBUG) << "Start, gen node hash [ " << op_name << " ].";
-  std::vector<nlohmann::json> op_list;
-  if (!GenOpListJson(anf_node, &op_list)) {
-    MS_LOG(ERROR) << "Gen Node Hash [" << op_name << "] generate op_list json failed";
-    return false;
-  }
-  (*kernel_json)[kJOpList] = op_list;
-  GenFusionOpName(kernel_json);
-  return true;
-}
-
 bool SingleTbeJsonCreator::GenOpListJson(const AnfNodePtr &anf_node, std::vector<nlohmann::json> *op_list_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(op_list_json);
@@ -88,7 +72,7 @@ bool SingleTbeJsonCreator::GenOpListJson(const AnfNodePtr &anf_node, std::vector
 }
 
 void SingleTbeJsonCreator::GenDataJson(const AnfNodePtr &anf_node, const nlohmann::json &compute_json,
-                                       std::vector<nlohmann::json> *op_list_json) {
+                                       std::vector<nlohmann::json> *op_list_json) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(op_list_json);
   MS_LOG(DEBUG) << "Start";
@@ -211,7 +195,7 @@ void SingleTbeJsonCreator::GenOutputDescJson(const AnfNodePtr &anf_node, size_t 
 bool SingleTbeJsonCreator::AssignInputsJson(const AnfNodePtr &anf_node, const std::vector<nlohmann::json> &inputs_desc,
                                             const std::vector<size_t> &inputs_tensor_num,
                                             const std::vector<OpIOInfoPtr> &inputs_ptr,
-                                            std::vector<nlohmann::json> *inputs_json) {
+                                            std::vector<nlohmann::json> *inputs_json) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(inputs_json);
   MS_LOG(DEBUG) << "Start.";
@@ -300,7 +284,7 @@ bool SingleTbeJsonCreator::AssignOutputsJson(const AnfNodePtr &anf_node,
                                              const std::vector<nlohmann::json> &outputs_desc,
                                              const std::vector<size_t> &outputs_tensor_num,
                                              const std::vector<OpIOInfoPtr> &outputs_ptr,
-                                             std::vector<nlohmann::json> *outputs_json) {
+                                             std::vector<nlohmann::json> *outputs_json) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_LOG(DEBUG) << "Start.";
   size_t outputs_desc_index = 0;

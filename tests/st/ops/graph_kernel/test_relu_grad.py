@@ -48,7 +48,7 @@ def test_relu_grad(shape1, shape2, dtype):
     assert np.allclose(expect_np, output_np, 0.0001, 0.0001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_relu_grad_gpu():
@@ -57,7 +57,7 @@ def test_relu_grad_gpu():
     test_relu_grad((12, 1), (12, 1), np.float16)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

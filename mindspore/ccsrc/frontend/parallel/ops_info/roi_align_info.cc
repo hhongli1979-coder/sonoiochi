@@ -40,7 +40,7 @@ Status ROIAlignInfo::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  Strategys strategies = strategy->GetInputDim();
+  Strategies strategies = strategy->GetInputDim();
   auto features_strategy = strategies.at(0);
   auto rois_strategy = strategies.at(1);
   if (features_strategy[2] != 1 || features_strategy[3] != 1) {
@@ -196,11 +196,7 @@ Status ROIAlignInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
 
 Status ROIAlignInfo::InitForCostModel(const StrategyPtr &strategy, const StrategyPtr &out_strategy) {
   if (InitForCostModelWithAutoRepeatCalc(strategy, out_strategy) != SUCCESS) {
-    if (is_auto_parallel_) {
-      MS_LOG(DEBUG) << name_ << ": Init for cost model failed.";
-    } else {
-      MS_LOG(ERROR) << name_ << ": Init for cost model failed.";
-    }
+    MS_LOG(DEBUG) << name_ << ": Init for cost model failed.";
     return FAILED;
   }
   auto strategies = strategy_->GetInputDim();

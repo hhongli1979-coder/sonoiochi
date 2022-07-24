@@ -242,14 +242,14 @@ class ForwardValueAndGrad(Cell):
         >>> weight = ParameterTuple(net.trainable_params())
         >>> train_network = nn.ForwardValueAndGrad(net_with_criterion, weights=weight, get_all=True, get_by_list=True)
         >>> inputs = Tensor(np.ones([1, 2]).astype(np.float32))
-        >>> labels = Tensor(np.zeros([1, 2]).astype(np.float32))
+        >>> labels = Tensor(np.ones([1, 2]).astype(np.float32))
         >>> result = train_network(inputs, labels)
         >>> print(result)
-         (Tensor(shape=[1], dtype=Float32, value= [ 0.00000000e+00]), ((Tensor(shape=[1, 2], dtype=Float32, value=
-        [[ 1.00000000e+00,  1.00000000e+00]]), Tensor(shape=[1, 2], dtype=Float32, value=
+         (Tensor(shape=[1], dtype=Float32, value= [ 1.38629436e+00]), ((Tensor(shape=[1, 2], dtype=Float32, value=
+        [[ -1.00000000e+00,  -1.00000000e+00]]), Tensor(shape=[1, 2], dtype=Float32, value=
         [[ 0.00000000e+00,  0.00000000e+00]])), (Tensor(shape=[2, 2], dtype=Float32, value=
-        [[ 5.00000000e-01,  5.00000000e-01],
-         [ 5.00000000e-01,  5.00000000e-01]]),)))
+        [[ -5.00000000e-01,  -5.00000000e-01],
+         [ -5.00000000e-01,  -5.00000000e-01]]),)))
     """
 
     def __init__(self, network, weights=None, get_all=False, get_by_list=False, sens_param=False):
@@ -264,10 +264,10 @@ class ForwardValueAndGrad(Cell):
         if not isinstance(get_by_list, bool):
             raise TypeError(f"For 'ForwardValueAndGrad', "
                             f"the type of 'get_by_list' must be bool, but got '{type(get_by_list)}'")
-        if get_by_list and not isinstance(weights, ParameterTuple):
+        if get_by_list and not isinstance(weights, (ParameterTuple, tuple, list)):
             raise TypeError(f"For 'ForwardValueAndGrad', "
                             f"when 'get_by_list' is set to True, the argument 'weights' must be "
-                            f"ParameterTuple type, but got '{type(weights)}'")
+                            f"Parameters array, but got '{type(weights)}'")
         self.network = network
         if isinstance(network, Cell):
             self.network.set_grad()

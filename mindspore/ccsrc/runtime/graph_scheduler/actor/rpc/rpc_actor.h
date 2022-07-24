@@ -27,16 +27,17 @@
 #include "distributed/rpc/tcp/tcp_client.h"
 #include "distributed/rpc/tcp/tcp_server.h"
 #include "proto/rpc.pb.h"
+#include "proto/topology.pb.h"
 
 namespace mindspore {
 namespace runtime {
 using distributed::cluster::ActorRouteTableProxy;
 using distributed::cluster::ActorRouteTableProxyPtr;
 using distributed::cluster::ClusterContext;
+using distributed::cluster::topology::ActorAddress;
 using distributed::rpc::TCPClient;
 using distributed::rpc::TCPServer;
 using mindspore::device::KernelInfo;
-using ps::core::ActorAddress;
 
 // The inter-process edge mark between two nodes.
 constexpr char kInterProcessEdgeMark[] = "->";
@@ -65,6 +66,9 @@ class RpcActor : public KernelActor {
   // Reset op context. Because op context is recreated for each each sinked loop, this method should be called after
   // each sinked loop is done in case rpc actors visit the invalid op context.
   virtual void ResetOpcontext() {}
+
+  // Update rpc actor status, for example update ready status of mux recv actors.
+  virtual void UpdateStatus() {}
 
   // Set the actor route proxy for rpc actors.
   void set_actor_route_table_proxy(const ActorRouteTableProxyPtr &proxy);

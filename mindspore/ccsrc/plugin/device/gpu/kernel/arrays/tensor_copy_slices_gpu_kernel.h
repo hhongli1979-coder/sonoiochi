@@ -29,7 +29,8 @@
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
+constexpr int DynamicInputNum = 5;
+template <typename T, typename S = int64_t>
 class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   TensorCopySlicesGpuKernelMod()
@@ -59,8 +60,8 @@ class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     kernel_node_ = kernel_node;
 
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << input_num;
+    if (input_num == DynamicInputNum) {
+      is_dynamic_attr_ = true;
     }
 
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
@@ -68,8 +69,12 @@ class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
 
-    input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto shape_signed = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    input_shape_ = Convert2SizeTClipNeg(shape_signed);
     auto update_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    if (AnfAlgo::IsShapesDynamic({shape_signed, update_shape})) {
+      return true;
+    }
     is_null_input_ =
       CHECK_SHAPE_NULL(input_shape_, kernel_name_, "input") || CHECK_SHAPE_NULL(update_shape, kernel_name_, "update");
     if (is_null_input_) {
@@ -81,9 +86,15 @@ class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                         << ", but got " << input_shape_.size();
     }
 
-    begin_ = GetAttr<std::vector<int64_t>>(kernel_node, kAttrBegin);
-    end_ = GetAttr<std::vector<int64_t>>(kernel_node, kAttrEnd);
-    strides_ = GetAttr<std::vector<int64_t>>(kernel_node, kAttrStrides);
+    if (is_dynamic_attr_) {
+      GetDynamicAttrIntValue(kernel_node, kBeginIndex_, &begin_, kernel::GetKernelDepends(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kEndIndex_, &end_, kernel::GetKernelDepends(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kStrideIndex_, &strides_, kernel::GetKernelDepends(kernel_node));
+    } else {
+      begin_ = GetAttr<std::vector<int64_t>>(kernel_node, kAttrBegin);
+      end_ = GetAttr<std::vector<int64_t>>(kernel_node, kAttrEnd);
+      strides_ = GetAttr<std::vector<int64_t>>(kernel_node, kAttrStrides);
+    }
 
     if (begin_.size() > input_shape_.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -101,17 +112,31 @@ class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     return true;
   }
 
+  void ResetResource() noexcept override {
+    input_size_ = 1;
+    output_size_ = 1;
+    update_size_ = 1;
+    is_null_input_ = false;
+    is_dynamic_attr_ = false;
+    input_shape_.clear();
+    output_shape_.clear();
+    update_shape_.clear();
+    input_size_list_.clear();
+    output_size_list_.clear();
+  }
+
  protected:
   void CheckAtrrAndShapeValid(const CNodePtr &kernel_node) {
     auto update_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    size_t total_update_num = std::accumulate(update_shape.begin(), update_shape.end(), 1, std::multiplies<size_t>());
+    int64_t total_update_num =
+      std::accumulate(update_shape.begin(), update_shape.end(), int64_t(1), std::multiplies<int64_t>());
     if (begin_.size() != end_.size() || end_.size() != strides_.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the size of 'begin', 'strides' and 'end' must be the same "
                         << "but got the size of 'begin': " << begin_.size()
                         << ", the size of 'strides':" << strides_.size() << ", the size of 'end':" << end_.size();
     }
     auto len = begin_.size();
-    size_t total_input_num = 1;
+    int64_t total_input_num = 1;
     for (size_t i = 0; i < len; ++i) {
       MS_EXCEPTION_IF_ZERO("strides_[i]", strides_[i]);
       total_input_num *= ((end_[i] - begin_[i]) / strides_[i]);
@@ -139,6 +164,8 @@ class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   }
 
   void InitSizeLists() override {
+    input_size_list_.clear();
+    output_size_list_.clear();
     input_size_list_.push_back(input_size_);
     input_size_list_.push_back(update_size_);
     output_size_list_.push_back(output_size_);
@@ -198,7 +225,11 @@ class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   size_t output_size_;
   inline static size_t kMaxDims = 8;
   bool is_null_input_;
+  bool is_dynamic_attr_{false};
   std::string kernel_name_;
+  static constexpr size_t kBeginIndex_{2};
+  static constexpr size_t kEndIndex_{3};
+  static constexpr size_t kStrideIndex_{4};
 };
 }  // namespace kernel
 }  // namespace mindspore

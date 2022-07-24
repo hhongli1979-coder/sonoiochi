@@ -53,6 +53,8 @@ struct BufferFusionInfo_t {
   std::vector<AnfNodePtr> anf_nodes;
   std::vector<AnfNodePtr> inputs_list;
   std::vector<AnfNodePtr> outputs_list;
+  // node_id of anf_node corresponding to each input
+  std::vector<size_t> nodes_id;
   kernel::KernelBuildInfoPtr kernel_build_info;
   bool all_inputs_to_first_node = true;
   bool all_outputs_from_last_node = true;
@@ -73,7 +75,7 @@ class FusionBasePass : public PassWithSwitch {
   bool CheckEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node);
   bool CheckDoubleInEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node);
   bool CheckMultiOutputEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node);
-  size_t GetNotUpdateStateUserNums(const session::KernelGraph &kernel_graph, const AnfNodePtr &node);
+  size_t GetNotUpdateStateUserNums(const session::KernelGraph &kernel_graph, const AnfNodePtr &node) const;
   FusionIdAllocatorPtr fusion_id_allocator;
 };
 }  // namespace opt

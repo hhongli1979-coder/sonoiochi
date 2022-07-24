@@ -47,17 +47,17 @@ class LerpCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<Ler
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() override { return MatchKernelHelper::GetOpSupport(); }
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
                     const std::vector<kernel::AddressPtr> &outputs);
   size_t output_size_{1};
-  std::vector<size_t> start_shape_;
-  std::vector<size_t> end_shape_;
-  std::vector<size_t> weight_shape_;
-  std::vector<size_t> output_shape_;
+  ShapeVector start_shape_;
+  ShapeVector end_shape_;
+  ShapeVector weight_shape_;
+  ShapeVector output_shape_;
 };
 }  // namespace kernel
 }  // namespace mindspore

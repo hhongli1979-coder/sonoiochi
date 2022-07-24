@@ -13,10 +13,81 @@
 # limitations under the License.
 # ============================================================================
 """tbe helper to parse json content"""
+from __future__ import absolute_import
 import os
+import stat
+import fcntl
 from enum import Enum
 
 from .tbe_job import JobType
+
+
+def create_dir(dir_path):
+    """
+    create dir
+    :param dir_path:
+    :return: T/F
+    """
+    dir_path = os.path.realpath(dir_path)
+    is_exists = os.path.exists(dir_path)
+    if not is_exists:
+        try:
+            os.makedirs(dir_path, 0o750, exist_ok=True)
+        except (OSError, TypeError) as excep:
+            raise excep
+        finally:
+            pass
+    return True
+
+
+def write_to_file(file_path, content=""):
+    """
+    write to file
+    :param file_path:
+    :param content:
+    :return: T/F
+    """
+    dir_name = os.path.dirname(file_path)
+    ret = create_dir(dir_name)
+    if not ret:
+        return False
+
+    with os.fdopen(os.open(file_path, os.O_WRONLY | os.O_CREAT, \
+        stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP), 'w') as file_handler:
+        file_handler.write(content)
+    return True
+
+
+class LocalLock:
+    """
+    LocalLock
+    """
+
+    def __init__(self, lock_file):
+        if not os.path.exists(lock_file):
+            write_to_file(lock_file)
+        self.lock_fd = os.open(lock_file, os.O_WRONLY | os.O_CREAT, stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP)
+
+    def __del__(self):
+        try:
+            os.close(self.lock_fd)
+        except OSError:
+            pass
+        finally:
+            pass
+
+    def lock(self):
+        """
+        lock
+        """
+        fcntl.flock(self.lock_fd, fcntl.LOCK_EX)
+
+    def unlock(self):
+        """
+        unlock
+        """
+        fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
+        os.close(self.lock_fd)
 
 
 class BuildType(Enum):
@@ -26,15 +97,13 @@ class BuildType(Enum):
     ACCURATELY = "accurately"
 
 
-job_type_list = [job_type.value for _, job_type in JobType.__members__.items()]
-
-
 def check_job_json(job_info):
     """
     Check tne compilation job json's required element
     :param job_info:tne compilation job json
     :return: raise value error if wrong
     """
+    job_type_list = [job_type.value for _, job_type in JobType.__members__.items()]
     if 'source_id' not in job_info:
         raise ValueError("Json string Errors, key:source_id not found.")
     if 'job_id' not in job_info:
@@ -134,6 +203,17 @@ def get_input_output_args(io_info):
     return args
 
 
+def __dynamic_range_process(info):
+    """
+    Current process need move to tbe json creator.
+    """
+    if 'range' in info:
+        for i in range(len(info['range'])):
+            if info['range'][i][1] == -1:
+                info['range'][i][1] = None
+    return info
+
+
 def get_single_io_arg(info):
     """
     Get single input/output arg from io info
@@ -142,18 +222,15 @@ def get_single_io_arg(info):
     """
     if 'valid' not in info:
         raise ValueError("Json string Errors, key:valid not found.")
+    res = None
     if info['valid']:
         check_arg_info(info)
         del info['valid']
         del info['name']
-        if 'range' in info:
-            for i in range(len(info['range'])):
-                if info['range'][i][1] == -1:
-                    info['range'][i][1] = None
         res = info
-    else:
-        res = None
-    return res
+    if not res:
+        return res
+    return __dynamic_range_process(res)
 
 
 def assemble_op_args(compute_op_info, is_single_op_build=False):
@@ -230,8 +307,8 @@ def get_fuzz_build_info(job_content):
         else "accurately_build"
     fuzz_build_info["miss_support_info"] = op_compute_info["miss_support_info"]
     fuzz_build_info["max_kernel_id"] = op_compute_info["max_kernel_id"]
-    fuzz_build_info["incremental_link"] = os.path.realpath(
-        job_content["SocInfo"]["op_debug_dir"] + "/kernel_meta/" + op_compute_info["name"] + ".json") if \
+    json_path = os.path.join(job_content["SocInfo"]["op_debug_dir"], "kernel_meta", op_compute_info["name"] + ".json")
+    fuzz_build_info["incremental_link"] = os.path.realpath(json_path) if \
         op_compute_info["build_type"] == BuildType.FUZZILY.value else ""
     return fuzz_build_info
 

@@ -16,13 +16,11 @@
 #include "include/api/serialization.h"
 #include <fstream>
 #include <sstream>
-#include "cxx_api/graph/graph_data.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/load_mindir/load_model.h"
+#include "extendrt/cxx_api/graph/graph_data.h"
 #if !defined(_WIN32) && !defined(_WIN64)
-#include "cxx_api/dlutils.h"
-#include "minddata/dataset/engine/serdes.h"
-#include "minddata/dataset/include/dataset/execute.h"
+#include "extendrt/cxx_api/dlutils.h"
 #endif
 #include "utils/crypto.h"
 
@@ -30,7 +28,6 @@ namespace mindspore {
 static Status RealPath(const std::string &file, std::string *realpath_str) {
   MS_EXCEPTION_IF_NULL(realpath_str);
   char real_path_mem[PATH_MAX] = {0};
-  // char *real_path_ret = nullptr;
 #if defined(_WIN32) || defined(_WIN64)
   auto real_path_ret = _fullpath(real_path_mem, common::SafeCStr(file), PATH_MAX);
 #else
@@ -183,6 +180,7 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
       MS_LOG(ERROR) << err_msg.str();
       return Status(kMEInvalidInput, err_msg.str());
     }
+    MS_LOG(ERROR) << dec_key.len;
     MindIRLoader mindir_loader(false, dec_key.len == 0 ? nullptr : dec_key.key, dec_key.len, CharToString(dec_mode),
                                false);
     anf_graph = mindir_loader.LoadMindIR(file_path);
@@ -197,7 +195,7 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
     std::vector<std::string> preprocessor = mindir_loader.LoadPreprocess(file_path);
     if (!preprocessor.empty()) {
       std::string dataengine_so_path;
-      Status dlret = DLSoPath(&dataengine_so_path);
+      Status dlret = DLSoPath("libmindspore.so", "_c_dataengine", &dataengine_so_path);
       CHECK_FAIL_AND_RELEASE(dlret, nullptr, "Parse dataengine_so failed: " + dlret.GetErrDescription());
 
       void *handle = nullptr;
@@ -278,7 +276,7 @@ Status Serialization::Load(const std::vector<std::vector<char>> &files, ModelTyp
 #if !defined(_WIN32) && !defined(_WIN64)
     // Dataset so loading
     std::string dataengine_so_path;
-    Status dlret = DLSoPath(&dataengine_so_path);
+    Status dlret = DLSoPath("libmindspore.so", "_c_dataengine", &dataengine_so_path);
     CHECK_FAIL_AND_RELEASE(dlret, nullptr, "Parse dataengine_so failed: " + dlret.GetErrDescription());
 
     void *handle = nullptr;

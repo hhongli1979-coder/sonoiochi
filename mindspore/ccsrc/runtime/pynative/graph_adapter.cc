@@ -24,6 +24,8 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "runtime/graph_scheduler/actor/actor_common.h"
 
 namespace mindspore::pynative {
 namespace {
@@ -48,7 +50,124 @@ tensor::TensorPtr GetTensorFromValueNode(const AnfNodePtr &node) {
   auto tensor = value->cast<tensor::TensorPtr>();
   return tensor;
 }
+
+HashMap<ValueNodePtr, size_t> GetGraphValueNodeRefCounts(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  HashMap<ValueNodePtr, size_t> value_node_ref_counts;
+  // For example:
+  //   %1 MakeTuple(V1, V2)
+  //   %2 TupleGetItem(0, %1)
+  //   %3 Kernel(%2)
+  // V2 is not used by kernel. Need to remove.
+  auto execution_nodes = graph->execution_order();
+  for (auto &node : execution_nodes) {
+    std::vector<session::KernelWithIndex> real_inputs;
+    common::AnfAlgo::GetRealInputs(node, &real_inputs);
+    for (auto &real_input : real_inputs) {
+      auto input = real_input.first;
+      MS_EXCEPTION_IF_NULL(input);
+      if (input->isa<ValueNode>()) {
+        auto value_node = input->cast<ValueNodePtr>();
+        value_node_ref_counts[value_node] += 1;
+      }
+    }
+  }
+
+  // ValueNodes as graph outputs
+  auto outputs = common::AnfAlgo::GetAllOutput(graph->output());
+  for (auto &output : outputs) {
+    MS_EXCEPTION_IF_NULL(output);
+    if (output->isa<ValueNode>()) {
+      auto value_node = output->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(value_node);
+      value_node_ref_counts[value_node] += 1;
+    }
+  }
+
+  return value_node_ref_counts;
+}
+
+device::DeviceAddressPtr CreateValueNodeAddress(const ValueNodePtr &value_node,
+                                                const device::DeviceContext *device_context) {
+  size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(value_node, 0);
+  TypeId data_type = AnfAlgo::GetOutputDeviceDataType(value_node, 0);
+  if (data_type == kTypeUnknown) {
+    data_type = common::AnfAlgo::GetOutputInferDataType(value_node, 0);
+  }
+  auto output_format = AnfAlgo::GetOutputFormat(value_node, 0);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  return device_context->device_res_manager_->CreateDeviceAddress(nullptr, tensor_size, output_format, data_type,
+                                                                  trans::GetRuntimePaddingShape(value_node, 0));
+}
+
+bool CopyTensorData(const tensor::TensorPtr &tensor, const device::DeviceAddressPtr &device_address,
+                    const AnfNodePtr &node, const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(device_address);
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), device::AllocatorType::kConstantValue,
+                                                     0);
+  if ((device_address->GetPtr() == nullptr) &&
+      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
+    MS_LOG(ERROR) << "Allocate memory failed, allocate size " << device_address->GetSize();
+    return false;
+  }
+
+  // Copy data from host tensor to device.
+  auto host_tensor_size = LongToSize(tensor->data().nbytes());
+  auto host_tensor_type = tensor->data_type();
+  if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(node, 0), host_tensor_size, host_tensor_type,
+                                        tensor->data_c(), tensor->device_info().host_format_)) {
+    std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
+                             ", tensor size: " + std::to_string(host_tensor_size) +
+                             ", tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
+                             ", device address size: " + std::to_string(device_address->GetSize());
+    MS_LOG(ERROR) << error_info;
+    return false;
+  }
+  return true;
+}
+
+device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &tensor, const ValueNodePtr &value_node,
+                                                       const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(value_node);
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  if (device_address == nullptr) {
+    MS_LOG(INFO) << "Forward output " << tensor->ToString() << " device address is null";
+    device_address = CreateValueNodeAddress(value_node, device_context);
+    if (!CopyTensorData(tensor, device_address, value_node, device_context)) {
+      MS_LOG(EXCEPTION) << "Sync tensor data failed";
+    }
+  }
+  MS_EXCEPTION_IF_NULL(device_address);
+  if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
+    tensor->data_sync();
+    auto new_device_address = CreateValueNodeAddress(value_node, device_context);
+    MS_EXCEPTION_IF_NULL(new_device_address);
+    CopyTensorData(tensor, new_device_address, value_node, device_context);
+    return new_device_address;
+  }
+  return device_address;
+}
 }  // namespace
+
+void GraphAdapter::RemoveUnusedValueNodes(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto value_node_ref_counts = GetGraphValueNodeRefCounts(graph);
+  for (const auto &value_node : graph->graph_value_nodes()) {
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto iter = value_node_ref_counts.find(value_node);
+    if (iter == value_node_ref_counts.end()) {
+      MS_LOG(DEBUG) << "Remove unused ValueNode " << value_node->DebugString();
+      graph->RemoveNodeFromGraph(value_node);
+    }
+  }
+}
 
 void GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -71,46 +190,39 @@ void GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(const KernelGraphPtr
 void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   HashMap<std::string, size_t> tensor_counts;
-  auto execution_nodes = graph->execution_order();
-  for (auto &node : execution_nodes) {
-    std::vector<session::KernelWithIndex> real_inputs;
-    common::AnfAlgo::GetRealInputs(node, &real_inputs);
-    for (auto &real_input : real_inputs) {
-      auto forward_output_tensor = GetTensorFromValueNode(real_input.first);
-      if (forward_output_tensor == nullptr || !forward_output_tensor->is_forward_output()) {
-        continue;
-      }
-      tensor_counts[forward_output_tensor->id()] += 1;
-    }
-  }
+  HashMap<ValueNodePtr, size_t> value_node_ref_counts = GetGraphValueNodeRefCounts(graph);
 
-  std::vector<size_t> value_node_ref_count;
+  std::vector<size_t> value_node_ref_count_list;
   std::vector<bool> value_node_forward_output_flags;
   for (auto &value_node : graph->graph_value_nodes()) {
+    MS_EXCEPTION_IF_NULL(value_node);
     auto tensor = GetTensorFromValueNode(value_node);
     if (tensor == nullptr || !tensor->is_forward_output()) {
-      value_node_ref_count.emplace_back(SIZE_MAX);
-      value_node_forward_output_flags.emplace_back(false);
-      continue;
-    }
-    auto iter = tensor_counts.find(tensor->id());
-    if (iter == tensor_counts.end()) {
-      // The tensor is in bp graph but not used.
-      // e.g. %1-MakeTuple(T1, T2) -> TupleGetItem(%1, 0). T2 is not used.
-      MS_LOG(DEBUG) << "Tensor " << tensor->ToString() << " is not found in value node";
-      value_node_ref_count.emplace_back(SIZE_MAX);
+      value_node_ref_count_list.emplace_back(SIZE_MAX);
       value_node_forward_output_flags.emplace_back(false);
       continue;
     }
 
-    value_node_ref_count.emplace_back(iter->second);
+    auto iter = value_node_ref_counts.find(value_node);
+    if (iter == value_node_ref_counts.end()) {
+      // The value_node is in bp graph but not used.
+      // e.g. %1-MakeTuple(T1, T2) -> TupleGetItem(%1, 0). T2 is not used.
+      MS_LOG(DEBUG) << "ValueNode " << value_node->ToString() << " is not used in graph";
+      value_node_ref_count_list.emplace_back(SIZE_MAX);
+      value_node_forward_output_flags.emplace_back(false);
+      continue;
+    }
+
+    value_node_ref_count_list.emplace_back(iter->second);
     value_node_forward_output_flags.emplace_back(true);
+    MS_LOG(DEBUG) << "ValueNode " << value_node->DebugString() << " ref_count " << iter->second;
   }
-  graph->set_attr(kAttrBpropValueNodeRefCount, MakeValue(value_node_ref_count));
+  graph->set_attr(kAttrBpropValueNodeRefCount, MakeValue(value_node_ref_count_list));
   graph->set_attr(kAttrValueNodeForwardOuputFlags, MakeValue(value_node_forward_output_flags));
 }
 
-void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) {
+void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
+                                                   const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(DEBUG) << "Update start";
   auto value_node_ref_counts = GetValue<std::vector<size_t>>(graph->get_attr(kAttrBpropValueNodeRefCount));
@@ -134,18 +246,16 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
     size_t value_node_ref_count = value_node_ref_counts[value_node_index++];
     auto tensor = GetTensorFromValueNode(value_node);
     MS_EXCEPTION_IF_NULL(tensor);
-    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-    if (device_address == nullptr) {
-      MS_LOG(WARNING) << "Forward output " << tensor->ToString() << " device address is null";
-      continue;
-    }
 
+    auto device_address = HandleAddressForHeterogeneous(tensor, value_node, device_context);
+    tensor->set_device_address(device_address);
+    auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
+    MS_EXCEPTION_IF_NULL(front_node);
     if (device_address->GetDeviceType() != device::DeviceType::kCPU) {
       address_ref_count[device_address] += value_node_ref_count;
-      device_address->set_from_tensor(tensor);
+      device_address->AddHeldByNode(front_node->cast<ValueNodePtr>());
     }
-
-    auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
+    runtime::DeviceTensorStore::GetInstance().Remove(front_node.get());
     runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
   }
 
@@ -157,13 +267,37 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
   MS_LOG(DEBUG) << "Update end";
 }
 
-bool GraphAdapter::ReplaceBpropGraphParameter(const KernelGraphPtr &graph,
-                                              const std::vector<tensor::TensorPtr> &input_tensors) {
+void GraphAdapter::HandleHeterogeneousTensors(const std::vector<std::vector<tensor::TensorPtr>> &input_tensors,
+                                              const std::vector<device::DeviceContext *> &device_contexts) {
+  if (input_tensors.size() < device_contexts.size()) {
+    MS_LOG(EXCEPTION) << "Invalid input_tensors size " << input_tensors.size() << " device_contexts size "
+                      << device_contexts.size();
+  }
+  for (size_t i = 0; i < device_contexts.size(); ++i) {
+    auto tensors = input_tensors[i];
+    auto device_context = device_contexts[i];
+    MS_EXCEPTION_IF_NULL(device_context);
+    for (auto &tensor : tensors) {
+      if (tensor != nullptr && tensor->device_address() != nullptr) {
+        auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+        MS_EXCEPTION_IF_NULL(device_address);
+        if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
+          tensor->data_sync();
+          tensor->set_device_address(nullptr);
+        }
+      }
+    }
+  }
+}
+
+void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
+                                                   const std::vector<tensor::TensorPtr> &input_tensors,
+                                                   const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_context);
   size_t index = 0;
-  bool changed = false;
   for (const auto &input_node : graph->input_nodes()) {
-    auto params = common::AnfAlgo::GetAllOutput(input_node);
-    for (const auto &param : params) {
+    auto parameters = common::AnfAlgo::GetAllOutput(input_node);
+    for (const auto &parameter : parameters) {
       if (index >= input_tensors.size()) {
         MS_LOG(EXCEPTION) << "Parameter size out of range. Parameter index: " << index
                           << ", input size: " << input_tensors.size();
@@ -172,29 +306,28 @@ bool GraphAdapter::ReplaceBpropGraphParameter(const KernelGraphPtr &graph,
       MS_EXCEPTION_IF_NULL(input_tensor);
       const auto &tensor_address = input_tensor->device_address();
       auto address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_address);
-      if (address != nullptr) {
-        auto tensor_format = address->format();
-        auto param_format = AnfAlgo::GetOutputFormat(param, 0);
-        if (tensor_format != param_format) {
-          // Update parameter format
-          auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-          MS_EXCEPTION_IF_NULL(kernel_build_info_builder);
-          kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{address->format()});
-          kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{address->type_id()});
-          kernel_build_info_builder->SetOutputsReshapeType({input_tensor->padding_type()});
-          AnfAlgo::SetOutputAddr(address, 0, param.get());
-          AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), param.get());
-
-          // Update abstract
-          auto type_of_tensor = input_tensor->Dtype();
-          auto shape_of_tensor = input_tensor->shape();
-          auto abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, shape_of_tensor);
-          param->set_abstract(abstract);
-          changed = true;
-        }
+      if (address == nullptr || address->GetDeviceType() != device_context->GetDeviceType()) {
+        // Need to discard input tensor properties in heterogeneous scenarios.
+        // For example, the format of device_address in input_tensor is 5D format,
+        // and it's invalid for CPU graph parameter.
+        continue;
       }
+
+      auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+      MS_EXCEPTION_IF_NULL(kernel_build_info_builder);
+      kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{address->format()});
+      kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{address->type_id()});
+      kernel_build_info_builder->SetOutputsReshapeType({input_tensor->padding_type()});
+      AnfAlgo::SetOutputAddr(address, 0, parameter.get());
+      AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), parameter.get());
+
+      auto abstract = parameter->abstract();
+      MS_EXCEPTION_IF_NULL(abstract);
+      // Shape contain max_shape and min_shape.
+      auto shape = abstract->BuildShape();
+      auto new_abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(address->type_id()), shape);
+      parameter->set_abstract(new_abs);
     }
   }
-  return changed;
 }
 }  // namespace mindspore::pynative

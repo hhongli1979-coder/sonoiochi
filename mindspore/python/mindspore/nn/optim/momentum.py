@@ -16,6 +16,7 @@
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
+from mindspore.common.api import ms_function
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator
 from .optimizer import Optimizer
@@ -165,7 +166,8 @@ class Momentum(Optimizer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -185,7 +187,7 @@ class Momentum(Optimizer):
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None)
     """
     @opt_init_args_register
     def __init__(self, params, learning_rate, momentum, weight_decay=0.0, loss_scale=1.0, use_nesterov=False):
@@ -201,9 +203,10 @@ class Momentum(Optimizer):
         self.opt = P.ApplyMomentum(use_nesterov=self.use_nesterov)
 
         self.distributed_opts, self.use_distributed_opt_flags =\
-        self.get_distributed_optimizer_list("momentum", use_nesterov=self.use_nesterov)
-        self.use_dist_optimizer = self.use_distibuted_optimizer()
+        self._get_distributed_optimizer_list("momentum", use_nesterov=self.use_nesterov)
+        self.use_dist_optimizer = self._use_distibuted_optimizer()
 
+    @ms_function
     def construct(self, gradients):
         params = self.params
         moments = self.moments

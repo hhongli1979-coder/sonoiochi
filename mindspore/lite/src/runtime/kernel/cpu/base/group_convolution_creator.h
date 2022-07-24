@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_GROUP_CONVOLUTION_CREATOR_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_GROUP_CONVOLUTION_CREATOR_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_GROUP_CONVOLUTION_CREATOR_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_GROUP_CONVOLUTION_CREATOR_H_
 
 #include <utility>
 #include <vector>
@@ -47,7 +47,7 @@ class GroupConvCreator {
 
   ~GroupConvCreator() = default;
 
-  void SetShapeOfTensors();
+  int SetShapeOfTensors();
   int CreateConvs(std::vector<kernel::LiteKernel *> *group_convs);
   void CopyQuantParam(const std::vector<lite::Tensor *> *tensors);
   int GetSingleConvParam(ConvParameter *conv_param, std::vector<lite::Tensor *> *new_inputs,
@@ -80,4 +80,4 @@ class GroupConvCreator {
 ConvParameter *CreateNewConvParameter(const ConvParameter *parameter);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_GROUP_CONVOLUTION_CREATOR_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_BASE_GROUP_CONVOLUTION_CREATOR_H_

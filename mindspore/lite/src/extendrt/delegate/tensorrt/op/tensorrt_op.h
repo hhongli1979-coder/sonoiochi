@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_
-#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_TENSORRT_OP_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_TENSORRT_OP_H_
 
 #include <utility>
 #include <NvInfer.h>
@@ -23,6 +23,7 @@
 #include "include/api/kernel.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
+#include "src/extendrt/delegate/tensorrt/tensorrt_context.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "src/runtime/delegate/auto_registration_factory.h"
 #include "src/common/log_util.h"
@@ -31,12 +32,6 @@ namespace mindspore::lite {
 constexpr int INPUT_SIZE2 = 2;
 constexpr int INPUT_SIZE3 = 3;
 constexpr int INPUT_SIZE4 = 4;
-
-struct ITensorHelper {
-  nvinfer1::ITensor *trt_tensor_{nullptr};
-  mindspore::Format format_{Format::NHWC};
-  bool same_format_{true};
-};
 
 struct BindingHelper {
   std::string name_;
@@ -72,27 +67,27 @@ class TensorRTOp {
   virtual int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                         const std::vector<mindspore::MSTensor> &out_tensors) = 0;
 
-  virtual int AddInnerOp(nvinfer1::INetworkDefinition *network) = 0;
+  virtual int AddInnerOp(TensorRTContext *ctx) = 0;
 
-  virtual int SetInt8DynamicRange();
+  virtual int SetInt8DynamicRange(TensorRTContext *ctx);
 
   virtual int Prepare(void **network_tensor_bindings, nvinfer1::ICudaEngine *engine);
 
   const schema::Primitive *GetPrimitive();
 
-  void AddInnerInTensors(ITensorHelper tensor);
+  bool HasConst() const;
 
-  void AddInnerOutTensors(ITensorHelper tensor);
-
-  std::vector<ITensorHelper> &GetInnerOutTensor();
-
-  std::vector<ITensorHelper> &GetInnerInTensors();
+  int ReadyInputsNumber(TensorRTContext *ctx) const;
 
   std::string GetOpName();
 
   std::vector<mindspore::MSTensor> &inputs();
 
+  ITensorHelper input(TensorRTContext *ctx, size_t i);
+
   std::vector<mindspore::MSTensor> &outputs();
+
+  ITensorHelper output(TensorRTContext *ctx, size_t i);
 
   schema::PrimitiveType type() const;
 
@@ -127,10 +122,6 @@ class TensorRTOp {
   std::vector<mindspore::MSTensor> in_tensors_;
 
   std::vector<mindspore::MSTensor> out_tensors_;
-
-  std::vector<ITensorHelper> tensorrt_in_tensors_;
-
-  std::vector<ITensorHelper> tensorrt_out_tensors_;
 
   std::vector<TensorRTOp *> in_ops_;
 
@@ -177,4 +168,4 @@ typedef TensorRTOp *(*TensorRTGetOp)(const schema::Primitive *primitive,
 #define REGISTER_TENSORRT_CREATOR(KEY, TENSORRT_OP) \
   REGISTER_CLASS_CREATOR(schema::PrimitiveType, KEY, TensorRTGetOp, GetTensorRTOp<TENSORRT_OP>);
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_TENSORRT_OP_H_

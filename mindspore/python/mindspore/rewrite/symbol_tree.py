@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """SymbolTree class define of Rewrite according to forward function of a network."""
+import stat
 from typing import Optional, Union, Tuple, Any
 import os
 import sys
@@ -176,6 +177,7 @@ class SymbolTree(Observer, Observable):
 
         self._tmp_file_limits = 20
         self._tmp_files = []
+        self._saved_file_name = "./network_define.py"
 
     def __del__(self):
         for tmp_file in self._tmp_files:
@@ -922,6 +924,27 @@ class SymbolTree(Observer, Observable):
         """
         cls = self._get_cls_through_file()
         return cls(self._global_vars)
+
+    def set_saved_file_name(self, file_name: str):
+        """Sets the filename used to save the network."""
+        if file_name.endswith(".py"):
+            self._saved_file_name = file_name
+        else:
+            self._saved_file_name = file_name + ".py"
+
+    def get_saved_file_name(self):
+        """Gets the filename used to save the network."""
+        return self._saved_file_name
+
+    def save_network_to_file(self):
+        """Save the modified network to a file."""
+        abs_path = os.path.abspath(self._saved_file_name)
+        if os.path.isfile(abs_path):
+            os.remove(abs_path)
+        with os.fdopen(os.open(self._saved_file_name, os.O_WRONLY | os.O_CREAT, stat.S_IRWXU), 'wb') as f:
+            source = self.get_code()
+            f.write(source.encode('utf-8'))
+            f.flush()
 
     def _remove_unused_import(self):
         """remove unused import in self._module_ast"""

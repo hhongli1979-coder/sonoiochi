@@ -16,7 +16,7 @@
 
 import os
 from mindspore import context
-from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
+from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _is_ps_mode, _get_ps_context
 from mindspore import log as logger
 from ._hccl_management import load_lib as hccl_load_lib
 from .._c_expression import get_rank_id, get_rank_size, CollectiveManager
@@ -162,20 +162,37 @@ def _check_mpi_envs():
     return False
 
 
+def _use_old_ps():
+    """
+    Whether use old framework to launch Parameter Server training.
+    """
+    return os.getenv("USE_OLD_PS") == "True"
+
+
 def _not_require_collective_comm_lib():
     '''
     Whether collective communication library is required in this training mode.
     For example, scheduler and server do not require actual collective communication in parameter server mode.
     '''
+    # Environment variable USE_OLD_PS is set by user and used to run
+    # parameter server training with old framework.
+    if _use_old_ps() and (_is_role_sched() or _is_role_pserver()):
+        return True
+    return False
+
+
+def _check_bypass_rank_id_and_size():
+    '''
+    Whether bypass calling c++ API to get rank id and size, instead, use fake rank id 0 and rank size 1.
+    This returns True when this process is Scheduler node or is Server node in old Parameter Server training mode.
+    '''
+    if _is_role_sched():
+        return True
+    if _use_old_ps() and _is_role_pserver():
+        return True
     device_target = context.get_context("device_target")
-    if device_target == "Ascend":
-        return _is_role_sched() or _is_role_pserver()
-    if device_target == "GPU":
-        # Environment variable PARALLEL_EXCUTE is set by test case and
-        # will be removed after Parameter Server training switches to MindRT.
-        return os.getenv("PARALLEL_EXCUTE") != "ms_ps" and (_is_role_sched() or _is_role_pserver())
-    if device_target == "CPU":
-        return _is_role_sched()
+    if not _use_old_ps() and _is_ps_mode() and _get_ps_context("worker_num") == 1 and device_target == "Ascend":
+        return True
     return False
 
 
@@ -237,7 +254,7 @@ def _get_rank_helper(group, backend):
     Returns:
         Integer. The local rank id of the calling process.
     """
-    if _not_require_collective_comm_lib():
+    if _check_bypass_rank_id_and_size():
         rank_id = 0
         return rank_id
     if backend == Backend.HCCL_MPI:
@@ -305,7 +322,7 @@ def _get_size_helper(group, backend):
         Integer. The rank size of specified group.
     """
     size = None
-    if _not_require_collective_comm_lib():
+    if _check_bypass_rank_id_and_size():
         size = 1
         return size
     if backend == Backend.HCCL_MPI:
@@ -342,7 +359,9 @@ def _get_local_size_helper(group, backend):
         Integer. The local rank size where the calling process is being within specified group.
     """
     size = None
-    if backend == Backend.HCCL:
+    if backend == Backend.HCCL_MPI:
+        size = mpi.get_local_rank_size(group)
+    elif backend == Backend.HCCL:
         if group == HCCL_WORLD_COMM_GROUP:
             size = hccl.get_local_rank_size()
         else:
@@ -376,7 +395,12 @@ def _get_world_rank_from_group_rank_helper(group, group_rank_id, backend):
     if not isinstance(group_rank_id, int):
         raise TypeError("For 'get_world_rank_from_group_rank', the argument 'group_rank_id' must be"
                         " type of int, but got 'group_rank_id' type : {}.".format(type(group_rank_id)))
-    if backend == Backend.HCCL:
+    if backend == Backend.HCCL_MPI:
+        if group == HCCL_WORLD_COMM_GROUP:
+            raise ValueError("For 'get_world_rank_from_group_rank', the argument 'group' "
+                             "should not be 'HCCL_WORLD_COMM_GROUP'.")
+        world_rank_id = mpi.get_world_rank_from_group_rank(group, group_rank_id)
+    elif backend == Backend.HCCL:
         if group == HCCL_WORLD_COMM_GROUP:
             raise ValueError("For 'get_world_rank_from_group_rank' on GPU, the argument 'group' "
                              "should be 'NCCL_WORLD_COMM_GROUP', but got 'HCCL_WORLD_COMM_GROUP'.")
@@ -409,7 +433,12 @@ def _get_group_rank_from_world_rank_helper(world_rank_id, group, backend):
     if not isinstance(world_rank_id, int):
         raise TypeError("For 'get_group_rank_from_world_rank', the argument 'world_rank_id' must be type of int, "
                         "but got 'world_rank_id' type : {}.".format(type(world_rank_id)))
-    if backend == Backend.HCCL:
+    if backend == Backend.HCCL_MPI:
+        if group == HCCL_WORLD_COMM_GROUP:
+            raise ValueError("For 'get_group_rank_from_world_rank', the argument 'group' "
+                             "should not be 'HCCL_WORLD_COMM_GROUP'.")
+        group_rank_id = mpi.get_group_rank_from_world_rank(world_rank_id, group)
+    elif backend == Backend.HCCL:
         if group == HCCL_WORLD_COMM_GROUP:
             raise ValueError("For 'get_group_rank_from_world_rank' on GPU, the argument 'group' "
                              "should be 'NCCL_WORLD_COMM_GROUP', but got 'HCCL_WORLD_COMM_GROUP'.")

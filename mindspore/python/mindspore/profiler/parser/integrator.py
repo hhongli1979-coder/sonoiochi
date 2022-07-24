@@ -99,6 +99,10 @@ class Integrator:
 
     def _parse_aicore_type_time(self):
         """Parse the parsed AICORE operator type file."""
+        if self._total_time == 0:
+            logger.info("AICORE data does not exist.")
+            return
+
         framework_file = os.path.join(
             self._profiling_dir,
             self._file_name_framework.format(self._device_id)
@@ -125,8 +129,6 @@ class Integrator:
                 op_type_time[0] += op_time
                 op_type_time[1] += 1
 
-        if self._total_time == 0:
-            raise ValueError("The total time of operations can not be 0.")
         op_type_file_name = 'aicore_intermediate_' + self._device_id + '_type.csv'
         op_type_file_path = os.path.join(self._profiling_dir, op_type_file_name)
         with open(op_type_file_path, 'w') as type_file:
@@ -270,8 +272,8 @@ class Integrator:
         """Load data according to the parsed AICORE operator types file."""
         file_path = query_latest_trace_time_file(self._profiling_dir, int(self._device_id))
         if not file_path:
-            logger.critical("Failed to find parsed trace time file.")
-            raise ProfilerFileNotFoundException('parsed step trace time file')
+            logger.warning("Failed to find parsed trace time file. Dynamic Shape networks can ignore this warning.")
+            return
         file_path = validate_and_normalize_path(file_path)
         with open(file_path, 'r') as handle:
             csv_reader = csv.reader(handle)
@@ -1259,6 +1261,9 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
         except (IOError, OSError) as err:
             logger.critical(f'Error occurred when read {step_trace_profiling_path}: {err}')
             raise ProfilerIOException()
+        except StopIteration:
+            logger.warning('No step trace data exists.')
+            return False
 
     def _get_cluster_timeline(self, timeline, activity_info, comm_info, step_info):
         """

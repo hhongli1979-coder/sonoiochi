@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef DPICO_MANAGER_ACL_MODEL_MANAGER_H_
-#define DPICO_MANAGER_ACL_MODEL_MANAGER_H_
+#ifndef MINDSPORE_LITE_PROVIDERS_DPICO_MANAGER_ACL_MODEL_MANAGER_H_
+#define MINDSPORE_LITE_PROVIDERS_DPICO_MANAGER_ACL_MODEL_MANAGER_H_
 
 #include <memory>
 #include <vector>
@@ -25,11 +25,11 @@
 #include "include/api/types.h"
 #include "include/svp_acl_base.h"
 #include "include/svp_acl_mdl.h"
-#include "include/lite_utils.h"
 #include "manager/acl_context_manager.h"
 #include "manager/custom_config_manager.h"
 #include "common/custom_enum.h"
 #include "include/schema/model_generated.h"
+#include "include/lite_types.h"
 
 namespace mindspore {
 namespace lite {
@@ -83,4 +83,4 @@ class AclModelManager {
 using AclModelManagerPtr = std::shared_ptr<AclModelManager>;
 }  // namespace lite
 }  // namespace mindspore
-#endif  // DPICO_MANAGER_ACL_MODEL_MANAGER_H_
+#endif  // MINDSPORE_LITE_PROVIDERS_DPICO_MANAGER_ACL_MODEL_MANAGER_H_

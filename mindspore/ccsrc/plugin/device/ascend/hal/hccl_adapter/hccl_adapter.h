@@ -30,7 +30,7 @@ using HcclCollectiveGroup = mindspore::device::ascend::collective::HcclCollectiv
 
 namespace ge {
 class OpsKernelInfoStore;
-class OpsKernelBuilder;
+class OpsKernelvBuilder;
 }  // namespace ge
 
 namespace mindspore::hccl {
@@ -38,6 +38,13 @@ struct HcclTaskInfo {
   std::string private_def;
   int64_t workspace_size;
   int64_t stream_num;
+};
+
+struct HcclAllToAllVParams {
+  std::vector<uint64_t> sendcounts;
+  std::vector<uint64_t> sdispls;
+  std::vector<uint64_t> recvcounts;
+  std::vector<uint64_t> rdispls;
 };
 
 enum HcclMode { kGraph, kPynative, kKernelByKernel };
@@ -67,17 +74,20 @@ class HcclAdapter {
   static std::string GetHcclType(const AnfNodePtr &node);
 
   // for single op
-  HcclResult HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root, aclrtStream stream) const;
-  HcclResult HcclAllReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType, HcclReduceOp op,
-                           aclrtStream stream, const std::string &group = "") const;
-  HcclResult HcclAllGather(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType, aclrtStream stream,
+  HcclResult HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root, aclrtStream stream,
                            const std::string &group = "") const;
+  HcclResult HcclAllReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType, HcclReduceOp op,
+                           const aclrtStream stream, const std::string &group = "") const;
+  HcclResult HcclAllGather(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
+                           const aclrtStream stream, const std::string &group = "") const;
   HcclResult HcclReduceScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType, HcclReduceOp op,
-                               aclrtStream stream, const std::string &group = "") const;
-  HcclResult HcclSend(void *send_buf, uint64_t count, HcclDataType dataType, uint32_t destRank, aclrtStream stream,
+                               const aclrtStream stream, const std::string &group = "") const;
+  HcclResult HcclSend(void *send_buf, uint64_t count, HcclDataType dataType, uint32_t destRank,
+                      const aclrtStream stream, const std::string &group = "") const;
+  HcclResult HcclRecv(void *recv_buf, uint64_t count, HcclDataType dataType, uint32_t srcRank, const aclrtStream stream,
                       const std::string &group = "") const;
-  HcclResult HcclRecv(void *recv_buf, uint64_t count, HcclDataType dataType, uint32_t srcRank, aclrtStream stream,
-                      const std::string &group = "") const;
+  HcclResult HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params, HcclDataType dataType,
+                          const aclrtStream stream, const std::string &group) const;
 
   // for enqueue op
   HcclResult HcclExecEnqueueOp(const ::HcomOperation &op_info, const HExecCallBack &callback) const;
@@ -99,7 +109,7 @@ class HcclAdapter {
     }
   }
 
-  bool InitKernelInfoStore(const std::map<std::string, std::string>);
+  bool InitKernelInfoStore(const std::map<std::string, std::string> options);
   bool FinalizeKernelInfoStore();
 
   bool InitHcclComm(std::string_view rank_id, std::string_view rank_file);
@@ -129,6 +139,7 @@ class HcclAdapter {
   HcclRecvFunObj launch_hccl_recv_ = nullptr;
   HcclGetRankIdFunObj single_op_hccl_get_rank_id_ = nullptr;
   HcclGetRankSizeFunObj single_op_hccl_get_rank_size_ = nullptr;
+  HcclAlltoAllVFunObj launch_hccl_all_to_allv_ = nullptr;
 
   HcomCreateGroupFunObj hccl_create_group_ = nullptr;
   HcomDestroyGroupFunObj hccl_destroy_group_ = nullptr;

@@ -48,7 +48,7 @@ int SvdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
 
   input_shape_ = std::vector<size_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
                                      inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  total_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  total_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), size_t(1), std::multiplies<size_t>());
   is_null_input_ = (total_size_ == 0);
   if (is_null_input_) {
     init_size_lists_func_(this);
@@ -271,11 +271,11 @@ void SvdGpuKernelMod::CheckResult(int *dev_info) {
     "Copy to device result failed");
   for (size_t i = 0; i < info_gpu.size(); ++i) {
     if (info_gpu[i] < 0) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the compute result is wrong. The " << -info_gpu[i]
-                    << "th parameter is wrong (not counting handle) in batch " << i << " data.";
+      MS_LOG(INFO) << "For '" << kernel_name_ << "', the compute result has wrong value. The " << -info_gpu[i]
+                   << "th parameter is wrong (not counting handle) in batch " << i << " data.";
     } else if (info_gpu[i] > 0) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', in batch " << i << " data, there are " << info_gpu[i]
-                    << "superdiagonals of an intermediate bidiagonal from did not coverage to zero";
+      MS_LOG(INFO) << "For '" << kernel_name_ << "', in batch " << i << " data, there are " << info_gpu[i]
+                   << " superdiagonals of an intermediate bidiagonal from did not coverage to zero";
     }
   }
 }

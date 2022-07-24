@@ -94,6 +94,27 @@ class FederatedLearningManager(Callback):
 
                          - fixed: The frequency of parameter synchronization is fixed.
                          - adaptive: The frequency of parameter synchronization changes adaptively.
+        min_consistent_rate (float): Minimum consistency ratio threshold. The greater the value, the more
+                                     difficult it is to improve the synchronization frequency.
+                                     Value range: greater than or equal to 0.0. Default: 1.1.
+        min_consistent_rate_at_round (int): The number of rounds of the minimum consistency ratio threshold.
+                                            The greater the value, the more difficult it is to improve the
+                                            synchronization frequency.
+                                            Value range: greater than or equal to 0. Default: 0.
+        ema_alpha (float): Gradient consistency smoothing coefficient. The smaller the value, the more the
+                           frequency will be judged according to the gradient bifurcation of the current round
+                           more. Otherwise it will be judged according to the historical gradient bifurcation
+                           more.
+                           Value range: (0.0, 1.0). Default: 0.5.
+        observation_window_size (int): The number of rounds in the observation time window. The greater the
+                                       value, the more difficult it is to reduce the synchronization frequency.
+                                       Value range: greater than 0. Default: 5.
+        frequency_increase_ratio (int): Frequency increase amplitude. The greater the value, the greater the
+                                        frequency increase amplitude.
+                                        Value range: greater than 0. Default: 2.
+        unchanged_round (int): The number of rounds whose frequency does not change. The frequency is unchanged
+                               before unchanged_round rounds.
+                               Value range: greater than or equal to 0. Default: 0.
 
     Note:
         This is an experimental prototype that is subject to change.
@@ -118,20 +139,6 @@ class FederatedLearningManager(Callback):
             raise ValueError(
                 "encrypt_mode must be 'NOT_ENCRYPT' or 'STABLE_PW_ENCRYPT', but got {}.".format(self._encrypt_type))
 
-        if self._is_adaptive_sync():
-            self._as_set_init_state(kwargs)
-            self._as_wrap_cell()
-
-    def _is_adaptive_sync(self):
-        """
-        Determine whether adaptive frequency synchronization is required.
-        """
-        return self._sync_type == "adaptive"
-
-    def _as_set_init_state(self, kwargs):
-        """
-        Setting the initial state for adaptive synchronization.
-        """
         self._as_prefix = "as_abs_grad."
 
         self._min_consistent_rate = kwargs.get("min_consistent_rate", 1.1)
@@ -148,17 +155,27 @@ class FederatedLearningManager(Callback):
         Validator.check_non_negative_int(self._unchanged_round)
 
         self._round_id = 0
-        self._last_param = {_.name: deepcopy(_.asnumpy()) for _ in self._model.trainable_params()
-                            if self._as_prefix not in _.name}
+        self._last_param = dict()
         self._model_size = 0
         self._grads_ema = dict()
         self._abs_grads_ema = dict()
-        for param in self._model.trainable_params():
-            if self._as_prefix not in param.name:
-                self._model_size += np.product(param.shape)
-                self._grads_ema[param.name] = np.zeros(param.shape)
-                self._abs_grads_ema[param.name] = np.zeros(param.shape)
-        self._model_size = float(self._model_size)
+
+        if self._is_adaptive_sync():
+            self._last_param = {_.name: deepcopy(_.asnumpy()) for _ in self._model.trainable_params()
+                                if self._as_prefix not in _.name}
+            for param in self._model.trainable_params():
+                if self._as_prefix not in param.name:
+                    self._model_size += np.product(param.shape)
+                    self._grads_ema[param.name] = np.zeros(param.shape)
+                    self._abs_grads_ema[param.name] = np.zeros(param.shape)
+            self._model_size = float(self._model_size)
+            self._as_wrap_cell()
+
+    def _is_adaptive_sync(self):
+        """
+        Determine whether adaptive frequency synchronization is required.
+        """
+        return self._sync_type == "adaptive"
 
     def _as_wrap_cell(self):
         """
@@ -179,10 +196,16 @@ class FederatedLearningManager(Callback):
         abs_grads = dict()
         for param in self._model.trainable_params():
             if self._as_prefix not in param.name:
-                abs_grads[self._as_prefix + param.name] = np.abs(param.asnumpy() - self._last_param[param.name])
+                try:
+                    abs_grads[self._as_prefix + param.name] = np.abs(param.asnumpy() - self._last_param[param.name])
+                except KeyError:
+                    print("{} is not in self._last_param".format(param.name))
         for param in self._model.trainable_params():
             if self._as_prefix in param.name:
-                param.set_data(Parameter(abs_grads[param.name]))
+                try:
+                    param.set_data(Parameter(abs_grads[param.name]))
+                except KeyError:
+                    print("{} is not in abs_grads".format(param.name))
 
     def _as_analyze_gradient(self):
         """
@@ -197,14 +220,33 @@ class FederatedLearningManager(Callback):
             if self._as_prefix in param.name:
                 abs_grads[param.name.replace(self._as_prefix, '')] = param.asnumpy() * worker_num
             else:
-                grads[param.name] = (param.asnumpy() - self._last_param[param.name]) * worker_num
+                try:
+                    grads[param.name] = (param.asnumpy() - self._last_param[param.name]) * worker_num
+                except KeyError:
+                    print("{} is not in self._last_param".format(param.name))
         for last_p in self._last_param:
-            self._grads_ema[last_p] = ema_alpha * self._grads_ema[last_p] + (1 - ema_alpha) * grads[last_p]
-            self._abs_grads_ema[last_p] = ema_alpha * self._abs_grads_ema[last_p] + (1 - ema_alpha) * abs_grads[last_p]
-            divide_base = np.where(self._abs_grads_ema[last_p] == 0,
-                                   np.ones(self._abs_grads_ema[last_p].shape), self._abs_grads_ema[last_p])
-            layer_consistent_rate = np.abs(self._grads_ema[last_p]) / divide_base
-            consistent_rate_sum += np.sum(layer_consistent_rate)
+            try:
+                self._grads_ema[last_p] = ema_alpha * self._grads_ema[last_p] + (1 - ema_alpha) * grads[last_p]
+            except KeyError:
+                print("{} is not in self._grads_ema".format(last_p))
+                continue
+            try:
+                self._abs_grads_ema[last_p] = ema_alpha * self._abs_grads_ema[last_p] + (1 - ema_alpha) * abs_grads[
+                    last_p]
+            except KeyError:
+                print("{} is not in self._abs_grads_ema".format(last_p))
+                continue
+            try:
+                divide_base = np.where(self._abs_grads_ema[last_p] == 0,
+                                       np.ones(self._abs_grads_ema[last_p].shape), self._abs_grads_ema[last_p])
+            except KeyError:
+                print("{} is not in self._abs_grads_ema".format(last_p))
+                continue
+            try:
+                layer_consistent_rate = np.abs(self._grads_ema[last_p]) / divide_base
+                consistent_rate_sum += np.sum(layer_consistent_rate)
+            except KeyError:
+                print("{} is not in self._grads_ema".format(last_p))
 
         consistent_rate = float(consistent_rate_sum / self._model_size)
 

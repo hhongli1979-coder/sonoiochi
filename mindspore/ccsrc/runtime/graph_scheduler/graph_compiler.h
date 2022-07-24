@@ -168,6 +168,9 @@ class GraphCompiler {
   // used in PyNative distributed training mode.
   void AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor);
 
+  void DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
+                          device::DeviceContext *device_context);
+
   // Clear resource in bucket, such as useless tensors and device memory of all communication operators,
   // Bucket is used in PyNative distributed training mode, one bucket handles all resource to launch and sync allreduce
   // operator.
@@ -185,7 +188,8 @@ class GraphCompiler {
 
   // The implementation of compiling graph in Graph Mode, including optimizing graph,
   // setting operator info, creating kernel and transforming kernel graph to ActorSet.
-  GraphId CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
+  GraphId CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context,
+                           bool run_in_pynative = true) const;
 
  private:
   DISABLE_COPY_AND_ASSIGN(GraphCompiler);
@@ -194,7 +198,7 @@ class GraphCompiler {
   void AddOutInRefToGraph(const KernelGraphPtr &graph) const;
 
   // Update ref info of graph, before create kernel.
-  void UpdateRefInfoBeforeCreateKernel(const session::OpRunInfo &op_run_info, const KernelGraphPtr &graph);
+  void UpdateRefInfoBeforeCreateKernel(const session::OpRunInfo &op_run_info, const KernelGraphPtr &graph) const;
 
   // Create device address for all anf nodes of graph.
   void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context,

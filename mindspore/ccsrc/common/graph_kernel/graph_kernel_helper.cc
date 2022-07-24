@@ -75,7 +75,7 @@ bool GenJson(const AnfNodePtrList &op_nodes, const std::pair<AnfNodePtrList, Anf
     *address_node_map = akg_kernel_json_generator.address_node_map();
   }
   std::string fused_name;
-  std::for_each(op_nodes.begin(), op_nodes.end(), [&fused_name](const AnfNodePtr &node) {
+  (void)std::for_each(op_nodes.begin(), op_nodes.end(), [&fused_name](const AnfNodePtr &node) {
     (void)fused_name.append(common::AnfAlgo::GetCNodeName(node)).append("_");
   });
   MS_LOG(DEBUG) << "Collect fusion json: " << fused_name;
@@ -293,14 +293,8 @@ ShapeVector GetShape(const AnfNodePtr &node) {
 }
 
 ShapeVector GetDeviceShape(const AnfNodePtr &node) {
-  ShapeVector res_device_shape;
-  auto device_shape = AnfAlgo::GetOutputDeviceShape(node, 0);
-  if (device_shape.empty()) {
-    res_device_shape.push_back(1);
-  } else {
-    (void)std::transform(device_shape.begin(), device_shape.end(), std::back_inserter(res_device_shape), SizeToLong);
-  }
-  return res_device_shape;
+  ShapeVector res_device_shape = AnfAlgo::GetOutputDeviceShape(node, 0);
+  return res_device_shape.empty() ? ShapeVector({1}) : res_device_shape;
 }
 
 std::vector<int64_t> GetReduceAxis(const AnfNodePtr &node) {
@@ -416,10 +410,33 @@ void SetNodeAttrSafely(const std::string &key, const ValuePtr &value, const AnfN
   }
   AnfNodePtrList new_inputs = {NewValueNode(common::AnfAlgo::GetCNodePrimitive(cnode)->Clone())};
   auto inputs = cnode->inputs();
-  new_inputs.insert(new_inputs.end(), inputs.begin() + 1, inputs.end());
+  (void)new_inputs.insert(new_inputs.cend(), inputs.cbegin() + 1, inputs.cend());
   cnode->set_inputs(new_inputs);
 
   // Set attr secondly.
   common::AnfAlgo::SetNodeAttr(key, value, node);
+}
+
+bool IsBufferStitchNode(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto input = cnode->input(kAnfPrimitiveIndex);
+  if (!IsValueNode<FuncGraph>(input)) {
+    return common::AnfAlgo::HasNodeAttr(kAttrStitch, cnode);
+  }
+
+  auto func_graph = GetValueNode<FuncGraphPtr>(input);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  AnfNodePtrList sub_nodes;
+  kernel::GetValidKernelNodes(func_graph, &sub_nodes);
+  for (auto sub_node : sub_nodes) {
+    auto sub_cnode = sub_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(sub_cnode);
+    if (common::AnfAlgo::HasNodeAttr(kAttrStitch, sub_cnode)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 }  // namespace mindspore::graphkernel

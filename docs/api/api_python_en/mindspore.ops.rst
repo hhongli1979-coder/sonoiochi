@@ -31,7 +31,7 @@ Decorators
 
     mindspore.ops.constexpr
     mindspore.ops.custom_info_register
-    mindspore.ops.ms_hybrid
+    mindspore.ops.ms_kernel
     mindspore.ops.op_info_register
     mindspore.ops.prim_attr_register
 
@@ -75,9 +75,9 @@ Neural Network
     mindspore.ops.Pad
     mindspore.ops.EmbeddingLookup
     mindspore.ops.Padding
+    mindspore.ops.PSROIPooling
     mindspore.ops.ResizeNearestNeighbor
     mindspore.ops.ResizeBilinear
-    mindspore.ops.Pdist
 
 Loss Function
 ^^^^^^^^^^^^^
@@ -189,6 +189,7 @@ Sampling Operator
     mindspore.ops.ComputeAccidentalHits
     mindspore.ops.LogUniformCandidateSampler
     mindspore.ops.UniformCandidateSampler
+    mindspore.ops.UpsampleTrilinear3D
     
 Image Processing
 ^^^^^^^^^^^^^^^^
@@ -459,6 +460,7 @@ Array Operation
     mindspore.ops.TensorScatterDiv
     mindspore.ops.TensorScatterMax
     mindspore.ops.TensorScatterMin
+    mindspore.ops.TensorScatterMul
     mindspore.ops.TensorScatterSub
     mindspore.ops.TensorScatterUpdate
     mindspore.ops.TensorShape

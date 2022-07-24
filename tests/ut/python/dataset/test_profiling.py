@@ -51,8 +51,8 @@ class TestMinddataProfilingManager:
         """
 
         # Set the MindData Profiling related environment variables
-        os.environ['RANK_ID'] = "1"
-        os.environ['DEVICE_ID'] = "1"
+        os.environ['RANK_ID'] = "0"
+        os.environ['DEVICE_ID'] = "0"
 
         # Initialize MindData profiling manager
         self.md_profiler.init()
@@ -94,7 +94,6 @@ class TestMinddataProfilingManager:
             assert data["system_memory_info"]["total_sys_memory_mbytes"][0] > 0
             assert data["system_memory_info"]["used_sys_memory_mbytes"][0] > 0
 
-
     def confirm_ops_in_pipeline(self, pipeline_file, num_ops, op_list):
         """
         Confirm pipeline JSON file with <num_ops> are in the pipeline and the given list of ops
@@ -118,9 +117,10 @@ class TestMinddataProfilingManager:
 
     def test_profiling_simple_pipeline(self, tmp_path):
         """
-        Generator -> Shuffle -> Batch
+        Feature: MindData Profiling Manager
+        Description: Test MindData profiling simple pipeline (Generator -> Shuffle -> Batch)
+        Expectation: Runs successfully
         """
-
         source = [(np.array([x]),) for x in range(1024)]
         data1 = ds.GeneratorDataset(source, ["data"])
         data1 = data1.shuffle(64)
@@ -134,9 +134,9 @@ class TestMinddataProfilingManager:
         self.md_profiler.stop()
         self.md_profiler.save(str(tmp_path))
 
-        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
-        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
-        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_0.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_0.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         # Confirm no profiling files are produced (since no MindData pipeline has been executed)
         assert os.path.exists(pipeline_file) is False
@@ -161,11 +161,15 @@ class TestMinddataProfilingManager:
 
     def test_profiling_complex_pipeline(self, tmp_path):
         """
+        Feature: MindData Profiling Manager
+        Description: Test MindData profiling complex pipeline:
+
         Generator -> Map     ->
                                  -> Zip
         TFReader  -> Shuffle ->
-        """
 
+        Expectation: Runs successfully
+        """
         source = [(np.array([x]),) for x in range(1024)]
         data1 = ds.GeneratorDataset(source, ["gen"])
         data1 = data1.map(operations=[(lambda x: x + 1)], input_columns=["gen"])
@@ -183,9 +187,9 @@ class TestMinddataProfilingManager:
         self.md_profiler.stop()
         self.md_profiler.save(str(tmp_path))
 
-        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
-        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
-        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_0.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_0.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -207,10 +211,14 @@ class TestMinddataProfilingManager:
 
     def test_profiling_inline_ops_pipeline1(self, tmp_path):
         """
-        Test pipeline with inline ops: Concat and EpochCtrl
+        Feature: MindData Profiling Manager
+        Description: Test MindData profiling pipeline with inline ops (Concat and EpochCtrl):
+
         Generator ->
                      Concat -> EpochCtrl
         Generator ->
+
+        Expectation: Runs successfully
         """
 
         # In source1 dataset: Number of rows is 3; its values are 0, 1, 2
@@ -241,9 +249,9 @@ class TestMinddataProfilingManager:
         self.md_profiler.stop()
         self.md_profiler.save(str(tmp_path))
 
-        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
-        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
-        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_0.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_0.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         # Confirm pipeline is created with EpochCtrl op
         with open(pipeline_file) as f:
@@ -267,8 +275,10 @@ class TestMinddataProfilingManager:
 
     def test_profiling_inline_ops_pipeline2(self, tmp_path):
         """
-        Test pipeline with many inline ops
-        Generator -> Rename -> Skip -> Repeat -> Take
+        Feature: MindData Profiling Manager
+        Description: Test MindData profiling pipeline with many inline ops
+            (Generator -> Rename -> Skip -> Repeat -> Take)
+        Expectation: Runs successfully
         """
 
         # In source1 dataset: Number of rows is 10; its values are 0, 1, 2, 3, 4, 5 ... 9
@@ -289,9 +299,9 @@ class TestMinddataProfilingManager:
         self.md_profiler.stop()
         self.md_profiler.save(str(tmp_path))
 
-        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
-        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
-        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_0.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_0.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -314,7 +324,9 @@ class TestMinddataProfilingManager:
 
     def test_profiling_sampling_interval(self, tmp_path):
         """
-        Test non-default monitor sampling interval
+        Feature: MindData Profiling Manager
+        Description: Test non-default monitor sampling interval
+        Expectation: Runs successfully
         """
         interval_origin = ds.config.get_monitor_sampling_interval()
 
@@ -336,9 +348,9 @@ class TestMinddataProfilingManager:
         self.md_profiler.stop()
         self.md_profiler.save(str(tmp_path))
 
-        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
-        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
-        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_0.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_0.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         # Confirm pipeline file and CPU util file each have 3 ops
         self.confirm_ops_in_pipeline(pipeline_file, 3, ["GeneratorOp", "BatchOp", "ShuffleOp"])
@@ -349,8 +361,10 @@ class TestMinddataProfilingManager:
 
     def test_profiling_basic_pipeline(self, tmp_path):
         """
-        Test with this basic pipeline
-        Generator -> Map -> Batch -> Repeat -> EpochCtrl
+        Feature: MindData Profiling Manager
+        Description: Test MindData profiling pipeline with basic pipeline
+            (Generator -> Map -> Batch -> Repeat -> EpochCtrl)
+        Expectation: Runs successfully
         """
 
         def source1():
@@ -377,9 +391,9 @@ class TestMinddataProfilingManager:
         self.md_profiler.stop()
         self.md_profiler.save(str(tmp_path))
 
-        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
-        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
-        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_0.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_0.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -402,10 +416,11 @@ class TestMinddataProfilingManager:
 
     def test_profiling_cifar10_pipeline(self, tmp_path):
         """
-        Test with this common pipeline with Cifar10
-        Cifar10 -> Map -> Map -> Batch -> Repeat
+        Feature: MindData Profiling Manager
+        Description: Test MindData profiling with common pipeline with Cifar10
+            (Cifar10 -> Map -> Map -> Batch -> Repeat)
+        Expectation: Runs successfully
         """
-
         # Create this common pipeline
         # Cifar10 -> Map -> Map -> Batch -> Repeat
         DATA_DIR_10 = "../data/dataset/testCifar10Data"
@@ -430,9 +445,9 @@ class TestMinddataProfilingManager:
         self.md_profiler.stop()
         self.md_profiler.save(str(tmp_path))
 
-        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
-        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
-        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_0.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_0.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -455,12 +470,13 @@ class TestMinddataProfilingManager:
 
     def test_profiling_seq_pipelines_epochctrl3(self, tmp_path):
         """
-        Test with these 2 sequential pipelines:
-        1) Generator -> Batch -> EpochCtrl
-        2) Generator -> Batch
-        Note: This is a simplification of the user scenario to use the same pipeline for training and then evaluation.
+        Feature: MindData Profiling Manager
+        Description: Test MindData profiling with these 2 sequential pipelines
+            1) Generator -> Batch -> EpochCtrl
+            2) Generator -> Batch
+            Note: This is a simplification of the user scenario to use the same pipeline for train and then eval
+        Expectation: Runs successfully
         """
-
         source = [(np.array([x]),) for x in range(64)]
         data1 = ds.GeneratorDataset(source, ["data"])
         data1 = data1.batch(32)
@@ -476,9 +492,9 @@ class TestMinddataProfilingManager:
         self.md_profiler.stop()
         self.md_profiler.save(str(tmp_path))
 
-        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
-        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
-        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_0.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_0.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         # Confirm pipeline file and CPU util file each have 3 ops
         self.confirm_ops_in_pipeline(pipeline_file, 3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"])
@@ -510,11 +526,12 @@ class TestMinddataProfilingManager:
 
     def test_profiling_seq_pipelines_epochctrl2(self, tmp_path):
         """
-        Test with these 2 sequential pipelines:
-        1) Generator -> Batch
-        2) Generator -> Batch -> EpochCtrl
+        Feature: MindData Profiling Manager
+        Description: Test MindData profiling with these 2 sequential pipelines
+            1) Generator -> Batch
+            2) Generator -> Batch -> EpochCtrl
+        Expectation: Runs successfully
         """
-
         source = [(np.array([x]),) for x in range(64)]
         data2 = ds.GeneratorDataset(source, ["data"])
         data2 = data2.batch(16)
@@ -530,9 +547,9 @@ class TestMinddataProfilingManager:
         self.md_profiler.stop()
         self.md_profiler.save(str(tmp_path))
 
-        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
-        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
-        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_0.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_0.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         # Confirm pipeline file and CPU util file each have 2 ops
         self.confirm_ops_in_pipeline(pipeline_file, 2, ["GeneratorOp", "BatchOp"])
@@ -564,11 +581,12 @@ class TestMinddataProfilingManager:
 
     def test_profiling_seq_pipelines_repeat(self, tmp_path):
         """
-        Test with these 2 sequential pipelines:
-        1) Generator -> Batch
-        2) Generator -> Batch -> Repeat
+        Feature: MindData Profiling Manager
+        Description: Test MindData profiling with these 2 sequential pipelines
+            1) Generator -> Batch
+            2) Generator -> Batch -> Repeat
+        Expectation: Runs successfully
         """
-
         source = [(np.array([x]),) for x in range(64)]
         data2 = ds.GeneratorDataset(source, ["data"])
         data2 = data2.batch(16)
@@ -583,9 +601,9 @@ class TestMinddataProfilingManager:
         self.md_profiler.stop()
         self.md_profiler.save(str(tmp_path))
 
-        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
-        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
-        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_0.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_0.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         # Confirm pipeline file and CPU util file each have 2 ops
         self.confirm_ops_in_pipeline(pipeline_file, 2, ["GeneratorOp", "BatchOp"])

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -97,7 +97,7 @@ void RuntimeModel::InitEvent(uint32_t event_num) {
   MS_LOG(INFO) << "Event number: " << event_num;
   for (uint32_t i = 0; i < event_num; ++i) {
     rtEvent_t rt_event;
-    rtError_t rt_ret = rtEventCreate(&rt_event);
+    rtError_t rt_ret = rtEventCreateWithFlag(&rt_event, RT_EVENT_WITH_FLAG);
     if (rt_ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Call rt api rtEventCreate failed, ret: " << rt_ret;
     }
@@ -219,7 +219,7 @@ void RuntimeModel::DistributeTask() {
   MS_LOG(INFO) << "DistributeTask success.";
 }
 
-void RuntimeModel::Run() {
+void RuntimeModel::Run() const {
   MS_LOG(INFO) << "Davinci task run start.";
   rtError_t ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0);
   if (ret != RT_ERROR_NONE) {
@@ -280,7 +280,7 @@ void RuntimeModel::RtLabelDestory() noexcept {
   }
 }
 
-void RuntimeModel::RtModelDestory() noexcept {
+void RuntimeModel::RtModelDestory() const noexcept {
   rtError_t ret = rtModelDestroy(rt_model_handle_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rt api rtModelDestroy failed, ret: " << ret;

@@ -22,14 +22,20 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
+from mindspore.ops.operations import nn_ops as NN_OPS
 from mindspore.ops.primitive import constexpr
 from ..cell import Cell
 
-__all__ = ['Softmax',
+__all__ = ['Softmin',
+           'Softmax',
            'LogSoftmax',
            'ReLU',
            'ReLU6',
+           'RReLU',
+           'SeLU',
+           'SiLU',
            'Tanh',
+           'Tanhshrink',
            'Hardtanh',
            'GELU',
            'FastGelu',
@@ -42,10 +48,12 @@ __all__ = ['Softmax',
            'HSwish',
            'ELU',
            'LogSigmoid',
+           'LRN',
            'SoftShrink',
            'HShrink',
            'CELU',
-           'Threshold'
+           'Threshold',
+           'Mish'
            ]
 
 
@@ -97,6 +105,60 @@ class CELU(Cell):
 
     def construct(self, x):
         return self.celu(x)
+
+
+class Softmin(Cell):
+    r"""
+    Softmin activation function. It is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
+    multi-classification, and the purpose is to show the results of multi-classification in the form of probability.
+
+    Calculate the value of the exponential function for the elements of the input Tensor on the `axis`, and then
+    normalized to lie in range [0, 1] and sum up to 1.
+
+    Softmin is defined as:
+
+    .. math::
+        \text{softmin}(x_{i}) =  \frac{\exp(-x_i)}{\sum_{j=0}^{n-1}\exp(-x_j)},
+
+    where :math:`x_{i}` is the :math:`i`-th slice in the given dimension of the input Tensor.
+
+    Args:
+        axis (Union[int, tuple[int]]): The axis to apply Softmin operation, if the dimension of input `x` is x.ndim,
+            the range of axis is `[-x.ndim, x.ndim)`. -1 means the last dimension. Default: -1.
+
+    Inputs:
+        - **x** (Tensor) - Tensor for computing Softmin functions with data type of float16 or float32.
+
+    Outputs:
+        Tensor, which has the same type and shape as `x` with values in the range [0,1].
+
+    Raises:
+        TypeError: If `axis` is neither an int nor a tuple.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        ValueError: If `axis` is a tuple whose length is less than 1.
+        ValueError: If `axis` is a tuple whose elements are not all in the range [-x.ndim, x.ndim).
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> # axis = -1(default), and the sum of return value is 1.0.
+        >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
+        >>> softmin = nn.Softmin()
+        >>> output = softmin(x)
+        >>> print(output)
+        [0.2341  0.636  0.0862  0.01165  0.03168 ]
+        >>> assert(1.0 == output.sum())
+    """
+
+    def __init__(self, axis=-1):
+        """Initialize Softmin."""
+        super(Softmin, self).__init__()
+        self.softmax = P.Softmax(axis)
+
+    def construct(self, x):
+        x = -1 * x
+        return self.softmax(x)
 
 
 class Softmax(Cell):
@@ -260,8 +322,6 @@ class ReLU(Cell):
     r"""
     Rectified Linear Unit activation function.
 
-    Applies the rectified linear unit function element-wise.
-
     .. math::
 
         \text{ReLU}(x) = (x)^+ = \max(0, x),
@@ -401,6 +461,148 @@ class LeakyReLU(Cell):
         return out
 
 
+class RReLU(Cell):
+    r"""
+    Applies the RReLU function elementally, as described in the paper: https://arxiv.org/pdf/1505.00853.pdf
+
+    The activation function is defined as:
+
+    .. math::
+            \text{RReLU}(x_{ji}) = \begin{cases}x_{ji}, &\text{if } x_{ji} \geq 0; \cr
+            {\alpha_{ji}} * x_{ji}, &\text{otherwise.}\end{cases}
+
+    where :math:`\alpha_{ji}` ~ :math:`U(l, u)`, :math:`l \le u`.
+
+    Args:
+        lower (Union[int, float]): Slope of the activation function at x < 0. Default: 1/8.
+        upper (Union[int, float]): Slope of the activation function at x < 0. Default: 1/3.
+
+    Inputs:
+        - **x** (Tensor) - The input of RReLU is a Tensor of any dimension.
+
+    Outputs:
+        Tensor, after RReLU, has the same type and shape as the `x`.
+
+    Raises:
+        TypeError: If `lower` is not a float or an int.
+        TypeError: If `upper` is not a float or an int.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `x` is not a Tensor of mindspore.float16 or mindpore.float32.
+        ValueError: If `lower` is greater than upper.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> x = Tensor(np.array([[-1.0, 4.0], [2.0, 0]]), mindspore.float32)
+        >>> r_relu = nn.RReLU()
+        >>> output = r_relu(x)
+        >>> print(output)
+        [[-0.31465699  4.        ]
+         [ 2.          0.        ]]
+    """
+
+    def __init__(self, lower=1 / 8, upper=1 / 3):
+        super(RReLU, self).__init__()
+        validator.check_value_type('upper', upper, [float, int], self.cls_name)
+        validator.check_value_type('lower', lower, [float, int], self.cls_name)
+        if lower > upper:
+            raise ValueError(f"For {self.cls_name}, the value of 'upper' must be greater than 'lower', "
+                             f"but got upper: {upper}, lower: {lower}. ")
+
+        self.lower = lower
+        self.upper = upper
+        self.sign = P.Sign()
+
+    def construct(self, x):
+        size = x.shape
+        sign_matrix = self.sign(x)
+        negative_filter = sign_matrix.clip(None, 0)
+        positive_filter = sign_matrix.clip(0, None)
+        mask = P.Cast()(Tensor(np.random.uniform(self.lower, self.upper, size=size)), P.DType()(x))
+        negative_mask = negative_filter * mask * -1
+        total_mask = negative_mask + positive_filter
+        out = total_mask * x
+        return out
+
+
+class SeLU(Cell):
+    r"""
+    Activation function SeLU (Scaled exponential Linear Unit).
+
+    Refer to :func:`mindspore.ops.selu` for more details.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> selu = nn.SeLU()
+        >>> output = selu(input_x)
+        >>> print(output)
+        [[-1.1113307 4.202804 -1.7575096]
+        [ 2.101402 -1.7462534 9.456309 ]]
+    """
+
+    def __init__(self):
+        """Initialize SeLU"""
+        super(SeLU, self).__init__()
+        self.selu = P.SeLU()
+
+    def construct(self, input_x):
+        return self.selu(input_x)
+
+
+class SiLU(Cell):
+    r"""
+    Sigmoid Linear Unit activation function.
+
+    Applies the sigmoid linear unit function element-wise.
+
+    .. math::
+
+        \text{SiLU}(x) = x * \sigma(x),
+
+    where :math:`x_i` is input, :math:`\sigma(x)` is Sigmoid function, which is defined as:
+
+    .. math::
+
+        \text{sigmoid}(x_i) = \frac{1}{1 + \exp(-x_i)},
+
+    The picture about SiLU looks like this
+    `SiLU <https://en.wikipedia.org/wiki/Activation_function#/media/File:Swish.svg>`_ .
+
+    Inputs:
+        - **x** (Tensor) - Input with the data type float16 or float32. Tensor of arbitrary dimensions.
+
+    Outputs:
+        Tensor, with the same type and shape as the `x`.
+
+    Raises:
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-1, 2, -3, 2, -1]), mindspore.float16)
+        >>> silu = nn.SiLU()
+        >>> output = silu(x)
+    """
+
+    def __init__(self):
+        """Initialize SiLU."""
+        super(SiLU, self).__init__()
+        self.sigmoid = P.Sigmoid()
+
+    def construct(self, x):
+        return self.sigmoid(x) * x
+
+
 class Tanh(Cell):
     r"""
     Tanh activation function.
@@ -444,6 +646,54 @@ class Tanh(Cell):
         return self.tanh(x)
 
 
+class Tanhshrink(Cell):
+    r"""
+    Tanhshrink activation function.
+
+    The tanhshrink function is evaluated by element and returns a new tensor.
+
+    Tanh function is defined as:
+
+    .. math::
+        tanhshrink(x_i) =x_i- \frac{\exp(x_i) - \exp(-x_i)}{\exp(x_i) + \exp(-x_i)}
+        = x_i-\frac{\exp(2x_i) - 1}{\exp(2x_i) + 1},
+
+    where :math:`x_i` is an element of the input Tensor.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of any dimension, input with data type of float16 or float32.
+
+    Outputs:
+        Tensor, with the same type and shape as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> x = Tensor(np.array([1, 2, 3, 2, 1]), ms.float16)
+        >>> tanhshrink = nn.Tanhshrink()
+        >>> output = tanhshrink(x)
+        >>> print(output)
+        [0.2383 1.036  2.004  1.036  0.2383]
+    """
+
+    def __init__(self):
+        """Initialize Tanhshrink."""
+        super(Tanhshrink, self).__init__()
+        self.tanh = P.Tanh()
+
+    def construct(self, x):
+        return x - self.tanh(x)
+
+
 @constexpr
 def _dtype_check(x_dtype, prim_name):
     """Check dtype."""
@@ -453,12 +703,12 @@ def _dtype_check(x_dtype, prim_name):
 
 class Hardtanh(Cell):
     r"""
-    HardTanh activation function.
+    Hardtanh activation function.
 
-    Applies the HardTanh function element-wise. The activation function is defined as:
+    Applies the Hardtanh function element-wise. The activation function is defined as:
 
     .. math::
-        \text{HardTanh}(x) = \begin{cases}
+        \text{Hardtanh}(x) = \begin{cases}
             1, & \text{ if } x > 1; \\
             -1, & \text{ if } x < -1; \\
             x, & \text{ otherwise. }
@@ -471,13 +721,14 @@ class Hardtanh(Cell):
         max_val (Union[int, float]): Maximum value of the linear region range. Default: 1.0.
 
     Inputs:
-        - **x** (Tensor) - The input of Hardtanh with data type of float16 or float32.
-          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - Input Tensor with data type of float16 or float32.
+          On CPU and Ascend support dimension 0-7D. On GPU support dimension 0-4D.
 
     Outputs:
-        Tensor, which has the same type as `x`.
+        Tensor, with the same dtype and shape as `x`.
 
     Raises:
+        TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is neither float16 nor float32.
         TypeError: If dtype of `min_val` is neither float nor int.
         TypeError: If dtype of `max_val` is neither float nor int.
@@ -487,6 +738,9 @@ class Hardtanh(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
         >>> hardtanh = nn.Hardtanh(min_val=-1.0, max_val=1.0)
         >>> output = hardtanh(x)
@@ -510,6 +764,8 @@ class Hardtanh(Cell):
         self.squeeze = P.Squeeze(0)
 
     def construct(self, x):
+        if not isinstance(x, Tensor):
+            raise TypeError("'x' must be a Tensor")
         _dtype_check(self.dtype(x), self.cls_name)
         # min_val and max_val are scalars, if x is 0d, x is also a scalar.
         # However, ops.Maximum does not support input two scalar.
@@ -628,7 +884,7 @@ class FastGelu(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -701,23 +957,7 @@ class Softsign(Cell):
     r"""
     Softsign activation function.
 
-    Applies the Softsign function element-wise.
-
-    Softsign is defined as:
-
-    .. math::
-        \text{SoftSign}(x) = \frac{x}{1 + |x|}
-
-    Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
-
-    Outputs:
-        Tensor, with the same type and shape as the `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is neither float16 nor float32.
+    Refer to :func:`mindspore.ops.softsign` for more details.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -971,6 +1211,35 @@ class LogSigmoid(Cell):
         return ret
 
 
+class LRN(Cell):
+    r"""
+    Local Response Normalization.
+
+    Refer to :func:`mindspore.ops.lrn` for more details.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[[0.1], [0.2]],
+        ...                       [[0.3], [0.4]]]]), mindspore.float32)
+        >>> output = nn.LRN()(input_x)
+        >>> print(output)
+        [[[[0.09534626]
+           [0.1825742 ]]
+          [[0.2860388 ]
+           [0.3651484 ]]]]
+    """
+
+    def __init__(self, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5, norm_region="ACROSS_CHANNELS"):
+        """Initialize LRN."""
+        super(LRN, self).__init__()
+        self.lrn_op = NN_OPS.LRN(depth_radius, bias, alpha, beta, norm_region)
+
+    def construct(self, input_x):
+        return self.lrn_op(input_x)
+
+
 class SoftShrink(Cell):
     r"""
     Applies the SoftShrink function element-wise.
@@ -1000,7 +1269,7 @@ class SoftShrink(Cell):
         ValueError: If lambd is less than 0.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mstype.float16)
@@ -1105,6 +1374,7 @@ class Threshold(Cell):
         >>> m = nn.Threshold(0.1, 20)
         >>> inputs = mindspore.Tensor([0.1, 0.2, 0.3], mindspore.float32)
         >>> outputs = m(inputs)
+        >>> print(outputs)
         [ 20.0     0.2      0.3]
     """
 
@@ -1125,12 +1395,43 @@ class Threshold(Cell):
         return self.select(cond, input_x, value)
 
 
+class Mish(Cell):
+    r"""
+    Computes MISH(A Self Regularized Non-Monotonic Neural Activation Function) of input tensors element-wise.
+
+    Refer to :func:`mindspore.ops.mish` for more details.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> mish = ops.Mish()
+        >>> output = mish(x)
+        >>> print(output)
+        [[-0.3034014  3.9974129 -0.00026832]
+         [ 1.9439590  -0.0033576 9.0000000]]
+    """
+
+    def __init__(self):
+        """Initialize Mish."""
+        super().__init__("Mish")
+        self.mish = NN_OPS.Mish()
+
+    def construct(self, input_x):
+        return self.mish(input_x)
+
+
 _activation = {
+    'softmin': Softmin,
     'softmax': Softmax,
     'logsoftmax': LogSoftmax,
     'relu': ReLU,
     'relu6': ReLU6,
+    'rrelu': RReLU,
+    'silu': SiLU,
     'tanh': Tanh,
+    'tanhshrink': Tanhshrink,
     'hardtanh': Hardtanh,
     'gelu': GELU,
     'fast_gelu': FastGelu,
@@ -1144,7 +1445,8 @@ _activation = {
     'logsigmoid': LogSigmoid,
     'softshrink': SoftShrink,
     'hshrink': HShrink,
-    'threshold': Threshold
+    'threshold': Threshold,
+    'mish': Mish
 }
 
 

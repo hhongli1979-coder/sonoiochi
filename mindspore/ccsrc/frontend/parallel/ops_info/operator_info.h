@@ -50,6 +50,8 @@ using different_type = std::vector<int64_t>::difference_type;
 using PrimitiveAttrs = mindspore::HashMap<std::string, ValuePtr>;
 using ReplaceGraphPtr = std::shared_ptr<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>;
 
+#define FILTER_LOG(x) x ? void(0) : MS_LOG(ERROR)
+
 class Edge;
 
 class OperatorInfo {
@@ -88,13 +90,14 @@ class OperatorInfo {
 
   // Given the stage_id (which indicates the number of devices),
   // generate all strategies for this operator
-  virtual Status GenerateStrategies(int64_t stage_id);
+  Status GenerateStrategies(int64_t stage_id);
   virtual std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) = 0;
   const OperatorCostPtr &operator_cost() const { return operator_cost_; }
   void set_cost(const OperatorCostPtr &cost) { operator_cost_ = cost; }
   virtual Status SetCostUnderStrategy(const StrategyPtr &strategy) = 0;
+  Shapes GenerateParamStrategy(const Shapes &default_strategy);
 
-  virtual std::shared_ptr<Strategys> GenerateBatchStrategies();
+  virtual std::shared_ptr<Strategies> GenerateBatchStrategies();
   virtual void ReComputeBatchSplitFlagList();
   void ComputeBatchSplitFlagList();
 
@@ -223,6 +226,7 @@ class OperatorInfo {
   virtual Status InferTensorInfo();
   virtual void InferReplaceOps() {}
   virtual Status CheckOutputStrategy(const StrategyPtr &out_strategy);
+  virtual Shapes InferParamStrategy(const Shapes &default_strategy);
   Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape);
   void SetRepeatedCalcDevMatrix();
   void ResetTensorMapIfRepeatedCalc();
@@ -238,7 +242,7 @@ class OperatorInfo {
   // The tensor map of Outputs[0] is used by default. If there are multiple outputs, need to identify which output
   // is used for grad and overload the function. If the output is a scalar, need to override the function too.
   virtual Status InferAsLossDivisor();
-  Status InferSliceShape(const Strategys &inputs_strategy, const Strategys &outputs_strategy,
+  Status InferSliceShape(const Strategies &inputs_strategy, const Strategies &outputs_strategy,
                          Shapes *inputs_slice_shape, Shapes *outputs_slice_shape);
   void BreakingTiesForPerferringDataParallel(const StrategyPtr &, const CostPtr &);
   int64_t GetIntAttr(const std::string &attr_name);
@@ -248,7 +252,7 @@ class OperatorInfo {
   std::vector<int64_t> GetTupleIntAttr(const std::string &attr_name);
   void ReportError(const std::string &error_msg) const {
     if (is_auto_parallel_) {
-      MS_LOG(INFO) << error_msg;
+      MS_LOG(DEBUG) << error_msg;
     } else {
       MS_LOG(ERROR) << error_msg;
     }
@@ -347,9 +351,9 @@ void AddCommOpParamFlag(const CNodePtr &comm_node);
 Operator CreateGetTensorSliceOp(const TensorLayout &tensor_layout);
 OperatorVector CreateMirrorOps(const std::string &group_name, size_t dev_num);
 int64_t ComputeRepeatDeviceNumByTensorMap(const Shape &dev_matrix_shape, const Shape &tensor_map);
-std::shared_ptr<Strategys> GenerateBatchStrategiesBySplitFlag(const Shapes &shapes,
-                                                              const std::vector<bool> &split_flag_list);
-std::string StrategyToString(const Strategys &strategy);
+std::shared_ptr<Strategies> GenerateBatchStrategiesBySplitFlag(const Shapes &shapes,
+                                                               const std::vector<bool> &split_flag_list);
+std::string StrategyToString(const Strategies &strategy);
 void PrintStrategy(const StrategyPtr &strategy);
 Status GenerateStrategiesForIndependentInputsBase(int64_t stage_id, size_t dev_num, const Shapes &inputs_shape,
                                                   const Shapes &splittable_inputs,
@@ -367,8 +371,6 @@ Status GenerateStrategiesForDependentInputs(int64_t stage_id, const Shapes &inpu
 // or ([a, 1], [1, b]) or ([a, b, c, d], [1, b, c, d]) or ([a, b, c, 1], [1, b, c, d])
 Status GenerateStrategiesWithBroadcast(int64_t stage_id, const Shapes &inputs_shape, const Shapes &splittable_inputs,
                                        std::vector<StrategyPtr> *sp_vector);
-
-Shapes GetRefKeyNodeShape(const AnfNodePtr &node, const FuncGraphPtr &func_graph);
 std::vector<ValuePtr> GetValueSequence(const ValuePtr &sequence);
 ValuePtr MakeListValue(const std::vector<int64_t> &v);
 ValuePtr MakeTupleListValue(const Shapes &v);

@@ -34,16 +34,16 @@ RoundKernel::RoundKernel() : name_(""), current_count_(0), running_(true) {}
 
 RoundKernel::~RoundKernel() { running_ = false; }
 
-void RoundKernel::OnFirstCountEvent(const std::shared_ptr<ps::core::MessageHandler> &) { return; }
-
-void RoundKernel::OnLastCountEvent(const std::shared_ptr<ps::core::MessageHandler> &) { return; }
-
 void RoundKernel::StopTimer() const {
   if (stop_timer_cb_) {
     stop_timer_cb_();
   }
   return;
 }
+
+void RoundKernel::OnFirstCountEvent(const std::shared_ptr<ps::core::MessageHandler> &) { return; }
+
+void RoundKernel::OnLastCountEvent(const std::shared_ptr<ps::core::MessageHandler> &) { return; }
 
 void RoundKernel::FinishIteration(bool is_last_iter_valid, const std::string &in_reason) const {
   std::string reason = in_reason;
@@ -114,8 +114,6 @@ void RoundKernel::Summarize() {
   if (name_ == "updateModel" && accept_client_num() > 0) {
     MS_LOG(INFO) << "Client Upload avg Loss: " << (upload_loss_ / accept_client_num());
   }
-  RecordSendData(send_data_time_, send_data_);
-  RecordReceiveData(receive_data_time_, receive_data_);
 }
 
 size_t RoundKernel::total_client_num() const { return total_client_num_; }

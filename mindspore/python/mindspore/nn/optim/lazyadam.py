@@ -15,6 +15,7 @@
 """lazy adam"""
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
+from mindspore.common.api import ms_function
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -304,7 +305,8 @@ class LazyAdam(Optimizer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -324,7 +326,7 @@ class LazyAdam(Optimizer):
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
     """
 
     @opt_init_args_register
@@ -354,6 +356,7 @@ class LazyAdam(Optimizer):
 
         self._init_distributed_opts(use_locking, use_nesterov)
 
+    @ms_function
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
@@ -412,14 +415,17 @@ class LazyAdam(Optimizer):
         self._set_base_target(value)
 
     def _init_distributed_opts(self, use_locking, use_nesterov):
-        self.use_dist_optimizer = self.use_distibuted_optimizer()
+        self.use_dist_optimizer = self._use_distibuted_optimizer()
         self.dense_lazyadam_opts, self.use_dense_opt_flags =\
-        self.get_distributed_optimizer_list("adam", use_locking, use_nesterov)
+        self._get_distributed_optimizer_list("adam", use_locking, use_nesterov)
         self.sparse_lazyadam_opts, self.use_sparse_opt_flags =\
-        self.get_distributed_optimizer_list("fused_sparse_lazy_adam", use_locking, use_nesterov)
+        self._get_distributed_optimizer_list("fused_sparse_lazy_adam", use_locking, use_nesterov)
 
 
 def create_distributed_adam(*args, **kwargs):
+    """
+    Create the distributed Adam op.
+    """
     adam = P.Adam(*args, **kwargs)
     adam.add_prim_attr("gradient_type", "dense_gradient")
     adam.add_prim_attr("parameter_input_index", 0)
@@ -428,6 +434,9 @@ def create_distributed_adam(*args, **kwargs):
 
 
 def create_distributed_fused_sparse_lazy_adam(*args, **kwargs):
+    """
+    Create the distributed FusedSparseLazyAdam op.
+    """
     sparse_lazy_adam = P.FusedSparseLazyAdam(*args, **kwargs)
     sparse_lazy_adam.add_prim_attr("gradient_type", "sparse_gradient")
     sparse_lazy_adam.add_prim_attr("parameter_input_index", 0)

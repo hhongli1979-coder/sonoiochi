@@ -16,27 +16,24 @@
 
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/sparse_segment_mean_impl.cuh"
 #include <algorithm>
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 
 template <typename IndexType>
 __global__ void SparseSegmentPosKernel(const IndexType *segment_ids_ptr, size_t *segment_pos_ptr, size_t indices_size,
                                        size_t segment_size) {
-  for (size_t id = blockIdx.x * blockDim.x + threadIdx.x; id < indices_size; id += blockDim.x * gridDim.x) {
+  for (size_t id = blockIdx.x * blockDim.x + threadIdx.x; id <= indices_size; id += blockDim.x * gridDim.x) {
     // We don't check whether the segment indices is sorted
     // and ignore the segment indices that are out of range[0, segment_size),
     // while in CPU platform kernel raises runtime error.
     const IndexType max_size = static_cast<IndexType>(segment_size);
     const IndexType min_size = IndexType(0);
-    IndexType cur_segment_id = segment_ids_ptr[id];
-    IndexType pre_segment_id = id == 0 ? IndexType(-1) : segment_ids_ptr[id - 1];
-    IndexType beg_idx = max(min_size, min(max_size, pre_segment_id + 1));
-    IndexType end_idx = max(min_size, min(max_size, cur_segment_id));
+    IndexType beg_idx = (id == 0) ? min_size : segment_ids_ptr[id - 1] + 1;
+    IndexType end_idx = (id >= indices_size) ? max_size : segment_ids_ptr[id];
+    beg_idx = max(min_size, min(max_size, beg_idx));
+    end_idx = max(min_size, min(max_size, end_idx));
     for (IndexType i = beg_idx; i <= end_idx; i++) {
       segment_pos_ptr[i] = id;
-    }
-
-    if (id == 0) {
-      segment_pos_ptr[segment_size] = indices_size;
     }
   }
 }
@@ -84,7 +81,7 @@ __global__ void SparseSegmentMeanKernel(const DataType *x_ptr, const IndexType *
         if (index >= 0 && index < outer_size) {
           reduce_result = x_ptr[index * inner_size + inner_idx];
         }
-        reduce_result = inner_valid ? reduce_result : ReduceWithinBlock(reduce_result);
+        reduce_result = inner_valid ? ReduceWithinBlock(reduce_result) : reduce_result;
         if (threadIdx.y == 0 && inner_valid) {
           segment_sum += reduce_result;
         }
@@ -96,47 +93,16 @@ __global__ void SparseSegmentMeanKernel(const DataType *x_ptr, const IndexType *
   }
 }
 
-inline int Log2Floor(uint32_t n) {
-  if (n == 0) return -1;
-  int log = 0;
-  for (int i = 4; i >= 0; --i) {
-    int shift = (1 << i);
-    uint32_t x = n >> shift;
-    if (x) {
-      n = x;
-      log += shift;
-    }
-  }
-  return log;
-}
-
-inline int Log2Floor64(uint64_t n) {
-  // Scan n first high 32 then low 32 bits.
-  const uint32_t high_32_bit = static_cast<uint32_t>(n >> 32);
-  if (high_32_bit == 0) {
-    return Log2Floor(static_cast<uint32_t>(n));
-  } else {
-    return 32 + Log2Floor(high_32_bit);
-  }
-}
-
-inline int Log2Ceil64(uint64_t n) {
-  int floor = Log2Floor64(n);
-  if (n == (n & ~(n - 1)))
-    return floor;
-  else
-    return floor + 1;
-}
-
 template <typename DataType, typename IndexType>
 CUDA_LIB_EXPORT void SparseSegmentMean(const DataType *x_ptr, const IndexType *indices_ptr,
                                        const IndexType *segment_ids_ptr, size_t *segment_pos_ptr, DataType *y_ptr,
                                        size_t outer_size, size_t inner_size, size_t indices_size, size_t segment_size,
+                                       size_t x_size, size_t y_size, size_t batch_size, uint32_t device_id,
                                        cudaStream_t cuda_stream) {
   // Get start position of each segment and set to segment_pos_ptr.
   // The last element of segment_pos_ptr must equal to indices_size.
-  SparseSegmentPosKernel<<<GET_BLOCKS(indices_size), GET_THREADS, 0, cuda_stream>>>(segment_ids_ptr, segment_pos_ptr,
-                                                                                    indices_size, segment_size);
+  SparseSegmentPosKernel<<<CUDA_BLOCKS(device_id, indices_size + 1), CUDA_THREADS(device_id), 0, cuda_stream>>>(
+    segment_ids_ptr, segment_pos_ptr, indices_size, segment_size);
 
   const unsigned int max_grid_x = (1u << 31) - 1;
   const unsigned int max_grid_y = (1u << 16) - 1;
@@ -153,39 +119,44 @@ CUDA_LIB_EXPORT void SparseSegmentMean(const DataType *x_ptr, const IndexType *i
   dim3 grid(grid_x, grid_y);
   unsigned int shared_memory_size = block_x * block_y * sizeof(DataType);
   // Reduce each segment along the indices of first dimension.
-  SparseSegmentMeanKernel<<<grid, block, shared_memory_size, cuda_stream>>>(x_ptr, indices_ptr, segment_pos_ptr, y_ptr,
-                                                                            outer_size, inner_size, segment_size);
+  for (size_t i = 0; i < batch_size; i++) {
+    auto batch_x_ptr = x_ptr + i * x_size;
+    auto batch_y_ptr = y_ptr + i * y_size;
+    auto batch_indices_ptr = indices_ptr + i * indices_size;
+    SparseSegmentMeanKernel<<<grid, block, shared_memory_size, cuda_stream>>>(
+      batch_x_ptr, batch_indices_ptr, segment_pos_ptr, batch_y_ptr, outer_size, inner_size, segment_size);
+  }
 }
 
 template CUDA_LIB_EXPORT void SparseSegmentMean<half, int32_t>(const half *x_ptr, const int32_t *indices_ptr,
                                                                const int32_t *segment_ids_ptr, size_t *segment_pos_ptr,
                                                                half *y_ptr, size_t outer_size, size_t inner_size,
-                                                               size_t indices_size, size_t segment_size,
+                                                               size_t indices_size, size_t segment_size, size_t x_size,
+                                                               size_t y_size, size_t batch_size, uint32_t device_id,
                                                                cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void SparseSegmentMean<float, int32_t>(const float *x_ptr, const int32_t *indices_ptr,
                                                                 const int32_t *segment_ids_ptr, size_t *segment_pos_ptr,
                                                                 float *y_ptr, size_t outer_size, size_t inner_size,
-                                                                size_t indices_size, size_t segment_size,
+                                                                size_t indices_size, size_t segment_size, size_t x_size,
+                                                                size_t y_size, size_t batch_size, uint32_t device_id,
                                                                 cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SparseSegmentMean<double, int32_t>(const double *x_ptr, const int32_t *indices_ptr,
-                                                                 const int32_t *segment_ids_ptr,
-                                                                 size_t *segment_pos_ptr, double *y_ptr,
-                                                                 size_t outer_size, size_t inner_size,
-                                                                 size_t indices_size, size_t segment_size,
-                                                                 cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SparseSegmentMean<double, int32_t>(
+  const double *x_ptr, const int32_t *indices_ptr, const int32_t *segment_ids_ptr, size_t *segment_pos_ptr,
+  double *y_ptr, size_t outer_size, size_t inner_size, size_t indices_size, size_t segment_size, size_t x_size,
+  size_t y_size, size_t batch_size, uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void SparseSegmentMean<half, int64_t>(const half *x_ptr, const int64_t *indices_ptr,
                                                                const int64_t *segment_ids_ptr, size_t *segment_pos_ptr,
                                                                half *y_ptr, size_t outer_size, size_t inner_size,
-                                                               size_t indices_size, size_t segment_size,
+                                                               size_t indices_size, size_t segment_size, size_t x_size,
+                                                               size_t y_size, size_t batch_size, uint32_t device_id,
                                                                cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void SparseSegmentMean<float, int64_t>(const float *x_ptr, const int64_t *indices_ptr,
                                                                 const int64_t *segment_ids_ptr, size_t *segment_pos_ptr,
                                                                 float *y_ptr, size_t outer_size, size_t inner_size,
-                                                                size_t indices_size, size_t segment_size,
+                                                                size_t indices_size, size_t segment_size, size_t x_size,
+                                                                size_t y_size, size_t batch_size, uint32_t device_id,
                                                                 cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SparseSegmentMean<double, int64_t>(const double *x_ptr, const int64_t *indices_ptr,
-                                                                 const int64_t *segment_ids_ptr,
-                                                                 size_t *segment_pos_ptr, double *y_ptr,
-                                                                 size_t outer_size, size_t inner_size,
-                                                                 size_t indices_size, size_t segment_size,
-                                                                 cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void SparseSegmentMean<double, int64_t>(
+  const double *x_ptr, const int64_t *indices_ptr, const int64_t *segment_ids_ptr, size_t *segment_pos_ptr,
+  double *y_ptr, size_t outer_size, size_t inner_size, size_t indices_size, size_t segment_size, size_t x_size,
+  size_t y_size, size_t batch_size, uint32_t device_id, cudaStream_t cuda_stream);

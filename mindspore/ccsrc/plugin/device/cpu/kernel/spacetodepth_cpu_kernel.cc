@@ -23,6 +23,8 @@
 namespace mindspore {
 namespace kernel {
 namespace {
+using complex64 = __complex__ float;
+using complex128 = __complex__ double;
 constexpr size_t kSpaceToDepthInputsNum = 1;
 constexpr size_t kSpaceToDepthOutputsNum = 1;
 constexpr size_t kSpaceToDepthInputShapeSize = 4;
@@ -62,11 +64,11 @@ bool SpaceToDepthCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   size_t size = inputs[0]->size / sizeof(T);
 
-  std::vector<size_t> input_shape = input_shape_;
-  std::vector<size_t> output_shape = output_shape_;
+  auto input_shape = input_shape_;
+  auto output_shape = output_shape_;
   size_t block_size = block_size_;
   size_t input_dimension = input_shape.size();
-  size_t input_strides[3] = {1, 1, 1};
+  int64_t input_strides[3] = {1, 1, 1};
 
   for (size_t i = input_dimension - 1; i >= 1; --i) {
     for (size_t j = 0; j < i; ++j) {
@@ -83,7 +85,7 @@ bool SpaceToDepthCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
         tmp_pos %= input_strides[j];
       }
       input_pos_array.back() = tmp_pos;
-      size_t output_pos = input_pos_array[0];
+      int64_t output_pos = input_pos_array[0];
       output_pos =
         (output_pos * output_shape[1]) +
         (input_pos_array[1] +
@@ -118,7 +120,11 @@ std::vector<std::pair<KernelAttr, SpaceToDepthCpuKernelMod::SpaceToDepthFunc>> S
   {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
    &SpaceToDepthCpuKernelMod::LaunchKernel<uint32_t>},
   {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-   &SpaceToDepthCpuKernelMod::LaunchKernel<uint64_t>}};
+   &SpaceToDepthCpuKernelMod::LaunchKernel<uint64_t>},
+  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+   &SpaceToDepthCpuKernelMod::LaunchKernel<complex64>},
+  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+   &SpaceToDepthCpuKernelMod::LaunchKernel<complex128>}};
 
 std::vector<KernelAttr> SpaceToDepthCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

@@ -52,7 +52,7 @@ class DataFormat:
     NHWC = "NHWC"
     HWCN = "HWCN"
     NC1HWC0 = "NC1HWC0"
-    FRAC_Z = "FracZ"
+    FRAC_Z = "FRACTAL_Z"
     FRAC_NZ = "FRACTAL_NZ"
     C1HWNCOC0 = "C1HWNCoC0"
     NC1HWC0_C04 = "NC1HWC0_C04"
@@ -229,6 +229,10 @@ class PrimLib:
         'TensorScatterAdd': Prim(OPAQUE),
         'Gather': Prim(OPAQUE),
         'GatherNd': Prim(OPAQUE),
+        'CSRReduceSum': Prim(OPAQUE),
+        'CSRMul': Prim(ELEMWISE),
+        'CSRDiv': Prim(ELEMWISE),
+        'CSRGather': Prim(OPAQUE),
         'UnsortedSegmentSum': Prim(OPAQUE),
         'StandardNormal': Prim(OPAQUE),
         'OneHot': Prim(OPAQUE),

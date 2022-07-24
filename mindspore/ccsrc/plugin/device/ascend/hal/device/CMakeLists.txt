@@ -3,8 +3,7 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF")
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
-file(GLOB_RECURSE DEVICE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc"
-        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/device/kernel_adjust.cc)
+file(GLOB_RECURSE DEVICE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 list(REMOVE_ITEM DEVICE_SRC_LIST "distribute/mpi_collective_group.cc"
         "distribute/collective_group_wrapper.cc" "distribute/mpi_pycc.cc")
 
@@ -38,13 +37,7 @@ if(ENABLE_D)
     target_include_directories(_mindspore_plugin_device_ascend_hal_device_obj PRIVATE ${CMAKE_BINARY_DIR}/proto/ge)
     add_dependencies(_mindspore_plugin_device_ascend_hal_device_obj graph)
     if(ENABLE_MPI)
-        set(ASCEND_PATH /usr/local/Ascend)
-        set(ASCEND_TOOLKIT_RUNTIME_PATH ${ASCEND_PATH}/ascend-toolkit/latest/fwkacllib/lib64)
-        set(ASCEND_RUNTIME_PATH ${ASCEND_PATH}/fwkacllib/lib64)
-        set(ASCEND_CANN_RUNTIME_PATH ${ASCEND_PATH}/latest/fwkacllib/lib64)
-        set(ASCEND_CANN_RUNTIME_NEW_PATH ${ASCEND_PATH}/latest/lib64)
-        find_library(HCCL hccl ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH} ${ASCEND_CANN_RUNTIME_PATH}
-                    ${ASCEND_CANN_RUNTIME_NEW_PATH})
+        find_library(HCCL hccl ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
         file(GLOB_RECURSE ASCEND_COLLECTIVE_LIST "distribute/mpi_collective_group.cc"
                 "distribute/collective_group_wrapper.cc")
         set_property(SOURCE ${ASCEND_COLLECTIVE_LIST}

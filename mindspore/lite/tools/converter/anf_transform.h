@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H_
 
 #include <memory>
 #include <vector>
 #include <set>
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/meta_graph_serializer.h"
 #include "ir/anf.h"
@@ -57,6 +58,8 @@ class AnfTransform {
   static STATUS MarkTrainWeightSharingOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
 
   static STATUS MarkTrainOp(const FuncGraphPtr &func_graph);
+
+  static STATUS QATTransform(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param);
 };
 }  // namespace lite
 }  // namespace mindspore

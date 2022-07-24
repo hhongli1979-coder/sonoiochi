@@ -24,6 +24,8 @@
 
 namespace mindspore {
 namespace runtime {
+size_t SchedulerHelper::fusion_actor_index_ = 0;
+
 std::vector<AbstractActorPtr> SchedulerHelper::CollectActors(const ActorSet *actor_set) {
   MS_EXCEPTION_IF_NULL(actor_set);
   std::vector<AbstractActorPtr> actors;
@@ -50,6 +52,10 @@ std::vector<AbstractActorPtr> SchedulerHelper::CollectActors(const ActorSet *act
   for (auto &copy_actor : actor_set->copy_actors_) {
     MS_EXCEPTION_IF_NULL(copy_actor);
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(copy_actor));
+  }
+  for (auto &fusion_actor : actor_set->fusion_actors_) {
+    MS_EXCEPTION_IF_NULL(fusion_actor);
+    (void)actors.emplace_back(static_cast<AbstractActorPtr>(fusion_actor));
   }
   if (actor_set->loop_count_actor_ != nullptr) {
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(actor_set->loop_count_actor_));
@@ -107,7 +113,7 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   (void)from_actor->output_data_arrows_.emplace_back(data_arrow);
   (void)from_actor->output_data_nodes_.emplace_back(from_kernel);
   to_actor->input_datas_num_++;
-  (void)to_actor->input_data_arrow_aids_.emplace_back(from_actor->GetAID());
+  (void)to_actor->input_data_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), data_arrow.get()));
 
   if (from_kernel == nullptr) {
     return;
@@ -137,7 +143,7 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
   (void)from_actor->output_data_arrows_.insert(from_actor->output_data_arrows_.begin(), result_arrow);
   (void)from_actor->output_data_nodes_.insert(from_actor->output_data_nodes_.begin(), from_kernel);
   to_actor->input_datas_num_++;
-  (void)to_actor->input_data_arrow_aids_.emplace_back(from_actor->GetAID());
+  (void)to_actor->input_data_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), result_arrow.get()));
 
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel, from_output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
@@ -153,9 +159,10 @@ void SchedulerHelper::AddControlArrow(AbstractActor *const from_actor, AbstractA
   MS_EXCEPTION_IF_NULL(to_actor);
 
   // Check the control arrow whether exists.
-  auto iter = std::find_if(
-    from_actor->output_control_arrows_.begin(), from_actor->output_control_arrows_.end(),
-    [&to_actor](const auto &output_control_arrow) { return output_control_arrow.Name() == to_actor->GetAID().Name(); });
+  auto iter = std::find_if(from_actor->output_control_arrows_.begin(), from_actor->output_control_arrows_.end(),
+                           [&to_actor](const auto &output_control_arrow) {
+                             return output_control_arrow->to_op_id_.Name() == to_actor->GetAID().Name();
+                           });
   if (iter != from_actor->output_control_arrows_.end()) {
     // The stack actor can only link the single control arrow.
     if (to_actor->type_ == KernelTransformType::kStackActor) {
@@ -165,9 +172,10 @@ void SchedulerHelper::AddControlArrow(AbstractActor *const from_actor, AbstractA
     return;
   }
 
-  (void)from_actor->output_control_arrows_.emplace_back(to_actor->GetAID());
+  auto control_arrow = std::make_shared<ControlArrow>(to_actor->GetAID());
+  (void)from_actor->output_control_arrows_.emplace_back(control_arrow);
   to_actor->input_controls_num_++;
-  (void)to_actor->input_control_arrow_aids_.emplace_back(from_actor->GetAID());
+  (void)to_actor->input_control_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), control_arrow.get()));
 }
 
 void SchedulerHelper::AddPartialArrow(ControlActor *const from_actor, ControlActor *const to_actor, size_t from_index,
@@ -192,12 +200,13 @@ void SchedulerHelper::AddLoopBodyControlArrow(AbstractActor *from_actor, Entranc
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_LOG(DEBUG) << "Link loop body control arrow from:" << from_actor->GetAID() << " to actor:" << to_actor->GetAID();
-  (void)from_actor->output_control_arrows_.emplace_back(to_actor->GetAID());
+  auto control_arrow = std::make_shared<ControlArrow>(to_actor->GetAID());
+  (void)from_actor->output_control_arrows_.emplace_back(control_arrow);
   to_actor->loop_body_input_controls_nums_++;
   (void)to_actor->loop_body_input_control_arrow_aids_.emplace_back(from_actor->GetAID());
 }
 
-void SchedulerHelper::AddDataWithBranchIDArrow(GatherActor *const gather_actor, EntranceActor *const entrance_actor,
+void SchedulerHelper::AddDataWithBranchIDArrow(GatherActor *const gather_actor, const EntranceActor *entrance_actor,
                                                const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(gather_actor);
   MS_EXCEPTION_IF_NULL(entrance_actor);
@@ -213,7 +222,7 @@ void SchedulerHelper::AddDataArrowForExitActor(ExitActor *const exit_actor, Abst
                 << " to actor:" << to_actor->GetAID() << " to index:" << to_index;
   auto data_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
   (void)exit_actor->output_branch_data_arrows_[branch_id].emplace_back(data_arrow);
-  (void)to_actor->input_data_arrow_aids_.emplace_back(exit_actor->GetAID());
+  (void)to_actor->input_data_arrow_aids_.emplace_back(std::make_pair(exit_actor->GetAID(), data_arrow.get()));
 }
 
 void SchedulerHelper::AddPartialArrowForExitActor(ExitActor *const exit_actor, ControlActor *const to_actor,
@@ -234,7 +243,7 @@ void SchedulerHelper::AddControlArrowForExitActor(ExitActor *from_actor, Abstrac
   MS_LOG(DEBUG) << "Link control arrow from:" << from_actor->GetAID() << " to:" << to_actor->GetAID();
   (void)from_actor->output_branch_control_arrows_[branch_id].emplace_back(to_actor->GetAID());
   to_actor->input_controls_num_++;
-  (void)to_actor->input_control_arrow_aids_.emplace_back(from_actor->GetAID());
+  (void)to_actor->input_control_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), nullptr));
 }
 
 void SchedulerHelper::AddFormalParameterDeviceTensor(ControlActor *const from_actor, size_t from_index,
@@ -253,7 +262,7 @@ void SchedulerHelper::AddFormalParameterDeviceTensor(ControlActor *const from_ac
       }
       MS_LOG(INFO) << "Add dynamic shape backend parameter:" << input_node->DebugString() << " index:" << from_index
                    << " for actor:" << from_actor->GetAID();
-      from_actor->backend_parameters_[from_index].emplace_back(input_node);
+      (void)from_actor->backend_parameters_[from_index].emplace_back(input_node);
     }
   }
 
@@ -282,13 +291,13 @@ void SchedulerHelper::ConvertDataArrowToControlArrow(AbstractActor *const from_a
   MS_EXCEPTION_IF_NULL(need_converted_node);
 
   // Erase the output data arrow in from actor.
-  (void)from_actor->output_data_arrows_.erase(from_actor->output_data_arrows_.begin() + data_arrow_index);
-  (void)from_actor->output_data_nodes_.erase(from_actor->output_data_nodes_.begin() + data_arrow_index);
+  (void)from_actor->output_data_arrows_.erase(from_actor->output_data_arrows_.begin() + SizeToLong(data_arrow_index));
+  (void)from_actor->output_data_nodes_.erase(from_actor->output_data_nodes_.begin() + SizeToLong(data_arrow_index));
 
   // Erase the input data arrow aid in to actor.
   bool to_actor_erase = false;
   for (auto iter = to_actor->input_data_arrow_aids_.begin(); iter != to_actor->input_data_arrow_aids_.end(); ++iter) {
-    if (*iter == from_actor->GetAID()) {
+    if ((*iter).first == from_actor->GetAID()) {
       (void)to_actor->input_data_arrow_aids_.erase(iter);
       to_actor_erase = true;
       to_actor->input_datas_num_--;
@@ -301,7 +310,8 @@ void SchedulerHelper::ConvertDataArrowToControlArrow(AbstractActor *const from_a
   }
 
   // Recalculate the ref count of converted node.
-  auto device_tensor = AnfAlgo::GetMutableOutputAddr(need_converted_node, data_arrow->from_output_index_, false);
+  auto device_tensor =
+    AnfAlgo::GetMutableOutputAddr(need_converted_node, IntToSize(data_arrow->from_output_index_), false);
   MS_EXCEPTION_IF_NULL(device_tensor);
   size_t old_ref_count = device_tensor->ref_count();
   // Ref count Initial value is 1.
@@ -344,14 +354,112 @@ void SchedulerHelper::FuseDataArrowsToBatchDataArrow(AbstractActor *const actor)
     auto &to_op_name = data_arrow->to_op_id_.Name();
     // The output data cannot be reused whose destination is stack actor, and cannot to be fused.
     if ((to_actor_count[to_op_name] > 1) && (to_op_name.find(kStackActorNameSuffix) == std::string::npos)) {
-      data_arrow->is_batch_arrow_ = true;
+      SET_FLAG(data_arrow->flag_, kOutputDataFlagBatch);
       (void)actor->batch_output_data_arrows_[to_op_name].emplace_back(data_arrow);
     }
   }
 }
 
+void SchedulerHelper::AddDependency(AbstractActor *const actor, const AbstractActor *dependent_actor) {
+  MS_EXCEPTION_IF_NULL(actor);
+  MS_EXCEPTION_IF_NULL(dependent_actor);
+  // For example, ActorA->dependent_actor->actor, the expanded dependent actors of actor are dependent_actor and ActorA.
+  (void)actor->dependent_actors_.insert(dependent_actor->GetAID().Name());
+  actor->dependent_actors_.insert(dependent_actor->dependent_actors_.begin(), dependent_actor->dependent_actors_.end());
+}
+
+bool SchedulerHelper::CheckDependency(const std::vector<AbstractActorPtr> &output_actors) {
+  if (output_actors.size() <= 1) {
+    return true;
+  }
+
+  for (size_t i = 1; i < output_actors.size(); ++i) {
+    auto &pre_actor = output_actors[i - 1];
+    auto &actor = output_actors[i];
+    MS_EXCEPTION_IF_NULL(pre_actor);
+    MS_EXCEPTION_IF_NULL(actor);
+    // The outputs have no dependencies.
+    if ((actor->dependent_actors_.count(pre_actor->GetAID().Name()) == 0) &&
+        (pre_actor->dependent_actors_.count(actor->GetAID().Name()) == 0)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+FusionActorPtr SchedulerHelper::BuildFusionActor(const std::vector<AbstractActorPtr> &actors) {
+  if (actors.size() <= 1) {
+    MS_LOG(EXCEPTION) << "The fusion actor size must be greater than 1.";
+  }
+
+  std::string fusion_actor_name = std::to_string(++fusion_actor_index_) + kFusionActorNameSuffix;
+  auto fusion_actor = std::make_shared<FusionActor>(fusion_actor_name);
+  for (auto &actor : actors) {
+    MS_EXCEPTION_IF_NULL(actor);
+    actor->parent_fusion_actor_ = fusion_actor.get();
+    fusion_actor->sub_actors_[actor->GetAID().Name()] = actor;
+  }
+  return fusion_actor;
+}
+
+void SchedulerHelper::AddArrowForFusionActor(FusionActor *fusion_actor) {
+  MS_EXCEPTION_IF_NULL(fusion_actor);
+  for (auto &actor_iter : fusion_actor->sub_actors_) {
+    auto &actor = actor_iter.second;
+    MS_EXCEPTION_IF_NULL(actor);
+
+    // Link data arrow of fusion actor by the input data arrow of real actor.
+    for (auto &input_data_arrow_aid : actor->input_data_arrow_aids_) {
+      auto input_data_arrow = input_data_arrow_aid.second;
+      MS_EXCEPTION_IF_NULL(input_data_arrow);
+      // Mark the kOutputDataFlagBetweenFusion flag when the input data arrow is the Internal actor in fusion actor.
+      if (fusion_actor->sub_actors_.count(input_data_arrow_aid.first.Name()) > 0) {
+        SET_FLAG(input_data_arrow->flag_, kOutputDataFlagBetweenFusion);
+        continue;
+      }
+
+      SET_FLAG(input_data_arrow->flag_, kOutputDataFlagToFusion);
+      // The ActorB is in fusion actor and the input ActorA is on the outside of fusion actor, then change
+      // 'ActorA->ActorB' to 'ActorA->FusionActor'.
+      auto from_actor = FetchActor(input_data_arrow_aid.first.Name());
+      MS_EXCEPTION_IF_NULL(from_actor);
+      // Record the input index of real actor and fusion actor.
+      (void)fusion_actor->real_input_data_.emplace_back(std::make_pair(actor.get(), input_data_arrow->to_input_index_));
+      from_actor->data_arrow_to_fusion_actor_indexs_[input_data_arrow] = fusion_actor->input_data_arrow_aids_.size();
+      input_data_arrow->to_input_index_ = SizeToInt(fusion_actor->input_data_arrow_aids_.size());
+
+      input_data_arrow->to_op_id_ = fusion_actor->GetAID();
+      ++fusion_actor->input_datas_num_;
+      (void)fusion_actor->input_data_arrow_aids_.emplace_back(
+        std::make_pair(input_data_arrow_aid.first, input_data_arrow));
+    }
+
+    // Link control arrow of fusion actor by the input control arrow of real actor.
+    for (auto &input_control_arrow_aid : actor->input_control_arrow_aids_) {
+      auto input_control_arrow = input_control_arrow_aid.second;
+      MS_EXCEPTION_IF_NULL(input_control_arrow);
+      // Mark the kOutputDataFlagBetweenFusion flag when the input control arrow is the Internal actor in fusion
+      // actor.
+      if (fusion_actor->sub_actors_.count(input_control_arrow_aid.first.Name()) > 0) {
+        SET_FLAG(input_control_arrow->flag_, kOutputDataFlagBetweenFusion);
+        continue;
+      }
+
+      SET_FLAG(input_control_arrow->flag_, kOutputDataFlagToFusion);
+      // The ActorB is in fusion actor and the input ActorA is on the outside of fusion actor, then change
+      // 'ActorA->ActorB' to 'ActorA->FusionActor'.
+      (void)fusion_actor->real_input_controls_[input_control_arrow_aid.first.Name()].emplace_back(actor.get());
+      input_control_arrow->to_op_id_ = fusion_actor->GetAID();
+      ++fusion_actor->input_controls_num_;
+      (void)fusion_actor->input_control_arrow_aids_.emplace_back(
+        std::make_pair(input_control_arrow_aid.first, input_control_arrow));
+    }
+  }
+}
+
 namespace {
-bool CheckKernelActorValid(const std::vector<KernelActorPtr> &kernel_actors) {
+void CheckKernelActorValid(const std::vector<KernelActorPtr> &kernel_actors) {
   for (const auto &kernel_actor : kernel_actors) {
     MS_EXCEPTION_IF_NULL(kernel_actor);
     std::string exit_actor_name = "";
@@ -368,11 +476,9 @@ bool CheckKernelActorValid(const std::vector<KernelActorPtr> &kernel_actors) {
       if (exit_actor_name != arrow->to_op_id_.Name()) {
         MS_LOG(EXCEPTION) << "Kernel actor:" << kernel_actor->GetAID() << " link to two exit actor:" << exit_actor_name
                           << " and:" << arrow->to_op_id_.Name();
-        return false;
       }
     }
   }
-  return true;
 }
 
 bool CheckExitActorInvalid(const ExitActorPtr &exit_actor) {
@@ -412,15 +518,13 @@ std::vector<ControlActorPtr> CollectControlActors(const ControlActorSetPtr &cont
   return actors;
 }
 
-bool CheckControlActorValid(const ActorSet *actor_set) {
+void CheckControlActorValid(const ActorSet *actor_set) {
   MS_EXCEPTION_IF_NULL(actor_set);
   if (actor_set->control_actors_ == nullptr) {
-    return true;
+    return;
   }
 
-  if (!CheckKernelActorValid(actor_set->kernel_actors_)) {
-    return false;
-  }
+  CheckKernelActorValid(actor_set->kernel_actors_);
 
   auto control_actors = CollectControlActors(actor_set->control_actors_);
   for (const auto &control_actor : control_actors) {
@@ -463,12 +567,11 @@ bool CheckControlActorValid(const ActorSet *actor_set) {
     const auto &input_control_aids = stack_actor->input_control_arrow_aids();
     std::set<AID> aid_set;
     (void)std::for_each(input_control_aids.begin(), input_control_aids.end(),
-                        [&aid_set](const auto &aid) { (void)aid_set.emplace(aid); });
+                        [&aid_set](const auto &input_control_aid) { (void)aid_set.emplace(input_control_aid.first); });
     if (aid_set.size() != input_control_aids.size()) {
       MS_LOG(WARNING) << "Stack actor:" << stack_actor->GetAID() << " has duplicate control arrows.";
     }
   }
-  return true;
 }
 }  // namespace
 
@@ -545,6 +648,7 @@ void SchedulerHelper::DumpActorSet(const ActorSet *actor_set, std::ofstream &ofs
   DumpCopyActors(actor_set->copy_actors_, ofs);
   DumpLoopCountActor(actor_set->loop_count_actor_, ofs);
   DumpOutputActor(actor_set->output_actor_, ofs);
+  DumpFusionActors(actor_set->fusion_actors_, ofs);
   DumpControlActors(actor_set->control_actors_, ofs);
   DumpCustomActors(actor_set->custom_actors_, ofs);
 }

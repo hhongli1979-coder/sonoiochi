@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_KERNEL_H_
-#define MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_KERNEL_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_ABSTRACT_KERNEL_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_ABSTRACT_KERNEL_H_
 
 #include <vector>
 
 #include "include/api/kernel.h"
+#include "src/tensor.h"
 
 using mindspore::kernel::Kernel;
 
@@ -54,4 +55,4 @@ class Abstractkernel : public Kernel {
 };
 }  // namespace mindspore::infer
 
-#endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_KERNEL_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_MINDIR_LOADER_ABSTRACT_KERNEL_H_

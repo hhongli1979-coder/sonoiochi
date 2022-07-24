@@ -26,7 +26,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "runtime/dev.h"
 #include "utils/ms_utils.h"
 namespace mindspore::kernel {
@@ -74,6 +74,7 @@ constexpr auto kJSliceOffset = "slice_offset";
 constexpr auto kJSplitIndex = "split_index";
 constexpr auto kJTotalShape = "total_shape";
 constexpr auto kJDynamicCompileStatic = "dynamic_compile_static";
+constexpr auto kJIsDynamicImpl = "is_dynamic_impl";
 constexpr auto kJInt64Mode = "int64mode";
 constexpr auto kJValidShape = "valid_shape";
 constexpr auto kJModuleName = "module_name";

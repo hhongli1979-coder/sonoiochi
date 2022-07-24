@@ -13,12 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """Communication management API"""
+import os
 from mindspore import context
+from mindspore.parallel._ps_context import _is_ps_mode, _is_role_pserver, _is_role_sched, _get_ps_context
 from ._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
     _get_world_rank_from_group_rank_helper, _get_group_rank_from_world_rank_helper, \
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
     MCCL_WORLD_COMM_GROUP, _get_local_rank_helper, _get_local_size_helper, GlobalComm, \
-    _not_require_collective_comm_lib, _check_mpi_envs
+    _not_require_collective_comm_lib, _check_mpi_envs, _use_old_ps
 from .._c_expression import init_hccl, finalize_hccl, init_gpu_collective, init_cluster
 
 __all__ = ["init", "release", "get_rank", "get_local_rank", "get_group_size",
@@ -29,9 +31,8 @@ __all__ = ["init", "release", "get_rank", "get_local_rank", "get_group_size",
 DEFAULT_WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
 
 
-def _set_rank_grom_mpi():
+def _set_rank_from_mpi():
     """Set environment variable according to OMPI"""
-    import os
     ompi_rank_id = os.getenv("OMPI_COMM_WORLD_RANK")
     ompi_device_id = os.getenv("OMPI_COMM_WORLD_LOCAL_RANK")
     ompi_rank_size = os.getenv("OMPI_COMM_WORLD_SIZE")
@@ -42,7 +43,8 @@ def _set_rank_grom_mpi():
     if ompi_rank_size:
         os.environ["RANK_SIZE"] = ompi_rank_size
 
-_set_rank_grom_mpi()
+
+_set_rank_from_mpi()
 
 
 def _get_group(group):
@@ -61,7 +63,6 @@ def _check_parallel_envs():
     """
     if not GlobalComm.CHECK_ENVS:
         return
-    import os
     rank_id_str = os.getenv("RANK_ID")
     if not rank_id_str:
         raise RuntimeError("Environment variables RANK_ID has not been exported, please export variables 'RANK_ID'.")
@@ -126,6 +127,14 @@ def init(backend_name=None):
                         "but got the type : {}".format(type(backend_name)))
 
     if backend_name == "hccl":
+        if not _use_old_ps() and _is_ps_mode():
+            # Use MindSpore cluster to build network for Parameter Server traning.
+            init_cluster()
+            if _is_role_sched() or _is_role_pserver():
+                raise RuntimeError("Parameter server and scheduler should use 'CPU' as backend instead of 'Ascend'")
+            if _get_ps_context("worker_num") == 1:
+                GlobalComm.INITED = True
+                return
         if device_target != "Ascend":
             raise RuntimeError("For 'init', the argument  'backend_name' should be 'Ascend' to init hccl, "
                                "but got {}".format(device_target))
@@ -162,6 +171,9 @@ def release():
     Raises:
         RuntimeError: If failed to release distributed resource.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> from mindspore.communication import init, release
         >>> init()
@@ -189,6 +201,10 @@ def get_rank(group=GlobalComm.WORLD_COMM_GROUP):
         TypeError: If group is not a string.
         ValueError: If backend is invalid.
         RuntimeError: If HCCL/NCCL is not available.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> from mindspore.communication import init, get_rank
         >>> init()
@@ -222,11 +238,15 @@ def get_local_rank(group=GlobalComm.WORLD_COMM_GROUP):
         TypeError: If group is not a string.
         ValueError: If backend is invalid.
         RuntimeError: If HCCL is not available or MindSpore is GPU version.
+
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
-        >>> from mindspore import set_context, set_auto_parallel_context
+        >>> import mindspore as ms
         >>> from mindspore.communication.management import init, get_rank, get_local_rank
-        >>> set_context(device_target="Ascend")
-        >>> set_auto_parallel_context(device_num=16) # 2 server, each server with 8 NPU.
+        >>> ms.set_context(device_target="Ascend")
+        >>> ms.set_auto_parallel_context(device_num=16) # 2 server, each server with 8 NPU.
         >>> init()
         >>> world_rank = get_rank()
         >>> local_rank = get_local_rank()
@@ -259,11 +279,13 @@ def get_group_size(group=GlobalComm.WORLD_COMM_GROUP):
         ValueError: If backend is invalid.
         RuntimeError: If HCCL/NCCL is not available.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
-        >>> from mindspore import set_context, set_auto_parallel_context
+        >>> import mindspore as ms
         >>> from mindspore.communication.management import init, get_group_size
-        >>> set_context(device_target="Ascend")
-        >>> set_auto_parallel_context(device_num=8)
+        >>> ms.set_auto_parallel_context(device_num=8)
         >>> init()
         >>> group_size = get_group_size()
         >>> print("group_size is: ", group_size)
@@ -295,11 +317,15 @@ def get_local_rank_size(group=GlobalComm.WORLD_COMM_GROUP):
         TypeError: If group is not a string.
         ValueError: If backend is invalid.
         RuntimeError: If HCCL is not available or MindSpore is GPU version.
+
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
-        >>> from mindspore import set_context, set_auto_parallel_context
+        >>> import mindspore as ms
         >>> from mindspore.communication.management import init, get_local_rank_size
-        >>> set_context(device_target="Ascend")
-        >>> set_auto_parallel_context(device_num=16) # 2 server, each server with 8 NPU.
+        >>> ms.set_context(device_target="Ascend")
+        >>> ms.set_auto_parallel_context(device_num=16) # 2 server, each server with 8 NPU.
         >>> init()
         >>> local_rank_size = get_local_rank_size()
         >>> print("local_rank_size is: ", local_rank_size)
@@ -333,6 +359,9 @@ def get_world_rank_from_group_rank(group, group_rank_id):
         TypeError: If `group_rank_id` is not an integer or the group is not a string.
         ValueError: If group is 'hccl_world_group' or backend is invalid.
         RuntimeError: If HCCL is not available or MindSpore is GPU version.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> from mindspore import set_context
@@ -376,6 +405,9 @@ def get_group_rank_from_world_rank(world_rank_id, group):
         ValueError: If group is 'hccl_world_group' or backend is invalid.
         RuntimeError: If HCCL is not available or MindSpore is GPU version.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> from mindspore import set_context
         >>> from mindspore.communication.management import init, create_group, get_group_rank_from_world_rank
@@ -415,6 +447,9 @@ def create_group(group, rank_ids):
         ValueError: If `rank_ids` size is not larger than 1, or `rank_ids` has duplicate data, or backend is invalid.
         RuntimeError: If HCCL is not available or MindSpore is GPU version.
 
+    Supported Platforms:
+        ``Ascend``
+
     Examples:
         >>> from mindspore import set_context
         >>> from mindspore.ops import operations as ops
@@ -448,6 +483,9 @@ def destroy_group(group):
         TypeError: If group is not a string.
         ValueError: If group is "hccl_world_group" or backend is invalid.
         RuntimeError: If HCCL is not available or MindSpore is GPU version.
+
+    Supported Platforms:
+        ``Ascend``
     """
     if not isinstance(group, str):
         raise TypeError("For 'destroy_group', the argument 'group' must be type of string, "

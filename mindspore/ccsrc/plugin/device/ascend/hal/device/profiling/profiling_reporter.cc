@@ -17,8 +17,9 @@
 #include <algorithm>
 #include "plugin/device/ascend/hal/device/profiling/profiling_reporter.h"
 #include "kernel/kernel.h"
-#include "kernel/ascend_kernel_mod.h"
+#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "include/common/utils/utils.h"
+#include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
 namespace device {
@@ -118,6 +119,14 @@ void ProfilingReporter::ReportStepPoint(const std::vector<std::shared_ptr<StepPo
                  << ", stream id: " << GetStreamId(op_name) << ", task id: " << GetTaskId(op_name)
                  << ", tag: " << point->tag();
   }
+}
+
+void ProfilingReporter::DynamicNodeReport(const CNodePtr &node, uint32_t stream_id, uint32_t task_id,
+                                          const KernelType kernel_type) {
+  ReportTask(node, stream_id, task_id, kernel_type);
+  ReportNode(node, stream_id, task_id, MSPROF_GE_TENSOR_TYPE_INPUT);
+  ReportNode(node, stream_id, task_id, MSPROF_GE_TENSOR_TYPE_OUTPUT);
+  MS_LOG(INFO) << "Profiling report one dynamic node <" << node->fullname_with_scope() << "> data finish.";
 }
 
 const CNodePtr ProfilingReporter::GetCNode(const std::string &name) const {
@@ -252,7 +261,7 @@ void ProfilingReporter::BuildTensorData(MsprofGeTensorData *tensor_data, const C
                                         uint32_t tensor_type) {
   MS_EXCEPTION_IF_NULL(tensor_data);
   tensor_data->tensorType = tensor_type;
-  std::vector<size_t> shape;
+  std::vector<int64_t> shape;
   string data_format;
   uint32_t vm_data_type;
   if (tensor_type == MSPROF_GE_TENSOR_TYPE_INPUT) {

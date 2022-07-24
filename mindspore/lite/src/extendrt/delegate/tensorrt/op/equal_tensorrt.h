@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_EQUAL_TENSORRT_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_EQUAL_TENSORRT_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_EQUAL_TENSORRT_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_EQUAL_TENSORRT_H_
 #include <string>
 #include <vector>
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
@@ -32,7 +32,7 @@ class EqualTensorRT : public TensorRTOp {
 
   ~EqualTensorRT() override = default;
 
-  int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
+  int AddInnerOp(TensorRTContext *ctx) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
@@ -40,7 +40,8 @@ class EqualTensorRT : public TensorRTOp {
 
 class EqualPlugin : public TensorRTPlugin {
  public:
-  explicit EqualPlugin(const std::string name) : TensorRTPlugin(name, std::string(EQUAL_PLUGIN_NAME)) {}
+  EqualPlugin(const std::string name, uint32_t device_id)
+      : TensorRTPlugin(name, std::string(EQUAL_PLUGIN_NAME), device_id) {}
 
   EqualPlugin(const char *name, const nvinfer1::PluginFieldCollection *fc)
       : TensorRTPlugin(std::string(name), std::string(EQUAL_PLUGIN_NAME)) {}
@@ -59,4 +60,4 @@ class EqualPluginCreater : public TensorRTPluginCreater<EqualPlugin> {
   EqualPluginCreater() : TensorRTPluginCreater(std::string(EQUAL_PLUGIN_NAME)) {}
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_EQUAL_TENSORRT_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_EQUAL_TENSORRT_H_

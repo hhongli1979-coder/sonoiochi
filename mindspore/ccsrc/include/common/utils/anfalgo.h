@@ -25,6 +25,7 @@
 #include <utility>
 #include <memory>
 #include <map>
+#include <functional>
 #include <optional>
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -48,9 +49,9 @@ class COMMON_EXPORT AnfAlgo {
   static AnfNodePtr GetTupleGetItemRealInput(const CNodePtr &tuple_get_item);
   static size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
   // get input_anf_node's real kernel by recurse
-  static KernelWithIndex VisitKernel(const AnfNodePtr &input_anf_node, size_t output_index);
+  static KernelWithIndex VisitKernel(const AnfNodePtr &anf_node, size_t index);
   static KernelWithIndex VisitKernelWithReturnType(
-    const AnfNodePtr &input_anf_node, size_t output_index, bool skip_nop_node = false,
+    const AnfNodePtr &anf_node, size_t index, bool skip_nop_node = false,
     const std::vector<PrimitivePtr> &return_types = {prim::kPrimMakeTuple},
     abstract::AbstractBasePtr *abstract = nullptr);
   static std::vector<AnfNodePtr> GetAllOutput(const AnfNodePtr &node,
@@ -98,7 +99,7 @@ class COMMON_EXPORT AnfAlgo {
   // check whether a cnode has the specified attr.
   static bool HasNodeAttr(const std::string &key, const CNodePtr &node);
   // delete attr of anf node
-  static void EraseNodeAttr(const std::string &key, AnfNodePtr node);
+  static void EraseNodeAttr(const std::string &key, const AnfNodePtr &node);
   // get the num of inputs include monads for a cnode
   static size_t GetInputNum(const CNodePtr &cnode);
   // get the num of inputs exclude monads for real_kernel (which can be build and run in device)
@@ -111,22 +112,22 @@ class COMMON_EXPORT AnfAlgo {
   // from std::vector<size_t> to ShapeVector
   static ShapeVector GetOutputInferShapeSigned(const AnfNodePtr &node, size_t output_idx);
   // get output shapes inferred by ME from input nodes.
-  static std::vector<size_t> GetOutputInferShape(const AnfNodePtr &node, size_t output_idx);
-  static std::vector<size_t> GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
-                                                 size_t output_idx);
+  static ShapeVector GetOutputInferShape(const AnfNodePtr &node, size_t output_idx);
+  static ShapeVector GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
+                                         size_t output_idx);
   // get input shapes inferred by ME from input nodes.
-  static std::vector<size_t> GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx);
+  static ShapeVector GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx);
   // get output data type inferred by ME of anf node
   static TypeId GetOutputInferDataType(const AnfNodePtr &node, size_t output_idx);
-  static TypeId GetOutputInferDataType(const TypePtr &type_ptr, size_t output_idx);
+  static TypeId GetOutputInferDataType(const TypePtr &type, size_t output_idx);
 
   // get all output infer data type
   static std::vector<TypeId> GetAllOutputInferDataTypes(const AnfNodePtr &node);
   // get output original data type from prev node,input_index is the input index of current node related to prev node
   static TypeId GetPrevNodeOutputInferDataType(const AnfNodePtr &node, size_t input_idx);
   // set infer shapes and types of anf node
-  static void SetOutputInferTypeAndShape(const std::vector<TypeId> &types,
-                                         const std::vector<std::vector<size_t>> &shapes, AnfNode *node);
+  static void SetOutputInferTypeAndShape(const std::vector<TypeId> &types, const std::vector<ShapeVector> &shapes,
+                                         AnfNode *node);
   // get and set output shape ptr
   static abstract::BaseShapePtr GetOutputDetailShape(const AnfNodePtr &node, size_t output_idx);
   static abstract::BaseShapePtr GetPrevNodeOutputDetailShape(const AnfNodePtr &node, size_t input_idx);
@@ -148,7 +149,7 @@ class COMMON_EXPORT AnfAlgo {
   static AnfNodePtr GetInputNode(const CNodePtr &node, size_t index);
   static bool IsCommunicationOp(const AnfNodePtr &node);
   static bool IsFusedCommunicationOp(const AnfNodePtr &node);
-  static bool IsInplaceNode(const AnfNodePtr &node, const string &type);
+  static bool IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &type);
   static bool IsGetNext(const NotNull<AnfNodePtr> &node);
   static bool IsNeedSkipNopOpAddr(const AnfNodePtr &node);
   static bool IsNeedSkipNopOpExecution(const AnfNodePtr &node);
@@ -173,26 +174,42 @@ class COMMON_EXPORT AnfAlgo {
   static std::vector<int64_t> GetInputMinShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int64_t> GetOutputMaxShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int64_t> GetOutputMinShape(const AnfNodePtr &anf_node, size_t index);
-  static bool IsHostKernel(const CNodePtr &node);
+  static bool IsHostKernel(const CNodePtr &kernel_node);
   static void AddArgList(AbstractBasePtrList *args_spec_list, const AnfNodePtr &real_input, size_t real_input_index);
   // Find real input nodes.
   static void GetAllFatherRealNode(const AnfNodePtr &anf_node, std::vector<AnfNodePtr> *result,
                                    std::set<AnfNodePtr> *visited);
-  static void GetAllVisitedCNode(const CNodePtr &cnode, std::vector<AnfNodePtr> *used_kernels,
+  static void GetAllVisitedCNode(const CNodePtr &node, std::vector<AnfNodePtr> *used_kernels,
                                  std::set<AnfNodePtr> *visited);
   static AnfNodeIndexSet GetUpdateStateUsers(const FuncGraphManagerPtr &manager, const AnfNodePtr &node);
   // Get node real inputs, skip `MakeTuple`, `TupleGetItem`, `Depend`, `Load`, `UpdateState` etc.
-  static void GetRealInputs(const AnfNodePtr &anf_node, std::vector<KernelWithIndex> *inputs);
+  static void GetRealInputs(const AnfNodePtr &node, std::vector<KernelWithIndex> *inputs);
   // Check whether tensors need broadcast or not.
-  static bool IsTensorBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs);
+  template <typename T>
+  static inline bool IsTensorBroadcast(const std::vector<T> &lhs, const std::vector<T> &rhs) {
+    if (lhs.size() != rhs.size()) {
+      return true;
+    }
+    for (size_t i = 0; i < lhs.size(); i++) {
+      if (lhs[i] != rhs[i]) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Calc tensor size in byte.
   template <typename T>
+  static size_t TensorSizeInByte(const std::vector<int64_t> &shape) {
+    return sizeof(T) * SizeOf(shape);
+  }
+
+  template <typename T>
   static size_t TensorSizeInByte(const std::vector<size_t> &shape) {
-    size_t result = sizeof(T);
-    for (size_t i = 0; i < shape.size(); i++) {
-      result *= shape[i];
-    }
-    return result;
+    size_t res = sizeof(T);
+    res = std::accumulate(shape.begin(), shape.end(), res, std::multiplies<size_t>());
+
+    return res;
   }
 
   // Judge a control operator need be compiled into kernel graph rather than be cut into single op and
@@ -236,18 +253,14 @@ class COMMON_EXPORT AnfAlgo {
   }
 
   // Get the real output node and indexes of get item, make tuple, depend, load.
-  static AnfNodePtr GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> *index_stack);
+  static AnfNodePtr GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> *const index_stack);
   static bool IsNopNode(const AnfNodePtr &node);
-  static bool CheckAbsCSRTensor(const AnfNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(node->abstract());
-    return node->abstract()->isa<abstract::AbstractCSRTensor>();
-  }
-  static bool CheckAbsCOOTensor(const AnfNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(node->abstract());
-    return node->abstract()->isa<abstract::AbstractCOOTensor>();
-  }
+
+  template <typename T>
+  static bool CheckAbsType(const AnfNodePtr &node);
+  static bool CheckAbsSparseTensor(const AnfNodePtr &node);
+  static bool CheckAbsSparseTensor(const abstract::AbstractBasePtr &abs);
+  static TypeId GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx);
 };
 }  // namespace common
 }  // namespace mindspore

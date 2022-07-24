@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_CXX_API_CONTEXT_H_
-#define MINDSPORE_LITE_SRC_CXX_API_CONTEXT_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_CXX_API_CONTEXT_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_CXX_API_CONTEXT_H_
 
 #include <cstdint>
 #include <map>
@@ -33,14 +33,13 @@ struct Context::Data {
   std::vector<std::shared_ptr<DeviceInfoContext>> device_info_list;
 
 #ifdef PARALLEL_INFERENCE
-  int32_t thread_num = 8;
   int affinity_mode_ = 1;
   int32_t inter_op_parallel_num_ = 4;
 #else
-  int32_t thread_num = 2;
   int affinity_mode_ = 0;
   int32_t inter_op_parallel_num_ = 1;
 #endif
+  int32_t thread_num = 0;  // defaults are automatically adjusted based on computer performance
   bool enable_parallel_ = false;
   std::vector<int32_t> affinity_core_list_;
   std::shared_ptr<Delegate> delegate = nullptr;
@@ -57,4 +56,4 @@ struct DeviceInfoContext::Data {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_CXX_API_CONTEXT_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_CXX_API_CONTEXT_H_

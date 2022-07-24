@@ -23,9 +23,12 @@ flatten_op_info = TBERegOp("Flatten") \
     .compute_cost(10) \
     .kernel_name("flatten") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_shape(True) \
     .attr("axis", "optional", "int", "all", "1") \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
+    .dtype_format(DataType.BOOL_Default, DataType.BOOL_Default) \
     .dtype_format(DataType.I8_Default, DataType.I8_Default) \
     .dtype_format(DataType.U8_Default, DataType.U8_Default) \
     .dtype_format(DataType.I16_Default, DataType.I16_Default) \

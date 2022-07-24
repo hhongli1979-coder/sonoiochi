@@ -54,13 +54,8 @@ int DeprecatedNativeGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     MS_LOG(ERROR) << "kernel_node_ is not a cnode.";
     return KRET_RESIZE_FAILED;
   }
-  if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
-      common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
-      abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
-    return KRET_OK;
-  }
 
-  MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
+  MS_LOG(DEBUG) << "Update Args: " << cnode->fullname_with_scope();
   DestroyResource();
   ResetResource();
   if (!Init(cnode)) {
@@ -105,12 +100,15 @@ bool NativeGpuKernelMod::CheckSupport(const std::string &kernel_name, const Kern
   auto kernel_attrs = GetAllSupportedList(kernel_name);
   bool is_match;
   std::tie(is_match, std::ignore) = MatchKernelAttr(kernel_attr_to_check, kernel_attrs);
+
+  if (kernel_attrs[0].GetSkipCheck()) {
+    is_match = true;
+  }
   return is_match;
 }
 
 NativeGpuKernelMod::ReducePrecisonRes NativeGpuKernelMod::ReducePrecisionCheck(const std::string &kernel_name,
                                                                                const KernelAttr &kernel_attr_to_check) {
-  KernelAttr reduce_kernel_attr;
   std::vector<ReduceDetail> input_reduce_index;
   std::vector<ReduceDetail> output_reduce_index;
   std::vector<KernelAttr> kernel_attr_list = this->GetOpSupport();
@@ -122,26 +120,41 @@ NativeGpuKernelMod::ReducePrecisonRes NativeGpuKernelMod::ReducePrecisionCheck(c
     auto attr_size = cur_kernel_attr.GetInputSize();
     MS_EXCEPTION_IF_ZERO("kernel attr input size", attr_size);
     for (size_t iidx = 0; iidx < kernel_attr_to_check.GetInputSize(); iidx++) {
-      auto [type_id, format] = kernel_attr_to_check.GetInputAttr(iidx);
+      auto cur_input_attr = kernel_attr_to_check.GetInputAttr(iidx);
+      const auto &type_id = cur_input_attr.first;
       if (type_id == from_precision && cur_kernel_attr.GetInputAttr(iidx % attr_size).first == to_precision) {
         (void)input_reduce_index.emplace_back(iidx, from_precision, to_precision);
-        type_id = to_precision;
         MS_LOG(WARNING) << "Kernel [" << kernel_name << "] does not support int64, cast input " << iidx << " to int32.";
-        reduce_kernel_attr.AddInputAttr(type_id, format);
       }
     }
     for (size_t oidx = 0; oidx < kernel_attr_to_check.GetOutputSize(); oidx++) {
-      auto [type_id, format] = kernel_attr_to_check.GetOutputAttr(oidx);
+      auto cur_output_attr = kernel_attr_to_check.GetOutputAttr(oidx);
+      const auto &type_id = cur_output_attr.first;
       if (type_id == from_precision && cur_kernel_attr.GetOutputAttr(oidx % attr_size).first == to_precision) {
         (void)output_reduce_index.emplace_back(oidx, from_precision, to_precision);
-        type_id = to_precision;
         MS_LOG(WARNING) << "Kernel [" << kernel_name << "] does not support int64, cast output " << oidx
                         << " to int32.";
-        reduce_kernel_attr.AddOutputAttr(type_id, format);
       }
     }
   }
 
+  if (input_reduce_index.empty() && output_reduce_index.empty()) {
+    return std::make_tuple(false, input_reduce_index, output_reduce_index);
+  }
+
+  auto reduce_kernel_attr = kernel_attr_to_check;
+  for (const auto &reduce_item : input_reduce_index) {
+    auto reduce_idx = std::get<0>(reduce_item);
+    auto cur_attr = reduce_kernel_attr.GetInputAttr(reduce_idx);
+    reduce_kernel_attr.SetInputAttr(reduce_idx, std::get<2>(reduce_item), cur_attr.second);
+  }
+  for (const auto &reduce_item : output_reduce_index) {
+    auto reduce_idx = std::get<0>(reduce_item);
+    auto cur_attr = reduce_kernel_attr.GetOutputAttr(reduce_idx);
+    reduce_kernel_attr.SetOutputAttr(reduce_idx, std::get<2>(reduce_item), cur_attr.second);
+  }
+
+  MS_LOG(WARNING) << "Kernel [" << kernel_name << "] reduce precision attr: " << reduce_kernel_attr;
   return std::make_tuple(CheckSupport(kernel_name, reduce_kernel_attr), input_reduce_index, output_reduce_index);
 }
 
@@ -154,7 +167,7 @@ std::vector<void *> ConvertPtrs(const std::vector<AddressPtr> &input_ptrs) {
   return out_ptrs;
 }
 
-bool ShapeNdTo4d(const std::vector<size_t> &src, std::vector<size_t> *dst) {
+bool ShapeNdTo4d(const ShapeVector &src, ShapeVector *dst) {
   const size_t nd_maximum_size = 4;
   if (src.size() > nd_maximum_size) {
     MS_LOG(ERROR) << src.size() << "-D data is not supported!";
@@ -180,82 +193,82 @@ int AxisTransform(const std::string &origin_data_format, const std::string &cal_
   }
 }
 
-void ShapeNCHW2NHWC(std::vector<size_t> *shape) {
+void ShapeNCHW2NHWC(ShapeVector *shape) {
   std::swap((*shape)[kShapeIndex1st], (*shape)[kShapeIndex3rd]);
   std::swap((*shape)[kShapeIndex2nd], (*shape)[kShapeIndex1st]);
 }
 
-void ShapeNCDHW2NDHWC(std::vector<size_t> *shape) {
+void ShapeNCDHW2NDHWC(ShapeVector *shape) {
   std::swap((*shape)[kShapeIndex1st], (*shape)[kShapeIndex2nd]);
   std::swap((*shape)[kShapeIndex2nd], (*shape)[kShapeIndex3rd]);
   std::swap((*shape)[kShapeIndex3rd], (*shape)[kShapeIndex4th]);
 }
 
-void SetDimA(const std::vector<size_t> &shape, int *dimA, size_t len, const std::string &format) {
+void SetDimA(const ShapeVector &shape, int *dimA, size_t len, const std::string &format) {
   if (shape.size() != len) {
     MS_EXCEPTION(ValueError) << "Invalid size of input shape " << shape.size() << "-D with dimA " << len << "-D.";
   }
   if (Anyone(format, "NCHW", "DefaultFormat", "NCDHW")) {
     for (size_t i = 0; i < len; ++i) {
-      dimA[i] = SizeToInt(shape[i]);
+      dimA[i] = LongToInt(shape[i]);
     }
   } else if (format == "NHWC") {
-    dimA[0] = SizeToInt(shape[0]);
-    dimA[kShapeIndex1st] = SizeToInt(shape[kShapeIndex3rd]);
-    dimA[kShapeIndex2nd] = SizeToInt(shape[kShapeIndex1st]);
-    dimA[kShapeIndex3rd] = SizeToInt(shape[kShapeIndex2nd]);
+    dimA[0] = LongToInt(shape[0]);
+    dimA[kShapeIndex1st] = LongToInt(shape[kShapeIndex3rd]);
+    dimA[kShapeIndex2nd] = LongToInt(shape[kShapeIndex1st]);
+    dimA[kShapeIndex3rd] = LongToInt(shape[kShapeIndex2nd]);
   } else {
     MS_LOG(ERROR) << "Unsupported data format " << format;
   }
 }
 
-void SetStrideA(const std::vector<size_t> &shape, int *strideA, size_t len, const std::string &format) {
+void SetStrideA(const ShapeVector &shape, int *strideA, size_t len, const std::string &format) {
   if (shape.size() != len) {
     MS_EXCEPTION(ValueError) << "Invalid size of input shape " << shape.size() << "-D with strideA " << len << "-D.";
   }
   if (Anyone(format, "NCHW", "DefaultFormat", "NCDHW")) {
     for (size_t i = 0; i < len; ++i) {
-      strideA[i] = SizeToInt(accumulate(shape.begin() + i + 1, shape.end(), 1, std::multiplies<size_t>()));
+      strideA[i] = LongToInt(accumulate(shape.begin() + i + 1, shape.end(), 1, std::multiplies<int64_t>()));
     }
   } else if (format == "NHWC") {
-    strideA[0] = SizeToInt(shape[kShapeIndex1st] * shape[kShapeIndex2nd] * shape[kShapeIndex3rd]);
+    strideA[0] = LongToInt(shape[kShapeIndex1st] * shape[kShapeIndex2nd] * shape[kShapeIndex3rd]);
     strideA[1] = 1;
-    strideA[kShapeIndex2nd] = SizeToInt(shape[kShapeIndex2nd] * shape[kShapeIndex3rd]);
-    strideA[kShapeIndex3rd] = SizeToInt(shape[kShapeIndex3rd]);
+    strideA[kShapeIndex2nd] = LongToInt(shape[kShapeIndex2nd] * shape[kShapeIndex3rd]);
+    strideA[kShapeIndex3rd] = LongToInt(shape[kShapeIndex3rd]);
   } else {
     MS_LOG(ERROR) << "Unsupported data format " << format;
   }
 }
 
-void SetNCHW(const std::vector<size_t> &shape, int *n, int *c, int *h, int *w, const std::string &format) {
+void SetNCHW(const ShapeVector &shape, int *n, int *c, int *h, int *w, const std::string &format) {
   if (Anyone(format, "NCHW", "DefaultFormat")) {
-    *n = SizeToInt(shape[0]);
-    *c = SizeToInt(shape[kShapeIndex1st]);
-    *h = SizeToInt(shape[kShapeIndex2nd]);
-    *w = SizeToInt(shape[kShapeIndex3rd]);
+    *n = LongToInt(shape[0]);
+    *c = LongToInt(shape[kShapeIndex1st]);
+    *h = LongToInt(shape[kShapeIndex2nd]);
+    *w = LongToInt(shape[kShapeIndex3rd]);
   } else if (format == "NHWC") {
-    *n = SizeToInt(shape[0]);
-    *c = SizeToInt(shape[kShapeIndex3rd]);
-    *h = SizeToInt(shape[kShapeIndex1st]);
-    *w = SizeToInt(shape[kShapeIndex2nd]);
+    *n = LongToInt(shape[0]);
+    *c = LongToInt(shape[kShapeIndex3rd]);
+    *h = LongToInt(shape[kShapeIndex1st]);
+    *w = LongToInt(shape[kShapeIndex2nd]);
   } else {
     MS_LOG(ERROR) << "Unsupported data format " << format;
   }
 }
 
-void SetNCDHW(const std::vector<size_t> &shape, int *n, int *c, int *d, int *h, int *w, const std::string &format) {
+void SetNCDHW(const ShapeVector &shape, int *n, int *c, int *d, int *h, int *w, const std::string &format) {
   if (Anyone(format, "NCDHW", "DefaultFormat")) {
-    *n = SizeToInt(shape[0]);
-    *c = SizeToInt(shape[kShapeIndex1st]);
-    *d = SizeToInt(shape[kShapeIndex2nd]);
-    *h = SizeToInt(shape[kShapeIndex3rd]);
-    *w = SizeToInt(shape[kShapeIndex4th]);
+    *n = LongToInt(shape[0]);
+    *c = LongToInt(shape[kShapeIndex1st]);
+    *d = LongToInt(shape[kShapeIndex2nd]);
+    *h = LongToInt(shape[kShapeIndex3rd]);
+    *w = LongToInt(shape[kShapeIndex4th]);
   } else if (format == "NDHWC") {
-    *n = SizeToInt(shape[0]);
-    *c = SizeToInt(shape[kShapeIndex4th]);
-    *d = SizeToInt(shape[kShapeIndex1st]);
-    *h = SizeToInt(shape[kShapeIndex2nd]);
-    *w = SizeToInt(shape[kShapeIndex3rd]);
+    *n = LongToInt(shape[0]);
+    *c = LongToInt(shape[kShapeIndex4th]);
+    *d = LongToInt(shape[kShapeIndex1st]);
+    *h = LongToInt(shape[kShapeIndex2nd]);
+    *w = LongToInt(shape[kShapeIndex3rd]);
   } else {
     MS_LOG(ERROR) << "Unsupported data format " << format;
   }
@@ -272,9 +285,9 @@ bool CheckBroadcast4TensorOp(const std::vector<int> &A, const std::vector<int> &
   return true;
 }
 
-bool CheckTensorSize(const std::initializer_list<std::vector<size_t>> &shapes) {
+bool CheckTensorSize(const std::initializer_list<ShapeVector> &shapes) {
   for (auto shape : shapes) {
-    size_t total_size = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>());
+    int64_t total_size = std::accumulate(shape.begin(), shape.end(), int64_t(1), std::multiplies<int64_t>());
     if (total_size >= SHAPE_SIZE_LIMIT) {
       MS_LOG(ERROR) << "The total size of the tensor exceeds the max_limit of 2 Giga-elements, which is " << total_size
                     << " elements (" << shape << ").";
@@ -284,8 +297,8 @@ bool CheckTensorSize(const std::initializer_list<std::vector<size_t>> &shapes) {
   return true;
 }
 
-bool CudnnSetTensorNdDescriptor(const std::vector<size_t> &shape, cudnnTensorDescriptor_t descriptor,
-                                cudnnDataType_t data_type, const std::string &node_name) {
+bool CudnnSetTensorNdDescriptor(const ShapeVector &shape, cudnnTensorDescriptor_t descriptor, cudnnDataType_t data_type,
+                                const std::string &node_name) {
   if (shape.size() < 3) {
     MS_LOG(ERROR) << "cudnnSetTensorNdDescriptor don't support" << shape.size() << "D.";
     return false;
@@ -295,12 +308,12 @@ bool CudnnSetTensorNdDescriptor(const std::vector<size_t> &shape, cudnnTensorDes
   std::unique_ptr<int[]> stride = std::make_unique<int[]>(nbDims);
 
   for (int i = 0; i < nbDims; i++) {
-    dim[i] = SizeToInt(shape[i]);
+    dim[i] = LongToInt(shape[i]);
     stride[i] = 1;
   }
 
   for (int i = nbDims - 2; i >= 0; i--) {
-    stride[i] = stride[i + 1] * SizeToInt(shape[i + 1]);
+    stride[i] = stride[i + 1] * LongToInt(shape[i + 1]);
   }
 
   cudnnStatus_t status = cudnnSetTensorNdDescriptor(descriptor, data_type, nbDims, dim.get(), stride.get());
@@ -365,10 +378,8 @@ bool GetTensorIntValue(const tensor::TensorPtr input_tensor, const size_t input_
   return true;
 }
 
-bool ShapeEqual(const std::vector<size_t> &s1, const std::vector<int64_t> &s2) {
-  std::vector<size_t> s2_trans;
-  std::transform(s2.begin(), s2.end(), std::back_inserter(s2_trans), [](const int64_t &e) { return LongToSize(e); });
-  return std::equal(s1.begin(), s1.end(), s2_trans.begin(), s2_trans.end());
+bool ShapeEqual(const ShapeVector &s1, const ShapeVector &s2) {
+  return std::equal(s1.begin(), s1.end(), s2.begin(), s2.end());
 }
 
 std::optional<std::vector<int64_t>> GetDynamicAttrIntValue(
@@ -385,10 +396,15 @@ std::optional<std::vector<int64_t>> GetDynamicAttrIntValue(
                       << "th input in the depend_tensor_map";
   }
   auto input_tensor = depend_iter->second;
-  const auto &input_shape = inputs[input_index]->GetShapeVector();
+  auto input_shape = inputs[input_index]->GetShapeVector();
+  // The shape keep in depend_tensor_map was processed if it was empty.
+  if (input_shape.empty()) {
+    input_shape.push_back(1);
+  }
   if (input_shape != input_tensor->shape()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the " << input_index
-                      << "th input is different between the InferShape and the TensorShape";
+                      << "th input is different between the InferShape and the TensorShape: " << input_shape << " vs "
+                      << input_tensor->shape();
   }
   const auto &data_format = inputs[input_index]->GetFormat();
   if (data_format != mindspore::Format::DEFAULT_FORMAT && data_format != mindspore::Format::NCHW) {

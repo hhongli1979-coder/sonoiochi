@@ -28,6 +28,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
+#include "mindspore/core/utils/file_utils.h"
 
 using mindspore::runtime::DeviceTensorStore;
 
@@ -84,18 +85,16 @@ void GetFileKernelName(NotNull<std::string *> kernel_name) {
  * Runtime category: Old runtime, MindRT.
  * Description: Get the actual tensor shape for dumping based on trans_flag option in configuration json file.
  */
-void GetDumpIntShape(const AnfNodePtr &node, size_t index, NotNull<ShapeVector *> int_shapes, bool trans_flag) {
+void GetDumpIntShape(const AnfNodePtr &node, size_t index, NotNull<ShapeVector *> const int_shapes, bool trans_flag) {
   if (trans_flag) {
     *int_shapes = trans::GetRuntimePaddingShape(node, index);
   } else {
-    auto shape = AnfAlgo::GetOutputDeviceShape(node, index);
-    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(*int_shapes),
-                         [](size_t inner_item) { return SizeToInt(inner_item); });
+    *int_shapes = AnfAlgo::GetOutputDeviceShape(node, index);
   }
 }
 
-const DeviceTensorPtr GetParameterInfo(const AnfNodePtr &node, NotNull<ShapeVector *> int_shapes,
-                                       NotNull<TypeId *> host_type, NotNull<TypeId *> device_type) {
+const DeviceTensorPtr GetParameterInfo(const AnfNodePtr &node, NotNull<ShapeVector *> const int_shapes,
+                                       NotNull<TypeId *> const host_type, NotNull<TypeId *> const device_type) {
   const auto &device_tensors = DeviceTensorStore::GetInstance().Fetch(node.get());
   if (device_tensors.size() < 1) {
     return nullptr;
@@ -126,12 +125,6 @@ void DumpMemToFile(const std::string &file_path, const device::DeviceAddress &ad
     MS_LOG(ERROR) << "DumpMemToFile Failed: flag:" << trans_flag << ", path:" << file_path << ", host_format:" << format
                   << ".!";
   }
-}
-
-uint64_t GetTimeStamp() {
-  auto cur_sys_time = std::chrono::system_clock::now();
-  uint64_t timestamp = std::chrono::duration_cast<std::chrono::microseconds>(cur_sys_time.time_since_epoch()).count();
-  return timestamp;
 }
 
 /*

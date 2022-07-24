@@ -22,8 +22,10 @@ resize_bilinear_grad_op_info = TBERegOp("ResizeBilinearGrad") \
     .binfile_name("resize_bilinear_v2_grad.so") \
     .compute_cost(10) \
     .kernel_name("resize_bilinear_v2_grad") \
+    .dynamic_compile_static(True) \
+    .dynamic_shape(True) \
     .partial_flag(True) \
-    .need_check_supported(True) \
+    .need_check_supported(False) \
     .attr("align_corners", "optional", "bool", "all", "false") \
     .attr("half_pixel_centers", "optional", "bool", "all", "false") \
     .input(0, "grads", False, "required", "all") \

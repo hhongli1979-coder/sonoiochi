@@ -57,7 +57,7 @@ def test_type_cast():
     # Third dataset - Use TypeCast with Numpy datatype
     data3 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     trans3 = [vision.Decode(),
-              data_trans.TypeCast(data_type=mstype.float32)]
+              data_trans.TypeCast(data_type=np.float32)]
     data3 = data3.map(operations=trans3, input_columns=["image"])
 
     num_iter = 0
@@ -151,6 +151,7 @@ def test_type_cast_exception():
     Description: Test exception TypeCast
     Expectation: Fail as expectation
     """
+
     def gen():
         for _ in range(1):
             yield np.array(["aaaa", "bbbb", "cccc"])
@@ -185,7 +186,7 @@ def test_type_cast_invalid_arg():
         ]
         transform = data_trans.Compose(transforms)
         _ = data.map(operations=transform, input_columns=["image"])
-    assert "unexpected keyword argument" in str(error_info.value)
+    assert "missing a required argument: 'data_type'" in str(error_info.value)
 
 
 def test_type_cast_err_missing_arg():
@@ -207,7 +208,7 @@ def test_type_cast_err_missing_arg():
         ]
         transform = data_trans.Compose(transforms)
         _ = data.map(operations=transform, input_columns=["image"])
-    assert "missing" in str(error_info.value)
+    assert "missing a required argument: 'data_type'" in str(error_info.value)
 
 
 def test_type_cast_err_invalid_arg():
@@ -229,7 +230,35 @@ def test_type_cast_err_invalid_arg():
         ]
         transform = data_trans.Compose(transforms)
         _ = data.map(operations=transform, input_columns=["image"])
-    assert "data type" in str(error_info.value)
+    assert "Argument data_type with value junk is not of type" in str(error_info.value)
+
+
+def test_type_cast_errors():
+    """
+    Feature: TypeCast op
+    Description: Test TypeCast with invalid input
+    Expectation: Correct error is thrown as expected
+    """
+    with pytest.raises(TypeError) as error_info:
+        data_trans.TypeCast("JUNK")
+    assert "Argument data_type with value JUNK is not of type" in str(error_info.value)
+
+    with pytest.raises(TypeError) as error_info:
+        data_trans.TypeCast([np.int32])
+    assert "Argument data_type with value [<class 'numpy.int32'>] is not of type" in str(error_info.value)
+
+    with pytest.raises(TypeError) as error_info:
+        data_trans.TypeCast((np.int32,))
+    assert "Argument data_type with value (<class 'numpy.int32'>,) is not of type" in str(error_info.value)
+
+    with pytest.raises(TypeError) as error_info:
+        data_trans.TypeCast((np.float16, np.int8))
+    assert "Argument data_type with value (<class 'numpy.float16'>, <class 'numpy.int8'>) is not of type" \
+           in str(error_info.value)
+
+    with pytest.raises(TypeError) as error_info:
+        data_trans.TypeCast(None)
+    assert "Argument data_type with value None is not of type" in str(error_info.value)
 
 
 if __name__ == "__main__":
@@ -240,3 +269,4 @@ if __name__ == "__main__":
     test_type_cast_invalid_arg()
     test_type_cast_err_missing_arg()
     test_type_cast_err_invalid_arg()
+    test_type_cast_errors()

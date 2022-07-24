@@ -38,7 +38,7 @@ class TestScatterFuncNet(nn.Cell):
     def __init__(self, func, lock, inputx, indices, updates):
         super(TestScatterFuncNet, self).__init__()
 
-        self.scatter_func = func_map[func](use_locking=lock)
+        self.scatter_func = func_map.get(func)(use_locking=lock)
         self.inputx = Parameter(inputx, name="inputx")
         self.indices = Parameter(indices, name="indices")
         self.updates = Parameter(updates, name="updates")
@@ -63,7 +63,7 @@ def scatter_func_use_locking_false_net(func, inputx, indices, updates):
 class TestScatterFuncDynamicNet(nn.Cell):
     def __init__(self, func, inputx, indices, updates):
         super(TestScatterFuncDynamicNet, self).__init__()
-        self.scatter_func = func_map[func]()
+        self.scatter_func = func_map.get(func)()
         self.test_dynamic = inner.GpuConvertToDynamicShape()
         self.inputx = Parameter(inputx, name="inputx")
         self.indices = Parameter(indices, name="indices")
@@ -85,7 +85,7 @@ def scatter_func_d_net(func, inputx, indices, updates):
 class TestScatterFuncDynamicNet2(nn.Cell):
     def __init__(self, func, inputx):
         super(TestScatterFuncDynamicNet2, self).__init__()
-        self.scatter_func = func_map[func]()
+        self.scatter_func = func_map.get(func)()
         self.test_dynamic = inner.GpuConvertToDynamicShape()
         self.inputx = Parameter(inputx, name="inputx")
 
@@ -125,7 +125,7 @@ class VmapNet(nn.Cell):
         return vmap(self.net, self.in_axes, self.out_axes)(self.inputx, indices, updates)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_small_float32():
@@ -150,7 +150,7 @@ def test_scatter_func_small_float32():
 
     # max
     output = scatter_func_net("max", inputx, indices, updates)
-    expected = np.array([[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]])
+    expected = np.array([[6.0, 7.0, 8.0], [9.0, 10.0, 11.0]])
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
     # min
@@ -159,7 +159,7 @@ def test_scatter_func_small_float32():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_input_updated():
@@ -189,7 +189,7 @@ def test_scatter_func_input_updated():
     # max
     net = TestScatterFuncNet("max", lock, inputx, indices, updates)
     net()
-    expected = np.array([[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]])
+    expected = np.array([[6.0, 7.0, 8.0], [9.0, 10.0, 11.0]])
     np.testing.assert_array_almost_equal(net.inputx.asnumpy(), expected)
 
     # min
@@ -199,7 +199,7 @@ def test_scatter_func_input_updated():
     np.testing.assert_array_almost_equal(net.inputx.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_large_shape_float32():
@@ -370,7 +370,7 @@ def test_scatter_func_large_shape_float32():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_small_float32_use_locking_false():
@@ -404,7 +404,7 @@ def test_scatter_func_small_float32_use_locking_false():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_input_less_than_1_float32():
@@ -423,7 +423,12 @@ def test_scatter_func_input_less_than_1_float32():
     # update
     output = scatter_func_net("update", inputx, indices, updates)
     expected = np.array(
-        [[37.0, 38.0, 39.0], [34.0, 35.0, 66.0], [67.0, 68.0, 69.0],], dtype=np.float32,
+        [
+            [37.0, 38.0, 39.0],
+            [34.0, 35.0, 66.0],
+            [67.0, 68.0, 69.0],
+        ],
+        dtype=np.float32,
     )
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
@@ -455,8 +460,8 @@ def test_scatter_func_input_less_than_1_float32():
     output = scatter_func_net("max", inputx, indices, updates)
     expected = np.array(
         [
-            [37.0, 38.0, 39.0],
-            [34.0, 35.0, 66.0],
+            [55.0, 56.0, 57.0],
+            [64.0, 65.0, 66.0],
             [67.0, 68.0, 69.0],
         ],
         dtype=np.float32,
@@ -469,7 +474,7 @@ def test_scatter_func_input_less_than_1_float32():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_float16():
@@ -494,7 +499,7 @@ def test_scatter_func_float16():
 
     # max
     output = scatter_func_net("max", inputx, indices, updates)
-    expected = np.array([[6.0, 1.0, 2.0], [3.0, 4.0, 5.0]])
+    expected = np.array([[6.0, 7.0, 8.0], [9.0, 10.0, 11.0]])
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
     # min
@@ -546,8 +551,8 @@ def test_scatter_func_large_float16():
     # max
     output = scatter_func_net("max", inputx, indices, updates)
     expected = np.array([
-        [[63.0, 64.0, 65.0, 66.0], [67.0, 68.0, 69.0, 70.0], [71.0, 72.0, 73.0, 74.0]],
-        [[99.0, 100.0, 101.0, 102.0], [103.0, 104.0, 105.0, 106.0], [95.0, 96.0, 97.0, 98.0]],
+        [[75.0, 76.0, 77.0, 78.0], [79.0, 80.0, 81.0, 82.0], [83.0, 84.0, 85.0, 86.0]],
+        [[99.0, 100.0, 101.0, 102.0], [103.0, 104.0, 105.0, 106.0], [107.0, 108.0, 109.0, 110.0]],
     ])
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
@@ -557,7 +562,7 @@ def test_scatter_func_large_float16():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_disordered_float16():
@@ -595,8 +600,8 @@ def test_scatter_func_disordered_float16():
     expected = np.array(
         [
             [95.0, 96.0, 97.0, 98.0],
-            [67.0, 68.0, 69.0, 70.0],
-            [99.0, 100.0, 101.0, 102.0],
+            [79.0, 80.0, 81.0, 82.0],
+            [107.0, 108.0, 109.0, 110.0],
         ]
     )
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
@@ -607,7 +612,7 @@ def test_scatter_func_disordered_float16():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_large_int32():
@@ -650,8 +655,8 @@ def test_scatter_func_large_int32():
     # max
     output = scatter_func_net("max", inputx, indices, updates)
     expected = np.array([
-        [[63.0, 64.0, 65.0, 66.0], [67.0, 68.0, 69.0, 70.0], [71.0, 72.0, 73.0, 74.0]],
-        [[99.0, 100.0, 101.0, 102.0], [103.0, 104.0, 105.0, 106.0], [95.0, 96.0, 97.0, 98.0]],
+        [[75.0, 76.0, 77.0, 78.0], [79.0, 80.0, 81.0, 82.0], [83.0, 84.0, 85.0, 86.0]],
+        [[99.0, 100.0, 101.0, 102.0], [103.0, 104.0, 105.0, 106.0], [107.0, 108.0, 109.0, 110.0]],
     ])
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
@@ -661,7 +666,7 @@ def test_scatter_func_large_int32():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_disordered_int32():
@@ -699,8 +704,8 @@ def test_scatter_func_disordered_int32():
     expected = np.array(
         [
             [95.0, 96.0, 97.0, 98.0],
-            [67.0, 68.0, 69.0, 70.0],
-            [99.0, 100.0, 101.0, 102.0],
+            [79.0, 80.0, 81.0, 82.0],
+            [107.0, 108.0, 109.0, 110.0],
         ]
     )
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
@@ -711,7 +716,7 @@ def test_scatter_func_disordered_int32():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_disordered_dynamic_int32():
@@ -747,7 +752,7 @@ def test_scatter_func_disordered_dynamic_int32():
     # max
     output = scatter_func_d_net("max", inputx, indices, updates)
     expected = np.array(
-        [[95.0, 96.0, 97.0, 98.0], [67.0, 68.0, 69.0, 70.0], [99.0, 100.0, 101.0, 102.0]]
+        [[95.0, 96.0, 97.0, 98.0], [79.0, 80.0, 81.0, 82.0], [107.0, 108.0, 109.0, 110.0]]
     ).astype(np.int32)
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
@@ -757,7 +762,7 @@ def test_scatter_func_disordered_dynamic_int32():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_disordered_dynamic_int8():
@@ -791,7 +796,7 @@ def test_scatter_func_disordered_dynamic_int8():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_disordered_dynamic_uint8():
@@ -821,7 +826,7 @@ def test_scatter_func_disordered_dynamic_uint8():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_input_less_than_1_dynamic_float32():
@@ -839,7 +844,7 @@ def test_scatter_func_input_less_than_1_dynamic_float32():
     # update
     output = scatter_func_d_net("update", inputx, indices, updates)
     expected = np.array(
-        [[37.0, 38.0, 39.0], [34.0, 35.0, 66.0], [67.0, 68.0, 69.0],], dtype=np.float32,
+        [[37.0, 38.0, 39.0], [34.0, 35.0, 66.0], [67.0, 68.0, 69.0]], dtype=np.float32,
     )
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
@@ -870,7 +875,7 @@ def test_scatter_func_input_less_than_1_dynamic_float32():
     # max
     output = scatter_func_d_net("max", inputx, indices, updates)
     expected = np.array(
-        [[37.0, 38.0, 39.0], [34.0, 35.0, 66.0], [67.0, 68.0, 69.0],], dtype=np.float32,
+        [[55.0, 56.0, 57.0], [64.0, 65.0, 66.0], [67.0, 68.0, 69.0]], dtype=np.float32,
     )
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
@@ -880,7 +885,7 @@ def test_scatter_func_input_less_than_1_dynamic_float32():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_scatter_func_dynamic_two_inputs():
@@ -921,8 +926,8 @@ def test_scatter_func_dynamic_two_inputs():
     output_1, output_2 = scatter_func_d2_net(
         "max", inputx, indices_1, updates_1, indices_2, updates_2
     )
-    expected_1 = np.array([[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]])
-    expected_2 = np.array([[17.0, 16.0, 15.0], [11.0, 10.0, 9.0]])
+    expected_1 = np.array([[6.0, 7.0, 8.0], [9.0, 10.0, 11.0]])
+    expected_2 = np.array([[17.0, 16.0, 15.0], [11.0, 10.0, 11.0]])
     np.testing.assert_array_almost_equal(output_1.asnumpy(), expected_1)
     np.testing.assert_array_almost_equal(output_2.asnumpy(), expected_2)
 
@@ -950,19 +955,33 @@ def test_scatter_func_indices_vmap():
     ).astype(np.int32)), name="inputx")
     indices = Tensor(np.array([[[0, 1], [1, 1]], [[0, 1], [0, 1]], [[1, 1], [1, 0]]]).astype(np.int32))
     updates = Tensor(np.array([[[1, 1, 1], [2, 2, 2]], [[3, 3, 3], [4, 4, 4]]]).astype(np.int32))
+    in_axes = (0, 0, None)
+    out_axes = 0
 
     # scatter_max
-    output = VmapNet(ScatterFuncVmapNet("max"), inputx, (0, 0, None), 0)(indices, updates)
+    output = VmapNet(ScatterFuncVmapNet("max"), inputx, in_axes, out_axes)(indices, updates)
     expected = np.array(
         [[[1, 1, 2], [4, 4, 5]], [[3, 3, 3], [4, 4, 5]], [[4, 4, 4], [3, 4, 5]]]
     ).astype(np.int32)
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
     # scatter_min
-    output = VmapNet(ScatterFuncVmapNet("min"), inputx, (0, 0, None), 0)(indices, updates)
+    output = VmapNet(ScatterFuncVmapNet("min"), inputx, in_axes, out_axes)(indices, updates)
     expected = np.array(
         [[[0, 1, 1], [2, 2, 2]], [[0, 1, 1], [2, 2, 2]], [[0, 1, 2], [1, 1, 1]]]
     ).astype(np.int32)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)
+
+    # scatter_update
+    inputx = Parameter(Tensor(np.array(
+        [[[0, 1, 2], [3, 4, 5]], [[0, 1, 2], [3, 4, 5]], [[0, 1, 2], [3, 4, 5]]]
+    ).astype(np.float32)), name="inputx")
+    indices = Tensor(np.array([[0, 1], [1, 0], [0, 1]]).astype(np.int32))
+    updates = Tensor(np.array([[1, 1, 1], [2, 2, 2]]).astype(np.float32))
+    output = VmapNet(ScatterFuncVmapNet("update"), inputx, in_axes, out_axes)(indices, updates)
+    expected = np.array(
+        [[[1, 1, 1], [2, 2, 2]], [[2, 2, 2], [1, 1, 1]], [[1, 1, 1], [2, 2, 2]]]
+    ).astype(np.float32)
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
@@ -978,17 +997,20 @@ def test_scatter_func_updates_vmap():
     inputx = Parameter(Tensor(np.array([[0.1, 1.0, 2.2], [3.0, 4.3, 5.5]]).astype(np.float32)), name="inputx")
     indices = Tensor(np.array([0, 1]).astype(np.int32))
     updates = Tensor(np.array([[1.0, 0.1], [1.2, 1.3]]).astype(np.float32))
+    in_axes = (0, None, 0)
+    out_axes = 0
 
     # scatter_max
-    output = VmapNet(ScatterFuncVmapNet("max"), inputx, (0, None, 0), 0)(indices, updates)
+    output = VmapNet(ScatterFuncVmapNet("max"), inputx, in_axes, out_axes)(indices, updates)
     expected = np.array([[1.0, 1.0, 2.2], [3.0, 4.3, 5.5]]).astype(np.float32)
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
     # scatter_min
-    output = VmapNet(ScatterFuncVmapNet("min"), inputx, (0, None, 0), 0)(indices, updates)
+    output = VmapNet(ScatterFuncVmapNet("min"), inputx, in_axes, out_axes)(indices, updates)
     expected = np.array([[0.1, 0.1, 2.2], [1.2, 1.3, 5.5]]).astype(np.float32)
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
-if __name__ == "__main__":
-    test_scatter_func_indices_vmap()
-    test_scatter_func_updates_vmap()
+    # scatter_update
+    output = VmapNet(ScatterFuncVmapNet("update"), inputx, in_axes, out_axes)(indices, updates)
+    expected = np.array([[1.0, 0.1, 2.2], [1.2, 1.3, 5.5]]).astype(np.float32)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)

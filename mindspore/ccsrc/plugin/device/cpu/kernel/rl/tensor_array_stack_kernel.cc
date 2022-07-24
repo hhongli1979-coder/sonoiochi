@@ -31,6 +31,7 @@ TensorArrayStackCpuKernelMod::TensorArrayStackCpuKernelMod()
 
 void TensorArrayStackCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
+  ResetResource();
   kernel_node_ = kernel_node;
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   auto shape = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "element_shape");
@@ -62,7 +63,7 @@ void TensorArrayStackCpuKernelMod::PostExecute() {
   auto shape = shapes_;
   (void)shape.insert(shape.cbegin(), tensor_size);
   MS_LOG(DEBUG) << "After postexecute, the real shape of TensorArrayStack is " << shape;
-  common::AnfAlgo::SetOutputInferTypeAndShape({type_->type_id()}, {shape}, kernel_node_.lock().get());
+  common::AnfAlgo::SetOutputInferTypeAndShape({type_->type_id()}, {Convert2Long(shape)}, kernel_node_.lock().get());
 }
 
 void TensorArrayStackCpuKernelMod::ResetResource() noexcept {

@@ -14,14 +14,34 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAM_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAM_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAMS_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAMS_H_
 #include <map>
 #include <string>
 #include <vector>
 #include <set>
 #include "schema/inner/model_generated.h"
 namespace mindspore::lite::quant {
+enum WeightQuantType {
+  FIXED_BIT_PER_CHANNEL = 0,
+  FIXED_BIT_PER_LAYER = 1,
+  MIXED_BIT_PER_LAYER = 2,
+};
+constexpr size_t k1Bit = 1;
+constexpr size_t k2Bit = 2;
+constexpr size_t k8Bit = 8;
+constexpr size_t k10Bit = 10;
+constexpr size_t k16Bit = 16;
+constexpr size_t k32Bit = 32;
+constexpr size_t kBitNumPerByte = 8;
+constexpr size_t kMaxNum1024 = 1024;
+constexpr size_t kMillisecondsBase = 10;
+constexpr float kDelta = 0.1;
+constexpr float kRatio = 10.0;
+constexpr int kCpuBindMode = 1;
+constexpr int kPrimIndex = 0;
+constexpr int kPrimOffset = 1;
+
 enum ActivationQuantizedMethod {
   MAX_MIN = 0,
   KL = 1,
@@ -65,4 +85,4 @@ struct FullQuantParam {
 };
 }  // namespace mindspore::lite::quant
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAM_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAMS_H_

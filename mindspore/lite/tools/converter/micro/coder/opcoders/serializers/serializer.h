@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_SERIALIZERS_SERIALIZER_H_
-#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_SERIALIZERS_SERIALIZER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_SERIALIZERS_SERIALIZER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_SERIALIZERS_SERIALIZER_H_
 
 #include <vector>
 #include <string>
@@ -67,7 +67,7 @@ class Serializer {
    */
   template <typename... PARAMETERS>
   void CodeFunction(const std::string &name, PARAMETERS... parameters) {
-    code << name << "(";
+    code << "    " << name << "(";
     GenCode(parameters...);
     code << ");\n";
   }
@@ -94,6 +94,23 @@ class Serializer {
   }
 
   /*
+   * Code function call to generated code with return variable
+   * First parameter is the function name, the rest are the parameters of the function
+   * example:
+   *    CodeFunctionWithCheck("int op", "function", "foo", "bar", "foobar", 42);
+   * the code above would produce:
+   * """
+   * int op = function("foo", "bar", "foobar", 42)
+   * """
+   */
+  template <typename... PARAMETERS>
+  void CodeFunctionWithRet(const std::string &ret, const std::string &func_name, PARAMETERS... parameters) {
+    code << "    " << ret << " = " << func_name << "(";
+    GenCode(parameters...);
+    code << ");\n";
+  }
+
+  /*
    * helper function for coding
    * example:
    *    int bar[] = {1 ,3, 2};
@@ -105,9 +122,9 @@ class Serializer {
   void CodeArray(const std::string &name, T *data, int length, bool is_const = true) {
     std::string type = GetVariableTypeName<T>();
     if (is_const) {
-      code << "const " << type << " " << name << "[" << length << "] = {";
+      code << "    const " << type << " " << name << "[" << length << "] = {";
     } else {
-      code << type << " " << name << "[" << length << "] = {";
+      code << "    " << type << " " << name << "[" << length << "] = {";
     }
     for (int i = 0; i < length - 1; ++i) {
       code << data[i] << ", ";
@@ -190,9 +207,9 @@ class Serializer {
   template <bool immutable = true, typename... PARAMETERS>
   void CodeBaseStruct(const std::string &type, const std::string &name, PARAMETERS... parameters) {
     if constexpr (immutable) {
-      code << "const " << type << " " << name << " = {";
+      code << "    const " << type << " " << name << " = {";
     } else {
-      code << type << " " << name << " = {";
+      code << "    " << type << " " << name << " = {";
     }
     GenCode(parameters...);
     code << "};\n";
@@ -254,7 +271,13 @@ class Serializer {
   void GenCode(int8_t t) { code << std::to_string(t); }
   void GenCode(uint8_t t) { code << std::to_string(t); }
   void GenCode(decltype(nullptr) t) { code << "NULL"; }
-  void GenCode(const char *t) { code << t; }
+  void GenCode(const char *t) {
+    if (t == nullptr || (t != nullptr && strlen(t) == 0)) {
+      code << "{0}";
+    } else {
+      code << t;
+    }
+  }
   void GenCode(TypeIdC t) { code << "(TypeIdC)" << t; }
 };
 }  // namespace mindspore::lite::micro

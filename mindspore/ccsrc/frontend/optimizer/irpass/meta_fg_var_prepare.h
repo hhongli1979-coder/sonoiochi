@@ -17,8 +17,6 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_META_FG_VAR_PREPARE_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_META_FG_VAR_PREPARE_H_
 
-#include <vector>
-#include <algorithm>
 #include <memory>
 
 #include "utils/hash_map.h"
@@ -33,9 +31,6 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-// get metagraph of value node
-MetaFuncGraphPtr GetMetaFuncGraphOfValueNode(const AnfNodePtr &node);
-
 class Matcher {
  public:
   Matcher() {}
@@ -59,7 +54,11 @@ class MetaFgMatcher : public Matcher {
     if (node == nullptr) {
       return false;
     }
-    auto meta_func_graph_ptr = GetMetaFuncGraphOfValueNode(node);
+    auto value = GetValueWithoutDoSignature(node);
+    if (value == nullptr) {
+      return false;
+    }
+    auto meta_func_graph_ptr = value->cast<MetaFuncGraphPtr>();
     if (meta_func_graph_ptr == nullptr) {
       return false;
     }

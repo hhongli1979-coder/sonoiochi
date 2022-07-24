@@ -52,9 +52,7 @@ ParamMap AddCacheParameters(const FuncGraphPtr &graph, const ParamSet &parameter
       auto cache_name = ori_param_name + "_cache";
       new_param_info->set_name(cache_name);
       new_tensor->set_param_info(new_param_info);
-      auto cache_param = graph->AddWeightParameter(cache_name);
-      cache_param->set_default_param(MakeValue(new_tensor));
-      cache_param->set_abstract(new_tensor->ToAbstract());
+      auto cache_param = graph->AddFvParameter(cache_name, new_tensor);
       cache_host_params_map[cache_param] = param;
     }
   }
@@ -190,10 +188,12 @@ void BindAndInitCacheTensor(const ParamMap &param_pair_list, const ParameterPtr 
     auto cache_data_max_size = static_cast<size_t>(cache_tensor->Size());
     if (hashmap_data_type == TypeId::kNumberTypeInt32) {
       MemCopyFromHostToCache<int32_t>(hashmap_tensor->data_c(), host_tensor->data_c(), cache_tensor->data_c(),
-                                      host_data_max_size, cache_data_max_size, hashmap_size, host_shape[1]);
+                                      host_data_max_size, cache_data_max_size, LongToSize(hashmap_size),
+                                      LongToSize(host_shape[1]));
     } else if (hashmap_data_type == TypeId::kNumberTypeInt64) {
       MemCopyFromHostToCache<int32_t>(hashmap_tensor->data_c(), host_tensor->data_c(), cache_tensor->data_c(),
-                                      host_data_max_size, cache_data_max_size, hashmap_size, host_shape[1]);
+                                      host_data_max_size, cache_data_max_size, LongToSize(hashmap_size),
+                                      LongToSize(host_shape[1]));
     } else {
       MS_LOG(ERROR) << "Hashmap dtype only suppotr int32, in64.";
     }
@@ -236,9 +236,9 @@ void InitHashMapData(void *data, const int64_t host_size, const int64_t cache_si
     if (hashmap_data[entry].IsEmpty()) {
       hashmap_count++;
       hashmap_data[entry].key_ = random_key;
-      hashmap_data[entry].value_ = SizeToLong(i);
+      hashmap_data[entry].value_ = SizeToInt(i);
       hashmap_data[entry].step_ = kInitStep;
-      hashmap_data[entry].tag_ = SizeToLong(count);
+      hashmap_data[entry].tag_ = SizeToInt(count);
     }
   }
   MS_LOG(INFO) << "Hashmap init success, with " << hashmap_count << " / " << hashmap_size;
@@ -260,10 +260,7 @@ AnfNodePtr InitHashMap(const FuncGraphPtr &func_graph, const int64_t host_size, 
   std::string hashmap_name = "cache_hashmap";
   new_param_info->set_name(hashmap_name);
   new_tensor->set_param_info(new_param_info);
-  auto hashmap = func_graph->AddWeightParameter(hashmap_name);
-  hashmap->set_default_param(MakeValue(new_tensor));
-  hashmap->set_abstract(new_tensor->ToAbstract());
-  return hashmap;
+  return func_graph->AddFvParameter(hashmap_name, new_tensor);
 }
 
 AnfNodePtr InitStep(const FuncGraphPtr &func_graph, TypeId type_id) {
@@ -273,10 +270,7 @@ AnfNodePtr InitStep(const FuncGraphPtr &func_graph, TypeId type_id) {
   std::string step_name = "cache_step";
   new_param_info->set_name(step_name);
   new_tensor->set_param_info(new_param_info);
-  auto step = func_graph->AddWeightParameter(step_name);
-  step->set_default_param(MakeValue(new_tensor));
-  step->set_abstract(new_tensor->ToAbstract());
-  return step;
+  return func_graph->AddFvParameter(step_name, new_tensor);
 }
 
 AnfNodePtr CreateMapCacheIdx(const FuncGraphPtr &func_graph, const AnfNodePtr &indices,
@@ -540,11 +534,7 @@ AnfNodePtr CreateOutputNodeParam(const FuncGraphPtr &graph, const AnfNodePtr &or
   auto new_param_name = name + "_pipe";
   new_param_info->set_name(new_param_name);
   new_tensor->set_param_info(new_param_info);
-  auto new_param = graph->AddWeightParameter(new_param_name);
-  new_param->set_default_param(MakeValue(new_tensor));
-  auto abs_tensor = new_tensor->ToAbstract();
-  new_param->set_abstract(abs_tensor);
-  return new_param->cast<AnfNodePtr>();
+  return graph->AddFvParameter(new_param_name, new_tensor);
 }
 
 AnfMap CreateOtherPipeParams(const FuncGraphPtr &graph, const AnfSet &no_ref_params) {
@@ -705,7 +695,7 @@ void CacheEmbeddingForEval(const FuncGraphPtr &graph, const CNodePtrList &cnodes
 void AddCacheEmbedding(const FuncGraphPtr &graph, bool is_pipe) {
   MS_EXCEPTION_IF_NULL(graph);
   std::list<CNodePtr> orders = graph->GetOrderedCnodes();
-  CNodePtrList cnodes(orders.begin(), orders.end());
+  CNodePtrList cnodes(orders.cbegin(), orders.cend());
   bool training = graph->has_flag("training");
   auto param_cache_enable_set = FindParamCacheEnable(graph);
   if (param_cache_enable_set.empty()) {

@@ -39,15 +39,14 @@ class DynamicRnnGradFissionV2 : public PatternProcessPass {
       : PatternProcessPass("dynamic_rnn_grad_fission_v2", multigraph) {}
   ~DynamicRnnGradFissionV2() override = default;
   const BaseRef DefinePattern() const override;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  const AnfNodePtr Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const override;
 
  private:
   void CreateTLoopNode(const FuncGraphPtr &func_graph, const CNodePtr &dynamic_rnn_grad_cnode,
                        const RNNShapeSpecs &specs, std::vector<std::vector<AnfNodePtr>> *result_nodes) const;
   AnfNodePtr CreateLSTMSPlitV(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
-                              const std::vector<std::vector<size_t>> &split_shapes,
-                              const std::vector<TypeId> &split_types, const std::vector<int64_t> &size_split,
-                              size_t num_split_x) const;
+                              const std::vector<ShapeVector> &split_shapes, const std::vector<TypeId> &split_types,
+                              const std::vector<int64_t> &size_split, size_t num_split_x) const;
   void CreateTLoopNodeWithEdge(const FuncGraphPtr &func_graph, const CNodePtr &dynamic_rnn_grad_cnode,
                                const std::vector<std::vector<AnfNodePtr>> &result_nodes, size_t num_split_x,
                                const RNNShapeSpecs &specs,
@@ -72,8 +71,7 @@ class DynamicRnnGradFissionV2 : public PatternProcessPass {
                                const AnfNodePtr &matmul, const RNNShapeSpecs &specs) const;
   AnfNodePtr CreateDwReshape(const FuncGraphPtr &func_graph, const CNodePtr &dynamic_rnn_grad_cnode,
                              const AnfNodePtr &matmul, const RNNShapeSpecs &specs) const;
-  AnfNodePtr CreateValueNode(const FuncGraphPtr &func_graph, const CNodePtr &dynamic_rnn_grad_cnode,
-                             const RNNShapeSpecs &specs) const;
+  AnfNodePtr CreateValueNode(const FuncGraphPtr &func_graph, const CNodePtr &, const RNNShapeSpecs &specs) const;
   AnfNodePtr CreateDbReduceSum(const FuncGraphPtr &func_graph, const CNodePtr &, const AnfNodePtr &lstm_input_grad,
                                const AnfNodePtr &value_node, const RNNShapeSpecs &specs) const;
 };

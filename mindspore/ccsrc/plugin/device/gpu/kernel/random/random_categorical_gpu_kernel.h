@@ -109,8 +109,8 @@ class RandomCategoricalGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of logits should be 2, but got "
                         << logits_shape.size();
     }
-    batch_size_ = logits_shape[0];
-    num_classes_ = logits_shape[1];
+    batch_size_ = LongToSizeClipNeg(logits_shape[0]);
+    num_classes_ = LongToSizeClipNeg(logits_shape[1]);
 
     num_samples_ = LongToSize(GetAttr<int64_t>(kernel_node, "num_samples"));
     seed_ = GetAttr<int64_t>(kernel_node, "seed");

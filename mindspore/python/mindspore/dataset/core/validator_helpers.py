@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@ import os
 import numpy as np
 
 import mindspore._c_dataengine as cde
+from mindspore import log as logger
 
 # POS_INT_MIN is used to limit values from starting from 0
 POS_INT_MIN = 1
@@ -221,7 +222,7 @@ def check_uint8(value, arg_name=""):
     :return: Exception: when the validation fails, nothing otherwise.
     """
     type_check(value, (int,), arg_name)
-    check_value(value, [UINT8_MIN, UINT8_MAX])
+    check_value(value, [UINT8_MIN, UINT8_MAX], arg_name)
 
 
 def check_uint32(value, arg_name=""):
@@ -233,7 +234,7 @@ def check_uint32(value, arg_name=""):
     :return: Exception: when the validation fails, nothing otherwise.
     """
     type_check(value, (int,), arg_name)
-    check_value(value, [UINT32_MIN, UINT32_MAX])
+    check_value(value, [UINT32_MIN, UINT32_MAX], arg_name)
 
 
 def check_pos_uint32(value, arg_name=""):
@@ -245,7 +246,7 @@ def check_pos_uint32(value, arg_name=""):
     :return: Exception: when the validation fails, nothing otherwise.
     """
     type_check(value, (int,), arg_name)
-    check_value(value, [POS_INT_MIN, UINT32_MAX])
+    check_value(value, [POS_INT_MIN, UINT32_MAX], arg_name)
 
 
 def check_pos_int32(value, arg_name=""):
@@ -269,7 +270,7 @@ def check_uint64(value, arg_name=""):
     :return: Exception: when the validation fails, nothing otherwise.
     """
     type_check(value, (int,), arg_name)
-    check_value(value, [UINT64_MIN, UINT64_MAX])
+    check_value(value, [UINT64_MIN, UINT64_MAX], arg_name)
 
 
 def check_pos_int64(value, arg_name=""):
@@ -281,7 +282,7 @@ def check_pos_int64(value, arg_name=""):
     :return: Exception: when the validation fails, nothing otherwise.
     """
     type_check(value, (int,), arg_name)
-    check_value(value, [POS_INT_MIN, INT64_MAX])
+    check_value(value, [POS_INT_MIN, INT64_MAX], arg_name)
 
 
 def check_non_negative_int32(value, arg_name=""):
@@ -292,7 +293,8 @@ def check_non_negative_int32(value, arg_name=""):
     :param arg_name: name of the variable to be validated.
     :return: Exception: when the validation fails, nothing otherwise.
     """
-    check_value(value, [UINT32_MIN, INT32_MAX], arg_name)
+    type_check(value, (int,), arg_name)
+    check_value(value, [0, INT32_MAX], arg_name)
 
 
 def check_float32(value, arg_name=""):
@@ -303,6 +305,7 @@ def check_float32(value, arg_name=""):
     :param arg_name: name of the variable to be validated
     :return: Exception: when the validation fails, nothing otherwise.
     """
+    type_check(value, (float, int), arg_name)
     check_value(value, [FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER], arg_name)
 
 
@@ -314,6 +317,7 @@ def check_float64(value, arg_name=""):
     :param arg_name: name of the variable to be validated
     :return: Exception: when the validation fails, nothing otherwise.
     """
+    type_check(value, (float, int), arg_name)
     check_value(value, [DOUBLE_MIN_INTEGER, DOUBLE_MAX_INTEGER], arg_name)
 
 
@@ -325,6 +329,7 @@ def check_pos_float32(value, arg_name=""):
     :param arg_name: name of the variable to be validated
     :return: Exception: when the validation fails, nothing otherwise.
     """
+    type_check(value, (float, int), arg_name)
     check_value(value, [UINT32_MIN, FLOAT_MAX_INTEGER], arg_name, True)
 
 
@@ -336,6 +341,7 @@ def check_pos_float64(value, arg_name=""):
     :param arg_name: name of the variable to be validated
     :return: Exception: when the validation fails, nothing otherwise.
     """
+    type_check(value, (float, int), arg_name)
     check_value(value, [UINT64_MIN, DOUBLE_MAX_INTEGER], arg_name, True)
 
 
@@ -347,6 +353,7 @@ def check_non_negative_float32(value, arg_name=""):
     :param arg_name: name of the variable to be validated
     :return: Exception: when the validation fails, nothing otherwise.
     """
+    type_check(value, (float, int), arg_name)
     check_value(value, [UINT32_MIN, FLOAT_MAX_INTEGER], arg_name)
 
 
@@ -358,12 +365,13 @@ def check_non_negative_float64(value, arg_name=""):
     :param arg_name: name of the variable to be validated
     :return: Exception: when the validation fails, nothing otherwise.
     """
+    type_check(value, (float, int), arg_name)
     check_value(value, [UINT32_MIN, DOUBLE_MAX_INTEGER], arg_name)
 
 
 def check_float32_not_zero(value, arg_name=""):
     arg_name = pad_arg_name(arg_name)
-    type_check(value, (int,), arg_name)
+    type_check(value, (float, int), arg_name)
     if value < FLOAT_MIN_INTEGER or value > FLOAT_MAX_INTEGER or value == 0:
         raise ValueError(
             "Input {0}is not within the required interval of [-16777216, 0) and (0, 16777216].".format(arg_name))
@@ -505,14 +513,15 @@ def type_check(arg, types, arg_name):
     Returns:
         Exception: when the validation fails, otherwise nothing.
     """
-    # handle special case of booleans being a subclass of ints
-    print_value = '\"\"' if repr(arg) == repr('') else arg
 
     if int in types and bool not in types:
         if isinstance(arg, bool):
+            # handle special case of booleans being a subclass of ints
+            print_value = '\"\"' if repr(arg) == repr('') else arg
             raise TypeError("Argument {0} with value {1} is not of type {2}, but got {3}.".format(arg_name, print_value,
                                                                                                   types, type(arg)))
     if not isinstance(arg, types):
+        print_value = '\"\"' if repr(arg) == repr('') else arg
         raise TypeError("Argument {0} with value {1} is not of type {2}, but got {3}.".format(arg_name, print_value,
                                                                                               list(types), type(arg)))
 
@@ -698,7 +707,7 @@ def check_gnn_list_of_pair_or_ndarray(param, param_name):
             if not len(pair) == 2:
                 raise ValueError("Each member in {0} must be a pair which means length == 2. Got length {1}".format(
                     param_names[idx], len(pair)))
-            column_names = ["node_list[{0}], number #{1} element".format(idx, i+1) for i in range(len(pair))]
+            column_names = ["node_list[{0}], number #{1} element".format(idx, i + 1) for i in range(len(pair))]
             type_check_list(pair, (int,), column_names)
     elif isinstance(param, np.ndarray):
         if param.ndim != 2:
@@ -711,13 +720,14 @@ def check_gnn_list_of_pair_or_ndarray(param, param_name):
                 param_name, param.dtype))
 
 
-def check_gnn_list_or_ndarray(param, param_name):
+def check_gnn_list_or_ndarray(param, param_name, data_type=int):
     """
     Check if the input parameter is list or numpy.ndarray.
 
     Args:
         param (Union[list, nd.ndarray]): param.
         param_name (str): param_name.
+        data_type(object): data type.
 
     Returns:
         Exception: TypeError if error.
@@ -726,7 +736,7 @@ def check_gnn_list_or_ndarray(param, param_name):
     type_check(param, (list, np.ndarray), param_name)
     if isinstance(param, list):
         param_names = ["param_{0}".format(i) for i in range(len(param))]
-        type_check_list(param, (int,), param_names)
+        type_check_list(param, (data_type,), param_names)
 
     elif isinstance(param, np.ndarray):
         if not param.dtype == np.int32:
@@ -737,7 +747,7 @@ def check_gnn_list_or_ndarray(param, param_name):
 def check_tensor_op(param, param_name):
     """check whether param is a tensor op or a callable Python function"""
     if not isinstance(param, cde.TensorOp) and not callable(param) and not getattr(param, 'parse', None):
-        raise TypeError("{0} is neither a c_transform op (TensorOperation) nor a callable pyfunc.".format(param_name))
+        raise TypeError("{0} is neither a transforms op (TensorOperation) nor a callable pyfunc.".format(param_name))
 
 
 def check_c_tensor_op(param, param_name):
@@ -761,3 +771,51 @@ def check_dataset_num_shards_shard_id(num_shards, shard_id):
         check_pos_int32(num_shards, "num_shards")
         if shard_id >= num_shards:
             raise ValueError("shard_id should be less than num_shards.")
+
+
+def deprecator_factory(version, old_module, new_module, substitute_name=None, substitute_module=None):
+    """Decorator factory function for deprecated operator to log deprecation warning message.
+
+    Args:
+        version (str): Version that the operator is deprecated.
+        old_module (str): Old module for deprecated operator.
+        new_module (str): New module for deprecated operator.
+        substitute_name (str, optional): The substitute name for deprecated operator.
+        substitute_module (str, optional): The substitute module for deprecated operator.
+    """
+
+    def decorator(op):
+        def wrapper(*args, **kwargs):
+            # Get operator class name for operator class which applies decorator to __init__()
+            name = str(op).split()[1].split(".")[0]
+            # Build message
+            message = f"'{name}' from " + f"{old_module}" + f" is deprecated from version " f"{version}" + \
+                      " and will be removed in a future version."
+            message += f" Use '{substitute_name}'" if substitute_name else f" Use '{name}'"
+            message += f" from {substitute_module} instead." if substitute_module \
+                else f" from " f"{new_module}" + " instead."
+
+            # Log warning message
+            logger.warning(message)
+
+            ret = op(*args, **kwargs)
+            return ret
+
+        return wrapper
+
+    return decorator
+
+
+def check_dict(data, key_type, value_type, param_name):
+    """ check key and value type in dict."""
+    if data is not None:
+        if not isinstance(data, dict):
+            raise TypeError("{0} should be dict type, but got: {1}".format(param_name, type(data)))
+
+        for key, value in data.items():
+            if not isinstance(key, key_type):
+                raise TypeError("key '{0}' in parameter {1} should be {2} type, but got: {3}"
+                                .format(key, param_name, key_type, type(key)))
+            if not isinstance(value, value_type):
+                raise TypeError("value of '{0}' in parameter {1} should be {2} type, but got: {3}"
+                                .format(key, param_name, value_type, type(value)))

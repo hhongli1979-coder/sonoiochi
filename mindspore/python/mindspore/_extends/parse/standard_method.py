@@ -22,14 +22,15 @@ from mindspore import dtype as mstype
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
 from ...ops import operations as P
-from ...ops import composite as C
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
 from ...ops.composite.base import _append, _insert
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations._inner_ops import Format
+from ...ops.operations import _csr_ops
 from ...ops.primitive import constexpr
+from ...ops.function.sparse_func import sparse_add
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
 
@@ -43,6 +44,9 @@ _format = Format()
 _reduce_sum_default = P.ReduceSum()
 _reduce_sum_keepdims = P.ReduceSum(True)
 _mean_keepdims = P.ReduceMean(True)
+_csr_mm = _csr_ops.CSRMM()
+_addcdiv = P.Addcdiv()
+_addcmul = P.Addcmul()
 
 itemsize_map = {mstype.bool_: 1, mstype.int8: 1, mstype.uint8: 1,
                 mstype.float16: 2, mstype.int16: 2, mstype.uint16: 2,
@@ -81,6 +85,67 @@ def mean(x, axis=(), keep_dims=False):
     return reduce_mean(x, axis)
 
 
+def prod(x, axis=(), keep_dims=False):
+    """
+    Reduces a dimension of a tensor by product all elements in the dimension.
+
+    Args:
+        x (Tensor): Input Tensor.
+        axis (Union[None, int, tuple(int), list(int)]): Dimensions of reduction,
+            when axis is None or empty tuple, reduce all dimensions. Default: ().
+        keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
+
+    Returns:
+        Tensor, has the same data type as input tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
+        >>> output = input_x.prod()
+        >>> print(output)
+        6.0
+    """
+    return F.prod(x, axis, keep_dims)
+
+
+def addcdiv(input_data, x1, x2, value):
+    """
+    Performs the element-wise division of tensor x1 by tensor x2,
+    multiply the result by the scalar value and add it to input_data.
+
+    Args:
+        input_data (Tensor): The tensor to be added.
+        x1 (Tensor): The numerator tensor.
+        x2 (Tensor): The denominator tensor.
+        value (Tensor): The multiplier for tensor x1/x2.
+
+    Returns:
+        Tensor, has the same shape and dtype as x1/x2.
+    """
+    return _addcdiv(input_data, x1, x2, value)
+
+
+def addcmul(input_data, x1, x2, value):
+    """
+    Performs the element-wise product of tensor x1 and tensor x2,
+    multiply the result by the scalar value and add it to input_data.
+
+    Args:
+        input_data (Tensor): The tensor to be added.
+        x1 (Tensor): The tensor to be multiplied.
+        x2 (Tensor): The tensor to be multiplied.
+        value (Tensor): The multiplier for tensor x1*x2.
+
+    Returns:
+        Tensor, has the same shape and dtype as x1*x2.
+    """
+    return _addcmul(input_data, x1, x2, value)
+
+
 def all_(x, axis=(), keep_dims=False):
     """
     Check all array elements along a given axis evaluate to True.
@@ -116,6 +181,14 @@ def any_(x, axis=(), keep_dims=False):
         axis = ()
     reduce_any = P.ReduceAny(keep_dims)
     return reduce_any(x, axis)
+
+
+def atan2(x, y):
+    r"""
+    Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
+    Refer to :func:`mindspore.ops.atan2` for more details.
+    """
+    return F.atan2(x, y)
 
 
 def size_(x):
@@ -467,6 +540,13 @@ def argmax(x, axis=None):
     return P.Argmax(axis)(x)
 
 
+def arg_min_with_value(input_x, axis=0, keep_dims=False):
+    """
+    Returns the minimum value with corresponding index.
+    """
+    return F.arg_min_with_value(input_x, axis, keep_dims)
+
+
 def argmin(x, axis=None):
     """
     Returns the indices of the minimum values along an axis.
@@ -551,6 +631,28 @@ def cumsum(x, axis=None, dtype=None):
         if original_dtype != dtype:
             return cumsum_(x, axis).astype(dtype, copy=False)
     return cumsum_(x, axis)
+
+
+def cummin(x, axis):
+    """
+    Returns the cumulative minimum of elements and the index.
+    """
+    return F.cummin(x, axis)
+
+
+def cummax(x, axis):
+    """
+    Returns the cumulative maximum of elements and the index.
+    """
+    return F.cummax(x, axis)
+
+
+def index_fill(x, dim, index, value):
+    """
+    Fills the elements under the dim dimension of the input Tensor with the input value
+    by selecting the indices in the order given in index.
+    """
+    return F.index_fill(x, dim, index, value)
 
 
 def copy(x):
@@ -702,6 +804,13 @@ def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
     return F.unique_consecutive(x, return_idx, return_counts, axis)
 
 
+def unique_with_pad(x, pad_num):
+    """
+    Returns unique elements and relative indexes in 1-D tensor, filled with padding num.
+    """
+    return F.unique_with_pad(x, pad_num)
+
+
 def resize(x, *new_shape):
     """
     Changes shape and size of array in-place.
@@ -809,8 +918,8 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
             e = P.Concat(0)((e_upper, e_lower)).astype(dtype)
     e = P.BroadcastTo(shape)(e)
 
-    prod = F.tensor_mul(x, e)
-    res = F.reduce_sum(prod.astype(mstype.float32), -1)
+    prod_val = F.tensor_mul(x, e)
+    res = F.reduce_sum(prod_val.astype(mstype.float32), -1)
 
     begin = ()
     for i in range(ndim - 2):
@@ -827,11 +936,11 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     return res.astype(dtype)
 
 
-def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_LEFT"):
+def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
     """
-    Returns a batched diagonal tensor with given batched diagonal values.
+    Returns a boolean tensor where two tensors are element-wise equal within a tolerance.
     """
-    return F.matrix_diag(x, k, num_rows, num_cols, padding_value, align)
+    return F.isclose(x1, x2, rtol, atol, equal_nan)
 
 
 def inv(x):
@@ -846,20 +955,6 @@ def invert(x):
     Flips all bits of input tensor element-wise.
     """
     return F.invert(x)
-
-
-def matrix_band_part(x, lower, upper):
-    """
-    Copy a tensor setting everything outside a central band in each innermost matrix to zero.
-    """
-    return F.matrix_band_part(x, lower, upper)
-
-
-def padding(x, pad_dim_size=8):
-    """
-    Extends the last dimension of the input tensor from 1 to pad_dim_size, by filling with 0.
-    """
-    return F.padding(x, pad_dim_size)
 
 
 def trace(x, offset=0, axis1=0, axis2=1, dtype=None):
@@ -1223,13 +1318,13 @@ def clip(x, xmin, xmax, dtype=None):
         const_utils.raise_value_error("One of max or min must be given.")
     is_scalar = False
     if xmin is not None:
-        xmin = const_utils.make_tensor(xmin).astype(x.dtype)
+        xmin = const_utils.make_tensor(xmin, x.dtype)
         if x.ndim == 0 and xmin.ndim == 0:
             x = F.maximum(x.reshape((1,)), xmin).squeeze()
         else:
             x = F.maximum(x, xmin)
     if xmax is not None:
-        xmax = const_utils.make_tensor(xmax).astype(x.dtype)
+        xmax = const_utils.make_tensor(xmax, x.dtype)
         if x.ndim == 0 and xmax.ndim == 0:
             x = F.minimum(x.reshape((1,)), xmax).squeeze()
         else:
@@ -1338,13 +1433,13 @@ def std(x, axis=None, ddof=0, keepdims=False):
     return F.tensor_pow(x_var, 0.5)
 
 
-def one_hot(self, depth, on_value, off_value, axis=-1):
+def gather_elements(x, dim, index):
     r"""
-    Computes an one-hot tensor.
-    Refer to :func:`mindspore.ops.one_hot` for more detail.
+    Gathers elements along an axis specified by dim.
+
+    Refer to :func:`mindspore.ops.gather_elements` for more detail.
     """
-    check_is_int(axis, 'axis')
-    return P.OneHot(axis)(self, depth, on_value, off_value)
+    return F.gather_elements(x, dim, index)
 
 
 def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disable=redefined-builtin
@@ -1521,6 +1616,11 @@ def hardshrink(x, lambd=0.5):
     return P.HShrink(lambd)(x)
 
 
+def soft_shrink(x, lambd=0.5):
+    """Apply the soft shrink function for a tensor. Calculates the output according to the input elements."""
+    return F.SoftShrink(lambd)(x)
+
+
 def getitem(data, index):
     """Implementation of `getitem`."""
     return data.__getitem__(index)
@@ -1613,8 +1713,12 @@ def enumerate_(x, start=0):
 
 def expand_tensor_as(x, y):
     """Expand tensor"""
-    broadcast_to = P.BroadcastTo(shape_(y))
-    return broadcast_to(x)
+    return P.BroadcastTo(shape_(y))(x)
+
+
+def broadcast_to(x, shape):
+    """Broadcasts tensor to a given shape."""
+    return P.BroadcastTo(shape)(x)
 
 
 def expand_dims(x, axis):
@@ -1627,15 +1731,18 @@ def expand_dims(x, axis):
 
 def masked_fill(x, mask, value):
     """
-    Fills elements of self tensor with value where mask is True.
-    The shape of mask must be equal to the shape of the underlying tensor.
+    Fills elements of Tensor with value where mask is True.
     """
     check_is_tensor(mask)
     check_type_name('mask', mask.dtype, [mstype.bool_], "Tensor")
-    mask_shape = infer_out_shape(x.shape, mask.shape)
-    mask = P.BroadcastTo(mask_shape)(mask)
-    check_value_type('value', value, [int, float], "Tensor")
-    return C.array_ops.masked_fill(x, mask, value)
+    return F.masked_fill(x, mask, value)
+
+
+def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
+    """
+    Combines an array of sliding local blocks into a large containing tensor.
+    """
+    return F.col2im(input_x, output_size, kernel_size, dilation, padding_value, stride)
 
 
 def narrow(x, axis, start, length):
@@ -1644,6 +1751,22 @@ def narrow(x, axis, start, length):
     The dimension axis is input from start to start + length.
     """
     return F.narrow(x, axis, start, length)
+
+
+def to_csr(x):
+    """
+    Convert a Tensor to CSRTensor.
+    Please refer to tensor.py Tensor::to_csr(self) for more details.
+    """
+    return F.dense_to_sparse_csr(x)
+
+
+def to_coo(x):
+    """
+    Convert a Tensor to COOTensor.
+    Please refer to tensor.py Tensor::to_coo(self) for more details.
+    """
+    return F.dense_to_sparse_coo(x)
 
 
 @constexpr
@@ -1770,6 +1893,14 @@ def tensor_sactter_div(input_x, indices, updates):
     return F.tensor_scatter_div(input_x, indices, updates)
 
 
+def tensor_scatter_max(x, indices, updates):
+    """
+    By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
+    the value at the index will eventually be equal to the largest one to create a new tensor.
+    """
+    return F.tensor_scatter_max(x, indices, updates)
+
+
 def tensor_scatter_min(x, indices, updates):
     """
     By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
@@ -1778,9 +1909,24 @@ def tensor_scatter_min(x, indices, updates):
     return F.tensor_scatter_min(x, indices, updates)
 
 
+def unsorted_segment_min(x, segment_ids, num_segments):
+    """Apply the unsorted segment min function for a tensor. Calculates the output according to the input elements."""
+    return F.unsorted_segment_min(x, segment_ids, num_segments)
+
+
+def unsorted_segment_max(x, segment_ids, num_segments):
+    """Apply the unsorted segment max function for a tensor. Calculates the output according to the input elements."""
+    return F.unsorted_segment_max(x, segment_ids, num_segments)
+
+
+def unsorted_segment_prod(x, segment_ids, num_segments):
+    """Apply the unsorted segment prod function for a tensor. Calculates the output according to the input elements."""
+    return F.unsorted_segment_prod(x, segment_ids, num_segments)
+
+
 def nonzero(x):
     """
-    Return a tensor of the positions of all non-zero values.
+    Return a Tensor of the positions of all non-zero values.
     """
     return F.nonzero(x)
 
@@ -1797,6 +1943,13 @@ def masked_select(x, mask):
     Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
     """
     return F.masked_select(x, mask)
+
+
+def inplace_update(x, v, indices):
+    """
+    Update specified rows of x with values in v according to indices.
+    """
+    return F.inplace_update(x, v, indices)
 
 
 def coo_to_csr(x):
@@ -1818,8 +1971,17 @@ def coo_to_dense(x):
     return F.tensor_scatter_update(zeros_tensor, x.indices, x.values)
 
 
+def coo_coalesce(x):
+    """Returns the coalesced sparse tensor of the input."""
+    shape = const_utils.make_tensor(x.shape)
+    res_indices, res_values, _ = P.Coalesce()(x.indices.transpose(), x.values, shape)
+    return COOTensor(res_indices.transpose(), res_values, x.shape)
+
+
 def csr_to_coo(x):
     """convert csr to coo."""
+    if x.ndim != 2:
+        const_utils.raise_value_error("Currently only support 2-D CSRTensor when converting to COOTensor.")
     row_indices = F.csr2coo(x.indptr, x.values.shape[0])
     coo_indices = P.Stack(1)((row_indices, x.indices))
     return COOTensor(coo_indices, x.values, x.shape)
@@ -1829,6 +1991,16 @@ def csr_to_dense(x):
     """convert csr to dense."""
     coo_tensor = x.to_coo()
     return coo_tensor.to_dense()
+
+
+def random_categorical_(x, num_sample, seed=0, dtype=mstype.int64):
+    r"""
+    Generates random samples from a given categorical distribution tensor.
+    Refer to :func:`mindspore.ops.random_categorical` for more detail.
+    """
+    validator.check_is_int(num_sample, 'num_sample')
+    validator.check_is_int(seed, 'seed')
+    return F.random_categorical(x, num_sample, seed, dtype)
 
 
 @constexpr
@@ -1925,6 +2097,7 @@ check_type_support = constexpr(validator.check_type_support)
 check_is_int = constexpr(validator.check_is_int)
 check_type_name = constexpr(validator.check_type_name)
 check_value_type = constexpr(validator.check_value_type)
+check_int = constexpr(validator.check_int)
 
 
 def tensor_bool(x):
@@ -1947,12 +2120,19 @@ def or_(x, y):
 
 def matmul(x, y):
     """Implementation of `matmul` (`@`)."""
-    return x.__matmul__(y)
+    return F.matmul(x, y)
 
 
 def float_bool(x):
     """Implementation of `float_bool`."""
     return x != 0.0
+
+
+def xdivy(x, y):
+    r"""
+    Divides the first input tensor by the second input tensor element-wise. Returns zero when `x` is zero.
+    """
+    return F.xdivy(x, y)
 
 
 def int_bool(x):
@@ -1972,6 +2152,14 @@ def matrix_determinant(x):
     return F.matrix_determinant(x)
 
 
+def log1p(x):
+    r"""
+    Returns the natural logarithm of one plus the input tensor element-wise.
+    Refer to :func:`mindspore.ops.log1p` for more detail.
+    """
+    return F.log1p(x)
+
+
 def log_matrix_determinant(x):
     """Computes the sign and the log of the absolute value of the determinant of one or more square matrices."""
     return F.log_matrix_determinant(x)
@@ -1982,9 +2170,19 @@ def lerp(start, end, weight):
     return F.lerp(start, end, weight)
 
 
-def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
+def norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
     """Returns the matrix norm or vector norm of a given tensor."""
-    return F.lp_norm(input_x, axis, p, keep_dims, epsilon)
+    return F.norm(input_x, axis, p, keep_dims, epsilon)
+
+
+def renorm(input_x, p, dim, maxnorm):
+    """
+    Renormalizes the sub-tensors along dimension `dim`, and each sub-tensor's p-norm should not exceed the
+    'maxnorm'. The values of current sub-tensor don't need change if the p-norm of the sub-tensor is less than
+    `maxnorm`. Otherwise the sub-tensor needs to be modified to the original value of the corresponding position
+    divided by the p-norm of the substensor and then multiplied by `maxnorm`.
+    """
+    return F.renorm(input_x, p, dim, maxnorm)
 
 
 def list_bool(x):
@@ -2017,11 +2215,11 @@ def float_floordiv(x, y):
     return floor(x / y)
 
 
-def cdist(x, y, p=2.0):
+def ceil(x):
     """
-    Computes batched the p-norm distance between each pair of the two collections of row vectors.
+    Rounds a tensor up to the closest integer element-wise.
     """
-    return F.cdist(x, y, p)
+    return F.ceil(x)
 
 
 #############
@@ -2092,6 +2290,11 @@ def list_insert(self_, index, obj):
     return _insert(self_, index, obj)
 
 
+def dict_get(self_, key_index, default_value=None):
+    """Get value by key from dict"""
+    return F.dict_getitem(self_, key_index, default_value)
+
+
 #################
 # Array methods #
 #################
@@ -2109,31 +2312,6 @@ def filter_(fun, iter_):
         if fun(elem):
             result.append(elem)
     return result
-
-
-def space_to_batch_nd(x, block_shape, paddings):
-    """
-    Divides spatial dimensions into blocks and combines the block size with the original batch.
-
-    Refer to :func:`mindspore.ops.space_to_batch_nd` for more detail.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> block_shape = [2, 2]
-        >>> paddings = [[0, 0], [0, 0]]
-        >>> input_x = Tensor(np.array([[[[1, 2], [3, 4]]]]), mindspore.float32)
-        >>> output = input_x.space_to_batch_nd(block_shape, paddings)
-        >>> print(output)
-        [[[[1.]]]
-         [[[2.]]]
-         [[[3.]]]
-         [[[4.]]]]
-    """
-    return P.SpaceToBatchND(block_shape, paddings)(x)
 
 
 ##################
@@ -2163,6 +2341,11 @@ def csr_mv(x, dense_vector):
     return F.csr_mv(x, dense_vector)
 
 
+def csr_mm(x, dense):
+    """Implementation of `mm` for CSRTensor."""
+    return _csr_mm(x.indptr, x.indices, x.values, x.shape, dense)
+
+
 def csr_to_tuple(x):
     """Implementation of `to_tuple` for CSRTensor."""
     res = (x.indptr, x.indices, x.values, x.shape)
@@ -2184,6 +2367,11 @@ def coo_abs(x):
     """Implementation of `abs` for COOTensor."""
     data = F.absolute(x.values)
     return F.make_coo_tensor(x.indices, data, x.shape)
+
+
+def coo_add(x, y, thresh):
+    """Implementation of `add` for COOTensor."""
+    return sparse_add(x, y, thresh)
 
 
 ################
@@ -2221,9 +2409,41 @@ def gather_nd(input_x, indices):
     return F.gather_nd(input_x, indices)
 
 
-def pdist(x, p=2.0):
+def gather(input_x, input_indices, axis):
     r"""
-    Computes the p-norm distance between each pair of row vectors in the input.
-    Refer to :func:`mindspore.ops.pdist` for more detail.
+    Returns the slice of the input tensor corresponding to the elements of `input_indices` on the specified `axis`.
+    Refer to :func:`mindspore.ops.gather` for more detail.
     """
-    return F.pdist(x, p=p)
+    return F.gather(input_x, input_indices, axis)
+
+
+def split(input_x, axis=0, output_num=1):
+    """
+    Splits the input tensor into output_num of tensors along the given axis and output numbers.
+    Refer to :func:`mindspore.ops.split` for more detail.
+    """
+    return F.split(input_x, axis, output_num)
+
+
+def xlogy(x, y):
+    r"""
+    Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
+    Refer to :func:`mindspore.ops.xlogy` for more details.
+    """
+    return F.xlogy(x, y)
+
+
+def erf(x):
+    r"""
+    Computes the Gauss error function of `x` element-wise.
+    Refer to :func:`mindspore.ops.erf` for more detail.
+    """
+    return F.erf(x)
+
+
+def erfc(x):
+    r"""
+    Computes the complementary error function of `x` element-wise.
+    Refer to :func:`mindspore.ops.erfc` for more details.
+    """
+    return F.erfc(x)

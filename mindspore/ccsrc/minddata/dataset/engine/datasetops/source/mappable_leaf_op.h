@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,15 +16,11 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_DATASETOPS_SOURCE_MAPPABLE_LEAF_OP_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_DATASETOPS_SOURCE_MAPPABLE_LEAF_OP_H_
 
-#include <deque>
 #include <memory>
-#include <queue>
 #include <string>
 #include <algorithm>
 #include <map>
 #include <set>
-#include <utility>
-#include <vector>
 #include "minddata/dataset/core/tensor.h"
 
 #include "minddata/dataset/engine/data_schema.h"
@@ -68,6 +64,16 @@ class MappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>, p
   /// @return Name of the current Op
   std::string Name() const override { return "MappableLeafPp"; }
 
+#ifdef ENABLE_PYTHON
+  /// \brief Decrypt the encrypted image data as a public function.
+  /// \param[in] path - The path of the image that needs to be decrypted.
+  /// \param[in] decrypt - Image decryption function. Default: None, no decryption.
+  /// \param[out] tensor - Returned tensor.
+  /// \return Status code.
+  static Status ImageDecrypt(const std::string &path, std::shared_ptr<Tensor> *tensor,
+                             const py::function &decrypt = py::none());
+#endif
+
  protected:
   /// Initialize Sampler, calls sampler->Init() within
   /// @return Status The status code returned
@@ -85,7 +91,7 @@ class MappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>, p
   /// Worker thread pulls a number of IOBlock from IOBlock Queue, make a row and push it to Connector
   /// \param int32_t workerId - id of each worker
   /// \return Status The status code returned
-  Status WorkerEntry(int32_t workerId) override;
+  Status WorkerEntry(int32_t worker_id) override;
 
   /// Virtual function to Load a tensor row at location row_id
   /// \param row_id_type row_id - id for this tensor row

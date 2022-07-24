@@ -44,7 +44,7 @@ class IsCloseCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() override { return MatchKernelHelper::GetOpSupport(); }
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
   template <typename T>
@@ -54,9 +54,11 @@ class IsCloseCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<
   float rtol_{1e-5};
   float atol_{1e-8};
   bool equal_nan_{true};
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> other_shape_;
-  std::vector<size_t> output_shape_;
+
+  // Broadcast related.
+  std::vector<int64_t> index_list1_{};
+  std::vector<int64_t> index_list2_{};
+  bool is_need_broadcast_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore

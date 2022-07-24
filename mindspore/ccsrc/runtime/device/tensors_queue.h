@@ -25,6 +25,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/kernel.h"
+#include "common/mem_reuse/mem_dynamic_allocator.h"
 
 namespace mindspore {
 namespace device {
@@ -49,8 +50,8 @@ class TensorsQueue {
   virtual void CopyTensor(const mindspore::kernel::AddressPtr &dst, const mindspore::kernel::AddressPtr &src);
   virtual void CopyTensor(const mindspore::kernel::AddressPtr &dst, const mindspore::kernel::AddressPtr &src,
                           void *stream);
-  virtual bool Get(const mindspore::kernel::AddressPtrList &outputs, const bool &pop_after_get);
-  virtual bool Get(const mindspore::kernel::AddressPtrList &outputs, const bool &pop_after_get, void *stream);
+  virtual bool Get(const mindspore::kernel::AddressPtrList &dev_addr, const bool &pop_after_get);
+  virtual bool Get(const mindspore::kernel::AddressPtrList &dev_addr, const bool &pop_after_get, void *stream);
 
   // Common functions for TensorsQueue which are device independent.
   virtual void Clear();

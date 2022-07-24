@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SLICE_TENSORRT_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SLICE_TENSORRT_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_SLICE_TENSORRT_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_SLICE_TENSORRT_H_
 #include <string>
 #include <vector>
 #include <tuple>
@@ -31,7 +31,7 @@ class SliceTensorRTUtil {
   virtual std::tuple<nvinfer1::Dims, nvinfer1::Dims, nvinfer1::Dims> GetSliceParams(
     const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
     const std::vector<mindspore::MSTensor> &out_tensors) = 0;
-  virtual nvinfer1::ITensor *PostProcess(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor *input,
+  virtual nvinfer1::ITensor *PostProcess(TensorRTContext *ctx, nvinfer1::ITensor *input,
                                          const std::vector<mindspore::MSTensor> &in_tensors,
                                          const std::vector<mindspore::MSTensor> &out_tensors) {
     return input;
@@ -54,7 +54,7 @@ class SliceTensorRT : public TensorRTOp {
 
   ~SliceTensorRT() override = default;
 
-  int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
+  int AddInnerOp(TensorRTContext *ctx) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
@@ -63,4 +63,4 @@ class SliceTensorRT : public TensorRTOp {
   std::unique_ptr<SliceTensorRTUtil> util_;
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_SLICE_TENSORRT_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_SLICE_TENSORRT_H_

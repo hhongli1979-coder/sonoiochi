@@ -33,8 +33,8 @@ class TCPSocketOperation : public SocketOperation {
 
   void Close(Connection *connection) override;
 
-  void NewConnEventHandler(void *context) override;
-  void ConnEstablishedEventHandler(void *context) override;
+  void NewConnEventHandler(int fd, uint32_t events, void *context) override;
+  void ConnEstablishedEventHandler(int fd, uint32_t events, void *context) override;
 };
 }  // namespace rpc
 }  // namespace distributed

@@ -53,7 +53,7 @@ EnvironPtr EnvironMgr::Get(int64_t handle) {
 
 void EnvironMgr::Clear() {
   mutex.lock();
-  for (auto &env : envs_) {
+  for (const auto &env : envs_) {
     MS_EXCEPTION_IF_NULL(env.second);
     env.second->Clear();
   }
@@ -100,7 +100,7 @@ bool EnvironMgr::CheckEnvInput(const CNodePtr &kernel_node) const {
   return true;
 }
 
-bool EnvironMgr::IsScalarTensor(TypeId type, const std::vector<size_t> &shape) const {
+bool EnvironMgr::IsScalarTensor(TypeId type, const std::vector<int64_t> &shape) const {
   if (type == kObjectTypeTensorType) {
     MS_LOG(ERROR) << "The type is invalid: " << type;
     return false;

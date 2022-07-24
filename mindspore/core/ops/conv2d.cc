@@ -61,7 +61,9 @@ void CheckShapeAllPositive(const std::string &op, const ShapeVector &shape) {
 
 int64_t CheckAttrPositiveInt64(const std::string &op, const ValuePtr &attr, const std::string &attr_name) {
   MS_EXCEPTION_IF_NULL(attr);
-  int64_t attr_val = attr->cast<Int64ImmPtr>()->value();
+  auto attr_value = attr->cast<Int64ImmPtr>();
+  MS_EXCEPTION_IF_NULL(attr_value);
+  int64_t attr_val = attr_value->value();
   if (attr_val <= 0) {
     MS_LOG(EXCEPTION) << "For '" << op << "', '" << attr_name << "' should be greater than 0, but got: " << attr_val
                       << ".";
@@ -245,8 +247,8 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   int64_t pad_mode;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr("pad_mode"), &pad_mode);
   if (!CheckConv2dShape(prim_name, input_args, x_shape, w_shape, padding, pad_mode, w_axis, h_axis)) {
-    MS_LOG(EXCEPTION) << "For 'Conv2d', input shape's h and w after padding must be greater than or equal to "
-                         "kernel_size's h and w respectively.";
+    MS_EXCEPTION(ValueError) << "For 'Conv2d', input shape's h and w after padding must be greater than or equal to "
+                                "kernel_size's h and w respectively.";
   }
 
   std::vector<int64_t> output_hw;

@@ -81,12 +81,12 @@ Transforms AutoAugmentOp::GetTransforms(AutoAugmentPolicy policy) {
 
 Status AutoAugmentOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
-  if (input->Rank() != DEFAULT_IMAGE_RANK) {
+  if (input->Rank() != kDefaultImageRank) {
     RETURN_STATUS_UNEXPECTED("AutoAugment: input tensor is not in shape of <H,W,C>, but got rank: " +
                              std::to_string(input->Rank()));
   }
   int num_channels = input->shape()[2];
-  if (num_channels != DEFAULT_IMAGE_CHANNELS) {
+  if (num_channels != kDefaultImageChannel) {
     RETURN_STATUS_UNEXPECTED("AutoAugment: channel of input image should be 3, but got: " +
                              std::to_string(num_channels));
   }
@@ -207,9 +207,6 @@ Status AutoAugmentOp::ApplyAugment(const std::shared_ptr<Tensor> &input, std::sh
     AffineOp affine(0.0, {0, translate}, 1.0, {0.0, 0.0}, interpolation_, fill_value_);
     RETURN_IF_NOT_OK(affine.Compute(input, output));
   } else if (op_name == "Rotate") {
-    const int kRIndex = 0;
-    const int kGIndex = 1;
-    const int kBIndex = 2;
     RETURN_IF_NOT_OK(Rotate(input, output, {}, magnitude, interpolation_, false, fill_value_[kRIndex],
                             fill_value_[kGIndex], fill_value_[kBIndex]));
   } else if (op_name == "Brightness") {
@@ -225,8 +222,7 @@ Status AutoAugmentOp::ApplyAugment(const std::shared_ptr<Tensor> &input, std::sh
     PosterizeOp posterize(static_cast<int>(magnitude));
     RETURN_IF_NOT_OK(posterize.Compute(input, output));
   } else if (op_name == "Solarize") {
-    SolarizeOp solarize({static_cast<uint8_t>(magnitude), 255});
-    RETURN_IF_NOT_OK(solarize.Compute(input, output));
+    RETURN_IF_NOT_OK(Solarize(input, output, {magnitude, magnitude}));
   } else if (op_name == "AutoContrast") {
     RETURN_IF_NOT_OK(AutoContrast(input, output, 0.0, {}));
   } else if (op_name == "Equalize") {

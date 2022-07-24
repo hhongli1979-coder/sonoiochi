@@ -14,6 +14,7 @@
 # ============================================================================
 """FTRL"""
 from mindspore.ops import functional as F, composite as C, operations as P
+from mindspore.common.api import ms_function
 from mindspore.common import Tensor
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
@@ -221,7 +222,8 @@ class FTRL(Optimizer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -241,7 +243,7 @@ class FTRL(Optimizer):
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
     """
 
     @opt_init_args_register
@@ -274,6 +276,7 @@ class FTRL(Optimizer):
 
         self._init_distributed_opts(use_locking, learning_rate, l1, l2, lr_power)
 
+    @ms_function
     def construct(self, grads):
         params = self._parameters
         moments = self.moments
@@ -320,15 +323,18 @@ class FTRL(Optimizer):
         self._target = value
 
     def _init_distributed_opts(self, use_locking, learning_rate, l1, l2, lr_power):
-        self.use_dist_optimizer = self.use_distibuted_optimizer()
+        self.use_dist_optimizer = self._use_distibuted_optimizer()
         self.distributed_opts, self.use_distributed_opt_flags =\
-        self.get_distributed_optimizer_list("ftrl", use_locking=use_locking)
+        self._get_distributed_optimizer_list("ftrl", use_locking=use_locking)
         self.distributed_sparse_opts, self.use_distributed_sparse_opt_flags =\
-        self.get_distributed_optimizer_list("fused_sparse_ftrl", learning_rate,
-                                            l1, l2, lr_power, use_locking=use_locking)
+        self._get_distributed_optimizer_list("fused_sparse_ftrl", learning_rate,
+                                             l1, l2, lr_power, use_locking=use_locking)
 
 
 def create_distributed_ftrl(*args, **kwargs):
+    """
+    Create the distributed ApplyFtrl op.
+    """
     ftrl = P.ApplyFtrl(*args, **kwargs)
     ftrl.add_prim_attr("gradient_type", "dense_gradient")
     ftrl.add_prim_attr("parameter_input_index", 0)
@@ -337,6 +343,9 @@ def create_distributed_ftrl(*args, **kwargs):
 
 
 def create_distributed_fused_sparse_ftrl(*args, **kwargs):
+    """
+    Create the distributed FusedSparseFtrl op.
+    """
     sparse_ftrl = P.FusedSparseFtrl(*args, **kwargs)
     sparse_ftrl.add_prim_attr("gradient_type", "sparse_gradient")
     sparse_ftrl.add_prim_attr("parameter_input_index", 0)

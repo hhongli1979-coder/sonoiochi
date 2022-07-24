@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_ANF_EXPORTER_FETCH_CONTENT_H_
-#define MINDSPORE_LITE_TOOLS_ANF_EXPORTER_FETCH_CONTENT_H_
+#ifndef MINDSPORE_LITE_TOOLS_LITE_EXPORTER_FETCH_CONTENT_H_
+#define MINDSPORE_LITE_TOOLS_LITE_EXPORTER_FETCH_CONTENT_H_
 
 #include <string>
 #include <vector>
@@ -30,13 +30,20 @@ namespace mindspore {
 namespace lite {
 struct DataInfo {
   bool enable_huffman_code_;
+  int compress_type_;
   int format_;
   int data_type_;
   int node_type_;
   std::vector<int> shape_;
   std::vector<uint8_t> data_;
   void *data_ptr_;
-  DataInfo() : enable_huffman_code_(false), format_(0), data_type_(0), node_type_{0}, data_ptr_(nullptr) {}
+  DataInfo()
+      : enable_huffman_code_(false),
+        compress_type_(kNoCompression),
+        format_(0),
+        data_type_(0),
+        node_type_{0},
+        data_ptr_(nullptr) {}
 };
 
 int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkType &fmk_type, DataInfo *data_info,
@@ -63,4 +70,4 @@ int FetchOpParameterFromNode(const AnfNodePtr &node, OpParameter **op_parameter)
 int FetchOpParameterFromFuncGraph(const FuncGraphPtr &func_graph, std::map<std::string, OpParameter *> *op_parameters);
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_ANF_EXPORTER_FETCH_CONTENT_H_
+#endif  // MINDSPORE_LITE_TOOLS_LITE_EXPORTER_FETCH_CONTENT_H_

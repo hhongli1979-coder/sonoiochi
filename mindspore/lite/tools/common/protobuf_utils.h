@@ -14,17 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_COMMON_PROTOBUF_UTILS_H
-#define MINDSPORE_LITE_TOOLS_COMMON_PROTOBUF_UTILS_H
+#ifndef MINDSPORE_LITE_TOOLS_COMMON_PROTOBUF_UTILS_H_
+#define MINDSPORE_LITE_TOOLS_COMMON_PROTOBUF_UTILS_H_
 
 #include <string>
 #include <vector>
 #include "google/protobuf/message.h"
-#ifdef ENABLE_CLOUD_AND_LITE
-#include "proto/lite/caffe.pb.h"
-#else
 #include "proto/caffe.pb.h"
-#endif
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 
@@ -39,4 +35,4 @@ STATUS ReadProtoFromBinaryFile(const std::string &file, google::protobuf::Messag
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_COMMON_PROTOBUF_UTILS_H
+#endif  // MINDSPORE_LITE_TOOLS_COMMON_PROTOBUF_UTILS_H_

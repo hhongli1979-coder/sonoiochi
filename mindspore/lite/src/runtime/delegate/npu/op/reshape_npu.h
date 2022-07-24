@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_NPU_OP_RESHAPE_NPU_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_NPU_OP_RESHAPE_NPU_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_RESHAPE_NPU_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_RESHAPE_NPU_H_
 #include <vector>
 #include <string>
 #include <utility>
 #include <unordered_map>
 #include "include/graph/op/all_ops.h"
 #include "src/runtime/delegate/npu/op/npu_op.h"
-namespace mindspore {
+namespace mindspore::lite {
 class ReshapeNPUOp : public NPUOp {
  public:
   ReshapeNPUOp(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
@@ -46,5 +46,5 @@ class ReshapeNPUOp : public NPUOp {
  private:
   hiai::op::Reshape *reshape_ = nullptr;
 };
-}  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_NPU_OP_RESHAPE_NPU_H_
+}  // namespace mindspore::lite
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_RESHAPE_NPU_H_

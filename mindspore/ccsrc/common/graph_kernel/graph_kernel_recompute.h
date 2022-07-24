@@ -67,33 +67,48 @@ struct Candidate {
 class AutoRecompute {
  public:
   AutoRecompute() = default;
-  ~AutoRecompute() = default;
+  virtual ~AutoRecompute() = default;
 
-  std::vector<Candidate> Run(const FuncGraphPtr &func_graph);
+  virtual std::vector<Candidate> Run(const FuncGraphPtr &func_graph);
 
- private:
+ protected:
   using NodeRecomputeCandidates =
     OrderedMap<AnfNodePtr, OrderedMap<AnfNodePtr, std::pair<EdgeLifeTimeType, AnfNodePtrList>>>;
+  virtual NodeRecomputeCandidates FindNodeRecomputeCandidates(const AnfNodePtr &node,
+                                                              const OutPosLinkList &target_graphs,
+                                                              const FuncGraphManagerPtr &mng);
+  void FindCandidates(const FuncGraphPtr &func_graph);
+  std::vector<Candidate> candidates_;
+
+ private:
   OutPosLinkList JudegeTargetAndCaptureSource(const AnfNodePtr &node, const FuncGraphManagerPtr &mng);
   AnfNodePtrList Filter(const AnfNodePtr &source_node, const AnfNodePtr &end_node, int edge_pos,
                         const FuncGraphManagerPtr &mng);
-  NodeRecomputeCandidates FindNodeRecomputeCandidates(const AnfNodePtr &node, const OutPosLinkList &target_graphs,
-                                                      const FuncGraphManagerPtr &mng);
-  void FindCandidates(const FuncGraphPtr &func_graph);
-  int GetSourceLinkOutPos(const AnfNodePtr &target, int pos);
+  int GetSourceLinkOutPos(const AnfNodePtr &target, int pos) const;
   std::tuple<OrderedSet<AnfNodePtr>, OutPosLinkMap, MemorySize> GetValidUsers(const AnfNodePtr &node,
                                                                               const FuncGraphManagerPtr &mng);
   MemorySize SelectThreshold(EdgeLifeTimeType type) const;
   bool IsThresholdDefaultValue() const;
 
   std::map<AnfNodePtr, MemorySize> topo_indice_;
-  std::vector<Candidate> candidates_;
   MemorySize lifetime_threshold_{0};
   MemorySize local_peak_threshold_{0};
 
   void RecomputeLinkEdgeLog(const AnfNodePtr &node, const OrderedSet<AnfNodePtr> &direct_users,
                             const OutPosLinkList &target_link_infos) const;
   void RecomputeCandidatesLog(const std::vector<Candidate> &candidates) const;
+};
+
+class CSRRecompute : public AutoRecompute {
+ public:
+  std::vector<Candidate> Run(const FuncGraphPtr &func_graph) override;
+
+ protected:
+  NodeRecomputeCandidates FindNodeRecomputeCandidates(const AnfNodePtr &node, const OutPosLinkList &target_graphs,
+                                                      const FuncGraphManagerPtr &mng) override;
+
+ private:
+  bool CheckPrimitiveInput(AnfNodePtr base, const PrimitivePtr &prim_type) const;
 };
 
 class GraphKernelRecompute : public opt::Pass {
@@ -103,12 +118,13 @@ class GraphKernelRecompute : public opt::Pass {
   bool Run(const FuncGraphPtr &func_graph) override;
 
  private:
-  void Process(const Candidate &candidate);
+  bool DoRun(const FuncGraphPtr &func_graph, bool use_csr = false);
+  void Process(const Candidate &candidate) const;
   std::pair<FuncGraphPtr, AnfNodePtrList> CloneGraph(const CNodePtr &source_graph,
-                                                     const AnfNodePtrList &recompute_edge);
+                                                     const AnfNodePtrList &recompute_edges) const;
   void LinkIntoTargetFuncGraph(
     const Candidate &candidate, const FuncGraphPtr &cloned_func, const AnfNodePtrList &cloned_inputs,
-    const std::function<std::pair<bool, size_t>(const Candidate &, const AnfNodePtr &)> &match_func);
+    const std::function<std::pair<bool, size_t>(const Candidate &, const AnfNodePtr &)> &edge_match_func) const;
 
   std::vector<Candidate> candidates_;
 };

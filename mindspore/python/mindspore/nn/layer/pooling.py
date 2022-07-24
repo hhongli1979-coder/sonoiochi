@@ -17,13 +17,15 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore._checkparam import Rel, Validator as validator
 from mindspore.ops.primitive import constexpr
+from mindspore.common.tensor import Tensor
 import mindspore.context as context
 from mindspore.common import dtype as mstype
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
+from mindspore.ops.operations.nn_ops import AdaptiveMaxPool3D
 from ..cell import Cell
 
 __all__ = ['AvgPool2d', 'MaxPool2d', 'AvgPool1d', 'MaxPool1d', 'AdaptiveAvgPool1d', 'AdaptiveMaxPool1d',
-           'AdaptiveMaxPool2d']
+           'AdaptiveMaxPool2d', 'AdaptiveMaxPool3d', 'AdaptiveAvgPool2d']
 
 
 class _PoolNd(Cell):
@@ -421,8 +423,8 @@ def _adaptive_shape_check(in_shape, output_size, prim_name):
 @constexpr
 def _adaptive_dtype_check(x_dtype, prim_name):
     """Check dtype."""
-    if x_dtype not in [mstype.float16, mstype.float32, mstype.float64]:
-        raise TypeError("For {}, the x_dtype must be float16, float32 or float64, "
+    if x_dtype not in [mstype.float16, mstype.float32]:
+        raise TypeError("For {}, the x_dtype must be float16 or float32, "
                         "but got {}.".format(prim_name, x_dtype))
 
 
@@ -445,14 +447,14 @@ class AdaptiveAvgPool1d(Cell):
         output_size (int): the target output size :math:`L_{out}`.
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16, float32 or float64 data type.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
 
     Outputs:
         Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `x`.
 
     Raises:
         TypeError: If `output_size` is not an int.
-        TypeError: If `x` is neither float16 nor float32 nor float64.
+        TypeError: If `x` is neither float16 nor float32.
         ValueError: If `output_size` is less than 1.
         ValueError: If length of shape of `x` is not equal to 3.
         ValueError: If the last dimension of `x` is smaller than `output_size`.
@@ -463,6 +465,9 @@ class AdaptiveAvgPool1d(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> pool = nn.AdaptiveAvgPool1d(output_size=2)
         >>> x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
         >>> output = pool(x)
@@ -501,6 +506,68 @@ class AdaptiveAvgPool1d(Cell):
         return x
 
 
+class AdaptiveAvgPool2d(Cell):
+    r"""
+    2D adaptive average pooling for temporal data.
+
+    This operator applies a 2D adaptive average pooling to an input signal composed of multiple input planes.
+    That is, for any input size, the size of the specified output is H x W.
+    The number of output features is equal to the number of input features.
+
+    The input and output data format can be "NCHW" and "CHW". N is the batch size, C is the number of channels,
+    H is the feature height, and W is the feature width.
+
+    .. math::
+        \begin{align}
+        h_{start} &= floor(i * H_{in} / H_{out})\\
+        h_{end} &= ceil((i + 1) * H_{in} / H_{out})\\
+        w_{start} &= floor(j * W_{in} / W_{out})\\
+        w_{end} &= ceil((j + 1) * W_{in} / W_{out})\\
+        Output(i,j) &= \frac{\sum Input[h_{start}:h_{end}, w_{start}:w_{end}]}{(h_{end}- h_{start})
+        * (w_{end}- w_{start})}
+        \end{align}
+
+    Args:
+        output_size (Union[int, tuple]): The target output size is H x W.
+            `ouput_size` can be a tuple consisted of int type H and W, or a single H for H x H, or None.
+            If it is None, it means the output size is the same as the input size.
+
+    Inputs:
+        - **x** (Tensor) - The input of AdaptiveAvgPool2d, which is a 3D or 4D tensor,
+          with float16, float32 or float64 data type.
+
+    Outputs:
+        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+
+    Raises:
+        ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+        ValueError: If the dimension of `x` is less than or equal to the dimension of `output_size`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> pool = nn.AdaptiveAvgPool2d(2)
+        >>> input_x = Tensor(np.array([[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+        ...                            [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+        ...                            [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]), mindspore.float32)
+        >>> output = pool(input_x)
+        >>> result = output.shape
+        >>> print(result)
+        (3, 2, 2)
+    """
+
+    def __init__(self, output_size):
+        """Initialize AdaptiveAvgPool2d."""
+        super(AdaptiveAvgPool2d, self).__init__()
+        self.adaptive_avgpool2d = P.AdaptiveAvgPool2D(output_size)
+
+    def construct(self, x):
+        return self.adaptive_avgpool2d(x)
+
+
 class AdaptiveMaxPool1d(Cell):
     r"""
     1D adaptive maximum pooling for temporal data.
@@ -519,13 +586,13 @@ class AdaptiveMaxPool1d(Cell):
         output_size (int): the target output size :math:`L_{out}`.
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16, float32 or float64 data type.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
 
     Outputs:
         Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `x`.
 
     Raises:
-        TypeError: If `x` is neither float16 nor float32 nor float64.
+        TypeError: If `x` is neither float16 nor float32.
         TypeError: If `output_size` is not an int.
         ValueError: If `output_size` is less than 1.
         ValueError: If the last dimension of `x` is smaller than `output_size`.
@@ -537,6 +604,9 @@ class AdaptiveMaxPool1d(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> pool = nn.AdaptiveMaxPool1d(output_size=3)
         >>> x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
         >>> output = pool(x)
@@ -598,6 +668,9 @@ class AdaptiveMaxPool2d(Cell):
         Output(i,j) &= {\max Input[h_{start}:h_{end}, w_{start}:w_{end}]}
         \end{align}
 
+    Note:
+        Ascend platform only supports float16 type for input_x.
+
     Args:
         output_size (Union[int, tuple]): The target output size is H x W.
             ouput_size can be a tuple, or a single H for H x H, and H and W can be int or None
@@ -616,15 +689,15 @@ class AdaptiveMaxPool2d(Cell):
         Shape of the output is `input_x_shape[:len(input_x_shape) - len(out_shape)] + out_shape`.
 
     Raises:
-        ValueError: If `output_size` is not int or tuole.
-        ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
+        TypeError: If `output_size` is not int or tuple.
         TypeError: If `input_x` is not a tensor.
         TypeError: If `return_indices` is not a bool.
         TypeError: If dtype of `input_x` is not float16, float32 or float64.
+        ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
         ValueError: If the dimension of `input_x` is not NCHW or CHW.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # case 1: output_size=(None, 2)
@@ -669,3 +742,62 @@ class AdaptiveMaxPool2d(Cell):
 
     def construct(self, input_x):
         return self.adaptive_max_pool2d(input_x)
+
+
+class AdaptiveMaxPool3d(Cell):
+    r"""
+    Applies a 3D adaptive max pooling over an input signal composed of several input planes.
+
+    The output is of size :math:`(D, H, W)`, for any input size.
+    The number of output features is equal to the number of input planes.
+
+    Args:
+        output_size (Union[int, tuple]): The target output size is :math:`(D, H, W)`.
+            `ouput_size` can be a tuple with 3 elements, or a single D for :math:`(D, D, D)`. :math:`D`,
+            :math:`H` and :math:`W` can be int or None which means the output size is the same as that of
+            the input.
+        return_indices (bool): If `return_indices` is True, the indices of max value would be output.
+            Default: False.
+
+    Inputs:
+        - **x** (Tensor) - It is a 4D or 5D Tensor with int8, int16, int32, int64, uint8, uint16, uint32,
+          uint64, float16, float32 or float64 data type.
+
+    Outputs:
+        - **y** (Tensor) - A Tensor, with the same number of dims and data type as the `x`.
+        - **argmax** (Tensor) - The indices along with the outputs, which is a Tensor, with the same shape as the
+          `y` and int32 data type. It will output only when `return_indices` is True.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        ValueError: If the dimensions number of `x` is not 4 or 5.
+        TypeError: If dtype of `x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64,
+                   float16, float32 or float64.
+        ValueError: If `output_size` is neither an int nor a tuple with shape (3,).
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.arange(0,36).reshape((1, 3, 3, 4)).astype(np.float32))
+        >>> output_size = (1, 1, 2)
+        >>> net = nn.AdaptiveMaxPool3d(output_size, True)
+        >>> output = net(x)
+        >>> print(output[0].asnumpy())
+        [[[[33. 35.]]]]
+        >>> print(output[1].asnumpy())
+        [[[[33 35]]]]
+    """
+
+    def __init__(self, output_size, return_indices=False):
+        """Initialize AdaptiveMaxPool3d."""
+        super(AdaptiveMaxPool3d, self).__init__()
+        self.output_size = Tensor(output_size, dtype=mstype.int32)
+        self.return_indices = return_indices
+        self.adaptive_max_pool3d = AdaptiveMaxPool3D()
+
+    def construct(self, x):
+        output = self.adaptive_max_pool3d(x, self.output_size)
+        if self.return_indices:
+            return output
+        return output[0]

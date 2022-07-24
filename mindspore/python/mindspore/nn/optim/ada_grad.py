@@ -15,6 +15,7 @@
 """ADA_GRAD"""
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore._checkparam import Validator as validator
+from mindspore.common.api import ms_function
 from .optimizer import Optimizer
 from .optimizer import opt_init_args_register
 
@@ -153,7 +154,8 @@ class Adagrad(Optimizer):
         ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) All parameters use the same learning rate and weight decay
@@ -173,7 +175,7 @@ class Adagrad(Optimizer):
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
     """
 
     @opt_init_args_register
@@ -184,6 +186,7 @@ class Adagrad(Optimizer):
         self.accum = self._parameters.clone(prefix="accum", init=accum)
         self.opt = P.ApplyAdagrad(update_slots=update_slots)
 
+    @ms_function
     def construct(self, grads):
         params = self._parameters
         accum = self.accum

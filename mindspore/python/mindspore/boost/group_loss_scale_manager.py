@@ -13,6 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """Group Loss Scale Manager"""
+from __future__ import absolute_import
+from __future__ import division
+
 from mindspore.nn.cell import Cell
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
@@ -44,7 +47,8 @@ class GroupLossScaleManager(Cell):
         ``Ascend``
 
     Examples:
-        >>> from mindspore import boost, Model, nn
+        >>> import mindspore as ms
+        >>> from mindspore import boost, nn
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self, enhanced_amp, num_class=10, num_channel=1):
@@ -85,9 +89,9 @@ class GroupLossScaleManager(Cell):
         >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
         >>> boost_config_dict = {"boost": {"mode": "manual", "less_bn": False, "grad_freeze": False, "adasum": False, \
         >>>                      "grad_accumulation": False, "dim_reduce": False, "loss_scale_group": True}}
-        >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager, \
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager, \
         >>>               boost_level="O1", boost_config_dict=boost_config_dict)
-        >>> # For details about how to build the dataset, please refer to the function `create_dataset` in tutorial
+        >>> # For details about how to build the dataset, please refer to the variable `dataset_train` in tutorial
         >>> # document on the official website:
         >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
         >>> dataset = create_custom_dataset()
@@ -110,7 +114,8 @@ class GroupLossScaleManager(Cell):
             init_loss_scale (float): The initialized loss scale.
         """
         self.loss_scale_number = loss_scale_number
-        self.layer_loss_scale = tuple([P._DynamicLossScale(layer=x) for x in range(loss_scale_number + 1)]) # pylint: disable=W0212
+        inner_list = [P._DynamicLossScale(layer=x) for x in range(loss_scale_number + 1)] # pylint: disable=W0212
+        self.layer_loss_scale = tuple(inner_list)
         self.dynamic_loss_scale = ParameterTuple(Parameter(Tensor(1, mstype.float32),
                                                            name='layer_loss_scale_{}'.format(x), requires_grad=False)
                                                  for x in range(loss_scale_number + 2))

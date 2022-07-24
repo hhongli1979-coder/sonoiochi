@@ -17,6 +17,7 @@ from mindspore import context
 from mindspore.common import dtype as mstype
 from mindspore.log import logging
 from mindspore.common.initializer import initializer
+from mindspore.common.api import ms_function
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -253,7 +254,8 @@ class AdaFactor(Optimizer):
         ``Ascend``
 
     Examples:
-        >>> from mindspore import nn, Model
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>>
         >>> net = Net()
         >>> #1) Parameters use the default learning rate with None and weight decay with 0.
@@ -264,7 +266,7 @@ class AdaFactor(Optimizer):
         >>> group_params = [{'params': [all_params[0]]}, {'params': [all_params[1]]}]
         >>> optim = nn.AdaFactor(group_params, learning_rate=0.1, weight_decay=0.0, relative_step=False)
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
     """
     _support_parallel_optimizer = True
 
@@ -397,6 +399,7 @@ class AdaFactor(Optimizer):
         """
         return False
 
+    @ms_function
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
         lr = self.get_lr()

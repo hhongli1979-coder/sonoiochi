@@ -19,7 +19,7 @@
 namespace mindspore {
 namespace distributed {
 namespace rpc {
-constexpr int EAGAIN_RETRY = 10240;
+constexpr int EAGAIN_RETRY = 1024000;
 
 ssize_t TCPSocketOperation::ReceivePeek(Connection *connection, char *recvBuf, uint32_t recvLen) {
   return recv(connection->socket_fd, recvBuf, recvLen, MSG_PEEK);
@@ -107,6 +107,9 @@ int TCPSocketOperation::ReceiveMessage(Connection *connection, struct msghdr *re
 int TCPSocketOperation::SendMessage(Connection *connection, struct msghdr *sendMsg, size_t totalSendLen,
                                     size_t *sendLen) {
   int eagainCount = 0;
+  // Print retry log interval.
+  const int print_interval = 10000;
+  const int sleep_interval_factor = 10;
   *sendLen = 0;
 
   while (*sendLen != totalSendLen) {
@@ -123,7 +126,11 @@ int TCPSocketOperation::SendMessage(Connection *connection, struct msghdr *sendM
         *sendLen = 0;
         return IO_RW_OK;
       }
-      MS_LOG(ERROR) << "retry(" + std::to_string(eagainCount) + "/" + std::to_string(EAGAIN_RETRY) + ") sending ...";
+      if (eagainCount % print_interval == 0) {
+        MS_LOG(WARNING) << "Retry(" + std::to_string(eagainCount) + "/" + std::to_string(EAGAIN_RETRY) +
+                             ") sending ...";
+      }
+      std::this_thread::sleep_for(eagainCount * std::chrono::microseconds(sleep_interval_factor));
     } else {
       *sendLen += retval;
 
@@ -158,13 +165,13 @@ void TCPSocketOperation::Close(Connection *connection) {
 }
 
 // accept new conn event handle
-void TCPSocketOperation::NewConnEventHandler(void *context) {
+void TCPSocketOperation::NewConnEventHandler(int fd, uint32_t events, void *context) {
   Connection *conn = reinterpret_cast<Connection *>(context);
   conn->state = ConnectionState::kConnected;
   return;
 }
 
-void TCPSocketOperation::ConnEstablishedEventHandler(void *context) {
+void TCPSocketOperation::ConnEstablishedEventHandler(int fd, uint32_t events, void *context) {
   Connection *conn = reinterpret_cast<Connection *>(context);
   conn->state = ConnectionState::kConnected;
   return;

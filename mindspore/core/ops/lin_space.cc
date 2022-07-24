@@ -18,7 +18,6 @@
 #include <memory>
 #include <map>
 #include <string>
-#include <sstream>
 #include "ops/primitive_c.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
@@ -48,7 +47,7 @@ TypePtr LinSpaceInferType(const PrimitivePtr &primitive, const std::vector<Abstr
     {"start type", start_dtype},
     {"stop type", stop_dtype},
   };
-  return CheckAndConvertUtils::CheckTensorTypeSame(type_dict, {kFloat32}, prim_name);
+  return CheckAndConvertUtils::CheckTensorTypeSame(type_dict, {kFloat32, kFloat64}, prim_name);
 }
 abstract::ShapePtr LinSpaceInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
@@ -66,32 +65,30 @@ abstract::ShapePtr LinSpaceInferShape(const PrimitivePtr &primitive, const std::
   const auto start_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(start_shape_ptr)[kShape];
   const auto stop_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(stop_shape_ptr)[kShape];
 
-  size_t start_dims = start_shape.size();
-  size_t stop_dims = stop_shape.size();
-
-  CheckAndConvertUtils::CheckValue<size_t>("dimension of 'start'", start_dims, kEqual, "dimension of 'stop'", stop_dims,
-                                           prim_name);
-
-  std::stringstream start_ss, end_ss;
-  for (size_t i = 0; i < start_dims; ++i) {
-    start_ss.clear();
-    end_ss.clear();
-    start_ss << "the " << std::to_string(i) << " th dimension of 'start'";
-    end_ss << "the " << std::to_string(i) << " th dimension of 'stop'";
-    CheckAndConvertUtils::CheckValue<int64_t>(start_ss.str(), start_shape[i], kEqual, end_ss.str(), stop_shape[i],
-                                              prim_name);
-  }
-
   // Checked in LinSpaceInferType, num is a Scalar
   const auto num_value = input_args[kInputIndex2]->BuildValue();
   const int64_t num = num_value->cast<Int64ImmPtr>()->value();
 
-  CheckAndConvertUtils::CheckValue<int64_t>("num", num, kGreaterEqual, 0, prim_name);
+  CheckAndConvertUtils::CheckValue<int64_t>("num", num, kGreaterThan, 0, prim_name);
 
-  ShapeVector out_shape(start_shape.begin(), start_shape.end());
-  out_shape.push_back(num);
+  size_t batch_rank = 0;
+  if (primitive->HasAttr(kBatchRank)) {
+    auto value_ptr = primitive->GetAttr(kBatchRank);
+    batch_rank = LongToSize(GetValue<int64_t>(value_ptr));
+  }
 
-  return std::make_shared<abstract::Shape>(out_shape);
+  (void)CheckAndConvertUtils::CheckValue("rank of 'start'", start_shape.size(), kEqual, batch_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckValue("rank of 'stop'", stop_shape.size(), kEqual, batch_rank, prim_name);
+
+  if (batch_rank == 0) {
+    ShapeVector out_shape = {num};
+    return std::make_shared<abstract::Shape>(out_shape);
+  } else {
+    (void)CheckAndConvertUtils::Check("shape of 'start'", start_shape, kEqual, stop_shape, prim_name);
+    ShapeVector out_shape(start_shape.begin(), start_shape.end());
+    out_shape.push_back(num);
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
 }
 }  // namespace
 MIND_API_OPERATOR_IMPL(LinSpace, BaseOperator);

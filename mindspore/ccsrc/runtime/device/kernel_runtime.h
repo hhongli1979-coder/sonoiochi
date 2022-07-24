@@ -63,6 +63,9 @@ class KernelRuntime {
   void AssignCommunicationInputFromMemoryPool(const AnfNodePtr &node) const;
   void RunOpClearMemory(const session::KernelGraph &graph) const;
   void RunOpMallocPre(const session::KernelGraph &graph, const std::vector<tensor::TensorPtr> &input_tensors);
+  using TbeLaunchKernelModCallBack =
+    std::function<void(const AnfNodePtr &, const kernel::KernelMod *kernel_mod, std::vector<AddressPtr> *)>;
+  static void tbe_call_setter(const TbeLaunchKernelModCallBack &call) { tbe_call_ = call; }
 #ifdef ENABLE_DEBUGGER
   BACKEND_EXPORT static bool DumpDataEnabled();
   BACKEND_EXPORT static bool DumpDataEnabledIteration();
@@ -163,6 +166,7 @@ class KernelRuntime {
   void InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler, const session::KernelGraph &graph);
 
  private:
+  static TbeLaunchKernelModCallBack tbe_call_;
   void GetDeviceAddress(const AnfNodePtr &item, const std::map<AnfNodePtr, AnfNodePtr> shadow_backend_node_map,
                         size_t index, uint32_t graph_id, DeviceAddressPtr *device_address);
   void UseMemSchedulerIfNeeded(const session::KernelGraph &graph);
@@ -178,7 +182,7 @@ class KernelRuntime {
   void SyncNodeOutputTensor(const std::shared_ptr<MemScheduler> &mem_scheduler, const KernelWithIndex &output,
                             const session::KernelGraph &graph);
 
-  void AssignCommunicationMem(const session::KernelGraph &graph);
+  void AddCommunicationMemInfo(const session::KernelGraph &graph);
   bool LaunchKernelMod(const session::KernelGraph &graph, bool mock = false);
   void LaunchKernelEvent(const std::map<AnfNodePtr, std::vector<std::function<void()>>> &run_events,
                          const AnfNodePtr &node) const;
@@ -193,7 +197,7 @@ class KernelRuntime {
   void RunOpAssignOutputNodeMemory(const ValuePtr &pre_output_value, const session::KernelGraph &graph);
   void AssignValueNodeTensor(const ValueNodePtr &value_node, const ValuePtr &node_value, size_t output_idx);
   DeviceAddressPtr PreAssignCNodeMemory(const AnfNodePtr &anf_node, size_t index) const;
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
   void GetFirstPSEmbeddingCache(const session::KernelGraph &graph, AnfNodePtr *const first_cache_input_index,
                                 size_t *const first_cache_size);
   void CheckIfSupportPSEmbeddingCache(const session::KernelGraph &graph);
@@ -204,6 +208,10 @@ class KernelRuntime {
   void GetCommunicationOutputInfo(const AnfNodePtr &node, size_t *total_size, DeviceAddressPtrList *address_list,
                                   std::vector<size_t> *align_size_list) const;
   DeviceAddressPtr CreateDeviceAddressForStringValue(const ValuePtr &value, bool use_mem_pool, uint32_t graph_id);
+  bool MemSchedulerPreCompute(const AnfNodePtr &kernel, const std::shared_ptr<MemScheduler> &mem_scheduler,
+                              void *stream, bool mock, KernelLaunchInfo *kernel_launch_info);
+  bool MemSchedulerPostCompute(const session::KernelGraph &graph, const AnfNodePtr &kernel,
+                               const std::shared_ptr<MemScheduler> &mem_scheduler, void *stream, bool mock);
 
  protected:
   uint32_t device_id_{0};

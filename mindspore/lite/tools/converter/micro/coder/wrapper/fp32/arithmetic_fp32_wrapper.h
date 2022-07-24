@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_MICRO_CODER_WRAPPER_FP32_ARITHMETIC_FP32_WRAPPER_H_
-#define MINDSPORE_LITE_MICRO_CODER_WRAPPER_FP32_ARITHMETIC_FP32_WRAPPER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_WRAPPER_FP32_ARITHMETIC_FP32_WRAPPER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_WRAPPER_FP32_ARITHMETIC_FP32_WRAPPER_H_
 #include "nnacl/fp32/arithmetic_fp32.h"
 #include <string.h>
 #ifdef __cplusplus
@@ -36,6 +36,18 @@ typedef struct ArithmeticWrapperInfo {
   int out_stride_;
   ArithmeticFuncType arithmetic_func_type_;
 } ArithmeticWrapperInfo;
+
+typedef struct {
+  const void *input0_;
+  const void *input1_;
+  void *output_;
+  int size_;
+  bool is_opt_;
+  ArithmeticFuncType func_type_;
+  const void *arithmetic_func_;
+  const ArithmeticParameter *param;
+  int thread_num_;
+} ArithmeticFp32Args;
 
 typedef int (*ArithmeticRun)(const float *input0, const float *input1, float *output, const int element_size);
 typedef int (*ArithmeticOptRun)(const float *input0, const float *input1, float *output, const int element_size,
@@ -60,7 +72,9 @@ void BroadcastRun(const void *input0, const void *input1, void *output, int dim,
                   int break_pos, int data_type_len, ArithmeticFuncType arithmetic_func_type,
                   const void *arithmetic_func, const ArithmeticParameter *param);
 
+int ArithmeticFp32Run(void *cdata, int task_id, float lhs_scale, float rhs_scale);
+
 #ifdef __cplusplus
 }
 #endif
-#endif  // MINDSPORE_LITE_MICRO_CODER_WRAPPER_FP32_ARITHMETIC_FP32_WRAPPER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_WRAPPER_FP32_ARITHMETIC_FP32_WRAPPER_H_

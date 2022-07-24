@@ -43,7 +43,7 @@ void ConnectedEventHandler(int fd, uint32_t events, void *context) {
   uint32_t error = events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP);
   int soError = 0;
   Connection *conn = reinterpret_cast<Connection *>(context);
-  conn->socket_operation->ConnEstablishedEventHandler(context);
+  conn->socket_operation->ConnEstablishedEventHandler(fd, events, context);
   if (conn->state == ConnectionState::kDisconnecting) {
     DoDisconnect(fd, conn, error, soError);
     return;
@@ -88,6 +88,7 @@ void OnAccept(int server, uint32_t events, void *arg) {
     }
     return;
   }
+  conn->enable_ssl = tcpmgr->enable_ssl_;
 
   // init metrics
   conn->send_metrics = new (std::nothrow) SendMetrics();
@@ -370,6 +371,7 @@ bool TCPComm::Connect(const std::string &dst_url) {
       MS_LOG(ERROR) << "Failed to create new connection and link fail destination: " << dst_url;
       return false;
     }
+    conn->enable_ssl = enable_ssl_;
     conn->recv_event_loop = this->recv_event_loop_;
     conn->send_event_loop = this->send_event_loop_;
     conn->conn_mutex = conn_mutex_;
@@ -444,7 +446,11 @@ bool TCPComm::Disconnect(const std::string &dst_url) {
     return false;
   }
   std::lock_guard<std::mutex> lock(*conn_mutex_);
-  conn_pool_->DeleteConnection(dst_url);
+  auto conn = conn_pool_->FindConnection(dst_url);
+  if (conn != nullptr) {
+    std::lock_guard<std::mutex> conn_lock(conn->conn_owned_mutex_);
+    conn_pool_->DeleteConnection(dst_url);
+  }
   return true;
 }
 
@@ -454,6 +460,7 @@ Connection *TCPComm::CreateDefaultConn(const std::string &to) {
     MS_LOG(ERROR) << "Failed to create new connection and reconnect fail to: " << to.c_str();
     return conn;
   }
+  conn->enable_ssl = enable_ssl_;
   conn->source = url_.data();
   conn->destination = to;
   conn->recv_event_loop = this->recv_event_loop_;

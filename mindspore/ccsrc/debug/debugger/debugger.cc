@@ -204,7 +204,8 @@ void Debugger::EnableDebugger() {
 }
 
 void Debugger::CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
-  bool sink_mode = ConfigManager::GetInstance().dataset_mode() || graph_ptr->IsDatasetGraph();
+  bool sink_mode =
+    ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE || graph_ptr->IsDatasetGraph();
   if (CheckDebuggerDumpEnabled() && sink_mode && device_target_ == kGPUDevice) {
     MS_EXCEPTION(NotSupportError)
       << "e2e_dump is not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
@@ -370,7 +371,7 @@ void Debugger::SetCurrentAndPrevRootGraph(uint32_t root_graph_id) {
  */
 void Debugger::StoreRunGraphIdList(uint32_t graph_id) {
   // collect rungrap_ids to update step number in multigraph case for GPU old runtime
-  if (!rungraph_id_list_.size()) {
+  if (rungraph_id_list_.size() > 0) {
     rungraph_id_list_.push_back(graph_id);
   } else {
     if (std::find(rungraph_id_list_.begin(), rungraph_id_list_.end(), graph_id) == rungraph_id_list_.end()) {
@@ -475,7 +476,12 @@ uint32_t Debugger::GetRankID() {
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
-  uint32_t rank_id = device_context->GetRankID();
+  uint32_t rank_id = 0;
+  auto deprecated_kernel_executor =
+    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
+  if (deprecated_kernel_executor != nullptr) {
+    rank_id = deprecated_kernel_executor->GetRankID();
+  }
   return rank_id;
 }
 
@@ -504,9 +510,10 @@ void Debugger::DumpParamsAndConstAndHistory() {
       DumpConstantDataAscend(graph);
     }
   }
-  for (auto kernel_graph : executed_graph_ptr_set_) {
+  for (auto kernel_graph = executed_graph_ptr_set_.cbegin(); kernel_graph != executed_graph_ptr_set_.cend();
+       kernel_graph++) {
     // Dump graph run hisotry for each graph.
-    E2eDump::DumpRunIter(kernel_graph, GetRankID());
+    E2eDump::DumpRunIter(*kernel_graph, GetRankID());
   }
   if (!cur_root_graph_checked) {
     visited_root_graph_ids_.push_back(cur_root_graph_id_);
@@ -532,7 +539,7 @@ void Debugger::DumpConstantDataAscend(const KernelGraphPtr &graph) {
  * Runtime category: MindRT.
  * Description: Dumps a single node for given graph_id.
  */
-void Debugger::DumpSingleNode(const CNodePtr &node, uint32_t graph_id) {
+void Debugger::DumpSingleNode(const CNodePtr &node, uint32_t graph_id) const {
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     uint32_t rank_id = GetRankID();
     (void)E2eDump::DumpSingleNodeData(node, graph_id, rank_id, debugger_.get());
@@ -1071,17 +1078,17 @@ void Debugger::ViewValueLevel(const EventReply &reply) {
   MS_LOG(INFO) << "Sending tensors";
   std::list<TensorProto> tensors = LoadTensors(GetTensors(reply));
   // print view cmd reply
-  for (auto tensor : tensors) {
-    MS_LOG(INFO) << "tensor node name: " << tensor.node_name();
-    MS_LOG(INFO) << "tensor slot: " << tensor.slot();
-    MS_LOG(INFO) << "tensor finished: " << std::boolalpha << tensor.finished() << std::noboolalpha;
-    MS_LOG(INFO) << "tensor iter: " << tensor.iter();
-    MS_LOG(INFO) << "tensor truncate: " << std::boolalpha << tensor.truncate() << std::noboolalpha;
+  for (auto tensor = tensors.cbegin(); tensor != tensors.cend(); tensor++) {
+    MS_LOG(INFO) << "tensor node name: " << tensor->node_name();
+    MS_LOG(INFO) << "tensor slot: " << tensor->slot();
+    MS_LOG(INFO) << "tensor finished: " << std::boolalpha << tensor->finished() << std::noboolalpha;
+    MS_LOG(INFO) << "tensor iter: " << tensor->iter();
+    MS_LOG(INFO) << "tensor truncate: " << std::boolalpha << tensor->truncate() << std::noboolalpha;
     MS_LOG(INFO) << "tensor dims: ";
-    for (auto dim : tensor.dims()) {
-      MS_LOG(INFO) << dim << ",";
+    for (auto dim = tensor->dims().cbegin(); dim != tensor->dims().cend(); dim++) {
+      MS_LOG(INFO) << *dim << ",";
     }
-    MS_LOG(INFO) << "tensor dtype: " << tensor.data_type();
+    MS_LOG(INFO) << "tensor dtype: " << tensor->data_type();
   }
   MS_EXCEPTION_IF_NULL(grpc_client_);
   EventReply send_tensors_reply = grpc_client_->SendTensors(tensors);
@@ -1241,8 +1248,8 @@ std::list<TensorBase> Debugger::LoadTensorsBase(const ProtoVector<TensorProto> &
     }
     // tensor was found creating tensor base object.
     TensorBase tensor_base_item;
-    tensor_base_item.set_data_size((int64_t)tensor->GetByteSize());
-    tensor_base_item.set_data_type((int32_t)tensor->GetType());
+    tensor_base_item.set_data_size(static_cast<int64_t>(tensor->GetByteSize()));
+    tensor_base_item.set_data_type(static_cast<int32_t>(tensor->GetType()));
     for (auto elem : tensor->GetShape()) {
       tensor_base_item.add_shape(elem);
     }
@@ -1342,6 +1349,10 @@ void Debugger::SendWatchpoints(const std::list<WatchpointHit> &points) {
 }
 
 bool Debugger::DumpTensorToFile(const std::string &filepath, const std::string &tensor_name, size_t slot) const {
+  if (debug_services_ == nullptr) {
+    MS_LOG(INFO) << "The debug_services_ is nullptr.";
+    return false;
+  }
   return debug_services_.get()->DumpTensorToFile(filepath, tensor_name, slot);
 }
 
@@ -1477,15 +1488,23 @@ bool Debugger::CheckPort(const std::string &port) const {
   const int min_port_num = 1;
   const int max_port_num = 65535;
   const int decimal = 10;
-  if (port[0] == '0' && port[1] != '\0') return false;
-  int i = 0;
+  if (port[0] == '0' && port[1] != '\0') {
+    return false;
+  }
+  size_t i = 0;
   while (port[i] != '\0') {
-    if (port[i] < '0' || port[i] > '9') return false;
+    if (port[i] < '0' || port[i] > '9') {
+      return false;
+    }
     num = num * decimal + (port[i] - '0');
-    if (num > max_port_num) return false;
+    if (num > max_port_num) {
+      return false;
+    }
     i++;
   }
-  if (num < min_port_num) return false;
+  if (num < min_port_num) {
+    return false;
+  }
   return true;
 }
 
@@ -1562,7 +1581,7 @@ void Debugger::LoadSingleParameterMindRT(const AnfNodePtr &node) {
   TypeId device_type;
   ShapeVector int_shapes;
   auto device_addr = GetParameterInfo(node, NOT_NULL(&int_shapes), NOT_NULL(&type), NOT_NULL(&device_type));
-  if (device_addr == nullptr) {
+  if (device_addr == nullptr || device_addr->GetPtr() == nullptr) {
     MS_LOG(DEBUG) << "Skip node: " << node_name << ". Parameter data is not available for mindRT.";
     return;
   }
@@ -1677,7 +1696,9 @@ void Debugger::LoadConstsForGraph(const KernelGraphPtr &graph) {
  * Description: Load all the kernels for the last loaded graph.
  */
 void Debugger::LoadGraphOutputs() {
-  if (!(debugger_enabled() && device_target_ == kAscendDevice)) return;
+  if (!(debugger_enabled() && device_target_ == kAscendDevice)) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(graph_ptr_);
   const auto &apply_kernels = graph_ptr_->execution_order();
   auto root_graph_id = graph_ptr_->root_graph_id();
@@ -1755,7 +1776,7 @@ void Debugger::ClearCurrentData() {
     if (debug_services_) {
       debug_services_->EmptyCurrentTensor();
     } else {
-      MS_LOG(ERROR) << "debug_services_ is nullptr";
+      MS_LOG(WARNING) << "debug_services_ is nullptr";
     }
   }
 }
@@ -1767,7 +1788,6 @@ bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
   return false;
 }
 
-#ifdef ENABLE_D
 /*
  * Feature group: Dump.
  * Target device group: Ascend.
@@ -1776,8 +1796,9 @@ bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
  * for Ascend a + m dump. If not found, create a new one for it and add to dump_data_construct_map_.
  */
 std::shared_ptr<DumpDataBuilder> Debugger::LoadDumpDataBuilder(const std::string &node_name) {
-  auto iter = dump_data_construct_map_.find(node_name);
-  if (iter == dump_data_construct_map_.end()) {
+  std::map<std::string, std::shared_ptr<DumpDataBuilder>>::const_iterator iter =
+    dump_data_construct_map_.find(node_name);
+  if (iter == dump_data_construct_map_.cend()) {
     dump_data_construct_map_[node_name] = std::make_shared<DumpDataBuilder>();
   }
   return dump_data_construct_map_[node_name];
@@ -1793,7 +1814,7 @@ void Debugger::ClearDumpDataBuilder(const std::string &node_name) { (void)dump_d
  * dumped to disk completely. Check if dump_data_construct_map_ is empty to see if no dump task is alive. If not, sleep
  * for 500ms and check again.
  */
-void Debugger::WaitForWriteFileFinished() {
+void Debugger::WaitForWriteFileFinished() const {
   const int kRetryTimeInMilliseconds = 500;
   const int kMaxRecheckCount = 10;
   int recheck_cnt = 0;
@@ -1805,6 +1826,5 @@ void Debugger::WaitForWriteFileFinished() {
     recheck_cnt++;
   }
 }
-#endif
 
 }  // namespace mindspore

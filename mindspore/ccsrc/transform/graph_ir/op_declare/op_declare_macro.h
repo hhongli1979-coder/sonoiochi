@@ -22,18 +22,18 @@
 #include "utils/hash_map.h"
 #include "transform/graph_ir/op_adapter.h"
 #include "transform/graph_ir/op_adapter_desc.h"
-#include "include/transform/graph_ir/op_adapter_map.h"
+#include "transform/graph_ir/op_adapter_map.h"
 #include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore::transform {
 #define DECLARE_OP_ADAPTER(T)                                        \
-  using T = ge::op::T;                                               \
+  using T = ::ge::op::T;                                             \
   template <>                                                        \
   const mindspore::HashMap<int, InputDesc> OpAdapter<T>::input_map_; \
   template <>                                                        \
   const mindspore::HashMap<std::string, AttrDesc> OpAdapter<T>::attr_map_;
 
-#define DECLARE_OP_TYPE(T) using T = ge::op::T;
+#define DECLARE_OP_TYPE(T) using T = ::ge::op::T;
 
 #define DECLARE_OP_ATTR(T) \
   template <>              \

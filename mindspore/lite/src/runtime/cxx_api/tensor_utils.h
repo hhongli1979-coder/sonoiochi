@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_CXX_API_TENSOR_UTILS_H
-#define MINDSPORE_LITE_SRC_CXX_API_TENSOR_UTILS_H
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_CXX_API_TENSOR_UTILS_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_CXX_API_TENSOR_UTILS_H_
 
 #include <limits.h>
 #include <vector>
 #include <memory>
 #include "ir/dtype/type_id.h"
-#include "include/ms_tensor.h"
+#include "src/tensor.h"
 #include "include/api/types.h"
 #include "src/runtime/cxx_api/tensor/tensor_impl.h"
 
@@ -29,11 +29,11 @@ namespace mindspore {
 std::vector<int32_t> MS_API TruncateShape(const std::vector<int64_t> &shape, enum TypeId type, size_t data_len,
                                           bool verify_size);
 
-Status MS_API LiteTensorToMSTensor(tensor::MSTensor *srcTensor, MSTensor *dstTensor, bool fromSession = true);
+Status MS_API LiteTensorToMSTensor(lite::Tensor *srcTensor, MSTensor *dstTensor, bool fromSession = true);
 
-std::vector<MSTensor> MS_API LiteTensorsToMSTensors(const std::vector<mindspore::tensor::MSTensor *> &srcTensors,
+std::vector<MSTensor> MS_API LiteTensorsToMSTensors(const std::vector<mindspore::lite::Tensor *> &srcTensors,
                                                     bool fromSession = true);
 
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_CXX_API_TENSOR_UTILS_H
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_CXX_API_TENSOR_UTILS_H_

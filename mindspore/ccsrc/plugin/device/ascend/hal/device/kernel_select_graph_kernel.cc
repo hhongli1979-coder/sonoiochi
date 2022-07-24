@@ -20,7 +20,7 @@
 #include "runtime/device/kernel_info.h"
 #include "ir/func_graph.h"
 #include "kernel/common_utils.h"
-#include "kernel/kernel_query.h"
+#include "plugin/device/ascend/kernel/kernel_query.h"
 #include "kernel/kernel_build_info.h"
 
 namespace mindspore {
@@ -88,34 +88,35 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
       std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
       kernel::KernelQuery(cnode, &kernel_info_list, KernelType::AKG_KERNEL);
 
-      for (size_t index = 0; index < kernel_info_list.size(); ++index)
+      for (auto &kernel_info : kernel_info_list) {
         // only math the first input
-        if (kernel_info_list[index]->GetInputDeviceType(0) == fix_precision_type &&
-            kernel_info_list[index]->GetInputFormat(0) == AnfAlgo::GetPrevNodeOutputFormat(cnode, 0) &&
+        if (kernel_info->GetInputDeviceType(0) == fix_precision_type &&
+            kernel_info->GetInputFormat(0) == AnfAlgo::GetPrevNodeOutputFormat(cnode, 0) &&
             AnfAlgo::GetInputDeviceDataType(cnode, 0) != fix_precision_type) {
-          auto selected_kernel_info_ptr = kernel_info_list[index];
+          auto selected_kernel_info_ptr = kernel_info;
           ResetKernelBuildInfo(cnode);
           AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info_ptr, cnode.get());
           SetTensorDeviceInfo(cnode);
           break;
         }
+      }
     }
   }
 }
 
-bool CanConvertDefaultShapeToNZ(const std::vector<size_t> &shape) {
+bool CanConvertDefaultShapeToNZ(const ShapeVector &shape) {
   for (size_t i = 1; i <= shape.size(); ++i) {
     if (i > 2) {
       break;
     }
-    if (shape[shape.size() - i] != 1 && shape[shape.size() - i] % kCubeSize != 0) {
+    if (SizeToLong(shape[shape.size() - i]) != 1 && SizeToLong(shape[shape.size() - i] % kCubeSize != 0)) {
       return false;
     }
   }
   return true;
 }
 
-std::vector<int64_t> DefaultToFracNZAxis(const std::vector<size_t> &ori_shape, const std::vector<int64_t> &axis) {
+std::vector<int64_t> DefaultToFracNZAxis(const ShapeVector &ori_shape, const std::vector<int64_t> &axis) {
   std::vector<int64_t> frac_nz_axis = axis;
   auto shape_len = ori_shape.size();
   for (size_t i = 0; i < axis.size(); ++i) {
@@ -131,23 +132,6 @@ std::vector<int64_t> DefaultToFracNZAxis(const std::vector<size_t> &ori_shape, c
     }
   }
   return frac_nz_axis;
-}
-
-std::vector<size_t> GetReducedFracNZShape(const std::vector<size_t> &ori_shape, const std::vector<int64_t> &axis,
-                                          bool keep_dims) {
-  std::vector<size_t> result;
-  std::set<size_t> positive_idx;
-  for (const auto &a : axis) {
-    (void)positive_idx.insert(a >= 0 ? LongToSize(a) : ori_shape.size() + LongToSize(a));
-  }
-  for (size_t i = 0; i < ori_shape.size(); ++i) {
-    if (positive_idx.count(i) == 0) {
-      result.push_back(ori_shape[i]);
-    } else if (keep_dims) {
-      result.push_back(1);
-    }
-  }
-  return result;
 }
 
 void UpdateFracNZReduceOp(const CNodePtr &cnode) {

@@ -205,7 +205,7 @@ bool AicpuOpKernelLoad::LoadAicpuKernelSo(const AnfNodePtr &node,
 }
 
 bool AicpuOpKernelLoad::CacheBinaryFileToDevice(const uintptr_t &resource_id, std::vector<void *> *allocated_mem,
-                                                void **batch_args) {
+                                                BatchLoadOpFromBufArgs *batch_args) {
   auto it = cust_aicpu_so_.find(resource_id);
   if (it == cust_aicpu_so_.end()) {
     MS_LOG(ERROR) << "Context id:" << resource_id << " is invalid.";
@@ -215,6 +215,9 @@ bool AicpuOpKernelLoad::CacheBinaryFileToDevice(const uintptr_t &resource_id, st
   rtError_t status;
   std::vector<CustAicpuSoBuf> v_cust_so;
   for (const auto &it_so : it->second) {
+    if (it_so.second->loaded()) {
+      continue;
+    }
     const auto &so_name = it_so.first;
     const void *aicpu_data = it_so.second->GetBinData();
     uint32_t aicpu_data_length = it_so.second->GetBinDataSize();
@@ -254,6 +257,12 @@ bool AicpuOpKernelLoad::CacheBinaryFileToDevice(const uintptr_t &resource_id, st
     cust_aicpu_so_buf.kernelSoName = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(d_so_name));
     cust_aicpu_so_buf.kernelSoNameLen = so_name.size();
     v_cust_so.emplace_back(cust_aicpu_so_buf);
+    it_so.second->SetLoaded(true);
+  }
+
+  if (v_cust_so.empty()) {
+    batch_args->soNum = 0;
+    return true;
   }
 
   void *args = nullptr;
@@ -270,24 +279,8 @@ bool AicpuOpKernelLoad::CacheBinaryFileToDevice(const uintptr_t &resource_id, st
     return false;
   }
 
-  BatchLoadOpFromBufArgs batch_cust_so;
-  batch_cust_so.soNum = v_cust_so.size();
-  batch_cust_so.args = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(args));
-
-  uint32_t batch_args_size = sizeof(BatchLoadOpFromBufArgs);
-  status = rtMalloc(batch_args, batch_args_size, RT_MEMORY_HBM);
-  if (status != RT_ERROR_NONE) {
-    MS_LOG(ERROR) << "Call rtMalloc failed, size:" << batch_args_size << ", ret = 0x" << status;
-    return false;
-  }
-  allocated_mem->emplace_back(*batch_args);
-  status = rtMemcpy(*batch_args, batch_args_size, static_cast<void *>(&batch_cust_so), batch_args_size,
-                    RT_MEMCPY_HOST_TO_DEVICE);
-  if (status != RT_ERROR_NONE) {
-    MS_LOG(ERROR) << "Call rtMemcpy failed, ret = 0x" << status;
-    return false;
-  }
-
+  batch_args->soNum = v_cust_so.size();
+  batch_args->args = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(args));
   return true;
 }
 
@@ -313,13 +306,17 @@ bool AicpuOpKernelLoad::LaunchAicpuKernelSo() {
   }
 
   std::vector<void *> allocated_mem;
-  void *batch_args = nullptr;
-  uint32_t batch_args_size = sizeof(BatchLoadOpFromBufArgs);
+  batch_args_.push_back({});
+  auto &batch_args = *batch_args_.rbegin();
   bool ret = CacheBinaryFileToDevice(resource_id, &allocated_mem, &batch_args);
   allocated_mem_list_.emplace_back(std::move(allocated_mem));
   if (!ret) {
     MS_LOG(ERROR) << "CacheBinaryFileToDevice is failed.";
     return false;
+  }
+  if (batch_args.soNum == 0) {
+    MS_LOG(INFO) << "All cust so has been loaded.";
+    return true;
   }
 
   rtStream_t stream = nullptr;
@@ -331,7 +328,8 @@ bool AicpuOpKernelLoad::LaunchAicpuKernelSo() {
   stream_list_.emplace_back(stream);
   // launch "batchLoadsoFrombuf" event to device.
   std::string load_event(kBatchLoadBuf);
-  status = rtCpuKernelLaunch(nullptr, load_event.c_str(), 1, batch_args, batch_args_size, nullptr, stream);
+  status = rtCpuKernelLaunch(nullptr, load_event.c_str(), 1, reinterpret_cast<void *>(&batch_args),
+                             sizeof(BatchLoadOpFromBufArgs), nullptr, stream);
   if (status != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rtCpuKernelLaunch failed, ret = 0x" << status;
     return false;

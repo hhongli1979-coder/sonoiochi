@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_NORMALIZE_OPT_PLUGIN_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_NORMALIZE_OPT_PLUGIN_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_NORMALIZE_OPT_PLUGIN_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_NORMALIZE_OPT_PLUGIN_H_
 #include <string>
 #include <vector>
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
@@ -24,8 +24,8 @@ namespace mindspore::lite {
 constexpr char *NORMALIZE_OPT_PLUGIN_NAME{"NormalizeOptPlugin"};
 class NormalizeOptPlugin : public TensorRTPlugin {
  public:
-  NormalizeOptPlugin(const std::string name, size_t axis, float epsilion)
-      : TensorRTPlugin(name, std::string(NORMALIZE_OPT_PLUGIN_NAME)), axis_(axis), epsilion_(epsilion) {}
+  NormalizeOptPlugin(const std::string name, size_t axis, float epsilion, uint32_t device_id)
+      : TensorRTPlugin(name, std::string(NORMALIZE_OPT_PLUGIN_NAME), device_id), axis_(axis), epsilion_(epsilion) {}
 
   NormalizeOptPlugin(const char *name, const nvinfer1::PluginFieldCollection *fc)
       : TensorRTPlugin(std::string(name), std::string(NORMALIZE_OPT_PLUGIN_NAME)) {

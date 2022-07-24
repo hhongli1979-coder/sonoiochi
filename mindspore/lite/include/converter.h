@@ -28,12 +28,15 @@ namespace mindspore {
 struct ConverterPara;
 class MS_API Converter {
  public:
-  Converter(converter::FmkType fmk_type, const std::string &model_file, const std::string &output_file,
+  Converter(converter::FmkType fmk_type, const std::string &model_file, const std::string &output_file = "",
             const std::string &weight_file = "");
   ~Converter() = default;
 
   void SetConfigFile(const std::string &config_file);
   std::string GetConfigFile() const;
+
+  void SetConfigInfo(const std::string &section, const std::map<std::string, std::string> &config);
+  std::map<std::string, std::map<std::string, std::string>> GetConfigInfo() const;
 
   void SetWeightFp16(bool weight_fp16);
   bool GetWeightFp16() const;
@@ -50,8 +53,8 @@ class MS_API Converter {
   void SetOutputDataType(DataType data_type);
   DataType GetOutputDataType();
 
-  void SetExportMindIR(bool export_mindir);
-  bool GetExportMindIR() const;
+  void SetExportMindIR(ModelType export_mindir);
+  ModelType GetExportMindIR() const;
 
   void SetDecryptKey(const std::string &key);
   std::string GetDecryptKey() const;
@@ -74,7 +77,11 @@ class MS_API Converter {
   void SetNoFusion(bool no_fusion);
   bool GetNoFusion();
 
+  void SetDevice(const std::string &device);
+  std::string GetDevice();
+
   Status Convert();
+  void *Convert(size_t *data_size);
 
  private:
   std::shared_ptr<ConverterPara> data_;

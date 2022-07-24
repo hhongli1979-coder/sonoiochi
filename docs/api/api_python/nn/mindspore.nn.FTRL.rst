@@ -1,6 +1,6 @@
 mindspore.nn.FTRL
 =================
-.. py:class:: mindspore.nn.FTRL(*args, **kwargs)
+.. py:class:: mindspore.nn.FTRL(params, initial_accum=0.1, learning_rate=0.001, lr_power=-0.5, l1=0.0, l2=0.0, use_locking=False, loss_scale=1.0, weight_decay=0.0)
 
     FTRL算法实现。
 
@@ -59,8 +59,7 @@ mindspore.nn.FTRL
 
     **输入：**
 
-    **grads** (tuple[Tensor]) - 优化器中 `params` 的梯度，shape与优化器中的 `params` 相同。
-
+    - **grads** (tuple[Tensor]) - 优化器中 `params` 的梯度，shape与优化器中的 `params` 相同。
 
     **输出：**
 

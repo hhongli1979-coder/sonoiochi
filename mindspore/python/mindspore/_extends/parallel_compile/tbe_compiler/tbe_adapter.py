@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """tbe adapter to adapt te/topi/auto-tune python api """
+from __future__ import absolute_import
 import json
 import os
 import shutil
@@ -22,7 +23,6 @@ from datetime import datetime
 
 from tbe.common.rl_bank.bank_manager import set_current_op_name
 from tbe.common.repository_manager.interface import cann_kb_finalize, cann_kb_init
-from tbe.common.rl_bank.bank_cfg import LocalLock
 from te.platform.cce_conf import te_set_version
 from te.platform.cce_policy import set_L1_info
 from te_fusion.compile_task_manager import dispatch_prebuild_task, dispatch_single_op_compile_task, import_py_module, \
@@ -35,10 +35,8 @@ from te_fusion.parallel_compilation import init_multi_process_env, start_ga_mult
     get_finished_compilation_task
 
 from .tbe_helper import get_soc_info, assemble_op_args, get_compute_op_list, get_options_info, get_fuzz_build_info, \
-    adjust_custom_op_info, pack_op_args, get_module_name, get_real_op_debug_level
+    adjust_custom_op_info, pack_op_args, get_module_name, get_real_op_debug_level, LocalLock
 from .tbe_job import TbeJob, JobStatus
-
-PLATFORM_FLAG = ["Ascend310", "Ascend910", "Hi3796CV300ES", "Ascend710", "Ascend610", "Hi3796CV300CS", "SD3403"]
 
 
 def _tune_init(job: TbeJob):
@@ -155,6 +153,7 @@ def __creating_default_custom_path(auto_tiling_mode, base_custom_path):
     """
     Create default custom path
     """
+    platform_flag = ["Ascend310", "Ascend910", "Hi3796CV300ES", "Ascend710", "Ascend610", "Hi3796CV300CS", "SD3403"]
     base_custom_path = __directory_creation(base_custom_path, "data")
     tune_flag = []
     if "RL" in auto_tiling_mode:
@@ -164,7 +163,7 @@ def __creating_default_custom_path(auto_tiling_mode, base_custom_path):
 
     for tune_path in tune_flag:
         real_path = __directory_creation(base_custom_path, tune_path)
-        for soc_version in PLATFORM_FLAG:
+        for soc_version in platform_flag:
             final_path = __directory_creation(real_path, soc_version)
             final_path = __directory_creation(final_path, "custom")
     return True
@@ -390,6 +389,7 @@ def _pre_build_compute_op_info(compute_op, job):
     set_L1_info("op_L1_space", l1_size)
     _normalize_module_name(op_module_name, py_module_path)
     unknown_shape = compute_op["unknown_shape"]
+    is_dynamic_impl = compute_op["is_dynamic_impl"]
     int64_mode = compute_op["int64mode"]
     res = check_op_impl_mode(op_module_name, op_func_name)
     op_impl_mode = job.content["SocInfo"]["op_impl_mode"]
@@ -403,7 +403,7 @@ def _pre_build_compute_op_info(compute_op, job):
     options = get_options_info(job.content)
     dispatch_prebuild_task(job.source_id, job.id, l1_size, op_module_name, op_full_name,
                            op_type, op_func_name, unknown_shape,
-                           (inputs, outputs, attrs, options), int64_mode, unknown_shape,
+                           (inputs, outputs, attrs, options), int64_mode, is_dynamic_impl,
                            None, job.pass_list)
 
 
@@ -466,13 +466,14 @@ def build_single_pre_op(job: TbeJob):
     op_func_name = compute_op_info["func_name"]
     _normalize_module_name(op_module_name, py_module_path)
     unknown_shape = compute_op_info["unknown_shape"]
+    is_dynamic_impl = compute_op_info["is_dynamic_impl"]
     int64_mode = compute_op_info["int64mode"]
     op_pattern = compute_op_info["pattern"]
     options = get_options_info(job.content)
     fuzz_build_info = get_fuzz_build_info(job.content)
     dispatch_single_op_compile_task(job.source_id, job.id, l1_size, op_module_name, op_name, op_type, op_func_name,
                                     op_kernel_name, unknown_shape, (inputs, outputs, attrs, options), int64_mode,
-                                    None, None, unknown_shape, op_pattern,
+                                    None, None, is_dynamic_impl, op_pattern,
                                     json.dumps(fuzz_build_info), None, job.pass_list)
     return True
 
@@ -523,8 +524,9 @@ def parallel_compile_fusion_op(job: TbeJob):
     op_kernel_name = job.content["fusion_op_name"]
     op_name = job.content["full_name"]
     relation = ""
+    fixpipe_ub_cfg = ""
     dispatch_fusion_op_compile_task(job.source_id, job.id, l1_size, json.dumps(job.content), op_kernel_name, None, None,
-                                    options, None, job.pass_list, op_name, relation)
+                                    options, None, job.pass_list, op_name, relation, fixpipe_ub_cfg)
     return True
 
 
@@ -585,7 +587,7 @@ def rl_tune_single_op(job: TbeJob):
     finally:
         pass
     tune_op_module_name = op_module_name + "@" + py_module_path
-    base_kernel = job.content["SocInfo"]["op_debug_dir"] + "/kernel_meta/" + op_kernel_name + ".o"
+    base_kernel = os.path.join(job.content["SocInfo"]["op_debug_dir"], "kernel_meta", op_kernel_name + ".o")
     from schedule_search.rl_online_tune import dispatch_single_tune_task
     pack_args = pack_op_args(inputs, outputs, attrs)
     res = dispatch_single_tune_task(job.source_id, job.id, l1_size, base_kernel, op_kernel_name, full_name,
@@ -616,7 +618,7 @@ def rl_tune_fusion_op(job: TbeJob):
     finally:
         pass
     l1_size = job.content["l1_size"]
-    base_kernel = job.content["SocInfo"]["op_debug_dir"] + "/kernel_meta/" + op_kernel_name + ".o"
+    base_kernel = os.path.join(job.content["SocInfo"]["op_debug_dir"], "kernel_meta", op_kernel_name + ".o")
     compute_op_list = get_compute_op_list(job.content)
     op_module_names_str = ""
     op_type_set = set()

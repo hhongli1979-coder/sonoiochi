@@ -54,29 +54,33 @@ bool SendActor::ConnectServer() {
   return true;
 }
 
-void SendActor::SendOutput(OpContext<DeviceTensor> *const context) {
-  MS_ERROR_IF_NULL_WO_RET_VAL(context);
-  MS_ERROR_IF_NULL_WO_RET_VAL(client_);
-  // Step 1: Send data and control outputs.
-  AbstractActor::SendOutput(context);
-
-  // Step 2: Erase inter-process inputs for this sequential number.
-  if (input_op_inter_process_.count(context->sequential_num_) != 0) {
-    input_op_inter_process_.erase(context->sequential_num_);
+bool SendActor::LaunchKernel() {
+  if (!KernelActor::LaunchKernel()) {
+    MS_LOG(ERROR) << "Launching kernel for send actor failed.";
+    return false;
   }
 
-  // Step 3: Send input data(inter-process data is the input of the Send kernel) to peers.
+  // Send input data(inter-process data is the input of the Send kernel) to peers.
   if (launch_info_.inputs_.empty()) {
     MS_LOG(ERROR) << "Send kernel has no output tensor.";
-    return;
+    return false;
   }
   auto send_output = launch_info_.inputs_;
   for (const auto &peer : peer_actor_urls_) {
     std::string peer_server_url = peer.second;
     auto message = BuildRpcMessage(send_output, peer_server_url);
-    MS_ERROR_IF_NULL_WO_RET_VAL(message);
+    MS_ERROR_IF_NULL_W_RET_VAL(message, false);
     MS_LOG(INFO) << "Rpc actor send message for inter-process edge: " << peer.first;
     client_->SendAsync(std::move(message));
+  }
+  return true;
+}
+
+void SendActor::EraseInput(const OpContext<DeviceTensor> *context) {
+  MS_EXCEPTION_IF_NULL(context);
+  AbstractActor::EraseInput(context);
+  if (input_op_inter_process_.count(context->sequential_num_) != 0) {
+    input_op_inter_process_.erase(context->sequential_num_);
   }
 }
 

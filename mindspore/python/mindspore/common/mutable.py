@@ -69,6 +69,7 @@ def mutable(input_data):
         - Tensor is mutable by default, when the `input_data` is Tensor, we just return the origin Tensor and nothing
           is done.
         - Currently we only support to use this api outside the network temporarily.
+        - Currently this api only works in GRAPH mode.
 
     Returns:
         The origin input data which has been set mutable.
@@ -108,8 +109,8 @@ def mutable(input_data):
         ...         gradient_function = self.grad_op(self.net)
         ...         return gradient_function(z)
         ...
-        >>> z = mutable((Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32), \
-                         Tensor([[0.01, 0.3, 1.1], [0.1, 0.2, 1.3], [2.1, 1.2, 3.3]], dtype=mstype.float32)))
+        >>> z = mutable((Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
+        ...              Tensor([[0.01, 0.3, 1.1], [0.1, 0.2, 1.3], [2.1, 1.2, 3.3]], dtype=mstype.float32)))
         >>> output = GradNetWrtX(Net())(z)
         >>> print(output)
         (Tensor(shape=[2, 3], dtype=Float32, value=

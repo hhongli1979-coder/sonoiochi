@@ -57,7 +57,7 @@ void GeneratePaddingForPadMode(const PaddingInfo &padding_info, std::vector<int6
 }
 }  // namespace
 
-void DeprecatedMKLCpuKernelMod::GetPadding(const CNodePtr &kernel_node, const std::vector<size_t> &src_shape,
+void DeprecatedMKLCpuKernelMod::GetPadding(const CNodePtr &kernel_node, const std::vector<int64_t> &src_shape,
                                            const PaddingInfo &padding_info) const {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(padding_info.padding_l);
@@ -69,7 +69,7 @@ void DeprecatedMKLCpuKernelMod::GetPadding(const CNodePtr &kernel_node, const st
   const size_t dim_exclude_nc = src_dim - NC_LEN;
   std::vector<int64_t> shape_exclude_nc;
   for (size_t i = NC_LEN; i < src_dim; ++i) {
-    shape_exclude_nc.push_back(SizeToLong(src_shape[i]));
+    shape_exclude_nc.push_back(src_shape[i]);
   }
 
   if (padding_info.pad_mode == PAD_MODE_LOWER_SAME || padding_info.pad_mode == PAD_MODE_UPPER_SAME) {
@@ -151,7 +151,7 @@ dnnl::memory::format_tag DeprecatedMKLCpuKernelMod::GetDefaultFormatTag(const dn
   return tag_vec[rank - 1];
 }
 
-dnnl::memory::desc DeprecatedMKLCpuKernelMod::GetDefaultMemDesc(const std::vector<size_t> &shape) const {
+dnnl::memory::desc DeprecatedMKLCpuKernelMod::GetDefaultMemDesc(const std::vector<int64_t> &shape) const {
   dnnl::memory::dims dims;
   if (shape.empty()) {
     (void)dims.insert(dims.end(), 1);
@@ -184,34 +184,44 @@ void DeprecatedMKLCpuKernelMod::ExecutePrimitive() {
   MS_EXCEPTION_IF_NULL(primitive_);
 #ifdef USE_MS_THREADPOOL_FOR_DNNL
   // add auto search
-  const size_t MAX_POW = 6;
-  const size_t AVG_COUNT = 5;
-  const size_t DIFF = 2;
-  size_t current_pow = parallel_search_info_.search_count / AVG_COUNT;
-  int current_thread_nums = static_cast<int>(std::pow(2.0f, current_pow));
+  const std::vector<size_t> kSearchThreadList{4, 8, 16, 24, 32};
+  const size_t kAvgCount = 5;
+  const size_t kDiff = 2;
+  size_t current_pow = parallel_search_info_.search_count / kAvgCount;
   auto mkl_pool = dynamic_cast<mkl_threadpool *>(mkl_threadpool_.get());
-  if (current_pow < MAX_POW) {
-    if (parallel_search_info_.search_count % AVG_COUNT == 0) {
+  if (current_pow < kSearchThreadList.size()) {
+    if (parallel_search_info_.search_count % kAvgCount == 0) {
       parallel_search_info_.tmp_sum_cost_time = 0;
     }
     double start_time = GetTime();
+    int current_thread_nums = kSearchThreadList[current_pow];
     mkl_pool->set_num_threads(current_thread_nums);
     MS_LOG(DEBUG) << "begin to invoke primitive::execute";
     primitive_->execute(stream_, arguments_);
     MS_LOG(DEBUG) << "end to invoke primitive::execute";
     double cost_time = GetTime() - start_time;
-    parallel_search_info_.tmp_sum_cost_time += cost_time;
+    // skip the first step to warm up.
+    if (parallel_search_info_.search_count != 0) {
+      parallel_search_info_.tmp_sum_cost_time += cost_time;
+    }
     parallel_search_info_.search_count++;
-    if (parallel_search_info_.search_count % AVG_COUNT == 0) {
-      if (parallel_search_info_.min_cost_time > parallel_search_info_.tmp_sum_cost_time) {
-        parallel_search_info_.min_cost_time = parallel_search_info_.tmp_sum_cost_time;
+    if (parallel_search_info_.search_count % kAvgCount == 0) {
+      double avg_time = 0;
+      // first avg will skip the first step
+      if (parallel_search_info_.search_count / kAvgCount == 0) {
+        avg_time = parallel_search_info_.tmp_sum_cost_time / (kAvgCount - 1);
+      } else {
+        avg_time = parallel_search_info_.tmp_sum_cost_time / kAvgCount;
+      }
+      if (parallel_search_info_.min_cost_time > avg_time) {
+        parallel_search_info_.min_cost_time = avg_time;
         parallel_search_info_.best_pow = current_pow;
-      } else if (current_pow - parallel_search_info_.best_pow >= DIFF) {
-        parallel_search_info_.search_count = AVG_COUNT * MAX_POW;
+      } else if (current_pow - parallel_search_info_.best_pow >= kDiff) {
+        parallel_search_info_.search_count = kAvgCount * kSearchThreadList.size();
       }
     }
   } else {
-    int best_thread_nums = static_cast<int>(std::pow(2.0f, parallel_search_info_.best_pow));
+    int best_thread_nums = kSearchThreadList[parallel_search_info_.best_pow];
     mkl_pool->set_num_threads(best_thread_nums);
     MS_LOG(DEBUG) << "begin to invoke primitive::execute";
     primitive_->execute(stream_, arguments_);
@@ -254,7 +264,7 @@ void DeprecatedMKLCpuKernelMod::Reorder(dnnl::memory *src_mem, dnnl::memory *dst
   MS_LOG(DEBUG) << "begin to invoke primitive::execute";
 }
 
-void MKLCpuKernelMod::GetPadding(const BaseOperatorPtr &base_operator, const std::vector<size_t> &src_shape,
+void MKLCpuKernelMod::GetPadding(const BaseOperatorPtr &base_operator, const std::vector<int64_t> &src_shape,
                                  const PaddingInfo &padding_info) const {
   MS_EXCEPTION_IF_NULL(base_operator);
   MS_EXCEPTION_IF_NULL(padding_info.padding_l);
@@ -346,18 +356,6 @@ dnnl::memory::format_tag MKLCpuKernelMod::GetDefaultFormatTag(const dnnl::memory
     MS_LOG(EXCEPTION) << "The kernel does not support construct " << rank << "-D tensor dnnl memory format_tag.";
   }
   return tag_vec[rank - 1];
-}
-
-dnnl::memory::desc MKLCpuKernelMod::GetDefaultMemDesc(const std::vector<size_t> &shape) const {
-  dnnl::memory::dims dims;
-  if (shape.empty()) {
-    (void)dims.insert(dims.end(), 1);
-  } else {
-    (void)dims.insert(dims.end(), shape.begin(), shape.end());
-  }
-  dnnl::memory::format_tag mem_tag = GetDefaultFormatTag(dims);
-  auto mem_desc = CreateDesc<dnnl::memory::desc>(dims, dnnl::memory::data_type::f32, mem_tag);
-  return mem_desc;
 }
 
 dnnl::memory::desc MKLCpuKernelMod::GetExactMemDesc(const std::vector<size_t> &shape,

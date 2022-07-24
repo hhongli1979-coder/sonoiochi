@@ -52,12 +52,32 @@ class GerCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<GerC
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() override { return MatchKernelHelper::GetOpSupport(); }
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
   template <typename T>
-  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
+  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
+  using LaunchFunc = std::function<bool(GerCpuKernelMod *, const std::vector<kernel::AddressPtr> &inputs,
+                                        const std::vector<kernel::AddressPtr> &workspace,
+                                        const std::vector<kernel::AddressPtr> &outputs)>;
+  LaunchFunc launch_func_;
+
+  template <typename T>
+  void InitLaunchFunc();
+
+  template <typename T>
+  bool LaunchBatchesElse(const std::vector<kernel::AddressPtr> &inputs,
+                         const std::vector<kernel::AddressPtr> &workspace,
+                         const std::vector<kernel::AddressPtr> &outputs);
+  template <typename T>
+  bool LaunchNoBatchesElse(const std::vector<kernel::AddressPtr> &inputs,
+                           const std::vector<kernel::AddressPtr> &workspace,
+                           const std::vector<kernel::AddressPtr> &outputs);
+  bool LaunchBatches(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
+                     const std::vector<kernel::AddressPtr> &outputs);
+  bool LaunchNoBatches(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
+                       const std::vector<kernel::AddressPtr> &outputs);
 
   std::string kernel_type_{"Unknown"};
   std::string kernel_name_;
@@ -67,6 +87,10 @@ class GerCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<GerC
   std::vector<size_t> input_shape_2_;
   std::vector<size_t> output_shape_;
   size_t batches_{1};
+  size_t in1dim_;
+  size_t in2dim_;
+  size_t outdim_;
+  const size_t max_dims_{7};
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -1,11 +1,10 @@
 approvers:
-- john_tzanakakis
-- ouwenchang
-- robingrosman
-- yelihua
-- yanghaitao1
-reviewers:
-- caifubi
-- lilongfei15
-- wangyue01
-- wenkai_dist
+- cristoval
+- limingqi107
+- wilfchen
+- guoqi1024
+- baochong
+- kingxian
+
+options:
+    no_parent_owners: true

@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_KERNEL_COMMON_UTILS_H_
 
 #include <dirent.h>
+#include <limits>
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
@@ -46,17 +47,10 @@ constexpr auto kJsonSuffix = ".json";
 constexpr auto kInfoSuffix = ".info";
 constexpr unsigned int AUTODIFF_COMPILE_OVERTIME = 600;
 
-const std::vector<std::string> support_devices = {"aicore", "aicpu", "cuda"};
-
 // an enum to indicate a vector or matrix alignment direction.
 // real_data: [1,2,3] left_align: [1,2,3,0] right_align:[0,1,2,3]
 namespace MatrixDiag {
 enum Alignment { RIGHT = 0, LEFT = 1 };
-static const mindspore::HashMap<std::string, std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment>> AlignmentMap{
-  {"RIGHT_LEFT", {MatrixDiag::RIGHT, MatrixDiag::LEFT}},
-  {"LEFT_RIGHT", {MatrixDiag::LEFT, MatrixDiag::RIGHT}},
-  {"RIGHT_RIGHT", {MatrixDiag::RIGHT, MatrixDiag::RIGHT}},
-  {"LEFT_LEFT", {MatrixDiag::LEFT, MatrixDiag::LEFT}}};
 }  // namespace MatrixDiag
 
 struct KernelMetaInfo {
@@ -87,7 +81,7 @@ class KernelMeta {
 
 class MatrixInfo {
  public:
-  explicit MatrixInfo(size_t max_index, const std::vector<size_t> &matrix_shapes)
+  explicit MatrixInfo(size_t max_index, const ShapeVector &matrix_shapes)
       : max_index_(max_index), shapes_(matrix_shapes) {
     current_indexes_.resize(shapes_.size(), 0);
   }
@@ -101,8 +95,8 @@ class MatrixInfo {
     int last_rank = SizeToInt(current_indexes_.size()) - 1;
     for (int i = last_rank; i >= 0; --i) {
       size_t position = IntToSize(i);
-      current_indexes_[position] = start % shapes_.at(position);
-      start = start / shapes_.at(position);
+      current_indexes_[position] = start % LongToSize(shapes_.at(position));
+      start = start / LongToSize(shapes_.at(position));
       if (start == 0) {
         break;
       }
@@ -116,7 +110,7 @@ class MatrixInfo {
     }
     size_t last_rank = current_indexes_.size() - 1;
     current_indexes_[last_rank]++;
-    for (size_t i = last_rank; current_indexes_.at(i) >= shapes_.at(i) && i > 0; --i) {
+    for (size_t i = last_rank; current_indexes_.at(i) >= LongToSize(shapes_.at(i)) && i > 0; --i) {
       current_indexes_[i] = 0;
       current_indexes_[i - 1] += 1;
     }
@@ -128,7 +122,7 @@ class MatrixInfo {
   bool is_first_iterator_{true};
   size_t min_index{0};
   size_t max_index_{1};
-  std::vector<size_t> shapes_;
+  ShapeVector shapes_;
   std::vector<size_t> current_indexes_;
 };
 using MatrixInfoPtr = std::shared_ptr<MatrixInfo>;
@@ -141,16 +135,15 @@ bool CheckCache(const std::string &kernel_name);
 KernelPackPtr SearchCache(const std::string &kernel_name, const std::string &processor);
 KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &processor);
 TypeId DtypeToTypeId(const std::string &dtypes);
-std::string Dtype2ShortType(const std::string &dtypes);
-size_t GetDtypeNbyte(const std::string &dtypes);
-bool GetShapeSize(const std::vector<size_t> &shape, const TypePtr &type_ptr, int64_t *size_i);
+std::string Dtype2ShortType(const std::string &dtype);
+size_t GetDtypeNbyte(const std::string &dtype);
+bool GetShapeSize(const ShapeVector &shape, const TypePtr &type_ptr, int64_t *size_i);
 bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpInfo> &op_info_ptr, Processor processor,
                    std::vector<std::shared_ptr<KernelBuildInfo>> *const kernel_info_list);
 void SaveJsonInfo(const std::string &json_name, const std::string &info, const std::string &base_path);
 std::string GetProcessor(const AnfNodePtr &anf_node);
 Processor GetProcessor(const string &processor);
-bool IsSameShape(const std::vector<size_t> &shape_a, const std::vector<size_t> &shape_b);
-bool IsSameShape(const std::vector<int64_t> &shape_a, const std::vector<int64_t> &shape_b);
+bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b);
 std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfNodePtr> &node_list,
                                                           const std::vector<AnfNodePtr> &input_list,
                                                           const std::vector<AnfNodePtr> &output_list);
@@ -165,18 +158,56 @@ std::string GetProcessorStr(const AnfNodePtr &anf_node);
 Processor GetProcessorFromContext();
 std::string GetStrProcessorFromContext();
 float Scaling(size_t in_size, size_t out_size, bool align_corners);
+inline float Scaler(const size_t x, const float scale, bool half_pixel_centers) {
+  if (half_pixel_centers) {
+    /**
+     * function with a std::floor(), so instead of subtracting the 0.5 as we
+     * do in HalfPixelScale, we leave it as is, as the std::floor does the
+     * correct thing.
+     * */
+    return (static_cast<float>(x) + 0.5f) * scale;
+  } else {
+    /**
+     * Older incorrect scaling method that causes all resizes to have a slight
+     * translation leading to inconsistent results. For example, a flip then a
+     * resize gives different results then a resize then a flip.
+     * */
+    return static_cast<float>(x) * scale;
+  }
+}
 float ScaleGrid(const int x, const float scale);
 FusionType GetFusionTypeByName(const std::string &name);
 std::string GetFusionNameByType(const kernel::FusionType &type);
 std::vector<bool> Dec2Bin(const int64_t &mask);
 void FillEmptyDims(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,
-                   std::vector<int64_t> *stride, std::vector<size_t> *input_shape);
+                   std::vector<int64_t> *stride, ShapeVector *input_shape);
 void ParseStrideSliceMasks(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,
-                           std::vector<int64_t> *stride, const std::vector<size_t> &input_shape);
+                           std::vector<int64_t> *stride, const ShapeVector &input_shape);
 struct CachedInterpolation {
   size_t lower;
   size_t upper;
   float lerp;
+};
+
+template <typename T>
+struct AlignCornersFunc {
+  T operator()(const T &new_x, const int &old_length, const int &new_length) const {
+    return new_length != 1 ? new_x * (old_length - 1) / (new_length - 1) : 0;
+  }
+};
+
+template <typename T>
+struct AsymmetricFunc {
+  T operator()(const T &new_x, const int &old_length, const int &new_length) const {
+    return new_length != 0 ? new_x * old_length / new_length : 0;
+  }
+};
+
+template <typename T>
+struct HalfPixelFunc {
+  T operator()(const T &new_x, const int &old_length, const int &new_length) const {
+    return new_length > 1 ? (new_x + 0.5) * old_length / new_length - 0.5 : 0;
+  }
 };
 
 void ComputeInterpolationWeights(const size_t out_size, const size_t in_size, const float scale,
@@ -193,23 +224,8 @@ inline std::string Vector2Str(const std::vector<T> &inputs) {
   return "";
 }
 
-template <typename T>
-inline std::string Map2Str(const std::map<std::string, T> value) {
-  std::stringstream ss;
-  ss << "(";
-  for (auto it = value.begin(); it != value.end(); it++) {
-    if (it == value.begin()) {
-      ss << it->first;
-    } else {
-      ss << ", " << it->first;
-    }
-  }
-  ss << ")";
-  return ss.str();
-}
-
-template <typename T>
-inline std::string Unorderedmap2Str(const std::unordered_map<std::string, T> value) {
+template <template <typename, typename, typename...> typename M, typename T>
+inline std::string Map2Str(const M<std::string, T> value) {
   std::stringstream ss;
   ss << "(";
   for (auto it = value.begin(); it != value.end(); it++) {
@@ -230,7 +246,6 @@ inline T ComputeLerp(T top_left, T top_right, T bottom_left, T bottom_right, T x
   return top + (bottom - top) * y_lerp;
 }
 
-void CastShapeSizeToLong(const std::vector<size_t> &shape, std::vector<int64_t> *long_shape);
 void CheckSliceValid(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
                      const std::vector<int64_t> &step, const std::vector<int64_t> &input_shape);
 size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
@@ -263,6 +278,8 @@ class KernelAttr {
   const OutputInputRefMap &GetOutInRefMap() const { return out_in_ref_map_; }
   const bool &GetAllOutInRef() const { return all_out_in_ref_; }
 
+  void SetInputAttr(const size_t index, const TypeId &ms_type, const std::string &format);
+  void SetOutputAttr(const size_t index, const TypeId &ms_type, const std::string &format);
   void SetInputAttrList(const std::vector<DataType> &addr_list);
 
  private:
@@ -279,7 +296,7 @@ class KernelAttr {
 };
 std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr);
 
-std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr, const std::vector<KernelAttr> &attr_list);
+std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr, const std::vector<KernelAttr> &kernel_attr_list);
 KernelAttr GetKernelAttrFromBuildInfo(const KernelBuildInfoPtr &build_info);
 KernelAttr GetKernelAttrFromNode(const AnfNodePtr &kernel_node);
 
@@ -315,13 +332,16 @@ inline std::map<uint32_t, tensor::TensorPtr> GetKernelDepends(const CNodePtr &cn
 template <typename Derived>
 class MatchKernelHelper {
  public:
+  MatchKernelHelper() = default;
+  virtual ~MatchKernelHelper() = default;
+
   using KernelRunFunc = std::function<bool(Derived *, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                            const std::vector<AddressPtr> &)>;
   virtual const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const = 0;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() {
-    auto &func_list = static_cast<Derived *>(this)->GetFuncList();
+  std::vector<KernelAttr> OpSupport() const {
+    auto &func_list = static_cast<const Derived *>(this)->GetFuncList();
     std::vector<KernelAttr> support_list;
     (void)std::transform(func_list.begin(), func_list.end(), std::back_inserter(support_list),
                          [](const std::pair<KernelAttr, KernelRunFunc> &pair) { return pair.first; });
@@ -332,7 +352,7 @@ class MatchKernelHelper {
     auto kernel_name = base_operator->name();
     auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
     auto &func_list = static_cast<Derived *>(this)->GetFuncList();
-    auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, OpSupport());
     if (!is_match) {
       MS_LOG(ERROR) << "The kernel '" << kernel_name << "' does not support this kernel data type: " << kernel_attr;
       return false;
@@ -342,6 +362,11 @@ class MatchKernelHelper {
   }
   KernelRunFunc kernel_func_;
 };
+
+namespace broadcast_utils {
+bool AlignedBroadCastShape(size_t align_rank, std::vector<size_t> *broadcast, std::vector<size_t> *lhs,
+                           std::vector<size_t> *rhs);
+}  // namespace broadcast_utils
 
 #define CHECK_KERNEL_INPUTS_NUM(actual_inputs_num, expect_inputs_num, kernel_name)                     \
   do {                                                                                                 \

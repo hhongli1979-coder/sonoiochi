@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -25,7 +25,7 @@ from mindspore.train.model import Model
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager
 from mindspore.train.callback import Callback
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.c_transforms as deC
+import mindspore.dataset.transforms as deC
 from mindspore import context
 from easydict import EasyDict as edict
 from tests.models.official.nlp.transformer.src.transformer_model import TransformerConfig
@@ -187,7 +187,7 @@ def test_transformer():
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong
     loss_value = np.array(callback.loss_list)
-    assert np.allclose(loss_value[0], 11.241601, 0, 0.000005)
+    assert np.allclose(loss_value[0], 11.241601, 0, 0.00005)
 
     expect_loss_value = [11.241606, 11.243232, 11.217459, 11.204157, 11.213804,
                          11.215373, 11.190564, 11.150393, 11.191823, 11.160045]

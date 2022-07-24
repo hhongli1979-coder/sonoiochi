@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_BENCHMARK_BENCHMARK_UNIFIED_API_H_
-#define MINDSPORE_BENCHMARK_BENCHMARK_UNIFIED_API_H_
+#ifndef MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_UNIFIED_API_H_
+#define MINDSPORE_LITE_TOOLS_BENCHMARK_BENCHMARK_UNIFIED_API_H_
 
 #include <signal.h>
 #include <random>
@@ -60,7 +60,8 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
                                                float *total_cosine_distance, int *total_size);
   void InitContext(const std::shared_ptr<mindspore::Context> &context);
 
-  int CompileGraph(ModelType model_type, const std::shared_ptr<Context> &context, const std::string &model_name);
+  int CompileGraph(mindspore::ModelType model_type, const std::shared_ptr<Context> &context,
+                   const std::string &model_name);
 
   int GenerateGLTexture(std::map<std::string, GLuint> *inputGlTexture);
 
@@ -99,6 +100,7 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   void ModelParallelRunnerWarmUp(int index);
   void ModelParallelRunnerRun(int task_num, int parallel_idx);
   int ParallelInference(std::shared_ptr<mindspore::Context> context);
+  int AddConfigInfo(const std::shared_ptr<RunnerConfig> &runner_config);
 #endif
 
   template <typename T>

@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_NORMALIZE_TENSORRT_H_
-#define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_NORMALIZE_TENSORRT_H_
+#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_NORMALIZE_TENSORRT_H_
+#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_NORMALIZE_TENSORRT_H_
 #include <string>
 #include <vector>
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
@@ -31,17 +31,17 @@ class NormalizeTensorRT : public TensorRTOp {
 
   ~NormalizeTensorRT() override = default;
 
-  int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
+  int AddInnerOp(TensorRTContext *ctx) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
 
  private:
-  int PreprocessInputs(nvinfer1::INetworkDefinition *network);
+  int PreprocessInputs(TensorRTContext *ctx);
 
-  int RunAsOptPlugin(nvinfer1::INetworkDefinition *network);
+  int RunAsOptPlugin(TensorRTContext *ctx);
 
-  int RunAsTrtOps(nvinfer1::INetworkDefinition *network);
+  int RunAsTrtOps(TensorRTContext *ctx);
 
   bool RunOptPlugin();
 
@@ -53,4 +53,4 @@ class NormalizeTensorRT : public TensorRTOp {
   float epsilon_{0.0f};
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_OP_NORMALIZE_TENSORRT_H_
+#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_NORMALIZE_TENSORRT_H_

@@ -27,12 +27,38 @@ constexpr size_t kBesselI0InputsNum = 1;
 constexpr size_t kBesselI0OutputsNum = 1;
 constexpr size_t kBesselI0eInputsNum = 1;
 constexpr size_t kBesselI0eOutputsNum = 1;
+
+const double I0A[] = {
+  -4.41534164647933937950E-18, 3.33079451882223809783E-17, -2.43127984654795469359E-16, 1.71539128555513303061E-15,
+  -1.16853328779934516808E-14, 7.67618549860493561688E-14, -4.85644678311192946090E-13, 2.95505266312963983461E-12,
+  -1.72682629144155570723E-11, 9.67580903537323691224E-11, -5.18979560163526290666E-10, 2.65982372468238665035E-9,
+  -1.30002500998624804212E-8,  6.04699502254191894932E-8,  -2.67079385394061173391E-7,  1.11738753912010371815E-6,
+  -4.41673835845875056359E-6,  1.64484480707288970893E-5,  -5.75419501008210370398E-5,  1.88502885095841655729E-4,
+  -5.76375574538582365885E-4,  1.63947561694133579842E-3,  -4.32430999505057594430E-3,  1.05464603945949983183E-2,
+  -2.37374148058994688156E-2,  4.93052842396707084878E-2,  -9.49010970480476444210E-2,  1.71620901522208775349E-1,
+  -3.04682672343198398683E-1,  6.76795274409476084995E-1};
+
+const double I0B[] = {
+  -7.23318048787475395456E-18, -4.83050448594418207126E-18, 4.46562142029675999901E-17,  3.46122286769746109310E-17,
+  -2.82762398051658348494E-16, -3.42548561967721913462E-16, 1.77256013305652638360E-15,  3.81168066935262242075E-15,
+  -9.55484669882830764870E-15, -4.15056934728722208663E-14, 1.54008621752140982691E-14,  3.85277838274214270114E-13,
+  7.18012445138366623367E-13,  -1.79417853150680611778E-12, -1.32158118404477131188E-11, -3.14991652796324136454E-11,
+  1.18891471078464383424E-11,  4.94060238822496958910E-10,  3.39623202570838634515E-9,   2.26666899049817806459E-8,
+  2.04891858946906374183E-7,   2.89137052083475648297E-6,   6.88975834691682398426E-5,   3.36911647825569408990E-3,
+  8.04490411014108831608E-1};
+
+const double ZERO = 0.0;
+const double BAR8_0 = 8.0;
+const double C2_0 = 2.0;
+const double C32_0 = 32.0;
+const double C0_5 = 0.5;
+const int DEG30 = 30;
+const int DEG25 = 25;
 }  // namespace
 
 namespace mindspore {
 namespace kernel {
-double BesselI0CpuKernelMod::chbevl(double x, const double array[], int n) {
-  const double C1 = 0.5;
+double BesselI0eCpuKernelMod::chbevl(double x, const double array[], int n) {
   double b0, b1, b2;
   const double *p;
   size_t i;
@@ -48,10 +74,15 @@ double BesselI0CpuKernelMod::chbevl(double x, const double array[], int n) {
     b0 = x * b1 - b2 + *p++;
   } while (--i);
 
-  return (C1 * (b0 - b2));
+  return (C0_5 * (b0 - b2));
 }
 
-double BesselI0CpuKernelMod::bessel_i0_func(double x) { return (exp(x) * BesselI0eCpuKernelMod::bessel_i0e_func(x)); }
+double BesselI0CpuKernelMod::bessel_i0_func(double x) {
+  if (x < ZERO) {
+    x = -x;
+  }
+  return (exp(x) * BesselI0eCpuKernelMod::bessel_i0e_func(x));
+}
 
 template <typename T>
 void BesselI0CpuKernelMod::BesselI0Func(const T *input, T *output, size_t start, size_t end) {
@@ -77,7 +108,7 @@ bool BesselI0CpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   input_shape_ = inputs[0]->GetShapeVector();
   output_shape_ = outputs[0]->GetShapeVector();
   input_dtype_ = inputs[0]->GetDtype();
-  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), size_t(1), std::multiplies<size_t>());
 
   switch (input_dtype_) {
     case kNumberTypeFloat64:
@@ -131,39 +162,14 @@ std::vector<KernelAttr> BesselI0CpuKernelMod::GetOpSupport() {
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, BesselI0, BesselI0CpuKernelMod);
 
 double BesselI0eCpuKernelMod::bessel_i0e_func(double x) {
-  const double A[] = {
-    -4.41534164647933937950E-18, 3.33079451882223809783E-17, -2.43127984654795469359E-16, 1.71539128555513303061E-15,
-    -1.16853328779934516808E-14, 7.67618549860493561688E-14, -4.85644678311192946090E-13, 2.95505266312963983461E-12,
-    -1.72682629144155570723E-11, 9.67580903537323691224E-11, -5.18979560163526290666E-10, 2.65982372468238665035E-9,
-    -1.30002500998624804212E-8,  6.04699502254191894932E-8,  -2.67079385394061173391E-7,  1.11738753912010371815E-6,
-    -4.41673835845875056359E-6,  1.64484480707288970893E-5,  -5.75419501008210370398E-5,  1.88502885095841655729E-4,
-    -5.76375574538582365885E-4,  1.63947561694133579842E-3,  -4.32430999505057594430E-3,  1.05464603945949983183E-2,
-    -2.37374148058994688156E-2,  4.93052842396707084878E-2,  -9.49010970480476444210E-2,  1.71620901522208775349E-1,
-    -3.04682672343198398683E-1,  6.76795274409476084995E-1};
-
-  const double B[] = {
-    -7.23318048787475395456E-18, -4.83050448594418207126E-18, 4.46562142029675999901E-17,  3.46122286769746109310E-17,
-    -2.82762398051658348494E-16, -3.42548561967721913462E-16, 1.77256013305652638360E-15,  3.81168066935262242075E-15,
-    -9.55484669882830764870E-15, -4.15056934728722208663E-14, 1.54008621752140982691E-14,  3.85277838274214270114E-13,
-    7.18012445138366623367E-13,  -1.79417853150680611778E-12, -1.32158118404477131188E-11, -3.14991652796324136454E-11,
-    1.18891471078464383424E-11,  4.94060238822496958910E-10,  3.39623202570838634515E-9,   2.26666899049817806459E-8,
-    2.04891858946906374183E-7,   2.89137052083475648297E-6,   6.88975834691682398426E-5,   3.36911647825569408990E-3,
-    8.04490411014108831608E-1};
-
-  const double ZERO = 0.0;
-  const double BAR = 8.0;
-  const double C1 = 2.0;
-  const double C2 = 32.0;
-  const int DEG1 = 30;
-  const int DEG2 = 25;
   if (x < ZERO) {
     x = -x;
   }
-  if (x <= BAR) {
-    double y = (x / C1) - C1;
-    return (BesselI0CpuKernelMod::chbevl(y, A, DEG1));
+  if (x <= BAR8_0) {
+    double y = (x / C2_0) - C2_0;
+    return (chbevl(y, I0A, DEG30));
   }
-  return (BesselI0CpuKernelMod::chbevl(C2 / x - C1, B, DEG2) / sqrt(x));
+  return (chbevl(C32_0 / x - C2_0, I0B, DEG25) / sqrt(x));
 }
 
 template <typename T>
@@ -190,7 +196,7 @@ bool BesselI0eCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   input_shape_ = inputs[0]->GetShapeVector();
   output_shape_ = outputs[0]->GetShapeVector();
   input_dtype_ = inputs[0]->GetDtype();
-  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), size_t(1), std::multiplies<size_t>());
 
   switch (input_dtype_) {
     case kNumberTypeFloat64:

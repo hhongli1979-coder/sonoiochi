@@ -56,9 +56,9 @@ int MaskedFillCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
   std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(output_shape_), LongToSize);
   need_broadcast_ = (input_shape_ == mask_shape_) ? false : true;
   size_t batch_size = value_shape.size();
-  if (input_shape.size() <= batch_size || mask_shape.size() <= batch_size) {
+  if (input_shape.size() < batch_size || mask_shape.size() < batch_size) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of input and mask should be greater than value's, but got input: "
+                      << "', the dimension of input and mask should not be less than value's, but got input: "
                       << input_shape.size() << ", mask: " << mask_shape.size() << ", value:" << value_shape.size();
   }
   for (size_t i = 0; i < batch_size; i++) {
@@ -69,8 +69,9 @@ int MaskedFillCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
     }
   }
 
-  output_size_ = std::accumulate(output_shape_.begin(), output_shape_.end(), 1, std::multiplies<size_t>());
-  size_t rank_size = LongToSize(std::accumulate(value_shape.begin(), value_shape.end(), 1, std::multiplies<int64_t>()));
+  output_size_ = std::accumulate(output_shape_.begin(), output_shape_.end(), size_t(1), std::multiplies<size_t>());
+  size_t rank_size =
+    LongToSize(std::accumulate(value_shape.begin(), value_shape.end(), int64_t(1), std::multiplies<int64_t>()));
   inner_size_ = output_size_ / rank_size;
   return ret;
 }

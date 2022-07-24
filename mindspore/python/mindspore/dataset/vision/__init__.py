@@ -24,36 +24,34 @@ Common imported modules in corresponding API examples are as follows:
     import mindspore.dataset.vision as vision
     import mindspore.dataset.vision.utils as utils
 
-Alternative and equivalent imported vision is as follows:
-
-.. code-block::
-
-    import mindspore.dataset.vision.transforms as vision
-
 Note: Legacy c_transforms and py_transforms are deprecated but can still be imported as follows:
 
 .. code-block::
 
     import mindspore.dataset.vision.c_transforms as c_vision
-    import mindspore.dataset.vision.c_transforms as py_vision
+    import mindspore.dataset.vision.py_transforms as py_vision
+
+See `Image Data Processing and Augmentation
+<https://www.mindspore.cn/tutorials/en/master/advanced/dataset/augment_image_data.html>`_ tutorial for more details.
 
 Descriptions of common data processing terms are as follows:
 
 - TensorOperation, the base class of all data processing operations implemented in C++.
+- ImageTensorOperation, the base class of all image processing operations. It is a derived class of TensorOperation.
 - PyTensorOperation, the base class of all data processing operations implemented in Python.
 """
 from . import c_transforms
 from . import py_transforms
 from . import transforms
-from .transforms import not_random, AutoAugment, AutoContrast, BoundingBoxAugment, CenterCrop, ConvertColor, Crop, \
+from . import utils
+from .transforms import AdjustGamma, AutoAugment, AutoContrast, BoundingBoxAugment, CenterCrop, ConvertColor, Crop, \
     CutMixBatch, CutOut, Decode, Equalize, FiveCrop, GaussianBlur, Grayscale, HorizontalFlip, HsvToRgb, HWC2CHW, \
-    Invert, LinearTransformation, MixUpBatch, MixUp, NormalizePad, Normalize, Pad, RandomAdjustSharpness, \
-    RandomAffine, RandomAutoContrast, RandomColorAdjust, RandomColor, RandomCropDecodeResize, RandomCrop, \
+    Invert, LinearTransformation, MixUp, MixUpBatch, Normalize, NormalizePad, Pad, PadToSize, RandomAdjustSharpness, \
+    RandomAffine, RandomAutoContrast, RandomColor, RandomColorAdjust, RandomCrop, RandomCropDecodeResize, \
     RandomCropWithBBox, RandomEqualize, RandomErasing, RandomGrayscale, RandomHorizontalFlip, \
     RandomHorizontalFlipWithBBox, RandomInvert, RandomLighting, RandomPerspective, RandomPosterize, RandomResizedCrop, \
     RandomResizedCropWithBBox, RandomResize, RandomResizeWithBBox, RandomRotation, RandomSelectSubpolicy, \
     RandomSharpness, RandomSolarize, RandomVerticalFlip, RandomVerticalFlipWithBBox, Rescale, Resize, ResizeWithBBox, \
-    RgbToHsv, Rotate, SlicePatches, SoftDvppDecodeRandomCropResizeJpeg, SoftDvppDecodeResizeJpeg, TenCrop, ToNumpy, \
-    ToPIL, ToTensor, ToType, UniformAugment, VerticalFlip, AdjustGamma
-from .utils import Inter, Border, ConvertMode, ImageBatchFormat, SliceMode, AutoAugmentPolicy, get_image_num_channels, \
+    RgbToHsv, Rotate, SlicePatches, TenCrop, ToNumpy, ToPIL, ToTensor, ToType, UniformAugment, VerticalFlip, not_random
+from .utils import AutoAugmentPolicy, Border, ConvertMode, ImageBatchFormat, Inter, SliceMode, get_image_num_channels, \
     get_image_size

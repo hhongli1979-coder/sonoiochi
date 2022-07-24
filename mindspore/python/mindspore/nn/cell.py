@@ -21,6 +21,7 @@ from collections import OrderedDict
 from types import FunctionType, MethodType
 import numpy
 
+import mindspore.dataset as ds
 from mindspore._checkparam import args_type_check
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
@@ -46,7 +47,7 @@ class Cell(Cell_):
     base class.
 
     Layers in `mindspore.nn` are also the subclass of Cell, such as :class:`mindspore.nn.Conv2d`,
-    :class:`mindspore.nn.ReLU`, :class:`mindspore.nn.BatchNorm`, etc. Cell will be compiled into a calculation
+    :class:`mindspore.nn.ReLU`, etc. Cell will be compiled into a calculation
     graph in GRAPH_MODE (static graph mode) and used as the basic module of neural networks in
     PYNATIVE_MODE (dynamic graph mode).
 
@@ -82,7 +83,7 @@ class Cell(Cell_):
     """
 
     IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_construct_inputs_names',
-                   '_construct_inputs_num', '_create_time', '_mindspore_flags', '_parallel_inputs_run',
+                   '_construct_inputs_num', '_create_time', '_func_graph_flags', '_parallel_inputs_run',
                    '_parameter_layout_dict', '_params_list', '_tensor_list', '_phase', '_auto_parallel_mode',
                    '_forward_pre_hook', '_forward_hook', '_enable_forward_pre_hook', '_enable_forward_hook',
                    '_bprop_debug', '_enable_backward_hook', '_cell_backward_hook', '_is_run', '_param_prefix',
@@ -140,6 +141,8 @@ class Cell(Cell_):
         self._user_parameters = []
         self._dynamic_shape_inputs = None
         self.saved_dynamic_shape = None
+        self._jit_config_dict = dict()
+        self.grad_ops_label = False
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -301,8 +304,6 @@ class Cell(Cell_):
         if '_params' in self.__dict__:
             params = self.__dict__['_params']
             if name in params:
-                if context._get_mode() == context.PYNATIVE_MODE:
-                    return self.cast_param(params[name])
                 return params[name]
         if '_cells' in self.__dict__:
             cells = self.__dict__['_cells']
@@ -311,21 +312,16 @@ class Cell(Cell_):
         if '_tensor_list' in self.__dict__:
             tensor_list = self.__dict__['_tensor_list']
             if name in tensor_list:
-                return self.cast_param(tensor_list[name])
+                return tensor_list[name]
         if '_params_list' in self.__dict__:
             params_list = self.__dict__['_params_list']
             if name in params_list:
-                para_list = params_list[name]
-                cast_list = list()
-                for para in para_list:
-                    cast_list.append(self.cast_param(para))
-                para_list = ParameterTuple(cast_list)
-                return para_list
+                return ParameterTuple(params_list[name])
         raise AttributeError("The '{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
         if context.get_context is not None and context._get_mode() == context.PYNATIVE_MODE:
-            _pynative_executor.del_cell(str(id(self)))
+            _pynative_executor.del_cell(self)
 
         # while deepcopy a cell instance, the copied cell instance can't be added to cells_compile_cache
         # here using pop(id(self), None) to avoid KeyError exception
@@ -436,7 +432,8 @@ class Cell(Cell_):
 
         if len(inputs) < positional_args:
             raise TypeError(f"For 'Cell', the function construct need {positional_args} positional argument, "
-                            f"but got {len(inputs)}.")
+                            f"but got {len(inputs)}. When using set_inputs, please make sure that all networks"
+                            f"and loss functions are configured with set_inputs.")
 
         if len(inputs) > positional_args + default_args:
             raise TypeError(f"For 'Cell', the function construct need {positional_args} positional argument and "
@@ -544,6 +541,8 @@ class Cell(Cell_):
         Returns:
             Tuple, the inputs after data type cast.
         """
+        msg = f"'auto_cast_inputs' is deprecated from version 2.0 and will be removed in a future version."
+        logger.warning(msg)
         cast_inputs = inputs
         mixed_type = self.get_mixed_precision_type()
         if mixed_type == MixedPrecisionType.FP16:
@@ -588,15 +587,12 @@ class Cell(Cell_):
         if self.requires_grad:
             _pynative_executor.set_grad_flag(True)
 
-        # PyNative feed dynamic shape inputs
         if self._dynamic_shape_inputs is not None:
             self._check_compile_dynamic_shape(*args)
-            _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
 
         try:
             _pynative_executor.new_graph(self, *args, **kwargs)
-            cast_inputs = self.auto_cast_inputs(args)
-            output = self._run_construct(cast_inputs, kwargs)
+            output = self._run_construct(args, kwargs)
             _pynative_executor.end_graph(self, output, *args, **kwargs)
         except Exception as err:
             _pynative_executor.clear_res()
@@ -869,17 +865,18 @@ class Cell(Cell_):
 
     def set_inputs(self, *inputs):
         """
-        Save set inputs for computation graph.
+        Save set inputs for computation graph. The number of inputs should be the same with that of the datasets. When
+        using Model for dynamic shape, please make sure that all networks and loss functions passed to the Model are
+        configured with set_inputs. The inputs can be Tensor of either dynamic or static shape.
 
         Args:
             inputs (tuple): Inputs of the Cell object.
 
         Examples:
             >>> import numpy as np
-            >>> import mindspore
-            >>> from mindspore import nn, Tensor, set_context, GRAPH_MODE
+            >>> import mindspore as ms
+            >>> from mindspore import nn, Tensor, context
             >>>
-            >>> set_context(mode=GRAPH_MODE, device_target="Ascend")
             >>> class reluNet(nn.Cell):
             ...     def __init__(self):
             ...         super(reluNet, self).__init__()
@@ -888,18 +885,26 @@ class Cell(Cell_):
             ...         return self.relu(x)
             >>>
             >>> net = reluNet()
-            >>> input_dyn = Tensor(shape=[3, None], dtype=mindspore.float32)
+            >>> input_dyn = Tensor(shape=[3, None], dtype=ms.float32)
             >>> net.set_inputs(input_dyn)
-            >>> input1 = Tensor(np.random.random([3, 10]), dtype=mindspore.float32)
+            >>> input1 = Tensor(np.random.random([3, 10]), dtype=ms.float32)
             >>> output = net(input1)
 
         NOTE:
             This is an experimental interface that is subject to change or deletion.
         """
+        if self.grad_ops_label:
+            logger.warning(f'For Cell, set_inputs must be set before the gradient function of the network is'
+                           f'generated.')
         self._dynamic_shape_inputs = inputs
+        self._check_construct_args(*inputs)
         for ele in self._dynamic_shape_inputs:
             if isinstance(ele, (str, int, dict)):
                 raise TypeError(f"For element in 'set_inputs', the type must be Tensor, but got {type(ele)}.")
+        if self._dynamic_shape_inputs:
+            ds.config.set_dynamic_shape(True)
+        if context._get_mode() == context.PYNATIVE_MODE:
+            _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
 
     def get_inputs(self):
         """
@@ -921,18 +926,19 @@ class Cell(Cell_):
             inputs (tuple): Inputs of the Cell object.
         """
         if self._dynamic_shape_inputs is None or self._dynamic_shape_inputs[0] is None:
-            _cell_graph_executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
+            _cell_graph_executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode,
+                                         jit_config_dict=self._jit_config_dict)
         else:
             self._check_compile_dynamic_shape(*inputs)
             if self.saved_dynamic_shape:
                 for i in range(len(self.saved_dynamic_shape)):
-                    if self.saved_dynamic_shape[i].shape != self._dynamic_shape_inputs[i].shape \
-                            and self.saved_dynamic_shape[i].shape != self._dynamic_shape_inputs[i].shape:
-                        break
-                return
+                    if self.saved_dynamic_shape[i].shape != self._dynamic_shape_inputs[i].shape:
+                        return
+
             self.saved_dynamic_shape = self._dynamic_shape_inputs
             _cell_graph_executor.compile(self, *self._dynamic_shape_inputs, phase=self.phase,
-                                         auto_parallel_mode=self._auto_parallel_mode)
+                                         auto_parallel_mode=self._auto_parallel_mode,
+                                         jit_config_dict=self._jit_config_dict)
             logger.debug("Compiled Graph with dynamic shape")
 
     def compile_and_run(self, *inputs):
@@ -956,7 +962,7 @@ class Cell(Cell_):
                 if i.has_init:
                     i.init_data()
                 new_inputs.append(i)
-            elif isinstance(i, (COOTensor, CSRTensor)):
+            elif isinstance(i, (CSRTensor, COOTensor)):
                 new_inputs.append(i)
             elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
                 new_inputs.append(i)
@@ -1032,6 +1038,8 @@ class Cell(Cell_):
         Returns:
             Parameter, the input parameter with type automatically cast.
         """
+        msg = f"'cast_param' is deprecated from version 2.0 and will be removed in a future version."
+        logger.warning(msg)
         mixed_type = self.get_mixed_precision_type()
         if mixed_type != MixedPrecisionType.NOTSET:
             if mixed_type == MixedPrecisionType.FP32:
@@ -1056,8 +1064,8 @@ class Cell(Cell_):
             TypeError: Child Cell's type is incorrect.
         """
         if not child_name or '.' in child_name:
-            raise KeyError("For 'insert_child_to_cell', the argument 'child_name' should not be None and "
-                           "should not contain '.'")
+            raise KeyError("For 'insert_child_to_cell', the parameter 'child_name' can not be None and "
+                           "can not contain '.'")
         if hasattr(self, child_name) and child_name not in self._cells:
             raise KeyError("For 'insert_child_to_cell', the {} child cell already exists in the network. Cannot "
                            "insert another child cell with the same name.".format(child_name))
@@ -1469,9 +1477,9 @@ class Cell(Cell_):
             flags (dict): Network configuration information, currently it is used for the binding of network and
                 dataset. Users can also customize network attributes by this parameter. Default: None.
         """
-        if not hasattr(self, "_mindspore_flags"):
-            self._mindspore_flags = {}
-        self._mindspore_flags.update({**flags})
+        if not hasattr(self, "_func_graph_flags"):
+            self._func_graph_flags = {}
+        self._func_graph_flags.update({**flags})
         self.__dict__.update({**flags})
         self._add_mixed_precision_flag(**flags)
         return self
@@ -1498,9 +1506,9 @@ class Cell(Cell_):
         """
         Get the self_defined attributes of the cell, which can be added by `add_flags` method.
         """
-        if not hasattr(self, "_mindspore_flags"):
-            self._mindspore_flags = {}
-        return self._mindspore_flags
+        if not hasattr(self, "_func_graph_flags"):
+            self._func_graph_flags = {}
+        return self._func_graph_flags
 
     def _set_mixed_precision_type_recursive(self, mixed_type):
         """Set mixed precision type to each cell"""
@@ -1632,6 +1640,18 @@ class Cell(Cell_):
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
+    def set_jit_config(self, jit_config):
+        """
+        Set jit config for cell.
+
+        Args:
+            jit_config (JitConfig): Jit config for compile. For details, please refer to :class:`mindspore.JitConfig`.
+        """
+        if self._jit_config_dict:
+            logger.warning("For Cell, jit config can only be set once, ignore this setting.")
+        else:
+            self._jit_config_dict = jit_config.jit_config_dict
+
     def flatten_weights(self, fusion_size=0):
         """
         Reset data for weight parameters so that they are using contiguous memory chunks grouped by data type.
@@ -1704,12 +1724,11 @@ class Cell(Cell_):
 
         Examples:
             >>> import numpy as np
-            >>> import mindspore
+            >>> import mindspore as ms
             >>> import mindspore.nn as nn
             >>> from mindspore import Tensor
-            >>> from mindspore import set_context, PYNATIVE_MODE
             >>> from mindspore.ops import GradOperation
-            >>> set_context(mode=PYNATIVE_MODE)
+            >>> ms.set_context(mode=ms.PYNATIVE_MODE)
             >>> def forward_pre_hook_fn(cell_id, inputs):
             ...     print("forward inputs: ", inputs)
             ...
@@ -1805,12 +1824,11 @@ class Cell(Cell_):
 
         Examples:
             >>> import numpy as np
-            >>> import mindspore
+            >>> import mindspore as ms
             >>> import mindspore.nn as nn
             >>> from mindspore import Tensor
-            >>> from mindspore import set_context, PYNATIVE_MODE
             >>> from mindspore.ops import GradOperation
-            >>> set_context(mode=PYNATIVE_MODE)
+            >>> ms.set_context(mode=ms.PYNATIVE_MODE)
             >>> def forward_hook_fn(cell_id, inputs, output):
             ...     print("forward inputs: ", inputs)
             ...     print("forward output: ", output)
@@ -1911,12 +1929,11 @@ class Cell(Cell_):
 
         Examples:
             >>> import numpy as np
-            >>> import mindspore
+            >>> import mindspore as ms
             >>> import mindspore.nn as nn
             >>> from mindspore import Tensor
-            >>> from mindspore import set_context, PYNATIVE_MODE
             >>> from mindspore.ops import GradOperation
-            >>> set_context(mode=PYNATIVE_MODE)
+            >>> ms.set_context(mode=ms.PYNATIVE_MODE)
             >>> def backward_hook_fn(cell_id, grad_input, grad_output):
             ...     print("backward input: ", grad_input)
             ...     print("backward output: ", grad_output)
@@ -2162,18 +2179,23 @@ class Cell(Cell_):
         for tensor_index in range(len_dynamic_shape_inputs):
             i_dynamic_shape_inputs = self._dynamic_shape_inputs[tensor_index]
             i_inputs = inputs[tensor_index]
+            if i_dynamic_shape_inputs is None:
+                break
             if i_dynamic_shape_inputs.dtype is not i_inputs.dtype:
                 raise TypeError(
                     f"For 'set_inputs', the DataType of Tensor must be {i_inputs.dtype}, but got "
                     f"{i_dynamic_shape_inputs.dtype}."
                 )
             set_inputs_shape = list(i_dynamic_shape_inputs.shape)
-            inputs_shape = list(i_inputs.shape)
-            if len(inputs_shape) != len(set_inputs_shape):
-                raise ValueError(
-                    f"For 'set_inputs' the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
-                    f"{len(set_inputs_shape)}."
-                )
+            if i_inputs.shape == ():
+                inputs_shape = i_inputs
+            else:
+                inputs_shape = list(i_inputs.shape)
+                if len(inputs_shape) != len(set_inputs_shape):
+                    raise ValueError(
+                        f"For 'set_inputs' the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
+                        f"{len(set_inputs_shape)}."
+                    )
             for shape_index in i_dynamic_shape_inputs.shape:
                 if shape_index != -1:
                     dynamic_index = i_dynamic_shape_inputs.shape.index(shape_index)
@@ -2208,13 +2230,14 @@ class GraphCell(Cell):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore as ms
         >>> import mindspore.nn as nn
-        >>> from mindspore import Tensor, export, load
+        >>> from mindspore import Tensor
         >>>
         >>> net = nn.Conv2d(1, 1, kernel_size=3, weight_init="ones")
         >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
-        >>> export(net, input, file_name="net", file_format="MINDIR")
-        >>> graph = load("net.mindir")
+        >>> ms.export(net, input, file_name="net", file_format="MINDIR")
+        >>> graph = ms.load("net.mindir")
         >>> net = nn.GraphCell(graph)
         >>> output = net(input)
         >>> print(output)

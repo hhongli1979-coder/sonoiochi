@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,6 @@
 #include <map>
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "include/api/status.h"
@@ -42,6 +41,9 @@ class RandomResizedCropOperation : public TensorOperation {
 
   /// \brief default copy constructor
   explicit RandomResizedCropOperation(const RandomResizedCropOperation &);
+
+  // Copy assignment operator
+  RandomResizedCropOperation &operator=(const RandomResizedCropOperation &) = default;
 
   ~RandomResizedCropOperation();
 
