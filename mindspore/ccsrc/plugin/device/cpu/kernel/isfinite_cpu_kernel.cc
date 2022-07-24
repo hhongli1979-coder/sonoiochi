@@ -26,6 +26,47 @@ namespace {
 constexpr size_t kIsFiniteInputsNum = 1;
 constexpr size_t kIsFiniteOutputsNum = 1;
 
+// inline bool IsFinite(T input) {
+//   if (a == b) {
+//     return true;
+//   }
+//   if (equal_nan && std::isnan(a) && std::isnan(b)) {
+//     return true;
+//   }
+//   if (atol == 0 && rtol == 0) {
+//     return false;
+//   }
+//   auto left_side = std::abs(a - b);
+//   auto right_side = atol + (rtol * std::abs(b));
+//   return std::isfinite(left_side) && left_side <= right_side;
+// }
+
+inline void LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
+                                               const std::vector<kernel::AddressPtr> &outputs) {
+  const auto *input = reinterpret_cast<float16 *>(inputs[0]->addr);
+  auto *output = reinterpret_cast<bool *>(outputs[0]->addr);
+
+  size_t elem_num = inputs[0]->size / sizeof(float16);
+
+  for (size_t i = 0; i < elem_num; i++) {
+    float temp_num = static_cast<float>(input[i]);
+    output[i] = !std::isinf(temp_num) && !std::isnan(temp_num);
+  }
+}
+
+template <typename T>
+inline void LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
+                                             const std::vector<kernel::AddressPtr> &outputs) {
+  T *input = reinterpret_cast<T *>(inputs[0]->addr);
+  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
+
+  size_t elem_num = inputs[0]->size / sizeof(T);
+
+  for (size_t i = 0; i < elem_num; i++) {
+    output[i] = !std::isinf(input[i]) && !std::isnan(input[i]);
+  }
+}
+
 }  // namespace
 
 bool IsFiniteCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -62,6 +103,7 @@ bool IsFiniteCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
                                   const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsFiniteInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsFiniteOutputsNum, kernel_name_);
+  auto input = reinterpret_cast<T *>(inputs.at(kIndex0).get(kIndex0)->addr);
   if (input_dtype_ == kNumberTypeFloat16) {
     LaunchKernelFloat16(inputs, outputs);
   } else if (input_dtype_ == kNumberTypeFloat32) {
@@ -72,41 +114,6 @@ bool IsFiniteCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
     LaunchKernelOther(inputs, outputs);
   }
   return true;
-}
-
-void IsFiniteCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
-                                               const std::vector<kernel::AddressPtr> &outputs) {
-  const auto *input = reinterpret_cast<float16 *>(inputs[0]->addr);
-  auto *output = reinterpret_cast<bool *>(outputs[0]->addr);
-
-  size_t elem_num = inputs[0]->size / sizeof(float16);
-
-  for (size_t i = 0; i < elem_num; i++) {
-    float temp_num = static_cast<float>(input[i]);
-    output[i] = !std::isinf(temp_num) && !std::isnan(temp_num);
-  }
-}
-
-void IsFiniteCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
-  T *input = reinterpret_cast<T *>(inputs[0]->addr);
-  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
-
-  size_t elem_num = inputs[0]->size / sizeof(T);
-
-  for (size_t i = 0; i < elem_num; i++) {
-    output[i] = !std::isinf(input[i]) && !std::isnan(input[i]);
-  }
-}
-
-void IsFiniteCpuKernelMod::LaunchKernelOther(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
-  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
-  auto type_iter = dtype_map_.find(input_dtype_);
-  size_t elem_num = inputs[0]->size / (type_iter->second);
-  for (size_t i = 0; i < elem_num; i++) {
-    output[i] = true;
-  }
 }
 
 const std::vector<std::pair<KernelAttr, IsFiniteCpuKernelMod::KernelRunFunc>> &IsFiniteCpuKernelMod::GetFuncList() const {

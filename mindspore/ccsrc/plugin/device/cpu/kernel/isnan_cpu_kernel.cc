@@ -26,6 +26,41 @@ namespace {
 constexpr size_t kIsNanInputsNum = 1;
 constexpr size_t kIsNanOutputsNum = 1;
 
+inline void LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
+                                            const std::vector<kernel::AddressPtr> &outputs) {
+  const auto *input = reinterpret_cast<float16 *>(inputs[0]->addr);
+  auto *output = reinterpret_cast<bool *>(outputs[0]->addr);
+
+  size_t elem_num = inputs[0]->size / sizeof(float16);
+
+  for (size_t i = 0; i < elem_num; i++) {
+    float temp_num = static_cast<float>(input[i]);
+    output[i] = std::isnan(temp_num);
+  }
+}
+
+template <typename T>
+inline void LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
+                                          const std::vector<kernel::AddressPtr> &outputs) {
+  T *input = reinterpret_cast<T *>(inputs[0]->addr);
+  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
+
+  size_t elem_num = inputs[0]->size / sizeof(T);
+
+  for (size_t i = 0; i < elem_num; i++) {
+    output[i] = std::isnan(input[i]);
+  }
+}
+
+inline void LaunchKernelOther(const std::vector<AddressPtr> &inputs,
+                                          const std::vector<kernel::AddressPtr> &outputs) {
+  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
+  auto type_iter = dtype_map_.find(input_dtype_);
+  size_t elem_num = inputs[0]->size / (type_iter->second);
+  for (size_t i = 0; i < elem_num; i++) {
+    output[i] = false;
+  }
+}
 }  // namespace
 
 bool IsNanCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -72,42 +107,6 @@ bool IsNanCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inpu
     LaunchKernelOther(inputs, outputs);
   }
   return true;
-}
-
-void IsNanCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
-                                            const std::vector<kernel::AddressPtr> &outputs) {
-  const auto *input = reinterpret_cast<float16 *>(inputs[0]->addr);
-  auto *output = reinterpret_cast<bool *>(outputs[0]->addr);
-
-  size_t elem_num = inputs[0]->size / sizeof(float16);
-
-  for (size_t i = 0; i < elem_num; i++) {
-    float temp_num = static_cast<float>(input[i]);
-    output[i] = std::isnan(temp_num);
-  }
-}
-
-template <typename T>
-void IsNanCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<kernel::AddressPtr> &outputs) {
-  T *input = reinterpret_cast<T *>(inputs[0]->addr);
-  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
-
-  size_t elem_num = inputs[0]->size / sizeof(T);
-
-  for (size_t i = 0; i < elem_num; i++) {
-    output[i] = std::isnan(input[i]);
-  }
-}
-
-void IsNanCpuKernelMod::LaunchKernelOther(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<kernel::AddressPtr> &outputs) {
-  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
-  auto type_iter = dtype_map_.find(input_dtype_);
-  size_t elem_num = inputs[0]->size / (type_iter->second);
-  for (size_t i = 0; i < elem_num; i++) {
-    output[i] = false;
-  }
 }
 
 const std::vector<std::pair<KernelAttr, IsNanCpuKernelMod::KernelRunFunc>> &IsNanCpuKernelMod::GetFuncList() const {
