@@ -34,6 +34,7 @@ class MIND_API ApplyAdagradV2 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ApplyAdagradV2);
   ApplyAdagradV2() : BaseOperator(kNameApplyAdagradV2) { InitIOName({"var", "accum", "lr", "grad"}, {"var", "accum"}); }
+  void Init(float epsilon, bool update_slots = true);
   /// \brief Set epsilon, A small value (float) added for numerical stability.
   void set_epsilon(const float epsilon);
   /// \brief Get epsilon.
