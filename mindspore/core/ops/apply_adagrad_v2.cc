@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -65,7 +65,7 @@ TuplePtr ApplyAdagradV2InferType(const PrimitivePtr &prim, const std::vector<Abs
   auto accum_type = input_args[kInputIndex1]->BuildType();
   auto lr_type = input_args[kInputIndex2]->BuildType();
   auto grad_type = input_args[kInputIndex3]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat};
   // var, accum, grad  must have the same type
   std::map<std::string, TypePtr> args;
   (void)args.insert({"var_type", var_type});
@@ -74,8 +74,9 @@ TuplePtr ApplyAdagradV2InferType(const PrimitivePtr &prim, const std::vector<Abs
   (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim->name());
   // lr mustr be a scalar
   std::map<std::string, TypePtr> args_lr;
+  const std::set<TypePtr> lr_valid_types = {kFloat};
   (void)args_lr.insert({"lr_type", lr_type});
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_lr, valid_types, prim->name());
+  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_lr, lr_valid_types, prim->name());
   return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, accum_type});
 }
 }  // namespace
