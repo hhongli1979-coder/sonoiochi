@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <set>
+#include <utility>
 
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
@@ -64,7 +65,7 @@ TuplePtr ApplyAdagradV2InferType(const PrimitivePtr &prim, const std::vector<Abs
   auto accum_type = input_args[kInputIndex1]->BuildType();
   auto lr_type = input_args[kInputIndex2]->BuildType();
   auto grad_type = input_args[kInputIndex3]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat};
   // var, accum, grad  must have the same type
   std::map<std::string, TypePtr> args;
   (void)args.insert(std::make_pair("var_type", var_type));
@@ -78,6 +79,11 @@ TuplePtr ApplyAdagradV2InferType(const PrimitivePtr &prim, const std::vector<Abs
   return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, accum_type});
 }
 }  // namespace
+
+void ApplyAdagradV2::Init(const float epsilon, const bool update_slots) {
+  set_epsilon(epsilon);
+  set_update_slots(update_slots);
+}
 
 float ApplyAdagradV2::get_epsilon() const {
   auto value_ptr = this->GetAttr(kEpsilon);
