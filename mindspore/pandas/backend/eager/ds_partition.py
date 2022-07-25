@@ -68,12 +68,12 @@ class DSPartition(object):
         return data
 
     @classmethod
-    def put(cls, data=None, data_id=None, meta_id=None, coord=None):
+    def put(cls, data=None, data_id=None, meta_id=None, coord=None, container_type=None):
         if data is not None:
             data, meta_data = process_raw_data(data)
             data_id = Scheduler.put(data)
             meta_id = Scheduler.put(meta_data)
-        return DSPartition(data_id=data_id, meta_data_id=meta_id, coord=coord)
+        return DSPartition(data_id=data_id, meta_data_id=meta_id, coord=coord, container_type=container_type)
 
     def group_apply(self, apply_func_id, keys_data_id):
         self._check_apply_queue_internal()
@@ -193,7 +193,12 @@ def process_raw_data(data):
     if numpy.isscalar(data):
         return data, RemoteMetaData(num_rows=1, num_cols=1, container_type=container_type)
     if isinstance(data, numpy.ndarray):
-        return data, RemoteMetaData(num_rows=data.shape[0], num_cols=data.shape[1], container_type=container_type)
+        if data.ndim == 1:
+            return data, RemoteMetaData(num_rows=data.shape[0], num_cols=0, container_type=container_type)
+        else:
+            return data, RemoteMetaData(num_rows=data.shape[0], num_cols=data.shape[1], container_type=container_type)
+    if isinstance(data, list):
+        return data, RemoteMetaData(num_rows=len(data), num_cols=0, container_type=container_type)
 
     if isinstance(data, pandas.Series):
         container_type = pandas.Series

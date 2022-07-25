@@ -88,7 +88,9 @@ def _remote_squeeze(data, axis):
 @ray.remote(num_returns=2)
 def _remote_map_axis(data_id_list, func, axis, concat_axis):
     data_list = ray.get([*data_id_list])
-    container_type = pandas.Series if '__unsqueeze_series__' in data_list[0].columns else pandas.DataFrame
+    container_type = type(data_list[0])
+    if container_type in [pandas.Series, pandas.DataFrame]:
+        container_type = pandas.Series if '__unsqueeze_series__' in data_list[0].columns else pandas.DataFrame
     if axis == 0:
         if container_type is pandas.Series:
             if concat_axis == 0:
