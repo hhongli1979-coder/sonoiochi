@@ -1501,7 +1501,8 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
   nodes = GetOrderedCNodes(anf_graph_);
   for (auto &it : nodes) {
     SetNodeInput(it);
-    SetOpControlInput(it);
+    //TODO:delete
+//    SetOpControlInput(it);
     SetSubgraph(it);
     UpdateOpDesc(it);
   }
@@ -1915,6 +1916,7 @@ void DfGraphConvertor::SetControlInputForNoOp(const AnfNodePtr &node) {
   }
 }
 
+//TODO(jiaorui):delete
 void DfGraphConvertor::SetOpControlInput(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   // AutoMonadSetControlInput(node);
