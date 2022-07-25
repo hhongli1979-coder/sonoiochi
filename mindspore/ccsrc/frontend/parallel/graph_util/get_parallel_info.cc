@@ -216,7 +216,7 @@ py::dict GetParallelCNodeInfoFromSubGraph(const FuncGraphPtr &sub_graph, const F
 
   py::dict cnode_info_dict;
   auto cnodes = sub_graph->GetOrderedCnodes();
-  for (const auto &cnode : cnodes) {
+  for (const auto cnode = cnodes.cbegin(); cnode != cnodes.cend(); ++cnode) {
     std::string op_name_with_count = GetCNodeOperatorNameWithCount(cnode, func_name_map);
     py::dict cnode_info;
     cnode_info[INPUTS] = GetCNodeOperandNameList(cnode, func_name_map);
