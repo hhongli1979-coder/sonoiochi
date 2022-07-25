@@ -44,6 +44,7 @@ class AscendProfiler : public Profiler {
   aclprofAicoreMetrics GetAicMetrics() const;
   void ReportErrorMessage() const;
   void GetNodeTaskIdStreamId(const CNodePtr &kernel, uint32_t graph_id, int device_id, const KernelType kernel_type);
+  bool GetParallelStrategyEnableFlag() const { return is_parallel_strategy; }
   std::map<std::thread::id, uint32_t> last_tid;
   std::map<std::thread::id, uint32_t> last_streamid;
 
@@ -55,6 +56,7 @@ class AscendProfiler : public Profiler {
   uint32_t device_id_ = 0;
   uint32_t aicpu_kernel_type_ = 2;
   uint32_t max_op_taskid_limit_ = 65536;
+  bool is_parallel_strategy = true;
   aclprofConfig *acl_config_{nullptr};
 };
 }  // namespace ascend
