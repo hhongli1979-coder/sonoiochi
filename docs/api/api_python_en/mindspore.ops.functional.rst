@@ -521,9 +521,6 @@ Other Operators
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.batch_dot
-    mindspore.ops.clip_by_global_norm
-    mindspore.ops.clip_by_value
     mindspore.ops.core
     mindspore.ops.count_nonzero
     mindspore.ops.ctc_greedy_decoder
