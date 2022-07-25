@@ -77,6 +77,7 @@ const std::unordered_map<FusionType, std::string> fusion_type_name_maps = {
   {FusionType::CUBE_LAYER_NORM, "cube_layer_norm"},
   {FusionType::OPAQUE, "Opaque"},
   {FusionType::BN_REDUCE, "bn_reduce"},
+  {FusionType::BN_TUPLEREDUCE, "TupleReduce"},
   {FusionType::BN_UPDATE, "bn_update"},
   {FusionType::SOFTMAX_CROSS_ENTROPY_WITH_LOGITS, "softmax_cross_entropy_with_logits"},
   {FusionType::L2_NORMALIZE, "l2_normalize"},

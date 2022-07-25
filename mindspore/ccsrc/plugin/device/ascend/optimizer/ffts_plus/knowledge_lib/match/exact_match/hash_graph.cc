@@ -72,7 +72,7 @@ bool HashGraph::GetNodeHashValue(const AnfNodePtr &node, size_t *hash) {
 }
 
 void HashGraph::DebugHashValue() const {
-  MS_LOG(INFO) << "Graph hash: " << Hash();
+  MS_LOG(INFO) << "Graph hash is " << Hash() << " for graph id " << graph_->graph_id();
   for (const auto &node_hash : node_hash_map_) {
     MS_LOG(INFO) << "Node: " << node_hash.first->fullname_with_scope() << ", hash: " << node_hash.second;
   }
