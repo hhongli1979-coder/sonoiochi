@@ -192,7 +192,7 @@ void AscendKernelExecutor::PreprocessBeforeRunGraph(const KernelGraphPtr &graph)
   }
   SetErrorManagerContext();
   try {
-    if (graph->is_graph_run_mode()) {
+    if (graph->is_graph_run_mode() || !graph->is_dynamic_shape()) {
       graph_executor_->PreprocessBeforeRun(graph);
     } else if (graph->is_dynamic_shape() && (IsGraphMode() || graph->has_flag(kFlagPyNativeRunInGraph))) {
       device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);

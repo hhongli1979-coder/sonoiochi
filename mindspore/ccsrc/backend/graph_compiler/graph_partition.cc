@@ -620,7 +620,7 @@ void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<G
   auto segment_target = GetCNodeTarget(segment_nodes[0]);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  bool enable_mindrt = context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
+  // bool enable_mindrt = context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
   if (segment_target != kAscendDevice) {
     AddSegment(segment_nodes, segments, node_to_segment);
     return;
@@ -640,7 +640,7 @@ void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<G
     return;
   }
   SplitDynamicNodeSegment(segment_nodes, segments, node_to_segment, dynamic_nodes_set);
-  MS_LOG(ERROR) << "------dsj segments size: " << segments.size();
+  MS_LOG(ERROR) << "------dsj segments size: " << segments->size();
 }
 }  // namespace
 
