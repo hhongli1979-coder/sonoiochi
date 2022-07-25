@@ -19,6 +19,8 @@ from .optimizer import Optimizer
 from .rewrite import Rewrite
 from .snapshot import SnapShot
 
+import mindspore.pandas as mpd
+import mindspore.pandas.dist.client as dist_client
 
 class WorkSpace:
     dag = DirectedGraph()
@@ -96,8 +98,12 @@ class WorkSpace:
 
     @classmethod
     def _execute(cls, workspace, plan, debug, pr_stats, pr_details):
-        executor = Executor(workspace, plan, debug, pr_stats, pr_details)
-        result = executor.run()
+        if mpd.config.runtime == 'dist':
+            client = dist_client.Client(workspace, plan, debug, pr_stats, pr_details)
+            result = client.run()
+        else:
+            executor = Executor(workspace, plan, debug, pr_stats, pr_details)
+            result = executor.run()
         return result
 
     @classmethod
