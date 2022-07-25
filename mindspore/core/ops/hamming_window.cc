@@ -41,9 +41,12 @@ abstract::ShapePtr HammingWindowInferShape(const PrimitivePtr &primitive,
   auto length_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto length_size = length_shape.size();
   const int64_t length_dim = 1;
+  // std::cout<<"检查";
   CheckAndConvertUtils::CheckInteger("length dim", length_size, kEqual, length_dim, primitive->name());
+  
   if (input_args[0]->isa<abstract::AbstractTensor>() && !input_args[0]->BuildValue()->isa<AnyValue>() &&
       !input_args[0]->BuildValue()->isa<None>()) {
+       // std::cout<<"计算shape";
     auto length = input_args[0]->cast<abstract::AbstractTensorPtr>();
     MS_EXCEPTION_IF_NULL(length);
     auto length_value_ptr = length->BuildValue();
@@ -78,6 +81,7 @@ abstract::ShapePtr HammingWindowInferShape(const PrimitivePtr &primitive,
     out_shape.push_back(length_value);
     return std::make_shared<abstract::Shape>(out_shape);
   } else {
+     //  std::cout<<"没有动态计算";
     std::vector<int64_t> out_shape = {abstract::Shape::SHP_ANY};
     std::vector<int64_t> infer_shape_min = {0};
     std::vector<int64_t> infer_shape_max = {MAX_WINDOW_LEN};
@@ -115,6 +119,17 @@ TypePtr HammingWindowInferType(const PrimitivePtr &primitive, const std::vector<
 }
 }  // namespace
 
+
+///增加获取属性的方法
+
+void HammingWindow::Init(const bool periodic,const float alpha ,const float beta ) { set_periodic(periodic); set_alpha(alpha); set_beta(beta); }
+void HammingWindow::set_periodic(const bool periodic) { (void)this->AddAttr(kPeriodic, api::MakeValue(periodic)); }
+bool HammingWindow::get_periodic() const { return GetValue<bool>(GetAttr(kPeriodic)); }
+void HammingWindow::set_alpha(const float alpha) { (void)this->AddAttr(kAlpha, api::MakeValue(alpha)); }
+float HammingWindow::get_alpha() const { return GetValue<float>(GetAttr(kAlpha)); }
+void HammingWindow::set_beta(const float beta) { (void)this->AddAttr(kBeta, api::MakeValue(beta)); }
+float HammingWindow::get_beta() const { return GetValue<float>(GetAttr(kBeta)); }
+/////////
 MIND_API_OPERATOR_IMPL(HammingWindow, BaseOperator);
 AbstractBasePtr HammingWindowInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
