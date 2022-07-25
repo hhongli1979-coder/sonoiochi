@@ -74,23 +74,13 @@ bool DiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
       *(xptr + (1 + data_num) * index) = *(aptr + index);
     }
   } else {
-    uint32_t min_core_num = 1;
-    uint32_t max_core_num = 1;
-        // std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - 2);
-    if (data_size <= kParallelDataNumsMid) {
-      max_core_num = std::min(max_core_num, 4U);  // up to 4 cpu cores
-    }
-    if (max_core_num > data_num) {
-      max_core_num = data_num;
-    }
-
     auto sharder_diag = [&](int64_t start, int64_t end) {
       std::fill(xptr + data_num * start, xptr + data_num * end, T());
       for (int64_t index = start; index < end; index++) {
         *(xptr + (1 + data_num) * index) = *(aptr + index);
       }
     };
-    ParallelLaunchAutoSearch(sharder_diag, data_num / max_core_num, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(sharder_diag, data_num, this, &parallel_search_info_);
   } 
 
   return kDiagComputeOk;
