@@ -19,6 +19,7 @@
 
 #include "include/api/model.h"
 #include "src/extendrt/utils/cloud_infer_test.h"
+#include "src/common/file_utils.h"
 
 const int test_input_shape = 7;
 const int test_input_value = 3;
@@ -37,7 +38,10 @@ int main(int argc, const char **argv) {
   auto device_context = std::make_shared<mindspore::GPUDeviceInfo>();
   device_context->SetProvider("tensorrt");
   device_info.emplace_back(device_context);
-  ms_model.Build(flags.model_file_, mindspore::kMindIR, context);
+  // ms_model.Build(flags.model_file_, mindspore::kMindIR, context);
+  size_t model_size;
+  auto model_buf = mindspore::lite::ReadFile(flags.model_file_.c_str(), &model_size);
+  ms_model.Build(model_buf, model_size, mindspore::kMindIR, context);
 
   auto inputs = ms_model.GetInputs();
   for (auto input : inputs) {

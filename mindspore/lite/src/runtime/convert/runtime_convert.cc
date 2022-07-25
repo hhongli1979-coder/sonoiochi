@@ -13,15 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifdef RUNTIME_CONVERT
 #include <vector>
-#include "src/runtime/runtime_convert.h"
+#include "src/runtime/convert/runtime_convert.h"
 #include "tools/common/string_util.h"
 #include "tools/converter/converter.h"
 #include "tools/converter/cxx_api/converter_para.h"
 
 namespace mindspore::lite {
-char *RuntimeConvert(const char *model_buf, const size_t &buf_size, size_t *size, mindspore::Context *context) {
+char *RuntimeConvert(const char *model_buf, const size_t &buf_size, size_t *size, const std::shared_ptr<Context> &context) {
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "Invalid input model buffer.";
     return nullptr;
@@ -93,43 +92,4 @@ char *RuntimeConvert(const char *model_buf, const size_t &buf_size, size_t *size
   delete meta_graph;
   return reinterpret_cast<char *>(lite_buf);
 }
-
-char *RuntimeConvert(const std::string &file_path, size_t *size) {
-  auto param = std::make_shared<ConverterPara>();
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "New ConverterPara failed";
-    return nullptr;
-  }
-  param->fmk_type = converter::kFmkTypeMs;
-  param->model_file = file_path;
-  param->input_data_type = DataType::kTypeUnknown;
-  param->output_data_type = DataType::kTypeUnknown;
-  param->weight_fp16 = false;
-  param->train_model = false;
-
-  ConverterImpl cvt;
-  schema::MetaGraphT *meta_graph = nullptr;
-  auto status = cvt.Convert(param, &meta_graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Convert model failed";
-    return nullptr;
-  }
-  if (meta_graph == nullptr) {
-    MS_LOG(ERROR) << "meta graph is nullptr.";
-    return nullptr;
-  }
-
-  void *model_buf = nullptr;
-  meta_graph->version = Version();
-  status = TransferMetaGraph(*meta_graph, &model_buf, size);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Transfer model failed.";
-    delete meta_graph;
-    return nullptr;
-  }
-
-  delete meta_graph;
-  return reinterpret_cast<char *>(model_buf);
-}
 }  // namespace mindspore::lite
-#endif

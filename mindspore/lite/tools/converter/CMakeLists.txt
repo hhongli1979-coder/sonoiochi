@@ -395,3 +395,37 @@ if(ENABLE_MODEL_OBF)
 endif()
 
 add_subdirectory(converter_lite)
+
+if(NOT WIN32)
+    file(GLOB RUNTIME_CONVERT_SRC
+        ${SRC_DIR}/common/ops/ops_def.cc
+        ${SRC_DIR}/common/ops/ops_utils.cc
+        ${SRC_DIR}/common/ops/anf_utils.cc
+        ${SRC_DIR}/mindspore/lite/src/common/primitive_t_utils.cc
+        ${SRC_DIR}/runtime/convert/runtime_convert.cc
+        # ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc
+        # ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/plugin/acl_pass_plugin.cc
+        )
+
+    add_library(runtime_convert_plugin SHARED ${RUNTIME_CONVERT_SRC})
+    target_link_libraries(runtime_convert_plugin
+                -Wl,--whole-archive ${CMAKE_BINARY_DIR}/src/libmindspore-lite-temp.a -Wl,--no-whole-archive)
+    target_link_libraries(runtime_convert_plugin
+                quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
+                ccsrc_src_mid converter_src_mid lite_exporter_mid
+                config_parser_mid mslite_converter_plugin mindspore_core coder_mid
+                mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
+    target_link_libraries(runtime_convert_plugin
+                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+    if(MSLITE_ENABLE_ACL)
+        if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+            target_link_libraries(runtime_convert_plugin lite_acl_mid)
+        endif()
+        target_link_libraries(runtime_convert_plugin mindspore_shared_lib)
+    endif()
+    target_link_libraries(runtime_convert_plugin dl pthread)
+    if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+        target_link_options(runtime_convert_plugin PRIVATE -Wl,-init,mindspore_log_init)
+    endif()
+    add_dependencies(runtime_convert_plugin mindspore-lite_static)
+endif()

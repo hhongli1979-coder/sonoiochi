@@ -73,12 +73,12 @@ inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name,
   *handle = dlopen(dl_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
 
   if (*handle == nullptr) {
-    return Status(kMEFailed, "dlopen failed, the pointer[handle] is null.");
+    return Status(kMEFailed, "dlopen failed, error: " + std::string(dlerror()));
   }
 
   *function = dlsym(*handle, func_name.c_str());
   if (*function == nullptr) {
-    return Status(kMEFailed, "Could not find " + func_name + " in " + dl_path);
+    return Status(kMEFailed, "Could not find " + func_name + " in " + dl_path + ", error: " + std::string(dlerror()));
   }
   return kSuccess;
 }

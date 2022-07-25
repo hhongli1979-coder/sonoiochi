@@ -23,8 +23,28 @@
 namespace mindspore {
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
                         const std::shared_ptr<Context> &model_context) {
+  const void *model_buff = model_data;
+  if (true) {
+    std::string plugin_path;
+    auto ret = DLSoPath("libmindspore-extendrt.so", "libruntime_convert_plugin.so", &plugin_path);
+    if (ret == kSuccess) {
+      void *handle_ = nullptr;
+      void *function = nullptr;
+      ret = DLSoOpen(plugin_path, "RuntimeConvert", &handle_, &function);
+      if (ret == kSuccess && function != nullptr) {
+        auto RuntimeConvert = reinterpret_cast<char *(*)(const char *, const size_t &, size_t *, const std::shared_ptr<Context> &)>(function);
+        model_buff = RuntimeConvert(static_cast<const char *>(model_data), data_size, &data_size, model_context);
+      } else {
+        MS_LOG(WARNING) << "DLSoOpen failed, so path: " << plugin_path << ", ret: " << ret;
+      }
+    } else {
+      MS_LOG(WARNING) << "Get real path of libruntime_convert_plugin.so failed." << ", ret" << ret;
+    }
+    // model_buff = RuntimeConvert(static_cast<const char *>(model_data), data_size, &data_size, model_context);
+  }
+
   graph_ = std::make_shared<Graph>();
-  auto ret = Serialization::Load(model_data, data_size, model_type, graph_.get());
+  auto ret = Serialization::Load(model_buff, data_size, model_type, graph_.get());
   if (ret != kSuccess) {
     return ret;
   }
