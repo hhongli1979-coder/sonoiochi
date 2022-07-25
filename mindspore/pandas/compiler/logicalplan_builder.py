@@ -32,7 +32,7 @@ class LogicalPlanBuilder:
 
     @classmethod
     def leaf_dataframe(cls, df, index, columns):
-        stats = Statistics(len(index), len(columns))
+        stats = Statistics(len(index), len(columns), shape=(16,16))
         kwargs: dict = {'index': index, 'columns': columns}
         node_id = cls.dag.add_source_node(name=fn_op_map[Function.DATAFRAME], func=Function.DATAFRAME,
                                           stats=stats, **kwargs)
@@ -42,7 +42,7 @@ class LogicalPlanBuilder:
 
     @classmethod
     def leaf_series(cls, s, index):
-        stats = Statistics(len(index))
+        stats = Statistics(len(index), shape=(16,1))
         kwargs: dict = {'index': index}
         node_id = cls.dag.add_source_node(name=fn_op_map[Function.SERIES], func=Function.SERIES,
                                           stats=stats, **kwargs)
