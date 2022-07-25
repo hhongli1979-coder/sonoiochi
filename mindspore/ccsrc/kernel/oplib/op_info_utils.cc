@@ -29,13 +29,13 @@
 #include "kernel/oplib/oplib.h"
 namespace mindspore::kernel {
 constexpr auto kVersion910A = "Ascend910A";
-constexpr auto kVersion920A = "Ascend920A";
+constexpr auto kVersion910B = "Ascend910B4";
 constexpr auto kVersion910APath =
   "/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe/config/ascend910/aic-ascend910-ops-info.json";
-constexpr auto kVersion920APath =
-  "/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe/config/ascend920/aic-ascend920-ops-info.json";
+constexpr auto kVersion910BPath =
+  "/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe/config/ascend910b/aic-ascend91b0-ops-info.json";
 const std::map<std::string, std::string> kVersionPathMap = {{kVersion910A, kVersion910APath},
-                                                            {kVersion920A, kVersion920APath}};
+                                                            {kVersion910B, kVersion910BPath}};
 const std::map<std::string, OpPattern> kPatternMap = {
   {kFormatAgnostic, kFormatAgnosticPattern},
   {kBroadcast, kBroadcastPattern},
