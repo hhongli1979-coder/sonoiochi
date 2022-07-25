@@ -13,7 +13,9 @@
 # limitations under the License.
 # ============================================================================
 functions = "pandas"
-mode = "eager"
+mode = "lazy"
+runtime = "dist"            #dist or local
+process_mode = "batch"      #batch or stream
 backend = "python"
 concurrency = "multithread"
 partition_shape = (2, 2)
