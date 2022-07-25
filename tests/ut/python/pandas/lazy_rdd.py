@@ -27,7 +27,7 @@ par2 = par1.flat_map(read_csv_udf)
 pp = par2.reduce(myreduce)
 
 #mpd.explain(pp)
-f = mpd.debug(pp, pr_details=True)
+f = mpd.debug(pp, pr_details=True, pr_stats=True)
 #f = mpd.run(pp, debug=True)
 #print(f)
 print('df after reduce *******', f)

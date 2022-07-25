@@ -160,7 +160,7 @@ class Optimizer:
                     """
                     _matched = 1  # found pattern 1
                     try:
-                        prd = self.phys_nodee.graph.nodes[_first_id]['args']['prd']
+                        prd = self.phys_plan.graph.nodes[_first_id]['args']['prd']
                     except KeyError:
                         # No predicate in the Project, we are good.
                         pass
@@ -322,7 +322,7 @@ class Optimizer:
             return -6
 
     def replace_aggr(self, node_id):
-        return replace_reduce(node_id)
+        return self.replace_reduce(node_id)
 
     def replace_reduce(self, node_id):
         two_stage = True
@@ -615,15 +615,53 @@ class Optimizer:
                     # re-run all the rules from the top of the plan
                     break
         return
+    def infer_partitions(self, node_id):
+        current_stats = self.phys_plan.stats(node_id)
+        child_ids = self.phys_plan.children(node_id)
+        child_stats = None
+
+        if len(child_ids) == 1:
+            child_stats = self.phys_plan.stats(child_ids[0])
+
+        elif len(child_ids) > 1:
+            ##TODO: search for largest input
+            child_stats = Statistics()
+            for child in child_ids:
+                new_child_stats = self.phys_plan.stats(child)
+                if new_child_stats.shape[0][0] > child_stats.shape[0][0]:
+                    child_stats = new_child_stats
+        ##Get axis from list
+        node, op, fn = self.get_node(node_id)
+
+        if current_stats == None:
+            current_stats = Statistics()
+            current_stats.infer_from_other(child_stats)
+        axis=None
+        if op in [Operator.REDUCE]:
+            try:
+               axis = node['args']['axis']
+            except:
+                axis = 0
+        if child_stats != None:
+            current_stats.infer(shape = child_stats.shape[0], axis = axis)
+        else:
+            current_stats.infer(axis = axis)
+        self.phys_plan.set_stats(node_id, current_stats)
+        return 0
+
 
     def physical_mapping(self):
         # A collection of rewrite rules that work by traversing depth-first-search
         # These rules may change the structure of the input plan
-        rule_list = [
+        rule_list_top = [
             (Operator.AGGF, self.replace_aggr),
             (Operator.REDUCE, self.replace_reduce),
             ]
-        self.fire_rewrite_rules(rule_list, self.phys_plan.preorder_nodes)
+        self.fire_rewrite_rules(rule_list_top, self.phys_plan.preorder_nodes)
+        rule_list_bottom = [
+            (None, self.infer_partitions),
+            ]
+        self.fire_rewrite_rules(rule_list_bottom, self.phys_plan.postorder_nodes)
         return self.phys_plan
 
     def task_chain_merge_check(self, node_id):
@@ -674,60 +712,23 @@ class Optimizer:
                 chain_nodes = [node_id]
                 child_ids = self.phys_plan.children(node_id)
                 source_node_id = False
+                cur_node, cur_op, cur_fn = self.get_node(node_id)
                 if len(child_ids) <=1:
                     node, op, fn = self.get_node(child_ids[0])
-                    source_node_id = self.phys_plan.add_node(name=Operator.SOURCE, func=Function.NODE, stats=None, _id=child_ids[0], _parent_plan = self.phys_plan)
+                    source_node_id = self.phys_plan.add_node(name=Operator.SOURCE, func=Function.NODE, stats=node['stats'], _id=child_ids[0], _parent_plan = self.phys_plan)
                     self.phys_plan.add_edge(node_id, source_node_id)
                     chain_nodes.append(source_node_id)
                     
 
                 ##OPEN: shoudl we check other nodes here first???
                 task_graph.copy_graph(self.phys_plan, chain_nodes)
-                new_node_id = self.phys_plan.add_node(name=Operator.TASKCHAIN, func=task_graph, stats=None)
+                new_node_id = self.phys_plan.add_node(name=Operator.TASKCHAIN, func=task_graph, stats=cur_node['stats'])
                 ##repalce current node with task chain node
                 if source_node_id:
                    self.phys_plan.remove_edge(node_id, source_node_id)
                 self.phys_plan.replace_node(node_id, new_node_id)
 
             ##else do nothin to this node
-
-    def create_task_chain(self):
-        #traverse from source to leaf
-        dfs_nodes = self.phys_plan.postorder_nodes(self.phys_plan.root)
-        # walk DFS
-        in_chain = False
-        reset_root = False
-        chain_nodes = []
-        for node_id in dfs_nodes:
-            if node_id == self.phys_plan.root:
-                reset_root = True
-            child_ids = self.phys_plan.children(node_id)
-            node, op, fn = self.get_node(node_id)
-            if self.task_chain_check_end(node_id, chain_nodes):
-                     ##create task chain op from start to here...
-                     task_graph = PhysicalPlan()
-
-                     task_graph.copy_graph(self.phys_plan, chain_nodes)
-                     #add new chain to graph
-                     new_node_id = self.phys_plan.add_node(name=Operator.TASKCHAIN, func=task_graph, stats=None)
-                     #for i in chain_nodes:
-                     #    self.phys_plan.graph.remove_node(i)
-                     ##add multiple edges
-                     if len(child_ids) > 0:
-                         self.phys_plan.add_edge(new_node_id, child_ids[0])
-                     self.phys_plan.add_edge(node_id, new_node_id)
-
-                     chain_nodes = [node_id]
-                     if reset_root:
-                         self.phys_plan.root = new_node_id 
-                     reset_root = False
-            else:
-                     chain_nodes.append(node_id)
-                     in_chain = True
-
-
-                
-
 
 
     def create_subgraph(self):

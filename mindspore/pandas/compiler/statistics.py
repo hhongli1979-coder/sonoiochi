@@ -43,17 +43,21 @@ class Statistics:
     Statistics(nrows, ncolumns) will set nrows and ncolumns according and assume these are actual cardinality
     Statistics(nrows) assumes this is from a Series and will set ncolumns to 1.
     """
-    def __init__(self, nrows=None, ncolumns=1):
+    def __init__(self, nrows=None, ncolumns=1, shape=(-1,-1)):
         if nrows is None:
             self._nrows = (math.nan, StatSource.UNKNOWN)
             self._ncolumns = (math.nan, StatSource.UNKNOWN)
         else:
             self._nrows = (nrows, StatSource.ACTUAL)
             self._ncolumns = (ncolumns, StatSource.ACTUAL)
+        self._part_shape = (shape, StatSource.ESTIMATE)
+            #self._part_rows, self._part_columns = config.partitions
 
     def __str__(self):
-        out = "nrows({0})= {1}, ncols({2})= {3}".format(str(self._nrows[1]), self._nrows[0],
-                                                        str(self._ncolumns[1]), self._ncolumns[0])
+        out = "nrows({0})= {1}, ncols({2})= {3}, part_shape({4}) = {5}".format(str(self._nrows[1]), self._nrows[0],
+                                                        str(self._ncolumns[1]), self._ncolumns[0], 
+                                                        str(self._part_shape[1]), self._part_shape[0])
+
         return out
 
     @property
@@ -72,6 +76,14 @@ class Statistics:
     def ncolumns(self, ncolumns):
         self._ncolumns: tuple = ncolumns
 
+    @property
+    def shape(self):
+        return self._part_shape
+
+    @shape.setter
+    def shape(self, shape):
+        self._part_shape: tuple = shape
+
     def actual(self, nrows=None, ncolumns=None):
         if nrows is not None:
             self._nrows = (nrows, StatSource.ACTUAL)
@@ -84,8 +96,32 @@ class Statistics:
         if ncolumns is not None:
             self._ncolumns = (ncolumns, StatSource.ESTIMATE)
 
-    def infer(self, nrows=None, ncolumns=None):
+    def infer(self, nrows=None, ncolumns=None, axis=None, shape=None):
         if nrows is not None:
             self._nrows = (nrows, StatSource.INFERRED)
         if ncolumns is not None:
             self._ncolumns = (ncolumns, StatSource.INFERRED)
+        if shape is not None:
+            self._part_shape = (shape, StatSource.INFERRED)
+        if axis is not None:
+            shape = self._part_shape[0]
+            if axis == 0:
+               shape = (1, shape[1])
+            else:
+               shape = ( shape[0], 1)
+            self._part_shape = (shape, StatSource.INFERRED)
+
+    def infer_from_other(self, child_stats, axis=None):
+        if child_stats is not None:
+            self._nrows = (child_stats.nrows[0], StatSource.INFERRED)
+            self._ncolumns = (child_stats.ncolumns[0], StatSource.INFERRED)
+            self._part_shape = (child_stats.shape[0], StatSource.INFERRED)
+        else:
+            new_stats = Statistics()
+            self.infer_from_other(new_stats, axis)
+        if axis is not None:
+            shape = child_stats.shape[0]
+            shape[axis] =1
+            self._part_shape = (shape, StatSource.INFERRED)
+
+

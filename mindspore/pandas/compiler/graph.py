@@ -135,7 +135,7 @@ class DirectedGraph:
         if pairs['name'] in [Operator.TASKCHAIN, Operator.REGION]:
             plan = pairs['func']
             #out += "before print task/region" 
-            out+=plan.print(plan.root,pr_details=pr_details, level=level+2)
+            out+=plan.print(plan.root,pr_details=pr_details,pr_stats= pr_stats, level=level+2)
             for i in range(level):
                 out += INDENT
             if self.cse(node_id):
