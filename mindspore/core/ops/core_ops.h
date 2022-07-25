@@ -1048,8 +1048,7 @@ GVAR_DEF(PrimitivePtr, kPrimNonMaxSuppressionV3, std::make_shared<Primitive>("No
 GVAR_DEF(PrimitivePtr, kPrimNonMaxSuppressionWithOverlaps,
          std::make_shared<Primitive>("NonMaxSuppressionWithOverlaps"));
 GVAR_DEF(PrimitivePtr, kPrimAdjustHue, std::make_shared<Primitive>(kAdjustHue));
-GVAR_DEF(PrimitivePtr, kPrimNonMaxSuppressionWithOverlaps,
-         std::make_shared<Primitive>("NonMaxSuppressionWithOverlaps"));
+
 GVAR_DEF(PrimitivePtr, kPrimAdjustContrastv2, std::make_shared<Primitive>(kAdjustContrastv2));
 GVAR_DEF(PrimitivePtr, kPrimAdjustSaturation, std::make_shared<Primitive>(kAdjustSaturation));
 // Statements
