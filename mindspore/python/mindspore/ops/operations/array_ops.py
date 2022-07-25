@@ -436,6 +436,8 @@ class Cast(PrimitiveWithInfer):
             max_value = tuple(max_value.asnumpy().tolist())
             out['min_value'] = min_value
             out['max_value'] = max_value
+        if 'shape_value' in x:
+            out['shape_value'] = x['shape_value']
         return out
 
 
@@ -688,6 +690,8 @@ class Reshape(PrimitiveWithInfer):
             # when dynamic memory allocation is supported, max_shape can be left out
             min_shape = [1] * shape_rank
             max_shape = [int(np.prod(x["max_shape"]))] * shape_rank
+        if "shape_value" in shape:
+            out_shape = shape["shape_value"]
         return out_shape, min_shape, max_shape
 
     @staticmethod
@@ -1237,7 +1241,7 @@ class UniqueWithPad(PrimitiveWithCheck):
         validator.check("rank of x", len(x_shape), "expected", 1, Rel.EQ, self.name)
 
 
-class Split(PrimitiveWithCheck):
+class Split(Primitive):
     """
     Splits the input tensor into output_num of tensors along the given axis and output numbers.
 
@@ -1281,21 +1285,7 @@ class Split(PrimitiveWithCheck):
         validator.check_positive_int(output_num, "output_num", self.name)
         self.axis = axis
         self.output_num = output_num
-
-    def __check__(self, x):
-        validator.check_subclass("x", x['dtype'], mstype.tensor, self.name)
-        x_shape = list(x['shape'])
-        dim = len(x_shape)
-        validator.check_int_range(self.axis, -dim, dim, Rel.INC_LEFT, 'axis value', self.name)
-        if is_shape_known(x_shape):
-            # only validate when shape fully known
-            output_valid_check = x_shape[self.axis] % self.output_num
-            if output_valid_check != 0:
-                raise ValueError(f"For '{self.name}', the specified axis of 'input_x' must be divided exactly by "
-                                 f"'output_num', but got the shape of 'input_x' in 'axis' {self.axis} is "
-                                 f"{x_shape[self.axis]}, 'output_num': {self.output_num}.")
-        size_splits = [x_shape[self.axis] // self.output_num] * self.output_num
-        self.add_prim_attr('size_splits', size_splits)
+        self.add_prim_attr('num_split', self.output_num)
 
 
 class Rank(PrimitiveWithInfer):
@@ -3583,23 +3573,20 @@ class StridedSlice(PrimitiveWithInfer):
         if "max_value" in x and "min_value" in x:
             validator.check_value_type("min_value", x["min_value"], [tuple, list], self.name)
             validator.check_value_type("max_value", x["max_value"], [tuple, list], self.name)
-            max_value_np = np.array(x["max_value"])
-            min_value_np = np.array(x["min_value"])
-            slice_index = []
-            for begin_i, end_i, strides_i in zip(begin_v['value'], end_v['value'], strides_v['value']):
-                s = slice(begin_i, end_i, strides_i)
-                slice_index.append(s)
-            slice_index = tuple(slice_index)
-            max_value_slice = max_value_np[slice_index]
-            min_value_slice = min_value_np[slice_index]
-            max_value_slice = tuple(max_value_slice.tolist())
-            min_value_slice = tuple(min_value_slice.tolist())
+            max_value_slice = self._compute_dynamic_slicing_value(x["max_value"], begin_v, end_v, strides_v)
+            min_value_slice = self._compute_dynamic_slicing_value(x["min_value"], begin_v, end_v, strides_v)
             return {'shape': ret_shape,
                     'dtype': x['dtype'],
                     'value': value,
                     'max_value': max_value_slice,
                     'min_value': min_value_slice}
-
+        if "shape_value" in x:
+            validator.check_value_type("shape_value", x["shape_value"], [tuple], self.name)
+            shape_value_slice = self._compute_dynamic_slicing_value(x["shape_value"], begin_v, end_v, strides_v)
+            return {'shape': ret_shape,
+                    'dtype': x['dtype'],
+                    'shape_value': shape_value_slice,
+                    'value': value}
         return {'shape': ret_shape,
                 'dtype': x['dtype'],
                 'value': value}
@@ -3700,6 +3687,17 @@ class StridedSlice(PrimitiveWithInfer):
                 j += 1
         return ret_shape
 
+    def _compute_dynamic_slicing_value(self, shape_value, begin_v, end_v, strides_v):
+        shape_value_np = np.array(shape_value)
+        slice_index = []
+        for begin_i, end_i, strides_i in zip(begin_v['value'], end_v['value'], strides_v['value']):
+            s = slice(begin_i, end_i, strides_i)
+            slice_index.append(s)
+        slice_index = tuple(slice_index)
+        shape_value_slice = shape_value_np[slice_index]
+        shape_value_slice = tuple(shape_value_slice.tolist())
+        return shape_value_slice
+
     def _compute_dynamic_slicing_shape(self, x_shape, slice_len, max_shape):
         """Computes the shape of the slicing for dynamic shape, mask is currently not supported."""
         x_rank = len(x_shape)
@@ -3741,7 +3739,7 @@ class StridedSlice(PrimitiveWithInfer):
         return ret_shape, ret_min_shape, ret_max_shape
 
 
-class Diag(PrimitiveWithInfer):
+class Diag(PrimitiveWithCheck):
     r"""
 
     Constructs a diagonal tensor with a given diagonal values.
@@ -3881,7 +3879,7 @@ class Mvlgamma(Primitive):
         ValueError: If all elements of `x` are not greater than (p-1)/2.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([[3, 4, 5], [4, 2, 6]]), mindspore.float32)

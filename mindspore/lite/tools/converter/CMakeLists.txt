@@ -26,7 +26,6 @@ if(MSLITE_ENABLE_GRAPH_KERNEL)
             ${CCSRC_DIR}/common/graph_kernel/graph_kernel_flags.cc
             ${CCSRC_DIR}/kernel/akg/akg_kernel_json_generator.cc
             ${CCSRC_DIR}/backend/common/pass/getitem_tuple.cc
-            ${CCSRC_DIR}/backend/common/optimizer/const_input_to_attr.cc
             )
     set(CCSRC_SRC
             ${CCSRC_SRC}
@@ -62,8 +61,8 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv1d_inout_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/inputs_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unify_format.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/plugin/acl_pass_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/*.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc
         ${SRC_DIR}/common/quant_utils.cc
         ${SRC_DIR}/common/dynamic_library_loader.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
@@ -229,6 +228,10 @@ if(MSLITE_ENABLE_CONTROLFLOW)
     set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_KERNEL_SRC})
 endif()
 
+if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+    set(LITE_SRC ${LITE_SRC} ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc)
+endif()
+
 if(MSLITE_ENABLE_MINDRT)
     add_compile_definitions(ENABLE_MINDRT)
     include_directories(${CORE_DIR}/mindrt)
@@ -373,10 +376,9 @@ target_link_libraries(mindspore_converter
         mindir_proto_mid
         _mindspore_transform_express_ir_obj)
 
-if(MSLITE_ENABLE_ACL)
+if(MSLITE_ENABLE_ACL AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     target_link_libraries(mindspore_converter
-            lite_acl_mid
-            ascend_kernel_mid)
+            lite_acl_mid)
 endif()
 
 if(NOT MSVC)

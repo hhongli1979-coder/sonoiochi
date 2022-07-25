@@ -16,12 +16,18 @@
 """Defines sparse operators with functional form."""
 
 from ..primitive import constexpr, Primitive
-from ..operations.sparse_ops import DenseToCSRSparseMatrix, CSRSparseMatrixToSparseTensor, SparseConcat
+from ..operations.sparse_ops import (
+    DenseToCSRSparseMatrix,
+    CSRSparseMatrixToSparseTensor,
+    SparseConcat,
+    SparseAdd,
+    SparseMatrixAdd
+)
 from ..operations.array_ops import GatherNd, Coalesce
 from ..operations import _csr_ops
 from ...common import CSRTensor, COOTensor, Tensor
 from ...common import dtype as mstype
-from ..composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error
+from ..composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor
 
 # utility functions and values
 gather_nd = GatherNd()
@@ -451,48 +457,126 @@ def sparse_concat(sp_input, concat_dim):
     return COOTensor(indices, values, out_shape)
 
 
-def sparse_add(x, y, threshold):
+def sparse_add(x1, x2, thresh):
     """
-    sum the input SparseTensor(COO format). demo API now
+    Computes the sum of x1(COOTensor) and x2(COOTensor).
 
     Args:
-        None.
-    Inputs:
-        - **x** (COOTensor) - the SparseTensor to sum.
-        - **y** (COOTensor) - the SparseTensor to sum.
-        - **threshold** (Tensor) - the magnitude threshold that determines
-                                   if an output value/index pair pair take space.
+        x1 (COOTensor): the first COOTensor to sum.
+        x2 (COOTensor): the second COOTensor to sum.
+        thresh (Tensor): A 0-D Tensor, represents the magnitude threshold that determines
+            if an output value/index pair pair take space.
 
-    Outputs:
-        - **output** (COOTensor) - the result of sum the input SparseTensor.
+    Returns:
+        A COOTensor, the result of sum.
 
     Raises:
-        ValueError: If Input COOTensor shape dim > 3. COOtensor.shape dim size must be 2 now
+        ValueError: If any input(x1/x2)'s indices's dim is not equal to 2.
+        ValueError: If any input(x1/x2)'s values's dim is not equal to 1.
+        ValueError: If any input(x1/x2)'s shape's dim is not equal to 1.
+        ValueError: If thresh's dim is not equal to 0.
+        TypeError: If any input(x1/x2)'s indices's type is not equal to int64.
+        TypeError: If any input(x1/x2)'s shape's type is not equal to int64.
+        ValueError: If any input(x1/x2)'s indices's length is not equal to
+            its values's length.
+        TypeError: If any input(x1/x2)'s values's type is not equal to anf of
+            (int8/int16/int32/int64/float32/float64/complex64/complex128).
+        TypeError: If thresh's type is not equal to anf of
+            (int8/int16/int32/int64/float32/float64).
+        TypeError: If x1's indices's type is not equal to x2's indices's type.
+        TypeError: If x1's values's type is not equal to x2's values's type.
+        TypeError: If x1's shape's type is not equal to x2's shape's type.
+        TypeError: If (x1/x2)'s value's type is not matched with thresh's type.
 
     Supported Platforms:
-        ``GPU``
+        ``CPU`` ``GPU``
 
     Examples:
-        >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int32)
+        >>> from mindspore import Tensor, COOTensor
+        >>> from mindspore import dtype as mstype
+        >>> from mindspore import context
+        >>> from mindspore.ops import functional as F
+        >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int64)
         >>> values0 = Tensor([1, 2], dtype=mstype.int32)
         >>> shape0 = (3, 4)
         >>> input0 = COOTensor(indics0, values0, shape0)
-        >>> indics1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int32)
+        >>> indics1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int64)
         >>> values1 = Tensor([3, 4], dtype=mstype.int32)
         >>> shape1 = (3, 4)
         >>> input1 = COOTensor(indics1, values1, shape1)
-        >>> thres = Tensor([0], dtype=mstype.int32)
+        >>> thres = Tensor(0, dtype=mstype.int32)
         >>> out = F.sparse_add(input0, input1, thres)
         >>> print(out)
+        COOTensor(shape = [3, 4], dtype = Int32, indices=Tensor(shape=[4, 2],
+        dtype = Int64, value=[[0 0], [0 1], [1 1], [1 2]]),  values=Tensor(shape[4],
+        dtype=Int32, value=[3 1 4 2]))
     """
-    x_indices = x.indices
-    x_values = x.values
-    y_indices = y.indices
-    y_values = y.values
-    dense_shape = Tensor(x.shape)
+    x1_indices = x1.indices
+    x1_values = x1.values
+    x2_indices = x2.indices
+    x2_values = x2.values
+    den_shp = Tensor(x1.shape)
     add_op = SparseAdd()
-    indices, values, _ = add_op(x_indices, x_values, dense_shape, y_indices, y_values, dense_shape, threshold)
-    return COOTensor(indices, values, x.shape)
+    indices, values, _ = add_op(x1_indices, x1_values, den_shp, x2_indices, x2_values, den_shp, thresh)
+    return COOTensor(indices, values, x1.shape)
+
+
+def csr_add(a, b, alpha, beta):
+    """
+    Returns alpha * csr_a + beta * csr_b where both csr_a and csr_b are CSRTensor, alpha and beta are both Tensor.
+
+    Args:
+        a (CSRTensor): Sparse CSR Tensor.
+        b (CSRTensor): Sparse CSR Tensor.
+        alpha(Tensor): Dense Tensor, its shape must be able to broadcast to a.
+        beta(Tensor): Dense Tensor, its shape must be able to broadcast to b.
+
+    Returns:
+        CSRTensor. a csr_tensor containing:
+        indptr: indicates the start and end point for `values` in each row.
+        indices: the column positions of all non-zero values of the input.
+        values: the non-zero values of the dense tensor.
+        shape: the shape of the csr_tensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.common.dtype as mstype
+        >>> from mindspore import Tensor, CSRTensor
+        >>> from mindspore.ops.functional import csr_add
+        >>> a_indptr = Tensor([0, 1, 2], dtype=mstype.int32)
+        >>> a_indices = Tensor([0, 1], dtype=mstype.int32)
+        >>> a_values = Tensor([1, 2], dtype=mstype.float32)
+        >>> shape = (2, 6)
+        >>> b_indptr = Tensor([0, 1, 2], dtype=mstype.int32)
+        >>> b_indices = Tensor([0, 1], dtype=mstype.int32)
+        >>> b_values = Tensor([1, 2], dtype=mstype.float32)
+        >>> alpha = Tensor(1, mstype.float32)
+        >>> beta = Tensor(1, mstype.float32)
+        >>> csra = CSRTensor(a_indptr, a_indices, a_values, shape)
+        >>> csrb = CSRTensor(b_indptr, b_indices, b_values, shape)
+        >>> out = csr_add(csra, csrb, alpha, beta)
+        >>> print(out)
+        CSRTensor(shape=[2,6], dtype=Float32,
+                  indptr=Tensor(shape=[3], dtype=Int32, value = [0, 1, 2]),
+                  indices=Tensor(shape=[2], dtype=Int32, value = [0, 1]),
+                  values=Tensor(shape=[2], dtype=Float32, value = [2.0, 4.0]))
+    """
+    if not isinstance(a, CSRTensor) or not isinstance(b, CSRTensor):
+        raise_type_error("For functional operator csr_add, both inputs a and b must be type of CSRTensor.")
+    if not isinstance(alpha, Tensor) or not isinstance(beta, Tensor):
+        raise_type_error("For functional operator csr_add, both inputs alpha and beta must be Tensor.")
+    csr_add_op = SparseMatrixAdd()
+    a_batch_pointers = make_tensor([0, a.values.shape[0]], dtype=mstype.int32)
+    b_batch_pointers = make_tensor([0, b.values.shape[0]], dtype=mstype.int32)
+    a_shape = make_tensor(a.shape, dtype=mstype.int32)
+    b_shape = make_tensor(b.shape, dtype=mstype.int32)
+    shape, _, indptr, indices, values = csr_add_op(a_shape, a_batch_pointers, a.indptr, a.indices, a.values,
+                                                   b_shape, b_batch_pointers, b.indptr, b.indices, b.values,
+                                                   alpha, beta)
+    output_shape = tuple(shape.asnumpy().tolist())
+    return CSRTensor(indptr=indptr, indices=indices, values=values, shape=output_shape)
 
 
 __all__ = [
@@ -524,6 +608,7 @@ __all__ = [
     'row_tensor_add',
     'sparse_add',
     'sparse_concat',
+    'csr_add'
 ]
 
 __all__.sort()
