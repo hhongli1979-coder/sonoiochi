@@ -87,7 +87,7 @@ bool DiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
 }
 
 
-std::vector<std::pair<KernelAttr, DiagCpuKernelMod::DiagFunc>> DiagCpuKernelMod::func_list = {
+std::vector<std::pair<KernelAttr, DiagCpuKernelMod::DiagFunc>> DiagCpuKernelMod::func_list_ = {
   {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
    &DiagCpuKernelMod::LaunchKernel<int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
