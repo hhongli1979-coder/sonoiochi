@@ -52,7 +52,7 @@
 #if GPU_TENSORRT
 #include "src/extendrt/delegate/tensorrt/tensorrt_delegate.h"
 #endif
-#include "src/runtime/runtime_convert.h"
+#include "src/extendrt/cxx_api/dlutils.h"
 #include "extendrt/mindir_loader/model_loader.h"
 
 using AbstractBaseModel = mindspore::infer::AbstractBaseModel;
