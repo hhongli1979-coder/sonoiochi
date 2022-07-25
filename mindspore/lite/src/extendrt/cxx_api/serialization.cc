@@ -28,7 +28,6 @@ namespace mindspore {
 static Status RealPath(const std::string &file, std::string *realpath_str) {
   MS_EXCEPTION_IF_NULL(realpath_str);
   char real_path_mem[PATH_MAX] = {0};
-  // char *real_path_ret = nullptr;
 #if defined(_WIN32) || defined(_WIN64)
   auto real_path_ret = _fullpath(real_path_mem, common::SafeCStr(file), PATH_MAX);
 #else
@@ -195,7 +194,7 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
     std::vector<std::string> preprocessor = mindir_loader.LoadPreprocess(file_path);
     if (!preprocessor.empty()) {
       std::string dataengine_so_path;
-      Status dlret = DLSoPath(&dataengine_so_path);
+      Status dlret = DLSoPath("libmindspore.so", "_c_dataengine", &dataengine_so_path);
       CHECK_FAIL_AND_RELEASE(dlret, nullptr, "Parse dataengine_so failed: " + dlret.GetErrDescription());
 
       void *handle = nullptr;
@@ -276,7 +275,7 @@ Status Serialization::Load(const std::vector<std::vector<char>> &files, ModelTyp
 #if !defined(_WIN32) && !defined(_WIN64)
     // Dataset so loading
     std::string dataengine_so_path;
-    Status dlret = DLSoPath(&dataengine_so_path);
+    Status dlret = DLSoPath("libmindspore.so", "_c_dataengine", &dataengine_so_path);
     CHECK_FAIL_AND_RELEASE(dlret, nullptr, "Parse dataengine_so failed: " + dlret.GetErrDescription());
 
     void *handle = nullptr;
@@ -327,7 +326,7 @@ Status Serialization::Load(const std::vector<std::vector<char>> &files, ModelTyp
   return Status(kMEInvalidInput, err_msg.str());
 }
 
-Status Serialization::SetParameters(const std::map<std::string, Buffer> &, Model *) {
+Status Serialization::SetParameters(const std::map<std::vector<char>, Buffer> &, Model *) {
   MS_LOG(ERROR) << "Unsupported feature.";
   return kMEFailed;
 }

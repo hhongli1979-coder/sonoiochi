@@ -28,7 +28,7 @@ namespace ops {
 namespace {
 TypePtr RenormInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   auto x_dtype = input_args[0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, prim->name());
   return x_dtype;
@@ -42,6 +42,7 @@ abstract::ShapePtr RenormInferShape(const PrimitivePtr &primitive, const std::ve
                                            prim_name);
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto shape = input_shape[kShape];
+  MS_EXCEPTION_IF_ZERO("Renorm input shape", shape.size());
   auto min_shape = input_shape[kMinShape];
   auto max_shape = input_shape[kMaxShape];
   auto out_shape = shape;

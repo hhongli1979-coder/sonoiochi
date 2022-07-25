@@ -23,8 +23,7 @@
 #include "src/runtime/delegate/npu/op/npu_op.h"
 #include "src/runtime/delegate/npu/op/transpose_npu.h"
 
-namespace mindspore {
-extern std::unordered_map<schema::PrimitiveType, std::set<int>> nodes2const_index;
+namespace mindspore::lite {
 class NPUPassUtils {
  public:
   static NPUOp *CreateNchw2NhwcOp(const std::vector<mindspore::MSTensor> &in_tensors,
@@ -44,9 +43,8 @@ class NPUPassUtils {
 
   static void UpdateNH2NCTransNodePostOp(NPUOp *trans_op, NPUOp *post_op);
 
-  static void UpdateNC2NHTransNodePostOp(NPUOp *op, NPUOp *trans_op, NPUOp *post_op);
-
-  static void UpdateNC2NHPostOpInTensors(NPUOp *op, NPUOp *trans_op, NPUOp *post_op);
+  static void UpdateNC2NHTransNodePostOp(NPUOp *op, NPUOp *trans_op, NPUOp *post_op,
+                                         const mindspore::MSTensor &org_in_tensor);
 
   static bool IsNhwc2Nchw(NPUOp *op);
 
@@ -55,5 +53,5 @@ class NPUPassUtils {
   static std::vector<mindspore::MSTensor> GetNonConstInputs(NPUOp *op);
   static bool Scale4dCase(NPUOp *op);
 };
-}  // namespace mindspore
+}  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_PASS_NPU_PASS_UTILS_H_

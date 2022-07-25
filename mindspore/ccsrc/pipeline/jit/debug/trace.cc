@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,26 +17,20 @@
 #include "pipeline/jit/debug/trace.h"
 
 #include <iostream>
-#include <fstream>
 #include <map>
 #include <vector>
 #include <string>
-#include <sstream>
 #include <utility>
-#include <stack>
 #include <algorithm>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "ir/meta_func_graph.h"
-#include "ir/graph_utils.h"
 #include "frontend/operator/composite/composite.h"
 #include "ir/tensor.h"
 #include "pipeline/jit/debug/anf_ir_utils.h"
 #include "include/common/debug/common.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
-#include "pipeline/jit/base.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/comm_manager.h"
 #include "abstract/abstract_value.h"
@@ -139,8 +133,8 @@ class AnalyzeFailExporter : public AnfExporter {
  protected:
   void OutputCNode(std::ostringstream &oss, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
                    std::map<AnfNodePtr, int> *const apply_map) override;
-  std::string GetNodeType(const AnfNodePtr &nd) override;
-  AbstractBasePtr GetNodeAbstract(const AnfNodePtr &nd);
+  std::string GetNodeType(const AnfNodePtr &node) override;
+  AbstractBasePtr GetNodeAbstract(const AnfNodePtr &node);
   AnfNodeConfigPtr GetForwardConfig(const AnfNodeConfigPtr &cfg);
   void ProcessFuncGraphCall(const CNodePtr &node, std::string *const op_comment);
   mindspore::HashMap<FuncGraphPtr, TaggedNodeMap> CreateTaggedNodeMap(
@@ -319,11 +313,10 @@ bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename, const Tra
     MS_LOG(ERROR) << "Open file '" << real_filepath.value() << "' failed!" << ErrnoToString(errno);
     return false;
   }
-  ofs << "#===============================================================================\n";
-  ofs << "#1.This file shows the parsed IR info when graph evaluating failed to help find the problem.\n";
-  ofs << "#2.You can search the last `------------------------>` to the node which is inferred failed.\n";
-  ofs << "#3.Refer to https://www.mindspore.cn/search?inputValue=analyze_fail.dat to get more instructions.\n";
-  ofs << "#===============================================================================\n\n";
+  ofs << "# 1.This file shows the parsed IR info when graph evaluating failed to help find the problem.\n";
+  ofs << "# 2.You can search the last `------------------------>` to the node which is inferred failed.\n";
+  ofs << "# 3.Refer to https://www.mindspore.cn/search?inputValue=analyze_fail.dat to get more instructions.\n";
+  ofs << "# ===============================================================================\n\n";
 
   if (engine_ == nullptr) {
     engine_ = node_config_stack.front()->engine();
@@ -453,11 +446,11 @@ void TraceGraphEvalLeave(const abstract::AnalysisContextPtr &context) {
 }
 
 void TraceGraphEvalStackPrepare(const TraceGraphEvalStack &graph_evals) {
-  graph_infer_stack.insert(graph_infer_stack.end(), graph_evals.begin(), graph_evals.end());
+  (void)graph_infer_stack.insert(graph_infer_stack.end(), graph_evals.begin(), graph_evals.end());
 }
 
 void TraceEvalCNodeStackPrepare(const TraceCNodeEvalStack &cnode_evals) {
-  cnode_debug_stack.insert(cnode_debug_stack.end(), cnode_evals.begin(), cnode_evals.end());
+  (void)cnode_debug_stack.insert(cnode_debug_stack.end(), cnode_evals.begin(), cnode_evals.end());
 }
 
 void TraceEvalCNodeEnter(const abstract::AnfNodeConfigPtr &node_config) { cnode_debug_stack.push_back(node_config); }
@@ -475,7 +468,22 @@ void ClearTraceStack() {
   cnode_debug_stack.clear();
 }
 
-void GetTraceStackInfo(std::ostringstream &oss) {
+void PrintMessage(std::ostringstream &oss, const std::string &content, bool add_title) {
+  if (add_title) {
+    const std::string &message = oss.str();
+    size_t length = message.length();
+    if ((length != 0) && (message[length - 1] != '\n')) {
+      oss << "\n";
+    }
+
+    oss << "\n----------------------------------------------------\n"
+        << "- The Traceback of Net Construct Code:"
+        << "\n----------------------------------------------------";
+  }
+  oss << content;
+}
+
+void GetTraceStackInfo(std::ostringstream &oss, bool add_title) {
   TraceGraphEval();
   std::ostringstream trace_info;
   GetEvalStackInfo(trace_info);
@@ -484,23 +492,25 @@ void GetTraceStackInfo(std::ostringstream &oss) {
     if (debug_info != nullptr && TraceManager::record_debug_info_flag() == true) {
       auto debug_str = trace::GetDebugInfo(debug_info);
       if (!debug_str.empty()) {
-        oss << "\n\n# " << debug_str;
+        std::ostringstream content;
+        content << "\n\n# " << debug_str;
+        PrintMessage(oss, content.str(), add_title);
       }
     }
   } else {
-    oss << trace_info.str();
+    PrintMessage(oss, trace_info.str(), add_title);
   }
 }
 
 // Register trace provider to LogWriter.
 struct TraceProviderRegister {
-  TraceProviderRegister() { LogWriter::set_trace_provider(GetTraceStackInfo); }
+  TraceProviderRegister() noexcept { LogWriter::set_trace_provider(GetTraceStackInfo); }
   ~TraceProviderRegister() = default;
 } trace_provider_register;
 
 // Register trace cnode provider to AbstractBase.
 struct TraceNodeProviderRegister {
-  TraceNodeProviderRegister() {
+  TraceNodeProviderRegister() noexcept {
     abstract::AbstractBase::set_trace_node_provider([](AnfNodePtr *node) {
       auto stack = GetCNodeDebugStack();
       if (!stack.empty()) {

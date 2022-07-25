@@ -22,8 +22,6 @@ if(ENABLE_D OR ENABLE_ACL)
     set(MINDSPORE_RPATH
         ${MINDSPORE_RPATH}:/usr/local/Ascend/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/tbe/op_tiling)
     set(MINDSPORE_RPATH ${MINDSPORE_RPATH}:/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe/op_tiling)
-elseif(ENABLE_GPU)
-    set(MINDSPORE_RPATH ${MINDSPORE_RPATH}:${CUDA_PATH}/lib64)
 endif()
 
 if(ENABLE_D)
@@ -38,7 +36,7 @@ if(ENABLE_CPU)
     elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
         set(X86_64_SIMD "off")
     elseif("${X86_64_SIMD}" STREQUAL "off" AND NOT ${ENABLE_ASAN})
-        set(X86_64_SIMD "avx")
+        set(X86_64_SIMD "avx512")
     endif()
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/cpu/kernel)
     add_subdirectory(plugin/device/cpu/kernel/nnacl)
@@ -113,6 +111,7 @@ if(ENABLE_GPU)
     if(NOT CUPTI_INCLUDE_DIRS OR CUPTI_INCLUDE_DIRS STREQUAL "")
         set(CUPTI_INCLUDE_DIRS  ${CUDA_PATH}/extras/CUPTI/include)
     endif()
+    set(MINDSPORE_RPATH ${MINDSPORE_RPATH}:${CUDA_PATH}/lib64)
     message("CUDA_PATH: ${CUDA_PATH}")
     message("CUDA_INCLUDE_DIRS: ${CUDA_INCLUDE_DIRS}")
     message("CUDNN_INCLUDE_PATH: ${CUDNN_INCLUDE_PATH}")
@@ -133,9 +132,6 @@ if(ENABLE_GPU)
         list(APPEND CUDA_NVCC_FLAGS -G)
         message("CUDA_NVCC_FLAGS" ${CUDA_NVCC_FLAGS})
     endif()
-
-    list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/hal/device/blocking_queue.cc"
-            "plugin/device/gpu/hal/device/gpu_buffer_mgr.cc")
     list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/hal/device/mpi/mpi_initializer.cc"
                                   "plugin/device/gpu/hal/device/distribution/collective_wrapper.cc"
                                   "plugin/device/gpu/hal/device/distribution/mpi_wrapper.cc"
@@ -168,7 +164,6 @@ if(ENABLE_GPU)
     add_subdirectory(plugin/device/gpu/kernel/cuda_impl/cuda_ops)
 endif()
 
-
 ## make protobuf files
 file(GLOB ONNX_PROTO "" ${CMAKE_SOURCE_DIR}/third_party/proto/onnx/onnx.proto)
 message("onnx proto path is :" ${ONNX_PROTO})
@@ -188,9 +183,8 @@ ms_protobuf_generate(DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS DISTRIBUTED_CLUSTER_TOPOL
 list(APPEND MINDSPORE_PROTO_LIST ${DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS})
 
 if(NOT ENABLE_SECURITY)
-    include_directories("${CMAKE_BINARY_DIR}/profiler/device/ascend")
     file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-      "profiler/device/ascend/memory_profiling.proto")
+      "plugin/device/ascend/hal/profiler/memory_profiling.proto")
     ms_protobuf_generate_py(PROFILER_MEM_PROTO_PY PROFILER_MEM_PROTO_HDRS_PY PROFILER_MEM_PROTO_PYS
       ${PROFILER_PROTO_LIST})
     list(APPEND MINDSPORE_PROTO_LIST ${PROFILER_MEM_PROTO_PY})
@@ -334,17 +328,21 @@ set(BACKEND_SUB_COMP
         runtime/graph_scheduler
         runtime/hardware
         runtime/pynative
+        runtime/data_queue
         plugin/device/ascend/hal/device
         plugin/device/ascend/hal/hardware
         plugin/device/ascend/hal/hccl_adapter
+        plugin/device/ascend/hal/profiler
         plugin/device/ascend/kernel
         plugin/device/ascend/optimizer
         plugin/device/cpu/hal/device
         plugin/device/cpu/hal/hardware
+        plugin/device/cpu/hal/profiler
         plugin/device/cpu/kernel
         plugin/device/cpu/optimizer
         plugin/device/gpu/hal/device
         plugin/device/gpu/hal/hardware
+        plugin/device/gpu/hal/profiler
         plugin/device/gpu/kernel
         plugin/device/gpu/optimizer
         )
@@ -392,7 +390,7 @@ if(ENABLE_CPU)
 endif()
 if(ENABLE_GPU)
     message("add gpu lib to mindspore_backend")
-    target_link_libraries(mindspore_backend PRIVATE gpu_cuda_lib gpu_queue cublas cuda_ops
+    target_link_libraries(mindspore_backend PRIVATE gpu_cuda_lib cublas cuda_ops
             ${CUDA_PATH}/lib64/libcurand.so
             ${CUDNN_LIBRARY_PATH}
             ${CUDA_PATH}/lib64/libcudart.so

@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ENVIRON_MANAGER_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ENVIRON_MANAGER_H_
 
-#include <utility>
 #include <map>
 #include <memory>
 #include <vector>
@@ -43,7 +42,7 @@ class EnvironMgr {
   // Check whether the inputs of EnvironGet kernel or EnvironSet kernel are valid.
   bool CheckEnvInput(const CNodePtr &kernel_node) const;
   // Check whether is scalar tensor. Environ handle and env key only support scalar tensor currently.
-  bool IsScalarTensor(TypeId type, const std::vector<size_t> &shape) const;
+  bool IsScalarTensor(TypeId type, const std::vector<int64_t> &shape) const;
 
  private:
   EnvironMgr() = default;

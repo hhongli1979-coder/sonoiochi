@@ -182,14 +182,13 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
         ValueError: If device is CPU, property `loss_scale_manager` is not `None` or `FixedLossScaleManager`
             (with property `drop_overflow_update=False` ).
     """
-    validator.check_value_type('network', network, nn.Cell)
     validator.check_value_type('optimizer', optimizer, (nn.Optimizer, boost.FreezeOpt,
                                                         nn.AdaSumByGradWrapCell, nn.AdaSumByDeltaWeightWrapCell))
 
     level, enable_boost = _check_level(level, boost_level)
 
     _check_kwargs(kwargs)
-    config = dict(_config_level[level], **kwargs)
+    config = dict(_config_level.get(level), **kwargs)
 
     if config["cast_model_type"] == mstype.float16:
         network.to_float(mstype.float16)

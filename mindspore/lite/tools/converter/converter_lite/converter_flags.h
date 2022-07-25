@@ -33,7 +33,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   int InitInputOutputDataType();
   int InitFmk();
   int InitTrainModel();
-  int InitConfigFile();
+  int InitConfigParam();
   int InitInTensorShape() const;
   int InitGraphInputFormat();
   int InitEncrypt();
@@ -71,7 +71,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string inferStr;
   bool infer = false;
   std::string exportMindIR;
-  bool export_mindir = false;
+  ModelType export_mindir = kMindIR_Lite;
 #ifdef ENABLE_OPENSSL
   std::string encryptionStr = "true";
   bool encryption = true;
@@ -79,6 +79,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string encryptionStr = "false";
   bool encryption = false;
 #endif
+  std::string device;
 };
 }  // namespace converter
 }  // namespace mindspore

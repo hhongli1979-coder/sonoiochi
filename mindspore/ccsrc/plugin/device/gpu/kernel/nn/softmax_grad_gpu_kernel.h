@@ -113,12 +113,28 @@ class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     if (output_num != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
-    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto temp_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    std::vector<size_t> input_shape(temp_shape.begin(), temp_shape.end());
+    auto axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "axis"));
+    if (axis == -1 || axis == SizeToInt(input_shape.size())) {
+      axis = 1;
+
+      std::vector<size_t> reshape;
+      size_t dim0 = 1;
+      for (size_t i = 0; i < input_shape.size() - 1; i++) {
+        dim0 *= input_shape[i];
+      }
+      reshape.push_back(dim0);
+      reshape.push_back(input_shape[input_shape.size() - 1]);
+      input_shape = reshape;
+    }
+
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
       InitSizeLists();
       return true;
     }
+
     shape_size_ = input_shape.size();
     if (shape_size_ != 2) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be equal to 2, but got "
@@ -141,6 +157,7 @@ class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       }
       InitSizeByAxis(input_shape, axis[0]);
     }
+
     CHECK_CUDNN_RET_WITH_EXCEPT(
       kernel_node_,
       cudnnSetTensor4dDescriptor(y_desc_, CUDNN_TENSOR_NCHW, cudnn_data_type_, SizeToInt(batch_size_),
@@ -152,6 +169,27 @@ class SoftmaxGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
   void DestroyResource() noexcept override {
     CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(y_desc_), "destroy output_descriptor failed");
+  }
+
+  void ResetResource() noexcept override {
+    cudnn_handle_ = nullptr;
+    y_desc_ = nullptr;
+    algo_ = CUDNN_SOFTMAX_ACCURATE;
+    mode_ = CUDNN_SOFTMAX_MODE_INSTANCE;
+    cudnn_data_type_ = CUDNN_DATA_FLOAT;
+    is_null_input_ = false;
+    input_size_ = 0;
+    output_size_ = 0;
+    workspace_size_ = 0;
+    axis_ = 0;
+    shape_size_ = 0;
+    batch_size_ = 0;
+    channel_size_ = 0;
+    height_ = 0;
+    width_ = 0;
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
   }
 
  protected:

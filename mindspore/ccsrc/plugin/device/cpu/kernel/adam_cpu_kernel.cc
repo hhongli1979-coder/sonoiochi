@@ -130,12 +130,7 @@ bool AdamCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, con
                       << "', the shape and dtype of 'v' and 'var' must be the same, but got the memory size of 'v': "
                       << inputs[kIndexV]->size << " and 'var': " << inputs[kIndexVar]->size;
   }
-  if (inputs[kIndexVar]->size != inputs[kIndexGrad]->size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the shape and dtype of 'gradient' and 'var' must be the same, but got "
-                         "the memory size of 'gradient': "
-                      << inputs[kIndexGrad]->size << " and 'var': " << inputs[kIndexVar]->size;
-  }
+
   size_t f_size = sizeof(float);
   if (inputs[kIndexBeta1Power]->size != f_size) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_

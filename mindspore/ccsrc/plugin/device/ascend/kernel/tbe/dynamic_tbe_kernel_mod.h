@@ -20,7 +20,6 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <utility>
 #include <map>
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
@@ -52,9 +51,10 @@ class DynamicTbeKernelMod : public TbeKernelMod {
  private:
   void InferShapeRecursive();
   void InferShapeForNopNode(AnfNodePtr *input_node);
-  std::string ParseCompileJson(const CNodePtr &cnode);
+  std::string ParseCompileJson(const CNodePtr &cnode) const;
   void InitTilingDataPtr();
   bool CopyTilingToDevice(void *stream_ptr);
+  void GenFuncStub();
 
   std::string tiling_data_;
   // Because the ~DynamicTbeKernelMod() is after ResetDevice, and ResetDevice has the function to free mem,

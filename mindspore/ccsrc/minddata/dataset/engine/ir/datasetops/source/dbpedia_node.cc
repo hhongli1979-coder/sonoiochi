@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,8 +46,8 @@ DBpediaNode::DBpediaNode(const std::string &dataset_dir, const std::string &usag
 std::shared_ptr<DatasetNode> DBpediaNode::Copy() {
   auto node =
     std::make_shared<DBpediaNode>(dataset_dir_, usage_, num_samples_, shuffle_, num_shards_, shard_id_, cache_);
-  node->SetNumWorkers(num_workers_);
-  node->SetConnectorQueueSize(connector_que_size_);
+  (void)node->SetNumWorkers(num_workers_);
+  (void)node->SetConnectorQueueSize(connector_que_size_);
   return node;
 }
 
@@ -129,9 +129,13 @@ Status DBpediaNode::WalkAllFiles(const std::string &dataset_dir, const std::stri
     dataset_files->push_back(file_path.ToString());
   } else {
     Path file_path_1 = dir / train_file_name;
-    dataset_files->push_back(file_path_1.ToString());
+    if (file_path_1.Exists()) {
+      dataset_files->push_back(file_path_1.ToString());
+    }
     Path file_path_2 = dir / test_file_name;
-    dataset_files->push_back(file_path_2.ToString());
+    if (file_path_2.Exists()) {
+      dataset_files->push_back(file_path_2.ToString());
+    }
   }
   return Status::OK();
 }

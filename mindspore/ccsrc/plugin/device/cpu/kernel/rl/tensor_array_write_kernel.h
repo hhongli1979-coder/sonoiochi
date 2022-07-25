@@ -29,8 +29,8 @@ class TensorArrayWriteCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   TensorArrayWriteCpuKernelMod();
   ~TensorArrayWriteCpuKernelMod() = default;
 
-  bool Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-              const std::vector<AddressPtr> &) override;
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+              const std::vector<AddressPtr> &outputs) override;
   void InitKernel(const CNodePtr &kernel_node) override;
 
  protected:
@@ -38,7 +38,7 @@ class TensorArrayWriteCpuKernelMod : public DeprecatedNativeCpuKernelMod {
 
  private:
   size_t value_size_;
-  std::vector<size_t> shapes_;
+  std::vector<int64_t> shapes_;
   TypeId type_;
   static std::vector<KernelAttr> support_list_;
 };

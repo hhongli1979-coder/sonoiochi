@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -298,6 +298,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   }
   void RemoveNodeFromGraph(const AnfNodePtr &node);
   void EnableRuntimeCache();
+  void DisableRuntimeCache();
   void UpdateGraphDynamicAttr();
   void SetGraphDynamicAttr(bool is_dynamic_shape) { is_dynamic_shape_ = is_dynamic_shape; }
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
@@ -417,8 +418,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   // set flag to indicate whether has multi-call.
   void set_subgraph_multi_call(bool flag) { has_subgraph_multicall_ = flag; }
 
-  bool is_all_nop_node() const { return is_all_nop_node_; }
-  void set_is_all_nop_node(bool is_all_nop_node) { is_all_nop_node_ = is_all_nop_node; }
   std::map<AnfWithOutIndex, AnfWithOutIndex> graph_output_map() { return graph_output_to_front_node_map_; }
   std::map<AnfWithOutIndex, AnfWithOutIndex> front_node_to_graph_output_map() {
     return front_node_to_graph_output_map_;
@@ -448,6 +447,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   AnfNodePtrList front_outputs() const { return front_outputs_; }
   void set_front_outputs(const AnfNodePtrList &outputs) { front_outputs_ = outputs; }
+  bool IsCommSubGraph(uint32_t id) const { return comm_sub_graph_ids_.find(id) != comm_sub_graph_ids_.end(); }
+  void RecordNewCommSubGraphId(uint32_t id) { comm_sub_graph_ids_.insert(id); }
 
  private:
   // remove value node form graph
@@ -564,9 +565,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   // It should be 1 if no labels used for control flow.
   uint32_t label_num_ = 1;
 
-  // If all the nodes of graph is the nop node.
-  bool is_all_nop_node_{false};
-
   // Indicate whether the kernels in the graphs acquire Python GIL.
   bool is_need_gil_{false};
 
@@ -578,6 +576,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   // Indicate whether the kernel graph loop sink to the device executing.
   bool is_loop_count_sink_{false};
+  // save the communication sub-graph id for comm op reuse
+  std::set<uint32_t> comm_sub_graph_ids_{};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

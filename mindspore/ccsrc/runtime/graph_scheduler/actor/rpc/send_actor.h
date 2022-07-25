@@ -46,8 +46,11 @@ class SendActor : public RpcActor {
   bool ConnectServer();
 
  protected:
-  // After rpc send kernel is launched, inter-process data should be sent.
-  void SendOutput(OpContext<DeviceTensor> *const context) override;
+  // Do real send operation in this method.
+  bool LaunchKernel() override;
+
+  // Erase inter-process inputs for this sequential number.
+  void EraseInput(const OpContext<DeviceTensor> *context) override;
 
   // Client only supports to send MessageBase, so build MessageBase with data and url.
   std::unique_ptr<MessageBase> BuildRpcMessage(const kernel::AddressPtrList &data_list, const std::string &server_url);
@@ -59,7 +62,7 @@ class SendActor : public RpcActor {
   // |--------22 bytes------|---4 bytes--|PB data size bytes| data size bytes |
   // |RPC_DYNAMIC_SHAPE_DATA|PB data size|      PB data     | real data       |
   void SerializeDynamicShapeMessgae(std::string *msg_body, const ShapeVector &shape_vec, const TypeId &data_type,
-                                    const kernel::AddressPtr &addr);
+                                    const kernel::AddressPtr &addr) const;
 
   friend class GraphScheduler;
 

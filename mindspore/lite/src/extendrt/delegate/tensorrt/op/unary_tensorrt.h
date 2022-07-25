@@ -30,7 +30,7 @@ class UnaryTensorRT : public TensorRTOp {
 
   ~UnaryTensorRT() override = default;
 
-  int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
+  int AddInnerOp(TensorRTContext *ctx) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
@@ -45,6 +45,10 @@ class UnaryTensorRT : public TensorRTOp {
     {schema::PrimitiveType_Cos, nvinfer1::UnaryOperation::kCOS},
     {schema::PrimitiveType_Ceil, nvinfer1::UnaryOperation::kCEIL},
     {schema::PrimitiveType_Floor, nvinfer1::UnaryOperation::kFLOOR},
+    {schema::PrimitiveType_ExpFusion, nvinfer1::UnaryOperation::kEXP},
+#if TRT_VERSION_GE(7, 2)
+    {schema::PrimitiveType_LogicalNot, nvinfer1::UnaryOperation::kNOT},
+#endif
   };
   nvinfer1::UnaryOperation unary_op_;
 };

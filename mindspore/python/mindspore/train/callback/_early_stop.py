@@ -55,7 +55,8 @@ class EarlyStopping(Callback):
             Default: "eval_loss".
         patience (int): `monitor` value is better than history best value over
             `min_delta` is seen as improvement, `patience` is number of epochs
-            with no improvement after which the
+            with no improvement that would be waited. When the waiting
+            counter `self.wait` is larger than or equal to `patience`,  the
             training process will be stopped. Default: 0.
         verbose (bool): If False: quiet, if True: print related information.
             Default: True.
@@ -74,6 +75,10 @@ class EarlyStopping(Callback):
             the epoch with the best value of the monitored quantity.
             If False, the model weights obtained at the last step of
             training are used. Default: False.
+
+    Raises:
+        ValueError: `mode` not in 'auto', 'min' or 'max'.
+        ValueError: The monitor value is not a scalar.
 
     Examples:
         >>> import numpy as np
@@ -152,8 +157,6 @@ class EarlyStopping(Callback):
 
         if current is None:
             return
-        if current.shape != ():
-            raise ValueError("EarlyStopping only supports scalar monitor now.")
 
         if self.restore_best_weights and self.best_weights_param_dict is None:
             self.best_weights_param_dict = copy.deepcopy(cb_params.train_network.parameters_dict())
@@ -197,9 +200,10 @@ class EarlyStopping(Callback):
             cb_params (dict): A dictionary stores context information of the model. For more details,
                     please refer to :class:`mindspore.RunContext`.
         """
-        monitor_value = None
+        monitor_candidates = {}
         if self.monitor == "loss":
             loss = cb_params.get("net_outputs")
+            monitor_value = loss
             if isinstance(loss, (tuple, list)):
                 if isinstance(loss[0], Tensor) and isinstance(loss[0].asnumpy(), np.ndarray):
                     monitor_value = loss[0]
@@ -209,13 +213,16 @@ class EarlyStopping(Callback):
                 logger.warning("Invalid %s.", self.monitor)
                 monitor_value = loss
         else:
-            monitor_candidates = cb_params.get("eval_results")
-            if monitor_candidates:
-                monitor_value = monitor_candidates.get(self.monitor)
-                if not monitor_value:
-                    logger.warning('Early stopping is conditioned on %s '
-                                   'which is not available. Available choices are: %s',
-                                   self.monitor, ["loss"] + list(monitor_candidates.keys()))
+            monitor_candidates = cb_params.get("eval_results", {})
+            monitor_value = monitor_candidates.get(self.monitor)
+
+        if monitor_value is None:
+            support_keys = set(["loss"] + list(monitor_candidates.keys()))
+            logger.warning('Early stopping is conditioned on %s, '
+                           'which is not available. Available choices are: %s',
+                           self.monitor, support_keys)
+        if isinstance(monitor_value, np.ndarray) and monitor_value.shape != ():
+            raise ValueError("EarlyStopping only supports scalar monitor now.")
         return np.array(monitor_value) if monitor_value else None
 
 

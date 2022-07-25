@@ -324,7 +324,7 @@ Status Edge::CalculateMemoryCostForInference() {
     MS_LOG(ERROR) << "Failure: unexpected output critical flag value: " << is_output_critical_;
     return FAILED;
   }
-  for (auto &cost_kv : cost_map_) {
+  for (const auto &cost_kv : cost_map_) {
     auto &cost_v = cost_kv.second;
     if (!cost_v.empty()) {
       cost_v[0]->memory_with_reuse_ = 0;
@@ -354,9 +354,9 @@ CostPtr Edge::GetCostByStrategyPair(const CostPtrKey &stra_pair) {
 StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPtr &prev_op_stra) {
   std::vector<std::pair<StrategyPtr, double>> next_op_stras;
   // First, try to find the strategy with zero communication cost.
-  for (auto &key_value : cost_map_) {
+  for (const auto &key_value : cost_map_) {
     const auto &candidate_prev_op_stra = key_value.first.first;
-    if (prev_op_stra->IsEqual(candidate_prev_op_stra) && (key_value.second[0]->communication_cost_ == 0.0)) {
+    if (prev_op_stra->IsEqual(candidate_prev_op_stra) && (key_value.second[0]->communication_cost_ < EPS)) {
       (void)next_op_stras.emplace_back(key_value.first.second, key_value.second[0]->computation_cost_);
     }
   }
@@ -376,8 +376,7 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
     MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
     std::sort(next_stras.begin(), next_stras.end(),
               [this](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-                return !IsDoubleEqual(a.second, b.second) ? a.second < b.second
-                                                          : a.first->PartitionNum() > b.first->PartitionNum();
+                return !IsDoubleEqual(a.second, b.second) ? a.second < b.second : a.first->Compare(b.first);
               });
     return next_stras[0].first;
   }
@@ -396,7 +395,7 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
               if (!IsDoubleEqual(cost_a, cost_b)) {
                 return cost_a < cost_b;
               }
-              return a.first->PartitionNum() > b.first->PartitionNum();
+              return a.first->Compare(b.first);
             });
   return next_op_stras[0].first;
 }
@@ -404,9 +403,9 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
 StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPtr &next_op_stra) {
   std::vector<std::pair<StrategyPtr, double>> prev_op_stras;
   // First, try to find the strategy with zero communication cost.
-  for (auto &key_value : cost_map_) {
+  for (const auto &key_value : cost_map_) {
     const auto &candidate_next_op_stra = key_value.first.second;
-    if (next_op_stra->IsEqual(candidate_next_op_stra) && (key_value.second[0]->communication_cost_ == 0.0)) {
+    if (next_op_stra->IsEqual(candidate_next_op_stra) && (key_value.second[0]->communication_cost_ < EPS)) {
       (void)prev_op_stras.emplace_back(key_value.first.first, key_value.second[0]->computation_cost_);
     }
   }
@@ -426,8 +425,7 @@ StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPt
     MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
     std::sort(prev_stras.begin(), prev_stras.end(),
               [this](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-                return !IsDoubleEqual(a.second, b.second) ? a.second < b.second
-                                                          : a.first->PartitionNum() > b.first->PartitionNum();
+                return !IsDoubleEqual(a.second, b.second) ? a.second < b.second : a.first->Compare(b.first);
               });
     return prev_stras[0].first;
   }
@@ -446,7 +444,7 @@ StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPt
               if (!IsDoubleEqual(cost_a, cost_b)) {
                 return cost_a < cost_b;
               }
-              return a.first->PartitionNum() > b.first->PartitionNum();
+              return a.first->Compare(b.first);
             });
   return prev_op_stras[0].first;
 }
@@ -570,7 +568,7 @@ void Edge::SetCostMapAndInputOutput(const std::map<CostPtrKey, CostPtrList> &cos
   pre_op_output_.clear();
   next_op_input_.clear();
 
-  for (auto &key_value : cost_map_) {
+  for (const auto &key_value : cost_map_) {
     auto &key_pair = key_value.first;
     (void)pre_op_output_.emplace_back(std::pair<StrategyPtr, std::vector<TensorInfo>>(key_pair.first, {}));
     (void)next_op_input_.emplace_back(std::pair<StrategyPtr, std::vector<TensorInfo>>(key_pair.second, {}));

@@ -361,7 +361,7 @@ def _promote_type_for_concatenate(tuple_of_tensors):
         return tuple_of_tensors
     tuple_of_casted_tensors = ()
     for tensor in tuple_of_tensors:
-        tuple_of_casted_tensors += (tensor.astype(final_type, copy=False),)
+        tuple_of_casted_tensors += (tensor.astype(final_type, False),)
     return tuple_of_casted_tensors
 
 
@@ -1387,7 +1387,7 @@ def split(x, indices_or_sections, axis=0):
         axis (int): The axis along which to split. Default: 0.
 
     Returns:
-        A list of sub-tensors.
+        A tuple of sub-tensors.
 
     Raises:
         TypeError: If argument `indices_or_sections` is not integer,
@@ -1879,7 +1879,7 @@ def take(a, indices, axis=None, mode='clip'):
         [5 7]]
     """
     _check_input_tensor(a, indices)
-    return a.take(indices, axis=axis, mode=mode)
+    return a.take(indices, axis, mode)
 
 
 def repeat(a, repeats, axis=None):

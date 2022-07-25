@@ -2,11 +2,12 @@ mindspore.ops.InplaceUpdate
 ===========================
 
 .. py:class:: mindspore.ops.InplaceUpdate(indices)
+
     将 `x` 的特定行更新为 `v` 。
 
     **参数：**
 
-    - **indices** (Union[int, tuple]) - 指定将 `x` 的哪些行更新为  `v` 。可以为int或Tuple，取值范围[0, len(`x`)]。
+    - **indices** (Union[int, tuple]) - 指定将 `x` 的哪些行更新为  `v` 。可以为int或Tuple，取值范围[0, len(`x`))。
 
     **输入：**
 
@@ -15,7 +16,7 @@ mindspore.ops.InplaceUpdate
 
     **输出：**
 
-    Tensor, 与 `x` 的shape和数据类型相同。
+    Tensor，与 `x` 的shape和数据类型相同。
 
     **异常：**
 

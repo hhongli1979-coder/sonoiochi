@@ -25,10 +25,18 @@ if(Python3_FOUND)
 
     target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-lite_static -Wl,--no-whole-archive)
     if(MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_RUNTIME_GLOG)
-      target_link_libraries(_c_lite_wrapper PRIVATE mindspore::glog)
+      target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--no-as-needed mindspore::glog)
     endif()
     if(MSLITE_ENABLE_CONVERTER)
-      target_link_libraries(_c_lite_wrapper PRIVATE mindspore_converter)
+      target_link_libraries(_c_lite_wrapper PRIVATE
+              -Wl,-no-as-need
+              mindspore_core
+              mslite_converter_plugin
+              mindspore::opencv_core
+              mindspore::opencv_imgcodecs
+              mindspore::opencv_imgproc
+              mindspore_converter
+              )
     endif()
   else()
     message(WARNING "NumPy not found, so Python API will not be compiled.")

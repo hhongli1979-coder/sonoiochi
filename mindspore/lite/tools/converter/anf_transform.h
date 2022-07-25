@@ -21,6 +21,7 @@
 #include <vector>
 #include <set>
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/meta_graph_serializer.h"
 #include "ir/anf.h"
@@ -57,6 +58,8 @@ class AnfTransform {
   static STATUS MarkTrainWeightSharingOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
 
   static STATUS MarkTrainOp(const FuncGraphPtr &func_graph);
+
+  static STATUS QATTransform(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
 };
 }  // namespace lite
 }  // namespace mindspore

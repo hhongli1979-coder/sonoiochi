@@ -415,7 +415,7 @@ abstract::AbstractTensorPtr MSANFModelParser::GetAbsTensorFromTensorProto(const 
 
   ShapeVector max_shape;
   for (int i = 0; i < tensor_proto.max_dims_size(); ++i) {
-    max_shape.emplace_back(tensor_proto.min_dims(i));
+    max_shape.emplace_back(tensor_proto.max_dims(i));
   }
 
   if (!tensor_proto.has_data_type()) {
@@ -629,6 +629,7 @@ bool MSANFModelParser::ImportParametersForGraph(const FuncGraphPtr &outputFuncGr
       return false;
     }
   }
+  outputFuncGraph->set_fv_param_count(importProto.parameter_size());
   return true;
 }
 
@@ -1439,6 +1440,10 @@ bool MSANFModelParser::BuildAttrForFuncGraph(const FuncGraphPtr &outputFuncGraph
       }
       case mind_ir::AttributeProto_AttributeType_BOOL: {
         outputFuncGraph->set_attr(attr_proto.name(), ParseAttrInSingleScalar_int32_t_bool(attr_proto));
+        break;
+      }
+      case mind_ir::AttributeProto_AttributeType_INT32: {
+        outputFuncGraph->set_attr(attr_proto.name(), ParseAttrInSingleScalar_int32_t_int32_t(attr_proto));
         break;
       }
       default:

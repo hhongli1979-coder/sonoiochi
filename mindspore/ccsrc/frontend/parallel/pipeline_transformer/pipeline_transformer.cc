@@ -20,7 +20,6 @@
 #include <utility>
 #include <algorithm>
 #include <memory>
-#include "utils/hash_map.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
@@ -41,7 +40,6 @@
 
 namespace mindspore {
 namespace parallel {
-mindspore::HashMap<AnfNodePtr, std::set<int64_t>> parameter_color_map;
 // map<rank, tag>
 mindspore::HashMap<int64_t, int64_t> send_tag_map;
 mindspore::HashMap<int64_t, int64_t> recv_tag_map;
@@ -196,6 +194,31 @@ void PipelineTransformer::CreateForwardGroup() {
   group_.push_back(g_back.name());
 }
 
+void PipelineTransformer::LabelGenMaskFusion() {
+  auto fgs = manager_->func_graphs();
+  int64_t fusion_id = 0;
+  for (auto &fg : fgs) {
+    if (fg == root_ || fg == main_graph_) {
+      continue;
+    }
+    auto stage = fg->stage();
+    if (stage != -1 && stage != stage_) {
+      continue;
+    }
+    auto nodes = fg->nodes();
+    for (auto &node : nodes) {
+      if (!IsPrimitiveCNode(node, prim::kPrimDropoutGenMask) && !IsPrimitiveCNode(node, prim::kPrimDropoutDoMaskV3) &&
+          !IsPrimitiveCNode(node, prim::kPrimDropout)) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      cnode->AddPrimalAttr(kAttrFusion, MakeValue(fusion_id));
+      fusion_id += 1;
+    }
+  }
+}
+
 void PipelineTransformer::Coloring() {
   auto need_coloring = true;
   std::set<int64_t> stage_set;
@@ -244,7 +267,8 @@ void PipelineTransformer::BroadCastColoring() {
     auto node_users = manager_->node_users();
     for (auto &node : all_nodes) {
       auto stage_info = node->user_data<NodeStageInfo>();
-      if (!node->isa<CNode>() || stage_info == nullptr || stage_info->stage() == -1) {
+      if (!node->isa<CNode>() || stage_info == nullptr || stage_info->stage() == -1 ||
+          IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
         continue;
       }
       auto stage = stage_info->stage();
@@ -268,6 +292,17 @@ void PipelineTransformer::BroadCastColoring() {
       }
     }
   }
+}
+
+std::vector<AnfNodePtr> PipelineTransformer::GetLoadNodeByParam(const AnfNodePtr &param) {
+  std::vector<AnfNodePtr> load_vec;
+  auto node_users = manager_->node_users()[param];
+  for (auto &param_user : node_users) {
+    if (IsPrimitiveCNode(param_user.first, prim::kPrimLoad)) {
+      load_vec.emplace_back(param_user.first);
+    }
+  }
+  return load_vec;
 }
 
 bool PipelineTransformer::IsPipelineCareNode(const CNodePtr &cnode) {
@@ -424,7 +459,7 @@ std::vector<AnfNodePtr> PipelineTransformer::HandleSharedParameter() {
   std::vector<AnfNodePtr> make_tuple_input = {NewValueNode(prim::kPrimMakeTuple)};
   std::vector<AnfNodePtr> recvs = {};
   for (auto &parameter : parameters) {
-    auto parameter_stage = parameter_color_map[parameter];
+    auto parameter_stage = parameter_color_map_[parameter];
     if (parameter_stage.size() <= 1) {
       continue;
     }
@@ -472,23 +507,32 @@ std::vector<AnfNodePtr> PipelineTransformer::HandleSharedParameter() {
 
 void PipelineTransformer::ParameterColoring() {
   auto parameters = root_->parameters();
+  auto node_users_map = manager_->node_users();
   for (auto &parameter : parameters) {
-    auto users = manager_->node_users()[parameter];
+    auto loads = GetLoadNodeByParam(parameter);
     std::set<int64_t> parameter_stage;
-    for (auto &user : users) {
-      auto node = user.first->cast<CNodePtr>();
-      auto graph = node->func_graph();
-      if (IsValueNode<FuncGraph>(node->input(0))) {
-        graph = GetValueNode<FuncGraphPtr>(node->input(0));
-      }
-      if (graph != root_ && graph->stage() != -1) {
-        parameter_stage.insert(graph->stage());
-        parameter->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(graph->stage()));
+    for (auto &load : loads) {
+      auto load_users = node_users_map[load];
+      for (auto &load_user : load_users) {
+        auto user_cnode = load_user.first->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(user_cnode);
+        auto stage_info = user_cnode->user_data<NodeStageInfo>();
+        if (stage_info != nullptr && stage_info->stage() != -1) {
+          parameter_stage.insert(stage_info->stage());
+          continue;
+        } else {
+          auto graph = user_cnode->func_graph();
+          MS_EXCEPTION_IF_NULL(graph);
+          if (graph != root_ && graph != main_graph_ && graph->stage() != -1) {
+            parameter_stage.insert(graph->stage());
+            continue;
+          }
+        }
       }
     }
     auto param_info = parameter->cast<ParameterPtr>()->param_info();
     if (!param_info) {
-      parameter_color_map[parameter] = parameter_stage;
+      parameter_color_map_[parameter] = parameter_stage;
       continue;
     }
     MS_EXCEPTION_IF_NULL(param_info);
@@ -496,7 +540,31 @@ void PipelineTransformer::ParameterColoring() {
     if (*parameter_stage.begin() == stage_ && !virtual_param_ && requires_grad) {
       virtual_param_ = parameter;
     }
-    parameter_color_map[parameter] = parameter_stage;
+    parameter_color_map_[parameter] = parameter_stage;
+  }
+}
+
+void PipelineTransformer::RemoveMonadNode() {
+  auto all_nodes = DeepScopedGraphSearch(main_graph_->get_return());
+  auto node_users_map = manager_->node_users();
+  for (auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto stage_info = cnode->user_data<NodeStageInfo>();
+    if (stage_info == nullptr) {
+      continue;
+    }
+    auto stage = stage_info->stage();
+    if (stage != stage_ && stage != -1) {
+      auto node_users = node_users_map[node];
+      for (auto &user_node : node_users) {
+        auto u_node = NewValueNode(kUMonad);
+        manager_->SetEdge(user_node.first, user_node.second, u_node);
+      }
+    }
   }
 }
 
@@ -519,46 +587,6 @@ static std::pair<ValueListPtr, TypePtr> GetShapeType(const AnfNodePtr &node, con
   auto dtype = tensor_type->element();
   MS_EXCEPTION_IF_NULL(dtype);
   return std::make_pair(shape_list, dtype);
-}
-
-AnfNodePtr GetRealKernelNode(const AnfNodePtr &node, int64_t get_item_index, CNodePtr *call_node = nullptr) {
-  if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad) ||
-      IsPrimitiveCNode(node, prim::kPrimCast)) {
-    return GetRealKernelNode(node->cast<CNodePtr>()->input(1), get_item_index, call_node);
-  }
-  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
-    auto cnode = node->cast<CNodePtr>();
-    auto cur_get_item_index = LongToInt(GetTupleGetItemIndex(cnode));
-    auto tuple_getitem_input = cnode->input(1);
-    auto pass_through_node = GetRealKernelNode(tuple_getitem_input, cur_get_item_index, call_node);
-    return GetRealKernelNode(pass_through_node, get_item_index, call_node);
-  }
-  if (get_item_index != -1 && IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
-    auto make_tuple_cnode = node->cast<CNodePtr>();
-    auto make_tuple_input = make_tuple_cnode->input(LongToSize(get_item_index + 1));
-    return GetRealKernelNode(make_tuple_input, -1, call_node);
-  }
-  if (node->isa<CNode>() && IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0))) {
-    if (call_node != nullptr && *call_node == nullptr) {
-      *call_node = node->cast<CNodePtr>();
-    }
-    auto cnode = node->cast<CNodePtr>();
-    auto graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
-    auto output = GetRealKernelNode(graph->output(), get_item_index, call_node);
-    MS_EXCEPTION_IF_NULL(output);
-    if (output->isa<Parameter>()) {
-      auto parameters = graph->parameters();
-      auto pos_iter = std::find(parameters.begin(), parameters.end(), output);
-      // If can't find in parameters, the parameter is a fv.
-      if (pos_iter == parameters.end()) {
-        return output;
-      }
-      auto pos = std::distance(parameters.begin(), pos_iter);
-      return GetRealKernelNode(cnode->input(LongToSize(pos + 1)), -1, call_node);
-    }
-    return output;
-  }
-  return node;
 }
 
 AnfNodePtr PipelineTransformer::FindPipelineCareNode(const AnfNodePtr &node) {
@@ -791,7 +819,7 @@ AnfNodePtr PipelineTransformer::HandleParameterGraph(const AnfNodePtr &node, con
       manager_->SetEdge(use_node, SizeToInt(pos), recv);
       return nullptr;
     }
-    parameter_color_map[argument].insert(user_stage);
+    parameter_color_map_[argument].insert(user_stage);
     return InsertReceive(main_graph_, argument, use_node, SizeToInt(pos), user_stage, stage, micro, parameter);
   }
   // insert send
@@ -889,6 +917,7 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
     // Modify for lizard cyclomatic complexity.
     CutBorderForNode(graph, node, &send_ops, &receive_ops);
   }
+  RemoveMonadNode();
   return std::make_pair(send_ops, receive_ops);
 }
 
@@ -992,7 +1021,7 @@ void PipelineTransformer::RedundancyNode(const AnfNodePtr &node,
     // node->UpdateState, replaced node wiht U.
     auto fg = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
-    if (fg->stage() != -1) {
+    if (fg->stage() != -1 && fg != main_graph_) {
       continue;
     }
     if (IsPrimitiveCNode(cnode, prim::kPrimUpdateState)) {
@@ -1022,7 +1051,7 @@ bool PipelineTransformer::IsRedundancyParameter(const AnfNodePtr &parameter) {
   }
   std::set<int64_t> stage_set;
   if (!ParameterIsCloned(parameter)) {
-    stage_set = parameter_color_map.at(parameter);
+    stage_set = parameter_color_map_.at(parameter);
   } else {
     auto parameters = root_->parameters();
     auto param_name = param_ptr->name();
@@ -1034,7 +1063,7 @@ bool PipelineTransformer::IsRedundancyParameter(const AnfNodePtr &parameter) {
       if (param_name.find(non_cloned_param->name()) == std::string::npos) {
         continue;
       }
-      stage_set = parameter_color_map.at(param);
+      stage_set = parameter_color_map_.at(param);
     }
   }
   if (stage_set.empty()) {
@@ -1050,7 +1079,7 @@ void PipelineTransformer::ElimParameter() {
     if (!IsRedundancyParameter(parameter)) {
       continue;
     }
-    MS_LOG(DEBUG) << "Parameter:" << parameter->DebugString() << " is Redundancy.";
+    MS_LOG(INFO) << "Parameter:" << parameter->DebugString() << " is Redundancy.";
     RedundancyNode(parameter, &make_tuple_map);
   }
   for (auto &temp : make_tuple_map) {

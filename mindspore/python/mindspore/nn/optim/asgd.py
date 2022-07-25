@@ -15,6 +15,7 @@
 """asgd"""
 from mindspore.ops import operations as P
 from mindspore.common.parameter import Parameter
+from mindspore.common.api import ms_function
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
 import mindspore
@@ -173,13 +174,14 @@ class ASGD(Optimizer):
         self.cast = P.Cast()
         self.squeeze = P.Squeeze()
 
+    @ms_function
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
         lrs = self.get_lr()
-        if not self.is_dynamic_lr_or_weight_decay():
+        if not self._is_dynamic_lr_or_weight_decay():
             self.assignadd(self.global_step, self.global_step_increase_tensor)
         success = True
         params = self._parameters

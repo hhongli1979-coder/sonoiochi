@@ -36,7 +36,7 @@ class ConstInputToAttrInfoRegister {
   }
 
   ConstInputToAttrInfoRegister &SetConstInputToAttr(const mindspore::HashSet<size_t> &input_attr_set) {
-    (void)input_attr_set_.insert(input_attr_set.begin(), input_attr_set.end());
+    input_attr_set_.insert(input_attr_set.cbegin(), input_attr_set.cend());
     return *this;
   }
 
@@ -69,7 +69,7 @@ struct ConstInputToAttrInfoReceiver {
   }
 };
 
-void ConstInputToAttr(const CNodePtr &cnode, const mindspore::HashSet<size_t> &input_attrs);
+CNodePtr ConstInputToAttr(const CNodePtr &cnode, const mindspore::HashSet<size_t> &input_attrs);
 }  // namespace opt
 
 #define REG_CONST_INPUT_TO_ATTR(op_name) REG_CONST_INPUT_TO_ATTR_UNIQ_HELPER(__COUNTER__, op_name)

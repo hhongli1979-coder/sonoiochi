@@ -40,10 +40,12 @@
 #include "frontend/parallel/cache_embedding/cache_embedding.h"
 #include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
+#include "frontend/parallel/pynative_shard/pynative_shard.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
 #include "frontend/optimizer/comm_op_attrs.h"
 #include "frontend/optimizer/environ_conversion.h"
+#include "frontend/optimizer/comm_op_reuse_tag.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pipeline_split.h"
 #include "pipeline/pynative/pynative_execute.h"
@@ -306,6 +308,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.tile_eliminate_,
     irpass.transpose_eliminate_,
     irpass.minmaximum_grad_,
+    irpass.lin_space_val_,
 
     // Arithmetic simplifications
     irpass.arithmetic_simplify_,
@@ -342,6 +345,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
       irpass.float_environ_get_switch_,
       irpass.inline_,
       irpass.updatestate_useless_node_eliminater_,
+      irpass.tuple_list_set_item_eliminator_,
       irpass.tuple_list_get_item_eliminator_,
       irpass.incorporate_getitem_set_,
       irpass.incorporate_call_,
@@ -557,6 +561,18 @@ OptPassGroupMap GetDropoutForGEPass(const opt::irpass::OptimizeIRPassLib &irpass
   return map;
 }
 
+OptPassGroupMap GetLambForGEPass(const opt::irpass::OptimizeIRPassLib &irpass) {
+  opt::OptPassConfig lamb = opt::OptPassConfig({irpass.lamb_for_ge_});
+  OptPassGroupMap map({{"lamb_for_ge", lamb}});
+  return map;
+}
+
+OptPassGroupMap GetClipByNormForGEPass(const opt::irpass::OptimizeIRPassLib &irpass) {
+  opt::OptPassConfig clip_by_norm = opt::OptPassConfig({irpass.clip_by_norm_for_ge_});
+  OptPassGroupMap map({{"clip_by_norm_for_ge", clip_by_norm}});
+  return map;
+}
+
 OptPassGroupMap GetOptPynativeGradEpiloguePhases(const opt::irpass::OptimizeIRPassLib &irpass) {
   auto opt_a = GetOptPassesA(irpass);
   auto a3 = opt_a[opt_a.size() - 1];
@@ -617,6 +633,9 @@ void InitOpt(const ResourcePtr &resource) {
     g_pass_opts["avg_pool_grad_for_ge"] =
       Optimizer::MakeOptimizer("avg_pool_grad_for_ge", resource, GetAvgPoolGradForGEPass(irpass));
     g_pass_opts["dropout_for_ge"] = Optimizer::MakeOptimizer("dropout_for_ge", resource, GetDropoutForGEPass(irpass));
+    g_pass_opts["lamb_for_ge"] = Optimizer::MakeOptimizer("lamb_for_ge", resource, GetLambForGEPass(irpass));
+    g_pass_opts["clip_by_norm_for_ge"] =
+      Optimizer::MakeOptimizer("clip_by_norm_for_ge", resource, GetClipByNormForGEPass(irpass));
   }
 }
 }  // namespace
@@ -658,6 +677,8 @@ bool OptAfterRecomputeGroup(const ResourcePtr &resource) { return OptPassGroup(r
 bool SparseSplitPass(const ResourcePtr &resource) { return OptPassGroup(resource, "sparse_split"); }
 bool AvgPoolGradForGEPass(const ResourcePtr &resource) { return OptPassGroup(resource, "avg_pool_grad_for_ge"); }
 bool DropoutGradForGEPass(const ResourcePtr &resource) { return OptPassGroup(resource, "dropout_for_ge"); }
+bool LambForGEPass(const ResourcePtr &resource) { return OptPassGroup(resource, "lamb_for_ge"); }
+bool ClipByNormForGEPass(const ResourcePtr &resource) { return OptPassGroup(resource, "clip_by_norm_for_ge"); }
 
 bool OptPassRNGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "renormal"); }
 
@@ -678,6 +699,12 @@ bool SliceRecomputeActivationPass(const ResourcePtr &resource) {
 bool CommOpAddAttrs(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   opt::CommOpAttrs(resource->func_graph());
+  return true;
+}
+
+bool AddCommOpReusePass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  opt::AddCommOpReuseTag(resource->func_graph());
   return true;
 }
 
@@ -747,6 +774,8 @@ bool CconvPass(const ResourcePtr &resource) {
 }
 
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
+
+bool PynativeShardPass(const ResourcePtr &resource) { return parallel::PynativeShard(resource); }
 
 bool GeSpecializedPass(const ResourcePtr &resource) {
   // valid null ptr
@@ -886,7 +915,6 @@ bool AddEmbeddingCachePass(const ResourcePtr &resource) {
 }
 
 std::vector<PassItem> kVmPasses = {
-  {"add_embedding_cache", AddEmbeddingCachePass},
   {"simplify_data_structures", SimplifyDataStructuresPass},
   {"opt_a", OptPassAGroup},
   {"clean_after_opta", CleanAfterOptAPass},
@@ -901,6 +929,7 @@ std::vector<PassItem> kVmPasses = {
   {"environ_conv", EnvironConversionPass},
   {"slice_recompute_activation", SliceRecomputeActivationPass},
   {"comm_op_add_attrs", CommOpAddAttrs},
+  {"add_comm_op_reuse_tag", AddCommOpReusePass},
 };
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
@@ -913,6 +942,8 @@ std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"sparse_split", SparseSplitPass},
                                    {"avg_pool_grad_for_ge", AvgPoolGradForGEPass},
                                    {"dropout_for_ge", DropoutGradForGEPass},
+                                   {"lamb_for_ge", LambForGEPass},
+                                   {"clip_by_norm_for_ge", ClipByNormForGEPass},
                                    {"cconv", CconvPass}};
 
 std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup},

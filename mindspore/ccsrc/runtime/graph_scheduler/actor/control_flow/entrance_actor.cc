@@ -107,7 +107,7 @@ void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
       MS_EXCEPTION_IF_NULL(input_data->data_);
-      input_device_tensors_[input_data->index_] = input_data->data_;
+      input_device_tensors_[IntToSize(input_data->index_)] = input_data->data_;
     }
   } else {
     // 2.Data comes from the gather actor, it is in the form of data with branch id.
@@ -252,8 +252,13 @@ void EntranceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
 
   if (memory_free_list.size() > 0) {
     memory_free_lists_.push(memory_free_list);
-    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
-                          device_contexts_[0], context, GetAID());
+    if (ActorDispatcher::is_memory_free_sync()) {
+      ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
+                                device_contexts_[0], context, GetAID());
+    } else {
+      ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
+                            device_contexts_[0], context, GetAID());
+    }
   }
 }
 }  // namespace runtime

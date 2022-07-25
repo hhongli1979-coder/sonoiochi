@@ -12,7 +12,7 @@ mindspore.Tensor
     - **shape** (Union[tuple, list, int]) - 用于定义该Tensor的形状。如果指定了 `input_data` ，则无需设置该参数。默认值：None。
     - **init** (Initializer) - 用于在并行模式中延迟Tensor的数据的初始化，如果指定该参数，则 `dtype` 和 `shape` 也必须被指定。不推荐在非自动并行之外的场景下使用该接口。只有当调用 `Tensor.init_data` 时，才会使用指定的 `init` 来初始化Tensor数据。默认值：None。
     - **internal** (bool) - Tensor是否由框架创建。 如果为True，表示Tensor是由框架创建的，如果为False，表示Tensor是由用户创建的。默认值：False。
-    
+
     **输出：**
 
     Tensor。
@@ -29,26 +29,40 @@ mindspore.Tensor
         **返回：**
 
         Tensor。
-    
-    .. py:method:: adaptive_avgpool2d(output_size)
 
-        2维自适应平均池化。
+    .. py:method:: addcdiv(x1, x2, value)
 
-        更多参考详见 :func:`mindspore.ops.adaptive_avgpool2d`。
+        逐元素执行x1除以x2，将结果乘以标量value并将其添加到输入。
+
+        .. math::
+            y[i] = input\_data[i] + value[i] * (x1[i] / x2[i])
 
         **参数：**
 
-        **output_size** (Union[int, tuple]) - 输出特征图的尺寸为H * W。可以是int类型的H和W组成的tuple，也可以是H * H的单个H，或None，如果是None，则意味着输出大小与该Tensor相同。
+        - **x1** (Tensor) - 分子张量。
+        - **x2** (Tensor) - 分母张量。
+        - **value** (Tensor) - x1/x2的倍数。
 
         **返回：**
 
-        Tensor，数据类型与该Tensor相同。
+        Tensor，shape和数据类型与当前Tensor相同。
 
-        **异常：**
+    .. py:method:: addcmul(x1, x2, value)
 
-        - **ValueError** - 如果 `output_size` 是tuple，并且 `output_size` 的长度不是2。
-        - **ValueError** - Tensor的维度小于或等于 `output_size` 的维度。
-        - **TypeError** - Tensor的数据类型不是float16、float32或者float64。
+        逐元素执行x1乘以x2，将结果乘以标量value并将其添加到输入。
+
+        .. math::
+            y[i] = input\_data[i] + value[i] * (x1[i] * x2[i])
+
+        **参数：**
+
+        - **x1** (Tensor) - 要相乘的张量。
+        - **x2** (Tensor) - 要相乘的张量。
+        - **value** (Tensor) - x1*x2的倍数。
+
+        **返回：**
+
+        Tensor，shape和数据类型与当前Tensor相同。
 
     .. py:method:: all(axis=(), keep_dims=False)
 
@@ -75,6 +89,36 @@ mindspore.Tensor
         **返回：**
 
         Tensor。如果在指定轴方向上所有Tensor元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则默认降维。
+
+    .. py:method:: arg_min_with_value(axis=0, keep_dims=False)
+
+        根据指定的索引计算最小值，并返回索引和值。
+
+        在给定轴上计算输入Tensor的最小值，并且返回最小值和索引。
+
+        .. note::
+            在auto_parallel和semi_auto_parallel模式下，不能使用第一个输出索引。
+
+        .. warning::
+            - 如果有多个最小值，则取第一个最小值的索引。
+            - `axis` 的取值范围为[-dims, dims - 1]。`dims` 为输入Tensor的维度长度。
+
+        **参数：**
+
+        - **axis** (int) - 指定计算维度。默认值：0。
+        - **keep_dims** (bool) - 表示是否减少维度。如果为True，则输出维度和输入维度相同。如果为False，则减少输出维度。默认值：False。
+
+        **返回：**
+
+        tuple (Tensor)，表示2个Tensor组成的tuple，包含对应的索引和输入Tensor的最小值。
+
+        - **index** (Tensor) - 输入Tensor最小值的索引。如果 `keep_dims` 为True，则输出Tensor的shape为 :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)` 。否则，shape为 :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` 。
+        - **output_x** (Tensor) - 输入Tensor的最小值，其shape与索引相同。
+
+        **异常：**
+
+        - **TypeError** - `keep_dims` 不是bool。
+        - **TypeError** - `axis` 不是int。
 
     .. py:method:: argmax(axis=None)
 
@@ -123,7 +167,7 @@ mindspore.Tensor
         **参数：**
 
         - **value** (Tensor) - 用于赋值的Tensor。
-        
+
         **返回：**
 
         Tensor，赋值后的Tensor。
@@ -145,29 +189,51 @@ mindspore.Tensor
 
         - **TypeError** - 指定了无法解析的类型。
 
+    .. py:method:: atan2(y)
+
+        逐元素计算x/y的反正切值。
+
+        `x` 指的当前 Tensor。
+
+        返回 :math:`\theta\ \in\ [-\pi, \pi]` ，使得 :math:`x = r*\sin(\theta), y = r*\cos(\theta)` ， 其中 :math:`r = \sqrt{x^2 + y^2}` 。
+        输入 `x` 和 `y` 会通过隐式数据类型转换使数据类型保持一致。如果数据类型不同，低精度的数据类型会被转换到高精度的数据类型。
+
+        **参数：**
+
+        - **y** (Tensor) - 输入Tensor，shape应能在广播后与 `x` 相同，或 `x` 的shape在广播后与 `y` 相同。
+
+        **返回：**
+
+        Tensor，与广播后的输入shape相同，和 `x` 数据类型相同。
+
+        **异常：**
+
+        - **TypeError** - `x` 或 `y` 不是Tensor。
+        - **RuntimeError** - `x` 与 `y` 之间的数据类型转换不被支持
+
     .. py:method:: bernoulli(p=0.5, seed=-1)
 
         以p的概率随机将输出的元素设置为0或1，服从伯努利分布。
 
         .. math::
 
-            out_{i} ~ Bernoulli(p_{i})
+            out_{i} \sim Bernoulli(p_{i})
 
         **参数：**
 
-        - **p** (Union[Tensor, float], optional) - shape需要可以被广播到当前Tensor。其数据类型为float32或float64。`p` 中每个值代表输出Tensor中对应广播位置为1的概率，数值范围在0到1之间。默认值：0.5。
-        - **seed** (int) - 随机种子，用于生成随机数，数值范围是正数，默认取当前时间。默认值：-1。
+        - **p** (Union[Tensor, float], 可选) - shape需要可以被广播到当前Tensor。其数据类型为float32或float64。`p` 中每个值代表输出Tensor中对应广播位置为1的概率，数值范围在0到1之间。默认值：0.5。
+        - **seed** (int, 可选) - 随机种子，用于生成随机数，数值范围是-1或正整数。默认值：-1，代表取当前时间戳。
 
         **返回：**
 
-        - **output** (Tensor) - shape和数据类型与当前Tensor相同。
+        Tensor，shape和数据类型与当前Tensor相同。
 
         **异常：**
 
         - **TypeError** - 当前Tensor的数据类型不在int8, uint8, int16, int32，int64，bool, float32和float64中。
-        - **TypeError** - `p` 的数据类型既不是float16也不是float32。
+        - **TypeError** - `p` 的数据类型既不是float32也不是float64。
         - **TypeError** - `seed` 不是int。
-        - **ValueError** - `seed` 是负数。
+        - **ValueError** - `seed` 是负数且不为-1。
         - **ValueError** - `p` 数值范围不在0到1之间。
 
     .. py:method:: bitwise_and(x)
@@ -178,7 +244,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
@@ -192,7 +258,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
@@ -206,11 +272,42 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
         Tensor，是一个与 `x` 相同类型的Tensor。
+
+    .. py:method:: broadcast_to(shape)
+
+        将输入shape广播到目标shape。
+
+        更多细节请参考 :func:`mindspore.ops.broadcast_to` 。
+
+        **参数：**
+
+        - **shape** (tuple) - 要广播的目标形状。可以由用户指定，或在要广播的维度上指定-1，它将被该位置的输入张量形状替换。
+
+        **返回：**
+
+        Tensor， 形状为用户指定的 `shape`，类型和 `self` 相同。
+
+        **异常：**
+
+        - **TypeError** - 如果输入的 `shape` 参数不是tuple类型。
+        - **ValueError** - 如果输入的 `shape` 与 `self` 的形状不兼容，或者目标 `shape` 中的-1位于无效位置。
+
+    .. py:method:: ceil()
+
+        向上取整。
+
+        **返回：**
+
+        Tensor。向上取整的结果。
+
+        **异常：**
+
+        - **TypeError** - 如果当前Tensor的数据类型不是float16或者float32。
 
     .. py:method:: choose(choices, mode='clip')
 
@@ -221,9 +318,9 @@ mindspore.Tensor
         - **choices** (Union[tuple, list, Tensor]) - 索引选择数组。原始输入Tensor和 `choices` 的广播维度必须相同。如果 `choices` 本身是一个Tensor，则其最外层的维度（即，对应于第0维的维度）被用来定义 `choices` 数组。
         - **mode** ('raise', 'wrap', 'clip', optional) - 指定如何处理 `[0, n-1]` 外部的索引：
 
-          - **raise** – 引发异常（默认）；
-          - **wrap** – 原值映射为对n取余后的值；
-          - **clip** – 大于n-1的值会被映射为n-1。该模式下禁用负数索引。
+          - **raise** - 引发异常（默认）；
+          - **wrap** - 原值映射为对n取余后的值；
+          - **clip** - 大于n-1的值会被映射为n-1。该模式下禁用负数索引。
 
         **返回：**
 
@@ -232,28 +329,6 @@ mindspore.Tensor
         **异常：**
 
         - **ValueError** - 输入Tensor和任一 `choices` 无法广播。
-
-    .. py:method:: cdist(input_y, p=2.0)
-
-        计算两个tensor的p-范数距离。
-
-        **参数：**
-
-        - **input_y** (tensor) - 。输入的向量。
-        - **p** (float) - P -范数距离的P值，P∈[0，∞]。默认值:2.0。
-
-        **返回：**
-
-        Tensor。p-范数距离，数据类型与输入一致。
-
-        **异常：**
-
-        - **TypeError** - 如果输入参数 `input_y` 不是Tensor类型。
-        - **TypeError** - 如果当前Tensor或输入参数 `input_y` 的数据类型不是float16或者float32。
-        - **TypeError** - 如果参数 `p` 不是一个float值。
-        - **ValueError** - 如果参数 `p` 是负数。
-        - **ValueError** - 如果当前Tensor的维度信息与输入参数 `input_y` 不相同。
-        - **ValueError** - 如果当前Tensor或输入参数 `input_y` 不是2维或3维。
 
     .. py:method:: clip(xmin, xmax, dtype=None)
 
@@ -280,6 +355,28 @@ mindspore.Tensor
         - **TypeError** - 输入的类型与Tensor不一致。
         - **ValueError** - 输入与Tensor的shape不能广播，或者 `xmin` 和 `xmax` 都是 `None` 。
 
+    .. py:method:: col2im(output_size, kernel_size, dilation, padding_value, stride)
+
+        将一组滑动的局部块组合成一个大张量。
+
+        **参数：**
+
+        - **output_size** (Tensor) - 输出张量的后两维的shape。
+        - **kernel_size** (Union[int, tuple[int], list[int]]) - 滑动窗口的大小。
+        - **dilation** (Union[int, tuple[int], list[int]]) - 滑动窗口扩张的大小。
+        - **padding_value** (Union[int, tuple[int], list[int]]) - 填充的大小。
+        - **stride** (Union[int, tuple[int], list[int]]) - 步长的大小。
+
+        **返回：**
+
+        Tensor，输出的张量，维度和类型和输入一致。
+
+        **异常：**
+
+        - **TypeError** - 如果 `kernel_size`，`dilation`，`padding_value`，`stride` 不属于 Union[int, tuple[int], list[int]]。
+        - **ValueError** - 如果 `kernel_size`，`dilation`，`stride` 值小于等于0或者个数大于2。
+        - **ValueError** - 如果 `padding_value` 值小于0或者个数大于2。
+
     .. py:method:: copy()
 
         复制一个Tensor并返回。
@@ -290,6 +387,61 @@ mindspore.Tensor
         **返回：**
 
         复制的Tensor。
+
+    .. py:method:: cosh()
+
+        逐元素计算双曲余弦值。
+
+        .. math::
+            out_i = cosh(x_i)
+
+        **返回：**
+
+        Tensor，数据类型和shape与 `x` 相同。
+
+    .. py:method:: cummax(axis)
+
+        返回一个元组（最值、索引），其中最值是输入张量 `x` 沿维度 `axis` 的累积最大值，索引是每个最大值的索引位置。
+
+        .. math::
+            \begin{array}{ll} \\
+                y{i} = max(x{1}, x{2}, ... , x{i})
+            \end{array}
+
+        **参数：**
+
+        - **axis** (int) - 算子操作的维度，维度的大小范围是[-x.ndim, x.ndim - 1]。
+
+        **返回：**
+
+        一个包含两个Tensor的元组，分别表示累积最大值和对应索引。
+
+        **异常：**
+
+        - **TypeError** - 如果 `axis` 不是int。
+        - **ValueError** - 如果 `axis` 不在范围[-x.ndim, x.ndim - 1]内。
+
+    .. py:method:: cummin(axis)
+
+        返回一个元组（最值、索引），其中最值是输入张量 `x` 沿维度 `axis` 的累积最小值，索引是每个最小值的索引位置。
+
+        .. math::
+            \begin{array}{ll} \\
+                y{i} = min(x{1}, x{2}, ... , x{i})
+            \end{array}
+
+        **参数：**
+
+        - **axis** (int) - 算子操作的维度，维度的大小范围是[-x.ndim, x.ndim - 1]。
+
+        **返回：**
+
+        一个包含两个Tensor的元组，分别表示累积最小值和对应索引。
+
+        **异常：**
+
+        - **TypeError** - 如果 `axis` 不是int。
+        - **ValueError** - 如果 `axis` 不在范围[-x.ndim, x.ndim - 1]内。
 
     .. py:method:: cumsum(axis=None, dtype=None)
 
@@ -370,12 +522,38 @@ mindspore.Tensor
 
         **返回：**
 
-        Tensor, 指定轴上扩展的维度为1。
+        Tensor，指定轴上扩展的维度为1。
 
         **异常：**
 
         - **TypeError** - axis不是int类型。
         - **ValueError** - axis的取值不在[-self.ndim - 1, self.ndim + 1)。
+
+    .. py:method:: erf()
+
+        逐元素计算原Tensor的高斯误差函数。
+        更多细节参考 :func:`mindspore.ops.erf`。
+
+        **返回：**
+
+        Tensor，具有与原Tensor相同的数据类型和shape。
+
+        **异常：**
+
+        - **TypeError** - 原Tensor的数据类型既不是float16也不是float32。
+
+    .. py:method:: erfc()
+
+        逐元素计算原Tensor的互补误差函数。
+        更多细节参考 :func:`mindspore.ops.erfc`。
+
+        **返回：**
+
+        Tensor，具有与原Tensor相同的数据类型和shape。
+
+        **异常：**
+
+        - **TypeError** - 原Tensor的数据类型既不是float16也不是float32。
 
     .. py:method:: fill(value)
 
@@ -423,7 +601,7 @@ mindspore.Tensor
 
         **参数：**
 
-        **order** (str, optional) - 可以在'C'和'F'之间进行选择。'C'表示按行优先（C风格）顺序展开。'F'表示按列优先顺序（Fortran风格）进行扁平化。仅支持'C'和'F'。默认值：'C'。
+        - **order** (str, optional) - 可以在'C'和'F'之间进行选择。'C'表示按行优先（C风格）顺序展开。'F'表示按列优先顺序（Fortran风格）进行扁平化。仅支持'C'和'F'。默认值：'C'。
 
         **返回：**
 
@@ -445,11 +623,65 @@ mindspore.Tensor
 
         **参数：**
 
-        **array** (numpy.array) - 输入数组。
+        - **array** (numpy.array) - 输入数组。
 
         **返回：**
 
         与输入的张量具有相同的数据类型的Tensor。
+
+    .. py:method:: gather(input_indices, axis)
+
+        返回指定 `axis` 上 `input_indices` 的元素对应的输入Tensor切片，输入Tensor的形状是 :math:`(x_1, x_2, ..., x_R)`。为了方便描述，对于输入Tensor记为 `input_params`。
+
+        .. note::
+            1. input_indices 的值必须在 `[0, input_params.shape[axis])` 的范围内，结果未定义超出范围。
+            2. 当前在Ascend平台，input_params的值不能是 `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ 类型。
+
+        **参数：**
+
+        - **input_indices** (Tensor) - 待切片的索引张量，其形状为 :math:`(y_1, y_2, ..., y_S)`，代表指定原始张量元素的索引，其数据类型包括：int32，int64。
+        - **axis** (int) - 指定维度索引的轴以搜集切片。
+
+        **返回：**
+
+        Tensor，其中shape维度为 :math:`input\_params.shape[:axis] + input\_indices.shape + input\_params.shape[axis + 1:]`。
+
+        **异常：**
+
+        - **TypeError** - 如果 `axis` 不是一个整数。
+        - **TypeError** - 如果 `input_indices` 不是一个整数类型的Tensor。
+
+    .. py:method:: gather_elements(dim, index)
+
+        获取指定轴的元素。
+
+        对于三维Tensor，输出为：
+
+        .. code-block::
+
+            output[i][j][k] = x[index[i][j][k]][j][k]  # if dim == 0
+
+            output[i][j][k] = x[i][index[i][j][k]][k]  # if dim == 1
+
+            output[i][j][k] = x[i][j][index[i][j][k]]  # if dim == 2
+
+        `index` 与当前Tensor拥有一样的维度长度，且除 `dim` 维外其他维度一致。如果维度 `dim` 为i，当前Tensor是shape为 :math:`(z_0, z_1, ..., z_i, ..., z_{n-1})` 的n维Tensor，则 `index` 必须是shape为 :math:`(z_0, z_1, ..., y, ..., z_{n-1})` 的n维Tensor，其中 `y` 大于等于1。输出的shape与 `index` 相同。
+
+        **参数：**
+
+        - **dim** (int) - 获取元素的轴。数据类型为int32或int64。取值范围为[-x_rank, x_rank)。
+        - **index** (Tensor) - 获取收集元素的索引。支持的数据类型包括：int32，int64。每个索引元素的取值范围为[-x_rank[dim], x_rank[dim])。
+
+        **返回：**
+
+        Tensor，shape与 `index` 相同，即其shape为 :math:`(z_0, z_1, ..., y, ..., z_{n-1})`，数据类型与 `x` 相同。
+
+        **异常：**
+
+        - **TypeError** - `dim` 或 `index` 的数据类型既不是int32，也不是int64。
+        - **ValueError** - `x` 和 `index` 的维度长度不一致。
+        - **ValueError** - `x` 和 `index` 除 `dim` 维外的维度不一致。
+        - **ValueError** - `dim` 的值不在合理范围内。
 
     .. py:method:: gather_nd(indices)
 
@@ -460,7 +692,7 @@ mindspore.Tensor
 
         .. math::
             output[(i_0, ..., i_{K-2})] = input\_x[indices[(i_0, ..., i_{K-2})]]
-        
+
         `indices` 的最后一维不能超过输入Tensor的秩：
         :math:`indices.shape[-1] <= input\_x.rank`。
 
@@ -479,27 +711,26 @@ mindspore.Tensor
     .. py:method:: ger(x)
 
         计算两个Tensor的外积，即计算此Tensor 和 `x` 的外积。如果此Tensor shape为 :math:`(m,)` ，`x` shape为 :math:`(n,)` ，
-        那么输出就是一个shape为 :math:`(m, n)` 的Tensor。如果此Tensor shape为 :math:`(*B, m)` ，`x` shape为
-        :math:`(*B, n)` ，那么输出就是一个shape为 :math:`(*B, m, n)` 的Tensor。
+        那么输出就是一个shape为 :math:`(m, n)` 的Tensor。
 
         .. note::
-            Ascend 平台暂不支持batch维度输入。即， `x` 必须为一维输入Tensor。
+            Ascend平台暂不支持float64数据格式的输入。
 
         更多参考详见 :func:`mindspore.ops.ger`。
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，数据类型为float16或float32。
+        - **x** (Tensor) - 输入Tensor，数据类型为float16、float32或者float64。
 
         **返回：**
 
-        Tensor，是一个与此Tensor相同数据类型的输出矩阵。当此Tensor shape为 :math:`(*B, m)` ， `x` shape为 :math:`(*B, n)` ，
-        那么输出shape为 :math:`(*B, m, n)` 。
+        Tensor，是一个与此Tensor相同数据类型的输出矩阵。当此Tensor shape为 :math:`(m,)` ， `x` shape为 :math:`(n,)` ，
+        那么输出shape为 :math:`(m, n)` 。
 
     .. py:method:: hardshrink(lambd=0.5)
-        
+
         Hard Shrink激活函数，按输入元素计算输出，公式定义如下：
-        
+
         .. math::
             \text{HardShrink}(x) =
             \begin{cases}
@@ -507,40 +738,52 @@ mindspore.Tensor
             x, & \text{ if } x < -\lambda \\
             0, & \text{ otherwise }
             \end{cases}
-            
+
         **参数：**
-        
+
         - **lambd** (float) - Hard Shrink公式定义的阈值 :math:`\lambda` 。默认值：0.5。
-        
+
         **返回：**
-        
+
         Tensor，shape和数据类型与输入相同。
-        
+
         **异常：**
-        
+
         - **TypeError** - `lambd` 不是float。
         - **TypeError** - 原始Tensor的dtype既不是float16也不是float32。
-
-    .. py:method:: hardswish()
-
-        Hard Swish激活函数。
-
-        对输入的每个元素计算Hard Swish。
-
-        更多细节参考 :func:`mindspore.ops.hardswish`。
-
-        **返回：**
-
-        Tensor，具有与输入Tensor相同的数据类型和shape。
-
-        **异常：**
-
-        - **TypeError** - 输入Tensor的数据类型既不是float16也不是float32。
 
     .. py:method:: has_init
         :property:
 
         Tensor是否已经初始化。
+
+    .. py:method:: index_fill(dim, index, value)
+
+        按 `index` 中给定的顺序选择索引，将输入 `value` 值填充到当前Tensor的所有 `dim` 维元素。
+
+        **参数：**
+
+        - **dim** (Union[int, Tensor]) - 填充输入Tensor的维度，要求是一个int或者数据类型为int32或int64的0维Tensor。
+        - **index** (Tensor) - 填充输入Tensor的索引，数据类型为int32。
+        - **value** (Union[bool, int, float, Tensor]) - 填充输入Tensor的值。如果 `value` 是Tensor，那么 `value` 要求是数据类型与当前Tensor相同的0维Tensor。否则，该值会自动转化为一个数据类型与当前Tensor相同的0维Tensor。
+
+        **返回：**
+
+        填充后的Tensor。shape和数据类型与当前Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `dim` 的类型不是int或者Tensor。
+        - **TypeError** - 当 `dim` 是Tensor时， `dim` 的数据类型不是int32或者int64。
+        - **TypeError** - `index` 的类型不是Tensor。
+        - **TypeError** - `index` 的数据类型不是int32。
+        - **TypeError** - `value` 的类型不是bool、int、float或者Tensor。
+        - **TypeError** - 当 `value` 是Tensor时， `value` 的数据类型和当前Tensor的数据类型不相同。
+        - **ValueError** - 当 `dim` 是Tensor时， `dim` 的维度不等于0。
+        - **ValueError** - `index` 的维度大于1。
+        - **ValueError** - 当 `value` 是Tensor时， `value` 的维度不等于0。
+        - **RuntimeError** - `dim` 值超出范围[-self.ndim, self.ndim - 1]。
+        - **RuntimeError** - `index` 存在值超出范围[-self.shape[dim], self.shape[dim]-1]。
 
     .. py:method:: init_data(slice_index=None, shape=None, opt_shard_group=None)
 
@@ -558,49 +801,7 @@ mindspore.Tensor
 
         初始化的Tensor。
 
-    .. py::method:: inplace_add(v, indices)
-
-        根据 `indices`，将 `v` 加到原Tensor中。
-
-        .. note::
-            `indices` 只能沿着最高轴进行索引。
-
-        **参数：**
-
-        - **v** (Tensor) - 待加的值。
-        - **indices** (Union[int, tuple]) - 待更新值在原Tensor中的索引。
-
-        **返回：**
-
-        Tensor，更新后的Tensor。
-
-        **异常：**
-
-        - **TypeError** - `indices` 不是int或tuple。
-        - **TypeError** - `indices` 是元组，但是其中的元素不是int。
-
-    .. py::method:: inplace_sub(v, indices)
-
-        根据 `indices`，将 `v` 从原Tensor中减掉。
-
-        .. note::
-            `indices` 只能沿着最高轴进行索引。
-
-        **参数：**
-
-        - **v** (Tensor) - 待减去的值。
-        - **indices** (Union[int, tuple]) - 待更新值在原Tensor中的索引。
-
-        **返回：**
-
-        Tensor，更新后的Tensor。
-
-        **异常：**
-
-        - **TypeError** - `indices` 不是int或tuple。
-        - **TypeError** - `indices` 是元组，但是其中的元素不是int。
-
-    .. py::method:: inplace_update(v, indices)
+    .. py:method:: inplace_update(v, indices)
 
         根据 `indices` 以 `v` 来更新Tensor中的值。
 
@@ -609,7 +810,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **v** (Tensor) - 用来更新的值。
+        - **v** (Tensor) - 用来更新的值。有相同的数据类型和除第一维外相同的shape。第一维的大小应该与 `indices` 大小相同。
         - **indices** (Union[int, tuple]) - 待更新值在原Tensor中的索引。
 
         **返回：**
@@ -620,27 +821,66 @@ mindspore.Tensor
 
         - **TypeError** - `indices` 不是int或tuple。
         - **TypeError** - `indices` 是元组，但是其中的元素不是int。
+        - **ValueError** - Tensor的shape与 `v` 的shape不同。
 
-    .. py:method:: intopk(x, k)
+    .. py:method:: inv()
 
-        判断目标标签是否在前 `k` 个预测中。
+        计算当前Tensor的倒数。
 
-        更多细节参考 :func:`mindspore.ops.intopk`。
+        .. math::
+            out_i = \frac{1}{x_{i} }
 
-        **参数：**
-
-        **x** (Tensor) - 1维Tensor，样本的标签。数据类型为int32。 `x` 的大小必须与该Tensor第一维度的大小相同。 `x` 取值不可为负且必须小于或等于该Tensor第二维度的大小。
-        **k** (int32) - 指定在最后一维上参与比较的top元素的数量。
+        其中 `x` 表示当前Tensor。
 
         **返回：**
 
-        1维的bool类型Tensor，与 `x` shape相同。对于 `x` 中的样本标签 `i`，如果它在该Tensor的前 `k` 个预测值中，则输出值为True，否则为False。
+        Tensor，shape和类型与当前Tensor相同。
 
         **异常：**
 
-        - **TypeError** - `k` 不是int类型。
-        - **TypeError** - `x` 不是Tensor。
-        - **TypeError** - 该Tensor的数据类型非float16或float32。
+        - **TypeError** - 当前Tensor的数据类型不为float16、float32或int32。
+
+    .. py:method:: invert()
+
+        按位翻转当前Tensor。
+
+        .. math::
+            out_i = \sim x_{i}
+
+        其中 `x` 表示当前Tensor。
+
+        **返回：**
+
+        Tensor，shape和类型与当前Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - 当前Tensor的数据类型不为int16或uint16。
+
+    .. py:method:: isclose(x2, rtol=1e-05, atol=1e-08, equal_nan=False)
+
+        返回一个布尔型Tensor，表示当前Tensor与 `x2` 的对应元素的差异是否在容忍度内相等。
+
+        **参数：**
+
+        - **x2** (Tensor) - 对比的第二个输入，支持的类型有float32，float16，int32。
+        - **rtol** (float, optional) - 相对容忍度。默认值：1e-05。
+        - **atol** (float, optional) - 绝对容忍度。默认值：1e-08。
+        - **equal_nan** (bool, optional) - IsNan的输入，任意维度的Tensor。默认值：False。
+
+        **返回：**
+
+        Tensor，shape与广播后的shape相同，数据类型是布尔型。
+
+        **异常：**
+
+        - **TypeError** - 当前Tensor和 `x2` 中的任何一个不是Tensor。
+        - **TypeError** - 当前Tensor和 `x2` 的数据类型不是float16、float32或int32之一。
+        - **TypeError** - `atol` 和 `rtol` 中的任何一个不是float。
+        - **TypeError** - `equal_nan`  不是bool。
+        - **TypeError** - 当前Tensor和 `x2` 的数据类型不同。
+        - **ValueError** - 当前Tensor和 `x2` 无法广播。
+        - **ValueError** - `atol` 和 `rtol` 中的任何一个小于零。
 
     .. py:method:: item(index=None)
 
@@ -670,7 +910,7 @@ mindspore.Tensor
 
         **参数：**
 
-        **args** (Union[(numbers.Number), (int/tuple(int), numbers.Number)]) - 指定索引和值的参数。如果 `args` 包含一个参数（标量），则其仅在Tensor大小为1的情况下使用。如果 `args` 包含两个参数，则最后一个参数是要设置的值且必须是标量，而第一个参数指定单个Tensor元素的位置。参数值是整数或者元组。
+        - **args** (Union[(numbers.Number), (int/tuple(int), numbers.Number)]) - 指定索引和值的参数。如果 `args` 包含一个参数（标量），则其仅在Tensor大小为1的情况下使用。如果 `args` 包含两个参数，则最后一个参数是要设置的值且必须是标量，而第一个参数指定单个Tensor元素的位置。参数值是整数或者元组。
 
         **返回：**
 
@@ -700,7 +940,7 @@ mindspore.Tensor
 
         **返回：**
 
-        返回新的Tensor, 其数据类型和维度必须和输入中的当前Tensor保持一致。
+        返回新的Tensor，其数据类型和维度必须和输入中的当前Tensor保持一致。
 
         **异常：**
 
@@ -713,40 +953,44 @@ mindspore.Tensor
         - **ValueError** - 如果 `end` 的维度信息无法相互广播到当前Tensor。
         - **ValueError** - 如果 `weight` 为Tensor且 `weight` 的维度信息无法广播到当前Tensor。
 
-    .. py:method:: lp_norm(axis, p=2, keep_dims=False, epsilon=1e-12)
+    .. py:method:: log1p()
 
-        返回给定Tensor的矩阵范数或向量范数。
+        对当前Tensor逐元素加一后计算自然对数。
 
         .. math::
-            output = sum(abs(input)**p)**(1/p)
-
-        **参数：**
-
-        - **axis** (Union[int, list, tuple]) - 指定要计算范数的输入维度。
-        - **p** (int) - 范数的值。默认值：2。
-        - **keep_dims** (bool) - 输出Tensor是否保留原有的维度。默认值：False。
+            out_i = {log_e}(x_i + 1)
 
         **返回：**
 
-        Tensor，其数据类型与当前Tensor相同，其维度信息取决于 `axis` 轴以及参数 `keep_dims` 。例如如果输入的大小为 `(2,3,4)` 轴为 `[0,1]` ，输出的维度为 `(4，)` 。
+        Tensor，与 `x` 的shape相同。
 
         **异常：**
 
-        - **TypeError** - 当前Tensor的数据类型不是float16或者float32。
-        - **TypeError** - `axis` 不是int，tuple或者list。
-        - **TypeError** - `p` 不是int。
-        - **TypeError** - `axis` 是tuple或者list但其元素不是int。
-        - **TypeError** - `keep_dims` 不是bool。
-        - **ValueError** - `axis` 的元素超出范围 `[-len(input_x.shape, len(input_x.shape)]` ，其中 `input_x` 指当前Tensor。
-        - **ValueError** - `axis` 的维度rank大于当前Tensor的维度rank。
+        - **TypeError** - `x` 不是Tensor。
+        - **TypeError** - `x` 的数据类型非float16或float32。
+
+    .. py:method:: log_matrix_determinant()
+
+        计算一个或多个平方矩阵行列式绝对值的对数的符号和绝对值的对数。
+
+        `x` 指的当前 Tensor。
+
+        **返回：**
+
+        Tensor，行列式的绝对值的对数的符号， 形状为 `x_shape[:-2]` ，数据类型与 `x` 相同。
+
+        Tensor，行列式的绝对值的对数， 形状为 `x_shape[:-2]` ，数据类型与 `x` 相同。
+
+        **异常：**
+
+        - **TypeError** -  `x` 不为 Tensor。
+        - **TypeError** -  `x` 的数据类型不为以下类型： mstype.float32、 mstype.float64、 mstype.complex64 和 mstype.complex128。
+        - **ValueError** - `x` 的最后两个维度大小不同。
+        - **ValueError** - `x` 的维数小于2。
 
     .. py:method:: masked_fill(mask, value)
 
-        将掩码位置为True的位置填充指定的值。该Tensor和 `mask` 的shape需相同或可广播。如果 `value` 是shape为 :math:`(*B)` 的Tensor，
-        则当前Tensor的shape需为 :math:`(*B，*N)`， `mask` 的shape需为 :math:`(*B，*M)`，其中 `*N` 和 `*M` 表示相同或可广播的值。
-
-        .. note::
-            Ascend平台暂不支持batch维输入。即，`value` 要求为0维的Tensor或者float类型数据。
+        将掩码位置为True的位置填充指定的值。该Tensor和 `mask` 的shape需相同或可广播。
 
         **参数：**
 
@@ -755,7 +999,7 @@ mindspore.Tensor
 
         **返回：**
 
-        Tensor, shape和dtype与该Tensor相同。
+        Tensor，shape和dtype与该Tensor相同。
 
         **异常：**
 
@@ -782,116 +1026,22 @@ mindspore.Tensor
 
         - **TypeError** - `mask` 不是bool类型的Tensor。
 
-    .. py:method:: matrix_diag(k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_LEFT")
+    .. py:method:: matrix_determinant()
 
-        返回一个具有给定批量对角线值的输出Tensor。
+        计算一个或多个方阵的行列式。
 
-        **参数：**
-
-        - **k** (Union[int, Tensor], optional) - int32类型的Tensor。对角线偏移。正值表示超对角线，0表示主对角线，负值表示次对角线。k可以是单个整数（对于单个对角线）或一对整数，指定矩阵带的上界和下界，且k[0]不得大于k[1]。该值必须在必须在（-num_rows，num_cols）中。默认值：0。
-        - **num_rows** (Union[int, Tensor], optional) - int32类型的单值Tensor，表示输出Tensor的行数。若该值为-1，则表示输出Tensor的最内层矩阵是一个方阵，实际行数将由其他输入推导。默认值：-1。
-        - **num_cols** (Union[int, Tensor], optional) - int32类型的单值Tensor，表示输出Tensor的列数。若该值为-1，则表示输出Tensor的最内层矩阵是一个方阵，实际列数将由其他输入推导。默认值：-1。
-        - **padding_value** (Union[int, float, Tensor], optional) - 单值Tensor，与 `x` 相同的数据类型。表示填充对角线带外区域的数值，默认值：0。
-        - **align** (str, optional) - 一个字符串，指定超对角线和次对角线的对齐方式。可选字符串有：RIGHT_LEFT、"LEFT_RIGHT"、"LEFT_LEFT"、"RIGHT_RIGHT"。例如，"RIGHT_LEFT"表示将超对角线与右侧对齐（左侧填充行），将次对角线与左侧对齐（右侧填充行）。默认值："RIGHT_LEFT"。
+        `x` 指的当前 Tensor。
 
         **返回：**
 
-        一个Tensor，与当前Tensor的类型相同。
-        设当前Tensor有r维 `(I， J， ...， M， N)` 。当只给出一条对角线（k是整数或k[0]==k[1]）时，输出Tensor的维度是r + 1，具有形状 `(I，J，…，M，num_rows，num_cols)` 。否则，输出Tensor的维度是r，具有形状 `(I，J，…，num_rows，num_cols)` 。
+        Tensor，形状为 `x_shape[:-2]` ，数据类型与 `x` 相同。
 
         **异常：**
 
-        - **TypeError** - 当前Tensor与 `padding_value` 数据类型不同。
-        - **TypeError** - `k` 、 `num_rows` 、 `num_cols` 数据类型不为int32。
-        - **ValueError** - `k` 的维度不为0或1。
-        - **ValueError** - `padding_value` 、 `num_rows` 、 `num_cols` 的维度不为0。
-        - **ValueError** - `k` 的大小不为1或2。
-        - **ValueError** - `k` 的取值不在 (-num_rows, num_cols) 范围内。
-        - **ValueError** - 当k[0] != k[1]时，k[1]小于k[0]。
-        - **ValueError** - 当k为整数或k[0] == k[1]时， 当前Tensor的维度小于1。
-        - **ValueError** - 当k[0] != k[1]时，当前Tensor的维度小于2。
-        - **ValueError** - 当k[0] != k[1]时，self.shape[-2]不等于k[1] - k[0] + 1。
-        - **ValueError** - `num_rows` 和 `num_cols` 与 当前Tensor的维度和 `k` 的值不匹配。
-        - **ValueError** - `align` 取值不在合法值集合内。
-
-    .. py:method:: inv()
-
-        计算当前Tensor的倒数。
-
-        .. math::
-            out_i = \frac{1}{x_{i} }
-
-        其中 `x` 表示当前Tensor。
-
-        **返回：**
-
-        Tensor，shape和类型与当前Tensor相同。
-
-        **异常：**
-
-        - **TypeError** - 当前Tensor的数据类型不为float16、float32或int32。
-
-    .. py:method:: invert()
-
-        按位翻转当前Tensor。
-
-        .. math::
-            out_i = ~x_{i}
-
-        其中 `x` 表示当前Tensor。
-
-        **返回：**
-
-        Tensor，shape和类型与当前Tensor相同。
-
-        **异常：**
-
-        - **TypeError** - 当前Tensor的数据类型不为int16或uint16。
-
-    .. py:method:: matrix_band_part(lower, upper)
-
-        将当前Tensor的每个中心带外的所有位置设置为0。
-
-        当前Tensor、 `lower` 和 `upper` 三者的shapes必须相同或能够广播。
-
-
-        **参数：**
-
-        - **lower** (Union[int, Tensor]) - 要保留的子对角线数。其数据类型必须是int32或int64。如果为负数，则保留整个下三角形。
-        - **upper** (Union[int, Tensor]) - 要保留的子对角线数。其数据类型必须是int32或int64。如果为负数，则保留整个上三角形。
-
-        **返回：**
-
-        Tensor，shape和类型与当前Tensor相同。
-
-        **异常：**
-
-        - **TypeError** - 当前Tensor的数据类型不是float16、float32、float64、int32或int64。
-        - **TypeError** - `lower` 不是一个数值或者Tensor。
-        - **TypeError** - `upper` 不是一个数值或者Tensor。
-        - **TypeError** - `lower` 的数据类型不是int32或int64。
-        - **TypeError** - `upper` 的数据类型不是int32或int64。
-        - **ValueError** - 当前Tensor的shape不是大于或等于2维。
-        - **ValueError** - 当前Tensor、 `lower` 和 `upper` 三者的shapes不能广播。
-
-    .. py:method:: padding(pad_dim_size=8)
-
-        通过填充0，将当前Tensor的最后一个维度从1扩展到pad_dim_size。
-
-
-        **参数：**
-
-        - **pad_dim_size** (int) - 要扩展的当前Tensor的最后一个维度的值，该值必须为正数。默认值：8。
-
-        **返回：**
-
-        Tensor，其数据类型和维度必须和输入中的当前Tensor保持一致。
-
-        **异常：**
-
-        - **TypeError** - `pad_dim_size` 的数据类型不是int。
-        - **ValueError** - `pad_dim_size` 的值小于1。
-        - **ValueError** - 当前Tensor的最后一个维度不等于1。
+        - **TypeError** -  `x` 不为 Tensor。
+        - **TypeError** -  `x` 的数据类型不为以下类型： mstype.float32、 mstype.float64、 mstype.complex64 和 mstype.complex128。
+        - **ValueError** - `x` 的最后两个维度大小不同。
+        - **ValueError** - `x` 的维数小于2。
 
     .. py:method:: max(axis=None, keepdims=False, initial=None, where=True)
 
@@ -983,77 +1133,80 @@ mindspore.Tensor
 
         **返回：**
 
-        Tensor，维度为2，类型为int64。
+        Tensor，维度为2，类型为int64，表示输入中所有非零元素的下标。
 
-    .. py:method:: one_hot(depth, on_value, off_value, axis=-1)
+    .. py:method:: norm(axis, p=2, keep_dims=False, epsilon=1e-12)
 
-        生成一个新的one-hot类型的Tensor。 输入Tensor中的值代表位置索引，对应位置取值为 `on_value` ，而在其他所有位置取值为 `off_value` 。
-
-        .. note::
-            如果输入索引为秩 `N` ，则输出为秩 `N+1` 。新轴在 `axis` 处创建。
-
-        **参数：**
-
-        - **depth** (int) - 输入的Scalar，定义one-hot的深度。
-        - **on_value** (Tensor) - 在输入Tensor的值表示的位置索引处，用来填充输出的值。数据类型为float16或float32。
-        - **off_value** (Tensor) - 在除了输入Tensor的值表示的位置索引处之外的位置，用来填充输出的值。数据类型与 `on_value` 的相同。
-        - **axis** (int) - 指定one-hot的计算维度。例如，如果 输入索引Tensor的shape为 :math:`(N, C)` ，`axis` 为-1，则输出shape为 :math:`(N, C, D)` ，如果 `axis` 为0，则输出shape为 :math:`(D, N, C)` 。默认值：-1。
-
-        **返回：**
-
-        Tensor，one-hot类型的Tensor。shape为 :math:`(X_0, \ldots, X_{axis}, \text{depth} ,X_{axis+1}, \ldots, X_n)` 。
-
-        **异常：**
-
-        - **TypeError** - `axis` 或 `depth` 不是int。
-        - **TypeError** - `self` 的数据类型既不是uint8，也不是int32或者int64。
-        - **TypeError** - `self`、`on_value` 或 `off_value` 不是Tensor。
-        - **ValueError** - `axis` 不在[-1, ndim]范围内。
-        - **ValueError** - `depth` 小于0。
-
-    .. py:method:: pdist(p=2.0)
-
-        计算此Tensor中每对行向量之间的p-范数距离。如果此Tensor的shape为 :math:`(N, M)`，那么输出就是一个shape为 :math:`(N * (N - 1) / 2,)` 的Tensor。
-        如果此Tensor的shape为 :math:`(*B, N, M)`，那么输出就是一个shape为 :math:`(*B, N * (N - 1) / 2)` 的Tensor。其中 :math:`*B` 表示批处理大小，可以是多维度。
+        返回给定Tensor的矩阵范数或向量范数。
 
         .. math::
-                y[n] = \sqrt[p]{{\mid x_{i} - x_{j} \mid}^p}
+            output = sum(abs(input)**p)**(1/p)
 
         **参数：**
 
-        - **p** (float) - p-范数距离的p值，:math:`p∈[0，∞]`。默认值:2.0。
+        - **axis** (Union[int, list, tuple]) - 指定要计算范数的输入维度。
+        - **p** (int) - 范数的值。默认值：2。 `p` 大于等于0。
+        - **keep_dims** (bool) - 输出Tensor是否保留原有的维度。默认值：False。
+        - **epsilon** (float) - 用于保持数据稳定性的常量。默认值：1e-12。
 
         **返回：**
 
-        Tensor，类型与 `self` 一致。
+        Tensor，其数据类型与当前Tensor相同，其维度信息取决于 `axis` 轴以及参数 `keep_dims` 。例如如果输入的大小为 `(2,3,4)` 轴为 `[0,1]` ，输出的维度为 `(4，)` 。
 
         **异常：**
 
-        - **TypeError** -  `self` 的数据类型不是float16，float32，float64。
-        - **TypeError** - `p` 不是float。
-        - **ValueError** - `p` 是负数。
-        - **ValueError** - `self` 的维度小于2。
+        - **TypeError** - 当前Tensor的数据类型不是float16或者float32。
+        - **TypeError** - `axis` 不是int，tuple或者list。
+        - **TypeError** - `p` 不是int。
+        - **TypeError** - `axis` 是tuple或者list但其元素不是int。
+        - **TypeError** - `keep_dims` 不是bool。
+        - **TypeError** - `epsilon` 不是float。
+        - **ValueError** - `axis` 的元素超出范围 `[-len(input_x.shape, len(input_x.shape)]` ，其中 `input_x` 指当前Tensor。
+        - **ValueError** - `axis` 的维度rank大于当前Tensor的维度rank。
 
     .. py:method:: pow(power)
 
         计算Tensor中每个元素的 `power` 次幂。
 
+        .. math::
+
+            out_{i} = x_{i} ^{ y_{i}}
+
         .. note::
             - Tensor和 `power` 遵循 `隐式类型转换规则 <https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_implicit.html>`_ ，使数据类型保持一致。
-            - 当 `power` 是Tensor时，它们的数据类型不能同时是bool，并保证其shape可以广播。
+            - 当前的Tensor和 `power` 的数据类型不能同时是bool，并保证其shape可以广播。
 
         **参数：**
 
-        - **power** (Union[Tensor, number.Number, bool]) - 幂值，是一个number.Number或bool值，或数据类型为number或bool的Tensor。
+        - **power** (Union[Tensor, number.Number, bool]) - 幂值，是一个number.Number或bool值，或数据类型为number或bool_的Tensor。
 
         **返回：**
 
-        Tensor，shape与广播后的shape相同，数据类型为Tensor与幂值中精度较高的类型。
+        Tensor，shape与广播后的shape相同，数据类型为 `Tensor` 与 `power` 中精度较高的类型。
 
         **异常：**
 
         - **TypeError** - `power` 不是Tensor、number.Number或bool。
         - **ValueError** - 当Tensor和 `power` 都为Tensor时，它们的shape不相同。
+
+    .. py:method:: prod(axis=(), keep_dims=False)
+
+        默认情况下，通过将维度中的所有元素相乘来减少张量的维度。并且还可以沿轴减小"x"的维度。通过控制 `keep_dims` 判断输出和输入的维度是否相同。
+
+        **参数：**
+
+        - **axis** (Union[None, int, tuple(int), list(int)]) - 计算prod的维度。当 `axis` 为None或空元组时，计算所有维度。当 `axis` 为int、tuple(int)或list(int)时，记Tensor的维度为dim，则其取值范围为[-dim, dim)。默认值：()。
+        - **keep_dims** (bool) - 计算结果是否保留维度。默认值：False。
+
+        **返回：**
+
+        与输入的张量具有相同的数据类型的Tensor。
+
+        **异常：**
+
+        - **TypeError** - 如果 `axis` 不是以下数据类型之一：int、tuple 或 list。
+        - **TypeError** - 如果 `x` 不是Tensor类型。
+
 
     .. py:method:: ptp(axis=None, keepdims=False)
 
@@ -1075,6 +1228,26 @@ mindspore.Tensor
 
         - **TypeError** - `self` 不是Tensor，或者 `axis` 和 `keepdims` 具有前面未指定的类型。
 
+    .. py:method:: random_categorical(num_sample, seed=0, dtype=mstype.int64)
+
+        从分类分布中抽取样本。
+
+        **参数：**
+
+        - **num_sample** (int): 要抽取的样本数。只允许使用常量值。
+        - **seed** (int): 随机种子。只允许使用常量值。默认值：0。
+        - **dtype** (mindspore.dtype): 输出的类型。它的值必须是 mindspore.int16、mindspore.int32 和 mindspore.int64 之一。默认值：mindspore.int64。
+
+        **返回：**
+
+        Tensor，Shape为 :math:`(batch_size, num_samples)` 的输出Tensor。
+
+        **异常：**
+
+        - **TypeError** - 如果 `dtype` 不是以下之一：mindspore.int16、mindspore.int32、mindspore.int64。
+        - **TypeError** - 如果 `logits` 不是Tensor。
+        - **TypeError** - 如果 `num_sample` 或者 `seed` 不是 int。
+
     .. py:method:: ravel()
 
         返回一个展开的一维Tensor。
@@ -1084,14 +1257,14 @@ mindspore.Tensor
         一维Tensor，含有与输入相同的元素。
 
     .. py:method:: renorm(p, dim, maxnorm)
-        沿维度 `dim` 重新规范Tensor的子张量，并且每个子张量的p范数不超过给定的最大范数 `maxnorm` 。
-        如果子张量的p范数小于 `maxnorm` ，则当前子张量不需要修改；否则该子张量需要修改为对应位置的原值除以该子张量的p范数，然后再乘上 `maxnorm` 。
+
+        沿维度 `dim` 重新规范Tensor的子张量，并且每个子张量的p范数不超过给定的最大范数 `maxnorm` 。 如果子张量的p范数小于 `maxnorm` ，则当前子张量不需要修改；否则该子张量需要修改为对应位置的原值除以该子张量的p范数，然后再乘上 `maxnorm` 。
 
         **参数：**
 
-        - **p** (int) - 范数。
-        - **dim** (int) - 维度。
-        - **maxnorm** (float) - 给定的最大范数。
+        - **p** (int) - 范数计算的幂。
+        - **dim** (int) - 获得子张量的维度。
+        - **maxnorm** (float32) - 给定的最大范数。
 
         **返回：**
 
@@ -1101,7 +1274,7 @@ mindspore.Tensor
 
         - **TypeError** - `p` 不是int类型。
         - **TypeError** - `dim` 不是int类型。
-        - **TypeError** - `maxnorm` 不是float类型。
+        - **TypeError** - `maxnorm` 不是float32类型。
         - **ValueError** - `p` 小于等于0。
 
     .. py:method:: repeat(repeats, axis=None)
@@ -1128,7 +1301,7 @@ mindspore.Tensor
 
         **参数：**
 
-        **shape** (Union[int, tuple(int), list(int)]) - 新的shape应与原来的shape兼容。如果参数值为整数，则结果是该长度的一维数组。shape的维度可以为-1。在这种情况下，将根据数组的长度和剩下的维度计算出该值。
+        - **shape** (Union[int, tuple(int), list(int)]) - 新的shape应与原来的shape兼容。如果参数值为整数，则结果是该长度的一维数组。shape的维度可以为-1。在这种情况下，将根据数组的长度和剩下的维度计算出该值。
 
         **返回：**
 
@@ -1141,14 +1314,14 @@ mindspore.Tensor
 
     .. py:method:: resize(*new_shape)
 
-        将Tensor改为输入的新shape, 并将不足的元素补0。
+        将Tensor改为输入的新shape，并将不足的元素补0。
 
         .. note::
             此方法不更改输入数组的大小，也不返回NumPy中的任何内容，而是返回一个具有输入大小的新Tensor。不支持Numpy参数 `refcheck` 。
 
         **参数：**
 
-        **new_shape** (Union[ints, tuple of ints]) - 指定Tensor的新shape。
+        - **new_shape** (Union[ints, tuple of ints]) - 指定Tensor的新shape。
 
         **返回：**
 
@@ -1162,6 +1335,122 @@ mindspore.Tensor
 
         Tensor，shape和数据类型与原Tensor相同。
 
+    .. py:method:: scatter_add(indices, updates)
+
+        根据指定的更新值和输入索引，通过加法进行运算，将结果赋值到输出Tensor中。当同一索引有不同值时，更新的结果将是所有值的总和。此操作几乎等同于使用 :class:`mindspore.ops.ScatterNdAdd` ，只是更新后的结果是通过算子output返回，而不是直接原地更新input。
+
+        `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
+
+        .. note::
+            GPU平台上，如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误；CPU平台上直接抛出索引错误；Ascend平台不支持越界检查，若越界可能会造成未知错误。
+
+        **参数：**
+
+        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64。其rank至少为2。
+        - **updates** (Tensor) - 指定与本Tensor相加操作的Tensor，其数据类型与该Tensor相同。 `updates.shape` 应等于 `indices.shape[:-1] + self.shape[indices.shape[-1]:]` 。
+
+        **返回：**
+
+        Tensor，shape和数据类型与原Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
+    .. py:method:: scatter_div(indices, updates)
+
+        根据索引，通过相除运算得到输出Tensor的值。更新后的结果是通过算子output返回，而不是直接原地更新当前Tensor。
+
+        `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。 `updates` 的shape应该等于 `input_x[indices]` 的shape。其中 `input_x` 指当前Tensor。 有关更多详细信息，请参见使用用例。
+
+        .. note::
+            - 如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新为当前Tensor，而不是抛出索引错误。
+            - 算子无法处理除0异常, 用户需保证 `updates` 中没有0值。
+
+        **参数：**
+
+        - **indices** (Tensor) - 该Tensor的索引，数据类型为int32或int64。其rank至少为2。
+        - **updates** (Tensor) - 指定与当前Tensor相加操作的Tensor，其数据类型与输入相同。 `updates.shape` 应等于 `indices.shape[:-1] + input_x.shape[indices.shape[-1]:]` ，其中 `input_x` 指当前Tensor。
+
+        **返回：**
+
+        Tensor，shape和数据类型与该Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
+    .. py:method:: scatter_min(indices, updates)
+
+        根据指定的更新值和输入索引，通过最小值运算，将结果赋值到输出Tensor中。
+
+        索引的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。 `updates` 的shape应该等于 `input_x[indices]` 的shape。有关更多详细信息，请参见下方样例。
+
+        .. note::
+            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误。
+
+        **参数：**
+
+        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64。其rank至少为2。
+        - **updates** (Tensor) - 指定与本Tensor做最小值运算的Tensor，其数据类型与该Tensor相同。 `updates.shape` 应等于 `indices.shape[:-1] + self.shape[indices.shape[-1]:]` 。
+
+        **返回：**
+
+        Tensor，shape和数据类型与原Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
+    .. py:method:: scatter_mul(indices, updates)
+
+        根据指定的索引，通过乘法进行计算，将结果赋值到输出Tensor中。更新后的结果是通过算子output返回，而不是直接原地更新当前Tensor。
+
+        `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。 `updates` 的shape应该等于 `input_x[indices]` 的shape。其中 `input_x` 指当前Tensor。 有关更多详细信息，请参见使用用例。
+
+        .. note::
+            - 如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新为当前Tensor，而不是抛出索引错误。
+
+        **参数：**
+
+        - **indices** (Tensor) - 该Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
+        - **updates** (Tensor) - 指定与当前Tensor相加操作的Tensor，其数据类型与输入相同。updates.shape应等于 `indices.shape[:-1] + input_x.shape[indices.shape[-1]:]`， 其中 `input_x` 代指当前Tensor本身。
+
+        **返回：**
+
+        Tensor，shape和数据类型与该Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
+    .. py:method:: scatter_sub(indices, updates)
+
+        根据指定的更新值和输入索引，通过减法进行运算，将结果赋值到输出Tensor中。当同一索引有不同值时，更新的结果将分别减去这些值。此操作几乎等同于使用 :class:`mindspore.ops.ScatterNdSub` ，只是更新后的结果是通过算子output返回，而不是直接原地更新input。
+
+        `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
+
+        .. note::
+            GPU平台上，如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误；CPU平台上直接抛出索引错误；Ascend平台不支持越界检查，若越界可能会造成未知错误。
+
+        **参数：**
+
+        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64。其rank至少为2。
+        - **updates** (Tensor) - 指定与本Tensor相减操作的Tensor，其数据类型与该Tensor相同。 `updates.shape` 应等于 `indices.shape[:-1] + self.shape[indices.shape[-1]:]` 。
+
+        **返回：**
+
+        Tensor，shape和数据类型与原Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
     .. py:method:: searchsorted(v, side='left', sorter=None)
 
         查找应插入元素以保存顺序的位置索引。
@@ -1170,7 +1459,7 @@ mindspore.Tensor
 
         - **v** (Union[int, float, bool, list, tuple, Tensor]) - 要插入元素的值。
         - **side** ('left', 'right', optional) - 如果参数值为'left'，则给出找到的第一个合适位置的索引。如果参数值为'right'，则返回最后一个这样的索引。如果没有合适的索引，则返回0或N（其中N是Tensor的长度）。默认值：'left'。
-        - **sorter** (Union[int, float, bool, list, tuple, Tensor]) - 整数索引的可选一维数组，将Tensor按升序排序。它们通常是NumPy argsort方法的结果。
+        - **sorter** (Union[int, float, bool, list, tuple, Tensor]) - 整数索引的可选一维数组，将Tensor按升序排序。它们通常是NumPy argsort方法的结果。默认值：None。
 
         **返回：**
 
@@ -1195,8 +1484,8 @@ mindspore.Tensor
 
         **参数：**
 
-        - **condition** (Tensor[bool]) - 条件Tensor， 决定选择哪一个元素。 shape与当前的Tensor相同。
-        - **y** (Union[Tensor, int, float]) - 如果y是一个Tensor，那么shape与当前Tensor相同。如果y是int或者float， 那么将会被转化为int32或者float32类型，并且被广播为与当前Tensor相同的shape。
+        - **condition** (Tensor[bool]) - 条件Tensor，决定选择哪一个元素。shape与当前的Tensor相同。
+        - **y** (Union[Tensor, int, float]) - 如果y是一个Tensor，那么shape与当前Tensor相同。如果y是int或者float，那么将会被转化为int32或者float32类型，并且被广播为与当前Tensor相同的shape。
 
         **返回：**
 
@@ -1206,31 +1495,6 @@ mindspore.Tensor
 
         - **TypeError** - `y` 不是Tensor、int或者float。
         - **ValueError** - 输入的shape不相同。
-
-    .. py:method:: space_to_batch_nd(block_shape, paddings)
-
-        将空间维度划分为对应大小的块，然后在批次维度重排张量。
-
-        更多参考详见 :func:`mindspore.ops.space_to_batch_nd`。
-
-        **参数：**
-
-        - **block_shape** (list[int], tuple[int], int) - 块形状描述空间维度为分割的个数。
-        - **paddings** (tuple, list) - 空间维度的填充大小。
-
-        **返回：**
-
-        Tensor，经过划分排列之后的结果。
-
-        **异常：**
-
-        - **TypeError** - 如果 `block_shape` 不是 list, tuple 或者 int。
-        - **TypeError** - 如果 `paddings` 不是 list 或者 tuple。
-        - **ValueError** - 如果当 `block_shape` 为 list 或 tuple， `block_shape` 不是一维。
-        - **ValueError** - 如果 Ascend 平台上 `block_shape` 长度不是2。
-        - **ValueError** - 如果 `paddings` 的形状不是 (2, M), 其中 M 为 `block_shape` 的长度。
-        - **ValueError** - 如果 `block_shape` 的元素不是大于一的整数。
-        - **ValueError** - 如果 `paddings` 的元素不是非负的整数。
 
     .. py:method:: shape
         :property:
@@ -1242,13 +1506,61 @@ mindspore.Tensor
 
         返回Tensor中的元素总数。
 
+    .. py:method:: soft_shrink(lambd=0.5)
+
+        Soft Shrink激活函数，按输入元素计算输出，公式定义如下：
+
+        .. math::
+            \text{SoftShrink}(x) =
+            \begin{cases}
+            x - \lambda, & \text{ if } x > \lambda \\
+            x + \lambda, & \text{ if } x < -\lambda \\
+            0, & \text{ otherwise }
+            \end{cases}
+
+        **参数：**
+
+        - **lambd** (float) - :math:`\lambda` 应大于等于0。默认值：0.5。
+
+        **返回：**
+
+        Tensor，shape和数据类型与输入相同。
+
+        **异常：**
+
+        - **TypeError** - `lambd` 不是float。
+        - **TypeError** - `x` 不是Tensor。
+        - **TypeError** - 原始Tensor的dtype既不是float16也不是float32。
+        - **ValueError** - `lambd` 小于0。
+
+    .. py:method:: split(axis=0, output_num=1)
+
+        根据指定的轴和分割数量对Tensor进行分割。
+
+        Tensor将被分割为相同shape的子Tensor，且要求 `self.shape(axis)` 可被 `output_num` 整除。
+
+        **参数：**
+
+        - **axis** (int) - 指定分割轴。默认值：0。
+        - **output_num** (int) - 指定分割数量。其值为正整数。默认值：1。
+
+        **返回：**
+
+        tuple[Tensor]，每个输出Tensor的shape相同，即 :math:`(y_1, y_2, ..., y_S)` 。数据类型与Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `axis` 或 `output_num` 不是int。
+        - **ValueError** - `axis` 超出[-len(`self.shape`), len(`self.shape`))范围。或 `output_num` 小于或等于0。
+        - **ValueError** - `self.shape(axis)` 不可被 `output_num` 整除。
+
     .. py:method:: squeeze(axis=None)
 
         从Tensor中删除shape为1的维度。
 
         **参数：**
 
-        **axis** (Union[None, int, list(int), tuple(int)], optional) - 选择shape中长度为1的条目的子集。如果选择shape条目长度大于1的轴，则报错。默认值为None。
+        - **axis** (Union[None, int, list(int), tuple(int)], optional) - 选择shape中长度为1的条目的子集。如果选择shape条目长度大于1的轴，则报错。默认值为None。
 
         **返回：**
 
@@ -1314,7 +1626,7 @@ mindspore.Tensor
         **参数：**
 
         - **full_matrices** (bool, optional) - 如果这个参数为True，则计算完整的 :math:`U` 和 :math:`V` 。否则 :math:`U` 和 :math:`V` 的shape和P有关，P是M和N的较小值, M和N是输入矩阵的行和列。默认值：False。
-        - **compute_uv** (bool, optional) - 如果这个参数为True，则计算 :math:`U` 和 :math:`V` , 否则只计算 :math:`S` 。默认值：True。
+        - **compute_uv** (bool, optional) - 如果这个参数为True，则计算 :math:`U` 和 :math:`V` ，否则只计算 :math:`S` 。默认值：True。
 
         **返回：**
 
@@ -1372,126 +1684,63 @@ mindspore.Tensor
 
         返回每个元素的正切值。
 
+        .. math::
+
+            out_i = tan(x_i)
+
         **返回：**
 
         Tensor。
 
-    .. py:method:: tensor_scatter_add(indices, updates)
+        **异常：**
 
-        根据指定的更新值和输入索引，通过相加运算更新本Tensor的值。当同一索引有不同值时，更新的结果将是所有值的总和。
+        - **TypeError** - 当前输入不是Tensor。
+
+    .. py:method:: to_coo()
+
+        将常规Tensor转为稀疏化的COOTensor。
 
         .. note::
-            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到当前Tensor ，而不是抛出索引错误。
-
-        **参数：**
-
-        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
-        - **updates** (Tensor) - 指定与本Tensor相加操作的Tensor，其数据类型与该Tensor相同。updates.shape应等于indices.shape[:-1] + self.shape[indices.shape[-1]:]。
+            现在只支持2维Tensor。
 
         **返回：**
 
-        Tensor，shape和数据类型与原Tensor相同。
+        返回一个2维的COOTensor，是原稠密Tensor的稀疏化表示。其中数据分别为：
+
+        - **indices** (Tensor) - 二维整数张量，表示稀疏张量中 `values` 所处的位置索引。
+        - **values** (Tensor) - 一维张量，用来给 `indices` 中的每个元素提供数值。
+        - **shape** (tuple(int)) - 整数元组，用来指定稀疏矩阵的稠密形状。
 
         **异常：**
 
-        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
-        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+        - **ValueError** - Tensor的shape不是2维。
 
-    .. py:method:: tensor_scatter_div(indices, updates)
+    .. py:method:: to_csr()
 
-        根据指定的索引, 通过除法进行计算, 将输出赋值到输出Tensor中。
+        将常规Tensor转为稀疏化的CSRTensor。
 
         .. note::
-            - 如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新为当前Tensor，而不是抛出索引错误。
-            - 算子无法处理除0异常, 用户需保证 `updates` 中没有0值。
-
-        **参数：**
-
-        - **indices** (Tensor) - 该Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
-        - **updates** (Tensor) - 指定与当前Tensor相加操作的Tensor，其数据类型与输入相同。updates.shape应等于indices.shape[:-1] + input_x.shape[indices.shape[-1]:]，其中 `input_x` 指当前Tensor。
+            现在只支持2维Tensor。
 
         **返回：**
 
-        Tensor，shape和数据类型与该Tensor相同。
+        返回一个2维的CSRTensor，是原稠密Tensor的稀疏化表示。其中数据分别为：
+
+        - **indptr** (Tensor) - 一维整数张量，表示每行非零元素的在 `values` 中存储的起止位置。
+        - **indices** (Tensor) - 一维整数张量，表示每个元素的列索引值。
+        - **values** (Tensor) - 一维张量，用来表示索引对应的数值。
+        - **shape** (tuple(int)) - 整数元组，用来指定稀疏矩阵的稠密形状。
 
         **异常：**
 
-        - **TypeError** - `indices` 的数据类型不是int32，也不是int64。
-        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
-
-    .. py:method:: tensor_scatter_min(indices, updates)
-
-        根据指定的更新值和输入索引，通过最小值运算，将结果赋值到输出Tensor中。
-
-        索引的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。 `updates` 的shape应该等于 `input_x[indices]` 的shape。有关更多详细信息，请参见下方样例。
-
-        .. note::
-            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误。
-
-        **参数：**
-
-        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
-        - **updates** (Tensor) - 指定与本Tensor相减操作的Tensor，其数据类型与该Tensor相同。updates.shape应等于indices.shape[:-1] + self.shape[indices.shape[-1]:]。
-
-        **返回：**
-
-        Tensor，shape和数据类型与原Tensor相同。
-
-        **异常：**
-
-        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
-        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
-
-    .. py:method:: tensor_scatter_mul(indices, updates)
-
-        根据指定的索引， 通过乘法进行计算， 将输出赋值到输出Tensor中。
-
-        .. note::
-            - 如果 `indices` 的某些值超出当前Tensor的维度范围，在 `CPU` 后端会抛出错误，在 `GPU` 后端则忽略错误且更新值不可信任。
-
-        **参数：**
-
-        - **indices** (Tensor) - 该Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
-        - **updates** (Tensor) - 指定与当前Tensor相加操作的Tensor，其数据类型与输入相同。updates.shape应等于 `indices.shape[:-1] + input_x.shape[indices.shape[-1]:]`， 其中 `input_x` 代指当前Tensor本身。
-
-        **返回：**
-
-        Tensor，shape和数据类型与该Tensor相同。
-
-        **异常：**
-
-        - **TypeError** - `indices` 的数据类型不是int32，也不是int64。
-        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
-
-    .. py:method:: tensor_scatter_sub(indices, updates)
-
-        根据指定的更新值和输入索引，通过减法进行运算，将结果赋值到输出Tensor中。当同一索引有不同值时，更新的结果将是所有值的总和。此操作几乎等同于使用 :class:`mindspore.ops.ScatterNdSub` ，只是更新后的结果是通过算子output返回，而不是直接原地更新input。
-
-        `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
-
-        .. note::
-            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到当前Tensor，而不是抛出索引错误。
-
-        **参数：**
-
-        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
-        - **updates** (Tensor) - 指定与本Tensor相减操作的Tensor，其数据类型与该Tensor相同。updates.shape应等于indices.shape[:-1] + self.shape[indices.shape[-1]:]。
-
-        **返回：**
-
-        Tensor，shape和数据类型与原Tensor相同。
-
-        **异常：**
-
-        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
-        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+        - **ValueError** - Tensor的shape不是2维。
 
     .. py:method:: to_tensor(slice_index=None, shape=None, opt_shard_group=None)
 
         返回init_data()的结果，并获取此Tensor的数据。
 
         .. note::
-            不建议使用 `to_tensor`。请使用 `init_data` 。
+            不建议使用 `to_tensor` 。请使用 `init_data` 。
 
         **参数：**
 
@@ -1501,7 +1750,35 @@ mindspore.Tensor
 
         **返回：**
 
-        初始化的Tensor。
+        Tensor，shape和数据类型与原Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
+    .. py:method:: scatter_max(indices, updates)
+
+        根据指定的更新值和输入索引，通过最大值运算，输出结果以Tensor形式返回。
+
+        索引的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。 `updates` 的shape应该等于 `input_x[indices]` 的shape。有关更多详细信息，请参见下方样例。
+
+        .. note::
+            如果 `indices` 的某些值超出范围，则不会更新相应的 `updates`，同时也不会抛出索引错误。
+
+        **参数：**
+
+        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
+        - **updates** (Tensor) - 指定与本Tensor做最大值运算的Tensor，其数据类型与该Tensor相同。 `updates.shape` 应等于 `indices.shape[:-1] + self.shape[indices.shape[-1]:]`。
+
+        **返回：**
+
+        Tensor，shape和数据类型与原Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
 
     .. py:method:: trace(offset=0, axis1=0, axis2=1, dtype=None)
 
@@ -1563,8 +1840,94 @@ mindspore.Tensor
 
         **异常：**
 
-        - **RuntimeError** – `axis` 不在 `[-ndim, ndim-1]` 范围内。
+        - **RuntimeError** - `axis` 不在 `[-ndim, ndim-1]` 范围内。
 
+    .. py:method:: unique_with_pad(pad_num)
+
+        对当前一维张量中元素去重，返回一维张量中的唯一元素（使用pad_num填充）和相对索引。
+
+        基本操作与unique相同，但unique_with_pad多了pad操作。
+        unique运算符对张量处理后所返回的元组（ `y` ， `idx` ）， `y` 与 `idx` 的shape通常会有差别，因此，为了解决上述情况，
+        unique_with_pad操作符将用用户指定的 `pad_num` 填充 `y` 张量，使其具有与张量 `idx` 相同的形状。
+
+        **参数：**
+
+        - **pad_num** (int) - 填充值。数据类型为int32或int64。
+
+        **返回：**
+
+        Tuple， `(y, idx)` 。 `y` 是与当前张量形状和数据类型相同的Tensor，包含当前张量中去重后的元素，并用 `pad_num` 填充。 `idx` 为索引Tensor，包含当前张量中的元素在 `y` 中的索引，与当前张量的shape相同。
+
+        **异常：**
+
+        - **TypeError** - 当前张量的数据类型既不是int32也不是int64。
+        - **ValueError** - 当前张量不是一维张量。
+
+    .. py:method:: unsorted_segment_max(segment_ids, num_segments)
+
+        沿分段计算输入Tensor的最大值。
+
+        .. note::
+            - 如果 `segment_ids` 中不存在segment_id `i` ，则将使用 `x` 的数据类型的最小值填充输出 `output[i]` 。
+            - `segment_ids` 必须是一个非负Tensor。
+
+        **参数：**
+
+        - **segment_ids** (Tensor) - shape为 :math:`(x_1)` 的1维张量，值必须是非负数。数据类型支持int32。
+        - **num_segments** (int) - 分段的数量。
+
+        **返回：**
+
+        Tensor，若 `num_segments` 值为 `N` ，则shape为 :math:`(N, x_2, ..., x_R)` 。
+
+        **异常：**
+
+        - **TypeError** - `num_segments` 不是int类型。
+        - **ValueError** - `segment_ids` 的维度不等于1。
+
+    .. py:method:: unsorted_segment_min(segment_ids, num_segments)
+
+        沿分段计算输入Tensor的最小值。
+
+        .. note::
+            - 如果 `segment_ids` 中不存在segment_id `i` ，则将使用 `x` 的数据类型的最大值填充输出 `output[i]` 。
+            - `segment_ids` 必须是一个非负Tensor。
+
+        **参数：**
+
+        - **segment_ids** (Tensor) - shape为 :math:`(x_1)` 的1维张量，值必须是非负数。数据类型支持int32。
+        - **num_segments** (int) - 分段的数量。
+
+        **返回：**
+
+        Tensor，若 `num_segments` 值为 `N` ，则shape为 :math:`(N, x_2, ..., x_R)` 。
+
+        **异常：**
+
+        - **TypeError** - `num_segments` 不是int类型。
+        - **ValueError** - `segment_ids` 的维度不等于1。
+
+    .. py:method:: unsorted_segment_prod(segment_ids, num_segments)
+
+        沿分段计算输入Tensor元素的乘积。
+
+        .. note::
+            - 如果 `segment_ids` 中不存在segment_id `i` ，则将使用1填充输出 `output[i]` 。
+            - `segment_ids` 必须是一个非负Tensor。
+
+        **参数：**
+
+        - **segment_ids** (Tensor) - shape为 :math:`(x_1)` 的1维张量，值必须是非负数。数据类型支持int32。
+        - **num_segments** (int) - 分段的数量。
+
+        **返回：**
+
+        Tensor，若 `num_segments` 值为 `N` ，则shape为 :math:`(N, x_2, ..., x_R)` 。
+
+        **异常：**
+
+        - **TypeError** - `num_segments` 不是int类型。
+        - **ValueError** - `segment_ids` 的维度不等于1。
 
     .. py:method:: var(axis=None, ddof=0, keepdims=False)
 
@@ -1593,10 +1956,59 @@ mindspore.Tensor
 
         **参数：**
 
-        **shape** (Union[tuple(int), int]) - 输出Tensor的维度。
+        - **shape** (Union[tuple(int), int]) - 输出Tensor的维度。
 
         **返回：**
 
         Tensor，具有与入参 `shape` 相同的维度。
-    
 
+    .. py:method:: xlogy(y)
+
+        计算原Tensor乘以输入Tensor的对数。当原Tensor为零时，则返回零。原Tensor的数据类型需要是
+        `number <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore.html#mindspore.dtype>`_ 或
+        `bool_ <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore.html#mindspore.dtype>`_。
+        后面为了使表达清晰，使用 `x` 代替原Tensor。
+
+        .. math::
+            out_i = x_{i}\ln{y_{i}}
+
+        `x` 和 `y` 的输入遵循隐式类型转换规则，使数据类型一致。输入必须是两个Tensor或一个Tensor和一个Scalar。当输入是两个Tensor时，它们的数据类型不能同时是bool的，它们的shape可以广播。当输入是一个Tensor和一个Scalar时，Scalar只能是一个常量。
+
+        **参数：**
+
+        - **y** (Union[Tensor, number.Number, bool]) - 第二个输入为数值型。当第一个输入是Tensor或数据类型为数值型或bool的Tensor时，则第二个输入是数值型或bool。当第一个输入是Scalar时，则第二个输入必须是数据类型为数值型或bool的Tensor。
+
+        **返回：**
+
+        Tensor，shape与广播后的shape相同，数据类型为两个输入中精度较高或数数值较高的类型。
+
+        **异常：**
+
+        - **TypeError** - 如果 `x` 和 `y` 不是数值型、bool或Tensor。
+        - **TypeError** - 如果 `x` 和 `y` 的数据类型不是float16、float32或float64。
+        - **ValueError** - 如果 `x` 不能广播到与 `y` 的shape一致。
+
+    .. py:method:: xdivy(y)
+
+        计算原Tensor除以输入的Tensor。当原Tensor为零时，则返回零。原Tensor的数据类型需要是float，complex或bool。
+        后面为了使表达清晰，使用 `x` 代替原Tensor。
+
+        .. math::
+            out_i = x_{i}\y_{i}
+
+        `x` 和 `y` 的输入遵循隐式类型转换规则，使数据类型一致。y是一个Tensor或Scalar。当y是Tensor时，x和y的数据类型不能同时是bool的，它们的shape可以广播。当y是Scalar时，只能是一个常量。
+
+        **参数：**
+
+        - **y** (Union[Tensor, number.Number, bool]) - float、complex或bool类型的Tensor。`x` 和 `y` 不能同时为bool类型。
+
+        **返回：**
+
+        Tensor，shape与广播后的shape相同，数据类型为两个输入中精度较高或数数值较高的类型。
+
+        **异常：**
+
+        - **TypeError** - 如果 `y` 不是以下之一：Tensor、Number、bool。
+        - **TypeError** - 如果 `x` 和 `y` 的数据类型不是float16、float32、float64、complex64、complex128、bool。
+        - **ValueError** - 如果 `x` 不能广播至 `y` 的shape。
+        - **RuntimeError** - 如果Parameter的 `x` , `y` 需要进行数据类型转换，但是Parameter是不支持数据类型转换。

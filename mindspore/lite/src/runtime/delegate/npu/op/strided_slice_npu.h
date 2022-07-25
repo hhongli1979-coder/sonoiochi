@@ -21,7 +21,7 @@
 #include "include/graph/op/all_ops.h"
 #include "src/runtime/delegate/npu/op/npu_op.h"
 
-namespace mindspore {
+namespace mindspore::lite {
 constexpr int ONNX_INPUT_SIZE = 5;
 constexpr int MIN_INPUT_SIZE = 4;
 constexpr int BEGIN_INDEX = 1;
@@ -51,9 +51,6 @@ class StridedSliceNPUOp : public NPUOp {
 
   int HandleAxis() override;
 
-  int SetCast(const ge::Operator *input, const ge::Operator *cur_op, const mindspore::MSTensor in_tensor,
-              const mindspore::MSTensor out_tensor);
-
  private:
   hiai::op::StridedSlice *strided_slice_ = nullptr;
   hiai::op::CastT *in_cast_ = nullptr;
@@ -65,5 +62,5 @@ class StridedSliceNPUOp : public NPUOp {
   int new_axis_mask_ = 0;
   int shrink_axis_mask_ = 0;
 };
-}  // namespace mindspore
+}  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_STRIDED_SLICE_NPU_H_

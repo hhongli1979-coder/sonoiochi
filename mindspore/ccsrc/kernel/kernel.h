@@ -138,6 +138,7 @@ class KernelPack {
  public:
   KernelPack() : json_(nullptr), kernel_(nullptr) {}
   KernelPack(const KernelPack &) = default;
+  KernelPack &operator=(const KernelPack &) = default;
   KernelJsonInfo kernel_json_info() const;
   bool LoadKernelMeta(const std::string &json_f);
   bool ReadFromJsonFile(const std::string &json_f, const std::string &processor);
@@ -194,19 +195,21 @@ class KernelTensor {
   KernelTensor() = default;
   ~KernelTensor() = default;
 
+  bool IsDynamicShape() const;
+  size_t GetSizeInBytes() const;
   AddressPtr GetData() const { return data_; }
   TypeId GetDtype() const;
   mindspore::Format GetFormat() const { return tensor_info_.format; }
   // If real type is not a list or tuple tensor, it will return kTypeUnknown.
   std::vector<TypeId> GetListOrTupleDtype() const;
   // If real type is not a single shape vector, it will return empty.
-  std::vector<int64_t> GetShapeVector() const;
+  ShapeVector GetShapeVector() const;
   // If real type is not a list or tuple shape vector, it will return empty.
-  std::vector<std::vector<int64_t>> GetListOrTupleShapeVector() const;
+  std::vector<ShapeVector> GetListOrTupleShapeVector() const;
   void SetData(const AddressPtr &data) { data_ = data; }
   void SetDtype(const TypePtr &dtype);
   void SetFormat(mindspore::Format format) { tensor_info_.format = format; }
-  void SetShapeVector(const std::vector<int64_t> &shape);
+  void SetShapeVector(const ShapeVector &shape);
 
   abstract::BaseShapePtr GetBaseShape() const;
   // If the shape need to be List or Tuple, `SetBaseShape` should be called.
@@ -215,12 +218,13 @@ class KernelTensor {
   void SetTensorInfo(const TensorInfo &tensor_info) { tensor_info_ = tensor_info; }
 
   // deprecated field for dynamic shape
-  const std::vector<int64_t> &GetDeviceShapeAdaptively() const;
-  void SetDeviceShapeAdaptively(const std::vector<int64_t> &device_shape_adaptively);
+  const ShapeVector &GetDeviceShapeAdaptively() const;
+  void SetDeviceShapeAdaptively(const ShapeVector &device_shape_adaptively);
 
  private:
   TensorInfo tensor_info_;
   AddressPtr data_{nullptr};
+  string GetAbstractName() const;
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 
@@ -236,7 +240,7 @@ enum class KernelModType {
   HostKernelMod,
 };
 
-enum KernelErrorCode { KRET_OK = 0, KRET_RESIZE_FAILED = 1, KRET_UNKNOWN_SHAPE = 2, KRET_UNKNOWN_OUT_SHAPE = 3 };
+enum KernelErrorCode : int { KRET_OK = 0, KRET_RESIZE_FAILED = 1, KRET_UNKNOWN_SHAPE = 2, KRET_UNKNOWN_OUT_SHAPE = 3 };
 
 class KernelMod {
  public:
@@ -253,8 +257,8 @@ class KernelMod {
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void ReleaseResource() {}
   // Initialization for the kernel mod.
-  virtual bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                    const std::vector<KernelTensorPtr> &outputs) {
+  virtual bool Init(const BaseOperatorPtr & /* base_operator */, const std::vector<KernelTensorPtr> & /* inputs */,
+                    const std::vector<KernelTensorPtr> & /* outputs */) {
     return true;
   }
 
@@ -293,14 +297,13 @@ class KernelMod {
  protected:
   virtual void SyncData() {}
   virtual std::vector<KernelTensorPtr> GetOutputs() { return {}; }
-  bool IsValidShape(const std::vector<int64_t> &shape) {
+  bool IsValidShape(const ShapeVector &shape) const {
     if (std::any_of(shape.begin(), shape.end(), [](int64_t dim) { return dim < 0; })) {
       return false;
     }
     return true;
   }
 
- protected:
   std::string kernel_name_;
   std::string unique_name_;
   std::string fullname_;
@@ -325,9 +328,21 @@ inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t inde
     return nullptr;
   }
 
-  if ((addr_list[index] == nullptr) || (addr_list[index]->addr == nullptr) || (addr_list[index]->size == 0)) {
-    MS_LOG(ERROR) << "The device address is empty, address index: " << index << ", and the length of 'addr_list' is "
+  if (addr_list[index] == nullptr) {
+    MS_LOG(ERROR) << "The device address is nullptr, address index: " << index << ", and the length of 'addr_list' is "
                   << addr_list.size();
+    return nullptr;
+  }
+
+  if (addr_list[index]->addr == nullptr) {
+    MS_LOG(ERROR) << "The memory of device address is nullptr, address index: " << index
+                  << ", and the length of 'addr_list' is " << addr_list.size();
+    return nullptr;
+  }
+
+  if (addr_list[index]->size == 0) {
+    MS_LOG(ERROR) << "The size of device address is zero, address index: " << index
+                  << ", and the length of 'addr_list' is " << addr_list.size();
     return nullptr;
   }
 

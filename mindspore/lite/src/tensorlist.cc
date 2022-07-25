@@ -29,12 +29,12 @@ TensorList::TensorList(std::vector<int> shape, std::vector<int> element_shape, C
 
 TensorList::~TensorList() {
   if (!this->tensors_.empty()) {
-    this->TensorList::FreeData(false);
+    this->TensorList::FreeData();
     this->FreeTensorListData();
   }
 }
 
-void TensorList::FreeData(bool is_force) {
+void TensorList::FreeData() {
   if (this->IsConst() || this->IsGraphInput()) {
     return;
   }
@@ -43,7 +43,7 @@ void TensorList::FreeData(bool is_force) {
     if (tensor == nullptr) {
       continue;
     }
-    tensor->FreeData(is_force);
+    tensor->FreeData();
   }
 }
 
@@ -76,6 +76,10 @@ int TensorList::MallocTensorListData(TypeId dtype, const std::vector<std::vector
   if (this->shape().size() != 1) {
     MS_LOG(ERROR) << "tensorlist shape:" << this->shape().size() << " must be one-dimensional";
     return RET_ERROR;
+  }
+  if (tensor_shape.empty()) {
+    MS_LOG(INFO) << "tensor_shape is empty, no need malloc tensor list data";
+    return RET_OK;
   }
   if (static_cast<size_t>(this->ElementsNum()) != tensor_shape.size()) {
     MS_LOG(ERROR) << "tensorlist ElementsNum():" << this->ElementsNum()

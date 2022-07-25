@@ -19,7 +19,6 @@
 
 #include <memory>
 #include <tuple>
-#include <utility>
 #include <vector>
 #include <string>
 #include "backend/common/optimizer/optimizer.h"
@@ -43,6 +42,14 @@ class AtomicAddChecker {
   virtual bool CanActivateAtomicAdd(const AnfNodePtr &anf_node);
   std::vector<InplaceAssignerInfo> atomic_add_infos_;
   PrimitivePtr target_type_{prim::kPrimReduceSum};
+};
+
+class TargetAtomicAddChecker : public AtomicAddChecker {
+ public:
+  explicit TargetAtomicAddChecker(const PrimitivePtr &target = prim::kPrimReduceSum) { target_type_ = target; }
+
+ protected:
+  bool CanActivateAtomicAdd(const AnfNodePtr &anf_node) override { return FindCandidate(anf_node); }
 };
 
 class AtomicAddCheckerGPU : public AtomicAddChecker {

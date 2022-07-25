@@ -26,7 +26,6 @@ if(MSLITE_ENABLE_GRAPH_KERNEL)
             ${CCSRC_DIR}/common/graph_kernel/graph_kernel_flags.cc
             ${CCSRC_DIR}/kernel/akg/akg_kernel_json_generator.cc
             ${CCSRC_DIR}/backend/common/pass/getitem_tuple.cc
-            ${CCSRC_DIR}/backend/common/optimizer/const_input_to_attr.cc
             )
     set(CCSRC_SRC
             ${CCSRC_SRC}
@@ -62,8 +61,8 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv1d_inout_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/inputs_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unify_format.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/plugin/acl_pass_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/*.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc
         ${SRC_DIR}/common/quant_utils.cc
         ${SRC_DIR}/common/dynamic_library_loader.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
@@ -91,16 +90,16 @@ add_subdirectory(registry)
 add_subdirectory(preprocess)
 add_subdirectory(config_parser)
 add_subdirectory(micro/coder)
-if(NOT ENABLE_CLOUD_AND_LITE)
-    add_subdirectory(${CORE_DIR} mindspore_core)
+if(MSLITE_ENABLE_ACL)
+    include_directories(${TOP_DIR}/graphengine/inc/external)
+    add_compile_definitions(ENABLE_TDTQUE)
 endif()
+
+add_subdirectory(${CORE_DIR} mindspore_core)
 
 if(MSLITE_ENABLE_ACL)
     set(MODE_ASCEND_ACL ON)
-    include_directories(${TOP_DIR}/graphengine/inc/external)
-    if(NOT ENABLE_CLOUD_AND_LITE)
-        include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
-    endif()
+    include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
     add_subdirectory(adapter/acl)
     link_directories(${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 endif()
@@ -229,6 +228,10 @@ if(MSLITE_ENABLE_CONTROLFLOW)
     set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_KERNEL_SRC})
 endif()
 
+if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+    set(LITE_SRC ${LITE_SRC} ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc)
+endif()
+
 if(MSLITE_ENABLE_MINDRT)
     add_compile_definitions(ENABLE_MINDRT)
     include_directories(${CORE_DIR}/mindrt)
@@ -270,9 +273,21 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
 endif()
 
 file(GLOB PROTO_FILE ""
-        ${TOP_DIR}/third_party/proto/caffe/caffe.proto
         ${TOP_DIR}/third_party/proto/tensorflow/*.proto
         ${TOP_DIR}/third_party/proto/onnx/onnx.proto)
+file(GLOB CAFFE_PROTO_FILE "" ${TOP_DIR}/third_party/proto/caffe/caffe.proto)
+if(MSLITE_ENABLE_ACL AND MSLITE_ENABLE_ACL_QUANT_PARAM)
+    set(PROTO_PATCH_FILE ${TOP_DIR}/third_party/patch/caffe/caffe_proto_acl_quant_param.patch001)
+    message("patching caffe.proto < ${PROTO_PATCH_FILE}")
+    execute_process(COMMAND ${Patch_EXECUTABLE} -Np1 -i ${PROTO_PATCH_FILE} -d ${TOP_DIR}
+            -o ${TOP_DIR}/mindspore/lite/build/caffe.proto
+            RESULT_VARIABLE Result)
+    if(NOT Result EQUAL "0")
+        message(FATAL_ERROR "Failed patch: ${_LF_PATCH_FILE}")
+    endif()
+    file(GLOB CAFFE_PROTO_FILE "" ${TOP_DIR}/mindspore/lite/build/caffe.proto)
+endif()
+set(PROTO_FILE ${PROTO_FILE} ${CAFFE_PROTO_FILE})
 
 ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 
@@ -292,8 +307,8 @@ set_property(SOURCE ${LITE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindsp
 
 add_library(converter_runtime_mid OBJECT ${LITE_SRC})
 add_dependencies(converter_runtime_mid fbs_src fbs_inner_src)
+target_compile_options(converter_runtime_mid PRIVATE "-Wno-stringop-overflow")
 add_library(mindspore_converter SHARED $<TARGET_OBJECTS:converter_runtime_mid>)
-target_compile_options(mindspore_converter PRIVATE "-Wno-stringop-overflow")
 
 add_library(converter_src_mid OBJECT ${CONVERTER_SRC})
 add_dependencies(converter_src_mid fbs_src fbs_inner_src)
@@ -303,9 +318,8 @@ add_dependencies(ccsrc_src_mid fbs_src fbs_inner_src)
 target_compile_definitions(ccsrc_src_mid PRIVATE BACKEND_DLL)
 target_compile_definitions(converter_src_mid PRIVATE BACKEND_DLL)
 
-if(NOT ENABLE_CLOUD_AND_LITE)
-    add_dependencies(mindspore_converter nnacl_mid)
-endif()
+add_dependencies(mindspore_converter nnacl_mid)
+
 if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
     add_dependencies(mindspore_converter dpico_atc_adapter)
 endif()
@@ -357,16 +371,14 @@ if(ENABLE_CONVERT_PYTORCH_MODEL)
     target_link_libraries(mindspore_converter pytorch_parser_mid)
 endif()
 
-if(NOT ENABLE_CLOUD_AND_LITE)
+target_link_libraries(mindspore_converter
+        ccsrc_debug_common_mid_
+        mindir_proto_mid
+        _mindspore_transform_express_ir_obj)
+
+if(MSLITE_ENABLE_ACL AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     target_link_libraries(mindspore_converter
-            ccsrc_debug_common_mid_
-            mindir_proto_mid
-            _mindspore_transform_express_ir_obj)
-endif()
-if(MSLITE_ENABLE_ACL)
-    target_link_libraries(mindspore_converter
-            lite_acl_mid
-            ascend_kernel_mid)
+            lite_acl_mid)
 endif()
 
 if(NOT MSVC)

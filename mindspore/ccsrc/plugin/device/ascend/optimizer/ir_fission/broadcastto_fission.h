@@ -27,7 +27,11 @@ class BroadcasttoFission : public PatternProcessPass {
   explicit BroadcasttoFission(bool multigraph = true) : PatternProcessPass("broadcastto_fission", multigraph) {}
   ~BroadcasttoFission() override = default;
   const BaseRef DefinePattern() const override;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  const AnfNodePtr Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const override;
+
+ private:
+  CNodePtr AddBroadCastToNode(const FuncGraphPtr &func_graph, const CNodePtr &input_node,
+                              const std::vector<int64_t> &broad_shape) const;
 };
 }  // namespace opt
 }  // namespace mindspore

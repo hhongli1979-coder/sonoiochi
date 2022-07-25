@@ -21,17 +21,25 @@
 
 namespace mindspore {
 namespace runtime {
-constexpr size_t kActorFusionMaxNum = 2;
+namespace {
+bool SupportFusion(const AbstractActorPtr &actor) {
+  MS_EXCEPTION_IF_NULL(actor);
+  if ((actor->type() == KernelTransformType::kDeviceDataSourceActor) ||
+      (actor->type() == KernelTransformType::kHostDataSourceActor) ||
+      (actor->type() == KernelTransformType::kKernelActor) ||
+      (actor->type() == KernelTransformType::kSuperKernelActor) || (actor->type() == KernelTransformType::kCopyActor)) {
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
+// The max actors num in fusion actor.
+constexpr int64_t kActorFusionMaxNum = 1000;
 
 void MultiActorFusion::Process(ActorSet *const actor_set, AbstractActor *const) {
   MS_EXCEPTION_IF_NULL(actor_set);
-  if ((actor_set->control_actors_ != nullptr) || (!actor_set->custom_actors_.empty())) {
-    return;
-  }
-
-  if (!AnalyzeDependency(actor_set)) {
-    MS_LOG(INFO) << "The dependency of " << actor_set->name_
-                 << " is too complicated and the pass MultiActorFusion is skipped.";
+  if (!actor_set->custom_actors_.empty()) {
     return;
   }
 
@@ -51,9 +59,7 @@ bool MultiActorFusion::AnalyzeDependency(const ActorSet *actor_set) {
   mindspore::HashMap<std::string, std::pair<AbstractActor *, bool>> actor_infos;
   for (auto &actor : need_processed_actors) {
     MS_EXCEPTION_IF_NULL(actor);
-    if ((actor->type() == KernelTransformType::kDataPrepareActor) ||
-        (actor->type() == KernelTransformType::kLoopCountActor) ||
-        (actor->type() == KernelTransformType::kOutputActor)) {
+    if (!SupportFusion(actor)) {
       actor_infos[actor->GetAID().Name()] = std::make_pair(actor.get(), true);
     } else {
       actor_infos[actor->GetAID().Name()] = std::make_pair(actor.get(), false);
@@ -106,7 +112,7 @@ bool MultiActorFusion::AnalyzeDependency(const ActorSet *actor_set) {
 
 bool MultiActorFusion::AddDependency(
   std::pair<AbstractActor *, bool> *const actor_info,
-  mindspore::HashMap<std::string, std::pair<AbstractActor *, bool>> *const actor_infos) {
+  mindspore::HashMap<std::string, std::pair<AbstractActor *, bool>> *const actor_infos) const {
   MS_EXCEPTION_IF_NULL(actor_info);
   MS_EXCEPTION_IF_NULL(actor_infos);
   if (actor_info->second) {
@@ -141,41 +147,77 @@ bool GetDependentActors(std::vector<AbstractActorPtr> *const output_actors, cons
   MS_EXCEPTION_IF_NULL(actor);
   MS_EXCEPTION_IF_NULL(need_processed_actors);
 
-  // Get all the output actors.
+  bool is_need_processed = SupportFusion(actor) ? true : false;
+  std::vector<std::string> output_actor_names;
+  // Get all the output actors by output data.
   for (auto &output_data_arrow : actor->output_data_arrows()) {
     MS_EXCEPTION_IF_NULL(output_data_arrow);
-    auto iter = need_processed_actors->find(output_data_arrow->to_op_id_.Name());
-    if (iter != need_processed_actors->end()) {
-      (void)output_actors->emplace_back(iter->second);
-      (void)need_processed_actors->erase(iter);
-    }
+    (void)output_actor_names.emplace_back(output_data_arrow->to_op_id_.Name());
   }
+  // Get all the output actors by output control.
   for (auto &output_control_arrow : actor->output_control_arrows()) {
     MS_EXCEPTION_IF_NULL(output_control_arrow);
-    auto iter = need_processed_actors->find(output_control_arrow->to_op_id_.Name());
-    if (iter != need_processed_actors->end()) {
-      (void)output_actors->emplace_back(iter->second);
-      (void)need_processed_actors->erase(iter);
+    (void)output_actor_names.emplace_back(output_control_arrow->to_op_id_.Name());
+  }
+  // Get all the output actors by output partial of control actor.
+  if (IsControlFlowActor(actor->type())) {
+    auto control_actor = dynamic_cast<ControlActor *>(actor.get());
+    MS_EXCEPTION_IF_NULL(control_actor);
+    for (auto &output_partial_arrow : control_actor->output_partial_arrows()) {
+      MS_EXCEPTION_IF_NULL(output_partial_arrow);
+      (void)output_actor_names.emplace_back(output_partial_arrow->to_op_id_.Name());
+    }
+  }
+  // Get all the output actors by output data with branch id of gather actor.
+  if (actor->type() == KernelTransformType::kGatherActor) {
+    auto gather_actor = dynamic_cast<GatherActor *>(actor.get());
+    MS_EXCEPTION_IF_NULL(gather_actor);
+    for (auto &output_data_with_branch_id_arrow : gather_actor->output_data_with_branch_id_arrows()) {
+      for (auto &output_aid : output_data_with_branch_id_arrow.second) {
+        (void)output_actor_names.emplace_back(output_aid.Name());
+      }
     }
   }
 
-  return SchedulerHelper::CheckDependency(*output_actors);
+  for (auto &output_actor_name : output_actor_names) {
+    // Skip the repeated output.
+    if (std::find_if(output_actors->begin(), output_actors->end(), [&output_actor_name](auto &output_actor) {
+          return output_actor_name == output_actor->GetAID().Name();
+        }) != output_actors->end()) {
+      continue;
+    }
+    auto iter = need_processed_actors->find(output_actor_name);
+    if (iter != need_processed_actors->end()) {
+      (void)output_actors->emplace_back(iter->second);
+      if (!SupportFusion(iter->second)) {
+        is_need_processed = false;
+      }
+      (void)need_processed_actors->erase(iter);
+    } else {
+      is_need_processed = false;
+    }
+  }
+
+  return (is_need_processed && (output_actors->size() == 1));
 }
 
-FusionActorPtr BuildFusionActorBySeed(const AbstractActorPtr &seed_actor,
-                                      std::queue<AbstractActorPtr> *const origin_seed_actors,
-                                      mindspore::HashMap<std::string, AbstractActorPtr> *const need_processed_actors) {
+std::vector<FusionActorPtr> BuildFusionActorBySeed(
+  const AbstractActorPtr &seed_actor, std::queue<AbstractActorPtr> *const origin_seed_actors,
+  mindspore::HashMap<std::string, AbstractActorPtr> *const need_processed_actors) {
   MS_EXCEPTION_IF_NULL(seed_actor);
   MS_EXCEPTION_IF_NULL(origin_seed_actors);
   MS_EXCEPTION_IF_NULL(need_processed_actors);
-  std::vector<AbstractActorPtr> need_fused_actors;
 
+  // Get the actors need be fused.
+  std::vector<AbstractActorPtr> need_fused_actors;
   std::queue<AbstractActorPtr> current_seed_actors;
   current_seed_actors.push(seed_actor);
   while (!current_seed_actors.empty()) {
-    auto &current_seed_actor = current_seed_actors.front();
+    auto current_seed_actor = current_seed_actors.front();
     current_seed_actors.pop();
-    (void)need_fused_actors.emplace_back(current_seed_actor);
+    if (SupportFusion(current_seed_actor)) {
+      (void)need_fused_actors.emplace_back(current_seed_actor);
+    }
 
     // Get the outputs of seed actor. If they have dependencies, continue processing. Otherwise, add the output to
     // origin_seed_actors.
@@ -191,15 +233,27 @@ FusionActorPtr BuildFusionActorBySeed(const AbstractActorPtr &seed_actor,
     output_actors.clear();
   }
 
-  if (need_fused_actors.size() > 1) {
-    return SchedulerHelper::BuildFusionActor(need_fused_actors);
-  } else {
-    return nullptr;
+  // Build the fusion actors.
+  std::vector<FusionActorPtr> output_fused_actors;
+  std::vector<AbstractActorPtr> sub_fused_actors;
+  size_t i = 0;
+  for (; i < (need_fused_actors.size() / kActorFusionMaxNum); ++i) {
+    auto first = need_fused_actors.begin() + kActorFusionMaxNum * i;
+    auto end = need_fused_actors.begin() + kActorFusionMaxNum * (i + 1);
+    sub_fused_actors.assign(first, end);
+    (void)output_fused_actors.emplace_back(SchedulerHelper::BuildFusionActor(sub_fused_actors));
+    sub_fused_actors.clear();
   }
+  sub_fused_actors.assign(need_fused_actors.begin() + kActorFusionMaxNum * i, need_fused_actors.end());
+  if (sub_fused_actors.size() > 1) {
+    (void)output_fused_actors.emplace_back(SchedulerHelper::BuildFusionActor(sub_fused_actors));
+  }
+
+  return output_fused_actors;
 }
 }  // namespace
 
-void MultiActorFusion::FuseMultiActors(ActorSet *const actor_set) {
+void MultiActorFusion::FuseMultiActors(ActorSet *const actor_set) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
 
@@ -207,14 +261,11 @@ void MultiActorFusion::FuseMultiActors(ActorSet *const actor_set) {
   mindspore::HashMap<std::string, AbstractActorPtr> need_processed_actors;
   for (auto &actor : actors) {
     MS_EXCEPTION_IF_NULL(actor);
-    if ((actor->type() != KernelTransformType::kDataPrepareActor) &&
-        (actor->type() != KernelTransformType::kLoopCountActor) &&
-        (actor->type() != KernelTransformType::kOutputActor)) {
-      need_processed_actors[actor->GetAID().Name()] = actor;
-    }
+    need_processed_actors[actor->GetAID().Name()] = actor;
   }
 
   // Get the initial seed actors from the outputs of data prepare actor.
+  (void)need_processed_actors.erase(actor_set->data_prepare_actor_->GetAID().Name());
   std::queue<AbstractActorPtr> seed_actors;
   for (auto &output_control_arrow : actor_set->data_prepare_actor_->output_control_arrows()) {
     MS_EXCEPTION_IF_NULL(output_control_arrow);
@@ -226,11 +277,11 @@ void MultiActorFusion::FuseMultiActors(ActorSet *const actor_set) {
   }
 
   while (!seed_actors.empty()) {
-    auto &seed_actor = seed_actors.front();
+    auto seed_actor = seed_actors.front();
     seed_actors.pop();
     MS_EXCEPTION_IF_NULL(seed_actor);
-    auto fusion_actor = BuildFusionActorBySeed(seed_actor, &seed_actors, &need_processed_actors);
-    if (fusion_actor != nullptr) {
+    auto fusion_actors = BuildFusionActorBySeed(seed_actor, &seed_actors, &need_processed_actors);
+    for (auto &fusion_actor : fusion_actors) {
       (void)actor_set->fusion_actors_.emplace_back(fusion_actor);
     }
   }

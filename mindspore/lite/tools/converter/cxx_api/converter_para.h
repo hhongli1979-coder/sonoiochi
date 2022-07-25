@@ -19,6 +19,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <set>
 #include "include/converter.h"
 #include "tools/converter/quantizer/quant_params.h"
 #include "tools/converter/preprocess/preprocess_param.h"
@@ -41,12 +42,13 @@ struct ConverterPara {
   std::string weight_file;
 
   std::string config_file;
+  std::map<std::string, std::map<std::string, std::string>> config_param;
   bool weight_fp16 = false;
   std::map<std::string, std::vector<int64_t>> input_shape;
   Format input_format = NHWC;
   DataType input_data_type = DataType::kNumberTypeFloat32;
   DataType output_data_type = DataType::kNumberTypeFloat32;
-  bool export_mindir = false;
+  ModelType export_mindir = kMindIR_Lite;
   std::string decrypt_key;
   std::string decrypt_mode;
   std::string encrypt_key;
@@ -55,6 +57,7 @@ struct ConverterPara {
   bool pre_infer = false;
   bool train_model = false;
   bool no_fusion = false;
+  std::set<std::string> fusion_blacklists;
 
   // inner
   std::vector<std::string> plugins_path;
@@ -65,6 +68,7 @@ struct ConverterPara {
   lite::acl::AclModelOptionCfg aclModelOptionCfgParam;
   lite::micro::MicroParam microParam;
   ParallelSplitConfig parallel_split_config;
+  std::string device;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CXX_API_CONVERTER_PARA_H_

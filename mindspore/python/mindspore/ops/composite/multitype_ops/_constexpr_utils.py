@@ -189,8 +189,8 @@ tensor_operator_registry.register('make_tensor', make_tensor)
 def judge_data_dim(data_dim, min_data_dim=0, max_data_dim=8):
     """Judges whether the data dim is valid."""
     if data_dim < min_data_dim or data_dim > max_data_dim:
-        raise ValueError(f"The input data's dim should in the range of[{min_data_dim}, "
-                         f"{max_data_dim}], bug actually is '{data_dim}'")
+        raise ValueError(f"The input data's dim must in the range of [{min_data_dim}, "
+                         f"{max_data_dim}], but got '{data_dim}'.")
 
 
 @constexpr
@@ -700,6 +700,15 @@ def normalize_stop(stop, dim_size):
     if stop < 0:
         return 0 if stop < -dim_size else stop % dim_size
     return stop if stop < dim_size else dim_size
+
+
+@constexpr
+def get_step_from_slice(input_slice):
+    """get step in a slice."""
+    step = input_slice.step
+    if step is None:
+        step = 1
+    return step
 
 
 @constexpr

@@ -44,7 +44,7 @@ from ..parallel._cost_model_context import _set_multi_subgraphs
 from ..parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from .dataset_helper import DatasetHelper, connect_network_with_dataset
 from . import amp
-from ..common.api import _pynative_executor, _cell_graph_executor
+from ..common.api import _pynative_executor
 from ..dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 
 def _transfer_tensor_to_tuple(inputs):
@@ -70,20 +70,25 @@ def _save_final_ckpt(func):
     @wraps(func)
     def wrapper(self, *args, **kwargs):
         obj = None
-        if kwargs['callbacks'] and isinstance(kwargs['callbacks'], ModelCheckpoint):
+        if kwargs.get('callbacks') and isinstance(kwargs.get('callbacks'), ModelCheckpoint):
             obj = kwargs['callbacks']
-        if kwargs['callbacks'] and isinstance(kwargs['callbacks'], list):
-            for item in kwargs['callbacks']:
+        if kwargs.get('callbacks') and isinstance(kwargs.get('callbacks'), list):
+            for item in kwargs.get('callbacks'):
                 if isinstance(item, ModelCheckpoint):
                     obj = item
         if obj and obj._config and obj._config.exception_save:
             try:
                 func(self, *args, **kwargs)
             except BaseException as e:
+                # pylint: disable=W0212
                 prefix = _chg_ckpt_file_name_if_same_exist(obj._directory, obj._exception_prefix, True)
                 cur_ckpoint_file = prefix + "-" + str(self._current_epoch_num) + "_" \
                     + str(self._current_step_num) + "_breakpoint.ckpt"
                 cur_file = os.path.join(obj._directory, cur_ckpoint_file)
+                if "epoch_num" in obj._append_dict:
+                    obj._append_dict["epoch_num"] = obj._append_epoch_num + self._current_epoch_num
+                if "step_num" in obj._append_dict:
+                    obj._append_dict["step_num"] = obj._append_step_num + self._current_step_num
                 save_checkpoint(self._train_network, cur_file, obj._config.integrated_save, obj._config.async_save,
                                 obj._append_dict, obj._config.enc_key, obj._config.enc_mode)
                 raise e
@@ -146,7 +151,13 @@ class Model:
               the accuracy is reduced by less than 3%.
 
             If you want to config boost mode by yourself, you can set boost_config_dict as `boost.py`.
+            In order for this function to work, you need to set the optimizer, eval_network or metric parameters
+            at the same time.
 
+            Notice: The current optimization enabled by default only applies to some networks, and not all networks
+            can obtain the same benefits.  It is recommended to enable this function on
+            the Graph mode + Ascend platform, and for better acceleration, refer to the documentation to configure
+            boost_config_dict.
     Examples:
         >>> import mindspore as ms
         >>> from mindspore import nn
@@ -176,7 +187,7 @@ class Model:
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
         >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None)
-        >>> # For details about how to build the dataset, please refer to the function `create_dataset` in tutorial
+        >>> # For details about how to build the dataset, please refer to the variable `dataset_train` in tutorial
         >>> # document on the official website:
         >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
         >>> dataset = create_custom_dataset()
@@ -211,6 +222,8 @@ class Model:
         self._current_epoch_num = 0
         self._current_step_num = 0
         self.epoch_iter = 0
+        self.enable_recovery = False
+        self._backbone_is_train = True
 
     def _check_for_graph_cell(self, kwargs):
         """Check for graph cell"""
@@ -233,6 +246,7 @@ class Model:
             self._loss_scale_manager_set = True
 
     def _check_amp_level_arg(self, optimizer, amp_level):
+        """Check amp level arg"""
         if optimizer is None and amp_level != "O0":
             raise ValueError(
                 "Auto mixed precision will not work because 'optimizer' is None.Please set amp_level='O0' "
@@ -276,9 +290,18 @@ class Model:
     def _build_train_network(self):
         """Build train network"""
         network = self._network
+        Validator.check_value_type('network', network, nn.Cell)
         if self._loss_scale_manager is not None and self._optimizer is None:
             raise ValueError("The argument 'optimizer' can not be None when set 'loss_scale_manager'.")
 
+        net_inputs = network.get_inputs()
+        loss_inputs = [None]
+        if self._loss_fn:
+            if self._loss_fn.get_inputs():
+                loss_inputs = [*self._loss_fn.get_inputs()]
+            loss_inputs.pop(0)
+            if net_inputs:
+                net_inputs = [*net_inputs, *loss_inputs]
         if self._optimizer:
             amp_config = {}
             if self._loss_scale_manager_set:
@@ -300,8 +323,8 @@ class Model:
             if self._optimizer is None:
                 # In this case, multiple optimizer(s) is supposed to be included in 'self._network'
                 _set_multi_subgraphs()
-        if self._network.get_inputs() is not None:
-            network.set_inputs(*self._network.get_inputs())
+        if net_inputs is not None:
+            network.set_inputs(*net_inputs)
         return network
 
     def _build_eval_network(self, metrics, eval_network, eval_indexes):
@@ -328,7 +351,16 @@ class Model:
                                  f" framework will automatically build an evaluation network with `network` and"
                                  f" `loss_fn`.")
 
+            net_inputs = self._network.get_inputs()
+            loss_inputs = [None]
+            if self._loss_fn.get_inputs():
+                loss_inputs = [*self._loss_fn.get_inputs()]
+            loss_inputs.pop(0)
+            if net_inputs:
+                net_inputs = [*net_inputs, *loss_inputs]
             self._eval_network = nn.WithEvalCell(self._network, self._loss_fn, self._amp_level in ["O2", "O3", "auto"])
+            if net_inputs is not None:
+                self._eval_network.set_inputs(*net_inputs)
             self._eval_indexes = [0, 1, 2]
 
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
@@ -371,8 +403,13 @@ class Model:
     def _get_metrics(self):
         """Get metrics local values."""
         metrics = dict()
+        # Embedding cache server as a storage service, no need to execute eval, just give fake metrics.
+        is_embedding_cache_server = _is_role_pserver() and _cache_enable()
         for key, value in self._metric_fns.items():
-            metrics[key] = value.eval()
+            if not is_embedding_cache_server:
+                metrics[key] = value.eval()
+            else:
+                metrics[key] = 0
         return metrics
 
     def _get_scaling_sens(self):
@@ -403,16 +440,28 @@ class Model:
             network = connect_network_with_dataset(network, dataset_helper)
 
         if is_train:
-            _set_training_dataset(dataset_helper)  # pylint: disable=W0212
+            _set_training_dataset(dataset_helper)
 
 
         network.set_train(is_train)
         network.phase = phase
+        self._backbone_is_train = is_train
 
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
             network.set_auto_parallel()
 
         return dataset_helper, network
+
+
+    def _check_network_mode(self, network, is_train):
+        """
+        Change network mode if modes of backbone network and current network are not matching.
+        """
+        if self._backbone_is_train != is_train:
+            network.set_train(is_train)
+            self._backbone_is_train = is_train
+        return network
+
 
     def _warmup_dataset(self, epoch, train_dataset, sink_size=-1):
         """
@@ -553,6 +602,9 @@ class Model:
         cb_params.network = self._network
         if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
             epoch = 1
+        # Embedding cache server only run one step.
+        if (_is_role_pserver() or _is_role_sched()) and _cache_enable():
+            epoch = 1
         cb_params.last_save_ckpt_step = None
         cb_params.latest_ckpt_file = None
 
@@ -613,6 +665,8 @@ class Model:
         self._check_enable_recovery()
         # Used to check whether need perform recovery for process which is restarted.
         self._check_need_load_ckpt(cb_params, train_dataset.get_dataset_size(), sink_size)
+        # Check whether this process is embedding cache server.
+        is_embedding_cache_server = _is_role_pserver() and _cache_enable()
 
         while self.epoch_iter < (epoch - initial_epoch):
             cb_params.cur_epoch_num = self.epoch_iter + 1 + initial_epoch
@@ -642,6 +696,7 @@ class Model:
                 self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
                 cb_params.train_dataset_element = inputs
                 list_callback.on_train_step_begin(run_context)
+                train_network = self._check_network_mode(train_network, True)
                 outputs = train_network(*inputs)
                 cb_params.net_outputs = outputs
                 # In disaster recovery scenarios, need not to execute callbacks if this step executes failed.
@@ -651,6 +706,9 @@ class Model:
 
                 if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
                     os._exit(0)
+                # Embedding cache server only run one step.
+                if is_embedding_cache_server:
+                    break
 
             dataset_helper.continue_send()
 
@@ -681,7 +739,10 @@ class Model:
                 cb_params.net_outputs = train_net_outputs
 
             # In disaster recovery scenarios, need not to execute callbacks if this epoch executes failed.
-            need_exec_callback_epoch_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
+            # Embedding cache server need not do epoch end callback, this process only run one step.
+            need_exec_callback_epoch_end = not ((self.enable_recovery and _get_recovery_context("need_reset"))
+                                                or is_embedding_cache_server)
+
             if need_exec_callback_epoch_end:
                 list_callback.on_train_epoch_end(run_context)
             if "metrics" in cb_params or "eval_results" in cb_params:
@@ -817,6 +878,8 @@ class Model:
         cb_params.dataset_sink_mode = False
         run_context = RunContext(cb_params)
         list_callback.on_train_begin(run_context)
+        is_embedding_cache_server = _is_role_pserver() and _cache_enable()
+
         for i in range(initial_epoch, epoch):
             cb_params.cur_epoch_num = i + 1
             self._current_epoch_num = cb_params.cur_epoch_num
@@ -836,6 +899,7 @@ class Model:
 
                 cb_params.train_dataset_element = next_element
                 list_callback.on_train_step_begin(run_context)
+                self._check_network_mode(self._train_network, True)
                 outputs = self._train_network(*next_element)
                 cb_params.net_outputs = outputs
                 if self._loss_scale_manager and self._loss_scale_manager.get_drop_overflow_update():
@@ -846,6 +910,9 @@ class Model:
                 list_callback.on_train_step_end(run_context)
                 if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
                     os._exit(0)
+                # Embedding cache server only run one step.
+                if is_embedding_cache_server:
+                    break
                 should_stop = run_context.get_stop_requested()
                 if should_stop:
                     break
@@ -881,7 +948,9 @@ class Model:
             # if param is cache enable, flush data from cache to host before epoch end
             self._flush_from_cache(cb_params)
 
-            list_callback.on_train_epoch_end(run_context)
+            # Embedding cache server need not do epoch end callback, this process only run one step.
+            if not is_embedding_cache_server:
+                list_callback.on_train_epoch_end(run_context)
             if "metrics" in cb_params or "eval_results" in cb_params:
                 cb_params.pop("metrics")
                 cb_params.pop("eval_results")
@@ -950,7 +1019,7 @@ class Model:
             >>> loss_scale_manager = ms.FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
             >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None,
-                                 loss_scale_manager=loss_scale_manager)
+            ...                  loss_scale_manager=loss_scale_manager)
             >>> model.train(2, dataset)
         """
         Validator.check_bool(dataset_sink_mode)
@@ -963,8 +1032,13 @@ class Model:
                              "the value of epoch in train {} separately."
                              .format(train_dataset._warmup_epoch, epoch))
 
-        if dataset_sink_mode and _is_ps_mode() and not _cache_enable():
-            raise ValueError("Parameter server mode does not support 'data_sink_mode=True'.")
+        # Parameter server and embedding cache mode check.
+        if _is_ps_mode():
+            if dataset_sink_mode and not _cache_enable():
+                raise ValueError("Parameter server mode does not support 'data_sink_mode=True'.")
+            if not dataset_sink_mode and _cache_enable():
+                raise ValueError("Embedding cache mode should run with 'data_sink_mode=True'.")
+
 
         Validator.check_is_int(sink_size)
         Validator.check_non_negative_int(epoch)
@@ -1081,7 +1155,7 @@ class Model:
             >>> net = Net()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics="accuracy")
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics={"accuracy"})
             >>> model.fit(2, train_dataset, valid_dataset)
         """
 
@@ -1135,7 +1209,7 @@ class Model:
                     valid_frequency=valid_frequency,
                     valid_dataset_sink_mode=valid_dataset_sink_mode)
 
-    def build(self, train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1, jit_config=None):
+    def build(self, train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1):
         """
         Build computational graphs and data graphs with the sink mode.
 
@@ -1154,15 +1228,6 @@ class Model:
                                      will be built, and `metrics` in `Model` can not be None. Default: None.
             sink_size (int): Control the amount of data in each sink. Default: -1.
             epoch (int): Control the training epochs. Default: 1.
-            jit_config (Union[str, str]): Control the jit config.
-                                          By default, if set to None, the graph will compile as the default behavior.
-                                          You can customize the compile config with a dictionary.
-                                          For example, you can set {'jit_level': 'o0'} to control the jit level.
-                                          The data that supports control is shown below. Default: None.
-
-                                          - jit_level (string): Control the graph compile optimize level.
-                                            Optional: o0/o1. Default: o1. If set to o0, the graph compiling will pass
-                                            the combine like graph phase.
 
         Examples:
             >>> import mindspore as ms
@@ -1176,12 +1241,10 @@ class Model:
             >>> loss_scale_manager = ms.FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
             >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None,
-                                 loss_scale_manager=loss_scale_manager)
+            ...                  loss_scale_manager=loss_scale_manager)
             >>> model.build(dataset, epoch=2)
             >>> model.train(2, dataset)
         """
-        if jit_config is not None:
-            _cell_graph_executor.set_jit_config(jit_config)
         self._init(train_dataset, valid_dataset, sink_size, epoch)
 
     def _eval_in_fit(self, valid_dataset, callbacks=None, dataset_sink_mode=True, cb_params=None):
@@ -1242,6 +1305,7 @@ class Model:
         for inputs in dataset_helper:
             cb_params.cur_step_num += 1
             list_callback.on_eval_step_begin(run_context)
+            eval_network = self._check_network_mode(eval_network, False)
             outputs = eval_network(*inputs)
             cb_params.net_outputs = outputs
             list_callback.on_eval_step_end(run_context)
@@ -1284,6 +1348,7 @@ class Model:
             cb_params.cur_step_num += 1
             list_callback.on_eval_step_begin(run_context)
             next_element = _transfer_tensor_to_tuple(next_element)
+            self._check_network_mode(self._eval_network, False)
             outputs = self._eval_network(*next_element)
             cb_params.net_outputs = outputs
             list_callback.on_eval_step_end(run_context)
@@ -1362,6 +1427,13 @@ class Model:
 
         self._clear_metrics()
 
+        # Embedding cache server as a storage service, no need to execute eval.
+        is_embedding_cache_server = _is_role_pserver() and _cache_enable()
+        if is_embedding_cache_server:
+            metrics = self._get_metrics()
+            cb_params.metrics = metrics
+            return metrics
+
         if context.get_context("device_target") == "CPU" and dataset_sink_mode:
             dataset_sink_mode = False
             logger.info("CPU cannot support dataset sink mode currently."
@@ -1400,7 +1472,7 @@ class Model:
             >>> model = ms.Model(Net())
             >>> result = model.predict(input_data)
         """
-        self._predict_network.set_train(False)
+        self._check_network_mode(self._predict_network, False)
         check_input_data(*predict_data, data_class=(int, float, str, None, Tensor))
         _parallel_predict_check()
         result = self._predict_network(*predict_data)
@@ -1493,7 +1565,7 @@ class Model:
             >>> loss_scale_manager = ms.FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
             >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None,
-                                 loss_scale_manager=loss_scale_manager)
+            ...                  loss_scale_manager=loss_scale_manager)
             >>> layout_dict = model.infer_train_layout(dataset)
         """
         self._infer_train_check(train_dataset, dataset_sink_mode, sink_size)
@@ -1508,6 +1580,7 @@ class Model:
             break
         train_dataset.__model_hash__ = hash(self)
         return train_network.parameter_layout_dict
+
 
     def infer_predict_layout(self, *predict_data):
         """
@@ -1555,7 +1628,7 @@ class Model:
         predict_net = self._predict_network
         # Unlike the cases in build_train_network() and build_eval_network(), 'multi_subgraphs' is not set
         predict_net.set_auto_parallel()
-        predict_net.set_train(False)
+        predict_net = self._check_network_mode(predict_net, False)
         predict_net.compile(*predict_data)
         return predict_net.parameter_layout_dict
 

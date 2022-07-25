@@ -19,13 +19,15 @@ API样例中常用的导入模块如下：
     import mindspore.dataset.vision.py_transforms as py_vision
     from mindspore.dataset.transforms import c_transforms
 
+更多详情请参考 `图像数据加载与增强 <https://www.mindspore.cn/tutorials/zh-CN/master/advanced/dataset/augment_image_data.html>`_。
+
 常用数据处理术语说明如下：
 
 - TensorOperation，所有C++实现的数据处理操作的基类。
 - PyTensorOperation，所有Python实现的数据处理操作的基类。
 
-Transforms
-----------
+变换
+-----
 
 .. mscnautosummary::
     :toctree: dataset_vision
@@ -98,8 +100,8 @@ Transforms
     mindspore.dataset.vision.UniformAugment
     mindspore.dataset.vision.VerticalFlip
 
-Others
-------
+工具
+-----
 
 .. mscnautosummary::
     :toctree: dataset_vision
@@ -112,3 +114,5 @@ Others
     mindspore.dataset.vision.ImageBatchFormat
     mindspore.dataset.vision.Inter
     mindspore.dataset.vision.SliceMode
+    mindspore.dataset.vision.get_image_num_channels
+    mindspore.dataset.vision.get_image_size

@@ -49,15 +49,17 @@ class TruncateModCpuKernelMod : public NativeCpuKernelMod {
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
+  bool LaunchKernelHalf(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
+                        const std::vector<kernel::AddressPtr> &outputs);
   using TruncateModFunc =
     std::function<bool(TruncateModCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, TruncateModFunc>> func_list_;
   TruncateModFunc kernel_func_;
 
-  std::vector<size_t> input_shape_1_;
-  std::vector<size_t> input_shape_2_;
-  std::vector<size_t> output_shape_;
+  ShapeVector input_shape_1_;
+  ShapeVector input_shape_2_;
+  ShapeVector output_shape_;
 };
 }  // namespace kernel
 }  // namespace mindspore

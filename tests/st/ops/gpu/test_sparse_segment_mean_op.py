@@ -18,14 +18,14 @@ import pytest
 
 import mindspore.context as context
 import mindspore.nn as nn
+import mindspore.ops as ops
 from mindspore import Tensor
-from mindspore.ops.operations.math_ops import SparseSegmentMean
 
 
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.op = SparseSegmentMean()
+        self.op = ops.sparse_segment_mean
 
     def construct(self, x, indices, segment_ids):
         return self.op(x, indices, segment_ids)
@@ -42,7 +42,7 @@ def sparse_segment_mean_numpy(x, indices, segment_ids):
     return output
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type, index_type, error', [(np.float32, np.int32, 3), (np.float64, np.int64, 5)])

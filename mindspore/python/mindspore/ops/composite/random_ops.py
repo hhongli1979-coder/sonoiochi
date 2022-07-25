@@ -13,9 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Operations for random number generators."""
-import numpy as np
 from mindspore.ops.primitive import constexpr
-from ...common.tensor import Tensor
 from .. import operations as P
 from .. import functional as F
 from .multitype_ops import _constexpr_utils as const_utils
@@ -84,6 +82,10 @@ def normal(shape, mean, stddev, seed=None):
     const_utils.check_type_valid(stddev_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
     seed1, seed2 = _get_seed(seed, "normal")
     stdnormal = P.StandardNormal(seed1, seed2)
+    if not isinstance(shape, tuple):
+        const_utils.raise_value_error("Type of 'shape' should be tuple, but got: {}".format(type(shape)))
+    if not _check_shape(shape):
+        const_utils.raise_value_error("All values of 'shape' should be positive integer, but got: {}".format(shape))
     random_normal = stdnormal(shape)
     value = random_normal * stddev + mean
     return value
@@ -132,6 +134,10 @@ def laplace(shape, mean, lambda_param, seed=None):
     const_utils.check_tensors_dtype_same(lambda_param_dtype, mstype.float32, "laplace")
     seed1, seed2 = _get_seed(seed, "laplace")
     stdlaplace = P.StandardLaplace(seed1, seed2)
+    if not isinstance(shape, tuple):
+        const_utils.raise_value_error("Type of 'shape' should be tuple, but got: {}".format(type(shape)))
+    if not _check_shape(shape):
+        const_utils.raise_value_error("All values of 'shape' should be positive integer, but got: {}".format(shape))
     rnd = stdlaplace(shape)
     value = rnd * lambda_param + mean
     return value
@@ -195,19 +201,7 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
         >>> print(result)
         (3, 2, 2)
     """
-    minval_dtype = F.dtype(minval)
-    maxval_dtype = F.dtype(maxval)
-    const_utils.check_type_valid(dtype, [mstype.int32, mstype.float32], 'uniform')
-    const_utils.check_tensors_dtype_same(minval_dtype, dtype, "uniform")
-    const_utils.check_tensors_dtype_same(maxval_dtype, dtype, "uniform")
-    seed1, seed2 = _get_seed(seed, "uniform")
-    if const_utils.is_same_type(dtype, mstype.int32):
-        random_uniform = P.UniformInt(seed1, seed2)
-        value = random_uniform(shape, minval, maxval)
-    else:
-        uniform_real = P.UniformReal(seed1, seed2)
-        random_uniform = uniform_real(shape)
-        value = random_uniform * (maxval - minval) + minval
+    value = F.uniform(shape, minval, maxval, seed, dtype)
     return value
 
 
@@ -236,7 +230,7 @@ def gamma(shape, alpha, beta, seed=None):
         TypeError: If dtype of `alpha` and `beta` is not float32.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> from mindspore import Tensor, ops
@@ -248,41 +242,45 @@ def gamma(shape, alpha, beta, seed=None):
         >>> output = ops.gamma(shape, alpha, beta, seed=5)
         >>> result = output.shape
         >>> print(result)
-        (3, 1, 2, 2, 2)
-        >>> # case 2: alpha_shape is (2), so shape is (7, 5, 2)
-        >>> shape = (7, 5)
-        >>> alpha = Tensor(np.array([0.5, 1.5]), mindspore.float32)
+        (3, 2, 2)
+        >>> # case 2: alpha_shape is (2, 3), so shape is (3, 1, 3)
+        >>> shape = (3, 1, 3)
+        >>> alpha = Tensor(np.array([[1, 3, 4], [2, 5, 6]]), mindspore.float32)
         >>> beta = Tensor(np.array([1.0]), mindspore.float32)
         >>> output = ops.gamma(shape, alpha, beta, seed=5)
         >>> result = output.shape
         >>> print(result)
-        (7, 5, 2)
+        (3, 2, 3)
         >>> # case 3: beta_shape is (1, 2), the output is different.
         >>> shape = (3, 1, 2)
         >>> alpha = Tensor(np.array([[3, 4], [5, 6]]), mindspore.float32)
-        >>> beta = Tensor(np.array([3.0, 2.0]), mindspore.float32)
-        >>> output = ops.gamma(shape, alpha, beta, seed=3)
+        >>> beta = Tensor(np.array([1.0, 2]), mindspore.float32)
+        >>> output = ops.gamma(shape, alpha, beta, seed=5)
         >>> result = output.shape
         >>> print(output)
-        [[[[[0.8373873  1.4698703 ]
-            [1.0850314  3.487788  ]]
-           [[0.57389003 1.8903136 ]
-            [1.2278512  1.3656161 ]]]]
-         [[[[0.12379696 1.9381095 ]
-            [1.3704795  3.5111923 ]]
-           [[0.49400368 1.9125801 ]
-            [0.94508415 2.0883005 ]]]]
-         [[[[0.5898374  1.1703413 ]
-            [1.4078385  0.8582265 ]]
-           [[0.5685522  1.4178807 ]
-            [1.5442697  3.6673684 ]]]]]
+        [[[ 2.2132034  5.8855834]]
+         [ 3.3981476  7.5805717]
+        [[ 3.3981476  7.5805717]]
+         [ 3.7190282 19.941492]
+        [[ 2.9512358  2.5969937]]
+         [ 3.786061   5.160872 ]]]
+        >>> # case 4: beta_shape is (2, 1), the output is different.
+        >>> shape = (3, 1, 2)
+        >>> alpha = Tensor(np.array([[3, 4], [5, 6]]), mindspore.float32)
+        >>> beta = Tensor(np.array([[1.0], [2.0]]), mindspore.float32)
+        >>> output = ops.gamma(shape, alpha, beta, seed=5)
+        >>> result = output.shape
+        >>> print(output)
+        [[[ 5.6085486  7.8280783]]
+         [ 15.97684  16.116285]
+        [[ 1.8347423  1.713663]]
+         [ 3.2434065 15.667398]
+        [[ 4.2922077  7.3365674]]
+         [ 5.3876944  13.159832 ]]]
     """
     seed1, seed2 = _get_seed(seed, "gamma")
-    random_gamma = P.Gamma(seed1, seed2)
-    alpha_type = F.dtype(alpha)
-    if beta is None:
-        beta = Tensor(np.array([1.0]), alpha_type)
-    value = random_gamma(shape, alpha, beta) / beta
+    gamma_v = P.Gamma(seed1, seed2)
+    value = gamma_v(shape, alpha, beta)
     return value
 
 
@@ -387,7 +385,8 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
         >>> output = ops.multinomial(x, 4)
         >>> print(output)
         [1 1 2 1]
-        >>> # case 3: The output is random, num_sample == x_length = 4, and replacement is True, Can extract the same elements。
+        >>> # case 3: The output is random, num_sample == x_length = 4, and replacement is True,
+        >>> # Can extract the same elements。
         >>> x = Tensor([0, 9, 4, 0], mstype.float32)
         >>> output = ops.multinomial(x, 4, True)
         >>> print(output)
@@ -413,3 +412,13 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
         _, indices = P.TopK()(vals, num_sample)
         return indices
     return P.Multinomial(seed1, seed2)(inputs, num_sample)
+
+
+def _check_shape(input_shape):
+    """
+    Check 'shape' value.
+    """
+    for item in input_shape:
+        if not (isinstance(item, int) and item >= 1):
+            return False
+    return True

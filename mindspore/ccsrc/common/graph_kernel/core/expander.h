@@ -55,7 +55,7 @@ class COMMON_EXPORT ExpanderDecorator : public Expander {
 
  protected:
   // The expander cannot change the original node, this function clone the cnode with original info.
-  CNodePtr QuickCloneCNode(const AnfNodePtr &node) const;
+  CNodePtr QuickCloneCNode(const AnfNodePtr &node, bool clone_prim = false) const;
 
   ExpanderPtr decorated_;
 };
@@ -68,6 +68,7 @@ class COMMON_EXPORT InputToAttrDeco : public ExpanderDecorator {
   InputToAttrDeco(const ExpanderPtr &decorated, const HashSet<size_t> &input_idx)
       : ExpanderDecorator(decorated), input_idx_(input_idx) {}
   ~InputToAttrDeco() = default;
+  AnfNodePtr Run(const AnfNodePtr &node) override;
 
   static ExpanderCreatorFunc GetCreator(const HashSet<size_t> &input_idx) {
     return [input_idx](const ExpanderPtr &decorated) {
@@ -76,7 +77,7 @@ class COMMON_EXPORT InputToAttrDeco : public ExpanderDecorator {
   }
 
  protected:
-  AnfNodePtr Run(const AnfNodePtr &node) override;
+  bool ConstInputToAttr(const CNodePtr &cnode) const;
   HashSet<size_t> input_idx_;
 };
 

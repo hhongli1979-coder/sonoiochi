@@ -70,23 +70,108 @@ class Format(Enum):
     NC8HW8 = 19
 
 
+data_type_py_cxx_map = {
+    DataType.UNKNOWN: _c_lite_wrapper.DataType.kTypeUnknown,
+    DataType.BOOL: _c_lite_wrapper.DataType.kNumberTypeBool,
+    DataType.INT8: _c_lite_wrapper.DataType.kNumberTypeInt8,
+    DataType.INT16: _c_lite_wrapper.DataType.kNumberTypeInt16,
+    DataType.INT32: _c_lite_wrapper.DataType.kNumberTypeInt32,
+    DataType.INT64: _c_lite_wrapper.DataType.kNumberTypeInt64,
+    DataType.UINT8: _c_lite_wrapper.DataType.kNumberTypeUInt8,
+    DataType.UINT16: _c_lite_wrapper.DataType.kNumberTypeUInt16,
+    DataType.UINT32: _c_lite_wrapper.DataType.kNumberTypeUInt32,
+    DataType.UINT64: _c_lite_wrapper.DataType.kNumberTypeUInt64,
+    DataType.FLOAT16: _c_lite_wrapper.DataType.kNumberTypeFloat16,
+    DataType.FLOAT32: _c_lite_wrapper.DataType.kNumberTypeFloat32,
+    DataType.FLOAT64: _c_lite_wrapper.DataType.kNumberTypeFloat64,
+    DataType.INVALID: _c_lite_wrapper.DataType.kInvalidType,
+}
+
+data_type_cxx_py_map = {
+    _c_lite_wrapper.DataType.kTypeUnknown: DataType.UNKNOWN,
+    _c_lite_wrapper.DataType.kNumberTypeBool: DataType.BOOL,
+    _c_lite_wrapper.DataType.kNumberTypeInt8: DataType.INT8,
+    _c_lite_wrapper.DataType.kNumberTypeInt16: DataType.INT16,
+    _c_lite_wrapper.DataType.kNumberTypeInt32: DataType.INT32,
+    _c_lite_wrapper.DataType.kNumberTypeInt64: DataType.INT64,
+    _c_lite_wrapper.DataType.kNumberTypeUInt8: DataType.UINT8,
+    _c_lite_wrapper.DataType.kNumberTypeUInt16: DataType.UINT16,
+    _c_lite_wrapper.DataType.kNumberTypeUInt32: DataType.UINT32,
+    _c_lite_wrapper.DataType.kNumberTypeUInt64: DataType.UINT64,
+    _c_lite_wrapper.DataType.kNumberTypeFloat16: DataType.FLOAT16,
+    _c_lite_wrapper.DataType.kNumberTypeFloat32: DataType.FLOAT32,
+    _c_lite_wrapper.DataType.kNumberTypeFloat64: DataType.FLOAT64,
+    _c_lite_wrapper.DataType.kInvalidType: DataType.INVALID,
+}
+
+format_py_cxx_map = {
+    Format.DEFAULT: _c_lite_wrapper.Format.DEFAULT_FORMAT,
+    Format.NCHW: _c_lite_wrapper.Format.NCHW,
+    Format.NHWC: _c_lite_wrapper.Format.NHWC,
+    Format.NHWC4: _c_lite_wrapper.Format.NHWC4,
+    Format.HWKC: _c_lite_wrapper.Format.HWKC,
+    Format.HWCK: _c_lite_wrapper.Format.HWCK,
+    Format.KCHW: _c_lite_wrapper.Format.KCHW,
+    Format.CKHW: _c_lite_wrapper.Format.CKHW,
+    Format.KHWC: _c_lite_wrapper.Format.KHWC,
+    Format.CHWK: _c_lite_wrapper.Format.CHWK,
+    Format.HW: _c_lite_wrapper.Format.HW,
+    Format.HW4: _c_lite_wrapper.Format.HW4,
+    Format.NC: _c_lite_wrapper.Format.NC,
+    Format.NC4: _c_lite_wrapper.Format.NC4,
+    Format.NC4HW4: _c_lite_wrapper.Format.NC4HW4,
+    Format.NCDHW: _c_lite_wrapper.Format.NCDHW,
+    Format.NWC: _c_lite_wrapper.Format.NWC,
+    Format.NCW: _c_lite_wrapper.Format.NCW,
+    Format.NDHWC: _c_lite_wrapper.Format.NDHWC,
+    Format.NC8HW8: _c_lite_wrapper.Format.NC8HW8,
+}
+
+format_cxx_py_map = {
+    _c_lite_wrapper.Format.DEFAULT_FORMAT: Format.DEFAULT,
+    _c_lite_wrapper.Format.NCHW: Format.NCHW,
+    _c_lite_wrapper.Format.NHWC: Format.NHWC,
+    _c_lite_wrapper.Format.NHWC4: Format.NHWC4,
+    _c_lite_wrapper.Format.HWKC: Format.HWKC,
+    _c_lite_wrapper.Format.HWCK: Format.HWCK,
+    _c_lite_wrapper.Format.KCHW: Format.KCHW,
+    _c_lite_wrapper.Format.CKHW: Format.CKHW,
+    _c_lite_wrapper.Format.KHWC: Format.KHWC,
+    _c_lite_wrapper.Format.CHWK: Format.CHWK,
+    _c_lite_wrapper.Format.HW: Format.HW,
+    _c_lite_wrapper.Format.HW4: Format.HW4,
+    _c_lite_wrapper.Format.NC: Format.NC,
+    _c_lite_wrapper.Format.NC4: Format.NC4,
+    _c_lite_wrapper.Format.NC4HW4: Format.NC4HW4,
+    _c_lite_wrapper.Format.NCDHW: Format.NCDHW,
+    _c_lite_wrapper.Format.NWC: Format.NWC,
+    _c_lite_wrapper.Format.NCW: Format.NCW,
+    _c_lite_wrapper.Format.NDHWC: Format.NDHWC,
+    _c_lite_wrapper.Format.NC8HW8: Format.NC8HW8,
+}
+
+
 class Tensor:
     """
-    The MSTensor class defines a tensor in MindSpore.
+    The Tensor class defines a tensor in MindSporeLite.
 
     Args:
-        None
+        tensor(Tensor): The data to be stored in a new tensor. It can be another Tensor. Default: None.
 
     Raises:
-        TypeError: type of input parameters are invalid.
+        TypeError: `tensor` is not a Tensor or None.
 
     Examples:
         >>> import mindspore_lite as mslite
         >>> tensor = mslite.Tensor()
         >>> tensor.set_data_type(mslite.DataType.FLOAT32)
         >>> print(tensor)
-        tensor_name: , data_type: DataType.FLOAT32, shape: [], format: Format.NCHW, \
-        element_num: 1, data_size: 0.
+        tensor_name: ,
+        data_type: DataType.FLOAT32,
+        shape: [],
+        format: Format.NCHW,
+        element_num: 1,
+        data_size: 0.
     """
 
     def __init__(self, tensor=None):
@@ -96,7 +181,7 @@ class Tensor:
                 raise TypeError(f"tensor must be TensorBind, but got {type(tensor)}.")
             self._tensor = tensor
         else:
-            self._tensor = _c_lite_wrapper.TensorBind()
+            self._tensor = _c_lite_wrapper.create_tensor()
 
     def set_tensor_name(self, tensor_name):
         """
@@ -106,7 +191,7 @@ class Tensor:
             tensor_name (str): The name of the tensor.
 
         Raises:
-            TypeError: type of input parameters are invalid.
+            TypeError: `tensor_name` is not a str.
 
         Examples:
             >>> import mindspore_lite as mslite
@@ -142,7 +227,7 @@ class Tensor:
             data_type (DataType): The data type of the Tensor.
 
         Raises:
-            TypeError: type of input parameters are invalid.
+            TypeError: `data_type` is not a DataType.
 
         Examples:
             >>> import mindspore_lite as mslite
@@ -151,23 +236,7 @@ class Tensor:
         """
         if not isinstance(data_type, DataType):
             raise TypeError(f"data_type must be DataType, but got {type(data_type)}.")
-        data_type_map = {
-            DataType.UNKNOWN: _c_lite_wrapper.DataType.kTypeUnknown,
-            DataType.BOOL: _c_lite_wrapper.DataType.kNumberTypeBool,
-            DataType.INT8: _c_lite_wrapper.DataType.kNumberTypeInt8,
-            DataType.INT16: _c_lite_wrapper.DataType.kNumberTypeInt16,
-            DataType.INT32: _c_lite_wrapper.DataType.kNumberTypeInt32,
-            DataType.INT64: _c_lite_wrapper.DataType.kNumberTypeInt64,
-            DataType.UINT8: _c_lite_wrapper.DataType.kNumberTypeUInt8,
-            DataType.UINT16: _c_lite_wrapper.DataType.kNumberTypeUInt16,
-            DataType.UINT32: _c_lite_wrapper.DataType.kNumberTypeUInt32,
-            DataType.UINT64: _c_lite_wrapper.DataType.kNumberTypeUInt64,
-            DataType.FLOAT16: _c_lite_wrapper.DataType.kNumberTypeFloat16,
-            DataType.FLOAT32: _c_lite_wrapper.DataType.kNumberTypeFloat32,
-            DataType.FLOAT64: _c_lite_wrapper.DataType.kNumberTypeFloat64,
-            DataType.INVALID: _c_lite_wrapper.DataType.kInvalidType,
-        }
-        self._tensor.set_data_type(data_type_map.get(data_type))
+        self._tensor.set_data_type(data_type_py_cxx_map.get(data_type))
 
     def get_data_type(self):
         """
@@ -184,23 +253,7 @@ class Tensor:
             >>> print(data_type)
             DataType.FLOAT32
         """
-        data_type_map = {
-            _c_lite_wrapper.DataType.kTypeUnknown: DataType.UNKNOWN,
-            _c_lite_wrapper.DataType.kNumberTypeBool: DataType.BOOL,
-            _c_lite_wrapper.DataType.kNumberTypeInt8: DataType.INT8,
-            _c_lite_wrapper.DataType.kNumberTypeInt16: DataType.INT16,
-            _c_lite_wrapper.DataType.kNumberTypeInt32: DataType.INT32,
-            _c_lite_wrapper.DataType.kNumberTypeInt64: DataType.INT64,
-            _c_lite_wrapper.DataType.kNumberTypeUInt8: DataType.UINT8,
-            _c_lite_wrapper.DataType.kNumberTypeUInt16: DataType.UINT16,
-            _c_lite_wrapper.DataType.kNumberTypeUInt32: DataType.UINT32,
-            _c_lite_wrapper.DataType.kNumberTypeUInt64: DataType.UINT64,
-            _c_lite_wrapper.DataType.kNumberTypeFloat16: DataType.FLOAT16,
-            _c_lite_wrapper.DataType.kNumberTypeFloat32: DataType.FLOAT32,
-            _c_lite_wrapper.DataType.kNumberTypeFloat64: DataType.FLOAT64,
-            _c_lite_wrapper.DataType.kInvalidType: DataType.INVALID,
-        }
-        return data_type_map.get(self._tensor.get_data_type())
+        return data_type_cxx_py_map.get(self._tensor.get_data_type())
 
     def set_shape(self, shape):
         """
@@ -210,7 +263,8 @@ class Tensor:
             shape (list[int]): The shape of the tensor.
 
         Raises:
-            TypeError: type of input parameters are invalid.
+            TypeError: `shape` is not a list.
+            TypeError: `shape` is a list, but the elements is not int.
 
         Examples:
             >>> import mindspore_lite as mslite
@@ -249,7 +303,7 @@ class Tensor:
             tensor_format (Format): The format of the tensor.
 
         Raises:
-            TypeError: type of input parameters are invalid.
+            TypeError: `tensor_format` is not a Format.
 
         Examples:
             >>> import mindspore_lite as mslite
@@ -258,29 +312,7 @@ class Tensor:
         """
         if not isinstance(tensor_format, Format):
             raise TypeError(f"tensor_format must be Format, but got {type(tensor_format)}.")
-        format_map = {
-            Format.DEFAULT: _c_lite_wrapper.Format.DEFAULT_FORMAT,
-            Format.NCHW: _c_lite_wrapper.Format.NCHW,
-            Format.NHWC: _c_lite_wrapper.Format.NHWC,
-            Format.NHWC4: _c_lite_wrapper.Format.NHWC4,
-            Format.HWKC: _c_lite_wrapper.Format.HWKC,
-            Format.HWCK: _c_lite_wrapper.Format.HWCK,
-            Format.KCHW: _c_lite_wrapper.Format.KCHW,
-            Format.CKHW: _c_lite_wrapper.Format.CKHW,
-            Format.KHWC: _c_lite_wrapper.Format.KHWC,
-            Format.CHWK: _c_lite_wrapper.Format.CHWK,
-            Format.HW: _c_lite_wrapper.Format.HW,
-            Format.HW4: _c_lite_wrapper.Format.HW4,
-            Format.NC: _c_lite_wrapper.Format.NC,
-            Format.NC4: _c_lite_wrapper.Format.NC4,
-            Format.NC4HW4: _c_lite_wrapper.Format.NC4HW4,
-            Format.NCDHW: _c_lite_wrapper.Format.NCDHW,
-            Format.NWC: _c_lite_wrapper.Format.NWC,
-            Format.NCW: _c_lite_wrapper.Format.NCW,
-            Format.NDHWC: _c_lite_wrapper.Format.NDHWC,
-            Format.NC8HW8: _c_lite_wrapper.Format.NC8HW8,
-        }
-        self._tensor.set_format(format_map.get(tensor_format))
+        self._tensor.set_format(format_py_cxx_map.get(tensor_format))
 
     def get_format(self):
         """
@@ -295,31 +327,9 @@ class Tensor:
             >>> tensor.set_format(mslite.Format.NHWC)
             >>> tensor_format = tensor.get_format()
             >>> print(tensor_format)
-            Format,NHWC
+            Format.NHWC
         """
-        format_map = {
-            _c_lite_wrapper.Format.DEFAULT_FORMAT: Format.DEFAULT,
-            _c_lite_wrapper.Format.NCHW: Format.NCHW,
-            _c_lite_wrapper.Format.NHWC: Format.NHWC,
-            _c_lite_wrapper.Format.NHWC4: Format.NHWC4,
-            _c_lite_wrapper.Format.HWKC: Format.HWKC,
-            _c_lite_wrapper.Format.HWCK: Format.HWCK,
-            _c_lite_wrapper.Format.KCHW: Format.KCHW,
-            _c_lite_wrapper.Format.CKHW: Format.CKHW,
-            _c_lite_wrapper.Format.KHWC: Format.KHWC,
-            _c_lite_wrapper.Format.CHWK: Format.CHWK,
-            _c_lite_wrapper.Format.HW: Format.HW,
-            _c_lite_wrapper.Format.HW4: Format.HW4,
-            _c_lite_wrapper.Format.NC: Format.NC,
-            _c_lite_wrapper.Format.NC4: Format.NC4,
-            _c_lite_wrapper.Format.NC4HW4: Format.NC4HW4,
-            _c_lite_wrapper.Format.NCDHW: Format.NCDHW,
-            _c_lite_wrapper.Format.NWC: Format.NWC,
-            _c_lite_wrapper.Format.NCW: Format.NCW,
-            _c_lite_wrapper.Format.NDHWC: Format.NDHWC,
-            _c_lite_wrapper.Format.NC8HW8: Format.NC8HW8,
-        }
-        return format_map.get(self._tensor.get_format())
+        return format_cxx_py_map.get(self._tensor.get_format())
 
     def get_element_num(self):
         """
@@ -339,7 +349,8 @@ class Tensor:
 
     def get_data_size(self):
         """
-        Get the data size of the tensor. data_size = element_num * data_type
+        Get the data size of the tensor, i.e.,
+        data_size = element_num * data_type.
 
         Returns:
             int, the data size of the tensor data.
@@ -360,10 +371,12 @@ class Tensor:
         Set the data for the tensor from the numpy object.
 
         Args:
-            numpy_obj(numpy.ndarray): The name of the tensor.
+            numpy_obj(numpy.ndarray): the numpy object.
 
         Raises:
-            TypeError: type of input parameters are invalid.
+            TypeError: `numpy_obj` is not a numpy.ndarray.
+            RuntimeError: The data type of `numpy_obj` is not equivalent to the data type of the tensor.
+            RuntimeError: The data size of `numpy_obj` is not equal to the data size of the tensor.
 
         Examples:
             >>> # data is from file
@@ -433,10 +446,10 @@ class Tensor:
         return self._tensor.get_data_to_numpy()
 
     def __str__(self):
-        res = f"tensor_name: {self.get_tensor_name()}, " \
-              f"data_type: {self.get_data_type()}, " \
-              f"shape: {self.get_shape()}, " \
-              f"format: {self.get_format()}, " \
-              f"element_num: {self.get_element_num()}, " \
+        res = f"tensor_name: {self.get_tensor_name()},\n" \
+              f"data_type: {self.get_data_type()},\n" \
+              f"shape: {self.get_shape()},\n" \
+              f"format: {self.get_format()},\n" \
+              f"element_num: {self.get_element_num()},\n" \
               f"data_size: {self.get_data_size()}."
         return res

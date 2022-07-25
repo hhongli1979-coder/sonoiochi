@@ -135,4 +135,45 @@ TEST_F(TestAnf, test_FlatParameterFinder) {
   assert(flat_param6 == nullptr);
   assert(offset6 == 0);
 }
+
+/// Feature: Flatten tensor
+/// Description: Test is_sub_data() & has_sub_data() api
+/// Expectation: API works as expected.
+TEST_F(TestAnf, test_TensorWithSubData) {
+  auto t1 = std::make_shared<Tensor>(0.1f);
+  auto t2 = std::make_shared<Tensor>(0.2f);
+  auto t3 = std::make_shared<Tensor>(0.3f);
+  auto t4 = std::make_shared<Tensor>(0.4f);
+  assert(!t1->data().is_sub_data());
+  assert(!t1->data().has_sub_data());
+  auto flat_tensors = Tensor::FlattenTensors(TensorPtrList{t1, t2, t3});
+  assert(flat_tensors.size() == 1);
+  assert(!flat_tensors[0]->data().is_sub_data());
+  assert(flat_tensors[0]->data().has_sub_data());
+  assert(t1->data().is_sub_data());
+  assert(!t1->data().has_sub_data());
+  assert(t2->data().is_sub_data());
+  assert(!t2->data().has_sub_data());
+}
+
+/// Feature: Compression tensor
+/// Description: test Tensor API.
+/// Expectation: Tensor API work as expected.
+TEST_F(TestAnf, test_CompressionTensor) {
+  ShapeVector shape{1, 224, 224, 3};
+  auto data_size = 50;
+  auto tensor_int8 = std::make_shared<Tensor>(kNumberTypeInt8, shape, data_size, kFSE);
+  ASSERT_EQ(tensor_int8->data_type(), kNumberTypeInt8);
+  ASSERT_EQ(tensor_int8->shape(), shape);
+  ASSERT_EQ(tensor_int8->DataSize(), data_size);
+  ASSERT_EQ(tensor_int8->Size(), data_size);
+  ASSERT_EQ(tensor_int8->compression_type(), kFSE);
+
+  auto tensor_int16 = std::make_shared<Tensor>(kNumberTypeInt16, shape, data_size, kBitPacking);
+  ASSERT_EQ(tensor_int16->data_type(), kNumberTypeInt16);
+  ASSERT_EQ(tensor_int16->shape(), shape);
+  ASSERT_EQ(tensor_int16->DataSize(), data_size);
+  ASSERT_EQ(tensor_int16->Size(), data_size);
+  ASSERT_EQ(tensor_int16->compression_type(), kBitPacking);
+}
 }  // namespace mindspore

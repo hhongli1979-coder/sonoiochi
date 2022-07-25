@@ -52,6 +52,7 @@ class BACKEND_EXPORT DumpJsonParser {
   bool IsStatisticDump() const;
   bool IsTensorDump() const;
   bool IsFullDump() const;
+  bool IsNpyFormat() const;
   bool IsDumpIter(uint32_t iteration) const;
 
   bool async_dump_enabled() const { return async_dump_enabled_; }
@@ -114,7 +115,7 @@ class BACKEND_EXPORT DumpJsonParser {
   void ParseCommonDumpSetting(const nlohmann::json &content);
   void ParseE2eDumpSetting(const nlohmann::json &content);
 
-  auto CheckJsonKeyExist(const nlohmann::json &content, const std::string &key);
+  static auto CheckJsonKeyExist(const nlohmann::json &content, const std::string &key);
 
   void ParseDumpMode(const nlohmann::json &content);
   void ParseDumpPath(const nlohmann::json &content);
@@ -124,7 +125,7 @@ class BACKEND_EXPORT DumpJsonParser {
   void ParseInputOutput(const nlohmann::json &content);
   void ParseKernels(const nlohmann::json &content);
   void ParseSupportDevice(const nlohmann::json &content);
-  bool ParseEnable(const nlohmann::json &content);
+  bool ParseEnable(const nlohmann::json &content) const;
   void ParseOpDebugMode(const nlohmann::json &content);
   void ParseFileFormat(const nlohmann::json &content);
 

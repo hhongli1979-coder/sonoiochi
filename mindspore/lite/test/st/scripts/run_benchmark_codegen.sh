@@ -193,18 +193,21 @@ function Run_cortex_m_codegen() {
 
       # 1. build benchmark
       mkdir -p ${output_file}/build || exit 1
-      cp ${cortex_path}/mindspore-lite-${version}-cortex-m7.tar.gz ${output_file}/build/ || exit 1
+      cp ${cortex_path}/mindspore-lite-${version}-none-cortex-m7.tar.gz ${output_file}/ || exit 1
       cd ${output_file} || exit 1
       in_data=`cat ${models_path}/input_output/input/${model_name}.ms.in.txt`
       out_data=`cat ${models_path}/input_output/output/${model_name}.ms.out.txt`
       sed -i "s/float calib_input0_data\[NET_INPUT0_SIZE\] = {};/float calib_input0_data\[NET_INPUT0_SIZE\] = {${in_data}};/g" benchmark/data.c
       sed -i "s/float calib_output0_data\[NET_OUTPUT0_SIZE\] = {};/float calib_output0_data\[NET_OUTPUT0_SIZE\] = {${out_data}};/g" benchmark/data.c
+      sed -i "s/VERSION_STR=1.8.0/VERSION_STR=${version}/g" build.sh
       bash build.sh || exit 1
+      cp -r ${output_file}/mindspore-lite-${version}-none-cortex-m7 ${output_file}/build/
       cd ${stm_demo_file} || exit 1
       [ -n "${stm_demo_file}" ] && rm -rf ${stm_demo_file}/build
-      sed -i "s/LITE_PACK =/LITE_PACK = mindspore-lite-${version}-cortex-m7/g" Makefile
+      sed -i "s/LITE_PACK =/LITE_PACK = mindspore-lite-${version}-none-cortex-m7/g" Makefile
       make >> "$4" || return 1
 
+      continue
       # 2. run benchmark
       bash ${STM32_CUBE_PROG_PATH}/bin/STM32_Programmer.sh -c port=SWD -w build/test_767_01.bin 0x08000000 -s 0x08000000 || exit 1
       sleep 3
@@ -232,7 +235,7 @@ function Run_arm_codegen() {
     toolchain_name="aarch64-linux-android-clang"
     if [[ $7 == "arm32" ]]; then
       package_suffix="aarch32"
-      target="ARM32A"
+      target="ARM32"
       platform="ARM32"
       android_abi="armeabi-v7a"
       toolchain_name="clang"
@@ -411,7 +414,7 @@ done
 x86_path=${release_path}/centos_x86
 arm32_path=${release_path}/android_aarch32/npu
 arm64_path=${release_path}/android_aarch64/npu
-cortex_path=${release_path}/cortex-m
+cortex_path=${release_path}/none_cortex-m
 file_name=$(ls ${x86_path}/*-linux-x64.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
@@ -429,7 +432,7 @@ models_codegen_parallel_config=${basepath}/../${config_folder}/models_codegen_pa
 micro_x86_config=${basepath}/../${config_folder}/micro/micro_x86.cfg
 micro_x86_parallel_config=${basepath}/../${config_folder}/micro/micro_x86_parallel.cfg
 micro_arm64_config=${basepath}/../${config_folder}/micro/micro_arm64.cfg
-micro_arm32A_config=${basepath}/../${config_folder}/micro/micro_arm32A.cfg
+micro_ARM32_config=${basepath}/../${config_folder}/micro/micro_arm32A.cfg
 micro_cortex_config=${basepath}/../${config_folder}/micro/micro_cortex_m.cfg
 
 # Set models and build path
@@ -491,7 +494,7 @@ fi
 if [[ $backend == "all" || $backend == "codegen" || $backend == "arm32_codegen" ]]; then
     # Run on arm32 codegen
     echo "start Run arm32 codegen ..."
-    Run_arm_codegen ${build_path_arm32} ${models_path} ${models_codegen_config} ${run_arm32_fp32_codegen_log_file} ${run_benchmark_result_file} ${device_id} "arm32" ${micro_arm32A_config}
+    Run_arm_codegen ${build_path_arm32} ${models_path} ${models_codegen_config} ${run_arm32_fp32_codegen_log_file} ${run_benchmark_result_file} ${device_id} "arm32" ${micro_ARM32_config}
     Run_arm32_codegen_status=$?
 #    Run_arm32_codegen_PID=$!
 #    sleep 1

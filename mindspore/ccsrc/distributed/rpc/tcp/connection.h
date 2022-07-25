@@ -138,6 +138,8 @@ struct Connection {
   // Specific operations for the socket in this connection.
   SocketOperation *socket_operation;
 
+  bool enable_ssl{false};
+
   // The state of this connection(eg. kInit/kConnecting/..)
   ConnectionState state{kInit};
 
@@ -154,6 +156,9 @@ struct Connection {
 
   // Owned by the tcp_comm.
   std::shared_ptr<std::mutex> conn_mutex;
+
+  // Owned by connection itself.
+  std::mutex conn_owned_mutex_;
 
   State recv_state;
 
@@ -203,6 +208,9 @@ struct Connection {
 
   // Parse message from socket recv buffer.
   bool ParseMessage();
+
+  // After ParseMessage, set from url and to url into recv message.
+  bool SetUrlForRecvMessage();
 
   // Make a http message based on given input message.
   std::string GenerateHttpMessage(MessageBase *msg);

@@ -3,7 +3,7 @@ mindspore.ops.scatter_div
 
 .. py:function:: mindspore.ops.scatter_div(input_x, indices, updates)
 
-    根据指定更新值和输入索引通过除法运算更新输入数据的值。
+    根据指定更新值和输入索引通过除法运算更新输入数据的值。当同一索引有不同更新值时，更新的结果将是累积的除法的结果。
 
     对于 `indices.shape` 的每个 :math:`i, ..., j` ：
 
@@ -27,3 +27,4 @@ mindspore.ops.scatter_div
     - **TypeError** - `indices` 不是int32或者int64。
     - **ValueError** - `updates` 的shape不等于 `indices.shape + input_x.shape[1:]` 。
     - **RuntimeError** - 当 `input_x` 和 `updates` 类型不一致，需要进行类型转换时，如果 `updates` 不支持转成参数 `input_x` 需要的数据类型，就会报错。
+    - **RuntimeError** - 在Ascend平台上， 输入的 `input_x` ， `indices` 和 `updates` 的数据维度大于8维。

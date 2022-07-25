@@ -23,7 +23,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "runtime/dev.h"
 #include "include/common/utils/json_operation_utils.h"
@@ -86,12 +86,12 @@ bool FusionBuildTbeJsonCreator::GenOpListJson(const FusionScopeInfo &fusion_scop
     return false;
   }
   GenDataJson(compute_nodes, compute_list, fusion_json, spec_data_input);
-  (*fusion_json).insert((*fusion_json).end(), compute_list.begin(), compute_list.end());
+  (*fusion_json).insert((*fusion_json).end(), compute_list.cbegin(), compute_list.cend());
   MS_LOG(DEBUG) << "End";
   return true;
 }
 
-bool FusionBuildTbeJsonCreator::CheckInput(const FusionScopeInfo &fusion_scope_info) {
+bool FusionBuildTbeJsonCreator::CheckInput(const FusionScopeInfo &fusion_scope_info) const {
   MS_LOG(DEBUG) << "Start";
   auto input_nodes = fusion_scope_info.input_nodes;
   auto compute_nodes = fusion_scope_info.compute_nodes;
@@ -123,7 +123,7 @@ bool FusionBuildTbeJsonCreator::CheckInput(const FusionScopeInfo &fusion_scope_i
 void FusionBuildTbeJsonCreator::GenDataJson(const std::vector<AnfNodePtr> &compute_nodes,
                                             const std::vector<nlohmann::json> &compute_json,
                                             std::vector<nlohmann::json> *op_list_json,
-                                            const ANodeFusionDataTypeMap &spec_data_input) {
+                                            const ANodeFusionDataTypeMap &spec_data_input) const {
   MS_EXCEPTION_IF_NULL(op_list_json);
   MS_LOG(DEBUG) << "Start.";
   std::vector<std::string> compute_nodes_fullname;
@@ -152,7 +152,7 @@ void FusionBuildTbeJsonCreator::GenDataJson(const std::vector<AnfNodePtr> &compu
   }
   MS_LOG(DEBUG) << "End.";
 }
-AnfNodePtr FusionBuildTbeJsonCreator::GetInputCNode(const AnfNodePtr &node, const nlohmann::json &input_desc) {
+AnfNodePtr FusionBuildTbeJsonCreator::GetInputCNode(const AnfNodePtr &node, const nlohmann::json &input_desc) const {
   auto input_name = GetJsonValue<std::string>(input_desc, kJName);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
@@ -218,7 +218,7 @@ bool FusionBuildTbeJsonCreator::GenInputsJson(const AnfNodePtr &anf_node, nlohma
   return true;
 }
 
-bool FusionBuildTbeJsonCreator::CheckDynamicInput(const CNodePtr &cnode) {
+bool FusionBuildTbeJsonCreator::CheckDynamicInput(const CNodePtr &cnode) const {
   MS_EXCEPTION_IF_NULL(cnode);
   if (!common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
     MS_LOG(WARNING) << "Fusion Error: cnode [ " << common::AnfAlgo::GetCNodeName(cnode)
@@ -280,17 +280,20 @@ bool FusionBuildTbeJsonCreator::GenOutputsJson(const AnfNodePtr &anf_node, nlohm
 }
 
 void FusionBuildTbeJsonCreator::GenReusedOutputDesc(const AnfNodePtr &anf_node, size_t index, size_t output_index,
-                                                    nlohmann::json *output_desc, size_t out_size) {
+                                                    nlohmann::json *output_desc, size_t out_size) const {
   GenDesJsonCommon(output_desc);
   std::string output_desc_name = anf_node->fullname_with_scope() + "_" + std::to_string(index);
   (*output_desc)[kJName] = output_desc_name;
   (*output_desc)[kJOutputIndex] = output_index;
   std::vector<size_t> shape;
   (*output_desc)[kJShape] = shape;
+  if (out_size < 1) {
+    MS_LOG(EXCEPTION) << "Invalid output size: " << out_size;
+  }
   (*output_desc)[kJDataType] = tbe::TypeIdToString(AnfAlgo::GetOutputDeviceDataType(anf_node, out_size - 1));
 }
 
-std::vector<size_t> FusionBuildTbeJsonCreator::GetDescOutputIndex(const std::vector<int64_t> &output_used_nums) {
+std::vector<size_t> FusionBuildTbeJsonCreator::GetDescOutputIndex(const std::vector<int64_t> &output_used_nums) const {
   std::vector<size_t> desc_output_index = {};
   for (size_t idx = 0; idx < output_used_nums.size(); ++idx) {
     auto index = idx;

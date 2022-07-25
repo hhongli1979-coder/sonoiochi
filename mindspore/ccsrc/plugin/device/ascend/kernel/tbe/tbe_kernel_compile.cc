@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
-#include <sys/syscall.h>
 #include <unistd.h>
 #include <algorithm>
 #include <map>
@@ -23,8 +22,10 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_creator.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/fusion_tbe_json_creator.h"
 #include "kernel/common_utils.h"
@@ -237,7 +238,7 @@ std::vector<std::string> GetTuneOpsList(const std::string &d) {
 }
 }  // namespace
 
-void TbeKernelCompileManager::PrintProcessLog(const nlohmann::json &json, int adjust_log_level = EXCEPTION) {
+void TbeKernelCompileManager::PrintProcessLog(const nlohmann::json &json, int adjust_log_level = EXCEPTION) const {
   auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
   auto job_id = GetJsonValue<int>(json, kJobId);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
@@ -265,7 +266,7 @@ void TbeKernelCompileManager::PrintCompileResult(const nlohmann::json &json) {
   }
 }
 
-void TbeKernelCompileManager::ParseTargetJobStatus(const nlohmann::json &json, TargetJobStatus *target_status) {
+void TbeKernelCompileManager::ParseTargetJobStatus(const nlohmann::json &json, TargetJobStatus *target_status) const {
   MS_EXCEPTION_IF_NULL(target_status);
   if (GetJsonValue<std::string>(json, kStatus) == kSuccess) {
     nlohmann::json query_result;
@@ -301,7 +302,7 @@ nlohmann::json TbeKernelCompileManager::TurnStrToJson(const std::string &string)
 }
 
 void TbeKernelCompileManager::JsonAssemble(const std::string &job_type, const nlohmann::json &src_json,
-                                           nlohmann::json *dst_json) {
+                                           nlohmann::json *dst_json) const {
   MS_EXCEPTION_IF_NULL(src_json);
   MS_EXCEPTION_IF_NULL(dst_json);
   static size_t job_id = 0;
@@ -338,7 +339,7 @@ void TbeKernelCompileManager::JsonAssemble(const std::string &job_type, const nl
 }
 
 void TbeKernelCompileManager::GetAllTbeNodes(const std::shared_ptr<session::KernelGraph> &kernel_graph,
-                                             std::vector<CNodePtr> *tbe_nodes) {
+                                             std::vector<CNodePtr> *tbe_nodes) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(tbe_nodes);
   auto all_nodes = kernel_graph->execution_order();
@@ -356,11 +357,11 @@ void TbeKernelCompileManager::GetAllTbeNodes(const std::shared_ptr<session::Kern
   }
 }
 
-std::string TbeKernelCompileManager::DispatchCompileTask(const nlohmann::json &kernel_json) {
+std::string TbeKernelCompileManager::DispatchCompileTask(const nlohmann::json &kernel_json) const {
   return AscendKernelBuildClient::Instance().DispatchToServer(kernel_json.dump());
 }
 
-void TbeKernelCompileManager::SavePreBuildResult(int32_t task_id, const std::string &pre_build_result) {
+void TbeKernelCompileManager::SavePreBuildResult(int task_id, const std::string &pre_build_result) {
   MS_LOG(DEBUG) << "Find pre-build task_id: " << task_id << ", result:" << pre_build_result;
   auto task_iter = task_map_.find(task_id);
   if (task_iter == task_map_.end()) {
@@ -567,7 +568,7 @@ void TbeKernelCompileManager::UpdateFusionTypeAndOutputDataDesc(const std::vecto
   MS_LOG(INFO) << "End update fusion type after pre build";
 }
 
-void TbeKernelCompileManager::PrintInitResult(const nlohmann::json &json) {
+void TbeKernelCompileManager::PrintInitResult(const nlohmann::json &json) const {
   if (json.at(kStatus) == kFailed) {
     PrintProcessLog(json);
     MS_LOG(EXCEPTION) << "TbeInitialize running failed.";
@@ -575,7 +576,7 @@ void TbeKernelCompileManager::PrintInitResult(const nlohmann::json &json) {
   MS_LOG(INFO) << "TbeInitialize running success.";
 }
 
-std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::json &json, const CNodePtr &node) {
+std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::json &json, const CNodePtr &node) const {
   // for check supported and format select
   MS_EXCEPTION_IF_NULL(node);
   auto job_type = GetJsonValue<std::string>(json, kJobType);
@@ -589,7 +590,7 @@ std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::j
       return kFailed;
     }
     if (res != kFullySupported) {
-      PrintProcessLog(json, static_cast<int>(WARNING));
+      PrintProcessLog(json, static_cast<int>(DEBUG));
     }
   } else if (json.at(kStatus) == kFailed) {
     auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
@@ -803,21 +804,23 @@ std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) {
   return ParseSelectAndCheckResult(json_ret, node);
 }
 
-bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) {
+bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node, nlohmann::json *kernel_json) {
   MS_EXCEPTION_IF_NULL(node);
   auto full_name = node->fullname_with_scope();
   MS_LOG(DEBUG) << "Check supported for op [" << full_name << "]";
-  auto json_creator = std::make_shared<CheckTbeJsonCreator>();
+  auto json_creator = std::make_shared<BuildTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
-  nlohmann::json kernel_info;
-  nlohmann::json check_json;
-  if (!json_creator->GenJson(node, &kernel_info)) {
-    MS_LOG(EXCEPTION) << "Gen check json failed.[" << full_name << "]" << trace::DumpSourceLines(node);
+  auto &compute_json = (*kernel_json)[kJOpList].back();
+  auto inputs_json_tmp = compute_json[kJInputDesc];
+  if (!json_creator->GenInputsJson(node, &compute_json)) {
+    MS_LOG(ERROR) << "update inputs json failed, node full name:" << node->fullname_with_scope();
   }
-  JsonAssemble(kCheckSupport, kernel_info, &check_json);
+  nlohmann::json check_json;
+  JsonAssemble(kCheckSupport, *kernel_json, &check_json);
   auto check_ret = DispatchCompileTask(check_json);
   auto json_ret = TurnStrToJson(check_ret);
   std::string check_info = ParseSelectAndCheckResult(json_ret, node);
+  compute_json[kJInputDesc] = inputs_json_tmp;
   return check_info == kFullySupported;
 }
 

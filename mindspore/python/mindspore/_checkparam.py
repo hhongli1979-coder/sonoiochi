@@ -120,7 +120,7 @@ def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False, ret
         elif len(arg_value) == 5:
             if not allow_five:
                 _raise_message()
-            ret = arg_value if ret_five else (arg_value[1], arg_value[2], arg_value[3])
+            ret = arg_value if ret_five else (arg_value[2], arg_value[3], arg_value[4])
         else:
             _raise_message()
         return ret
@@ -483,7 +483,7 @@ class Validator:
         """Check whether file name is legitimate."""
         if not isinstance(target, str):
             prim_name = f"For '{prim_name}', the" if prim_name else "The"
-            raise ValueError("{} '{}' must be string, but got {}.".format(prim_name, target, type(target)))
+            raise TypeError("{} '{}' must be string, but got {}.".format(prim_name, target, type(target)))
         if target.endswith("\\") or target.endswith("/"):
             prim_name = f"For '{prim_name}', the" if prim_name else "The"
             raise ValueError(f"{prim_name} '{target}' cannot be a directory path.")

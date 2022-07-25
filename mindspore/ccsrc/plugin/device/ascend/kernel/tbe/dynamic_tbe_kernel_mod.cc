@@ -33,6 +33,7 @@
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/utils.h"
 #include "register/op_tiling.h"
@@ -43,6 +44,7 @@ namespace kernel {
 using TbeTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::TbeTaskInfo>;
 using tbe::KernelManager;
 using AddressPtrList = std::vector<mindspore::kernel::AddressPtr>;
+using tbe::TbeUtils;
 
 DynamicTbeKernelMod::DynamicTbeKernelMod(KernelPackPtr kernel_pack, const AnfNodePtr &anf_node_ptr)
     : TbeKernelMod(std::move(kernel_pack), anf_node_ptr) {
@@ -63,6 +65,23 @@ DynamicTbeKernelMod::~DynamicTbeKernelMod() {
 void DynamicTbeKernelMod::SyncData() {
   if (need_skip_execute_) {
     AscendKernelMod::SyncData();
+  }
+}
+
+void DynamicTbeKernelMod::GenFuncStub() {
+  if (func_stub_ == nullptr && handle_ == nullptr) {
+    MS_EXCEPTION_IF_NULL(kernel_pack_);
+    auto func_stub = KernelManager::GenFuncStub(*kernel_pack_, false, &block_dim_, &handle_, &origin_key_);
+    if (kernel_pack_->kernel_json_info().has_kernel_list) {
+      if (func_stub != 1) {
+        MS_LOG(EXCEPTION) << "GenFuncStub failed.";
+      }
+    } else {
+      if (func_stub == 0) {
+        MS_LOG(EXCEPTION) << "GenFuncStub failed.";
+      }
+      func_stub_ = reinterpret_cast<void *>(func_stub);
+    }
   }
 }
 
@@ -108,21 +127,7 @@ int DynamicTbeKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
     return 0;
   }
 
-  // gen FuncStub
-  if (func_stub_ == nullptr && handle_ == nullptr) {
-    auto func_stub = KernelManager::GenFuncStub(*kernel_pack_, false, &block_dim_, &handle_, &origin_key_);
-    if (kernel_pack_->kernel_json_info().has_kernel_list) {
-      if (func_stub != 1) {
-        MS_LOG(EXCEPTION) << "GenFuncStub failed.";
-      }
-    } else {
-      if (func_stub == 0) {
-        MS_LOG(EXCEPTION) << "GenFuncStub failed.";
-      }
-      func_stub_ = reinterpret_cast<void *>(func_stub);
-    }
-  }
-
+  GenFuncStub();
   // start compute tiling
   optiling::utils::OpRunInfo op_run_info_v2(-1, true, 0);
   MS_LOG(INFO) << "Start compute tiling of: " << cnode->fullname_with_scope();
@@ -147,7 +152,7 @@ int DynamicTbeKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
   return 0;
 }
 
-std::string DynamicTbeKernelMod::ParseCompileJson(const CNodePtr &cnode) {
+std::string DynamicTbeKernelMod::ParseCompileJson(const CNodePtr &cnode) const {
   MS_EXCEPTION_IF_NULL(cnode);
 
   bool get_flag = true;
@@ -193,8 +198,8 @@ bool DynamicTbeKernelMod::CopyTilingToDevice(void *stream_ptr) {
   }
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
-  auto ret = aclrtMemcpyAsync(tiling_data_ptr_, op_para_size, tiling_data_.c_str(), tiling_data_.size(),
-                              ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+  auto ret = rtMemcpyAsync(tiling_data_ptr_, op_para_size, tiling_data_.c_str(), tiling_data_.size(),
+                           RT_MEMCPY_HOST_TO_DEVICE_EX, stream_ptr);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Tiling aclrtMemcpyAsync failed, ret:" << ret;
   }
@@ -305,21 +310,7 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
 }
 
 void DynamicTbeKernelMod::InitAtomicOps(const optiling::utils::OpRunInfo &op_info) {
-  // gen FuncStub
-  if (func_stub_ == nullptr && handle_ == nullptr) {
-    MS_EXCEPTION_IF_NULL(kernel_pack_);
-    auto func_stub = KernelManager::GenFuncStub(*kernel_pack_, false, &block_dim_, &handle_, &origin_key_);
-    if (kernel_pack_->kernel_json_info().has_kernel_list) {
-      if (func_stub != 1) {
-        MS_LOG(EXCEPTION) << "GenFuncStub failed.";
-      }
-    } else {
-      if (func_stub == 0) {
-        MS_LOG(EXCEPTION) << "GenFuncStub failed.";
-      }
-      func_stub_ = reinterpret_cast<void *>(func_stub);
-    }
-  }
+  GenFuncStub();
   AscendKernelMod::UpdateOutputSizeList();
   block_dim_ = op_info.GetBlockDim();
   std::vector<int64_t> workspace_size_list;

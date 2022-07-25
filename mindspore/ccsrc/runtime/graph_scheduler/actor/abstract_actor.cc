@@ -68,7 +68,7 @@ bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
       return false;
     } else if (data_iter->second.size() > input_datas_num_) {
       MS_LOG(ERROR) << "Invalid input data num:" << data_iter->second.size() << " need:" << input_datas_num_
-                    << " for actor:" << GetAID();
+                    << " for actor:" << GetAID() << ", sequential num:" << context->sequential_num_;
       return false;
     }
   }
@@ -82,7 +82,7 @@ bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
       return false;
     } else if (control_iter->second.size() > input_controls_num_) {
       MS_LOG(ERROR) << "Invalid input control num:" << control_iter->second.size() << " need:" << input_controls_num_
-                    << " for actor:" << GetAID();
+                    << " for actor:" << GetAID() << ", sequential num:" << context->sequential_num_;
       return false;
     }
   }
@@ -141,6 +141,11 @@ void AbstractActor::InitOutputData() {
     // Add the internal fusion flag.
     if (TEST_FLAG(data_arrow->flag_, kOutputDataFlagBetweenFusion)) {
       SET_FLAG(output_data_flag, kOutputDataFlagBetweenFusion);
+    }
+
+    // Add the fusion flag.
+    if (TEST_FLAG(data_arrow->flag_, kOutputDataFlagToFusion)) {
+      SET_FLAG(output_data_flag, kOutputDataFlagToFusion);
     }
 
     // Add the output data.
@@ -230,8 +235,7 @@ AbstractActor *AbstractActor::FetchSubActorInFusionActor(const std::string &sub_
   if (parent_fusion_actor_ == nullptr) {
     return nullptr;
   }
-  const auto &sub_actors = parent_fusion_actor_->FetchSubActors();
-  return (sub_actors.at(sub_actor_name)).get();
+  return (parent_fusion_actor_->sub_actors_[sub_actor_name]).get();
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -17,9 +17,10 @@
 #include "src/runtime/delegate/npu/op/convolution_base_npu.h"
 #include "src/runtime/delegate/npu/npu_converter_utils.h"
 #include "src/runtime/delegate/npu/transpose_kernel.h"
+#include "src/runtime/delegate/delegate_utils.h"
 #include "nnacl/int8/pack_int8.h"
 
-namespace mindspore {
+namespace mindspore::lite {
 ConvolutionBaseNPUOp::~ConvolutionBaseNPUOp() {
   if (act_ != nullptr) {
     delete act_;
@@ -152,4 +153,4 @@ int ConvolutionBaseNPUOp::SetActivation(const ge::Operator *input, schema::Activ
   act_->set_attr_mode(act_mode);
   return RET_OK;
 }
-}  // namespace mindspore
+}  // namespace mindspore::lite

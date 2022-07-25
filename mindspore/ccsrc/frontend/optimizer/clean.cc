@@ -604,21 +604,28 @@ class CleanAfterOptARewriter : public BaseRewriter {
   }
 
   static ValuePtr ConvertValueSequenceToValueTuple(const ValuePtr &value, size_t depth, bool *need_convert) {
+    MS_EXCEPTION_IF_NULL(need_convert);
+    MS_EXCEPTION_IF_NULL(value);
     if (depth > kMaxSeqRecursiveDepth) {
       MS_LOG(EXCEPTION) << "List nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
     }
+
     if (value->isa<ValueSequence>()) {
       std::vector<ValuePtr> elements;
-      if (value->isa<ValueList>()) {
-        (*need_convert) |= true;
-      }
       auto value_seq = value->cast<ValueSequencePtr>();
       std::transform(value_seq->value().begin(), value_seq->value().end(), std::back_inserter(elements),
                      [&](const ValuePtr &value) -> ValuePtr {
-                       return ConvertValueSequenceToValueTuple(value, depth + 1, need_convert);
+                       bool is_convert = false;
+                       auto convert_value = ConvertValueSequenceToValueTuple(value, depth + 1, &is_convert);
+                       *need_convert |= is_convert;
+                       return convert_value;
                      });
-      return std::make_shared<ValueTuple>(elements);
+      *need_convert |= value->isa<ValueList>();
+      if (*need_convert) {
+        return std::make_shared<ValueTuple>(elements);
+      }
     }
+
     return value;
   }
 

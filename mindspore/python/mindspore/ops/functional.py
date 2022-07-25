@@ -22,6 +22,7 @@ import numpy as np
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import ms_function
 from mindspore.common import Tensor
+from mindspore.common._decorator import deprecated
 from mindspore.common import dtype as mstype
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
@@ -35,8 +36,8 @@ from .operations import _grad_ops
 from .operations import _csr_ops
 from .operations import linalg_ops
 from .operations.array_ops import UniqueConsecutive
-from .operations import nn_ops as NN
 from .operations.nn_ops import AdaptiveMaxPool2D
+from .function.sparse_func import sparse_add
 from .composite import _Grad, Shard, _Vmap, _TaylorOperation
 from .._c_expression import security
 
@@ -60,102 +61,12 @@ reduce_sum = P.ReduceSum()
 reduce_max = P.ReduceMax()
 reduce_min = P.ReduceMin()
 reduce_mean = P.ReduceMean()
-reduce_prod = P.ReduceProd()
 sort = P.Sort()
 tensor_range = P.Range()
 if not security.enable_security():
     print_ = P.Print()
-squeeze = P.Squeeze()
 tensor_scatter_update = P.TensorScatterUpdate()
-tensor_scatter_max = P.TensorScatterMax()
 scatter_nd_update = P.ScatterNdUpdate()
-stack = P.Stack()
-mish = P.Mish()
-
-
-def csr_mul(x, y):
-    """
-    Returns x * y where x is CSRTensor and y is Tensor.
-
-    Note:
-        This function returns the results of dense Tensor, represents the non-zero
-        values of the CSRTensor. If user expects a CSRTensor as output, please directly
-        use `*` operator instead. Only support dense tensor broadcast to sparse tensor
-        at the moment.
-
-    Args:
-        x (CSRTensor): Sparse CSR Tensor.
-        y (Tensor): Dense Tensor, its shape must be able to broadcast to x.
-
-    Returns:
-        Dense Tensor, represents the non-zero values of the result.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-    """
-    return _csr_ops.CSRMul()(x.indptr, x.indices, x.values, x.shape, y)
-
-
-def csr_div(x, y):
-    """
-    Returns x / y where x is CSRTensor and y is Tensor.
-
-    Note:
-        This function returns the results of dense Tensor, represents the non-zero
-        values of the CSRTensor. If user expects a CSRTensor as output, please directly
-        use `/` operator instead. Only support dense tensor broadcast to sparse tensor
-        at the moment.
-
-    Args:
-        x (CSRTensor): Sparse CSR Tensor.
-        y (Tensor): Dense Tensor, its shape must be able to broadcast to x.
-
-    Returns:
-        Dense Tensor, represents the non-zero values of the result.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-    """
-    return _csr_ops.CSRDiv()(x.indptr, x.indices, x.values, x.shape, y)
-
-
-def csr_mv(csr_tensor, dense):
-    """
-    Sparse matrix-vector multiplication.
-
-    Args:
-        csr_tensor (CSRTensor): Sparse CSR Tensor.
-        dense (Tensor): Dense Tensor.
-
-    Returns:
-        Dense Tensor, represents the non-zero values of the result.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-    """
-    return _csr_ops.CSRMV()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, dense)
-
-
-def csr_reduce_sum(csr_tensor, axis):
-    """
-    Reduces a dimension of a CSRTensor by summing all elements in the dimension.
-
-    Args:
-        csr_tensor (CSRTensor): Sparse CSR Tensor.
-        axis (int): Axis to be reduced.
-
-    Returns:
-        Dense Tensor, represents the non-zero values of the result.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-    """
-    return _csr_ops.CSRReduceSum()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, axis)
-
-
-csr_gather = _csr_ops.CSRGather()
-csr2coo = _csr_ops.CSR2COO()
-coo2csr = _csr_ops.COO2CSR()
 
 
 def pack(x):
@@ -595,44 +506,13 @@ def shard(fn, in_strategy, out_strategy, device="Ascend", level=0):
     return shard_fn(fn, in_strategy, out_strategy, device, level)
 
 
+@deprecated("1.8", "range", False)
 def arange(start=0, stop=None, step=1, rtype=None):
-    """
-    Returns evenly spaced values within a given interval.
-
-    Args:
-        start(Union[int, float]): Start value of interval. The interval includes this value. When
-            `stop` is None, `start` must be greater than 0, and the interval is :math:`[0, start)`.
-            When `stop` is not None, `start` must be less than `stop`.
-        stop(Union[int, float], optional): End value of interval. The interval does not
-            include this value. Default is None.
-        step(Union[int, float], optional): Spacing between values. For any output
-            `out`, this is the distance between two adjacent values, :math:`out[i+1] - out[i]`.
-            The default step size is 1. If `step` is specified as a position argument,
-            `start` must also be given.
-        rtype (Union[:class:`mindspore.dtype`, str], optional): Designated tensor type.
-            If rtype is None, the data type of the new tensor will be inferred from start,
-            stop and step. Default is None.
-
-    Returns:
-        Tensor with evenly spaced values.
-
-    Raises:
-        TypeError: If input arguments have types not specified above.
-        ValueError: If input arguments have values not specified above.
+    r"""
+    The ops.arange interface is deprecated, please use :class:`mindspore.ops.range`
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore.ops as ops
-        >>> print(ops.arange(0, 5, 1))
-        [0 1 2 3 4]
-        >>> print(ops.arange(3))
-        [0 1 2]
-        >>> print(ops.arange(start=0, stop=3))
-        [0 1 2]
-        >>> print(ops.arange(0, stop=3, step=0.5))
-        [0.  0.5 1.  1.5 2.  2.5]
+        deprecated
     """
     if stop is None:
         start, stop = 0, start
@@ -713,12 +593,12 @@ def narrow(inputs, axis, start, length):
         >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mindspore.int32)
         >>> output = F.narrow(x, 0, 0, 2)
         >>> print(output)
-        [[ 1 2 3],
+        [[ 1 2 3]
          [ 4 5 6]]
         >>> output = F.narrow(x, 1, 1, 2)
         >>> print(output)
-        [[ 2 3],
-         [ 5 6],
+        [[ 2 3]
+         [ 5 6]
          [ 8 9]]
     """
     validator.check_axis_in_range(axis, inputs.ndim)
@@ -853,9 +733,6 @@ bool_not = Primitive("bool_not")
 bool_or = Primitive("bool_or")
 bool_and = Primitive("bool_and")
 bool_eq = Primitive("bool_eq")
-logical_and = P.LogicalAnd()
-logical_or = P.LogicalOr()
-logical_not = P.LogicalNot()
 cumsum = P.CumSum()
 cumprod = P.CumProd()
 array_to_scalar = Primitive('array_to_scalar')
@@ -886,63 +763,43 @@ shape_mul = Primitive("shape_mul")
 # a primitive to compare between tuple.
 stop_gradient = Primitive("stop_gradient")
 
-make_row_tensor = Primitive('MakeRowTensor')
-row_tensor_get_values = Primitive('RowTensorGetValues')
-row_tensor_get_indices = Primitive('RowTensorGetIndices')
-row_tensor_get_dense_shape = Primitive('RowTensorGetDenseShape')
-row_tensor_add = Primitive('RowTensorAdd')
-
-make_coo_tensor = Primitive('MakeCOOTensor')
-coo_tensor_get_values = Primitive('COOTensorGetValues')
-coo_tensor_get_indices = Primitive('COOTensorGetIndices')
-coo_tensor_get_dense_shape = Primitive('COOTensorGetDenseShape')
-
-
-@constexpr
-def print_info(info):
-    """Print given error info"""
-    print(info)
-
-
-def make_sparse_tensor(indices, values, dense_shape):
-    """Call make_coo_tensor in this function."""
-    print_info("WARNING: 'SparseTensor' is deprecated from version 1.7 and will be removed in a future version. " +
-               "Please use 'COOTensor' instead.")
-    return make_coo_tensor(indices, values, dense_shape)
-
-
-make_csr_tensor = Primitive('MakeCSRTensor')
-csr_tensor_get_values = Primitive('CSRTensorGetValues')
-csr_tensor_get_indices = Primitive('CSRTensorGetIndices')
-csr_tensor_get_indptr = Primitive('CSRTensorGetIndptr')
-csr_tensor_get_dense_shape = Primitive('CSRTensorGetDenseShape')
-
+tensor_operator_registry.register('addcdiv', P.Addcdiv)
+tensor_operator_registry.register('addcmul', P.Addcmul)
 tensor_operator_registry.register('all', P.ReduceAll)
 tensor_operator_registry.register('any', P.ReduceAny)
+tensor_operator_registry.register('atan2', atan2)
 tensor_operator_registry.register('abs', P.Abs)
 tensor_operator_registry.register('tan', P.Tan)
 tensor_operator_registry.register('cosh', P.Cosh)
 tensor_operator_registry.register('pow', P.Pow)
 tensor_operator_registry.register('mean', P.ReduceMean)
+tensor_operator_registry.register('prod', prod)
 tensor_operator_registry.register('round', P.Round)
 tensor_operator_registry.register('reshape', P.Reshape)
+tensor_operator_registry.register('xlogy', P.Xlogy)
 tensor_operator_registry.register('flatten', P.Flatten)
 tensor_operator_registry.register('transpose', P.Transpose)
 tensor_operator_registry.register('broadcast_to', P.BroadcastTo)
-tensor_operator_registry.register('matmul', P.MatMul)
+tensor_operator_registry.register('matmul', matmul)
+tensor_operator_registry.register('xdivy', P.Xdivy)
 tensor_operator_registry.register('argmax', P.Argmax)
 tensor_operator_registry.register('cumsum', P.CumSum)
+tensor_operator_registry.register('cummin', cummin)
+tensor_operator_registry.register('cummax', cummax)
+tensor_operator_registry.register('index_fill', index_fill)
 tensor_operator_registry.register('bitwise_and', bitwise_and)
 tensor_operator_registry.register('bitwise_or', bitwise_or)
 tensor_operator_registry.register('bitwise_xor', bitwise_xor)
 tensor_operator_registry.register('ger', ger)
 tensor_operator_registry.register('reduce_max', P.ReduceMax)
 tensor_operator_registry.register('reduce_min', P.ReduceMin)
+tensor_operator_registry.register('random_categorical', random_categorical)
 tensor_operator_registry.register('maximum', P.Maximum)
 tensor_operator_registry.register('minimum', P.Minimum)
 tensor_operator_registry.register('matrix_determinant', matrix_determinant)
+tensor_operator_registry.register('log1p', log1p)
 tensor_operator_registry.register('log_matrix_determinant', log_matrix_determinant)
-tensor_operator_registry.register('cdist', P.Cdist)
+tensor_operator_registry.register('ceil', P.Ceil)
 tensor_operator_registry.register('fill', P.Fill)
 tensor_operator_registry.register('tile', P.Tile)
 tensor_operator_registry.register('logical_not', P.LogicalNot)
@@ -950,29 +807,26 @@ tensor_operator_registry.register('sum', P.ReduceSum)
 tensor_operator_registry.register('split', P.Split)
 tensor_operator_registry.register('select', P.Select)
 tensor_operator_registry.register('zeros_like', P.ZerosLike)
-tensor_operator_registry.register('space_to_batch_nd', P.SpaceToBatchND)
-tensor_operator_registry.register('batch_to_space_nd', P.BatchToSpaceND)
-tensor_operator_registry.register('one_hot', P.OneHot)
+tensor_operator_registry.register('scalar_to_tensor', scalar_to_tensor)
 tensor_operator_registry.register('masked_fill', masked_fill)
 tensor_operator_registry.register('masked_select', masked_select)
 tensor_operator_registry.register('nonzero', nonzero)
-tensor_operator_registry.register('matrix_diag', matrix_diag)
 tensor_operator_registry.register('isclose', isclose)
 tensor_operator_registry.register('inv', inv)
 tensor_operator_registry.register('invert', invert)
-tensor_operator_registry.register('matrix_band_part', matrix_band_part)
-tensor_operator_registry.register('padding', padding)
 tensor_operator_registry.register('hardshrink', P.HShrink)
-tensor_operator_registry.register('hardswish', P.HSwish)
 tensor_operator_registry.register('soft_shrink', P.SoftShrink)
 tensor_operator_registry.register('svd', linalg_ops.Svd)
 tensor_operator_registry.register('diag', P.Diag)
 tensor_operator_registry.register('unique_consecutive', UniqueConsecutive)
-tensor_operator_registry.register('pdist', NN.Pdist)
+tensor_operator_registry.register('unique_with_pad', P.UniqueWithPad)
 tensor_operator_registry.register('inplace_update', P.InplaceUpdate)
-tensor_operator_registry.register('inplace_add', P.InplaceAdd)
-tensor_operator_registry.register('inplace_sub', P.InplaceSub)
-tensor_operator_registry.register('adaptive_avgpool2d', adaptive_avgpool2d)
+tensor_operator_registry.register('col2im', col2im)
+tensor_operator_registry.register('standard_laplace', P.StandardLaplace)
+tensor_operator_registry.register('split', P.Split)
+tensor_operator_registry.register('erf', P.Erf)
+tensor_operator_registry.register('erfc', P.Erfc)
+tensor_operator_registry.register('standard_normal', P.StandardNormal)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)
@@ -995,32 +849,47 @@ tensor_operator_registry.register('eye', eye)
 tensor_operator_registry.register('reduce_sum', reduce_sum)
 tensor_operator_registry.register('tensor_slice', tensor_slice)
 tensor_operator_registry.register('select', select)
+tensor_operator_registry.register('gather', gather)
 tensor_operator_registry.register('gather_d', gather_d)
+tensor_operator_registry.register('gather_elements', gather_elements)
 tensor_operator_registry.register('gather_nd', gather_nd)
-tensor_operator_registry.register('stack', P.Stack)
+tensor_operator_registry.register('stack', stack)
+tensor_operator_registry.register('unstack', unstack)
 tensor_operator_registry.register('log', log)
 tensor_operator_registry.register('lerp', lerp)
 tensor_operator_registry.register('floor', floor)
-tensor_operator_registry.register('intopk', intopk)
 # support sparse tensor operators
+tensor_operator_registry.register('csr_add', csr_add)
 tensor_operator_registry.register('csr_mul', csr_mul)
 tensor_operator_registry.register('csr2coo', csr2coo)
 tensor_operator_registry.register('coo2csr', coo2csr)
 tensor_operator_registry.register('csr_div', csr_div)
 tensor_operator_registry.register('csr_mv', csr_mv)
+tensor_operator_registry.register('csr_mm', _csr_ops.CSRMM)
 tensor_operator_registry.register('csr_reduce_sum', csr_reduce_sum)
+tensor_operator_registry.register('dense_to_sparse_csr', dense_to_sparse_csr)
+tensor_operator_registry.register('dense_to_sparse_coo', dense_to_sparse_coo)
 tensor_operator_registry.register('narrow', narrow)
 tensor_operator_registry.register('sort', sort)
+tensor_operator_registry.register('csr_to_coo', csr_to_coo)
 tensor_operator_registry.register('zeros', zeros)
+tensor_operator_registry.register('unsorted_segment_min', unsorted_segment_min)
+tensor_operator_registry.register('unsorted_segment_max', unsorted_segment_max)
+tensor_operator_registry.register('unsorted_segment_prod', unsorted_segment_prod)
 tensor_operator_registry.register('tensor_scatter_update', tensor_scatter_update)
 tensor_operator_registry.register('tensor_scatter_mul', tensor_scatter_mul)
 tensor_operator_registry.register('tensor_scatter_div', tensor_scatter_div)
 tensor_operator_registry.register('tensor_scatter_min', P.TensorScatterMin)
+tensor_operator_registry.register('tensor_scatter_max', P.TensorScatterMax)
 tensor_operator_registry.register('tensor_scatter_sub', P.TensorScatterSub)
 tensor_operator_registry.register('tensor_scatter_add', P.TensorScatterAdd)
 tensor_operator_registry.register('bernoulli', bernoulli)
-tensor_operator_registry.register('lp_norm', lp_norm)
+tensor_operator_registry.register('norm', norm)
 tensor_operator_registry.register('renorm', renorm)
 tensor_operator_registry.register('adaptive_max_pool2d', AdaptiveMaxPool2D)
+tensor_operator_registry.register('coalesce', coalesce)
+tensor_operator_registry.register('arg_min_with_value', min)
+tensor_operator_registry.register('unsorted_segment_sum', P.UnsortedSegmentSum)
+tensor_operator_registry.register('coo_add', sparse_add)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

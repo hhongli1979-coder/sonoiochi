@@ -22,7 +22,7 @@
 #include <unordered_map>
 #include "include/graph/op/all_ops.h"
 #include "src/runtime/delegate/npu/op/convolution_base_npu.h"
-namespace mindspore {
+namespace mindspore::lite {
 class ConvolutionNPUOp : public ConvolutionBaseNPUOp {
  public:
   ConvolutionNPUOp(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
@@ -47,9 +47,11 @@ class ConvolutionNPUOp : public ConvolutionBaseNPUOp {
   int SetConvParam(const schema::Conv2DFusion *conv_prim);
   schema::ActivationType act_type_ = schema::ActivationType_NO_ACTIVATION;
   hiai::op::Convolution *conv_ = nullptr;
+  int input_h_;
+  int input_w_;
 };
 
 NPUOp *GetNPUConvOp(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                     const std::vector<mindspore::MSTensor> &out_tensors, std::string name);
-}  // namespace mindspore
+}  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_CONVOLUTION_NPU_H_

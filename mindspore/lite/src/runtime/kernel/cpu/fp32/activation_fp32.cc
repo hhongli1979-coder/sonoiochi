@@ -35,7 +35,7 @@ using mindspore::schema::PrimitiveType_Activation;
 namespace mindspore::kernel {
 int ActivationCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
-  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NOT_EQUAL_RETURN(out_tensors_.size(), 1);
 
   if (in_tensors().front()->data_type() == kNumberTypeInt32) {
     if (type_ != schema::ActivationType_RELU) {
@@ -145,7 +145,7 @@ int ActivationCPUKernel::DoActivationFp32(int task_id) {
   } else if (type_ == schema::ActivationType_HARD_TANH) {
     ret = HardTanh(input_addr + stride * task_id, count, output_addr + stride * task_id, min_val_, max_val_);
   } else if (type_ == schema::ActivationType_GELU) {
-    ret = Gelu(input_addr + stride * task_id, count, output_addr + stride * task_id, true);
+    ret = Gelu(input_addr + stride * task_id, count, output_addr + stride * task_id, approximate_);
   } else if (type_ == schema::ActivationType_SOFTPLUS) {
     ret = Softplus(input_addr + stride * task_id, count, output_addr + stride * task_id);
   } else if (type_ == schema::ActivationType_ELU) {

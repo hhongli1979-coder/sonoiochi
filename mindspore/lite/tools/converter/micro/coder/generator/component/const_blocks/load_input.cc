@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -292,17 +292,17 @@ BASEPATH=$(cd "$(dirname $0)"; pwd)
 mkdir -p build
 
 VERSION_STR=1.8.0
-MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-cortex-m7"
+MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-none-cortex-m7"
 MINDSPORE_FILE="${MINDSPORE_FILE_NAME}.tar.gz"
 MINDSPORE_LITE_DOWNLOAD_URL=\
 "https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/cortex-m/${MINDSPORE_FILE}"
-if [ ! -e ${BASEPATH}/build/${MINDSPORE_FILE} ]; then
-  wget -c -O ${BASEPATH}/build/${MINDSPORE_FILE} --no-check-certificate ${MINDSPORE_LITE_DOWNLOAD_URL}+
+if [ ! -e ${BASEPATH}/${MINDSPORE_FILE} ]; then
+  wget -c -O ${BASEPATH}/${MINDSPORE_FILE} --no-check-certificate ${MINDSPORE_LITE_DOWNLOAD_URL}+
 fi
-tar xzf ${BASEPATH}/build/${MINDSPORE_FILE} -C ${BASEPATH}/build/
+tar xzf ${BASEPATH}/${MINDSPORE_FILE} -C ${BASEPATH}/
 
 cd build
-cmake -DPKG_PATH=./${MINDSPORE_FILE_NAME}  -DCMAKE_TOOLCHAIN_FILE=../cortex-m7.toolchain.cmake  ..
+cmake -DPKG_PATH=../${MINDSPORE_FILE_NAME}  -DCMAKE_TOOLCHAIN_FILE=../cortex-m7.toolchain.cmake  ..
 make
 cd ..
 )RAW";

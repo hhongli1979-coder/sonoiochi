@@ -65,19 +65,29 @@ abstract::ShapePtr ResizeLinear1DInferShape(const PrimitivePtr &primitive,
   auto shape0_v = shape0_ptr->shape();
   auto shape1_v = shape1_ptr->shape();
   if (shape0_v.size() < kInputShape0Dim) {
-    MS_EXCEPTION(ValueError) << "The rank of images tensor must be greater than 3. But got " << shape0_v.size();
+    MS_EXCEPTION(ValueError) << "For 'ResizeLinear1D', the rank of images tensor must be greater than 3. But got "
+                             << shape0_v.size();
   }
   if (shape1_v.size() != kInputShape1Dim) {
-    MS_EXCEPTION(ValueError) << "The size tensor must be a 1-D tensor. But got " << shape1_v.size() << "-D";
+    MS_EXCEPTION(ValueError) << "For 'ResizeLinear1D', the size tensor must be a 1-D tensor. But got "
+                             << shape1_v.size() << "-D";
   }
   if (size_arg->isa<abstract::AbstractTensor>() && size_arg->BuildValue()->isa<tensor::Tensor>()) {
-    auto size_shape_ptr = reinterpret_cast<int64_t *>(size_shape_tensor->data_c());
-    if (size_shape_ptr[kInputIndex0] <= 0) {
-      MS_EXCEPTION(ValueError) << "The size must be positive , but got " << size_shape_ptr[kInputIndex0];
+    int64_t out_width = 0;
+    if (size_shape_tensor->data_type() == kNumberTypeInt32) {
+      auto size_shape_ptr = reinterpret_cast<int32_t *>(size_shape_tensor->data_c());
+      out_width = static_cast<int64_t>(size_shape_ptr[kInputIndex0]);
+    } else if (size_shape_tensor->data_type() == kNumberTypeInt64) {
+      auto size_shape_ptr = reinterpret_cast<int64_t *>(size_shape_tensor->data_c());
+      out_width = size_shape_ptr[kInputIndex0];
     }
+    if (out_width <= 0) {
+      MS_EXCEPTION(ValueError) << "The size must be positive , but got " << out_width;
+    }
+
     std::vector<int64_t> output_shape = shape0_v;
     output_shape.pop_back();
-    output_shape.push_back(size_shape_ptr[kInputIndex0]);
+    output_shape.push_back(out_width);
     return std::make_shared<abstract::Shape>(output_shape);
   } else {
     ShapeVector shape_out = shape0_v;
@@ -97,11 +107,11 @@ TypePtr ResizeLinear1DInferType(const PrimitivePtr &primitive, const std::vector
   auto prim_name = primitive->name();
   auto input_x_arg = input_args[kInputIndex0];
   auto size_arg = input_args[kInputIndex1];
-  const std::set<TypePtr> valid0_types = {kInt8, kUInt8, kInt16, kUInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64};
-  const std::set<TypePtr> valid1_types = {kInt64};
+  const std::set<TypePtr> valid0_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid1_types = {kInt64, kInt32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("images", input_x_arg->BuildType(), valid0_types, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("size", size_arg->BuildType(), valid1_types, prim_name);
-  return kFloat32;
+  return input_x_arg->BuildType();
 }
 }  // namespace
 

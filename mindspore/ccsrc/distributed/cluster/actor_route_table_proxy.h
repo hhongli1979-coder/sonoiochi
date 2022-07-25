@@ -28,16 +28,16 @@ namespace mindspore {
 namespace distributed {
 namespace cluster {
 // The timeout in milliseconds for one lookup.
-constexpr uint32_t kDefaultLookupTimeout = 60000;
+constexpr uint32_t kDefaultLookupTimeout = 300000;
 
 // The time in milliseconds between two lookup operations.
-constexpr uint32_t kLookupInterval = 100;
+constexpr uint32_t kLookupInterval = 3000;
 
 // Actor route table proxy for nodes like workers and server. This class helps update actor route table in scheduler
 // across the network.
 class ActorRouteTableProxy {
  public:
-  explicit ActorRouteTableProxy(std::shared_ptr<topology::ComputeGraphNode> cgn,
+  explicit ActorRouteTableProxy(const std::shared_ptr<topology::ComputeGraphNode> &cgn,
                                 uint32_t lookup_timeout = kDefaultLookupTimeout)
       : cgn_(cgn), lookup_timeout_(std::chrono::milliseconds(lookup_timeout)) {}
   ~ActorRouteTableProxy() = default;

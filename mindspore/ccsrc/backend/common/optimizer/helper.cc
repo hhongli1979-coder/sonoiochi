@@ -57,18 +57,6 @@ void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodeP
 }
 }  // namespace
 
-std::vector<int64_t> Convert2Int(const std::vector<size_t> &v) {
-  std::vector<int64_t> result;
-  (void)std::transform(v.begin(), v.end(), std::back_inserter(result), SizeToInt);
-  return result;
-}
-
-std::vector<int64_t> Convert2Long(const std::vector<size_t> &v) {
-  std::vector<int64_t> result;
-  (void)std::transform(v.begin(), v.end(), std::back_inserter(result), SizeToLong);
-  return result;
-}
-
 bool IsDepend(const FuncGraph &graph, const AnfNodePtr &node, const std::vector<AnfNodePtr> &nodes) {
   mindspore::HashSet<AnfNodePtr> visited_nodes;
   return IsDepend(graph, node, nodes, &visited_nodes);
@@ -97,7 +85,7 @@ bool IsDepend(const FuncGraph &graph, const AnfNodePtr &node, const std::vector<
       auto cnode = nd->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       auto inputs = cnode->inputs();
-      (void)todo.insert(todo.end(), inputs.begin(), inputs.end());
+      (void)todo.insert(todo.cend(), inputs.cbegin(), inputs.cend());
     }
   }
   return false;
@@ -551,6 +539,25 @@ ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vec
   return shape_value_node;
 }
 
+CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, const CNodePtr &node, const bool is_input) {
+  std::vector<AnfNodePtr> new_cast_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name()))};
+  BaseShapePtr shape;
+  if (is_input) {
+    auto node_input = common::AnfAlgo::GetInputNode(node, 0);
+    (void)new_cast_inputs.emplace_back(node_input);
+    shape = common::AnfAlgo::GetOutputDetailShape(node_input, 0);
+  } else {
+    (void)new_cast_inputs.emplace_back(node);
+    shape = common::AnfAlgo::GetOutputDetailShape(node, 0);
+  }
+  CNodePtr new_cast = NewCNode(new_cast_inputs, func_graph, {node});
+  new_cast->set_scope(node->scope());
+  new_cast->set_abstract(node->abstract());
+  common::AnfAlgo::SetNodeAttr(kAttrDstType, MakeValue(static_cast<size_t>(dst_type)), new_cast);
+  common::AnfAlgo::SetOutputTypeAndDetailShape({dst_type}, {shape}, new_cast.get());
+  return new_cast;
+}
+
 bool AnfEqual(const BaseRef &a, const BaseRef &b) {
   if (utils::isa<AnfNodePtr>(a) && utils::isa<AnfNodePtr>(b)) {
     auto a_node = utils::cast<AnfNodePtr>(a);
@@ -818,7 +825,7 @@ AnfNodePtr GetAnfNodeByVar(const EquivPtr &equiv, const VarPtr &var_node) {
   MS_EXCEPTION_IF_NULL(equiv);
   MS_EXCEPTION_IF_NULL(var_node);
   auto iter = (*equiv).find(var_node);
-  if (iter == (*equiv).end()) {
+  if (iter == (*equiv).cend()) {
     MS_LOG(INFO) << "The equiv map doesn't contain the var_node after matched.";
     return nullptr;
   }
@@ -950,7 +957,6 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const std::vector<AnfNodePtr>
   std::vector<std::string> outputs_device_format;
   std::vector<TypeId> inputs_device_type;
   std::vector<TypeId> outputs_device_type;
-  std::vector<std::vector<size_t>> outputs_shape;
   kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
   for (size_t idx = 0; idx < node_list.size(); ++idx) {
     auto cnode = utils::cast<CNodePtr>(node_list[idx]);
@@ -964,7 +970,6 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const std::vector<AnfNodePtr>
     for (size_t output_index = 0; output_index < output_num; ++output_index) {
       (void)outputs_device_format.emplace_back(kOpFormat_DEFAULT);
       (void)outputs_device_type.emplace_back(common::AnfAlgo::GetOutputInferDataType(cnode, output_index));
-      (void)outputs_shape.emplace_back(common::AnfAlgo::GetOutputInferShape(cnode, output_index));
     }
   }
   builder.SetInputsFormat(inputs_device_format);

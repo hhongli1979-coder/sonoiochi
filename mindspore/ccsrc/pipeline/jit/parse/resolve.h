@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_JIT_PARSE_RESOLVE_H_
 #define MINDSPORE_CCSRC_PIPELINE_JIT_PARSE_RESOLVE_H_
 
-#include <utility>
 #include <memory>
 #include <string>
 
@@ -93,7 +92,7 @@ class Script final : public Named {
   ~Script() override = default;
   MS_DECLARE_PARENT(Script, Named);
 
-  std::string script() { return script_; }
+  std::string script() const { return script_; }
   abstract::AbstractBasePtr ToAbstract() override {
     return std::make_shared<abstract::AbstractScript>(shared_from_base<Script>());
   }
@@ -158,13 +157,8 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
                          const AnfNodePtr &node);
 AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNodePtr &object_node,
                                  const AnfNodePtr &attr_node, const AnfNodePtr &node);
-AnfNodePtr ResolveGetItemWithAttr(const FuncGraphManagerPtr &manager, const AnfNodePtr &getitem_node,
-                                  const AnfNodePtr &attr_node, const AnfNodePtr &node);
-AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::object &ms_class,
+AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::object &cls_obj,
                                   const std::string &attr, const AnfNodePtr &node);
-
-// Check if node is cnode with getitem.
-bool IsGetItemCNode(const AnfNodePtr &node);
 
 // Resolve one graph which normally is the root graph. FuncGraph shall be managed by res->manager().
 bool ResolveFuncGraph(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePtr &res, bool use_profile = true);

@@ -102,6 +102,8 @@ class MS_CORE_API CheckAndConvertUtils {
  public:
   static std::vector<int64_t> CheckPositiveVector(const std::string &arg_name, const std::vector<int64_t> &arg_value,
                                                   const std::string &prim_name);
+  static std::vector<float> CheckPositiveVector(const std::string &arg_name, const std::vector<float> &arg_value,
+                                                const std::string &prim_name);
   static std::string CheckString(const std::string &arg_name, const std::string &arg_value,
                                  const std::set<std::string> &check_list, const std::string &prim_name);
 
@@ -172,7 +174,7 @@ class MS_CORE_API CheckAndConvertUtils {
       MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator
                                    << " cannot find in the compare string map";
     }
-    buffer << iter_to_string->second << match_name << " " << match_value << " , but got " << arg_value << ".";
+    buffer << iter_to_string->second << match_name << " which is " << match_value << " , but got " << arg_value << ".";
     MS_EXCEPTION(ValueError) << buffer.str();
   }
 
@@ -303,6 +305,8 @@ class MS_CORE_API CheckAndConvertUtils {
                                                  const std::string &arg_name);
   static std::vector<int64_t> CheckTupleInt(const std::string &prim_name, const ValuePtr &attr,
                                             const std::string &arg_name);
+  static std::vector<int64_t> CheckListInt(const std::string &prim_name, const ValuePtr &attr,
+                                           const std::string &arg_name);
   static void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape);
   static int64_t GetAndCheckFormat(const ValuePtr &value);
   static size_t GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list);

@@ -27,6 +27,7 @@
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "utils/parallel_node_check.h"
 
@@ -318,8 +319,8 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
 
 bool SliceSort(const CNodePtr &cnode1, const CNodePtr &cnode2) {
   if (IsPrimitiveCNode(cnode1, prim::kPrimStridedSlice) && IsPrimitiveCNode(cnode2, prim::kPrimStridedSlice)) {
-    auto slice_index1 = cnode1->GetPrimalAttr(SLICE_INDEX);
-    auto slice_index2 = cnode2->GetPrimalAttr(SLICE_INDEX);
+    auto slice_index1 = GetValue<int64_t>(cnode1->GetPrimalAttr(SLICE_INDEX));
+    auto slice_index2 = GetValue<int64_t>(cnode2->GetPrimalAttr(SLICE_INDEX));
     return slice_index1 < slice_index2;
   }
   if (IsPrimitiveCNode(cnode1, prim::kPrimStridedSlice)) {
@@ -454,12 +455,6 @@ void ReorderForParams(const std::vector<AnfNodePtr> &backward_params, const std:
     InsertDepend(prior_node, post_node, manager, root);
   }
   if (!backward_params.empty()) {
-    if (!allreduce_params.empty()) {
-      for (auto &node : allreduce_params) {
-        auto post_node1 = backward_params_pair.first[0];
-        InsertDepend(node, post_node1, manager, root);
-      }
-    }
     auto prior_node2 = backward_end.back();
     auto post_node2 = backward_params[0];
     InsertDepend(prior_node2, post_node2, manager, root);
@@ -686,7 +681,8 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
                    std::vector<AnfNodePtr> *allreduce_params, const FuncGraphPtr &root) {
   std::list<ValuePtr> name_list = {};
   int64_t slice_index = 0;
-  for (auto &node : root->nodes()) {
+  auto all_nodes = DeepScopedGraphSearch(root->get_return());
+  for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
       continue;
     }

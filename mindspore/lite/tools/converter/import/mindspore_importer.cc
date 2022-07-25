@@ -63,9 +63,9 @@ STATUS MindsporeImporter::Mindir2AnfAdjust(const FuncGraphPtr &func_graph,
     return RET_ERROR;
   }
   if (!param->train_model) {
-    auto cast_op_adjust = std::make_shared<CastOpAdjust>();
+    auto cast_op_adjust = std::make_shared<opt::CastOpAdjust>();
     MS_CHECK_TRUE_MSG(cast_op_adjust != nullptr, RET_NULL_PTR, "cast_op_adjust is nullptr.");
-    if (!cast_op_adjust->Run(func_graph)) {
+    if (!cast_op_adjust->Run(func_graph, false)) {
       MS_LOG(ERROR) << "MindIr adjust cast operator failed.";
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
       return RET_ERROR;
@@ -298,10 +298,10 @@ FuncGraphPtr MindsporeImporter::CheckAndUpdateFuncGraph(const std::shared_ptr<Co
     return nullptr;
   }
   ConverterInnerContext::GetInstance()->SetGraphOutputTensorNames(output_tensor_name_);
-#ifdef ENABLE_LITE_ACL
-  MS_LOG(INFO) << "There is no need to adjust and pass graph when in Ascend.";
-  return func_graph;
-#endif
+  if (param->device.find("Ascend") != std::string::npos) {
+    MS_LOG(INFO) << "There is no need to adjust and pass graph when in Ascend.";
+    return func_graph;
+  }
   if ((status = Mindir2AnfAdjust(func_graph, param)) != RET_OK) {
     MS_LOG(ERROR) << "Mindir2AnfAdjust failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);

@@ -34,7 +34,7 @@ class AllGatherTensorRT : public TensorRTOp {
 
   ~AllGatherTensorRT() override = default;
 
-  int AddInnerOp(nvinfer1::INetworkDefinition *network) override;
+  int AddInnerOp(TensorRTContext *ctx) override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
@@ -42,8 +42,8 @@ class AllGatherTensorRT : public TensorRTOp {
 
 class AllGatherPlugin : public TensorRTPlugin {
  public:
-  AllGatherPlugin(const std::string name, int rank)
-      : TensorRTPlugin(name, std::string(ALLGATHER_PLUGIN_NAME)), rank_(rank) {}
+  AllGatherPlugin(const std::string name, int rank, uint32_t device_id)
+      : TensorRTPlugin(name, std::string(ALLGATHER_PLUGIN_NAME), device_id), rank_(rank) {}
 
   AllGatherPlugin(const char *name, const nvinfer1::PluginFieldCollection *fc)
       : TensorRTPlugin(std::string(name), std::string(ALLGATHER_PLUGIN_NAME)) {

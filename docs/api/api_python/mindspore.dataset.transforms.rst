@@ -17,13 +17,15 @@ mindspore.dataset.transforms
     from mindspore.dataset.transforms import c_transforms
     from mindspore.dataset.transforms import py_transforms
 
+更多详情请参考 `通用数据处理与增强 <https://www.mindspore.cn/tutorials/zh-CN/master/advanced/dataset/augment_common_data.html>_`。
+
 常用数据处理术语说明如下：
 
 - TensorOperation，所有C++实现的数据处理操作的基类。
 - PyTensorOperation，所有Python实现的数据处理操作的基类。
 
-Transforms
-----------
+变换
+-----
 
 .. mscnautosummary::
     :toctree: dataset_transforms
@@ -44,8 +46,8 @@ Transforms
     mindspore.dataset.transforms.TypeCast
     mindspore.dataset.transforms.Unique
 
-Others
-------
+工具
+-----
 
 .. mscnautosummary::
     :toctree: dataset_transforms

@@ -16,7 +16,7 @@
 
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/log_adapter.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 #include "backend/common/session/pynative_task_manager.h"
@@ -26,7 +26,7 @@ namespace device {
 void KernelRuntimeManager::ClearRuntimeResource() {
   // Just remove PyNative tasks before runtime resource release.
   session::PynativeTaskManager::GetInstance().Reset();
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
   if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
     ps::ps_cache_instance.SyncEmbeddingTable();
   }
@@ -63,7 +63,7 @@ void KernelRuntimeManager::Register(const std::string &device_name, KernelRuntim
   }
 }
 
-std::string KernelRuntimeManager::GetDeviceKey(const std::string &device_name, uint32_t device_id) {
+std::string KernelRuntimeManager::GetDeviceKey(const std::string &device_name, uint32_t device_id) const {
   std::string device_key = device_name + "_" + std::to_string(device_id);
   return device_key;
 }
@@ -132,7 +132,7 @@ void KernelRuntimeManager::ReleaseKernelRuntime(const std::string &device_name, 
   if (runtime == nullptr) {
     return;
   }
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#ifdef WITH_BACKEND
   if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
     ps::ps_cache_instance.SyncEmbeddingTable();
   }

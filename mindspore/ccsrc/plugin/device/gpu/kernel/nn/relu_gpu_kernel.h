@@ -57,11 +57,7 @@ class ReLUFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       InitSizeLists();
       return true;
     }
-    size_t size = 1;
-    for (size_t i = 0; i < input_shape.size(); i++) {
-      size *= input_shape[i];
-    }
-    input_size_ = size * sizeof(T);
+    input_size_ = SizeOf(input_shape) * sizeof(T);
 
     InitSizeLists();
     return true;

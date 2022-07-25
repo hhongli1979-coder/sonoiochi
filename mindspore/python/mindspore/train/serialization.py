@@ -44,6 +44,8 @@ from mindspore.common.api import _cell_graph_executor as _executor
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
+from mindspore.common.initializer import One
+from mindspore.common._utils import is_shape_unknown
 from mindspore.communication.management import get_rank, get_group_size
 from mindspore.compression.export import quant_export
 from mindspore.parallel._cell_wrapper import get_allgather_cell
@@ -51,7 +53,9 @@ from mindspore.parallel._tensor import _load_tensor, _get_tensor_strategy, _get_
 from mindspore.parallel._tensor import _reshape_param_data
 from mindspore.parallel._tensor import _reshape_param_data_with_weight
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
+from mindspore.train._utils import read_proto
 from .._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
+
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
                      "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
@@ -61,6 +65,10 @@ tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype
 tensor_to_np_type = {"Int8": np.int8, "UInt8": np.uint8, "Int16": np.int16, "UInt16": np.uint16,
                      "Int32": np.int32, "UInt32": np.uint32, "Int64": np.int64, "UInt64": np.uint64,
                      "Float16": np.float16, "Float32": np.float32, "Float64": np.float64, "Bool": np.bool_, "str": "U"}
+
+mindir_to_tensor_type = {1: mstype.float32, 2: mstype.uint8, 3: mstype.int8, 4: mstype.uint16,
+                         5: mstype.int16, 6: mstype.int32, 7: mstype.int64, 10: mstype.float16,
+                         11: mstype.float64, 12: mstype.uint32, 13: mstype.uint64}
 
 _ckpt_mutex = Lock()
 
@@ -162,7 +170,7 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
     exist_ckpt_file_list = []
     if os.path.exists(checkpoint_dir):
         for exist_ckpt_name in os.listdir(checkpoint_dir):
-            file_prefix = model_name + "_iteration_"
+            file_prefix = os.path.join(model_name, "_iteration_")
             if exist_ckpt_name.startswith(file_prefix):
                 exist_ckpt_file_list.append(exist_ckpt_name)
 
@@ -188,6 +196,7 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
         logger.info(f"Save weight to checkpoint file path '{ckpt_file_save_path}' success.")
     else:
         logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
+
 
 def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
     """Execute the process of saving checkpoint into file."""
@@ -234,7 +243,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                         cipher_data += _encrypt(plain_data, len(plain_data), enc_key, len(enc_key), enc_mode)
                     f.write(cipher_data)
 
-        os.chmod(ckpt_file_name, stat.S_IRUSR)
+                os.chmod(ckpt_file_name, stat.S_IRUSR)
 
     except BaseException as e:
         logger.critical("Failed to save the checkpoint file %s. Maybe don't have the permission to write files, "
@@ -386,9 +395,12 @@ def load(file_name, **kwargs):
 
         kwargs (dict): Configuration options dictionary.
 
-            - dec_key (bytes): Byte type key used for decryption. The valid length is 16, 24, or 32.
-            - dec_mode (str): Specifies the decryption mode, to take effect when dec_key is set.
-              Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
+            - dec_key (bytes): Byte-type key used for decryption. The valid length is 16, 24, or 32.
+            - dec_mode (Union[str, function]): Specifies the decryption mode, to take effect when dec_key is set.
+
+              - Option: 'AES-GCM', 'AES-CBC' or customized decryption. Default: 'AES-GCM'.
+              - For details of using the customized decryption, please check the `tutorial
+                <https://mindspore.cn/mindarmour/docs/en/master/model_encrypt_protection.html>`_.
     Returns:
         GraphCell, a compiled graph that can executed by `GraphCell`.
 
@@ -428,9 +440,15 @@ def load(file_name, **kwargs):
     if 'dec_key' in kwargs.keys():
         dec_key = Validator.check_isinstance('dec_key', kwargs.get('dec_key'), bytes)
         dec_mode = "AES-GCM"
+        dec_func = None
         if 'dec_mode' in kwargs.keys():
-            dec_mode = Validator.check_isinstance('dec_mode', kwargs.get('dec_mode'), str)
-        graph = load_mindir(file_name, dec_key=dec_key, key_len=len(dec_key), dec_mode=dec_mode)
+            if callable(kwargs.get('dec_mode')):
+                dec_mode = "Customized"
+                dec_func = kwargs.get('dec_mode')
+            else:
+                dec_mode = Validator.check_isinstance('dec_mode', kwargs.get('dec_mode'), str)
+        graph = load_mindir(file_name, dec_key=dec_key, key_len=len(dec_key), dec_mode=dec_mode,
+                            decrypt=dec_func)
     else:
         graph = load_mindir(file_name)
 
@@ -438,7 +456,7 @@ def load(file_name, **kwargs):
         if _is_cipher_file(file_name):
             raise RuntimeError("Load MindIR failed. The file may be encrypted and decrypt failed, you "
                                "can check whether the values of the arguments 'dec_key' and 'dec_mode'"
-                               " are the same as when exported MindIR file.")
+                               " are the same as when exported MindIR file, or check the file integrity.")
         raise RuntimeError("Load MindIR failed.")
     return graph
 
@@ -596,15 +614,15 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode):
             if pb_content is None:
                 raise ValueError("For 'load_checkpoint', failed to decrypt the checkpoint file.")
         checkpoint_list.ParseFromString(pb_content)
-    except BaseException as e:
+    except BaseException:
         if _is_cipher_file(ckpt_file_name):
-            logger.critical("Failed to read the checkpoint file '%s'. The file may be encrypted, please pass in the "
-                            "correct 'dec_key'.", ckpt_file_name)
+            err_info = "Failed to read the checkpoint file {}. The file may be encrypted or tempered with, " \
+                     "please pass in the correct 'dec_key' or check the file integrity.".format(ckpt_file_name)
         else:
-            logger.critical("Failed to read the checkpoint file '%s' , may not have permission to read it, please "
-                            "check the correct of the file.", ckpt_file_name)
-        raise ValueError(e.__str__() + "\nFor 'load_checkpoint', failed to read the checkpoint file {}, may not have "
-                                       "permission to read it.".format(ckpt_file_name))
+            err_info = "Failed to read the checkpoint file {}. May not have permission to read it, please check" \
+                     " the correct of the file.".format(ckpt_file_name)
+        logger.error(err_info)
+        raise ValueError(err_info)
     return checkpoint_list
 
 
@@ -857,9 +875,14 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
               Default: 127.5.
             - std_dev (float): The variance of input data after preprocessing,
               used for quantizing the first layer of the network. Default: 127.5.
-            - enc_key (byte): Byte type key used for encryption. The valid length is 16, 24, or 32.
-            - enc_mode (str): Specifies the encryption mode, to take effect when enc_key is set.
-              Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
+            - enc_key (byte): Byte-type key used for encryption. The valid length is 16, 24, or 32.
+            - enc_mode (Union[str, function]): Specifies the encryption mode, to take effect when enc_key is set.
+
+              - For 'AIR' and 'ONNX' models, only customized encryption is supported.
+              - For 'MINDIR', all options are supported. Option: 'AES-GCM', 'AES-CBC' or Customized encryption.
+                Default: 'AES-GCM'.
+              - For details of using the customized encryption, please check the `tutorial
+                <https://mindspore.cn/mindarmour/docs/en/master/model_encrypt_protection.html>`_.
 
     Examples:
         >>> import mindspore as ms
@@ -878,15 +901,15 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
         kwargs['dataset'] = inputs[0]
         only_support_col = "image"
 
-        inputs = list()
+        inputs_col = list()
         for c, s, t in zip(columns, shapes, types):
             if only_support_col != c:
                 continue
-            inputs.append(Tensor(np.random.uniform(-1.0, 1.0, size=s).astype(t)))
-        if not inputs:
+            inputs_col.append(Tensor(np.random.uniform(-1.0, 1.0, size=s).astype(t)))
+        if not inputs_col:
             raise RuntimeError(f"Only supports parse \"image\" column from dataset now, given dataset has columns: "
                                + str(columns))
-        inputs = tuple(inputs)
+        inputs = tuple(inputs_col)
 
     Validator.check_file_name_by_regular(file_name)
     file_name = os.path.realpath(file_name)
@@ -934,15 +957,16 @@ def _check_key_mode_type(file_format, **kwargs):
     enc_key = Validator.check_isinstance('enc_key', kwargs.get('enc_key'), bytes)
     enc_mode = kwargs.get('enc_mode')
 
-    if file_format in ('AIR', 'ONNX'):
-        if callable(enc_mode):
-            return enc_key, enc_mode
-        enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
-        raise RuntimeError(f"AIR/ONNX only support customized encryption, but got {enc_mode}.")
+    if callable(enc_mode):
+        return enc_key, enc_mode
 
     enc_mode = 'AES-GCM'
     if 'enc_mode' in kwargs.keys():
         enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
+
+    if file_format in ('AIR', 'ONNX'):
+        raise RuntimeError(f"AIR/ONNX only support customized encryption, but got {enc_mode}.")
+
     if enc_mode in ('AES-CBC', 'AES-GCM'):
         return enc_key, enc_mode
     raise RuntimeError(f"MindIR only support AES-GCM/AES-CBC encryption, but got {enc_mode}")
@@ -1073,8 +1097,12 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
             write_data = raw_data + bytes(append_size)
             offset += (data_length + append_size)
             if is_encrypt():
-                write_data = _encrypt(write_data, len(write_data), kwargs.get('enc_key'),
-                                      len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
+                if callable(kwargs.get('enc_mode')):
+                    enc_func = kwargs.get('enc_mode')
+                    write_data = enc_func(write_data, kwargs.get('enc_key'))
+                else:
+                    write_data = _encrypt(write_data, len(write_data), kwargs.get('enc_key'),
+                                          len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
             f.write(write_data)
 
         graph_file_name = os.path.join(dirname, file_prefix + "_graph.mindir")
@@ -1112,7 +1140,7 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
     model.ParseFromString(mindir_stream)
 
     if kwargs.get('dataset'):
-        check_input_data(kwargs['dataset'], data_class=mindspore.dataset.Dataset)
+        check_input_data(kwargs.get('dataset'), data_class=mindspore.dataset.Dataset)
         dataset = kwargs.get('dataset')
         _save_dataset_to_mindir(model, dataset)
 
@@ -1146,8 +1174,12 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
         os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
         model_string = model.SerializeToString()
         if is_encrypt():
-            model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'),
-                                    len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
+            if callable(kwargs.get('enc_mode')):
+                enc_func = kwargs.get('enc_mode')
+                model_string = enc_func(model_string, kwargs.get('enc_key'))
+            else:
+                model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'),
+                                        len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
         f.write(model_string)
         os.chmod(file_name, stat.S_IRUSR)
 
@@ -1870,3 +1902,85 @@ def _calculation_net_size(net):
         data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
 
     return data_total
+
+
+def _get_mindir_inputs(file_name):
+    """
+    Get MindIR file's inputs.
+
+    Note:
+        1. Parsing encrypted MindIR file is not supported.
+        2. Parsing dynamic shape MindIR file is not supported.
+
+    Args:
+        file_name (str): MindIR file name.
+
+    Returns:
+        Tensor, list(Tensor), the input of MindIR file.
+
+    Raises:
+        TypeError: If the parameter file_name is not `str`.
+        RuntimeError: MindIR's input is not tensor type or has no dims.
+
+    Examples:
+        >>> input_tensor = get_mindir_inputs("lenet.mindir")
+    """
+    Validator.check_file_name_by_regular(file_name)
+    file_name = os.path.realpath(file_name)
+    model = read_proto(file_name)
+    input_tensor = []
+
+    for ele_input in model.graph.input:
+        input_shape = []
+        if not hasattr(ele_input, "tensor") or not hasattr(ele_input.tensor[0], "dims"):
+            raise RuntimeError("MindIR's inputs has no tensor or tensor has no dims, please check MindIR file.")
+
+        for ele_shape in ele_input.tensor[0].dims:
+            input_shape.append(ele_shape)
+        if is_shape_unknown(input_shape):
+            raise RuntimeError(f"MindIR input's shape is: {input_shape}, dynamic shape is not supported.")
+
+        mindir_type = ele_input.tensor[0].data_type
+        if mindir_type not in mindir_to_tensor_type:
+            raise RuntimeError(f"MindIR input's type: {mindir_type} is not supported.")
+
+        input_type = mindir_to_tensor_type.get(mindir_type)
+        input_tensor.append(Tensor(shape=input_shape, dtype=input_type, init=One()))
+
+    if not input_tensor:
+        logger.warning("The MindIR model has no input, return None.")
+        return None
+    return input_tensor[0] if len(input_tensor) == 1 else input_tensor
+
+
+def convert_model(mindir_file, convert_file, file_format):
+    """
+    Convert mindir model to other format model. Current version only support convert to "ONNX" format.
+
+    Note:
+        This is an experimental function that is subject to change or deletion.
+
+    Args:
+        mindir_file (str): MindIR file name.
+        convert_file (str): Convert model file name.
+        file_format (str): Convert model's format, current version only supports "ONNX".
+
+    Raises:
+        TypeError: If the parameter `mindir_file` is not `str`.
+        TypeError: If the parameter `convert_file` is not `str`.
+        ValueError: If the parameter `file_format` is not "ONNX".
+
+    Examples:
+        >>> convert_model("lenet.mindir", "lenet.onnx", "ONNX")
+    """
+    Validator.check_file_name_by_regular(mindir_file)
+    Validator.check_file_name_by_regular(convert_file)
+    if file_format != "ONNX":
+        raise ValueError(f"For 'convert_model', 'file_format' must be 'ONNX', but got {file_format}.")
+    net_input = _get_mindir_inputs(mindir_file)
+    graph = load(mindir_file)
+    net = nn.GraphCell(graph)
+    if isinstance(net_input, Tensor):
+        export(net, net_input, file_name=convert_file, file_format=file_format)
+    else:
+        export(net, *net_input, file_name=convert_file, file_format=file_format)

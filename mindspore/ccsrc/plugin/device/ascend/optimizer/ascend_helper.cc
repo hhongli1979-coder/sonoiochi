@@ -35,49 +35,9 @@ namespace mindspore {
 namespace opt {
 using KernelBuildInfoBuilder = kernel::KernelBuildInfo::KernelBuildInfoBuilder;
 namespace {
-constexpr size_t kNchwDimNum = 4;
-constexpr size_t kDimC = 1;
-const std::set<std::string> formats_need_transdata = {kOpFormat_ND_RNN_BIAS, kOpFormat_FRACTAL_ZN_RNN,
-                                                      kOpFormat_C1HWNCoC0, kOpFormat_FRACTAL_ZN_LSTM};
-
-bool IsDepthwiseCase(const AnfNodePtr &node, size_t index, const std::string &format) {
-  if (format != kOpFormat_FRAC_Z) {
-    return false;
-  }
-  abstract::BaseShapePtr base_shape = common::AnfAlgo::GetOutputDetailShape(node, index);
-  MS_EXCEPTION_IF_NULL(base_shape);
-  if (base_shape->isa<abstract::Shape>()) {
-    auto shape_ptr = base_shape->cast<abstract::ShapePtr>();
-    MS_EXCEPTION_IF_NULL(shape_ptr);
-    auto shape_vec = shape_ptr->shape();
-    return shape_vec.size() == kNchwDimNum && shape_vec[kDimC] == 1;
-  }
-  return false;
-}
-
-// No need to insert TransData for PyNative Graph outputs except the format is in `formats_need_transdata`.
-std::vector<bool> GetNeedInsertTransdataFlags(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto output_num = common::AnfAlgo::GetOutputTensorNum(node);
-  std::vector<bool> need_insert_flag(output_num, true);
-  if (func_graph->has_flag(kFlagPyNativeRunInGraph)) {
-    auto real_outputs = common::AnfAlgo::GetAllOutput(func_graph->output());
-    auto find_output = std::find(real_outputs.begin(), real_outputs.end(), node);
-    // node is graph outputs.
-    if (find_output != real_outputs.end()) {
-      for (size_t i = 0; i < output_num; ++i) {
-        auto format = AnfAlgo::GetOutputFormat(node, i);
-        if (formats_need_transdata.find(format) == formats_need_transdata.end() && !IsDepthwiseCase(node, i, format)) {
-          need_insert_flag[i] = false;
-        }
-      }
-    }
-  }
-  return need_insert_flag;
-}
-
-bool NeedInsertTransData(const std::vector<size_t> &origin_shape, const std::string &format) {
-  bool shape_check = origin_shape.size() > 1 || (origin_shape.size() == 1 && origin_shape[0] % kCubeSize != 0);
+bool NeedInsertTransData(const ShapeVector &origin_shape, const std::string &format) {
+  bool shape_check =
+    origin_shape.size() > 1 || (origin_shape.size() == 1 && origin_shape[0] % SizeToLong(kCubeSize) != 0);
   return kCommonFormatSet.find(format) == kCommonFormatSet.end() && (shape_check || format == kOpFormat_ND_RNN_BIAS);
 }
 
@@ -113,10 +73,8 @@ CNodePtr CreateReshapeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &inp
       common::AnfAlgo::SetNodeAttr(kAttrReshapePaddingAxis, MakeValue(padding_axis), reshape);
     }
   } else {
-    std::vector<size_t> shape_size_t;
-    std::transform(dst_shape->shape().begin(), dst_shape->shape().end(), std::back_inserter(shape_size_t), LongToSize);
     common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)},
-                                                {shape_size_t}, reshape.get());
+                                                {dst_shape->shape()}, reshape.get());
   }
 
   common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), reshape);
@@ -198,7 +156,7 @@ AnfNodePtr GetTransInputNodePtr(const FuncGraphPtr &func_graph, const CNodePtr &
     MS_EXCEPTION_IF_NULL(input_node);
     common::AnfAlgo::SetNodeInput(node, input_node, index);
   }
-  std::vector<size_t> origin_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, index);
+  ShapeVector origin_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, index);
   std::string dest_format = AnfAlgo::GetInputFormat(node, index);
   if (NeedInsertTransData(origin_shape, dest_format)) {
     MS_LOG(DEBUG) << node->DebugString() << "Insert transdata " << AnfAlgo::GetInputFormat(node, index)
@@ -217,7 +175,7 @@ AnfNodePtr InsertTransOpForSingleOutput(const FuncGraphPtr &func_graph, const An
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(func_graph);
   std::string output_format = AnfAlgo::GetOutputFormat(node, 0);
-  std::vector<size_t> origin_shape = common::AnfAlgo::GetOutputInferShape(node, 0);
+  auto origin_shape = common::AnfAlgo::GetOutputInferShape(node, 0);
   if (output_format == kOpFormat_NC1KHKWHWC0) {
     MS_LOG(EXCEPTION) << "Got the hw format " << output_format << "when insert the transdata node "
                       << node->DebugString() << trace::DumpSourceLines(node);
@@ -244,11 +202,7 @@ AnfNodePtr InsertTransOpForMultipleOutput(const FuncGraphPtr &func_graph, const 
   }
   std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
-  auto need_insert_flags = GetNeedInsertTransdataFlags(func_graph, node);
   size_t out_num = common::AnfAlgo::GetOutputTensorNum(node);
-  if (need_insert_flags.size() != out_num) {
-    MS_LOG(EXCEPTION) << "need_insert_flags size " << need_insert_flags.size() << " not equal to out_num " << out_num;
-  }
   for (size_t output_idx = 0; output_idx < out_num; ++output_idx) {
     std::string output_format = AnfAlgo::GetOutputFormat(node, output_idx);
     if (output_format == kOpFormat_NC1KHKWHWC0) {
@@ -256,8 +210,8 @@ AnfNodePtr InsertTransOpForMultipleOutput(const FuncGraphPtr &func_graph, const 
                         << node->DebugString() << trace::DumpSourceLines(node);
     }
     auto tuple_getitem = CreatTupleGetItemNode(func_graph, node, output_idx);
-    std::vector<size_t> origin_shape = common::AnfAlgo::GetOutputInferShape(node, output_idx);
-    if (NeedInsertTransData(origin_shape, output_format) && need_insert_flags[output_idx]) {
+    auto origin_shape = common::AnfAlgo::GetOutputInferShape(node, output_idx);
+    if (NeedInsertTransData(origin_shape, output_format)) {
       auto trans_op = AddTransOpNodeToGraph(func_graph, tuple_getitem, kernel_select, 0, false);
       if (kernel_graph != nullptr && kernel_graph->IsInternalOutput(node, output_idx)) {
         kernel_graph->ReplaceInternalOutput(node, trans_op, output_idx, 0);
@@ -275,8 +229,6 @@ AnfNodePtr InsertTransOpForMultipleOutput(const FuncGraphPtr &func_graph, const 
 
 AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                  const KernelSelectPtr &kernel_select, size_t insert_index, bool is_insert_input) {
-  AnfNodePtr trans_node = nullptr;
-  CNodePtr trans_data = nullptr;
   MS_EXCEPTION_IF_NULL(node);
   // Init
   AnfNodePtr input_node = is_insert_input ? common::AnfAlgo::GetInputNode(node->cast<CNodePtr>(), insert_index) : node;
@@ -286,6 +238,17 @@ AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePt
                                              : AnfAlgo::GetOutputReshapeType(node, insert_index);
   return AddTransOpNodeToGraphWithFormat(func_graph, input_node, node, kernel_select, input_format, dst_format,
                                          reshape_type);
+}
+
+abstract::ShapePtr GetPadShape(const ShapeVector &padding_shape, const ShapeVector &out_shape_min,
+                               const ShapeVector &out_shape_max, const std::string &dst_format,
+                               const std::string &reshape_type, const AnfNodePtr &node, bool is_dynamic_shape) {
+  if (!is_dynamic_shape || out_shape_min.empty() || out_shape_max.empty()) {
+    return std::make_shared<abstract::Shape>(padding_shape);
+  }
+  auto pad_shape_min = trans::PaddingShape(out_shape_min, dst_format, reshape_type, node);
+  auto pad_shape_max = trans::PaddingShape(out_shape_max, dst_format, reshape_type, node);
+  return std::make_shared<abstract::Shape>(padding_shape, pad_shape_min, pad_shape_max);
 }
 
 AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
@@ -331,19 +294,13 @@ AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const
     // if need padding & default to special format
     // ori_shape -> reshape[padding shape] -> transdata[device shape]
 
-    abstract::ShapePtr pad_shape_ptr;
     auto padding_shape = trans::PaddingShape(out_shape, dst_format, reshape_type, node);
     std::vector<int> padding_axis;
     if (std::count(padding_shape.begin(), padding_shape.end(), -1) > 1) {
       padding_axis = trans::StringToAxisVector(out_shape, dst_format, reshape_type, node);
     }
-    if (is_dynamic_shape && !out_shape_min.empty() && !out_shape_max.empty()) {
-      auto pad_shape_min = trans::PaddingShape(out_shape_min, dst_format, reshape_type, node);
-      auto pad_shape_max = trans::PaddingShape(out_shape_max, dst_format, reshape_type, node);
-      pad_shape_ptr = std::make_shared<abstract::Shape>(padding_shape, pad_shape_min, pad_shape_max);
-    } else {
-      pad_shape_ptr = std::make_shared<abstract::Shape>(padding_shape);
-    }
+    abstract::ShapePtr pad_shape_ptr =
+      GetPadShape(padding_shape, out_shape_min, out_shape_max, dst_format, reshape_type, node, is_dynamic_shape);
     auto reshape_node = CreateReshapeNode(func_graph, input_node, orig_node, kernel_select, pad_shape_ptr,
                                           is_dynamic_shape, padding_axis);
     trans_data = NewTransOpNode(func_graph, reshape_node, orig_node, kernel_select, need_padding, trans_opname);
@@ -518,10 +475,6 @@ AnfNodePtr InsertTransOpForOutput(const FuncGraphPtr &func_graph, const AnfNodeP
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   // Single output
   if (outputs_num == 1 && (!common::AnfAlgo::IsTupleOutput(node))) {
-    auto need_insert_flags = GetNeedInsertTransdataFlags(func_graph, node);
-    if (!need_insert_flags.empty() && !need_insert_flags.front()) {
-      return node;
-    }
     auto new_node = InsertTransOpForSingleOutput(func_graph, node, kernel_select);
     if (kernel_graph != nullptr && kernel_graph->IsInternalOutput(node, 0)) {
       kernel_graph->ReplaceInternalOutput(node, new_node);

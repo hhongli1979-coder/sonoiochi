@@ -43,6 +43,10 @@ ADD_CONVERTER_ONLY_OP(TensorArrayV3);
 ADD_CONVERTER_ONLY_OP(TensorArrayWriteV3);
 ADD_CONVERTER_ONLY_OP(Constant);
 ADD_CONVERTER_ONLY_OP(Merge);
+ADD_CONVERTER_ONLY_OP(Einsum);
+ADD_CONVERTER_ONLY_OP(QuantizeLinear);
+ADD_CONVERTER_ONLY_OP(DequantizeLinear);
+ADD_CONVERTER_ONLY_OP(FakeQuantWithMinMaxVars);
 }  // namespace lite
 }  // namespace mindspore
 

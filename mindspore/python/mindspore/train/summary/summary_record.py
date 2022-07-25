@@ -144,7 +144,7 @@ class SummaryRecord:
         ...
         ...     # use in try .. finally .. to ensure closing
         ...     try:
-        ...         summary_record = SummaryRecord(log_dir="./summary_dir")
+        ...         summary_record = ms.SummaryRecord(log_dir="./summary_dir")
         ...     finally:
         ...         summary_record.close()
     """
@@ -194,7 +194,7 @@ class SummaryRecord:
         self.close()
 
     def set_mode(self, mode):
-        """
+        r"""
         Set the model running phase. Different phases affect data recording.
 
         Args:
@@ -211,8 +211,8 @@ class SummaryRecord:
         Examples:
             >>> import mindspore as ms
             >>> if __name__ == '__main__':
-            ...     with ms.SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy")
-                                          as summary_record:
+            ...     with ms.SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") \
+            ...             as summary_record:
             ...         summary_record.set_mode('eval')
         """
         mode_spec = 'train', 'eval'
@@ -222,7 +222,7 @@ class SummaryRecord:
         self._mode = mode
 
     def add_value(self, plugin, name, value):
-        """
+        r"""
         Add value to be recorded later.
 
         Args:
@@ -273,8 +273,8 @@ class SummaryRecord:
             >>> import mindspore as ms
             >>> from mindspore import Tensor
             >>> if __name__ == '__main__':
-            ...     with ms.SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy")
-                                          as summary_record:
+            ...     with ms.SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") \
+            ...             as summary_record:
             ...         summary_record.add_value('scalar', 'loss', Tensor(0.1))
         """
         if plugin in ('tensor', 'scalar', 'image', 'histogram'):
@@ -309,7 +309,7 @@ class SummaryRecord:
                              f'eval_lineage, dataset_graph, custom_lineage_data, graph, landscape]')
 
     def record(self, step, train_network=None, plugin_filter=None):
-        """
+        r"""
         Record the summary.
 
         Args:
@@ -323,14 +323,14 @@ class SummaryRecord:
             bool, whether the record process is successful or not.
 
         Raises:
-            TypeError: `step` is not int，or `train_network` is not `mindspore.nn.Cell \
-            <https://www.mindspore.cn/docs/en/master/api_python/nn/mindspore.nn.Cell.html#mindspore-nn-cell>`_ 。
+            TypeError: `step` is not int, or `train_network` is not `mindspore.nn.Cell
+                <https://www.mindspore.cn/docs/en/master/api_python/nn/mindspore.nn.Cell.html#mindspore-nn-cell>`_ 。
 
         Examples:
             >>> import mindspore as ms
             >>> if __name__ == '__main__':
-            ...     with ms.SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy")
-                                          as summary_record:
+            ...     with ms.SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") \
+            ...             as summary_record:
             ...         result = summary_record.record(step=2)
             ...         print(result)
             ...
@@ -434,7 +434,7 @@ class SummaryRecord:
 
     @property
     def log_dir(self):
-        """
+        r"""
         Get the full path of the log file.
 
         Returns:
@@ -443,14 +443,14 @@ class SummaryRecord:
         Examples:
             >>> import mindspore as ms
             >>> if __name__ == '__main__':
-            ...     with ms.SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy")
-                                          as summary_record:
+            ...     with ms.SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") \
+            ...             as summary_record:
             ...         log_dir = summary_record.log_dir
         """
         return self.file_info['file_path']
 
     def flush(self):
-        """
+        r"""
         Flush the buffer and write buffer data to disk.
 
         Call it to make sure that all pending events have been written to disk.
@@ -458,8 +458,8 @@ class SummaryRecord:
         Examples:
             >>> import mindspore as ms
             >>> if __name__ == '__main__':
-            ...     with ms.SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy")
-                                          as summary_record:
+            ...     with ms.SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") \
+            ...             as summary_record:
             ...         summary_record.flush()
         """
         if self._status.get('closed'):

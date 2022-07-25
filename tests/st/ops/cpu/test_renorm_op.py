@@ -43,7 +43,7 @@ def test_renorm_op_float32(data_type=np.float32):
     Expectation: the result match with expect.
     """
     error = 1e-6
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     input_x = np.array([[[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]],
                         [[9.0, 10.0, 11.0, 12.0], [13.0, 14.0, 15.0, 16.0]]]).astype(data_type)
     benchmark_output = np.array([[[0.27777779, 0.55555558, 0.83333337, 1.11111116],
@@ -54,7 +54,7 @@ def test_renorm_op_float32(data_type=np.float32):
     re_norm = ReNormNet()
     output = re_norm(Tensor(input_x))
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
-    context.set_context(mode=context.PYNATIVE_MODE)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
     output = re_norm(Tensor(input_x))
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
 
@@ -69,7 +69,7 @@ def test_renorm_op_float16(data_type=np.float16):
     Expectation: the result match with expect.
     """
     error = 1e-3
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     input_x = np.array([[[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]],
                         [[9.0, 10.0, 11.0, 12.0], [13.0, 14.0, 15.0, 16.0]]]).astype(data_type)
     benchmark_output = np.array([[[0.27783203, 0.55566406, 0.83349609, 1.11132812],
@@ -80,7 +80,7 @@ def test_renorm_op_float16(data_type=np.float16):
     re_norm = ReNormNet()
     output = re_norm(Tensor(input_x))
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
-    context.set_context(mode=context.PYNATIVE_MODE)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
     output = re_norm(Tensor(input_x))
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
 
@@ -95,7 +95,7 @@ def test_renorm_op1_float32(data_type=np.float32):
     Expectation: the result match with expect.
     """
     error = 1e-6
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     input_x = np.array([[[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]],
                         [[9.0, 10.0, 11.0, 12.0], [13.0, 14.0, 15.0, 16.0]]]).astype(data_type)
     benchmark_output = np.array([[[0.45834923, 0.91669846, 1.37504768, 1.83339691],
@@ -106,7 +106,7 @@ def test_renorm_op1_float32(data_type=np.float32):
     re_norm = ReNormNet(p=2, axis=1, maxnorm=10.0)
     output = re_norm(Tensor(input_x))
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
-    context.set_context(mode=context.PYNATIVE_MODE)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
     output = re_norm(Tensor(input_x))
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
 
@@ -121,7 +121,7 @@ def test_renorm_op2_float16(data_type=np.float16):
     Expectation: the result match with expect.
     """
     error = 1e-3
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     input_x = np.array([[[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]],
                         [[9.0, 10.0, 11.0, 12.0], [13.0, 14.0, 15.0, 16.0]]]).astype(data_type)
     benchmark_output = np.array([[[0.60192931, 1.09108937, 1.49255586, 1.82574177],
@@ -132,7 +132,73 @@ def test_renorm_op2_float16(data_type=np.float16):
     re_norm = ReNormNet(p=2, axis=2, maxnorm=10.0)
     output = re_norm(Tensor(input_x))
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
-    context.set_context(mode=context.PYNATIVE_MODE)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    output = re_norm(Tensor(input_x))
+    np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+def test_renorm_op2_float64(data_type=np.float64):
+    """
+    Feature: test Renorm using float64.
+    Description: inputs with batch.
+    Expectation: the result match with expect.
+    """
+    error = 1e-6
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_x = np.array([[[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]],
+                        [[9.0, 10.0, 11.0, 12.0], [13.0, 14.0, 15.0, 16.0]]]).astype(data_type)
+    benchmark_output = np.array([[[0.60192926, 1.09108945, 1.49255578, 1.82574185],
+                                  [3.00964631, 3.27326834, 3.48263015, 3.65148370]],
+                                 [[5.41736336, 5.45544723, 5.47270452, 5.47722555],
+                                  [7.82508040, 7.63762612, 7.46277889, 7.30296740]]]).astype(data_type)
+
+    re_norm = ReNormNet(p=2, axis=2, maxnorm=10.0)
+    output = re_norm(Tensor(input_x))
+    np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    output = re_norm(Tensor(input_x))
+    np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
+
+
+def test_renorm_op2_complex64(data_type=np.complex64):
+    """
+    Feature: test Renorm using complex64.
+    Description: inputs with batch.
+    Expectation: the result match with expect.
+    """
+    error = 1e-6
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_x = np.array([[1+2j, 2+3j], [3+4j, 4+5j]]).astype(data_type)
+    benchmark_output = np.array([[0.91287088+1.82574177j, 1.36082768+2.04124165j],
+                                 [2.73861265+3.65148354j, 2.72165537+3.40206909j]]).astype(data_type)
+
+    re_norm = ReNormNet(p=2, axis=1, maxnorm=5.0)
+    output = re_norm(Tensor(input_x))
+    np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    output = re_norm(Tensor(input_x))
+    np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
+
+
+def test_renorm_op2_complex128(data_type=np.complex128):
+    """
+    Feature: test Renorm using complex128.
+    Description: inputs with batch.
+    Expectation: the result match with expect.
+    """
+    error = 1e-6
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_x = np.array([[1+2j, 2+3j], [3+4j, 4+5j]]).astype(data_type)
+    benchmark_output = np.array([[0.91287091+1.82574183j, 1.36082762+2.04124142j],
+                                 [2.73861274+3.65148365j, 2.72165523+3.40206904j]]).astype(data_type)
+
+    re_norm = ReNormNet(p=2, axis=1, maxnorm=5.0)
+    output = re_norm(Tensor(input_x))
+    np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
     output = re_norm(Tensor(input_x))
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
 
@@ -227,7 +293,6 @@ def test_renorm_vmap_cpu():
     Expectation: the result match with expect.
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    context.set_context(save_graphs=True, save_graphs_path="./rank0")
     vmap_case()
 
 
@@ -241,5 +306,4 @@ def test_renorm_vmap_cpu_nested():
     Expectation: the result match with expect.
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    context.set_context(save_graphs=True, save_graphs_path="./rank0")
     vmap_nested_case()

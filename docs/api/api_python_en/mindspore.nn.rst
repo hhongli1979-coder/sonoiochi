@@ -84,7 +84,7 @@ Recurrent Neural Network Layer
     mindspore.nn.GRUCell
     mindspore.nn.LSTM
     mindspore.nn.LSTMCell
-    
+
 Embedding Layer
 ---------------
 
@@ -116,16 +116,21 @@ Nonlinear Activation Function Layer
     mindspore.nn.LeakyReLU
     mindspore.nn.LogSigmoid
     mindspore.nn.LogSoftmax
+    mindspore.nn.LRN
+    mindspore.nn.Mish
     mindspore.nn.Softsign
     mindspore.nn.PReLU
     mindspore.nn.ReLU
     mindspore.nn.ReLU6
+    mindspore.nn.RReLU
+    mindspore.nn.SeLU
     mindspore.nn.SiLU
     mindspore.nn.Sigmoid
     mindspore.nn.Softmin
     mindspore.nn.Softmax
     mindspore.nn.SoftShrink
     mindspore.nn.Tanh
+    mindspore.nn.Tanhshrink
     mindspore.nn.Threshold
 
 Linear Layer
@@ -148,6 +153,8 @@ Dropout Layer
     :template: classtemplate.rst
 
     mindspore.nn.Dropout
+    mindspore.nn.Dropout2d
+    mindspore.nn.Dropout3d
 
 Normalization Layer
 -------------------
@@ -162,7 +169,9 @@ Normalization Layer
     mindspore.nn.BatchNorm3d
     mindspore.nn.GlobalBatchNorm
     mindspore.nn.GroupNorm
+    mindspore.nn.InstanceNorm1d
     mindspore.nn.InstanceNorm2d
+    mindspore.nn.InstanceNorm3d
     mindspore.nn.LayerNorm
     mindspore.nn.SyncBatchNorm
 
@@ -175,8 +184,10 @@ Pooling Layer
     :template: classtemplate.rst
 
     mindspore.nn.AdaptiveAvgPool1d
+    mindspore.nn.AdaptiveAvgPool2d
     mindspore.nn.AdaptiveMaxPool1d
     mindspore.nn.AdaptiveMaxPool2d
+    mindspore.nn.AdaptiveMaxPool3d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
     mindspore.nn.MaxPool1d
@@ -231,8 +242,10 @@ Optimizer
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.Adadelta
     mindspore.nn.Adagrad
     mindspore.nn.Adam
+    mindspore.nn.AdaMax
     mindspore.nn.AdamOffload
     mindspore.nn.AdamWeightDecay
     mindspore.nn.AdaSumByDeltaWeightWrapCell
@@ -298,12 +311,12 @@ as input to get the current learning rate.
 .. code-block::
 
     import mindspore.nn as nn
-    
+
     min_lr = 0.01
     max_lr = 0.1
     decay_steps = 4
     cosine_decay_lr = nn.CosineDecayLR(min_lr, max_lr, decay_steps)
-    
+
     net = Net()
     optim = nn.Momentum(net.trainable_params(), learning_rate=cosine_decay_lr, momentum=0.9)
 
@@ -328,18 +341,18 @@ During the training process, the optimizer takes result[current step] as current
 .. code-block::
 
     import mindspore.nn as nn
-    
+
     min_lr = 0.01
     max_lr = 0.1
     total_step = 6
     step_per_epoch = 1
     decay_epoch = 4
-    
+
     lr= nn.cosine_decay_lr(min_lr, max_lr, total_step, step_per_epoch, decay_epoch)
-    
+
     net = Net()
     optim = nn.Momentum(net.trainable_params(), learning_rate=lr, momentum=0.9)
-    
+
 .. msplatformautosummary::
     :toctree: nn
     :nosignatures:

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,9 +35,9 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto input_x = cnode->input(kSpaceToDepthInputNum);
   int64_t block_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, "block_size");
-  std::vector<size_t> x_shape = common::AnfAlgo::GetOutputInferShape(input_x, 0);
-  int64_t input_channel = SizeToLong(x_shape[kDim1]);
-  int64_t assist_input_channel = SizeToLong(x_shape[kDim1]) * block_size * block_size;
+  auto x_shape = common::AnfAlgo::GetOutputInferShape(input_x, 0);
+  int64_t input_channel = x_shape[kDim1];
+  int64_t assist_input_channel = x_shape[kDim1] * block_size * block_size;
   std::vector<int64_t> assist_input_shape = {assist_input_channel, input_channel, block_size, block_size};
   int64_t dest_size = assist_input_channel * input_channel * block_size * block_size;
   MS_LOG(DEBUG) << "For SpaceToDepth op, assist input shape is: (" << assist_input_channel << ", " << input_channel
@@ -63,7 +63,7 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   }
   auto elem_num = LongToSize(dest_size) * kFloat16Len;
   auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(assist_tensor->data().nbytes()),
-                           reinterpret_cast<void *>(half_data.data()), elem_num);
+                           static_cast<void *>(half_data.data()), elem_num);
   if (ret_code != 0) {
     MS_LOG(ERROR)
       << "Failed to copy data into Tensor while creating assist input for SpaceToDepth op, memcpy_s errorno: "
@@ -117,7 +117,7 @@ const AnfNodePtr SpaceToDepthSplit::Process(const FuncGraphPtr &graph, const Anf
 
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(kSpaceToDepthOpName))};
   auto last_input_value = CreateValueNode(cnode);
-  (void)new_inputs.insert(new_inputs.end(), cnode->inputs().begin() + 1, cnode->inputs().end());
+  (void)new_inputs.insert(new_inputs.cend(), cnode->inputs().cbegin() + 1, cnode->inputs().cend());
   (void)new_inputs.emplace_back(last_input_value);
   CNodePtr new_cnode = NewCNode(new_inputs, graph);
   MS_EXCEPTION_IF_NULL(new_cnode);

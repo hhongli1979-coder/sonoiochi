@@ -400,6 +400,9 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
   context->SetEnableParallel(flags_->enable_parallel_);
   context->SetThreadAffinity(flags_->cpu_bind_mode_);
   context->SetInterOpParallelNum(flags_->inter_op_parallel_num_);
+  if (!flags_->core_list_.empty()) {
+    context->SetThreadAffinity(flags_->core_list_);
+  }
 
   auto &device_list = context->MutableDeviceInfo();
 
@@ -914,7 +917,7 @@ void BenchmarkUnifiedApi::ModelParallelRunnerWarmUp(int index) {
 }
 
 void BenchmarkUnifiedApi::ModelParallelRunnerRun(int task_num, int parallel_idx) {
-  for (int i = 0; i < task_num; i++) {
+  for (int i = 0; i < task_num || task_num == -1; i++) {
     while (!runner_run_start_) {
       continue;
     }
@@ -996,6 +999,10 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
     all_outputs_.push_back(output);
   }
   if (!flags_->benchmark_data_file_.empty()) {
+    for (size_t i = 0; i < ms_inputs_for_api_.size(); i++) {
+      auto &tensor = ms_inputs_for_api_[i];
+      tensor.SetShape(resize_dims_[i]);
+    }
     status = PrintInputData();
     MS_CHECK_FALSE_MSG(status != RET_OK, status, "PrintInputData error ");
     status = ReadCalibData();

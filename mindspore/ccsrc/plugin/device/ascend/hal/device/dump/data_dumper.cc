@@ -53,7 +53,7 @@ static constexpr uint64_t kOpDebugShape = 2048;
 static constexpr uint64_t kOpDebugHostMemSize = 2048;
 static constexpr uint64_t kOpDebugDevMemSize = sizeof(void *);
 static constexpr uint8_t kNoOverflow = 0;
-static constexpr uint8_t kAiCoreOverflow = (0x1 << 0);
+static constexpr uint8_t kAiCoreOverflow = 0x1;
 static constexpr uint8_t kAtomicOverflow = (0x1 << 1);
 static constexpr uint8_t kAllOverflow = (kAiCoreOverflow | kAtomicOverflow);
 static const std::map<uint32_t, std::string> kOverflowModeStr = {{kNoOverflow, "NoOverflow"},
@@ -118,6 +118,10 @@ void DataDumper::LoadDumpInfo() {
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (!KernelNeedDump(kernel)) {
+      continue;
+    }
+    if (common::AnfAlgo::IsNonTaskOp(kernel)) {
+      MS_LOG(INFO) << "[DataDump] kernel [" << kernel->UniqueName() << "] is a non-task node, skip dump.";
       continue;
     }
     MS_LOG(INFO) << "[DataDump] LoadDumpInfo kernel:" << kernel->UniqueName();
@@ -232,7 +236,7 @@ void DataDumper::UnloadDumpInfo() {
 
   for (const auto &kernel_name : dump_kernel_names_) {
     aicpu::dump::Task task;
-    auto iter = runtime_info_map_.find(kernel_name);
+    std::map<std::string, std::shared_ptr<RuntimeInfo>>::const_iterator iter = runtime_info_map_.find(kernel_name);
     if (iter == runtime_info_map_.end()) {
       MS_LOG(EXCEPTION) << "[DataDump] kernel name not found in runtime_info_map";
     }
@@ -263,10 +267,6 @@ void DataDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aic
   dump_task->set_end_graph(false);
   auto iter = runtime_info_map_.find(kernel->UniqueName());
   if (iter == runtime_info_map_.end()) {
-    if (common::AnfAlgo::IsNonTaskOp(kernel.get())) {
-      MS_LOG(INFO) << "[DataDump] kernel [" << kernel->UniqueName() << "] is a non-task node, skip dump.";
-      return;
-    }
     MS_LOG(EXCEPTION) << "[DataDump] kernel name not found in runtime_info_map, kernel name: " << kernel->UniqueName();
   }
   MS_EXCEPTION_IF_NULL(iter->second);
@@ -290,6 +290,10 @@ void DataDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aic
 }
 
 void DataDumper::SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
+  if (!is_op_debug_) {
+    MS_LOG(INFO) << "[DataDump] Not op debug mode, no need to set OpDebugMappingInfo.";
+    return;
+  }
   MS_LOG(INFO) << "[DataDump] Add op debug info to OpMappingInfo, task id = " << debug_task_id_
                << ", stream id = " << debug_stream_id_;
   aicpu::dump::Task task;
@@ -333,6 +337,7 @@ void DataDumper::OpDebugRegister() {
     return;
   }
 
+  is_op_debug_ = true;
   int64_t value = 0;
   rtError_t rt_ret = rtGetRtCapability(FEATURE_TYPE_MEMORY, MEMORY_INFO_TS_LIMITED, &value);
   if (rt_ret != RT_ERROR_NONE) {
@@ -409,7 +414,7 @@ void DataDumper::RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, voi
   }
 }
 
-void SetDumpShape(const std::vector<size_t> &ms_shape, NotNull<aicpu::dump::Shape *> dump_shape) {
+void SetDumpShape(const ShapeVector &ms_shape, NotNull<aicpu::dump::Shape *> dump_shape) {
   for (auto &dim : ms_shape) {
     dump_shape->add_dim(dim);
   }
@@ -468,7 +473,7 @@ void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aic
   auto input_size = common::AnfAlgo::GetInputTensorNum(kernel);
   uint64_t offset = 0;
   for (size_t i = 0; i < input_size; ++i) {
-    auto real_index = AnfAlgo::GetRealInputIndex(kernel, i);
+    auto real_index = AnfAlgo::GetInputIndexInGraph(kernel, i);
     if (common::AnfAlgo::IsNoneInput(kernel, real_index)) {
       continue;
     }

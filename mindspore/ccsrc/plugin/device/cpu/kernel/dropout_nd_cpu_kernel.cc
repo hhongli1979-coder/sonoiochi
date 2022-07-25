@@ -21,9 +21,10 @@
 #include <set>
 #include <map>
 #include <functional>
-#include "abstract/utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/dropout_nd.h"
+#include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "plugin/device/cpu/kernel/nnacl//fp32/dropout_fp32.h"
 
 namespace mindspore {
 namespace kernel {
@@ -47,18 +48,14 @@ bool DropoutNdCpuKernelMod::CheckDropOutNdShape() {
     MS_LOG(ERROR) << "For 'DropoutNd', it only support Dropout2D or Dropout3D, right now, but got " << kernel_name_;
     return false;
   }
-  if (nd_dims < expected_dims) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << ", it's input dims must larger than " << expected_dims << "D, but got  "
+  if (nd_dims != expected_dims) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << ", it's input dims must equal to " << expected_dims << "D, but got  "
                   << nd_dims << "D.";
     return false;
   }
-  // Flatten input shape to [batch, channels, XHW] for VMap.
-  batches_ = 1;
-  for (size_t i = 0; i < nd_dims - expected_dims; ++i) {
-    batches_ *= input_shape_.at(i);
-  }
+  // Flatten input shape to [channels, XHW].
   channels_ = 1;
-  for (size_t i = nd_dims - expected_dims; i < nd_dims - last_remain_dim; ++i) {
+  for (size_t i = 0; i < nd_dims - last_remain_dim; ++i) {
     channels_ *= input_shape_.at(i);
   }
   return true;
@@ -83,93 +80,95 @@ bool DropoutNdCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
                   << kernel_name_;
     return false;
   }
-  if ((keep_prob_ < 0.0) || (keep_prob_ > 1.0)) {
+  if ((keep_prob_ < 0.0f) || (keep_prob_ > 1.0f)) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'keep_prob' should be in range [0.0, 1.0], "
                   << "but got " << keep_prob_;
     return false;
   }
-
-  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
-    return false;
-  }
-
-  return true;
+  std::bernoulli_distribution::param_type dis_param(keep_prob_);
+  distribution_.param(dis_param);
+  return MatchKernelFunc(base_operator, inputs, outputs);
 }
 
 int DropoutNdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs,
                                   const std::map<uint32_t, tensor::TensorPtr> &) {
-  ResetResource();
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  auto input_shape = inputs.at(kIndex0)->GetShapeVector();
-  (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  input_elements_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
-  if (!CheckDropOutNdShape() || channels_ == 0) {
+  input_shape_ = LongVecToSizeVec(inputs.at(kIndex0)->GetShapeVector());
+  input_elements_ =
+    std::accumulate(input_shape_.begin(), input_shape_.end(), decltype(input_shape_)::value_type(1), std::multiplies{});
+  if (!CheckDropOutNdShape()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input dims is invalid, should be 4D or 5D "
                   << " but got " << input_shape_.size() << "D";
     return KRET_RESIZE_FAILED;
   }
-  // The number of elements per channel
-  element_per_channel_ = input_elements_ / channels_;
-  size_t workspace_size = channels_ * sizeof(float);
-  workspace_size_list_.emplace_back(workspace_size);
+  scale_ = 1.0f / keep_prob_;
   return KRET_OK;
-}
-
-void DropoutNdCpuKernelMod::ResetResource() noexcept {
-  input_elements_ = 0;
-  keep_prob_ = 0.0;
-  batches_ = 0;
-  channels_ = 0;
-  element_per_channel_ = 0;
-  input_size_list_.clear();
-  output_size_list_.clear();
-  workspace_size_list_.clear();
 }
 
 template <typename T>
 bool DropoutNdCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &workspaces,
                                          const std::vector<AddressPtr> &outputs) {
-  const T *input = GetDeviceAddress<T>(inputs, kIndex0);
-  auto workspace = GetDeviceAddress<float>(workspaces, kIndex0);
-  T *output = GetDeviceAddress<T>(outputs, kIndex0);
+  auto input = GetDeviceAddress<T>(inputs, kIndex0);
+  auto output = GetDeviceAddress<T>(outputs, kIndex0);
   auto mask = GetDeviceAddress<bool>(outputs, kIndex1);
   // When keep_prob equal to 0.0, output default to zero, mask default to false.
-  if (keep_prob_ == 0.0) {
+  if (keep_prob_ == 0.0f) {
     auto ret = memset_s(output, outputs.at(kIndex0)->size, 0, outputs.at(kIndex0)->size);
     if (ret != EOK) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset_s error.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it does memset_s error.";
     }
     ret = memset_s(mask, outputs.at(kIndex1)->size, 0, outputs.at(kIndex1)->size);
     if (ret != EOK) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset_s error.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it does memset_s error.";
     }
     return true;
   }
-
-  T scale = static_cast<T>(1.f / keep_prob_);
-  // Generate random data for every channel
-  std::random_device rd;
-  std::mt19937 gen(rd());
-  std::bernoulli_distribution dis(keep_prob_);
-  for (size_t batch = 0; batch < batches_; ++batch) {
-    for (size_t channel = 0; channel < channels_; ++channel) {
-      workspace[batch * channels_ + channel] = static_cast<float>(dis(gen));
-    }
-  }
-  auto task = [this, &input, &workspace, &output, &mask, &scale](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      // Get channel index over all samples.
-      size_t per_batch_channel_index = i / element_per_channel_ / batches_;
-      bool drop_f = workspace[per_batch_channel_index] <= keep_prob_;
-      mask[i] = static_cast<bool>(drop_f);
-      output[i] = scale * input[i] * static_cast<T>(drop_f);
+  int inner_size = SizeToInt(input_elements_ / channels_);
+  // Get channel index over all samples.
+  CTask task;
+  int ret_code = EOK;
+  task = [this, &input, &output, &mask, &inner_size, &ret_code](size_t start_, size_t end_) {
+    auto start = SizeToInt(start_);
+    auto end = SizeToInt(end_);
+    auto per_input = input + start * inner_size;
+    auto per_output = output + start * inner_size;
+    auto per_mask = mask + start * inner_size;
+    for (int i = start; i < end; ++i) {
+      bool drop = static_cast<float>(distribution_(generator_)) <= keep_prob_;
+      if (drop) {
+        std::fill(per_mask, per_mask + inner_size, drop);
+        if constexpr (std::is_same<T, float>::value) {
+          DropoutFp32(per_input, scale_, inner_size, per_output);
+        } else {
+          for (int j = 0; j < inner_size; ++j) {
+            per_output[j] = scale_ * per_input[j];
+          }
+        }
+      } else {
+        auto temp_code = memset_s(per_mask, inner_size * sizeof(bool), 0, inner_size * sizeof(bool));
+        if (temp_code != EOK) {
+          ret_code = temp_code;
+          return;
+        }
+        temp_code = memset_s(per_output, inner_size * sizeof(T), 0, inner_size * sizeof(T));
+        if (temp_code != EOK) {
+          ret_code = temp_code;
+          return;
+        }
+      }
+      per_input += inner_size;
+      per_output += inner_size;
+      per_mask += inner_size;
     }
   };
-  ParallelLaunchAutoSearch(task, input_elements_, this, &parallel_search_info_, pool_);
+  ParallelLaunch(task, channels_, 0, this, pool_);
+  if (ret_code != EOK) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it does  parallel launch failed, error code: " << ret_code;
+  }
   return true;
 }
 
@@ -184,8 +183,6 @@ const std::vector<std::pair<KernelAttr, DropoutNdCpuKernelMod::KernelRunFunc>> &
      &DropoutNdCpuKernelMod::LaunchKernel<int>},
     {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
      &DropoutNdCpuKernelMod::LaunchKernel<int64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeBool),
-     &DropoutNdCpuKernelMod::LaunchKernel<float16>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
      &DropoutNdCpuKernelMod::LaunchKernel<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),

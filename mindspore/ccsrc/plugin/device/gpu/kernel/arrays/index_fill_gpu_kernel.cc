@@ -21,7 +21,6 @@ namespace kernel {
 namespace {
 constexpr size_t kIndexFillInputsNum = 4;
 constexpr size_t kIndexFillOutputsNum = 1;
-using kIndexType = int;
 }  // namespace
 
 bool IndexFillGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -39,70 +38,45 @@ bool IndexFillGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   return true;
 }
 
-void IndexFillGpuKernelMod::ResetResource() noexcept {
-  x_shape_.clear();
-  input_size_list_.clear();
-  output_size_list_.clear();
-  workspace_size_list_.clear();
-}
-
 int IndexFillGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs,
                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  ResetResource();
-  int ret = KRET_OK;
-  if ((ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost)) != KRET_OK) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
     return ret;
   }
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIndexFillInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIndexFillOutputsNum, kernel_name_);
   x_shape_ = inputs.at(kIndex0)->GetShapeVector();
-  x_num_ = std::accumulate(x_shape_.begin(), x_shape_.end(), 1, std::multiplies{});
-
   auto index_shape = inputs.at(kIndex2)->GetShapeVector();
-  index_num_ = std::accumulate(index_shape.begin(), index_shape.end(), 1, std::multiplies{});
+  int64_t init = 1;
+  x_num_ = std::accumulate(x_shape_.begin(), x_shape_.end(), init, std::multiplies{});
+  index_num_ = std::accumulate(index_shape.begin(), index_shape.end(), init, std::multiplies{});
+  // When 'x' is a scalar, we need to view it as a vector with size 1.
+  if (x_shape_.empty()) {
+    x_shape_.emplace_back(1);
+  }
   workspace_size_list_.push_back(sizeof(bool));  // Place out_bound.
-  return ret;
+  return KRET_OK;
 }
 
-template <typename DataType, typename DimType>
-bool IndexFillGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &workspace,
-                                         const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  if (x_num_ == 0) {
-    return true;
-  }
-  auto x_ptr = GetDeviceAddress<DataType>(inputs, kIndex0);
-  MS_EXCEPTION_IF_NULL(x_ptr);
-  auto dim_ptr = GetDeviceAddress<DimType>(inputs, kIndex1);
-  MS_EXCEPTION_IF_NULL(dim_ptr);
-  auto index_ptr = GetDeviceAddress<kIndexType>(inputs, kIndex2);
-  MS_EXCEPTION_IF_NULL(index_ptr);
-  auto value_ptr = GetDeviceAddress<DataType>(inputs, kIndex3);
-  MS_EXCEPTION_IF_NULL(value_ptr);
-  auto y_ptr = GetDeviceAddress<DataType>(outputs, kIndex0);
-  MS_EXCEPTION_IF_NULL(y_ptr);
-  auto out_bound_ptr = GetDeviceAddress<bool>(workspace, kIndex0);
-  MS_EXCEPTION_IF_NULL(out_bound_ptr);
-  auto cuda_stream = reinterpret_cast<cudaStream_t>(stream_ptr);
-
-  // Copy from 'x' into 'y'.
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(y_ptr, x_ptr, x_num_ * sizeof(DataType), cudaMemcpyDeviceToDevice, cuda_stream),
-    "cudaMemcpyAsync output 'y' from 'x' failed.");
-  if (index_num_ == 0) {
-    return true;
-  }
-  // Initialize out_bound_ptr.
-  bool out_bound = false;
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(out_bound_ptr, &out_bound, sizeof(bool), cudaMemcpyHostToDevice, cuda_stream),
-    "cudaMemcpyAsync out_bound variable failed.");
+bool IndexFillGpuKernelMod::GetSizeInfo(const AddressPtr &address_ptr, int64_t &outer_size, int64_t &dim_size,
+                                        int64_t &inner_size, cudaStream_t cuda_stream) {
   // Initialize and check 'dim'.
-  DimType dim, rank;
-  dim = rank = static_cast<DimType>(x_shape_.size());
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&dim, dim_ptr, sizeof(DimType), cudaMemcpyDeviceToHost),
-                                     "cudaMemcpy input 'dim' device to host failed.");
+  auto dim_ptr = address_ptr->addr;
+  MS_EXCEPTION_IF_NULL(dim_ptr);
+  int rank = static_cast<int>(x_shape_.size());
+  int dim;
+  // Here we can not use cudaMemcpy, since cudaMemcpy is asynchronous to host,
+  // and when memory is pageable, cudaMemcpyAsync is synchronous to host.
+  if (address_ptr->size == sizeof(int)) {
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(&dim, dim_ptr, address_ptr->size, cudaMemcpyDeviceToHost, cuda_stream),
+      "In IndexFill kernel, cudaMemcpyAsync input 'dim' device to host failed.");
+  } else {
+    int64_t dim_tmp;
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(&dim_tmp, dim_ptr, address_ptr->size, cudaMemcpyDeviceToHost, cuda_stream),
+      "In IndexFill kernel, cudaMemcpyAsync input 'dim' device to host failed.");
+    dim = static_cast<int>(dim_tmp);
+  }
   if (dim < -rank || dim >= rank) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'dim' must be in the range [-" << rank << "," << rank
                   << "), but got " << dim;
@@ -110,12 +84,9 @@ bool IndexFillGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   } else if (dim < 0) {
     dim = dim + rank;
   }
-  // Prepare index_num, dim_size, outer_size, inner_size
-  int64_t dim_size = 1;
-  int64_t outer_size = 1;
-  int64_t inner_size = 1;
+  outer_size = dim_size = inner_size = 1;
   for (size_t i = 0; i < x_shape_.size(); i++) {
-    auto idx = static_cast<DimType>(i);
+    int idx = static_cast<int>(i);
     if (idx < dim) {
       outer_size *= x_shape_.at(i);
     } else if (idx > dim) {
@@ -124,14 +95,51 @@ bool IndexFillGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
       dim_size = x_shape_.at(i);
     }
   }
+  return true;
+}
 
-  int64_t real_index_num = index_num_ * (outer_size * inner_size);
-  IndexFill(y_ptr, index_ptr, real_index_num, outer_size, dim_size, inner_size, value_ptr, out_bound_ptr, cuda_stream);
+template <typename DataType, typename IndexType>
+bool IndexFillGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                         const std::vector<AddressPtr> &workspace,
+                                         const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  if (x_num_ == 0) {
+    return true;
+  }
+  auto x_ptr = GetDeviceAddress<DataType>(inputs, kIndex0);
+  auto index_ptr = GetDeviceAddress<IndexType>(inputs, kIndex2);
+  auto value_ptr = GetDeviceAddress<DataType>(inputs, kIndex3);
+  auto y_ptr = GetDeviceAddress<DataType>(outputs, kIndex0);
+  auto out_bound_ptr = GetDeviceAddress<bool>(workspace, kIndex0);
+  auto cuda_stream = reinterpret_cast<cudaStream_t>(stream_ptr);
+  auto any = [](auto... args) -> bool { return ((args == nullptr) || ...); };
+  if (any(x_ptr, index_ptr, value_ptr, y_ptr, out_bound_ptr, cuda_stream)) {
+    return false;
+  }
+  // Copy from 'x' into 'y'.
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    cudaMemcpyAsync(y_ptr, x_ptr, x_num_ * sizeof(DataType), cudaMemcpyDeviceToDevice, cuda_stream),
+    "In IndexFill kernel, cudaMemcpyAsync output 'y' from 'x' failed.");
+  if (index_num_ == 0) {
+    return true;
+  }
+  // Initialize out_bound_ptr.
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemsetAsync(out_bound_ptr, 0, sizeof(bool), cuda_stream),
+                                     "In IndexFill kernel, cudaMemsetAsync out_bound variable failed.");
+  // Prepare dim_size, outer_size, inner_size
+  int64_t dim_size, outer_size, inner_size;
+  if (!GetSizeInfo(inputs[kIndex1], outer_size, dim_size, inner_size, cuda_stream)) {
+    return false;
+  }
 
+  IndexFill(y_ptr, index_ptr, index_num_, outer_size, dim_size, inner_size, value_ptr, out_bound_ptr, device_id_,
+            cuda_stream);
+
+  bool out_bound = false;
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(&out_bound, out_bound_ptr, sizeof(bool), cudaMemcpyDeviceToHost, cuda_stream),
-    "cudaMemcpyAsync out_bound_ variable failed.");
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream), "IndexFill cudaStreamSynchronized failed");
+    "In IndexFill kernel, cudaMemcpyAsync out_bound_ variable failed.");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream),
+                                     "In IndexFill kernel, cudaStreamSynchronized failed");
   if (out_bound) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the input 'index' is out of bound.";
     return false;
@@ -140,6 +148,13 @@ bool IndexFillGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
 }
 
 std::vector<std::pair<KernelAttr, IndexFillGpuKernelMod::IndexFillLaunchFunc>> IndexFillGpuKernelMod::func_list_ = {
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeBool)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeBool)
+     .AddOutputAttr(kNumberTypeBool),
+   &IndexFillGpuKernelMod::LaunchKernel<bool, int>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeUInt8)
      .AddInputAttr(kNumberTypeInt32)
@@ -217,83 +232,6 @@ std::vector<std::pair<KernelAttr, IndexFillGpuKernelMod::IndexFillLaunchFunc>> I
      .AddInputAttr(kNumberTypeFloat64)
      .AddOutputAttr(kNumberTypeFloat64),
    &IndexFillGpuKernelMod::LaunchKernel<double, int>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt8)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeUInt8)
-     .AddOutputAttr(kNumberTypeUInt8),
-   &IndexFillGpuKernelMod::LaunchKernel<uint8_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt16)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeUInt16)
-     .AddOutputAttr(kNumberTypeUInt16),
-   &IndexFillGpuKernelMod::LaunchKernel<uint16_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt32)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeUInt32)
-     .AddOutputAttr(kNumberTypeUInt32),
-   &IndexFillGpuKernelMod::LaunchKernel<uint32_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeUInt64)
-     .AddOutputAttr(kNumberTypeUInt64),
-   &IndexFillGpuKernelMod::LaunchKernel<uint64_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt8)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt8)
-     .AddOutputAttr(kNumberTypeInt8),
-   &IndexFillGpuKernelMod::LaunchKernel<int8_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt16)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt16)
-     .AddOutputAttr(kNumberTypeInt16),
-   &IndexFillGpuKernelMod::LaunchKernel<int16_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeInt32),
-   &IndexFillGpuKernelMod::LaunchKernel<int32_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeInt64),
-   &IndexFillGpuKernelMod::LaunchKernel<int64_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddOutputAttr(kNumberTypeFloat16),
-   &IndexFillGpuKernelMod::LaunchKernel<half, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddOutputAttr(kNumberTypeFloat32),
-   &IndexFillGpuKernelMod::LaunchKernel<float, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeFloat64)
-     .AddOutputAttr(kNumberTypeFloat64),
-   &IndexFillGpuKernelMod::LaunchKernel<double, int64_t>},
 };
 
 std::vector<KernelAttr> IndexFillGpuKernelMod::GetOpSupport() {

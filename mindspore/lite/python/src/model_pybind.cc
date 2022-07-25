@@ -77,29 +77,59 @@ void ModelPyBind(const py::module &m) {
          [](Model &model, const std::string &tensor_name) { return model.GetInputByTensorName(tensor_name); })
     .def("get_output_by_tensor_name",
          [](Model &model, const std::string &tensor_name) { return model.GetOutputByTensorName(tensor_name); });
+}
 
+void ModelParallelRunnerPyBind(const py::module &m) {
 #ifdef PARALLEL_INFERENCE
   py::class_<RunnerConfig, std::shared_ptr<RunnerConfig>>(m, "RunnerConfigBind")
     .def(py::init<>())
+    .def("set_config_info", py::overload_cast<const std::string &, const std::map<std::string, std::string> &>(
+                              &RunnerConfig::SetConfigInfo))
+    .def("get_config_info", &RunnerConfig::GetConfigInfo)
     .def("set_workers_num", &RunnerConfig::SetWorkersNum)
     .def("get_workers_num", &RunnerConfig::GetWorkersNum)
     .def("set_context", &RunnerConfig::SetContext)
     .def("get_context", &RunnerConfig::GetContext)
-    .def("get_context_info", [](RunnerConfig &runner_config) {
-      std::string result = "thread num: ";
-      const auto &context = runner_config.GetContext();
-      result += std::to_string(context->GetThreadNum());
-      result += ", bind mode: ";
-      result += std::to_string(context->GetThreadAffinityMode());
+    .def("get_context_info",
+         [](RunnerConfig &runner_config) {
+           std::string result = "thread num: ";
+           const auto &context = runner_config.GetContext();
+           result += std::to_string(context->GetThreadNum());
+           result += ", bind mode: ";
+           result += std::to_string(context->GetThreadAffinityMode());
+           return result;
+         })
+    .def("get_config_info_string", [](RunnerConfig &runner_config) {
+      std::string result = "";
+      const auto &config_info = runner_config.GetConfigInfo();
+      for (auto &section : config_info) {
+        result += section.first + ": ";
+        for (auto &config : section.second) {
+          auto temp = config.first + " " + config.second + "\n";
+          result += temp;
+        }
+      }
       return result;
     });
 
   py::class_<ModelParallelRunner, std::shared_ptr<ModelParallelRunner>>(m, "ModelParallelRunnerBind")
     .def(py::init<>())
-    .def("init", &ModelParallelRunner::Init)
+    .def("init",
+         py::overload_cast<const std::string &, const std::shared_ptr<RunnerConfig> &>(&ModelParallelRunner::Init))
     .def("get_inputs", &ModelParallelRunner::GetInputs)
     .def("get_outputs", &ModelParallelRunner::GetOutputs)
-    .def("predict", &ModelParallelRunner::Predict);
+    .def("predict", [](ModelParallelRunner &runner, const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
+                       const MSKernelCallBack &before = nullptr, const MSKernelCallBack &after = nullptr) {
+      {
+        py::gil_scoped_release release;
+        auto status = runner.Predict(inputs, outputs, before, after);
+        if (status != kSuccess) {
+          std::vector<MSTensor> empty;
+          return empty;
+        }
+        return *outputs;
+      }
+    });
 #endif
 }
 }  // namespace mindspore::lite

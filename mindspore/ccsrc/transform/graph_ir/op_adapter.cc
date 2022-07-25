@@ -84,7 +84,7 @@ std::string OpAdapterImpl::GetCustomOpType(const PrimitivePtr &prim) const {
   MS_EXCEPTION_IF_NULL(prim);
   auto value = prim->GetAttr("reg_op_name");
   if (value == nullptr) {
-    MS_LOG(ERROR) << "Custom op has no func_type attr.";
+    MS_LOG(ERROR) << "Custom op has no reg_op_name attr.";
     return "";
   }
   auto op_type = GetValue<std::string>(value);
@@ -105,7 +105,7 @@ OperatorPtr OpAdapterImpl::GenerateCustomOp(const AnfNodePtr anf) {
   auto prim = GetValueNode<PrimitivePtr>(node->inputs()[0]);
   MS_EXCEPTION_IF_NULL(prim);
   auto op_type = GetCustomOpType(prim);
-  auto op = std::make_shared<ge::CustomOperator>(node->fullname_with_scope() + op_type, op_type);
+  auto op = std::make_shared<::ge::CustomOperator>(node->fullname_with_scope() + op_type, op_type);
   if (GenerateCustomOpInputMap(op, prim) != SUCCESS) {
     MS_LOG(WARNING) << "Custom op node has no input_names, op[" << prim->name() << "].";
   }
@@ -594,7 +594,7 @@ int OpAdapterImpl::SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &pr
       (void)CheckAndConvertUtils::CheckIrAttrtoOpAttr(prim->name(), it.first, &value);
       // set attr from primitive
       int ret = setAttr(op, it.first, value);
-      if (ret) {
+      if (ret != 0) {
         return ret;
       }
     } else {
@@ -602,7 +602,7 @@ int OpAdapterImpl::SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &pr
       auto it_extra = extra_attr_->find(it.first);
       if (it_extra != extra_attr_->end()) {
         int ret = setAttr(op, it.first, it_extra->second);
-        if (ret) {
+        if (ret != 0) {
           return ret;
         }
       }

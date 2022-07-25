@@ -43,24 +43,26 @@ namespace mindspore {
 namespace somas {
 class Interval {
  public:
-  Interval() { m_a_ = m_b_ = 0; }
-  explicit Interval(const SomasSolverTensorDescPtr &t) {
-    m_a_ = t->offset_;
-    m_b_ = m_a_ + t->size_;
-  }
-  Interval(const size_t &a, const size_t &b) {
-    m_a_ = a;
-    m_b_ = b;
+  Interval() : m_a_(0), m_b_(0) {}
+  explicit Interval(const SomasSolverTensorDescPtr &t) : m_a_(t->offset_), m_b_(t->offset_ + t->size_) {}
+  Interval(const size_t &a, const size_t &b) : m_a_(a), m_b_(b) {}
+  Interval(const Interval &in) {
+    if (this == &in) {
+      return;
+    }
+    m_a_ = in.m_a_;
+    m_b_ = in.m_b_;
   }
   ~Interval() = default;
 
   bool intersect(const Interval &i) const { return (in(i.m_a_) || in(i.m_b_)); }
   bool in(const size_t &a) const { return ((a > m_a_) && (a < m_b_)); }
   Interval intersection(const Interval &i) {
-    if (m_a_ < i.m_a_)
+    if (m_a_ < i.m_a_) {
       return Interval(m_a_, i.m_b_);
-    else
+    } else {
       return Interval(i.m_a_, m_b_);
+    }
   }
   void merge(const Interval &i) {
     m_a_ = std::min(m_a_, i.m_a_);
@@ -102,6 +104,17 @@ class BlockTensor {
         offsets_(),
         m_size_(0) {}
   ~BlockTensor() = default;
+  BlockTensor(const BlockTensor &bt) {
+    if (this == &bt) {
+      return;
+    }
+    m_bre_allocate_ = bt.m_bre_allocate_;
+    m_current_sol_ = 0;
+    m_start_tensor_ = bt.m_start_tensor_;
+    offsets_candidates_ = bt.offsets_candidates_;
+    offsets_ = bt.offsets_;
+    m_size_ = bt.m_size_;
+  }
 
   BlockTensor &operator=(const BlockTensor &bt) {
     if (this == &bt) {
@@ -116,6 +129,14 @@ class BlockTensor {
     return *this;
   }
   bool Alone() const { return ((nullptr == m_start_tensor_->right_) && (nullptr == m_start_tensor_->left_)); }
+};
+
+struct AllocatedTensorInfo {
+  size_t index_;
+  size_t size_;
+  size_t offset_;
+  explicit AllocatedTensorInfo(const SomasSolverTensorDescPtr &tensor)
+      : index_(tensor->index_), size_(tensor->size_), offset_(tensor->offset_) {}
 };
 
 class FootPrint : public std::enable_shared_from_this<FootPrint> {
@@ -135,16 +156,15 @@ class FootPrint : public std::enable_shared_from_this<FootPrint> {
   void setBranchingStrategy(uint32_t bs) { m_branching_strategy_ = bs; }
   void setCurrentSol(uint32_t solId) { m_solId_ = solId; }
   void setAlgorithm(uint32_t algorithm) { m_algorithm_ = algorithm; }
-  void addStart(BlockTensor *elemIndex) { m_starts_.push_back(elemIndex); }
   void addElem(BlockTensor *block, const size_t &offset);
+  void addTensorsInfo(BlockTensor *elemIndex);
   std::shared_ptr<FootPrint> &Next() { return m_foot_print_next_; }
   vector<BlockTensor *> &getStarts() { return m_starts_; }
   void Destroy();
   const size_t getOffset() const { return m_offset_; }
   void setOffset(const size_t &offset) { m_offset_ = offset; }
   bool findOffset(const std::vector<DynamicBitSet> *constraints, const BlockTensor &block, size_t *offset);
-  void Merge(vector<Interval> *l_interval, stack<Interval> *l_merged);
-  bool findFirst(stack<Interval> *merged, const BlockTensor &block, size_t *offset);
+  bool findFirst(vector<Interval> *interval_v, const BlockTensor &block, size_t *offset);
   size_t Result();
   void printStats();
 
@@ -152,6 +172,7 @@ class FootPrint : public std::enable_shared_from_this<FootPrint> {
   std::shared_ptr<FootPrint> m_foot_print_next_;
   size_t m_offset_;
   vector<BlockTensor *> m_starts_;
+  vector<AllocatedTensorInfo> m_tensors_info_;
   size_t m_alignment_;
   uint32_t m_branching_strategy_;
   uint32_t m_algorithm_;

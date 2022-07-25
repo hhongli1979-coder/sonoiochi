@@ -168,6 +168,68 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         return anchor_box
 
 
+class BartlettWindow(Primitive):
+    r"""
+    Bartlett window function.
+
+    The input "window_length" is a tensor that datatype must be a integer, which controlling the returned window size.
+    In particular, If "window_length" = 1, the returned window contains a single value 1.
+
+    Attr "periodic" determines whether the returned window trims off the last duplicate value from the symmetric window
+    and is ready to be used as a periodic window with functions. Therefore, if attr "periodic" is true, the "N" in
+    formula is in fact "window_length" + 1.
+
+    .. math::
+
+        w[n] = 1 - \left| \frac{2n}{N-1} - 1 \right| = \begin{cases}
+        \frac{2n}{N - 1} & \text{if } 0 \leq n \leq \frac{N - 1}{2} \\
+        2 - \frac{2n}{N - 1} & \text{if } \frac{N - 1}{2} < n < N \\
+        \end{cases},
+
+        \text{where : N is the full window size.}
+
+    Args:
+        periodic(bool): If True, returns a window to be used as periodic function. If False, return a symmetric window.
+                        Default: True.
+        dtype(mindspore.dtype): The desired datatype of returned tensor. Only float16, float32 and float64 is allowed.
+                                Default: mstype.float32.
+
+    Inputs:
+        - **window_length** (Tensor) - The size of returned window, with data type int32, int64.
+          The input data should be an integer with a value of [0, 1000000].
+
+    Outputs:
+        A 1-D tensor of size "window_length" containing the window. Its datatype is set by the attr 'dtype'.
+
+    Raises:
+        TypeError: If "window_length" is not a Tensor.
+        TypeError: If the type of "window_length" is not one of: int32, int64.
+        TypeError: If "periodic" is not a bool.
+        TypeError: If "dtype" is not one of: float16, float32, float64.
+        ValueError: If the value range of "window_length" is not [0,1000000].
+        ValueError: If the dimension of "window_length" is not 0.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> window_length = Tensor(5, mstype.int32)
+        >>> bartlett_window = ops.BartlettWindow(periodic=True, dtype=mstype.float32)
+        >>> output = bartlett_window(window_length)
+        >>> print(output)
+        [0.  0.4 0.8 0.8 0.4]
+    """
+
+    @prim_attr_register
+    def __init__(self, periodic=True, dtype=mstype.float32):
+        """Initialize BartlettWindow"""
+        self.add_prim_attr("max_length", 1000000)
+        validator.check_value_type("periodic", periodic, [bool], self.name)
+        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
+        valid_values = (mstype.float16, mstype.float32, mstype.float64)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
+
+
 class BoundingBoxDecode(Primitive):
     """
     Decodes bounding boxes locations.
@@ -740,22 +802,25 @@ class ConfusionMatrix(PrimitiveWithInfer):
         return labels
 
 
-class PopulationCount(PrimitiveWithInfer):
+class PopulationCount(Primitive):
     r"""
     Computes element-wise population count(a.k.a bitsum, bitcount).
-    For each entry in `input` , calculates the number of 1 bits in the binary representation of that entry.
+    For each entry in `input`, calculates the number of 1 bits in the binary representation of that entry.
 
     Inputs:
-        - **input** (Tensor) -  The data type must be int16 or uint16.
+        - **input** (Tensor) - Tensor of any dimension. The data type must be int16 or uint16 (Ascend).
+          The data type must be int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU and GPU).
 
     Outputs:
-        Tensor, with the same shape as the input.
+        Tensor, with the same shape as the input, and the data type is uint8.
 
     Raises:
         TypeError: If `input` is not a Tensor.
+        TypeError: If dtype of `input` is not int16, uint16 (Ascend).
+                   If dtype of `input` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU).
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> population_count = ops.PopulationCount()
@@ -767,14 +832,8 @@ class PopulationCount(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        pass
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, (mstype.int16, mstype.uint16,), self.name)
-        return mstype.tensor_type(mstype.uint8)
+        """Initialize PopulationCount"""
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
 class Push(PrimitiveWithInfer):

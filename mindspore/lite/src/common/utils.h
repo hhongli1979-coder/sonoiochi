@@ -21,6 +21,8 @@
 #include <cstdint>
 #include <vector>
 #include <set>
+#include <limits>
+#include <cmath>
 #include <string>
 #include <utility>
 #include "src/common/log_adapter.h"
@@ -43,6 +45,8 @@ uint64_t GetTimeUs();
 bool IsSupportSDot();
 
 size_t GetMaxMallocSize();
+
+int GetCoreNum();
 
 #ifdef __ANDROID__
 uint32_t getHwCap(int hwcap_type);
@@ -169,7 +173,7 @@ bool ConvertStrToInt(const std::string &str, int *value);
 
 // tokenize string
 std::vector<std::string> Tokenize(const std::string &src, const std::string &delimiters,
-                                  const Option<size_t> &maxTokenNum = Option<size_t>(None()));
+                                  const Option<size_t> &max_token_num = Option<size_t>(None()));
 
 enum RemoveSubStrMode { PREFIX, SUFFIX, ANY };
 
@@ -239,6 +243,10 @@ inline size_t DataTypeSize(TypeId type) {
       MS_LOG(ERROR) << "Not support the type: " << type;
       return 0;
   }
+}
+
+inline bool FloatCompare(const float &a, const float &b = 0.0f) {
+  return std::fabs(a - b) <= std::numeric_limits<float>::epsilon();
 }
 
 }  // namespace lite

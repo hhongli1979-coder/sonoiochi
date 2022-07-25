@@ -49,11 +49,11 @@
 namespace mindspore {
 namespace transform {
 class BaseOpAdapter;
-using HcomBroadcast = ge::op::HcomBroadcast;
-using OpAdapterPtr = std::shared_ptr<BaseOpAdapter>;
+using HcomBroadcast = ::ge::op::HcomBroadcast;
 
 using ParamIndexMap = std::map<std::size_t, std::size_t>;
 enum class GraphType { kNormal, kCond, kBody, kAfter, kBranch };
+enum class DfsVisitFlag { kUnVisited, kVisiting, kVisited };
 class DfGraphConvertor {
  public:
   explicit DfGraphConvertor(const AnfGraphPtr &anf_graph) : anf_graph_(anf_graph) {
@@ -116,7 +116,6 @@ class DfGraphConvertor {
   }
 
   DfGraphConvertor &ConvertAllNode();
-  bool SetGraphInputs(const std::vector<Operator> &inputs);
   DfGraphConvertor &BuildGraph();
   DfGraphConvertor &InitParam(const TensorOrderMap &tensors);
   DfGraphConvertor &GenerateCheckpointGraph();
@@ -126,9 +125,9 @@ class DfGraphConvertor {
   void DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pred, size_t i);
   void SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node);
   void SetupBroadcast(const std::shared_ptr<HcomBroadcast> &broadcast, const std::vector<GeTensorDesc> &broadcast_desc,
-                      const DfGraphPtr &broadcast_graph, std::vector<ge::Operator> broadcast_input);
+                      const DfGraphPtr &broadcast_graph, std::vector<::ge::Operator> broadcast_input);
   void MakeDatasetHandler(const std::string &name, const size_t &input_idx, const AnfNodePtr &it);
-  void SetupParamInitSubGraph(const TensorOrderMap &tensors, std::vector<ge::Operator> *init_input);
+  void SetupParamInitSubGraph(const TensorOrderMap &tensors, std::vector<::ge::Operator> *init_input);
   void DrawParamInitSubGraph(const std::string &name, const AnfNodePtr &it);
 
   DfGraphPtr GetComputeGraph();
@@ -141,7 +140,7 @@ class DfGraphConvertor {
   void set_training(bool is_training) { training_ = is_training; }
 
  protected:
-  void InitLoopVar(std::vector<ge::Operator> *init_input);
+  void InitLoopVar(std::vector<::ge::Operator> *init_input);
 
  private:
   std::ostringstream compute_sout_;
@@ -154,6 +153,7 @@ class DfGraphConvertor {
   AnfNodePtr TraceTupleGetItem(const CNodePtr &node, uint64_t *index);
   AnfNodePtr TraceMakeTuple(const CNodePtr &node, uint64_t index);
   AnfNodePtr TraceDepend(const CNodePtr &node);
+  AnfNodePtr TraceLoad(const CNodePtr &node);
   OutHandler TraceRealOp(AnfNodePtr node);
   OutHandler GetHandler(const AnfNodePtr &node);
   OutHandler GetHandler(const AnfNodePtr &node, const std::stack<uint64_t> &index_stack, AnfNode *const draw_index);
@@ -171,6 +171,7 @@ class DfGraphConvertor {
   void ConvertMakeTuple(const CNodePtr node);
   void ConvertTopK(const CNodePtr node);
   void ConvertResizeBilinear(const FuncGraphPtr anf_graph);
+  void ConvertSpaceBatchNd(const FuncGraphPtr anf_graph);
   void ConvertTile(const FuncGraphPtr anf_graph);
   AnfNodePtr CreateCast(const AnfNodePtr &input, const TypePtr &dst_type) const;
   void ConvertReshape(const CNodePtr node);
@@ -197,7 +198,8 @@ class DfGraphConvertor {
   bool IsControlEdgeNode(const AnfNodePtr &node);
   void AddEdgeForLoad(const AnfNodePtr &node);
   void AddEdgeToCache(const AnfNodePtr &src, const AnfNodePtr &dest);
-  void FindDestOps(const AnfNodePtr &node, const std::shared_ptr<std::vector<AnfNodePtr>> &node_list, bool top);
+  void FindDestOps(const AnfNodePtr &node, const std::shared_ptr<std::vector<AnfNodePtr>> &node_list, bool top,
+                   mindspore::HashMap<AnfNodePtr, DfsVisitFlag> *flag_map);
   AnfNodePtr ParseLoadInput(const CNodePtr &cnode);
   void AutoMonadSetControlInput(const AnfNodePtr &node);
   void AutoMonadCollectInput(const AnfNodePtr &node);
@@ -205,8 +207,10 @@ class DfGraphConvertor {
   void SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &pred, const OperatorPtr &src,
                        int index);
   void UpdateTupleOutCache(void);
+  void SetGraphInputs(std::vector<Operator> *inputs);
   AnfNodePtr TransformConstOp(const CNodePtr &node, AnfNodePtr pred);
   AnfNodePtr GetRealInputNode(const CNodePtr &node, const AnfNodePtr &input);
+  void SetupDatasetIterGetNextNode();
 
   void ConvertWhileNode(const CNodePtr &node);
   void CacheWhileGraph(const CNodePtr &cnode);
@@ -244,13 +248,15 @@ class DfGraphConvertor {
   mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<AnfNodePtr>>> case_input_handle_cache_;
   mindspore::HashMap<std::string, AnfNodePtr> params_;
   mindspore::HashMap<std::string, OperatorPtr> vars_;
-  std::vector<std::pair<ge::Operator, std::string>> graph_outputs_;
+  std::vector<std::pair<::ge::Operator, std::string>> graph_outputs_;
   std::vector<AnfNodePtr> graph_anf_outputs_;
   std::vector<OperatorPtr> graph_const_inputs_;
   std::vector<OperatorPtr> init_ops_;
   std::vector<OperatorPtr> broadcast_ops_;
   std::vector<AnfNodePtr> inputs_;
   OperatorPtr dataset_iter_getnext_;
+  OperatorPtr queue_data_;
+  OperatorPtr get_next_from_queue_;
   Status error_ = SUCCESS;
   bool training_ = false;
   bool distribute_ = false;

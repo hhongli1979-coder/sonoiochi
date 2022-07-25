@@ -145,6 +145,7 @@ class _Context:
         self._thread_local_info = _ThreadLocalInfo()
         self._context_switches = _ContextSwitchInfo(False)
         self._context_handle = MSContext.get_instance()
+        self._support_binary = False
         self.enable_compile_cache = None
 
     def __new__(cls, *args, **kwargs):
@@ -384,6 +385,18 @@ class _Context:
     def enable_debug_runtime(self, enable):
         thread_info = self._thread_local_info
         thread_info.debug_runtime = enable
+
+    @property
+    def support_binary(self):
+        """Whether support run .pyc or .so in graph mode."""
+        return self._support_binary
+
+    @support_binary.setter
+    def support_binary(self, support: bool):
+        if not isinstance(support, bool):
+            raise TypeError(f"The attribute 'support_binary' should be a bool, but got {type(support)}.")
+        self._support_binary = support
+
 
 
 def _context():
@@ -627,7 +640,8 @@ def _check_target_specific_cfgs(device, arg_key):
         'variable_memory_max_size': ['Ascend'],
         'auto_tune_mode': ['Ascend'],
         'max_device_memory': ['Ascend', 'GPU'],
-        'mempool_block_size': ['GPU', 'Ascend']
+        'mempool_block_size': ['GPU', 'Ascend'],
+        'disable_format_transform': ['GPU']
     }
     # configs not in map device_cfgs are supposed to be suitable for all devices
     if not arg_key in device_cfgs:
@@ -649,7 +663,7 @@ def _check_target_specific_cfgs(device, arg_key):
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,
                  max_device_memory=str, print_file_path=str, max_call_depth=int, env_config_path=str,
                  graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int, load_compile_cache=bool,
-                 grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str)
+                 grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str, disable_format_transform=bool)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -716,6 +730,10 @@ def set_context(**kwargs):
     |                         |  runtime_num_threads         |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
     |                         |  compile_cache_path          |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  disable_format_transform    |  GPU                       |
+    |                         +------------------------------+----------------------------+
+    |                         |  support_binary              |  CPU/GPU/Ascend            |
     +-------------------------+------------------------------+----------------------------+
 
     Args:
@@ -848,6 +866,13 @@ def set_context(**kwargs):
         runtime_num_threads(int): The thread pool number of cpu kernel and actor used in runtime,
             which must bigger than 0. Default value is 30, if you run many processes at
             the same time, you should set the value smaller to avoid thread contention.
+        disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to NHWC.
+            When the network training performance of fp16 is worse than fp32,
+            `disable_format_transform` can be set to True to try to improve training performance. Default: False.
+         support_binary (bool): Whether to support run .pyc or .so in graph mode. If want to support run .so or .pyc
+             in graph mode, coulde set 'support_binary' to be True, and run once .py file. It would save the source
+             of the interfaces would be compiled by MindSpore to the interfaces definition .py file that should be
+             guaranteed to be writable. Then compile the .py file to the .pyc or .so file, and could run in Graph mode.
     Raises:
         ValueError: If input key is not an attribute in context.
 
@@ -874,6 +899,7 @@ def set_context(**kwargs):
         >>> ms.set_context(enable_compile_cache=True, compile_cache_path="./cache.ms")
         >>> ms.set_context(pynative_synchronize=True)
         >>> ms.set_context(runtime_num_threads=10)
+        >>> ms.set_context(disable_format_transform=True)
     """
     ctx = _context()
     # set device target first
@@ -1169,10 +1195,7 @@ def set_fl_context(**kwargs):
         fl_server_port (int): The server port. Default: 6668.
         start_fl_job_threshold (int): The threshold count of startFLJob. Default: 1.
         start_fl_job_time_window (int): The time window duration for startFLJob in millisecond. Default: 300000.
-        share_secrets_ratio (float): The ratio for computing the threshold count of share secrets. Default: 1.0.
         update_model_ratio (float): The ratio for computing the threshold count of updateModel. Default: 1.0.
-        cipher_time_window (int): The time window duration for each cipher round in millisecond. Default: 300000.
-        reconstruct_secrets_threshold (int): The threshold count of reconstruct threshold. Default: 2000.
         update_model_time_window (int): The time window duration for updateModel in millisecond. Default: 300000.
         fl_name (str): The federated learning job name. Default: ''.
         fl_iteration_num (int): Iteration number of federated learning,
@@ -1182,19 +1205,26 @@ def set_fl_context(**kwargs):
         client_learning_rate (float): Client training learning rate. Default: 0.001.
         worker_step_num_per_iteration (int): The worker's standalone training step number before communicating with
                                              server. Default: 65.
+        encrypt_type (str): Secure schema for federated learning, the value must be in ['NOT_ENCRYPT',
+                            'DP_ENCRYPT', 'PW_ENCRYPT', 'STABLE_PW_ENCRYPT', 'SIGNDS'].
+                            Default: 'NOT_ENCRYPT'.
+                            If 'DP_ENCRYPT', differential privacy schema would be applied for clients and
+                            the privacy protection effect would be determined by dp_eps, dp_delta and
+                            dp_norm_clip as described above.
+                            If 'PW_ENCRYPT', pairwise secure aggregation would be applied to protect
+                            clients' model from stealing in cross-device scenario.
+                            If 'STABLE_PW_ENCRYPT', pairwise secure aggregation would be applied to protect
+                            clients' model from stealing in cross-silo scenario.
+                            If 'SIGNDS', SignDS schema would be applied for clients.
+        share_secrets_ratio (float): The percentage of clients sharing secrets. Default: 1.0.
+        cipher_time_window (int): The time window duration for each cipher round in millisecond. Default: 300000.
+        reconstruct_secrets_threshold (int): The threshold count of reconstruct threshold. Default: 2000.
         dp_eps (float): Epsilon budget of differential privacy mechanism. The smaller the dp_eps, the better the
             privacy protection effect. Default: 50.0.
         dp_delta (float): Delta budget of differential privacy mechanism, which is usually equals the reciprocal of
             client number. The smaller the dp_delta, the better the privacy protection effect. Default: 0.01.
         dp_norm_clip (float): A factor used for clipping model's weights for differential mechanism. Its value is
             suggested to be 0.5~2. Default: 1.0.
-        encrypt_type (str): Secure schema for federated learning, which can be 'NOT_ENCRYPT', 'DP_ENCRYPT',
-            'PW_ENCRYPT', 'STABLE_PW_ENCRYPT' or 'SIGNDS'. If 'DP_ENCRYPT', differential privacy schema would be applied
-            for clients and the privacy protection effect would be determined by dp_eps, dp_delta and dp_norm_clip
-            as described above. If 'PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients'
-            model from stealing in cross-device scenario. If 'STABLE_PW_ENCRYPT', pairwise secure aggregation would
-            be applied to protect clients' model from stealing in cross-silo scenario. If 'SIGNDS', SignDS schema would
-            be applied for clients. Default: 'NOT_ENCRYPT'.
         sign_k (float): SignDS: Top-k ratio, namely the number of top-k dimensions divided by the total number of
             dimensions. Default: 0.01.
         sign_eps (float): SignDS: Privacy budget. Default: 100.

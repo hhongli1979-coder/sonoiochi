@@ -56,6 +56,7 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/mindrecord/incl
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/kernels/image)
 
+
 ######################################################################
 
 ####################### Flags ########################################
@@ -119,7 +120,7 @@ if(NOT ENABLE_SECURITY)
     add_dependencies(engine-perf core)
 endif()
 if(ENABLE_TDTQUE)
-    add_dependencies(engine-tdt core)
+    add_dependencies(engine-device-queue core)
 endif()
 
 # for proto/cache_grpc.pb.h dependency
@@ -203,7 +204,11 @@ if(ENABLE_TDTQUE)
     if(NOT ENABLE_SECURITY)
         set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-perf>)
     endif()
+    set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-device-queue>)
+    # tdt impl
     set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-tdt>)
+    # host queue impl
+    set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-host-queue>)
 else()
     if(NOT ENABLE_SECURITY)
         set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-perf>)
@@ -245,8 +250,9 @@ endif()
 target_link_libraries(_c_dataengine PUBLIC mindspore::jpeg_turbo mindspore::turbojpeg mindspore::opencv_core
                                           mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2
                                           mindspore::sentencepiece_train ${ICU_LIB})
+
 if(ENABLE_GPUQUE)
-    target_link_libraries(_c_dataengine PRIVATE gpu_queue
+    target_link_libraries(_c_dataengine PRIVATE
                           ${CUDNN_LIBRARY_PATH}
                           ${CUDA_PATH}/lib64/libcudart.so
                           ${CUDA_PATH}/lib64/stubs/libcuda.so)

@@ -18,6 +18,7 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore._checkparam import Validator as validator
 from mindspore.common import Tensor, Parameter, dtype as mstype
+from mindspore.common.api import ms_function
 from .optimizer import _grad_scale, Optimizer
 from .optimizer import opt_init_args_register
 
@@ -170,6 +171,7 @@ class LARS(Optimizer):
 
         return lr
 
+    @ms_function
     def construct(self, gradients):
         params = self._parameters
         gradients = self.flatten_gradients(gradients)
@@ -193,6 +195,6 @@ class LARS(Optimizer):
             gradients = self.hyper_map(F.partial(_lars_opt, self.lars, self.loss_scale, lr, weight_decay),
                                        gradients, params, self.decay_flags, self.lars_flag)
         success = self.opt(gradients)
-        if self.is_dynamic_lr_or_weight_decay() and not self.opt.is_dynamic_lr_or_weight_decay():
+        if self._is_dynamic_lr_or_weight_decay() and not self.opt.dynamic_lr and not self.opt.dynamic_weight_decay:
             self.assignadd(self.global_step, self.global_step_increase_tensor)
         return success

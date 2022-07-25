@@ -341,18 +341,6 @@ class MS_CORE_API AnfNode : public Base {
     interpret_flags_[kInterpretInternalType] = interpret_internal_type;
   }
 
-  /// \brief Check if there is an interpret node related to the unsupported special type.
-  ///
-  /// \return True if there is an interpret node related to the unsupported special type, otherwise false.
-  bool interpret_special_type() { return interpret_flags_[kInterpretSpecialType]; }
-
-  /// \brief Whether there is an interpret node with unsupported internal type.
-  ///
-  /// \param[in] interpret_special_type Boolean.
-  void set_interpret_special_type(const bool &interpret_special_type) {
-    interpret_flags_[kInterpretSpecialType] = interpret_special_type;
-  }
-
   SeenNum seen_{0};
   SeenNum extra_seen_{0};
 
@@ -367,8 +355,7 @@ class MS_CORE_API AnfNode : public Base {
  private:
   static constexpr size_t kInterpret = 0;
   static constexpr size_t kInterpretInternalType = 1;
-  static constexpr size_t kInterpretSpecialType = 2;
-  static constexpr size_t kNumInterpretFlags = 3;
+  static constexpr size_t kNumInterpretFlags = 2;
   static constexpr auto kKernelInfoKey = "kernel_info";
 
   ScopePtr scope_;
@@ -833,14 +820,14 @@ class MS_CORE_API Parameter final : public ANode {
   /// \return True if this Parameter has a dynamic shape, otherwise false.
   bool has_dynamic_shape() const { return has_dynamic_shape_; }
 
-  /// \brief Set groups attr in FracZ format.
+  /// \brief Set groups attr in FRACTAL_Z format.
   ///
-  /// \param[in] fracz_group Groups attr in FracZ format.
+  /// \param[in] fracz_group Groups attr in FRACTAL_Z format.
   void set_fracz_group(int64_t fracz_group) { format_attrs_.fracz_group = fracz_group; }
 
-  /// \brief Get groups attr in FracZ format.
+  /// \brief Get groups attr in FRACTAL_Z format.
   ///
-  /// \return Groups attr in FracZ format.
+  /// \return Groups attr in FRACTAL_Z format.
   int64_t fracz_group() const { return format_attrs_.fracz_group; }
 
   /// \brief Set input_size attr in FracNZ_RNN or ND_RNN_Bias format.
@@ -992,9 +979,9 @@ class MS_CORE_API ValueNode final : public ANode {
   /// \param[in] group The count of groups using this ValueNode.
   void set_fracz_group(int64_t group) { format_attr_.fracz_group = group; }
 
-  /// \brief Get groups attr in FracZ format.
+  /// \brief Get groups attr in FRACTAL_Z format.
   ///
-  /// \return Groups attr in FracZ format.
+  /// \return Groups attr in FRACTAL_Z format.
   int64_t fracz_group() const { return format_attr_.fracz_group; }
 
   /// \brief Set the count of graphs using this ValueNode.

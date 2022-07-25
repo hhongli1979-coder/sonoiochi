@@ -43,6 +43,13 @@
 
 namespace mindspore {
 namespace lite {
+namespace {
+void FreeGradients(const std::vector<lite::Tensor *> &gradients) {
+  for (auto &gradient : gradients) {
+    delete gradient;
+  }
+}  // namespace
+}  // namespace
 const char *kGradName = "Gradients";
 const char *kOptimizerName = "optimizer";
 
@@ -919,12 +926,14 @@ int TrainSession::ApplyGradients(const std::vector<lite::Tensor *> &gradients) {
   if (current_gradients.size() != gradients.size()) {
     MS_LOG(ERROR) << "gradients vector has wrong size " << gradients.size() << " instead of "
                   << current_gradients.size();
+    FreeGradients(current_gradients);
     return RET_ERROR;
   }
   for (size_t ix = 0; ix < gradients.size(); ix++) {
     auto gradient = gradients[ix];
     if (gradient == nullptr) {
       MS_LOG(ERROR) << "gradient tensor is null.";
+      FreeGradients(current_gradients);
       return RET_ERROR;
     }
     bool found = false;
@@ -939,6 +948,7 @@ int TrainSession::ApplyGradients(const std::vector<lite::Tensor *> &gradients) {
         } else {
           MS_LOG(ERROR) << "gradient tensor " << gradient->tensor_name() << " has wrong size " << gradient->Size()
                         << " instead of " << current_gradient->Size();
+          FreeGradients(current_gradients);
           return RET_ERROR;
         }
         break;
@@ -946,9 +956,11 @@ int TrainSession::ApplyGradients(const std::vector<lite::Tensor *> &gradients) {
     }
     if (!found) {
       MS_LOG(ERROR) << "gradient tensor " << gradient->tensor_name() << " not found";
+      FreeGradients(current_gradients);
       return RET_ERROR;
     }
   }
+  FreeGradients(current_gradients);
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
       auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
@@ -962,9 +974,6 @@ int TrainSession::ApplyGradients(const std::vector<lite::Tensor *> &gradients) {
         return ret;
       }
     }
-  }
-  for (size_t ix = 0; ix < current_gradients.size(); ix++) {
-    delete current_gradients[ix];
   }
   return RET_OK;
 }
@@ -1103,8 +1112,8 @@ int TrainSession::FindExportKernels(std::vector<kernel::KernelExec *> *export_ke
                                     const std::vector<std::string> &export_output_tensor_names,
                                     const std::vector<kernel::KernelExec *> &inference_kernels) {
   std::vector<std::string> all_kernel_name = {};
-  std::transform(inference_kernels.begin(), inference_kernels.end(), std::back_inserter(all_kernel_name),
-                 [](kernel::KernelExec *kernel) { return kernel->name(); });
+  (void)std::transform(inference_kernels.begin(), inference_kernels.end(), std::back_inserter(all_kernel_name),
+                       [](kernel::KernelExec *kernel) { return kernel->name(); });
   std::queue<std::string> need_kernel_names;
   // Find the kernel name according to the tensor name
   for (auto &kernel : inference_kernels) {
@@ -1172,9 +1181,18 @@ int TrainSession::Export(const std::string &file_name, ModelType model_type, Qua
     }
     status = texport.ExportNet(export_kernels, tensors_, out_put_tensor_name, model_.get(), quant_type);
   } else {
-    status = texport.ExportNet((model_type == MT_TRAIN) ? train_kernels_ : inference_kernels_, tensors_,
-                               (model_type == MT_TRAIN) ? train_output_tensor_names_ : eval_output_tensor_names_,
-                               model_.get(), quant_type);
+    if ((quant_type == QT_NONE) && (model_type == MT_TRAIN) &&
+        std::all_of(model_->graph_.all_nodes_.begin(), model_->graph_.all_nodes_.end(), [](const LiteGraph::Node *n) {
+          return n->quant_type_ == schema::QuantType::QuantType_QUANT_NONE;
+        })) {
+      status = texport.SaveModel(model_.get(), file_name);
+      if (orig_train_state) Train();
+      return status;
+    } else {
+      status = texport.ExportNet((model_type == MT_TRAIN) ? train_kernels_ : inference_kernels_, tensors_,
+                                 (model_type == MT_TRAIN) ? train_output_tensor_names_ : eval_output_tensor_names_,
+                                 model_.get(), quant_type);
+    }
   }
 
   if (status != RET_OK) {

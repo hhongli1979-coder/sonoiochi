@@ -384,7 +384,7 @@ class GraphSplitByPattern:
             self.unique_id = unique_id
             self.reach_tab = reach_tab
             self.checkers = []
-            if self.pattern == PrimLib.RESHAPE:
+            if self.pattern == PrimLib.RESHAPE and init_op.inputs: # reshape's input may be empty (const value)
                 self.checkers.append(ReshapeElimChecker(init_op))
             elif self.pattern == PrimLib.REDUCE:
                 self.checkers.append(ReduceOutFuseChecker(init_op))
@@ -616,6 +616,7 @@ class GraphSplitByPattern:
         self.enable_recompute = self.flags.get("enable_recompute_fusion", False)
         self.enable_stitch_fusion = self.flags.get("enable_stitch_fusion", False)
         self.enable_horizontal_fusion = self.flags.get("enable_horizontal_fusion", False)
+        self.reduce_fuse_depth = self.flags.get("reduce_fuse_depth", -1)
         self.reach_tab = self.ReachTable(len(graph.ops) + 1 if self.enable_recompute else len(graph.ops))
         self.area_map = {}
         _, outputs = graph.deduce_parameters()
@@ -801,7 +802,7 @@ class GraphSplitByPattern:
             while stack:
                 op = stack.pop()
                 if len(op.inputs) > 1 or PrimLib.iter_type(op) > PrimLib.BROADCAST or len(ops) > max_weight:
-                    return None
+                    return []
                 ops.append(op)
                 for t in op.inputs:
                     if t.op in area.ops:
@@ -837,9 +838,7 @@ class GraphSplitByPattern:
             for op in borders:
                 if prods[op]:
                     prod_ops, inputs = prods[op]
-                    in_size = sum([t.get_size() for t in inputs])
-                    out_size = op.output.get_size()
-                    if in_size <= out_size:
+                    if sum([t.get_size() for t in inputs]) <= op.output.get_size():
                         pred = self.area_map.get(inputs[0].op) if inputs and inputs[0].op else None
                         result.append([pred, prod_ops[::-1]])
             return result
@@ -872,8 +871,11 @@ class GraphSplitByPattern:
 class GraphSplitGpu(GraphSplitByPattern):
     """Graph splitter"""
     BROADCAST_FUSE_DEPTH = 20
-    REDUCE_FUSE_DEPTH = 20
     TRANSPOSE_FUSE_DEPTH = 6
+
+    def __init__(self, graph, flags):
+        super().__init__(graph, flags)
+        self.reduce_fuse_depth = 20 if self.reduce_fuse_depth < 0 else self.reduce_fuse_depth
 
     def get_default_mode(self, op):
         """Get default mode in GPU"""
@@ -913,7 +915,7 @@ class GraphSplitGpu(GraphSplitByPattern):
             return fused, False
 
         def _reduce_pat_exclude(_, a, r):
-            if len(a.ops) > self.REDUCE_FUSE_DEPTH:
+            if len(a.ops) > self.reduce_fuse_depth:
                 return True
             return a.pattern > PrimLib.ELEMWISE or r > PrimLib.REDUCE or r == PrimLib.BROADCAST
 
@@ -952,7 +954,7 @@ class GraphSplitGpu(GraphSplitByPattern):
                 reduce_axis = [op.attrs["axis"]]
             else:
                 raise Exception("For '{}', can not find the attr 'reduce_axis' or 'axis'".format(op.prim))
-            if len(op.inputs[0].shape) - 1 in reduce_axis:
+            if op.inputs and len(op.inputs[0].shape) - 1 in reduce_axis:
                 reduce_size = prod_reduce(lambda x, y: x * y, (op.inputs[0].shape[i] for i in reduce_axis))
                 return reduce_size >= 1024
             return True
@@ -966,7 +968,7 @@ class GraphSplitGpu(GraphSplitByPattern):
                 return []
             is_all_reduce = tensor_size(dom.ops[0].output) == 1
             # excluded large size all reduce
-            if is_all_reduce and tensor_size(dom.ops[0].inputs[0]) > 1024 * 12:
+            if is_all_reduce and dom.ops[0].inputs and tensor_size(dom.ops[0].inputs[0]) > 1024 * 12:
                 return []
 
             fused = []
@@ -1016,7 +1018,7 @@ class GraphSplitGpu(GraphSplitByPattern):
             return fused, True
 
         def _gather_output(dom, reduce_fusion=False):
-            gather_prims = ("Gather", "GatherNd")
+            gather_prims = ("Gather", "GatherNd", "CSRGather")
             if not dom.dom_op().prim in gather_prims:
                 return []
 
@@ -1108,7 +1110,10 @@ class GraphSplitGpu(GraphSplitByPattern):
                         return False
                 return True
 
-            appected_areas = {"ReduceSum"} if reduce_fusion else {"TensorScatterAdd", "UnsortedSegmentSum"}
+            if reduce_fusion:
+                appected_areas = {"ReduceSum", "CSRReduceSum"}
+            else:
+                appected_areas = {"TensorScatterAdd", "UnsortedSegmentSum"}
 
             for a, _ in dom.out_relations.items():
                 if _shape_consistent(gather_prims, appected_areas, dom, a) and dom.check_acyclic(a):
@@ -1144,7 +1149,7 @@ class GraphSplitGpu(GraphSplitByPattern):
         def _broadcast_onehot(dom, fwd=True):
             """Fuse rule for OneHot."""
             if dom.dom_op().prim != "OneHot":
-                return None
+                return []
 
             fused = []
             neighbours = dom.in_relations.items() if fwd else dom.out_relations.items()
@@ -1159,7 +1164,7 @@ class GraphSplitGpu(GraphSplitByPattern):
         def _elemwise_elemany(dom):
             """Fuse rule for elemany."""
             if dom.dom_op().prim != "ElemAny":
-                return None
+                return []
 
             fused = []
             for a, r in dom.in_relations.items():
@@ -1206,12 +1211,30 @@ class GraphSplitGpu(GraphSplitByPattern):
             return a.ops[0].prim == dom.ops[0].prim and dom.ops[0].output.shape == a.ops[0].output.shape and \
                 dom.ops[0].inputs[0].shape == a.ops[0].inputs[0].shape
 
+        def _link_csr(dom):
+            def _same_input(op1, op2):
+                return bool(set(op1.inputs.copy()) & set(op2.inputs.copy()))
+            fuse_arg = {"CSRReduceSum": slice(1, 3), "CSRGather": slice(2, 3)}
+            arg_idx = fuse_arg.get(dom.dom_op().prim, -1)
+            if arg_idx == -1:
+                return []
+            fuse_tensor = dom.dom_op().inputs[arg_idx]
+            for a, _ in dom.in_relations.items():
+                if (a.dom_op().prim == "CSRGather" and a.dom_op().prim == dom.dom_op().prim and
+                        _same_input(dom.dom_op(), a.dom_op())):
+                    return [a], True
+                if a.pattern <= PrimLib.BROADCAST and dom.check_acyclic(a) and \
+                        any([op.output in fuse_tensor for op in a.ops]):
+                    return [a], True
+            return []
+
         def _fuse_loop():
             self.fuse(CommonPattern.reshape)
             self.fuse(CommonPattern.assign)
             self.fuse(CommonPattern.elemwise_depth)
             self.fuse(CommonPattern.elemwise_width)
             self.fuse(_broadcast_tot)
+            self.fuse(_link_csr)
             self.fuse(CommonPattern.broadcast_depth)
             self.fuse(CommonPattern.broadcast_width)
             self.fuse(_reduce_depth)
@@ -1255,7 +1278,10 @@ class GraphSplitGpu(GraphSplitByPattern):
 class GraphSplitAscend(GraphSplitByPattern):
     """Graph splitter"""
     BROADCAST_FUSE_DEPTH = 6
-    REDUCE_FUSE_DEPTH = 10
+
+    def __init__(self, graph, flags):
+        super().__init__(graph, flags)
+        self.reduce_fuse_depth = 10 if self.reduce_fuse_depth < 0 else self.reduce_fuse_depth
 
     def get_default_mode(self, op):
         """Get default mode for Ascend"""
@@ -1307,7 +1333,7 @@ class GraphSplitAscend(GraphSplitByPattern):
             return fused, False
 
         def _reduce_pat_exclude(dom, a, r):
-            if len(a.ops) > self.REDUCE_FUSE_DEPTH:
+            if len(a.ops) > self.reduce_fuse_depth:
                 return True
             if r == PrimLib.BROADCAST and _likely_multicore(dom) and \
                     (dom.is_output or len(dom.ops) > self.BROADCAST_FUSE_DEPTH):

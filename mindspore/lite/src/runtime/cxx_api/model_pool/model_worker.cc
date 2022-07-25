@@ -19,9 +19,13 @@
 #include "src/common/common.h"
 #include "nnacl/op_base.h"
 namespace mindspore {
-namespace {
-const int kNumInitBatch = 2000;
+void ModelWorker::PrintWorkerInfo() {
+  MS_LOG(ERROR) << "worker id: " << worker_config_->worker_id
+                << " | bind core id list: " << worker_config_->context->GetThreadAffinityCoreList()
+                << " | worker thread num: " << worker_config_->context->GetThreadNum()
+                << " | worker bind numa id: " << worker_config_->numa_id;
 }
+
 bool ModelWorker::IsAvailable() {
   bool expected = true;
   return available_.compare_exchange_strong(expected, false);
@@ -39,24 +43,29 @@ void ModelWorker::CreateThreadWorker(const char *model_buf, size_t size,
                                      const std::shared_ptr<WorkerConfig> &worker_config,
                                      const std::shared_ptr<PredictTaskQueue> &predict_task_queue,
                                      bool *create_success) {
-  auto status = Init(model_buf, size, worker_config);
+  worker_config_ = worker_config;
+  MS_LOG(DEBUG) << "worker bind core id list: " << worker_config_->context->GetThreadAffinityCoreList();
+  MS_LOG(DEBUG) << "worker thread num: " << worker_config_->context->GetThreadNum();
+  predict_task_queue_ = predict_task_queue;
+  numa::NUMAAdapter::GetInstance()->Bind(worker_config_->numa_id);
+  auto status = Init(model_buf, size);
   if (status != kSuccess) {
+    PrintWorkerInfo();
     MS_LOG(ERROR) << "init failed in model worker.";
     *create_success = false;
     create_work_done_ = true;
     create_work_done_condition_.notify_one();
   }
-  auto numa_node_id = worker_config->numa_id;
-  int task_queue_id = numa_node_id != -1 ? numa_node_id : 0;
-  Run(task_queue_id, predict_task_queue);
+  Run();
 }
 
-void ModelWorker::Run(int node_id, const std::shared_ptr<PredictTaskQueue> &predict_task_queue) {
-  predict_task_queue_ = predict_task_queue;
+void ModelWorker::Run() {
+  auto numa_node_id = worker_config_->numa_id;
+  int task_queue_id = numa_node_id != -1 ? numa_node_id : 0;
   create_work_done_ = true;
   create_work_done_condition_.notify_one();
-  while (!predict_task_queue->IsPredictTaskDone()) {
-    auto task = predict_task_queue->GetPredictTask(node_id, this);
+  while (!predict_task_queue_->IsPredictTaskDone()) {
+    auto task = predict_task_queue_->GetPredictTask(task_queue_id, this);
     if (task == nullptr) {
       MS_LOG(DEBUG) << "task queue is empty, wait task ...";
       continue;
@@ -68,62 +77,26 @@ void ModelWorker::Run(int node_id, const std::shared_ptr<PredictTaskQueue> &pred
     auto after = task->after;
     auto status = Predict(*inputs, outputs, before, after);
     if (status != kSuccess) {
+      PrintWorkerInfo();
       MS_LOG(ERROR) << "model predict failed.";
       task->ready = true;
-      predict_task_queue->ActiveTask(task);
+      predict_task_queue_->ActiveTask(task);
       continue;
     }
     task->ready = true;
-    predict_task_queue->ActiveTask(task);
+    predict_task_queue_->ActiveTask(task);
   }
 }
 
-Status ModelWorker::ResizeInit() {
-  auto inputs = model_->GetInputs();
-  std::vector<std::vector<int64_t>> new_input_shape;
-  for (size_t input_idx = 0; input_idx < inputs.size(); input_idx++) {
-    new_input_shape.push_back(inputs[input_idx].Shape());
-    for (size_t i = 1; i < new_input_shape.size(); i++) {
-      if (new_input_shape[input_idx][i] == -1) {
-        return kSuccess;
-      }
-    }
-    if (new_input_shape[input_idx][0] == -1) {
-      // only support resize for batch dim
-      new_input_shape[input_idx][0] = kNumInitBatch;
-    } else {
-      // If the batch dimension is not -1, no resize processing is performed
-      return kSuccess;
-    }
-  }
-  auto status = model_->Resize(inputs, new_input_shape);
-  if (status != kSuccess) {
-    MS_LOG(ERROR) << "model resize failed in init. ret=" << status;
-    return kLiteError;
-  }
-  inputs = model_->GetInputs();
-  for (auto &input : inputs) {
-    input.MutableData();
-  }
-  std::vector<MSTensor> out;
-  status = model_->Predict(inputs, &out);
-  if (status != kSuccess) {
-    MS_LOG(ERROR) << "init resize failed. ret=" << status;
-    return kLiteError;
-  }
-  return kSuccess;
-}
-
-Status ModelWorker::Init(const char *model_buf, size_t size, const std::shared_ptr<WorkerConfig> &worker_config) {
+Status ModelWorker::Init(const char *model_buf, size_t size) {
   MS_CHECK_TRUE_MSG(model_buf != nullptr, kLiteError, "model_buf is nullptr in model worker.");
-  MS_CHECK_TRUE_MSG(worker_config != nullptr, kLiteError, "worker_config is nullptr in model worker.");
   model_ = std::make_shared<Model>();
   if (model_ == nullptr) {
     MS_LOG(ERROR) << "model is nullptr.";
     return kLiteNullptr;
   }
   mindspore::ModelType model_type = kMindIR_Lite;
-  for (auto &section : worker_config->config_info) {
+  for (auto &section : worker_config_->config_info) {
     for (auto &config : section.second) {
       auto status = model_->UpdateConfig(section.first, std::make_pair(config.first, config.second));
       if (status != kSuccess) {
@@ -132,7 +105,7 @@ Status ModelWorker::Init(const char *model_buf, size_t size, const std::shared_p
       }
     }
   }
-  auto status = model_->Build(model_buf, size, model_type, worker_config->context);
+  auto status = model_->Build(model_buf, size, model_type, worker_config_->context);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "model build failed in ModelPool Init";
     return status;
@@ -142,13 +115,6 @@ Status ModelWorker::Init(const char *model_buf, size_t size, const std::shared_p
   if (origin_worker_outputs_.empty() || origin_worker_outputs_.empty()) {
     MS_LOG(ERROR) << "model worker get empty input/output.";
     return kLiteError;
-  }
-  if (need_init_resize_) {
-    status = ResizeInit();
-    if (status != kSuccess) {
-      MS_LOG(ERROR) << "init resize failed. ret=" << status;
-      return kLiteError;
-    }
   }
   return kSuccess;
 }
@@ -205,6 +171,7 @@ Status ModelWorker::Predict(const std::vector<MSTensor> &inputs, std::vector<MST
   available_ = false;
   auto model_input = model_->GetInputs();
   if (model_input.size() != inputs.size()) {
+    PrintWorkerInfo();
     MS_LOG(ERROR) << "model input size is: " << model_input.size() << ", but get input size is: " << inputs.size();
     available_ = true;
     return kLiteError;
@@ -216,6 +183,7 @@ Status ModelWorker::Predict(const std::vector<MSTensor> &inputs, std::vector<MST
     auto status = model_->Resize(model_->GetInputs(), dims);
     if (status != kSuccess) {
       MS_LOG(ERROR) << "model pool resize failed.";
+      PrintWorkerInfo();
       available_ = true;
       return kLiteError;
     }
@@ -223,7 +191,7 @@ Status ModelWorker::Predict(const std::vector<MSTensor> &inputs, std::vector<MST
   bool need_copy_output = true;
   auto model_output = model_->GetOutputs();
   for (size_t i = 0; i < outputs->size(); i++) {
-    if (outputs->at(i).MutableData() != nullptr) {
+    if (outputs->at(i).Data() != nullptr) {
       /* user set graph-output-tensor from outside */
       model_output[i].SetData(outputs->at(i).MutableData());
       model_output[i].SetAllocator(nullptr);
@@ -237,6 +205,7 @@ Status ModelWorker::Predict(const std::vector<MSTensor> &inputs, std::vector<MST
   auto status = model_->Predict(model_input, &model_output, before, after);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "model predict failed.";
+    PrintWorkerInfo();
     available_ = true;
     return status;
   }

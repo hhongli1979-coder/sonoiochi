@@ -56,6 +56,7 @@ class RpcActor : public KernelActor {
                     const std::set<size_t> &modifiable_ref_output_indexes, const KernelTransformType &type)
       : KernelActor(name, kernel, device_context, memory_manager_aid, debug_aid, recorder_aid, strategy,
                     modifiable_ref_input_indexes, modifiable_ref_output_indexes, type),
+        op_context_(nullptr),
         input_inter_process_num_(0) {}
   ~RpcActor() override = default;
 
@@ -66,6 +67,9 @@ class RpcActor : public KernelActor {
   // Reset op context. Because op context is recreated for each each sinked loop, this method should be called after
   // each sinked loop is done in case rpc actors visit the invalid op context.
   virtual void ResetOpcontext() {}
+
+  // Update rpc actor status, for example update ready status of mux recv actors.
+  virtual void UpdateStatus() {}
 
   // Set the actor route proxy for rpc actors.
   void set_actor_route_table_proxy(const ActorRouteTableProxyPtr &proxy);

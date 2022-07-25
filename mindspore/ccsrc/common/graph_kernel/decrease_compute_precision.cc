@@ -17,24 +17,20 @@
 #include <algorithm>
 #include <vector>
 #include <string>
-#include <map>
 #include <memory>
 #include "mindspore/core/ops/core_ops.h"
 #include "backend/common/optimizer/helper.h"
-#include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
-#include "runtime/device/kernel_info.h"
-#include "kernel/kernel_build_info.h"
 #include "kernel/common_utils.h"
 #include "common/graph_kernel/decrease_compute_precision.h"
 
 namespace mindspore::graphkernel {
 // Add CastCNode
 CNodePtr AddCastCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input, const std::string &format,
-                      const TypeId &input_type, const TypeId &output_type, const std::vector<size_t> &origin_shape,
+                      const TypeId &input_type, const TypeId &output_type, const ShapeVector &origin_shape,
                       const TypeId &origin_type) {
   MS_EXCEPTION_IF_NULL(func_graph);
   CNodePtr cast = func_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), input});

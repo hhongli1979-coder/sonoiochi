@@ -359,6 +359,7 @@ set(TRAIN_SRC
         ${TRAIN_SRC_WITH_MD}
         ${EXPRESSION_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/cxx_api/metrics/accuracy.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/cxx_api/train/model_build.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/cxx_api/train/model_build_impl.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/cxx_api/train/converters.cc
@@ -388,9 +389,7 @@ set(TRAIN_SRC
         )
 
 if(MSLITE_ENABLE_MINDRT)
-    if(NOT ENABLE_CLOUD_AND_LITE)
-        add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
-    endif()
+    add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
     set(LITE_SRC ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/lite_mindrt.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/mindrt_executor.cc
@@ -417,14 +416,23 @@ if(MSLITE_ENABLE_GRAPH_KERNEL)
     set(LITE_SRC ${LITE_SRC} ${GRAPH_KERNEL_SRC})
 endif()
 
+if(NOT MSLITE_ENABLE_COREML)
+    set(LITE_SRC ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/delegate/coreml/stub/coreml_delegate_stub.cc)
+endif()
+
 add_subdirectory(runtime/kernel/cpu)
 
 add_library(lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(lite_src_mid fbs_src)
 
-if(MSLITE_ENABLE_ACL AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+if(MSLITE_ENABLE_ACL)
     include_directories(${TOP_DIR}/graphengine/inc/external)
-    add_subdirectory(extendrt/kernel/ascend)
+    if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+        add_subdirectory(runtime/kernel/ascend)
+    else()
+        add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
+    endif()
     link_directories(${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 endif()
 
@@ -441,12 +449,32 @@ if(APPLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/mindapi/base/type_id.h
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/mindapi/base/types.h
             )
-    add_library(mindspore-lite_static STATIC
-            ${LITE_SRC}
-            ${MINDSPORE_LITE_PUB_HDRS}
-            ${MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS}
-            ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
-            )
+
+    if(NOT MSLITE_ENABLE_COREML)
+        add_library(mindspore-lite_static STATIC
+                ${LITE_SRC}
+                ${MINDSPORE_LITE_PUB_HDRS}
+                ${MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS}
+                ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
+                )
+    else()
+        file(GLOB MINDSPORE_LITE_PUB_HDRS_SCHEMA_HDRS
+                ${CMAKE_BINARY_DIR}/schema/model_generated.h
+                ${CMAKE_BINARY_DIR}/schema/ops_generated.h
+                ${CMAKE_BINARY_DIR}/schema/ops_types_generated.h
+                )
+        file(GLOB_RECURSE MINDSPORE_LITE_PUB_HDRS_FBS_HDRS LIST_DIRECTORIES true ${flatbuffers_INC}/flatbuffers/*)
+        add_library(mindspore-lite_static STATIC
+                ${LITE_SRC}
+                ${MINDSPORE_LITE_PUB_HDRS}
+                ${MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS}
+                ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
+                ${MINDSPORE_LITE_PUB_HDRS_SCHEMA_HDRS}
+                ${MINDSPORE_LITE_PUB_HDRS_FBS_HDRS}
+                )
+        add_subdirectory(runtime/delegate/coreml)
+        target_link_libraries(mindspore-lite_static coreml_proto_mid coreml_kernel_mid)
+    endif()
     add_dependencies(mindspore-lite_static fbs_inner_src)
 else()
     add_library(mindspore-lite_static STATIC $<TARGET_OBJECTS:lite_src_mid>)
@@ -495,14 +523,14 @@ if(SUPPORT_TENSORRT)
         set(CUDA_LIB_PATH ${CUDA_PATH}/lib64)
         include_directories(${TENSORRT_PATH}/include)
         include_directories(${CUDA_PATH}/include)
-        add_subdirectory(extendrt/delegate/tensorrt)
+        add_subdirectory(runtime/delegate/tensorrt)
     endif()
     target_link_libraries(mindspore-lite tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
     target_link_libraries(mindspore-lite_static tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
 else()
     if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         set(TENSORRT_STUB
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/delegate/tensorrt/distribution/distribution_base.cc
         )
         add_library(tensorrt_stub OBJECT ${TENSORRT_STUB})
     endif()
@@ -560,7 +588,7 @@ endif()
 
 ########################## build optimize and float16 library #################################
 if(PLATFORM_ARM)
-    if(PLATFORM_ARM64 AND NOT TARGET_HIMIX AND NOT MACHINE_LINUX_ARM64)
+    if(PLATFORM_ARM64 AND NOT TARGET_HIMIX AND NOT TARGET_MIX210 AND NOT MACHINE_LINUX_ARM64)
         target_link_libraries(mindspore-lite cpu_opt_kernel_mid nnacl_optimize_mid)
         target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid nnacl_optimize_mid)
     endif()
@@ -581,12 +609,10 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
             cpu_kernel_mid ccsrc_src_mid converter_src_mid lite_exporter_mid
             config_parser_mid mslite_converter_plugin mindspore_core coder_mid
             mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
-    if(NOT ENABLE_CLOUD_AND_LITE)
-        target_link_libraries(mindspore-lite
-                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
-        target_link_libraries(mindspore-lite_static
-                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
-    endif()
+    target_link_libraries(mindspore-lite
+            ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+    target_link_libraries(mindspore-lite_static
+            ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
     if(MSLITE_ENABLE_ACL)
         target_link_libraries(mindspore-lite lite_acl_mid
                 mindspore_shared_lib)
@@ -621,7 +647,7 @@ if(DEFINED ARCHS)
             OUTPUT_NAME "mindspore-lite"
             FRAMEWORK_VERSION C
             XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "iPhone Developer"
-            XCODE_ATTRIBUTE_INSTALL_PAYH "@rpath"
+            XCODE_ATTRIBUTE_INSTALL_PATH "@rpath"
             )
     FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS})
         SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/api/)
@@ -632,6 +658,15 @@ if(DEFINED ARCHS)
     FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS})
         SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/mindapi/base/)
     ENDFOREACH()
+    if(MSLITE_ENABLE_COREML)
+        FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS_SCHEMA_HDRS})
+            SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/schema/)
+        ENDFOREACH()
+        FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS_FBS_HDRS})
+            SET_SOURCE_FILES_PROPERTIES(
+                    ${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/third_party/flatbuffers/)
+        ENDFOREACH()
+    endif()
     target_link_libraries(mindspore-lite_static)
 endif()
 
@@ -644,11 +679,7 @@ if(ENABLE_MODEL_OBF)
     target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
 endif()
 
-if(MSLITE_ENABLE_ACL)
+if(MSLITE_ENABLE_ACL AND (NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE))
     target_link_libraries(mindspore-lite ascend_kernel_mid)
     target_link_libraries(mindspore-lite_static ascend_kernel_mid)
-endif()
-
-if(ENABLE_CLOUD_AND_LITE)
-    set_target_properties(mindspore-lite PROPERTIES INSTALL_RPATH $ORIGIN)
 endif()

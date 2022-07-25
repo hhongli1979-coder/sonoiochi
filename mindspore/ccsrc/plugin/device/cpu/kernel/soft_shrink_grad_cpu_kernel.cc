@@ -16,32 +16,45 @@
 
 #include "plugin/device/cpu/kernel/soft_shrink_grad_cpu_kernel.h"
 #include "mindspore/core/ops/grad/soft_shrink_grad.h"
+#include "plugin/device/cpu/kernel/nnacl/fp32_grad/activation_grad.h"
 
 namespace mindspore {
 namespace kernel {
 #define SOFT_SHRINK_GRAD_CPU_REGISTER(DT, T) \
-  KernelAttr().AddInputAttr(DT).AddOutputAttr(DT), &SoftShrinkGradCpuKernelMod::LaunchKernel<T>
+  KernelAttr().AddInputAttr(DT).AddInputAttr(DT).AddOutputAttr(DT), &SoftShrinkGradCpuKernelMod::LaunchKernel<T>
 
 template <typename T>
 bool SoftShrinkGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                               const std::vector<kernel::AddressPtr> &,
                                               const std::vector<kernel::AddressPtr> &outputs) {
-  T *input_addr = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
-  T *output_addr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
+  /* float optimize */
+  if (std::is_same_v<T, float>) {
+    float *src0 = reinterpret_cast<float *>(inputs.at(kIndex0)->addr);
+    float *src1 = reinterpret_cast<float *>(inputs.at(kIndex1)->addr);
+    float *out = reinterpret_cast<float *>(outputs.at(kIndex0)->addr);
 
-  float lambd_value = lambd_;
-  auto task = [input_addr, output_addr, lambd_value](size_t start, size_t end) {
+    auto task = [src0, src1, out, this](size_t start, size_t end) {
+      auto src0_tmp = src0 + start;
+      auto src1_tmp = src1 + start;
+      auto out_tmp = out + start;
+      (void)SoftShrinkGrad(src0_tmp, src1_tmp, (end - start), out_tmp, this->lambd_);
+    };
+    ParallelLaunchAutoSearch(task, size_, this, &parallel_search_info_);
+    return true;
+  }
+
+  /* common soft shrink grad */
+  T *dy_addr = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
+  T *x_addr = reinterpret_cast<T *>(inputs.at(kIndex1)->addr);
+  T *dx_addr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
+  T lambd_value = static_cast<T>(lambd_);
+  auto task = [dy_addr, x_addr, dx_addr, lambd_value](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      if (input_addr[i] > 0) {
-        output_addr[i] = input_addr[i] + lambd_value;
-      } else if (input_addr[i] < 0) {
-        output_addr[i] = input_addr[i] - lambd_value;
-      } else {
-        output_addr[i] = 0;
-      }
+      dx_addr[i] = (x_addr[i] >= -lambd_value && x_addr[i] <= lambd_value) ? 0 : dy_addr[i];
     }
   };
   ParallelLaunchAutoSearch(task, size_, this, &parallel_search_info_);
+
   return true;
 }
 
@@ -75,7 +88,7 @@ int SoftShrinkGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
   }
 
   auto in_shape = inputs[kIndex0]->GetShapeVector();
-  size_ = std::accumulate(in_shape.begin(), in_shape.end(), 1, std::multiplies<size_t>());
+  size_ = std::accumulate(in_shape.begin(), in_shape.end(), size_t(1), std::multiplies<size_t>());
   return KRET_OK;
 }
 

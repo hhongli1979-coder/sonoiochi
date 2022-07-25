@@ -94,6 +94,9 @@ class ScalarSummary(Primitive):
 
         self.add_prim_attr("side_effect_io", True)
 
+    def __call__(self, *args):
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+
 
 class ImageSummary(PrimitiveWithInfer):
     """
@@ -149,6 +152,9 @@ class ImageSummary(PrimitiveWithInfer):
 
         return SUMMARY_RETURN_VALUE
 
+    def __call__(self, *args):
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+
 
 class TensorSummary(Primitive):
     """
@@ -192,6 +198,9 @@ class TensorSummary(Primitive):
             raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
 
         self.add_prim_attr("side_effect_io", True)
+
+    def __call__(self, *args):
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
 
 
 class HistogramSummary(PrimitiveWithInfer):
@@ -247,6 +256,9 @@ class HistogramSummary(PrimitiveWithInfer):
                              f"its shape should not be [], but got {v_shape}.")
 
         return SUMMARY_RETURN_VALUE
+
+    def __call__(self, *args):
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
 
 
 class InsertGradientOf(PrimitiveWithInfer):
@@ -518,6 +530,10 @@ class Assert(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, summarize=3):
         """Initialize Assert"""
+        if security.enable_security():
+            raise ValueError(
+                'The Assert is not supported, please without `-s on` and recompile source.')
+        self.add_prim_attr("side_effect_io", True)
         self.summarize = validator.check_value_type("summarize", summarize, [int], self.name)
 
     def infer_shape(self, condition, inputs):

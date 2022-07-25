@@ -77,7 +77,11 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   }
 
   try {
-    auto ret = device_contexts_[0]->LaunchGraph(graph_);
+    // @TODO: @TBD: run graph with inputs and outputs
+    const std::vector<tensor::Tensor> inputs;
+    std::vector<tensor::Tensor> outputs;
+    const std::map<string, string> compile_options;
+    auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
     if (!ret) {
       std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -113,7 +117,8 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
 
 void SuperKernelActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
   running_dependent_msg_num_ = 1;
-  ActorDispatcher::Send(*debug_aid_, &DebugActor::DebugForGraph, graph_, device_contexts_[0], context, &GetAID());
+  ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugForGraph, graph_, device_contexts_[0], context, &GetAID());
+  OnDebugFinish(context);
 }
 
 bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
@@ -163,6 +168,10 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
     auto input_device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
                                                                       device_contexts_[0]->GetDeviceType());
+    // todo:
+    if (input_device_tensor == nullptr) {
+      continue;
+    }
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     if (device_tensor_store_key.first >= input_nodes.size()) {
       MS_LOG(ERROR) << "The input index:" << device_tensor_store_key.first << "is out of range:" << input_nodes.size();
@@ -209,8 +218,13 @@ void SuperKernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context)
 
   if (memory_free_list.size() > 0) {
     memory_free_lists_.push(memory_free_list);
-    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
-                          device_contexts_[0], context, GetAID());
+    if (ActorDispatcher::is_memory_free_sync()) {
+      ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
+                                device_contexts_[0], context, GetAID());
+    } else {
+      ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
+                            device_contexts_[0], context, GetAID());
+    }
   }
 }
 }  // namespace runtime
