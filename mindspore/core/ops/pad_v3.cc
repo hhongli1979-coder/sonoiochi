@@ -84,6 +84,7 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
       }
     }
   }
+  primitive->set_attr("padding_switched", MakeValue(paddings_val));
   std::vector<std::pair<int64_t, int64_t>> paddings_attr;
   for (int64_t i = 0; i < size; ++i) {
     if (nTwo * i >= paddings_size) {
