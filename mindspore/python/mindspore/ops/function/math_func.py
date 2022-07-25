@@ -80,7 +80,7 @@ tensor_mul = P.Mul()
 tensor_div = P.RealDiv()
 tensor_floordiv = P.FloorDiv()
 floordiv = tensor_floordiv
-tensor_xdivy = P.Xdivy()
+xdivy_ = P.Xdivy()
 tensor_pow = P.Pow()
 pows = tensor_pow
 tensor_mod = P.FloorMod()
@@ -2156,14 +2156,14 @@ def log_matrix_determinant(x):
         ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
         >>> sign, output = ops.log_matrix_determinant(input_x)
         >>> print(sign)
-        >>> print(output)
         [-1.   1.]
+        >>> print(output)
         [2.80336046e+00    3.04452229e+00]
     """
     return log_matrix_determinant_(x)
@@ -4182,9 +4182,9 @@ def renorm(input_x, p, dim, maxnorm):
         >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
         >>> y = ops.renorm(x, p=1, dim=0, maxnorm=5.)
         >>> print(y)
-        [[1.       1.        1.        1.       ]
-        [1.6666666 1.6666666 1.6666666 1.6666666]
-        [1.6666667 1.6666667 1.6666667 1.6666667]]
+        [[1.       1.        1.        ]
+        [1.6666666 1.6666666 1.6666666 ]
+        [1.6666667 1.6666667 1.6666667 ]]
     """
     renorm_ = _get_cache_prim(Renorm)(p, dim, maxnorm)
     return renorm_(input_x)
@@ -4269,7 +4269,12 @@ def stft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
     r"""
     STFTs can be used as a way of quantifying the change
     of a nonstationary signal’s frequency and phase content over time.
-
+    Ignoring the optional batch dimension, this method computes the following expression:
+    math:`X[\omega, m]=\sum_{k=0}^{\text {win_length-1 }}
+    \text { window }[k] \text { input }[m \times \text { hop_length }+
+    k] \exp \left(-j \frac{2 \pi \cdot \omega k}{\text { win_length }}\right)`
+    where m is the index of the sliding window, and
+    math:`\omegaω` is the frequency math:`0 \leq \omega < \text{n\_fft}0≤ω<n_fft`
     Args:
         x (Tensor): Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor.
         n_fft (int): The size of Fourier transform.
@@ -4303,7 +4308,10 @@ def stft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
         ValueError: If x arguments have values not specified above.
 
     Examples:
-        >>> x = Tensor(np.random.rand(2,7192), mindspore.float32)
+        >>> import mindspore as ms
+        >>> from mindspore import ops
+        >>> import numpy as np
+        >>> x = ms.Tensor(np.random.rand(2,7192), ms.float32)
         >>> output = ops.stft(n_fft=64, x=x)
         >>> print(output.shape)
         (2, 33, 450, 2)
@@ -4665,7 +4673,7 @@ def xdivy(x, y):
         >>> print(output)
         [ 1.   2.  -0.5]
     """
-    return tensor_xdivy(x, y)
+    return xdivy_(x, y)
 
 
 def log10(x):
@@ -4972,7 +4980,6 @@ __all__ = [
     'tensor_floordiv',
     'floor_div',
     'floordiv',
-    'tensor_xdivy',
     'xdivy',
     'tensor_pow',
     'pow',

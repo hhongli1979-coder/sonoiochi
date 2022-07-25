@@ -146,7 +146,6 @@ from .math_func import (
     tensor_floordiv,
     floor_div,
     floordiv,
-    tensor_xdivy,
     xdivy,
     tensor_pow,
     pow,
@@ -281,6 +280,7 @@ from .nn_func import (
     cross_entropy,
     grid_sample,
     ctc_greedy_decoder,
+    ctc_loss
 )
 from .linalg_func import (
     svd,
@@ -314,6 +314,7 @@ from .sparse_func import (
     row_tensor_add,
     sparse_add,
     sparse_concat,
+    csr_add,
 )
 from .random_func import (
     standard_laplace,
@@ -321,6 +322,7 @@ from .random_func import (
     uniform,
     standard_normal,
     random_gamma,
+    uniform_candidate_sampler,
 )
 
 __all__ = []

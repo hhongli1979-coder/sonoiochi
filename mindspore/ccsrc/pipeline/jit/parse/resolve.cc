@@ -177,7 +177,7 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
   if (para_node == nullptr) {
     auto value = py::cast<tensor::MetaTensorPtr>(obj);
     para_node = top_func_graph->AddFvParameter(param_name, value);
-    param_obj_ids.emplace_back(obj_id);
+    (void)param_obj_ids.emplace_back(obj_id);
     MS_LOG(DEBUG) << "Created a new weight parameter for " << func_graph->ToString()
                   << ", param: " << para_node->DebugString() << ", top_func_graph: " << top_func_graph->ToString();
   }
@@ -227,6 +227,29 @@ void ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
   }
   resolved_graph->set_parameters(input_params);
   BroadenCNodeAbstract(resolved_graph);
+}
+
+AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, const FuncGraphPtr &func_graph) {
+  // When the cell is set recomputed, it should not use old scope from cache.
+  auto scope = origin_node->scope();
+  bool has_recompute_scope = (scope == nullptr) ? false : scope->name().find(kAttrRecompute) == 0;
+  ValuePtr convert_result = nullptr;
+  bool converted =
+    ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve(), nullptr, has_recompute_scope);
+  if (!converted) {
+    MS_LOG(ERROR) << "Convert data failed";
+    return nullptr;
+  }
+  MS_EXCEPTION_IF_NULL(convert_result);
+  if (convert_result->isa<FuncGraph>() && has_recompute_scope) {
+    UpdateDebugInfo(convert_result->cast<FuncGraphPtr>(), origin_node->scope(), origin_node->debug_info());
+  }
+  ConvertLoadedGraph(func_graph, convert_result);
+  AnfNodePtr output = NewValueNode(convert_result);
+  if (convert_result->isa<tensor::Tensor>()) {
+    output = GetMixedPrecisionCastHelp(func_graph, output);
+  }
+  return output;
 }
 
 bool ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, AnfNodePtr *const node) {
@@ -288,25 +311,9 @@ bool ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, A
       return true;
     }
   }
-
-  // When the cell is set recomputed, it should not use old scope from cache.
-  auto scope = origin_node->scope();
-  bool has_recompute_scope = (scope == nullptr) ? false : scope->name().find(kAttrRecompute) == 0;
-  ValuePtr convert_result = nullptr;
-  bool converted =
-    ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve(), nullptr, has_recompute_scope);
-  if (!converted) {
-    MS_LOG(ERROR) << "Convert data failed";
+  output = ConvertObjectToNode(origin_node, obj, func_graph);
+  if (output == nullptr) {
     return false;
-  }
-  MS_EXCEPTION_IF_NULL(convert_result);
-  if (convert_result->isa<FuncGraph>() && has_recompute_scope) {
-    UpdateDebugInfo(convert_result->cast<FuncGraphPtr>(), origin_node->scope(), origin_node->debug_info());
-  }
-  ConvertLoadedGraph(func_graph, convert_result);
-  output = NewValueNode(convert_result);
-  if (convert_result->isa<tensor::Tensor>()) {
-    output = GetMixedPrecisionCastHelp(func_graph, output);
   }
   *node = output;
   return true;
@@ -509,7 +516,7 @@ AnfNodePtr ResolveSequenceWithAttr(const FuncGraphManagerPtr &manager, const py:
     for (size_t i = 0; i < sequence_size; ++i) {
       auto attr_str = GetValue<std::string>(GetValueNode(attr));
       auto res = ResolveMsClassWithAttr(manager, sequence[i], attr_str, operand_cnode);
-      inputs.emplace_back(res);
+      (void)inputs.emplace_back(res);
     }
   } else {
     return nullptr;
@@ -533,102 +540,6 @@ AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNo
       symbol->symbol() != parse_super_name) {
     auto symbol_obj = GetSymbolObject(name_space, symbol, node);
     return ResolveCellWithAttr(manager, symbol_obj, object_node, attr_node);
-  }
-  return nullptr;
-}
-
-// Get python object with index from a list or the whole list if the index is not fixed.
-py::object GetObjectFromSequence(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node,
-                                 const AnfNodePtr &index_node) {
-  MS_EXCEPTION_IF_NULL(node);
-  TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
-  py::object obj = GetSymbolObject(name_space, symbol, node);
-  // If obj is nn.CellList, convert it to sequence.
-  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
-  bool is_celllist = py::cast<bool>(python_adapter::CallPyModFn(mod, PYTHON_MOD_IS_CELL_LIST, obj));
-  if (is_celllist) {
-    obj = python_adapter::CallPyModFn(mod, PYTHON_MOD_CONVERT_CELL_LIST_TO_SEQUENCE, obj);
-  }
-  if (!py::isinstance<py::list>(obj) && !py::isinstance<py::tuple>(obj)) {
-    return py::none();
-  }
-
-  MS_LOG(DEBUG) << "obj: " << py::str(obj) << ", index_node: " << index_node->ToString();
-  auto imm_value = GetValueNode<Int64ImmPtr>(index_node);
-  if (imm_value == nullptr) {
-    MS_LOG(DEBUG) << "The index is not a value node, so we return the whole list, node: " << node->DebugString()
-                  << ", index_node: " << index_node->DebugString();
-    // Index is not fixed, return the whole list.
-    return obj;
-  }
-  // It index is a value node, get the item of index directly.
-  py::object item_obj =
-    python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_ITEM_FROM_SEQUENCE, obj, py::int_(imm_value->value()));
-  return item_obj;
-}
-
-bool IsResolveNodeWithGetItem(const AnfNodePtr &node) {
-  // Check if the node matches: {prim::kPrim::Resolve, ..., 'getitem'}.
-  if (IsPrimitiveCNode(node, prim::kPrimResolve)) {
-    constexpr size_t symbol_index = 2;
-    constexpr auto getitem_symbol = "getitem";
-    auto cnode = node->cast<CNodePtr>();
-    auto symbol = GetValueNode<SymbolPtr>(cnode->input(symbol_index));
-    return symbol->symbol() == getitem_symbol;
-  }
-  return false;
-}
-
-bool IsGetItemCNode(const AnfNodePtr &node) {
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  constexpr size_t getitem_inputs_size = 3;
-  if (cnode->size() != getitem_inputs_size) {
-    return false;
-  }
-  constexpr auto prim_index = 0;
-  return IsResolveNodeWithGetItem(cnode->input(prim_index));
-}
-
-AnfNodePtr ResolveGetItemInner(const FuncGraphManagerPtr &manager, const AnfNodePtr &data_node,
-                               const AnfNodePtr &index_node, const CNodePtr &getitem_cnode,
-                               const AnfNodePtr &attr_node) {
-  auto [name_space, symbol] = GetNamespaceAndSymbol(data_node);
-  auto obj = GetObjectFromSequence(name_space, symbol, data_node, index_node);
-  if (py::isinstance<py::none>(obj)) {
-    return nullptr;
-  }
-  if (py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj)) {
-    return ResolveSequenceWithAttr(manager, obj, data_node, attr_node, getitem_cnode);
-  }
-  return ResolveCellWithAttr(manager, obj, data_node, attr_node);
-}
-
-AnfNodePtr ResolveGetItemWithAttr(const FuncGraphManagerPtr &manager, const AnfNodePtr &getitem_node,
-                                  const AnfNodePtr &attr_node, const AnfNodePtr &node) {
-  // {prim::kPrimGetAttr, {getitem, {prim::kPrimResolve, namespace, symbol}, index}, attr}
-  // {prim::kPrimGetAttr, {getitem, {prim::kPrimGetAttr, ResolveNode, member}, index}, attr}
-  constexpr auto data_index = 1;
-  constexpr auto index_index = 2;
-  auto getitem_cnode = getitem_node->cast<CNodePtr>();
-  auto data_node = getitem_cnode->input(data_index);
-  auto index_node = getitem_cnode->input(index_index);
-  if (IsPrimitiveCNode(data_node, prim::kPrimResolve)) {
-    return ResolveGetItemInner(manager, data_node, index_node, getitem_cnode, attr_node);
-  }
-  if (IsPrimitiveCNode(data_node, prim::kPrimGetAttr)) {
-    auto getattr_cnode = data_node->cast<CNodePtr>();
-    auto resolve_node = getattr_cnode->input(data_index);
-    auto member_node = getattr_cnode->input(index_index);
-    if (IsPrimitiveCNode(resolve_node, prim::kPrimResolve)) {
-      // Check if the result is a new resolve node.
-      auto item_node = ResolveSymbolWithAttr(manager, resolve_node, member_node, node);
-      if (IsPrimitiveCNode(item_node, prim::kPrimResolve)) {
-        return ResolveGetItemInner(manager, item_node, index_node, getitem_cnode, attr_node);
-      }
-    }
   }
   return nullptr;
 }
@@ -702,7 +613,7 @@ bool ResolveAll(const FuncGraphManagerPtr &manager) {
   res->set_manager(manager);
 
   auto roots = manager->roots();
-  for (auto &fg : roots) {
+  for (const auto &fg : roots) {
     bool ret = ResolveFuncGraph(fg, res, false);
     if (!ret) {
       MS_EXCEPTION_IF_NULL(fg);
