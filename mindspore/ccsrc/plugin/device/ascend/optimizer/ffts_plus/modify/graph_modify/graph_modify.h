@@ -46,6 +46,11 @@ class GraphModify {
   void SliceNode(const CNodePtr &node, const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib);
   bool GetInputSliceNodes(const CNodePtr &node, const KernelGraphPtr &graph, size_t slice_num,
                           const NodeSliceInfoPtr &slice_info, std::vector<AnfNodePtrList> *input_slice_nodes);
+  void SliceNodeWithPhony(const CNodePtr &node, const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib);
+  bool GetInputSliceNodesWithPhony(const CNodePtr &node, const KernelGraphPtr &graph, size_t slice_num,
+                                   const NodeSliceInfoPtr &slice_info, std::vector<AnfNodePtrList> *input_slice_nodes);
+  void ReplaceOutputWithPhony(const CNodePtr &node, const KernelGraphPtr &graph,
+                              const std::vector<AnfNodePtr> &slice_nodes, const NodeSliceInfoPtr &slice_info);
   void SetAbstractAndScopeForSliceNode(const CNodePtr &orig_node, const AnfNodePtr &slice_node,
                                        const NodeSliceInfoPtr &slice_info, size_t slice_idx);
   void KernelSelectForSliceNode(const CNodePtr &orig_node, const CNodePtr &slice_node);

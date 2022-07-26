@@ -131,11 +131,11 @@ void FFTSPlusGraphOptimizer::ModifyGraph(const KernelGraphPtr &graph) {
 
   MS_EXCEPTION_IF_NULL(graph);
   if (ffts_knowledge_libs_.count(graph->graph_id()) == 0) {
-    MS_LOG(INFO) << "Current graph lack knowledge lib, graph id is" << graph->graph_id();
+    MS_LOG(INFO) << "Current graph lack knowledge lib, skip ffts graph modify, graph id is" << graph->graph_id();
     return;
   }
   if (ffts_valid_cut_plans_.count(graph->graph_id()) == 0) {
-    MS_LOG(INFO) << "Current graph lack knowledge lib, graph id is" << graph->graph_id();
+    MS_LOG(INFO) << "Current graph lack knowledge lib, skip ffts graph modify, graph id is" << graph->graph_id();
     return;
   }
   FFTSPlusGraphModify(graph, ffts_knowledge_libs_[graph->graph_id()], ffts_valid_cut_plans_[graph->graph_id()]);

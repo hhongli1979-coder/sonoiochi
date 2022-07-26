@@ -44,18 +44,18 @@ GraphModify::GraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr 
 }
 
 void GraphModify::ModifyGraph() {
-  // std::vector<CNodePtr> auto_nodes;
-  // std::vector<CNodePtr> manual_nodes;
-  // GetAutoAndManualNodesWithBackwardSort(&auto_nodes, &manual_nodes);
-  // // infer slice shape
-  // auto infer_shape = std::make_shared<InferShape>();
-  // infer_shape->InferShapeForFFTS(graph_, manual_nodes, knowledge_lib_, cut_plan_info_map_, &node_slice_info_map_);
-  // // slice nodes
-  // SliceGraphNodes(graph_, knowledge_lib_);
-
+  std::vector<CNodePtr> auto_nodes;
+  std::vector<CNodePtr> manual_nodes;
+  GetAutoAndManualNodesWithBackwardSort(&auto_nodes, &manual_nodes);
+  // infer slice shape
   auto infer_shape = std::make_shared<InferShape>();
-  infer_shape->InferShapeForFFTSStub(graph_, knowledge_lib_, &node_slice_info_map_);
+  infer_shape->InferShapeForFFTS(graph_, manual_nodes, knowledge_lib_, cut_plan_info_map_, &node_slice_info_map_);
+  // slice nodes
   SliceGraphNodes(graph_, knowledge_lib_);
+
+  // auto infer_shape = std::make_shared<InferShape>();
+  // infer_shape->InferShapeForFFTSStub(graph_, knowledge_lib_, &node_slice_info_map_);
+  // SliceGraphNodes(graph_, knowledge_lib_);
 }
 
 void GraphModify::GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::vector<CNodePtr> *manual_nodes) {
@@ -108,10 +108,104 @@ void GraphModify::SliceGraphNodes(const KernelGraphPtr &graph, const FFTSKnowled
         node_slice_info->Init(cnode);
         (void)node_slice_info_map_.emplace(cnode, node_slice_info);
       }
-      SliceNode(cnode, graph, knowledge_lib);
+      SliceNodeWithPhony(cnode, graph, knowledge_lib);
     }
   }
   MS_LOG(INFO) << "End slice nodes for graph " << graph->graph_id() << ".";
+}
+
+void GraphModify::SliceNodeWithPhony(const CNodePtr &node, const KernelGraphPtr &graph,
+                                     const FFTSKnowledgeLibPtr &knowledge_lib) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node_slice_info_map_.find(node) == node_slice_info_map_.end()) {
+    return;
+  }
+  auto slice_info = node_slice_info_map_[node];
+  size_t slice_num = slice_info->slice_num();
+  std::vector<AnfNodePtrList> input_slice_nodes;
+  bool is_first_node = GetInputSliceNodesWithPhony(node, graph, slice_num, slice_info, &input_slice_nodes);
+
+  if (slice_num == 1) {
+    return;
+  }
+  MS_LOG(INFO) << "Slice node [" << node->fullname_with_scope() << "] with slice size " << slice_num;
+  std::vector<AnfNodePtr> slice_nodes;
+  for (size_t slice_idx = 0; slice_idx < slice_num; ++slice_idx) {
+    std::vector<AnfNodePtr> slice_node_inputs = {CopyPrimNodeWithAttrs(node)};
+    std::for_each(input_slice_nodes.begin(), input_slice_nodes.end(),
+                  [slice_idx, &slice_node_inputs](const std::vector<AnfNodePtr> slice_innodes) {
+                    slice_node_inputs.push_back(slice_innodes.at(slice_idx));
+                  });
+    auto slice_node = NewCNode(slice_node_inputs, graph, {node});
+    SetAbstractAndScopeForSliceNode(node, slice_node, slice_info, slice_idx);
+    KernelSelectForSliceNode(node, slice_node->cast<CNodePtr>());
+    SetPreCompileInfoForSliceNode(node, slice_node->cast<CNodePtr>());
+    slice_nodes.push_back(slice_node);
+  }
+  SetThreadSliceInfoForSliceNodes(node, slice_nodes, slice_info, knowledge_lib, is_first_node);
+  // TODO(ycj): process next UpdateState with slice nodes
+
+  ReplaceOutputWithPhony(node, graph, slice_nodes, slice_info);
+}
+
+bool GraphModify::GetInputSliceNodesWithPhony(const CNodePtr &node, const KernelGraphPtr &graph, size_t slice_num,
+                                              const NodeSliceInfoPtr &slice_info,
+                                              std::vector<AnfNodePtrList> *input_slice_nodes) {
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  size_t input_size = node->size();
+  bool is_first_node = false;
+  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+    auto input = node->input(input_idx + 1);
+    auto real_input = common::AnfAlgo::VisitKernelWithReturnType(input, 0);
+    auto input_tensor_slice = slice_info->GetInputTensorSlice(input_idx);
+    size_t cut_num = input_tensor_slice->GetCutNum();
+    std::vector<AnfNodePtr> input_slices;
+    if (cut_num == 1) {
+      input_slices = std::vector<AnfNodePtr>(slice_num, input);
+    } else {
+      FFTSNodeInfo node_info;
+      uint32_t scope_id = 0;
+      if (knowledge_lib_->GetNodeInfo(node->fullname_with_scope(), &node_info)) {
+        scope_id = node_info.scope_id;
+      }
+      input_slices = CreatePhonySplitWithGetItemList(real_input, input, graph, input_tensor_slice, slice_num, scope_id);
+    }
+    // add monad input
+    for (size_t i = input_num + 1; i < input_size; ++i) {
+      input_slices.push_back(node->input(i));
+    }
+    input_slice_nodes->push_back(input_slices);
+  }
+  return is_first_node;
+}
+
+void GraphModify::ReplaceOutputWithPhony(const CNodePtr &node, const KernelGraphPtr &graph,
+                                         const std::vector<AnfNodePtr> &slice_nodes,
+                                         const NodeSliceInfoPtr &slice_info) {
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
+  if (output_num == 1) {
+    auto phony_concat = CreatePhonyConcat({node, 0}, graph, slice_info, slice_nodes);
+    manager->Replace(node, phony_concat);
+    return;
+  }
+
+  std::vector<AnfNodePtrList> concat_inputs_list(output_num, std::vector<AnfNodePtr>{});
+  for (const auto &slice_node : slice_nodes) {
+    std::vector<AnfNodePtr> get_item_list;
+    CreateMultipleOutputsOfAnfNode(graph, slice_node, output_num, &get_item_list);
+    for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
+      concat_inputs_list[output_idx].push_back(get_item_list[output_idx]);
+    }
+  }
+  std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimMakeTuple->name()))};
+  for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
+    auto phony_concat = CreatePhonyConcat({node, output_idx}, graph, slice_info, concat_inputs_list[output_idx]);
+    make_tuple_inputs.push_back(phony_concat);
+  }
+  auto make_tuple = graph->NewCNode(make_tuple_inputs);
+  manager->Replace(node, make_tuple);
 }
 
 // TODO(lqk/ycj): using pass elimanate phonysplit/phonyconcat
@@ -161,7 +255,7 @@ bool GraphModify::GetInputSliceNodes(const CNodePtr &node, const KernelGraphPtr 
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   bool is_first_node = false;
   for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-    auto real_input = common::AnfAlgo::VisitKernel(node->input(input_idx + 1), 0);
+    auto real_input = common::AnfAlgo::VisitKernelWithReturnType(node->input(input_idx + 1), 0);
     // parameter not sliced. TODO: if parameter need to slice
     if (!AnfUtils::IsRealCNodeKernel(real_input.first)) {
       (void)input_slice_nodes->emplace_back(slice_num, real_input.first);

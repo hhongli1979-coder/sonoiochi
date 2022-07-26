@@ -18,6 +18,9 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <memory>
+#include <functional>
+#include <algorithm>
 #include <nlohmann/json.hpp>
 #include "utils/anf_utils.h"
 #include "ir/graph_utils.h"
@@ -29,11 +32,11 @@
 
 namespace mindspore {
 namespace opt {
+namespace {
 void GetPhonySplitOutputNode(const AnfNodePtr &node, std::vector<KernelWithIndex> *split_node_list) {
   MS_EXCEPTION_IF_NULL(node->func_graph());
   MS_EXCEPTION_IF_NULL(node->func_graph()->manager());
   auto manager = node->func_graph()->manager();
-  std::string ori_node_name;
   for (const auto &user : manager->node_users()[node]) {
     if (IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem)) {
       GetPhonySplitOutputNode(user.first, split_node_list);
@@ -66,7 +69,7 @@ void GetPhonySplitOutputInfo(const AnfNodePtr &node, std::vector<std::tuple<size
         return;
       }
 
-      // TODO index is split node's input index, current set N dim.
+      // TODO(lqk): index is split node's input index, current set N dim.
       size_t index = 0;
       if (thread_slice_info.input_tensor_slices.empty() || index >= thread_slice_info.input_tensor_slices[0].size()) {
         MS_LOG(EXCEPTION) << "Error thread_slice_info!";
@@ -86,37 +89,6 @@ void GetPhonySplitOutputInfo(const AnfNodePtr &node, std::vector<std::tuple<size
       split_info->emplace_back(std::make_tuple(split_node.second, output_size, offset));
     }
   }
-}
-
-void AssignPhonySplitAttr(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  std::vector<std::tuple<size_t, int64_t, int64_t>> split_info;
-  GetPhonySplitOutputInfo(node, &split_info);
-  std::vector<size_t> index_list;
-  std::vector<int64_t> size_list;
-  std::vector<int64_t> offset_list;
-  for (const auto &info : split_info) {
-    index_list.emplace_back(std::get<0>(info));
-    size_list.emplace_back(std::get<1>(info));
-    offset_list.emplace_back(std::get<2>(info));
-  }
-  common::AnfAlgo::SetNodeAttr(kAttrSplitInfoIndex, MakeValue(index_list), node);
-  common::AnfAlgo::SetNodeAttr(kAttrSplitInfoSize, MakeValue(size_list), node);
-  common::AnfAlgo::SetNodeAttr(kAttrSplitInfoOffset, MakeValue(offset_list), node);
-}
-
-AnfNodePtrList CreatePhonySplitWithGetItemList(const KernelWithIndex &real_input, const AnfNodePtr &input,
-                                               const KernelGraphPtr &graph, const TensorSliceInfoPtr &tensor_slice_info,
-                                               size_t slice_num, uint32_t scope_id) {
-  std::vector<AnfNodePtr> split_inputs = {NewValueNode(std::make_shared<Primitive>(kPhonySplitOpName)), input};
-  auto phony_split = graph->NewCNode(split_inputs);
-  MS_EXCEPTION_IF_NULL(phony_split);
-  SetAbstractAndScopeForPhonySplit(real_input.first, phony_split, real_input.second, tensor_slice_info, slice_num);
-  SetKernelInfoForPhonySplit(phony_split, input, slice_num);
-  common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), phony_split);
-  AnfNodePtrList get_item_list;
-  CreateMultipleOutputsOfAnfNode(graph, phony_split, slice_num, &get_item_list);
-  return get_item_list;
 }
 
 void SetAbstractAndScopeForPhonySplit(const AnfNodePtr &orig_node, const AnfNodePtr &phony_split, size_t output_idx,
@@ -162,28 +134,6 @@ void SetKernelInfoForPhonySplit(const AnfNodePtr &phony_split, const AnfNodePtr 
   builder->SetOutputsDeviceType(std::vector<TypeId>(slice_num, input_device_type));
   builder->SetOutputsReshapeType(std::vector<std::string>(slice_num, input_reshape_type));
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), phony_split.get());
-}
-
-AnfNodePtr CreatePhonyConcat(const KernelWithIndex &real_input, const KernelGraphPtr &graph,
-                             const NodeSliceInfoPtr &innode_slice_info, const AnfNodePtrList &innode_slice_nodes) {
-  // create phony concat
-  std::vector<AnfNodePtr> concat_inputs = {NewValueNode(std::make_shared<Primitive>(kPhonyConcatOpName))};
-  std::copy(innode_slice_nodes.begin(), innode_slice_nodes.end(), std::back_inserter(concat_inputs));
-  auto phony_concat = graph->NewCNode(concat_inputs);
-  MS_EXCEPTION_IF_NULL(phony_concat);
-  SetAbstractAndScopeForPhonyConcat(real_input.first, phony_concat, real_input.second);
-  SetKernelInfoForPhonyConcat(phony_concat, innode_slice_nodes);
-  innode_slice_info->SetPhonyConcat(phony_concat, real_input.second);
-  // set is_last_node in ThreadSliceInfo
-  std::for_each(innode_slice_nodes.begin(), innode_slice_nodes.end(), [](const AnfNodePtr &node) {
-    ThreadSliceInfo thread_slice_info;
-    if (GetThreadSliceInfoFromNode(node, &thread_slice_info)) {
-      thread_slice_info.is_last_node = true;
-      SetThreadSliceInfoToNode(node, thread_slice_info);
-    }
-  });
-  common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(innode_slice_info->scope_id()), phony_concat);
-  return phony_concat;
 }
 
 void SetAbstractAndScopeForPhonyConcat(const AnfNodePtr &orig_node, const AnfNodePtr &phony_concat, size_t output_idx) {
@@ -232,6 +182,60 @@ void SetKernelInfoForPhonyConcat(const AnfNodePtr &phony_concat, const std::vect
   builder->SetOutputsDeviceType({inputs_device_type[0]});
   builder->SetOutputsReshapeType({inputs_reshape_type[0]});
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), phony_concat.get());
+}
+}  // namespace
+
+void AssignPhonySplitAttr(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  std::vector<std::tuple<size_t, int64_t, int64_t>> split_info;
+  GetPhonySplitOutputInfo(node, &split_info);
+  std::vector<size_t> index_list;
+  std::vector<int64_t> size_list;
+  std::vector<int64_t> offset_list;
+  for (const auto &info : split_info) {
+    index_list.emplace_back(std::get<0>(info));
+    size_list.emplace_back(std::get<1>(info));
+    offset_list.emplace_back(std::get<2>(info));
+  }
+  common::AnfAlgo::SetNodeAttr(kAttrSplitInfoIndex, MakeValue(index_list), node);
+  common::AnfAlgo::SetNodeAttr(kAttrSplitInfoSize, MakeValue(size_list), node);
+  common::AnfAlgo::SetNodeAttr(kAttrSplitInfoOffset, MakeValue(offset_list), node);
+}
+
+AnfNodePtrList CreatePhonySplitWithGetItemList(const KernelWithIndex &real_input, const AnfNodePtr &input,
+                                               const KernelGraphPtr &graph, const TensorSliceInfoPtr &tensor_slice_info,
+                                               size_t slice_num, uint32_t scope_id) {
+  std::vector<AnfNodePtr> split_inputs = {NewValueNode(std::make_shared<Primitive>(kPhonySplitOpName)), input};
+  auto phony_split = graph->NewCNode(split_inputs);
+  MS_EXCEPTION_IF_NULL(phony_split);
+  SetAbstractAndScopeForPhonySplit(real_input.first, phony_split, real_input.second, tensor_slice_info, slice_num);
+  SetKernelInfoForPhonySplit(phony_split, input, slice_num);
+  common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), phony_split);
+  AnfNodePtrList get_item_list;
+  CreateMultipleOutputsOfAnfNode(graph, phony_split, slice_num, &get_item_list);
+  return get_item_list;
+}
+
+AnfNodePtr CreatePhonyConcat(const KernelWithIndex &real_input, const KernelGraphPtr &graph,
+                             const NodeSliceInfoPtr &innode_slice_info, const AnfNodePtrList &innode_slice_nodes) {
+  // create phony concat
+  std::vector<AnfNodePtr> concat_inputs = {NewValueNode(std::make_shared<Primitive>(kPhonyConcatOpName))};
+  std::copy(innode_slice_nodes.begin(), innode_slice_nodes.end(), std::back_inserter(concat_inputs));
+  auto phony_concat = graph->NewCNode(concat_inputs);
+  MS_EXCEPTION_IF_NULL(phony_concat);
+  SetAbstractAndScopeForPhonyConcat(real_input.first, phony_concat, real_input.second);
+  SetKernelInfoForPhonyConcat(phony_concat, innode_slice_nodes);
+  innode_slice_info->SetPhonyConcat(phony_concat, real_input.second);
+  // set is_last_node in ThreadSliceInfo
+  std::for_each(innode_slice_nodes.begin(), innode_slice_nodes.end(), [](const AnfNodePtr &node) {
+    ThreadSliceInfo thread_slice_info;
+    if (GetThreadSliceInfoFromNode(node, &thread_slice_info)) {
+      thread_slice_info.is_last_node = true;
+      SetThreadSliceInfoToNode(node, thread_slice_info);
+    }
+  });
+  common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(innode_slice_info->scope_id()), phony_concat);
+  return phony_concat;
 }
 }  // namespace opt
 }  // namespace mindspore

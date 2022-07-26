@@ -28,6 +28,8 @@ PrimInferSliceFuncMap &GetPrimInferSliceFuncMap() {
   static PrimInferSliceFuncMap prim_infer_slice_func_map{
     // elewise ops
     {prim::kPrimRelu, ElewiseOneInOneOutInferSliceFunc},
+    {prim::kPrimReluV2, ElewiseOneInTwoOutInferSliceFunc},
+    {prim::kPrimCast, ElewiseOneInOneOutInferSliceFunc},
     // nn ops
     {prim::kPrimConv2D, Conv2dInferSliceFunc},
   };

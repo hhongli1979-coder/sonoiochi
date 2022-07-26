@@ -33,7 +33,7 @@ constexpr auto kVersion910B = "Ascend910B4";
 constexpr auto kVersion910APath =
   "/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe/config/ascend910/aic-ascend910-ops-info.json";
 constexpr auto kVersion910BPath =
-  "/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe/config/ascend910b/aic-ascend91b0-ops-info.json";
+  "/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe/config/ascend910b/aic-ascend910b-ops-info.json";
 const std::map<std::string, std::string> kVersionPathMap = {{kVersion910A, kVersion910APath},
                                                             {kVersion910B, kVersion910BPath}};
 const std::map<std::string, OpPattern> kPatternMap = {
