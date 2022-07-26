@@ -53,7 +53,9 @@ inline void LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
 }
 
 inline void LaunchKernelOther(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
+                              const std::vector<kernel::AddressPtr> &outputs,
+                              const std::map<TypeId, size_t> &dtype_map_,
+                              const TypeId &input_dtype_) {
   bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
   auto type_iter = dtype_map_.find(input_dtype_);
   size_t elem_num = inputs[0]->size / (type_iter->second);
@@ -105,7 +107,7 @@ bool IsFiniteCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
   } else if (input_dtype_ == kNumberTypeFloat64) {
     LaunchKernelFloat<double>(inputs, outputs);
   } else {
-    LaunchKernelOther(inputs, outputs);
+    LaunchKernelOther(inputs, outputs, dtype_map_, input_dtype_);
   }
   return true;
 }
