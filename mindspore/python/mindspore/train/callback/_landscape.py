@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """Process data and Calc loss landscape."""
+from __future__ import absolute_import
+
 import os
 import time
 import json
@@ -69,14 +71,17 @@ def nptype_to_prototype(np_value):
         np.float64: 'DT_FLOAT64',
         None: 'DT_UNDEFINED'
     }
+    np_type = None
     if np_value is None:
-        return None
+        logger.error("The numpy value in Summary is none")
+    else:
+        np_type = np_value.dtype.type
 
-    np_type = np_value.dtype.type
     proto = np2pt_tbl.get(np_type, None)
     if proto is None:
-        raise TypeError("No match for proto data type.")
-
+        raise TypeError("Transform numpy type failed in Summary, expect numpy type is one of ['np.bool_', 'np.int8', "
+                        "'np.int16', 'np.int32', 'np.int64', 'np.uint8', 'np.uint16', 'np.uint32', 'np.uint64', "
+                        "'np.float16', 'np.float', 'np.float64'].")
     return proto
 
 
@@ -232,6 +237,7 @@ class SummaryLandscape:
         # save the model params file, key is epoch, value is the ckpt file path
         self._model_params_file_map = {}
         self._epoch_group = defaultdict(list)
+        self._metric_fns = None
 
     def _get_model_params(self, epochs):
         """Get the model params."""
