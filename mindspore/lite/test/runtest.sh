@@ -15,6 +15,8 @@ cp ${BUILD_DIR}/test/lite-test ./
 ENABLE_CONVERTER_TEST=false
 if [ -f "${BUILD_DIR}/test/lite-test-converter" ]; then
   cp ${BUILD_DIR}/test/lite-test-converter ./
+  cp ${BUILD_DIR}/test/lite_all_test ./
+  cp ${BUILD_DIR}/tools/converter/*.so* ./
   ENABLE_CONVERTER_TEST=true
 fi
 cp ${BUILD_DIR}/googletest/googlemock/gtest/libgtest.so ./
@@ -65,6 +67,8 @@ if [ "$ENABLE_CONVERTER_TEST" = true ];then
   ./lite-test-converter --gtest_filter="ModelParserRegistryTest.TestRegistry"
   ./lite-test-converter --gtest_filter="NodeParserRegistryTest.TestRegistry"
   ./lite-test-converter --gtest_filter="PassRegistryTest.TestRegistry"
+  echo 'runtime convert'
+  ./lite_all_test --gtest_filter="RuntimeConvert.*"
 fi
 ./lite-test --gtest_filter="TestRegistry.TestAdd"
 ./lite-test --gtest_filter="TestRegistryCustomOp.TestCustomAdd"
@@ -99,10 +103,6 @@ echo 'run custom delegate st test'
 
 echo 'runtime pass'
 ./lite-test --gtest_filter="RuntimePass.*"
-
-echo 'runtime convert'
-./lite-test --gtest_filter="RuntimeConvert.*"
-./lite-test --gtest_filter="BenchmarkTest.runtimeConvert1"
 
 echo 'Optimize Allocator'
 ./lite-test --gtest_filter="OptAllocator.*"

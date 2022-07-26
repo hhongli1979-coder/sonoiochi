@@ -8,10 +8,6 @@ include_directories(${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
 
 include(${TOP_DIR}/cmake/external_libs/gtest.cmake)
 
-if(MSLITE_ENABLE_RUNTIME_CONVERT)
-    add_definitions(-DRUNTIME_CONVERT)
-endif()
-
 file(GLOB_RECURSE TEST_UT_SRC
         ${TEST_DIR}/main.cc
         ${TEST_DIR}/common/common_test.cc
@@ -37,10 +33,6 @@ endif()
 
 if(MSLITE_ENABLE_SERVER_INFERENCE)
     list(REMOVE_ITEM TEST_UT_SRC ${TEST_DIR}/st/mindrt_parallel_runtime_test.cc)
-endif()
-
-if(MSLITE_ENABLE_RUNTIME_CONVERT)
-    list(APPEND TEST_UT_SRC ${TEST_DIR}/ut/src/runtime/runtime_convert_tests.cc)
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_PASS)
@@ -191,7 +183,15 @@ if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(lite-test mindrt_test_mid)
 endif()
 
-if(MSLITE_ENABLE_CONVERTER AND (NOT MSLITE_ENABLE_RUNTIME_CONVERT))
+if(MSLITE_ENABLE_CONVERTER)
+    add_executable(lite_all_test
+        ${TEST_DIR}/ut/src/runtime/runtime_convert_tests.cc
+        ${TEST_DIR}/main.cc
+        ${TEST_DIR}/common/common_test.cc
+        )
+    target_compile_definitions(lite_all_test PRIVATE PRIMITIVE_WRITEABLE USE_GLOG)
+    target_link_libraries(lite_all_test dl mindspore::gtest mindspore_lite_all)
+
     add_executable(lite-test-converter ${TEST_CONVERTER_UT_SRC})
     target_compile_definitions(lite-test-converter PRIVATE PRIMITIVE_WRITEABLE USE_GLOG)
     target_link_libraries(lite-test-converter dl mindspore::gtest)
@@ -227,20 +227,16 @@ if(MSLITE_ENABLE_CONVERTER AND (NOT MSLITE_ENABLE_RUNTIME_CONVERT))
             _mindspore_transform_express_ir_obj
             mindir_serializer_mid
             )
+    target_link_libraries(lite-test-converter tflite_parser_mid caffe_parser_mid
+            onnx_parser_mid tf_parser_mid)
     if(SUPPORT_TRAIN)
         target_link_libraries(lite-test-converter train_cpu_kernel_mid)
     endif()
-endif()
-
-if(MSLITE_ENABLE_CONVERTER)
-    target_link_libraries(lite-test-converter tflite_parser_mid caffe_parser_mid
-                                    onnx_parser_mid tf_parser_mid)
+    if(MSLITE_ENABLE_ACL)
+        target_link_libraries(lite-test lite_acl_mid mindspore_shared_lib)
+    endif()
 endif()
 
 if(ENABLE_MODEL_OBF)
     target_link_libraries(lite-test ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
-endif()
-
-if(MSLITE_ENABLE_CONVERTER AND MSLITE_ENABLE_ACL)
-    target_link_libraries(lite-test lite_acl_mid mindspore_shared_lib)
 endif()

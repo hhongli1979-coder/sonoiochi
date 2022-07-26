@@ -154,6 +154,7 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/runtime/weight_decoder.cc
         ${SRC_DIR}/runtime/pack_weight_manager.cc
         ${SRC_DIR}/runtime/huffman_decode.cc
+        ${SRC_DIR}/runtime/convert/runtime_convert_stub.cc
         ${SRC_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
         ${SRC_DIR}/control_flow/control_flow_scheduler.cc
         ${SRC_DIR}/control_flow/control_subgraph_creator.cc
@@ -395,3 +396,36 @@ if(ENABLE_MODEL_OBF)
 endif()
 
 add_subdirectory(converter_lite)
+
+if(NOT WIN32)
+    file(GLOB RUNTIME_CONVERT_SRC
+        ${SRC_DIR}/common/ops/ops_def.cc
+        ${SRC_DIR}/common/ops/ops_utils.cc
+        ${SRC_DIR}/common/ops/anf_utils.cc
+        ${SRC_DIR}/mindspore/lite/src/common/primitive_t_utils.cc
+        ${SRC_DIR}/runtime/convert/runtime_convert.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc
+        )
+
+    add_library(mindspore_lite_all SHARED ${RUNTIME_CONVERT_SRC})
+    target_link_libraries(mindspore_lite_all
+                -Wl,--whole-archive ${CMAKE_BINARY_DIR}/src/libmindspore-lite-temp.a -Wl,--no-whole-archive)
+    target_link_libraries(mindspore_lite_all
+                quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
+                ccsrc_src_mid converter_src_mid lite_exporter_mid
+                config_parser_mid mslite_converter_plugin mindspore_core coder_mid
+                mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
+    target_link_libraries(mindspore_lite_all
+                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+    if(MSLITE_ENABLE_ACL)
+        if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+            target_link_libraries(mindspore_lite_all lite_acl_mid)
+        endif()
+        target_link_libraries(mindspore_lite_all mindspore_shared_lib)
+    endif()
+    target_link_libraries(mindspore_lite_all dl pthread)
+    if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+        target_link_options(mindspore_lite_all PRIVATE -Wl,-init,mindspore_log_init)
+    endif()
+    add_dependencies(mindspore_lite_all mindspore-lite_static)
+endif()
