@@ -18,6 +18,7 @@
 #define MINDSPORE_CORE_OPS_SPARSE_MATRIX_MAT_MUL_H_
 #include <memory>
 #include <vector>
+#include "ops/op_utils.h"
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 
@@ -35,6 +36,23 @@ class MIND_API SparseMatrixMatMul : public BaseOperator {
     InitIOName({"x1_dense_shape", "x1_batch_pointers", "x1_row_pointers", "x1_col_indices", "x1_values", "x2_dense"},
                {"y_dense"});
   }
+  bool get_transpose_a() const {
+    auto value_ptr = GetAttr(kTransposeA);
+    return GetValue<bool>(value_ptr);
+  }
+  bool get_transpose_b() const {
+    auto value_ptr = GetAttr(kTransposeB);
+    return GetValue<bool>(value_ptr);
+  }
+  bool get_adjoint_a() const {
+    auto value_ptr = GetAttr(kAdjointA);
+    return GetValue<bool>(value_ptr);
+  }
+  bool get_adjoint_b() const {
+    auto value_ptr = GetAttr(kAdjointB);
+    return GetValue<bool>(value_ptr);
+  }
+
   /// \brief Init.
   void Init() const {}
 };
