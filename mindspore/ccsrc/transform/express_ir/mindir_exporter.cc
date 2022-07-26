@@ -814,6 +814,17 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
     return false;
   }
 
+  // Set CNode attrs
+  auto attrs = node->attrs();
+  for (auto attr : attrs) {
+    mind_ir::AttributeProto *attr_proto = node_proto->add_cnode_attr();
+    attr_proto->set_name(attr.first);
+    if (!SetValueToAttributeProto(attr.second, attr_proto)) {
+      MS_LOG(ERROR) << "Set value to AttributeProto for NodeProto failed.";
+      return false;
+    }
+  }
+
   (void)std::for_each(input_names.begin(), input_names.end(),
                       [&node_proto](const string &name) { node_proto->add_input(name); });
   return true;
