@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+from tkinter.tix import Tree
 import numpy as np
 import pytest
 
@@ -33,10 +34,18 @@ class Netnan(nn.Cell):
         return self.isnan(x)
 
 
-x1 = np.array([[1.2, 2, np.nan, 88]]).astype(np.float32)
-x2 = np.array([[np.inf, 1, 88.0, 0]]).astype(np.float32)
-x3 = np.array([[1, 2], [3, 4], [5.0, 88.0]]).astype(np.float32)
+x1 = np.array([[1.2, 2, np.nan, 88]]).astype(np.half)
+x2 = np.array([[1.2, 2, np.nan, 88]]).astype(np.float)
+x3 = np.array([[1.2, 2, np.nan, 88]]).astype(np.float16)
+x4 = np.array([[1.2, 2, np.nan, 88]]).astype(np.float32)
+x5 = np.array([[1.2, 2, np.nan, 88]]).astype(np.float64)
+x6 = np.array([[1.2, 2, np.nan, 88]]).astype(np.double)
+x7 = np.array([[np.inf, 1, 88.0, 0]]).astype(np.float32)
+x8 = np.array([[1, 2], [3, 4], [5.0, np.nan]]).astype(np.float32)
 
+result1 = [[False, False, True, False]]
+
+result2 = [[False, False, False, False]]
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
@@ -44,13 +53,26 @@ x3 = np.array([[1, 2], [3, 4], [5.0, 88.0]]).astype(np.float32)
 def test_nan():
     ms_isnan = Netnan()
     output1 = ms_isnan(Tensor(x1))
-    expect1 = [[False, False, True, False]]
-    assert (output1.asnumpy() == expect1).all()
+    assert (output1.asnumpy() == result1).all()
 
     output2 = ms_isnan(Tensor(x2))
-    expect2 = [[False, False, False, False]]
-    assert (output2.asnumpy() == expect2).all()
+    assert (output2.asnumpy() == result1).all()
 
     output3 = ms_isnan(Tensor(x3))
-    expect3 = [[False, False], [False, False], [False, False]]
-    assert (output3.asnumpy() == expect3).all()
+    assert (output3.asnumpy() == result1).all()
+
+    output4 = ms_isnan(Tensor(x4))
+    assert (output4.asnumpy() == result1).all()
+
+    output5 = ms_isnan(Tensor(x5))
+    assert (output5.asnumpy() == result1).all()
+
+    output6 = ms_isnan(Tensor(x6))
+    assert (output6.asnumpy() == result1).all()
+
+    output7 = ms_isnan(Tensor(x7))
+    assert (output7.asnumpy() == result2).all()
+
+    output8 = ms_isnan(Tensor(x8))
+    expect1 = [[False, False], [False, False], [False, True]]
+    assert (output8.asnumpy() == expect1).all()
