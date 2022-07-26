@@ -16,6 +16,7 @@
 
 #include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
 #include <memory>
+#include <functional>
 #include "include/errorcode.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/quantize_util.h"
@@ -23,14 +24,12 @@
 #include "tools/converter/quantizer/tensor_compressor.h"
 #include "tools/common/node_util.h"
 
-
 namespace mindspore::lite::quant {
 namespace {
 static const std::set<PrimitivePtr> has_bias_operator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
                                                          prim::kPrimMatMulFusion, prim::kPrimFullConnection,
                                                          prim::kPrimLayerNormFusion};
 }  // namespace
-
 int QuantNodePass::DoWeightQuant(const CNodePtr &cnode) {
   auto quant_param_holder = GetCNodeQuantHolder(cnode);
   MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
@@ -89,7 +88,6 @@ int QuantNodePass::QuantFilter(const AnfNodePtr &parameter_node, const tensor::T
     auto count = std::accumulate(std::begin(dims), std::end(dims), 1, std::multiplies<>());
     MS_CHECK_FALSE_MSG(static_cast<size_t>(count) != elem_count, RET_ERROR, "element != count.");
     CHECK_LESS_RETURN(dims.size(), static_cast<size_t>(preferred_dim + 1));
-    std::vector<float> dequant_datas(quant_datas.size());
     // Do quant
     for (size_t i = 0; i < elem_count; i++) {
       float raw_data = raw_datas[i];
@@ -107,9 +105,8 @@ int QuantNodePass::QuantFilter(const AnfNodePtr &parameter_node, const tensor::T
       quant_datas[i] = quant_data;
     }
   }
-  auto status =
-    UpdateTensorDataAndSize(parameter_node, weight, quant_datas.data(), quant_datas.size() * sizeof(int8_t),
-                            kNumberTypeInt8);
+  auto status = UpdateTensorDataAndSize(parameter_node, weight, quant_datas.data(), quant_datas.size() * sizeof(int8_t),
+                                        kNumberTypeInt8);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
     return RET_ERROR;
@@ -117,10 +114,8 @@ int QuantNodePass::QuantFilter(const AnfNodePtr &parameter_node, const tensor::T
   return RET_OK;
 }
 
-
-bool
-QuantNodePass::IsPerchannelWeight(const std::vector<schema::QuantParamT> &quant_params, const tensor::TensorPtr &weight,
-                                  int preferred_dim) {
+bool QuantNodePass::IsPerchannelWeight(const std::vector<schema::QuantParamT> &quant_params,
+                                       const tensor::TensorPtr &weight, int preferred_dim) {
   std::map<int, MinMax> per_channel_min_max;
   GetAllChannelMinMax(static_cast<float *>(weight->data_c()), weight->DataSize(),
                       ConvertShapeVectorToInt32(weight->shape()), preferred_dim, &per_channel_min_max);
@@ -182,14 +177,11 @@ int QuantNodePass::UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type)
   return RET_OK;
 }
 
-int QuantNodePass::QuantBias() { return RET_OK; }
-
 int QuantNodePass::IsSupportWeightQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index) {
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
     return RET_ERROR;
   }
-  auto op_name = cnode->fullname_with_scope();
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
   MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
   TypeId type_id = kTypeUnknown;

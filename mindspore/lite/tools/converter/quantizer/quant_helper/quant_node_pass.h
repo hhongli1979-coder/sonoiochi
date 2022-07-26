@@ -41,17 +41,11 @@ class QuantNodePass {
   int DoWeightQuant(const CNodePtr &cnode);
   bool IsPerchannelWeight(const std::vector<schema::QuantParamT> &quant_params, const tensor::TensorPtr &weight,
                           int preferred_dim);
-  int QuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight, const std::vector<schema::QuantParamT> &quant_params,
-                  int preferred_dim);
+  int QuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
+                  const std::vector<schema::QuantParamT> &quant_params, int preferred_dim);
   int DoMarkWeightQuantizeIfQuantized(const CNodePtr &cnode);
   int DoFullQuant(const CNodePtr &cnode);
   int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type);
-  // ParamterNode and Value Node
-  int QuantWeight(const CNodePtr &cnode);
-  // Adjust zp_scale = a_scale * b_scale
-  int UpdataBiasQuantParam();
-  // Quant with int32. Update int8 -> int32.
-  int QuantBias();
 
   int DoParameterNodeQuant(const CNodePtr &cnode, const ParameterPtr &input_node, size_t input_index);
   int DoValueNodeQuant(const CNodePtr &cnode, const ValueNodePtr &input_node, size_t input_index);
