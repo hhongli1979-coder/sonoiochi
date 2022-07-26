@@ -66,11 +66,11 @@ def test_inf():
 
     output6 = ms_isinf(Tensor(x6))
     expect1 = [[False, False], [False, False], [False, True]]
-    assert (output7.asnumpy() == expect1).all()
+    assert (output6.asnumpy() == expect1).all()
 
     output7 = ms_isinf(Tensor(x7))
     expect2 = [[False, False], [False, False], [False, False]]
-    assert (output8.asnumpy() == expect2).all()
+    assert (output7.asnumpy() == expect2).all()
 
     output8 = ms_isinf(Tensor(x8))
     assert (output8.asnumpy() == result).all()
