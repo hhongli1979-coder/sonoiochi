@@ -91,7 +91,7 @@ void Worker::InitWorkerMask(const std::vector<int> &core_list, const size_t work
 
 void Worker::Run() {
   SetAffinity();
-#if !defined(__APPLE__) && !defined(SUPPORT_MSVC)
+#if !defined(__APPLE__) && !defined(_MSC_VER)
   static std::atomic_int index = {0};
   (void)pthread_setname_np(pthread_self(), ("KernelThread_" + std::to_string(index++)).c_str());
 #endif

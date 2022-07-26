@@ -308,7 +308,7 @@ void DumpTime::Save() {
   try {
     file_out_.open(file_path_, std::ios::trunc | std::ios::out);
   } catch (const std::exception &e) {
-    MS_LOG(EXCEPTION) << "Cannot open file in " << (file_path_);
+    MS_LOG(EXCEPTION) << "Cannot open file in " << (file_path_) << " " << e.what();
   }
   file_out_ << "{\n";
   file_out_ << "    \"traceEvents\": [" << std::endl;
