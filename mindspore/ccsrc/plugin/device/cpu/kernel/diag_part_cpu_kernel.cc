@@ -65,7 +65,7 @@ bool DiagPartCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 
 	int64_t data_num = 1;
   data_num = GetNumElements(x_shape_vector.begin(), x_shape_vector.end(), data_num);
-  for (size_t index = 0; index < data_num; index++) {
+  for (int64_t index = 0; index < data_num; index++) {
     *(xptr + index) = *(aptr + (1 + data_num) * index);
   }
 
@@ -73,7 +73,7 @@ bool DiagPartCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 }
 
 
-std::vector<std::pair<KernelAttr, DiagPartCpuKernelMod::KernelRunFunc>> DiagPartCpuKernelMod::func_list_ = {
+std::vector<std::pair<KernelAttr, DiagPartCpuKernelMod::DiagPartFunc>> DiagPartCpuKernelMod::func_list_ = {
   {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
    &DiagPartCpuKernelMod::LaunchKernel<int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
