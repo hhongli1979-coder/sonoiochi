@@ -41,6 +41,7 @@ from mindspore import log as logger
 from mindspore._checkparam import check_input_data, check_input_dataset, Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor as _executor
+from mindspore.common.api import _export_air
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
@@ -984,9 +985,9 @@ def _save_air(net, file_name, *inputs, **kwargs):
         real_path = os.path.realpath(file_name[:file_name.rfind("/")])
         os.makedirs(real_path, exist_ok=True)
     if 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys():
-        _executor.export(file_name, graph_id, enc_key=kwargs.get('enc_key'), encrypt_func=kwargs.get('enc_mode'))
+        _export_air(file_name, graph_id, enc_key=kwargs.get('enc_key'), encrypt_func=kwargs.get('enc_mode'))
     else:
-        _executor.export(file_name, graph_id)
+        _export_air(file_name, graph_id)
     os.chmod(file_name, stat.S_IRUSR)
 
 

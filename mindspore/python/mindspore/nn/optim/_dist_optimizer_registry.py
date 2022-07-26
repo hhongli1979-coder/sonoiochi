@@ -32,12 +32,9 @@ def _register_dist_optimizer(optimizer_type, creating_func):
     _create_func_map[optimizer_type] = creating_func
 
 
-
 def empty_creating_func(*args, **kwargs):
-    """
-    Empty function as placeholder.
-    """
-    return None
+    """Empty function as placeholder."""
+    return
 
 
 _pserver_optmizer_attrs = {

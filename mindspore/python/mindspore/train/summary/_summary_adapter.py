@@ -24,6 +24,7 @@ from mindspore import log as logger
 from mindspore import context
 from mindspore.communication.management import get_rank
 from mindspore.communication.management import GlobalComm
+from mindspore.train.callback._landscape import nptype_to_prototype
 
 from ..._checkparam import Validator
 from ..anf_ir_pb2 import DataType, ModelProto
@@ -151,47 +152,6 @@ def package_summary_event(data_list, step, wall_time):
     return summary_event
 
 
-def _nptype_to_prototype(np_value):
-    """
-    Transform the np type to proto type.
-
-    Args:
-        np_value (Type): Numpy data type.
-
-    Returns:
-        Type, proto data type.
-    """
-    np2pt_tbl = {
-        np.bool_: 'DT_BOOL',
-        np.int8: 'DT_INT8',
-        np.int16: 'DT_INT16',
-        np.int32: 'DT_INT32',
-        np.int64: 'DT_INT64',
-        np.uint8: 'DT_UINT8',
-        np.uint16: 'DT_UINT16',
-        np.uint32: 'DT_UINT32',
-        np.uint64: 'DT_UINT64',
-        np.float16: 'DT_FLOAT16',
-        np.float: 'DT_FLOAT64',
-        np.float32: 'DT_FLOAT32',
-        np.float64: 'DT_FLOAT64',
-        None: 'DT_UNDEFINED'
-    }
-    np_type = None
-    if np_value is None:
-        logger.error("The numpy value in Summary is none")
-    else:
-        np_type = np_value.dtype.type
-
-    proto = np2pt_tbl.get(np_type, None)
-    if proto is None:
-        raise TypeError("Transform numpy type failed in Summary, expect numpy type is one of ['np.bool_', 'np.int8', "
-                        "'np.int16', 'np.int32', 'np.int64', 'np.uint8', 'np.uint16', 'np.uint32', 'np.uint64', "
-                        "'np.float16', 'np.float', 'np.float64'].")
-
-    return proto
-
-
 def _fill_scalar_summary(tag: str, np_value, summary):
     """
     Package the scalar summary.
@@ -232,7 +192,7 @@ def _fill_tensor_summary(tag: str, np_value, summary_tensor):
     """
     logger.debug(f"Set({tag}) the tensor summary value")
     # get tensor dtype
-    tensor_dtype = _nptype_to_prototype(np_value)
+    tensor_dtype = nptype_to_prototype(np_value)
     summary_tensor.data_type = DataType.Value(tensor_dtype)
 
     # get the value list
