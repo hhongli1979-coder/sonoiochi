@@ -42,7 +42,7 @@ class InputAttrInfo {
 
 class RegisterHelper {
  public:
-  RegisterHelper(const std::string &op_name = "", const std::string &device_name = "", bool is_dynamic_shape = "");
+  RegisterHelper(const std::string &op_name = "", const std::string &device_name = "", bool is_dynamic_shape = false);
   virtual ~RegisterHelper() = default;
 
   RegisterHelper &SetTargetOpName(std::string target_op_name) {
@@ -76,14 +76,14 @@ class RegisterHelper {
   std::string GetTargetOpName() const { return target_op_name_; }
   std::function<CNodePtr(CNodePtr)> GetPreCheckFunc() const { return pre_check_func_; }
   bool GetNeedCheckFlag() const { return need_check_supported_; }
-  HashMap<size_t, InputAttrInfo> GetInputAttrInfoMap() const { return input_attr_map_; }
+  std::map<size_t, InputAttrInfo> GetInputAttrInfoMap() const { return input_attr_map_; }
 
  private:
   std::string op_name_;
   std::string target_op_name_;
   std::function<CNodePtr(CNodePtr)> pre_check_func_{nullptr};
   bool need_check_supported_{false};
-  HashMap<size_t, InputAttrInfo> input_attr_map_;
+  std::map<size_t, InputAttrInfo> input_attr_map_;
 };
 
 class BACKEND_EXPORT ConstInputToAttrRegister {
@@ -101,11 +101,12 @@ class BACKEND_EXPORT ConstInputToAttrRegister {
 
   static std::string GenerateKey(const std::string &op_name, const std::string &device_name, bool is_dynamic_shape);
   // key: (op_name + device_name + is_dynamic), value: <RegisterHelper>
-  HashMap<std::string, RegisterHelper> reg_info_map_;
+  std::map<std::string, RegisterHelper> reg_info_map_;
 };
 
-#define RER_CONST_TO_ATTR(op_name, device_name, dynamic) \
-  static RegisterHelper g_reg_##backend##_##device_name##_##op_name = (op_name, device_name, dynamic)
+#define RER_CONST_TO_ATTR(op_name, device_name, dynamic)                                      \
+  static RegisterHelper g_reg_##backend##_##device_name##_##op_name __attribute__((unused)) = \
+    RegisterHelper(op_name, device_name, dynamic)
 }  // namespace mindspore::opt
 
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_CONST_INPUT_TO_ATTR_FACTORY_H_
