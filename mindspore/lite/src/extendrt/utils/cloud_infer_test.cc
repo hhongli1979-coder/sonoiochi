@@ -38,7 +38,9 @@ int main(int argc, const char **argv) {
   device_context->SetProvider("tensorrt");
   device_context->SetAllocator(nullptr);
   device_info.emplace_back(device_context);
+  std::cout << "0000000"<< std::endl;
   ms_model.Build(flags.model_file_, mindspore::kMindIR, context);
+  std::cout << "111111111"<< std::endl;
 
   auto inputs = ms_model.GetInputs();
   for (auto input : inputs) {

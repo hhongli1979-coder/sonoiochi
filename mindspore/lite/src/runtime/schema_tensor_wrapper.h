@@ -20,7 +20,7 @@
 #include <utility>
 #include <string>
 #include "src/common/version_manager.h"
-#include "schema/model_generated.h"
+#include "src/common/model_generated.h"
 
 namespace mindspore {
 namespace lite {

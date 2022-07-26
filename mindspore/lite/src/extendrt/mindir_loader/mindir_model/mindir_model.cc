@@ -26,8 +26,9 @@
 #include "src/runtime/kernel_exec.h"
 #include "extendrt/mindir_loader/mindir_model/inner_kernel.h"
 #include "extendrt/mock/lite_runtime/populate/base_operator_populate_register.h"
-
 #include "src/runtime/kernel_registry.h"
+#include "src/common/prim_util.h"
+#include "src/common/ops/populate/populate_register.h"
 
 namespace mindspore::infer::mindir {
 #define IS_LITTLE_ENDIAN (uint8_t)1U
@@ -203,13 +204,13 @@ void MindirModel::Free() {
     delete[](this->buf);
     this->buf = nullptr;
   }
-  auto nodes_size = this->graph_.all_nodes_.size();
-  for (size_t i = 0; i < nodes_size; ++i) {
-    auto node = this->graph_.all_nodes_[i];
-    auto *primitive_ptr = reinterpret_cast<ops::BaseOperator *>(const_cast<void *>(node->primitive_));
-    delete primitive_ptr;
-    node->primitive_ = nullptr;
-  }
+ // auto nodes_size = this->graph_.all_nodes_.size();
+  // for (size_t i = 0; i < nodes_size; ++i) {
+  //   auto node = this->graph_.all_nodes_[i];
+  //   auto *primitive_ptr = reinterpret_cast< *>(const_cast<void *>(node->primitive_));
+  //   delete primitive_ptr;
+  //   node->primitive_ = nullptr;
+  // }
 }
 
 void MindirModel::Destroy() {
@@ -231,4 +232,20 @@ void MindirModel::Destroy() {
     delete sub_graph;
   }
 }
+
+// OpParameter* MindirModel::GetOpParameter(const LiteGraph::Node *node) {
+//   auto prim_type = lite::GetPrimitiveType(node->primitive_, lite::SCHEMA_CUR);
+//   auto param_gen = mindspore::lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim_type, lite::SCHEMA_CUR);
+//   if (param_gen == nullptr) {
+//     MS_LOG(ERROR) << "Parameter gen is nullptr";
+//     return nullptr;
+//   }
+//   auto parameter = param_gen(node->primitive_);
+//   if (parameter == nullptr) {
+//     MS_LOG(ERROR) << "Get parameter is nullpter, type: "<< lite::GetPrimitiveTypeName(node->primitive_, lite::SCHEMA_CUR);
+//     return nullptr;
+//   }
+//   return parameter;
+// }
+
 }  // namespace mindspore::infer::mindir
