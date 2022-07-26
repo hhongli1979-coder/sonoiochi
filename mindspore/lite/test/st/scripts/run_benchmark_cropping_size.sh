@@ -110,7 +110,7 @@ function Run_cropping() {
       return 1
     fi
     echo "calib_size success." >> "${run_cropper_result}";
-    return 0
+    return 1
 }
 
 basepath=$(pwd)
