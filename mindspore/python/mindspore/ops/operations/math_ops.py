@@ -6332,7 +6332,7 @@ class Eigh(Primitive):
     Refer to :func:`mindspore.ops.eigh` for more detail.
 
     Args:
-        uplo ('L', 'U', optional)): If UPLO= 'L' (default), only the lower triangular part of the matrix is used in the computation.
+        UPLO ('L', 'U', optional)): If UPLO= 'L' (default), only the lower triangular part of the matrix is used in the computation.
                                         If UPLO= 'U', only the upper triangular part of the matrix is used.
 
     Inputs:
@@ -6343,13 +6343,13 @@ class Eigh(Primitive):
         - **y2**  (Tensor) - eigen vectors. has the same shape and data type as `x`.. 
 
     Raises:
-        TypeError: If uplo is not the type of str.
+        TypeError: If UPLO is not the type of str.
         TypeError: If the rank of input less than 2.
         TypeError: If the input is not square matrix
         TypeError: If the type of input is not one of the following dtype: mstype.float32, mstype.float64, mstype.complex64, mstype.complex128.
 
     Supported Platforms:
-        ``CPU````GPU``
+        ``Ascend````CPU``
 
     Examples:
         >>> import numpy as np
@@ -6367,7 +6367,6 @@ class Eigh(Primitive):
 
     @prim_attr_register
     def __init__(self, uplo='L'):
-        super().__init__(name="Eigh")
         self.init_prim_io_names(inputs=['x'], outputs=['y1', 'y2'])
         validator.check_string(uplo, ['L','U'], "uplo", self.name)
         self.add_prim_attr('uplo', self.uplo)
