@@ -22,7 +22,7 @@ import numpy as np
 from ...nn.layer import math
 from .. import functional as F
 from .. import operations as P
-from ..operations.math_ops import Trace, Bernoulli, Renorm
+from ..operations.math_ops import MatrixTriangularSolve, Trace, Bernoulli, Renorm
 from ..functional import broadcast_gradient_args
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
@@ -720,5 +720,29 @@ def get_bprop_cholesky_solve(self):
             dx1 = F.cast(dx1, mstype.float64)
             dx2 = F.cast(dx2, mstype.float64)
         return dx1, dx2
+
+    return bprop
+
+@bprop_getters.register(MatrixTriangularSolve)
+def get_bprop_matrix_triangular_solve(self):
+    """Grad definition for 'MatrixTriangularSolve' operation"""
+    adjoint = self.adjoint
+    lower = self.lower
+    matrix_triangular_solve_op = P.MatrixTriangularSolve(lower=lower, adjoint=not adjoint)
+    mat_mul_op = P.MatMul(transpose_b=True)
+    matrix_band_part_op = P.MatrixBandPart()
+
+    def bprop(matrix, rhs, out, dout):
+        grad_rhs = matrix_triangular_solve_op(matrix, dout)
+        if adjoint:
+            grad_matrix = - mat_mul_op(out, grad_rhs)
+        else:
+            grad_matrix = - mat_mul_op(grad_rhs, out)
+        if lower:
+            grad_matrix = matrix_band_part_op(grad_matrix, -1, 0)
+        else:
+            grad_matrix = matrix_band_part_op(grad_matrix, 0, -1)
+
+        return grad_matrix, grad_rhs
 
     return bprop
