@@ -81,6 +81,7 @@ MS_REG_SESSION(kSessionBasic, SessionBasic);
 namespace {
 const int kSummaryGetItem = 2;
 const size_t max_depth = 128;
+constexpr int64_t kInvalidShape = -2;
 
 bool RecursiveCheck(const FuncGraphManagerPtr &manager, const std::pair<AnfNodePtr, int64_t> &kernel, size_t *idx) {
   auto node = kernel.first;
@@ -1336,19 +1337,7 @@ void SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTenso
     // For constant input
     if (input_tensors_mask[i] == kValueNodeTensorMask) {
       has_const_input = true;
-      auto dtype = tensor->Dtype();
-      MS_EXCEPTION_IF_NULL(dtype);
-      if (dtype->type_id() == kNumberTypeBool) {
-        buf << *reinterpret_cast<bool *>(tensor->data_c());
-      } else if (dtype->type_id() == kNumberTypeInt64) {
-        buf << *reinterpret_cast<int64_t *>(tensor->data_c());
-      } else if (dtype->type_id() == kNumberTypeFloat16) {
-        buf << *reinterpret_cast<float16 *>(tensor->data_c());
-      } else if (dtype->type_id() == kNumberTypeFloat32) {
-        buf << *reinterpret_cast<float *>(tensor->data_c());
-      } else {
-        MS_LOG(EXCEPTION) << "The dtype of the constant input is not one of them: bool, int64, Float16 or Float32.";
-      }
+      buf << common::AnfAlgo::GetTensorValueString(tensor);
     }
     buf << "_";
   }
@@ -1438,6 +1427,11 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
       // Dynamic shape feed mode, shape is dynamic but max shape is ()
       if (!is_dynamic || !param_shape.empty()) {
         if (!is_parallel_forward_ms_function && input_shape.size() != param_shape.size()) {
+          // Infer shape is -2, which indicates that the shape cannot be infer currently
+          if (param_shape.size() == 1 && param_shape[0] == kInvalidShape) {
+            parameter_index->emplace(param, index++);
+            continue;
+          }
           MS_LOG(EXCEPTION) << "Shape size of input tensor(" << input_shape << ") and parameter(" << param_shape
                             << ") are different, input index: " << index << ", parameter: " << param->DebugString();
         }
@@ -1675,6 +1669,12 @@ TensorPtr SessionBasic::GetCNodeOutputTensor(const KernelWithIndex &kernel_with_
 void SessionBasic::GetConstValueDepend(const CNodePtr &cnode, std::vector<size_t> *const_input_attr_index) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(const_input_attr_index);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target != kAscendDevice) {
+    return;
+  }
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(cnode);
   auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kTBE, is_dynamic_shape);

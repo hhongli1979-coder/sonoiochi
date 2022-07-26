@@ -314,6 +314,7 @@ from .l2_loss_ds import _l2_loss_ds_tbe
 from .l2_normalize import _l2_normalize_tbe
 from .l2_normalize_grad import _l2_normalize_grad_tbe
 from .square_sum_v1 import _square_sum_v1_tbe
+from .square_sum_v1_ds import _square_sum_v1_ds_tbe
 from .square_sum_v2 import _square_sum_v2_tbe
 from .confusion_transpose_d import _confusion_transpose_d_tbe
 from .confusion_softmax_grad import _confusion_softmax_grad_tbe
@@ -362,6 +363,7 @@ from .floor_mod_ds import _floor_mod_ds_tbe
 from .scatter_nd_update import _scatter_nd_update_tbe
 from .scatter_nd_update_ds import _scatter_nd_update_ds_tbe
 from .avg_pool import _avg_pool_tbe
+from .avg_pool_ds import _avg_pool_ds_tbe
 from .avg_pool_grad import _avg_pool_grad_tbe
 from .avg_pool_grad_vm import _avg_pool_grad_vm_tbe
 from .avg_pool_3d import _avg_pool_3d_tbe
@@ -541,6 +543,7 @@ from .parallel_concat import _parallel_concat_tbe
 from .adam_apply_one_assign import _adam_apply_one_assign_tbe
 from .adam_apply_one_with_decay_assign import _adam_apply_one_with_decay_assign_tbe
 from .ifmr import _ifmr_tbe
+from .ifmr_ds import _ifmr_ds_tbe
 from .acts_ulq import _acts_ulq_tbe
 from .acts_ulq_input_grad import _acts_ulq_input_grad_tbe
 from .act_ulq_clamp_min_grad import _act_ulq_clamp_min_grad_tbe

@@ -25,6 +25,7 @@ from .unique import _unique_aicpu
 from .lu_solve import _lu_solve_aicpu
 from .matrix_solve import _matrix_solve_aicpu
 from .cholesky_inverse import _cholesky_inverse_aicpu
+from .betainc import _betainc_aicpu
 from .blackman_window import _blackman_window_aicpu
 from .no_repeat_ngram import _no_repeat_ngram_aicpu
 from .init_data_set_queue import _init_data_set_queue_aicpu
@@ -35,11 +36,13 @@ from .gather import _gather_aicpu
 from .gather_grad import _gather_grad_aicpu
 from .gather_d_grad_v2 import _gather_d_grad_v2_aicpu
 from .gather_d import _gather_d_aicpu
+from .hamming_window import _hamming_window_aicpu
 from .scatter import _scatter_aicpu
 from .exp import _exp_aicpu
 from .expm1 import _expm1_aicpu
 from .identity import _identity_aicpu
 from .identity_n import _identity_n_aicpu
+from .index_fill import _index_fill_aicpu
 from .edit_distance import _edit_distance_aicpu
 from .unique_with_pad import _unique_with_pad_aicpu
 from .bartlett_window import _bartlett_window_aicpu
@@ -102,6 +105,7 @@ from .reverse_sequence import _reverse_sequence_aicpu
 from .matrix_inverse import _matrix_inverse_aicpu
 from .matrix_determinant import _matrix_determinant_aicpu
 from .log_matrix_determinant import _log_matrix_determinant_aicpu
+from .sparse_tensor_dense_add import _sparse_tensor_dense_add_aicpu
 from .lstsq import _lstsq_aicpu
 from .crop_and_resize import _crop_and_resize_aicpu
 from .crop_and_resize_grad_boxes import _crop_and_resize_grad_boxes_aicpu
@@ -128,6 +132,7 @@ from .standard_normal import _standard_normal_aicpu
 from .gamma import _gamma_aicpu
 from .random_gamma import _random_gamma_aicpu
 from .sub import _sub_aicpu
+from .not_equal import _not_equal_aicpu
 from .poisson import _poisson_aicpu
 from .update_cache import _update_cache_aicpu
 from .cache_swap_table import _cache_swap_table_aicpu
@@ -195,6 +200,7 @@ from .environ_get import _environ_get_aicpu
 from .environ_destroy_all import _environ_destroy_all_aicpu
 from .cross import _cross_aicpu
 from .check_numerics import _check_numerics_aicpu
+from .affine_grid import _affine_grid_aicpu
 from .cummax import _cummax_aicpu
 from .lcm import _lcm_aicpu
 from .round import _round_aicpu
@@ -217,6 +223,7 @@ from .equal import _equal_aicpu
 from .complex_abs import _complex_abs_aicpu
 from .priority_replay_buffer import _prb_destroy_op_cpu
 from .right_shift import _right_shift_aicpu
+from .parameterized_truncated_normal import _parameterized_truncated_normal_aicpu
 from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .eye import _eye_aicpu
@@ -250,14 +257,29 @@ from .segment_prod import _segment_prod_aicpu
 from .segment_sum import _segment_sum_aicpu
 from .scatter_nd_max import _scatter_nd_max_aicpu
 from .conj import _conj_aicpu
+from .ctc_loss_v2 import _ctc_loss_v2_aicpu
+from .ctc_loss_v2_grad import _ctc_loss_v2_grad_aicpu
 from .scatter_nd_min import _scatter_nd_min_aicpu
 from .eigh import _eigh_aicpu
 from .cholesky import _cholesky_aicpu
 from .sspaddmm import _sspaddmm_aicpu
 from .cholesky_solve import _cholesky_solve_aicpu
+from .resize_area import _resize_area_aicpu
 from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
 from .addcdiv import _addcdiv_aicpu
 from . left_shift import _left_shift_aicpu
 from .unique_consecutive import _unique_consecutive_aicpu
 from .sparse_tensor_dense_mat_mul import _sparse_tensor_dense_mat_mul_aicpu
 from .sparse_matrix_nnz import _sparse_matrix_nnz_aicpu
+from .multinomial import _multinomial_aicpu
+from .pow import _pow_aicpu
+from .depth_to_space import _depth_to_space_aicpu
+from .space_to_depth import _space_to_depth_aicpu
+from .csr_sparse_matrix_to_dense import _csr_sparse_matrix_to_dense_aicpu
+from .sparse_matrix_transpose import _sparse_matrix_transpose_aicpu
+from .sparse_tensor_to_csr_sparse_matrix import _sparse_tensor_to_csr_sparse_matrix_aicpu
+from .csr_sparse_matrix_to_sparse_tensor import _csr_sparse_matrix_to_sparse_tensor_aicpu
+from .split import _split_aicpu
+from .sparse_apply_proximal_gradient_descent import _sparse_apply_proximal_gradient_descent_aicpu
+from .sparse_apply_momentum import _sparse_apply_momentum_aicpu
+from .linear_sum_assignment import _linear_sum_assignment_aicpu

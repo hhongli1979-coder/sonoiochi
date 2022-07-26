@@ -67,7 +67,6 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
   static const auto &kResizeBicubic = prim::kPrimResizeBicubic->name();
-  static const auto &kRandomPoisson = prim::kPrimRandomPoisson->name();
   static const auto &kRandomCategorical = prim::kPrimRandomCategorical->name();
   static const auto &kMatrixDiagV3 = prim::kPrimMatrixDiagV3->name();
   static const auto &kMatrixDiagPartV3 = prim::kPrimMatrixDiagPartV3->name();
@@ -106,6 +105,8 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentMin = prim::kPrimSegmentMin->name();
   static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
   static const auto &kBlackmanWindow = prim::kPrimBlackmanWindow->name();
+  static const auto &kHammingWindow = prim::kPrimHammingWindow->name();
+  static const auto &kResizeArea = prim::kPrimResizeArea->name();
   static const auto &kExpand = prim::kPrimExpand->name();
   static const auto &kSspaddmm = prim::kPrimSspaddmm->name();
   static const auto &kBartlettWindow = prim::kPrimBartlettWindow->name();
@@ -155,7 +156,6 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kScatterNd, ShapeSet{2}},
                                          {kSliceGrad, ShapeSet{2, 3}},
                                          {kFillV2, ShapeSet{0}},
-                                         {kRandomPoisson, ShapeSet{0}},
                                          {kRandomCategorical, ShapeSet{1}},
                                          {kRandomGamma, ShapeSet{0, 1}},
                                          {kDynamicBroadcastTo, ShapeSet{1}},
@@ -172,6 +172,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kTransposeNOD, ShapeSet{1}},
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
+                                         {kHammingWindow, ShapeSet{0}},
+                                         {kResizeArea, ShapeSet{1}},
                                          {kExpand, ShapeSet{1}},
                                          {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}},
                                          {kBartlettWindow, ShapeSet{0}},

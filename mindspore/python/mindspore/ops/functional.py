@@ -22,6 +22,7 @@ import numpy as np
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import ms_function
 from mindspore.common import Tensor
+from mindspore.common._decorator import deprecated
 from mindspore.common import dtype as mstype
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
@@ -36,6 +37,7 @@ from .operations import _csr_ops
 from .operations import linalg_ops
 from .operations.array_ops import UniqueConsecutive
 from .operations.nn_ops import AdaptiveMaxPool2D
+from .function.sparse_func import sparse_add
 from .composite import _Grad, Shard, _Vmap, _TaylorOperation
 from .._c_expression import security
 
@@ -63,10 +65,8 @@ sort = P.Sort()
 tensor_range = P.Range()
 if not security.enable_security():
     print_ = P.Print()
-squeeze = P.Squeeze()
 tensor_scatter_update = P.TensorScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
-stack = P.Stack()
 
 
 def pack(x):
@@ -506,44 +506,13 @@ def shard(fn, in_strategy, out_strategy, device="Ascend", level=0):
     return shard_fn(fn, in_strategy, out_strategy, device, level)
 
 
+@deprecated("1.8", "range", False)
 def arange(start=0, stop=None, step=1, rtype=None):
-    """
-    Returns evenly spaced values within a given interval.
-
-    Args:
-        start(Union[int, float]): Start value of interval. The interval includes this value. When
-            `stop` is None, `start` must be greater than 0, and the interval is :math:`[0, start)`.
-            When `stop` is not None, `start` must be less than `stop`.
-        stop(Union[int, float], optional): End value of interval. The interval does not
-            include this value. Default is None.
-        step(Union[int, float], optional): Spacing between values. For any output
-            `out`, this is the distance between two adjacent values, :math:`out[i+1] - out[i]`.
-            The default step size is 1. If `step` is specified as a position argument,
-            `start` must also be given.
-        rtype (Union[:class:`mindspore.dtype`, str], optional): Designated tensor type.
-            If rtype is None, the data type of the new tensor will be inferred from start,
-            stop and step. Default is None.
-
-    Returns:
-        Tensor with evenly spaced values.
-
-    Raises:
-        TypeError: If input arguments have types not specified above.
-        ValueError: If input arguments have values not specified above.
+    r"""
+    The ops.arange interface is deprecated, please use :class:`mindspore.ops.range`
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore.ops as ops
-        >>> print(ops.arange(0, 5, 1))
-        [0 1 2 3 4]
-        >>> print(ops.arange(3))
-        [0 1 2]
-        >>> print(ops.arange(start=0, stop=3))
-        [0 1 2]
-        >>> print(ops.arange(0, stop=3, step=0.5))
-        [0.  0.5 1.  1.5 2.  2.5]
+        deprecated
     """
     if stop is None:
         start, stop = 0, start
@@ -798,6 +767,7 @@ tensor_operator_registry.register('addcdiv', P.Addcdiv)
 tensor_operator_registry.register('addcmul', P.Addcmul)
 tensor_operator_registry.register('all', P.ReduceAll)
 tensor_operator_registry.register('any', P.ReduceAny)
+tensor_operator_registry.register('atan2', atan2)
 tensor_operator_registry.register('abs', P.Abs)
 tensor_operator_registry.register('tan', P.Tan)
 tensor_operator_registry.register('cosh', P.Cosh)
@@ -827,6 +797,7 @@ tensor_operator_registry.register('random_categorical', random_categorical)
 tensor_operator_registry.register('maximum', P.Maximum)
 tensor_operator_registry.register('minimum', P.Minimum)
 tensor_operator_registry.register('matrix_determinant', matrix_determinant)
+tensor_operator_registry.register('log1p', log1p)
 tensor_operator_registry.register('log_matrix_determinant', log_matrix_determinant)
 tensor_operator_registry.register('ceil', P.Ceil)
 tensor_operator_registry.register('fill', P.Fill)
@@ -882,11 +853,13 @@ tensor_operator_registry.register('gather', gather)
 tensor_operator_registry.register('gather_d', gather_d)
 tensor_operator_registry.register('gather_elements', gather_elements)
 tensor_operator_registry.register('gather_nd', gather_nd)
-tensor_operator_registry.register('stack', P.Stack)
+tensor_operator_registry.register('stack', stack)
+tensor_operator_registry.register('unstack', unstack)
 tensor_operator_registry.register('log', log)
 tensor_operator_registry.register('lerp', lerp)
 tensor_operator_registry.register('floor', floor)
 # support sparse tensor operators
+tensor_operator_registry.register('csr_add', csr_add)
 tensor_operator_registry.register('csr_mul', csr_mul)
 tensor_operator_registry.register('csr2coo', csr2coo)
 tensor_operator_registry.register('coo2csr', coo2csr)
@@ -917,5 +890,6 @@ tensor_operator_registry.register('adaptive_max_pool2d', AdaptiveMaxPool2D)
 tensor_operator_registry.register('coalesce', coalesce)
 tensor_operator_registry.register('arg_min_with_value', min)
 tensor_operator_registry.register('unsorted_segment_sum', P.UnsortedSegmentSum)
+tensor_operator_registry.register('coo_add', sparse_add)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

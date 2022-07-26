@@ -40,8 +40,8 @@ abstract::ShapePtr ExpandDimsInferShape(const PrimitivePtr &primitive, const std
   auto min_shape = shape_map[kMinShape];
 
   // ExpandDims could handle -1, but could not handle -2
-  if (std::any_of(x_shape.begin(), x_shape.end(), [](ShapeValueDType s) { return s < -1; })) {
-    return std::make_shared<abstract::Shape>(x_shape, min_shape, max_shape);
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
   }
 
   const int64_t rank = SizeToLong(x_shape.size());
@@ -74,6 +74,7 @@ abstract::ShapePtr ExpandDimsInferShape(const PrimitivePtr &primitive, const std
 
 TypePtr ExpandDimsInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
+  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
 
   constexpr auto kExpandDimsInputsNum = 2;
   ValuePtr num_value = nullptr;

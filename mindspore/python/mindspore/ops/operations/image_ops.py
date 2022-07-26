@@ -16,9 +16,7 @@
 """image_ops"""
 from ... import context
 from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
+from ..primitive import prim_attr_register, Primitive
 
 
 class AdjustSaturation(Primitive):
@@ -266,7 +264,7 @@ class ExtractGlimpse(Primitive):
                              f"when uniform_noise is True, but got {noise}.")
 
 
-class CropAndResize(PrimitiveWithInfer):
+class CropAndResize(Primitive):
     """
     Extracts crops from the input image tensor and resizes them.
 
@@ -341,54 +339,6 @@ class CropAndResize(PrimitiveWithInfer):
         validator.check_value_type("extrapolation_value", extrapolation_value, [float], self.name)
         self.extrapolation_value = extrapolation_value
         self.is_ge = context.get_context("enable_ge")
-
-    def __infer__(self, x, boxes, box_index, crop_size):
-        # get shape
-        x_shape = list(x['shape'])
-        boxes_shape = list(boxes['shape'])
-        box_index_shape = list(box_index['shape'])
-        # get value
-        if crop_size['value'] is None:
-            raise ValueError(f"For '{self.name}', the 'crop_size' cannot be None, but got {crop_size['value']}.")
-        crop_size_value = crop_size['value']
-        # get dtype
-        x_dtype = x['dtype']
-        boxes_dtype = boxes['dtype']
-        box_index_dtype = box_index['dtype']
-        crop_size_dtype = crop_size['dtype']
-        # check dytpe
-        validator.check_tensor_dtype_valid("x", x_dtype,
-                                           [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.float16,
-                                            mstype.float32, mstype.float64, mstype.uint8, mstype.uint16], self.name)
-        validator.check_tensor_dtype_valid("boxes", boxes_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid("box_index", box_index_dtype, [mstype.int32], self.name)
-        validator.check_value_type("crop_size", crop_size_value, [tuple], self.name)
-        # check input shape rank
-        validator.check("x rank", len(x_shape), "expected", 4, Rel.EQ, self.name)
-        validator.check("boxes rank", len(boxes_shape), "expected", 2, Rel.EQ, self.name)
-        validator.check("box_index rank", len(box_index_shape), "expected", 1, Rel.EQ, self.name)
-        validator.check("crop_size size", len(crop_size_value), "expected", 2, Rel.EQ, self.name)
-        validator.check("boxes dim_0", boxes_shape[0], "box_index dim_0", box_index_shape[0], Rel.EQ, self.name)
-        validator.check("boxes dim_1", boxes_shape[1], "expected", 4, Rel.EQ, self.name)
-        # check crop_size_value
-        validator.check("crop_height", crop_size_value[0], "minimum", 0, Rel.GT, self.name)
-        validator.check("crop_width", crop_size_value[1], "minimum", 0, Rel.GT, self.name)
-        # check crop_size element type
-        validator.check("crop_height dtype", crop_size_dtype[0], "expected", [mstype.int32, mstype.int64], Rel.IN,
-                        self.name)
-        validator.check("crop_width dtype", crop_size_dtype[1], "expected", [mstype.int32, mstype.int64], Rel.IN,
-                        self.name)
-
-        num_boxes = boxes_shape[0]
-        crop_height = crop_size_value[0]
-        crop_width = crop_size_value[1]
-        depth = x_shape[3]
-        out_shape = (num_boxes, crop_height, crop_width, depth)
-        if self.is_ge:
-            out_shape = (num_boxes, x_shape[1], crop_height, crop_width)
-        return {'shape': out_shape,
-                'dtype': mstype.float32,
-                'value': None}
 
 
 class NonMaxSuppressionV3(Primitive):
@@ -836,3 +786,58 @@ class ResizeBicubic(Primitive):
         return {'shape': out_shape,
                 'dtype': mstype.float32,
                 'value': None}
+
+
+class ResizeArea(Primitive):
+    """
+    Resize images to a certain size using area interpolation.
+
+    The resizing process only changes the two dimensions of images, which represent the width and height of images.
+
+    .. warning::
+        The values of "size" must be greater than zero.
+
+    Args:
+        align_corners (bool): If true, the centers of the 4 corner pixels of the input and output tensors are aligned,
+            preserving the values at the corner pixels. Defaults： False.
+
+    Inputs:
+        - **images** (Tensor) -  Input images must be a 4-D tensor with shape which is [batch, height, width, channels].
+            The format must be NHWC.
+            Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.
+        - **size** (Tensor) - Input size must be a 1-D tensor of 2 elements: new_height, new_width.
+            The new size of output image.
+            Types allowed: int32.
+
+    Outputs:
+        A 4-D tensor of shape [batch, new_height, new_width, channels] with type: float32.
+
+    Raises:
+        TypeError: If dtype of `images` is not supported.
+        TypeError: If dtype of `size` is not int32.
+        TypeError: If dtype of `align_corners` is not bool.
+        ValueError: If the num of inputs is not 2.
+        ValueError: If the dimension of `images` shape is not 4.
+        ValueError: If the dimension of `size` shape is not 1.
+        ValueError: If the element num of `size` is not [new_height, new_width].
+        ValueError: The size is not positive.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> images = Tensor([[[[2], [4], [6], [8]], [[10], [12], [14], [16]]]], mindspore.float16)
+        >>> size = Tensor([1, 2], mindspore.int32)
+        >>> resizearea = ops.ResizeArea()
+        >>> output = resizearea(images, size)
+        >>> print(output.asnumpy())
+            [[[[ 7.]
+               [11.]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False):
+        """Initialize ResizeArea"""
+        self.init_prim_io_names(inputs=['images', 'size'], outputs=['y'])
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.align_corners = align_corners

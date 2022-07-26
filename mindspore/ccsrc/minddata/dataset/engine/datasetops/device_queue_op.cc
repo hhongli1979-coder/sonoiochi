@@ -27,8 +27,8 @@
 
 namespace mindspore {
 namespace dataset {
-DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, int32_t device_id, bool send_epoch_end,
-                             int32_t total_batch, bool create_data_info_queue)
+DeviceQueueOp::DeviceQueueOp(const std::string channel_name, DeviceType device_type, int32_t device_id,
+                             bool send_epoch_end, int32_t total_batch, bool create_data_info_queue)
     : PipelineOp(1),
       channel_name_(channel_name),
       device_type_(device_type),
@@ -40,7 +40,13 @@ DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, i
       create_data_info_queue_(create_data_info_queue),
       data_info_queue_ptr_(nullptr),
       first_fetch_flag_(false),
-      first_push_flag_(false) {
+      first_push_flag_(false)
+#ifdef ENABLE_TDTQUE
+      ,
+      ascend_keep_waiting_(true),
+      tdtInstancePtr(std::make_shared<TdtPlugin>(channel_name_, device_id_))
+#endif
+{
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   dynamic_shape_ = cfg->dynamic_shape();
 
@@ -212,8 +218,8 @@ Status DeviceQueueOp::SendDataToAscend() {
   bool is_profiling_enable = false;
 #endif
 #ifdef ENABLE_DUMP_IR
-  md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
-  md_channel_info_->RecordPreprocessBatch(0);
+  RETURN_IF_NOT_OK(md_channel_info_->RecordBatchQueue(ChildOpConnectorSize()));
+  RETURN_IF_NOT_OK(md_channel_info_->RecordPreprocessBatch(0));
 #endif
 #ifndef ENABLE_SECURITY
   batch_record_start = ProfilingTime::GetCurMilliSecond();
@@ -227,9 +233,9 @@ Status DeviceQueueOp::SendDataToAscend() {
       RETURN_IF_NOT_OK(CheckExceptions(curr_row));
       WaitContinueSignal();
 #ifdef ENABLE_DUMP_IR
-      md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
-      md_channel_info_->RecordPreprocessBatch(send_batch);
-      md_channel_info_->RecordPushStartTime();
+      RETURN_IF_NOT_OK(md_channel_info_->RecordBatchQueue(ChildOpConnectorSize()));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPreprocessBatch(send_batch));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPushStartTime());
 #endif
 #ifndef ENABLE_SECURITY
       DetectPerBatchTime(&batch_record_start, &batch_record_end);
@@ -250,9 +256,9 @@ Status DeviceQueueOp::SendDataToAscend() {
 #endif
       send_batch++;
 #ifdef ENABLE_DUMP_IR
-      md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
-      md_channel_info_->RecordPreprocessBatch(send_batch);
-      md_channel_info_->RecordPushEndTime();
+      RETURN_IF_NOT_OK(md_channel_info_->RecordBatchQueue(ChildOpConnectorSize()));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPreprocessBatch(send_batch));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPushEndTime());
 #endif
 
       if (total_batch_ > 0 && send_batch >= total_batch_) {
@@ -681,7 +687,9 @@ Status DeviceQueueOp::SendDataToCPU() {
         MS_LOG(DEBUG) << "Feature size is " << tensor->SizeInBytes() << ".";
       }
       total_batch++;
-      if (stop_send_) break;
+      if (stop_send_) {
+        break;
+      }
     }
   }
 

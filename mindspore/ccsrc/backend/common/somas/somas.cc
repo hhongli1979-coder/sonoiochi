@@ -38,7 +38,7 @@
 #endif
 #include "include/common/thread_pool.h"
 #ifndef ENABLE_SECURITY
-#include "profiler/device/ascend/memory_profiling.h"
+#include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 
 using mindspore::profiler::ascend::MemoryProfiling;
 using mindspore::profiler::ascend::NodeMemory;
@@ -1984,7 +1984,6 @@ SomasStreamPtr Somas::GetSomasStream(size_t stream_id) const {
   }
 }
 
-using SomasNodePtr = std::shared_ptr<SomasNode>;
 SomasNodePtr Somas::GetSomasNode(size_t node_id) const {
   auto it = nodes_id_map_.find(node_id);
   if (it == nodes_id_map_.end()) {

@@ -297,13 +297,15 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
           number of classes. It can be broadcast to a tensor with shape of `logits`.
           Data type must be float16 or float32.
         reduction (str): Type of reduction to be applied to loss. The optional values are 'mean', 'sum', and 'none',
-             not case sensitive. If 'none', do not perform reduction. Default:'mean'.
+             not case sensitive. If 'none', do not perform reduction. Default: 'mean'.
     Returns:
         Tensor or Scalar, if `reduction` is 'none', it's a tensor with the same shape and type as input `logits`.
         Otherwise, the output is a scalar.
 
     Raises:
-        TypeError: If data type of any input is neither float16 nor float32.
+        TypeError: If input `logits`, `label`, `weight`, `pos_weight` is not Tensor.
+        TypeError: If data type of input `logits`, `label`, `weight`, `pos_weight` is neither float16 nor float32.
+        TypeError: If data type of input `reduction` is not string.
         ValueError: If `weight` or `pos_weight` can not be broadcast to a tensor with shape of `logits`.
         ValueError: If `reduction` is not one of 'none', 'mean' or 'sum'.
 
@@ -1411,8 +1413,8 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
         reduction (str): Apply specific reduction method to the output: 'none', 'mean' or 'sum'. Default: 'none'.
 
     Returns:
-        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
-        Otherwise it is a scalar.
+        Tensor, if `reduction` is 'none', then output is a tensor with the same shape as `logits`.
+        Otherwise the shape of output tensor is `(1,)`.
 
     Raises:
         TypeError: If `beta` is not a float.
@@ -1644,9 +1646,9 @@ def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=Fal
         >>> x = Tensor(np.arange(2 * 1 * 2 * 2 * 2).reshape((2, 1, 2, 2, 2)), mindspore.float32)
         >>> output_tensor, argmax = F.max_pool3d(x, kernel_size=2, stride=1, padding=1, return_indices=True)
         >>> print(output_tensor.shape)
-        [2, 1, 3, 3, 3]
+        (2, 1, 3, 3, 3)
         >>> print(argmax.shape)
-        [2, 1, 3, 3, 3]
+        (2, 1, 3, 3, 3)
     """
     strides = stride if (stride is not None) else kernel_size
     max_pool3d_with_argmax_ = _get_cache_prim(NN_OPS.MaxPool3DWithArgmax)(
@@ -1712,7 +1714,7 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
         ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
 
     Supported Platforms:
-        ``GPU``
+        ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32))
@@ -1736,28 +1738,97 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
     return _grid_sampler_3d(input_x, grid)
 
 
+def ctc_loss(log_probs, targets, input_lengths, target_lengths, blank=0, reduction="mean", zero_infinity=False):
+    """
+    Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
+
+    The CTC algorithm is proposed in `Connectionist Temporal Classification: Labeling Unsegmented Sequence Data with
+    Recurrent Neural Networks <http://www.cs.toronto.edu/~graves/icml_2006.pdf>`_.
+
+    Args:
+        log_probs (Tensor): A tensor of shape (T, N, C), where T is input length, N is batch size and C is
+            number of classes (including blank).
+        targets (Tensor): A tensor of shape (N, S), where S is max target length, means the target sequences.
+        input_lengths (Union(Tuple, Tensor)): A tuple or Tensor of shape(N). It means the lengths of the input.
+        target_lengths (Union(Tuple, Tensor)): A tuple or Tensor of shape(N). It means the lengths of the target.
+        blank (int): The blank label. Default: 0.
+        reduction (string): Apply specific reduction method to the output: 'none', 'mean', or 'sum'. Default: 'mean'.
+        zero_infinity (bool): Whether to set infinite loss and correlation gradient to zero. Default: False.
+
+    Returns:
+        neg_log_likelihood (Tensor), A loss value which is differentiable with respect to each input node.
+
+        log_alpha (Tensor), The probability of possible trace of input to target.
+
+    Raises:
+        TypeError: If `zero_infinity` is not a bool, reduction is not string.
+        TypeError: If the dtype of `log_probs` or `grad_out` is not float or double.
+        TypeError: If the dtype of `targets`, `input_lengths` or `target_lengths` is not int32 or int64.
+        RuntimeError: If the rank of `log_probs` is not 3.
+        RuntimeError: If the rank of `targets` is not 2.
+        RuntimeError: If the shape of `input_lengths` does not match {batch_size|N}.
+        RuntimeError: If the shape of `target_lengths` does not match {batch_size|N}.
+        RuntimeError: If the types of `targets`, `input_lengths`, `grad_out` or `target_lengths` are different.
+        RuntimeError: If the value of `blank` is not in range [0, num_labels|C).
+        RuntimeError: If any value of `input_lengths` is larger than (num_labels|C).
+        RuntimeError: If any target_lengths[i] is not in range [0, input_length[i]].
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> log_probs = Tensor(np.array([[[0.3, 0.6, 0.6]],
+                                         [[0.9, 0.4, 0.2]]]).astype(np.float32))
+        >>> targets = Tensor(np.array([[0, 1]]), mstype.int32)
+        >>> input_lengths = Tensor(np.array([2]), mstype.int32)
+        >>> target_lengths = Tensor(np.array([1]), mstype.int32)
+        >>> loss, log_alpha = fun.ctc_loss(log_probs, targets, input_lengths,
+                                           target_lengths, 0, 'mean', True)
+        >>> print(loss)
+        -2.2986124
+        >>> print(log_alpha)
+        [[[0.3       0.3            -inf      -inf      -inf]
+          [1.2       1.8931472 1.2            -inf      -inf]]]
+    """
+    ctc_loss_op = NN_OPS.CTCLossV2(blank=blank, reduction="none", zero_infinity=zero_infinity)
+    loss, log_alpha = ctc_loss_op(log_probs, targets, input_lengths, target_lengths)
+    if reduction == 'sum':
+        loss = loss.sum()
+    if reduction == 'mean':
+        input_type = loss.dtype
+        target_length_t = target_lengths.clip(1., None)
+        loss = loss.astype("float32")
+        loss = loss / target_length_t
+        loss = loss.mean()
+        loss = loss.astype(input_type)
+    return (loss, log_alpha)
+
+
 def ctc_greedy_decoder(inputs, sequence_length, merge_repeated=True):
     r"""
     Performs greedy decoding on the logits given in inputs.
 
     Args:
-        inputs (Tensor) - The input Tensor must be a 3-D tensor whose shape is
+        inputs (Tensor): The input Tensor must be a 3-D tensor whose shape is
             :math:`(max\_time, batch\_size, num\_classes)`. `num_classes` must be `num_labels + 1` classes,
             `num_labels` indicates the number of actual labels. Blank labels are reserved.
             Default blank label is `num_classes - 1`. Data type must be float32 or float64.
-        sequence_length (Tensor) - A tensor containing sequence lengths with the shape of :math:`(batch\_size, )`.
+        sequence_length (Tensor): A tensor containing sequence lengths with the shape of :math:`(batch\_size, )`.
             The type must be int32. Each value in the tensor must be equal to or less than `max_time`.
         merge_repeated (bool): If true, merge repeated classes in output. Default: True.
 
     Returns:
-        decoded_indices (Tensor): A tensor with shape of :math:`(total\_decoded\_outputs, 2)`.
-            Data type is int64.
-        decoded_values (Tensor): A tensor with shape of :math:`(total\_decoded\_outputs, )`,
-            it stores the decoded classes. Data type is int64.
-        decoded_shape (Tensor): A tensor with shape of :math:`(batch\_size, max\_decoded\_legth)`.
-            Data type is int64.
-        log_probability (Tensor): A tensor with shape of :math:`(batch\_size, 1)`,
-            containing sequence log-probability, has the same type as `inputs`.
+        decoded_indices (Tensor), A tensor with shape of :math:`(total\_decoded\_outputs, 2)`.
+        Data type is int64.
+
+        decoded_values (Tensor), A tensor with shape of :math:`(total\_decoded\_outputs, )`,
+        it stores the decoded classes. Data type is int64.
+
+        decoded_shape (Tensor), A tensor with shape of :math:`(batch\_size, max\_decoded\_legth)`.
+        Data type is int64.
+
+        log_probability (Tensor), A tensor with shape of :math:`(batch\_size, 1)`,
+        containing sequence log-probability, has the same type as `inputs`.
 
     Raises:
         TypeError: If `merge_repeated` is not a bool.
@@ -1817,6 +1888,7 @@ __all__ = [
     'grid_sample',
     'smooth_l1_loss',
     'nll_loss',
+    'ctc_loss',
     'ctc_greedy_decoder'
 ]
 __all__.sort()

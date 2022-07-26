@@ -90,6 +90,36 @@ mindspore.Tensor
 
         Tensor。如果在指定轴方向上所有Tensor元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则默认降维。
 
+    .. py:method:: arg_min_with_value(axis=0, keep_dims=False)
+
+        根据指定的索引计算最小值，并返回索引和值。
+
+        在给定轴上计算输入Tensor的最小值，并且返回最小值和索引。
+
+        .. note::
+            在auto_parallel和semi_auto_parallel模式下，不能使用第一个输出索引。
+
+        .. warning::
+            - 如果有多个最小值，则取第一个最小值的索引。
+            - `axis` 的取值范围为[-dims, dims - 1]。`dims` 为输入Tensor的维度长度。
+
+        **参数：**
+
+        - **axis** (int) - 指定计算维度。默认值：0。
+        - **keep_dims** (bool) - 表示是否减少维度。如果为True，则输出维度和输入维度相同。如果为False，则减少输出维度。默认值：False。
+
+        **返回：**
+
+        tuple (Tensor)，表示2个Tensor组成的tuple，包含对应的索引和输入Tensor的最小值。
+
+        - **index** (Tensor) - 输入Tensor最小值的索引。如果 `keep_dims` 为True，则输出Tensor的shape为 :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)` 。否则，shape为 :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` 。
+        - **output_x** (Tensor) - 输入Tensor的最小值，其shape与索引相同。
+
+        **异常：**
+
+        - **TypeError** - `keep_dims` 不是bool。
+        - **TypeError** - `axis` 不是int。
+
     .. py:method:: argmax(axis=None)
 
         返回指定轴上最大值的索引。
@@ -159,6 +189,28 @@ mindspore.Tensor
 
         - **TypeError** - 指定了无法解析的类型。
 
+    .. py:method:: atan2(y)
+
+        逐元素计算x/y的反正切值。
+
+        `x` 指的当前 Tensor。
+
+        返回 :math:`\theta\ \in\ [-\pi, \pi]` ，使得 :math:`x = r*\sin(\theta), y = r*\cos(\theta)` ， 其中 :math:`r = \sqrt{x^2 + y^2}` 。
+        输入 `x` 和 `y` 会通过隐式数据类型转换使数据类型保持一致。如果数据类型不同，低精度的数据类型会被转换到高精度的数据类型。
+
+        **参数：**
+
+        - **y** (Tensor) - 输入Tensor，shape应能在广播后与 `x` 相同，或 `x` 的shape在广播后与 `y` 相同。
+
+        **返回：**
+
+        Tensor，与广播后的输入shape相同，和 `x` 数据类型相同。
+
+        **异常：**
+
+        - **TypeError** - `x` 或 `y` 不是Tensor。
+        - **RuntimeError** - `x` 与 `y` 之间的数据类型转换不被支持
+
     .. py:method:: bernoulli(p=0.5, seed=-1)
 
         以p的概率随机将输出的元素设置为0或1，服从伯努利分布。
@@ -192,7 +244,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
@@ -206,7 +258,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
@@ -220,11 +272,30 @@ mindspore.Tensor
 
         **参数：**
 
-        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **x** (Tensor) - 输入Tensor，是一个数据类型为uint16、int16或int32的Tensor。
 
         **返回：**
 
         Tensor，是一个与 `x` 相同类型的Tensor。
+
+    .. py:method:: broadcast_to(shape)
+
+        将输入shape广播到目标shape。
+
+        更多细节请参考 :func:`mindspore.ops.broadcast_to` 。
+
+        **参数：**
+
+        - **shape** (tuple) - 要广播的目标形状。可以由用户指定，或在要广播的维度上指定-1，它将被该位置的输入张量形状替换。
+
+        **返回：**
+
+        Tensor， 形状为用户指定的 `shape`，类型和 `self` 相同。
+
+        **异常：**
+
+        - **TypeError** - 如果输入的 `shape` 参数不是tuple类型。
+        - **ValueError** - 如果输入的 `shape` 与 `self` 的形状不兼容，或者目标 `shape` 中的-1位于无效位置。
 
     .. py:method:: ceil()
 
@@ -790,9 +861,6 @@ mindspore.Tensor
 
         返回一个布尔型Tensor，表示当前Tensor与 `x2` 的对应元素的差异是否在容忍度内相等。
 
-        .. note::
-            目前，Ascend后端不支持包含 inf 或 NaN 的输入数组。因此，当输入包含NaN或inf时，结果是不确定的。在Ascend后端上， `equal_nan` 必须为真。
-
         **参数：**
 
         - **x2** (Tensor) - 对比的第二个输入，支持的类型有float32，float16，int32。
@@ -813,7 +881,6 @@ mindspore.Tensor
         - **TypeError** - 当前Tensor和 `x2` 的数据类型不同。
         - **ValueError** - 当前Tensor和 `x2` 无法广播。
         - **ValueError** - `atol` 和 `rtol` 中的任何一个小于零。
-        - **ValueError** - Ascend平台上的 `equal_nan` 为False。
 
     .. py:method:: item(index=None)
 
@@ -885,6 +952,22 @@ mindspore.Tensor
         - **TypeError** - 如果 `weight` 为Tensor且 `end` 、 `weight` 和当前Tensor数据类型不一致。
         - **ValueError** - 如果 `end` 的维度信息无法相互广播到当前Tensor。
         - **ValueError** - 如果 `weight` 为Tensor且 `weight` 的维度信息无法广播到当前Tensor。
+
+    .. py:method:: log1p()
+
+        对当前Tensor逐元素加一后计算自然对数。
+
+        .. math::
+            out_i = {log_e}(x_i + 1)
+
+        **返回：**
+
+        Tensor，与 `x` 的shape相同。
+
+        **异常：**
+
+        - **TypeError** - `x` 不是Tensor。
+        - **TypeError** - `x` 的数据类型非float16或float32。
 
     .. py:method:: log_matrix_determinant()
 
@@ -1259,7 +1342,7 @@ mindspore.Tensor
         `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
 
         .. note::
-            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到当前Tensor，而不是抛出索引错误。
+            GPU平台上，如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误；CPU平台上直接抛出索引错误；Ascend平台不支持越界检查，若越界可能会造成未知错误。
 
         **参数：**
 
@@ -1352,7 +1435,7 @@ mindspore.Tensor
         `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
 
         .. note::
-            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到当前Tensor，而不是抛出索引错误。
+            GPU平台上，如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误；CPU平台上直接抛出索引错误；Ascend平台不支持越界检查，若越界可能会造成未知错误。
 
         **参数：**
 
@@ -1600,6 +1683,7 @@ mindspore.Tensor
     .. py:method:: tan()
 
         返回每个元素的正切值。
+
         .. math::
 
             out_i = tan(x_i)
@@ -1903,3 +1987,28 @@ mindspore.Tensor
         - **TypeError** - 如果 `x` 和 `y` 不是数值型、bool或Tensor。
         - **TypeError** - 如果 `x` 和 `y` 的数据类型不是float16、float32或float64。
         - **ValueError** - 如果 `x` 不能广播到与 `y` 的shape一致。
+
+    .. py:method:: xdivy(y)
+
+        计算原Tensor除以输入的Tensor。当原Tensor为零时，则返回零。原Tensor的数据类型需要是float，complex或bool。
+        后面为了使表达清晰，使用 `x` 代替原Tensor。
+
+        .. math::
+            out_i = x_{i}\y_{i}
+
+        `x` 和 `y` 的输入遵循隐式类型转换规则，使数据类型一致。y是一个Tensor或Scalar。当y是Tensor时，x和y的数据类型不能同时是bool的，它们的shape可以广播。当y是Scalar时，只能是一个常量。
+
+        **参数：**
+
+        - **y** (Union[Tensor, number.Number, bool]) - float、complex或bool类型的Tensor。`x` 和 `y` 不能同时为bool类型。
+
+        **返回：**
+
+        Tensor，shape与广播后的shape相同，数据类型为两个输入中精度较高或数数值较高的类型。
+
+        **异常：**
+
+        - **TypeError** - 如果 `y` 不是以下之一：Tensor、Number、bool。
+        - **TypeError** - 如果 `x` 和 `y` 的数据类型不是float16、float32、float64、complex64、complex128、bool。
+        - **ValueError** - 如果 `x` 不能广播至 `y` 的shape。
+        - **RuntimeError** - 如果Parameter的 `x` , `y` 需要进行数据类型转换，但是Parameter是不支持数据类型转换。

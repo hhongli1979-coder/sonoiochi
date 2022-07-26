@@ -21,7 +21,6 @@
 #include "kernel/common_utils.h"
 #include "plugin/device/cpu/kernel/apply_adam_with_amsgrad_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "plugin/device/cpu/kernel/nnacl/errorcode.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/adam_fp32.h"
 #include "mindspore/core/ops/apply_adam_with_amsgrad.h"
 #include "utils/ms_utils.h"
@@ -79,7 +78,6 @@ int ApplyAdamWithAmsgradCpuKernelMod::Resize(const BaseOperatorPtr &base_operato
                                              const std::map<uint32_t, tensor::TensorPtr> &others) {
   int ret = 0;
   if ((ret = KernelMod::Resize(base_operator, inputs, outputs, others)) != 0) {
-    MS_LOG(ERROR) << kernel_name_ << " reinit failed.";
     return ret;
   }
 
@@ -123,8 +121,8 @@ int ApplyAdamWithAmsgradCpuKernelMod::Resize(const BaseOperatorPtr &base_operato
     return KRET_RESIZE_FAILED;
   }
 
-  input_elements_ = std::accumulate(var_shape.begin(), var_shape.end(), int64_t(1), std::multiplies<int64_t>());
-  input_elements_ = input_elements_ / batch_size_;
+  int64_t temp_elements_ = std::accumulate(var_shape.begin(), var_shape.end(), int64_t(1), std::multiplies<int64_t>());
+  input_elements_ = static_cast<size_t>(temp_elements_ / batch_size_);
 
   return 0;
 }

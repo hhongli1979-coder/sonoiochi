@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,6 +36,7 @@ class ChangeRequest {
  public:
   /// Default constructor
   ChangeRequest() = default;
+  virtual ~ChangeRequest() = default;
 
   /// Pure virtual method. Subclasses should override this function and implement the actual change to the give
   /// operator.
@@ -122,7 +123,7 @@ class TreeModifier {
  public:
   /// Constructor to create a TreeModifier given a TreeAdapter
   /// \param adapter TreeAdapter
-  explicit TreeModifier(TreeAdapter *adapter);
+  explicit TreeModifier(const TreeAdapter *adapter);
 
   /// Constructor to create a TreeModifier given an ExecutionTree
   /// \param tree ExecutionTree
@@ -131,7 +132,7 @@ class TreeModifier {
     for (auto itr = tree_->begin(); itr != tree_->end(); ++itr) {
       auto cb = std::make_shared<AutotuneCallback>(1, itr.get().get());
       itr->AddCallbacks({cb});
-      callbacks.insert(std::make_pair(itr->id(), cb));
+      (void)callbacks.insert(std::make_pair(itr->id(), cb));
     }
   }
 

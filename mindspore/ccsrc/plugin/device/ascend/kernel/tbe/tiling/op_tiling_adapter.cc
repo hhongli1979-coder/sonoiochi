@@ -18,7 +18,7 @@
 #include <utility>
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_build.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/hal/device/ge_types_convert.h"
@@ -28,7 +28,7 @@
 #include "graph/utils/graph_utils.h"
 #include "common/ge_inner_error_codes.h"
 #include "graph/utils/op_desc_utils.h"
-#include "kernel/ascend_kernel_mod.h"
+#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "graph/utils/tensor_utils.h"
 
 namespace mindspore {
@@ -44,7 +44,7 @@ constexpr auto ATTR_NAME_WEIGHTS = "value";
 constexpr auto PARAM_DYNAMIC = "dynamic";
 constexpr auto EXT_ATTR_ATOMIC_WORKSPACE_INFO = "sub_node_workspace_info";
 
-std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) {
+std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) const {
   static const std::map<std::string, std::string> kOpTypeMap = {
     {"SparseApplyFtrl", "SparseApplyFtrlD"},
     {"SparseApplyProximalAdagrad", "SparseApplyProximalAdagradD"},
@@ -77,7 +77,7 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
   return iter->second;
 }
 
-std::map<std::string, std::string> OpTilingCalculateAdapter::GetConvertAttr(const std::string &op_type) {
+std::map<std::string, std::string> OpTilingCalculateAdapter::GetConvertAttr(const std::string &op_type) const {
   std::map<std::string, std::string> attrs;
   static const std::map<std::string, std::map<std::string, std::string>> op_type_map = {
     {"ArgMaxWithValue", {{"axis", "dimension"}}}, {"ArgMinWithValue", {{"axis", "dimension"}}}};
@@ -155,7 +155,7 @@ void OpTilingCalculateAdapter::ConvertOutputShapeAndType(const CNodePtr &node, :
   }
 }
 
-void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPtr *op_desc) {
+void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPtr *op_desc) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(*op_desc);
   auto primitive = GetCNodePrimitive(node);
@@ -201,7 +201,7 @@ void OpTilingCalculateAdapter::ConvertCompileInfo(const CNodePtr &node, ::ge::Op
   (void)::ge::AttrUtils::SetStr(*(*op_desc), COMPILE_INFO_JSON, op_compile_info_);
 }
 
-void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::ge::OpDescPtr *op_desc) {
+void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::ge::OpDescPtr *op_desc) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(*op_desc);
   auto kernel_mod = dynamic_cast<kernel::AscendKernelMod *>(AnfAlgo::GetKernelMod(node));
@@ -253,7 +253,7 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
 
 ::ge::NodePtr OpTilingCalculateAdapter::NewConstantOp(const CNodePtr &node, const std::string &name,
                                                       const tensor::TensorPtr &tensor_data,
-                                                      ::ge::ComputeGraphPtr *ge_graph, size_t index) {
+                                                      ::ge::ComputeGraphPtr *ge_graph, size_t index) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(*ge_graph);
   MS_EXCEPTION_IF_NULL(tensor_data);
@@ -401,7 +401,7 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   return ge_node;
 }
 
-::ge::Operator OpTilingCalculateAdapter::GeNodeToGeOperatorAdapter(const ::ge::NodePtr &ge_node) {
+::ge::Operator OpTilingCalculateAdapter::GeNodeToGeOperatorAdapter(const ::ge::NodePtr &ge_node) const {
   MS_EXCEPTION_IF_NULL(ge_node);
   return ::ge::OpDescUtils::CreateOperatorFromNode(ge_node);
 }

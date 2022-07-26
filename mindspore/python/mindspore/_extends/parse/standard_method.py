@@ -30,6 +30,7 @@ from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations._inner_ops import Format
 from ...ops.operations import _csr_ops
 from ...ops.primitive import constexpr
+from ...ops.function.sparse_func import sparse_add
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
 
@@ -180,6 +181,14 @@ def any_(x, axis=(), keep_dims=False):
         axis = ()
     reduce_any = P.ReduceAny(keep_dims)
     return reduce_any(x, axis)
+
+
+def atan2(x, y):
+    r"""
+    Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
+    Refer to :func:`mindspore.ops.atan2` for more details.
+    """
+    return F.atan2(x, y)
 
 
 def size_(x):
@@ -1647,6 +1656,21 @@ def hasnext(it):
     return it.__ms_hasnext__()
 
 
+@constexpr
+def constant_abs(x):
+    """Returns the absolute value of the constant."""
+    if x is None:
+        raise ValueError("For abs(), the parameter should be a constant or Tensor type.")
+    return abs(x)
+
+
+def ms_abs(x):
+    """Implementation of `abs`."""
+    if isinstance(x, Tensor):
+        return abs_(x)
+    return constant_abs(x)
+
+
 def ms_len(data):
     """Implementation of `len`."""
     return data.__len__()
@@ -2123,7 +2147,7 @@ def xdivy(x, y):
     r"""
     Divides the first input tensor by the second input tensor element-wise. Returns zero when `x` is zero.
     """
-    return F.tensor_xdivy(x, y)
+    return F.xdivy(x, y)
 
 
 def int_bool(x):
@@ -2141,6 +2165,14 @@ def str_bool(x):
 def matrix_determinant(x):
     """Computes the determinant of one or more square matrices."""
     return F.matrix_determinant(x)
+
+
+def log1p(x):
+    r"""
+    Returns the natural logarithm of one plus the input tensor element-wise.
+    Refer to :func:`mindspore.ops.log1p` for more detail.
+    """
+    return F.log1p(x)
 
 
 def log_matrix_determinant(x):
@@ -2273,6 +2305,11 @@ def list_insert(self_, index, obj):
     return _insert(self_, index, obj)
 
 
+def dict_get(self_, key_index, default_value=None):
+    """Get value by key from dict"""
+    return F.dict_getitem(self_, key_index, default_value)
+
+
 #################
 # Array methods #
 #################
@@ -2295,6 +2332,11 @@ def filter_(fun, iter_):
 ##################
 # Sparse methods #
 ##################
+
+
+def csr_add(a, b, alpha, beta):
+    """Implementation of "csr_add" for CSRTensor."""
+    return F.csr_add(a, b, alpha, beta)
 
 
 def csr_astype(x, dtype):
@@ -2345,6 +2387,11 @@ def coo_abs(x):
     """Implementation of `abs` for COOTensor."""
     data = F.absolute(x.values)
     return F.make_coo_tensor(x.indices, data, x.shape)
+
+
+def coo_add(x, y, thresh):
+    """Implementation of `add` for COOTensor."""
+    return sparse_add(x, y, thresh)
 
 
 ################

@@ -356,6 +356,72 @@ class Gamma(PrimitiveWithInfer):
         return out
 
 
+class ParameterizedTruncatedNormal(Primitive):
+    """
+    Returns a tensor of the specified shape filled with truncated normal values.
+
+    When 'shape' is (batch_size, *), the shape of 'mean', 'stdevs', 'min', 'max' should be () or (batch_size, ).
+
+    Note:
+        The number in tensor minval must be strictly less than maxval at any position after broadcasting.
+
+    Args:
+        seed (int): An optional int. Defaults to 0. If either `seed` or `seed2` are set to be non-zero,
+            the seed is set by the given seed. Otherwise, it is seeded by a random seed.
+        seed2 (int): An optional int. Defaults to 0. A second seed to avoid seed collision.
+
+    Inputs:
+        - **shape** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
+          int32 and int64.
+        - **mean** (Tensor) - A Tensor. The parameter defines the mean of truncated normal distribution.
+          Its type must be one of the following types:float16, float32, float64.
+        - **stdevs** (Tensor) - A Tensor. The parameter defines the standard deviation for truncation of
+          the normal distribution. It must be greater than 0 and have the same type as means.
+        - **min** (Tensor) - The distribution parameter, a. The parameter defines the minimum of
+          truncated normal distribution. It must have the same type as means.
+        - **max** (Tensor) - The distribution parameter, b. The parameter defines the maximum of
+          truncated normal distribution. It must have the same type as means.
+
+    Outputs:
+        Tensor. Its shape is spcified by the input `shape` and it must have the same type as means.
+
+    Raises:
+        TypeError: If `shape`, `mean`, `stdevs`, `min`, `max` and input tensor type are not allowed.
+        TypeError: If `mean`, `stdevs`, `min`, `max` don't have the same type.
+        TypeError: If `mean` or `stdevs` or `minval` or `maxval` is not a Tensor.
+        ValueError: When 'shape' is (batch_size, *), if the shape of 'mean', 'stdevs', 'min', 'max'
+                    is not () or (batch_size, ).
+        ValueError: If `shape` elements are not positive.
+        ValueError: If `stdevs` elements are not positive.
+        ValueError: If `shape` has less than 2 elements.
+        ValueError: If `shape` is not a 1-D tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> shape = Tensor(np.array([2, 3]), mstype.int32)
+        >>> mean = Tensor(np.array([0], mstype.float32))
+        >>> stdevs = Tensor(np.array([1], mstype.float32))
+        >>> min = Tensor(np.array([-100], mstype.float32))
+        >>> max = Tensor(np.array([100],  mstype.float32))
+        >>> seed = 1
+        >>> seed2 = 2
+        >>> parameterized_truncated_normal = ops.ParameterizedTruncatedNormal(seed=seed, seed2=seed2)
+        >>> output = parameterized_truncated_normal(shape, mean, stdevs, min, max)
+        >>> print(output)
+        [[-0.54974616 -1.4028727   1.5827523 ]
+         [ 0.25759354 -1.9593946  -1.5078077 ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, seed=0, seed2=0):
+        """Initialize ParameterizedTruncatedNormal"""
+        self.init_prim_io_names(inputs=['shape', 'mean', 'stdevs', 'min', 'max'], outputs=['y'])
+        Validator.check_value_type('seed', seed, [int], self.name)
+        Validator.check_value_type('seed2', seed2, [int], self.name)
+
+
 class Poisson(PrimitiveWithInfer):
     r"""
     Produces random non-negative integer values i, distributed according to discrete probability function:
@@ -432,41 +498,36 @@ class RandomPoisson(Primitive):
          dtype (mindspore.dtype): The type of output. Default: mindspore.int64.
 
     Inputs:
-        - **shape** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
-          mindspore.int32 and mindspore.int64.
+        - **shape** (Tensor) - The shape of random tensor to be generated, 1-D Tensor, whose dtype is int32 or int64.
         - **rate** (Tensor) - μ parameter the distribution was constructed with. The parameter defines mean number
-          of occurrences of the event. Its type must be one of the following types:
-          mindspore.float16, mindspore.float32 mindspore.float64,mindspore.int32 and mindspore.int64.
+          of occurrences of the event.
 
     Outputs:
-        Tensor. Its shape is spcified by the input `shape`. Its type is spcified by `rate`.
+        Tensor. Its shape is (*shape, *rate.shape). Its type is spcified by `dtype`.
 
     Raises:
-        TypeError: If `shape` is not a Tensor.
-        TypeError: If `dtype` and input tensor type are not allowed.
-        ValueError: If `shape` elements are not positive.
-        ValueError: If `shape` has less than 2 elements.
+        TypeError: If `shape` is not a Tensor or its dtype is not int32 or int64.
+        TypeError: If `dtype` is not int32 or int64.
         ValueError: If `shape` is not a 1-D tensor.
-        ValueError: If the number of elements of output is more than 1000000.
+        ValueError: If `shape` elements are negative.
 
     Supported Platforms:
         ``Ascend````CPU``
 
     Examples:
         >>> shape = Tensor(np.array([2, 3]), mstype.int32)
-        >>> rate = Tensor(np.array([2]), mstype.int32)
+        >>> rate = Tensor(np.array([2, 2]), mstype.int32)
         >>> seed = 0
         >>> seed2 = 0
         >>> random_poisson = ops.RandomPoisson(seed=seed, seed2=seed2)
         >>> output = random_poisson(shape,rate)
         >>> print(output.shape)
-        (2, 3)
+        (2, 3, 2)
     """
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0, dtype=mstype.int64):
         """Initialize Poisson"""
-        self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['shape', 'rate'], outputs=['output'])
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
@@ -689,7 +750,7 @@ class RandomCategorical(PrimitiveWithInfer):
         self.add_prim_attr("side_effect_hidden", True)
 
 
-class Multinomial(PrimitiveWithInfer):
+class Multinomial(Primitive):
     r"""
     Returns a tensor sampled from the multinomial probability distribution located in the corresponding
     row of tensor input.
@@ -701,58 +762,43 @@ class Multinomial(PrimitiveWithInfer):
     Args:
         seed (int): Random seed, must be non-negative. Default: 0.
         seed2 (int): Random seed2, must be non-negative. Default: 0.
+        dtype(dtype): The type of output, must be int32 or int64. Default: int32.
 
     Inputs:
-        - **x** (Tensor[float32]) - the input tensor containing the cumsum of probabilities, must be 1 or 2
-          dimensions.
-        - **num_samples** (int32) - number of samples to draw.
+        - **x** (Tensor) - the input tensor containing the cumsum of probabilities, must be 1 or 2
+          dimensions. Must be one of the following types: float16, float32, float64. CPU and GPU
+          supports x 1 or 2 dimensions and Ascend only supports 2 dimensions.
+        - **num_samples** (int) - number of samples to draw, must be a nonnegative number.
 
     Outputs:
         Tensor with the same rows as `x`, each row has num_samples sampled indices.
 
     Raises:
         TypeError: If neither `seed` nor `seed2` is an int.
-        TypeError: If `input` is not a Tensor whose dtype is float32.
-        TypeError: If dtype of `num_samples` is not int32.
+        TypeError: If `x` is not a Tensor whose dtype is float16, float32, float64.
+        TypeError: If dtype of `num_samples` is not int.
+        TypeError: If dtype is not int32 or int64.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor([0., 9., 4., 0.], mstype.float32)
+        >>> x = Tensor([[0., 9., 4., 0.]], mstype.float32)
         >>> multinomial = ops.Multinomial(seed=10)
         >>> output = multinomial(x, 2)
-        >>> print(output)
-        [2 1]
+        >>> print(output) # run in CPU
+        [[1 1]]
     """
 
     @prim_attr_register
-    def __init__(self, seed=0, seed2=0):
+    def __init__(self, seed=0, seed2=0, dtype=mstype.int32):
         """Initialize Multinomial."""
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
-        self.init_prim_io_names(inputs=['input', 'num_sample'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
-
-    def __infer__(self, inputs, num_samples):
-        input_shape = inputs["shape"]
-        if len(input_shape) != 1 and len(input_shape) != 2:
-            raise ValueError(f"For '{self.name}', the dimension of 'inputs' must be 1 or 2, "
-                             f"but got {len(input_shape)}.")
-        Validator.check_tensor_dtype_valid('inputs', inputs['dtype'], [mstype.float32], self.name)
-        num_samples_value = num_samples["value"]
-        if num_samples_value is None:
-            raise ValueError(f"For '{self.name}', the 'num_samples' cannot be None.")
-        Validator.check_value_type("num_samples", num_samples_value, (int,), self.name)
-        Validator.check_positive_int(num_samples_value, "num_samples")
-        y_shape = (num_samples_value,)
-        if len(input_shape) == 2:
-            y_shape = (input_shape[0], num_samples_value)
-        out = {
-            "shape": y_shape,
-            "dtype": mstype.int32,
-            "value": None}
-        return out
+        self.init_prim_io_names(inputs=['x', 'num_samples'], outputs=['output'])
+        Validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
+        valid_values = (mstype.int64, mstype.int32)
+        Validator.check_type_name("dtype", dtype, valid_values, self.name)
 
 
 class UniformCandidateSampler(PrimitiveWithInfer):
@@ -760,43 +806,21 @@ class UniformCandidateSampler(PrimitiveWithInfer):
     Uniform candidate sampler.
 
     This function samples a set of classes(sampled_candidates) from [0, range_max-1] based on uniform distribution.
-    If unique=True, candidates are drawn without replacement, else unique=False with replacement.
 
-    Args:
-        num_true (int): The number of target classes in each training example.
-        num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape
-            of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
-        unique (bool): Whether all sampled classes in a batch are unique.
-        range_max (int): The number of possible classes, must be non-negative.
-        seed (int): Used for random number generation, must be non-negative. If seed has a value of 0,
-            the seed will be replaced with a randomly generated value. Default: 0.
-        remove_accidental_hits (bool): Whether accidental hit is removed. Default: False.
-
-    Inputs:
-        - **true_classes** (Tensor) - A Tensor. The target classes with a Tensor shape of (batch_size, num_true).
-
-    Outputs:
-        - **sampled_candidates** (Tensor) - The sampled_candidates is independent of the true classes.
-          Shape: (num_sampled, ).
-        - **true_expected_count** (Tensor) - The expected counts under the sampling distribution of each
-          of true_classes. Shape: (batch_size, num_true).
-        - **sampled_expected_count** (Tensor) - The expected counts under the sampling distribution of
-          each of sampled_candidates. Shape: (num_sampled, ).
-
-    Raises:
-        TypeError: If neither `num_true` nor `num_sampled` is an int.
-        TypeError: If neither `unique` nor `remove_accidental_hits` is a bool.
-        TypeError: If neither `range_max` nor `seed` is an int.
-        TypeError: If `true_classes` is not a Tensor.
+    Refer to :func:`mindspore.ops.uniform_candidate_sampler` for more detail.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> sampler = ops.UniformCandidateSampler(1, 3, False, 4)
+        >>> sampler = ops.UniformCandidateSampler(1, 3, False, 4, 1)
         >>> output1, output2, output3 = sampler(Tensor(np.array([[1], [3], [4], [6], [3]], dtype=np.int32)))
-        >>> print(output1, output2, output3)
-        [1, 1, 3], [[0.75], [0.75], [0.75], [0.75], [0.75]], [0.75, 0.75, 0.75]
+        >>> print(output1)
+        >>> print(output2)
+        >>> print(output3)
+        [0, 0, 3]
+        [[0.75], [0.75], [0.75], [0.75], [0.75]]
+        [0.75, 0.75, 0.75]
     """
 
     @prim_attr_register

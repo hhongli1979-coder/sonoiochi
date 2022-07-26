@@ -89,11 +89,15 @@
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/format/to_nchw_format.h"
 #include "tools/optimizer/format/to_nhwc_format.h"
+#ifndef ENABLE_CLOUD_FUSION_INFERENCE
 #include "tools/converter/adapter/acl/acl_pass.h"
+#endif
 #include "src/common/log_util.h"
 #include "tools/optimizer/fusion/groupnorm_fusion.h"
 #include "tools/optimizer/fusion/mul_reduce_fusion.h"
 #include "tools/converter/import/cast_op_adjust.h"
+#include "tools/converter/quantizer/quant_helper/remove_unused_quant_param.h"
+#include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -328,13 +332,29 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const std::shared_
 }
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+#ifndef ENABLE_CLOUD_FUSION_INFERENCE
   auto acl_pass = std::make_shared<opt::AclPass>(param);
   CHECK_NULL_RETURN(acl_pass);
   if (!acl_pass->Run(old_graph)) {
     MS_LOG(ERROR) << "Acl pass failed.";
     return RET_ERROR;
   }
-
+#endif
+  if (param->device.find("Ascend") != std::string::npos) {
+    if (opt::AclPassPlugin::GetInstance().HasPluginSo()) {
+      auto acl_pass_ptr = opt::AclPassPlugin::GetInstance().CreateAclPass(param);
+      if (acl_pass_ptr == nullptr) {
+        MS_LOG(ERROR) << "Acl pass ptr is nullptr.";
+        return RET_ERROR;
+      }
+      if (!acl_pass_ptr->Run(old_graph)) {
+        MS_LOG(ERROR) << "Acl pass failed.";
+        opt::AclPassPlugin::GetInstance().DestroyAclPass(acl_pass_ptr);
+        return RET_ERROR;
+      }
+      opt::AclPassPlugin::GetInstance().DestroyAclPass(acl_pass_ptr);
+    }
+  }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
@@ -366,6 +386,19 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const std::sha
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run const fold failed.";
     return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+STATUS AnfTransform::QATTransform(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+  if (param->fullQuantParam.target_device == quant::TargetDevice::DSP &&
+      param->commonQuantParam.quant_type != schema::QuantType_QUANT_ALL) {
+    auto remove_pass = quant::RemoveUnusedQuantParam(old_graph);
+    auto ret = remove_pass.Remove();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "remove unused quant param failed.";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
@@ -482,6 +515,13 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     MS_LOG(ERROR) << "Unsupported external extension with quantization.";
     return nullptr;
   }
+
+  status = QATTransform(old_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "QAT model transform failed.";
+    return nullptr;
+  }
+
   status = DoQuantize(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do Quantize failed.";

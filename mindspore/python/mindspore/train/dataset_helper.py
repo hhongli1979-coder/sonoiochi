@@ -52,7 +52,8 @@ def _dynamic_sink_data(dataset, dataset_iter):
        hasattr(dataset_iter, "sink_count") and \
        dataset_iter.sink_count == 1 and \
        context.get_context("device_target") == "Ascend" and \
-       not _has_dynamic_shape(dataset_shapes):
+       not _has_dynamic_shape(dataset_shapes) and \
+       not ds.config.get_dynamic_shape():
         return True
     return False
 
@@ -349,8 +350,14 @@ class DatasetHelper:
 
         Examples:
             >>> import mindspore as ms
+            >>> import numpy as np
             >>>
-            >>> train_dataset = create_custom_dataset()
+            >>> # Define a dataset pipeline
+            >>> def generator():
+            ...    for i in range(5):
+            ...        yield (np.ones((32, 10)),)
+            >>>
+            >>> train_dataset = ms.dataset.GeneratorDataset(generator, ["data"])
             >>> dataset_helper = ms.DatasetHelper(train_dataset, dataset_sink_mode=True)
             >>>
             >>> types, shapes = dataset_helper.types_shapes()
@@ -363,8 +370,14 @@ class DatasetHelper:
 
         Examples:
             >>> import mindspore as ms
+            >>> import numpy as np
             >>>
-            >>> train_dataset = create_custom_dataset()
+            >>> # Define a dataset pipeline
+            >>> def generator():
+            ...    for i in range(5):
+            ...        yield (np.ones((32, 10)),)
+            >>>
+            >>> train_dataset = ms.dataset.GeneratorDataset(generator, ["data"])
             >>> dataset_helper = ms.DatasetHelper(train_dataset, dataset_sink_mode=True, sink_size=-1)
             >>>
             >>> # if sink_size==-1, then will return the full size of source dataset.
@@ -401,10 +414,16 @@ class DatasetHelper:
 
         Examples:
             >>> import mindspore as ms
+            >>> import numpy as np
             >>>
-            >>> train_dataset = create_custom_dataset()
+            >>> # Define a dataset pipeline
+            >>> def generator():
+            ...    for i in range(5):
+            ...        yield (np.ones((32, i)),)
+            >>>
+            >>> train_dataset = ms.dataset.GeneratorDataset(generator, ["data"])
             >>> # config dynamic shape
-            >>> dataset.set_dynamic_columns(columns={"data1": [16, None, 83], "data2": [None]})
+            >>> train_dataset.set_dynamic_columns(columns={"data": [32, None]})
             >>> dataset_helper = ms.DatasetHelper(train_dataset, dataset_sink_mode=True)
             >>>
             >>> min_shapes, max_shapes = dataset_helper.dynamic_min_max_shapes()

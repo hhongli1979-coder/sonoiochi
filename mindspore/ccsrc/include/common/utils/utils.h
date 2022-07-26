@@ -297,6 +297,7 @@ constexpr auto kLessOpName = "Less";
 constexpr auto kLessEqualOpName = "LessEqual";
 constexpr auto kSquareOpName = "Square";
 constexpr auto kSelectOpName = "Select";
+constexpr auto kCSRSparseMatrixToSparseTensorOpName = "CSRSparseMatrixToSparseTensor";
 constexpr auto kReduceSumOpName = "ReduceSum";
 constexpr auto kReduceMinOpName = "ReduceMin";
 constexpr auto kReduceMaxOpName = "ReduceMax";
@@ -379,6 +380,7 @@ constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
+constexpr auto kResizeAreaOpName = "ResizeArea";
 constexpr auto kNonZeroOpName = "NonZero";
 constexpr auto kExtractGlimpse = "ExtractGlimpse";
 constexpr auto kConv3DTransposeOpName = "Conv3DTranspose";
@@ -889,9 +891,11 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kFractionalAvgPoolGradOpName,
                                               kDenseToDenseSetOperation,
                                               kSegmentMaxOpName,
+                                              kCSRSparseMatrixToSparseTensorOpName,
                                               kSegmentMinOpName,
                                               kSegmentSumOpName,
                                               kResizeBicubicOpName,
+                                              kResizeAreaOpName,
                                               kSegmentMeanOpName,
                                               kSegmentProdOpName,
                                               kNonZeroOpName};
