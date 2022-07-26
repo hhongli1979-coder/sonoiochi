@@ -164,6 +164,71 @@ int GetQuantType(const CNodePtr &cnode) {
   return quant_param_holder->quant_type();
 }
 
+std::vector<int> GetWeightIndices(const CNodePtr &cnode) {
+  std::vector<int> weight_indices;
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimAdam)) {
+    weight_indices = {2, 3};
+  } else if (opt::CheckPrimitiveType(cnode, prim::kPrimSGD)) {
+    weight_indices = {4, 6};
+  } else if (opt::CheckPrimitiveType(cnode, prim::kPrimApplyMomentum)) {
+    weight_indices = {2};
+  } else {
+    for (size_t i = 1; i < cnode->size(); ++i) {
+      weight_indices.push_back(i);
+    }
+  }
+  return weight_indices;
+}
+
+int DoParameterWeightQuant(const CNodePtr &cnode, const ParameterPtr &weight, const PrimitivePtr &primitive,
+                           const FullQuantInitParam &init_param, int input_index, bool per_channel) {
+  CHECK_NULL_RETURN(cnode);
+  CHECK_NULL_RETURN(weight);
+  CHECK_NULL_RETURN(primitive);
+  auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << weight->fullname_with_scope() << " can not get value";
+    return RET_NULL_PTR;
+  }
+  int preferred_dim = GetPreferredDim(cnode, input_index - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
+  auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
+  auto weight_q_min = per_channel ? init_param.weight_channel_q_min_ : init_param.weight_layer_q_min_;
+  auto weight_q_max = per_channel ? init_param.weight_channel_q_max_ : init_param.weight_layer_q_max_;
+  auto symmetric = per_channel ? init_param.weight_channel_symmetric_ : init_param.weight_layer_symmetric_;
+  auto status = FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, schema::QuantType_QUANT_ALL, weight_q_max,
+                                            weight_q_min, init_param.bit_num_, weight_quant_type, kNumberTypeInt8,
+                                            input_index - 1, preferred_dim, symmetric);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "QuantFilter failed: " << status;
+    return status;
+  }
+  return RET_OK;
+}
+
+int DoValueNodeWeightQuant(const CNodePtr &cnode, const ValueNodePtr &weight, const PrimitivePtr &primitive,
+                           const FullQuantInitParam &init_param, int input_index, bool per_channel) {
+  CHECK_NULL_RETURN(weight);
+  CHECK_NULL_RETURN(primitive);
+  auto tensor_info = weight->value()->cast<tensor::TensorPtr>();
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << weight->fullname_with_scope() << " can not get value";
+    return RET_NULL_PTR;
+  }
+  int preferred_dim = GetPreferredDim(cnode, input_index - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
+  auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
+  auto weight_q_min = per_channel ? init_param.weight_channel_q_min_ : init_param.weight_layer_q_min_;
+  auto weight_q_max = per_channel ? init_param.weight_channel_q_max_ : init_param.weight_layer_q_max_;
+  auto symmetric = per_channel ? init_param.weight_channel_symmetric_ : init_param.weight_layer_symmetric_;
+  auto status = FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, schema::QuantType_QUANT_ALL, weight_q_max,
+                                            weight_q_min, init_param.bit_num_, weight_quant_type, kNumberTypeInt8,
+                                            input_index - 1, preferred_dim, symmetric);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "QuantFilter failed: " << status;
+    return status;
+  }
+  return RET_OK;
+}
+
 bool TensorQuantParamsInited(const schema::TensorT &tensor) {
   if (tensor.quantParams.empty()) {
     return false;

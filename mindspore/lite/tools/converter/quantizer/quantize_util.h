@@ -18,7 +18,9 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_
 
 #ifndef _MSC_VER
+
 #include <dirent.h>
+
 #endif
 
 #include <sys/stat.h>
@@ -55,6 +57,24 @@
 #include "tools/common/string_util.h"
 
 namespace mindspore::lite::quant {
+struct FullQuantInitParam {
+  // Config
+  TypeId activation_quant_data_type_{kNumberTypeInt8};
+  TypeId activation_target_data_type_{kNumberTypeInt8};
+  // quant and export are same data type.
+  TypeId weight_data_type_{kNumberTypeInt8};
+  size_t bit_num_{k8Bit};
+  int activation_q_min_{INT8_MIN};
+  int activation_q_max_{INT8_MAX};
+  int weight_channel_q_min_{-INT8_MAX};
+  int weight_channel_q_max_{INT8_MAX};
+  int weight_layer_q_min_{INT8_MIN};
+  int weight_layer_q_max_{INT8_MAX};
+  bool activation_symmetric_{false};
+  bool weight_channel_symmetric_{true};
+  bool weight_layer_symmetric_{false};
+};
+
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
 
 QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode);
@@ -84,6 +104,14 @@ int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive
 int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
 
 int GetQuantType(const CNodePtr &cnode);
+
+std::vector<int> GetWeightIndices(const CNodePtr &cnode);
+
+int DoParameterWeightQuant(const CNodePtr &cnode, const ParameterPtr &weight, const PrimitivePtr &primitive,
+                           const FullQuantInitParam &init_param, int input_index, bool per_channel = true);
+
+int DoValueNodeWeightQuant(const CNodePtr &cnode, const ValueNodePtr &weight, const PrimitivePtr &primitive,
+                           const FullQuantInitParam &init_param, int input_index, bool per_channel = true);
 
 template <typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,
