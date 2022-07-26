@@ -3835,6 +3835,7 @@ __all__ = [
     'tensor_scatter_sub',
     'tensor_scatter_mul',
     'tensor_scatter_div',
+    'tensor_scatter_min',
     'tensor_scatter_elements',
     'unsorted_segment_min',
     'unsorted_segment_max',
@@ -3842,6 +3843,9 @@ __all__ = [
     'gather',
     'gather_d',
     'gather_nd',
+    'one_hot',
+    'masked_fill',
+    'masked_select',
     'scatter_add',
     'scatter_max',
     'scatter_min',
@@ -3859,5 +3863,6 @@ __all__ = [
     'split',
     'max',
     'min',
+    'unsorted_segment_sum',
 ]
 __all__.sort()
