@@ -126,102 +126,56 @@ FuncGraphPtr ConverterImpl::BuildFuncGraph(const std::shared_ptr<ConverterPara> 
   return func_graph;
 }
 
-int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph,
-                           const void *buf, const size_t &size) {
-  if (param == nullptr || buf == nullptr) {
+int ConverterImpl::FuncGraphConvert(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr graph,
+                                    schema::MetaGraphT **meta_graph, bool isRuntimeConvert, void **buff, size_t *size) {
+  if (param == nullptr || graph == nullptr) {
     MS_LOG(ERROR) << "Input param is nullptr";
     return RET_ERROR;
   }
-  auto graph = BuildFuncGraph(param, buf, size);
-  if (graph == nullptr) {
-    MS_LOG(ERROR) << "Parser/Import model return nullptr";
-    return RET_ERROR;
-  }
-  MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, RET_ERROR, "funcgraph_transform init failed.");
-  // funcgraph_transform
-  graph = funcgraph_transform_->Transform(graph, param);
-  MS_CHECK_TRUE_MSG(graph != nullptr, RET_ERROR, "Transform anf graph return nullptr.");
-  // export protobuf
-  if (param->export_mindir == kMindIR) {
-    auto status = UpdateFuncGraphInputAndOutputNames(graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Update input and output names of funcgraph failed.";
-      return RET_ERROR;
-    }
-    status = MindIRSerialize(param, graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Export to mindir proto failed";
-      return RET_ERROR;
-    } else {
-      MS_LOG(DEBUG) << "Export to mindir success";
-      return RET_OK;
-    }
-  }
-  *meta_graph = TransferFuncGraph(param, graph);
-  return RET_OK;
-}
-
-int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph) {
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "Input param is nullptr";
-    return RET_ERROR;
-  }
-
-  param->aclModelOptionCfgParam.om_file_path = param->output_file;
-  if (!param->config_file.empty() || !param->config_param.empty()) {
-    auto ret = InitConfigParam(param);
-    if (ret != RET_OK) {
-      std::cerr << "Init config file failed." << std::endl;
-      return RET_ERROR;
-    }
-  }
-
-  // load plugin
-  static std::vector<std::shared_ptr<DynamicLibraryLoader>> dl_loaders;
-  if (!param->plugins_path.empty()) {
-    for (auto &path : param->plugins_path) {
-      auto dl_loader = std::make_shared<DynamicLibraryLoader>();
-      MS_CHECK_TRUE_RET(dl_loader != nullptr, RET_ERROR);
-      auto status = dl_loader->Open(path);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "open dynamic library failed. " << path;
+  if (!isRuntimeConvert) {
+    param->aclModelOptionCfgParam.om_file_path = param->output_file;
+    if (!param->config_file.empty() || !param->config_param.empty()) {
+      auto ret = InitConfigParam(param);
+      if (ret != RET_OK) {
+        std::cerr << "Init config file failed." << std::endl;
         return RET_ERROR;
       }
-      dl_loaders.emplace_back(dl_loader);
     }
-  }
-
-  auto graph = BuildFuncGraph(param);
-  if (graph == nullptr) {
-    MS_LOG(ERROR) << "Parser/Import model return nullptr";
-    return RET_ERROR;
+    // load plugin
+    static std::vector<std::shared_ptr<DynamicLibraryLoader>> dl_loaders;
+    if (!param->plugins_path.empty()) {
+      for (auto &path : param->plugins_path) {
+        auto dl_loader = std::make_shared<DynamicLibraryLoader>();
+        MS_CHECK_TRUE_RET(dl_loader != nullptr, RET_ERROR);
+        auto status = dl_loader->Open(path);
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "open dynamic library failed. " << path;
+          return RET_ERROR;
+        }
+        dl_loaders.emplace_back(dl_loader);
+      }
+    }
   }
 
   MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, RET_ERROR, "funcgraph_transform init failed");
-  // funcgraph transform
   graph = funcgraph_transform_->Transform(graph, param);
-  if (graph == nullptr) {
-    MS_LOG(ERROR) << "Transform anf graph return nullptr";
-    return RET_ERROR;
-  }
+  MS_CHECK_TRUE_MSG(graph != nullptr, RET_ERROR, "Transform anf graph return nullptr.");
 
-  // export protobuf
-  if (param->export_mindir == kMindIR) {
+  if (param->export_mindir == kMindIR) {  // pb
     auto status = UpdateFuncGraphInputAndOutputNames(graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Update input and output names of funcgraph failed.";
       return RET_ERROR;
     }
-    status = MindIRSerialize(param, graph);
+    status = MindIRSerialize(param, graph, isRuntimeConvert, buff, size);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Export to mindir failed";
       return RET_ERROR;
-    } else {
-      MS_LOG(DEBUG) << "Export to mindir success";
-      return RET_OK;
     }
+  } else {  // fb
+    *meta_graph = TransferFuncGraph(param, graph);
   }
-  *meta_graph = TransferFuncGraph(param, graph);
+  MS_LOG(DEBUG) << "FuncGraph convert success";
   return RET_OK;
 }
 

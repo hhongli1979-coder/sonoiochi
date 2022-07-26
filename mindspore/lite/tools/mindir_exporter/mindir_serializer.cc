@@ -21,7 +21,6 @@
 #include <vector>
 #include <set>
 #include "mindspore/ccsrc/include/common/debug/dump_proto.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 #include "src/common/file_utils.h"
 #include "src/common/common.h"
 #include "tools/converter/parser/parser_utils.h"
@@ -379,6 +378,9 @@ int MindIRSerializer::IfSaveTogether(bool *save_together) {
 }
 
 int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const std::string &output_file) {
+  if (isRuntimeConvert_) {
+    return RET_OK;
+  }
   mind_ir::GraphProto *graph_proto = model_proto->mutable_graph();
   mind_ir::AttributeProto *attr_proto = graph_proto->add_attribute();
   if (attr_proto != nullptr) {
@@ -410,8 +412,32 @@ int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const st
   return RET_OK;
 }
 
-int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph) {
-  mindspore::lite::MindIRSerializer serializer;
-  return serializer.Save(param, func_graph);
+int MindIRSerializer::GetBuffAndSize(void **buff, size_t *size) {
+  if (buff == nullptr || size == nullptr) {
+    MS_LOG(ERROR) << "param is nullptr";
+    return RET_ERROR;
+  }
+  *size = model_proto_.ByteSize();
+  *buff = malloc(*size);
+  if (*buff == nullptr) {
+    MS_LOG(ERROR) << "Malloc fail";
+    return RET_ERROR;
+  }
+  model_proto_.SerializeToArray(*buff, *size);
+  return RET_OK;
+}
+
+int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph, bool isRuntimeConvert,
+                    void **buff, size_t *size) {
+  mindspore::lite::MindIRSerializer serializer(isRuntimeConvert);
+  auto ret = serializer.Save(param, func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "MindIR serialize fail";
+    return ret;
+  }
+  if (isRuntimeConvert) {
+    return serializer.GetBuffAndSize(buff, size);
+  }
+  return RET_OK;
 }
 }  // namespace mindspore::lite

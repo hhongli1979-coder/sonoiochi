@@ -11,7 +11,7 @@ set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
         ${CCSRC_DIR}/backend/common/optimizer/visit.cc
-        ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
+        ${CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
         )
 
 if(MSLITE_ENABLE_GRAPH_KERNEL)
@@ -139,6 +139,7 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/tensorlist.cc
         ${SRC_DIR}/litert/kernel_registry.cc
         ${SRC_DIR}/registry/register_kernel_impl.cc
+        # ${SRC_DIR}/registry/register_kernel_interface.cc
         ${SRC_DIR}/litert/lite_kernel.cc
         ${SRC_DIR}/litert/kernel_exec.cc
         ${SRC_DIR}/litert/kernel_exec_util.cc
