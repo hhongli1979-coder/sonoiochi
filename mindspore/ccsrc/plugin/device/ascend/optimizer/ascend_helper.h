@@ -46,6 +46,16 @@ class SupportedChecker {
                                     const kernel::KernelBuildInfoPtr &select_kernel_build_info) {
     return kernel::IsSupportedByAICore(anf_node, select_kernel_build_info);
   }
+
+  virtual bool CheckAICoreSupported(const AnfNodePtr &anf_node) {
+    if (common::AnfAlgo::IsDtypeFormatSensitiveOp(anf_node)) {
+      auto kernel_builder_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);
+      return kernel::IsSupportedByAICore(anf_node, kernel_builder_info);
+    } else {
+      return kernel::TbeCheckIsKernelInfoEmpty(anf_node->cast<CNodePtr>());
+    }
+  }
+
   virtual bool CheckAICPUSupported(const AnfNodePtr &anf_node,
                                    const kernel::KernelBuildInfoPtr &select_kernel_build_info) {
     return kernel::IsSupportedByAICPU(anf_node, select_kernel_build_info);

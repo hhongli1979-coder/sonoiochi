@@ -19,7 +19,10 @@
 #include "backend/common/optimizer/const_input_to_attr_factory.h"
 
 namespace mindspore::opt {
-RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kCastOpName, 1);
+#define RER_ASCEND_DYNAMIC_CONST_TO_ATTR(op_name) RER_CONST_TO_ATTR(op_name, kAscendDevice, true)
+#define RER_ASCEND_STATIC_CONST_TO_ATTR(op_name) RER_CONST_TO_ATTR(op_name, kAscendDevice, false)
+
+RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kCastOpName).SetInputAttrInfo(1);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kConcatOpName, 0);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kEmbeddingLookupOpName, 2, 3, 4, 5);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kExpandDimsOpName, 1);
