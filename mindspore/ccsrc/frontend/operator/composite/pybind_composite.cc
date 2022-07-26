@@ -49,8 +49,8 @@ REGISTER_PYBIND_WITH_PARENT_NAME(
     // Reg VmapGeneralRulePyAdapter
     (void)py::class_<VmapGeneralRulePyAdapter, MetaFuncGraph, std::shared_ptr<VmapGeneralRulePyAdapter>>(
       *m, "VmapGeneralRulePyAdapter_")
-      .def(py::init<const std::string &, const PrimitivePyAdapterPtr &, int64_t>(), py::arg("fn"), py::arg("prim"),
-           py::arg("axis_size"));
+      .def(py::init<const std::string &, const PrimitivePyAdapterPtr &, const int64_t>(), py::arg("fn"),
+           py::arg("prim"), py::arg("axis_size"));
 
     // Reg TaylorOperation
     (void)py::class_<TaylorOperation, MetaFuncGraph, std::shared_ptr<TaylorOperation>>(*m, "TaylorOperation_")
