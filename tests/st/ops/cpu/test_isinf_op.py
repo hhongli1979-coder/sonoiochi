@@ -38,7 +38,7 @@ x2 = np.array([[5.0, np.inf, 6.8, np.inf]]).astype(np.half)
 x3 = np.array([[5.0, np.inf, 6.8, np.inf]]).astype(np.float16)
 x4 = np.array([[5.0, np.inf, 6.8, np.inf]]).astype(np.float32)
 x5 = np.array([[5.0, np.inf, 6.8, np.inf]]).astype(np.double)
-x6 = np.array([[1, 2], [3, 4], [5.0, np.inf]]).astype(np.int)
+x6 = np.array([[1, 2], [3, 4], [5.0, np.inf]]).astype(np.float)
 x7 = np.array([[1, 2], [3, 4], [5.0, 88.0]]).astype(np.double)
 x8 = np.array([[5.0, np.inf, 6.8, np.inf]]).astype(np.float64)
 
