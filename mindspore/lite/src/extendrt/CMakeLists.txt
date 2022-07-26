@@ -190,6 +190,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         set(CLOUD_INFER_TEST_SRC ${CLOUD_INFER_TEST_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/utils/cloud_infer_test.cc
             ${LITE_DIR}/tools/common/flag_parser.cc
+            ${LITE_DIR}/src/common/file_utils.cc
             )
 
         add_executable(cloud_infer_test ${CLOUD_INFER_TEST_SRC})

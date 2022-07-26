@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,20 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_RUNTIME_CONVERT_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_RUNTIME_CONVERT_H_
 
-#ifdef RUNTIME_CONVERT
 #include <stdio.h>
 #include <string>
 #include <memory>
 #include "include/api/context.h"
 
 namespace mindspore::lite {
-char *RuntimeConvert(const char *model_buf, const size_t &buf_size, size_t *size, mindspore::Context *context);
-char *RuntimeConvert(const std::string &file_path, size_t *size);
+#ifdef __cplusplus
+extern "C" {
+#endif
+char *RuntimeConvert(const char *model_buf, const size_t &buf_size, size_t *size, const std::shared_ptr<Context> &context);
+#ifdef __cplusplus
+}
+#endif
 }  // namespace mindspore::lite
-#endif  // RUNTIME_CONVERT
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_RUNTIME_CONVERT_H_
