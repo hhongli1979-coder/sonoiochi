@@ -14,6 +14,7 @@
 
 """aicpu ops"""
 from .extract_glimpse import _extract_glimpse_aicpu
+from .nextafter import _nextafter_aicpu
 from .fill_diagonal import _fill_diagonal_aicpu
 from .fractional_max_pool import _fractional_max_pool_aicpu
 from .fractional_max_pool_grad import _fractional_max_pool_grad_aicpu
@@ -263,6 +264,7 @@ from .scatter_nd_min import _scatter_nd_min_aicpu
 from .cholesky import _cholesky_aicpu
 from .sspaddmm import _sspaddmm_aicpu
 from .cholesky_solve import _cholesky_solve_aicpu
+from .resize_area import _resize_area_aicpu
 from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
 from .addcdiv import _addcdiv_aicpu
 from . left_shift import _left_shift_aicpu
@@ -279,4 +281,5 @@ from .sparse_tensor_to_csr_sparse_matrix import _sparse_tensor_to_csr_sparse_mat
 from .csr_sparse_matrix_to_sparse_tensor import _csr_sparse_matrix_to_sparse_tensor_aicpu
 from .split import _split_aicpu
 from .sparse_apply_proximal_gradient_descent import _sparse_apply_proximal_gradient_descent_aicpu
+from .sparse_apply_momentum import _sparse_apply_momentum_aicpu
 from .linear_sum_assignment import _linear_sum_assignment_aicpu

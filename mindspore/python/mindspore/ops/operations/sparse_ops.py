@@ -282,9 +282,9 @@ class CSRSparseMatrixToSparseTensor(Primitive):
         >>> x_row_pointers = Tensor(np.array([0, 1, 3, 0, 1, 3]).astype(np.int64))
         >>> x_col_indices = Tensor(np.array([1, 2, 3, 1, 2, 3]).astype(np.int64))
         >>> x_values = Tensor(np.array([1, 4, 3, 1, 4, 3]).astype(np.float32))
-        >>> csr_sparse_matrix_to_sparse_tensor = CSRSparseMatrixToSparseTensor()
-        >>> out = csr_sparse_matrix_to_sparse_tensor(x_dense_shape, x_batch_pointers, x_row_pointers,\
-                                                     x_col_indices, x_values)
+        >>> csr_sparse_matrix_to_sparse_tensor = ops.CSRSparseMatrixToSparseTensor()
+        >>> out = csr_sparse_matrix_to_sparse_tensor(x_dense_shape, x_batch_pointers, x_row_pointers,
+        ...                                          x_col_indices, x_values)
         >>> print(out[0])
         [[0 0 1]
          [0 1 2]
@@ -648,25 +648,22 @@ class SparseMatrixNNZ(Primitive):
 
 class SparseAdd(Primitive):
     """
-    Computes sum of two COOTensor.
+    Computes the sum of a COOTensor and another COOTensor.
 
     Inputs:
-        - **x1_indices** (Tensor) - represents the first input's indices in the COO sparse tensor.
-        - **x1_values** (Tensor) - represents the first input's values in the COO sparse tensor.
-        - **x1_shape** (Tensor) - represents the first input's dense shape in the COO sparse tensor.
-        - **x2_indices** (Tensor) - represents the second input's indices in the COO sparse tensor.
-        - **x2_values** (Tensor) - represents the second input's values in the COO sparse tensor.
-        - **x2_shape** (Tensor) - represents the second input's dense shape in the COO sparse tensor.
+        - **x1_indices** (Tensor) - represents the first COOTensor's indices.
+        - **x1_values** (Tensor) - represents the first COOTensor's values.
+        - **x1_shape** (Tensor) - represents the first COOTensor's dense shape.
+        - **x2_indices** (Tensor) - represents the second COOTensor's indices.
+        - **x2_values** (Tensor) - represents the second COOTensor's values.
+        - **x2_shape** (Tensor) - represents the second COOTensor's dense shape.
         - **thresh** (Tensor) - represents the magnitude threshold that determines if an output
-            value/index pair take space.
+          value/index pair take space.
 
     Outputs:
-        - **sum_indices** (Tensor) - the result of concatenates the input SparseTensor along the
-            specified dimension. This is the indices of output COOTensor.
-        - **sum_values** (Tensor) - the result of concatenates the input SparseTensor along the
-            specified dimension. This is the values of output COOTensor.
-        - **sum_shape** (Tensor) - the result of concatenates the input SparseTensor along the
-            specified dimension. This is the shape of output COOTensor.
+        - **sum_indices** (Tensor) - this is the indices of the sum.
+        - **sum_values** (Tensor) - this is the values of the sum.
+        - **sum_shape** (Tensor) - this is the shape of the sum.
 
     Raises:
         ValueError: If (x1_indices/x2_indices)'s dim is not equal to 2.
@@ -676,15 +673,15 @@ class SparseAdd(Primitive):
         TypeError: If (x1_indices/x2_indices)'s type is not equal to int64.
         TypeError: If (x1_shape/x2_shape)'s type is not equal to int64.
         ValueError: If (x1_indices/x2_indices)'s length is not equal to
-                    its (x1_values/x2_values)'s length.
+            (x1_values/x2_values)'s length.
         TypeError: If (x1_values/x2_values)'s type is not equal to anf of
-                   (int8/int16/int32/int64/float32/float64/complex64/complex128).
+            (int8/int16/int32/int64/float32/float64/complex64/complex128).
         TypeError: If thresh's type is not equal to anf of
-                   (int8/int16/int32/int64/float32/float64).
+            (int8/int16/int32/int64/float32/float64).
         TypeError: If x1_indices's type is not equal to x2_indices's type.
         TypeError: If x1_values's type is not equal to x2_values's type.
         TypeError: If x1_shape's type is not equal to x2_shape's type.
-        TypeError: If (x1_values/x2_values)'s type is not match to thresh's type.
+        TypeError: If (x1_values/x2_values)'s type is not matched with thresh's type.
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -1272,3 +1269,46 @@ class SparseMatrixAdd(Primitive):
                                         'x2_col_indices', 'x2_values', 'alpha', 'beta'],
                                 outputs=['y_dense_shape', 'y_batch_pointers', 'y_row_pointers', 'y_col_indices',
                                          'y_values'])
+
+
+class SparseSplit(Primitive):
+    """
+    Split a `SparseTensor` into `num_split` tensors along one dimension.
+    If the `shape[split_dim]` is not an integer multiple of `num_split`. Slices
+    `[0 : shape[split_dim] % num_split]` gets one extra dimension.
+
+    Args:
+        num_split (int): An `int` that is `>= 1`. The number of ways to split. Default: 1.
+
+    Inputs:
+        - **split_dim** (Tensor) -A 0-D Tensor of type `int64`.
+          The dimension along which to split.  Must be in the range `[0, rank(shape))`.
+        - **indices** (Tensor) - A 2-D Tensor of type `int64`, represents the indices of the sparse tensor.
+        - **values** (Tensor) - A 1-D Tensor, represents the values of the sparse tensor.
+          Support float16, float32, float64, int32, int64, int8, int16, uint8, uint16, uint32,
+          uint64, complex64, complex128, bool.
+        - **shape** (Tensor) - A 1-D Tensor of type `int64`, represents the shape of the sparse tensor.
+
+    Outputs:
+          A tuple of `Tensor` objects (y_indices, y_values, y_shape).
+        - **y_indices** (Tensor) - A 2-D Tensor of type `int64`.
+        - **y_values** (Tensor) - A 1-D Tensor. The type is the same as input Tensor "values".
+        - **y_shape** (Tensor) - A 1-D Tensor of type `int64`.
+
+    Raises:
+        TypeError: If the type of `split_dim` or `indices` or `shape` is not int64.
+            If the type of `values` is not valid.
+            If the type of `num_split` is not int.
+        ValueError: If the num_element of `split_dim` is not 1.
+            If the rank of `values` or `shape` is not 1.
+            If the rank of `indices` is not 1.
+
+    Supported Platforms:
+
+    """
+    @prim_attr_register
+    def __init__(self, num_split=1):
+        """Initialize SparseSplit."""
+        self.init_prim_io_names(inputs=['split_dim', 'indices', 'values', 'shape'],
+                                outputs=['y_indices', 'y_values', 'y_shape'])
+        validator.check_value_type("num_split", num_split, [int], self.name)

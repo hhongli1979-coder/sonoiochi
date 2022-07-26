@@ -80,7 +80,6 @@ const std::set<std::string> kVmOperators = {"InsertGradientOf", "stop_gradient",
 const std::set<std::string> kAxisNone = {"ReduceSum"};
 const std::set<std::string> kIgnoreInferPrim = {"mixed_precision_cast"};
 const std::set<std::string> kForceInferPrim = {"TopK", "DropoutGenMask"};
-const std::set<std::string> kSummaryOperators = {"ScalarSummary", "ImageSummary", "TensorSummary", "HistogramSummary"};
 const char kOpsFunctionModelName[] = "mindspore.ops.functional";
 const char kGrad[] = "grad";
 const char kSensInfo[] = "SensInfo";
@@ -202,6 +201,16 @@ bool IsFunctionType(const py::object &cell) { return !py::isinstance<Cell>(cell)
 inline bool IsDynamicShape(const OpExecInfoPtr &op_exec_info) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   return op_exec_info->has_dynamic_input || op_exec_info->has_dynamic_output;
+}
+
+bool IsParameter(const py::object &inp_obj) {
+  bool ret = false;
+  if (py::isinstance<tensor::MetaTensor>(inp_obj)) {
+    auto meta_tensor = inp_obj.cast<tensor::MetaTensorPtr>();
+    MS_EXCEPTION_IF_NULL(meta_tensor);
+    ret = meta_tensor->is_parameter();
+  }
+  return ret;
 }
 
 void GetTypeIndex(const std::vector<SignatureEnumDType> &dtypes,
@@ -1308,10 +1317,6 @@ void ForwardExecutor::RunOpInner(py::object *ret, const OpExecInfoPtr &op_exec_i
   MS_EXCEPTION_IF_NULL(ret);
   MS_EXCEPTION_IF_NULL(op_exec_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_exec_info->op_name;
-  if (kSummaryOperators.count(op_exec_info->op_name) != 0) {
-    MS_LOG(DEBUG) << "PyNative not support Operator " << op_exec_info->op_name;
-    return;
-  }
   if (op_exec_info->op_name == prim::kPrimMixedPrecisionCast->name()) {
     RunMixedPrecisionCastOp(op_exec_info, ret);
     return;
@@ -1543,14 +1548,7 @@ CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_inf
   inputs.emplace_back(NewValueNode(prim));
   for (size_t i = 0; i < op_exec_info->op_inputs.size(); i++) {
     const auto &obj = op_exec_info->op_inputs[i];
-    bool op_mask = false;
-    tensor::MetaTensorPtr meta_tensor = nullptr;
-    if (py::isinstance<tensor::MetaTensor>(obj)) {
-      meta_tensor = obj.cast<tensor::MetaTensorPtr>();
-      if (meta_tensor) {
-        op_mask = meta_tensor->is_parameter();
-      }
-    }
+    bool op_mask = IsParameter(obj);
     MS_LOG(DEBUG) << "Args i " << i << ", op mask " << op_mask;
     op_masks.emplace_back(static_cast<int64_t>(op_mask));
 
@@ -1980,7 +1978,8 @@ AnfNodePtr GradExecutor::GetInput(const py::object &obj, bool op_mask) const {
     args.emplace_back(NewValueNode(prim::kPrimMakeTuple));
     auto tuple_size = tuple.size();
     for (size_t i = 0; i < tuple_size; i++) {
-      args.emplace_back(GetInput(tuple[i], false));
+      bool is_parameter = IsParameter(tuple[i]);
+      args.emplace_back(GetInput(tuple[i], is_parameter));
     }
     auto cnode = curr_g()->NewCNode(args);
     SetNodeMapInGraphInfoMap(curr_g(), obj_id, cnode);
@@ -2502,16 +2501,16 @@ MsBackendPolicy ForwardExecutor::GetBackendPolicy(const OpExecInfoPtr &op_exec_i
   MS_EXCEPTION_IF_NULL(ms_context);
 
   MsBackendPolicy backend_policy = kMsBackendVmOnly;
-#ifdef ENABLE_D
-  if (ms_context->backend_policy() == "ge") {
-    MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
-  }
-  if (!context::IsTsdOpened(ms_context)) {
-    if (!context::OpenTsd(ms_context)) {
-      MS_LOG(EXCEPTION) << "Open tsd failed";
+  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    if (ms_context->backend_policy() == "ge") {
+      MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
+    }
+    if (!context::IsTsdOpened(ms_context)) {
+      if (!context::OpenTsd(ms_context)) {
+        MS_LOG(EXCEPTION) << "Open tsd failed";
+      }
     }
   }
-#endif
   return backend_policy;
 }
 
