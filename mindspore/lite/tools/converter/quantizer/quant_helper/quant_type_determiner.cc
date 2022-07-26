@@ -28,8 +28,8 @@ std::pair<size_t, size_t> QuantTypeDeterminer::GetQuantParamsNum(const QuantPara
   auto input_inited_quant_params = 0;
   auto input_tensors = quant_holder->get_input_quant_params();
   for (auto input : input_tensors) {
-    bool is_quant_params_inited = !std::any_of(
-      input.begin(), input.end(), [](const schema::QuantParamT &quant_param) { return !quant_param.inited; });
+    bool is_quant_params_inited = std::all_of(
+      input.begin(), input.end(), [](const schema::QuantParamT &quant_param) { return quant_param.inited; });
     if (is_quant_params_inited) {
       input_inited_quant_params++;
     }
@@ -71,13 +71,26 @@ bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
     return quant_holder->quant_type() == schema::QuantType_QUANT_ALL;
   }
 
-  if (!quant_holder->IsInputQuantParamsInited() || !quant_holder->IsOutputQuantParamsInited()) {
-    return false;
+  if (CheckNodeInSet(cnode, bias_ops_)) {
+    auto input_quant_params = quant_holder->get_input_quant_params();
+    MS_CHECK_TRUE_RET(!input_quant_params.empty(), false);
+    bool input_params_inited =
+      input_quant_params.at(kInputIndex).front().inited && input_quant_params.at(kWeightIndex).front().inited;
+    if (!input_params_inited || !quant_holder->IsOutputQuantParamsInited()) {
+      return false;
+    }
+  } else {
+    if (!quant_holder->IsInputQuantParamsInited() || !quant_holder->IsOutputQuantParamsInited()) {
+      return false;
+    }
   }
 
   auto in_out_quant_params = GetQuantParamsNum(quant_holder);
   // Check quant param size is same as tensor size.
   auto input_size = (cnode->size() - kPrimOffset);
+  if (CheckNodeInSet(cnode, bias_ops_)) {
+    input_size -= kPrimOffset;
+  }
   auto output_size = opt::GetOutputSize(cnode);
   if (in_out_quant_params.first == input_size && in_out_quant_params.second == output_size) {
     quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);

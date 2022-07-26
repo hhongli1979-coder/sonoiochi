@@ -57,18 +57,7 @@ int WeightQuantizer::WeightQuant(const FuncGraphPtr &func_graph,
       q_min = symmetric_quant_min_;
       q_max = symmetric_quant_max_;
     }
-    std::vector<int> weight_indices;
-    if (opt::CheckPrimitiveType(cnode, prim::kPrimAdam)) {
-      weight_indices = {2, 3};
-    } else if (opt::CheckPrimitiveType(cnode, prim::kPrimSGD)) {
-      weight_indices = {4, 6};
-    } else if (opt::CheckPrimitiveType(cnode, prim::kPrimApplyMomentum)) {
-      weight_indices = {2};
-    } else {
-      for (size_t i = 1; i < cnode->size(); ++i) {
-        weight_indices.push_back(i);
-      }
-    }
+    std::vector<int> weight_indices = GetWeightIndices(cnode);
     auto status =
       DoCNodeWeightQuant(func_graph, cnode, weight_indices, weight_quant_type, q_min, q_max, symmetric, compression);
     if (status != RET_OK) {
