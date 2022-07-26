@@ -147,7 +147,6 @@ int AdamCPUKernel::OptimizerStep() {
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(m);
   CHECK_NULL_RETURN(v);
-
   int ret = RET_OK;
   if (grad_sum_ != nullptr && valid_grad_sum_) {
     size_t start = 0;
