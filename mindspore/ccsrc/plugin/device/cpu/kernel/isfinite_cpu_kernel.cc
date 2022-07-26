@@ -26,21 +26,6 @@ namespace {
 constexpr size_t kIsFiniteInputsNum = 1;
 constexpr size_t kIsFiniteOutputsNum = 1;
 
-// inline bool IsFinite(T input) {
-//   if (a == b) {
-//     return true;
-//   }
-//   if (equal_nan && std::isnan(a) && std::isnan(b)) {
-//     return true;
-//   }
-//   if (atol == 0 && rtol == 0) {
-//     return false;
-//   }
-//   auto left_side = std::abs(a - b);
-//   auto right_side = atol + (rtol * std::abs(b));
-//   return std::isfinite(left_side) && left_side <= right_side;
-// }
-
 inline void LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
                                                const std::vector<kernel::AddressPtr> &outputs) {
   const auto *input = reinterpret_cast<float16 *>(inputs[0]->addr);
@@ -78,7 +63,7 @@ bool IsFiniteCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
     return false;
   }
   kernel_name_ = base_operator->GetPrim()->name();
-  input_dtype_ = kernel_ptr->GetPrim()->type();
+  input_dtype_ = inputs.at(kIndex0)->GetDtype();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsFiniteInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsFiniteOutputsNum, kernel_name_);
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
@@ -98,6 +83,7 @@ int IsFiniteCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   return KRET_OK;
 }
 
+template <typename T>
 bool IsFiniteCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                   const std::vector<kernel::AddressPtr> &,
                                   const std::vector<kernel::AddressPtr> &outputs) {

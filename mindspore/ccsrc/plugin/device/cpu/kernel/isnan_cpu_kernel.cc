@@ -72,7 +72,7 @@ bool IsNanCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
     return false;
   }
   kernel_name_ = kernel_ptr->GetPrim()->name();
-  input_dtype_ = kernel_ptr->GetPrim()->type();
+  input_dtype_ = kernel_ptr->GetPrim()->GetDtype();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsNanInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsNanOutputsNum, kernel_name_);
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
@@ -92,6 +92,7 @@ int IsNanCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   return KRET_OK;
 }
 
+template <typename T>
 bool IsNanCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                   const std::vector<kernel::AddressPtr> &workspace,
                                   const std::vector<kernel::AddressPtr> &outputs) {

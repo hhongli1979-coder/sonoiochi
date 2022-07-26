@@ -61,7 +61,7 @@ class IsFiniteCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper
                                          {kNumberTypeUInt8, sizeof(uint8_t)},   {kNumberTypeUInt16, sizeof(uint16_t)},
                                          {kNumberTypeUInt32, sizeof(uint32_t)}, {kNumberTypeUInt64, sizeof(uint64_t)}};
 
-  TypeId input_dtype_{kTypeUnknown};
+  TypeId input_dtype_;
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> output_shape_;
 };

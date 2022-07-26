@@ -61,7 +61,7 @@ bool IsInfCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
     return false;
   }
   kernel_name_ = kernel_ptr->GetPrim()->name();
-  input_dtype_ = base_operator->type();
+  input_dtype_ = inputs.at(kIndex0)->GetDtype();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsInfInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsInfOutputsNum, kernel_name_);
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
