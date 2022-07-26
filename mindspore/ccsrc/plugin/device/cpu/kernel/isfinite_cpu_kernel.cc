@@ -52,6 +52,15 @@ inline void LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
   }
 }
 
+inline void LaunchKernelOther(const std::vector<AddressPtr> &inputs,
+                                             const std::vector<kernel::AddressPtr> &outputs) {
+  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
+  auto type_iter = dtype_map_.find(input_dtype_);
+  size_t elem_num = inputs[0]->size / (type_iter->second);
+  for (size_t i = 0; i < elem_num; i++) {
+    output[i] = true;
+  }
+}
 }  // namespace
 
 bool IsFiniteCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -89,7 +98,6 @@ bool IsFiniteCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
                                   const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsFiniteInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsFiniteOutputsNum, kernel_name_);
-  auto input = reinterpret_cast<T *>(inputs.at(kIndex0).get(kIndex0)->addr);
   if (input_dtype_ == kNumberTypeFloat16) {
     LaunchKernelFloat16(inputs, outputs);
   } else if (input_dtype_ == kNumberTypeFloat32) {
