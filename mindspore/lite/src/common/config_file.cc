@@ -115,8 +115,34 @@ int GetAllSectionInfoFromConfigFile(const std::string &file,
   return RET_OK;
 }
 
+std::vector<std::string> SplitString(const std::string &src_str, char separator) {
+  std::vector<std::string> dst_str_vector;
+  if (src_str.length() == 0) {
+    return dst_str_vector;
+  }
+
+  size_t pos_end = 0;
+  while (pos_end != std::string::npos) {
+    auto pos_begin = pos_end;
+    pos_end = src_str.find(separator, pos_begin);
+    if (pos_end == pos_begin) {
+      pos_end += 1;
+      continue;
+    }
+
+    if (pos_end == std::string::npos) {
+      dst_str_vector.push_back(src_str.substr(pos_begin, src_str.length() - pos_begin));
+      break;
+    }
+
+    dst_str_vector.push_back(src_str.substr(pos_begin, pos_end - pos_begin));
+    pos_end += 1;
+  }
+  return dst_str_vector;
+}
+
 void ParserExecutionPlan(const std::map<std::string, std::string> *config_infos,
-                         std::map<std::string, TypeId> *data_type_plan) {
+                         std::map<std::string, ExecutionPlanContext> *data_type_plan) {
   for (auto info : *config_infos) {
     std::string op_name = info.first;
     std::string value = info.second;
@@ -127,30 +153,42 @@ void ParserExecutionPlan(const std::map<std::string, std::string> *config_infos,
     if (value[0] == '"' && value[value.length() - 1] == '"') {
       value = value.substr(1, value.length() - kLengthOfParentheses);
     }
-    auto index = value.find(':');
-    if (index == std::string::npos) {
-      MS_LOG(WARNING) << "Invalid info in execution_plan: " << value;
-      continue;
+    auto parameter_set = SplitString(value, ';');
+    ExecutionPlanContext execution_plan_context;
+    execution_plan_context.data_type = kTypeUnknown;
+    execution_plan_context.device_type = DT_END;
+    for (auto parameter : parameter_set) {
+      auto index = parameter.find(':');
+      if (index == std::string::npos) {
+        MS_LOG(WARNING) << "Invalid info in execution_plan: " << parameter;
+        continue;
+      }
+      auto parameter_key = parameter.substr(0, index);
+      if (index + 1 > parameter.size()) {
+        continue;
+      }
+      auto parameter_value = parameter.substr(index + 1);
+      if (parameter_key == "data_type") {
+        if (parameter_value == "float32") {
+          execution_plan_context.data_type = kNumberTypeFloat32;
+        } else if (parameter_value == "float16") {
+          execution_plan_context.data_type = kNumberTypeFloat16;
+        } else {
+          MS_LOG(WARNING) << "Invalid value in execution_plan: " << parameter;
+          continue;
+        }
+      } else if (parameter_key == "device_type") {
+        if (parameter_value == "cpu") {
+          execution_plan_context.device_type = DT_CPU;
+        } else if (parameter_value == "gpu") {
+          execution_plan_context.device_type = DT_GPU;
+        } else {
+          MS_LOG(WARNING) << "Invalid value in execution_plan: " << parameter;
+          continue;
+        }
+      }
     }
-    auto data_type_key = value.substr(0, index);
-    if (index + 1 > value.size()) {
-      return;
-    }
-    auto data_type_value = value.substr(index + 1);
-    if (data_type_key != "data_type") {
-      MS_LOG(WARNING) << "Invalid key in execution_plan: " << value;
-      continue;
-    }
-    TypeId type_id = kTypeUnknown;
-    if (data_type_value == "float32") {
-      type_id = kNumberTypeFloat32;
-    } else if (data_type_value == "float16") {
-      type_id = kNumberTypeFloat16;
-    } else {
-      MS_LOG(WARNING) << "Invalid value in execution_plan: " << value;
-      continue;
-    }
-    (void)data_type_plan->insert(std::make_pair(op_name, type_id));
+    (void)data_type_plan->insert(std::make_pair(op_name, execution_plan_context));
   }
 }
 }  // namespace lite

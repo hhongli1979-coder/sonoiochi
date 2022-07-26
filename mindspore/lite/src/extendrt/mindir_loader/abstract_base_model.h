@@ -23,6 +23,7 @@
 #include "include/model.h"
 #include "src/tensor.h"
 #include "src/runtime/kernel_exec.h"
+#include "src/common/config_file.h"
 
 using Model = mindspore::lite::Model;
 using LiteGraph = mindspore::lite::LiteGraph;
@@ -37,7 +38,7 @@ class AbstractBaseModel : public Model {
   virtual mindspore::kernel::KernelExec *FindBackendKernel(const std::vector<mindspore::lite::Tensor *> &in_tensors,
                                                            const std::vector<mindspore::lite::Tensor *> &out_tensors,
                                                            const LiteGraph::Node *node, lite::Context *context,
-                                                           TypeId prefer_data_type) = 0;
+                                                           const lite::ExecutionPlanContext *prefer_exec_plan) = 0;
 };
 }  // namespace mindspore::infer
 

@@ -37,9 +37,9 @@ TEST_F(MixDataTypeTest, Config1) {
   ASSERT_EQ(ret, 0);
   ret = system("echo [execution_plan] >> MixDataTypeTestConfig");
   ASSERT_EQ(ret, 0);
-  ret = system("echo op1=data_type:float32 >> MixDataTypeTestConfig");
+  ret = system("echo op1=data_type:float32;device_type:cpu >> MixDataTypeTestConfig");
   ASSERT_EQ(ret, 0);
-  ret = system("echo \"op2=\\\"data_type:float16\\\"\" >> MixDataTypeTestConfig");
+  ret = system("echo \"op2=\\\"data_type:float16;device_type:gpu\\\"\" >> MixDataTypeTestConfig");
   ASSERT_EQ(ret, 0);
   ret = system("echo [onther_plan2] >> MixDataTypeTestConfig");
   ASSERT_EQ(ret, 0);
@@ -60,27 +60,33 @@ TEST_F(MixDataTypeTest, Config1) {
   auto inf01 = config_info.at("op2");
   ASSERT_EQ(inf01, "\"data_type:float16\"");
 
-  std::map<std::string, TypeId> execution_plan;
+  std::map<std::string, lite::ExecutionPlanContext> execution_plan;
   lite::ParserExecutionPlan(&config_info, &execution_plan);
 
   ASSERT_EQ(execution_plan.size(), 2);
 
-  auto exe_info0 = execution_plan.at("op1");
+  auto exe_info0 = execution_plan.at("op1").data_type;
   ASSERT_EQ(exe_info0, kNumberTypeFloat32);
 
-  auto exe_inf01 = execution_plan.at("op2");
-  ASSERT_EQ(exe_inf01, kNumberTypeFloat16);
+  auto exe_info1 = execution_plan.at("op1").device_type;
+  ASSERT_EQ(exe_info1, lite::DT_CPU);
+
+  auto exe_info2 = execution_plan.at("op2").data_type;
+  ASSERT_EQ(exe_info2, kNumberTypeFloat16);
+
+  auto exe_info3 = execution_plan.at("op2").device_type;
+  ASSERT_EQ(exe_info3, lite::DT_GPU);
 }
 
 void ConstructConfig() {
   auto ret = system("echo [execution_plan] > MixDataTypeTestConfig");
   ASSERT_EQ(ret, 0);
-  ret = system("echo op1=data_type:float16 >> MixDataTypeTestConfig");
+  ret = system("echo op1=data_type:float16;device_type:cpu >> MixDataTypeTestConfig");
   ASSERT_EQ(ret, 0);
-  ret = system("echo op2=data_type:float32 >> MixDataTypeTestConfig");
+  ret = system("echo op2=data_type:float32;device_type:gpu >> MixDataTypeTestConfig");
   ASSERT_EQ(ret, 0);
   /* op3 in fp16 */
-  ret = system("echo op4=data_type:float32 >> MixDataTypeTestConfig");
+  ret = system("echo op4=data_type:float32;device_type:cpu >> MixDataTypeTestConfig");
   ASSERT_EQ(ret, 0);
 }
 

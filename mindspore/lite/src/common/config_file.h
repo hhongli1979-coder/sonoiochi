@@ -31,15 +31,22 @@
 #include "src/common/utils.h"
 #include "src/common/log_adapter.h"
 #include "ir/dtype/type_id.h"
+#include "include/lite_types.h"
 
 namespace mindspore {
 namespace lite {
 constexpr int MAX_CONFIG_FILE_LENGTH = 1024;
+
+struct ExecutionPlanContext {
+  TypeId data_type = kTypeUnknown;
+  DeviceType device_type = DT_END;
+};
+
 int GetAllSectionInfoFromConfigFile(const std::string &file,
                                     std::map<std::string, std::map<std::string, std::string>> *config);
 
 void ParserExecutionPlan(const std::map<std::string, std::string> *config_infos,
-                         std::map<std::string, TypeId> *data_type_plan);
+                         std::map<std::string, ExecutionPlanContext> *data_type_plan);
 
 }  // namespace lite
 }  // namespace mindspore
