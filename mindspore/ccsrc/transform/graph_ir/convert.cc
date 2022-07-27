@@ -2281,18 +2281,26 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
       SetOpDynamicInput(adpt, node, pred, i);
       continue;
     }
-
-    OutHandler handler = GetNormalOpInput(node, pred);
-    if (handler.op != nullptr) {
-      bool is_pred_handler = IsAfterGraph() && pred->isa<Parameter>();
-      // TODO(jiaorui): set handle or set op
-      //      int ret =
-      //        is_pred_handler ? adpt->setInput(src, SizeToInt(i), handler) : adpt->setInput(src, SizeToInt(i),
-      //        handler.op);
-      auto ret = adpt->setInput(src, SizeToInt(i), handler);
-      if (ret == 0 && !is_pred_handler) {
-        compute_sout_ << op_draw_name_[pred.get()] << " -> " << op_draw_name_[node.get()] << ":" << i << endl;
-        AddGraphConstInput(handler.op);
+    auto it = out_handle_cache_.find(pred.get());
+    if (it != out_handle_cache_.end()) {
+      int ret = adpt->setInput(src, SizeToInt(i), it->second);
+      if (ret == 0) {
+        DrawOpInput(node, pred, i);
+        AddGraphConstInput(it->second.op);
+      }
+    } else {
+      OutHandler handler = GetNormalOpInput(node, pred);
+      if (handler.op != nullptr) {
+        bool is_pred_handler = IsAfterGraph() && pred->isa<Parameter>();
+        // TODO(jiaorui): set handle or set op
+        //      int ret =
+        //        is_pred_handler ? adpt->setInput(src, SizeToInt(i), handler) : adpt->setInput(src, SizeToInt(i),
+        //        handler.op);
+        auto ret = adpt->setInput(src, SizeToInt(i), handler);
+        if (ret == 0 && !is_pred_handler) {
+          compute_sout_ << op_draw_name_[pred.get()] << " -> " << op_draw_name_[node.get()] << ":" << i << endl;
+          AddGraphConstInput(handler.op);
+        }
       }
     }
   }
