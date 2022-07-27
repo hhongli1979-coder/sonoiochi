@@ -95,7 +95,8 @@ class Executor:
         else:
             # Input must be a DataFrame
             from ..dataframe import DataFrame
-            assert isinstance(input_dataframe, DataFrame)
+            #todo, can be series too
+            #assert isinstance(input_dataframe, DataFrame)
             axis = kwargs.pop('axis')
             skipna = kwargs.pop('skipna')
             numeric_only = kwargs.pop('numeric_only')
@@ -298,7 +299,8 @@ class Executor:
                 # Preserve the original plan
                 # Make a copy of the plan arguments
                 # TODO: Do we need to preserve the internal rewr plan/opt plan?
-                kwargs = copy.deepcopy(args)
+                ###kwargs = copy.deepcopy(args)
+                kwargs = args
 
                 try:
                     if name == Operator.REGION or name == Operator.TASKCHAIN:
