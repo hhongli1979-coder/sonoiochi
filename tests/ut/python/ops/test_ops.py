@@ -3877,6 +3877,23 @@ test_case_other_ops = [
         'block': BlackmanWindow(periodic=True, dtype=mstype.float32),
         'desc_inputs': [Tensor(np.array(5).astype(np.int32))],
         'skip': ['backward']}),
+    ('SparseSlice', {
+        'block': P.SparseSlice(),
+        'desc_inputs': [Tensor(np.array([[0, 1], [1, 2], [1, 3], [2, 2]]).astype(np.int64)),
+                        Tensor(np.array([1, 2, 3, 4]).astype(np.int64)),
+                        Tensor(np.array([3, 4]).astype(np.int64)),
+                        Tensor(np.array([0, 1]).astype(np.int64)),
+                        Tensor(np.array([2, 3]).astype(np.int64))],
+        'desc_bprop': [Tensor(np.array([[0, 1], [1, 2], [1, 3]]).astype(np.int64)),
+                       Tensor(np.array([1, 2, 3]).astype(np.int64)),
+                       Tensor(np.array([2, 3]).astype(np.int64))]}),
+    ('SparseSliceGrad', {
+        'block': G.SparseSliceGrad(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.int64)),
+                        Tensor(np.array([[0, 1], [1, 2], [1, 3], [2, 2]]).astype(np.int64)),
+                        Tensor(np.array([0, 0]).astype(np.int64)),
+                        Tensor(np.array([[0, 1], [1, 2], [2, 2]]).astype(np.int64)),
+        'skip': ['backward']}),
 ]
 
 test_case_quant_ops = [

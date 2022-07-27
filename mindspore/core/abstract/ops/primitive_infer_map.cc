@@ -103,6 +103,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kExpand = prim::kPrimExpand->name();
   static const auto &kSspaddmm = prim::kPrimSspaddmm->name();
   static const auto &kBartlettWindow = prim::kPrimBartlettWindow->name();
+  static const auto &kSparseSlice = prim::kPrimSparseSlice->name();
   static const auto &kExtractGlimpse = prim::kPrimExtractGlimpse->name();
   static const auto &kTensorCopySlices = prim::kPrimTensorCopySlices->name();
   static const auto &kResizeNearestNeighborGrad = prim::kPrimResizeNearestNeighborGrad->name();
@@ -163,6 +164,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kBlackmanWindow, ShapeSet{0}},
                                          {kExpand, ShapeSet{1}},
                                          {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}},
+                                         {kSparseSlice, ShapeSet{0, 2, 3, 4}},
                                          {kBartlettWindow, ShapeSet{0}},
                                          {kResizeNearestNeighborGrad, ShapeSet{1}}};
   return host_depends;

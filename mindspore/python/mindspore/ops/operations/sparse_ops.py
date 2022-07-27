@@ -23,6 +23,62 @@ from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, Primitive, prim_attr_register
 
 
+class SparseSlice(Primitive):
+    r"""
+    Slices a SparseTensor based on the "start" and "size".
+
+    Inputs:
+        - **indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+        - **values** (Tensor) - A 1D Tensor, represents the value corresponding to the position in the `indices`.
+          The shape should be :math:`(n,)`.
+        - **shape** (Tensor) - A 1D Tensor of type int64 which specifies the shape of sparsetensor,
+          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+        - **start** (Tensor) - A 1D Tensor of type int64, represents the start of the slice.
+        - **size** (Tensor) - A 1D Tensor of type int64, represents the size of the slice.
+
+    Outputs:
+        A `SparseTensor` objects resulting from splicing.
+        - *y_indices: A Tensor of type int64.
+        - *y_values: A Tensor. Has the same type as "values".
+        - *y_shape: A Tensor of type int64.
+
+    Raises:
+        TypeError: If the dtype of `indices`, `shape`, `start`, `size` are not int64.
+        ValueError: If `indices` is not 2-D tensor.
+        ValueError: If `values`, `start`, `shape` , `size` is not a 1-D tensor.
+        ValueError: If the number of `indices` is not corresponding to the number of `values`.
+        ValueError: If the index of `indices` is out of the bounds of `shape`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> indices = Tensor([[0, 1], [1, 2], [1, 3], [2, 2]], dtype=ms.int64)
+        >>> values = Tensor([1, 2, 3, 4])
+        >>> shape = Tensor([3, 4], dtype=ms.int64)
+        >>> start = Tensor([0, 1], dtype=ms.int64)
+        >>> size = Tensor([2, 3], dtype=ms.int64)
+        >>> sparseslice = ops.SparseSlice()
+        >>> output = sparseslice(indices, values, shape, start, size)
+        >>> print(output[0])
+        [[0, 0]
+         [1, 1]
+         [1, 2]]
+        >>> print(output[1])
+        [1, 2, 3]
+        >>> print(output[2])
+        [2, 3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSlice."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['indices', 'values', 'shape', 'start', 'size'], 
+                                outputs=['y_indices', 'y_values', 'y_shape'])
+
+
 class SparseToDense(PrimitiveWithInfer):
     """
     Converts a sparse representation into a dense tensor.
