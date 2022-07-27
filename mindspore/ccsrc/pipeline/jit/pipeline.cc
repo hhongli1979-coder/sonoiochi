@@ -1608,7 +1608,7 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
   device_context->GetDeprecatedInterface()->ExportDFGraph(file_name, func_graph->ToString(), encrypt, key);
 }
 
-FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len, const std::string &dec_mode,
+FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len, const std::string &dec_mode,
                         const py::object decrypt) {
   FuncGraphPtr func_graph = nullptr;
   if (dec_mode == "Customized") {
