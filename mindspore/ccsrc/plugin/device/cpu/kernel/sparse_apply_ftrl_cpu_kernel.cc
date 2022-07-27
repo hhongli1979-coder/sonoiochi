@@ -463,6 +463,9 @@ bool SparseApplyFtrlCpuKernelMod::LaunchKernel(const std::vector<kernel::Address
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, FusedSparseFtrl, FusedSparseFtrlCpuKernelMod);
+<<<<<<< HEAD
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseApplyFtrl, SparseApplyFtrlCpuKernelMod);
+=======
+>>>>>>> parent of e53669123a (del ops docs)
 }  // namespace kernel
 }  // namespace mindspore
