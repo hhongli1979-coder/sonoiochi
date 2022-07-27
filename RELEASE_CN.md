@@ -82,7 +82,7 @@
 
 - [STABLE] 后量化支持PerLayer量化，同时内置CLE算法优化精度。
 
-#### 算子
+## 算子
 
 - [STABLE] ops.adaptive_avg_pool2d 新增GPU支持。
 - [BETA] ops.adaptive_max_pool2d  新增Ascend、GPU、CPU支持。

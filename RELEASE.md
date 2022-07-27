@@ -82,7 +82,7 @@
 
 - [STABLE] Support perlayer quantization, and built-in CLE to optimize perlayer quantization accuracy.
 
-#### operator
+## operator
 
 - [STABLE] Add GPU support for ops.adaptive_avg_pool2d.
 - [BETA] Add Ascend, GPU, and CPU support for ops.adaptive_max_pool2d .
