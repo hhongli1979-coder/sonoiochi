@@ -115,15 +115,6 @@ FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_abs) {
   return specialized_add_fg;
 }
 
-AnfNodePtr BuildZerosLikeNode(const FuncGraphPtr &tape, const AnfNodePtr &node) {
-  // Build zeros_like(node) as dout
-  abstract::AbstractBasePtrList args_abs{node->abstract()->Broaden()};
-  auto zeros_like_fg = GetZerosLike(args_abs);
-  auto zeros_like_node = tape->NewCNode({NewValueNode(zeros_like_fg), node});
-  zeros_like_node->set_abstract(zeros_like_fg->output()->abstract());
-  return zeros_like_node;
-}
-
 AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
   // Build zeros_like(out) as dout
   abstract::AbstractBasePtrList args_abs{out->ToAbstract()->Broaden()};
@@ -342,12 +333,12 @@ class KPynativeCellImpl : public KPynativeCell {
   void ReplacePrimalParameter(const AnfNodePtrList &weights, bool has_sens_arg);
   // Set sens and weights parameter nodes by user input info
   void SetSensAndWeights(const AnfNodePtrList &weights, bool has_sens_arg);
-  AbstractBasePtr GetGradInputsSpec(const std::vector<size_t> &grad_position, bool grad_inputs,
-                                    AnfNodePtrList *grad_inputs_list);
   // Set return node according to grad flag
+  AnfNodePtr GetGradNodeByIndex(const AnfNodePtrList &node_list, size_t index) const;
+  AnfNodePtr GetInputGrad(bool grad_inputs, const std::vector<size_t> &grad_position) const;
+  AnfNodePtr GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights) const;
   void SetOutput(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position, bool grad_inputs,
                  bool grad_weights);
-
   // for higher order gradient;
   // Build k mapped node owned by tape_ for each cnode in primal funcgraph, so these node can be
   // used in tape_ to keep tracking the cnode dependency.
@@ -1031,98 +1022,113 @@ void KPynativeCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool ha
   }
 }
 
-AbstractBasePtr KPynativeCellImpl::GetGradInputsSpec(const std::vector<size_t> &grad_position, bool grad_inputs,
-                                                     AnfNodePtrList *grad_inputs_list) {
-  AbstractBasePtr grad_inputs_spec;
-  auto pos_size = grad_position.size();
-  if (!grad_inputs && pos_size <= 1) {
-    return grad_inputs_spec;
+AnfNodePtr KPynativeCellImpl::GetGradNodeByIndex(const AnfNodePtrList &node_list, size_t index) const {
+  if (index >= node_list.size()) {
+    MS_LOG(EXCEPTION) << "Position index " << index << " is exceed node list size!";
   }
-  AbstractBasePtrList grad_inputs_abs_list;
-  std::vector<size_t> grad_list;
-  if (grad_inputs) {
-    grad_list.resize(cell_inputs_.size());
-    iota(grad_list.begin(), grad_list.end(), 0);
-  } else if (pos_size > 1) {
-    grad_list = grad_position;
-  }
-  for (size_t i = 0; i < grad_list.size(); ++i) {
-    if (grad_list[i] >= cell_inputs_.size()) {
-      MS_LOG(EXCEPTION) << "Position index " << grad_list[i] << " is exceed input size!";
-    }
-    auto input = cell_inputs_[grad_list[i]];
-    MS_EXCEPTION_IF_NULL(input);
-    auto input_adjoint_iter = anfnode_to_adjoin_.find(input);
-    if (input_adjoint_iter == anfnode_to_adjoin_.end()) {
-      // If input is not used in the network, just return zeros_like() as dout;
-      MS_LOG(WARNING) << "Input is not used in network, input: " << input->ToString();
-      auto dout = BuildZerosLikeNode(tape_, input);
-      grad_inputs_list->push_back(dout);
+  auto grad_node = node_list[index];
+  MS_EXCEPTION_IF_NULL(grad_node);
+
+  AnfNodePtr ret = nullptr;
+  auto node_adjoint_iter = anfnode_to_adjoin_.find(grad_node);
+  if (node_adjoint_iter == anfnode_to_adjoin_.end()) {
+    MS_LOG(DEBUG) << "Node does not participate in forward calculation, node info: " << grad_node->DebugString();
+    ret = NewValueNode(kNone);
+    ret->set_abstract(std::make_shared<abstract::AbstractNone>());
+  } else {
+    const auto &user_nodes = node_adjoint_iter->second->users();
+    if (user_nodes.empty()) {
+      ret = NewValueNode(kNone);
+      ret->set_abstract(std::make_shared<abstract::AbstractNone>());
     } else {
-      grad_inputs_list->push_back(input_adjoint_iter->second->RealDout());
+      ret = node_adjoint_iter->second->RealDout();
     }
-    grad_inputs_abs_list.push_back(grad_inputs_list->back()->abstract());
   }
-  grad_inputs_spec = std::make_shared<abstract::AbstractTuple>(grad_inputs_abs_list);
-  return grad_inputs_spec;
+  return ret;
+}
+
+AnfNodePtr KPynativeCellImpl::GetInputGrad(bool grad_inputs, const std::vector<size_t> &grad_position) const {
+  AnfNodePtr inputs_grad_ret = nullptr;
+  auto grad_pos_vec_size = grad_position.size();
+  // No need return gradient of input nodes.
+  if (!grad_inputs && grad_pos_vec_size <= 1) {
+    return inputs_grad_ret;
+  }
+  // Default multi-inputs.
+  AbstractBasePtrList inputs_grad_abs_list;
+  AnfNodePtrList inputs_grad_list{NewValueNode(prim::kPrimMakeTuple)};
+  // Determine which gradients of input nodes need to return.
+  std::vector<size_t> grad_pos_vec(cell_inputs_.size());
+  iota(grad_pos_vec.begin(), grad_pos_vec.end(), 0);
+  if (!grad_inputs) {
+    grad_pos_vec = grad_position;
+  }
+  for (const auto &idx : grad_pos_vec) {
+    inputs_grad_list.emplace_back(GetGradNodeByIndex(cell_inputs_, idx));
+    inputs_grad_abs_list.emplace_back(inputs_grad_list.back()->abstract());
+  }
+  // determine return node.
+  if (inputs_grad_abs_list.empty()) {
+    inputs_grad_ret = NewValueNode(kNone);
+    inputs_grad_ret->set_abstract(std::make_shared<abstract::AbstractNone>());
+  } else if (inputs_grad_abs_list.size() == 1) {
+    inputs_grad_ret = inputs_grad_list[1];
+  } else {
+    inputs_grad_ret = tape_->NewCNode(inputs_grad_list);
+    inputs_grad_ret->set_abstract(std::make_shared<abstract::AbstractTuple>(inputs_grad_abs_list));
+  }
+  return inputs_grad_ret;
+}
+
+AnfNodePtr KPynativeCellImpl::GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights) const {
+  AnfNodePtr weights_grad_ret = nullptr;
+  // No need return gradient of input nodes.
+  if (!grad_weights) {
+    return weights_grad_ret;
+  }
+  // Default multi-weights.
+  AbstractBasePtrList weights_grad_abs_list;
+  AnfNodePtrList weights_grad_list{NewValueNode(prim::kPrimMakeTuple)};
+  for (size_t idx = 0; idx < weights.size(); ++idx) {
+    weights_grad_list.emplace_back(GetGradNodeByIndex(weights, idx));
+    weights_grad_abs_list.push_back(weights_grad_list.back()->abstract());
+  }
+  // determine return node.
+  if (weights_grad_abs_list.empty()) {
+    weights_grad_ret = NewValueNode(kNone);
+    weights_grad_ret->set_abstract(std::make_shared<abstract::AbstractNone>());
+  } else if (weights_grad_abs_list.size() == 1) {
+    weights_grad_ret = weights_grad_list[1];
+  } else {
+    weights_grad_ret = tape_->NewCNode(weights_grad_list);
+    weights_grad_ret->set_abstract(std::make_shared<abstract::AbstractTuple>(weights_grad_abs_list));
+  }
+  return weights_grad_ret;
 }
 
 void KPynativeCellImpl::SetOutput(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position,
                                   bool grad_inputs, bool grad_weights) {
-  AnfNodePtrList grad_inputs_list{NewValueNode(prim::kPrimMakeTuple)};
-  AbstractBasePtr grad_inputs_spec = GetGradInputsSpec(grad_position, grad_inputs, &grad_inputs_list);
-  AnfNodePtrList grad_weights_list{NewValueNode(prim::kPrimMakeTuple)};
-  AbstractBasePtr grad_weights_spec;
-  if (grad_weights) {
-    AbstractBasePtrList grad_weights_abs_list;
-    for (const auto &weight : weights) {
-      MS_EXCEPTION_IF_NULL(weight);
-      auto input_adjoint_iter = anfnode_to_adjoin_.find(weight);
-      if (input_adjoint_iter == anfnode_to_adjoin_.end()) {
-        // If weight is not used in the network, just return zeros_like() as dout;
-        MS_LOG(WARNING) << "Weight is not used in network, weight: " << weight->ToString();
-        auto input_w = weight->cast<ParameterPtr>();
-        MS_EXCEPTION_IF_NULL(input_w);
-        auto default_param = input_w->default_param();
-        MS_EXCEPTION_IF_NULL(default_param);
-        auto dout = BuildZerosLikeValue(tape_, default_param);
-        grad_weights_list.push_back(dout);
-      } else {
-        grad_weights_list.push_back(input_adjoint_iter->second->RealDout());
-      }
-      grad_weights_abs_list.push_back(grad_weights_list.back()->abstract());
-    }
-    grad_weights_spec = std::make_shared<abstract::AbstractTuple>(grad_weights_abs_list);
-  }
-
-  AnfNodePtr tape_output;
+  auto inputs_grad_ret = GetInputGrad(grad_inputs, grad_position);
+  auto weights_grad_ret = GetWeightGrad(grad_weights, weights);
+  // Determine return node of bprop graph.
+  AnfNodePtr tape_output = nullptr;
   if (grad_inputs && grad_weights) {
-    tape_output = tape_->NewCNode(
-      {NewValueNode(prim::kPrimMakeTuple), tape_->NewCNode(grad_inputs_list), tape_->NewCNode(grad_weights_list)});
-    tape_output->set_abstract(
-      std::make_shared<abstract::AbstractTuple>(abstract::AbstractBasePtrList{grad_inputs_spec, grad_weights_spec}));
+    MS_EXCEPTION_IF_NULL(inputs_grad_ret);
+    MS_EXCEPTION_IF_NULL(weights_grad_ret);
+    tape_output = tape_->NewCNode({NewValueNode(prim::kPrimMakeTuple), inputs_grad_ret, weights_grad_ret});
+    tape_output->set_abstract(std::make_shared<abstract::AbstractTuple>(
+      abstract::AbstractBasePtrList{inputs_grad_ret->abstract(), weights_grad_ret->abstract()}));
   } else if (grad_inputs || (grad_position.size() > 1)) {
-    tape_output = tape_->NewCNode(grad_inputs_list);
-    tape_output->set_abstract(grad_inputs_spec);
+    tape_output = inputs_grad_ret;
   } else if (grad_weights) {
-    tape_output = tape_->NewCNode(grad_weights_list);
-    tape_output->set_abstract(grad_weights_spec);
+    tape_output = weights_grad_ret;
   } else if (cell_inputs_.empty()) {
-    tape_output = tape_->NewCNode(grad_inputs_list);
-    tape_output->set_abstract(grad_inputs_spec);
+    // Both grad_inputs and grad_weights are false, no input nodes, return `None`.
+    tape_output = NewValueNode(kNone);
+    tape_output->set_abstract(std::make_shared<abstract::AbstractNone>());
   } else {
-    size_t index = grad_position[0];
-    if (index >= cell_inputs_.size()) {
-      MS_LOG(EXCEPTION) << "Position index " << index << " is exceed input size!";
-    }
-    auto input_adjoint_iter = anfnode_to_adjoin_.find(cell_inputs_[index]);
-    if (input_adjoint_iter == anfnode_to_adjoin_.end()) {
-      // If input is not used in the network, just return zeros_like() as dout;
-      MS_LOG(WARNING) << "Input is not used in network, input: " << cell_inputs_[index]->ToString();
-      tape_output = BuildZerosLikeNode(tape_, cell_inputs_[index]);
-    } else {
-      tape_output = input_adjoint_iter->second->RealDout();
-    }
+    // Both grad_inputs and grad_weights are false, has input nodes, return gradient of first input node.
+    tape_output = GetGradNodeByIndex(cell_inputs_, grad_position[0]);
   }
   tape_->set_output(tape_output);
 }

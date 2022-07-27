@@ -263,6 +263,7 @@ class GradExecutor {
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
   void set_graph_phase(const std::string &graph_phase) { graph_phase_ = graph_phase; }
   bool in_cell_with_custom_bprop_() const { return custom_bprop_cell_count_ > 0; }
+  AnfNodePtr GetWeight(const py::object &obj) const;
   AnfNodePtr GetInput(const py::object &obj, bool op_mask) const;
   std::string GetCellId(const py::object &cell, const py::args &args) const;
   void RecordGradOpInfo(const OpExecInfoPtr &op_exec_info) const;

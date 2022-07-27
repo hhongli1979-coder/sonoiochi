@@ -194,7 +194,7 @@ def test_grad_parameter_input(mode):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_grad_parameter_as_input_and_fv(mode):
     """
     Feature: Construct()/ms_function input type with back propagate.
