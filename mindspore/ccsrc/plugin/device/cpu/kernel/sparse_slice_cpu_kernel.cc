@@ -222,7 +222,7 @@ void SparseSliceCpuKernelMod::Slice(int64_t *input_indices, T *input_values, int
   auto output_indices_t =
       (EigenTensor(output_indices_shape_, output_indices)).matrix<int64_t>();
   auto output_values_t =
-      (EigenTensor(output_values_shape_, output_values)).vec<int64_t>();
+      (EigenTensor(output_values_shape_, output_values)).vec<T>();
   auto output_shape_t  =
       EigenTensor(output_shape_shape, output_dense_shape).tensor<int64_t, 1>();
   for (int dim = 0; dim < output_shape_[0]; ++dim) {
@@ -242,7 +242,7 @@ void SparseSliceCpuKernelMod::Slice(int64_t *input_indices, T *input_values, int
     if (!hit) {
       continue;
     }
-    output_values_t(index) = input_values_t(i);
+    output_values_t(index) = static_cast<T>(input_values_t(i));
     for (int64_t dim = 0; dim < dims; dim++) {
       output_indices_t(index, dim) = input_indices_t(i, dim) - start[dim];
     }
