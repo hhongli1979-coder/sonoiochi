@@ -19,6 +19,7 @@ from tests.st.model_zoo_tests import utils
 
 
 @pytest.mark.level1
+@pytest.mark.skip
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -59,6 +60,7 @@ def test_BGCF_amazon_beauty():
     assert sum(epoch_time_list) / len(epoch_time_list) < 2.2
 
 
+@pytest.mark.skip
 def test_bgcf_export_mindir():
     cur_path = os.getcwd()
     model_path = "{}/../../../../tests/models/official/gnn".format(cur_path)

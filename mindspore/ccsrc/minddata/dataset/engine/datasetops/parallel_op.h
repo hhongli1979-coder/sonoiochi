@@ -171,7 +171,7 @@ class ParallelOp : public DatasetOp {
     do {
       RETURN_IF_NOT_OK(worker_out_queues_[static_cast<const int>(num_rows++ % num_workers_)]->PopFront(&row));
       if (row.wait()) {
-        // When collector receives the signal from workere thread, it increments a atomic int
+        // When collector receives the signal from worker thread, it increments an atomic int
         // If num_worker signals are received, wakes up the main thread
         if (++num_workers_paused_ == num_workers_) {
           wait_for_workers_post_.Set();

@@ -366,10 +366,6 @@ class Dataset:
                     temp.append(d)
                     op_name[str(d)] = operator_id
 
-                    from mindspore.dataset.engine.datasets_user_defined import GeneratorDataset
-                    if isinstance(d, GeneratorDataset) and d.sample_fn and d.sample_fn.pids:
-                        generator_process[operator_id] = [d.num_parallel_workers, set(d.sample_fn.pids)]
-
             operator_id = operator_id + 1
             return process_name(temp, operator_id)
 
@@ -2736,7 +2732,7 @@ class _PythonCallable:
 
     def __call__(self, *args):
         result = None
-        if self.pool.is_running() and check_iterator_cleanup() is False:
+        if self.pool and self.pool.is_running() and check_iterator_cleanup() is False:
             try:
                 result = self.pool.execute(self.idx, *args)
             except multiprocessing.TimeoutError:
@@ -2953,7 +2949,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
             # waitpid may be failed for some reasons so we ignore this error
             pass
 
-    # Dataset need watch_dog thread to monitoring fork multi-processing,
+    # Dataset need watch_dog thread to monitoring fork multiprocessing,
     # and thread can't be a member function otherwise python won't collect and release resources.
     @staticmethod
     def _watch_dog(eot, workers):

@@ -257,7 +257,7 @@ class AutoTune {
   /// list of all map_ops
   std::vector<int32_t> parallel_ops_ids_;
   /// ID of the leaf op
-  int32_t leaf_op_id_;
+  int32_t leaf_op_id_ = -1;
   /// vector of pipeline time per epoch
   std::vector<double> avg_pipeline_times_;
 

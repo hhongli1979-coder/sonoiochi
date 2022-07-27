@@ -21,6 +21,8 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <vector>
+#include <utility>
 #include "minddata/dataset/core/tensor.h"
 
 #include "minddata/dataset/engine/data_schema.h"
@@ -62,7 +64,7 @@ class MappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>, p
 
   /// Op name getter
   /// @return Name of the current Op
-  std::string Name() const override { return "MappableLeafPp"; }
+  std::string Name() const override { return "MappableLeafOp"; }
 
 #ifdef ENABLE_PYTHON
   /// \brief Decrypt the encrypted image data as a public function.
@@ -77,7 +79,7 @@ class MappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>, p
  protected:
   /// Initialize Sampler, calls sampler->Init() within
   /// @return Status The status code returned
-  Status InitSampler();
+  Status InitSampler() const;
 
   virtual Status InitOp() {
     // The order of the following 2 functions must not be changed!
