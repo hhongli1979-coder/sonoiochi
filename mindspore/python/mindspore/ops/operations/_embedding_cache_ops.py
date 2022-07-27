@@ -27,7 +27,8 @@ class UpdateCache(PrimitiveWithCheck):
     Inputs:
         - **input_x** (Parameter) - Parameter which is going to be updated.
         - **indices** (Tensor) - Update indices of input_x.
-        - **updates** (Tensor) - The update values.
+        - **update** (Tensor) - The update values.
+        - **max_num** (Tensor) - The value will not update when indices < 0 or indices >= max_num.
 
     Outputs:
         - **out** (Tensor) - Returns a [1] Tensor, which is not useful.
