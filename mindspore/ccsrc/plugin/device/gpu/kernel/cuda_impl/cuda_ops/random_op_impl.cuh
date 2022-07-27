@@ -30,4 +30,7 @@ CUDA_LIB_EXPORT bool UniformInt(int seed, int seed2, curandState *globalState,
 template <typename T>
 CUDA_LIB_EXPORT void UniformReal(int seed, int seed2, curandState *globalState,
                                  T *output, size_t count, cudaStream_t cuda_stream);
+template <typename T>
+CUDA_LIB_EXPORT void Gamma(int seed, int seed2, curandState *globalState, float *alpha, int64_t alpha_size,
+                           float *beta, int64_t beta_size, T *output, size_t count, cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_RANDOM_OP_IMPL_CUH_
