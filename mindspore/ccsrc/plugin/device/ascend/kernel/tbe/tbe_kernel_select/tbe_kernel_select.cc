@@ -48,16 +48,16 @@ void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<Ke
   tbe_selecter.TbeMetadataInfoEx();
 }
 
-bool TbeCheckIsSupported(const CNodePtr &kernel_node, const KernelBuildInfoPtr &select_kernel_build_info) {
+bool TbeCheckIsSupportedSpec(const CNodePtr &kernel_node, const KernelBuildInfoPtr &select_kernel_build_info) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
   return tbe_selecter.FindKernelInfo(select_kernel_build_info);
 }
 
-bool TbeCheckIsKernelInfoEmpty(const CNodePtr &kernel_node) {
+bool TbeCheckIsSupportedAny(const CNodePtr &kernel_node) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
-  return tbe_selecter.CheckIsKernelInfoEmpty();
+  return !tbe_selecter.CheckIsAnyKernelInfo();
 }
 
 TbeKernelSelect::TbeKernelSelect(CNodePtr kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list)
@@ -79,18 +79,13 @@ bool TbeKernelSelect::CheckCNode() {
   return true;
 }
 
-bool TbeKernelSelect::CheckIsKernelInfoEmpty() {
+bool TbeKernelSelect::CheckIsAnyKernelInfo() {
   if (!check_cnode) {
     return true;
   }
 
-  auto iter = select_cache_.find(kernel_hash_name);
-  if (iter == select_cache_.end()) {
-    TbeMetadataInfoEx();
-    return kernel_info_list_->empty();
-  }
-
-  return iter->second.empty();
+  TbeMetadataInfoEx();
+  return !kernel_info_list_->empty();
 }
 
 bool TbeKernelSelect::FindKernelInfo(const KernelBuildInfoPtr &select_kernel_build_info) {
@@ -98,18 +93,9 @@ bool TbeKernelSelect::FindKernelInfo(const KernelBuildInfoPtr &select_kernel_bui
     return false;
   }
 
-  auto iter = select_cache_.find(kernel_hash_name);
-  if (iter == select_cache_.end()) {
-    TbeMetadataInfoEx();
-    return std::any_of(kernel_info_list_->begin(), kernel_info_list_->end(),
-                       [&select_kernel_build_info](const kernel::KernelBuildInfoPtr item) {
-                         MS_EXCEPTION_IF_NULL(item);
-                         return *item == *select_kernel_build_info;
-                       });
-  }
-
-  for (auto &cache_info : iter->second) {
-    auto builder = KernelBuildInfo::KernelBuildInfoBuilder(cache_info);
+  TbeMetadataInfoEx();
+  for (auto &kernel_info : *kernel_info_list_) {
+    auto builder = KernelBuildInfo::KernelBuildInfoBuilder(kernel_info);
     auto item = builder.Build();
     if (*item == *select_kernel_build_info) {
       return true;

@@ -585,10 +585,29 @@ AnfNodePtr CreateTensorMoveOp(const FuncGraphPtr &graph, const AnfNodePtr &node)
 bool CheckAICoreSupported(const AnfNodePtr &anf_node) {
   if (common::AnfAlgo::IsDtypeFormatSensitiveOp(anf_node)) {
     auto kernel_builder_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);
-    return kernel::IsSupportedByAICore(anf_node, kernel_builder_info);
+    return CheckAICoreSupportedSpec(anf_node, kernel_builder_info);
   } else {
-    return kernel::TbeCheckIsSupported(anf_node->cast<CNodePtr>());
+    return CheckAICoreSupportedAny(anf_node);
   }
+}
+
+bool CheckAICoreSupportedAny(const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  auto cnode = anf_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  return kernel::TbeCheckIsSupportedAny(cnode);
+}
+
+bool CheckAICoreSupportedSpec(const AnfNodePtr &anf_node, const kernel::KernelBuildInfoPtr &select_kernel_build_info) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(select_kernel_build_info);
+  auto cnode = anf_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  return kernel::TbeCheckIsSupportedSpec(cnode, select_kernel_build_info);
+}
+
+bool CheckAICPUSupportedSpec(const AnfNodePtr &anf_node, const kernel::KernelBuildInfoPtr &select_kernel_build_info) {
+  return kernel::IsSupportedByAICPU(anf_node, select_kernel_build_info);
 }
 }  // namespace opt
 }  // namespace mindspore
