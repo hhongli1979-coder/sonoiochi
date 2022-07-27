@@ -113,10 +113,11 @@ class Merge(PrimitiveWithInfer):
     def __call__(self, *args):
         raise NotImplementedError
 
-    def infer_shape(self, inputs):
-        return inputs[0], [1]
+    def infer_shape(self, input1, input2):
+        return input1, [1]
 
-    def infer_dtype(self, inputs):
+    def infer_dtype(self, input1,input2):
+        inputs=(input1,input2)
         args = {}
         for i, item in enumerate(inputs):
             args['inputs[%d]' % i] = item
