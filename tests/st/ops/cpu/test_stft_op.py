@@ -109,24 +109,30 @@ def test_stft_diff_type(input_data_type, win_data_type):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
+@pytest.mark.parametrize("replay", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+                                    11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
 @pytest.mark.parametrize("data_type", [np.float, np.double])
-def test_stft_vmap(data_type):
+def test_stft_vmap(data_type, replay):
     """
     Feature: STFT cpu kernel
     Description: test the rightness of STFT cpu kernel vmap feature.
     Expectation: Success.
     """
+    print("replay: ", replay)
 
     def stft_fun(x, win):
         """stft func"""
-        return math_ops.STFT(64, 16, 64, False, False, True)(x, win)
+        return math_ops.STFT(8, 2, 8, False, False, True)(x, win)
 
-    x_np = np.random.randn(20, 5, 100).astype(data_type)
-    win_np = np.random.randn(20, 64).astype(data_type)
+    x_np = np.random.randn(3, 3, 10).astype(data_type)
+    print("x_np: ", x_np)
+    win_np = np.random.randn(3, 8).astype(data_type)
+    print("win_np: ", win_np)
     x = Tensor(x_np)
     win = Tensor(win_np)
 
     output_vmap = vmap(stft_fun, in_axes=(0, 0))(x, win)
+    print("output_vmap: ", output_vmap)
     _pynative_executor.sync()
 
     @ms_function
@@ -138,6 +144,51 @@ def test_stft_vmap(data_type):
         return F.stack(output)
 
     output_manually = manually_batched(x, win)
+    print("output_manually: ", output_manually)
+    _pynative_executor.sync()
+
+    assert np_all_close_with_loss(output_vmap.asnumpy(), output_manually.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize("replay2", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+                                     11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+@pytest.mark.parametrize("data_type2", [np.float, np.double])
+def test_stft_vmap_2(data_type2, replay2):
+    """
+    Feature: STFT cpu kernel
+    Description: test the rightness of STFT cpu kernel vmap feature.
+    Expectation: Success.
+    """
+    print("replay: ", replay2)
+
+    def stft_fun(x, win):
+        """stft func"""
+        return math_ops.STFT(64, 16, 64, False, False, True)(x, win)
+
+    x_np = np.random.randn(20, 5, 100).astype(data_type2)
+    print("x_np: ", x_np)
+    win_np = np.random.randn(20, 64).astype(data_type2)
+    print("win_np: ", win_np)
+    x = Tensor(x_np)
+    win = Tensor(win_np)
+
+    output_vmap = vmap(stft_fun, in_axes=(0, 0))(x, win)
+    print("output_vmap: ", output_vmap)
+    _pynative_executor.sync()
+
+    @ms_function
+    def manually_batched2(xs, wins):
+        """manually_batched"""
+        output = []
+        for i in range(xs.shape[0]):
+            output.append(stft_fun(xs[i], wins[i]))
+        return F.stack(output)
+
+    output_manually = manually_batched2(x, win)
+    print("output_manually: ", output_manually)
     _pynative_executor.sync()
 
     assert np_all_close_with_loss(output_vmap.asnumpy(), output_manually.asnumpy())
