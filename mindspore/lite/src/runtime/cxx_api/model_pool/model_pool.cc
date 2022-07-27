@@ -26,6 +26,7 @@
 namespace mindspore {
 namespace {
 constexpr int kNumDeviceInfo = 2;
+constexpr size_t kNumTwo = 2;
 constexpr int kNumIndex = 2;
 constexpr int kNumCoreDataLen = 3;
 constexpr int kNumMaxTaskQueueSize = 1000;
@@ -155,7 +156,7 @@ Status ModelPool::DistinguishPhysicalAndLogicalByNuma(const std::vector<int> &ph
  *
  * */
 Status ModelPool::SetNumaBindStrategy(std::vector<std::vector<int>> *all_worker_bind_list,
-                                      std::vector<int> *numa_node_id, int thread_num) {
+                                      std::vector<int> *numa_node_id, std::vector<int> *task_queue_id, int thread_num) {
   if (MS_UNLIKELY(thread_num == 0)) {
     MS_LOG(ERROR) << "thread num is zero.";
     return kLiteError;
@@ -195,14 +196,27 @@ Status ModelPool::SetNumaBindStrategy(std::vector<std::vector<int>> *all_worker_
     }
     all_worker_bind_list->push_back(worker_bind_list);
     numa_node_id->push_back(bind_numa_id);
+    task_queue_id->push_back(bind_numa_id);
     bind_numa_id++;
   }
   used_numa_node_num_ = used_numa_node_num_ != 0 ? used_numa_node_num_ : bind_numa_id;
+  task_queue_num_ = mix_workers_num_ != 0 ? used_numa_node_num_ + 1 : used_numa_node_num_;
+  for (size_t i = 0; i < mix_workers_num_; i++) {
+    std::vector<int> worker_bind_list = {};
+    worker_bind_list.insert(worker_bind_list.begin(), numa_physical_cores_[i].begin() + physical_index[i],
+                            numa_physical_cores_[i].end());
+    auto logical_num = thread_num - numa_physical_cores_[i].size() % thread_num;
+    worker_bind_list.insert(worker_bind_list.end(), numa_logical_cores_[i].begin() + logical_index[i],
+                            numa_logical_cores_[i].begin() + logical_index[i] + logical_num);
+    all_worker_bind_list->push_back(worker_bind_list);
+    numa_node_id->push_back(-1);
+    task_queue_id->push_back(task_queue_num_ - 1);
+  }
   return kSuccess;
 }
 
 Status ModelPool::SetBindStrategy(std::vector<std::vector<int>> *all_model_bind_list, std::vector<int> *numa_node_id,
-                                  int thread_num) {
+                                  std::vector<int> *task_queue_id, int thread_num) {
   if (thread_num == 0) {
     MS_LOG(ERROR) << "thread num is zero.";
     return kLiteError;
@@ -217,7 +231,7 @@ Status ModelPool::SetBindStrategy(std::vector<std::vector<int>> *all_model_bind_
   std::vector<int> all_core_list = physical_core_list;
   all_core_list.insert(all_core_list.end(), logical_core_list.begin(), logical_core_list.end());
   size_t core_id = 0;
-  for (size_t i = 0; i < workers_num_; i++) {
+  for (size_t i = 0; i < all_workers_num_; i++) {
     std::vector<int> bind_id;
     for (int j = 0; j < thread_num; j++) {
       if (core_id >= all_core_list.size()) {
@@ -228,7 +242,9 @@ Status ModelPool::SetBindStrategy(std::vector<std::vector<int>> *all_model_bind_
     }
     all_model_bind_list->push_back(bind_id);
     numa_node_id->push_back(kInvalidNumaId);
+    task_queue_id->push_back(0);
   }
+  task_queue_num_ = 1;
   return kSuccess;
 }
 
@@ -241,16 +257,27 @@ Status ModelPool::SetDefaultOptimalModelNum(int thread_num) {
     // now only supports the same number of cores per numa node
     // do not use if there are extra cores
     auto worker_num = 0;
+    std::vector<int> res_physical_numa;
+    std::vector<int> res_logical_numa;
     for (auto one_numa_physical : numa_physical_cores_) {
       worker_num += (one_numa_physical.size() / thread_num);
+      res_physical_numa.push_back(one_numa_physical.size() % thread_num);
     }
     for (auto one_numa_logical : numa_logical_cores_) {
       worker_num += (one_numa_logical.size() / thread_num);
+      res_logical_numa.push_back(one_numa_logical.size() % thread_num);
     }
+    auto res_numa_size =
+      res_logical_numa.size() > res_physical_numa.size() ? res_logical_numa.size() : res_physical_numa.size();
     workers_num_ = worker_num;
+    // The remaining physical cores and logical and combinatorial bindings
+    for (size_t i = 0; i < res_numa_size; i++) {
+      mix_workers_num_ += ((res_physical_numa[i] + res_logical_numa[i]) > thread_num ? 1 : 0);
+    }
+    all_workers_num_ = workers_num_ + mix_workers_num_;
   } else {
     // each worker binds all available cores in order
-    workers_num_ = lite::GetCoreNum() / thread_num;
+    all_workers_num_ = lite::GetCoreNum() / thread_num;
   }
   return kSuccess;
 }
@@ -379,12 +406,14 @@ std::shared_ptr<Context> ModelPool::GetInitContext(const std::shared_ptr<RunnerC
 }
 
 Status ModelPool::SetModelBindMode(std::vector<std::vector<int>> *all_worker_bind_list, std::vector<int> *numa_node_id,
-                                   std::shared_ptr<Context> model_context) {
+                                   std::vector<int> *task_queue_id, std::shared_ptr<Context> model_context) {
   Status status;
   if (numa_available_) {
-    status = SetNumaBindStrategy(all_worker_bind_list, numa_node_id, static_cast<int>(model_context->GetThreadNum()));
+    status = SetNumaBindStrategy(all_worker_bind_list, numa_node_id, task_queue_id,
+                                 static_cast<int>(model_context->GetThreadNum()));
   } else {
-    status = SetBindStrategy(all_worker_bind_list, numa_node_id, static_cast<int>(model_context->GetThreadNum()));
+    status = SetBindStrategy(all_worker_bind_list, numa_node_id, task_queue_id,
+                             static_cast<int>(model_context->GetThreadNum()));
   }
   if (status != kSuccess) {
     MS_LOG(ERROR) << "Set  bind strategy failed.";
@@ -405,6 +434,7 @@ Status ModelPool::SetWorkersNum(const std::shared_ptr<RunnerConfig> &runner_conf
   } else if (runner_config != nullptr && runner_config->GetWorkersNum() > 0) {
     // User defined number of models
     workers_num_ = runner_config->GetWorkersNum();
+    all_workers_num_ = workers_num_;
   } else {
     MS_LOG(ERROR) << "user set worker num " << runner_config->GetWorkersNum() << " < 0";
     return kLiteError;
@@ -412,20 +442,22 @@ Status ModelPool::SetWorkersNum(const std::shared_ptr<RunnerConfig> &runner_conf
   return kSuccess;
 }
 
-Status ModelPool::SetWorkersNumaId(std::vector<int> *numa_node_id) {
+Status ModelPool::SetWorkersNumaId(std::vector<int> *numa_node_id, std::vector<int> *task_queue_id) {
   if (!numa_available_) {
     MS_LOG(WARNING) << "numa is not available.";
-    numa_node_id->resize(workers_num_, kInvalidNumaId);
+    numa_node_id->resize(all_workers_num_, kInvalidNumaId);
+    task_queue_id->resize(all_workers_num_, 0);
   } else {
     size_t numa_id = 0;
-    for (size_t i = 0; i < workers_num_; i++) {
+    for (size_t i = 0; i < all_workers_num_; i++) {
       if (numa_id == numa_node_num_) {
         numa_id = 0;
       }
       numa_node_id->push_back(numa_id);
+      task_queue_id->push_back(numa_id);
       numa_id++;
     }
-    used_numa_node_num_ = workers_num_ < numa_node_num_ ? workers_num_ : numa_node_num_;
+    used_numa_node_num_ = all_workers_num_ < numa_node_num_ ? all_workers_num_ : numa_node_num_;
   }
   return kSuccess;
 }
@@ -444,8 +476,10 @@ ModelPoolConfig ModelPool::CreateGpuModelPoolConfig(const std::shared_ptr<Runner
   worker_config->worker_id = 0;
   worker_config->context = init_context;
   worker_config->numa_id = -1;
+  worker_config->task_queue_id = 0;
   used_numa_node_num_ = 1;
-  workers_num_ = 1;
+  all_workers_num_ = 1;
+  task_queue_num_ = 1;
   model_pool_gpu_config.push_back(worker_config);
   return model_pool_gpu_config;
 }
@@ -453,9 +487,10 @@ ModelPoolConfig ModelPool::CreateGpuModelPoolConfig(const std::shared_ptr<Runner
 ModelPoolConfig ModelPool::CreateCpuModelPoolConfig(const std::shared_ptr<RunnerConfig> &runner_config,
                                                     const std::shared_ptr<Context> &init_context,
                                                     const std::vector<std::vector<int>> &all_worker_bind_list,
-                                                    const std::vector<int> &numa_node_id) {
+                                                    const std::vector<int> &numa_node_id,
+                                                    const std::vector<int> &task_queue_id) {
   ModelPoolConfig model_pool_config;
-  for (size_t i = 0; i < workers_num_; i++) {
+  for (size_t i = 0; i < all_workers_num_; i++) {
     auto context = std::make_shared<Context>();
     if (context == nullptr) {
       MS_LOG(ERROR) << "New Context failed.";
@@ -504,35 +539,37 @@ ModelPoolConfig ModelPool::CreateCpuModelPoolConfig(const std::shared_ptr<Runner
     }
     worker_config->context = context;
     worker_config->worker_id = i;
+    worker_config->task_queue_id = task_queue_id[i];
     model_pool_config.push_back(worker_config);
   }
   return model_pool_config;
 }
 
 Status ModelPool::InitModelPoolBindList(const std::shared_ptr<Context> &init_context,
-                                        std::vector<std::vector<int>> *bind_core_list,
-                                        std::vector<int> *bind_numa_list) {
+                                        std::vector<std::vector<int>> *bind_core_list, std::vector<int> *bind_numa_list,
+                                        std::vector<int> *task_queue_id) {
   if (init_context->GetThreadAffinityMode() == lite::HIGHER_CPU) {
     // The user specified the id of the bundled core
     if (is_user_core_list_) {
       auto user_core_list = init_context->GetThreadAffinityCoreList();
       auto thread_num = init_context->GetThreadNum();
-      for (size_t work_index = 0; work_index < workers_num_; work_index++) {
+      for (size_t work_index = 0; work_index < all_workers_num_; work_index++) {
         std::vector<int> core_list;
         core_list.insert(core_list.end(), user_core_list.begin() + work_index * thread_num,
                          user_core_list.begin() + work_index * thread_num + thread_num);
         bind_core_list->push_back(core_list);
         bind_numa_list->push_back(kInvalidNumaId);
+        task_queue_id->push_back(0);
       }
       return kSuccess;
     }
-    auto status = SetModelBindMode(bind_core_list, bind_numa_list, init_context);
+    auto status = SetModelBindMode(bind_core_list, bind_numa_list, task_queue_id, init_context);
     if (status != kSuccess) {
       MS_LOG(ERROR) << "SetModelBindMode failed.";
       return kLiteError;
     }
   } else if (init_context->GetThreadAffinityMode() == lite::NO_BIND) {
-    auto status = SetWorkersNumaId(bind_numa_list);
+    auto status = SetWorkersNumaId(bind_numa_list, task_queue_id);
     if (status != kSuccess) {
       MS_LOG(ERROR) << "set worker numa id failed in NO_BIND";
       return kLiteError;
@@ -558,7 +595,8 @@ ModelPoolConfig ModelPool::CreateModelPoolConfig(const std::shared_ptr<RunnerCon
   // init all bind list
   std::vector<std::vector<int>> bind_core_list;
   std::vector<int> bind_numa_list;
-  status = InitModelPoolBindList(init_context, &bind_core_list, &bind_numa_list);
+  std::vector<int> task_queue_id;
+  status = InitModelPoolBindList(init_context, &bind_core_list, &bind_numa_list, &task_queue_id);
   // if numa is not applicable or numa is not available, numa id is -1
   if (status != kSuccess || bind_numa_list.empty()) {
     MS_LOG(ERROR) << "init model pool bind list failed.";
@@ -574,7 +612,7 @@ ModelPoolConfig ModelPool::CreateModelPoolConfig(const std::shared_ptr<RunnerCon
   }
   // create all worker config
   ModelPoolConfig model_pool_config =
-    CreateCpuModelPoolConfig(runner_config, init_context, bind_core_list, bind_numa_list);
+    CreateCpuModelPoolConfig(runner_config, init_context, bind_core_list, bind_numa_list, task_queue_id);
   if (model_pool_config.empty()) {
     MS_LOG(ERROR) << "create cpu model pool config failed.";
     return {};
@@ -651,12 +689,12 @@ Status ModelPool::InitNumaParameter(const std::shared_ptr<RunnerConfig> &runner_
 
 Status ModelPool::CreateWorkers(char *graph_buf, size_t size, const ModelPoolConfig &model_pool_config) {
   std::shared_ptr<ModelWorker> model_worker = nullptr;
-  if (model_pool_config.size() != workers_num_) {
+  if (model_pool_config.size() != all_workers_num_) {
     MS_LOG(ERROR) << "model pool config size is wrong.";
     return kLiteError;
   }
   bool create_worker_success = true;
-  for (size_t i = 0; i < workers_num_; i++) {
+  for (size_t i = 0; i < all_workers_num_; i++) {
     int numa_node_id = model_pool_config[i]->numa_id;
     auto ret = lite::PackWeightManager::GetInstance()->InitPackWeight(graph_buf, size, numa_node_id);
     MS_CHECK_FALSE_MSG(ret != kSuccess, kLiteError, "InitWeightManagerByBuf failed.");
@@ -667,7 +705,7 @@ Status ModelPool::CreateWorkers(char *graph_buf, size_t size, const ModelPoolCon
       MS_LOG(ERROR) << "model worker is nullptr.";
       return kLiteNullptr;
     }
-    int task_queue_id = numa_node_id != -1 ? numa_node_id : 0;
+    auto task_queue_id = model_pool_config[i]->task_queue_id;
     predict_task_queue_->IncreaseWaitModelNum(1, task_queue_id);
     worker_thread_vec_.push_back(std::thread(&ModelWorker::CreateThreadWorker, model_worker, new_model_buf, size,
                                              model_pool_config[i], predict_task_queue_, &create_worker_success));
@@ -714,11 +752,7 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
     MS_LOG(ERROR) << "create PredictTaskQueue failed, predict task queue is nullptr.";
     return kLiteNullptr;
   }
-  if (numa_available_) {
-    status = predict_task_queue_->InitTaskQueue(used_numa_node_num_, kNumMaxTaskQueueSize);
-  } else {
-    status = predict_task_queue_->InitTaskQueue(1, kNumMaxTaskQueueSize);
-  }
+  status = predict_task_queue_->InitTaskQueue(task_queue_num_, kNumMaxTaskQueueSize);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "predict task queue init failed, status=" << status;
     return kLiteError;
@@ -770,12 +804,18 @@ Status ModelPool::UpdateConfig(const std::string &section, const std::pair<std::
 std::shared_ptr<ModelWorker> ModelPool::GetMaxWaitWorkerNum(int *max_wait_worker_node_id, int *max_wait_worker_num) {
   *max_wait_worker_node_id = 0;
   *max_wait_worker_num = predict_task_queue_->GetWaitModelNum(0);
-  for (size_t i = 1; i < used_numa_node_num_; i++) {
+  size_t size = mix_workers_num_ == 0 ? task_queue_num_ : task_queue_num_ - 1;
+  for (size_t i = 1; i < size; i++) {
     int worker_num = predict_task_queue_->GetWaitModelNum(i);
     if (*max_wait_worker_num < worker_num) {
       *max_wait_worker_num = worker_num;
       *max_wait_worker_node_id = i;
     }
+  }
+  int worker_num = predict_task_queue_->GetWaitModelNum(size);
+  if (*max_wait_worker_num <= 0 && worker_num > 0) {
+    *max_wait_worker_num = worker_num;
+    *max_wait_worker_node_id = size;
   }
   if (*max_wait_worker_num > 0) {
     auto &workers = all_model_workers_[*max_wait_worker_node_id];

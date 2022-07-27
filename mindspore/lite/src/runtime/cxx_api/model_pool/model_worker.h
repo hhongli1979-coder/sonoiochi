@@ -34,6 +34,7 @@ struct WorkerConfig {
   std::shared_ptr<Context> context = nullptr;
   int numa_id = -1;
   int worker_id = -1;
+  int task_queue_id = -1;
 };
 
 class ModelWorker {
