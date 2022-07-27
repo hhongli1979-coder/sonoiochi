@@ -153,7 +153,6 @@ class DfGraphConvertor {
   AnfNodePtr TraceMakeTuple(const CNodePtr &node, uint64_t index) const;
   AnfNodePtr TraceDepend(const CNodePtr &node) const;
   AnfNodePtr TraceLoad(const CNodePtr &node) const;
-  OutHandler TraceRealOp(AnfNodePtr node);
   OutHandler GetHandler(const AnfNodePtr &node);
   OutHandler GetHandler(const AnfNodePtr &node, const std::stack<uint64_t> &index_stack, AnfNode *const draw_index);
   OperatorPtr Convert(AnfNodePtr node);
@@ -166,8 +165,6 @@ class DfGraphConvertor {
   OperatorPtr ConvertValueNode(ValueNodePtr node);
   void SaveParamFormat(CNodePtr node);
   void GetCaseNodeInput(const CNodePtr node, const CNodePtr input_node);
-  void ConvertTupleGetItem(const CNodePtr node);
-  void ConvertMakeTuple(const CNodePtr node);
   void ConvertTopK(const CNodePtr node);
   void ConvertResizeBilinear(const FuncGraphPtr anf_graph) const;
   void ConvertSpaceBatchNd(const FuncGraphPtr anf_graph) const;
@@ -183,7 +180,6 @@ class DfGraphConvertor {
   void TraceOutputFromParameter(const AnfNodePtr &anf_out);
   void TraceOutputFromTupleGetItem(const AnfNodePtr &anf_out);
   void SetNodeInput(AnfNodePtr node);
-  void SetOpControlInput(const AnfNodePtr &node);
   void UpdateOpDesc(AnfNodePtr node);
   void SetSubgraph(const AnfNodePtr &node);
   void ProcessSubgraph(const AnfNodePtr &node, const std::vector<AnfNodePtr> &inputs);
@@ -192,21 +188,8 @@ class DfGraphConvertor {
   void UpdateDataOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
   void UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
   void AddGraphConstInput(const OperatorPtr &op);
-  OperatorPtr ToOperatorPtr(const AnfNodePtr &node);
-  bool IsSourceEdgeNode(const AnfNodePtr &node) const;
-  bool IsControlEdgeNode(const AnfNodePtr &node) const;
-  void AddEdgeForLoad(const AnfNodePtr &node);
-  void AddEdgeToCache(const AnfNodePtr &src, const AnfNodePtr &dest);
-  void FindDestOps(const AnfNodePtr &node, const std::shared_ptr<std::vector<AnfNodePtr>> &node_list, bool top,
-                   mindspore::HashMap<AnfNodePtr, DfsVisitFlag> *flag_map);
   AnfNodePtr ParseLoadInput(const CNodePtr &cnode) const;
-  void AutoMonadSetControlInput(const AnfNodePtr &node);
-  void SetControlInputForNoOp(const AnfNodePtr &node);
   bool IsNoOpTypeNode(const AnfNodePtr &node);
-  void AutoMonadCollectInput(const AnfNodePtr &node);
-  void AutoMonadSetInput(const AnfNodePtr &node);
-  void SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &pred, const OperatorPtr &src,
-                       int index);
   void UpdateTupleOutCache(void);
   void SetGraphInputs(std::vector<Operator> *inputs);
   AnfNodePtr TransformConstOp(const CNodePtr &node, AnfNodePtr pred);
@@ -230,7 +213,6 @@ class DfGraphConvertor {
   void SetParamIndexMap(const std::vector<AnfNodePtr> &graphs);
   void SetWhileOutputHandle(const OperatorPtr &prev_while_op);
   void GetWhileUsedInputIndex(const std::vector<AnfNodePtr> &graphs);
-  AnfNodePtr GetPred();
 
   bool IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, uint32_t input_index);
   void SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &input, uint64_t input_index);
@@ -246,8 +228,6 @@ class DfGraphConvertor {
   std::shared_ptr<DfGraph> broadcast_graph_{nullptr};
   mindspore::HashMap<AnfNode *, DfGraph> branches_map_;
   mindspore::HashMap<AnfNode *, OperatorPtr> op_cache_;
-  mindspore::HashMap<AnfNode *, std::vector<ControlEdge>> control_edge_cache_;
-  mindspore::HashMap<AnfNodePtr, std::vector<AnfNodePtr>> monad_control_edge_cache_;
   /* record "tuple_getitem"<->"out_handler" mapping */
   mindspore::HashMap<AnfNode *, OutHandler> out_handle_cache_;
   /* record "make_tuple"<->"out_handler vector" mapping */
