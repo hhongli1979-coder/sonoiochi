@@ -292,6 +292,16 @@ void JpegSetSource(j_decompress_ptr cinfo, const void *data, int64_t datasize) {
   cinfo->src->next_input_byte = static_cast<const JOCTET *>(data);
 }
 
+thread_local std::vector<Status> jpeg_status;
+
+Status CheckJpegExit(jpeg_decompress_struct *cinfo) {
+  if (!jpeg_status.empty()) {
+    jpeg_destroy_decompress(cinfo);
+    return jpeg_status[0];
+  }
+  return Status::OK();
+}
+
 static Status JpegReadScanlines(jpeg_decompress_struct *const cinfo, int max_scanlines_to_read, JSAMPLE *buffer,
                                 int buffer_size, int crop_w, int crop_w_aligned, int offset, int stride) {
   // scanlines will be read to this buffer first, must have the number
@@ -305,6 +315,7 @@ static Status JpegReadScanlines(jpeg_decompress_struct *const cinfo, int max_sca
     int num_lines_read = 0;
     try {
       num_lines_read = jpeg_read_scanlines(cinfo, &scanline_ptr, 1);
+      RETURN_IF_NOT_OK(CheckJpegExit(cinfo));
     } catch (std::runtime_error &e) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] Decode: image decode failed.");
     }
@@ -367,9 +378,12 @@ static Status JpegSetColorSpace(jpeg_decompress_struct *cinfo) {
 }
 
 void JpegErrorExitCustom(j_common_ptr cinfo) {
-  char jpeg_last_error_msg[JMSG_LENGTH_MAX];
-  (*(cinfo->err->format_message))(cinfo, jpeg_last_error_msg);
-  throw std::runtime_error(jpeg_last_error_msg);
+  char jpeg_error_msg[JMSG_LENGTH_MAX];
+  (*(cinfo->err->format_message))(cinfo, jpeg_error_msg);
+  // we encounter core dump when execute jpeg_start_decompress at arm platform,
+  // so we collect Status instead of throwing exception.
+  std::string err_msg = "Error raised by libjpeg: " + std::string(jpeg_error_msg);
+  jpeg_status.push_back(Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg));
 }
 
 Status JpegCropAndDecode(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int crop_x, int crop_y,
@@ -388,6 +402,7 @@ Status JpegCropAndDecode(const std::shared_ptr<Tensor> &input, std::shared_ptr<T
     (void)jpeg_read_header(&cinfo, TRUE);
     RETURN_IF_NOT_OK(JpegSetColorSpace(&cinfo));
     jpeg_calc_output_dimensions(&cinfo);
+    RETURN_IF_NOT_OK(CheckJpegExit(&cinfo));
   } catch (std::runtime_error &e) {
     return DestroyDecompressAndReturnError(e.what());
   }
@@ -412,9 +427,12 @@ Status JpegCropAndDecode(const std::shared_ptr<Tensor> &input, std::shared_ptr<T
   unsigned int crop_x_aligned = (crop_x / mcu_size) * mcu_size;
   unsigned int crop_w_aligned = crop_w + crop_x - crop_x_aligned;
   try {
-    bool status = jpeg_start_decompress(&cinfo);
-    CHECK_FAIL_RETURN_UNEXPECTED(status, "JpegCropAndDecode: fail to decode multiscan jpeg image.");
+    CHECK_FAIL_RETURN_UNEXPECTED(!jpeg_has_multiple_scans(&cinfo),
+                                 "JpegCropAndDecode: failed to decode, jpeg has multiple scans or broken.");
+    jpeg_start_decompress(&cinfo);
+    RETURN_IF_NOT_OK(CheckJpegExit(&cinfo));
     jpeg_crop_scanline(&cinfo, &crop_x_aligned, &crop_w_aligned);
+    RETURN_IF_NOT_OK(CheckJpegExit(&cinfo));
   } catch (std::runtime_error &e) {
     return DestroyDecompressAndReturnError(e.what());
   }
@@ -1561,6 +1579,7 @@ Status GetJpegImageInfo(const std::shared_ptr<Tensor> &input, int *img_width, in
     JpegSetSource(&cinfo, input->GetBuffer(), input->SizeInBytes());
     (void)jpeg_read_header(&cinfo, TRUE);
     jpeg_calc_output_dimensions(&cinfo);
+    RETURN_IF_NOT_OK(CheckJpegExit(&cinfo));
   } catch (std::runtime_error &e) {
     jpeg_destroy_decompress(&cinfo);
     RETURN_STATUS_UNEXPECTED(e.what());
