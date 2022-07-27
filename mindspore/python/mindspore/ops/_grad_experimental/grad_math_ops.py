@@ -23,6 +23,7 @@ from ...nn.layer import math
 from .. import functional as F
 from .. import operations as P
 from ..operations.math_ops import MatrixTriangularSolve, Trace, Bernoulli, Renorm
+from ..operations.array_ops import MatrixBandPart
 from ..functional import broadcast_gradient_args
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
@@ -730,7 +731,7 @@ def get_bprop_matrix_triangular_solve(self):
     lower = self.lower
     matrix_triangular_solve_op = P.MatrixTriangularSolve(lower=lower, adjoint=not adjoint)
     mat_mul_op = P.MatMul(transpose_b=True)
-    matrix_band_part_op = P.MatrixBandPart()
+    matrix_band_part_op = MatrixBandPart()
 
     def bprop(matrix, rhs, out, dout):
         grad_rhs = matrix_triangular_solve_op(matrix, dout)
