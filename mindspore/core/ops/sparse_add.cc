@@ -54,8 +54,9 @@ inline void CheckSparseAddSameDtype(const mindspore::TypePtr a_dtype, const mind
                                     const std::string &op_name) {
   if (a_dtype->type_id() != b_dtype->type_id()) {
     MS_EXCEPTION(mindspore::TypeError) << "For " << op_name << ", the type of " << a_arg_name << ", and " << b_arg_name
-                                       << " should be the same data type, but got type of x1_value is "
-                                       << a_dtype->ToString() << ", and type of x2_value is " << b_dtype->ToString();
+                                       << " should be the same data type, but got type of " << a_arg_name << " is "
+                                       << a_dtype->ToString() << ", and type of " << b_arg_name << " is "
+                                       << b_dtype->ToString();
   }
 }
 }  // namespace
