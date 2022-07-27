@@ -142,6 +142,7 @@ from mindspore.ops.operations.array_ops import LeftShift
 from mindspore.ops.operations.array_ops import Expand
 from mindspore.ops.operations.array_ops import HammingWindow
 from mindspore.ops.operations.nn_ops import SparseApplyMomentum
+from mindspore.ops.operations.inner_ops import Randperm
 from mindspore._c_expression import security
 from tests.security_utils import security_off_wrap
 from ..ut_filter import non_graph_engine
@@ -3834,6 +3835,10 @@ test_case_image_ops = [
 ]
 
 test_case_other_ops = [
+    ('Randperm', {
+        'block': Randperm(n=np.random.randint(1, 128), dtype=mstype.int64, seed=0, layout=0),
+        'desc_inputs': [],
+        'skip': ['backward']}),
     ('NonDeterministicInts', {
         'block': NonDeterministicInts(dtype=mstype.int32),
         'desc_inputs': [Tensor(np.array([2, 2]), mstype.int32)],
