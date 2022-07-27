@@ -50,7 +50,7 @@ class RegisterHelper {
     return *this;
   }
 
-  RegisterHelper &SetPreCheckFunc(std::function<CNodePtr(CNodePtr)> pre_check_func) {
+  RegisterHelper &SetPreCheckFunc(std::function<bool(CNodePtr)> pre_check_func) {
     pre_check_func_ = pre_check_func;
     return *this;
   }
@@ -74,15 +74,15 @@ class RegisterHelper {
 
   std::string GetOpName() const { return op_name_; }
   std::string GetTargetOpName() const { return target_op_name_; }
-  std::function<CNodePtr(CNodePtr)> GetPreCheckFunc() const { return pre_check_func_; }
+  std::function<bool(CNodePtr)> GetPreCheckFunc() const { return pre_check_func_; }
   bool GetNeedCheckFlag() const { return need_check_supported_; }
   std::map<size_t, InputAttrInfo> GetInputAttrInfoMap() const { return input_attr_map_; }
 
  private:
   std::string op_name_;
   std::string target_op_name_;
-  std::function<CNodePtr(CNodePtr)> pre_check_func_{nullptr};
-  bool need_check_supported_{false};
+  std::function<bool(CNodePtr)> pre_check_func_{nullptr};
+  bool need_check_supported_{true};
   std::map<size_t, InputAttrInfo> input_attr_map_;
 };
 

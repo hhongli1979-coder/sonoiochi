@@ -87,7 +87,7 @@ CNodePtr ConvertToTargetOp(const CNodePtr &cnode, RegisterHelper &reg_info) {
   // check through op custom pre-check function
   if (pre_check_func != nullptr) {
     auto ret = pre_check_func(cnode);
-    if (ret == nullptr || ret == cnode) {
+    if (!ret) {
       MS_LOG(DEBUG) << "Pre check function return Not Change for op " << cnode->fullname_with_scope();
       return cnode;
     }
@@ -106,7 +106,7 @@ CNodePtr ConvertToTargetOp(const CNodePtr &cnode, RegisterHelper &reg_info) {
     for (auto &iter : input_attr_info_map) {
       auto name = iter.second.input_name_;
       auto index = iter.second.input_index_;
-      if (name != input_names_vec[index]) {
+      if ((!name.empty()) && name != input_names_vec[index]) {
         MS_LOG(ERROR) << "Input name not match: " << name << " vs " << input_names_vec[index];
       }
     }
@@ -120,8 +120,17 @@ CNodePtr ConvertToTargetOp(const CNodePtr &cnode, RegisterHelper &reg_info) {
 
   // check supported if you need
   if (is_need_check) {
-    auto supported_checker = std::make_shared<SupportedChecker>();
-    auto ret = supported_checker->CheckAICoreSupported(target_op);
+    auto is_dynamic = common::AnfAlgo::IsDynamicShape(cnode);
+    // when cnode is a dynamic shape node, if origin op supported, use origin op
+    if (is_dynamic) {
+      auto ret = CheckAICoreSupported(cnode);
+      if (ret) {
+        MS_LOG(DEBUG) << "Origin op " << cnode->fullname_with_scope() << " is supported in this configuration";
+        return cnode;
+      }
+    }
+
+    auto ret = CheckAICoreSupported(target_op);
     if (!ret) {
       return cnode;
     }

@@ -581,5 +581,14 @@ AnfNodePtr CreateTensorMoveOp(const FuncGraphPtr &graph, const AnfNodePtr &node)
   common::AnfAlgo::SetNodeAttr(kAttrDatadumpOriginalNames, MakeValue<std::vector<std::string>>({}), new_node);
   return new_node;
 }
+
+bool CheckAICoreSupported(const AnfNodePtr &anf_node) {
+  if (common::AnfAlgo::IsDtypeFormatSensitiveOp(anf_node)) {
+    auto kernel_builder_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);
+    return kernel::IsSupportedByAICore(anf_node, kernel_builder_info);
+  } else {
+    return kernel::TbeCheckIsSupported(anf_node->cast<CNodePtr>());
+  }
+}
 }  // namespace opt
 }  // namespace mindspore
