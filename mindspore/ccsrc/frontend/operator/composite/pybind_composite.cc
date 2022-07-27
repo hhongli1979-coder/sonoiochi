@@ -17,7 +17,6 @@
  */
 #include "frontend/operator/composite/composite.h"
 #include "include/common/pybind_api/api_register.h"
-#include "frontend/operator/composite/list_append_operation.h"
 #include "frontend/operator/composite/list_insert_operation.h"
 #include "frontend/operator/composite/map.h"
 #include "frontend/operator/composite/unpack_call.h"
@@ -76,10 +75,6 @@ REGISTER_PYBIND_WITH_PARENT_NAME(
     // Reg Shard
     (void)py::class_<Shard, MetaFuncGraph, std::shared_ptr<Shard>>(*m, "Shard_")
       .def(py::init<const std::string &>(), py::arg("fn"));
-
-    // Reg ListAppend
-    (void)py::class_<ListAppend, MetaFuncGraph, std::shared_ptr<ListAppend>>(*m, "ListAppend_")
-      .def(py::init<std::string &>());
 
     // Reg ListInsert
     (void)py::class_<ListInsert, MetaFuncGraph, std::shared_ptr<ListInsert>>(*m, "ListInsert_")

@@ -2357,8 +2357,8 @@ AnfNodePtr Parser::ParseListCompIfs(const FunctionBlockPtr &list_body_block, con
   AnfNodePtr elt_node = ParseExprNode(list_body_block, elt_obj);
   // Append the element.
   MS_EXCEPTION_IF_NULL(list_body_block->func_graph());
-  auto new_list = list_body_block->func_graph()->NewCNodeInOrder(
-    {NewValueNode(std::make_shared<prim::ListAppend>("ListAppend")), list_param, elt_node});
+  auto new_list =
+    list_body_block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimListAppend), list_param, elt_node});
   // Return new list in true branch graph.
   if_true_block->func_graph()->set_output(new_list);
 
