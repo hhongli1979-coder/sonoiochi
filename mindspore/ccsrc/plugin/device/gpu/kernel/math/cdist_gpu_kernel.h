@@ -78,7 +78,7 @@ class CdistGpuKernelMod : public NativeGpuKernelMod {
   int64_t x_row_;
   int64_t x_col_;
   int64_t y_row_;
-  double p_ = 2;
+  float p_ = 2.0;
   size_t unit_size_{1};
   size_t out_elements_;
   CdistFunc kernel_func_{};

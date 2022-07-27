@@ -80,7 +80,7 @@ class CdistGradGpuKernelMod : public NativeGpuKernelMod {
   int64_t l1_size_;
   int64_t l2_size_;
   size_t out_size_;
-  float p_ = 2;
+  float p_ = 2.0;
 
   size_t unit_size_{1};
   size_t input_elements_;

@@ -72,9 +72,10 @@ int CdistGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
                   << in_shape_y.size() << ", kernel_name_ " << kernel_name_;
     return KRET_RESIZE_FAILED;
   }
-  if (in_shape_size == kThree) {
-    batch_ = in_shape_x[0];
+  for (size_t i = 0; i < in_shape_size - kTwo; i++) {
+    batch_ += in_shape_x[i];
   }
+  batch_ = (batch_ <= 0) ? 1 : batch_;
   x_row_ = in_shape_x[in_shape_size - kTwo];
   x_col_ = in_shape_x[in_shape_size - kOne];
   y_row_ = in_shape_y[in_shape_size - kTwo];
