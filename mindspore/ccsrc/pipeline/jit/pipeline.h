@@ -182,7 +182,10 @@ void ClearResAtexit();
 void ReleaseGeTsd();
 void MemoryRecycle();
 
-FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len, const std::string &dec_mode,
+void ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
+                 const py::object encrypt = py::none(), char *key = nullptr);
+
+FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len, const std::string &dec_mode,
                         const py::object decrypt = py::none());
 
 // init and exec dataset sub graph
