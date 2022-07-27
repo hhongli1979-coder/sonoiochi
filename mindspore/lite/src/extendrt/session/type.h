@@ -26,7 +26,7 @@ enum SessionType { kDefaultSession = 0, kSingleOpSession, kLiteInferSession, kDe
 
 struct SessionConfig {
   SessionType type_;
-  const std::shared_ptr<Context> context_;
+  std::shared_ptr<Context> context_;
   std::vector<std::shared_ptr<Delegate>> delegates_;
 };
 }  // namespace mindspore
