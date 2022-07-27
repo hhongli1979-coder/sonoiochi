@@ -55,14 +55,8 @@ class CdistGradGpuKernelMod : public NativeGpuKernelMod {
  protected:
   void ResetResource() noexcept {
     is_null_input_ = false;
-    batch_ = 0;
-    r0_ = 0;
-    r1_ = 0;
-    m_ = 0;
-    p_ = 0;
-    l1_size_ = 0;
-    l2_size_ = 0;
     input_size_list_.clear();
+    workspace_size_list_.clear();
     output_size_list_.clear();
   }
 

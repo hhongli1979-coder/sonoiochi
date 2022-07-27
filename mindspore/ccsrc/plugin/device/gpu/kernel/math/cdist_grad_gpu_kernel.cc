@@ -65,13 +65,7 @@ int CdistGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
       return KRET_UNKNOWN_SHAPE;
     }
   }
-  if (is_input_dynamic_shape_.has_value() && is_input_dynamic_shape_.value()) {
-    DestroyResource();
-    ResetResource();
-    if (!Init(base_operator, inputs, outputs)) {
-      return KRET_RESIZE_FAILED;
-    }
-  }
+  ResetResource();
   std::vector<int64_t> in_shape0 = inputs[1]->GetShapeVector();
   std::vector<int64_t> in_shape1 = inputs[2]->GetShapeVector();
   std::vector<int64_t> output_shape = outputs[0]->GetShapeVector();
@@ -117,9 +111,9 @@ bool CdistGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, 
 }
 
 std::vector<std::pair<KernelAttr, CdistGradGpuKernelMod::CdistGradFunc>> CdistGradGpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16)
-               .AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-   &CdistGradGpuKernelMod::LaunchKernel<half>},
+  // {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16)
+  //              .AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+  //  &CdistGradGpuKernelMod::LaunchKernel<half>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
                .AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
    &CdistGradGpuKernelMod::LaunchKernel<float>},

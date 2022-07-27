@@ -2175,7 +2175,7 @@ def cdist(x, y, p=2.0):
     Refer to :func:`mindspore.ops.cdist` for more detal
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))

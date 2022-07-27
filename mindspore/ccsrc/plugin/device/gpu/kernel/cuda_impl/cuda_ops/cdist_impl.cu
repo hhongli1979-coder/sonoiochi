@@ -17,7 +17,7 @@
 #include "cdist_impl.cuh"
 #include <float.h>
 
-static const int forward_threads = 256;
+static const int forward_threads = 512;
 
 template <typename T>
 __device__ __forceinline__ T WARP_SHFL_DOWN(T value, unsigned int delta, int width = warpSize, unsigned int mask = 0xffffffff)
@@ -51,7 +51,7 @@ __global__ void CdistZero(T *x1, T *x2, T *result, double p, const int64_t r2, c
     res += WARP_SHFL_DOWN(res, offset);
   }
   if (threadIdx.x == 0) {
-    result[k] = static_cast<T>(res);
+    result[blockIdx.x] = static_cast<T>(res);
   }
   return;
 }
@@ -78,7 +78,7 @@ __global__ void CdistOne(T *x1, T *x2, T *result, double p, const int64_t r2, co
     res += WARP_SHFL_DOWN(res, offset);
   }
   if (threadIdx.x == 0) {
-    result[k] = static_cast<T>(res);
+    result[blockIdx.x] = static_cast<T>(res);
   }
   return;
 }
@@ -104,8 +104,9 @@ __global__ void CdistP(T *x1, T *x2, T *result, double p, const int64_t r2, cons
   for (int offset = warpSize / 2; offset > 0; offset /= 2) {
     res += WARP_SHFL_DOWN(res, offset);
   }
+
   if (threadIdx.x == 0) {
-    result[k] = static_cast<T>(std::pow(res, 1.0 / p));
+    result[blockIdx.x] = static_cast<T>(std::pow(res, 1.0 / p));
   }
   return;
 }
@@ -135,7 +136,7 @@ __global__ void CdistInf(T *x1, T *x2, T *result, double p, const int64_t r2, co
     }
   }
   if (threadIdx.x == 0) {
-    result[k] = static_cast<T>(res);
+    result[blockIdx.x] = static_cast<T>(res);
   }
   return;
 }
@@ -168,10 +169,6 @@ void CalCdist(size_t out_size, T *input_x, T *input_y, T *output, int64_t x_row,
 }
 
 
-template
-CUDA_LIB_EXPORT void CalCdist<half>(size_t out_size, half *input_x, half *input_y, half *output, int64_t x_row,
-                                    int64_t y_row, int64_t col, double p, int64_t batch,
-                                    const uint32_t &device_id, cudaStream_t cuda_stream);
 template
 CUDA_LIB_EXPORT void CalCdist<float>(size_t out_size, float *input_x, float *input_y, float *output, int64_t x_row,
                                      int64_t y_row, int64_t col, double p, int64_t batch,

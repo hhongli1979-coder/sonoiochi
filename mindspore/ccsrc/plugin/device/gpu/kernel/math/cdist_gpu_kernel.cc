@@ -34,7 +34,7 @@ bool CdistGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the kernel type should be in [float16, float32, double], but got: "
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the kernel type should be in [float32, double], but got: "
                   << kernel_attr << ".";
     return false;
   }
@@ -102,8 +102,6 @@ bool CdistGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
 }
 
 std::vector<std::pair<KernelAttr, CdistGpuKernelMod::CdistFunc>> CdistGpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-   &CdistGpuKernelMod::LaunchKernel<half>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
    &CdistGpuKernelMod::LaunchKernel<float>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
