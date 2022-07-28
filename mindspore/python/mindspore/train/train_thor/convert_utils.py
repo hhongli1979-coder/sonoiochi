@@ -139,7 +139,7 @@ class ConvertNetUtils:
             elif isinstance(subcell, (nn.Embedding, nn.Dense, nn.Conv2d, nn.EmbeddingLookup)):
                 prefix = subcell.param_prefix
                 if self._need_change(subcell, prefix):
-                    new_subcell = self._convert_method_map[type(subcell)](subcell)
+                    new_subcell = self._convert_method_map.get(type(subcell))(subcell)
                     new_subcell.update_parameters_name(prefix + '.')
                     net.insert_child_to_cell(name, new_subcell)
                     change = True

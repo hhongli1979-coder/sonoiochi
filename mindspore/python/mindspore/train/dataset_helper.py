@@ -166,7 +166,7 @@ def _check_inputs(network, dataset_shapes):
 class _DatasetAux:
     @staticmethod
     def __deepcopy__(memodict):
-        return None
+        return
 
 
 def _get_dataset_aux(dataset):
