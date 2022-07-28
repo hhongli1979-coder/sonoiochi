@@ -66,11 +66,13 @@ int AngleGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   return ret;
 }
 
-template <typename T>
+template <typename T, typename S>
 bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr){
   auto input_ptr = GetDeviceAddress<T>(inputs, kIndex0);
-  auto output_ptr = GetDeviceAddress<T>(outputs, kIndex0);
+  auto input_real = imput_ptr.realdata;
+  auto input_imag = imput_ptr.imagdata;
+  auto output_ptr = GetDeviceAddress<S>(outputs, kIndex0);
   auto workspace_ptr = GetDeviceAddress<size_t>(workspace, kIndex0);
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream_ptr);
   
@@ -78,7 +80,7 @@ bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     return false;
   }
 
-  CalAngle(input_elements_, input_ptr, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
+  CalAngle(input_elements_, input_real, input_imag, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
   auto err = cudaGetLastError();
   if (err != cudaSuccess) {
     MS_LOG(EXCEPTION) << kernel_name_ << " kernel failed : " << cudaGetErrorString(err);
@@ -86,14 +88,12 @@ bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   return true;
 }
 
-template <typename T>
-using Complex = mindspore::utils::Complex<T>;
 
 std::vector<std::pair<KernelAttr, AngleGpuKernelMod::AngleFunc>> AngleGpuKernelMod::func_list_ = {
   {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeFloat32), 
-  &AngleGpuKernelMod::LaunchKernel<float>},
+  &AngleGpuKernelMod::LaunchKernel<Complex<float>,float>},
   {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeFloat64), 
-  &AngleGpuKernelMod::LaunchKernel<double>}}
+  &AngleGpuKernelMod::LaunchKernel<Complex<double>,double>}}
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Angle, AngleGpuKernelMod);
 }  // namespace kernel
