@@ -151,13 +151,9 @@ class DfGraphConvertor {
   std::map<std::string, std::string> param_format_;
 
   AnfNodePtr TraceTupleGetItem(const CNodePtr &node, uint64_t *index);
-  AnfNodePtr TraceMakeTuple(const CNodePtr &node, uint64_t index);
-  AnfNodePtr TraceDepend(const CNodePtr &node);
-  AnfNodePtr TraceLoad(const CNodePtr &node);
   OutHandler GetHandler(const AnfNodePtr &node);
   OperatorPtr Convert(AnfNodePtr node);
   OperatorPtr ConvertCNode(CNodePtr node);
-  std::vector<OperatorPtr> ConvertDependNode(AnfNodePtr node);
   AnfNodePtr GetRealOpNode(AnfNodePtr node);
   AnfNodePtr GetRealOpForMakeTuple(const AnfNodePtr &node, const AnfNodePtr &make_tuple, int64_t index);
   OperatorPtr ConvertParameter(AnfNodePtr node);
