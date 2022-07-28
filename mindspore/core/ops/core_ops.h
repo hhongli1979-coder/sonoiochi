@@ -302,6 +302,7 @@ constexpr auto kSparseMatrixSparseMatMul = "SparseMatrixSparseMatMul";
 // Sparse Grad ops
 constexpr auto kSparseAddGrad = "SparseAddGrad";
 constexpr auto kSparseTensorDenseAdd = "SparseTensorDenseAdd";
+constexpr auto kSparseToDenseV2 = "SparseToDenseV2";
 
 // Meta Function Graph
 constexpr auto kJ = "J";
@@ -426,6 +427,7 @@ GVAR_DEF(PrimitivePtr, kPrimGatherNd, std::make_shared<Primitive>("GatherNd"));
 GVAR_DEF(PrimitivePtr, kPrimSparseGatherV2, std::make_shared<Primitive>("SparseGatherV2"));
 GVAR_DEF(PrimitivePtr, kPrimCoalesce, std::make_shared<Primitive>(kCoalesce));
 GVAR_DEF(PrimitivePtr, kPrimSparseToDense, std::make_shared<Primitive>("SparseToDense"));
+GVAR_DEF(PrimitivePtr, kPrimSparseToDenseV2, std::make_shared<Primitive>(kSparseToDenseV2));
 GVAR_DEF(PrimitivePtr, kPrimSspaddmm, std::make_shared<Primitive>("Sspaddmm"));
 GVAR_DEF(PrimitivePtr, kPrimShape, std::make_shared<Primitive>("Shape"));
 GVAR_DEF(PrimitivePtr, kPrimStridedSlice, std::make_shared<Primitive>(kStridedSlice));

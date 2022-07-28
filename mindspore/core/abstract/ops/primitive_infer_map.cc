@@ -120,6 +120,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kStandardLaplace = prim::kPrimStandardLaplace->name();
   static const auto &kCropAndResizeGradImage = prim::kPrimCropAndResizeGradImage->name();
 
+  static const auto &kSparseToDenseV2 = prim::kPrimSparseToDenseV2->name();
   // Common host depends.
   static PrimShapeDependMap host_depends{{kExtractGlimpse, ShapeSet{1}},
                                          {kSegmentMax, ShapeSet{1}},
@@ -183,6 +184,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kStandardNormal, ShapeSet{0}},
                                          {kStandardLaplace, ShapeSet{0}},
                                          {kCropAndResizeGradImage, ShapeSet{3}}};
+                                         {kSparseToDenseV2, ShapeSet{1}},
+                                         {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}}};
   return host_depends;
 }
 std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_num) {

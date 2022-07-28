@@ -64,6 +64,19 @@ def get_bprop_sparse_to_dense(self):
     return bprop
 
 
+@bprop_getters.register(P.SparseToDenseV2)
+def get_bprop_sparse_to_dense_v2(self):
+    """Generate bprop for SparseToDenseV2"""
+
+    def bprop(indices, output_shape, values, default_value, out, dout):
+        sparse_values_grad = F.gather_nd(dout, indices)
+        default_value_grad = F.reduce_sum(dout) - F.reduce_sum(sparse_values_grad)
+        result_all = (zeros_like(indices), zeros_like(output_shape), sparse_values_grad, default_value_grad)
+        return result_all
+
+    return bprop
+
+
 @bprop_getters.register(P.SparseTensorDenseMatmul)
 def get_bprop_sparse_tensor_dense_matmul(self):
     """Generate bprop for SparseTensorDenseMatmul"""

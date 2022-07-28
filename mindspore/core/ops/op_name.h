@@ -325,6 +325,7 @@ constexpr auto kSearchStep = "search_step";
 constexpr auto kWithOffset = "with_offset";
 constexpr auto kLinearSumAssignment = "linear_sum_assignment";
 constexpr auto kNbins = "nbins";
+constexpr auto kValidateIndices = "validate_indices";
 
 enum Index : size_t {
   kInputIndex0 = 0,
