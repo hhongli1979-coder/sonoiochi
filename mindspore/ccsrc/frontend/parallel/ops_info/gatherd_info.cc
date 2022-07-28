@@ -22,7 +22,6 @@
 #include <vector>
 
 #include "frontend/parallel/device_matrix.h"
-#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "pipeline/jit/resource.h"
@@ -127,7 +126,7 @@ Status GatherDInfo::InferTensorInfo() {
   }
 
   TensorInfo dim_tensor_info;
-  (void)inputs_tensor_info_.insert(inputs_tensor_info_.cbegin() + 1, dim_tensor_info);
+  (void)inputs_tensor_info_.insert(inputs_tensor_info_.begin() + 1, dim_tensor_info);
 
   for (size_t i = 0; i < outputs_tensor_map_.size(); ++i) {
     TensorLayout output_layout;
@@ -216,7 +215,5 @@ std::vector<StrategyPtr> GatherDInfo::GenerateOpStrategies(int64_t stage_id) {
   }
   return sp_vector;
 }
-
-REGISTER(GatherDInfo);
 }  // namespace parallel
 }  // namespace mindspore

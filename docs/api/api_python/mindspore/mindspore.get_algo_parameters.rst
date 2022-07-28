@@ -8,12 +8,15 @@ mindspore.get_algo_parameters
     .. note::
         属性名称为必填项。此接口仅在AUTO_PARALLEL模式下工作。
 
-    参数：
-        - **attr_key** (str) - 属性的key。key包括"fully_use_devices"、"elementwise_op_strategy_follow"、"enable_algo_approxi"、"algo_approxi_epsilon"、"tensor_slice_align_enable"和"tensor_slice_align_size"。
+    **参数：**
 
-    返回：
-        根据key返回属性值。
+    - **attr_key** (str) - 属性的key。key包括"fully_use_devices"、"elementwise_op_strategy_follow"、"enable_algo_approxi"、"algo_approxi_epsilon"、"tensor_slice_align_enable”和"tensor_slice_align_size"。
 
-    异常：
-        - **ValueError** - 无法识别传入的关键字。
+    **返回：**
+
+    根据key返回属性值。
+
+    **异常：**
+
+    - **ValueError** - 无法识别传入的关键字。
  

@@ -20,13 +20,17 @@
 #include <cfloat>
 #include <algorithm>
 #include <string>
-#include <atomic>
 #include <iostream>
 #include "src/runtime/kernel_exec.h"
 #include "include/errorcode.h"
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::lite::RET_OUT_OF_TENSOR_RANGE;
+
+static __attribute__((always_inline)) inline bool MS_ISNAN(float var) {
+  volatile float d = var;
+  return d != d;
+}
 
 namespace mindspore::kernel {
 enum class WeightUpdateMode { NORMAL, VIRTUAL_BATCH, ACCUMULATE_GRADS };
@@ -190,7 +194,7 @@ class OptimizerKernel : public LiteKernel {
       int length = in_tensors_.at(grad_idx_)->ElementsNum();
 
       for (int i = 0; i < length; ++i) {
-        if (std::isnan(gradient[i]) || std::isinf(gradient[i])) {
+        if (MS_ISNAN(gradient[i]) || std::isinf(gradient[i])) {
           MS_LOG(INFO) << "optimizer grad is nan or inf";
           return RET_OUT_OF_TENSOR_RANGE;
         }
@@ -218,7 +222,7 @@ class OptimizerKernel : public LiteKernel {
   int lr_idx_ = 0;
   int grad_idx_ = 0;
   float *grad_sum_ = nullptr;
-  std::atomic_bool valid_grad_sum_ = false;
+  bool valid_grad_sum_ = false;
 
  private:
   WeightUpdateMode weight_update_mod_ = WeightUpdateMode::NORMAL;

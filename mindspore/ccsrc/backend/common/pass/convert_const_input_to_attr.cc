@@ -49,6 +49,7 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
   if (attr_index.empty()) {
     return nullptr;
   }
-  return ConstInputToAttr(cnode, attr_index);
+  ConstInputToAttr(cnode, attr_index);
+  return node;
 }
 }  // namespace mindspore::opt

@@ -48,7 +48,7 @@ struct ConverterPara {
   Format input_format = NHWC;
   DataType input_data_type = DataType::kNumberTypeFloat32;
   DataType output_data_type = DataType::kNumberTypeFloat32;
-  ModelType export_mindir = kMindIR_Lite;
+  bool export_mindir = false;
   std::string decrypt_key;
   std::string decrypt_mode;
   std::string encrypt_key;
@@ -68,7 +68,6 @@ struct ConverterPara {
   lite::acl::AclModelOptionCfg aclModelOptionCfgParam;
   lite::micro::MicroParam microParam;
   ParallelSplitConfig parallel_split_config;
-  std::string device;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CXX_API_CONVERTER_PARA_H_

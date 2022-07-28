@@ -29,7 +29,6 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "pybind11/pybind11.h"
-#include "pybind11/pytypes.h"
 #include "pybind11/numpy.h"
 #include "pybind_api/ir/base_ref_py.h"
 #include "ir/anf.h"
@@ -430,11 +429,10 @@ class ForwardExecutor {
   DynamicShapeInfoPtr dynamic_shape_info_ptr();
   void SetDynamicInput(const py::object &cell, const py::args &args);
   void SetFeedDynamicInputAbs(const py::object &cell, const py::args &args);
-  void ResetDynamicAbsMap();
   py::object GetDynamicInput(const py::object &actual_input);
-  bool IsFirstCell() const { return forward_cell_stack_.empty(); }
-  void PushForwardCell(const py::object &cell) { forward_cell_stack_.push(cell); }
-  void PopForwardCell() { forward_cell_stack_.pop(); }
+  bool IsFirstCell() const { return cell_depth_ == 0; }
+  void IncreaseCellDepth() { ++cell_depth_; }
+  void DecreaseCellDepth() { --cell_depth_; }
 
  private:
   GradExecutorPtr grad() const;
@@ -470,14 +468,14 @@ class ForwardExecutor {
                               const py::object &obj);
 
  private:
-  bool lazy_build_{false};
-  std::string last_target_{"Unknown"};
+  uint32_t cell_depth_{0};
   GradExecutorWeakPtr grad_executor_;
-  DynamicShapeInfoPtr dynamic_shape_info_ptr_{nullptr};
-  std::stack<py::object> forward_cell_stack_;
   PrimAbsCache prim_abs_list_;
   ImplicitCastCache implicit_cast_map_;
   mindspore::HashMap<std::string, abstract::AbstractBasePtr> node_abs_map_;
+  bool lazy_build_{false};
+  std::string last_target_{"Unknown"};
+  DynamicShapeInfoPtr dynamic_shape_info_ptr_{nullptr};
 };
 
 class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {

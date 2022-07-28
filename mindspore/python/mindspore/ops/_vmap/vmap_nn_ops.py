@@ -23,8 +23,9 @@ from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import nn_ops as NN
 from mindspore.ops import functional as F
 from mindspore.ops import constexpr
-from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_unop_vmap_rule, _bdim_at_any, \
-    _bdim_at_front, _bdim_at_back, _handle_broadcasting, get_unary_grad_vmap_rule, _raise_value_error, _vmap_clone_prim
+from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_unop_vmap_rule, \
+    _bdim_at_front, _bdim_at_back, _handle_broadcasting, \
+    get_unary_grad_vmap_rule, _raise_value_error, _vmap_clone_prim
 from ..primitive import Primitive
 
 
@@ -419,7 +420,6 @@ def get_bias_add_grad_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.Dropout)
 @vmap_rules_getters.register(P.Dropout2D)
 @vmap_rules_getters.register(P.Dropout3D)
 def get_dropout_nd_vmap_rule(prim, axis_size):
@@ -1028,64 +1028,6 @@ def get_lrn_grad_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.BatchNorm)
-def get_batchnorm_vmap_rule(prim, axis_size):
-    """VmapRule for `BatchNorm` operation."""
-    bn_min_dim = 3
-    bn_max_dim = 5
-    is_training = prim.is_training
-    prim_name = prim.name
-    data_format = prim.data_format
-
-    def vmap_rule(*inputs):
-        x_bdim = inputs[0]
-        scale_bdim = inputs[1]
-        offset_bdim = inputs[2]
-        mean_bdim = inputs[3]
-        var_bdim = inputs[4]
-        is_all_none, result = vmap_general_preprocess(prim, x_bdim, scale_bdim, offset_bdim, mean_bdim, var_bdim)
-        if is_all_none:
-            return result
-        if is_training:
-            raise ValueError("Operator {} does not support Vmap during training, since the input `scale, offset, mean, "
-                             "var of BatchNorm are parameters when is_training = true. If multiple batches of input "
-                             "data share the same parameters, please stack batches to the N dimension manually."
-                             .format(prim_name))
-        input_x, input_x_dim = x_bdim
-        scale, scale_dim = scale_bdim
-        offset, offset_dim = offset_bdim
-        mean, mean_dim = mean_bdim
-        var, var_dim = var_bdim
-        x_ndim = F.rank(input_x)
-        if x_ndim < bn_min_dim or x_ndim > bn_max_dim:
-            raise ValueError("The dim of `input_x` in `{}` must be larger than {} and less than {}, "
-                             "but got {}.".format(prim_name, bn_min_dim - 1, bn_max_dim + 1, x_ndim))
-        # Move input_x axis to the dim front of C
-        out_axis = 1 if data_format == "NCHW" else x_ndim - 2
-        input_x = _bdim_at_any(input_x, input_x_dim, out_axis, axis_size)
-        scale = _bdim_at_front(scale, scale_dim, axis_size)
-        offset = _bdim_at_front(offset, offset_dim, axis_size)
-        mean = _bdim_at_front(mean, mean_dim, axis_size)
-        var = _bdim_at_front(var, var_dim, axis_size)
-        x_shape = input_x.shape
-        other_shape = scale.shape
-        vmap_shape = (x_shape[0], -1,) + x_shape[3:] if data_format == "NCHW" else x_shape[:-2] + (-1,)
-        input_x = F.reshape(input_x, vmap_shape)
-        scale = scale.flatten()
-        offset = offset.flatten()
-        mean = mean.flatten()
-        var = var.flatten()
-        out, batch_mean, batch_var, rsv_1, rsv_2 = prim(input_x, scale, offset, mean, var)
-        out = F.reshape(out, x_shape)
-        batch_mean = F.reshape(batch_mean, other_shape)
-        batch_var = F.reshape(batch_var, other_shape)
-        rsv_1 = F.reshape(rsv_1, other_shape)
-        rsv_2 = F.reshape(rsv_2, other_shape)
-        return (out, out_axis), (batch_mean, 0), (batch_var, 0), (rsv_1, 0), (rsv_2, 0)
-
-    return vmap_rule
-
-
 @vmap_rules_getters.register(P.ApplyAdamWithAmsgrad)
 def get_apply_adam_with_amsgrad_rule(prim, axis_size):
     """VmapRule for `ApplyAdamWithAmsgrad` operation"""
@@ -1320,119 +1262,6 @@ def get_max_pool3d_with_argmax_vmap_rule(prim, axis_size):
         out = F.reshape(out, return_shape)
         indices = F.reshape(indices, return_shape)
         return (out, 0), (indices, 0)
-
-    return vmap_rule
-
-
-@vmap_rules_getters.register(P.ApplyRMSProp)
-def get_rmsprop_vmap_rule(prim, axis_size):
-    """VmapRule for `ApplyRMSProp` operation."""
-    if hasattr(prim, 'batch_rank'):
-        batch_rank = prim.batch_rank + 1
-    else:
-        batch_rank = 1
-
-    batch_prim = _vmap_clone_prim(prim)
-    batch_prim.add_prim_attr('batch_rank', batch_rank)
-    prim_name = prim.name
-
-    def vmap_rule(var_bdim, mean_square_bdim, moment_bdim, lr_bdim, grad_bdim, decay_bdim, momentum_bdim,
-                  epsilon_bdim, u_monad):
-        var, var_dim = var_bdim
-        mean_square, mean_square_dim = mean_square_bdim
-        moment, moment_dim = moment_bdim
-        grad, grad_dim = grad_bdim
-        lr, lr_dim = lr_bdim
-        decay, decay_dim = decay_bdim
-        momentum, momentum_dim = momentum_bdim
-        epsilon, epsilon_dim = epsilon_bdim
-
-        if var_dim is None:
-            if any(dim is not None for dim in
-                   [mean_square_dim, moment_dim, grad_dim, lr_dim, decay_dim, momentum_dim, epsilon_dim]):
-                raise ValueError("The source axis of 'var' is None, but the source "
-                                 "axis of 'mean_square/moment/lr/grad/decay/momentum/epsilon'"
-                                 " is not None. The execution order of "
-                                 "operator '{}' cannot be guaranteed.".format(prim_name))
-
-            res = prim(var, mean_square, moment, lr, grad, decay, momentum, epsilon,
-                       u_monad)  # low dimensional operator;
-            return (res, None)
-        if var_dim != 0 or var_dim != mean_square_dim or var_dim != moment_dim or var_dim != grad_dim:
-            raise ValueError(
-                f"For '{prim_name}', the source axis of 'var' must be equal to 'mean_square_dim' "
-                f"and 'moment_dim' and 'grad_dim' and not equal to 0, "
-                f"but got the source axis of 'var': {var_dim}, "
-                f"'mean_square_dim': {mean_square_dim}, "
-                f"'moment_dim': {moment_dim},"
-                f"'gradient_dim':{grad_dim}.")
-
-        mean_square = _bdim_at_front(mean_square, mean_square_dim, axis_size)
-        moment = _bdim_at_front(moment, moment_dim, axis_size)
-        grad = _bdim_at_front(grad, grad_dim, axis_size)
-        lr = _bdim_at_front(lr, lr_dim, axis_size)
-
-        res = batch_prim(var, mean_square, moment, lr, grad, decay, momentum, epsilon,
-                         u_monad)  # High dimensional operator;
-
-        return (res, 0)
-
-    return vmap_rule
-
-
-@vmap_rules_getters.register(P.ApplyCenteredRMSProp)
-def get_apply_centered_rmsprop_vmap_rule(prim, axis_size):
-    """VmapRule for `ApplyCenteredRMSProp` operation."""
-    if hasattr(prim, 'batch_rank'):
-        batch_rank = prim.batch_rank + 1
-    else:
-        batch_rank = 1
-    prim_name = prim.name
-    batch_prim = _vmap_clone_prim(prim)
-    batch_prim.add_prim_attr("batch_rank", batch_rank)
-
-    def vmap_rule(var_bdim, mean_grad_bdim, mean_square_bdim, mom_bdim, grad_bdim, lr_bdim, rho_bdim,
-                  momentum_bdim, eps_bdim, u_monad):
-        var, var_dim = var_bdim
-        mean_grad, mean_grad_dim = mean_grad_bdim
-        mean_square, mean_square_dim = mean_square_bdim
-        mom, mom_dim = mom_bdim
-        grad, grad_dim = grad_bdim
-        lr, lr_dim = lr_bdim
-        rho, rho_dim = rho_bdim
-        momentum, momentum_dim = momentum_bdim
-        eps, eps_dim = eps_bdim
-
-        if var_dim is None:
-            if any(dim is not None for dim in
-                   [mean_grad_dim, mean_square_dim, mom_dim, grad_dim, lr_dim, rho_dim,
-                    momentum_dim, eps_dim]):
-                raise ValueError("The source axis of 'var' is None, but the source "
-                                 "axis of 'mean_gradient/mean_square/mom/grad/lr/rho/momentum/eps'"
-                                 " is not None. The execution order of "
-                                 "operator '{}' cannot be guaranteed.".format(prim_name))
-            var = prim(var, mean_grad, mean_square,
-                       mom, grad, lr, rho, momentum, eps, u_monad)
-            return (var, None)
-
-        if var_dim != 0 or var_dim != mean_grad_dim or var_dim != mean_square_dim or var_dim != mom_dim:
-            raise ValueError(
-                f"For '{prim_name}', the source axis of 'var' must be equal to 'mean_grad_dim' "
-                f"and 'mean_square_dim' and 'mom_dim' and not equal to 0, "
-                f"but got the source axis of 'var': {var_dim}, "
-                f"'mean_grad_dim': {mean_grad_dim}, "
-                f"'mean_square_dim': {mean_square_dim},"
-                f"'mom_dim': {mom_dim}.")
-
-        grad = _bdim_at_front(grad, grad_dim, axis_size)
-        lr = _bdim_at_front(lr, lr_dim, axis_size)
-        rho = _bdim_at_front(rho, rho_dim, axis_size)
-        momentum = _bdim_at_front(momentum, momentum_dim, axis_size)
-        eps = _bdim_at_front(eps, eps_dim, axis_size)
-
-        var = batch_prim(var, mean_grad, mean_square,
-                         mom, grad, lr, rho, momentum, eps, u_monad)
-        return (var, 0)
 
     return vmap_rule
 

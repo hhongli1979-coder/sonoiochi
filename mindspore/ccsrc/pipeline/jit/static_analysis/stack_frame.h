@@ -94,6 +94,8 @@ class StackFrame final : public Base {
   const AbstractBasePtrList &args_abs_list() const { return args_abs_list_; }
   void set_args_abs_list(const AbstractBasePtrList &&args_abs_list) { args_abs_list_ = args_abs_list; }
 
+  std::vector<AnfNodePtr> &side_effect_nodes() { return side_effect_nodes_; }
+
   std::string ToString() const override {
     MS_EXCEPTION_IF_NULL(func_graph_);
     std::ostringstream buffer;
@@ -124,7 +126,7 @@ class StackFrame final : public Base {
   AbstractBasePtrList GenerateArgsAbsList(const AnalysisEnginePtr &engine, const EvaluatorPtr &evaluator,
                                           const CNodePtr current_cnode);
   AnalysisContextPtr GetParentContext(const BaseFuncGraphEvaluatorPtr &fg_evaluator,
-                                      const AbstractFunctionPtr &graph_func) const;
+                                      const AbstractFunctionPtr &graph_func);
   StackFramePtr DoJump(const AnalysisEnginePtr &engine, const CNodePtr current_cnode,
                        const AbstractFunctionPtr &graph_func);
 
@@ -136,6 +138,7 @@ class StackFrame final : public Base {
   std::vector<AnfNodePtr> node_slots_;
   size_t slot_index_;
   bool done_;
+  std::vector<AnfNodePtr> side_effect_nodes_;
 };
 }  // namespace abstract
 }  // namespace mindspore

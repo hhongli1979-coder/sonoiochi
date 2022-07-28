@@ -28,10 +28,7 @@ if(BUILD_LITE)
                 CONFIGURE_COMMAND ./Configure android-arm64 -D__ANDROID_API__=29 no-zlib
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-3711.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-3712.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-4160.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-0778.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-1292.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-2068.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-2097.patch
                 )
     elseif(PLATFORM_ARM32 AND ANDROID_NDK_TOOLCHAIN_INCLUDED)
@@ -49,10 +46,7 @@ if(BUILD_LITE)
                 CONFIGURE_COMMAND ./Configure android-arm -D__ANDROID_API__=19 no-zlib
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-3711.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-3712.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-4160.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-0778.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-1292.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-2068.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-2097.patch
                 )
     elseif(${CMAKE_SYSTEM_NAME} MATCHES "Linux" OR APPLE)
@@ -65,10 +59,7 @@ if(BUILD_LITE)
                 CONFIGURE_COMMAND ./config no-zlib no-shared
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-3711.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-3712.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-4160.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-0778.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-1292.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-2068.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-2097.patch
                 )
     else()
@@ -88,10 +79,7 @@ else()
                 CONFIGURE_COMMAND ./config no-zlib no-shared
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-3711.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-3712.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2021-4160.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-0778.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-1292.patch
-                PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-2068.patch
                 PATCHES ${OPENSSL_PATCH_ROOT}/CVE-2022-2097.patch
                 )
         include_directories(${openssl_INC})

@@ -371,12 +371,11 @@ def test_partial_parameter():
     print(net())
 
 
-# Better to run in ST and check stdout.
-def test_return_const_value_with_side_effect_io():
+def test_return_const_value_with_side_effect_op():
     """
     Feature: Side effect
     Description: Test side effect with returned const value.
-    Expectation: Not throw exception.
+    Expectation: Throw exception.
     """
     class Demo(nn.Cell):
         def construct(self, x):
@@ -387,26 +386,7 @@ def test_return_const_value_with_side_effect_io():
 
     x = [[1, 2, 3, 4], [5, 6, 7, 8]]
     net = Demo()
-    output = net(x)
-    print(output)
-
-
-def test_return_const_value_with_side_effect_mem():
-    """
-    Feature: Side effect
-    Description: Test side effect with returned const value.
-    Expectation: Not throw exception.
-    """
-    y = Parameter(Tensor([1]))
-    class Demo(nn.Cell):
-        def construct(self, x):
-            P.Assign()(x, Tensor([0]))
-            P.Assign()(y, Tensor([0]))
-            return True
-
-    x = Parameter(Tensor([1]))
-    net = Demo()
-    output = net(x)
-    print(output)
-    print(Tensor(x))
-    print(Tensor(y))
+    with pytest.raises(RuntimeError) as info:
+        output = net(x)
+        print(output)
+    assert "Side Effect Invalid" in str(info.value)

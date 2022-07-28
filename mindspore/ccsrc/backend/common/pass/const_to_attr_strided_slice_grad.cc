@@ -140,7 +140,8 @@ const AnfNodePtr ConstToAttrStridedSliceGradPass::Process(const FuncGraphPtr &gr
     }
   }
 
-  return ConstInputToAttr(strided_slice_grad, {1, 2, 3, 4});
+  ConstInputToAttr(strided_slice_grad, {1, 2, 3, 4});
+  return nullptr;
 }
 }  // namespace opt
 }  // namespace mindspore

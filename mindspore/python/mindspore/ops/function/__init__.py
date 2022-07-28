@@ -55,7 +55,6 @@ from .array_func import (
     scalar_to_tensor,
     tuple_to_array,
     expand_dims,
-    squeeze,
     transpose,
     scatter_nd,
     scatter_nd_add,
@@ -108,8 +107,6 @@ from .array_func import (
     index_fill,
     max,
     min,
-    population_count,
-    top_k,
 )
 from .parameter_func import (
     assign,
@@ -148,6 +145,7 @@ from .math_func import (
     tensor_floordiv,
     floor_div,
     floordiv,
+    tensor_xdivy,
     xdivy,
     tensor_pow,
     pow,
@@ -177,7 +175,6 @@ from .math_func import (
     maximum,
     logaddexp,
     logaddexp2,
-    logit,
     std,
     ldexp,
     mv,
@@ -234,7 +231,6 @@ from .math_func import (
     rad2deg,
     truncate_div,
     truncate_mod,
-    trunc,
     gumbel_softmax,
     matmul,
     baddbmm,
@@ -253,8 +249,7 @@ from .math_func import (
     log1p,
     approximate_equal,
     frac,
-    kron,
-    rot90
+    kron
 )
 from .nn_func import (
     adaptive_avg_pool2d,
@@ -285,8 +280,6 @@ from .nn_func import (
     cross_entropy,
     grid_sample,
     ctc_greedy_decoder,
-    ctc_loss,
-    dropout
 )
 from .linalg_func import (
     svd,
@@ -320,8 +313,6 @@ from .sparse_func import (
     row_tensor_add,
     sparse_add,
     sparse_concat,
-    csr_add,
-    csr_softmax,
 )
 from .random_func import (
     standard_laplace,
@@ -329,8 +320,6 @@ from .random_func import (
     uniform,
     standard_normal,
     random_gamma,
-    uniform_candidate_sampler,
-    poisson,
 )
 
 __all__ = []

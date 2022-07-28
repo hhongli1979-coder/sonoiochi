@@ -5,9 +5,11 @@ mindspore.issubclass\_
 
     判断 `type_` 是否为 `dtype` 的子类。
 
-    参数：
-        - **type_** (mindspore.dtype) - MindSpore中的目标dtype。
-        - **dtype** (mindspore.dtype) - dtype的比较对象。
+    **参数：**
 
-    返回：
-        bool，True或False。
+    - **type_** (mindspore.dtype) – MindSpore中的目标dtype。
+    - **dtype** (mindspore.dtype) – dtype的比较对象。
+
+    **返回：**
+
+    bool，True或False。

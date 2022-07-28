@@ -143,7 +143,7 @@ bool FuseElemwiseBroadcastBwd::Match(const AreaPtr &dom) {
         return false;
       }
       if (HasCircle(dom, a)) {
-        continue;
+        return false;
       }
     }
     if (a->pattern() == NodePattern::REDUCE) {

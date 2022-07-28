@@ -37,7 +37,7 @@ class ScatterUpdateInfo : public OperatorInfo {
   ~ScatterUpdateInfo() override = default;
 
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
-  Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
+  Status SetCostUnderStrategy(const StrategyPtr &) override;
   void ReComputeBatchSplitFlagList() override;
 
  protected:

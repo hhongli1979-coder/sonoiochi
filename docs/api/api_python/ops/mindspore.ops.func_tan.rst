@@ -8,11 +8,14 @@ mindspore.ops.tan
     .. math::
         out_i = tan(x_i)
 
-    参数：
-        - **x** (Tensor) - Tan的输入，任意维度的Tensor。
+    **参数：**
 
-    返回：
-        Tensor，数据类型和shape与 `x` 相同。
+    - **x** (Tensor) - Tan的输入，任意维度的Tensor。
 
-    异常：
-        - **TypeError** - `x` 不是Tensor。
+    **返回：**
+
+    Tensor，数据类型和shape与 `x` 相同。
+
+    **异常：**
+
+    - **TypeError** - `x` 不是Tensor。

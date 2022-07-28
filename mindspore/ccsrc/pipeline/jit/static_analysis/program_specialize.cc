@@ -481,7 +481,7 @@ void FuncGraphSpecializer::Run() {
 }
 
 void FuncGraphSpecializer::FirstPass() {
-  while (!todo_.empty()) {
+  while (todo_.size()) {
     AnfNodePtr node = todo_.back();
     todo_.pop_back();
     if (node->func_graph() == nullptr) {
@@ -669,7 +669,7 @@ bool CheckAbstractSequence(const AbstractSequencePtr &abs) {
 // First elimination.
 // Eliminate the unused items of Tuple/List.
 // Just adjust the nodes, not change the abstracts and dead nodes.
-void FuncGraphSpecializer::EliminateUnusedSequenceItem(const CNodePtr &cnode) const {
+void FuncGraphSpecializer::EliminateUnusedSequenceItem(const CNodePtr &cnode) {
   if (cnode == nullptr || cnode->abstract() == nullptr) {
     MS_LOG(EXCEPTION) << "The parameter \'node\' and its abstract should not be null.";
   }
@@ -783,21 +783,9 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
       MS_LOG(EXCEPTION) << "Fail to get input's abstract value, with input config: " << input_conf->ToString()
                         << ", in old node: " << c_old->DebugString();
     }
-    bool ignore_build_value = false;
-    AnfNodePtr replace_node = nullptr;
-    if (specializer_->engine()->check_isolated_side_effect()) {
-      auto cnode_input = dyn_cast<CNode>(node_input);
-      ignore_build_value = (cnode_input != nullptr && cnode_input->has_isolated_side_effect_node());
-      if (ignore_build_value) {
-        MS_LOG(INFO) << "Don't build value node for CNode which contains isolated side-effect inputs, node: "
-                     << cnode_input->DebugString() << ", flag: " << cnode_input->has_isolated_side_effect_node();
-      }
-    }
-    if (!ignore_build_value) {
-      // First try to check if node_input can be replaced by a ValueNode. If cannot, then try to check if
-      // can be replaced by another CNode from anfnode_config_map, otherwise use the replicated node.
-      replace_node = BuildPossibleValueNode(node_input, abs, attrs, node);
-    }
+    // First try to check if node_input can be replaced by a ValueNode. If cannot, then try to check if
+    // can be replaced by another CNode from anfnode_config_map, otherwise use the replicated node.
+    AnfNodePtr replace_node = BuildPossibleValueNode(node_input, abs, attrs, node);
     if (replace_node == nullptr) {
       replace_node = BuildReplacedNode(input_conf);
       replace_node->set_abstract(abs);
@@ -1135,11 +1123,11 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
   while (IsPrimitiveCNode(func, prim::kPrimPartial)) {
     std::vector<AnfNodePtr> inputs = func->cast<CNodePtr>()->inputs();
     // First element is partial, second is func so arg is start from 2
-    (void)args.insert(args.cbegin(), inputs.cbegin() + SizeToInt(arg_start_index), inputs.cend());
+    (void)args.insert(args.begin(), inputs.begin() + SizeToInt(arg_start_index), inputs.end());
     func = inputs[1];
   }
   new_inputs = args;
-  (void)new_inputs.insert(new_inputs.cbegin(), func);
+  (void)new_inputs.insert(new_inputs.begin(), func);
 
   // Deal with the CNode|Parameter function call including Partial closure ahead.
   if (!func->isa<ValueNode>() && func->abstract()->isa<AbstractFunction>() &&

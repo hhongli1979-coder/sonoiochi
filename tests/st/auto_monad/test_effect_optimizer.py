@@ -786,8 +786,9 @@ class ApplyProximalAdagradConstantNet(nn.Cell):
         self.const = Tensor(9999, mstype.float32)
 
     def construct(self, lr, l1, l2, grad, indices):
-        self.sparse_apply_proximal_adagrad(self.var, self.accum, lr, l1, l2, grad, indices)
-        return self.const
+        optimizer = self.sparse_apply_proximal_adagrad(
+            self.var, self.accum, lr, l1, l2, grad, indices)
+        return self.depend(self.const, optimizer)
 
 
 @pytest.mark.level1

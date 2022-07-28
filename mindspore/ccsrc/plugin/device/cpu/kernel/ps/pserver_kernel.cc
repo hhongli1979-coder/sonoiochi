@@ -25,7 +25,7 @@ void PServerKernel::Shard(ShapeVector *shape, int axis) {
     MS_LOG(EXCEPTION) << "Shape size is invalid.";
   }
   (*shape)[IntToSize(axis)] =
-    Util::LocalShard((*shape)[IntToSize(axis)], SizeToLong(rank_id_), SizeToLong(pserver_num_));
+    LongToSize(Util::LocalShard((*shape)[IntToSize(axis)], SizeToLong(rank_id_), SizeToLong(pserver_num_)));
 }
 }  // namespace ps
 }  // namespace kernel

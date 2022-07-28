@@ -212,11 +212,11 @@ class ConvertSwitchReplacement {
 
  private:
   // Determine whether there are graphs inside the branch graph.
-  bool CheckSwitchBranch(const AnfNodePtr &node) const;
+  bool CheckSwitchBranch(const AnfNodePtr &node);
   // Determine whether node matches {{prim::kPrimSwitch, X, G1, G2}, Xs}.
   bool CheckSwitchWrapNode(const AnfNodePtr &node);
   // Replace switch branch.
-  void TransformSwitchBranchReplace(const AnfNodePtr &node) const;
+  void TransformSwitchBranchReplace(const AnfNodePtr &node);
 };
 
 // {prim::kPrimSwitch, {prim::kPrimDepend, ValueNode, X}, G1, G2} ->

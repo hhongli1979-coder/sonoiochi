@@ -27,7 +27,6 @@ from mindspore.ops import composite as C
 from mindspore.ops.operations._inner_ops import Cummin
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import ReduceStd
-from mindspore.ops.operations.math_ops import Logit
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from ..operations.math_ops import (
@@ -41,7 +40,6 @@ from ..operations.math_ops import (
     BesselK1,
     BesselK1e,
     MatrixSolve,
-    Orgqr,
     Renorm,
     Hypot,
     Lcm,
@@ -82,7 +80,7 @@ tensor_mul = P.Mul()
 tensor_div = P.RealDiv()
 tensor_floordiv = P.FloorDiv()
 floordiv = tensor_floordiv
-xdivy_ = P.Xdivy()
+tensor_xdivy = P.Xdivy()
 tensor_pow = P.Pow()
 pows = tensor_pow
 tensor_mod = P.FloorMod()
@@ -149,7 +147,6 @@ log_matrix_determinant_ = P.LogMatrixDeterminant()
 exp2_ = P.Pow()
 truncate_div_ = P.TruncateDiv()
 truncate_mod_ = P.TruncateMod()
-trunc_ = P.Trunc()
 sparse_segment_mean_ = SparseSegmentMean()
 xlogy_ = P.Xlogy()
 
@@ -2159,14 +2156,14 @@ def log_matrix_determinant(x):
         ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
         >>> sign, output = ops.log_matrix_determinant(input_x)
         >>> print(sign)
-        [-1.   1.]
         >>> print(output)
+        [-1.   1.]
         [2.80336046e+00    3.04452229e+00]
     """
     return log_matrix_determinant_(x)
@@ -2301,32 +2298,6 @@ def truncate_mod(x, y):
     return truncate_mod_(x, y)
 
 
-def trunc(x):
-    r"""
-    Returns a new tensor with the truncated integer values of the elements of input.
-
-    Args:
-        - **x** (Tensor) - Input_x is a tensor.
-
-    Returns:
-        Tensor, the same shape and data type as the input.
-
-    Raises:
-        TypeError: If `input_x` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> x = Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32)
-        >>> trunc = ops.Trunc()
-        >>> output = trunc(x)
-        >>> print(output)
-        [ 3. 0. 0. -3.]
-    """
-    return trunc_(x)
-
-
 def ldexp(x, other):
     """
     Multiplies input by 2**:attr:other.
@@ -2372,49 +2343,6 @@ def ldexp(x, other):
 
     out = mul_ops(x, pow_ops(2.0, other))
     return out
-
-
-def logit(x, eps=None):
-    r"""
-    Calculate the logit of a tensor element-wise. When eps is not None, element in 'x' is clamped to [eps, 1-eps].
-    When eps is None, input 'x' is not clamped.
-
-    .. math::
-        \begin{align}
-        y_{i} & = \ln(\frac{z_{i}}{1 - z_{i}}) \\
-        z_{i} & = \begin{cases}
-        x_{i} & \text{if eps is None} \\
-        \text{eps} & \text{if } x_{i} \lt \text{eps} \\
-        x_{i} & \text{if } \text{eps} \leq x_{i} \leq 1 - \text{eps} \\
-        1 - \text{eps} & \text{if } x_{i} \gt 1 - \text{eps}
-        \end{cases}
-        \end{align}
-
-    Args:
-        x (Tensor): The input tensor.
-        eps (float, optional): The epsilon. The input clamp bound is defined as [eps, 1-eps]. Default: None.
-
-    Returns:
-        Tensor, with the same shape as the `x`.
-
-    Raises:
-        TypeError: If `eps` is not a float.
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not float16, float32 or float64.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> x = Tensor(np.array([0.1, 0.2, 0.3]).astype(np.float32))
-        >>> output = ops.logit(x, eps=1e-5)
-        >>> print(output)
-        [-2.1972246 -1.3862944 -0.8472978]
-    """
-    if eps is None:
-        eps = -1.0
-    logit_ = _get_cache_prim(Logit)(eps)
-    return logit_(x)
 
 
 #####################################
@@ -2734,6 +2662,7 @@ def approximate_equal(x, y, tolerance=1e-5):
 
     Examples:
         >>> from mindspore.ops.function.math_func import approximate_equal
+        >>> ...
         >>> tol = 2.
         >>> x = Tensor(np.array([1, 2, 3]), mstype.float32)
         >>> y = Tensor(np.array([2, 4, 6]), mstype.float32)
@@ -3020,56 +2949,6 @@ def minimum(x, y):
         Float32
     """
     return minimum_(x, y)
-
-
-def orgqr(x, tau):
-    r"""
-    Computes the first :math:`N` columns of a product of Householder matrices. Take the case of input without batch
-    as an example. The input x is a matrix of size :math:`(M, N)` after householder transformation. When the diagonal
-    of x is set to 1, every colunm of lower triangular in x is denoted as :math:`w_j` for :math:`j` for
-    :math:`j=1, \ldots, M`, this function returns the first :math:`N` columns of the matrix
-
-    .. math::
-        H_{1} H_{2} \ldots H_{k} \quad \text { with } \quad H_{j}=\mathrm{I}_{M}-\tau_{j} w_{j} w_{j}^{\mathrm{H}}
-
-    where :math:`\mathrm{I}_{M}` is the :math:`M`-dimensional identity matrix. And when :math:`w` is complex,
-    :math:`w^{\mathrm{H}}` is the conjugate transpose, otherwise the transpose.
-    The output matrix is the same size as the input matrix :math:`x`.
-
-    Args:
-        x (Tensor): Tensor of shape :math:`(*, M, N)`, indicating 2D or 3D matrices,
-                    with float32, float64, complex64 and complex128 data type.
-        tau (Tensor) : Tensor of shape :math:`(*, K)`, where `K` is less than or equal to `N` indicating the
-                       reflecting coefficient in Householder transformation, which have the same type as x.
-
-    Returns:
-        Tensor, has the same shape and data type as `x`.
-
-    Raises:
-        TypeError: If `x` or `tau` are not Tensors.
-        TypeError: If dtype of `x` and `tau` is not one of: float64, float32, complex64, complex128.
-        ValueError: If `x` and `tau` have different batch size.
-        ValueError: If x.shape[-2] < x.shape[-1].
-        ValueError: If x.shape[-1] < tau.shape[-1].
-        ValueError: If rank(x) - rank(tau) != 1.
-        ValueError: If rank(x) != 2 or 3.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> x = Tensor(np.array([[-114.6, 10.9, 1.1], [-0.304, 38.07, 69.38], [-0.45, -0.17, 62.]]), mindspore.float32)
-        >>> tau = Tensor(np.array([1.55, 1.94, 0.0]), mindspore.float32)
-        >>> net = ops.Orgqr()
-        >>> y = net(x, tau)
-        >>> print(y)
-        [[-0.54999995 -0.2128925   0.8137956 ]
-         [ 0.47119996 -0.8752807   0.08240613]
-         [ 0.69749993  0.42560163  0.57772595]]
-    """
-
-    orgqr_ = Orgqr()
-    return orgqr_(x, tau)
 
 
 def hypot(x1, x2):
@@ -4303,9 +4182,9 @@ def renorm(input_x, p, dim, maxnorm):
         >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
         >>> y = ops.renorm(x, p=1, dim=0, maxnorm=5.)
         >>> print(y)
-        [[1.       1.        1.        ]
-        [1.6666666 1.6666666 1.6666666 ]
-        [1.6666667 1.6666667 1.6666667 ]]
+        [[1.       1.        1.        1.       ]
+        [1.6666666 1.6666666 1.6666666 1.6666666]
+        [1.6666667 1.6666667 1.6666667 1.6666667]]
     """
     renorm_ = _get_cache_prim(Renorm)(p, dim, maxnorm)
     return renorm_(input_x)
@@ -4390,12 +4269,7 @@ def stft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
     r"""
     STFTs can be used as a way of quantifying the change
     of a nonstationary signal’s frequency and phase content over time.
-    Ignoring the optional batch dimension, this method computes the following expression:
-    math:`X[\omega, m]=\sum_{k=0}^{\text {win_length-1 }}
-    \text { window }[k] \text { input }[m \times \text { hop_length }+
-    k] \exp \left(-j \frac{2 \pi \cdot \omega k}{\text { win_length }}\right)`
-    where m is the index of the sliding window, and
-    math:`\omegaω` is the frequency math:`0 \leq \omega < \text{n\_fft}0≤ω<n_fft`
+
     Args:
         x (Tensor): Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor.
         n_fft (int): The size of Fourier transform.
@@ -4429,10 +4303,7 @@ def stft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
         ValueError: If x arguments have values not specified above.
 
     Examples:
-        >>> import mindspore as ms
-        >>> from mindspore import ops
-        >>> import numpy as np
-        >>> x = ms.Tensor(np.random.rand(2,7192), ms.float32)
+        >>> x = Tensor(np.random.rand(2,7192), mindspore.float32)
         >>> output = ops.stft(n_fft=64, x=x)
         >>> print(output.shape)
         (2, 33, 450, 2)
@@ -4755,94 +4626,6 @@ def log2(x):
     return output
 
 
-def arrange(x):
-    lists = []
-    for i in range(0, x):
-        lists.append(i)
-    return lists
-
-
-def rot90(x, k, dims):
-    """
-    Rotate a n-D tensor by 90 degrees in the plane specified by dims axis.
-    Rotation direction is from the first towards the second axis if k > 0,
-    and from the second towards the first for k < 0.
-
-    Args:
-        x (Tensor): Input tensor.
-        k (int): Number of times to rotate.
-        dims (a list or tuple): Axis to rotate.
-
-    Returns:
-        Tensor.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If `k` is not integer.
-        TypeError: If `dims` is not tuple of integers or list of ints.
-        ValueError: If the length of `dims` is not `2`.
-        ValueError: If any dims is out of range.
-        RuntimeError: If rotation dims are not different.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
-    Examples:
-        >>> x = Tensor(np.array([[0, 1], [2, 3]])).astype(np.float32)
-        >>> k = 1
-        >>> dims = [0, 1]
-        >>> output = ops.rot90(x, k, dims)
-        >>> print(output)
-        [[1. 3.]
-        [0. 2.]]
-    """
-
-    if not isinstance(x, (Tensor, Tensor_)):
-        raise TypeError("the input x must be Tensor!")
-    if not isinstance(k, int):
-        raise TypeError("the input k must be int!")
-    if not isinstance(dims, (list, tuple)):
-        raise TypeError("the input dims must be list or tuple!")
-
-    total_dims = x.ndim
-    total_rot_dims = len(dims)
-
-    if total_rot_dims != 2:
-        raise ValueError("total rotation dims must be 2.")
-    if dims[0] == dims[1] or (dims[0] - dims[1]) == total_dims or (dims[1] - dims[0]) == total_dims:
-        raise RuntimeError("rotation dims must be different.")
-    if dims[0] >= total_dims or dims[0] < -total_dims:
-        raise ValueError("Rotation dim0 out of range, dim0 = {}".format(dims[0]))
-    if dims[1] >= total_dims or dims[1] < -total_dims:
-        raise ValueError("Rotation dim1 out of range, dim1 = {}".format(dims[1]))
-
-    k = (4 + (k % 4)) % 4
-
-    if k == 0:
-        out = x
-        return out
-    if k == 2:
-        op1 = P.ReverseV2(axis=[dims[0]])
-        output = op1(x)
-        op2 = P.ReverseV2(axis=[dims[1]])
-        out = op2(output)
-        return out
-
-    axes_list = arrange(total_dims)
-    (axes_list[dims[0]], axes_list[dims[1]]) = (axes_list[dims[1]],
-                                                axes_list[dims[0]])
-
-    if k == 1:
-        op = P.ReverseV2(axis=[dims[1]])
-        output = op(x)
-        out = output.transpose(axes_list)
-    else:
-        output = x.transpose(axes_list)
-        op = P.ReverseV2(axis=[dims[1]])
-        out = op(output)
-    return out
-
-
 def xdivy(x, y):
     """
     Divides the first input tensor by the second input tensor element-wise. Returns zero when `x` is zero.
@@ -4882,7 +4665,7 @@ def xdivy(x, y):
         >>> print(output)
         [ 1.   2.  -0.5]
     """
-    return xdivy_(x, y)
+    return tensor_xdivy(x, y)
 
 
 def log10(x):
@@ -5189,6 +4972,7 @@ __all__ = [
     'tensor_floordiv',
     'floor_div',
     'floordiv',
+    'tensor_xdivy',
     'xdivy',
     'tensor_pow',
     'pow',
@@ -5224,7 +5008,6 @@ __all__ = [
     'logical_not',
     'logical_or',
     'logical_and',
-    'logit',
     'logsumexp',
     'ldexp',
     'sin',
@@ -5269,7 +5052,6 @@ __all__ = [
     'rad2deg',
     'truncate_div',
     'truncate_mod',
-    'trunc',
     'gumbel_softmax',
     'matmul',
     'baddbmm',
@@ -5288,7 +5070,6 @@ __all__ = [
     'log1p',
     'approximate_equal',
     'frac',
-    'kron',
-    'rot90'
+    'kron'
 ]
 __all__.sort()

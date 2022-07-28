@@ -188,12 +188,10 @@ void BindAndInitCacheTensor(const ParamMap &param_pair_list, const ParameterPtr 
     auto cache_data_max_size = static_cast<size_t>(cache_tensor->Size());
     if (hashmap_data_type == TypeId::kNumberTypeInt32) {
       MemCopyFromHostToCache<int32_t>(hashmap_tensor->data_c(), host_tensor->data_c(), cache_tensor->data_c(),
-                                      host_data_max_size, cache_data_max_size, LongToSize(hashmap_size),
-                                      LongToSize(host_shape[1]));
+                                      host_data_max_size, cache_data_max_size, hashmap_size, host_shape[1]);
     } else if (hashmap_data_type == TypeId::kNumberTypeInt64) {
       MemCopyFromHostToCache<int32_t>(hashmap_tensor->data_c(), host_tensor->data_c(), cache_tensor->data_c(),
-                                      host_data_max_size, cache_data_max_size, LongToSize(hashmap_size),
-                                      LongToSize(host_shape[1]));
+                                      host_data_max_size, cache_data_max_size, hashmap_size, host_shape[1]);
     } else {
       MS_LOG(ERROR) << "Hashmap dtype only suppotr int32, in64.";
     }
@@ -236,9 +234,9 @@ void InitHashMapData(void *data, const int64_t host_size, const int64_t cache_si
     if (hashmap_data[entry].IsEmpty()) {
       hashmap_count++;
       hashmap_data[entry].key_ = random_key;
-      hashmap_data[entry].value_ = SizeToInt(i);
+      hashmap_data[entry].value_ = SizeToLong(i);
       hashmap_data[entry].step_ = kInitStep;
-      hashmap_data[entry].tag_ = SizeToInt(count);
+      hashmap_data[entry].tag_ = SizeToLong(count);
     }
   }
   MS_LOG(INFO) << "Hashmap init success, with " << hashmap_count << " / " << hashmap_size;
@@ -308,9 +306,18 @@ AnfNodePtr CreateMapCacheIdx(const FuncGraphPtr &func_graph, const AnfNodePtr &i
 
   auto indices_ori_shp = indices->Shape();
   auto indices_shp = indices_ori_shp->cast<abstract::ShapePtr>();
-  ShapeVector shape(indices_shp->shape().size(), -1);
-  ShapeVector min_shape = indices_shp->min_shape();
-  ShapeVector max_shape = indices_shp->max_shape();
+  ShapeVector shape;
+  ShapeVector min_shape;
+  ShapeVector max_shape;
+  if (!indices_shp->max_shape().empty()) {
+    max_shape = indices_shp->max_shape();
+  } else {
+    max_shape = indices_shp->shape();
+  }
+  for (size_t i = 0; i < max_shape.size(); i++) {
+    shape.emplace_back(-1);
+    min_shape.emplace_back(1);
+  }
 
   auto cache_idx = std::make_shared<abstract::AbstractTensor>(indices_element_type, indices_shp);
   auto old_emb_idx = std::make_shared<abstract::AbstractTensor>(
@@ -686,7 +693,7 @@ void CacheEmbeddingForEval(const FuncGraphPtr &graph, const CNodePtrList &cnodes
 void AddCacheEmbedding(const FuncGraphPtr &graph, bool is_pipe) {
   MS_EXCEPTION_IF_NULL(graph);
   std::list<CNodePtr> orders = graph->GetOrderedCnodes();
-  CNodePtrList cnodes(orders.cbegin(), orders.cend());
+  CNodePtrList cnodes(orders.begin(), orders.end());
   bool training = graph->has_flag("training");
   auto param_cache_enable_set = FindParamCacheEnable(graph);
   if (param_cache_enable_set.empty()) {

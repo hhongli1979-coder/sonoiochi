@@ -18,7 +18,6 @@
 
 #include <memory>
 #include <utility>
-#include <queue>
 
 #include "utils/hash_map.h"
 #include "ir/func_graph.h"
@@ -566,7 +565,7 @@ AnfNodePtr TransformMergeBranches(const std::vector<AnfNodePtr> &block_nodes,
 }
 }  // namespace internal
 
-bool ConvertSwitchReplacement::CheckSwitchBranch(const AnfNodePtr &node) const {
+bool ConvertSwitchReplacement::CheckSwitchBranch(const AnfNodePtr &node) {
   if (!IsValueNode<FuncGraph>(node)) {
     return false;
   }
@@ -597,7 +596,7 @@ bool ConvertSwitchReplacement::CheckSwitchWrapNode(const AnfNodePtr &node) {
   return false;
 }
 
-void ConvertSwitchReplacement::TransformSwitchBranchReplace(const AnfNodePtr &node) const {
+void ConvertSwitchReplacement::TransformSwitchBranchReplace(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   constexpr size_t input_index = 0;

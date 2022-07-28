@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import re
-import math
 import numpy as np
 
 import mindspore as ms
@@ -77,35 +76,35 @@ def test_two_matmul():
                                               costmodel_communi_const=2222.0,
                                               costmodel_communi_bias=1111.0)
     dev_mem_cap = cost_model_context.get_cost_model_context("device_memory_capacity")
-    assert math.isclose(dev_mem_cap, 32.0 * 1024.0 * 1024.0 * 1024.0, rel_tol=1e-6)
+    assert dev_mem_cap == 32.0 * 1024.0 * 1024.0 * 1024.0
     costmodel_alpha = cost_model_context.get_cost_model_context("costmodel_alpha")
-    assert math.isclose(costmodel_alpha, 1.0, rel_tol=1e-6)
+    assert costmodel_alpha == 1.0
     costmodel_beta = cost_model_context.get_cost_model_context("costmodel_beta")
-    assert math.isclose(costmodel_beta, 60.0, rel_tol=1e-6)
+    assert costmodel_beta == 60.0
     costmodel_gamma = cost_model_context.get_cost_model_context("costmodel_gamma")
-    assert math.isclose(costmodel_gamma, 0.1, rel_tol=1e-6)
+    assert costmodel_gamma == 0.1
     costmodel_communi_threshold = cost_model_context.get_cost_model_context("costmodel_communi_threshold")
-    assert math.isclose(costmodel_communi_threshold, 1024.0, rel_tol=1e-6)
+    assert costmodel_communi_threshold == 1024.0
     costmodel_communi_const = cost_model_context.get_cost_model_context("costmodel_communi_const")
-    assert math.isclose(costmodel_communi_const, 2222.0, rel_tol=1e-6)
+    assert costmodel_communi_const == 2222.0
     costmodel_communi_bias = cost_model_context.get_cost_model_context("costmodel_communi_bias")
-    assert math.isclose(costmodel_communi_bias, 1111.0, rel_tol=1e-6)
+    assert costmodel_communi_bias == 1111.0
 
     cost_model_context.reset_cost_model_context()
     dev_mem_cap = cost_model_context.get_cost_model_context("device_memory_capacity")
-    assert math.isclose(dev_mem_cap, 16.0 * 1024.0 * 1024.0 * 1024.0, rel_tol=1e-6)
+    assert dev_mem_cap == 16.0 * 1024.0 * 1024.0 * 1024.0
     costmodel_alpha = cost_model_context.get_cost_model_context("costmodel_alpha")
-    assert math.isclose(costmodel_alpha, 1.0, rel_tol=1e-6)
+    assert costmodel_alpha == 1.0
     costmodel_beta = cost_model_context.get_cost_model_context("costmodel_beta")
-    assert math.isclose(costmodel_beta, 400.0, rel_tol=1e-6)
+    assert costmodel_beta == 400.0
     costmodel_gamma = cost_model_context.get_cost_model_context("costmodel_gamma")
-    assert math.isclose(costmodel_gamma, 0.001, rel_tol=1e-6)
+    assert costmodel_gamma == 0.001
     costmodel_communi_threshold = cost_model_context.get_cost_model_context("costmodel_communi_threshold")
-    assert math.isclose(costmodel_communi_threshold, 2048.0, rel_tol=1e-6)
+    assert costmodel_communi_threshold == 2048.0
     costmodel_communi_const = cost_model_context.get_cost_model_context("costmodel_communi_const")
-    assert math.isclose(costmodel_communi_const, 3072.0, rel_tol=1e-6)
+    assert costmodel_communi_const == 3072.0
     costmodel_communi_bias = cost_model_context.get_cost_model_context("costmodel_communi_bias")
-    assert math.isclose(costmodel_communi_bias, 1024.0, rel_tol=1e-6)
+    assert costmodel_communi_bias == 1024.0
 
     set_algo_parameters(tensor_slice_align_enable=False, tensor_slice_align_size=32,
                         fully_use_devices=False, elementwise_op_strategy_follow=False,
@@ -121,7 +120,7 @@ def test_two_matmul():
     enable_approxi = get_algo_parameters("enable_algo_approxi")
     assert enable_approxi
     algo_epsilon = get_algo_parameters("algo_approxi_epsilon")
-    assert math.isclose(algo_epsilon, 0.001, rel_tol=1e-6)
+    assert algo_epsilon == 0.001
 
     expecte_single_loop = False
     signle_loop = _get_algo_single_loop()
@@ -143,7 +142,7 @@ def test_two_matmul():
     enable_approxi = get_algo_parameters("enable_algo_approxi")
     assert not enable_approxi
     algo_epsilon = get_algo_parameters("algo_approxi_epsilon")
-    assert math.isclose(algo_epsilon, 0.1, rel_tol=1e-6)
+    assert algo_epsilon == 0.1
 
     x = Tensor(np.ones([128, 32]), dtype=ms.float32)
     y = Tensor(np.ones([32, 64]), dtype=ms.float32)

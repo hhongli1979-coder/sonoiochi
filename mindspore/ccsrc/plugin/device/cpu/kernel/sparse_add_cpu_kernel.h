@@ -43,10 +43,11 @@ class SparseAddCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelpe
 
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
+ protected:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
-  template <typename T, typename S, typename K>
+  template <typename T, typename S>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
                     const std::vector<kernel::AddressPtr> &outputs);
   template <typename T>

@@ -37,9 +37,9 @@ class MultiActorFusion : public ActorPass {
  private:
   bool AnalyzeDependency(const ActorSet *actor_set);
   bool AddDependency(std::pair<AbstractActor *, bool> *const actor_info,
-                     mindspore::HashMap<std::string, std::pair<AbstractActor *, bool>> *const actor_infos) const;
+                     mindspore::HashMap<std::string, std::pair<AbstractActor *, bool>> *const actor_infos);
 
-  void FuseMultiActors(ActorSet *const actor_set) const;
+  void FuseMultiActors(ActorSet *const actor_set);
 };
 }  // namespace runtime
 }  // namespace mindspore

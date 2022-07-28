@@ -90,34 +90,6 @@ mindspore.Tensor
 
         Tensor。如果在指定轴方向上所有Tensor元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则默认降维。
 
-    .. py:methond:: approximate_equal(y, tolerance=1e-5)
-
-        逐元素计算abs(x-y)，如果小于tolerance则为True，否则为False。
-        
-        .. math::
-            out_i = \begin{cases}
-            & \text{ if } \left | x_{i} - y_{i} \right | < \text{tolerance},\ \ True  \\
-            & \text{ if } \left | x_{i} - y_{i} \right | \ge \text{tolerance},\ \  False
-            \end{cases}
-
-        `x` 为当前Tensor。
-        `tolerance` 为相等的两元素间最大偏差。
-        `x` 和 `y` 会通过隐式数据类型转换使数据类型保持一致。如果数据类型不同，低精度的数据类型会被自动转换到高精度的数据类型。
-
-        **参数：**
-
-        - **y** (Tensor) - 输入Tensor，shape与数据类型和当前Tensor相同。
-        - **tolerance** (float) - 两元素可被视为相等的最大偏差。默认值：1e-05。
-
-        **返回：**
-
-        Tensor，shape与当前Tensor相同，bool类型。
-
-        **异常：**
-
-        - **TypeError** - `tolerance` 不是float类型。
-        - **RuntimeError** - `variable` 与 `value` 之间的类型转换不被支持。
-
     .. py:method:: arg_min_with_value(axis=0, keep_dims=False)
 
         根据指定的索引计算最小值，并返回索引和值。
@@ -305,25 +277,6 @@ mindspore.Tensor
         **返回：**
 
         Tensor，是一个与 `x` 相同类型的Tensor。
-
-    .. py:method:: broadcast_to(shape)
-
-        将输入shape广播到目标shape。
-
-        更多细节请参考 :func:`mindspore.ops.broadcast_to` 。
-
-        **参数：**
-
-        - **shape** (tuple) - 要广播的目标形状。可以由用户指定，或在要广播的维度上指定-1，它将被该位置的输入张量形状替换。
-
-        **返回：**
-
-        Tensor， 形状为用户指定的 `shape`，类型和 `self` 相同。
-
-        **异常：**
-
-        - **TypeError** - 如果输入的 `shape` 参数不是tuple类型。
-        - **ValueError** - 如果输入的 `shape` 与 `self` 的形状不兼容，或者目标 `shape` 中的-1位于无效位置。
 
     .. py:method:: ceil()
 
@@ -982,7 +935,6 @@ mindspore.Tensor
         - **ValueError** - 如果 `weight` 为Tensor且 `weight` 的维度信息无法广播到当前Tensor。
 
     .. py:method:: log1p()
-
         对当前Tensor逐元素加一后计算自然对数。
 
         .. math::
@@ -996,35 +948,6 @@ mindspore.Tensor
 
         - **TypeError** - `x` 不是Tensor。
         - **TypeError** - `x` 的数据类型非float16或float32。
-
-    .. py:method:: logit(eps=None)
-
-        逐元素计算张量的logit值，当 eps 不是 None 时， `x` 中的元素被截断到范围[eps, 1-eps]内。
-        当 eps 为 None 时，输入 `x` 不进行数值截断。
-
-        `x` 指的当前 Tensor。
-
-        .. math::
-            \begin{align}
-            y_{i} & = \ln(\frac{z_{i}}{1 - z_{i}}) \\
-            z_{i} & = \begin{cases}
-            x_{i} & \text{if eps is None} \\
-            \text{eps} & \text{if } x_{i} \lt \text{eps} \\
-            x_{i} & \text{if } \text{eps} \leq x_{i} \leq 1 - \text{eps} \\
-            1 - \text{eps} & \text{if } x_{i} \gt 1 - \text{eps}
-            \end{cases}
-            \end{align}
-
-        参数：
-            - **eps** (float) - epsilon值。输入的数值界限被定义[eps, 1-eps]。 默认值：None。
-
-        返回：
-            Tensor，具有与 `x` 相同的shape。
-
-        异常：
-            - **TypeError** - `eps` 不是float类型。
-            - **TypeError** - `x` 不是Tensor类型。
-            - **TypeError** - `x` 的数据类型不是float16、float32或float64。
 
     .. py:method:: log_matrix_determinant()
 
@@ -1399,7 +1322,7 @@ mindspore.Tensor
         `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
 
         .. note::
-            GPU平台上，如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误；CPU平台上直接抛出索引错误；Ascend平台不支持越界检查，若越界可能会造成未知错误。
+            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到当前Tensor，而不是抛出索引错误。
 
         **参数：**
 
@@ -1492,7 +1415,7 @@ mindspore.Tensor
         `indices` 的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。`updates` 的shape应该等于 `input_x[indices]` 的shape，其中 `input_x` 指当前Tensor。有关更多详细信息，请参见使用用例。
 
         .. note::
-            GPU平台上，如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误；CPU平台上直接抛出索引错误；Ascend平台不支持越界检查，若越界可能会造成未知错误。
+            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到当前Tensor，而不是抛出索引错误。
 
         **参数：**
 
@@ -1814,41 +1737,6 @@ mindspore.Tensor
         - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
         - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
 
-    .. py:method:: top_k(k, sorted=True)
-
-        沿最后一个维度查找 `k` 个最大元素和对应的索引。
-
-        .. warning::
-            - 如果 `sorted` 设置为'False'，它将使用aicpu运算符，性能可能会降低。
-
-        `x` 指的当前 Tensor。
-
-        如果 `input_x` 是一维Tensor，则查找Tensor中 `k` 个最大元素，并将其值和索引输出为Tensor。因此， `values[k]` 是 `input_x` 中 `k` 个最大元素，其索引是 `indices[k]` 。
-
-        对于多维矩阵，计算每行中最大的 `k` 个元素（沿最后一个维度的相应向量），因此：
-
-        .. math::
-            values.shape = indices.shape = input\_x.shape[:-1] + [k].
-
-        如果两个比较的元素相同，则优先返回索引值较小的元素。
-
-        **参数：**
-
-        - **k** (int) - 指定计算最大元素的数量，需要是常量。
-        - **sorted** (bool, optional) - 如果为True，则获取的元素将按值降序排序。默认值：True。
-
-        **返回：**
-
-        2个Tensor组成的tuple， `values` 和 `indices` 。
-
-        - **values** (Tensor) - 最后一个维度的每个切片中的 `k` 最大元素。
-        - **indices** (Tensor) - `k` 最大元素的对应索引。
-
-        **异常：**
-
-        - **TypeError** - 如果 `k` 不是int。
-        - **TypeError** - 如果 `sorted` 不是bool。
-
     .. py:method:: scatter_max(indices, updates)
 
         根据指定的更新值和输入索引，通过最大值运算，输出结果以Tensor形式返回。
@@ -2079,28 +1967,3 @@ mindspore.Tensor
         - **TypeError** - 如果 `x` 和 `y` 不是数值型、bool或Tensor。
         - **TypeError** - 如果 `x` 和 `y` 的数据类型不是float16、float32或float64。
         - **ValueError** - 如果 `x` 不能广播到与 `y` 的shape一致。
-
-    .. py:method:: xdivy(y)
-
-        计算原Tensor除以输入的Tensor。当原Tensor为零时，则返回零。原Tensor的数据类型需要是float，complex或bool。
-        后面为了使表达清晰，使用 `x` 代替原Tensor。
-
-        .. math::
-            out_i = x_{i}\y_{i}
-
-        `x` 和 `y` 的输入遵循隐式类型转换规则，使数据类型一致。y是一个Tensor或Scalar。当y是Tensor时，x和y的数据类型不能同时是bool的，它们的shape可以广播。当y是Scalar时，只能是一个常量。
-
-        **参数：**
-
-        - **y** (Union[Tensor, number.Number, bool]) - float、complex或bool类型的Tensor。`x` 和 `y` 不能同时为bool类型。
-
-        **返回：**
-
-        Tensor，shape与广播后的shape相同，数据类型为两个输入中精度较高或数数值较高的类型。
-
-        **异常：**
-
-        - **TypeError** - 如果 `y` 不是以下之一：Tensor、Number、bool。
-        - **TypeError** - 如果 `x` 和 `y` 的数据类型不是float16、float32、float64、complex64、complex128、bool。
-        - **ValueError** - 如果 `x` 不能广播至 `y` 的shape。
-        - **RuntimeError** - 如果Parameter的 `x` , `y` 需要进行数据类型转换，但是Parameter是不支持数据类型转换。

@@ -289,8 +289,7 @@ ActorThreadPool *GetActorMgrInnerThreadPool() {
     size_t actor_thread_num = 0;
     size_t actor_and_kernel_thread_num = 0;
     runtime::ComputeThreadNums(&actor_thread_num, &actor_and_kernel_thread_num);
-    size_t actor_queue_size = 81920;
-    (void)actor_manager->Initialize(true, actor_thread_num, actor_and_kernel_thread_num, actor_queue_size);
+    (void)actor_manager->Initialize(true, actor_thread_num, actor_and_kernel_thread_num);
     thread_pool = actor_manager->GetActorThreadPool();
     MS_EXCEPTION_IF_NULL(thread_pool);
   }
@@ -354,14 +353,14 @@ void ParallelLaunch(const std::vector<common::Task> &tasks, Content content, Thr
 
 void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
                               ParallelSearchInfo *parallel_search_info, ThreadPool *pool) {
-  if (!parallel_search_info->kernel_thread_num_set) {
+  if (parallel_search_info->kernel_thread_num_set == false) {
     auto thread_pool = pool == nullptr ? GetActorMgrInnerThreadPool() : pool;
-    size_t kernel_thread_num = thread_pool->GetKernelThreadNum();
-    if (kernel_thread_num == 0) {
+    float kernel_thread_float_num = static_cast<float>(thread_pool->GetKernelThreadNum());
+    if (kernel_thread_float_num == 0) {
       MS_LOG(EXCEPTION) << "Actor inner pool has been init, but kernel thread is 0!";
     }
     size_t max_pow_current = parallel_search_info->max_pow - 1;
-    while (std::pow(2.0f, max_pow_current) <= static_cast<float>(kernel_thread_num)) {
+    while (std::pow(2.0f, max_pow_current) <= kernel_thread_float_num) {
       max_pow_current++;
     }
     parallel_search_info->max_pow = max_pow_current + 1;

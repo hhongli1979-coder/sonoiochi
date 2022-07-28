@@ -82,7 +82,6 @@ cast_ = P.Cast()
 tensor_select_ = P.Select()
 index_fill_ = IndexFill()
 unsorted_segment_sum_ = P.UnsortedSegmentSum()
-population_count_ = P.PopulationCount()
 
 
 @constexpr
@@ -594,7 +593,7 @@ def unique_with_pad(x, pad_num):
         - y (Tensor) - The unique elements filled with pad_num, the shape and data type same as `x`.
         - idx (Tensor) - The index of each value of `x` in the unique output `y`, the shape and data type same as `x`.
 
-    Raises:
+    Raises:x
         TypeError: If dtype of `x` is neither int32 nor int64.
         ValueError: If length of shape of `x` is not equal to 1.
 
@@ -1152,7 +1151,7 @@ def unstack(input_x, axis=0):
     This is the opposite of pack.
 
     Args:
-        input_x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
+        input_x (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
             A tensor to be unstacked and the rank of the tensor must be greater than 0.
         axis (int): Dimension along which to unpack. Default: 0.
             Negative values wrap around. The range is [-R, R).
@@ -1195,8 +1194,7 @@ def expand_dims(input_x, axis):
         value of `axis` is 0. It has the same data type as `input_x`.
 
     Raises:
-        TypeError: If `axis` is not an int.
-        ValueError: If `axis` is not in the valid range :math:`[-a.ndim-1, a.ndim]`.
+        ValueError: If `axis` is not an int or not in the valid range.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1211,52 +1209,6 @@ def expand_dims(input_x, axis):
     return expand_dims_(input_x, axis)
 
 
-def squeeze(input_x, axis=()):
-    """
-    Return the Tensor after deleting the dimension of size 1 in the specified `axis`.
-
-    If :math:`axis=()`, it will remove all the dimensions of size 1.
-    If `axis` is specified, it will remove the dimensions of size 1 in the given `axis`.
-    For example, if the dimension is not specified :math:`axis=()`, input shape is (A, 1, B, C, 1, D),
-    then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
-    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will not be
-    changed when :math:`axis=0` , but when :math:`axis=1` , the shape of the input Tensor will be changed to (A, B).
-
-    Note:
-        - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
-          and there is no Tensor data copy process.
-        - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
-
-    Args:
-        input_x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        axis (Union[int, tuple(int)]): Specifies the dimension indexes of shape to be removed, which will remove
-            all the dimensions of size 1 in the given axis parameter. If specified, it must be int32 or int64.
-            Default: (), an empty tuple.
-
-    Outputs:
-        Tensor, the shape of tensor is :math:`(x_1, x_2, ..., x_S)`.
-
-    Raises:
-        TypeError: If `axis` is neither an int nor tuple.
-        TypeError: If `axis` is a tuple whose elements are not all int.
-        ValueError: If the corresponding dimension of the specified axis isn't equal to 1.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> input_x = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
-        >>> squeeze = ops.Squeeze(2)
-        >>> output = squeeze(input_x)
-        >>> print(output)
-        [[1. 1.]
-         [1. 1.]
-         [1. 1.]]
-    """
-    squeeze_ = _get_cache_prim(P.Squeeze)(axis)
-    return squeeze_(input_x)
-
-
 def transpose(input_x, input_perm):
     """
     Permutes the dimensions of the input tensor according to input permutation.
@@ -1268,15 +1220,11 @@ def transpose(input_x, input_perm):
     If axes are not provided and a.shape = (i[0], i[1], ... i[n-2], i[n-1]),
     then a.transpose().shape = (i[n-1], i[n-2], ... i[1], i[0]).
 
-    Note:
-        On GPU and CPU, if the value of `input_perm` is negative, its actual value is `input_perm[i] + rank(input_x)`.
-        Negative value of `input_perm` is not supported on Ascend.
-
     Args:
         input_x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         input_perm (tuple[int]): The permutation to be converted. The elements in `input_perm` are composed of
             the indexes of each dimension of `input_x`. The length of `input_perm` and the shape of `input_x` must be
-            the same. Only constant value is allowed. Must be in the range [-rank(input_x), rank(input_x)).
+            the same. Only constant value is allowed. Must be in the range [0, rank(input_x)).
 
     Returns:
         Tensor, the type of output tensor is the same as `input_x` and the shape of output tensor is decided by the
@@ -2007,7 +1955,7 @@ def scatter_nd_max(input_x, indices, updates, use_locking=False):
                       is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")
@@ -2317,10 +2265,8 @@ def tensor_scatter_add(input_x, indices, updates):
     equal to the shape of `input_x[indices]`. For more details, see use cases.
 
     Note:
-        On GPU, if some values of the `indices` are out of bound, instead of raising an index error,
-        the corresponding `updates` will not be updated to self tensor. On CPU, if some values of
-        the `indices` are out of bound, raising an index error. On Ascend, out of bound checking is
-        not supported, if some values of the `indices` are out of bound, unknown errors may be caused.
+        If some values of the `indices` are out of bound, instead of raising an index error,
+        the corresponding `updates` will not be updated to `input_x`.
 
     Args:
         - **input_x** (Tensor) - The target tensor. The dimension of input_x must be no less than indices.shape[-1].
@@ -2369,10 +2315,8 @@ def tensor_scatter_sub(input_x, indices, updates):
     equal to the shape of `input_x[indices]`. For more details, see use cases.
 
     Note:
-        On GPU, if some values of the `indices` are out of bound, instead of raising an index error,
-        the corresponding `updates` will not be updated to self tensor. On CPU, if some values of
-        the `indices` are out of bound, raising an index error. On Ascend, out of bound checking is
-        not supported, if some values of the `indices` are out of bound, unknown errors may be caused.
+        If some values of the `indices` are out of bound, instead of raising an index error,
+        the corresponding `updates` will not be updated to `input_x`.
 
     Args:
         input_x (Tensor): The target tensor. The dimension of input_x must be no less than indices.shape[-1].
@@ -2451,9 +2395,9 @@ def tensor_scatter_max(input_x, indices, updates):
         >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == updates.shape=(2)
         >>> op = ops.TensorScatterMax()
         >>> # 5, Perform the max operation for the first time:
-        >>> #      first_input_x = Max(input_x[0][0], updates[0]) = [[1.0, 0.3, 3.6], [0.4, 0.5, -3.2]]
+        >>> #      first_input_x = Max(input_x[0][0], updates[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
         >>> # 6, Perform the max operation for the second time:
-        >>> #      second_input_x = Max(input_x[0][0], updates[1]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
+        >>> #      second_input_x = Max(input_x[0][0], updates[0]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
         >>> output = op(input_x, indices, updates)
         >>> print(output)
         [[ 2.2  0.3  3.6]
@@ -2529,11 +2473,9 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         output[i][j][indices[i][j][k]] = updates[i][j][k]  # if axis == 2, reduction == "none"
 
     .. warning::
-        - The order in which updates are applied is nondeterministic, meaning that if there are multiple index vectors
-          in `indices` that correspond to the same position, the value of that position in the output will be
-          nondeterministic.
-        - On Ascend, the reduction only support set to "none" for now.
-        - On Ascend, the data type of `input_x` must be float16 or float32.
+        The order in which updates are applied is nondeterministic, meaning that if there
+        are multiple index vectors in `indices` that correspond to the same position, the
+        value of that position in the output will be nondeterministic.
 
     .. note::
         If some values of the `indices` are out of bound, instead of raising an index error,
@@ -2564,23 +2506,22 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
         >>> input_x = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32), name="input_x")
         >>> indices = Tensor(np.array([[1, 0, 2], [0, 2, 1]]), mindspore.int32)
         >>> updates = Tensor(np.array([[1, 1, 1], [1, 1, 1]]), mindspore.float32)
         >>> axis = 0
         >>> reduction = "add"
-        >>> output = F.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
+        >>> output = tensor_scatter_elements(input_x, indices, updates, axis, reduction)
         >>> print(output)
         [[ 2.0  3.0  3.0]
          [ 5.0  5.0  7.0]
          [ 7.0  9.0  10.0]]
-        >>> input_x = Parameter(Tensor(np.array([[1, 2, 3, 4, 5]]), mindspore.float32), name="x")
+        >>> input_x = Parameter(Tensor(np.array([[1, 2, 3, 4, 5]]), mindspore.int32), name="x")
         >>> indices = Tensor(np.array([[2, 4]]), mindspore.int32)
-        >>> updates = Tensor(np.array([[8, 8]]), mindspore.float32)
+        >>> updates = Tensor(np.array([[8, 8]]), mindspore.int32)
         >>> axis = 1
         >>> reduction = "none"
-        >>> output = F.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
+        >>> output = tensor_scatter_elements(input_x, indices, updates, axis, reduction)
         >>> print(output)
         [[ 1  2  8  4  8]]
     """
@@ -2904,7 +2845,7 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):
         x (Tensor): Rank r + 1, where r >= 1.
         diagonal (Tensor): A Tensor. Have the same dtype as x. Rank r when k is an integer or k[0] == k[1].
           Otherwise, it has rank r + 1.
-        k (Union[int, Tensor], optional): A int32 Scalar or int32 Tensor. Diagonal offset(s). Positive value means
+        k (Union[int, Tensor], optional): A Tensor of type int32. Diagonal offset(s). Positive value means
           superdiagonal, 0 refers to the main diagonal, and negative value means subdiagonals. k can be a
           single integer (for a single diagonal) or a pair of integers specifying the low and high ends of
           a matrix band. k[0] must not be larger than k[1].
@@ -2917,10 +2858,11 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):
 
     Returns:
         Tensor, The same type as x. Let x has r+1 dimensions [I, J, ..., L, M, N].
+
         The output is a tensor of rank r+1 with dimensions [I, J, ..., L, M, N], the same as input x.
 
     Raises:
-        TypeError: If input `x` or `diagonal` is not Tensor.
+        TypeError: If any input is not Tensor.
         TypeError: If input `x` and `diagonal` are not the same dtype.
         TypeError: If `k` is not int32 dtype.
         ValueError: If `align` is not a string or not in the valid range.
@@ -2948,7 +2890,7 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):
         ...                             [4, 5, 0]]), mindspore.float32)
         >>> k = Tensor(np.array([-1, 2]), mindspore.int32)
         >>> align = 'RIGHT_LEFT'
-        >>> output = ops.matrix_set_diag(x, diagonal, k, align)
+        >>> output = ops.matrix_set_diag_v3(x, diagonal, k, align)
         >>> print(output)
         [[1. 6. 9. 7.]
          [4. 2. 5. 1.]
@@ -3048,10 +2990,10 @@ def affine_grid(theta, output_size, align_corners=False):
     Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
 
     Args:
-        theta (Tensor): The input tensor whose dtype is float16, float32.
-            Input batch of affine matrices with shape [N, 2, 3] for 2D grid or [N, 3, 4] for 3D grid.
-        output_size (tuple[int]): The target output image size.
-            The value of target output with format [N, C, H, W] for 2D grid or [N, C, D, H, W] for 3D grid.
+        theta (Tensor) - The input tensor whose dtype is float16, float32.
+          Input batch of affine matrices with shape [N, 2, 3] for 2D grid or [N, 3, 4] for 3D grid.
+        output_size (tuple[int]) - The target output image size.
+          The value of target output with format [N, C, H, W] for 2D grid or [N, C, D, H, W] for 3D grid.
         align_corners (bool): If True, consider -1 and 1 to refer to the centers of the corner pixels rather
                               than the image corners. The default value is False.
 
@@ -3065,7 +3007,7 @@ def affine_grid(theta, output_size, align_corners=False):
         ValueError: If the size of `output_size` is not 4 or 5.
         ValueError: If the shape of `theta` is [N, 2, 3], the size of `output_size` is not 4;
                     If the shape of `theta` is [N, 3, 4], the size of `output_size` is not 5.
-        ValueError: If the output_size[0] is not equal to the shape[0] of theta.
+                    If the output_size[0] is not equal to the shape[0] of theta.
 
     Supported Platforms:
         ``GPU``
@@ -3422,36 +3364,6 @@ def index_fill(x, dim, index, value):
     if isinstance(value, (bool, float, int)):
         value = cast_(value, x.dtype)
     return index_fill_(x, dim, index, value)
-
-
-def population_count(input_x):
-    r"""
-    Computes element-wise population count(a.k.a bitsum, bitcount).
-    For each entry in `input_x`, calculates the number of 1 bits in the binary representation of that entry.
-
-    Args:
-        input_x (Tensor): Tensor of any dimension. The data type must be int16 or uint16 (Ascend).
-            The data type must be int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU and GPU).
-
-    Returns:
-        Tensor, with the same shape as the input, and the data type is uint8.
-
-    Raises:
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is not int16, uint16 (Ascend).
-                   If dtype of `input_x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU).
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> x_input = Tensor([0, 1, 3], mindspore.int16)
-        >>> population_count = ops.PopulationCount()
-        >>> output = population_count(x_input)
-        >>> print(output)
-        [0 1 2]
-    """
-    return population_count_(input_x)
 
 
 ##############################
@@ -3894,7 +3806,7 @@ def max(x, axis=0, keep_dims=False):
     Also see: class: `mindspore.ops.ArgMaxWithValue`.
 
     Args:
-        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
+        x (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
           :math:`(x_1, x_2, ..., x_N)`. And the data type only support mindspore.float16 or float32.
         axis (int): The dimension to reduce. Default: 0.
         keep_dims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,
@@ -3947,7 +3859,7 @@ def min(x, axis=0, keep_dims=False):
     Also see: class: `mindspore.ops.ArgMinWithValue`.
 
     Args:
-        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
+        x (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
           :math:`(x_1, x_2, ..., x_N)` . And the data type only support
           mindspore.uint16, mindspore.uint32, mindspore.int16, mindspore.int32, mindspore.float16, mindspore.float32.
         axis (int): The dimension to reduce. Default: 0.
@@ -3964,7 +3876,6 @@ def min(x, axis=0, keep_dims=False):
         - **values** (Tensor) - The minimum value of input tensor, with the same shape as index.
 
     Raises:
-        TypeError: If data type `x` is not uint16, uint32, int16, int32, float16, float32.
         TypeError: If `keep_dims` is not a bool.
         TypeError: If `axis` is not an int.
 
@@ -4006,9 +3917,9 @@ def unsorted_segment_sum(input_x, segment_ids, num_segments):
     is negative, the value will be ignored. 'num_segments' must be equal to the number of different segment_ids.
 
     Args:
-        input_x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
-        segment_ids (Tensor): Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R.
-        num_segments (int): Set :math:`z` as num_segments.
+        - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
+        - **segment_ids** (Tensor) - Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R.
+        - **num_segments** (int) - Set :math:`z` as num_segments.
 
     Returns:
         Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
@@ -4026,73 +3937,17 @@ def unsorted_segment_sum(input_x, segment_ids, num_segments):
         >>> input_x = Tensor([1, 2, 3, 4], mindspore.float32)
         >>> segment_ids = Tensor([0, 0, 1, 2], mindspore.int32)
         >>> num_segments = 4
-        >>> output = ops.unsorted_segment_sum(input_x, segment_ids, num_segments)
+        >>> output = ops.UnsortedSegmentSum(input_x, segment_ids, num_segments)
         >>> print(output)
         [3. 3. 4. 0.]
         >>> input_x = Tensor([1, 2, 3, 4, 2, 5], mindspore.float32)
         >>> segment_ids = Tensor([0, 0, 1, 2, 3, 4], mindspore.int32)
         >>> num_segments = 6
-        >>> output = ops.unsorted_segment_sum(input_x, segment_ids, num_segments)
+        >>> output = ops.UnsortedSegmentSum(input_x, segment_ids, num_segments)
         >>> print(output)
         [3. 3. 4. 2. 5. 0.]
     """
     return unsorted_segment_sum_(input_x, segment_ids, num_segments)
-
-
-def top_k(input_x, k, sorted=True):
-    r"""
-    Finds values and indices of the `k` largest entries along the last dimension.
-
-    .. warning::
-        - If sorted is set to 'False', it will use the aicpu operator, the performance may be reduced.
-
-    If the `input_x` is a one-dimensional Tensor, finds the `k` largest entries in the Tensor,
-    and outputs its value and index as a Tensor. Therefore, values[`k`] is the `k` largest item in `input_x`,
-    and its index is indices [`k`].
-
-    For a multi-dimensional matrix,
-    calculates the first `k` entries in each row (corresponding vector along the last dimension), therefore:
-
-    .. math::
-
-        values.shape = indices.shape = input.shape[:-1] + [k].
-
-    If the two compared elements are the same, the one with the smaller index value is returned first.
-
-    Args:
-        input_x (Tensor): Input to be computed, data type must be float16, float32 or int32.
-        k (int): The number of top elements to be computed along the last dimension, constant input is needed.
-        sorted (bool, optional): If true, the obtained elements will be sorted by the values in descending order.
-            Default: True.
-
-    Returns:
-        Tuple of 2 tensors, the values and the indices.
-
-        - values (Tensor): The `k` largest elements in each slice of the last dimension.
-        - indices (Tensor): The indices of values within the last dimension of input.
-
-    Raises:
-        TypeError: If `sorted` is not a bool.
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If `k` is not an int.
-        TypeError: If dtype of `input_x` is not one of the following: float16, float32 or int32.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore.ops as ops
-        >>> import mindspore as ms
-        >>> from mindspore import Tensor
-        >>> input_x = Tensor([1, 2, 3, 4, 5], ms.float16)
-        >>> k = 3
-        >>> values, indices = ops.top_k(input_x, k, sorted=True)
-        >>> print((values, indices))
-        (Tensor(shape=[3], dtype=Float16, value= [ 5.0000e+00,  4.0000e+00,  3.0000e+00]), Tensor(shape=[3],
-          dtype=Int32, value= [4, 3, 2]))
-    """
-    top_k_ = _get_cache_prim(P.TopK)(sorted)
-    return top_k_(input_x, k)
 
 
 __all__ = [
@@ -4130,7 +3985,6 @@ __all__ = [
     'batch_to_space_nd',
     'tuple_to_array',
     'expand_dims',
-    'squeeze',
     'transpose',
     'scatter_nd',
     'scatter_nd_add',
@@ -4178,7 +4032,5 @@ __all__ = [
     'max',
     'min',
     'unsorted_segment_sum',
-    'population_count',
-    'top_k',
 ]
 __all__.sort()

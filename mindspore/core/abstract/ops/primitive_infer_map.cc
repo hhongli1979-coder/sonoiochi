@@ -25,7 +25,6 @@
 #include "ops/reciprocal.h"
 #include "ops/real_div.h"
 #include "ops/add.h"
-#include "ops/arg_min.h"
 #include "ops/equal.h"
 #include "ops/greater_equal.h"
 #include "ops/greater.h"
@@ -68,6 +67,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
   static const auto &kResizeBicubic = prim::kPrimResizeBicubic->name();
+  static const auto &kRandomPoisson = prim::kPrimRandomPoisson->name();
   static const auto &kRandomCategorical = prim::kPrimRandomCategorical->name();
   static const auto &kMatrixDiagV3 = prim::kPrimMatrixDiagV3->name();
   static const auto &kMatrixDiagPartV3 = prim::kPrimMatrixDiagPartV3->name();
@@ -106,8 +106,6 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentMin = prim::kPrimSegmentMin->name();
   static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
   static const auto &kBlackmanWindow = prim::kPrimBlackmanWindow->name();
-  static const auto &kHammingWindow = prim::kPrimHammingWindow->name();
-  static const auto &kResizeArea = prim::kPrimResizeArea->name();
   static const auto &kExpand = prim::kPrimExpand->name();
   static const auto &kSspaddmm = prim::kPrimSspaddmm->name();
   static const auto &kBartlettWindow = prim::kPrimBartlettWindow->name();
@@ -118,7 +116,6 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentProd = prim::kPrimSegmentProd->name();
   static const auto &kStandardNormal = prim::kPrimStandardNormal->name();
   static const auto &kStandardLaplace = prim::kPrimStandardLaplace->name();
-  static const auto &kCropAndResizeGradImage = prim::kPrimCropAndResizeGradImage->name();
 
   // Common host depends.
   static PrimShapeDependMap host_depends{{kExtractGlimpse, ShapeSet{1}},
@@ -158,6 +155,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kScatterNd, ShapeSet{2}},
                                          {kSliceGrad, ShapeSet{2, 3}},
                                          {kFillV2, ShapeSet{0}},
+                                         {kRandomPoisson, ShapeSet{0}},
                                          {kRandomCategorical, ShapeSet{1}},
                                          {kRandomGamma, ShapeSet{0, 1}},
                                          {kDynamicBroadcastTo, ShapeSet{1}},
@@ -174,15 +172,12 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kTransposeNOD, ShapeSet{1}},
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
-                                         {kHammingWindow, ShapeSet{0}},
-                                         {kResizeArea, ShapeSet{1}},
                                          {kExpand, ShapeSet{1}},
                                          {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}},
                                          {kBartlettWindow, ShapeSet{0}},
                                          {kResizeNearestNeighborGrad, ShapeSet{1}},
                                          {kStandardNormal, ShapeSet{0}},
-                                         {kStandardLaplace, ShapeSet{0}},
-                                         {kCropAndResizeGradImage, ShapeSet{3}}};
+                                         {kStandardLaplace, ShapeSet{0}}};
   return host_depends;
 }
 std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_num) {
@@ -366,7 +361,6 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimMul, R{ops::MulInfer, nullptr, true}},
     {prim::kPrimMod, R{ops::ModInfer, nullptr, true}},
     {prim::kPrimAdd, R{ops::AddInfer, nullptr, false}},
-    {prim::kPrimArgMin, R{ops::ArgMinInfer, nullptr, true}},
     {prim::kPrimSqrtGrad, R{InferImplSqrtGrad, nullptr, true}},
     {prim::kPrimSub, R{ops::SubInfer, nullptr, false}},
     {prim::kPrimNeg, R{ops::NegInfer, nullptr, false}},

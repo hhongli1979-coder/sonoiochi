@@ -20,7 +20,7 @@
 #include <vector>
 #include <thread>
 
-#ifdef PARALLEL_INFERENCE
+#ifdef SERVER_INFERENCE
 #define BIND_CORE
 #endif
 #ifdef __ANDROID__

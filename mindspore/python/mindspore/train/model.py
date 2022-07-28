@@ -47,7 +47,6 @@ from . import amp
 from ..common.api import _pynative_executor
 from ..dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 
-
 def _transfer_tensor_to_tuple(inputs):
     """
     If the input is a tensor, convert it to a tuple. If not, the output is unchanged.
@@ -72,7 +71,7 @@ def _save_final_ckpt(func):
     def wrapper(self, *args, **kwargs):
         obj = None
         if kwargs.get('callbacks') and isinstance(kwargs.get('callbacks'), ModelCheckpoint):
-            obj = kwargs.get('callbacks')
+            obj = kwargs['callbacks']
         if kwargs.get('callbacks') and isinstance(kwargs.get('callbacks'), list):
             for item in kwargs.get('callbacks'):
                 if isinstance(item, ModelCheckpoint):
@@ -188,7 +187,7 @@ class Model:
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
         >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None)
-        >>> # For details about how to build the dataset, please refer to the variable `dataset_train` in tutorial
+        >>> # For details about how to build the dataset, please refer to the function `create_dataset` in tutorial
         >>> # document on the official website:
         >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
         >>> dataset = create_custom_dataset()

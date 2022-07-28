@@ -38,30 +38,6 @@ from ..composite import _VmapGeneralRule
 from ..operations.array_ops import TensorScatterElements
 
 
-@vmap_rules_getters.register(P.NoRepeatNGram)
-def get_no_repeat_ngram_vmap_rule(prim, axis_size):
-    """VmapRule for `NoRepeatNGram` operation."""
-
-    def vmap_rule(state_seq_bdim, log_probs_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, state_seq_bdim, log_probs_bdim)
-        if is_all_none:
-            return result
-
-        state_seq, state_seq_dim = state_seq_bdim
-        log_probs, log_probs_dim = log_probs_bdim
-        state_seq = _bdim_at_front(state_seq, state_seq_dim, axis_size)
-        log_probs = _bdim_at_front(log_probs, log_probs_dim, axis_size)
-        s_ori_shape = F.shape(state_seq)
-        l_ori_shape = F.shape(log_probs)
-        state_seq = F.reshape(state_seq, (-1,) + s_ori_shape[-2:])
-        log_probs = F.reshape(log_probs, (-1,) + l_ori_shape[-2:])
-        out = prim(state_seq, log_probs)
-        out = F.reshape(out, l_ori_shape)
-        return (out, 0)
-
-    return vmap_rule
-
-
 @vmap_rules_getters.register("Cast")
 def get_cast_vmap_rule(prim, axis_size):
     """VmapRule for `Cast` operation."""
@@ -198,13 +174,7 @@ def get_transpose_vmap_rule(prim, axis_size):
         if dim < 0:
             dim = dim + x_rank
         batch_perm = (dim,)
-
-        perm_len = len(perm)
-
         for i in perm:
-            if i < 0:
-                i += perm_len
-
             if i < dim:
                 batch_perm = batch_perm + (i,)
             else:
@@ -910,10 +880,10 @@ def get_tensor_shape_vmap_rule(prim, axis_size):
 def _get_one_hot_vmap_axis(orig_axis, ndim, indices_dim):
     """Find vmap axis for OneHot."""
     if orig_axis >= 0 and indices_dim <= orig_axis:
-        return (orig_axis + 1, indices_dim)
+        return orig_axis + 1
     if indices_dim == (ndim - 1) and orig_axis in (-1, (ndim - 1)):
-        return (ndim - 1, indices_dim + 1)
-    return (orig_axis, indices_dim + 1)
+        return ndim - 1
+    return orig_axis
 
 
 @vmap_rules_getters.register(P.OneHot)
@@ -949,10 +919,10 @@ def get_one_hot_vmap_rule(prim, axis_size):
             _raise_value_error(
                 "The source axis of `off_value` in {} must be None, but got {}.".format(prim_name, off_value_dim))
         ndim = F.rank(indices)
-        new_axis, new_bd = _get_one_hot_vmap_axis(axis, ndim, indices_dim)
+        new_axis = _get_one_hot_vmap_axis(axis, ndim, indices_dim)
         out = P.OneHot(new_axis)(indices, depth, on_value, off_value)
 
-        return (out, new_bd)
+        return (out, indices_dim)
 
     return vmap_rule
 
@@ -1005,8 +975,7 @@ def get_masked_select_grad_vmap_rule(prim, axis_size):
         x = _bdim_at_front(x, x_dim, axis_size)
         mask = _bdim_at_front(mask, mask_dim, axis_size)
         outgrad = _bdim_at_front(outgrad, outgrad_dim, axis_size)
-        outgrad_shape = F.shape(outgrad)
-        outgrad = F.reshape(outgrad, (outgrad_shape[0] * outgrad_shape[1],))
+        outgrad = outgrad.reshape(outgrad[0] * outgrad[0])
         x_grad = prim(x, mask, outgrad)
         return (x_grad, 0)
 
@@ -1585,29 +1554,6 @@ def get_expand_dims_vmap_rule(prim, axis_size):
         axis, x_dim = process_axis(axis, rank, x_dim)
         output = prim(x, axis)
         return (output, x_dim)
-
-    return vmap_rule
-
-
-@vmap_rules_getters.register(P.Diag)
-def get_diag_vmap_rule(prim, axis_size):
-    """VmapRule for `Diag` operations."""
-    if hasattr(prim, 'batch_rank'):
-        batch_rank = prim.batch_rank + 1
-    else:
-        batch_rank = 1
-
-    batch_prim = P.Diag()
-    batch_prim.add_prim_attr('batch_rank', batch_rank)
-
-    def vmap_rule(x_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
-        if is_all_none:
-            return result
-        x, x_dim = x_bdim
-        x = _bdim_at_front(x, x_dim, axis_size)
-        out = batch_prim(x)
-        return (out, 0)
 
     return vmap_rule
 

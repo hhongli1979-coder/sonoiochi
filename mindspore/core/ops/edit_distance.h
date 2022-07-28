@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_EDIT_DISTANCE_H_
 #define MINDSPORE_CORE_OPS_EDIT_DISTANCE_H_
+#include <vector>
 #include <memory>
 
 #include "ops/base_operator.h"
