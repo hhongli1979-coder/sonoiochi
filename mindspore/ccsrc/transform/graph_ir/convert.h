@@ -154,7 +154,6 @@ class DfGraphConvertor {
   AnfNodePtr TraceDepend(const CNodePtr &node) const;
   AnfNodePtr TraceLoad(const CNodePtr &node) const;
   OutHandler GetHandler(const AnfNodePtr &node);
-  OutHandler GetHandler(const AnfNodePtr &node, const std::stack<uint64_t> &index_stack, AnfNode *const draw_index);
   OperatorPtr Convert(AnfNodePtr node);
   OperatorPtr ConvertCNode(CNodePtr node);
   std::vector<OperatorPtr> ConvertDependNode(AnfNodePtr node);
