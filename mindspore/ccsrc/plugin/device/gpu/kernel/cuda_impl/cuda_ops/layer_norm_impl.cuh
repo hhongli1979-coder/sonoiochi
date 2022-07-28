@@ -37,7 +37,7 @@ struct DynamicSharedMem<half> {
 };
 
 template <typename T>
-CUDA_LIB_EXPORT void LayerNorm(const int& outer, const int& inner, const int& param_dim, const T& epsilon, const T* x,
+CUDA_LIB_EXPORT void LayerNorm(const int block_num, const int& outer, const int& inner,
+                               const int& param_dim, const T& epsilon, const T* x,
                                const T* gamma, const T* beta, T* y, T* mean, T* var, cudaStream_t stream);
-
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_LAYER_NORM_IMPL_CUH_

@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class LayerNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
+class LayerNormGpuKernelMod : public NativeGpuKernelMod {
  public:
   LayerNormGpuKernelMod() : input_row_(1), input_col_(1), param_dim_(1), is_null_input_(false) {}
   ~LayerNormGpuKernelMod() override = default;
@@ -42,28 +42,45 @@ class LayerNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     auto mean = GetDeviceAddress<T>(outputs, 1);
     auto variance = GetDeviceAddress<T>(outputs, 2);
 
-    LayerNorm(input_row_, input_col_, param_dim_, epsilon_, x, gamma, beta, y, mean, variance,
+    LayerNorm(block_num_, input_row_, input_col_, param_dim_, epsilon_, x, gamma, beta, y, mean, variance,
               reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
-  bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    kernel_node_ = kernel_node;
-    int begin_norm_axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "begin_norm_axis"));
-    int begin_params_axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "begin_params_axis"));
-    epsilon_ = static_cast<T>(GetAttr<float>(kernel_node, "epsilon"));
-    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs) override {
+    MS_EXCEPTION_IF_NULL(base_operator);
+    kernel_name_ = base_operator->name();
+    batch_rank_ = base_operator->get_batch_rank();
+    auto input_shape = inputs[0]->GetShapeVector();
+
+    auto begin_norm_axis_ptr = base_operator->GetAttr("begin_norm_axis");
+    MS_EXCEPTION_IF_NULL(begin_norm_axis_ptr);
+    auto begin_norm_axis = static_cast<int>(GetValue<int64_t>(begin_norm_axis_ptr));
+
+    auto begin_params_axis_ptr = base_operator->GetAttr("begin_params_axis");
+    MS_EXCEPTION_IF_NULL(begin_params_axis_ptr);
+    auto begin_params_axis = static_cast<int>(GetValue<int64_t>(begin_params_axis_ptr));
+
+    auto epsilon_ptr = base_operator->GetAttr("epsilon");
+    MS_EXCEPTION_IF_NULL(epsilon_ptr);
+    auto epsilon_ = static_cast<T>GetValue<float>(epsilon_ptr);
+
+    dtype_ = inputs[0]->GetDtype();
+    batch_rank_ = base_operator->get_batch_rank();
+    auto input_shape = inputs[0]->GetShapeVector();
+
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input_x");
     if (is_null_input_ || IsDynamic(input_shape)) {
       InitSizeLists();
       return true;
     }
+
     if (begin_norm_axis < 0) {
-      begin_norm_axis += input_shape.size();
+      begin_norm_axis += (input_shape.size() - batch_rank_);
     }
 
     if (begin_params_axis < 0) {
-      begin_params_axis += input_shape.size();
+      begin_params_axis += (input_shape.size() - batch_rank_);
     }
 
     if (IntToSize(begin_norm_axis) > input_shape.size()) {
@@ -71,15 +88,24 @@ class LayerNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                         << "to the dimension of input_x, but got begin_norm_axis: " << IntToSize(begin_norm_axis)
                         << ", the dimension of input_x: " << input_shape.size();
     }
-    for (size_t i = 0; i < IntToSize(begin_norm_axis); i++) {
+
+    for (size_t i = 0; i < IntToSize(batch_rank_); i++) {
+      batch_size_ *= input_shape[i];
+    }
+
+    for (size_t i = batch_rank_; i < IntToSize(begin_norm_axis) + IntToSize(batch_rank_); i++) {
+      block_num_ *= input_shape[i];
+    }
+
+    for (size_t i = 0; i < IntToSize(begin_norm_axis) + IntToSize(batch_rank_); i++) {
       input_row_ *= input_shape[i];
     }
 
-    for (size_t i = begin_norm_axis; i < input_shape.size(); i++) {
+    for (size_t i = begin_norm_axis + batch_rank_; i < input_shape.size(); i++) {
       input_col_ *= input_shape[i];
     }
 
-    for (size_t i = begin_params_axis; i < input_shape.size(); i++) {
+    for (size_t i = begin_params_axis + batch_rank_; i < input_shape.size(); i++) {
       param_dim_ *= input_shape[i];
     }
 
@@ -87,15 +113,16 @@ class LayerNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     return true;
   }
 
-  void ResetResource() noexcept override {
-    input_row_ = 1;
-    input_col_ = 1;
-    param_dim_ = 1;
-    epsilon_ = 1e-7;
-    is_null_input_ = false;
-    input_size_list_.clear();
-    output_size_list_.clear();
-    workspace_size_list_.clear();
+  int Resize(const BaseOperatorPtr &base_operator,
+             const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &others) override {
+    int ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs, others);
+    if (ret != 0) {
+      MS_LOG(WARNING) << kernel_name_ << "resize failed";
+      return ret;
+    }
+    return KRET_OK;
   }
 
  protected:
@@ -110,11 +137,14 @@ class LayerNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   }
 
  private:
-  int input_row_;
-  int input_col_;
-  int param_dim_;
-  bool is_null_input_;
-  T epsilon_;
+  int input_row_{1};
+  int input_col_{1};
+  int param_dim_{1};
+  bool is_null_input_{false};
+  T epsilon_{1e-7};
+  int batch_rank_{0};
+  int block_num_{1};
+  int batch_size_{1};
 };
 }  // namespace kernel
 }  // namespace mindspore

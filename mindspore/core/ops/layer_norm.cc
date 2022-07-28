@@ -22,13 +22,14 @@
 namespace mindspore {
 namespace ops {
 namespace {
-ShapeVector CalLayerNormMeanAndVarShape(int64_t begin_norm_axis, const ShapeVector &input_shape) {
+ShapeVector CalLayerNormMeanAndVarShape(int64_t begin_norm_axis, const ShapeVector &input_shape,
+                                        const int64_t batch_rank) {
   auto mean_var_shape_value = input_shape;
   const size_t input_rank = input_shape.size();
   if (begin_norm_axis == -1) {
     mean_var_shape_value[input_rank - 1] = 1;
   } else {
-    for (size_t i = LongToSize(begin_norm_axis); i < input_rank; i++) {
+    for (size_t i = LongToSize(begin_norm_axis) + batch_rank; i < input_rank; i++) {
       mean_var_shape_value[i] = 1;
     }
   }
@@ -89,8 +90,14 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
     MS_EXCEPTION(ValueError) << "For 'LayerNorm', evaluator gamma or beta can not be an AbstractScalar.";
   }
 
+  size_t batch_rank = 0;
+  if (primitive->HasAttr(kBatchRank)) {
+    auto value_ptr = primitive->GetAttr(kBatchRank);
+    batch_rank = GetValue<int64_t>(value_ptr);
+  }
+
   size_t begin_params_axis_u = LongToSize(begin_params_axis);
-  if ((begin_params_axis_u > input_shape_list.size()) ||
+  if ((begin_params_axis_u + batch_rank > input_shape_list.size()) ||
       (gamma_shape_list.size() + begin_params_axis_u < input_shape_list.size()) ||
       (beta_shape_list.size() + begin_params_axis_u < input_shape_list.size())) {
     MS_EXCEPTION(ValueError)
@@ -101,7 +108,7 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
       << begin_params_axis_u << ", input_x shape size: " << input_shape_list.size()
       << ", gamma shape size: " << gamma_shape_list.size() << ", beta shape size: " << beta_shape_list.size() << ".";
   }
-  for (size_t i = begin_params_axis_u; i < input_shape_list.size(); ++i) {
+  for (size_t i = begin_params_axis_u + batch_rank; i < input_shape_list.size(); ++i) {
     size_t gamma_beta_shape_dim = i - begin_params_axis_u;
     if ((gamma_shape_list[gamma_beta_shape_dim] != input_shape_list[i]) ||
         (beta_shape_list[gamma_beta_shape_dim] != input_shape_list[i])) {
@@ -114,15 +121,15 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
 
   std::vector<BaseShapePtr> shapes_list = {input_x->BuildShape()};
   std::vector<TypePtr> types_list = {input_x->BuildType(), input_x->BuildType(), input_x->BuildType()};
-  auto mean_var_shape = CalLayerNormMeanAndVarShape(begin_norm_axis, input_shape->shape());
+  auto mean_var_shape = CalLayerNormMeanAndVarShape(begin_norm_axis, input_shape->shape(), batch_rank);
   auto input_min_shape = input_shape->min_shape();
   auto input_max_shape = input_shape->max_shape();
   if (input_min_shape.empty() || input_max_shape.empty()) {
     (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(mean_var_shape));
     (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(mean_var_shape));
   } else {
-    auto mean_var_shape_min = CalLayerNormMeanAndVarShape(begin_norm_axis, input_min_shape);
-    auto mean_var_shape_max = CalLayerNormMeanAndVarShape(begin_norm_axis, input_max_shape);
+    auto mean_var_shape_min = CalLayerNormMeanAndVarShape(begin_norm_axis, input_min_shape, batch_rank);
+    auto mean_var_shape_max = CalLayerNormMeanAndVarShape(begin_norm_axis, input_max_shape, batch_rank);
     (void)shapes_list.emplace_back(
       std::make_shared<abstract::Shape>(mean_var_shape, mean_var_shape_min, mean_var_shape_max));
     (void)shapes_list.emplace_back(

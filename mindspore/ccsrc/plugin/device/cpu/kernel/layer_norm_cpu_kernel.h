@@ -25,15 +25,24 @@
 
 namespace mindspore {
 namespace kernel {
-class LayerNormCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class LayerNormCpuKernelMod : public NativeCpuKernelMod {
  public:
   LayerNormCpuKernelMod() = default;
   ~LayerNormCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &output) override;
+
+  int Resize(const BaseOperatorPtr &base_operator,
+             const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &others) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   template <typename T>
@@ -44,6 +53,8 @@ class LayerNormCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   size_t block_num_{1};
   size_t block_size_{1};
   size_t param_num_{1};
+  int64_t batch_rank_{0};
+  int64_t batch_size_{1};
 };
 }  // namespace kernel
 }  // namespace mindspore
