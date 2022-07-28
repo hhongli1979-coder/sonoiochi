@@ -18,13 +18,13 @@
 
 template <typename T>
 struct Atan2Func {
-  __device__ __host__ __forceinline__ T operator()(const T &lhs) { return atan2f(lhs); }
+  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return atan2f(lhs, rhs); }
 };
 
 template <typename T, typename Func>
 __global__ void Angle(const size_t size, Complex<T>* input, T* output) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += gridDim.x * blockDim.x) {
-      output[pos] = Func()(input[pos]);
+      output[pos] = ATAN2(input[pos]);
   }
   return;
 }
