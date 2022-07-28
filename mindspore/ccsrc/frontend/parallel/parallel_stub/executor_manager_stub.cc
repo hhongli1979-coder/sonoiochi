@@ -17,13 +17,13 @@
 #include "frontend/parallel/parallel_stub/executor_manager_stub.h"
 namespace mindspore {
 namespace parallel {
-std::shared_ptr<Executor> ExecutorManager::GetExecutor(const std::string &dev_name, uint32_t dev_id) {
-  std::string dev_key = dev_name + "_" + std::to_string(dev_id);
-  auto iter = executors_.find(dev_key);
+std::shared_ptr<Executor> ExecutorManager::GetExecutor(const std::string &device_name, uint32_t device_id) {
+  std::string dev_key = device_name + "_" + std::to_string(device_id);
+  const auto &iter = executors_.find(dev_key);
   if (iter != executors_.end()) {
     return iter->second;
   }
-  auto executor = std::make_shared<Executor>(dev_name, dev_id);
+  auto executor = std::make_shared<Executor>(device_name, device_id);
   executors_[dev_key] = executor;
   return executor;
 }
