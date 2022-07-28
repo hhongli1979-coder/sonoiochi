@@ -51,7 +51,7 @@ class AngleGpuKernelMod : public NativeGpuKernelMod {
  private:
   void ResetResource() noexcept;
 
-  template <typename T, typename S>
+  template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr);
 

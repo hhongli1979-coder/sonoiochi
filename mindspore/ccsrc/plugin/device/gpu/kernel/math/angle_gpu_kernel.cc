@@ -66,11 +66,11 @@ int AngleGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   return ret;
 }
 
-template <typename T, typename S>
+template <typename T>
 bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr){
   auto input_ptr = GetDeviceAddress<T>(inputs, kIndex0);
-  auto output_ptr = GetDeviceAddress<S>(outputs, kIndex0);
+  auto output_ptr = GetDeviceAddress<T>(outputs, kIndex0);
   auto workspace_ptr = GetDeviceAddress<size_t>(workspace, kIndex0);
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream_ptr);
   
@@ -91,9 +91,9 @@ using Complex = mindspore::utils::Complex<T>;
 
 std::vector<std::pair<KernelAttr, AngleGpuKernelMod::AngleFunc>> AngleGpuKernelMod::func_list_ = {
   {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeFloat32), 
-  &AngleGpuKernelMod::LaunchKernel<Complex<float>, float>},
+  &AngleGpuKernelMod::LaunchKernel<float>},
   {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeFloat64), 
-  &AngleGpuKernelMod::LaunchKernel<Complex<double>, double>}}
+  &AngleGpuKernelMod::LaunchKernel<double>}}
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Angle, AngleGpuKernelMod);
 }  // namespace kernel
