@@ -21,15 +21,12 @@
 #include <queue>
 #include <stack>
 #include "include/common/utils/utils.h"
-
 #include "mindspore/core/ops/core_ops.h"
-#include "frontend/operator/ops.h"
 #include "utils/anf_utils.h"
 #include "utils/log_adapter.h"
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"
 #include "include/common/utils/config_manager.h"
-#include "include/common/utils/convert_utils.h"
 #include "include/transform/graph_ir/utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
@@ -2460,29 +2457,6 @@ AnfNodePtr DfGraphConvertor::TraceTupleGetItem(const CNodePtr &node, uint64_t *i
   return node->inputs()[1];
 }
 
-AnfNodePtr DfGraphConvertor::TraceDepend(const CNodePtr &node) const {
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode->inputs().size() != 3) {  // "Depend" primitive have 3 inputs
-    MS_LOG(EXCEPTION) << "length of inputs of depend is not equal to 3";
-  }
-  return cnode->inputs()[1];
-}
-
-AnfNodePtr DfGraphConvertor::TraceLoad(const CNodePtr &node) const {
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode->inputs().size() < 3) {  // "Load" primitive have 3 inputs
-    MS_LOG(EXCEPTION) << "length of inputs of depend is less than 3";
-  }
-  return cnode->inputs()[1];
-}
-
-AnfNodePtr DfGraphConvertor::TraceMakeTuple(const CNodePtr &node, uint64_t index) const {
-  if (index + 1 >= node->inputs().size()) {
-    MS_LOG(EXCEPTION) << "length of make_tuple is less than index: " << index;
-  }
-  return node->inputs()[index + 1];
-}
-
 OutHandler DfGraphConvertor::GetHandler(const AnfNodePtr &node) {
   if (node == nullptr) {
     MS_LOG(ERROR) << "Get nullptr while getting handler from node";
@@ -2573,32 +2547,6 @@ AnfNodePtr DfGraphConvertor::GetRealOpNode(AnfNodePtr node) {
     return GetRealOpNode(depend_inputs[1]);
   }
   return node;
-}
-
-// convert the anf node to corresponding operator list
-std::vector<OperatorPtr> DfGraphConvertor::ConvertDependNode(const AnfNodePtr node) {
-  if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
-    std::vector<OperatorPtr> op_lists;
-    auto node_inputs = node->cast<CNodePtr>()->inputs();
-    for (size_t index = 1; index < node_inputs.size(); index++) {
-      auto op = Convert(GetRealOpNode(node_inputs[index]));
-      if (op == nullptr) {
-        MS_LOG(ERROR) << "Convert real op node to operator failed";
-        error_ = FAILED;
-        return std::vector<OperatorPtr>({});
-      }
-      op_lists.push_back(op);
-    }
-    return op_lists;
-  }
-
-  auto op = Convert(GetRealOpNode(node));
-  if (op == nullptr) {
-    MS_LOG(ERROR) << "Convert real op node to operator failed";
-    error_ = FAILED;
-    return std::vector<OperatorPtr>({});
-  }
-  return std::vector<OperatorPtr>({op});
 }
 
 bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) {
