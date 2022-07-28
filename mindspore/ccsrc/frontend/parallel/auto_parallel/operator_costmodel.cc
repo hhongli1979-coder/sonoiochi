@@ -265,6 +265,7 @@ void GeLUCost::CalculateInputsInMemory(const std::map<size_t, bool> &prev_output
 double SoftmaxCost::GetForwardCommCost(const std::vector<TensorInfo> &, const std::vector<TensorInfo> &,
                                        int64_t) const {
   // In the forward phase, the communication cost = 0
+
   return 0.0;
 }
 
