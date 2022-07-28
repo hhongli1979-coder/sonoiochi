@@ -21,5 +21,5 @@
 #include <vector> 
 template <typename T>
 // CalAngle(input_elements_, input_ptr, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
-CUDA_LIB_EXPORT void CalAngle(const size_t size, Complex<T>* input, T* output, const uint32_t device_id, cudaStream_t cuda_stream);
+CUDA_LIB_EXPORT void CalAngle(const size_t size, T* input, T* output, const uint32_t device_id, cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_Angle_IMPL_CUH_
