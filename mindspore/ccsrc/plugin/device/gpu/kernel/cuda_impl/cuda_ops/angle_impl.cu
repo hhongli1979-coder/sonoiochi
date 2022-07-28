@@ -24,7 +24,7 @@ struct Atan2Func {
 template <typename T, typename Func>
 __global__ void Angle(const size_t size, Complex<T>* input, T* output) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += gridDim.x * blockDim.x) {
-      output[pos] = ATAN2(input[pos]);
+      output[pos] = Func()(input[pos],input[pos]);
   }
   return;
 }
