@@ -149,7 +149,7 @@ class OpInfo {
   const std::vector<size_t> &input_to_attr_index() const { return input_to_attr_index_; }
   std::pair<std::map<size_t, size_t>, std::map<size_t, size_t>> &real_input_index() { return real_input_index_; }
   void set_dynamic_shape(bool dynamic_shape) { dynamic_shape_ = dynamic_shape; }
-  void set_dynamic_compile_static_(bool dynamic_compile_static) { dynamic_compile_static_ = dynamic_compile_static; }
+  void set_dynamic_compile_static(bool dynamic_compile_static) { dynamic_compile_static_ = dynamic_compile_static; }
   void set_op_name(const std::string &op_name) { op_name_ = op_name; }
   void set_imply_type(const OpImplyType imply_type) { imply_type_ = imply_type; }
   void set_impl_path(const std::string &impl_path) { impl_path_ = impl_path; }

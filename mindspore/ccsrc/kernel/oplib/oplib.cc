@@ -134,7 +134,7 @@ void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_p
   }
 
   if (obj.find(kDynamicCompileStatic) != obj.end()) {
-    op_info->set_dynamic_compile_static_(obj.at(kDynamicCompileStatic));
+    op_info->set_dynamic_compile_static(obj.at(kDynamicCompileStatic));
   }
 
   if (obj.find(kIsDynamicFormat) != obj.end()) {

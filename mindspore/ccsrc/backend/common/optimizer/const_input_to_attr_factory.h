@@ -82,7 +82,7 @@ class RegisterHelper {
   std::string op_name_;
   std::string target_op_name_;
   std::function<bool(CNodePtr)> pre_check_func_{nullptr};
-  bool need_check_supported_{true};
+  bool need_check_supported_{false};
   std::map<size_t, InputAttrInfo> input_attr_map_;
 };
 

@@ -77,9 +77,9 @@ class TbeKernelSelect {
   std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list_;
   std::string node_name_;
   std::string full_name_;
-  nlohmann::json kernel_json;
-  std::string kernel_hash_name;
-  bool check_cnode;
+  nlohmann::json kernel_json_;
+  std::string kernel_hash_name_;
+  bool check_cnode_;
   static mindspore::HashMap<std::string, std::vector<std::shared_ptr<KernelBuildInfo>>> select_cache_;
 };
 }  // namespace kernel

@@ -48,20 +48,61 @@ void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<Ke
   tbe_selecter.TbeMetadataInfoEx();
 }
 
+bool NeedCheckDynamicImpl(const CNodePtr &cnode) {
+  auto node_name = common::AnfAlgo::GetCNodeName(cnode);
+  auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name, cnode);
+  MS_EXCEPTION_IF_NULL(op_info_ptr);
+  auto is_op_dynamic_shape = common::AnfAlgo::IsDynamicShape(cnode);
+  auto is_kernel_dynamic_shape = op_info_ptr->dynamic_shape();
+  auto is_kernel_dynamic_compile_static = op_info_ptr->dynamic_compile_static();
+  if (is_op_dynamic_shape && is_kernel_dynamic_shape) {
+    return true;
+  }
+
+  if (!is_op_dynamic_shape && is_kernel_dynamic_compile_static) {
+    return true;
+  }
+  return false;
+}
+
 bool TbeCheckIsSupportedSpec(const CNodePtr &kernel_node, const KernelBuildInfoPtr &select_kernel_build_info) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
+  if (NeedCheckDynamicImpl(kernel_node)) {
+    common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue(true), kernel_node);
+    auto ret = tbe_selecter.FindKernelInfo(select_kernel_build_info);
+    if (ret) {
+      if (common::AnfAlgo::IsDynamicShape(kernel_node)) {
+        common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicShape, MakeValue(true), kernel_node);
+      }
+      return true;
+    } else {
+      common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue(false), kernel_node);
+    }
+  }
   return tbe_selecter.FindKernelInfo(select_kernel_build_info);
 }
 
 bool TbeCheckIsSupportedAny(const CNodePtr &kernel_node) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
+  if (NeedCheckDynamicImpl(kernel_node)) {
+    common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue(true), kernel_node);
+    auto ret = tbe_selecter.CheckIsAnyKernelInfo();
+    if (ret) {
+      if (common::AnfAlgo::IsDynamicShape(kernel_node)) {
+        common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicShape, MakeValue(true), kernel_node);
+      }
+      return true;
+    } else {
+      common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue(false), kernel_node);
+    }
+  }
   return tbe_selecter.CheckIsAnyKernelInfo();
 }
 
 TbeKernelSelect::TbeKernelSelect(CNodePtr kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list)
-    : cnode_ptr_(std::move(kernel_node)), kernel_info_list_(kernel_info_list), check_cnode(CheckCNode()) {}
+    : cnode_ptr_(std::move(kernel_node)), kernel_info_list_(kernel_info_list), check_cnode_(CheckCNode()) {}
 
 bool TbeKernelSelect::CheckCNode() {
   MS_EXCEPTION_IF_NULL(cnode_ptr_);
@@ -75,12 +116,11 @@ bool TbeKernelSelect::CheckCNode() {
     MS_LOG(INFO) << "Warning: node(" << full_name_ << ") is not supported by tbe ai_core.";
     return false;
   }
-  GetKernelHashName();
   return true;
 }
 
 bool TbeKernelSelect::CheckIsAnyKernelInfo() {
-  if (!check_cnode) {
+  if (!check_cnode_) {
     return false;
   }
 
@@ -89,7 +129,7 @@ bool TbeKernelSelect::CheckIsAnyKernelInfo() {
 }
 
 bool TbeKernelSelect::FindKernelInfo(const KernelBuildInfoPtr &select_kernel_build_info) {
-  if (!check_cnode) {
+  if (!check_cnode_) {
     return false;
   }
 
@@ -108,32 +148,34 @@ bool TbeKernelSelect::FindKernelInfo(const KernelBuildInfoPtr &select_kernel_bui
 void TbeKernelSelect::GetKernelHashName() {
   auto json_creator = std::make_shared<SelectTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
-  bool ret = json_creator->GenJson(cnode_ptr_, &kernel_json);
+  bool ret = json_creator->GenJson(cnode_ptr_, &kernel_json_);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Gen node hash failed. [" << cnode_ptr_->fullname_with_scope() << "]";
   }
-  kernel_hash_name = json_creator->GetJsonName();
+  kernel_hash_name_ = json_creator->GetJsonName();
   return;
 }
 
 void TbeKernelSelect::TbeMetadataInfoEx() {
-  if (!check_cnode) {
+  if (!check_cnode_) {
     return;
   }
 
+  GetKernelHashName();
   node_name_ = common::AnfAlgo::GetCNodeName(cnode_ptr_);
   full_name_ = cnode_ptr_->fullname_with_scope();
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
+  MS_EXCEPTION_IF_NULL(op_info_ptr);
   // if op pattern is FormatAgnostic, can't use select cache
   bool skip_cache = (op_info_ptr->op_pattern() == kFormatAgnosticPattern);
 
-  auto iter = select_cache_.find(kernel_hash_name);
+  auto iter = select_cache_.find(kernel_hash_name_);
   if (iter != select_cache_.end() && !skip_cache) {
     for (auto &cache_info : iter->second) {
       auto builder = KernelBuildInfo::KernelBuildInfoBuilder(cache_info);
       kernel_info_list_->emplace_back(builder.Build());
     }
-    MS_LOG(DEBUG) << "Select kernel cache hit " << kernel_hash_name << " for node "
+    MS_LOG(DEBUG) << "Select kernel cache hit " << kernel_hash_name_ << " for node "
                   << cnode_ptr_->fullname_with_scope();
     return;
   }
@@ -159,9 +201,9 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
 
   for (auto &kernel_info : *kernel_info_list_) {
     auto builder = KernelBuildInfo::KernelBuildInfoBuilder(kernel_info);
-    select_cache_[kernel_hash_name].emplace_back(builder.Build());
+    select_cache_[kernel_hash_name_].emplace_back(builder.Build());
   }
-  MS_LOG(INFO) << "Add select kernel cache " << kernel_hash_name << " from node " << cnode_ptr_->fullname_with_scope()
+  MS_LOG(INFO) << "Add select kernel cache " << kernel_hash_name_ << " from node " << cnode_ptr_->fullname_with_scope()
                << ", cache size: " << select_cache_.size();
 }
 
@@ -345,7 +387,7 @@ bool TbeKernelSelect::TbeCheckSupported(const KernelBuildInfoIter &kernel_build_
   AnfAlgo::SetSelectKernelBuildInfo(*kernel_build_info_iter, cnode_ptr_.get());
   auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
   auto ret =
-    HostCheck::CheckValidDeviceShape(cnode_ptr_) && build_manager.TbeOpCheckSupported(cnode_ptr_, &kernel_json);
+    HostCheck::CheckValidDeviceShape(cnode_ptr_) && build_manager.TbeOpCheckSupported(cnode_ptr_, &kernel_json_);
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_tmp, cnode_ptr_.get());
   return ret;
 }
