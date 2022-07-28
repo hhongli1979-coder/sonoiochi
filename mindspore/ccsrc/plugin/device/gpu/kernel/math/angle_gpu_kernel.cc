@@ -70,8 +70,8 @@ template <typename T, typename S>
 bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr){
   auto input_ptr = GetDeviceAddress<T>(inputs, kIndex0);
-  auto input_real = input_ptr->realdata;
-  auto input_imag = input_ptr->imagdata;
+  auto input_real = input_ptr.real();
+  auto input_imag = input_ptr.imag();
   auto output_ptr = GetDeviceAddress<S>(outputs, kIndex0);
   auto workspace_ptr = GetDeviceAddress<size_t>(workspace, kIndex0);
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream_ptr);
