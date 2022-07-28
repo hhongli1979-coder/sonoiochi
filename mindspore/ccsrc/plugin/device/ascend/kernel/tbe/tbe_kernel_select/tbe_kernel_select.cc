@@ -57,7 +57,7 @@ bool TbeCheckIsSupportedSpec(const CNodePtr &kernel_node, const KernelBuildInfoP
 bool TbeCheckIsSupportedAny(const CNodePtr &kernel_node) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
-  return !tbe_selecter.CheckIsAnyKernelInfo();
+  return tbe_selecter.CheckIsAnyKernelInfo();
 }
 
 TbeKernelSelect::TbeKernelSelect(CNodePtr kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list)
@@ -81,7 +81,7 @@ bool TbeKernelSelect::CheckCNode() {
 
 bool TbeKernelSelect::CheckIsAnyKernelInfo() {
   if (!check_cnode) {
-    return true;
+    return false;
   }
 
   TbeMetadataInfoEx();
