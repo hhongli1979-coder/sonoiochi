@@ -32,7 +32,7 @@ template <typename T> // 函数模板定义
 void CalAngle(const size_t size, Complex<T>* input, T* output, const uint32_t device_id, cudaStream_t cuda_stream) {
   // 运行在device(GPU)上的kernel代码，在此处调用。
   // GET_BLOCKS的入参为GPU上期望执行计算的总线程数量。
-  return Angle<T, Atan2Func<Complex<T>>><<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, output);
+  return Angle<T, Atan2Func<T>><<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, output);
 }
 // 函数模板显示实例化，在编译阶段生成实例，有利于提升运行时效率
 template CUDA_LIB_EXPORT void CalAngle<float>(const size_t size, Complex<float>* input, float* output, const uint32_t device_id, cudaStream_t cuda_stream);
