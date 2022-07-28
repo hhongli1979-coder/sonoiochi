@@ -99,6 +99,7 @@ class Function(Enum):
     SELECT = 62
     UDF = 100
     NODE = 200
+    TASKCHAIN = 201
 
     def __str__(self):
         str_map: dict = {
@@ -124,6 +125,7 @@ class Function(Enum):
             Function.SELECT: 'select',
             Function.UDF: 'UDF',
             Function.NODE: 'NODE_REFERENCE',
+            Function.TASKCHAIN: 'TASKCHAIN',
         }
         try:
             str = str_map[self]

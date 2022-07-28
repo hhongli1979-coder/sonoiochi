@@ -32,42 +32,44 @@
 |  |  +- [2] Read(DataFrame) args={'index': RangeIndex(start=0, stop=4, step=1), 'columns': RangeIndex(start=0, stop=5, step=1)}
 
 +- [4] Reduce(sum) args={'axis': 0, 'skipna': True, 'numeric_only': True, 'min_count': 0}
-|  +- [6] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed82f610>)
+|  +- [6] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7f23d2c1d9a0>}
 |  |  |  +- [3] Map(sum) args={'axis': 0, 'skipna': True, 'numeric_only': True, 'min_count': 0}
-|  |  |  |  +- [5] Read(NODE_REFERENCE) args={'_id': 2, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7ff3ed82fe50>}
-|  +- [6] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed82f610>)
+|  |  |  |  +- [5] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 2}
+|  +- [6] END Map(TASKCHAIN)
 |  |  +- [2] Read(DataFrame) args={'index': RangeIndex(start=0, stop=4, step=1), 'columns': RangeIndex(start=0, stop=5, step=1)}
 
+in chain_mrege_check {'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7f23d2c1d9a0>}
 === Task chain  Plan  ===
-+- [8] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed841100>)
++- [8] Reduce(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7f23d2c2c6d0>}
 |  |  +- [4] Reduce(sum) args={'axis': 0, 'skipna': True, 'numeric_only': True, 'min_count': 0}
-|  |  |  +- [7] Read(NODE_REFERENCE) args={'_id': 6, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7ff3ed82fe50>}
-+- [8] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed841100>)
-|  +- [6] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed82f610>)
+|  |  |  +- [7] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 6}
++- [8] END Reduce(TASKCHAIN)
+|  +- [6] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7f23d2c1d9a0>}
 |  |  |  +- [3] Map(sum) args={'axis': 0, 'skipna': True, 'numeric_only': True, 'min_count': 0}
-|  |  |  |  +- [5] Read(NODE_REFERENCE) args={'_id': 2, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7ff3ed82fe50>}
-|  +- [6] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed82f610>)
+|  |  |  |  +- [5] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 2}
+|  +- [6] END Map(TASKCHAIN)
 |  |  +- [2] Read(DataFrame) args={'index': RangeIndex(start=0, stop=4, step=1), 'columns': RangeIndex(start=0, stop=5, step=1)}
 
 === subgraph  Plan  ===
-+- [1] Region(<mindspore.pandas.compiler.graph.LogicalPlan object at 0x7ff3ed82fe50>)
-|  |  +- [8] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed841100>)
++- [1] Region(<mindspore.pandas.compiler.graph.LogicalPlan object at 0x7f23d2c2c850>)
+|  |  +- [8] Reduce(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7f23d2c2c6d0>}
 |  |  |  |  +- [4] Reduce(sum) args={'axis': 0, 'skipna': True, 'numeric_only': True, 'min_count': 0}
-|  |  |  |  |  +- [7] Read(NODE_REFERENCE) args={'_id': 6, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7ff3ed82fe50>}
-|  |  +- [8] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed841100>)
-|  |  |  +- [6] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed82f610>)
+|  |  |  |  |  +- [7] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 6}
+|  |  +- [8] END Reduce(TASKCHAIN)
+|  |  |  +- [6] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7f23d2c1d9a0>}
 |  |  |  |  |  +- [3] Map(sum) args={'axis': 0, 'skipna': True, 'numeric_only': True, 'min_count': 0}
-|  |  |  |  |  |  +- [5] Read(NODE_REFERENCE) args={'_id': 2, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7ff3ed82fe50>}
-|  |  |  +- [6] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed82f610>)
+|  |  |  |  |  |  +- [5] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 2}
+|  |  |  +- [6] END Map(TASKCHAIN)
 |  |  |  |  +- [2] Read(DataFrame) args={'index': RangeIndex(start=0, stop=4, step=1), 'columns': RangeIndex(start=0, stop=5, step=1)}
-+- [1] END Region(<mindspore.pandas.compiler.graph.LogicalPlan object at 0x7ff3ed82fe50>)
++- [1] END Region(<mindspore.pandas.compiler.graph.LogicalPlan object at 0x7f23d2c2c850>)
 
-in lazy mode, executing <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7ff3ed82fe50> 1 Region
-in lazy mode, executing <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed82f610> 6 TaskChain
+in lazy mode, executing <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7f23d2c2c850> 1 Region
+in lazy mode, executing TASKCHAIN 6 Map
 in lazy mode, executing NODE_REFERENCE 5 Read
 in lazy mode, executing sum 3 Map
-in lazy mode, executing <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7ff3ed841100> 8 TaskChain
+in lazy mode, executing TASKCHAIN 8 Reduce
 in lazy mode, executing NODE_REFERENCE 7 Read
 in lazy mode, executing sum 4 Reduce
-df after reduce ******* __unsqueeze_series__    190
-dtype: int64
+df after reduce *******                       __unsqueeze_series__
+__unsqueeze_series__                    24
+__unsqueeze_series__                    24

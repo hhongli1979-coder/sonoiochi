@@ -1,92 +1,95 @@
 === Logical Plan (entering Checker) ===
-+- [3] Reduce(UDF) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  +- [2] Map(UDF) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
++- [3] Reduce(UDF) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  +- [2] Map(UDF) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
 |  |  +- [1] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
 === Logical Plan (entering Rewrite) ===
-+- [1] Reduce(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
++- [1] Reduce(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
 |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
 === Logical Plan (after bottom-up Rewrite) ===
-+- [1] Reduce(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
++- [1] Reduce(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
 |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
 === Logical Plan (after top-down Rewrite) ===
-+- [1] Reduce(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
++- [1] Reduce(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
 |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
 === Logical Plan (entering Rewrite) ===
-+- [1] Reduce(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
++- [1] Reduce(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(estimate) = (-1, -1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
 |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
 === Physical Plan  ===
-+- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
++- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
 |  |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
-+- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
++- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
 |  |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
-+- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
++- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
 |  |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
-+- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  |  +- [7] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4af0>) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1)
-|  |  |  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
-|  |  |  |  |  +- [6] Read(NODE_REFERENCE) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'_id': 3, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe08d5d4ac0>}
-|  |  +- [7] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4af0>)
++- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  |  +- [7] Map(TASKCHAIN) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe8ab131f40>}
+|  |  |  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
+|  |  |  |  |  +- [6] Read(NODE_REFERENCE) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'_offset': 0, '_id': 3}
+|  |  +- [7] END Map(TASKCHAIN)
 |  |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
-+- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  +- [7] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4af0>) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1)
-|  |  |  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  |  |  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
-|  |  |  |  |  +- [6] Read(NODE_REFERENCE) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'_id': 3, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe08d5d4ac0>}
-|  +- [7] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4af0>)
+in chain_mrege_check {'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe8ab131f40>}
++- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  +- [7] Map(TASKCHAIN) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe8ab131f40>}
+|  |  |  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  |  |  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
+|  |  |  |  |  +- [6] Read(NODE_REFERENCE) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'_offset': 0, '_id': 3}
+|  +- [7] END Map(TASKCHAIN)
 |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
+in chain_mrege_check {'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe8ab131f40>}
 === Task chain  Plan  ===
-+- [9] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4d90>) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1)
-|  |  +- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  |  |  +- [8] Read(NODE_REFERENCE) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'_id': 7, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe08d5d4ac0>}
-+- [9] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4d90>)
-|  +- [7] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4af0>) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1)
-|  |  |  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  |  |  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
-|  |  |  |  |  +- [6] Read(NODE_REFERENCE) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'_id': 3, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe08d5d4ac0>}
-|  +- [7] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4af0>)
++- [9] Reduce(TASKCHAIN) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe8ab1319d0>}
+|  |  +- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  |  |  +- [8] Read(NODE_REFERENCE) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'_offset': 0, '_id': 7}
++- [9] END Reduce(TASKCHAIN)
+|  +- [7] Map(TASKCHAIN) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe8ab131f40>}
+|  |  |  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  |  |  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
+|  |  |  |  |  +- [6] Read(NODE_REFERENCE) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'_offset': 0, '_id': 3}
+|  +- [7] END Map(TASKCHAIN)
 |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
 
 === subgraph  Plan  ===
-+- [1] Region(<mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe08d5d4ac0>)
-|  |  +- [9] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4d90>) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1)
-|  |  |  |  +- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  |  |  |  |  +- [8] Read(NODE_REFERENCE) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'_id': 7, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe08d5d4ac0>}
-|  |  +- [9] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4d90>)
-|  |  |  +- [7] TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4af0>) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1)
-|  |  |  |  |  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe08d5d6430>}
-|  |  |  |  |  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe08d5d08b0>}
-|  |  |  |  |  |  |  +- [6] Read(NODE_REFERENCE) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'_id': 3, '_parent_plan': <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe08d5d4ac0>}
-|  |  |  +- [7] END TaskChain(<mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4af0>)
++- [1] Region(<mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe8ab131be0>)
+|  |  +- [9] Reduce(TASKCHAIN) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe8ab1319d0>}
+|  |  |  |  +- [5] Reduce(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (1, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  |  |  |  |  +- [8] Read(NODE_REFERENCE) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'_offset': 0, '_id': 7}
+|  |  +- [9] END Reduce(TASKCHAIN)
+|  |  |  +- [7] Map(TASKCHAIN) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe8ab131f40>}
+|  |  |  |  |  +- [4] Map(UDF) nrows(inferred)= nan, ncols(inferred)= nan, part_shape(inferred) = (16, 1) args={'fn': <function reduce_fn.<locals>.<lambda> at 0x7fe8ab136160>}
+|  |  |  |  |  |  +- [2] Map(UDF) nrows(unknown)= nan, ncols(unknown)= nan, part_shape(inferred) = (16, 1) args={'fn': <function flat_map_fn.<locals>.<lambda> at 0x7fe8ab1305e0>}
+|  |  |  |  |  |  |  +- [6] Read(NODE_REFERENCE) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'_offset': 0, '_id': 3}
+|  |  |  +- [7] END Map(TASKCHAIN)
 |  |  |  |  +- [3] Read(Series) nrows(actual)= 20, ncols(actual)= 1, part_shape(estimate) = (16, 1) args={'index': range(0, 20)}
-+- [1] END Region(<mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe08d5d4ac0>)
++- [1] END Region(<mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe8ab131be0>)
 
-in lazy mode, executing <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe08d5d4ac0> 1 Region
-in lazy mode, executing <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4af0> 7 TaskChain
+in lazy mode, executing <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7fe8ab131be0> 1 Region
+in lazy mode, executing TASKCHAIN 7 Map
 in lazy mode, executing NODE_REFERENCE 6 Read
 in lazy mode, executing UDF 2 Map
+in lazy mode, executing UDF 2 Map
 in lazy mode, executing UDF 4 Map
-in lazy mode, executing <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7fe08d5d4d90> 9 TaskChain
+in lazy mode, executing TASKCHAIN 9 Reduce
 in lazy mode, executing NODE_REFERENCE 8 Read
 in lazy mode, executing UDF 5 Reduce
 df after reduce ******* [5, 6, 7, 8]

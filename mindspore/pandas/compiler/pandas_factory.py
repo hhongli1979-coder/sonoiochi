@@ -736,3 +736,12 @@ class ResetIndex:
     def __call__(self, df, **kwargs):
         df = df.reset_index(**kwargs)
         return df
+
+def _task_chain_helper(graph, df):
+    import mindspore.pandas.dist.local_executor as ex
+    executor = ex.Executor(graph)
+    return executor.run(df) 
+
+def task_chain(graph, **kwargs):
+    ##todo... tbd if it is better to create executor once or create inside the function... 
+    return (lambda df_input_list: _task_chain_helper(graph, df_input_list))
