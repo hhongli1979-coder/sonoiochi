@@ -38,7 +38,6 @@ class CropBaseCPUKernel : public LiteKernel {
 
  protected:
   std::vector<int> input_shape_;
-  std::vector<int> crop_shape_;
   std::vector<int> output_shape_;
   CropParameter *crop_para_ = nullptr;
   int PadOffset(int input_dim, CropParameter *crop_para) const;

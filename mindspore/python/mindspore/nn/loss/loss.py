@@ -476,8 +476,8 @@ class SmoothL1Loss(LossBase):
     .. math::
         L =
         \begin{cases}
-            \operatorname{mean}(L_{i}), &  \text{if reduction} = \text{'mean';}\\
-            \operatorname{sum}(L_{i}),  &  \text{if reduction} = \text{'sum'.}
+            \operatorname{mean}(L_{i}), &  \text{if reduction} = \text{`mean';}\\
+            \operatorname{sum}(L_{i}),  &  \text{if reduction} = \text{`sum'.}
         \end{cases}
 
     .. note::
@@ -494,13 +494,12 @@ class SmoothL1Loss(LossBase):
                          Default: "none".
 
     Inputs:
-        - **logits** (Tensor) - Predictive value. Tensor of any dimension. Data type must be one of float16,
-          float32 and float64.
+        - **logits** (Tensor) - Predictive value. Tensor of any dimension. Data type must be float16 or float32.
         - **labels** (Tensor) - Ground truth data, same shape and dtype as the `logits`.
 
     Outputs:
-        Tensor, if `reduction` is 'none', then output is a tensor with the same shape as `logits`.
-        Otherwise the shape of output tensor is `(1,)`.
+        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
+        Otherwise it is a scalar.
 
     Raises:
         TypeError: If `beta` is not a float.
@@ -1418,7 +1417,7 @@ class BCEWithLogitsLoss(LossBase):
 
     Args:
         reduction (str): Type of reduction to be applied to loss. The optional values are 'mean', 'sum', and 'none'.
-            If 'none', do not perform reduction. Default: 'mean'.
+            If 'none', do not perform reduction. Default:'mean'.
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
             If not None, it can be broadcast to a tensor with shape of `logits`,
             data type must be float16 or float32. Default: None.
@@ -1432,15 +1431,13 @@ class BCEWithLogitsLoss(LossBase):
         - **labels** (Tensor) - Ground truth label with shape :math:`(N, *)`, same shape and dtype as `logits`.
 
     Outputs:
-        Tensor or Scalar, if `reduction` is 'none', its shape is the same as `logits`.
+        Tensor or Scalar, if `reduction` is "none", its shape is the same as `logits`.
         Otherwise, a scalar value will be returned.
 
     Raises:
-        TypeError: If input `logits` or `labels` is not Tensor.
         TypeError: If data type of `logits` or `labels` is neither float16 nor float32.
         TypeError: If `weight` or `pos_weight` is a parameter.
         TypeError: If data type of `weight` or `pos_weight` is neither float16 nor float32.
-        TypeError: If data type of `reduction` is not string.
         ValueError: If `weight` or `pos_weight` can not be broadcast to a tensor with shape of `logits`.
         ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
 
@@ -1826,17 +1823,6 @@ class TripletMarginLoss(LossBase):
         return self.triplet_margin_loss(x, positive, negative, margin)
 
 
-@constexpr
-def _check_nll_loss_shape(logits_shape, label_shape, prim_name=None):
-    """Internal function, used to check whether the shape of logits and labels meets the requirements."""
-    logits_shape_new = (logits_shape[0], *logits_shape[2:])
-    msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
-    if logits_shape_new != label_shape:
-        raise ValueError(f"{msg_prefix} shape of 'logits' should be (N, C, d_0, d_1, ...), "
-                         f"and the shape of 'labels' should be (N, d_0, d_1, ...), "
-                         f"but get 'logits' shape: {logits_shape} and 'labels' shape: {label_shape}")
-
-
 class NLLLoss(LossBase):
     r"""
     Gets the negative log likelihood loss between logits and labels.
@@ -1912,7 +1898,6 @@ class NLLLoss(LossBase):
     def construct(self, logits, labels):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
-        _check_nll_loss_shape(logits.shape, labels.shape, self.cls_name)
         return F.nll_loss(logits, labels, self.weight, self.ignore_index, self.reduction)
 
 

@@ -71,7 +71,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string inferStr;
   bool infer = false;
   std::string exportMindIR;
-  ModelType export_mindir = kMindIR_Lite;
+  bool export_mindir = false;
 #ifdef ENABLE_OPENSSL
   std::string encryptionStr = "true";
   bool encryption = true;
@@ -79,7 +79,6 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string encryptionStr = "false";
   bool encryption = false;
 #endif
-  std::string device;
 };
 }  // namespace converter
 }  // namespace mindspore

@@ -25,7 +25,6 @@
 #include "include/common/utils/utils.h"
 #include "backend/common/optimizer/helper.h"
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
-#include "kernel/graph_kernel_info.h"
 
 namespace mindspore {
 namespace opt {
@@ -109,8 +108,7 @@ const AnfNodePtr BatchNormReluFusion::Process(const FuncGraphPtr &graph, const A
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->Replace(batch_norm, fused_batch_norm_with_relu);
-  auto kernel_info_setter = GraphKernelInfoManager::Instance().GetGraphKernelInfo(kGPUDevice);
-  kernel_info_setter->SetKernelInfo(fused_batch_norm_with_relu, KernelType::UNKNOWN_KERNEL_TYPE);
+  device::gpu::SetKernelInfo(fused_batch_norm_with_relu);
   return tuple_get_item;
 }
 }  // namespace opt

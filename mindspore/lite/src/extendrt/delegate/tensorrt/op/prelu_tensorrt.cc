@@ -40,23 +40,24 @@ int PReluTensorRT::IsSupport(const mindspore::schema::Primitive *primitive,
 
 int PReluTensorRT::AddInnerOp(TensorRTContext *ctx) {
   ITensorHelper prelu_input;
-  int ret = PreprocessInputs2SameDim(ctx, input(ctx, 0), &prelu_input);
+  int ret = PreprocessInputs2SameDim(ctx, tensorrt_in_tensors_[0], &prelu_input);
   if (ret != RET_OK || prelu_input.trt_tensor_ == nullptr) {
     MS_LOG(ERROR) << "PreprocessInputs2SameDim input tensor failed for " << op_name_;
     return ret;
   }
   int input_nbdims = prelu_input.trt_tensor_->getDimensions().nbDims;
   int slope_nbdims = in_tensors_[1].Shape().size();
-  ITensorHelper slope_helper;
+  auto slope = tensorrt_in_tensors_[1].trt_tensor_;
   if (input_nbdims != slope_nbdims) {
-    slope_helper.trt_tensor_ =
-      ConvertTensorWithExpandDims(ctx, in_tensors_[1], in_tensors_[0].Shape(), op_name_ + "_slope");
+    slope = ConvertTensorWithExpandDims(ctx, in_tensors_[1], in_tensors_[0].Shape(), op_name_ + "_slope");
+    tensorrt_in_tensors_[1].trt_tensor_ = slope;
   }
-  if (slope_helper.trt_tensor_ == nullptr) {
+  if (slope == nullptr) {
     MS_LOG(ERROR) << "add const input tensor failed for " << op_name_;
     return RET_ERROR;
   }
-  ret = PreprocessInputs2SameDim(ctx, slope_helper, &slope_helper);
+  ITensorHelper slope_helper;
+  ret = PreprocessInputs2SameDim(ctx, tensorrt_in_tensors_[1], &slope_helper);
   if (ret != RET_OK || slope_helper.trt_tensor_ == nullptr) {
     MS_LOG(ERROR) << "PreprocessInputs2SameDim slope tensor failed for " << op_name_;
     return ret;
@@ -69,7 +70,8 @@ int PReluTensorRT::AddInnerOp(TensorRTContext *ctx) {
   }
 
   nvinfer1::ITensor *out_tensor = prelu_layer->getOutput(0);
-  ctx->RegisterTensor(ITensorHelper{out_tensor, prelu_input.format_, prelu_input.same_format_}, out_tensors_[0].Name());
+  out_tensor->setName((op_name_ + "_0").c_str());
+  this->AddInnerOutTensors(ITensorHelper{out_tensor, prelu_input.format_, prelu_input.same_format_});
   this->layer_ = prelu_layer;
   return RET_OK;
 }

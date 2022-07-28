@@ -108,17 +108,17 @@ class IncorporateCall : public AnfVisitor {
 
     if (xs_first) {
       if (xs_size > 0) {
-        (void)args.insert(args.cend(), Xs_.cbegin(), Xs_.cend());
+        (void)args.insert(args.end(), Xs_.begin(), Xs_.end());
       }
       if (ys_size > 0) {
-        (void)args.insert(args.cend(), inputs.cbegin() + 1, inputs.cend());
+        (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
       }
     } else {
       if (ys_size > 0) {
-        (void)args.insert(args.cend(), inputs.cbegin() + 1, inputs.cend());
+        (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
       }
       if (xs_size > 0) {
-        (void)args.insert(args.cend(), Xs_.cbegin(), Xs_.cend());
+        (void)args.insert(args.end(), Xs_.begin(), Xs_.end());
       }
     }
     return MakeNewNode(node, args);
@@ -227,17 +227,17 @@ class IncorporateCallSwitch : public AnfVisitor {
     std::vector<AnfNodePtr> args{sw_node};
     if (xs_first) {
       if (xs_size > 0) {
-        (void)args.insert(args.cend(), inputs_x.cbegin() + 1, inputs_x.cend());
+        (void)args.insert(args.end(), inputs_x.begin() + 1, inputs_x.end());
       }
       if (ys_size > 0) {
-        (void)args.insert(args.cend(), inputs.cbegin() + 1, inputs.cend());
+        (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
       }
     } else {
       if (ys_size > 0) {
-        (void)args.insert(args.cend(), inputs.cbegin() + 1, inputs.cend());
+        (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
       }
       if (xs_size > 0) {
-        (void)args.insert(args.cend(), inputs_x.cbegin() + 1, inputs_x.cend());
+        (void)args.insert(args.end(), inputs_x.begin() + 1, inputs_x.end());
       }
     }
 

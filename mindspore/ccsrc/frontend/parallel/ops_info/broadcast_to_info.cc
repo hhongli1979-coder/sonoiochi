@@ -22,7 +22,6 @@
 #include <vector>
 
 #include "frontend/parallel/device_matrix.h"
-#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "pipeline/jit/resource.h"
@@ -108,7 +107,7 @@ Status BroadcastToInfo::InferTensorMap() {
   for (size_t i = 0; i < len_diff; ++i) {
     out_tensor_map.push_back(MAP_NONE);
   }
-  (void)std::copy(in_tensor_map.begin(), in_tensor_map.end(), std::back_inserter(out_tensor_map));
+  std::copy(in_tensor_map.begin(), in_tensor_map.end(), std::back_inserter(out_tensor_map));
   outputs_tensor_map_.push_back(out_tensor_map);
   return SUCCESS;
 }
@@ -177,7 +176,5 @@ ReplaceGraphPtr BroadcastToInfo::replace_graph(const CNodePtr &cnode) {
   }
   return replace_graph_;
 }
-
-REGISTER(BroadcastToInfo);
 }  // namespace parallel
 }  // namespace mindspore

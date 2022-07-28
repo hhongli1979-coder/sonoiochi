@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "runtime/device/memory_manager.h"
-#include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
 
 namespace mindspore {
 namespace device {

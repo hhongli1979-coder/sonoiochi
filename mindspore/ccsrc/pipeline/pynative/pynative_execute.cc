@@ -73,6 +73,7 @@ std::mutex PynativeExecutor::instance_lock_;
 namespace {
 const size_t ARG_SIZE = 2;
 const size_t MAX_TOP_CELL_COUNTS = 20;
+const size_t kThreshold = 3;
 
 // primitive unable to infer value for constant input in PyNative mode
 const std::set<std::string> kVmOperators = {"InsertGradientOf", "stop_gradient", "mixed_precision_cast", "HookBackward",
@@ -80,6 +81,7 @@ const std::set<std::string> kVmOperators = {"InsertGradientOf", "stop_gradient",
 const std::set<std::string> kAxisNone = {"ReduceSum"};
 const std::set<std::string> kIgnoreInferPrim = {"mixed_precision_cast"};
 const std::set<std::string> kForceInferPrim = {"TopK", "DropoutGenMask"};
+const std::set<std::string> kSummaryOperators = {"ScalarSummary", "ImageSummary", "TensorSummary", "HistogramSummary"};
 const char kOpsFunctionModelName[] = "mindspore.ops.functional";
 const char kGrad[] = "grad";
 const char kSensInfo[] = "SensInfo";
@@ -201,16 +203,6 @@ bool IsFunctionType(const py::object &cell) { return !py::isinstance<Cell>(cell)
 inline bool IsDynamicShape(const OpExecInfoPtr &op_exec_info) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   return op_exec_info->has_dynamic_input || op_exec_info->has_dynamic_output;
-}
-
-bool IsParameter(const py::object &inp_obj) {
-  bool ret = false;
-  if (py::isinstance<tensor::MetaTensor>(inp_obj)) {
-    auto meta_tensor = inp_obj.cast<tensor::MetaTensorPtr>();
-    MS_EXCEPTION_IF_NULL(meta_tensor);
-    ret = meta_tensor->is_parameter();
-  }
-  return ret;
 }
 
 void GetTypeIndex(const std::vector<SignatureEnumDType> &dtypes,
@@ -369,6 +361,30 @@ void PynativeInfer(const PrimitivePyPtr &prim, OpExecInfo *const op_exec_info,
   MS_LOG(DEBUG) << "Prim " << prim->name() << " infer result: " << op_exec_info->abstract->ToString();
 }
 
+void GetValueNodeString(std::ostringstream &buf, const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto dtype = tensor->Dtype();
+  MS_EXCEPTION_IF_NULL(dtype);
+  size_t data_size = std::min(tensor->DataSize(), kThreshold);
+  auto fn = [&buf, data_size](auto addr) {
+    for (size_t i = 0; i < data_size; ++i) {
+      buf << *(addr + i);
+    }
+  };
+
+  if (dtype->type_id() == kNumberTypeBool) {
+    fn(reinterpret_cast<bool *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeInt64) {
+    fn(reinterpret_cast<int64_t *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeFloat16) {
+    buf << *reinterpret_cast<float16 *>(tensor->data_c());
+  } else if (dtype->type_id() == kNumberTypeFloat32) {
+    buf << *reinterpret_cast<float *>(tensor->data_c());
+  } else {
+    MS_LOG(EXCEPTION) << "The dtype of the constant input is not int64 or float32!";
+  }
+}
+
 bool ValueHasDynamicShape(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::Tensor>()) {
@@ -417,7 +433,7 @@ void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<t
     // For constant input
     if (tensors_mask[index] == kValueNodeTensorMask) {
       has_const_input = true;
-      buf << common::AnfAlgo::GetTensorValueString(input_tensor);
+      GetValueNodeString(buf, input_tensor);
     }
     buf << "_";
   }
@@ -623,6 +639,7 @@ bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, mindspore::Ha
   MS_EXCEPTION_IF_NULL(input_to_attr_ptr);
   if (op_run_info->op_name == prim::kPrimCustom->name()) {
     // Custom op needs to set reg dynamically
+    mindspore::HashSet<size_t> attr_indexes;
     const PrimitivePtr &op_prim = op_run_info->py_primitive;
     MS_EXCEPTION_IF_NULL(op_prim);
     opt::GetCustomOpAttrIndex(op_prim, input_to_attr_ptr);
@@ -633,8 +650,8 @@ bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, mindspore::Ha
   auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto cur_target = GetCurrentDeviceTarget(device_target, op_run_info->py_primitive);
   if (device_target != cur_target) {
-    MS_LOG(DEBUG) << "primitive target does not match backend: " << device_target
-                  << ", primitive_target: " << cur_target;
+    MS_LOG(WARNING) << "primitive target does not match backend: " << device_target
+                    << ", primitive_target: " << cur_target;
     device_target = cur_target;
   }
   *input_to_attr_ptr = opt::ConstInputToAttrRegister::GetInstance().GetConstToAttr(op_run_info->op_name, device_target,
@@ -917,6 +934,20 @@ void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<ten
   }
 }
 
+void CheckPyNativeContext() {
+  const auto &parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  const auto &ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto &parallel_mode = parallel_context->parallel_mode();
+  const auto &search_mode = parallel_context->strategy_search_mode();
+  if (parallel_mode == parallel::kAutoParallel && search_mode != parallel::kShardingPropagation) {
+    MS_LOG(EXCEPTION)
+      << "PyNative only supports Auto_Parallel under search mode of sharding_propagation using shard function, but got "
+      << search_mode;
+  }
+}
+
 py::object GetDstType(const TypeId &type_id) {
   constexpr int k8Bits = 8;
   constexpr int k16Bits = 16;
@@ -1182,6 +1213,7 @@ void FindMatchTopCell(const TopCellInfoPtr &top_cell, const py::args &args, std:
 }  // namespace
 
 py::object RealRunOp(const py::args &args) {
+  CheckPyNativeContext();
   const auto &executor = PynativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(executor);
   OpExecInfoPtr op_exec_info = executor->forward_executor()->GenerateOpExecInfo(args);
@@ -1316,6 +1348,10 @@ void ForwardExecutor::RunOpInner(py::object *ret, const OpExecInfoPtr &op_exec_i
   MS_EXCEPTION_IF_NULL(ret);
   MS_EXCEPTION_IF_NULL(op_exec_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_exec_info->op_name;
+  if (kSummaryOperators.count(op_exec_info->op_name) != 0) {
+    MS_LOG(DEBUG) << "PyNative not support Operator " << op_exec_info->op_name;
+    return;
+  }
   if (op_exec_info->op_name == prim::kPrimMixedPrecisionCast->name()) {
     RunMixedPrecisionCastOp(op_exec_info, ret);
     return;
@@ -1339,7 +1375,6 @@ OpExecInfoPtr ForwardExecutor::GenerateOpExecInfo(const py::args &args) const {
   if (args.size() != PY_ARGS_NUM) {
     MS_LOG(EXCEPTION) << "Three args are needed by RunOp";
   }
-  python_adapter::set_python_env_flag(true);
   const auto &op_exec_info = std::make_shared<OpExecInfo>();
   const auto &op_name = py::cast<std::string>(args[PY_NAME]);
   op_exec_info->op_name = op_name;
@@ -1547,7 +1582,14 @@ CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_inf
   inputs.emplace_back(NewValueNode(prim));
   for (size_t i = 0; i < op_exec_info->op_inputs.size(); i++) {
     const auto &obj = op_exec_info->op_inputs[i];
-    bool op_mask = IsParameter(obj);
+    bool op_mask = false;
+    tensor::MetaTensorPtr meta_tensor = nullptr;
+    if (py::isinstance<tensor::MetaTensor>(obj)) {
+      meta_tensor = obj.cast<tensor::MetaTensorPtr>();
+      if (meta_tensor) {
+        op_mask = meta_tensor->is_parameter();
+      }
+    }
     MS_LOG(DEBUG) << "Args i " << i << ", op mask " << op_mask;
     op_masks.emplace_back(static_cast<int64_t>(op_mask));
 
@@ -1742,26 +1784,15 @@ py::object ForwardExecutor::DoAutoCastTuple(const py::tuple &tuple, const TypeId
 py::object ForwardExecutor::DoParamMixPrecisionCast(bool *is_cast, const py::object &obj, const std::string &op_name,
                                                     size_t index) {
   MS_EXCEPTION_IF_NULL(is_cast);
-  if (forward_cell_stack_.empty()) {
-    // Pure function running, mix precision cast is disable.
-    return obj;
-  }
-  // Get mixed_precision_flag from cell object.
-  const auto &c_cell = py::cast<CellPtr>(forward_cell_stack_.top());
-  MS_EXCEPTION_IF_NULL(c_cell);
-  auto mixed_precision_flag = c_cell->GetMixedPrecisionType();
-  if (mixed_precision_flag != kNotSet) {
-    auto dst_dtype = kFloat16;
-    if (mixed_precision_flag == kFP32) {
-      dst_dtype = kFloat32;
-    }
-    const auto &tensor = py::cast<tensor::TensorPtr>(obj);
-    MS_EXCEPTION_IF_NULL(tensor);
-    auto source_dtype = tensor->Dtype();
-    if (source_dtype != nullptr && IsSubType(source_dtype, kFloat) && *source_dtype != *dst_dtype) {
-      MS_LOG(DEBUG) << "Cast input i: " << index << " args to " << dst_dtype->ToString();
+  const auto &tensor = py::cast<tensor::TensorPtr>(obj);
+  MS_EXCEPTION_IF_NULL(tensor);
+  const auto &cast_type = tensor->cast_dtype();
+  if (cast_type != nullptr) {
+    auto source_element = tensor->Dtype();
+    if (source_element != nullptr && IsSubType(source_element, kFloat) && *source_element != *cast_type) {
+      MS_LOG(DEBUG) << "Cast to " << cast_type->ToString();
       *is_cast = true;
-      return DoAutoCast(obj, dst_dtype->type_id(), op_name, index);
+      return DoAutoCast(obj, cast_type->type_id(), op_name, index);
     }
   }
   return obj;
@@ -1977,8 +2008,7 @@ AnfNodePtr GradExecutor::GetInput(const py::object &obj, bool op_mask) const {
     args.emplace_back(NewValueNode(prim::kPrimMakeTuple));
     auto tuple_size = tuple.size();
     for (size_t i = 0; i < tuple_size; i++) {
-      bool is_parameter = IsParameter(tuple[i]);
-      args.emplace_back(GetInput(tuple[i], is_parameter));
+      args.emplace_back(GetInput(tuple[i], false));
     }
     auto cnode = curr_g()->NewCNode(args);
     SetNodeMapInGraphInfoMap(curr_g(), obj_id, cnode);
@@ -2496,20 +2526,21 @@ py::tuple ForwardExecutor::RunOpWithInitBackendPolicy(const OpExecInfoPtr &op_ex
 MsBackendPolicy ForwardExecutor::GetBackendPolicy(const OpExecInfoPtr &op_exec_info) const {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   MS_LOG(DEBUG) << "RunOp start, op name is: " << op_exec_info->op_name;
+  python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
   MsBackendPolicy backend_policy = kMsBackendVmOnly;
-  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    if (ms_context->backend_policy() == "ge") {
-      MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
-    }
-    if (!context::IsTsdOpened(ms_context)) {
-      if (!context::OpenTsd(ms_context)) {
-        MS_LOG(EXCEPTION) << "Open tsd failed";
-      }
+#ifdef ENABLE_D
+  if (ms_context->backend_policy() == "ge") {
+    MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
+  }
+  if (!context::IsTsdOpened(ms_context)) {
+    if (!context::OpenTsd(ms_context)) {
+      MS_LOG(EXCEPTION) << "Open tsd failed";
     }
   }
+#endif
   return backend_policy;
 }
 
@@ -2593,13 +2624,6 @@ void ForwardExecutor::SetDynamicInput(const py::object &cell, const py::args &ar
     auto abstract = value->ToAbstract()->Broaden();
     MS_EXCEPTION_IF_NULL(abstract);
     dynamic_index[i] = abstract;
-  }
-}
-
-void ForwardExecutor::ResetDynamicAbsMap() {
-  if (IsFirstCell()) {
-    // Clean up some resources for dynamic shape
-    dynamic_shape_info_ptr()->reset();
   }
 }
 
@@ -2760,11 +2784,11 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info) {
 void ForwardExecutor::ClearRes() {
   MS_LOG(DEBUG) << "Clear forward res";
   lazy_build_ = false;
+  cell_depth_ = 0;
   implicit_cast_map_.clear();
   prim_abs_list_.clear();
   node_abs_map_.clear();
   dynamic_shape_info_ptr()->reset();
-  std::stack<py::object>().swap(forward_cell_stack_);
 }
 
 ForwardExecutorPtr GradExecutor::forward() const {
@@ -4381,7 +4405,7 @@ void PynativeExecutor::ClearRes() {
 
 void PynativeExecutor::NewGraph(const py::object &cell, const py::args &args) {
   if (py::isinstance<Cell>(cell)) {
-    forward_executor()->PushForwardCell(cell);
+    forward_executor()->IncreaseCellDepth();
   }
 
   // Do some initing work before new graph
@@ -4397,11 +4421,13 @@ void PynativeExecutor::NewGraph(const py::object &cell, const py::args &args) {
 
 void PynativeExecutor::EndGraph(const py::object &cell, const py::object &out, const py::args &args) {
   if (py::isinstance<Cell>(cell)) {
-    forward_executor()->PopForwardCell();
+    forward_executor()->DecreaseCellDepth();
   }
 
   // Do some finishing work before end graph
   if (forward_executor()->IsFirstCell()) {
+    // Clean up some resources for dynamic shape
+    forward_executor()->dynamic_shape_info_ptr()->reset();
     // Reset lazy build
     SetLazyBuild(false);
     // Finish lazy task
@@ -4409,13 +4435,11 @@ void PynativeExecutor::EndGraph(const py::object &cell, const py::object &out, c
   }
 
   if (!grad_flag()) {
-    forward_executor()->ResetDynamicAbsMap();
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
   }
   const py::object ret;
   PynativeExecutorTry(grad_executor()->LinkGraph, &ret, cell, out, args);
-  forward_executor()->ResetDynamicAbsMap();
 }
 
 py::object PynativeExecutor::GradMsFunction(const py::object &out, const py::args &args) {

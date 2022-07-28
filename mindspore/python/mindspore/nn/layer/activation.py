@@ -539,6 +539,9 @@ class SeLU(Cell):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
+    Raises:
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> selu = nn.SeLU()
@@ -550,7 +553,7 @@ class SeLU(Cell):
 
     def __init__(self):
         """Initialize SeLU"""
-        super(SeLU, self).__init__()
+        super(SeLU).__init__()
         self.selu = P.SeLU()
 
     def construct(self, input_x):
@@ -592,8 +595,6 @@ class SiLU(Cell):
         >>> x = Tensor(np.array([-1, 2, -3, 2, -1]), mindspore.float16)
         >>> silu = nn.SiLU()
         >>> output = silu(x)
-        >>> print(output)
-        [-0.269  1.762  -0.1423  1.762  -0.269]
     """
 
     def __init__(self):
@@ -1405,6 +1406,9 @@ class Mish(Cell):
 
     Supported Platforms:
         ``Ascend`` ``CPU``
+
+    Raises:
+        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Examples:
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)

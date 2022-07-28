@@ -40,7 +40,9 @@ const AnfNodePtr CustomOpConstInputToAttr::Process(const FuncGraphPtr &, const A
     return nullptr;
   }
 
-  return ConstInputToAttr(cnode, attr_indices);
+  ConstInputToAttr(cnode, attr_indices);
+
+  return node;
 }
 }  // namespace opt
 }  // namespace mindspore

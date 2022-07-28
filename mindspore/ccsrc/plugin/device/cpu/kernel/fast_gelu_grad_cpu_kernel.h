@@ -47,6 +47,7 @@ class FastGeLUGradCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHe
 
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
+ protected:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
@@ -54,6 +55,7 @@ class FastGeLUGradCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHe
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                     const std::vector<kernel::AddressPtr> &outputs);
 
+ private:
   std::string kernel_type_{kUnknown};
   const size_t max_dims_{7};
 };

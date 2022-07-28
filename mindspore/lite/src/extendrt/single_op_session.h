@@ -21,7 +21,7 @@
 #include <vector>
 
 #include "src/extendrt/infer_session.h"
-#include "extendrt/utils/kernel_graph_utils.h"
+#include "backend/common/session/session_basic.h"
 
 namespace mindspore {
 class SingleOpInferSession : public InferSession {
@@ -29,7 +29,7 @@ class SingleOpInferSession : public InferSession {
   SingleOpInferSession() = default;
   virtual ~SingleOpInferSession() = default;
   Status Init(const std::shared_ptr<Context> context) override;
-  Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0) override;
+  Status CompileGraph(FuncGraphPtr graph) override;
   Status RunGraph() override;
   Status RunGraph(const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs) override;
   Status Resize(const std::vector<tensor::TensorPtr> &inputs, const std::vector<std::vector<int64_t>> &dims) override;
@@ -42,7 +42,18 @@ class SingleOpInferSession : public InferSession {
   tensor::TensorPtr GetInputByTensorName(const std::string &name) override;
 
  private:
-  KernelGraphUtilsPtr kernel_graph_utils_;
+  void AssignKernelGraphAddress(KernelGraphPtr kernel_graph);
+  void AssignValueNodeAddress(KernelGraphPtr kernel_graph);
+  void AssignInputNodeAddress(KernelGraphPtr kernel_graph);
+  void AssignKernelOutputAddress(KernelGraphPtr kernel_graph);
+  device::DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+                                               TypeId type_id) const;
+  void CopyInputs(const std::vector<tensor::TensorPtr> inputs);
+  std::vector<AnfNodePtr> GetGraphDataInputs() const;
+  void CopyOutputs(std::vector<tensor::TensorPtr> *outputs);
+
+ private:
+  session::SessionPtr session_basic_;
   KernelGraphPtr kernel_graph_;
   std::vector<tensor::TensorPtr> inputs_;
   std::vector<std::string> input_names_;

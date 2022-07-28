@@ -30,7 +30,6 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
-#include "runtime/hardware/deprecated_interface.h"
 
 namespace mindspore {
 namespace device {
@@ -78,9 +77,6 @@ class DeviceContext {
 
   // Get device address type according different device type, such GPU, Ascend.
   DeviceType GetDeviceType() const { return GetDeviceTypeByName(device_context_key_.device_name_); }
-
-  // todo: delete
-  virtual DeprecatedInterface *GetDeprecatedInterface() { return nullptr; }
 
   DeviceContextKey device_context_key_;
   std::unique_ptr<DeviceResManager> device_res_manager_;
@@ -163,7 +159,7 @@ class DeviceResManager {
   // The collective communication library.
   CollectiveCommunicationLib *collective_comm_lib_;
 
-  DeviceContext *device_context_{nullptr};
+  DeviceContext *device_context_;
 
  private:
   template <class... Args>
@@ -246,7 +242,7 @@ class DeviceInterface<> : public DeviceContext {
   explicit DeviceInterface(const DeviceContextKey &key) : DeviceContext(key) {}
 
  protected:
-  void CheckUnset(void *ptr, const std::string &error_msg) const {
+  void CheckUnset(void *ptr, const std::string &error_msg) {
     if (ptr != nullptr) {
       MS_LOG(EXCEPTION) << error_msg;
     }

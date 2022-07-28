@@ -18,7 +18,7 @@
 #include <utility>
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_build.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/hal/device/ge_types_convert.h"
@@ -28,7 +28,7 @@
 #include "graph/utils/graph_utils.h"
 #include "common/ge_inner_error_codes.h"
 #include "graph/utils/op_desc_utils.h"
-#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
+#include "kernel/ascend_kernel_mod.h"
 #include "graph/utils/tensor_utils.h"
 
 namespace mindspore {
@@ -77,7 +77,7 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
   return iter->second;
 }
 
-std::map<std::string, std::string> OpTilingCalculateAdapter::GetConvertAttr(const std::string &op_type) const {
+std::map<std::string, std::string> OpTilingCalculateAdapter::GetConvertAttr(const std::string &op_type) {
   std::map<std::string, std::string> attrs;
   static const std::map<std::string, std::map<std::string, std::string>> op_type_map = {
     {"ArgMaxWithValue", {{"axis", "dimension"}}}, {"ArgMinWithValue", {{"axis", "dimension"}}}};
@@ -155,7 +155,7 @@ void OpTilingCalculateAdapter::ConvertOutputShapeAndType(const CNodePtr &node, :
   }
 }
 
-void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPtr *op_desc) const {
+void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPtr *op_desc) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(*op_desc);
   auto primitive = GetCNodePrimitive(node);

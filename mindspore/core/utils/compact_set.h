@@ -77,7 +77,7 @@ class CompactSet {
 
   T pop() {
     T e = std::move(data_.front());
-    (void)data_.erase(data_.begin());
+    data_.erase(data_.begin());
     return e;
   }
 

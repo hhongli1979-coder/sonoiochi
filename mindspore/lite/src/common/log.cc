@@ -17,13 +17,15 @@
 #include <cstring>
 #include <cstdio>
 
-#if defined(ENABLE_ARM) && (defined(__ANDROID__) || defined(ANDROID))
+#ifdef ENABLE_ARM
+#if defined(__ANDROID__) || defined(ANDROID)
 #include <android/log.h>
+#endif
 #endif
 
 // namespace to support utils module definition namespace mindspore constexpr const char *ANDROID_LOG_TAG = "MS_LITE";
 namespace mindspore {
-#if defined(ENABLE_ARM) && (defined(__ANDROID__) || defined(ANDROID))
+#if defined(__ANDROID__) || defined(ANDROID)
 constexpr const char *ANDROID_LOG_TAG = "MS_LITE";
 #endif
 
@@ -55,7 +57,8 @@ bool IsPrint(int level) {
   return level >= ms_level;
 }
 
-#if defined(ENABLE_ARM) && (defined(__ANDROID__) || defined(ANDROID))
+#ifdef ENABLE_ARM
+#if defined(__ANDROID__) || defined(ANDROID)
 static int GetAndroidLogLevel(LiteLogLevel level) {
   switch (level) {
     case LiteLogLevel::DEBUG:
@@ -69,6 +72,7 @@ static int GetAndroidLogLevel(LiteLogLevel level) {
       return ANDROID_LOG_ERROR;
   }
 }
+#endif
 #endif
 
 const char *EnumStrForMsLogLevel(LiteLogLevel level) {

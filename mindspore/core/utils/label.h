@@ -19,6 +19,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 #include "utils/hash_map.h"
 #include "ir/anf.h"
 
@@ -26,8 +27,7 @@ namespace mindspore {
 namespace label_manage {
 enum class TraceLabelType { kShortSymbol, kFullName, kWithUniqueId };
 MS_CORE_API TraceLabelType GetGlobalTraceLabelType();
-MS_CORE_API std::string Label(const DebugInfoPtr &debug_info,
-                              TraceLabelType trace_label = TraceLabelType::kShortSymbol);
+MS_CORE_API std::string Label(const DebugInfoPtr &debug_info, TraceLabelType trace_type = TraceLabelType::kShortSymbol);
 }  // namespace label_manage
 }  // namespace mindspore
 

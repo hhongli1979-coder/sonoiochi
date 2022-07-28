@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace trans {
-static auto SHP_ANY = abstract::Shape::SHP_ANY;
+auto SHP_ANY = abstract::Shape::SHP_ANY;
 
 const int b1 = 1;
 const int b2 = 2;
@@ -445,7 +445,7 @@ ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape
 }
 
 std::optional<ShapeVector> DeviceShapeTransfer::GetFixedDeviceShape(const ShapeVector &, const AnfNodePtr &node,
-                                                                    size_t index, bool is_output) const {
+                                                                    size_t index, bool is_output) {
   if (node == nullptr || !node->isa<CNode>()) {
     return {};
   }
@@ -464,7 +464,7 @@ std::optional<ShapeVector> DeviceShapeTransfer::GetFixedDeviceShape(const ShapeV
 }
 
 ShapeVector DeviceShapeTransfer::TransCore(const ShapeVector &shape, const std::string &format, const TypeId &type,
-                                           int64_t groups, const ShapeVector &input_hidden_size) const {
+                                           int64_t groups, const ShapeVector &input_hidden_size) {
   using DeviceShapeTransfer = std::function<ShapeVector(const ShapeVector &, const TypeId &)>;
   const std::map<std::string, DeviceShapeTransfer> device_shape_map = {
     {kOpFormat_NCHW, NCHWDeviceShape},
@@ -822,7 +822,7 @@ ShapeVector DeviceShapeTransfer::NDRNNBiasDeviceShape(const ShapeVector &shape, 
   return device_shape;
 }
 
-ShapeVector DeviceShapeTransfer::GetAttrInputAndHiddenSize(const AnfNodePtr &node) const {
+ShapeVector DeviceShapeTransfer::GetAttrInputAndHiddenSize(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   std::vector<int64_t> input_hidden_size = {kAlign16, kAlign16};
   if (!node->isa<CNode>() && !node->isa<Parameter>()) {
@@ -1776,7 +1776,7 @@ int64_t FormatTransfer::Common4DCheck(const FormatArgs &args) {
 
 // ########################  RANGE TRANS ########################
 RangePair ShapeRangeTransfer::GetRealRange(const RangePair &ori_range, const std::string &format, const TypeId &type,
-                                           const std::string &padding_str) const {
+                                           const std::string &padding_str) {
   const std::set<std::string> no_need_change = {kOpFormat_ND, kOpFormat_DEFAULT, kOpFormat_NCHW, kOpFormat_NCDHW};
   using RangeTransfer = std::function<RangePair(const RangePair &, const TypeId &)>;
   const std::map<std::string, RangeTransfer> format_range_map = {{kOpFormat_NHWC, NHWCRange},
@@ -1901,10 +1901,10 @@ RangePair ShapeRangeTransfer::FRAC_NZRange(const RangePair &ori_range, const Typ
     (void)std::copy(ori_range.begin(), ori_range.end() - kDims2, std::back_inserter(dst_range));
   }
   const std::pair<int64_t, int64_t> c0 = {cube, cube};
-  auto tmp_max = CalMaxShape(ori_range[ori_size - 1].second, (ori_range[ori_size - 1].second - 1) / cube + 1);
-  const std::pair<int64_t, int64_t> w1 = {(ori_range[ori_size - 1].first - 1) / cube + 1, tmp_max};
-  tmp_max = CalMaxShape(ori_range[ori_size - kDims2].second, (ori_range[ori_size - kDims2].second - 1) / kNiSize + 1);
-  const std::pair<int64_t, int64_t> h1 = {(ori_range[ori_size - kDims2].first - 1) / kNiSize + 1, tmp_max};
+  const std::pair<int64_t, int64_t> w1 = {(ori_range[ori_size - 1].first - 1) / cube + 1,
+                                          (ori_range[ori_size - 1].second - 1) / cube + 1};
+  const std::pair<int64_t, int64_t> h1 = {(ori_range[ori_size - kDims2].first - 1) / kNiSize + 1,
+                                          (ori_range[ori_size - kDims2].second - 1) / kNiSize + 1};
   const std::pair<int64_t, int64_t> co = {kNiSize, kNiSize};
   dst_range.push_back(w1);
   dst_range.push_back(h1);

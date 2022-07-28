@@ -58,25 +58,23 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
   std::vector<std::unique_ptr<IRPass>> actions;
 
   MS_LOG(INFO) << "Running pre pass loops.";
-  (void)actions.emplace_back(std::make_unique<InputValidationPass>());
-  (void)actions.emplace_back(std::make_unique<CacheValidationPass>());
+  actions.emplace_back(std::make_unique<InputValidationPass>());
+  actions.emplace_back(std::make_unique<CacheValidationPass>());
   if (usage_ == kDeReset) {
-    (void)actions.emplace_back(std::make_unique<AddSkipPass>());
-    (void)actions.emplace_back(std::make_unique<SkipPushdownPass>());
+    actions.emplace_back(std::make_unique<AddSkipPass>());
+    actions.emplace_back(std::make_unique<SkipPushdownPass>());
   }
-  (void)actions.emplace_back(std::make_unique<NodeRemovalPass>());
-  (void)actions.emplace_back(std::make_unique<EpochCtrlPass>());
-  if (usage_ == kDeGetter) {
-    (void)actions.emplace_back(std::make_unique<GetterPass>());
-  }
+  actions.emplace_back(std::make_unique<NodeRemovalPass>());
+  actions.emplace_back(std::make_unique<EpochCtrlPass>());
+  if (usage_ == kDeGetter) actions.emplace_back(std::make_unique<GetterPass>());
 #ifndef ENABLE_ANDROID
-  (void)actions.emplace_back(std::make_unique<CacheTransformPass>());
+  actions.emplace_back(std::make_unique<CacheTransformPass>());
 
   std::unique_ptr<NodeOffloadPass> offload = std::make_unique<NodeOffloadPass>();
   // Checks nodes for offload removal
   bool offload_mod = false;
   // Checks ir_tree nodes for offload removal
-  RETURN_IF_NOT_OK(offload->Run(ir, &offload_mod));
+  offload->Run(ir, &offload_mod);
   // Creates JSON object of offload nodes.
   offload_json_ = offload->GetOffloadJson();
 #endif
@@ -99,7 +97,7 @@ Status TreeAdapter::Optimize(std::shared_ptr<DatasetNode> ir) {
   std::vector<std::unique_ptr<IRNodePass>> optimizations;
   MS_LOG(INFO) << "Running optimization pass loops";
 #ifndef ENABLE_ANDROID
-  (void)optimizations.emplace_back(std::make_unique<TensorOpFusionPass>());
+  optimizations.emplace_back(std::make_unique<TensorOpFusionPass>());
 #endif
   // Apply optimization pass actions
   for (auto i = 0; i < optimizations.size(); i++) {
@@ -119,13 +117,13 @@ Status TreeAdapter::PostPass(std::shared_ptr<DatasetNode> ir) {
   // AutoWorkerPass should ideally precede CacheTransForm Pass to avoid complications of the setting
   if (GlobalContext::config_manager()->auto_num_workers() && usage_ == kDeIterator) {
     // skip this for getter pass
-    (void)actions.emplace_back(std::make_unique<AutoWorkerPass>());
+    actions.emplace_back(std::make_unique<AutoWorkerPass>());
   }
 #ifdef ENABLE_PYTHON
-  (void)actions.emplace_back(std::make_unique<GeneratorNodePass>());
+  actions.emplace_back(std::make_unique<GeneratorNodePass>());
 #endif
 #ifndef ENABLE_ANDROID
-  (void)actions.emplace_back(std::make_unique<RepeatPass>());
+  actions.emplace_back(std::make_unique<RepeatPass>());
 #endif
   // We will gradually move RepeatPass from ExecutionTree::PrepareTreePostAction to here.
 

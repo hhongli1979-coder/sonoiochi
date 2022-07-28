@@ -19,7 +19,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-int InvertPermutation(const int *input, int *output, int num);
+void InvertPermutation(const int *input, int *output, int num);
 #ifdef __cplusplus
 }
 #endif

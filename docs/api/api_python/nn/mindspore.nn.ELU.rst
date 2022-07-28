@@ -18,16 +18,20 @@ mindspore.nn.ELU
 
     ELU相关图参见 `ELU <https://en.wikipedia.org/wiki/Activation_function#/media/File:Activation_elu.svg>`_  。
 
-    参数：
-        - **alpha** (`float`) - ELU的alpha值，数据类型为浮点数。默认值：1.0。
+    **参数：**
 
-    输入：
-        - **x** （Tensor） - 用于计算ELU的任意维度的Tensor，数据类型为float16或float32。
+    - **alpha** (`float`) - ELU的alpha值，数据类型为浮点数。默认值：1.0。
 
-    输出：
-        Tensor，数据类型和shape与 `x` 相同。
+    **输入：**
 
-    异常：
-        - **TypeError** - `alpha` 不是浮点数。
-        - **TypeError** - `x` 的数据类型既不是float16也不是float32。
-        - **ValueError** - `alpha` 不等于1.0。
+    - **x** （Tensor） - 用于计算ELU的任意维度的Tensor，数据类型为float16或float32。
+
+    **输出：**
+
+    Tensor，数据类型和shape与 `x` 相同。
+
+    **异常：**
+
+    - **TypeError** - `alpha` 不是浮点数。
+    - **TypeError** - `x` 的数据类型既不是float16也不是float32。
+    - **ValueError** - `alpha` 不等于1.0。

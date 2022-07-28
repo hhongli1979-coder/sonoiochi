@@ -16,6 +16,7 @@
 
 #include "plugin/device/cpu/kernel/eigen/matrix_solve_cpu_kernel.h"
 #include <Eigen/Dense>
+#include <utility>
 #include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/matrix_solve.h"
@@ -64,7 +65,7 @@ int MatrixSolveCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
 
 template <typename T>
 bool MatrixSolveCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                           const std::vector<kernel::AddressPtr> &,
+                                           const std::vector<kernel::AddressPtr> &workspace,
                                            const std::vector<kernel::AddressPtr> &outputs) {
   auto matrix_ptr = reinterpret_cast<T *>(inputs[kIndex0]->addr);
   auto rhs_ptr = reinterpret_cast<T *>(inputs[kIndex1]->addr);
@@ -84,9 +85,9 @@ bool MatrixSolveCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
 
       PartialPivLU<Matrix<T>> lu(m_);
       if (adjoint_) {
-        (void)lu.compute(matrix.adjoint());
+        lu.compute(matrix.adjoint());
       } else {
-        (void)lu.compute(matrix);
+        lu.compute(matrix);
       }
 
       if (lu.matrixLU().diagonal().cwiseAbs().minCoeff() <= 0) {
@@ -98,7 +99,7 @@ bool MatrixSolveCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
     }
   };
 
-  ParallelLaunchAutoSearch(task, LongToSize(batch_num_), this, &parallel_search_info_);
+  ParallelLaunchAutoSearch(task, batch_num_, this, &parallel_search_info_);
 
   if (!invertible) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the input 'matrix' is not invertible.";

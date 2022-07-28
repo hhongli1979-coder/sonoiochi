@@ -24,7 +24,7 @@
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
 #include "utils/ms_context.h"
 #include "runtime/dev.h"
 #include "utils/ms_utils.h"
@@ -279,7 +279,7 @@ void TbeJsonCreator::DeleteDescName(nlohmann::json *desc_jsons) const {
   }
 }
 
-size_t TbeJsonCreator::GenJsonHash(nlohmann::json tbe_json) const {
+size_t TbeJsonCreator::GenJsonHash(nlohmann::json tbe_json) {
   auto &op_lists = tbe_json.at(kJOpList);
   for (auto &op : op_lists) {
     (void)op.erase(kJName);
@@ -543,7 +543,7 @@ void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, size_t real_
       ParseConstValue(value, input_desc);
     }
   } else {
-    MS_LOG(DEBUG) << "The operator " << anf_node->fullname_with_scope() << "'s input" << real_input_index
+    MS_LOG(ERROR) << "The operator " << anf_node->fullname_with_scope() << "'s input" << real_input_index
                   << "'s value depend is " << value_depend << ", but its input node is a " << input_node->type_name()
                   << ", not a value node.";
   }

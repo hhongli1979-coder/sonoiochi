@@ -440,7 +440,7 @@ class AssignSub(Primitive):
     Refer to :func:`mindspore.ops.assign_sub` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -554,6 +554,8 @@ class _Reduce(PrimitiveWithInfer):
             out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
         else:
             out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
+            output_max_shape = out_shape
+            output_min_shape = out_shape
 
         value = None
         if input_x['value'] is not None:
@@ -1507,56 +1509,6 @@ class BatchMatMul(MatMul):
                              f"be greater than or equal to 2, but got 'x' size: {len(x)}, 'y' size: {len(y)}.")
 
 
-class Betainc(Primitive):
-    r"""
-    Computes the regularized incomplete beta integral
-    :math:`I_{x}(a, b)`.
-
-    The regularized incomplete beta integral is defined as:
-
-    .. math::
-
-        I_{x}(a, b)=\frac{B(x ; a, b)}{B(a, b)}
-
-    where
-
-    .. math::
-
-        B(x ; a, b)=\int_{0}^{x} t^{a-1}(1-t)^{b-1} d t
-
-    is the incomplete beta function and B(a, b) is the complete beta function
-
-    Inputs:
-        - **a** (Tensor) - A Tensor of types: float32, float64.
-        - **b** (Tensor) - A Tensor, must have the same dtype and shape as a.
-        - **x** (Tensor) - A Tensor, must have the same dtype and shape as a.
-
-    Outputs:
-        A Tensor, has the same dtype and shape as a.
-
-    Raises:
-        TypeError: If dtype of `a` is not float32 nor float64.
-        TypeError: If either dtype of `b` and `x` is not the same as the `a`.
-        ValueError: If either shape of `b` and `x` is not the same as the `a`.
-
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Example:
-        >>> a = Tensor(np.array([1, 1, 1]), mindspore.float32)
-        >>> b = Tensor(np.array([1, 1, 1]), mindspore.float32)
-        >>> x = Tensor(np.array([1, 1,1 ]), mindspore.float32)
-        >>> betainc = P.Betainc()
-        >>> print(betainc(a, b, x))
-        [1. 1. 1.]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Betainc"""
-
-
 class CumSum(PrimitiveWithInfer):
     """
     Computes the cumulative sum of input tensor along axis.
@@ -1628,6 +1580,18 @@ class CumSum(PrimitiveWithInfer):
         validator.check_value_type('exclusive', exclusive, [bool], cls_name)
         validator.check_value_type('reverse', reverse, [bool], cls_name)
         self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
+
+    def __infer__(self, x, axis):
+        cls_name = self.name
+        x_shp = x['shape']
+        if axis['value'] is None:
+            raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
+        validator.check_value_type('axis', axis['value'], [int], cls_name)
+        valid_dtypes = [mstype.uint8, mstype.int8, mstype.int32, mstype.float16, mstype.float32, mstype.float64]
+        validator.check_tensor_dtype_valid('x', x['dtype'], valid_dtypes, cls_name)
+        return {'shape': x_shp,
+                'dtype': x['dtype'],
+                'value': None}
 
 
 class AddN(Primitive):
@@ -2017,10 +1981,6 @@ class Mul(_MathBinaryOp):
             return out
         return None
 
-    def _convert_back_shape(self, shape_value, cmp_shape):
-        real_shape = [dim if cmp_dim > 0 else cmp_dim for dim, cmp_dim in zip(shape_value, cmp_shape)]
-        return tuple(real_shape)
-
     def _infer_min_value(self, x, y):
         """Calculate min value for output for Mul op"""
         return self._infer_specified_mul_value(x, y)
@@ -2037,10 +1997,6 @@ class Mul(_MathBinaryOp):
             out = np.array(out, x.dtype)
             return Tensor(out)
         return None
-
-    def _infer_shape_value(self, x, y):
-        shape_value = self._infer_specified_mul_value(x, y)
-        return self._convert_back_shape(shape_value, x)
 
 
 class SquaredDifference(Primitive):
@@ -2320,42 +2276,6 @@ class Exp(Primitive):
         self.add_prim_attr("shift", 0.0)
 
 
-class Logit(Primitive):
-    r"""
-    Calculate the logit of a tensor element-wise. Element in `x` is clamped to [eps, 1-eps].
-
-    .. math::
-        \begin{align}
-        y_{i} & = \ln(\frac{z_{i}}{1 - z_{i}}) \\
-        z_{i} & = \begin{cases}
-        x_{i} & \text{if eps is None} \\
-        \text{eps} & \text{if } x_{i} \lt \text{eps} \\
-        x_{i} & \text{if } \text{eps} \leq x_{i} \leq 1 - \text{eps} \\
-        1 - \text{eps} & \text{if } x_{i} \gt 1 - \text{eps}
-        \end{cases}
-        \end{align}
-
-    Refer to :func:`mindspore.ops.logit` for more detail.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> x = Tensor(np.array([0.1, 0.2, 0.3]).astype(np.float32))
-        >>> op = ops.Logit(eps=1e-5)
-        >>> output = op(x)
-        >>> print(output)
-        [-2.1972246 -1.3862944 -0.8472978]
-    """
-
-    @prim_attr_register
-    def __init__(self, eps=-1.0):
-        """Initialize Exp"""
-        self.add_prim_attr("eps", eps)
-        validator.check_value_type("eps", eps, [float], self.name)
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-
 class ReduceStd(Primitive):
     """
     Returns the standard-deviation and mean of each row of the input tensor in the dimension `axis`.
@@ -2604,7 +2524,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         ValueError: If `dtype` is neither 'int32' nor 'int64'.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor([-1.0, 0.0, 1.5, 2.0, 5.0, 15], mindspore.float16)
@@ -2621,10 +2541,19 @@ class HistogramFixedWidth(PrimitiveWithInfer):
         self.nbins = validator.check_value_type("nbins", nbins, [int], self.name)
         validator.check_int(nbins, 1, Rel.GE, "nbins", self.name)
         valid_values = ['int32']
-        self.dtype = validator.check_string(dtype, valid_values, "d_type", self.name)
+        self.dtype = validator.check_string(dtype, valid_values, "dtype", self.name)
         self.init_prim_io_names(inputs=['x', 'range'], outputs=['y'])
-        self.add_prim_attr('d_type', 3)
+        self.add_prim_attr('dtype', 3)
 
+    def infer_shape(self, x_shape, range_shape):
+        return (self.nbins,)
+
+    def infer_dtype(self, x_dtype, range_dtype):
+        valid_dtypes = (mstype.float16, mstype.float32, mstype.int32)
+        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid("range", range_dtype, valid_dtypes, self.name)
+        y_dtype = mstype.int32
+        return y_dtype
 
 
 class Log(Primitive):
@@ -3293,7 +3222,20 @@ class Ceil(PrimitiveWithInfer):
     r"""
     Rounds a tensor up to the closest integer element-wise.
 
-    Refer to :func:`mindspore.ops.ceil` for more detail.
+    .. math::
+
+        out_i = \lceil x_i \rceil = \lfloor x_i \rfloor + 1
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. It's element data type must be float16 or float32.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If x is not a Tensor.
+        TypeError: If dtype of x is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3355,8 +3297,8 @@ class Xdivy(Primitive):
 
     # Let x/y using same sig_dtype to enable implicit conversion for compatibility
     __mindspore_signature__ = (
-        sig.make_sig('x', rw=sig.sig_rw.RW_READ, dtype=sig.sig_dtype.T),
-        sig.make_sig('y', rw=sig.sig_rw.RW_READ, dtype=sig.sig_dtype.T)
+        sig.make_sig('x', dtype=sig.sig_dtype.T),
+        sig.make_sig('y', dtype=sig.sig_dtype.T)
     )
 
     @prim_attr_register
@@ -3670,8 +3612,8 @@ class EqualCount(PrimitiveWithInfer):
         return x_dtype
 
 
-class NotEqual(Primitive):
-    """
+class NotEqual(_LogicBinaryOp):
+    r"""
     Computes the non-equivalence of two tensors element-wise.
 
     Refer to :func:`mindspore.ops.ne` for more detail.
@@ -3693,12 +3635,9 @@ class NotEqual(Primitive):
         >>> print(output)
         [False False  True]
     """
-    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
-    @prim_attr_register
-    def __init__(self):
-        """Initialize NotEqual"""
-        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
+    def infer_dtype(self, x_dtype, y_dtype):
+        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type + (mstype.bool_,), self.name)
 
 
 class Greater(PrimitiveWithCheck):
@@ -4053,7 +3992,7 @@ class IsInf(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class IsFinite(Primitive):
+class IsFinite(PrimitiveWithInfer):
     r"""
     Determines which elements are finite for each position.
 
@@ -4074,6 +4013,13 @@ class IsFinite(Primitive):
     def __init__(self):
         """Initialize IsFinite"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
+        return mstype.tensor_type(mstype.bool_)
 
 
 class FloatStatus(PrimitiveWithInfer):
@@ -5363,8 +5309,8 @@ class LogMatrixDeterminant(Primitive):
         >>> op = LogMatrixDeterminant()
         >>> sign, output = op(input_x)
         >>> print(sign)
-        [-1.   1.]
         >>> print(output)
+        [-1.   1.]
         [2.80336046e+00    3.04452229e+00]
     """
 
@@ -5694,7 +5640,7 @@ class Trunc(Primitive):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> trunc = ops.Trunc()
@@ -5707,75 +5653,6 @@ class Trunc(Primitive):
     def __init__(self):
         """Initialize Trunc"""
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
-
-
-class TridiagonalMatMul(Primitive):
-    """
-    Return the result of a multiplication of two matrices, where the left one is a Tridiagonal Matrix.
-
-    Inputs:
-        - **superdiag** (Tensor) - The input tensor.
-          Data types must be: float16, float32, double, complex64, complex128.
-          The shape is [..., 1, M].
-          Representing superdiagonals of Tridiagonal Matrices to the left of multiplication.
-          Last element is ignored.
-        - **maindiag** (Tensor) - The input tensor.
-          Data types must be: float16, float32, double, complex64, complex128.
-          The shape is [..., 1, M].
-          Representing maindiagonals of Tridiagonal Matrices to the left of multiplication.
-        - **subdiag** (Tensor) - The input tensor.
-          Data types must be: float16, float32, double, complex64, complex128.
-          The shape is [..., 1, M].
-          Representing subdiagonals of Tridiagonal Matrices to the left of multiplication.
-          First element is ignored.
-        - **rhs** (Tensor) - The input tensor.
-          Data types must be: float16, float32, double, complex64, complex128.
-          The shape is [..., M, N].
-          Representing MxN Matrices to the right of multiplication.
-
-    Outputs:
-        Tensor, with the same shape and data type as the `rhs`.
-
-    Raises:
-        TypeError: If dtypes of `superdiag`, `maindiag`, `subdiag` and `rhs`
-                   are not float16, float32, double, complex64, complex128.
-        ValueError: If the col of input `superdiag`, the col of input `maindiag`,
-                    the col of input `subdiag` and the row of input `rhs` are not equal.
-        ValueError: If the row of input `superdiag`, the row of input `maindiag` and
-                    the row of input `subdiag` are not 1.
-        ValueError: If the rank of input `superdiag`, the rank of input `maindiag`,
-                    the rank of input `subdiag` and rank row of input `rhs`
-                    are not equal to or greater than 2.
-        ValueError: If the shape of input `superdiag`, the shape of input `maindiag` and
-                    the shape of input `subdiag` are not same.
-        ValueError: If the shape of input `superdiag` ignoring the last two elements,
-                    the shape of input `maindiag` ignoring the last two elements,
-                    the shape of input `subdiag` ignoring the last two elements and
-                    the shape of input `rhs` ignoring the last two elements
-                    are not same.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> tridiagonalmatmul = ops.TridiagonalMatMul()
-        >>> superdiag = Tensor(np.array([[1, 2, 3]]).astype(np.float32))
-        >>> maindiag = Tensor(np.array([[1, 2, 3]]).astype(np.float32))
-        >>> subdiag = Tensor(np.array([[1, 2, 3]]).astype(np.float32))
-        >>> rhs = Tensor(np.array([[1, 1, 1], [1, 1, 1], [1, 1, 1]]).astype(np.float32))
-        >>> output = tridiagonalmatmul(superdiag,maindiag,subdiag,rhs)
-        >>> print(output)
-        [[ 2.  2.  2. ]
-         [ 6.  6.  6.]
-         [ 6.  6.  6.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize TridiagonalMatMul"""
-        self.init_prim_io_names(
-            inputs=['superdiag', 'maindiag', 'subdiag', 'rhs'],
-            outputs=['y'])
 
 
 class Igamma(Primitive):
@@ -5885,7 +5762,7 @@ class IsClose(Primitive):
     Refer to :func:`mindspore.ops.isclose` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -6199,70 +6076,6 @@ class Trace(Primitive):
         pass
 
 
-class Median(Primitive):
-    """
-    Computes the median of elements of input tensor in the `axis` dimension. If `global_median` is True, computes the
-    median of all elements of tensor.
-
-    .. warning::
-        When attr `global_median` is True, the value of the second output tensor `indices` is meaningless.
-
-    Args:
-        global_median (bool): Whether the output tensor is the median of all input tensor elements or not.
-        axis (int): The dimension need to reduce. Default: 0.
-        keep_dims (bool): Whether the output tensor need to retain `axis` dimension or not. Default: False.
-
-    Inputs:
-        - **x** (Tensor) - A Tensor, whose dtype is int16, int32, int64, float32 or float64.
-
-    Outputs:
-        - **y** (Tensor) - A Tensor, Has the same dtype as the `x`. If `global_median` is true, the `y` has only one
-          element. If `keep_dims` is true, the `y` has the same shape as the `x` except the shape of `y` in dimension
-          `axis` is size 1. Otherwise, the `y` lacks `axis` dimension than input.
-        - **indices** (Tensor) - A Tensor, Has the same shape as the `y`, but dtype is int64.
-
-    Raises:
-        TypeError: If dtype of `x` is not one of the following: int16, int32, int64, float32, double.
-        TypeError: If input `x` is not a Tensor.
-        TypeError: If `global_median` is not a bool.
-        TypeError: If `axis` is not a int.
-        TypeError: If `keep_dims` is not a bool.
-        ValueError: If `axis` is not in range of [-x.dim, x.dim-1].
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> # case 1 : common median compute
-        >>> from mindspore import Tensor
-        >>> from mindspore.ops.operations.math_ops import Median
-        >>> import numpy as np
-        >>> x = Tensor(np.array([[5, 1, 2],[3, 5, 7], [1, 6, 4]]).astype(np.int64))
-        >>> median = Median(global_median=False, axis=0, keep_dims=False)
-        >>> y = median(x)
-        >>> print(y)
-        (Tensor(shape=[3], dtype=Int64, value= [3, 5, 4]), Tensor(shape=[3], dtype=Int64, value= [1, 1, 2]))
-        >>> # case 2 : global median compute
-        >>> from mindspore import Tensor
-        >>> from mindspore.ops.operations.math_ops import Median
-        >>> import numpy as np
-        >>> x = Tensor(np.array([[1, 7, 6],[5, 1, 3],[9, 17, 1]]).astype(np.int32))
-        >>> median = Median(global_median=True)
-        >>> y = median(x)
-        >>> print(y)
-        (Tensor(shape=[], dtype=Int32, value= 5), Tensor(shape=[], dtype=Int64, value= 0))
-    """
-
-    @prim_attr_register
-    def __init__(self, global_median=False, axis=0, keep_dims=False):
-        validator.check_value_type("global_median", global_median, [bool], self.name)
-        self.global_median = global_median
-        if global_median is False:
-            validator.check_value_type("axis", axis, [int], self.name)
-            validator.check_value_type("keep_dims", keep_dims, [bool], self.name)
-        self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])
-
-
 class SparseSegmentMean(Primitive):
     """
     Computes the mean along sparse segments of a Tensor.
@@ -6379,9 +6192,9 @@ class Renorm(Primitive):
         >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
         >>> y = Renorm(x, p=1, dim=0, maxnorm=5.)
         >>> print(y)
-        [[1.       1.        1.        ]
-        [1.6666666 1.6666666 1.6666666 ]
-        [1.6666667 1.6666667 1.6666667 ]]
+        [[1.       1.        1.        1.       ]
+        [1.6666666 1.6666666 1.6666666 1.6666666]
+        [1.6666667 1.6666667 1.6666667 1.6666667]]
     """
 
     @prim_attr_register
@@ -6475,12 +6288,9 @@ class STFT(Primitive):
         - **y** (Tensor) - A tensor containing the STFT result with shape described above.
 
     Examples:
-        >>> import mindspore as ms
-        >>> from mindspore.ops.operations.math_ops import STFT
-        >>> import numpy as np
-        >>> x = ms.Tensor(np.random.rand(2,7192), ms.float32)
-        >>> window = ms.Tensor(np.random.rand(64), ms.float32)
-        >>> stft = STFT(64, 16, 64, False, True, True)
+        >>> x = Tensor(np.random.rand(2,7192), mindspore.float32)
+        >>> window =  Tensor(np.random.rand(64), mindspore.float32)
+        >>> stft = ops.STFT(64, 16, 64, False, True, True)
         >>> output = stft(x, window)
         >>> print(output.shape)
         (2, 33, 446)
@@ -6699,55 +6509,3 @@ class NextAfter(Primitive):
     def __init__(self):
         """Initialize NextAfter"""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
-
-
-class Orgqr(Primitive):
-    r"""
-    Computes the first :math:`N` columns of a product of Householder matrices. Take the case of input without batch
-    as an example. The input x is a matrix of size :math:`(M, N)` after householder transformation. When the diagonal
-    of x is set to 1, every colunm of lower triangular in x is denoted as :math:`w_j` for :math:`j` for
-    :math:`j=1, \ldots, M`, this function returns the first :math:`N` columns of the matrix
-
-    .. math::
-        H_{1} H_{2} \ldots H_{k} \quad \text { with } \quad H_{j}=\mathrm{I}_{M}-\tau_{j} w_{j} w_{j}^{\mathrm{H}}
-
-    where :math:`\mathrm{I}_{M}` is the :math:`M`-dimensional identity matrix. And when :math:`w` is complex,
-    :math:`w^{\mathrm{H}}` is the conjugate transpose, otherwise the transpose.
-    The output matrix is the same size as the input matrix :math:`x`.
-
-    Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(*, M, N)`, indicating 2D or 3D matrices,
-          with float32, float64, complex64 and complex128 data type.
-        - **tau** (Tensor) - Tensor of shape :math:`(*, K)`, where `K` is less than or equal to `N`, indicating the
-          reflecting coefficient in Householder transformation, which have the same type as x.
-
-    Outputs:
-        Tensor, has the same shape and data type as `x`.
-
-    Raises:
-        TypeError: If `x` or `tau` are not Tensors.
-        TypeError: If dtype of `x` and `tau` is not one of: float64, float32, complex64, complex128.
-        ValueError: If `x` and `tau` have different batch size.
-        ValueError: If x.shape[-2] < x.shape[-1].
-        ValueError: If x.shape[-1] < tau.shape[-1].
-        ValueError: If rank(x) - rank(tau) != 1.
-        ValueError: If rank(x) != 2 or 3.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> x = Tensor(np.array([[-114.6, 10.9, 1.1], [-0.304, 38.07, 69.38], [-0.45, -0.17, 62.]]), mindspore.float32)
-        >>> tau = Tensor(np.array([1.55, 1.94, 0.0]), mindspore.float32)
-        >>> net = ops.Orgqr()
-        >>> y = net(x, tau)
-        >>> print(y)
-        [[-0.54999995 -0.2128925   0.8137956 ]
-         [ 0.47119996 -0.8752807   0.08240613]
-         [ 0.69749993  0.42560163  0.57772595]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Orgqr"""
-        self.init_prim_io_names(inputs=['x', 'tau'], outputs=['y'])

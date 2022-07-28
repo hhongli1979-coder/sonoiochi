@@ -64,26 +64,21 @@ char *RuntimeConvert(const char *model_buf, const size_t &buf_size, size_t *size
       param->aclModelOptionCfgParam.buffer_optimize = ascend_info->GetBufferOptimizeMode();
       param->aclModelOptionCfgParam.insert_op_config_file_path = ascend_info->GetInsertOpConfigPath();
       param->aclModelOptionCfgParam.dynamic_image_size = ascend_info->GetDynamicImageSize();
-      param->device = "Ascend";
     } else {
       continue;
     }
   }
 
   ConverterImpl cvt;
-  schema::MetaGraphT *meta_graph = nullptr;
-  auto status = cvt.Convert(param, &meta_graph, model_buf, buf_size);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Convert model failed.";
-    return nullptr;
-  }
+  auto meta_graph = cvt.Convert(param, model_buf, buf_size);
   if (meta_graph == nullptr) {
-    MS_LOG(ERROR) << "meta graph is nullptr.";
+    MS_LOG(ERROR) << "Convert failed.";
     return nullptr;
   }
+
   void *lite_buf = nullptr;
   meta_graph->version = Version();
-  status = TransferMetaGraph(*meta_graph, &lite_buf, size);
+  auto status = TransferMetaGraph(*meta_graph, &lite_buf, size);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Transfer model failed.";
     delete meta_graph;
@@ -108,20 +103,15 @@ char *RuntimeConvert(const std::string &file_path, size_t *size) {
   param->train_model = false;
 
   ConverterImpl cvt;
-  schema::MetaGraphT *meta_graph = nullptr;
-  auto status = cvt.Convert(param, &meta_graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Convert model failed";
-    return nullptr;
-  }
+  auto meta_graph = cvt.Convert(param);
+  MS_LOG(ERROR) << "Convert failed.";
   if (meta_graph == nullptr) {
-    MS_LOG(ERROR) << "meta graph is nullptr.";
     return nullptr;
   }
 
   void *model_buf = nullptr;
   meta_graph->version = Version();
-  status = TransferMetaGraph(*meta_graph, &model_buf, size);
+  auto status = TransferMetaGraph(*meta_graph, &model_buf, size);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Transfer model failed.";
     delete meta_graph;

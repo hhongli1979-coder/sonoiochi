@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_GRAPH_SCHEDULER_RPC_NODE_SCHEDULER_H_
 #define MINDSPORE_CCSRC_RUNTIME_GRAPH_SCHEDULER_RPC_NODE_SCHEDULER_H_
 
+#include <vector>
+#include <string>
 #include <memory>
 #include "runtime/graph_scheduler/actor/actor_set.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
@@ -37,21 +39,21 @@ class RpcNodeScheduler {
   RpcActorSetPtr Build(const ActorSet *actor_set);
 
   // Link rpc actors with inter-process arrows.
-  void Link(const ActorSet *actor_set) const;
+  void Link(const ActorSet *actor_set);
 
   // This should be called by 'GraphScheduler::Scheduler()' method.
   // Used to start servers for recv actors and create connections for send actors.
-  void Schedule(const ActorSet *actor_set) const;
+  void Schedule(const ActorSet *actor_set);
 
   // Set op context to rpc actors.
-  void SetOpcontext(const RpcActorSetPtr &rpc_actors, OpContext<DeviceTensor> *const op_context) const;
+  void SetOpcontext(const RpcActorSetPtr &rpc_actors, OpContext<DeviceTensor> *const op_context);
 
   // Reset op context for rpc actors.
-  void ResetOpcontext(const RpcActorSetPtr &rpc_actors) const;
+  void ResetOpcontext(const RpcActorSetPtr &rpc_actors);
 
  private:
   // Create new route table proxy.
-  ActorRouteTableProxyPtr CreateRouteTableProxy() const;
+  ActorRouteTableProxyPtr CreateRouteTableProxy();
 };
 
 // The setter of op context for rpc actors.
@@ -62,13 +64,7 @@ class RpcActorOpContextSetter {
       : rpc_node_scheduler_(rpc_node_scheduler), rpc_actors_(rpc_actors), op_context_(op_context) {
     rpc_node_scheduler_->SetOpcontext(rpc_actors_, op_context_);
   }
-  ~RpcActorOpContextSetter() {
-    try {
-      rpc_node_scheduler_->ResetOpcontext(rpc_actors_);
-    } catch (const std::exception &) {
-      MS_LOG(ERROR) << "Failed to reset op context.";
-    }
-  }
+  ~RpcActorOpContextSetter() { rpc_node_scheduler_->ResetOpcontext(rpc_actors_); }
 
  private:
   RpcNodeScheduler *rpc_node_scheduler_;

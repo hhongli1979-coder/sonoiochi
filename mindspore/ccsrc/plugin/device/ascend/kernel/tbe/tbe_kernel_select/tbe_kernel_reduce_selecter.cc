@@ -52,9 +52,9 @@ bool TbeKernelReduceSelecter::GetShapeInfo(SupportFormat *support_format) {
   // get axis attr
   axis_ = GetReduceAttrAxis(cnode_ptr_);
   auto shape_size = input_shape_.size();
-  (void)std::transform(axis_.begin(), axis_.end(), axis_.begin(), [shape_size](int64_t elem) {
+  std::transform(axis_.begin(), axis_.end(), axis_.begin(), [shape_size](int64_t elem) {
     if (elem < 0) {
-      elem += SizeToLong(shape_size);
+      elem += shape_size;
     }
     return elem;
   });

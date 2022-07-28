@@ -17,8 +17,6 @@
 #include "src/common/quant_utils.h"
 #include <functional>
 #include <map>
-#include <cmath>
-#include <cfloat>
 
 namespace mindspore {
 namespace lite {
@@ -115,7 +113,7 @@ int GetBucketIndex(const std::vector<int> &dims, int preferred_dim, int data_ind
   return (data_index / stride) % bucket_count;
 }
 
-void GetAllChannelMinMax(const float *raw_datas, size_t elem_count, const std::vector<int> &dims, int preferred_dim,
+void GetAllChannelMinMax(const float *raw_datas, int elem_count, const std::vector<int> &dims, int preferred_dim,
                          std::map<int, MinMax> *per_channel_min_max) {
   MS_ASSERT(raw_datas != nullptr);
   MS_ASSERT(per_channel_min_max != nullptr);
@@ -123,24 +121,11 @@ void GetAllChannelMinMax(const float *raw_datas, size_t elem_count, const std::v
   for (int i = 0; i < dims[preferred_dim]; ++i) {
     per_channel_min_max->insert({i, {FLT_MAX, -FLT_MAX}});
   }
-  // the first dim.
-  if (preferred_dim == 0) {
-    auto bucket_size = elem_count / dims[preferred_dim];
-    for (int i = 0; i < dims[preferred_dim]; ++i) {
-      auto mim_max = GetFloatMinMaxValue(raw_datas + i * bucket_size, bucket_size);
-      auto iter = per_channel_min_max->find(i);
-      MS_ASSERT(iter != per_channel_min_max->end());
-      iter->second.min = mim_max.first;
-      iter->second.max = mim_max.second;
-    }
-  } else {
-    for (size_t i = 0; i < elem_count; ++i) {
-      auto bucket_index = GetBucketIndex(dims, preferred_dim, i);
-      auto iter = per_channel_min_max->find(bucket_index);
-      MS_ASSERT(iter != per_channel_min_max->end());
-      iter->second.min = std::min(iter->second.min, raw_datas[i]);
-      iter->second.max = std::max(iter->second.max, raw_datas[i]);
-    }
+  for (int i = 0; i < elem_count; ++i) {
+    auto bucket_index = GetBucketIndex(dims, preferred_dim, i);
+    auto iter = per_channel_min_max->find(bucket_index);
+    iter->second.min = std::min(iter->second.min, raw_datas[i]);
+    iter->second.max = std::max(iter->second.max, raw_datas[i]);
   }
 }
 
@@ -209,7 +194,7 @@ int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vec
   }
   for (size_t bucket_index = 0; bucket_index < bucket_size; bucket_index++) {
     quant_params->at(bucket_index).varCorr = 1;
-    if (fabs(var_raws[bucket_index]) > DBL_EPSILON && fabs(var_dequants[bucket_index]) > DBL_EPSILON) {
+    if (var_raws[bucket_index] != 0 && var_dequants[bucket_index] != 0) {
       auto temp_var_corr = var_raws[bucket_index] / var_dequants[bucket_index];
       const int min_var_corr = 0;
       const int max_var_corr = 10;

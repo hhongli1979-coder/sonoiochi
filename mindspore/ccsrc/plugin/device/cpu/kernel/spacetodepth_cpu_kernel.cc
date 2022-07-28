@@ -23,8 +23,6 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-using complex64 = __complex__ float;
-using complex128 = __complex__ double;
 constexpr size_t kSpaceToDepthInputsNum = 1;
 constexpr size_t kSpaceToDepthOutputsNum = 1;
 constexpr size_t kSpaceToDepthInputShapeSize = 4;
@@ -77,9 +75,9 @@ bool SpaceToDepthCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   }
 
   auto task = [&, input_addr, output_addr](size_t start, size_t end) {
-    std::vector<int64_t> input_pos_array(input_dimension, 0);
+    std::vector<size_t> input_pos_array(input_dimension, 0);
     for (size_t i = start; i < end; ++i) {
-      int64_t tmp_pos = i;
+      size_t tmp_pos = i;
       for (size_t j = 0; j < input_dimension - 1; ++j) {
         input_pos_array[j] = tmp_pos / input_strides[j];
         tmp_pos %= input_strides[j];
@@ -120,11 +118,7 @@ std::vector<std::pair<KernelAttr, SpaceToDepthCpuKernelMod::SpaceToDepthFunc>> S
   {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
    &SpaceToDepthCpuKernelMod::LaunchKernel<uint32_t>},
   {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-   &SpaceToDepthCpuKernelMod::LaunchKernel<uint64_t>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-   &SpaceToDepthCpuKernelMod::LaunchKernel<complex64>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-   &SpaceToDepthCpuKernelMod::LaunchKernel<complex128>}};
+   &SpaceToDepthCpuKernelMod::LaunchKernel<uint64_t>}};
 
 std::vector<KernelAttr> SpaceToDepthCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

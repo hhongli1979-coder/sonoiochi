@@ -16,7 +16,6 @@
 
 #include "transform/graph_ir/op_declare/nn_batch_norm_ops_declare.h"
 #include <vector>
-#include <string>
 
 namespace mindspore::transform {
 // BatchNorm

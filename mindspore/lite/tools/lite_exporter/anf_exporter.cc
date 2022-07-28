@@ -47,7 +47,6 @@
 #include "tools/converter/converter_context.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/converter/quantizer/fse_encoder.h"
-#include "tools/converter/quantizer/tensor_compressor.h"
 #include "nnacl/op_base.h"
 
 using mindspore::ops::PrimitiveC;
@@ -125,6 +124,30 @@ int AnfExporter::SetPostTrainOutputTensorType(const std::unique_ptr<schema::Meta
   return RET_OK;
 }
 
+static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_ptr<schema::CNodeT> &dst_node) {
+  if (!tensor_input->quantParams.empty() && tensor_input->quantParams.front()->inited) {
+    int bit_num = tensor_input->quantParams.at(0)->numBits;
+    MS_LOG(DEBUG) << dst_node->name;
+    if (dst_node->quantType != schema::QuantType_QUANT_WEIGHT) {
+      return RET_OK;
+    }
+    if (bit_num == kBitNumMix) {
+      tensor_input->quantParams.clear();
+    } else if (bit_num == kBitNum8) {
+      (void)quant::PackRepetition<int8_t>(bit_num, tensor_input);
+    } else if (bit_num == kBitNum16) {
+      (void)quant::PackRepetition<int16_t>(bit_num, tensor_input);
+    } else {
+      auto status = quant::DoBitPack(bit_num, tensor_input);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "do bit pack failed. " << status;
+        return RET_ERROR;
+      }
+    }
+  }
+  return RET_OK;
+}
+
 int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                    const std::shared_ptr<mindspore::Primitive> &primitive,
                                    const std::unique_ptr<schema::CNodeT> &dst_node) {
@@ -170,6 +193,10 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
         tensor_input->quantParams.emplace_back(std::move(input_quant_param_ptr));
       }
     }
+    if (CompressTensor(tensor_input, dst_node) != RET_OK) {
+      MS_LOG(ERROR) << "CompressTensor error";
+      return RET_ERROR;
+    }
   }
 
   // output_quant_params
@@ -213,7 +240,7 @@ int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaG
   schema_tensor->dataType = data_info.data_type_;
   schema_tensor->data = data_info.data_;
   schema_tensor->enableHuffmanCode = data_info.enable_huffman_code_;
-  schema_tensor->weightQuantCompressType = static_cast<schema::WeightQuantCompressType>(data_info.compress_type_);
+  schema_tensor->weightQuantCompressType = static_cast<WeightQuantCompressType>(data_info.compress_type_);
   schema_tensor->nodeType = NodeType_CNode;
   auto key = std::make_pair(input, 0);
   node_id_map_[key] = static_cast<int>(meta_graphT->allTensors.size());

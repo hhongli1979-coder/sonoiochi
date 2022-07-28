@@ -37,7 +37,9 @@ using abstract::AbstractTuple;
 namespace {
 constexpr size_t kNopNodeRealInputIndex = 1;
 
-const PrimitiveSet expand_prims = {prim::kPrimMakeTuple};
+const PrimitiveSet expand_prims{
+  prim::kPrimMakeTuple,
+};
 const std::set<std::string> kNodeTupleOutSet = {prim::kMakeTuple, prim::kGetNext};
 
 enum class ShapeType { kMaxShape, kMinShape };
@@ -89,8 +91,6 @@ void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index, std::
 }
 
 std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_LOG(DEBUG) << "Output node: " << node->fullname_with_scope();
   std::vector<KernelWithIndex> ret;
   std::vector<KernelWithIndex> ret_empty;
   // The MakeTuple/MakeSparse node need expand and recurse.
@@ -128,7 +128,6 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
     } else {
       (void)ret.emplace_back(node, 0);
     }
-    MS_LOG(DEBUG) << "Output value node: " << node->fullname_with_scope() << ", value num: " << ret.size();
     return ret;
   }
 
@@ -160,7 +159,7 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
         MS_LOG(EXCEPTION) << "Invalid index:" << output_with_index.second
                           << " for outputs of node:" << output_with_index.first->DebugString();
       }
-      (void)ret.emplace_back(output_vector[output_with_index.second]);
+      ret.emplace_back(output_vector[output_with_index.second]);
       continue;
     }
 
@@ -236,6 +235,7 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
   }
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  std::string prim_name = GetCNodeFuncName(cnode);
   // TupleGetItem and SparseGetAttr needs to find real input
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
     abstract::AbstractBasePtr abs = nullptr;
@@ -343,7 +343,6 @@ std::vector<KernelWithIndex> AnfAlgo::GetAllOutputWithIndex(const AnfNodePtr &no
   // Unify the output of the front and back end to the ValueTuple
   for (auto &output_with_index : ret) {
     auto value_node = output_with_index.first;
-    MS_EXCEPTION_IF_NULL(value_node);
     if (!value_node->isa<ValueNode>()) {
       continue;
     }
@@ -437,7 +436,7 @@ void AnfAlgo::CopyNodeAttrs(const AnfNodePtr &from, const AnfNodePtr &to) {
   (void)to_primitive->SetAttrs(from_primitive->attrs());
 }
 
-void AnfAlgo::EraseNodeAttr(const std::string &key, const AnfNodePtr &node) {
+void AnfAlgo::EraseNodeAttr(const std::string &key, const AnfNodePtr node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Only cnode has attr, but this anf is " << node->DebugString() << trace::DumpSourceLines(node);
@@ -788,6 +787,7 @@ void AnfAlgo::SetOutputInferTypeAndShape(const std::vector<TypeId> &types, const
     // multiple output handle
     std::vector<AbstractBasePtr> abstract_list;
     for (size_t i = 0; i < types.size(); ++i) {
+      ShapeVector shape_int;
       abstract::AbstractTensorPtr abstract = nullptr;
       if (abstract_ptr != nullptr) {
         auto max_shape = GetOutputMaxShape(node_ptr, i);
@@ -891,7 +891,7 @@ void AnfAlgo::SetNodeInput(const CNodePtr &node, const AnfNodePtr &input_node, s
   if (node->func_graph() != nullptr) {
     auto manager = node->func_graph()->manager();
     if (manager != nullptr) {
-      manager->SetEdge(node, index + IntToSize(1), input_node);
+      manager->SetEdge(node, index + 1, input_node);
       return;
     }
   }
@@ -1368,19 +1368,19 @@ bool AnfAlgo::IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr) {
   return false;
 }
 
-void AnfAlgo::GetAllVisitedCNode(const CNodePtr &node, std::vector<AnfNodePtr> *used_kernels,
+void AnfAlgo::GetAllVisitedCNode(const CNodePtr &anf_node, std::vector<AnfNodePtr> *used_kernels,
                                  std::set<AnfNodePtr> *visited) {
-  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(used_kernels);
   MS_EXCEPTION_IF_NULL(visited);
-  if (visited->find(node) != visited->end()) {
-    MS_LOG(INFO) << "Node:" << node->fullname_with_scope() << " has already been visited";
+  if (visited->find(anf_node) != visited->end()) {
+    MS_LOG(INFO) << "Node:" << anf_node->fullname_with_scope() << " has already been visited";
     return;
   }
-  visited->insert(node);
-  auto input_size = node->inputs().size() - 1;
+  visited->insert(anf_node);
+  auto input_size = anf_node->inputs().size() - 1;
   for (size_t i = 0; i < input_size; ++i) {
-    auto input = AnfAlgo::GetInputNode(node, i);
+    auto input = AnfAlgo::GetInputNode(anf_node, i);
     if (!input->isa<CNode>()) {
       continue;
     }
@@ -1663,42 +1663,6 @@ TypeId AnfAlgo::GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx) {
   }
   MS_LOG(EXCEPTION) << "Expect AbstractCSRTensor or AbstractCOOTensor, but got " << node->abstract()->ToString();
   return kTypeUnknown;
-}
-
-std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  auto dtype = tensor->Dtype();
-  MS_EXCEPTION_IF_NULL(dtype);
-  size_t data_size = tensor->DataSize();
-  std::ostringstream buf;
-  auto fn = [&buf, data_size](auto addr) {
-    for (size_t i = 0; i < data_size; ++i) {
-      buf << *(addr + i);
-    }
-  };
-
-  if (dtype->type_id() == kNumberTypeBool) {
-    fn(reinterpret_cast<bool *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt) {
-    fn(reinterpret_cast<int *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt8) {
-    fn(reinterpret_cast<int8_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt16) {
-    fn(reinterpret_cast<int16_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt32) {
-    fn(reinterpret_cast<int32_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt64) {
-    fn(reinterpret_cast<int64_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeFloat16) {
-    fn(reinterpret_cast<float16 *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeFloat64) {
-    fn(reinterpret_cast<double *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeFloat || dtype->type_id() == kNumberTypeFloat32) {
-    fn(reinterpret_cast<float *>(tensor->data_c()));
-  } else {
-    MS_LOG(EXCEPTION) << "The dtype of the constant input is " << dtype->ToString();
-  }
-  return buf.str();
 }
 }  // namespace common
 }  // namespace mindspore
