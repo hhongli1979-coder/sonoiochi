@@ -1875,20 +1875,20 @@ OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &node, const AnfN
       auto idx_out = prev_cond_to_while_out_index_[idx_cond];
       out_handler = while_output_handle_cache_[prev_while_node_]->at(idx_out);
     }
-  } else if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+  }
+
+  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     uint64_t index;
-    std::stack<uint64_t> index_stack;
-    // TODO(jiaorui): opt
     TraceTupleGetItem(cnode, &index);
-    index_stack.push(index);
-    // TODO(jiaorui): opt
-    return GetHandler(pred, index_stack, node.get());
-  } else {
-    OperatorPtr op = Convert(pred);
-    out_handler.op = op;
+    auto adpt = FindAdapter(pred, training_);
+    MS_EXCEPTION_IF_NULL(adpt);
+    return adpt->getOutput(Convert(pred), static_cast<int32_t>(index));
   }
+
+  OperatorPtr op = Convert(pred);
+  out_handler.op = op;
   return out_handler;
 }
 
@@ -2501,35 +2501,6 @@ OutHandler DfGraphConvertor::GetHandler(const AnfNodePtr &node) {
   } else {
     MS_LOG(DEBUG) << "Add an empty out handler: " << node->ToString();
     return OutHandler();
-  }
-}
-
-OutHandler DfGraphConvertor::GetHandler(const AnfNodePtr &node, const std::stack<uint64_t> &index_stack,
-                                        AnfNode *const draw_index) {
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Get nullptr while trace real op";
-    return OutHandler(nullptr, "");
-  }
-  std::ostringstream ss;
-  ss << "op" << node.get();
-  if (index_stack.empty()) {
-    op_draw_name_[draw_index] = ss.str();
-    return OutHandler(Convert(node), "");
-  } else {
-    OpAdapterPtr adpt = FindAdapter(node, training_);
-    if (adpt == nullptr) {
-      MS_LOG(ERROR) << "Can not get node output as adpt is nullptr!";
-      error_ = NOT_FOUND;
-      return OutHandler(nullptr, "");
-    }
-    OperatorPtr op = Convert(node);
-    if (op == nullptr) {
-      error_ = NOT_FOUND;
-      MS_LOG(ERROR) << "Can not convert node for trace real op";
-      return OutHandler(nullptr, "");
-    }
-    op_draw_name_[draw_index] = ss.str();
-    return adpt->getOutput(Convert(node), static_cast<int32_t>(index_stack.top()));
   }
 }
 
