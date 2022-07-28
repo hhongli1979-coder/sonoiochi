@@ -15,6 +15,7 @@
  */
 
 #include "src/common/ops/populate/populate_register.h"
+#include <securec.h>
 #include "nnacl/gather_parameter.h"
 using mindspore::schema::PrimitiveType_GatherD;
 
@@ -24,12 +25,12 @@ OpParameter *PopulateGatherDParameter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
   MS_ASSERT(primitive != nullptr);
 
-  auto *param = reinterpret_cast<GatherParameter *>(malloc(sizeof(GatherParameter)));
+  auto *param = static_cast<GatherParameter *>(malloc(sizeof(GatherParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "malloc GatherParameter failed.";
     return nullptr;
   }
-  memset(param, 0, sizeof(GatherParameter));
+  (void*)memset_s(param, sizeof(GatherParameter), 0, sizeof(GatherParameter));
 
   param->op_parameter_.type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(param);
