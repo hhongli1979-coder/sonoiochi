@@ -4226,7 +4226,7 @@ class PadV3(Primitive):
         self.paddings_contiguous = paddings_contiguous
 
 
-class MirrorPad(PrimitiveWithInfer):
+class MirrorPad(Primitive):
     """
     Pads the input tensor according to the paddings and mode.
 
@@ -4237,11 +4237,14 @@ class MirrorPad(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions.
-        - **paddings** (Tensor) - The paddings tensor. The value of `paddings` is a matrix(list),
-          and its shape is (N, 2). N is the rank of input data. All elements of paddings
-          are int type. For the input in the `D` th dimension, paddings[D, 0] indicates how many sizes to be
-          extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1] indicates how many sizes to
-          be extended behind the input tensor in the `D` th dimension.
+        - **paddings** (Tensor) - Paddings requires constant tensor. The value of `paddings` is a
+          matrix(list), and its shape is (N, 2). N is the rank of input data. All elements of paddings
+          are int type. For the input in the `D` th dimension, paddings[D, 0] indicates how many sizes
+          to be extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1]
+          indicates how many sizes to be extended behind the input tensor in the `D` th dimension. Both
+          paddings[D, 0] and paddings[D, 1] must be no greater than input_x.dim_size(D)
+          (or input_x.dim_size(D) - 1) if mode is SYMMETRIC (if REFLECT, respectively).
+
 
     Outputs:
         Tensor, the tensor after padding.
@@ -4259,7 +4262,7 @@ class MirrorPad(PrimitiveWithInfer):
     Raises:
         TypeError: If `input_x` or `paddings` is not a Tensor.
         TypeError: If `mode` is not a str.
-        ValueError: If paddings.size is not equal to 2 * len(input_x).
+        ValueError: If paddings.size is not equal to 2 * rank of input_x.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4298,38 +4301,10 @@ class MirrorPad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, mode='REFLECT'):
         """Initialize Pad"""
+        self.init_prim_io_names(inputs=['x', 'paddings'], outputs=['y'])
         validator.check_string(mode, ['REFLECT', 'SYMMETRIC'], 'mode', self.name)
         self.mode = mode
         self.set_const_input_indexes([1])
-
-    def __infer__(self, input_x, paddings):
-        validator.check_subclass("input_x", input_x['dtype'], mstype.tensor, self.name)
-        validator.check_subclass("paddings", paddings['dtype'], mstype.tensor, self.name)
-        x_shape = list(input_x['shape'])
-        if paddings['value'] is None:
-            raise ValueError(f"For '{self.name}', paddings must be a Tensor with type of int64, "
-                             f"but got {paddings['value']}.")
-        paddings_value = paddings['value'].asnumpy()
-        paddings_size = paddings_value.size
-        validator.check_int(paddings_size, len(x_shape) * 2, Rel.EQ, 'paddings.shape', self.name)
-        if not np.all(paddings_value >= 0):
-            raise ValueError(f"For '{self.name}', all elements of 'paddings' must be >= 0.")
-        adjust = 0
-        if self.mode == 'SYMMETRIC':
-            adjust = 1
-        for i in range(0, int(paddings_size / 2)):
-            if (paddings_value[i, 0] >= x_shape[i] + adjust) or (paddings_value[i, 1] >= x_shape[i] + adjust):
-                msg = "x_shape[D] + 1" if adjust == 1 else "x_shape[D]"
-                paddings_info_value = paddings['value']
-                raise ValueError(f"For '{self.name}', both paddings[D, 0] and paddings[D, 1] must be less than {msg}, "
-                                 f"but got paddings[{i}, 0]: {paddings_info_value[i, 0]}, "
-                                 f"paddings[{i}, 1]: {paddings_info_value[i, 1]}, x_shape[{i}]: {x_shape[i]}.")
-        y_shape = ()
-        for i in range(0, int(paddings_size / 2)):
-            y_shape += ((x_shape[i] + paddings_value[i, 0] + paddings_value[i, 1]),)
-        return {'shape': y_shape,
-                'dtype': input_x['dtype'],
-                'value': None}
 
 
 class ComputeAccidentalHits(PrimitiveWithCheck):
