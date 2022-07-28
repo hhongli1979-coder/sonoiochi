@@ -17,6 +17,7 @@ def myreduce(r1, r2):
 files = ['test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt']
 
 mpd.config.mode = 'lazy'
+mpd.config.runtime = 'notdist'
 
 par1 = mpd.Parallel(files)
 #print("par1", par1)

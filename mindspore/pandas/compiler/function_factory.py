@@ -209,3 +209,7 @@ class FunctionFactory:
     @classmethod
     def reset_index(cls):
         return cls.ff_.ResetIndex()
+
+    @classmethod
+    def task_chain(cls, graph, **kwargs):
+        return cls.ff_.task_chain(graph, **kwargs)

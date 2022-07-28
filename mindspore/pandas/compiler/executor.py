@@ -16,7 +16,7 @@ import copy
 
 from .query_compiler import QueryCompiler as qc
 from .query_plan import Function, Operator, fn_op_map
-
+from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 
 class Executor:
     def __init__(self, workspace, plan, debug, pr_stats, pr_details):
@@ -245,6 +245,24 @@ class Executor:
             raise error
         return qc.reduce(input_frame, fn) 
 
+    def run_task_chain(self, node_id, **kwargs):
+        _graph = kwargs['_graph']
+        func = self.graph.nodes[node_id]['func']
+        node_id = self.graph.nodes[node_id]['id']
+        name = self.graph.nodes[node_id]['name']
+        child_ids = self.plan.children(node_id)
+        assert len(child_ids) == 1
+        input_frame = self.plan.result(child_ids[0])
+        fn = ff.task_chain(_graph)
+        if fn is None:
+            raise error
+        if name == Operator.REDUCE:
+            return qc.reduce(input_frame, fn) 
+        else:
+            return qc.map(input_frame, fn)
+
+
+
 
     def run_select(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
@@ -310,7 +328,8 @@ class Executor:
                         result.node_id = node_id
                         self.plan.cache(node_id, result)
                         continue
-
+                    elif func == Function.TASKCHAIN:
+                         func_call = self.run_task_chain
 
                     elif func == Function.UDF:
                         if self.graph.nodes[node_id]['name'] == Operator.MAP1:

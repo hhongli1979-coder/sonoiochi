@@ -672,8 +672,10 @@ class Optimizer:
         cond1 = False
         if len(child_ids) == 1:
             child_node, child_op, child_fn = self.get_node(child_ids[0])
-            if child_op == Operator.TASKCHAIN:
-                inner_op= child_fn.graph.nodes[child_fn.root]['name']
+            if child_fn == Function.TASKCHAIN:
+                print("in chain_mrege_check" , child_node['args'])
+                plan = child_node['args']['_graph']
+                inner_op= plan.graph.nodes[plan.root]['name']
                 if inner_op == Operator.MAP1:
                     cond1 = True
         ##rule2, if only 1 parent
@@ -701,7 +703,7 @@ class Optimizer:
             if self.task_chain_merge_check(node_id):
                 child_ids = self.phys_plan.children(node_id)
                 child_node, child_op, child_fn = self.get_node(child_ids[0])
-                inner_plan = child_fn
+                inner_plan = child_node['args']['_graph']
                 self.phys_plan.move_node_to_plan_at_root(node_id, inner_plan)
                 #self.phys_plan.delete_node(node_id)
 
@@ -715,14 +717,14 @@ class Optimizer:
                 cur_node, cur_op, cur_fn = self.get_node(node_id)
                 if len(child_ids) <=1:
                     node, op, fn = self.get_node(child_ids[0])
-                    source_node_id = self.phys_plan.add_node(name=Operator.SOURCE, func=Function.NODE, stats=node['stats'], _id=child_ids[0], _parent_plan = self.phys_plan)
+                    source_node_id = self.phys_plan.add_node(name=Operator.SOURCE, func=Function.NODE, stats=node['stats'], _offset=0, _id=child_ids[0])
                     self.phys_plan.add_edge(node_id, source_node_id)
                     chain_nodes.append(source_node_id)
                     
 
                 ##OPEN: shoudl we check other nodes here first???
                 task_graph.copy_graph(self.phys_plan, chain_nodes)
-                new_node_id = self.phys_plan.add_node(name=Operator.TASKCHAIN, func=task_graph, stats=cur_node['stats'])
+                new_node_id = self.phys_plan.add_node(name=cur_op, func=Function.TASKCHAIN, _graph=task_graph, stats=cur_node['stats'])
                 ##repalce current node with task chain node
                 if source_node_id:
                    self.phys_plan.remove_edge(node_id, source_node_id)

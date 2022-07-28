@@ -144,6 +144,18 @@ class DirectedGraph:
                 out += PREFIX
             out += "[{0}] END {1}({2})".format(pairs['id'], pairs['name'], pairs['func'])
             out += '\n'
+        if pairs['func'] in [Function.TASKCHAIN]:
+            plan = pairs['args']['_graph']
+            #out += "before print task/region" 
+            out+=plan.print(plan.root,pr_details=pr_details,pr_stats= pr_stats, level=level+2)
+            for i in range(level):
+                out += INDENT
+            if self.cse(node_id):
+                out += CSE_PREFIX
+            else:
+                out += PREFIX
+            out += "[{0}] END {1}({2})".format(pairs['id'], pairs['name'], pairs['func'])
+            out += '\n'
         descendants = self.graph.successors(node_id)
         for child in descendants:
             level += 1
