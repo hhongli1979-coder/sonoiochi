@@ -264,6 +264,7 @@ constexpr auto kTaylor = "Taylor";
 
 // Others
 constexpr auto kMakeTuple = "MakeTuple";
+constexpr auto kReturn = "Return";
 constexpr auto kSampleDistortedBoundingBoxV2 = "SampleDistortedBoundingBoxV2";
 constexpr auto kAssign = "Assign";
 constexpr auto kAssignAdd = "AssignAdd";

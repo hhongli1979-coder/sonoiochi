@@ -24,6 +24,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "ir/func_graph.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "ops/core_ops.h"
 
 namespace mindspore::opt {
 namespace {
@@ -31,6 +32,7 @@ constexpr auto kEnd = "End";
 constexpr auto kPlaceHolder = "Placeholder";
 constexpr auto kAttrAdditionalNode = "additional_node";
 constexpr size_t kEndInputNodeIndex = 1;
+constexpr size_t kEndInputSize = 2;
 std::set<int> supported_ffts_plus_kernel_type{TBE_KERNEL};
 
 }  // namespace
@@ -38,6 +40,11 @@ std::set<int> supported_ffts_plus_kernel_type{TBE_KERNEL};
 std::vector<KernelGraphPtr> GraphPartition::Partition(const KernelGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_LOG(INFO) << "Start Partition, graph id: " << root_graph->graph_id();
+#ifdef ENABLE_DUMP_IR
+  std::ostringstream oss;
+  oss << "debug_ffts_partition/hwopt_d_ffts_before_graph_partition_" + std::to_string(root_graph->graph_id()) + ".ir";
+  DumpIR(oss.str(), root_graph, true);
+#endif
   Initialize(root_graph);
   MarkCluster(root_graph);
   SplitSubGraph(root_graph);
@@ -154,7 +161,7 @@ void GraphPartition::InsertEdge(size_t parent_cluster_index, size_t child_cluste
     return;
   }
   if (parent_cluster_index > child_cluster_index) {
-    MS_LOG(WARNING) << "Parent cluster index" << parent_cluster_index << "is bigger than child cluster index "
+    MS_LOG(WARNING) << "Parent cluster index " << parent_cluster_index << " is bigger than child cluster index "
                     << child_cluster_index;
   }
   GetClusterByIndex(parent_cluster_index)->out_cluster_.insert(child_cluster_index);
@@ -324,15 +331,12 @@ bool GraphPartition::SetKernelGraphOutput(const ClusterPtr &cluster, const Kerne
   for (const auto &node : cluster->node_list_) {
     auto node_users = manager->node_users()[node];
 
-    // If all node users are not in cluster's node_list_, then it's need to create a relation between the node and
-    // return node. In other words, if the node is used by other node which the node is in cluster's node_list_, no need
-    // to create relation for the node.
+    // If node is used by other graph, then return node.
+    // node users contain End node.
     auto is_output =
-      std::find_if(node_users.begin(), node_users.end(), [&cluster](const std::pair<AnfNodePtr, size_t> &node_user) {
-        return std::find_if(cluster->node_list_.begin(), cluster->node_list_.end(),
-                            [&node_user](const AnfNodePtr &node) { return node == node_user.first; }) !=
-               cluster->node_list_.end();
-      }) == node_users.end();
+      (std::find_if(node_users.begin(), node_users.end(), [&cluster](const std::pair<AnfNodePtr, size_t> &node_user) {
+         return IsPrimitiveCNode(node_user.first, std::make_shared<Primitive>(kEnd));
+       }) != node_users.end());
     if (is_output) {
       output_nodes.push_back(node);
     }
@@ -344,12 +348,14 @@ bool GraphPartition::SetKernelGraphOutput(const ClusterPtr &cluster, const Kerne
                       << DumpCluster(cluster);
   }
 
-  output_nodes.insert(output_nodes.begin(), NewValueNode(prim::kPrimMakeTuple));
+  output_nodes.insert(output_nodes.begin(), NewValueNode(std::make_shared<Primitive>(prim::kMakeTuple)));
   auto make_tuple = sub_graph->NewCNode(output_nodes);
   MS_EXCEPTION_IF_NULL(make_tuple);
   AnfUtils::SetNodeAttr(kAttrAdditionalNode, MakeValue(true), make_tuple);
   sub_graph->set_output(make_tuple);
   auto return_node = sub_graph->get_return();
+  auto new_primitive = NewValueNode(std::make_shared<Primitive>(prim::kReturn));
+  return_node->set_input(0, new_primitive);
   AnfUtils::SetNodeAttr(kAttrAdditionalNode, MakeValue(true), return_node);
   return true;
 }
@@ -421,8 +427,11 @@ bool GraphPartition::MergeSubGraph(const KernelGraphPtr &root_graph) {
   MS_LOG(INFO) << "Start MergeSubGraph, graph id: " << root_graph->graph_id();
   MergeAllNodes(root_graph);
   RemoveEndPld(root_graph);
+
 #ifdef ENABLE_DUMP_IR
-  DumpIR("hwopt_d_ffts_after_graph_merge_" + std::to_string(root_graph->graph_id()) + ".ir", root_graph, true);
+  std::ostringstream oss;
+  oss << "debug_ffts_partition/hwopt_d_ffts_after_graph_merge_" + std::to_string(root_graph->graph_id()) + ".ir";
+  DumpIR(oss.str(), root_graph, true);
 #endif
   MS_LOG(INFO) << "End MergeSubGraph.";
   return true;
@@ -524,7 +533,11 @@ KernelGraphPtr GraphPartition::GetGraphByNode(const AnfNodePtr &node) {
 void GraphPartition::DumpAllGraph(const KernelGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
   for (const auto &graph : graph_info_.sub_graphs_) {
-    DumpIR("hwopt_d_ffts_after_graph_partition_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
+#ifdef ENABLE_DUMP_IR
+    std::ostringstream oss;
+    oss << "debug_ffts_partition/hwopt_d_ffts_after_graph_partition_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(oss.str(), root_graph, true);
+#endif
   }
 }
 
@@ -555,6 +568,18 @@ std::string GraphPartition::DumpCluster(const ClusterPtr &cluster) {
 void GraphPartition::PrintAllCluster() {
   for (const auto &cluster_graph : graph_info_.cluster_to_subgraph_) {
     MS_LOG(INFO) << "Cluster Info:\n" << DumpCluster(cluster_graph.first);
+  }
+}
+
+void GraphPartition::ReplaceEndInput(const KernelGraphPtr &graph, const AnfNodePtr &new_input,
+                                     const AnfNodePtr &old_input) const {
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto old_node_users = manager->node_users()[old_input];
+  for (const auto &item : old_node_users) {
+    if (IsPrimitiveCNode(item.first, std::make_shared<Primitive>(kEnd))) {
+      manager->SetEdge(item.first, kEndInputNodeIndex, new_input);
+    }
   }
 }
 }  // namespace mindspore::opt
