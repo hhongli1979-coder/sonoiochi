@@ -19,6 +19,8 @@
 namespace fe {
 InputSplitInfo::InputSplitInfo() {}
 
+InputSplitInfo::InputSplitInfo(const InputSplitInfo &input_split_info) {}
+
 InputSplitInfo::~InputSplitInfo() {}
 
 InputSplitInfo &InputSplitInfo::operator=(const InputSplitInfo &input_split_info) { return *this; }
@@ -45,6 +47,8 @@ void InputSplitInfo::SetTailOverLap(std::vector<int64_t> &tail_over_lap) { retur
 
 OutputSplitInfo::OutputSplitInfo() {}
 
+OutputSplitInfo::OutputSplitInfo(const OutputSplitInfo &output_split_info) {}
+
 OutputSplitInfo::~OutputSplitInfo() {}
 
 OutputSplitInfo &OutputSplitInfo::operator=(const OutputSplitInfo &output_split_info) { return *this; }
@@ -63,6 +67,8 @@ void OutputSplitInfo::SetAxis(std::vector<int64_t> &axis) { return; }
 
 InputReduceInfo::InputReduceInfo() {}
 
+InputReduceInfo::InputReduceInfo(const InputReduceInfo &input_reduce_info) {}
+
 InputReduceInfo::~InputReduceInfo() {}
 
 bool InputReduceInfo::IsPtrNull() const { return false; }
@@ -80,6 +86,8 @@ void InputReduceInfo::SetIndex(const size_t &idx) { return; }
 void InputReduceInfo::SetAxis(std::vector<int64_t> &axis) { return; }
 
 OutputReduceInfo::OutputReduceInfo() {}
+
+OutputReduceInfo::OutputReduceInfo(const OutputReduceInfo &output_reduce_info) {}
 
 OutputReduceInfo::~OutputReduceInfo() {}
 
@@ -102,6 +110,8 @@ void OutputReduceInfo::SetReduceType(const OpReduceType &reduce_type) { return; 
 void OutputReduceInfo::SetIsAtomic(const bool &is_atomic) { return; }
 
 AxisSplitMap::AxisSplitMap() {}
+
+AxisSplitMap::AxisSplitMap(const AxisSplitMap &axis_split_map) {}
 
 AxisSplitMap::~AxisSplitMap() {}
 
@@ -132,6 +142,8 @@ void AxisSplitMap::SetOutputSplitInfos(std::vector<OutputSplitInfo> &output_spli
 void AxisSplitMap::SetOutputSplitInfos(std::vector<OutputSplitInfoPtr> &output_split_vec) { return; }
 
 AxisReduceMap::AxisReduceMap() {}
+
+AxisReduceMap::AxisReduceMap(const AxisReduceMap &axis_reduce_map) {}
 
 AxisReduceMap::~AxisReduceMap() {}
 
