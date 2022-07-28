@@ -20,9 +20,9 @@ from functools import partial
 from types import FunctionType
 import mindspore as ms
 from mindspore import context
-from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
-    TupleAdd_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
-    SequenceSliceGetItem_, ListSliceSetItem_, VmapOperation_, TaylorOperation_
+from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, TupleAdd_,\
+    UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, SequenceSliceGetItem_, ListSliceSetItem_,\
+    VmapOperation_, TaylorOperation_
 from ...common import dtype as mstype
 from ...common.api import ms_function, _pynative_executor, _wrap_func
 from ..primitive import Primitive
@@ -873,25 +873,6 @@ class _ListAppend(ListAppend_):
 
 
 _append = _ListAppend("append")
-
-
-class _ListInsert(ListInsert_):
-    """
-    A metafuncgraph class that insert one element to list.
-
-    Args:
-        name (str): The name of the metafuncgraph object.
-    """
-
-    def __init__(self, name):
-        """Initialize _ListInsert."""
-        ListInsert_.__init__(self, name)
-
-    def __call__(self, *args):
-        pass
-
-
-_insert = _ListInsert("insert")
 
 
 class _Tail(Tail_):

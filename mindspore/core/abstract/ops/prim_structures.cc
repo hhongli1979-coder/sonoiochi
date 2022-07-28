@@ -300,18 +300,7 @@ AbstractBasePtr InferImplDictItems(const AnalysisEnginePtr &, const PrimitivePtr
   return std::make_shared<AbstractList>(items);
 }
 
-AbstractBasePtr InferImplListAppend(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a list and an object of a subclass of AbstractBase.
-  const std::string op_name = primitive->name();
-  constexpr int args_spec_size = 2;
-  CheckArgsSize(op_name, args_spec_list, args_spec_size);
-  AbstractListPtr list = CheckArg<AbstractList>(op_name, args_spec_list, 0);
-  AbstractBasePtr item = dyn_cast<AbstractBase>(args_spec_list[1]);
-  MS_EXCEPTION_IF_NULL(item);
-  auto new_list = AbstractBasePtrList(list->elements());
-  (void)new_list.emplace_back(item);
-  MS_LOG(DEBUG) << "ListAppend, new size: " << new_list.size() << ", for " << list->ToString();
+void SetSequenceNodeElementsUseFlagsForList(const AbstractListPtr &list, const AbstractBasePtrList &new_list) {
   static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
   if (enable_eliminate_unused_element && list->sequence_nodes() != nullptr) {
     for (auto &weak_node : *list->sequence_nodes()) {
@@ -329,7 +318,98 @@ AbstractBasePtr InferImplListAppend(const AnalysisEnginePtr &, const PrimitivePt
       (void)flags->emplace_back(false);
     }
   }
+}
+
+AbstractBasePtr InferImplListAppend(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const AbstractBasePtrList &args_spec_list) {
+  // Inputs: a list and an object of a subclass of AbstractBase.
+  // list.append(value) --> list = ListAppend(list, value)
+  const std::string op_name = primitive->name();
+  constexpr int args_spec_size = 2;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
+  AbstractListPtr list = CheckArg<AbstractList>(op_name, args_spec_list, 0);
+  AbstractBasePtr item = dyn_cast<AbstractBase>(args_spec_list[1]);
+  MS_EXCEPTION_IF_NULL(item);
+  auto new_list = AbstractBasePtrList(list->elements());
+  (void)new_list.emplace_back(item);
+  MS_LOG(DEBUG) << "ListAppend, new size: " << new_list.size() << ", for " << list->ToString();
+  SetSequenceNodeElementsUseFlagsForList(list, new_list);
   return std::make_shared<AbstractList>(new_list, list->sequence_nodes());
+}
+
+AbstractBasePtr InferImplListInsert(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const AbstractBasePtrList &args_spec_list) {
+  // Inputs: a list and an object of a subclass of AbstractBase.
+  // list.insert(index, obj) --> list = ListInsert(list, index, obj)
+  const std::string op_name = primitive->name();
+  constexpr size_t args_spec_size = 3;
+  constexpr size_t index_index = 1;
+  constexpr size_t obj_index = 2;
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
+  AbstractListPtr list = CheckArg<AbstractList>(op_name, args_spec_list, 0);
+  abstract::AbstractListPtr arg0_list = dyn_cast<abstract::AbstractList>(list);
+  MS_EXCEPTION_IF_NULL(arg0_list);
+  AbstractBasePtr index = dyn_cast<AbstractBase>(args_spec_list[index_index]);
+  MS_EXCEPTION_IF_NULL(index);
+  AbstractBasePtr obj = dyn_cast<AbstractBase>(args_spec_list[obj_index]);
+  MS_EXCEPTION_IF_NULL(obj);
+
+  size_t list_len = arg0_list->size();
+  int64_t len = SizeToLong(list_len);
+  int64_t index_value = GetValue<int64_t>(index->BuildValue());
+  int64_t insert_position = 0;
+  if (index_value >= len) {
+    insert_position = len;
+  } else if (index_value > 0 && index_value < len) {
+    insert_position = index_value;
+  } else if (index_value < 0 && index_value > -len) {
+    insert_position = len + index_value;
+  }
+
+  AbstractBasePtrList new_list;
+  auto list_elements = list->elements();
+  for (int64_t i = 0; i < insert_position; ++i) {
+    (void)new_list.push_back(list_elements[i]);
+  }
+  (void)new_list.push_back(obj);
+  for (int64_t i = insert_position; i < len; ++i) {
+    (void)new_list.push_back(list_elements[i]);
+  }
+  MS_LOG(DEBUG) << "ListInsert, new size: " << new_list.size() << ", for " << list->ToString();
+  SetSequenceNodeElementsUseFlagsForList(list, new_list);
+  return std::make_shared<AbstractList>(new_list, list->sequence_nodes());
+}
+
+AbstractBasePtr InferImplListPop(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const AbstractBasePtrList &args_spec_list) {
+  // Inputs: a list and an object of a subclass of AbstractBase.
+  // pop_value = list.pop(index=-1) --> list, pop_value = ListInsert(list, index=-1)
+  const std::string op_name = primitive->name();
+  constexpr size_t list_pop_args_size = 2;
+  CheckArgsSize(op_name, args_spec_list, list_pop_args_size);
+  abstract::AbstractListPtr list = dyn_cast<abstract::AbstractList>(args_spec_list[0]);
+  AbstractBasePtr pop_index = args_spec_list[1];
+  MS_EXCEPTION_IF_NULL(list);
+  size_t list_len = list->size();
+  int64_t len = SizeToLong(list_len);
+  int64_t index_value = GetValue<int64_t>(pop_index->BuildValue());
+  if (index_value >= len || index_value < -1 * len) {
+    MS_EXCEPTION(IndexError) << "The pop index out of range.";
+  }
+  int64_t pop_position = (index_value >= 0) ? index_value : (len + index_value);
+  AbstractBasePtrList new_list;
+  auto elements = list->elements();
+  for (int64_t i = 0; i < pop_position; ++i) {
+    new_list.push_back(elements[i]);
+  }
+  auto pop_node_abs = elements[pop_position];
+  for (int64_t i = pop_position + 1; i < len; ++i) {
+    new_list.push_back(elements[i]);
+  }
+  MS_LOG(DEBUG) << "ListPop, new size: " << new_list.size() << ", for " << list->ToString();
+  SetSequenceNodeElementsUseFlagsForList(list, new_list);
+  auto new_list_abs = std::make_shared<AbstractList>(new_list, list->sequence_nodes());
+  return std::make_shared<AbstractTuple>(AbstractBasePtrList{new_list_abs, pop_node_abs});
 }
 
 AbstractBasePtr InferImplTupleLen(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

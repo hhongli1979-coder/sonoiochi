@@ -1374,6 +1374,9 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
       UpdateInterpretForUserNode(attr_cnode, value_node);
     }
   }
+  if (attr_str == "pop") {
+    list_pop_target_obj_ = value_body;
+  }
   return attr_cnode;
 }
 
@@ -2718,6 +2721,40 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
   return interpreted_node;
 }
 
+bool Parser::IsList() {
+  if (!py::hasattr(list_pop_target_obj_, "id")) {
+    return false;
+  }
+  std::string list_name = py::cast<std::string>(python_adapter::GetPyObjAttr(list_pop_target_obj_, "id"));
+  auto list_obj = name_list_obj_[list_name];
+  return data_converter::GetObjType(list_obj) == RESOLVE_TYPE_LIST;
+}
+
+bool Parser::IsListPop(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr) {
+    return false;
+  }
+  auto attr_node = cnode->input(0);
+  if (IsPrimitiveCNode(attr_node, prim::kPrimGetAttr)) {
+    auto attr_cnode = attr_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(attr_cnode);
+    constexpr size_t attr_cnode_size = 3;
+    constexpr size_t member_index = 2;
+    if (attr_cnode->inputs().size() < attr_cnode_size) {
+      MS_LOG(EXCEPTION) << "The list pop has wrong input.";
+    }
+    auto member_node = attr_cnode->input(member_index);
+    if (IsValueNode<StringImm>(member_node)) {
+      auto attr_name = GetValue<std::string>(GetValueNode(member_node));
+      if (attr_name == "pop") {
+        return IsList();
+      }
+    }
+  }
+  return false;
+}
+
 // Process a assign statement, such as a = b,  a, b = tuple(xx, xx)
 FunctionBlockPtr Parser::ParseAssign(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast assign";
@@ -2729,6 +2766,34 @@ FunctionBlockPtr Parser::ParseAssign(const FunctionBlockPtr &block, const py::ob
   py::int_ pcount = python_adapter::CallPyObjMethod(targets_object, "__len__");
   size_t count = LongToSize(pcount);
   MS_LOG(DEBUG) << "The nodes count is " << count;
+
+  if (data_converter::GetObjType(value_object) == RESOLVE_TYPE_LIST) {
+    if (count != 1) {
+      MS_LOG(EXCEPTION) << "The list pop has wrong input.";
+    }
+    auto target_obj = py::cast<py::list>(targets_object)[0];
+    if (py::hasattr(target_obj, "id")) {
+      std::string target_name = py::cast<std::string>(python_adapter::GetPyObjAttr(target_obj, "id"));
+      name_list_obj_[target_name] = value_object;
+    }
+  }
+  // b = list_x.pop(a)
+  // -->  list_x, b = list_x.pop(a)  need renew the list_x.
+  if (IsListPop(value_node)) {
+    auto func_graph = block->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto new_list =
+      func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), value_node, NewValueNode(SizeToLong(0))});
+    auto pop_node =
+      func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), value_node, NewValueNode(SizeToLong(1))});
+    WriteAssignVars(block, list_pop_target_obj_, new_list);
+    if (count != 1) {
+      MS_LOG(EXCEPTION) << "The list pop has wrong input.";
+    }
+    auto target_obj = py::cast<py::list>(targets_object)[0];
+    WriteAssignVars(block, target_obj, pop_node);
+    return block;
+  }
   for (size_t i = 0; i < count; i++) {
     auto target_node = py::cast<py::list>(targets_object)[i];
     WriteAssignVars(block, target_node, value_node);
