@@ -15,12 +15,12 @@
 # limitations under the License.
 # ============================================================================
 """Data type for MindSpore."""
+from __future__ import absolute_import
 
 from inspect import isfunction
 import numpy as np
 from mindspore import log as logger
 from .._c_expression import typing
-from .._c_expression.typing import Type
 
 __dtype__ = [
     "int8", "byte",

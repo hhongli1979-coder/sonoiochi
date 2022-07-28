@@ -15,6 +15,8 @@
 # limitations under the License.
 # ============================================================================
 """Providing interface methods."""
+from __future__ import absolute_import
+
 import types
 import sys
 import os
@@ -1232,22 +1234,23 @@ class _CellGraphExecutor:
             graph_proto = obj.get_func_graph_proto()
         return graph_proto
 
-    def export(self, file_name, graph_id, enc_key=None, encrypt_func=None):
-        """
-        Export graph.
-
-        Args:
-            file_name (str): File name of model to export
-            graph_id (str): id of graph to be exported
-        """
-        from .._c_expression import export_graph
-        export_graph(file_name, 'AIR', graph_id, encrypt_func, enc_key)
-
     def fetch_info_for_quant_export(self, exec_id):
         """Get graph proto from pipeline."""
         if self._graph_executor.has_compiled(exec_id) is False:
             return None
         return self._graph_executor.fetch_info_for_quant_export(exec_id)
+
+
+def _export_air(file_name, graph_id, enc_key=None, encrypt_func=None):
+    """
+    Export air graph.
+
+    Args:
+        file_name (str): File name of model to export
+        graph_id (str): id of graph to be exported
+    """
+    from .._c_expression import export_graph
+    export_graph(file_name, 'AIR', graph_id, encrypt_func, enc_key)
 
 
 def ms_memory_recycle():

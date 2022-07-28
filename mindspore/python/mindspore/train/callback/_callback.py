@@ -13,9 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """Callback related classes and functions."""
+from __future__ import absolute_import
 
 from contextlib import ExitStack
+import numpy as np
 
+from mindspore.common.tensor import Tensor
 from mindspore import log as logger
 from mindspore.train.serialization import _fill_param_into_net
 from mindspore.train.summary.summary_record import _cache_summary_tensor_data
@@ -112,14 +115,6 @@ class Callback:
         >>> model.train(1, dataset, callbacks=print_cb)
         step_num: 2
     """
-
-    def __enter__(self):
-        """Return the enter target."""
-        return self
-
-    def __exit__(self, *err):
-        """Release resources here if have any."""
-
     def begin(self, run_context):
         """
         Called once before the network executing.
@@ -521,3 +516,13 @@ class RunContext:
             bool, if true, model.train() stops iterations.
         """
         return self._stop_requested
+
+
+def _handle_loss(loss):
+    """Handle loss."""
+    if isinstance(loss, (tuple, list)):
+        if isinstance(loss[0], Tensor) and isinstance(loss[0].asnumpy(), np.ndarray):
+            loss = loss[0]
+    elif isinstance(loss, Tensor) and isinstance(loss.asnumpy(), np.ndarray):
+        loss = float(np.mean(loss.asnumpy()))
+    return loss
