@@ -28,7 +28,7 @@ __global__ void Angle(const size_t size, Complex<T>* input, T* output) {
   }
   return;
 }
-template <typename T, typename S> // 函数模板定义
+template <typename T> // 函数模板定义
 void CalAngle(const size_t size, Complex<T>* input, S* output, const uint32_t device_id, cudaStream_t cuda_stream) {
   // 运行在device(GPU)上的kernel代码，在此处调用。
   // GET_BLOCKS的入参为GPU上期望执行计算的总线程数量。
@@ -36,6 +36,6 @@ void CalAngle(const size_t size, Complex<T>* input, S* output, const uint32_t de
 
 }
 // 函数模板显示实例化，在编译阶段生成实例，有利于提升运行时效率
-template CUDA_LIB_EXPORT void CalAngle<Complex<float>,float>(const size_t size, Complex<float>* input, float* output, const uint32_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalAngle<Complex<double>,double>(const size_t size, Complex<double>* input, double* output, const uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalAngle<float>(const size_t size, Complex<float>* input, float* output, const uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalAngle<double>(const size_t size, Complex<double>* input, double* output, const uint32_t device_id, cudaStream_t cuda_stream);
 
