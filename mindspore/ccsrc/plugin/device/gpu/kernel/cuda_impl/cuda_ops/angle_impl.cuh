@@ -19,6 +19,6 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"  
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include <vector> 
-template <typename T, typename S>
-CUDA_LIB_EXPORT void CalAngle(const size_t size, T* input_real, T* input_imag, S* output, const uint32_t device_id, cudaStream_t cuda_stream);
+template <typename T>
+CUDA_LIB_EXPORT void CalAngle(const size_t size, T* input_real, T* input_imag, T* output, const uint32_t device_id, cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_Angle_IMPL_CUH_

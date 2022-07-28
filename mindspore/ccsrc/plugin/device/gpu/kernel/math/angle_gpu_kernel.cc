@@ -80,7 +80,7 @@ bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     return false;
   }
 
-  CalAngle(input_elements_, input_real, input_imag, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
+  CalAngle(input_elements_, input_real, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
   auto err = cudaGetLastError();
   if (err != cudaSuccess) {
     MS_LOG(EXCEPTION) << kernel_name_ << " kernel failed : " << cudaGetErrorString(err);
