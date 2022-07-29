@@ -111,7 +111,7 @@ bool FloatStatusGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
     {kIsNan, CalIsNan<T>},
     {kIsFinite, CalIsFinite<T>},
   };
-  copy(func_map_complex.begin(), func_map_complex.end(), inserter(func_map, func_map.begin()));
+  copy(func_map_normal.begin(), func_map_normal.end(), inserter(func_map, func_map.begin()));
   auto iter = func_map.find(kernel_name_);
   if (iter == func_map.end()) {
     MS_LOG(ERROR) << "For 'FloatStatus', only support these types: " << kernel::Map2Str(func_map) << " currently, but got "
