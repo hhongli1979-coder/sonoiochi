@@ -23,10 +23,10 @@ namespace mindspore {
 namespace kernel {
 namespace 
 {
-constexpr auto kFloatStatus = "FloatStatus";
-constexpr auto kIsInf = "IsInf";
-constexpr auto kIsNan = "IsNan";
-constexpr auto kIsFinite = "IsFinite";
+constexpr std::string kFloatStatus = "FloatStatus";
+constexpr std::string kIsInf = "IsInf";
+constexpr std::string kIsNan = "IsNan";
+constexpr std::string kIsFinite = "IsFinite";
 } // namespace 
 
 std::map<std::string, std::vector<std::pair<KernelAttr, FloatStatusGpuKernelMod::FloatStatusFunc>>>

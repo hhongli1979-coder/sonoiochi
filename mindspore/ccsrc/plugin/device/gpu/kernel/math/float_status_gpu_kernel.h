@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,8 +19,9 @@
 
 #include <functional>
 #include <vector>
-#include <map>
 #include <string>
+#include <utility>
+#include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/float_status_impl.cuh"
@@ -29,7 +30,7 @@ namespace mindspore {
 namespace kernel {
 class FloatStatusGpuKernelMod : public NativeGpuKernelMod {
  public:
-  explicit FloatStatusGpuKernelMod()(const std::string &kernel_name) { kernel_name_ = kernel_name; }
+  FloatStatusGpuKernelMod() override = default;
   ~FloatStatusGpuKernelMod() override = default;
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -41,7 +42,7 @@ class FloatStatusGpuKernelMod : public NativeGpuKernelMod {
       const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
  
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+              const std::vector<AddressPtr> &outputs, void *cuda_stream) override {
       if (is_null_input_) {
         return true;
       }
