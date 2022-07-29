@@ -638,13 +638,12 @@ bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, mindspore::Ha
                   << ", primitive_target: " << cur_target;
     device_target = cur_target;
   }
-  opt::RegisterHelper reg_info;
-  auto ret = opt::ConstInputToAttrRegister::GetInstance().GetConstToAttrInfo(op_run_info->op_name, device_target,
-                                                                             IsDynamicShape(op_run_info), reg_info);
-  if (!ret) {
+  auto reg_info = opt::ConstInputToAttrRegister::GetInstance().GetConstToAttrInfo(op_run_info->op_name, device_target,
+                                                                                  IsDynamicShape(op_run_info));
+  if (!reg_info) {
     return false;
   } else {
-    for (auto &iter : reg_info.GetInputAttrInfoMap()) {
+    for (auto &iter : reg_info->GetInputAttrInfoMap()) {
       input_to_attr_ptr->insert(iter.second.input_index_);
     }
   }

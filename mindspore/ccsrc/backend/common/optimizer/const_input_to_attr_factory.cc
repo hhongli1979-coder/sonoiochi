@@ -53,16 +53,15 @@ void ConstInputToAttrRegister::RegConstToAttrInfo(const std::string &op_name, co
   reg_info_map_.insert(std::make_pair(key, reg_info));
 }
 
-bool ConstInputToAttrRegister::GetConstToAttrInfo(const std::string &op_name, const std::string &device_name,
-                                                  bool is_dynamic_shape, RegisterHelper &reg_info) const {
+RegisterHelper *ConstInputToAttrRegister::GetConstToAttrInfo(const std::string &op_name, const std::string &device_name,
+                                                             bool is_dynamic_shape) const {
   auto key = GenerateKey(op_name, device_name, is_dynamic_shape);
   auto iter = reg_info_map_.find(key);
   if (iter == reg_info_map_.end()) {
     MS_LOG(ERROR) << "Can't find const input to attr info for op " << op_name << " on " << device_name
                   << " when dynamic shape is " << is_dynamic_shape;
-    return false;
+    return nullptr;
   }
-  reg_info = iter->second;
-  return true;
+  return const_cast<RegisterHelper *>(&iter->second);
 }
 }  // namespace mindspore::opt

@@ -25,10 +25,10 @@
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 
 namespace mindspore::opt {
-CNodePtr CreateTargetOp(const CNodePtr &cnode, RegisterHelper &reg_info) {
+CNodePtr CreateTargetOp(const CNodePtr &cnode, RegisterHelper *reg_info) {
   MS_EXCEPTION_IF_NULL(cnode);
-  auto target_op_name = reg_info.GetTargetOpName();
-  auto input_attr_info_map = reg_info.GetInputAttrInfoMap();
+  auto target_op_name = reg_info->GetTargetOpName();
+  auto input_attr_info_map = reg_info->GetInputAttrInfoMap();
 
   auto primitive = GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(primitive);
@@ -76,13 +76,13 @@ CNodePtr CreateTargetOp(const CNodePtr &cnode, RegisterHelper &reg_info) {
   return new_cnode;
 }
 
-CNodePtr ConvertToTargetOp(const CNodePtr &cnode, RegisterHelper &reg_info) {
+CNodePtr ConvertToTargetOp(const CNodePtr &cnode, RegisterHelper *reg_info) {
   MS_EXCEPTION_IF_NULL(cnode);
-  auto op_name = reg_info.GetOpName();
-  auto target_op_name = reg_info.GetTargetOpName();
-  auto is_need_check = reg_info.GetNeedCheckFlag();
-  auto pre_check_func = reg_info.GetPreCheckFunc();
-  auto input_attr_info_map = reg_info.GetInputAttrInfoMap();
+  auto op_name = reg_info->GetOpName();
+  auto target_op_name = reg_info->GetTargetOpName();
+  auto is_need_check = reg_info->GetNeedCheckFlag();
+  auto pre_check_func = reg_info->GetPreCheckFunc();
+  auto input_attr_info_map = reg_info->GetInputAttrInfoMap();
 
   // check through op custom pre-check function
   if (pre_check_func != nullptr) {
@@ -165,10 +165,9 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
     device_name = primitive_target;
   }
   auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
-  RegisterHelper reg_info;
-  auto ret =
-    ConstInputToAttrRegister::GetInstance().GetConstToAttrInfo(op_name, device_name, is_dynamic_shape, reg_info);
-  if (!ret) {
+
+  auto reg_info = ConstInputToAttrRegister::GetInstance().GetConstToAttrInfo(op_name, device_name, is_dynamic_shape);
+  if (!reg_info) {
     return nullptr;
   }
   return ConvertToTargetOp(cnode, reg_info);

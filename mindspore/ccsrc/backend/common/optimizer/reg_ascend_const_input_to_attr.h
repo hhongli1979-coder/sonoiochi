@@ -19,8 +19,8 @@
 #include "backend/common/optimizer/const_input_to_attr_factory.h"
 
 namespace mindspore::opt {
-#define RER_ASCEND_DYNAMIC_CONST_TO_ATTR(op_name) RER_CONST_TO_ATTR(op_name, kAscendDevice, true)
-#define RER_ASCEND_STATIC_CONST_TO_ATTR(op_name) RER_CONST_TO_ATTR(op_name, kAscendDevice, false)
+#define RER_ASCEND_DYNAMIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, true)
+#define RER_ASCEND_STATIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, false)
 
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kCastOpName).SetInputAttrInfo(1);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kConcatOpName, 0);
