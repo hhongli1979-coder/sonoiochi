@@ -13,17 +13,22 @@
 # limitations under the License.
 # ============================================================================
 
-import tensorflow as tf
 import numpy as np
-from mindspore.ops import operations as op
-from mindspore.nn import Cell
-from mindspore.common.tensor import Tensor
-from ...utils import allclose_nparray
-from ...meta import OpsFactory
-from ...grad import GradOfFirstInput
-from mindspore.common import dtype_to_nptype
-from mindspore import log as logger
+import pytest
 
-tf.config.experimental.set_visible_devices([], 'GPU')
-tf.compat.v1.disable_eager_execution()
+import mindspore.context as context
+from mindspore.common.tensor import Tensor
+from mindspore.ops import operations as P
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_addv2_fp32():
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+    x = np.array([1]).astype(np.float32)
+    output = P.Angle()(Tensor(x))
+    expect_result = np.array([1])
+    assert (output.asnumpy() == expect_result).all()
+
 
