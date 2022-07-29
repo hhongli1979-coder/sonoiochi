@@ -90,6 +90,34 @@ mindspore.Tensor
 
         Tensor。如果在指定轴方向上所有Tensor元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则默认降维。
 
+    .. py:methond:: approximate_equal(y, tolerance=1e-5)
+
+        逐元素计算abs(x-y)，如果小于tolerance则为True，否则为False。
+        
+        .. math::
+            out_i = \begin{cases}
+            & \text{ if } \left | x_{i} - y_{i} \right | < \text{tolerance},\ \ True  \\
+            & \text{ if } \left | x_{i} - y_{i} \right | \ge \text{tolerance},\ \  False
+            \end{cases}
+
+        `x` 为当前Tensor。
+        `tolerance` 为相等的两元素间最大偏差。
+        `x` 和 `y` 会通过隐式数据类型转换使数据类型保持一致。如果数据类型不同，低精度的数据类型会被自动转换到高精度的数据类型。
+
+        **参数：**
+
+        - **y** (Tensor) - 输入Tensor，shape与数据类型和当前Tensor相同。
+        - **tolerance** (float) - 两元素可被视为相等的最大偏差。默认值：1e-05。
+
+        **返回：**
+
+        Tensor，shape与当前Tensor相同，bool类型。
+
+        **异常：**
+
+        - **TypeError** - `tolerance` 不是float类型。
+        - **RuntimeError** - `variable` 与 `value` 之间的类型转换不被支持。
+
     .. py:method:: arg_min_with_value(axis=0, keep_dims=False)
 
         根据指定的索引计算最小值，并返回索引和值。
@@ -969,6 +997,35 @@ mindspore.Tensor
         - **TypeError** - `x` 不是Tensor。
         - **TypeError** - `x` 的数据类型非float16或float32。
 
+    .. py:method:: logit(eps=None)
+
+        逐元素计算张量的logit值，当 eps 不是 None 时， `x` 中的元素被截断到范围[eps, 1-eps]内。
+        当 eps 为 None 时，输入 `x` 不进行数值截断。
+
+        `x` 指的当前 Tensor。
+
+        .. math::
+            \begin{align}
+            y_{i} & = \ln(\frac{z_{i}}{1 - z_{i}}) \\
+            z_{i} & = \begin{cases}
+            x_{i} & \text{if eps is None} \\
+            \text{eps} & \text{if } x_{i} \lt \text{eps} \\
+            x_{i} & \text{if } \text{eps} \leq x_{i} \leq 1 - \text{eps} \\
+            1 - \text{eps} & \text{if } x_{i} \gt 1 - \text{eps}
+            \end{cases}
+            \end{align}
+
+        参数：
+            - **eps** (float) - epsilon值。输入的数值界限被定义[eps, 1-eps]。 默认值：None。
+
+        返回：
+            Tensor，具有与 `x` 相同的shape。
+
+        异常：
+            - **TypeError** - `eps` 不是float类型。
+            - **TypeError** - `x` 不是Tensor类型。
+            - **TypeError** - `x` 的数据类型不是float16、float32或float64。
+
     .. py:method:: log_matrix_determinant()
 
         计算一个或多个平方矩阵行列式绝对值的对数的符号和绝对值的对数。
@@ -1756,6 +1813,41 @@ mindspore.Tensor
 
         - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
         - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
+    .. py:method:: top_k(k, sorted=True)
+
+        沿最后一个维度查找 `k` 个最大元素和对应的索引。
+
+        .. warning::
+            - 如果 `sorted` 设置为'False'，它将使用aicpu运算符，性能可能会降低。
+
+        `x` 指的当前 Tensor。
+
+        如果 `input_x` 是一维Tensor，则查找Tensor中 `k` 个最大元素，并将其值和索引输出为Tensor。因此， `values[k]` 是 `input_x` 中 `k` 个最大元素，其索引是 `indices[k]` 。
+
+        对于多维矩阵，计算每行中最大的 `k` 个元素（沿最后一个维度的相应向量），因此：
+
+        .. math::
+            values.shape = indices.shape = input\_x.shape[:-1] + [k].
+
+        如果两个比较的元素相同，则优先返回索引值较小的元素。
+
+        **参数：**
+
+        - **k** (int) - 指定计算最大元素的数量，需要是常量。
+        - **sorted** (bool, optional) - 如果为True，则获取的元素将按值降序排序。默认值：True。
+
+        **返回：**
+
+        2个Tensor组成的tuple， `values` 和 `indices` 。
+
+        - **values** (Tensor) - 最后一个维度的每个切片中的 `k` 最大元素。
+        - **indices** (Tensor) - `k` 最大元素的对应索引。
+
+        **异常：**
+
+        - **TypeError** - 如果 `k` 不是int。
+        - **TypeError** - 如果 `sorted` 不是bool。
 
     .. py:method:: scatter_max(indices, updates)
 

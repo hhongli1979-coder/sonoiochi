@@ -18,7 +18,6 @@ import copy
 import functools
 import itertools
 import numbers
-from collections import Counter
 
 import numpy as np
 
@@ -26,7 +25,7 @@ from mindspore import log as logger
 from mindspore import context
 from mindspore.common.initializer import Zero
 from .. import signature as sig
-from .._utils import get_broadcast_shape, is_shape_unknown, is_shape_known
+from .._utils import get_broadcast_shape, is_shape_unknown
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
@@ -697,21 +696,18 @@ class Reshape(PrimitiveWithInfer):
     @staticmethod
     def _update_shape_range(out, x, shape_v, neg_index, dim_prod):
         """ update min and max shape of output when input shape is dynamic"""
-        x_min_shape = x['shape']
-        x_max_shape = x['shape']
-        if 'max_shape' in x:
+        if 'max_shape' in x and 'min_shape' in x:
             x_max_shape = x['max_shape']
-        if 'min_shape' in x:
             x_min_shape = x['min_shape']
-        max_arr_prod = np.prod(x_max_shape)
-        min_arr_prod = np.prod(x_min_shape)
-        max_shape = list(shape_v)
-        min_shape = list(shape_v)
-        if neg_index != -1:
-            max_shape[neg_index] = int(max_arr_prod / dim_prod)
-            min_shape[neg_index] = int(min_arr_prod / dim_prod)
-        out['max_shape'] = tuple(max_shape)
-        out['min_shape'] = tuple(min_shape)
+            max_arr_prod = np.prod(x_max_shape)
+            min_arr_prod = np.prod(x_min_shape)
+            max_shape = list(shape_v)
+            min_shape = list(shape_v)
+            if neg_index != -1:
+                max_shape[neg_index] = int(max_arr_prod / dim_prod)
+                min_shape[neg_index] = int(min_arr_prod / dim_prod)
+            out['max_shape'] = tuple(max_shape)
+            out['min_shape'] = tuple(min_shape)
         return out
 
     def _update_shape_and_value(self, out, x, shape_v, dim_prod, neg_index):
@@ -1235,10 +1231,8 @@ class UniqueWithPad(PrimitiveWithCheck):
         """init UniqueWithPad"""
 
     def __check__(self, x, pad_num):
-        validator.check_tensor_dtype_valid("x", x['dtype'], [mstype.int32, mstype.int64], self.name)
-        validator.check_subclass("pad_num", pad_num['dtype'], [mstype.int32, mstype.int64], self.name)
         x_shape = list(x['shape'])
-        validator.check("rank of x", len(x_shape), "expected", 1, Rel.EQ, self.name)
+        validator.check("rank of x", len(x_shape), '', 1, Rel.EQ, self.name)
 
 
 class Split(Primitive):
@@ -1570,7 +1564,7 @@ class Fill(PrimitiveWithInfer):
                         mstype.complex128]
         validator.check_types_same_and_valid({"value": dtype['value']}, valid_dtypes, self.name)
         x_nptype = mstype.dtype_to_nptype(dtype['value'])
-        if is_shape_known(dims['value']):
+        if not is_shape_unknown(dims['value']):
             for i, item in enumerate(dims['value']):
                 validator.check_positive_int(item, f'dims[{i}]', self.name)
             ret = np.full(dims['value'], x['value'], x_nptype)
@@ -1586,10 +1580,8 @@ class Fill(PrimitiveWithInfer):
                 'dtype': x['dtype'],
             }
             if ('min_value' in dims and 'max_value' in dims):
-                min_ret_shape = dims['min_shape']
-                max_ret_shape = dims['max_shape']
-                out['min_shape'] = min_ret_shape
-                out['max_shape'] = max_ret_shape
+                out['min_shape'] = dims['min_value']
+                out['max_shape'] = dims['max_value']
         return out
 
 
@@ -2014,7 +2006,7 @@ class Argmin(Primitive):
         TypeError: If `output_type` is neither int32 nor int64.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([2.0, 3.1, 1.2]), mindspore.float32)
@@ -2031,6 +2023,7 @@ class Argmin(Primitive):
         validator.check_type_name("output_type", output_type, [mstype.int32, mstype.int64], self.name)
         self.axis = axis
         self.add_prim_attr('output_type', output_type)
+        self.add_prim_attr('axis', axis)
 
 
 class ArgminV2(Primitive):
@@ -2298,7 +2291,6 @@ class Tile(PrimitiveWithInfer):
             for a, b in zip(multiples_v_min, multiples_v_max):
                 if isinstance(a, (Tensor_, Tensor)):
                     a = a.asnumpy()
-                if isinstance(b, (Tensor_, Tensor)):
                     b = b.asnumpy()
                 if x_shp[i] >= 0:
                     x_shp[i] *= a
@@ -2333,21 +2325,19 @@ class Tile(PrimitiveWithInfer):
                 return {
                     'shape': out_shape,
                     'dtype': x['dtype'],
-                    'value': None,
-                    'max_shape': [1] * rank,
-                    'min_shape': [1] * rank
+                    'value': None
                 }
             out_shape, value = self._get_shape_and_range(x, multiples)
             max_shape = out_shape.get('max_shape', None)
             min_shape = out_shape.get('min_shape', None)
             shape = out_shape.get('shape', None)
-            return {
-                'shape': shape,
-                'dtype': x['dtype'],
-                'value': value,
-                'max_shape': max_shape,
-                'min_shape': min_shape
-            }
+            out = {'shape': shape,
+                   'dtype': x['dtype'],
+                   'value': value}
+            if is_shape_known(max_shape) or is_shape_known(min_shape):
+                out['max_shape'] = max_shape
+                out['min_shape'] = min_shape
+            return out
 
         validator.check_value_type(
             "multiples", multiples_v, [tuple], self.name)
@@ -2411,7 +2401,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         validator.check_positive_int(segment_ids_shp_len, "rank of segment_ids", self.name)
         validator.check(f'rank of input_x', len(x_shp),
                         'rank of segments_id', len(segment_ids_shp), Rel.GE, self.name)
-        if is_shape_known(x_shp) and is_shape_known(segment_ids_shp):
+        if not is_shape_unknown(x_shp) and not is_shape_unknown(segment_ids_shp):
             # only validate when both shapes fully known
             for i, value in enumerate(segment_ids_shp):
                 validator.check("ids[%d]" % i, value, 'input[%d]' % i, x_shp[i], Rel.EQ, self.name)
@@ -2431,6 +2421,8 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         out = {'shape': shp,
                'dtype': mstype.tensor_type(x_type.element_type()),
                'value': None}
+        max_output_incoming = []
+        min_output_incoming = []
         if "max_value" in num_segments and "min_value" in num_segments:
             output_max_shape = list(num_segments['max_value'])
             output_min_shape = list(num_segments['min_value'])
@@ -2443,7 +2435,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         if 'max_shape' in x and 'min_shape' in x:
             max_output_incoming = x['max_shape']
             min_output_incoming = x['min_shape']
-        else:
+        elif is_shape_known(x_shp):
             max_output_incoming = x_shp
             min_output_incoming = x_shp
         output_max_shape += max_output_incoming[segment_ids_shp_len:]
@@ -2495,7 +2487,7 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
 
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.number], self.name)
-        if is_shape_known(x_shape) and is_shape_known(segment_ids_shape):
+        if not is_shape_unknown(x_shape) and not is_shape_unknown(segment_ids_shape):
             # only validate when both shapes fully known
             validator.check(f'first shape of input_x', x_shape[0],
                             'length of segments_id', segment_ids_shape[0], Rel.EQ, self.name)
@@ -2603,7 +2595,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
 
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.number], self.name)
-        if is_shape_known(x_shape) and is_shape_known(segment_ids_shape):
+        if not is_shape_unknown(x_shape) and not is_shape_unknown(segment_ids_shape):
             # only validate when both shapes fully known
             validator.check(f'first shape of input_x', x_shape[0],
                             'length of segments_id', segment_ids_shape[0], Rel.EQ, self.name)
@@ -2612,7 +2604,7 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
         validator.check_positive_int(num_segments_v, "num_segments", self.name)
 
 
-class UnsortedSegmentProd(PrimitiveWithInfer):
+class UnsortedSegmentProd(Primitive):
     """
     Computes the product of a tensor along segments.
 
@@ -2639,33 +2631,6 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
     def __init__(self):
         """Initialize UnsortedSegmentProd"""
         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
-
-    def __infer__(self, x, segment_ids, num_segments):
-        x_type = x['dtype']
-        x_shape = x['shape']
-        segment_ids_shape = segment_ids['shape']
-        validator.check_subclass("input_x", x_type, mstype.tensor, self.name)
-        validator.check_value_type("x_shape", x_shape, [list], self.name)
-        valid_type = [mstype.float16, mstype.float32, mstype.int32]
-        validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
-        validator.check_tensor_dtype_valid("segment_ids", segment_ids['dtype'], [mstype.int32], self.name)
-
-        # support vmap : segment_ids_shape support batch rank
-        if not hasattr(self, 'batch_rank'):
-            validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
-
-        validator.check(f'first shape of input_x', x_shape[0],
-                        'length of segments_id', segment_ids_shape[0], Rel.EQ, self.name)
-        num_segments_v = num_segments['value']
-        validator.check_value_type('num_segments', num_segments_v, [int], self.name)
-        validator.check_positive_int(num_segments_v, "num_segments", self.name)
-        segment_ids_shape_len = len(segment_ids_shape)
-        out_shape = [num_segments_v]
-        out_shape += x_shape[segment_ids_shape_len:]
-        out = {'shape': out_shape,
-               'dtype': mstype.tensor_type(x_type.element_type()),
-               'value': None}
-        return out
 
 
 class Concat(PrimitiveWithCheck):
@@ -2793,12 +2758,11 @@ def _get_stack_shape(value, x_shape, x_type, axis, prim_name):
 
     out = {}
     if is_shape_unknown(out_shape):
-        if 'min_shape' in value:
+        if 'min_shape' in value and 'max_shape' in value:
             x_min_shp = value['min_shape']
             ret_min_shp = x_min_shp[0].copy()
             ret_min_shp.insert(axis, n)
             out['min_shape'] = ret_min_shp
-        if 'max_shape' in value:
             x_max_shp = value['max_shape']
             ret_max_shp = x_max_shp[0].copy()
             ret_max_shp.insert(axis, n)
@@ -3076,7 +3040,7 @@ class Coalesce(Primitive):
                                 outputs=['y_indices', 'y_values', 'y_shape'])
 
 
-class ReverseV2(PrimitiveWithInfer):
+class ReverseV2(Primitive):
     """
     Reverses specific dimensions of a tensor.
 
@@ -3098,7 +3062,7 @@ class ReverseV2(PrimitiveWithInfer):
         TypeError: If element of `axis` is not an int.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.int32)
@@ -3122,28 +3086,6 @@ class ReverseV2(PrimitiveWithInfer):
             validator.check_value_type(f'axis[{i}]', each, [int], self.name)
         self.axis = axis
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        dim = len(x_shape)
-        for i, each in enumerate(self.axis):
-            validator.check_int_range(each, -dim, dim, Rel.INC_LEFT, f'axis[{i}]', self.name)
-        normalized_axis = []
-        for i, v in enumerate(self.axis):
-            if v < 0:
-                normalized_axis.append(v + dim)
-            else:
-                normalized_axis.append(v)
-
-        if len(normalized_axis) != len(set(normalized_axis)):
-            duplicated = [item for item, count in Counter(normalized_axis).items() if count > 1]
-            raise ValueError(f"For '{self.name}', the 'axis' cannot contain duplicate dimensions,"
-                             f" but got duplicated elements {duplicated}.")
-
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, (mstype.bool_,) + mstype.number_type, self.name)
-        return x_dtype
 
 
 class Rint(Primitive):
@@ -3457,63 +3399,6 @@ class StridedSlice(PrimitiveWithInfer):
         validator.check_non_negative_int(new_axis_mask, 'new_axis_mask', self.name)
         validator.check_non_negative_int(shrink_axis_mask, 'shrink_axis_mask', self.name)
 
-    def _check_and_get_value(self, slice_input, name):
-        """Check begin, end, strides. Get its length and value."""
-        slice_value = slice_input['value']
-        has_special_value = False
-        if "min_value" in slice_input and "max_value" in slice_input:
-            slice_min = slice_input["min_value"]
-            slice_max = slice_input["max_value"]
-            has_special_value = True
-        else:
-            slice_min = slice_value
-            slice_max = slice_value
-        if slice_value is None:
-            validator.check_tensor_dtype_valid(name, slice_input['dtype'], [mstype.int64], self.name)
-            slice_shape = slice_input['shape']
-            if len(slice_shape) != 1:
-                raise ValueError(f"For '{self.name}', both the 'begins', 'ends', and 'strides' must be 1-D, "
-                                 f"but got '{name}' shape: {slice_shape}.")
-            # not support scalar
-            slices = {
-                'value': slice_value,
-                'min_value': slice_min,
-                'max_value': slice_max
-            }
-            return slices, slice_shape[0], has_special_value
-
-        if isinstance(slice_value, Tensor_):
-            validator.check_tensor_dtype_valid(name, slice_input['dtype'], [mstype.int64], self.name)
-            slice_value = slice_value.asnumpy().tolist()
-        elif not isinstance(slice_value, tuple):
-            raise TypeError(f"For '{self.name}', both the 'begin', 'end', and 'strides' must be a tuple or Tensor, "
-                            f"but got '{name}': {slice_value}.")
-
-        if tuple(filter(lambda x: not isinstance(x, int), slice_value)):
-            raise TypeError(f"For '{self.name}', the elements of 'begin', 'end', and 'strides' must be int, "
-                            f"but got {name}: {slice_value}.")
-
-        if name == 'strides':
-            if slice_value is not None and tuple(filter(lambda x: x == 0, slice_value)):
-                raise ValueError(f"For '{self.name}', 'strides' cannot contain 0, but got 'strides': {slice_value}.")
-
-        slices = {
-            'value': slice_value,
-            'min_value': slice_min,
-            'max_value': slice_max
-        }
-        return slices, len(slice_value), has_special_value
-
-    def _check_and_get_shape(self, x):
-        """Check the shape of x. Get its shape and min/max_shape."""
-        x_shape = x['shape']
-        min_shape = None
-        max_shape = None
-        if "min_shape" in x and "max_shape" in x:
-            min_shape = x["min_shape"]
-            max_shape = x["max_shape"]
-        return x_shape, min_shape, max_shape
-
     def __infer__(self, x, begin, end, strides):
         x_shape, min_shape, max_shape = self._check_and_get_shape(x)
         begin_v, begin_len, begin_specical_value = self._check_and_get_value(begin, 'begin')
@@ -3528,7 +3413,7 @@ class StridedSlice(PrimitiveWithInfer):
         if begin_specical_value or end_specical_value:
             bd_has_min_max_value = True
 
-        if bd_has_min_max_value and is_shape_known(x_shape):
+        if bd_has_min_max_value and not is_shape_unknown(x_shape):
             ret_shape = [-1] * len(x_shape)
             ret_min_shape = list(x_shape)
             ret_max_shape = list(x_shape)
@@ -3556,9 +3441,6 @@ class StridedSlice(PrimitiveWithInfer):
             if max_shape is not None and min_shape is not None:
                 rets['min_shape'] = ret_min_shape
                 rets['max_shape'] = ret_max_shape
-
-            if is_shape_known(x_shape):
-                return self._compute_max_min_shape(rets, x_shape, ret_shape)
 
             return rets
 
@@ -3591,17 +3473,16 @@ class StridedSlice(PrimitiveWithInfer):
                 'dtype': x['dtype'],
                 'value': value}
 
-    def _compute_max_min_shape(self, rets, x_shape, ret_shape):
-        """compute max/min shape"""
-        ret_min_shape = [1] * len(x_shape)
-        ret_max_shape = x_shape
-        for i, val in enumerate(ret_shape):
-            if val > 0:
-                ret_min_shape[i] = val
-                ret_max_shape[i] = val
-        rets['max_shape'] = ret_max_shape
-        rets['min_shape'] = ret_min_shape
-        return rets
+    @staticmethod
+    def _check_and_get_shape(x):
+        """Check the shape of x. Get its shape and min/max_shape."""
+        x_shape = x['shape']
+        min_shape = None
+        max_shape = None
+        if "min_shape" in x and "max_shape" in x:
+            min_shape = x["min_shape"]
+            max_shape = x["max_shape"]
+        return x_shape, min_shape, max_shape
 
     def _compute_slicing_shape(self, x_shape, begin_v, end_v, strides_v):
         """Computes the shape of the slicing."""
@@ -3738,6 +3619,53 @@ class StridedSlice(PrimitiveWithInfer):
             j += 1
         return ret_shape, ret_min_shape, ret_max_shape
 
+    def _check_and_get_value(self, slice_input, name):
+        """Check begin, end, strides. Get its length and value."""
+        slice_value = slice_input['value']
+        has_special_value = False
+        if "min_value" in slice_input and "max_value" in slice_input:
+            slice_min = slice_input["min_value"]
+            slice_max = slice_input["max_value"]
+            has_special_value = True
+        else:
+            slice_min = slice_value
+            slice_max = slice_value
+        if slice_value is None:
+            validator.check_tensor_dtype_valid(name, slice_input['dtype'], [mstype.int64], self.name)
+            slice_shape = slice_input['shape']
+            if len(slice_shape) != 1:
+                raise ValueError(f"For '{self.name}', both the 'begins', 'ends', and 'strides' must be 1-D, "
+                                 f"but got '{name}' shape: {slice_shape}.")
+            # not support scalar
+            slices = {
+                'value': slice_value,
+                'min_value': slice_min,
+                'max_value': slice_max
+            }
+            return slices, slice_shape[0], has_special_value
+
+        if isinstance(slice_value, Tensor_):
+            validator.check_tensor_dtype_valid(name, slice_input['dtype'], [mstype.int64], self.name)
+            slice_value = slice_value.asnumpy().tolist()
+        elif not isinstance(slice_value, tuple):
+            raise TypeError(f"For '{self.name}', both the 'begin', 'end', and 'strides' must be a tuple or Tensor, "
+                            f"but got '{name}': {slice_value}.")
+
+        if tuple(filter(lambda x: not isinstance(x, int), slice_value)):
+            raise TypeError(f"For '{self.name}', the elements of 'begin', 'end', and 'strides' must be int, "
+                            f"but got {name}: {slice_value}.")
+
+        if name == 'strides':
+            if slice_value is not None and tuple(filter(lambda x: x == 0, slice_value)):
+                raise ValueError(f"For '{self.name}', 'strides' cannot contain 0, but got 'strides': {slice_value}.")
+
+        slices = {
+            'value': slice_value,
+            'min_value': slice_min,
+            'max_value': slice_max
+        }
+        return slices, len(slice_value), has_special_value
+
 
 class Diag(PrimitiveWithCheck):
     r"""
@@ -3763,16 +3691,6 @@ class Diag(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self):
         """Initialize Diag"""
-
-    def infer_dtype(self, x_type):
-        validator.check_subclass('input_x', x_type, mstype.tensor, self.name)
-        return x_type
-
-    def infer_shape(self, x_shape):
-        validator.check("x rank", len(x_shape), "", 1, Rel.GE)
-        ret_shape = copy.deepcopy(x_shape)
-        ret_shape = ret_shape + ret_shape
-        return ret_shape
 
     def infer_value(self, x):
         if x is None:
@@ -6938,9 +6856,9 @@ class TensorScatterElements(Primitive):
          [ 0.0  5.0  0.0]
          [ 7.0  0.0  0.0]]
         >>> op = ops.TensorScatterElements(1, "add")
-        >>> data = Tensor(np.array([[1, 2, 3, 4, 5]), mindspore.int32)
+        >>> data = Tensor(np.array([[1, 2, 3, 4, 5]), mindspore.float32)
         >>> indices = Tensor(np.array([[2, 4]), mindspore.int32)
-        >>> updates = Tensor(np.array([[8, 8]]), mindspore.int32)
+        >>> updates = Tensor(np.array([[8, 8]]), mindspore.float32)
         >>> output = op(data, indices, updates)
         >>> print(output)
         [[ 1  2  11  4  13]]
@@ -7960,3 +7878,47 @@ class SegmentProd(Primitive):
         """Initialize SegmentProd"""
         self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['input_x', 'segment_ids'], outputs=['output'])
+
+
+class PopulationCount(Primitive):
+    r"""
+    Computes element-wise population count(a.k.a bitsum, bitcount).
+
+    Refer to :func:`mindspore.ops.population_count` for more detail.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize PopulationCount"""
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
+
+
+class TopK(Primitive):
+    """
+    Finds values and indices of the `k` largest entries along the last dimension.
+
+    Refer to :func:`mindspore.ops.top_k` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops.operations.nn_ops import TopK
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor
+        >>> top_k = TopK(sorted=True)
+        >>> input_x = Tensor([1, 2, 3, 4, 5], ms.float16)
+        >>> k = 3
+        >>> values, indices = top_k(input_x, k)
+        >>> print((values, indices))
+        (Tensor(shape=[3], dtype=Float16, value= [ 5.0000e+00,  4.0000e+00,  3.0000e+00]), Tensor(shape=[3],
+          dtype=Int32, value= [4, 3, 2]))
+    """
+
+    @prim_attr_register
+    def __init__(self, sorted=True):
+        """Initialize TopK."""
+        self.sorted = validator.check_value_type("sorted", sorted, [bool], self.name)
+        self.add_prim_attr("sorted", self.sorted)
+        self.init_prim_io_names(inputs=['input', 'k'],
+                                outputs=['values', 'indices'])

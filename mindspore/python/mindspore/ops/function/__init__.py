@@ -108,6 +108,8 @@ from .array_func import (
     index_fill,
     max,
     min,
+    population_count,
+    top_k,
 )
 from .parameter_func import (
     assign,
@@ -175,6 +177,7 @@ from .math_func import (
     maximum,
     logaddexp,
     logaddexp2,
+    logit,
     std,
     ldexp,
     mv,
@@ -231,6 +234,7 @@ from .math_func import (
     rad2deg,
     truncate_div,
     truncate_mod,
+    trunc,
     gumbel_softmax,
     matmul,
     baddbmm,
@@ -249,7 +253,8 @@ from .math_func import (
     log1p,
     approximate_equal,
     frac,
-    kron
+    kron,
+    rot90
 )
 from .nn_func import (
     adaptive_avg_pool2d,
@@ -280,7 +285,8 @@ from .nn_func import (
     cross_entropy,
     grid_sample,
     ctc_greedy_decoder,
-    ctc_loss
+    ctc_loss,
+    dropout
 )
 from .linalg_func import (
     svd,
@@ -315,6 +321,7 @@ from .sparse_func import (
     sparse_add,
     sparse_concat,
     csr_add,
+    csr_softmax,
 )
 from .random_func import (
     standard_laplace,
@@ -323,6 +330,7 @@ from .random_func import (
     standard_normal,
     random_gamma,
     uniform_candidate_sampler,
+    poisson,
 )
 
 __all__ = []

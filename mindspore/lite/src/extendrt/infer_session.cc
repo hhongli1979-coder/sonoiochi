@@ -33,13 +33,14 @@ static const std::vector<PrimitivePtr> ms_infer_cut_list = {prim::kPrimReturn,  
                                                             prim::kPrimSwitch,   prim::kPrimMakeTuple,
                                                             prim::kPrimBpropCut, prim::kPrimSwitchLayer};
 static bool is_infer_single_op = true;
+static bool is_use_lite_session = false;
 
 class DefaultInferSession : public InferSession {
  public:
   DefaultInferSession() = default;
   virtual ~DefaultInferSession() = default;
   Status Init(const std::shared_ptr<Context> context) override;
-  Status CompileGraph(FuncGraphPtr graph) override;
+  Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0) override;
   Status RunGraph() override;
   Status RunGraph(const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs) override;
   Status Resize(const std::vector<tensor::TensorPtr> &inputs, const std::vector<std::vector<int64_t>> &dims) override;
@@ -63,7 +64,7 @@ Status DefaultInferSession::Init(const std::shared_ptr<Context> context) {
   partition_ = std::make_shared<compile::GraphPartition>(ms_infer_cut_list, "ms");
   return kSuccess;
 }
-Status DefaultInferSession::CompileGraph(FuncGraphPtr graph) {
+Status DefaultInferSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size) {
   MS_LOG(INFO) << "DefaultInferSession::CompileGraph";
   return kSuccess;
 }
@@ -88,19 +89,21 @@ std::shared_ptr<InferSession> InferSession::CreateSession(const std::shared_ptr<
   return SessionRegistry::GetInstance()->GetSession(config.type_, config);
 }
 
-SessionConfig InferSession::SelectSessionArg(const std::shared_ptr<Context> context) {
+SessionConfig InferSession::SelectSessionArg(const std::shared_ptr<Context> &context) {
   SessionConfig config;
+  config.context_ = context;
   if (context != nullptr) {
     if (context->GetDelegate() != nullptr) {
       config.delegates_.emplace_back(context->GetDelegate());
     }
+    auto delegate_config = std::make_shared<mindspore::DelegateConfig>(context);
     auto &device_contexts = context->MutableDeviceInfo();
     for (auto device_context : device_contexts) {
       // delegate init
       MS_EXCEPTION_IF_NULL(device_context);
       // get graph executor delegate
-      auto delegate = mindspore::DelegateRegistry::GetInstance()->GetDelegate(device_context->GetDeviceType(),
-                                                                              device_context->GetProvider());
+      auto delegate = mindspore::DelegateRegistry::GetInstance()->GetDelegate(
+        device_context->GetDeviceType(), device_context->GetProvider(), delegate_config);
       if (delegate == nullptr) {
         continue;
       }
@@ -115,6 +118,10 @@ SessionConfig InferSession::SelectSessionArg(const std::shared_ptr<Context> cont
   }
   if (is_infer_single_op) {
     config.type_ = kSingleOpSession;
+    return config;
+  }
+  if (is_use_lite_session) {
+    config.type_ = kLiteInferSession;
     return config;
   }
   config.type_ = kDefaultSession;

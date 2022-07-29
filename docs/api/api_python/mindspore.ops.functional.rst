@@ -82,6 +82,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :template: classtemplate.rst
 
     mindspore.ops.celu
+    mindspore.ops.dropout
     mindspore.ops.fast_gelu
     mindspore.ops.gumbel_softmax
     mindspore.ops.hardshrink
@@ -101,6 +102,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.grid_sample
     mindspore.ops.uniform_candidate_sampler
 
 距离函数
@@ -169,6 +171,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
+    mindspore.ops.logit
     mindspore.ops.log_matrix_determinant
     mindspore.ops.matrix_determinant
     mindspore.ops.mul
@@ -180,6 +183,9 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan
+    mindspore.ops.trunc
+    mindspore.ops.truncate_div
+    mindspore.ops.truncate_mod
     mindspore.ops.xlogy
 
 .. list-table::
@@ -390,6 +396,7 @@ Array操作
     mindspore.ops.meshgrid
     mindspore.ops.normal
     mindspore.ops.nonzero
+    mindspore.ops.population_count
     mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.repeat_elements
@@ -413,6 +420,7 @@ Array操作
     mindspore.ops.tensor_scatter_sub
     mindspore.ops.tensor_scatter_elements
     mindspore.ops.tile
+    mindspore.ops.top_k
     mindspore.ops.transpose
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
@@ -473,7 +481,7 @@ Array操作
     mindspore.ops.sparse_add
 
 梯度剪裁
-^^^^^^^
+^^^^^^^^
 
 .. mscnplatformautosummary::
     :toctree: ops
@@ -505,13 +513,6 @@ Parameter操作函数
     mindspore.ops.scatter_nd_mul
     mindspore.ops.scatter_nd_sub
     mindspore.ops.scatter_update
-
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
-
-   * - functional
-     - Description
 
 微分函数
 ----------------

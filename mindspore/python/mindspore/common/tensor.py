@@ -559,9 +559,9 @@ class Tensor(Tensor_):
             y[i] = input\_data[i] + value[i] * (x1[i] / x2[i])
 
         Args:
-            x1 (Tensor) - The numerator tensor.
-            x2 (Tensor) - The denominator tensor.
-            value (Tensor) - The multiplier for tensor x1/x2.
+            x1 (Tensor): The numerator tensor.
+            x2 (Tensor): The denominator tensor.
+            value (Tensor): The multiplier for tensor x1/x2.
 
         Returns:
             Tensor, has the same shape and dtype as x1/x2.
@@ -591,9 +591,9 @@ class Tensor(Tensor_):
             y[i] = input\_data[i] + value[i] * (x1[i] * x2[i])
 
         Args:
-            x1 (Tensor) - The tensor to be multiplied.
-            x2 (Tensor) - The tensor to be multiplied.
-            value (Tensor) - The multiplier for tensor x1*x2.
+            x1 (Tensor): The tensor to be multiplied.
+            x2 (Tensor): The tensor to be multiplied.
+            value (Tensor): The multiplier for tensor x1*x2.
 
         Returns:
             Tensor, has the same shape and dtype as x1*x2.
@@ -1266,7 +1266,6 @@ class Tensor(Tensor_):
             ``Ascend`` ``CPU``
 
         Examples:
-            >>> from mindspore.ops.function.math_func import approximate_equal
             >>> from mindspore.common import dtype as mstype
             >>> tol = 2.
             >>> x = Tensor(np.array([1, 2, 3]), mstype.float32)
@@ -1340,6 +1339,51 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('log1p')(self)
+
+    def logit(self, eps=None):
+
+        r"""
+        Calculate the logit of a tensor element-wise. When eps is not None, element in 'x' is clamped to [eps, 1-eps].
+        When eps is None, input 'x' is not clamped.
+
+        `x` refer to self tensor.
+
+        .. math::
+            \begin{align}
+            y_{i} & = \ln(\frac{z_{i}}{1 - z_{i}}) \\
+            z_{i} & = \begin{cases}
+            x_{i} & \text{if eps is None} \\
+            \text{eps} & \text{if } x_{i} \lt \text{eps} \\
+            x_{i} & \text{if } \text{eps} \leq x_{i} \leq 1 - \text{eps} \\
+            1 - \text{eps} & \text{if } x_{i} \gt 1 - \text{eps}
+            \end{cases}
+            \end{align}
+
+        Args:
+            eps (float, optional): The epsilon. The input clamp bound is defined as [eps, 1-eps]. Default: None.
+
+        Returns:
+            Tensor, with the same shape as the `x`.
+
+        Raises:
+            TypeError: If `eps` is not a float.
+            TypeError: If `x` is not a Tensor.
+            TypeError: If dtype of `x` is not float16, float32 or float64.
+
+        Supported Platforms:
+            ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([0.1, 0.2, 0.3]).astype(np.float32))
+            >>> output = x.logit(eps=1e-5)
+            >>> print(output)
+            [-2.1972246 -1.3862944 -0.8472978]
+        """
+        self._init_check()
+        if eps is None:
+            eps = -1.0
+        validator.check_value_type('eps', eps, (float,), 'Tensor.logit')
+        return tensor_operator_registry.get('logit')(self, eps)
 
     def log_matrix_determinant(self):
         r"""
@@ -3377,7 +3421,7 @@ class Tensor(Tensor_):
             tmp = []
             for choice in choicelist:
                 tmp.append(tensor_operator_registry.get('broadcast_to')(shape_choice)(choice))
-            choices = tensor_operator_registry.get('stack')(tmp, 0)
+            choices = tensor_operator_registry.get('stack')(0)(tmp)
 
         if self.ndim == 0 or choices.ndim == 0:
             raise ValueError(f"For 'Tensor.choose', the original tensor and the argument 'choices' cannot be scalars."
@@ -3397,7 +3441,7 @@ class Tensor(Tensor_):
             dim_shape = validator.expanded_shape(ndim, a.shape[i], i)
             dim_grid = tensor_operator_registry.get('broadcast_to')(a.shape)(dim_grid.reshape(dim_shape))
             grids.append(dim_grid)
-        grid = tensor_operator_registry.get('stack')(grids, -1)
+        grid = tensor_operator_registry.get('stack')(-1)(grids)
         indices = tensor_operator_registry.get('concatenate')(-1)((a.reshape(a.shape + (1,)), grid))
         return tensor_operator_registry.get('gather_nd')(choices, indices).astype(dtype)
 
@@ -4580,6 +4624,62 @@ class Tensor(Tensor_):
         return tensor_operator_registry.get("erfc")()(self)
 
 
+    def top_k(self, k, sorted=True):
+        r"""
+        Finds values and indices of the `k` largest entries along the last dimension.
+
+        .. warning::
+            - If sorted is set to 'False', it will use the aicpu operator, the performance may be reduced.
+
+        `input_x` refer to self tensor.
+
+        If the `input_x` is a one-dimensional Tensor, finds the `k` largest entries in the Tensor,
+        and outputs its value and index as a Tensor. Therefore, values[`k`] is the `k` largest item in `input_x`,
+        and its index is indices [`k`].
+
+        For a multi-dimensional matrix,
+        calculates the first `k` entries in each row (corresponding vector along the last dimension), therefore:
+
+        .. math::
+
+            values.shape = indices.shape = input\_x.shape[:-1] + [k].
+
+        If the two compared elements are the same, the one with the smaller index value is returned first.
+
+        Args:
+            k (int): The number of top elements to be computed along the last dimension, constant input is needed.
+            sorted (bool, optional): If true, the obtained elements will be sorted by the values in descending order.
+                Default: True.
+
+        Returns:
+            Tuple of 2 tensors, the values and the indices.
+
+            - values (Tensor): The `k` largest elements in each slice of the last dimension.
+            - indices (Tensor): The indices of values within the last dimension of input.
+
+        Raises:
+            TypeError: If `k` is not an int.
+            TypeError: If `sorted` is not a bool.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``  ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor([1, 2, 3, 4, 5], ms.float16)
+            >>> k = 3
+            >>> values, indices = input_x.top_k(k, sorted=True)
+            >>> print((values, indices))
+            (Tensor(shape=[3], dtype=Float16, value= [ 5.0000e+00,  4.0000e+00,  3.0000e+00]), Tensor(shape=[3],
+              dtype=Int32, value= [4, 3, 2]))
+        """
+        self._init_check()
+        validator.check_is_int(k, 'k')
+        validator.check_bool(sorted, 'sorted')
+        return tensor_operator_registry.get("top_k")(sorted)(self, k)
+
+
 class RowTensor(RowTensor_):
     """
     A sparse representation of a set of tensor slices at given indices.
@@ -5163,7 +5263,7 @@ class CSRTensor(CSRTensor_):
         if self.ndim != 2:
             raise ValueError("Currently only support 2-D CSRTensor when converting to COOTensor.")
         row_indices = tensor_operator_registry.get("csr2coo")(self.indptr, self.values.shape[0])
-        coo_indices = tensor_operator_registry.get("stack")((row_indices, self.indices), 1)
+        coo_indices = tensor_operator_registry.get("stack")(1)((row_indices, self.indices))
         return COOTensor(coo_indices, self.values, self.shape)
 
     def to_dense(self):

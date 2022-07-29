@@ -33,12 +33,16 @@ from ..operations import _grad_ops as G
 from ..operations import math_ops as math
 from ..operations.math_ops import Igamma, Igammac
 from ..primitive import constexpr
+from ..operations.math_ops import NextAfter
 from ..operations.math_ops import Hypot
 from ..operations.math_ops import ReduceStd
 from ..operations.math_ops import MatrixSolve
+from ..operations.math_ops import Median
 from ..operations.math_ops import Betainc
 from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
+from ..operations.math_ops import TridiagonalMatMul
+from ..operations.math_ops import Logit
 
 transpose = P.Transpose()
 
@@ -56,6 +60,18 @@ def get_bprop_acos(self):
 
     def bprop(input_x, out, dout):
         dx = input_grad(input_x, dout)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(Logit)
+def get_bprop_logit(self):
+    """Grad definition for `Logit` operation."""
+    logitgrad = G.LogitGrad(self.eps)
+
+    def bprop(x, out, dout):
+        dx = logitgrad(dout, x)
         return (dx,)
 
     return bprop
@@ -756,6 +772,18 @@ def get_bprop_cross(self):
     return bprop
 
 
+@bprop_getters.register(Median)
+def get_bprop_median(self):
+    """Grad definition for 'Median' operation"""
+    input_grad = G.MedianGrad(global_median=self.global_median, axis=self.axis, keep_dims=self.keep_dims)
+
+    def bprop(x, out, dout):
+        dx = F.cast(input_grad(dout[0], x, out[0], out[1]), F.dtype(x))
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.MulNoNan)
 def get_bprop_mul_no_nan(self):
     """Grad definition for `MulNoNan` operation."""
@@ -859,6 +887,63 @@ def get_bprop_igammac(self):
     return bprop
 
 
+@bprop_getters.register(TridiagonalMatMul)
+def get_bprop_tridiagonal_matmul(self):
+    """Grad definition for 'TridiagonalMatMul' operation"""
+
+    def _leftshift(x):
+        """Shifts next-to-last dimension to the left, adding zero on the right."""
+        rank = P.Rank()(x)
+        paddings = ((0,) * (2),) * (rank - 2) + ((0, 1), (0, 0))
+        pad_op = P.Pad(paddings)
+        return pad_op(x[..., 1:, :])
+
+    def _rightshift(x):
+        """Shifts next-to-last dimension to the right, adding zero on the left."""
+        rank = P.Rank()(x)
+        paddings = ((0,) * (2),) * (rank - 2) + ((1, 0), (0, 0))
+        pad_op = P.Pad(paddings)
+        return pad_op(x[..., :-1, :])
+
+    def matrix_transpose(x):
+        x_rank = P.Rank()(x)
+        if x_rank > 2:
+            m = x_rank - 2
+            n = x_rank - 1
+            x_range = range(m)
+            perm = (x_range) + (n, m)
+        else:
+            perm = (1, 0)
+        return P.Transpose()(x, perm)
+
+    reduce_sum = P.ReduceSum()
+    expand_dims = P.ExpandDims()
+    conjugate = P.Conj()
+
+    def bprop(superdiag, maindiag, subdiag, rhs, out, grad):
+        superdiag_type = F.dtype(superdiag)
+        superdiag_conj = matrix_transpose(superdiag)
+        maindiag_conj = matrix_transpose(maindiag)
+        subdiag_conj = matrix_transpose(subdiag)
+        rhs_conj = rhs
+        if superdiag_type in (mstype.complex64, mstype.complex128):
+            superdiag_conj = conjugate(superdiag_conj)
+            maindiag_conj = conjugate(maindiag_conj)
+            subdiag_conj = conjugate(subdiag_conj)
+            rhs_conj = conjugate(rhs)
+        superdiag_grad = reduce_sum(_leftshift(rhs_conj) * grad, -1)
+        maindiag_grad = reduce_sum(rhs_conj * grad, -1)
+        subdiag_grad = reduce_sum(_rightshift(rhs_conj) * grad, -1)
+        rhs_grad = _rightshift(superdiag_conj * grad) + maindiag_conj * grad + \
+        _leftshift(subdiag_conj * grad)
+        superdiag_grad = expand_dims(superdiag_grad, -2)
+        maindiag_grad = expand_dims(maindiag_grad, -2)
+        subdiag_grad = expand_dims(subdiag_grad, -2)
+        return superdiag_grad, maindiag_grad, subdiag_grad, rhs_grad
+
+    return bprop
+
+
 @bprop_getters.register(AddV2)
 def get_bprop_add_v2(self):
     """Grad definition for `AddV2` operation."""
@@ -909,7 +994,7 @@ def get_bprop_cholesky_solve(self):
     return bprop
 
 
-@bprop_getters.register(P.NextAfter)
+@bprop_getters.register(NextAfter)
 def get_bprop_nextafter(self):
     """Grad definition for 'NextAfter' operation"""
     shape = P.Shape()

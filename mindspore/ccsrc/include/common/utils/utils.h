@@ -41,7 +41,6 @@ constexpr auto kSegmentProdOpName = "SegmentProd";
 constexpr auto kConcatOpName = "Concat";
 constexpr auto kListDiffOpName = "ListDiff";
 constexpr auto kUniqueOpName = "Unique";
-constexpr auto kUniqueWithPadOpName = "UniqueWithPad";
 constexpr auto kUniqueConsecutiveOpName = "UniqueConsecutive";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
 constexpr auto kComputeAccidentalHitsOpName = "ComputeAccidentalHits";
@@ -298,6 +297,7 @@ constexpr auto kLessEqualOpName = "LessEqual";
 constexpr auto kSquareOpName = "Square";
 constexpr auto kSelectOpName = "Select";
 constexpr auto kCSRSparseMatrixToSparseTensorOpName = "CSRSparseMatrixToSparseTensor";
+constexpr auto kSparseSparseMinimumOpName = "SparseSparseMinimum";
 constexpr auto kReduceSumOpName = "ReduceSum";
 constexpr auto kReduceMinOpName = "ReduceMin";
 constexpr auto kReduceMaxOpName = "ReduceMax";
@@ -380,6 +380,7 @@ constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
+constexpr auto kResizeAreaOpName = "ResizeArea";
 constexpr auto kNonZeroOpName = "NonZero";
 constexpr auto kExtractGlimpse = "ExtractGlimpse";
 constexpr auto kConv3DTransposeOpName = "Conv3DTranspose";
@@ -872,7 +873,6 @@ const std::set<std::string> kHWSpecialFormatSet = {
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
 const std::set<std::string> kComputeDepend = {kUniqueOpName,
-                                              kUniqueWithPadOpName,
                                               kUniqueConsecutiveOpName,
                                               kComputeAccidentalHitsOpName,
                                               kSubAndFilterOpName,
@@ -894,9 +894,11 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kSegmentMinOpName,
                                               kSegmentSumOpName,
                                               kResizeBicubicOpName,
+                                              kResizeAreaOpName,
                                               kSegmentMeanOpName,
                                               kSegmentProdOpName,
-                                              kNonZeroOpName};
+                                              kNonZeroOpName,
+                                              kSparseSparseMinimumOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};

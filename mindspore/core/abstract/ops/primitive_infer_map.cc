@@ -25,6 +25,7 @@
 #include "ops/reciprocal.h"
 #include "ops/real_div.h"
 #include "ops/add.h"
+#include "ops/arg_min.h"
 #include "ops/equal.h"
 #include "ops/greater_equal.h"
 #include "ops/greater.h"
@@ -106,6 +107,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
   static const auto &kBlackmanWindow = prim::kPrimBlackmanWindow->name();
   static const auto &kHammingWindow = prim::kPrimHammingWindow->name();
+  static const auto &kResizeArea = prim::kPrimResizeArea->name();
   static const auto &kExpand = prim::kPrimExpand->name();
   static const auto &kSspaddmm = prim::kPrimSspaddmm->name();
   static const auto &kBartlettWindow = prim::kPrimBartlettWindow->name();
@@ -116,6 +118,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentProd = prim::kPrimSegmentProd->name();
   static const auto &kStandardNormal = prim::kPrimStandardNormal->name();
   static const auto &kStandardLaplace = prim::kPrimStandardLaplace->name();
+  static const auto &kCropAndResizeGradImage = prim::kPrimCropAndResizeGradImage->name();
 
   // Common host depends.
   static PrimShapeDependMap host_depends{{kExtractGlimpse, ShapeSet{1}},
@@ -172,12 +175,14 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
                                          {kHammingWindow, ShapeSet{0}},
+                                         {kResizeArea, ShapeSet{1}},
                                          {kExpand, ShapeSet{1}},
                                          {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}},
                                          {kBartlettWindow, ShapeSet{0}},
                                          {kResizeNearestNeighborGrad, ShapeSet{1}},
                                          {kStandardNormal, ShapeSet{0}},
-                                         {kStandardLaplace, ShapeSet{0}}};
+                                         {kStandardLaplace, ShapeSet{0}},
+                                         {kCropAndResizeGradImage, ShapeSet{3}}};
   return host_depends;
 }
 std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_num) {
@@ -230,10 +235,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimIsConsant, R{InferImplIsConstant, nullptr, true}},
     // Maths
     {prim::kPrimMatMul, R{InferImplMatMul, nullptr, true}},
-    {prim::kPrimBatchMatMul, R{InferImplBatchMatMul, nullptr, true}},
-    {prim::kPrimMaximumGrad, R{InferImplMinOrMaxGrad, nullptr, true}},
-    {prim::kPrimMinimumGrad, R{InferImplMinOrMaxGrad, nullptr, true}},
-    {prim::kPrimSqrt, R{InferImplSqrt, nullptr, true}},
     {prim::kPrimRealInner, R{InferImplReal, nullptr, true}},
     // Array
     {prim::kPrimRange, R{InferImplRange, nullptr, true}},
@@ -243,7 +244,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimUnique, R{InferImplUnique, nullptr, true}},
     {prim::kPrimUniqueWithPad, R{InferImplUniqueWithPad, nullptr, true}},
     {prim::kPrimUniqueGrad, R{InferImplUniqueGrad, nullptr, true}},
-    {prim::kPrimUniqueConsecutive, R{InferImplUniqueConsecutive, nullptr, true}},
     {prim::kPrimEmbeddingLookup, R{InferImplEmbeddingLookup, nullptr, true}},
     {prim::kPrimSparseGatherV2, R{InferImplGatherV2, nullptr, true}},
     {prim::kPrimUnsortedSegmentMax, R{InferImplUnsortedSegmentMax, nullptr, true}},
@@ -261,8 +261,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMapUniform, R{InferImplMapUniform, nullptr, true}},
     {prim::kPrimSplit, R{InferImplSplit, nullptr, true}},
     {prim::kPrimSequenceMask, R{InferImplSequenceMask, nullptr, true}},
-    {prim::kPrimSort, R{InferImplSort, nullptr, true}},
-    {prim::kPrimMaskedSelect, R{InferImplMaskedSelect, nullptr, true}},
     {prim::kPrimTensorCopySlices, R{InferImplTensorCopySlices, nullptr, true}},
     {prim::kPrimFlattenConcat, R{InferImplFlattenConcat, nullptr, true}},
     {prim::kPrimOCRRecognitionPreHandle, R{InferImplOCRRecognitionPreHandle, nullptr, true}},
@@ -290,11 +288,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimPoolingGrad, R{InferImplPoolingGrad, nullptr, true}},
     {prim::kPrimBatchNorm, R{InferImplBatchNorm, nullptr, true}},
     {prim::kPrimBpropCut, R{InferImplBpropCut, nullptr, true}},
-    {prim::kPrimDropout, R{InferImplDropout, nullptr, true}},
-    {prim::kPrimSparseApplyFtrl, R{InferImplSparseApplyFtrl, nullptr, true}},
     {prim::kPrimSparseApplyProximalAdagrad, R{InferImplSparseApplyProximalAdagrad, nullptr, true}},
     {prim::kPrimSGD, R{InferImplSGD, nullptr, true}},
-    {prim::kPrimCTCGreedyDecoder, R{InferImplCTCGreedyDecoder, nullptr, true}},
     {prim::kPrimHSigmoid, R{InferImplHSigmoid, nullptr, true}},
     {prim::kPrimHSigmoidGrad, R{InferImplHSigmoidGrad, nullptr, true}},
     // Others
@@ -347,10 +342,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     // RL Ops
     {prim::kPrimTensorArrayStack, R{InferImplTensorArrayStack, nullptr, true}},
     {prim::kPrimKMeansCentroids, R{InferImplKMeansCentroids, nullptr, true}},
-
-    // RPC Ops
-    {prim::kPrimRpcRecv, R{ops::RpcRecvInfer, nullptr, true}},
-    {prim::kPrimRpcSend, R{ops::RpcSendInfer, nullptr, true}},
   };
   return prim_eval_implement_map;
 }
@@ -361,6 +352,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimMul, R{ops::MulInfer, nullptr, true}},
     {prim::kPrimMod, R{ops::ModInfer, nullptr, true}},
     {prim::kPrimAdd, R{ops::AddInfer, nullptr, false}},
+    {prim::kPrimArgMin, R{ops::ArgMinInfer, nullptr, true}},
     {prim::kPrimSqrtGrad, R{InferImplSqrtGrad, nullptr, true}},
     {prim::kPrimSub, R{ops::SubInfer, nullptr, false}},
     {prim::kPrimNeg, R{ops::NegInfer, nullptr, false}},

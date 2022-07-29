@@ -14,6 +14,7 @@
 
 """aicpu ops"""
 from .extract_glimpse import _extract_glimpse_aicpu
+from .nextafter import _nextafter_aicpu
 from .fill_diagonal import _fill_diagonal_aicpu
 from .fractional_max_pool import _fractional_max_pool_aicpu
 from .fractional_max_pool_grad import _fractional_max_pool_grad_aicpu
@@ -21,6 +22,7 @@ from .fractional_avg_pool import _fractional_avg_pool_aicpu
 from .fractional_avg_pool_grad import _fractional_avg_pool_grad_aicpu
 from .unravel_index import _unravel_index_aicpu
 from .hsv_to_rgb import _hsv_to_rgb_aicpu
+from .rgb_to_hsv import _rgb_to_hsv_aicpu
 from .unique import _unique_aicpu
 from .lu_solve import _lu_solve_aicpu
 from .matrix_solve import _matrix_solve_aicpu
@@ -99,9 +101,12 @@ from .uniform_candidate_sampler import _uniform_candidate_sampler_aicpu
 from .log_uniform_candidate_sampler import _log_uniform_candidate_sampler_aicpu
 from .compute_accidental_hits import _compute_accidental_hits_aicpu
 from .ctcloss import _ctcloss_aicpu
+from .median import _median_aicpu
+from .median_grad import _median_grad_aicpu
 from .multi_margin_loss import _multi_margin_loss_aicpu
 from .multi_margin_loss_grad import _multi_margin_loss_grad_aicpu
 from .reverse_sequence import _reverse_sequence_aicpu
+from .reversev2 import _reversev2_aicpu
 from .matrix_inverse import _matrix_inverse_aicpu
 from .matrix_determinant import _matrix_determinant_aicpu
 from .log_matrix_determinant import _log_matrix_determinant_aicpu
@@ -179,6 +184,7 @@ from .resize_bilinear_grad import _resize_bilinear_grad_aicpu
 from .resize_nearest_neighbor_v2 import _resize_nearest_neighbor_v2_aicpu
 from .resize_nearest_neighbor_v2_grad import _resize_nearest_neighbor_v2_grad_aicpu
 from .scatter_elements import _scatter_elements_aicpu
+from .tridiagonal_matmul import _tridiagonal_matmul_aicpu
 from .multilabel_margin_loss_grad import _multilabel_margin_loss_grad_aicpu
 from .non_max_suppression import _non_max_suppression_aicpu
 from .square import _square_aicpu
@@ -263,6 +269,7 @@ from .scatter_nd_min import _scatter_nd_min_aicpu
 from .cholesky import _cholesky_aicpu
 from .sspaddmm import _sspaddmm_aicpu
 from .cholesky_solve import _cholesky_solve_aicpu
+from .resize_area import _resize_area_aicpu
 from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
 from .addcdiv import _addcdiv_aicpu
 from . left_shift import _left_shift_aicpu
@@ -279,4 +286,7 @@ from .sparse_tensor_to_csr_sparse_matrix import _sparse_tensor_to_csr_sparse_mat
 from .csr_sparse_matrix_to_sparse_tensor import _csr_sparse_matrix_to_sparse_tensor_aicpu
 from .split import _split_aicpu
 from .sparse_apply_proximal_gradient_descent import _sparse_apply_proximal_gradient_descent_aicpu
+from .sparse_apply_momentum import _sparse_apply_momentum_aicpu
 from .linear_sum_assignment import _linear_sum_assignment_aicpu
+from .orgqr import _orgqr_aicpu
+from .sparse_sparse_minimum import _sparse_sparse_minimum_aicpu
