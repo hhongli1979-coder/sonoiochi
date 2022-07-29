@@ -69,10 +69,10 @@ int AngleGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
 template <typename T, typename S>
 bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr){
-  auto input_ptr = GetDeviceAddress<T>(inputs, kIndex0);
-  auto input_real = input_ptr->real();
-  auto input_imag = input_ptr->imag();
-  auto output_ptr = GetDeviceAddress<S>(outputs, kIndex0);
+  T *input_ptr = GetDeviceAddress<T>(inputs, kIndex0);
+  S *input_real = input_ptr->real();
+  S *input_imag = input_ptr->imag();
+  S *output_ptr = GetDeviceAddress<S>(outputs, kIndex0);
   auto workspace_ptr = GetDeviceAddress<size_t>(workspace, kIndex0);
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream_ptr);
   
@@ -90,7 +90,7 @@ bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 std::vector<std::pair<KernelAttr, AngleGpuKernelMod::AngleFunc>> AngleGpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), 
+  {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeFloat32), 
   &AngleGpuKernelMod::LaunchKernel<Complex<float>,float>}}
   // {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeFloat64), 
   // &AngleGpuKernelMod::LaunchKernel<Complex<double>,double>}}
