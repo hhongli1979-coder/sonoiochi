@@ -93,5 +93,8 @@ class RegisterHostDependsHelper {
 #define REGISTER_HOST_DEPENDS(name, depends...) \
   static auto helper_host_depends_##name = abstract::RegisterHostDependsHelper(name, ##depends);
 }  // namespace abstract
+
+AbstractBasePtr DefaultInferDynamicRank(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                        const std::vector<AbstractBasePtr> &input_args);
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_PRIMITIVE_INFER_MAP_H_
