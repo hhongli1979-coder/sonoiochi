@@ -415,7 +415,7 @@ STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::sha
     return ret;
   }
   auto quant_node_pass = quant::QuantNodePass(func_graph);
-  ret = quant_node_pass.quant();
+  ret = quant_node_pass.Quant();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run quant node pass failed.";
     return ret;

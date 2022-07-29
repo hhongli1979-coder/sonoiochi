@@ -70,17 +70,16 @@ bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
   if (quant_holder->quant_type() != schema::QuantType_QUANT_NONE) {
     return quant_holder->quant_type() == schema::QuantType_QUANT_ALL;
   }
-
+  if (!quant_holder->IsOutputQuantParamsInited()) {
+    return false;
+  }
   if (CheckNodeInSet(cnode, bias_ops_)) {
     auto input_quant_params = quant_holder->get_input_quant_params();
     MS_CHECK_TRUE_RET(!input_quant_params.empty(), false);
     bool input_params_inited =
-      input_quant_params.at(kInputIndex).front().inited && input_quant_params.at(kWeightIndex).front().inited;
+      (!input_quant_params.at(kInputIndex).empty() && input_quant_params.at(kInputIndex).front().inited) &&
+      (!input_quant_params.at(kWeightIndex).empty() && input_quant_params.at(kWeightIndex).front().inited);
     if (!input_params_inited || !quant_holder->IsOutputQuantParamsInited()) {
-      return false;
-    }
-  } else {
-    if (!quant_holder->IsOutputQuantParamsInited()) {
       return false;
     }
   }
@@ -91,7 +90,7 @@ bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
   if (CheckNodeInSet(cnode, bias_ops_)) {
     input_size -= kPrimOffset;
   }
-  // exclude not fp32
+  // exclude input(not fp32)
   for (size_t index = 1; index < cnode->size(); ++index) {
     CHECK_NULL_RETURN(cnode->input(index));
     auto abstract_base = cnode->input(index)->abstract();

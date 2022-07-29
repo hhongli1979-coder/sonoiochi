@@ -35,7 +35,7 @@ class QuantNodePass {
 
   ~QuantNodePass() = default;
 
-  int quant();
+  int Quant();
 
  private:
   int DoWeightQuant(const CNodePtr &cnode);

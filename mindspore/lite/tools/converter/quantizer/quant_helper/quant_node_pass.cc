@@ -283,7 +283,7 @@ int QuantNodePass::DoFullQuant(const CNodePtr &cnode) {
   return RET_OK;
 }
 
-int QuantNodePass::quant() {
+int QuantNodePass::Quant() {
   CHECK_NULL_RETURN(func_graph_);
   auto cnodes = func_graph_->GetOrderedCnodes();
   for (const auto &cnode : cnodes) {
