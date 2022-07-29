@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "tools/graph_kernel/runtime/akg_kernel.h"
+#include "tools/graph_kernel/litert/akg_kernel.h"
 #include <dlfcn.h>
 #include <algorithm>
 #include <utility>
@@ -22,7 +22,7 @@
 #include <functional>
 #include "src/tensor.h"
 #include "src/common/utils.h"
-#include "src/runtime/kernel_registry.h"
+#include "src/litert/kernel_registry.h"
 #include "schema/model_generated.h"
 
 namespace mindspore::kernel {

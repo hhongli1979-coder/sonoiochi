@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ut/src/runtime/kernel/opencl/common.h"
+#include "ut/src/litert/kernel/opencl/common.h"
 #include "nnacl/resize_parameter.h"
 
 namespace mindspore::lite::opencl::test {

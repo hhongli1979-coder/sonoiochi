@@ -18,16 +18,16 @@ file(GLOB_RECURSE TEST_UT_SRC
         ${TEST_DIR}/ut/src/infer_test.cc
         ${TEST_DIR}/ut/src/utils_test.cc
         ${TEST_DIR}/ut/src/scheduler_test.cc
-        ${TEST_DIR}/ut/src/runtime/dynamic_mem_manager_test.cc
+        ${TEST_DIR}/ut/src/litert/dynamic_mem_manager_test.cc
         ${TEST_DIR}/ut/src/registry/registry_test.cc
         ${TEST_DIR}/ut/src/registry/registry_custom_op_test.cc
         ${TEST_DIR}/st/multiple_device_test.cc
         ${TEST_DIR}/st/mindrt_parallel_runtime_test.cc
         ${TEST_DIR}/st/mix_data_type_test.cc
         ${TEST_DIR}/ut/nnacl/infer/*.cc
-        ${TEST_DIR}/ut/src/runtime/kernel/arm/common/*.cc
-        ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32/*.cc
-        ${TEST_DIR}/ut/src/runtime/kernel/arm/string/*.cc
+        ${TEST_DIR}/ut/src/litert/kernel/arm/common/*.cc
+        ${TEST_DIR}/ut/src/litert/kernel/arm/fp32/*.cc
+        ${TEST_DIR}/ut/src/litert/kernel/arm/string/*.cc
         ${TEST_DIR}/ut/src/api/context_c_test.cc
         ${TEST_DIR}/ut/src/api/tensor_c_test.cc
         )
@@ -40,24 +40,24 @@ if(MSLITE_ENABLE_SERVER_INFERENCE)
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_CONVERT)
-    list(APPEND TEST_UT_SRC ${TEST_DIR}/ut/src/runtime/runtime_convert_tests.cc)
+    list(APPEND TEST_UT_SRC ${TEST_DIR}/ut/src/litert/runtime_convert_tests.cc)
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_PASS)
-    list(APPEND TEST_UT_SRC ${TEST_DIR}/ut/src/runtime/runtime_pass_tests.cc)
+    list(APPEND TEST_UT_SRC ${TEST_DIR}/ut/src/litert/runtime_pass_tests.cc)
 endif()
 
 if(MSLITE_ENABLE_TRAIN)
     file(GLOB_RECURSE TEST_TRAIN_UT_SRC
-            ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32_grad/*.cc
-            ${TEST_DIR}/ut/src/runtime/kernel/arm/cxx_api/*.cc
+            ${TEST_DIR}/ut/src/litert/kernel/arm/fp32_grad/*.cc
+            ${TEST_DIR}/ut/src/litert/kernel/arm/cxx_api/*.cc
             )
     list(APPEND TEST_UT_SRC ${TEST_TRAIN_UT_SRC})
 endif()
 
 if(MSLITE_ENABLE_SPARSE_COMPUTE)
     file(GLOB_RECURSE SPARSE_KERNEL_UT
-            ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32-sparsity/*.cc
+            ${TEST_DIR}/ut/src/litert/kernel/arm/fp32-sparsity/*.cc
             )
     list(APPEND TEST_UT_SRC ${SPARSE_KERNEL_UT})
 endif()
@@ -65,7 +65,7 @@ endif()
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     if(PLATFORM_ARM)
         file(GLOB_RECURSE TEST_GPU_UT_SRC
-                ${TEST_DIR}/ut/src/runtime/kernel/opencl/*.cc
+                ${TEST_DIR}/ut/src/litert/kernel/opencl/*.cc
                 ${TEST_DIR}/ut/src/registry/registry_gpu_custom_op_test.cc
                 )
         list(APPEND TEST_UT_SRC ${TEST_GPU_UT_SRC})
@@ -85,7 +85,7 @@ endif()
 
 if(MSLITE_ENABLE_INT8)
     file(GLOB_RECURSE TEST_INT8_UT_SRC
-            ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
+            ${TEST_DIR}/ut/src/litert/kernel/arm/int8/*.cc
             ${TEST_DIR}/ut/nnacl/int8/*.cc
             )
     list(APPEND TEST_UT_SRC ${TEST_INT8_UT_SRC})
@@ -93,13 +93,13 @@ endif()
 
 if(MSLITE_ENABLE_FP16)
     file(GLOB_RECURSE TEST_FP16_UT_SRC
-            ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16/*.cc
+            ${TEST_DIR}/ut/src/litert/kernel/arm/fp16/*.cc
             )
     list(APPEND TEST_UT_SRC ${TEST_FP16_UT_SRC})
 
     if(SUPPORT_TRAIN)
         file(GLOB_RECURSE TEST_TRAIN_FP16_SRC
-                ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16_grad/*.cc)
+                ${TEST_DIR}/ut/src/litert/kernel/arm/fp16_grad/*.cc)
         list(APPEND TEST_UT_SRC ${TEST_TRAIN_FP16_SRC})
     endif()
 endif()

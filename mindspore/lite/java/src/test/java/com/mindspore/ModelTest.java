@@ -40,7 +40,7 @@ public class ModelTest {
     public void testBuildByGraphSuccess() {
         System.out.println(Version.version());
         Graph g = new Graph();
-        assertTrue(g.load("../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_train.ms"));
+        assertTrue(g.load("../test/ut/src/litert/kernel/arm/test_data/nets/lenet_train.ms"));
         MSContext context = new MSContext();
         context.init(1, 0);
         context.addDeviceInfo(DeviceType.DT_CPU, false, 0);
@@ -59,7 +59,7 @@ public class ModelTest {
     @Test
     public void testBuildByGraphFailed() {
         Graph g = new Graph();
-        assertTrue(g.load("../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_train.ms"));
+        assertTrue(g.load("../test/ut/src/litert/kernel/arm/test_data/nets/lenet_train.ms"));
         MSContext context = new MSContext();
         context.init(1, 0);
         TrainCfg cfg = new TrainCfg();
@@ -71,7 +71,7 @@ public class ModelTest {
 
     @Test
     public void testBuildByInferGraphSuccess() {
-        String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
+        String modelFile = "../test/ut/src/litert/kernel/arm/test_data/nets/lenet_tod_infer.ms";
         Graph g = new Graph();
         assertTrue(g.load(modelFile));
         MSContext context = new MSContext();
@@ -85,7 +85,7 @@ public class ModelTest {
 
     @Test
     public void testBuildByFileSuccess() {
-        String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
+        String modelFile = "../test/ut/src/litert/kernel/arm/test_data/nets/lenet_tod_infer.ms";
         MSContext context = new MSContext();
         context.init(1, 0);
         context.addDeviceInfo(DeviceType.DT_CPU, false, 0);
@@ -97,7 +97,7 @@ public class ModelTest {
 
     @Test
     public void testBuildByBufferSuccess() {
-        String fileName = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
+        String fileName = "../test/ut/src/litert/kernel/arm/test_data/nets/lenet_tod_infer.ms";
         FileChannel fc = null;
         MappedByteBuffer byteBuffer = null;
         try {
@@ -118,7 +118,7 @@ public class ModelTest {
 
     @Test
     public void testBuildByFileFailed() {
-        String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
+        String modelFile = "../test/ut/src/litert/kernel/arm/test_data/nets/lenet_tod_infer.ms";
         MSContext context = new MSContext();
         context.init(1, 0);
         Model liteModel = new Model();
@@ -129,7 +129,7 @@ public class ModelTest {
 
     @Test
     public void testPredictFailed() {
-        String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
+        String modelFile = "../test/ut/src/litert/kernel/arm/test_data/nets/lenet_tod_infer.ms";
         MSContext context = new MSContext();
         context.init(1, 0);
         context.addDeviceInfo(DeviceType.DT_CPU, false, 0);
@@ -143,7 +143,7 @@ public class ModelTest {
 
     @Test
     public void testPredictSuccess() {
-        String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
+        String modelFile = "../test/ut/src/litert/kernel/arm/test_data/nets/lenet_tod_infer.ms";
         MSContext context = new MSContext();
         context.init(1, 0);
         context.addDeviceInfo(DeviceType.DT_CPU, false, 0);
@@ -183,7 +183,7 @@ public class ModelTest {
 
     @Test
     public void testResize() {
-        String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
+        String modelFile = "../test/ut/src/litert/kernel/arm/test_data/nets/lenet_tod_infer.ms";
         MSContext context = new MSContext();
         context.init(1, 0);
         context.addDeviceInfo(DeviceType.DT_CPU, false, 0);
@@ -202,7 +202,7 @@ public class ModelTest {
 
     @Test
     public void testExport() {
-        String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_tod_infer.ms";
+        String modelFile = "../test/ut/src/litert/kernel/arm/test_data/nets/lenet_tod_infer.ms";
         MSContext context = new MSContext();
         context.init(1, 0);
         context.addDeviceInfo(DeviceType.DT_CPU, false, 0);
@@ -222,7 +222,7 @@ public class ModelTest {
 
     @Test
     public void testFeatureMap() {
-        String modelFile = "../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_train.ms";
+        String modelFile = "../test/ut/src/litert/kernel/arm/test_data/nets/lenet_train.ms";
         Graph g = new Graph();
         assertTrue(g.load(modelFile));
         MSContext context = new MSContext();

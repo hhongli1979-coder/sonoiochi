@@ -29,7 +29,7 @@ fi
 export LD_LIBRARY_PATH=./:${LD_LIBRARY_PATH}
 
 cp -r ${CUR_DIR}/ut/test_data/* ./
-cp -r ${CUR_DIR}/ut/src/runtime/kernel/arm/test_data/* ./
+cp -r ${CUR_DIR}/ut/src/litert/kernel/arm/test_data/* ./
 cp -r ${CUR_DIR}/ut/tools/converter/parser/tflite/test_data/* ./
 cp -r ${CUR_DIR}/ut/tools/converter/registry/test_data/* ./
 # prepare data for dataset

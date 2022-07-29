@@ -40,7 +40,7 @@ int TrainGenerator::CodeNetHFile() {
   MS_LOG(INFO) << "write " << net_include_file;
   ofs << g_hwLicense;
   if (config_->code_mode() == CodeMode::Inference) {
-    ofs << "#include \"src/runtime/thread_pool.h\"\n";
+    ofs << "#include \"src/litert/thread_pool.h\"\n";
   }
   ofs << "#include \"microtensor.h\"\n\n";
   CodeTrainParams(ofs);

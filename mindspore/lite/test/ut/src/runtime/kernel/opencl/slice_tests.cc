@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "nnacl/slice_parameter.h"
-#include "ut/src/runtime/kernel/opencl/common.h"
+#include "ut/src/litert/kernel/opencl/common.h"
 
 namespace mindspore::lite::opencl::test {
 
