@@ -849,29 +849,10 @@ class HSwish(Primitive):
     r"""
     Hard swish activation function.
 
-    Applies hswish-type activation element-wise. The input is a Tensor with any valid shape.
-
-    Hard swish is defined as:
-
-    .. math::
-
-        \text{hswish}(x_{i}) = x_{i} * \frac{ReLU6(x_{i} + 3)}{6},
-
-    where :math:`x_i` is an element of the input Tensor.
-
-    Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
-
-    Outputs:
-        Tensor, with the same type and shape as the `input_x`.
-
-    Raises:
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
+    Refer to :func:`mindspore.ops.hardswish` for more detail.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> hswish = ops.HSwish()
@@ -2442,68 +2423,6 @@ class BiasAdd(Primitive):
         self.add_prim_attr('data_format', self.format)
 
 
-class TopK(Primitive):
-    """
-    Finds values and indices of the `k` largest entries along the last dimension.
-
-    .. warning::
-        - If sorted is set to 'False', it will use the aicpu operator, the performance may be reduced.
-
-    If the `input_x` is a one-dimensional Tensor, finds the `k` largest entries in the Tensor,
-    and outputs its value and index as a Tensor. Therefore, values[`k`] is the `k` largest item in `input_x`,
-    and its index is indices [`k`].
-
-    For a multi-dimensional matrix,
-    calculates the first `k` entries in each row (corresponding vector along the last dimension), therefore:
-
-    .. math::
-
-        values.shape = indices.shape = input.shape[:-1] + [k].
-
-    If the two compared elements are the same, the one with the smaller index value is returned first.
-
-    Args:
-        sorted (bool): If true, the obtained elements will
-            be sorted by the values in descending order. Default: True.
-
-    Inputs:
-        - **input_x** (Tensor) - Input to be computed, data type must be float16, float32 or int32.
-        - **k** (int) - The number of top elements to be computed along the last dimension, constant input is needed.
-
-    Outputs:
-        Tuple of 2 tensors, the values and the indices.
-
-        - **values** (Tensor) - The `k` largest elements in each slice of the last dimension.
-        - **indices** (Tensor) - The indices of values within the last dimension of input.
-
-    Raises:
-        TypeError: If `sorted` is not a bool.
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If `k` is not an int.
-        TypeError: If dtype of `input_x` is not one of the following: float16, float32 or int32.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> topk = ops.TopK(sorted=True)
-        >>> input_x = Tensor([1, 2, 3, 4, 5], mindspore.float16)
-        >>> k = 3
-        >>> values, indices = topk(input_x, k)
-        >>> print((values, indices))
-        (Tensor(shape=[3], dtype=Float16, value= [ 5.0000e+00,  4.0000e+00,  3.0000e+00]), Tensor(shape=[3],
-          dtype=Int32, value= [4, 3, 2]))
-    """
-
-    @prim_attr_register
-    def __init__(self, sorted=True):
-        """Initialize TopK."""
-        self.sorted = validator.check_value_type("sorted", sorted, [bool], self.name)
-        self.add_prim_attr("sorted", self.sorted)
-        self.init_prim_io_names(inputs=['input', 'k'],
-                                outputs=['values', 'indices'])
-
-
 class NLLLoss(PrimitiveWithInfer):
     r"""
     Gets the negative log likelihood loss between logits and labels.
@@ -2781,47 +2700,7 @@ class ApplyMomentum(Primitive):
 
 class SmoothL1Loss(Primitive):
     r"""
-    Computes smooth L1 loss, a robust L1 loss.
-
-    SmoothL1Loss is a Loss similar to MSELoss but less sensitive to outliers as described in the
-    `Fast R-CNN <https://arxiv.org/abs/1504.08083>`_ by Ross Girshick.
-
-    Given two input :math:`x,\  y` of length :math:`N`, the unreduced SmoothL1Loss can be described
-    as follows:
-
-    .. math::
-        L_{i} =
-        \begin{cases}
-        \frac{0.5 (x_i - y_i)^{2}}{\text{beta}}, & \text{if } |x_i - y_i| < \text{beta} \\
-        |x_i - y_i| - 0.5 \text{beta}, & \text{otherwise. }
-        \end{cases}
-
-    Here :math:`\text{beta}` controls the point where the loss function changes from quadratic to linear.
-    Its default value is 1.0. :math:`N` is the batch size. This function returns an
-    unreduced loss Tensor.
-
-    .. warning::
-        This operator does not perform the "reduce" operation on the loss value.
-        Call other reduce operators to perform "reduce" operation on the loss if required.
-
-    Args:
-        beta (float): A parameter used to control the point where the function will change from
-            quadratic to linear. Default: 1.0.
-
-    Inputs:
-        - **logits** (Tensor) - Tensor of shape :math:`(N, *)` where :math:`*` means, any number of
-          additional dimensions. Data type must be float16 or float32.
-        - **labels** (Tensor) - Ground truth data, tensor of shape :math:`(N, *)`,
-          same shape and dtype as the `logits`.
-
-    Outputs:
-        Tensor, loss float tensor, same shape and dtype as the `logits`.
-
-    Raises:
-        TypeError: If `beta` is not a float.
-        TypeError: If dtype of `logits` or `labels` is neither float16 nor float32.
-        ValueError: If `beta` is less than or equal to 0.
-        ValueError: If shape of `logits` is not the same as `labels`.
+    Refer to :func:`mindspore.ops.smooth_l1_loss` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4382,7 +4261,7 @@ class MirrorPad(PrimitiveWithInfer):
         for i in range(0, int(paddings_size / 2)):
             if (paddings_value[i, 0] >= x_shape[i] + adjust) or (paddings_value[i, 1] >= x_shape[i] + adjust):
                 msg = "x_shape[D] + 1" if adjust == 1 else "x_shape[D]"
-                paddings_info_value = paddings['value']
+                paddings_info_value = paddings['value'].asnumpy()
                 raise ValueError(f"For '{self.name}', both paddings[D, 0] and paddings[D, 1] must be less than {msg}, "
                                  f"but got paddings[{i}, 0]: {paddings_info_value[i, 0]}, "
                                  f"paddings[{i}, 1]: {paddings_info_value[i, 1]}, x_shape[{i}]: {x_shape[i]}.")
@@ -5809,7 +5688,7 @@ class ApplyAdagradV2(Primitive):
         RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -5896,7 +5775,7 @@ class SparseApplyAdagrad(Primitive):
 
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -6751,7 +6630,7 @@ class SparseApplyFtrl(PrimitiveWithCheck):
         RuntimeError: If the data type of all of inputs except `indices` conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class SparseApplyFtrlNet(nn.Cell):
@@ -9011,7 +8890,7 @@ class SparseApplyCenteredRMSProp(Primitive):
         ValueError: If shape of `grad` is not same as shape of `var` except first dimension.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -9302,7 +9181,7 @@ class GridSampler3D(Primitive):
         ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``GPU``
 
     Examples:
         >>> gridsampler = GridSampler3D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)
@@ -9805,7 +9684,9 @@ class GridSampler2D(Primitive):
         ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
         >>> gridsampler = GridSampler2D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)
         >>> input_x = Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32))
         >>> grid = Tensor(np.arange(-9, 9, 0.5).reshape((2, 3, 3, 2)).astype(np.float32))
@@ -9928,6 +9809,79 @@ class UpsampleTrilinear3D(Primitive):
         self.add_prim_attr('output_size', output_size)
         self.add_prim_attr('scales', scales)
         self.add_prim_attr('align_corners', align_corners)
+
+
+class UpsampleNearest3D(Primitive):
+    r"""
+    Performs nearest neighbor upsampling operation.
+
+    This operator scale up the volumetric input with specified `output_size` or `scales` factors, using nearest
+    neighbor algorithm.
+
+    One of `output_size` or `scales` must be given, and cannot specify both.
+
+    Args:
+        output_size (Union[tuple[int], list[int]]): A tuple or list of int specifying the output volumetric size.
+            Default: None.
+        scales (Union[tuple[float], list[float]]): A tuple or list of float specifying the upsampling factors.
+            Default: None.
+
+    Inputs:
+        - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        - **y** (Tensor) - Upsampled output with the same data type as `x`.
+          Tensor of shape :math:`(N, C, D_{out}, H_{out}, W_{out})`.
+
+    Raises:
+        TypeError: If `x` is not a 5D tensor.
+        TypeError: If data type of `x` is not float16, float32.
+        TypeError: If data type of `output_size` is not list(int).
+        TypeError: If data type of `scales` is not list(float).
+        ValueError: If `output_size` is a list and if `output_size` length is not 3.
+        ValueError: If `scales` is a list and if `scales` length is not 3.
+        ValueError: If both `output_size` and `scales` are None.
+        ValueError: If both `output_size` and `scales` are non-empty lists.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+        ...       .reshape([1, 1, 2, 2, 4]), mstype.float32)
+        >>> output_size = [3, 4, 5]
+        >>> net = ops.UpsampleNearest3D(output_size = output_size)
+        >>> output = net(x)
+        >>> print(output)
+        [[[[[ 1.  1.  2.  3.  4.]
+            [ 1.  1.  2.  3.  4.]
+            [ 5.  5.  6.  7.  8.]
+            [ 5.  5.  6.  7.  8.]]
+           [[ 1.  1.  2.  3.  4.]
+            [ 1.  1.  2.  3.  4.]
+            [ 5.  5.  6.  7.  8.]
+            [ 5.  5.  6.  7.  8.]]
+           [[ 9.  9. 10. 11. 12.]
+            [ 9.  9. 10. 11. 12.]
+            [13. 13. 14. 15. 16.]
+            [13. 13. 14. 15. 16.]]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, output_size=None, scales=None):
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        if output_size is None:
+            output_size = []
+        if scales is None:
+            scales = []
+        validator.check_value_type('output_size', output_size, [tuple, list], self.name)
+        for item in output_size:
+            validator.check_int(item, 0, Rel.GT, 'output_size_item', self.name)
+        validator.check_value_type('scales', scales, [tuple, list], self.name)
+        for item in scales:
+            validator.check_float(item, 0, Rel.GT, 'scales_item', self.name)
+        self.add_prim_attr('output_size', output_size)
+        self.add_prim_attr('scales', scales)
 
 
 class SparseApplyAdagradDA(Primitive):

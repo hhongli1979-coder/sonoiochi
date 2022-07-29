@@ -226,6 +226,44 @@ AbstractBasePtr InferImplUnique(const AnalysisEnginePtr &, const PrimitivePtr &p
   return std::make_shared<AbstractTuple>(elements);
 }
 
+AbstractBasePtr InferImplUniqueWithPad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                       const AbstractBasePtrList &args_spec_list) {
+  MS_LOG(WARNING) << "InferImplUniqueWithPad.";
+  // inputs: a 1-d Tensor
+  const std::string op_name = primitive->name();
+  constexpr size_t kUniqueWithPadInputNum = 2;
+  CheckArgsSize(op_name, args_spec_list, kUniqueWithPadInputNum);
+  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+
+  auto shape = input->shape();
+  MS_EXCEPTION_IF_NULL(shape);
+  if (shape->shape().size() != 1) {
+    MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 1.";
+  }
+
+  // Currently we choose the same data type as input for the idx.
+  TypePtr ids_idx_type = kInt32;
+  MS_EXCEPTION_IF_NULL(input->element());
+  MS_EXCEPTION_IF_NULL(input->element()->GetTypeTrack());
+  if (input->element()->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
+    ids_idx_type = kInt64;
+  }
+  ShapeVector idx_shape = shape->shape();
+  ShapeVector idx_min_shape = shape->min_shape();
+  if (idx_min_shape.empty()) {
+    idx_min_shape = shape->shape();
+  }
+  ShapeVector idx_max_shape = shape->max_shape();
+  if (idx_max_shape.empty()) {
+    idx_max_shape = shape->shape();
+  }
+  auto ids_idx = std::make_shared<AbstractTensor>(ids_idx_type, idx_shape);
+  ids_idx->set_shape(std::make_shared<Shape>(idx_shape, idx_min_shape, idx_max_shape));
+
+  AbstractBasePtr ids = input->Broaden();
+  return std::make_shared<AbstractTuple>(AbstractBasePtrList({ids, ids_idx}));
+}
+
 AbstractBasePtr InferImplUniqueConsecutive(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                            const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();
@@ -883,9 +921,9 @@ AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &
     if (!padding_axis_value.empty()) {
       // the condition that the number of -1 in shape is > 1, but just paddingshape
       for (size_t index = 0; index < padding_axis_value.size(); ++index) {
-        shape[padding_axis_value[index]] = x_shape[index];
-        min_shape[padding_axis_value[index]] = x_min_shape[index];
-        max_shape[padding_axis_value[index]] = x_max_shape[index];
+        shape[IntToSize(padding_axis_value[index])] = x_shape[index];
+        min_shape[IntToSize(padding_axis_value[index])] = x_min_shape[index];
+        max_shape[IntToSize(padding_axis_value[index])] = x_max_shape[index];
       }
     } else {
       auto it_second = find(it_first + 1, shape.end(), -1);
@@ -1427,9 +1465,9 @@ AbstractBasePtr InferImplOCRRecognitionPreHandle(const AnalysisEnginePtr &, cons
   ShapeVector universe_min_shp;
   ShapeVector universe_max_shp;
 
-  universe_shp.emplace_back(Shape::SHP_ANY);
-  universe_min_shp.emplace_back(universe_min_batch);
-  universe_max_shp.emplace_back(universe_max_batch);
+  (void)universe_shp.emplace_back(Shape::SHP_ANY);
+  (void)universe_min_shp.emplace_back(universe_min_batch);
+  (void)universe_max_shp.emplace_back(universe_max_batch);
 
   auto universe_abstract =
     std::make_shared<AbstractTensor>(kInt32, std::make_shared<Shape>(universe_shp, universe_min_shp, universe_max_shp));
@@ -1439,13 +1477,13 @@ AbstractBasePtr InferImplOCRRecognitionPreHandle(const AnalysisEnginePtr &, cons
   ShapeVector r_min_shp = {images_min_batch, image_h, image_w};
 
   if (format == "NHWC") {
-    r_shp.emplace(r_shp.end(), images_channels);
-    r_max_shp.emplace(r_max_shp.end(), images_channels);
-    r_min_shp.emplace(r_min_shp.end(), images_channels);
+    (void)r_shp.emplace(r_shp.end(), images_channels);
+    (void)r_max_shp.emplace(r_max_shp.end(), images_channels);
+    (void)r_min_shp.emplace(r_min_shp.end(), images_channels);
   } else {
-    r_shp.emplace(r_shp.begin() + 1, images_channels);
-    r_max_shp.emplace(r_max_shp.begin() + 1, images_channels);
-    r_min_shp.emplace(r_min_shp.begin() + 1, images_channels);
+    (void)r_shp.emplace(r_shp.begin() + 1, images_channels);
+    (void)r_max_shp.emplace(r_max_shp.begin() + 1, images_channels);
+    (void)r_min_shp.emplace(r_min_shp.begin() + 1, images_channels);
   }
 
   auto r_batched_abstract =

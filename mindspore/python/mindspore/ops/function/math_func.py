@@ -2162,7 +2162,7 @@ def truncate_div(x, y):
         TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -2202,7 +2202,7 @@ def truncate_mod(x, y):
         ValueError: If the shape `x` and `y` cannot be broadcasted to each other.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -2579,7 +2579,6 @@ def approximate_equal(x, y, tolerance=1e-5):
 
     Examples:
         >>> from mindspore.ops.function.math_func import approximate_equal
-        >>> ...
         >>> tol = 2.
         >>> x = Tensor(np.array([1, 2, 3]), mstype.float32)
         >>> y = Tensor(np.array([2, 4, 6]), mstype.float32)
@@ -4465,9 +4464,12 @@ __all__ = [
     'tensor_floordiv',
     'floor_div',
     'floordiv',
+    'tensor_xdivy',
+    'xdivy',
     'tensor_pow',
     'pow',
     'pows',
+    'renorm',
     'tensor_mod',
     'floor_mod',
     'floormod',
@@ -4478,6 +4480,7 @@ __all__ = [
     'equal',
     'not_equal',
     'ne',
+    'inplace_update',
     'inplace_add',
     'inplace_sub',
     'isfinite',
@@ -4536,6 +4539,8 @@ __all__ = [
     'deg2rad',
     'stft',
     'rad2deg',
+    'truncate_div',
+    'truncate_mod',
     'gumbel_softmax',
     'matmul',
     'baddbmm',
@@ -4544,6 +4549,7 @@ __all__ = [
     'mean',
     'prod',
     'log2',
-    'approximate_equal'
+    'approximate_equal',
+    'xlogy'
 ]
 __all__.sort()

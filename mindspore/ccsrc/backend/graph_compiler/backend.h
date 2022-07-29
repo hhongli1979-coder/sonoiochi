@@ -109,7 +109,7 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
 
   // The parameter root_graph is a root graph, and the root graph maybe contain multiple sub graphs, It will traverse
   // all sub graphs to call CompileGraph.
-  const ActorInfo &CompileGraphs(const FuncGraphPtr &root_graph);
+  const ActorInfo &CompileGraphs(const FuncGraphPtr &func_graph);
 
   // Run Graph in the graph mode.
   void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
@@ -147,10 +147,11 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
 
   // Restore the outputs tuple by the origin funcGraph output node and output tensors.
   void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
-                        size_t *output_position, VectorRef *outputs);
+                        size_t *output_position, VectorRef *outputs) const;
   // In the control flow, the output of the call node needs to be created by abstract.
   BaseRef ConstructOutputByAbstract(const abstract::AbstractBasePtr &abstract,
-                                    const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position);
+                                    const std::vector<tensor::TensorPtr> &output_tensors,
+                                    size_t *output_position) const;
   // Construct the GraphCompilerInfo by the compilation results of graph, used in Graph mode.
   std::unique_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph);
 
@@ -219,7 +220,7 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   int real_execution_mode_{kGraphMode};
   void CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode = device::RunMode::kUnknown);
   void ProcessNotSupportCnode(const FuncGraphPtr &func_graph, const device::DeviceType &old_target,
-                              const device::DeviceType &new_target);
+                              const device::DeviceType &new_target) const;
 };
 using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 }  // namespace compile

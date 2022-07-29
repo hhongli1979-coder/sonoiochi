@@ -116,6 +116,14 @@ class _MathBinaryOp(_BinaryOp):
     def infer_dtype(self, x_dtype, y_dtype):
         return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type, self.name)
 
+    def _convert_back_shape(self, shape_value, cmp_shape):
+        if isinstance(cmp_shape, (Tensor, Tensor_)):
+            cmp_shape = cmp_shape.asnumpy()
+        if not isinstance(cmp_shape, tuple):
+            return shape_value
+        real_shape = [dim if cmp_dim > 0 else cmp_dim for dim, cmp_dim in zip(shape_value, cmp_shape)]
+        return tuple(real_shape)
+
 
 class _BitwiseBinaryOp(_MathBinaryOp):
     """
@@ -228,6 +236,11 @@ class Add(_MathBinaryOp):
             out = np.array(out, x.dtype)
             return Tensor(out)
         return None
+
+    def _infer_shape_value(self, x, y):
+        shape_value = self._infer_specified_add_value(x, y)
+        shape_value = self._convert_back_shape(shape_value, x)
+        return self._convert_back_shape(shape_value, y)
 
 
 class Addcdiv(Primitive):
@@ -1996,10 +2009,6 @@ class Mul(_MathBinaryOp):
             return out
         return None
 
-    def _convert_back_shape(self, shape_value, cmp_shape):
-        real_shape = [dim if cmp_dim > 0 else cmp_dim for dim, cmp_dim in zip(shape_value, cmp_shape)]
-        return tuple(real_shape)
-
     def _infer_min_value(self, x, y):
         """Calculate min value for output for Mul op"""
         return self._infer_specified_mul_value(x, y)
@@ -2019,7 +2028,8 @@ class Mul(_MathBinaryOp):
 
     def _infer_shape_value(self, x, y):
         shape_value = self._infer_specified_mul_value(x, y)
-        return self._convert_back_shape(shape_value, x)
+        shape_value = self._convert_back_shape(shape_value, x)
+        return self._convert_back_shape(shape_value, y)
 
 
 class SquaredDifference(Primitive):
@@ -2910,6 +2920,11 @@ class Div(_MathBinaryOp):
             return Tensor(out)
         return None
 
+    def _infer_shape_value(self, x, y):
+        shape_value = self._infer_specified_div_value(x, y)
+        shape_value = self._convert_back_shape(shape_value, x)
+        return self._convert_back_shape(shape_value, y)
+
 
 class DivNoNan(Primitive):
     r"""
@@ -3089,7 +3104,7 @@ class TruncateDiv(Primitive):
         TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend``  ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -3142,7 +3157,7 @@ class TruncateMod(Primitive):
         ValueError: If the shape `x` and `y` cannot be broadcasted to each other.
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend``  ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -3332,7 +3347,7 @@ class Xdivy(Primitive):
                       but data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.float32)
@@ -3401,7 +3416,7 @@ class Xlogy(Primitive):
     Refer to :func:`mindspore.ops.xlogy` for more detail.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-5, 0, 4]), mindspore.float32)
@@ -4044,22 +4059,7 @@ class IsFinite(PrimitiveWithInfer):
     r"""
     Determines which elements are finite for each position.
 
-    .. math::
-
-        out_i = \begin{cases}
-          & \text{ if } x_{i} = \text{Finite},\ \ True\  \\
-          & \text{ if } x_{i} \ne \text{Finite},\ \ False
-        \end{cases}
-
-    Inputs:
-        - **x** (Tensor) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-
-    Outputs:
-        Tensor, has the same shape of input, and the dtype is bool.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
+    Refer to :func:`mindspore.ops.isfinite` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5665,7 +5665,7 @@ class Trunc(Primitive):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> trunc = ops.Trunc()
@@ -6200,7 +6200,7 @@ class Renorm(Primitive):
 
     Examples:
         >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
-        >>> y = Renorm(x, p=1, dim=0, maxnorm=5.)
+        >>> y = Renorm(p=1, dim=0, maxnorm=5.)(x)
         >>> print(y)
         [[1.       1.        1.        ]
         [1.6666666 1.6666666 1.6666666 ]

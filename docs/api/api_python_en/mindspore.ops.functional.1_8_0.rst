@@ -335,7 +335,6 @@ Array Functions
     mindspore.ops.repeat_elements
     mindspore.ops.sequence_mask
     mindspore.ops.reshape
-    mindspore.ops.reverse_sequence
     mindspore.ops.scatter_nd
     mindspore.ops.select
     mindspore.ops.shape
@@ -348,6 +347,7 @@ Array Functions
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
     mindspore.ops.tile
+    mindspore.ops.top_k
     mindspore.ops.transpose
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
@@ -413,7 +413,7 @@ Gradient Clipping
     mindspore.ops.clip_by_value
 
 Parameter Operation Functions
-----------------------------
+-----------------------------
 
 .. msplatformautosummary::
     :toctree: ops

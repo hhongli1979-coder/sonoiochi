@@ -622,7 +622,6 @@ bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, mindspore::Ha
   MS_EXCEPTION_IF_NULL(input_to_attr_ptr);
   if (op_run_info->op_name == prim::kPrimCustom->name()) {
     // Custom op needs to set reg dynamically
-    mindspore::HashSet<size_t> attr_indexes;
     const PrimitivePtr &op_prim = op_run_info->py_primitive;
     MS_EXCEPTION_IF_NULL(op_prim);
     opt::GetCustomOpAttrIndex(op_prim, input_to_attr_ptr);
@@ -848,9 +847,9 @@ void SaveOpInfo(const TopCellInfoPtr &top_cell, const std::string &op_info,
                       << op_info << " in op_info_with_tensor_id map";
   }
   // Record the relationship between the forward op and its output tensor id
-  std::for_each(op_out_tensors.begin(), op_out_tensors.end(), [&top_cell, &op_info](const tensor::TensorPtr &tensor) {
-    top_cell->SetOpInfoWithTensorId(op_info, tensor->id());
-  });
+  (void)std::for_each(
+    op_out_tensors.begin(), op_out_tensors.end(),
+    [&top_cell, &op_info](const tensor::TensorPtr &tensor) { top_cell->SetOpInfoWithTensorId(op_info, tensor->id()); });
 }
 
 void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<tensor::TensorPtr> &pre_tensors) {
@@ -1145,7 +1144,7 @@ ValuePtr SetSensValue(const ValuePtr &value, TensorIdWithTensorObject *tensor_id
     sens_tensor->set_base_shape(tensor_value->base_shape_ptr());
     MS_LOG(DEBUG) << "Make new tensor for sens id " << sens_tensor->id() << ", abstract "
                   << sens_tensor->ToAbstract()->ToString();
-    (*tensor_id_with_tensor_object)[sens_tensor->id()].emplace_back(sens_tensor);
+    (void)(*tensor_id_with_tensor_object)[sens_tensor->id()].emplace_back(sens_tensor);
     return sens_tensor;
   } else {
     return value;
@@ -1551,7 +1550,7 @@ AnfNodePtr ForwardExecutor::GetRealInputNodeBySkipHook(const AnfNodePtr &input_n
         auto out_idx = GetValue<int64_t>(value_node->value());
         auto backward_hook_op = inp_in_tuple->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(backward_hook_op);
-        return backward_hook_op->input(1 + out_idx);
+        return backward_hook_op->input(1 + LongToSize(out_idx));
       }
     }
   }
@@ -2386,7 +2385,7 @@ void GradExecutor::MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, con
 // Make adjoint for ms_function fprop graph and connect it with previous op
 CNodePtr GradExecutor::MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph,
                                                 const py::object &actual_out, const py::args &args,
-                                                const ValuePtr &actual_out_v) {
+                                                const ValuePtr &actual_out_v) const {
   ValuePtrList input_values;
   CNodePtr ms_function_cnode = nullptr;
   MakeCNodeForMsFunction(ms_func_graph, args, &input_values, &ms_function_cnode);
@@ -2864,7 +2863,7 @@ std::string GradExecutor::GetCellId(const py::object &cell, const py::args &args
   return cell_id;
 }
 
-void GradExecutor::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph) {
+void GradExecutor::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph) const {
 #ifdef ENABLE_DUMP_IR
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -3155,7 +3154,7 @@ void GradExecutor::UpdateTopCellId(const py::args &args) {
   if (need_change) {
     // Change args shape
     for (size_t i = 0; i < id_with_shape.size(); ++i) {
-      const auto it = std::next(id_with_shape.begin(), i);
+      const auto it = std::next(id_with_shape.begin(), static_cast<int64_t>(i));
       if (!it->second.empty() && top_cell()->cell_self_info()->args_id[i] == it->first) {
         top_cell()->cell_self_info()->args_shape[i] = std::make_shared<abstract::Shape>(it->second);
       }
@@ -3227,7 +3226,7 @@ void GradExecutor::MakeNewTopGraph(const string &cell_id, const py::object &cell
     MS_EXCEPTION_IF_NULL(delete_first_top_cell);
     delete_first_top_cell->Clear();
     (void)already_run_top_cell_.erase(delete_first_top_cell->already_run_cell_id());
-    top_cell_list_.erase(top_cell_list_.begin());
+    (void)top_cell_list_.erase(top_cell_list_.begin());
     MS_LOG(WARNING) << "Too many top cell has been built, please check if the cell " << cell.cast<CellPtr>()->ToString()
                     << " is repeatedly defined in each epoch";
   }
@@ -3250,7 +3249,7 @@ void GradExecutor::MakeNewTopGraph(const string &cell_id, const py::object &cell
   } else {
     top_cell->SetCellSelfInfoForTopCell(cell, args);
   }
-  top_cell_list_.emplace_back(top_cell);
+  (void)top_cell_list_.emplace_back(top_cell);
   PushHighOrderGraphStack(top_cell);
   set_top_cell(top_cell);
   MS_LOG(DEBUG) << "New top graph, fg ptr " << fg.get() << " resource ptr " << resource.get();
@@ -3511,7 +3510,7 @@ std::string GradExecutor::GetAlreadyRunCellId(const std::string &cell_id) {
   return already_run_cell_id;
 }
 
-std::string GradExecutor::GetGradCellId(bool has_sens, const py::object &cell, const py::args &args) {
+std::string GradExecutor::GetGradCellId(bool has_sens, const py::object &cell, const py::args &args) const {
   size_t forward_args_size = args.size();
   py::args tmp = args;
   if (has_sens) {
@@ -3582,7 +3581,7 @@ void GradExecutor::GradNetInner(const py::object *ret, const prim::GradOperation
   auto p_args = GetGradPositionArgs(grad_position, grad->get_by_position_);
   if (w_args.empty() && !df_builder->parameters().empty()) {
     MS_LOG(DEBUG) << "Add weights params to w_args";
-    w_args.insert(w_args.end(), df_builder->parameters().cbegin(), df_builder->parameters().cend());
+    (void)w_args.insert(w_args.end(), df_builder->parameters().cbegin(), df_builder->parameters().cend());
   }
   // Get bprop graph of top cell
   auto bprop_graph = GetBpropGraph(grad, cell, w_args, p_args, size, args);
@@ -4122,7 +4121,7 @@ void GradExecutor::MakeNestedCnode(const py::object &cell, const py::tuple &forw
     const auto &arg = PyObjToValue(forward_args[i]);
     input_args.emplace_back(arg);
   }
-  input_args.insert(input_args.end(), weights_args.cbegin(), weights_args.cend());
+  (void)input_args.insert(input_args.end(), weights_args.cbegin(), weights_args.cend());
   // Get output values
   py::object new_out;
   if (py::hasattr(cell, parse::CUSTOM_BPROP_NAME) && !py::isinstance<py::tuple>(out)) {
@@ -4291,20 +4290,20 @@ ForwardExecutorPtr PynativeExecutor::forward_executor() const {
 
 bool PynativeExecutor::grad_flag() const { return grad_executor()->grad_flag(); }
 
-void PynativeExecutor::set_grad_flag(bool flag) { grad_executor()->set_grad_flag(flag); }
+void PynativeExecutor::set_grad_flag(bool flag) const { grad_executor()->set_grad_flag(flag); }
 
-void PynativeExecutor::SetHookChanged(const py::object &cell) {
+void PynativeExecutor::SetHookChanged(const py::object &cell) const {
   if (!py::isinstance<Cell>(cell)) {
     MS_LOG(EXCEPTION) << "The 'set_hook_changed' function is only supported on Cell object!";
   }
   grad_executor()->SetHookChanged(cell);
 }
 
-void PynativeExecutor::set_graph_phase(const std::string &graph_phase) {
+void PynativeExecutor::set_graph_phase(const std::string &graph_phase) const {
   grad_executor()->set_graph_phase(graph_phase);
 }
 
-void PynativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) {
+void PynativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) const {
   MS_LOG(DEBUG) << "Set dynamic input for feed mode from cell id " << GetId(cell);
   forward_executor()->SetDynamicInput(cell, args);
   // After set input, check previous top cell can be make to dynamic shape
@@ -4337,7 +4336,7 @@ py::object PynativeExecutor::CheckGraph(const py::object &cell, const py::args &
   return grad_executor()->CheckGraph(cell, args);
 }
 
-void PynativeExecutor::set_grad_position(const prim::GradOperationPtr &grad, const py::object &grad_position) {
+void PynativeExecutor::set_grad_position(const prim::GradOperationPtr &grad, const py::object &grad_position) const {
   grad->set_grad_position(std::string(py::str(grad_position)));
 }
 
@@ -4350,23 +4349,23 @@ void PynativeExecutor::set_weights_id(const prim::GradOperationPtr &grad, const 
 }
 
 py::object PynativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell,
-                                             const py::args &args) {
+                                             const py::args &args) const {
   return grad_executor()->CheckAlreadyRun(grad, cell, args);
 }
 
-py::object PynativeExecutor::Run(const py::object &cell, const py::object &sens_param, const py::tuple &args) {
+py::object PynativeExecutor::Run(const py::object &cell, const py::object &sens_param, const py::tuple &args) const {
   py::object ret;
   PynativeExecutorTry(grad_executor()->RunGraph, &ret, cell, sens_param, args);
   return ret;
 }
 
-void PynativeExecutor::ClearCell(const py::object &cell) {
+void PynativeExecutor::ClearCell(const py::object &cell) const {
   const auto &cell_id = GetId(cell);
   MS_LOG(DEBUG) << "Clear cell res, cell id " << cell_id;
   grad_executor()->ClearCellRes(cell_id);
 }
 
-void PynativeExecutor::ClearGrad(const py::object &cell, const py::args &args) {
+void PynativeExecutor::ClearGrad(const py::object &cell, const py::args &args) const {
   MS_LOG(DEBUG) << "Clear grad";
   return grad_executor()->ClearGrad(cell, args);
 }
@@ -4399,7 +4398,7 @@ void PynativeExecutor::ClearRes() {
   g_pyobj_id_cache.clear();
 }
 
-void PynativeExecutor::NewGraph(const py::object &cell, const py::args &args) {
+void PynativeExecutor::NewGraph(const py::object &cell, const py::args &args) const {
   if (py::isinstance<Cell>(cell)) {
     forward_executor()->IncreaseCellDepth();
   }
@@ -4438,7 +4437,7 @@ void PynativeExecutor::EndGraph(const py::object &cell, const py::object &out, c
   forward_executor()->ResetDynamicAbsMap();
 }
 
-py::object PynativeExecutor::GradMsFunction(const py::object &out, const py::args &args) {
+py::object PynativeExecutor::GradMsFunction(const py::object &out, const py::args &args) const {
   return grad_executor()->GradMsFunction(out, args);
 }
 
@@ -4475,7 +4474,7 @@ void PynativeExecutor::SetLazyBuild(bool enable) { forward_executor()->set_lazy_
 
 bool PynativeExecutor::IsFirstCell() const { return forward_executor()->IsFirstCell(); }
 
-void PynativeExecutor::ExecuteLazyTask() {
+void PynativeExecutor::ExecuteLazyTask() const {
   mindspore::ScopedLongRunning long_running;
   for (auto &item : kMindRtBackends) {
     MS_EXCEPTION_IF_NULL(item.second);

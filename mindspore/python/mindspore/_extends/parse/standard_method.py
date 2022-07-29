@@ -562,11 +562,57 @@ def argmax(x, axis=None):
     return P.Argmax(axis)(x)
 
 
-def arg_min_with_value(input_x, axis=0, keep_dims=False):
+def arg_min_with_value(x, axis=0, keep_dims=False):
     """
-    Returns the minimum value with corresponding index.
+    Calculates the minimum value with corresponding index, and returns indices and values.
+
+    Calculates the minimum value along with the given axis for the input tensor. It returns the minimum values and
+    indices.
+
+    Note:
+        In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
+
+    .. warning::
+        - If there are multiple minimum values, the index of the first minimum value is used.
+        - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "x".
+
+    Also see: class: `mindspore.ops.ArgMinWithValue`.
+
+    Args:
+        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)` . And the data type only support
+          mindspore.uint16, mindspore.uint32, mindspore.int16, mindspore.int32, mindspore.float16, mindspore.float32.
+        axis (int): The dimension to reduce. Default: 0.
+        keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
+                          the output will reduce dimension if false. Default: False.
+
+    Returns:
+        tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
+        tensor.
+
+        - **index** (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
+          output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
+          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
+        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index.
+
+    Raises:
+        TypeError: If data type `x` is not uint16, uint32, int16, int32, float16, float32.
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `axis` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
+        >>> output = ops.min(x)
+        >>> print(output)
+        0 0.0
+        >>> output = ops.min(x, keep_dims=True)
+        >>> print(output)
+        [0] [0.0]
     """
-    return F.arg_min_with_value(input_x, axis, keep_dims)
+    return F.min(x, axis, keep_dims)
 
 
 def argmin(x, axis=None):
@@ -1436,46 +1482,7 @@ def std(x, axis=None, ddof=0, keepdims=False):
 def one_hot(self, depth, on_value, off_value, axis=-1):
     r"""
     Computes an one-hot tensor.
-
-    The locations represented by self in `self` take value `on_value`, while all
-    other locations take value `off_value`.
-
-    Note:
-        If self is rank `N`, the output will have rank `N+1`. The new axis is created at dimension `axis`.
-
-
-    Args:
-        depth(int): A scalar defining the depth of the one-hot dimension.
-        on_value(Tensor): A value to fill in output when `self[j] = i`.
-            Support uint8, uint16, uint32, uint64, int8, int16, int32, int64, float16, float32, float64,
-            bool, complex64, complex128.
-        off_value(Tensor): A value to fill in output when `self[j] != i`.
-            Has the same data type as `on_value`.
-        axis(int): Position to insert the value. e.g. If shape of `self` is :math:`(N, C)`, and `axis` is -1,
-            the output shape will be :math:`(N, C, D)`, If `axis` is 0, the output shape will be :math:`(D, N, C)`.
-            Default: -1.
-
-    Returns:
-        Tensor, one-hot tensor. Tensor of shape :math:`(X_0, \ldots, X_{axis}, \text{depth} ,X_{axis+1}, \ldots, X_n)`.
-
-    Raises:
-        TypeError: If `axis` or `depth` is not an int.
-        TypeError: If dtype of `self` is not uint8, int32 or int64.
-        TypeError: If `self`, `on_value` or `off_value` is not a Tensor.
-        ValueError: If `axis` is not in range [-1, ndim].
-        ValueError: If `depth` is less than 0.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> indices = Tensor(np.array([0, 1, 2]), mindspore.int32)
-        >>> depth, on_value, off_value = 3, Tensor(1.0, mindspore.float32), Tensor(0.0, mindspore.float32)
-        >>> output = indices.one_hot(depth, on_value, off_value)
-        >>> print(output)
-        [[1. 0. 0.]
-        [0. 1. 0.]
-        [0. 0. 1.]]
+    Refer to :func:`mindspore.ops.one_hot` for more detail.
     """
     check_is_int(axis, 'axis')
     return P.OneHot(axis)(self, depth, on_value, off_value)
@@ -2120,6 +2127,7 @@ check_is_int = constexpr(validator.check_is_int)
 check_type_name = constexpr(validator.check_type_name)
 check_value_type = constexpr(validator.check_value_type)
 check_int = constexpr(validator.check_int)
+check_bool = constexpr(validator.check_bool)
 
 
 def tensor_bool(x):
@@ -2224,6 +2232,15 @@ def ceil(x):
     Rounds a tensor up to the closest integer element-wise.
     """
     return F.ceil(x)
+
+
+def top_k(input_x, k, sorted=True):
+    """
+    Finds values and indices of the `k` largest entries along the last dimension.
+    """
+    check_is_int(k, 'k')
+    check_bool(sorted, 'sorted')
+    return F.top_k(input_x, k, sorted)
 
 
 #############

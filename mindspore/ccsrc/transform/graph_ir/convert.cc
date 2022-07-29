@@ -817,7 +817,7 @@ std::vector<Operator> DfGraphConvertor::GetWhileBodyOutputs() {
     }
 
     if (j->isa<Parameter>()) {
-      size_t idx = find(inputs_.begin(), inputs_.end(), j) - inputs_.begin();
+      int64_t idx = find(inputs_.begin(), inputs_.end(), j) - inputs_.begin();
       auto idx_cond = body_cond_map_[idx];
       if (while_used_input_index_.find(idx_cond) == while_used_input_index_.end() ||
           while_const_input_index_.find(idx_cond) != while_const_input_index_.end()) {
@@ -1092,7 +1092,7 @@ void DfGraphConvertor::SetParamIndexMap(const std::vector<AnfNodePtr> &graphs) {
 
   for (size_t i = 0; i < body_params.size(); i++) {
     auto p = body_params[i];
-    size_t idx = find(cond_params.begin(), cond_params.end(), p) - cond_params.begin();
+    int64_t idx = find(cond_params.begin(), cond_params.end(), p) - cond_params.begin();
     body_cond_map_[i] = idx;
     MS_LOG(DEBUG) << "body_cond_map_'s key: " << i << " value: " << idx;
   }
@@ -1109,7 +1109,7 @@ void DfGraphConvertor::SetParamIndexMap(const std::vector<AnfNodePtr> &graphs) {
 
   for (size_t i = 0; i < after_params.size(); i++) {
     auto p = after_params[i];
-    size_t idx = find(cond_params.begin(), cond_params.end(), p) - cond_params.begin();
+    int64_t idx = find(cond_params.begin(), cond_params.end(), p) - cond_params.begin();
     after_cond_map_[i] = idx;
     MS_LOG(DEBUG) << "after_cond_map_'s key: " << i << " value: " << idx;
   }
@@ -1956,7 +1956,6 @@ AnfNodePtr DfGraphConvertor::TransformConstOp(const CNodePtr &node, AnfNodePtr p
     auto op_itor = op_cache_.find(pred.get());
     if (op_itor == op_cache_.end()) {
       MS_LOG(EXCEPTION) << "Can not find op for node " << pred->ToString() << ".";
-      return nullptr;
     }
     if (op_itor->second != nullptr &&
         (op_itor->second->GetOpType() == "Constant" || op_itor->second->GetOpType() == "Const") &&

@@ -336,7 +336,6 @@ Array操作
     mindspore.ops.rank
     mindspore.ops.repeat_elements
     mindspore.ops.reshape
-    mindspore.ops.reverse_sequence
     mindspore.ops.scatter_nd
     mindspore.ops.select
     mindspore.ops.sequence_mask
@@ -350,6 +349,7 @@ Array操作
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
     mindspore.ops.tile
+    mindspore.ops.top_k
     mindspore.ops.transpose
     mindspore.ops.unique
     mindspore.ops.unique_consecutive

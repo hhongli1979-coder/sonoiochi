@@ -101,8 +101,8 @@ class ArithmeticCpuTypeFunc : public DeprecatedCpuKernelFunc {
     }
 
     output_size_ = SizeOf(output_shape_);
-    op_para_.in_elements_num0_ = SizeOf(input_shape1_);
-    op_para_.in_elements_num1_ = SizeOf(input_shape2_);
+    op_para_.in_elements_num0_ = SizeToInt(SizeOf(input_shape1_));
+    op_para_.in_elements_num1_ = SizeToInt(SizeOf(input_shape2_));
 
     size_t l = input_shape1_.size();
     if (l < output_shape_.size()) {
@@ -1040,6 +1040,8 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, AssignSub,
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, SquaredDifference, []() {
   return std::make_shared<ArithmeticCpuKernelMod>(prim::kPrimSquaredDifference->name());
 });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Xlogy,
+                                 []() { return std::make_shared<ArithmeticCpuKernelMod>(prim::kPrimXlogy->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Atan2,
                                  []() { return std::make_shared<ArithmeticCpuKernelMod>(prim::kPrimAtan2->name()); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, AddV2,
