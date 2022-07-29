@@ -21,8 +21,8 @@ struct Atan2Func {
   __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return atan2f(lhs, rhs); }
 };
 
-template <typename T>
-__global__ void Angle(const size_t size, T* input_real, T* input_imag, T* output) {
+//template <typename T, typename Func>
+__global__ void Angle(const size_t size, float* input_real, float* input_imag, float* output) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += gridDim.x * blockDim.x) {
       output[pos] = atan2f(input_imag[pos],input_real[pos]);
   }
@@ -37,5 +37,5 @@ void CalAngle(const size_t size, T* input_real, T* input_imag, T* output, const 
 }
 // 函数模板显示实例化，在编译阶段生成实例，有利于提升运行时效率
 template CUDA_LIB_EXPORT void CalAngle<float>(const size_t size, float* input_real, float* input_imag, float* output, const uint32_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalAngle<double>(const size_t size, double* input_real, double* input_imag, double* output, const uint32_t device_id, cudaStream_t cuda_stream);
+//template CUDA_LIB_EXPORT void CalAngle<double>(const size_t size, double* input_real, double* input_imag, double* output, const uint32_t device_id, cudaStream_t cuda_stream);
 
