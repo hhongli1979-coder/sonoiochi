@@ -1193,6 +1193,8 @@ GVAR_DEF(PrimitivePtr, kPrimDictGetKeys, std::make_shared<Primitive>("dict_getke
 GVAR_DEF(PrimitivePtr, kPrimDictGetValues, std::make_shared<Primitive>("dict_getvalues"));
 GVAR_DEF(PrimitivePtr, kPrimDictItems, std::make_shared<Primitive>("dict_items"));
 GVAR_DEF(PrimitivePtr, kPrimListAppend, std::make_shared<Primitive>("list_append"));
+GVAR_DEF(PrimitivePtr, kPrimListInsert, std::make_shared<Primitive>("list_insert"));
+GVAR_DEF(PrimitivePtr, kPrimListPop, std::make_shared<Primitive>("list_pop"));
 GVAR_DEF(PrimitivePtr, kPrimListLen, std::make_shared<Primitive>("list_len"));
 
 // Other miscellaneous

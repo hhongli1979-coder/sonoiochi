@@ -287,6 +287,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimDictGetValues, R{InferImplDictGetValues, nullptr, true}},
     {prim::kPrimDictItems, R{InferImplDictItems, nullptr, true}},
     {prim::kPrimListAppend, R{InferImplListAppend, nullptr, true}},
+    {prim::kPrimListInsert, R{InferImplListInsert, nullptr, true}},
+    {prim::kPrimListPop, R{InferImplListPop, nullptr, true}},
     {prim::kPrimTupleLen, R{InferImplTupleLen, nullptr, true}},
     {prim::kPrimListLen, R{InferImplListLen, nullptr, true}},
     {prim::kPrimArrayLen, R{InferImplArrayLen, nullptr, true}},

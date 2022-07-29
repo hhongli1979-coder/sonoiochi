@@ -55,6 +55,7 @@ RESOLVE_TYPE_CLASS_INSTANCE = 4         # Resolve the class instance of common c
 RESOLVE_TYPE_NAMESPACE_INSTANCE = 5     # Resolve the namespace instance.
 RESOLVE_TYPE_NUMPY_INT_NUMBER = 6       # Resolve numpy int number.
 RESOLVE_TYPE_NUMPY_FLOAT_NUMBER = 7     # Resolve numpy float number.
+RESOLVE_TYPE_LIST = 8                   # Resolve ast list.
 RESOLVE_TYPE_INVALID = 0xFF             # Resolve invalid.
 
 # Define the class instance detail type
@@ -328,6 +329,8 @@ def get_obj_type(obj):
         obj_type = RESOLVE_TYPE_NUMPY_INT_NUMBER
     elif _is_numpy_float_number(obj):
         obj_type = RESOLVE_TYPE_NUMPY_FLOAT_NUMBER
+    elif _is_ast_list(obj):
+        obj_type = RESOLVE_TYPE_LIST
     else:
         # Raise a proper error if not using Fallback feature.
         if support_fallback_ != '0':
@@ -377,6 +380,11 @@ def _is_numpy_int_number(obj):
 def _is_numpy_float_number(obj):
     """Confirm the obj is numpy float number."""
     return isinstance(obj, (numpy.float16, numpy.float32, numpy.float64))
+
+
+def _is_ast_list(obj):
+    """Confirm the obj is ast list."""
+    return isinstance(obj, (ast.List))
 
 
 def _convert_tuple_to_args_kwargs(params):
