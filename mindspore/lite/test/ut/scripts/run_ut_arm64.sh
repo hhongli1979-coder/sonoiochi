@@ -34,7 +34,7 @@ ut_arm64_config=${test_dir}/config_level0/ut_arm64.cfg
 function Run_arm64_ut() {
     cp -a ${test_dir}/build/lite-test ${ut_test_path}/lite-test || exit 1
     cp -a ${test_dir}/build/*.so ${ut_test_path}/
-    cp -r ${test_dir}/ut/src/runtime/kernel/opencl/test_data ${ut_test_path} || exit 1
+    cp -r ${test_dir}/ut/src/litert/kernel/opencl/test_data ${ut_test_path} || exit 1
     # adb push all needed files to the phone
     adb -s ${device_id} push ${ut_test_path} /data/local/tmp/ > adb_push_log.txt
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <array>
-#include "ut/src/runtime/kernel/opencl/common.h"
+#include "ut/src/litert/kernel/opencl/common.h"
 #include "nnacl/batch_to_space.h"
 
 namespace mindspore::lite::opencl::test {

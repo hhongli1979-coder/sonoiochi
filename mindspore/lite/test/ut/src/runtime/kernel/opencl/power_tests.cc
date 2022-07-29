@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ut/src/runtime/kernel/opencl/common.h"
-#include "mindspore/lite/src/runtime/kernel/opencl/kernel/power.h"
+#include "ut/src/litert/kernel/opencl/common.h"
+#include "mindspore/lite/src/litert/kernel/opencl/kernel/power.h"
 
 // PrimitiveType_PowFusion: src/ops/populate/power_populate.cc
 

@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "ut/src/runtime/kernel/opencl/common.h"
+#include "ut/src/litert/kernel/opencl/common.h"
 #include "include/errorcode.h"
-#include "src/runtime/mindrt_executor.h"
-#include "src/runtime/lite_session.h"
-#include "src/runtime/kernel_exec.h"
+#include "src/litert/mindrt_executor.h"
+#include "src/litert/lite_session.h"
+#include "src/litert/kernel_exec.h"
 
 class MindrtRuntimeTest : public mindspore::CommonTest {
  public:

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ut/src/runtime/kernel/opencl/common.h"
+#include "ut/src/litert/kernel/opencl/common.h"
 #include "nnacl/space_to_depth_parameter.h"
 #include "nnacl/base/space_to_depth_base.h"
 #include "nnacl/depth_to_space_parameter.h"
