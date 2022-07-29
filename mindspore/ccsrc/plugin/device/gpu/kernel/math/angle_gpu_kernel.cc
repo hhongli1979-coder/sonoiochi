@@ -69,7 +69,7 @@ int AngleGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
 template <typename T, typename S>
 bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr){
-  auto input_ptr = GetDeviceAddress<T>(inputs, kIndex0);
+  auto input_ptr = GetDeviceAddress<S>(inputs, kIndex0);
   auto input_real = input_ptr->real();
   auto input_imag = input_ptr->imag();
   auto output_ptr = GetDeviceAddress<S>(outputs, kIndex0);
@@ -79,7 +79,6 @@ bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   if (input_ptr == nullptr || output_ptr == nullptr || workspace_ptr == nullptr) {
     return false;
   }
-
   CalAngle(input_elements_, input_real, input_imag, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
   auto err = cudaGetLastError();
   if (err != cudaSuccess) {
