@@ -232,10 +232,13 @@ class EagerExecutor:
 
     def run_map(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
+        print('child_ids', child_ids)
         assert len(child_ids) == 1 
         input_frame = self.plan.result(child_ids[0])
         #print('input_frame', input_frame)
         fn = kwargs.pop('fn')
+        print('input data type', type(input_frame))
+        print('input fn', fn)
         output_frame = qc.map(input_frame, fn)
         #print('output_frame', output_frame)
         return output_frame
@@ -298,6 +301,8 @@ class EagerExecutor:
             name = self.graph.nodes[node_id]['name']
 
             result = self.plan.result(node_id)
+            print('check node_id', node_id, ' cached result', type(result))
+            
             if result is None:
                 print("in lazy mode, executing", func, node_id, self.graph.nodes[node_id]['name']) 
                 # This node has not yet processed. Process it.
@@ -306,7 +311,6 @@ class EagerExecutor:
                 # Make a copy of the plan arguments
                 # TODO: Do we need to preserve the internal rewr plan/opt plan?
                 kwargs = copy.deepcopy(args)
-                print('node name', name)
 
                 try:
                     if name == Operator.REGION or name == Operator.TASKCHAIN:
@@ -317,6 +321,26 @@ class EagerExecutor:
                         self.plan.cache(node_id, result)
                         continue
 
+                    elif name == Operator.SOURCE:
+                        print('start Source operator')
+                        func_call = func_map[func]
+                        fid = func_call(node_id, **kwargs)
+                        print('**** cached result type', type(fid))
+
+                        if isinstance(fid, ray._raylet.ObjectRef):
+                            result = ray.get(fid)
+                            result.node_id = node_id
+                            self.plan.cache(node_id, result)
+                            
+                        elif isinstance(fid, list) and isinstance(fid[0], ray._raylet.ObjectRef):
+                            result_list = ray.get(fid)
+                            if len(result_list) == 1:
+                                result = result_list[0]
+                                result.node_id = node_id
+                                self.plan.cache(node_id, result)
+                        
+                        print('end Source operator: result', result)
+                        continue
 
                     elif func == Function.UDF:
                         if self.graph.nodes[node_id]['name'] == Operator.MAP1:
@@ -326,7 +350,10 @@ class EagerExecutor:
                         else:
                             print("UDF function not supported", name)
 
-                    else: 
+
+
+
+                    else:
                         func_call = func_map[func]
                 except KeyError:
                     raise NotImplementedError("Function not yet supported.")
@@ -337,6 +364,7 @@ class EagerExecutor:
                         self.snapshot.entry(func_call)
 
                     result = func_call(node_id, **kwargs)
+                    print('yyy result', result)
                     result.node_id = node_id
                     self.plan.cache(node_id, result)
                     if not isinstance(func_call, str):

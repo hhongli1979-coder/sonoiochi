@@ -17,8 +17,8 @@ mode = "lazy"
 runtime = "dist"            #dist or local
 process_mode = "batch"      #batch or stream
 backend = "python"
-concurrency = "multithread"
-partition_shape = (2, 2)
+concurrency = "ray"
+partition_shape = (2, 1)
 debug_mode = True
 # auto deploy datasystem services, please set DATASYSTEM_PATH
 deploy_datasystem = True
