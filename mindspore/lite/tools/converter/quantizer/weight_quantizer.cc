@@ -80,28 +80,41 @@ int WeightQuantizer::WeightQuant(const FuncGraphPtr &func_graph,
 }
 
 int WeightQuantizer::DoCompression(const CNodePtr &cnode, const ParameterPtr &parameter, int idx) {
-  int ret = RET_OK;
-  TensorCompressor compressor;
+  FSEEncoder fse_encoder;
   auto quant_param_holder = GetCNodeQuantHolder(cnode);
   auto tensor_quant_params = quant_param_holder->get_input_quant_params();
   MS_CHECK_GT(static_cast<int>(tensor_quant_params.size()), idx - 1, RET_ERROR);
   auto quant_params = tensor_quant_params.at(idx - 1);
-  if (type_id_ == kNumberTypeInt8) {
-    ret = compressor.DoSparseCompress<int8_t>(parameter, bit_num_, quant_params);
-  } else if (type_id_ == kNumberTypeInt16) {
-    ret = compressor.DoSparseCompress<int16_t>(parameter, bit_num_, quant_params);
-  }
-  if (ret != RET_OK) {
-    if (bit_num_ != k8Bit && bit_num_ != k16Bit) {
-      auto status = compressor.DoBitPack(parameter, bit_num_);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "do bit pack failed. " << status;
-        return RET_ERROR;
-      }
-    }
+  auto status = fse_encoder.Compress(parameter, quant_params);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "fse encode compress failed." << status;
+    //    return RET_ERROR;
   } else {
-    MS_LOG(INFO) << parameter->fullname_with_scope() << " compression success.";
+    quant_param_holder->ClearQuantParams();
   }
+
+  //  int ret = RET_OK;
+  //  TensorCompressor compressor;
+  //  auto quant_param_holder = GetCNodeQuantHolder(cnode);
+  //  auto tensor_quant_params = quant_param_holder->get_input_quant_params();
+  //  MS_CHECK_GT(static_cast<int>(tensor_quant_params.size()), idx - 1, RET_ERROR);
+  //  auto quant_params = tensor_quant_params.at(idx - 1);
+  //  if (type_id_ == kNumberTypeInt8) {
+  //    ret = compressor.DoSparseCompress<int8_t>(parameter, bit_num_, quant_params);
+  //  } else if (type_id_ == kNumberTypeInt16) {
+  //    ret = compressor.DoSparseCompress<int16_t>(parameter, bit_num_, quant_params);
+  //  }
+  //  if (ret != RET_OK) {
+  //    if (bit_num_ != k8Bit && bit_num_ != k16Bit) {
+  //      auto status = compressor.DoBitPack(parameter, bit_num_);
+  //      if (status != RET_OK) {
+  //        MS_LOG(ERROR) << "do bit pack failed. " << status;
+  //        return RET_ERROR;
+  //      }
+  //    }
+  //  } else {
+  //    MS_LOG(INFO) << parameter->fullname_with_scope() << " compression success.";
+  //  }
   return RET_OK;
 }
 
@@ -153,8 +166,9 @@ int WeightQuantizer::DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CN
     ParameterPtr parameter;
     tensor::TensorPtr tensor_info;
     GetLiteParameter(input, &parameter, &tensor_info);
-    if (parameter == nullptr || tensor_info == nullptr || tensor_info->data_type() != TypeId::kNumberTypeFloat32) {
-      MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " can not quant weight";
+    if (parameter == nullptr || tensor_info == nullptr || tensor_info->data_type() != TypeId::kNumberTypeFloat32 ||
+        tensor_info->compression_type() != kNoCompression) {
+      MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " dont need quant weight";
       continue;
     }
     auto quant_strategy = std::make_unique<QuantStrategy>(param_->commonQuantParam.min_quant_weight_size,
@@ -179,12 +193,12 @@ int WeightQuantizer::DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CN
       status = DoMixBitQuant(cnode, parameter, idx, tensor_info, preferred_dim, tmp_weight_quant_type, symmetric);
     } else if (type_id_ == kNumberTypeInt8) {
       status = FixedBitQuantFilter<int8_t>(parameter, tensor_info, primitive, param_->commonQuantParam.quant_type,
-                                           q_max, q_min, bit_num_, tmp_weight_quant_type, type_id_, idx - 1,
-                                           preferred_dim, symmetric);
+                                           q_max, q_min, bit_num_, WeightQuantType::FIXED_BIT_PER_LAYER, type_id_,
+                                           idx - 1, preferred_dim, symmetric);
     } else if (type_id_ == kNumberTypeInt16) {
       status = FixedBitQuantFilter<int16_t>(parameter, tensor_info, primitive, param_->commonQuantParam.quant_type,
-                                            q_max, q_min, bit_num_, tmp_weight_quant_type, type_id_, idx - 1,
-                                            preferred_dim, symmetric);
+                                            q_max, q_min, bit_num_, WeightQuantType::FIXED_BIT_PER_LAYER, type_id_,
+                                            idx - 1, preferred_dim, symmetric);
     }
     if (status == RET_NO_CHANGE) {
       continue;
