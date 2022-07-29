@@ -22,9 +22,10 @@ import numpy as np
 from ...nn import LGamma
 from .. import functional as F
 from .. import operations as P
-from ..operations.math_ops import Trace, Bernoulli, Renorm
+from ..operations.math_ops import MatrixSquareRoot, Trace, Bernoulli, Renorm
 from ..operations.math_ops import Real, Imag, Complex, Angle
 from ..operations.math_ops import ComplexAbs
+from ..operations.math_ops import MatrixSolve
 from ..functional import broadcast_gradient_args
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
@@ -1024,3 +1025,66 @@ def get_bprop_nextafter(self):
         return cast(dx1, dtype(dout)), cast(dx2, dtype(dout))
 
     return bprop
+
+@bprop_getters.register(MatrixSquareRoot)
+def get_bprop_matrix_square_root(self):
+    """Grad definition for 'MatrixSquareRoot' operation"""
+    shape_op = P.Shape()
+    reduce_prod_op = P.ReduceProd()
+    eye_op = P.Eye()
+    reshape_op = P.Reshape()
+    tile_op = P.Tile()
+    transpose_op = P.Transpose()
+    add_op = P.Add()
+    sub_op = P.Sub()
+    size_op = P.Size()
+    slice_op = P.Slice()
+    concat_op = P.Concat()
+    matrix_solve_op = MatrixSolve()
+
+    def _KroneckerProduct(b1, b2):
+        b1_shape = shape_op(b1)
+        b2_shape = shape_op(b2)
+        b1_order = b1[-1]
+        b2_order = b2[-1]
+
+        shape_slice_size = [sub_op(size_op(b1_shape), 2)]
+        shape_slice = slice_op(b1_shape, [0], shape_slice_size)
+
+        b1_reshape_shape = concat_op([shape_slice, [b1_order], [1], [b1_order], [1]], 0)
+        b2_reshape_shape = concat_op([shape_slice, [1], [b2_order], [1], [b2_order]], 0)
+
+        b1_reshape = reshape_op(b1, b1_reshape_shape)
+        b2_reshape = reshape_op(b2, b2_reshape_shape)
+
+        order_prod = b1_order * b2_order
+        kprod_shape = concat_op([shape_slice, [order_prod], [order_prod]], 0)
+
+        return reshape_op(b1_reshape * b2_reshape, kprod_shape)
+
+    def bprop(input, out, dout):
+        shape = shape_op(out)
+        order = shape[-1]
+        matrix_count = reduce_prod_op(shape[0:-2])
+
+        eye = eye_op(order)
+        eye_flat = reshape_op(eye, [-1])
+        eye_tiled = tile_op(eye_flat, [matrix_count])
+        eye_batch = reshape_op(eye_tiled, shape)
+
+        sqrtm_transpose = transpose_op(out)
+        k1 = _KroneckerProduct(eye_batch, sqrtm_transpose)
+        k2 = _KroneckerProduct(out, eye_batch)
+        ksum = add_op(k1, k2)
+
+        shape_slice_size = [sub_op(size_op(shape), 2)]
+        shape_slice = slice_op(shape, [0], shape_slice_size)
+        shape_vec_da = concat_op([shape_slice, [order * order], [1]], 0)
+        vec_da = reshape_op(transpose_op(dout), shape_vec_da)
+
+        vec_dsqrtm = matrix_solve_op(ksum, vec_da)
+        dsqrtm_transpose = reshape_op(vec_dsqrtm, shape)
+
+        return transpose_op(dsqrtm_transpose)
+    return bprop
+
