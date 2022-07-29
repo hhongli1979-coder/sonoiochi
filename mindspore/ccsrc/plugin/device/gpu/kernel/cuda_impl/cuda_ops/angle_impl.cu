@@ -21,8 +21,8 @@
 //   __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return atan2f(lhs, rhs); }
 // };
 
-//template <typename T, typename Func>
-__global__ void Angle(const size_t size, float* input_real, float* input_imag, float* output) {
+template <typename T>
+__global__ void Angle(const size_t size, T* input_real, T* input_imag, T* output) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += gridDim.x * blockDim.x) {
       output[pos] = atan2f(input_imag[pos],input_real[pos]);
   }
