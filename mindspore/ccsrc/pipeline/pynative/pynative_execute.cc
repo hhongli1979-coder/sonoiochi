@@ -203,13 +203,11 @@ inline bool IsDynamicShape(const OpExecInfoPtr &op_exec_info) {
 }
 
 bool IsParameter(const py::object &inp_obj) {
-  bool ret = false;
   if (py::isinstance<tensor::MetaTensor>(inp_obj)) {
     auto meta_tensor = inp_obj.cast<tensor::MetaTensorPtr>();
-    MS_EXCEPTION_IF_NULL(meta_tensor);
-    ret = meta_tensor->is_parameter();
+    return meta_tensor->is_parameter();
   }
-  return ret;
+  return false;
 }
 
 void GetTypeIndex(const std::vector<SignatureEnumDType> &dtypes,
@@ -336,18 +334,15 @@ const std::string &TypeIdToMsTypeStr(const TypeId &type_id) {
   return type_name->second;
 }
 
-bool GetSignatureType(const PrimitivePyPtr &prim, std::vector<SignatureEnumDType> *dtypes) {
-  MS_EXCEPTION_IF_NULL(prim);
+bool GetSignatureType(const std::vector<Signature> &signature, std::vector<SignatureEnumDType> *dtypes) {
   MS_EXCEPTION_IF_NULL(dtypes);
-  const auto &signature = prim->signatures();
   bool has_sig_dtype = false;
   (void)std::transform(signature.begin(), signature.end(), std::back_inserter(*dtypes),
                        [&has_sig_dtype](const Signature &sig) {
-                         auto dtype = sig.dtype;
-                         if (dtype != SignatureEnumDType::kDTypeEmptyDefaultValue) {
+                         if (sig.dtype != SignatureEnumDType::kDTypeEmptyDefaultValue) {
                            has_sig_dtype = true;
                          }
-                         return dtype;
+                         return sig.dtype;
                        });
   return has_sig_dtype;
 }
@@ -487,7 +482,7 @@ bool RunOpConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, size_t input
       }
     }
     op_prim->AddAttr(input_name, value);
-    (void)op_run_info->index_with_value.emplace_back(std::make_pair(input_index, value));
+    (void)op_run_info->input_index_with_value.emplace_back(std::make_pair(input_index, value));
     return true;
   }
   return false;
@@ -643,7 +638,7 @@ void ConvertPyObjectToTensor(const OpExecInfoPtr &op_run_info, size_t index, con
     ConvertCSRTensorToTensorList(input_object, op_prim, input_tensors);
     return;
   } else if (py::isinstance<py::none>(input_object)) {
-    (void)op_run_info->index_with_value.emplace_back(std::make_pair(index, kNone));
+    (void)op_run_info->input_index_with_value.emplace_back(std::make_pair(index, kNone));
     return;
   } else {
     MS_LOG(EXCEPTION) << "Run op inputs type is invalid!";
@@ -784,7 +779,7 @@ py::tuple ConvertArgs(const py::tuple &args) {
 
 void ResetTopCellInfo(const TopCellInfoPtr &top_cell, const py::args &args) {
   MS_EXCEPTION_IF_NULL(top_cell);
-  top_cell->set_op_num(0);
+  top_cell->ResetOpNum();
   top_cell->set_all_op_info("");
   top_cell->set_forward_already_run(true);
   std::string input_args_id;
@@ -953,35 +948,12 @@ void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<ten
   }
 }
 
-py::object GetDstType(const TypeId &type_id) {
-  constexpr int k8Bits = 8;
-  constexpr int k16Bits = 16;
-  constexpr int k32Bits = 32;
-  constexpr int k64Bits = 64;
-  ValuePtr value = nullptr;
-  if (type_id == kNumberTypeFloat16) {
-    value = std::make_shared<Float>(k16Bits);
-  } else if (type_id == kNumberTypeFloat32) {
-    value = std::make_shared<Float>(k32Bits);
-  } else if (type_id == kNumberTypeFloat64) {
-    value = std::make_shared<Float>(k64Bits);
-  } else if (type_id == kNumberTypeBool) {
-    value = std::make_shared<Bool>();
-  } else if (type_id == kNumberTypeInt8) {
-    value = std::make_shared<Int>(k8Bits);
-  } else if (type_id == kNumberTypeUInt8) {
-    value = std::make_shared<UInt>(k8Bits);
-  } else if (type_id == kNumberTypeInt16) {
-    value = std::make_shared<Int>(k16Bits);
-  } else if (type_id == kNumberTypeInt32) {
-    value = std::make_shared<Int>(k32Bits);
-  } else if (type_id == kNumberTypeInt64) {
-    value = std::make_shared<Int>(k64Bits);
-  } else {
-    MS_LOG(EXCEPTION) << "Not support dst type";
+py::object GetDstTypeValue(const TypeId &type_id) {
+  const auto &iter = TypeIdToValue.find(type_id);
+  if (iter == TypeIdToValue.end()) {
+    MS_LOG(EXCEPTION) << "Dst type: " << TypeIdToType(type_id)->ToString() << " is not supported.";
   }
-  MS_EXCEPTION_IF_NULL(value);
-  return py::cast(value);
+  return py::cast(iter->second);
 }
 
 bool IsPyObjTypeInvalid(const py::object &obj) {
@@ -1104,7 +1076,7 @@ void SaveIdWithDynamicShape(const OpExecInfoPtr &op_exec_info, const std::string
     const auto &dynamic_shape_vec = GetShapeFromAbstract(dynamic_abs);
     MS_LOG(DEBUG) << "Save tensor " << id << ", real shape " << GetTensorShape(real_obj) << ", dynamic shape "
                   << dynamic_shape_vec->ToString();
-    (void)op_exec_info->id_with_dynamic_shape.emplace(std::make_pair(id, dynamic_shape_vec));
+    (void)op_exec_info->tensor_id_with_dynamic_shape.emplace(std::make_pair(id, dynamic_shape_vec));
   }
 }
 
@@ -1115,8 +1087,8 @@ void UpdateInputTensorToDynamicShape(const OpExecInfoPtr &op_exec_info, std::vec
   MS_EXCEPTION_IF_NULL(input_tensors);
   // Set tensor dynamic base shape
   for (auto &input_tensor : *input_tensors) {
-    auto it = op_exec_info->id_with_dynamic_shape.find(input_tensor->id());
-    if (it != op_exec_info->id_with_dynamic_shape.end()) {
+    auto it = op_exec_info->tensor_id_with_dynamic_shape.find(input_tensor->id());
+    if (it != op_exec_info->tensor_id_with_dynamic_shape.end()) {
       input_tensor->set_base_shape(it->second);
     }
   }
@@ -1215,7 +1187,6 @@ void FindMatchTopCell(const TopCellInfoPtr &top_cell, const py::args &args, std:
 
 py::object RealRunOp(const py::args &args) {
   const auto &executor = PynativeExecutor::GetInstance();
-  MS_EXCEPTION_IF_NULL(executor);
   OpExecInfoPtr op_exec_info = executor->forward_executor()->GenerateOpExecInfo(args);
   MS_EXCEPTION_IF_NULL(op_exec_info);
   py::object ret = py::none();
@@ -1353,6 +1324,7 @@ void ForwardExecutor::RunOpInner(py::object *ret, const OpExecInfoPtr &op_exec_i
     return;
   }
 
+  grad()->IncreaseOpNum(op_exec_info);
   // 1.Set cast for inputs
   SetCastForInputs(op_exec_info);
   // 2.Construct graph, first step abs will update by node
@@ -1368,15 +1340,14 @@ void ForwardExecutor::RunOpInner(py::object *ret, const OpExecInfoPtr &op_exec_i
 }
 
 OpExecInfoPtr ForwardExecutor::GenerateOpExecInfo(const py::args &args) const {
-  if (args.size() != PY_ARGS_NUM) {
-    MS_LOG(EXCEPTION) << "Three args are needed by RunOp";
-  }
+  MS_EXCEPTION_IF_CHECK_FAIL(args.size() == PY_ARGS_NUM, "Three args are needed by RunOp.");
   python_adapter::set_python_env_flag(true);
   const auto &op_exec_info = std::make_shared<OpExecInfo>();
-  const auto &op_name = py::cast<std::string>(args[PY_NAME]);
-  op_exec_info->op_name = op_name;
   op_exec_info->is_nop_prim = false;
+  op_exec_info->lazy_build = lazy_build_;
+  op_exec_info->op_name = py::cast<std::string>(args[PY_NAME]);
 
+  // Set op primitive.
   const auto &adapter = py::cast<PrimitivePyAdapterPtr>(args[PY_PRIM]);
   MS_EXCEPTION_IF_NULL(adapter);
   auto prim = adapter->attached_primitive();
@@ -1384,27 +1355,40 @@ OpExecInfoPtr ForwardExecutor::GenerateOpExecInfo(const py::args &args) const {
     prim = std::make_shared<PrimitivePy>(args[PY_PRIM], adapter);
     adapter->set_attached_primitive(prim);
   }
-
+  op_exec_info->py_primitive = prim;
   if (!prim->HasPyObj()) {
     MS_LOG(EXCEPTION) << "Pyobj is empty";
   }
-  op_exec_info->py_primitive = prim;
+
+  // Set op input objs and input mask info.
   op_exec_info->op_inputs = args[PY_INPUTS];
-  op_exec_info->lazy_build = lazy_build_;
+  size_t inp_size = op_exec_info->op_inputs.size();
+  for (size_t i = 0; i < inp_size; ++i) {
+    auto is_parameter = IsParameter(op_exec_info->op_inputs[i]);
+    op_exec_info->inputs_mask.emplace_back(static_cast<int64_t>(is_parameter));
+  }
   return op_exec_info;
 }
 
 void ForwardExecutor::SetCastForInputs(const OpExecInfoPtr &op_exec_info) {
-  MS_EXCEPTION_IF_NULL(op_exec_info);
   // No need cast self
-  if (op_exec_info->op_name == prim::kPrimCast->name() || op_exec_info->is_nop_prim) {
+  MS_EXCEPTION_IF_NULL(op_exec_info);
+  if (op_exec_info->op_name == prim::kPrimCast->name()) {
+    return;
+  }
+  // When top cell needs to calculate gradient, the input cast op could be inserted by cache info at non-first step;
+  if (grad()->InsertInpCastFromCache(op_exec_info)) {
     return;
   }
 
+  // Get signature of input objects.
+  const auto &prim = op_exec_info->py_primitive;
+  MS_EXCEPTION_IF_NULL(prim);
+  const auto &signature = prim->signatures();
   // Mixed precision conversion tensors which has cast dtype
-  SetTensorMixPrecisionCast(op_exec_info);
+  SetTensorMixPrecisionCast(op_exec_info, signature);
   // Implicit transform
-  SetImplicitCast(op_exec_info);
+  SetImplicitCast(op_exec_info, signature);
 }
 
 void ForwardExecutor::RunMixedPrecisionCastOp(const OpExecInfoPtr &op_exec_info, py::object *ret) {
@@ -1572,41 +1556,31 @@ AnfNodePtr ForwardExecutor::GetRealInputNodeBySkipHook(const AnfNodePtr &input_n
 }
 
 CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_info) {
-  MS_EXCEPTION_IF_NULL(op_exec_info);
-  auto prim = op_exec_info->py_primitive;
-  std::vector<AnfNodePtr> inputs;
-  std::vector<int64_t> op_masks;
-  inputs.emplace_back(NewValueNode(prim));
-  for (size_t i = 0; i < op_exec_info->op_inputs.size(); i++) {
-    const auto &obj = op_exec_info->op_inputs[i];
-    bool op_mask = IsParameter(obj);
-    MS_LOG(DEBUG) << "Args i " << i << ", op mask " << op_mask;
-    op_masks.emplace_back(static_cast<int64_t>(op_mask));
+  if (!grad()->need_construct_graph()) {
+    return nullptr;
+  }
 
-    // Construct grad graph
-    if (grad()->need_construct_graph()) {
-      const auto &id = GetId(obj);
-      AnfNodePtr input_node = nullptr;
-      input_node = GetRealInputNodeBySkipHook(grad()->GetInput(obj, op_mask));
-      // update abstract
-      if (input_node != nullptr) {
-        if (input_node->abstract() != nullptr) {
-          abstract::AbstractBasePtr abs = input_node->abstract();
-          node_abs_map_[id] = abs;
-        }
-        inputs.emplace_back(input_node);
-      }
+  MS_EXCEPTION_IF_NULL(op_exec_info);
+  std::vector<AnfNodePtr> inputs{NewValueNode(op_exec_info->py_primitive)};
+  size_t inp_size = op_exec_info->op_inputs.size();
+  for (size_t i = 0; i < inp_size; ++i) {
+    const auto &inp_obj = op_exec_info->op_inputs[i];
+    bool op_mask = op_exec_info->inputs_mask[i] == 1;
+    AnfNodePtr input_node = GetRealInputNodeBySkipHook(grad()->GetInput(inp_obj, op_mask));
+    MS_EXCEPTION_IF_NULL(input_node);
+    // update abstract
+    if (input_node->abstract() != nullptr) {
+      auto inp_obj_id = GetId(inp_obj);
+      node_abs_map_[inp_obj_id] = input_node->abstract();
     }
+    inputs.emplace_back(input_node);
   }
-  op_exec_info->inputs_mask = std::move(op_masks);
-  CNodePtr cnode = nullptr;
-  if (grad()->need_construct_graph()) {
-    cnode = grad()->curr_g()->NewCNodeInOrder(inputs);
-    if (IsPrimitiveCNode(cnode, prim::kPrimCellBackwardHook)) {
-      grad()->top_cell()->RecordCellBackwardHookOp(grad()->GetCurCellOrder(), cnode);
-    }
-    MS_LOG(DEBUG) << "Make CNode for " << op_exec_info->op_name << ", new cnode is " << cnode->DebugString();
+
+  auto cnode = grad()->curr_g()->NewCNodeInOrder(inputs);
+  if (IsPrimitiveCNode(cnode, prim::kPrimCellBackwardHook)) {
+    grad()->top_cell()->RecordCellBackwardHookOp(grad()->GetCurCellOrder(), cnode);
   }
+  MS_LOG(DEBUG) << "Make CNode for " << op_exec_info->op_name << ", new cnode is " << cnode->DebugString();
   return cnode;
 }
 
@@ -1733,8 +1707,6 @@ void ForwardExecutor::GetOpOutput(const OpExecInfoPtr &op_exec_info,
 py::object ForwardExecutor::DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name,
                                        size_t index) {
   static py::object cast_prim = python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
-  const auto &op_exec_info = std::make_shared<OpExecInfo>();
-  op_exec_info->op_name = prim::kPrimCast->name();
   const auto &adapter = py::cast<PrimitivePyAdapterPtr>(cast_prim);
   MS_EXCEPTION_IF_NULL(adapter);
   auto prim = adapter->attached_primitive();
@@ -1742,89 +1714,77 @@ py::object ForwardExecutor::DoAutoCast(const py::object &arg, const TypeId &type
     prim = std::make_shared<PrimitivePy>(cast_prim, adapter);
     adapter->set_attached_primitive(prim);
   }
+  const auto &op_exec_info = std::make_shared<OpExecInfo>();
+  op_exec_info->op_name = prim::kPrimCast->name();
   op_exec_info->py_primitive = prim;
   op_exec_info->is_mixed_precision_cast = true;
   op_exec_info->next_op_name = op_name;
   op_exec_info->next_input_index = index;
-  py::object dst_type = GetDstType(type_id);
+  op_exec_info->lazy_build = lazy_build_;
   py::tuple inputs(ARG_SIZE);
   inputs[0] = arg;
-  inputs[1] = dst_type;
+  inputs[1] = GetDstTypeValue(type_id);
   op_exec_info->op_inputs = inputs;
-  op_exec_info->lazy_build = lazy_build_;
+  op_exec_info->inputs_mask.emplace_back(static_cast<int64_t>(IsParameter(arg)));
+  op_exec_info->inputs_mask.emplace_back(0);
+
   py::object ret = py::none();
   RunOpInner(&ret, op_exec_info);
   return ret;
 }
 
-py::object ForwardExecutor::DoAutoCastTuple(const py::tuple &tuple, const TypeId &type_id, const std::string &op_name,
-                                            size_t index) {
-  auto tuple_size = tuple.size();
-  py::tuple result(tuple_size);
-  for (size_t i = 0; i < tuple_size; i++) {
-    if (py::isinstance<py::tuple>(tuple[i]) || py::isinstance<py::list>(tuple[i])) {
-      result[i] = DoAutoCastTuple(tuple[i], type_id, op_name, index);
-    } else {
-      result[i] = DoAutoCast(tuple[i], type_id, op_name, index);
-    }
-  }
-  return result;
-}
-
-py::object ForwardExecutor::DoParamMixPrecisionCast(bool *is_cast, const py::object &obj, const std::string &op_name,
-                                                    size_t index) {
-  MS_EXCEPTION_IF_NULL(is_cast);
+py::object ForwardExecutor::DoParamMixPrecisionCast(bool *is_cast, const py::object &obj, size_t index,
+                                                    const OpExecInfoPtr &op_exec_info) {
   if (forward_cell_stack_.empty()) {
     // Pure function running, mix precision cast is disable.
     return obj;
   }
+
   // Get mixed_precision_flag from cell object.
+  MS_EXCEPTION_IF_NULL(is_cast);
+  MS_EXCEPTION_IF_NULL(op_exec_info);
   const auto &c_cell = py::cast<CellPtr>(forward_cell_stack_.top());
   MS_EXCEPTION_IF_NULL(c_cell);
   auto mixed_precision_flag = c_cell->GetMixedPrecisionType();
   if (mixed_precision_flag != kNotSet) {
-    auto dst_dtype = kFloat16;
-    if (mixed_precision_flag == kFP32) {
-      dst_dtype = kFloat32;
-    }
+    auto dst_dtype = mixed_precision_flag == kFP32 ? kFloat32 : kFloat16;
     const auto &tensor = py::cast<tensor::TensorPtr>(obj);
     MS_EXCEPTION_IF_NULL(tensor);
     auto source_dtype = tensor->Dtype();
     if (source_dtype != nullptr && IsSubType(source_dtype, kFloat) && *source_dtype != *dst_dtype) {
       MS_LOG(DEBUG) << "Cast input i: " << index << " args to " << dst_dtype->ToString();
       *is_cast = true;
-      return DoAutoCast(obj, dst_dtype->type_id(), op_name, index);
+      grad()->CacheOpInpCastInfo(op_exec_info->op_num, index, dst_dtype);
+      return DoAutoCast(obj, dst_dtype->type_id(), op_exec_info->op_name, index);
     }
   }
   return obj;
 }
 
-py::object ForwardExecutor::DoParamMixPrecisionCastTuple(bool *is_cast, const py::tuple &tuple,
-                                                         const std::string &op_name, size_t index) {
-  MS_EXCEPTION_IF_NULL(is_cast);
+py::object ForwardExecutor::DoParamMixPrecisionCastTuple(bool *is_cast, const py::tuple &tuple, size_t index,
+                                                         const OpExecInfoPtr &op_exec_info) {
   auto tuple_size = tuple.size();
   py::tuple result(tuple_size);
+
   for (size_t i = 0; i < tuple_size; i++) {
-    if (py::isinstance<tensor::MetaTensor>(tuple[i])) {
-      MS_LOG(DEBUG) << "Call cast for item " << i;
-      result[i] = DoParamMixPrecisionCast(is_cast, tuple[i], op_name, index);
-    } else if (py::isinstance<py::tuple>(tuple[i]) || py::isinstance<py::list>(tuple[i])) {
-      result[i] = DoParamMixPrecisionCastTuple(is_cast, tuple[i], op_name, index);
+    const auto tuple_i_obj = tuple[i];
+    if (py::isinstance<tensor::MetaTensor>(tuple_i_obj)) {
+      result[i] = DoParamMixPrecisionCast(is_cast, tuple_i_obj, index, op_exec_info);
+    } else if (py::isinstance<py::tuple>(tuple_i_obj) || py::isinstance<py::list>(tuple_i_obj)) {
+      result[i] = DoParamMixPrecisionCastTuple(is_cast, tuple_i_obj, index, op_exec_info);
     } else {
-      result[i] = tuple[i];
+      result[i] = tuple_i_obj;
     }
   }
   return result;
 }
 
-void ForwardExecutor::DoSignatureCast(const PrimitivePyPtr &prim,
+void ForwardExecutor::DoSignatureCast(const std::vector<Signature> &signature,
                                       const mindspore::HashMap<SignatureEnumDType, TypeId> &dst_type,
                                       const std::vector<SignatureEnumDType> &dtypes,
                                       const OpExecInfoPtr &op_exec_info) {
-  MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(op_exec_info);
-  const auto &signature = prim->signatures();
-  auto &input_args = op_exec_info->op_inputs;
+  const auto &input_args = op_exec_info->op_inputs;
   size_t input_args_size = input_args.size();
   for (size_t i = 0; i < input_args_size; ++i) {
     // No need to implicit cast if no dtype.
@@ -1835,17 +1795,9 @@ void ForwardExecutor::DoSignatureCast(const PrimitivePyPtr &prim,
     if (it == dst_type.end() || it->second == kTypeUnknown) {
       continue;
     }
-    MS_LOG(DEBUG) << "Check inputs " << i;
-    const auto &obj = input_args[i];
-    auto sig = SignatureEnumRW::kRWDefault;
-    if (!signature.empty()) {
-      if (i >= signature.size()) {
-        MS_EXCEPTION(ValueError) << "Signature size is not equal to index, signature size " << signature.size()
-                                 << ", index " << i;
-      }
-      sig = signature[i].rw;
-    }
+    auto sig = signature.empty() ? SignatureEnumRW::kRWDefault : signature[i].rw;
     TypeId arg_type_id = kTypeUnknown;
+    const auto &obj = input_args[i];
     if (py::isinstance<tensor::MetaTensor>(obj)) {
       const auto &arg = py::cast<tensor::MetaTensorPtr>(obj);
       arg_type_id = arg->data_type();
@@ -1856,101 +1808,89 @@ void ForwardExecutor::DoSignatureCast(const PrimitivePyPtr &prim,
       is_same_type = (prim::type_map.find(arg_type_id) == prim::type_map.end() || arg_type_id == it->second);
     }
     if (sig == SignatureEnumRW::kRWWrite && arg_type_id != kTypeUnknown && !is_same_type) {
-      prim::RaiseExceptionForConvertRefDtype(prim, TypeIdToMsTypeStr(arg_type_id), TypeIdToMsTypeStr(it->second), i);
+      prim::RaiseExceptionForConvertRefDtype(op_exec_info->py_primitive, TypeIdToMsTypeStr(arg_type_id),
+                                             TypeIdToMsTypeStr(it->second), i);
     }
     if (is_same_type) {
       continue;
     }
-
     if (IsPyObjTypeInvalid(obj)) {
-      MS_EXCEPTION(TypeError) << "For '" << prim->name() << "', the " << (i + 1) << "th input " << signature[i].name
-                              << " can not be implicitly converted. "
+      MS_EXCEPTION(TypeError) << "For '" << op_exec_info->op_name << "', the " << (i + 1) << "th input "
+                              << signature[i].name << " can not be implicitly converted. "
                               << "Its type is " << py::cast<std::string>(obj.attr("__class__").attr("__name__"))
                               << ", and the value is " << py::cast<py::str>(obj) << ". Only support Tensor or Scalar.";
     }
-    py::object cast_output = DoAutoCast(input_args[i], it->second, op_exec_info->op_name, i);
-    input_args[i] = cast_output;
+
+    grad()->CacheOpInpCastInfo(op_exec_info->op_num, i, TypeIdToType(it->second));
+    input_args[i] = DoAutoCast(input_args[i], it->second, op_exec_info->op_name, i);
+    op_exec_info->inputs_mask[i] = 0;
   }
 }
 
-void ForwardExecutor::SetTensorMixPrecisionCast(const OpExecInfoPtr &op_exec_info) {
+void ForwardExecutor::SetTensorMixPrecisionCast(const OpExecInfoPtr &op_exec_info,
+                                                const std::vector<Signature> &signature) {
+  // Do mixed precision cast for each input object.
   MS_EXCEPTION_IF_NULL(op_exec_info);
-  const auto &prim = op_exec_info->py_primitive;
-  MS_EXCEPTION_IF_NULL(prim);
-  const auto &signature = prim->signatures();
-  for (size_t i = 0; i < op_exec_info->op_inputs.size(); i++) {
-    const auto &obj = op_exec_info->op_inputs[i];
-    auto sig = SignatureEnumRW::kRWDefault;
-    if (!signature.empty()) {
-      if (i >= signature.size()) {
-        MS_EXCEPTION(ValueError) << "Signature size is not equal to index, signature size " << signature.size()
-                                 << ", index " << i;
-      }
-      sig = signature[i].rw;
-    }
-    MS_LOG(DEBUG) << "Check mix precision " << op_exec_info->op_name << " input " << i;
-    // mix precision for non param
+  size_t inp_size = op_exec_info->op_inputs.size();
+  for (size_t i = 0; i < inp_size; ++i) {
+    auto sig = signature.empty() ? SignatureEnumRW::kRWDefault : signature[i].rw;
     bool is_cast = false;
     py::object cast_output;
-    if (py::isinstance<tensor::MetaTensor>(obj)) {
-      auto meta_tensor = obj.cast<tensor::MetaTensorPtr>();
-      if (meta_tensor && meta_tensor->is_parameter()) {
-        // If parameter write(not kRWRead), no need cast
-        if (sig != SignatureEnumRW::kRWRead) {
-          continue;
-        }
+    const auto &inp_obj = op_exec_info->op_inputs[i];
+    if (py::isinstance<tensor::MetaTensor>(inp_obj)) {
+      if (op_exec_info->inputs_mask[i] == 1 && sig != SignatureEnumRW::kRWRead) {
+        continue;
       }
-      cast_output = DoParamMixPrecisionCast(&is_cast, obj, prim->name(), i);
-    } else if (py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj)) {
+      cast_output = DoParamMixPrecisionCast(&is_cast, inp_obj, i, op_exec_info);
+    } else if (py::isinstance<py::tuple>(inp_obj) || py::isinstance<py::list>(inp_obj)) {
       // mix precision for tuple inputs
-      cast_output = DoParamMixPrecisionCastTuple(&is_cast, obj, prim->name(), i);
+      cast_output = DoParamMixPrecisionCastTuple(&is_cast, inp_obj, i, op_exec_info);
     }
+    // Replace input object with cast output.
     if (is_cast) {
       op_exec_info->op_inputs[i] = cast_output;
+      op_exec_info->inputs_mask[i] = 0;
     }
   }
 }
 
-void ForwardExecutor::SetImplicitCast(const OpExecInfoPtr &op_exec_info) {
+void ForwardExecutor::SetImplicitCast(const OpExecInfoPtr &op_exec_info, const std::vector<Signature> &signature) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
-  const auto &prim = op_exec_info->py_primitive;
-  MS_EXCEPTION_IF_NULL(prim);
-  const auto &it = implicit_cast_map_.find(prim->name());
+  const auto &it = implicit_cast_map_.find(op_exec_info->op_name);
   if (it == implicit_cast_map_.end()) {
-    MS_LOG(DEBUG) << "Do signature for " << op_exec_info->op_name << " first";
-    const auto &signature = prim->signatures();
-    auto sig_size = signature.size();
     // Ignore monad signature
+    auto sig_size = signature.size();
     for (const auto &sig : signature) {
       if (sig.default_value != nullptr && sig.default_value->isa<Monad>()) {
         --sig_size;
       }
     }
-    auto size = op_exec_info->op_inputs.size();
-    if (sig_size > 0 && sig_size != size) {
-      MS_EXCEPTION(ValueError) << op_exec_info->op_name << " inputs size " << size << " does not match the requires "
+    size_t inp_size = op_exec_info->op_inputs.size();
+    if (sig_size > 0 && sig_size != inp_size) {
+      MS_EXCEPTION(ValueError) << op_exec_info->op_name << " inputs size " << inp_size
+                               << " does not match the requires "
                                << "signature size " << sig_size;
     }
     std::vector<SignatureEnumDType> dtypes;
+    bool has_dtype_sig = GetSignatureType(signature, &dtypes);
     mindspore::HashMap<SignatureEnumDType, std::vector<size_t>> type_indexes;
-    bool has_dtype_sig = GetSignatureType(op_exec_info->py_primitive, &dtypes);
     if (has_dtype_sig) {
-      mindspore::HashMap<SignatureEnumDType, TypeId> dst_type;
       GetTypeIndex(dtypes, &type_indexes);
+      mindspore::HashMap<SignatureEnumDType, TypeId> dst_type;
       GetDstType(op_exec_info->op_inputs, type_indexes, &dst_type);
-      DoSignatureCast(op_exec_info->py_primitive, dst_type, dtypes, op_exec_info);
+      DoSignatureCast(signature, dst_type, dtypes, op_exec_info);
     }
     PrimSignature sig_value{has_dtype_sig, dtypes, type_indexes};
-    implicit_cast_map_[prim->name()] = sig_value;
+    implicit_cast_map_[op_exec_info->op_name] = sig_value;
   } else {
     if (!it->second.has_dtype_sig) {
-      MS_LOG(DEBUG) << op_exec_info->op_name << " have no dtype sig";
+      MS_LOG(DEBUG) << op_exec_info->op_name << " have no dtype sig.";
       return;
     }
-    MS_LOG(DEBUG) << "Do signature for " << op_exec_info->op_name << " with cache";
+    MS_LOG(DEBUG) << "Do implicit cast for " << op_exec_info->op_name << " with cache.";
     mindspore::HashMap<SignatureEnumDType, TypeId> dst_type;
     GetDstType(op_exec_info->op_inputs, it->second.type_indexes, &dst_type);
-    DoSignatureCast(op_exec_info->py_primitive, dst_type, it->second.dtypes, op_exec_info);
+    DoSignatureCast(signature, dst_type, it->second.dtypes, op_exec_info);
   }
 }
 
@@ -2200,6 +2140,15 @@ void GradExecutor::SetHookChanged(const py::object &cell) {
   }
 }
 
+void GradExecutor::IncreaseOpNum(const OpExecInfoPtr &op_exec_info) const {
+  if (!grad_flag_) {
+    return;
+  }
+  top_cell()->IncreaseOpNum();
+  MS_EXCEPTION_IF_NULL(op_exec_info);
+  op_exec_info->op_num = top_cell()->op_num();
+}
+
 void GradExecutor::RecordGradOpInfo(const OpExecInfoPtr &op_exec_info) const {
   if (!grad_flag_) {
     MS_LOG(DEBUG) << "Grad flag is set to false, no need to record op info";
@@ -2217,8 +2166,7 @@ void GradExecutor::RecordGradOpInfo(const OpExecInfoPtr &op_exec_info) const {
   }
   // Record op name and index
   op_exec_info->op_info.clear();
-  const auto &curr_op_num = top_cell()->op_num();
-  op_exec_info->op_info += op_exec_info->op_name + "-" + std::to_string(curr_op_num) + "-" + input_args_info;
+  op_exec_info->op_info += op_exec_info->op_name + "-" + std::to_string(op_exec_info->op_num) + "-" + input_args_info;
   // The out shape(not dynamic shape) is added to determine those ops that change the shape
   bool is_dynamic_shape_out = !top_cell()->dynamic_shape() || op_exec_info->has_dynamic_output;
   const auto &out_abs = op_exec_info->abstract;
@@ -2231,7 +2179,6 @@ void GradExecutor::RecordGradOpInfo(const OpExecInfoPtr &op_exec_info) const {
   }
   const auto &all_op_info = top_cell()->all_op_info();
   top_cell()->set_all_op_info(all_op_info + "-" + op_exec_info->op_info);
-  top_cell()->set_op_num(curr_op_num + 1);
 }
 
 void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const CNodePtr &cnode) {
@@ -2254,6 +2201,65 @@ void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const py::object
   SetNodeMapInGraphInfoMap(curr_g(), obj_id, cnode);
 }
 
+void GradExecutor::CacheOpInpCastInfo(size_t op_num, size_t inp_index, const TypePtr &dst_type) const {
+  if (!grad_flag_) {
+    return;
+  }
+  top_cell()->SetOpNumWithInpCastInfo(op_num, inp_index, dst_type);
+}
+
+py::object GradExecutor::InsertTupleInpCastFromCache(const std::string &op_name, const py::tuple &tuple_inp,
+                                                     const size_t &inp_index, const TypePtr &dst_type) const {
+  size_t tuple_size = tuple_inp.size();
+  py::tuple result(tuple_size);
+
+  for (size_t i = 0; i < tuple_size; ++i) {
+    const auto &tuple_i_obj = tuple_inp[i];
+    if (py::isinstance<tensor::MetaTensor>(tuple_i_obj)) {
+      const auto &inp_tensor = py::cast<tensor::MetaTensorPtr>(tuple_i_obj);
+      auto source_dtype = inp_tensor->Dtype();
+      if (source_dtype != nullptr && IsSubType(source_dtype, kFloat) && *source_dtype != *dst_type) {
+        result[i] = forward()->DoAutoCast(tuple_i_obj, dst_type->type_id(), op_name, inp_index);
+      } else {
+        result[i] = tuple_i_obj;
+      }
+    } else if (py::isinstance<py::tuple>(tuple_i_obj) || py::isinstance<py::list>(tuple_i_obj)) {
+      result[i] = InsertTupleInpCastFromCache(op_name, tuple_i_obj, inp_index, dst_type);
+    } else {
+      result[i] = tuple_i_obj;
+    }
+  }
+  return result;
+}
+
+bool GradExecutor::InsertInpCastFromCache(const OpExecInfoPtr &op_exec_info) const {
+  if (!grad_flag_ || !unique_topcell_ || top_cell()->first_run()) {
+    return false;
+  }
+  // non-first step run.
+  MS_EXCEPTION_IF_NULL(op_exec_info);
+  const auto &op_inp_cast_info = top_cell()->op_num_with_inp_cast_info();
+  if (op_inp_cast_info.find(op_exec_info->op_num) == op_inp_cast_info.end()) {
+    return true;
+  }
+
+  MS_LOG(DEBUG) << "Insert input cast for op: " << op_exec_info->op_name << " from cache.";
+  const auto &inp_cast_info = op_inp_cast_info.at(op_exec_info->op_num);
+  for (const auto &info : inp_cast_info) {
+    const auto &inp_obj = op_exec_info->op_inputs[info.first];
+    if (py::isinstance<py::tuple>(inp_obj) || py::isinstance<py::list>(inp_obj)) {
+      op_exec_info->op_inputs[info.first] =
+        InsertTupleInpCastFromCache(op_exec_info->op_name, inp_obj, info.first, info.second);
+      op_exec_info->inputs_mask[info.first] = 0;
+    } else {
+      op_exec_info->op_inputs[info.first] =
+        forward()->DoAutoCast(inp_obj, info.second->type_id(), op_exec_info->op_name, info.first);
+      op_exec_info->inputs_mask[info.first] = 0;
+    }
+  }
+  return true;
+}
+
 // Run ad grad for curr op and connect grad graph with previous op
 void GradExecutor::DoOpGrad(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const ValuePtr &op_out) {
   MS_EXCEPTION_IF_NULL(op_out);
@@ -2271,7 +2277,7 @@ void GradExecutor::DoOpGrad(const OpExecInfoPtr &op_exec_info, const CNodePtr &c
     }
   } else {
     // Run in Ms, some op input tensor convert into attributes, so add them back
-    for (auto &it : op_exec_info->index_with_value) {
+    for (auto &it : op_exec_info->input_index_with_value) {
       input_args[it.first] = it.second;
     }
     // Add other tensor
@@ -2914,7 +2920,7 @@ bool GradExecutor::IsCellObjIdEq(const std::string &l_cell_id, const std::string
   return l_cell_id.substr(0, l_index) == r_cell_id.substr(0, r_index);
 }
 
-bool GradExecutor::IsBpropGraph(const std::string &cell_id) {
+bool GradExecutor::IsBpropGraph(const std::string &cell_id) const {
   if (top_cell_ == nullptr) {
     return false;
   }
@@ -3012,6 +3018,7 @@ void GradExecutor::InitResourceAndDfBuilder(const std::string &cell_id, const py
       MakeNewTopGraph(cell_id, cell, args, true);
     } else if (grad_is_running_ && IsBpropGraph(cell_id)) {
       MS_LOG(DEBUG) << "Run bprop cell";
+      unique_topcell_ = false;
       auto fg = std::make_shared<FuncGraph>();
       top_cell()->set_fg(fg);
       auto graph_info_cg = std::make_shared<GraphInfo>(cell_id);
@@ -3020,10 +3027,12 @@ void GradExecutor::InitResourceAndDfBuilder(const std::string &cell_id, const py
       bprop_grad_stack_.push(std::make_pair(cell_id, false));
     } else if (grad_is_running_ && top_cell()->grad_order() != grad_order_) {
       MS_LOG(DEBUG) << "Nested grad graph existed in bprop";
+      unique_topcell_ = false;
       MakeNewTopGraph(cell_id, cell, args, false);
       bprop_grad_stack_.push(std::make_pair(cell_id, true));
     } else if (!cell_stack_.empty() && IsNestedGrad() && top_cell()->grad_order() != grad_order_) {
       MS_LOG(DEBUG) << "Nested grad graph existed in construct";
+      unique_topcell_ = false;
       auto cur_top_is_dynamic = top_cell()->dynamic_graph_structure();
       MakeNewTopGraph(cell_id, cell, args, false);
       top_cell()->set_dynamic_graph_structure(cur_top_is_dynamic);
@@ -3516,11 +3525,12 @@ void GradExecutor::DoGradForCustomBprop(const py::object &cell, const py::object
                             << "] is not equal to the size of cell inputs[" << args.size() << "]";
   }
 
+  OpExecInfoPtr op_exec_info = std::make_shared<OpExecInfo>();
   py::list cell_inputs;
   for (size_t i = 0; i < inputs_num; i += 1) {
     cell_inputs.append(args[i]);
+    op_exec_info->inputs_mask.emplace_back(static_cast<int64_t>(IsParameter(args[i])));
   }
-  OpExecInfoPtr op_exec_info = std::make_shared<OpExecInfo>();
   op_exec_info->op_name = fake_prim->name();
   op_exec_info->py_primitive = fake_prim;
   op_exec_info->op_inputs = cell_inputs;
@@ -3929,6 +3939,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
 
 void GradExecutor::CheckNeedCompileGraph() {
   const auto &new_top_cell = top_cell();
+  new_top_cell->set_first_run(false);
   const auto &already_top_cell_id = new_top_cell->already_run_cell_id();
   // Update top cell by current cell op info
   if (already_run_top_cell_.find(already_top_cell_id) == already_run_top_cell_.end()) {
@@ -4197,6 +4208,7 @@ void GradExecutor::GradMsFunctionInner(const std::string &phase, const py::objec
   } else {
     op_exec_info->abstract = actual_out_v->ToAbstract();
   }
+  IncreaseOpNum(op_exec_info);
   RecordGradOpInfo(op_exec_info);
   MS_LOG(DEBUG) << "ms_function cnode op info: " << op_exec_info->op_info;
 
