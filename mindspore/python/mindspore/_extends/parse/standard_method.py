@@ -24,7 +24,7 @@ from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
-from ...ops.composite.base import _append, _insert
+from ...ops.composite.base import _insert
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations._inner_ops import Format
@@ -2418,11 +2418,6 @@ def list_next(xs):
 def list_hasnext(xs):
     """Whether the list is empty or not."""
     return len(xs) > 0
-
-
-# pylint: disable=redefined-outer-name
-def list_append(self_, item):
-    return _append(self_, item)
 
 
 def list_insert(self_, index, obj):

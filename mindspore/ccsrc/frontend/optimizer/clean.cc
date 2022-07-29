@@ -83,6 +83,62 @@ class BaseRewriter : protected SimpleRewriter {
     return changed;
   }
 
+  // From:
+  //   ListAppend(list_node, append_node)
+  // To:
+  //   MakeTuple(list_arg1, list_arg2, ..., append_node)
+  AnfNodePtr ConvertListAppendToMakeTuple(const CNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto func_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+
+    constexpr size_t list_append_size = 3;
+    constexpr size_t list_node_index = 1;
+    constexpr size_t append_node_index = 2;
+    if (node->inputs().size() < list_append_size) {
+      MS_LOG(EXCEPTION) << "The ListAppend has wrong input.";
+    }
+
+    AnfNodePtr list_node = node->input(list_node_index);
+    if (IsPrimitiveCNode(list_node, prim::kPrimListAppend)) {
+      list_node = ConvertListAppendToMakeTuple(list_node->cast<CNodePtr>());
+    }
+    auto list_node_abs = list_node->abstract();
+    size_t the_list_arg_size = 0;
+    if (IsValueNode<ValueList>(list_node)) {
+      auto list_value_node = list_node->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(list_value_node);
+      MS_EXCEPTION_IF_NULL(list_value_node->value());
+      auto value_list = list_value_node->value()->cast<ValueListPtr>();
+      MS_EXCEPTION_IF_NULL(value_list);
+      std::vector<ValuePtr> input_seq = value_list->value();
+      the_list_arg_size = input_seq.size();
+    } else if (IsPrimitiveCNode(list_node, prim::kPrimMakeTuple)) {
+      auto list_cnode = list_node->cast<CNodePtr>();
+      the_list_arg_size = list_cnode->inputs().size() - 1;
+    } else if (list_node_abs->isa<abstract::AbstractList>()) {
+      auto abs_elements = list_node_abs->cast<abstract::AbstractListPtr>()->elements();
+      the_list_arg_size = abs_elements.size();
+    } else {
+      MS_LOG(EXCEPTION) << "The ListAppend has wrong input.";
+    }
+
+    std::vector<AnfNodePtr> elements{NewValueNode(prim::kPrimMakeTuple)};
+    auto prim = NewValueNode(prim::kPrimTupleGetItem);
+    if (IsValueNode<ValueList>(list_node)) {
+      prim = NewValueNode(prim::kPrimListGetItem);
+    }
+    for (size_t i = 0; i < the_list_arg_size; ++i) {
+      std::vector<AnfNodePtr> inputs{prim, list_node, NewValueNode(SizeToLong(i))};
+      auto arg_node = func_graph->NewCNode(std::move(inputs));
+      elements.push_back(arg_node);
+    }
+    AnfNodePtr append_node = node->input(append_node_index);
+    elements.push_back(append_node);
+    auto new_make_tuple = func_graph->NewCNode(std::move(elements));
+    return new_make_tuple;
+  }
+
  protected:
   virtual AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode, const PrimitivePtr &prim) = 0;
   virtual AnfNodePtr ConvertValueNode(const ValueNodePtr &value_node, const ValuePtr &value) = 0;
@@ -357,6 +413,7 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &);
   using ConverterMap = mindspore::HashMap<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
+    {prim::kPrimListAppend, &ThisClass::ConvertListAppendToMakeTuple},
     {prim::kPrimDictGetItem, &ThisClass::ConvertDictGetItemToTupleGetItem},
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItemToTupleSetItem},
     {prim::kPrimDictGetValues, &ThisClass::EraseDictGetValues},
@@ -576,6 +633,7 @@ class CleanAfterOptARewriter : public BaseRewriter {
   using ConverterMap = mindspore::HashMap<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
     {prim::kPrimMakeList, &ThisClass::ConvertMakeListToMakeTuple},
+    {prim::kPrimListAppend, &ThisClass::ConvertListAppendToMakeTuple},
     {prim::kPrimListGetItem, &ThisClass::ConvertListGetItemToTupleGetItem},
     {prim::kPrimListSetItem, &ThisClass::ConvertListSetItemToTupleSetItem},
     // SparseProcess: 1.MakeSparse->MakeTuple 2.SparseGetAttr->TupleGetItem

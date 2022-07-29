@@ -108,25 +108,6 @@ def test_list_count():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_list_append():
-    """
-    Feature: Fallback feature
-    Description: support attr/method of builtin type.
-    Expectation: No exception.
-    """
-    @ms_function
-    def list_append():
-        x = list([1, 2, 3])
-        x.append(4)
-        return Tensor(x)
-    assert np.all(list_append().asnumpy() == np.array([1, 2, 3, 4]))
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_list_insert_1():
     """
     Feature: Fallback feature
