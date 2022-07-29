@@ -23,10 +23,10 @@ namespace mindspore {
 namespace kernel {
 namespace 
 {
-constexpr std::string kFloatStatus = "FloatStatus";
-constexpr std::string kIsInf = "IsInf";
-constexpr std::string kIsNan = "IsNan";
-constexpr std::string kIsFinite = "IsFinite";
+constexpr auto kFloatStatus = "FloatStatus";
+constexpr auto kIsInf = "IsInf";
+constexpr auto kIsNan = "IsNan";
+constexpr auto kIsFinite = "IsFinite";
 } // namespace 
 
 std::map<std::string, std::vector<std::pair<KernelAttr, FloatStatusGpuKernelMod::FloatStatusFunc>>>
@@ -104,37 +104,27 @@ int FloatStatusGpuKernelMod::Resize(
 template <typename T>
 bool FloatStatusGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &outputs) {
-  if (is_null_input_) {
-    return true;
+  std::map<std::string, std::function<void(const T *, T *, const size_t, cudaStream_t)>> func_map;
+  std::map<std::string, std::function<void(const T *, T *, const size_t, cudaStream_t)>> func_map_normal = {
+    {kFloatStatus, CalFloatStatus<T>},
+    {kIsInf, CalIsInf<T>},
+    {kIsNan, CalIsNan<T>},
+    {kIsFinite, CalIsFinite<T>},
+  };
+  copy(func_map_complex.begin(), func_map_complex.end(), inserter(func_map, func_map.begin()));
+  auto iter = func_map.find(kernel_name_);
+  if (iter == func_map.end()) {
+    MS_LOG(ERROR) << "For 'FloatStatus', only support these types: " << kernel::Map2Str(func_map) << " currently, but got "
+                  << kernel_name_;
+    return false;
   }
-  T *input = GetDeviceAddress<T>(inputs, 0);
-
-  switch (kernel_name_) {
-    case kFloatStatus: {
-      float *output = GetDeviceAddress<float>(outputs, 0);
-      FillDeviceArray(outputs[0]->size / sizeof(float), output, 0.0f, reinterpret_cast<cudaStream_t>(cuda_stream_));
-      CalFloatStatus(input_size_, input, output, reinterpret_cast<cudaStream_t>(cuda_stream_));
-    break;
-    }
-    case kIsInf: {
-      bool *output = GetDeviceAddress<bool>(outputs, 0);
-      CalIsInf(input_size_, input, output, reinterpret_cast<cudaStream_t>(cuda_stream_));
-      break;
-    }
-    case kIsNan: {
-      bool *output = GetDeviceAddress<bool>(outputs, 0);
-      CalIsNan(input_size_, input, output, reinterpret_cast<cudaStream_t>(cuda_stream_));
-      break;
-    }
-    case kIsFinite: {
-      bool *output = GetDeviceAddress<bool>(outputs, 0);
-      CalIsFinite(input_size_, input, output, reinterpret_cast<cudaStream_t>(cuda_stream_));
-      break;
-    }
-    default: {
-      MS_LOG(EXCEPTION) << "FloatStatus type " << kernel_name_ << " is not supported.";
-    }
+  auto input_ptr = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);\
+  auto output_ptr;
+  if (strcmp(kernel_name_, kFloatStatus) == 0){
+    output_ptr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
   }
+  output_ptr = reinterpret_cast<bool *>(outputs.at(kIndex0)->addr);
+  iter->second(input_size_list_[0] / sizeof(T), input_ptr, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

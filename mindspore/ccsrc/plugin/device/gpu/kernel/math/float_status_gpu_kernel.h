@@ -30,7 +30,7 @@ namespace mindspore {
 namespace kernel {
 class FloatStatusGpuKernelMod : public NativeGpuKernelMod {
  public:
-  FloatStatusGpuKernelMod() override = default;
+  explicit FloatStatusGpuKernelMod()(const std::string &kernel_name) { kernel_name_ = kernel_name; };
   ~FloatStatusGpuKernelMod() override = default;
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
