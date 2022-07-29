@@ -58,6 +58,7 @@ bool DiagPartCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDiagPartInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDiagPartOutputsNum, kernel_name_);
 
+  std::cout << "In Diag Cpu kernel LanchKernel" << std::endl;
   auto x_shape_vector = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
 
   auto aptr = reinterpret_cast<T *>(inputs[0]->addr);
@@ -66,6 +67,7 @@ bool DiagPartCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 	int64_t data_num = 1;
   data_num = GetNumElements(x_shape_vector.begin(), x_shape_vector.end(), data_num);
   for (int64_t index = 0; index < data_num; index++) {
+    std::cout << "Input[" << index << "]: " << aptr[index] << std::endl;
     *(xptr + index) = *(aptr + (1 + data_num) * index);
   }
 
