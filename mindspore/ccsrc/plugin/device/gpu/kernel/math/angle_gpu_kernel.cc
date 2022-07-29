@@ -90,7 +90,7 @@ bool AngleGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 std::vector<std::pair<KernelAttr, AngleGpuKernelMod::AngleFunc>> AngleGpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeFloat32), 
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), 
   &AngleGpuKernelMod::LaunchKernel<Complex<float>,float>}}
   // {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeFloat64), 
   // &AngleGpuKernelMod::LaunchKernel<Complex<double>,double>}}
