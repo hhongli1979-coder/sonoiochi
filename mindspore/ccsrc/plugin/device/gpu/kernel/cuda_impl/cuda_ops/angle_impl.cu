@@ -16,10 +16,10 @@
 #include "angle_impl.cuh"
 #include <math.h>
 
-template <typename T>
-struct Atan2Func {
-  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return atan2f(lhs, rhs); }
-};
+// template <typename T>
+// struct Atan2Func {
+//   __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return atan2f(lhs, rhs); }
+// };
 
 //template <typename T, typename Func>
 __global__ void Angle(const size_t size, float* input_real, float* input_imag, float* output) {
