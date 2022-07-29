@@ -7,23 +7,24 @@ set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
         ${MODEL_LOADER_FRAMEWORK_SRC})
 if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     set(ENABLE_CPU on)
+    set(LOAD_PLUGIN_STATIC on)
     add_compile_definitions(USE_GLOG)
     string(REPLACE "-fno-rtti" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
     string(REPLACE "-fno-rtti" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
     add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
     remove_definitions(-DBUILD_LITE_INFERENCE)
-    set(MINDIR_MODEL_SRC
-            ${MINDIR_MODEL_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model_util.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model_convertor.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model_loader.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/kernel_mod_util.cc
-            )
+    # set(MINDIR_MODEL_SRC
+    #         ${MINDIR_MODEL_SRC}
+    #         ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model.cc
+    #         ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model_util.cc
+    #         ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model_convertor.cc
+    #         ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model_loader.cc
+    #         ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/kernel_mod_util.cc
+    #         )
 
-    set(MINDIR_KERNEL_SRC
-            ${MINDIR_KERNEL_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/inner_kernel.cc)
+    # set(MINDIR_KERNEL_SRC
+    #         ${MINDIR_KERNEL_SRC}
+    #         ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/inner_kernel.cc)
 
     set(MSLITE_KERNEL_PLUGIN
             ${MSLITE_KERNEL_PLUGIN}
@@ -46,13 +47,13 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/tensorrt/graph_executor.cc
             )
 
-    if(NOT MSLITE_ENABLE_ACL)
-        set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
-            ${MINDIR_KERNEL_SRC}
-            ${MINDIR_MODEL_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/session/lite_infer_session.cc
-            )
-    endif()
+    # if(NOT MSLITE_ENABLE_ACL)
+    #     set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
+    #         ${MINDIR_KERNEL_SRC}
+    #         ${MINDIR_MODEL_SRC}
+    #         ${CMAKE_CURRENT_SOURCE_DIR}/session/lite_infer_session.cc
+    #         )
+    # endif()
 
     set(FBS_FILES
             ${CCSRC_DIR}/../schema/cipher.fbs
@@ -120,19 +121,22 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_library(mindspore-kernel-graph OBJECT ${KERNEL_GRAPH_SRC})
     add_dependencies(mindspore-kernel-graph  mindspore-lite-proto)
 
+    add_subdirectory(delegate/graph_executor/litert)
+
     add_library(mindspore-extendrt SHARED ${MSLITE_EXTEND_RUNTIME_SRC})
     add_dependencies(mindspore-extendrt fbs_inner_src)
     add_dependencies(mindspore-extendrt generated_fbs_files)
     add_dependencies(mindspore-extendrt mindspore-lite-proto)
     add_dependencies(mindspore-extendrt mindspore-infer-anfalgo)
     add_dependencies(mindspore-extendrt mindspore-kernel-graph)
+
     add_subdirectory(cxx_api)
 
-    if(NOT MSLITE_ENABLE_ACL)
-        add_subdirectory(mock/lite_runtime)
-        add_dependencies(mindspore-extendrt mindspore-infer-lite)
-        target_link_libraries(mindspore-extendrt mindspore-infer-lite)
-    endif()
+    # if(NOT MSLITE_ENABLE_ACL)
+    #     add_subdirectory(mock/lite_runtime)
+    #     add_dependencies(mindspore-extendrt mindspore-infer-lite)
+    #     target_link_libraries(mindspore-extendrt mindspore-infer-lite)
+    # endif()
 
     add_subdirectory(${CCSRC_DIR}/backend/common/pass common_pass)
     add_subdirectory(${CCSRC_DIR}/backend/common/optimizer mindspore_ccsrc_backend_cmmon_optimizer)
@@ -141,6 +145,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
                           mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
                           _mindspore_backend_common_pass_obj)
     target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf mindspore::pybind11_module)
+    
 
     if(NOT WIN32)
         target_link_libraries(mindspore-extendrt dl)
@@ -182,6 +187,11 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         )
         add_library(tensorrt_stub OBJECT ${TENSORRT_STUB})
         target_link_libraries(mindspore-extendrt tensorrt_stub)
+    endif()
+
+    if(LOAD_PLUGIN_STATIC)
+        add_dependencies(mindspore-extendrt msplugin-ge-litert)
+        target_link_libraries(mindspore-extendrt msplugin-ge-litert)
     endif()
 
     set(TEST_CLOUD_INFER on)
