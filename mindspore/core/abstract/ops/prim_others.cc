@@ -737,9 +737,21 @@ AbstractBasePtr InferImplMakeCSRTensor(const AnalysisEnginePtr &, const Primitiv
 
 template <typename T>
 std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list) {
-  const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  return CheckArg<T>(op_name, args_spec_list, 0);
+  constexpr size_t index = 0;
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  MS_EXCEPTION_IF_NULL(args_spec_list[index]);
+  // To avoid AbstractSparseTensors being generalized to AbstractTuple.
+  if (dyn_cast<T>(args_spec_list[index]) == nullptr) {
+    auto abs_tuple = dyn_cast<AbstractTuple>(args_spec_list[index]);
+    if (abs_tuple != nullptr) {
+      return std::make_shared<T>(abs_tuple->elements());
+    }
+  } else if (dyn_cast<T>(args_spec_list[index]) != nullptr) {
+    return dyn_cast<T>(args_spec_list[index]);
+  }
+  MS_EXCEPTION(TypeError) << "For \'" << primitive->name() << "\', input[" << index << "] should be "
+                          << ReportNameTraits<T>::name << " or " << ReportNameTraits<AbstractTuple>::name
+                          << ", but got " << args_spec_list[index]->BuildType()->ToString() << ".";
 }
 
 AbstractBasePtr InferImplCSRTensorGetValues(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
