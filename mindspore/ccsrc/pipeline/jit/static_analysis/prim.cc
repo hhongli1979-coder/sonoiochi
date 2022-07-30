@@ -383,12 +383,14 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
   py::tuple min_shape_tuple(len);
   py::tuple max_shape_tuple(len);
   py::tuple shape_value_tuple(len);
+  std::vector<py::dict> res;
 
   bool dyn_shape = false;
   bool dyn_value = false;
   bool dyn_shape_value = false;
   for (size_t i = 0; i < len; i++) {
     py::dict out = ConvertAbstractToPython(arg_tuple->elements()[i]);
+    res.push_back(out);
     shape_tuple[i] = out[ATTR_SHAPE];
     dtype_tuple[i] = out[ATTR_DTYPE];
     value_tuple[i] = out[ATTR_VALUE];
@@ -435,6 +437,20 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
     dic[ATTR_MAX_SHAPE] = max_shape_tuple;
   }
   if (dyn_shape_value) {
+    for (size_t i = 0; i < len; i++) {
+      if (!res[i].contains(py::str(ATTR_SHAPE_VALUE))) {
+        auto const_abstract_value = arg_tuple->elements()[i]->cast<abstract::AbstractTensorPtr>();
+        MS_EXCEPTION_IF_NULL(const_abstract_value);
+        auto const_value = const_abstract_value->BuildValue();
+        MS_EXCEPTION_IF_NULL(const_value);
+        auto const_tensor = const_value->cast<tensor::TensorPtr>();
+        if (const_tensor == nullptr) {
+          return dic;
+        }
+        std::vector<int64_t> const_tensor_vector = TensorValueToVector<int64_t>(const_tensor);
+        shape_value_tuple[i] = BuildValue(MakeValue(const_tensor_vector));
+      }
+    }
     dic[ATTR_SHAPE_VALUE] = shape_value_tuple;
   }
 
@@ -473,6 +489,7 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
   py::list min_shape_list(len);
   py::list max_shape_list(len);
   py::list shape_value_list(len);
+  std::vector<py::dict> res;
 
   bool dyn_value = false;
   bool dyn_shape = false;
@@ -480,6 +497,7 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
 
   for (size_t i = 0; i < len; i++) {
     py::dict out = ConvertAbstractToPython(arg_list->elements()[i]);
+    res.push_back(out);
     shape_list[i] = out[ATTR_SHAPE];
     dtype_list[i] = out[ATTR_DTYPE];
     value_list[i] = out[ATTR_VALUE];
@@ -527,6 +545,20 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
     dic[ATTR_MAX_SHAPE] = max_shape_list;
   }
   if (shape_value) {
+    for (size_t i = 0; i < len; i++) {
+      if (!res[i].contains(py::str(ATTR_SHAPE_VALUE))) {
+        auto const_abstract_value = arg_list->elements()[i]->cast<abstract::AbstractTensorPtr>();
+        MS_EXCEPTION_IF_NULL(const_abstract_value);
+        auto const_value = const_abstract_value->BuildValue();
+        MS_EXCEPTION_IF_NULL(const_value);
+        auto const_tensor = const_value->cast<tensor::TensorPtr>();
+        if (const_tensor == nullptr) {
+          return dic;
+        }
+        std::vector<int64_t> const_tensor_vector = TensorValueToVector<int64_t>(const_tensor);
+        shape_value_list[i] = BuildValue(MakeValue(const_tensor_vector));
+      }
+    }
     dic[ATTR_SHAPE_VALUE] = shape_value_list;
   }
   return dic;
@@ -1037,7 +1069,8 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
   auto py_args = PreparePyInputs(prim_py, args);
   // Call checking method '__check__' for subclass of 'PrimitiveWithCheck'.
   prim_py->RunCheck(py_args);
-  auto abs = eval_impl_.infer_shape_impl_(engine, prim_py, args);
+  auto abs = eval_impl_.InferShapeAndType(engine, prim_py, args);
+  MS_EXCEPTION_IF_NULL(abs);
   prim_py->EndRecordAddAttr();
   auto &added_attrs = prim_py->evaluate_added_attrs();
   eval_result = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>(added_attrs));
@@ -1120,7 +1153,7 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool need_infer_value = !eval_impl_.in_white_list_;
+  bool need_infer_value = !eval_impl_.IsInWhileList();
   if (need_infer_value == false) {
     need_infer_value = ((context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode)) &&
                        std::all_of(args.begin(), args.end(), [](const AbstractBasePtr &abs) -> bool {
@@ -1133,8 +1166,8 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   AbstractBasePtr abs_base = nullptr;
   ValuePtr value = nullptr;
   prim_->BeginRecordAddAttr();
-  if (need_infer_value && eval_impl_.infer_value_impl_ != nullptr) {
-    value = eval_impl_.infer_value_impl_(prim_, args);
+  if (need_infer_value && eval_impl_.IsImplInferValue()) {
+    value = eval_impl_.InferValue(prim_, args);
     if (value != nullptr) {
       abs_base = value->ToAbstract();
       prim_->EndRecordAddAttr();
@@ -1142,7 +1175,8 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
     }
   }
-  abs_base = eval_impl_.infer_shape_impl_(engine, prim_, args);
+  abs_base = eval_impl_.InferShapeAndType(engine, prim_, args);
+  MS_EXCEPTION_IF_NULL(abs_base);
   prim_->EndRecordAddAttr();
   const auto &added_attrs = prim_->evaluate_added_attrs();
   return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
@@ -2429,7 +2463,7 @@ bool IsInWhiteList(const PrimitivePtr &primitive) {
 
   auto iter = GetPrimitiveToEvalImplMap().find(primitive);
   if (iter != GetPrimitiveToEvalImplMap().end()) {
-    return iter->second.in_white_list_;
+    return iter->second.IsInWhileList();
   }
 
   auto uni_iter = GetUniformPrimitiveToImplMap().find(primitive);

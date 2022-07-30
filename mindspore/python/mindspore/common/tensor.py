@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """Tensor implementation."""
+from __future__ import absolute_import
+
 import numbers
 
 import numpy as np
@@ -220,6 +222,10 @@ class Tensor(Tensor_):
 
     def __invert__(self):
         out = tensor_operator_registry.get('__logical_not__')(self)
+        return out
+
+    def __round__(self):
+        out = tensor_operator_registry.get('round')()(self)
         return out
 
     def __bool__(self):
@@ -2176,7 +2182,7 @@ class Tensor(Tensor_):
         # P.Argmin is currently not supported
         return tensor_operator_registry.get('argmax')(axis)(tensor_operator_registry.get('__neg__')(a))
 
-    def arg_min_with_value(self, axis=0, keep_dims=False):
+    def argmin_with_value(self, axis=0, keep_dims=False):
         """
         Returns the minimum value with corresponding index.
 
@@ -2211,15 +2217,15 @@ class Tensor(Tensor_):
 
         Examples:
             >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
-            >>> output = x.arg_min_with_value()
-            >>> print(output)
+            >>> index, output = x.argmin_with_value()
+            >>> print(index, output)
             0 0.0
-            >>> output = x.arg_min_with_value(keep_dims=True)
-            >>> print(output)
+            >>> index, output = x.argmin_with_value(keep_dims=True)
+            >>> print(index, output)
             [0] [0.0]
         """
         self._init_check()
-        return tensor_operator_registry.get('arg_min_with_value')(self, axis, keep_dims)
+        return tensor_operator_registry.get('argmin_with_value')(self, axis, keep_dims)
 
     def cumsum(self, axis=None, dtype=None):
         """
@@ -3421,7 +3427,7 @@ class Tensor(Tensor_):
             tmp = []
             for choice in choicelist:
                 tmp.append(tensor_operator_registry.get('broadcast_to')(shape_choice)(choice))
-            choices = tensor_operator_registry.get('stack')(0)(tmp)
+            choices = tensor_operator_registry.get('stack')(tmp, 0)
 
         if self.ndim == 0 or choices.ndim == 0:
             raise ValueError(f"For 'Tensor.choose', the original tensor and the argument 'choices' cannot be scalars."
@@ -3441,7 +3447,7 @@ class Tensor(Tensor_):
             dim_shape = validator.expanded_shape(ndim, a.shape[i], i)
             dim_grid = tensor_operator_registry.get('broadcast_to')(a.shape)(dim_grid.reshape(dim_shape))
             grids.append(dim_grid)
-        grid = tensor_operator_registry.get('stack')(-1)(grids)
+        grid = tensor_operator_registry.get('stack')(grids, -1)
         indices = tensor_operator_registry.get('concatenate')(-1)((a.reshape(a.shape + (1,)), grid))
         return tensor_operator_registry.get('gather_nd')(choices, indices).astype(dtype)
 
@@ -5263,7 +5269,7 @@ class CSRTensor(CSRTensor_):
         if self.ndim != 2:
             raise ValueError("Currently only support 2-D CSRTensor when converting to COOTensor.")
         row_indices = tensor_operator_registry.get("csr2coo")(self.indptr, self.values.shape[0])
-        coo_indices = tensor_operator_registry.get("stack")(1)((row_indices, self.indices))
+        coo_indices = tensor_operator_registry.get("stack")(1)((row_indices, self.indices), 1)
         return COOTensor(coo_indices, self.values, self.shape)
 
     def to_dense(self):

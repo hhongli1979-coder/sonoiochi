@@ -106,7 +106,7 @@ _unsupported_internal_type = (
 )
 
 _hybrid_type = (
-    print, len, enumerate, zip, map, filter, abs,
+    print, len, enumerate, zip, map, filter, abs, all, any, round,
 )
 
 # Unsupported python builtin type in JIT Fallback.
@@ -450,11 +450,6 @@ def ms_isinstance(x, cmp_type):
     if isinstance(x, mstype.Bool) and cmp_type == int:
         return True
     return isinstance(x, pytype_to_mstype.get(cmp_type))
-
-
-def is_cell_list(obj):
-    """Check if obj is nn.CellList"""
-    return isinstance(obj, nn.CellList)
 
 
 def get_module_namespace(obj):
