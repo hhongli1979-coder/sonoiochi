@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace lite {
 constexpr size_t INITIAL_SIZE = 1024;
-const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb) {
+const schema::Primitive *ConvertToPrimitive(mindspore::schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb) {
   if (primitive_t == nullptr || fbb == nullptr) {
     MS_LOG(ERROR) << "primitiveT or fbb is nullptr.";
     return nullptr;
@@ -33,7 +33,7 @@ const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, fla
   return flatbuffers::GetRoot<schema::Primitive>(prim_buf);
 }
 
-OpParameter *GetOpParameter(schema::PrimitiveT *primitive_t) {
+OpParameter *GetOpParameter(mindspore::schema::PrimitiveT *primitive_t) {
   flatbuffers::FlatBufferBuilder fbb(INITIAL_SIZE);
   auto primitive = ConvertToPrimitive(primitive_t, &fbb);
   fbb.Clear();
@@ -51,7 +51,7 @@ OpParameter *GetOpParameter(schema::PrimitiveT *primitive_t) {
   return parameter;
 }
 
-std::unique_ptr<schema::PrimitiveT> GetPrimitiveT(const std::shared_ptr<mindspore::ops::BaseOperator> &op) {
+std::unique_ptr<mindspore::schema::PrimitiveT> GetPrimitiveT(const std::shared_ptr<mindspore::ops::BaseOperator> &op) {
   if (op == nullptr) {
     MS_LOG(DEBUG) << "base operator is nullptr";
     return nullptr;
@@ -62,7 +62,7 @@ std::unique_ptr<schema::PrimitiveT> GetPrimitiveT(const std::shared_ptr<mindspor
     return nullptr;
   }
 
-  MS_LOG(DEBUG) << "export operator: " << op->name();
+  MS_LOG(INFO) << "export operator: " << op->name();
   auto creator = MSOpsRegistry::GetInstance()->GetPrimitiveCreator(op->name());
   if (creator != nullptr) {
     return creator(op->GetPrim());

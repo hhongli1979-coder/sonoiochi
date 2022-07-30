@@ -269,7 +269,7 @@ int Scheduler::SchedulePreProcess() {
 
   this->graph_output_node_indexes_ = GetGraphOutputNodes(src_model_);
 
-  if (src_model_->model_type_ != ModelType_MSLite) {
+  if (src_model_->model_type_ == ModelType_MSLite) {
     // call abstract model infer interface
     *is_infershape_ = RET_OK;
   } else {
@@ -1443,7 +1443,7 @@ kernel::KernelExec *Scheduler::ScheduleNodeToKernel(const lite::LiteGraph::Node 
   ResetByExecutionPlan(src_node->name_, &prefer_data_type);
 
   mindspore::kernel::KernelExec *kernel = nullptr;
-  if (src_model_->model_type_ != mindspore::lite::ModelType_MSLite) {
+  if (src_model_->model_type_ == mindspore::lite::ModelType_MSLite) {
     auto abstract_model_ptr = reinterpret_cast<AbstractBaseModel *>(src_model_);
     if (abstract_model_ptr == nullptr) {
       MS_LOG(ERROR) << "src model is not abstract base model return nullptr.";

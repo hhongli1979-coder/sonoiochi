@@ -67,6 +67,7 @@ struct Model {
   char *buf = nullptr;
   size_t buf_size_ = 0;
   LiteModelType model_type_ = mindspore::lite::ModelType_MSLite;
+  bool is_lite_kernel = true;
 
   /// \brief Static method to create a Model pointer.
   static Model *Import(const char *model_buf, size_t size);

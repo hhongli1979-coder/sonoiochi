@@ -25,16 +25,16 @@ namespace mindspore {
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
                         const std::shared_ptr<Context> &model_context) {
   graph_ = std::make_shared<Graph>();
-  auto ret = Serialization::Load(model_data, data_size, model_type, graph_.get());
-  if (ret != kSuccess) {
-    return ret;
-  }
+  // auto ret = Serialization::Load(model_data, data_size, model_type, graph_.get());
+  // if (ret != kSuccess) {
+  //   return ret;
+  // }
   session_ = InferSession::CreateSession(model_context);
   if (session_ == nullptr) {
     return kLiteNullptr;
   }
   session_->Init(model_context);
-  return session_->CompileGraph(graph_->graph_data_->GetFuncGraph(), model_data, data_size);
+  return session_->CompileGraph(nullptr, model_data, data_size);
 }
 
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,

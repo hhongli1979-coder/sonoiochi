@@ -19,11 +19,14 @@
 
 #include "extendrt/mindir_loader/mindir_model/mindir_model_loader.h"
 #include "extendrt/mindir_loader/mindir_model/mindir_model_util.h"
-#include "src/runtime/kernel_registry.h"
+//#include "src/runtime/kernel_registry.h"
 #include "ops/primitive_c.h"
+#include "schema/inner/model_generated.h"
+#include "src/common/primitive_t_utils.h"
 
 namespace mindspore::infer::mindir {
 const char kNodeTypeConstant[] = "Constant";
+constexpr size_t kInitalSize = 1024;
 
 AbstractBaseModel *MindirModelLoader::ImportModel(const char *model_buf, size_t size, bool take_buf) {
   this->model_ = new MindirModel();
@@ -216,9 +219,13 @@ bool MindirModelLoader::ConvertNodes(const mind_ir::GraphProto &graph_proto, Lit
     }
     node->name_ = node_proto.name();
     node->base_operator_ = this->MakePrimitiveC(node_proto.op_type());
+
     auto base_operator = std::reinterpret_pointer_cast<ops::BaseOperator>(node->base_operator_);
     node->op_type_ = base_operator->GetPrim()->instance_name();
-
+    std::unique_ptr<schema::PrimitiveT> prim_t = lite::GetPrimitiveT(base_operator);
+    flatbuffers::FlatBufferBuilder fbb(kInitalSize);
+    node->primitive_ = lite::ConvertToPrimitive(prim_t.get(), &fbb);
+    fbb.Clear();
     // solve input
     for (int j = 0; j < node_proto.input_size(); j++) {
       std::string input_name = node_proto.input(j);

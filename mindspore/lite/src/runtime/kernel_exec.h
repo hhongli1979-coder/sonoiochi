@@ -30,7 +30,7 @@
 #include "src/runtime/inner_context.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"
-#include "schema/model_generated.h"
+#include "src/common/model_generated.h"
 #include "include/context.h"
 #include "include/api/kernel.h"
 #include "src/runtime/cxx_api/tensor/tensor_impl.h"

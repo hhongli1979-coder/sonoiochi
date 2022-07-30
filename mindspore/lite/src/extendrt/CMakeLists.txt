@@ -8,6 +8,7 @@ set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
 if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     set(ENABLE_CPU on)
     add_compile_definitions(USE_GLOG)
+    add_definitions(-DPRIMITIVE_WRITEABLE)
     string(REPLACE "-fno-rtti" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
     string(REPLACE "-fno-rtti" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
     add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
@@ -19,6 +20,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model_convertor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model_loader.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/kernel_mod_util.cc
+            ${TOP_DIR}/mindspore/lite/src/common/ops/ops_utils.cc
+            ${TOP_DIR}/mindspore/lite/src/common/primitive_t_utils.cc
+            ${TOP_DIR}/mindspore/lite/src/common/ops/ops_def.cc
             )
 
     set(MINDIR_KERNEL_SRC
@@ -140,7 +144,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     target_link_libraries(mindspore-extendrt mindspore-infer-anfalgo
                           mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
                           _mindspore_backend_common_pass_obj)
-    target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf mindspore::pybind11_module)
+   target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf mindspore::pybind11_module)
 
     if(NOT WIN32)
         target_link_libraries(mindspore-extendrt dl)

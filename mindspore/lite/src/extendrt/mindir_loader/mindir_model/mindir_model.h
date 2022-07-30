@@ -67,6 +67,7 @@ class MindirModel : public AbstractBaseModel {
                                                 const std::vector<mindspore::lite::Tensor *> &out_tensors,
                                                 const LiteGraph::Node *node, lite::Context *context,
                                                 TypeId prefer_data_type);
+  //OpParameter* GetOpParameter(const LiteGraph::Node *node);
 
  public:
   std::vector<TensorProtoWrap> all_mindir_tensors_;
@@ -75,6 +76,7 @@ class MindirModel : public AbstractBaseModel {
  private:
   std::string model_path_;
   bool select_lite_kernel_ = true;
+  //int schema_version_ = lite::SCHEMA_VERSION::SCHEMA_CUR;
 };
 }  // namespace mindspore::infer::mindir
 

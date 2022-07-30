@@ -24,9 +24,9 @@
 
 namespace mindspore {
 namespace lite {
-const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb);
-OpParameter *GetOpParameter(schema::PrimitiveT *primitive_t);
-std::unique_ptr<schema::PrimitiveT> GetPrimitiveT(const std::shared_ptr<mindspore::ops::BaseOperator> &op);
+const schema::Primitive *ConvertToPrimitive(mindspore::schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb);
+OpParameter *GetOpParameter(mindspore::schema::PrimitiveT *primitive_t);
+std::unique_ptr<mindspore::schema::PrimitiveT> GetPrimitiveT(const std::shared_ptr<mindspore::ops::BaseOperator> &op);
 }  // namespace lite
 }  // namespace mindspore
 #endif
