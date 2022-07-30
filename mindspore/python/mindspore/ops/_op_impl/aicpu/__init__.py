@@ -290,3 +290,4 @@ from .sparse_apply_momentum import _sparse_apply_momentum_aicpu
 from .linear_sum_assignment import _linear_sum_assignment_aicpu
 from .orgqr import _orgqr_aicpu
 from .sparse_sparse_minimum import _sparse_sparse_minimum_aicpu
+from .matrix_square_root import _matrix_square_root_aicpu
