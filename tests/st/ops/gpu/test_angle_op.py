@@ -13,12 +13,21 @@
 # limitations under the License.
 # ============================================================================
 
-import numpy as np
 import pytest
+import numpy as np
+import mindspore.nn as nn
 import mindspore.context as context
-from mindspore.common.tensor import Tensor
+from mindspore import Tensor
 from mindspore.ops import operations as P
 
+class NetAngle(nn.Cell):
+
+    def __init__(self):
+        super().__init__()
+        self.angle = P.Angle()
+
+    def construct(self, a, b):
+        return self.angle(a, b)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
