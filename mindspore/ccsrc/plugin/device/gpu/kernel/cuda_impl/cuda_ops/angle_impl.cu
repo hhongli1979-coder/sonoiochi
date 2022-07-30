@@ -36,6 +36,6 @@ void CalAngle(const size_t size, T* input, S* output, const uint32_t device_id, 
   return;
 }
 // 函数模板显示实例化，在编译阶段生成实例，有利于提升运行时效率
-template CUDA_LIB_EXPORT void CalAngle<Complex<float>, float>(const size_t size, Complex<float>* input, float* input_imag, float* output, const uint32_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalAngle<Complex<double>, double>(const size_t size, Complex<double>* input, double* input_imag, double* output, const uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalAngle<Complex<float>, float>(const size_t size, Complex<float>* input, float* output, const uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalAngle<Complex<double>, double>(const size_t size, Complex<double>* input, double* output, const uint32_t device_id, cudaStream_t cuda_stream);
 
