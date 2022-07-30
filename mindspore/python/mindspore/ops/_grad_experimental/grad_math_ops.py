@@ -1055,37 +1055,6 @@ def get_bprop_matrix_square_root(self):
     print("After getting matrix_solve_op")
 
     def bprop(input, out, dout):
-        def _KroneckerProduct(b1, b2):
-            print("===== In _KroneckerProduct =====")
-            b1_shape = shape_op(b1)
-            b2_shape = shape_op(b2)
-            print("After getting shape")
-            b1_order = b1[-1]
-            b2_order = b2[-1]
-            print("After getting order")
-
-            shape_slice_size = [sub_op(size_op(b1_shape), 2)]
-            print("After getting shape_slice_size")
-            shape_slice = slice_op(b1_shape, [0], shape_slice_size)
-            print("After getting shape_slice")
-
-            b1_reshape_shape = concat_op([shape_slice, [b1_order], [1], [b1_order], [1]], 0)
-            print("After getting b1_reshape_shape")
-            b2_reshape_shape = concat_op([shape_slice, [1], [b2_order], [1], [b2_order]], 0)
-            print("After getting b2_reshape_shape")
-
-            b1_reshape = reshape_op(b1, b1_reshape_shape)
-            print("After getting b1_reshape")
-            b2_reshape = reshape_op(b2, b2_reshape_shape)
-            print("After getting b2_reshape")
-
-            order_prod = b1_order * b2_order
-            print("After getting order_prod")
-            kprod_shape = concat_op([shape_slice, [order_prod], [order_prod]], 0)
-            print("After getting kprod_shape")
-
-            return reshape_op(b1_reshape * b2_reshape, kprod_shape)
-
         print("Before getting shape")
         shape = shape_op(out)
         print("After getting shape")
@@ -1105,9 +1074,11 @@ def get_bprop_matrix_square_root(self):
 
         sqrtm_transpose = transpose_op(out)
         print("After getting sqrtm_transpose")
-        k1 = _KroneckerProduct(eye_batch, sqrtm_transpose)
+        k1 = 1
+        # k1 = _KroneckerProduct(eye_batch, sqrtm_transpose)
         print("=== Out _KroneckerProduct, After getting k1 ===")
-        k2 = _KroneckerProduct(out, eye_batch)
+        k2 = 1
+        # k2 = _KroneckerProduct(out, eye_batch)
         print("=== Out _KroneckerProduct, After getting k2 ===")
         ksum = add_op(k1, k2)
         print("After getting ksum")
