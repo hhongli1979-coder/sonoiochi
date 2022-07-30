@@ -21,6 +21,7 @@
 #include "src/runtime/kernel_exec.h"
 #include "src/runtime/kernel_registry.h"
 #include "src/common/ops/anf_utils.h"
+#include "tools/optimizer/common/format_utils.h"
 
 namespace mindspore::lite::quant {
 std::pair<size_t, size_t> QuantTypeDeterminer::GetQuantParamsNum(const QuantParamHolderPtr &quant_holder) {
@@ -48,6 +49,7 @@ std::pair<size_t, size_t> QuantTypeDeterminer::GetQuantParamsNum(const QuantPara
 
 bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
   MS_ASSERT(node != nullptr);
+  MS_CHECK_FALSE(opt::IsSpecialType(cnode), false);
   auto primT = GetPrimitiveT(cnode->input(kPrimIndex));
   if (primT == nullptr) {
     MS_LOG(WARNING) << cnode->fullname_with_scope() << " primitive is nullptr.";

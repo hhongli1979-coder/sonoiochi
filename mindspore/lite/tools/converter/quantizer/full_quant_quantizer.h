@@ -105,7 +105,6 @@ class FullQuantQuantizer : public Quantizer {
   int QuantWithKL();
 
  private:
-  //  size_t bit_num_{k8Bit};
   FullQuantInitParam init_param_;
 
   std::set<PrimitivePtr> support_int8_ops_;

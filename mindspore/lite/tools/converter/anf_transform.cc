@@ -423,7 +423,7 @@ STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::sha
   quant::InsertQuantNodeManager inset_quant_node_pass;
   ret = inset_quant_node_pass.InsertQuantDtypeCastNode(func_graph);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "add QuantCast error";
+    MS_LOG(ERROR) << "Add QuantCast error";
     return RET_ERROR;
   }
   return RET_OK;
