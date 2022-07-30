@@ -1399,6 +1399,19 @@ Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
   return Status::OK();
 }
 
+Status Example(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t param_a, float param_b,
+               const std::string &param_c, const std::vector<int32_t> &param_d) {
+  // Todo: tensor validation
+  // Add supported type, shape and channel values in ValidateImage method
+  // Empty means no limit
+  RETURN_IF_NOT_OK(ValidateImage(input, "Example", {3, 5, 11}, {2, 3}, {1, 3}));
+
+  // Todo: main logic
+  *output = input;
+
+  return Status::OK();
+}
+
 Status ValidateCutOutImage(const std::shared_ptr<Tensor> &input, bool is_hwc, int32_t box_height, int32_t box_width) {
   uint32_t channel_index = is_hwc ? kChannelIndexHWC : kChannelIndexCHW;
   uint32_t height_index = is_hwc ? 0 : 1;

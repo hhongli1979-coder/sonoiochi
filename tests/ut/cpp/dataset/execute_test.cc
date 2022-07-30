@@ -276,6 +276,23 @@ TEST_F(MindDataTestExecute, TestCrop) {
   EXPECT_EQ(image.Shape()[1], 15);
 }
 
+/// Feature: Example
+/// Description: Test Example with eager mode
+/// Expectation: Samples process successfully
+TEST_F(MindDataTestExecute, TestExampleEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestExampleEager.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto example = vision::Example(255, 0.0, "area", {10, 20});
+
+  auto transform = Execute({decode, example});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
 /// Feature: FilterWikipediaXMLEager op
 /// Description: Test FilterWikipediaXML's Eager mode
 /// Expectation: Run successfully

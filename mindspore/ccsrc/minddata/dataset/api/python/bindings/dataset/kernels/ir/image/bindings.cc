@@ -31,6 +31,7 @@
 #include "minddata/dataset/kernels/ir/vision/cutout_ir.h"
 #include "minddata/dataset/kernels/ir/vision/decode_ir.h"
 #include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/example_ir.h"
 #include "minddata/dataset/kernels/ir/vision/gaussian_blur_ir.h"
 #include "minddata/dataset/kernels/ir/vision/horizontal_flip_ir.h"
 #include "minddata/dataset/kernels/ir/vision/hwc_to_chw_ir.h"
@@ -202,6 +203,18 @@ PYBIND_REGISTER(EqualizeOperation, 1, ([](const py::module *m) {
                         auto equalize = std::make_shared<vision::EqualizeOperation>();
                         THROW_IF_ERROR(equalize->ValidateParams());
                         return equalize;
+                      }));
+                }));
+
+PYBIND_REGISTER(ExampleOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<vision::ExampleOperation, TensorOperation, std::shared_ptr<vision::ExampleOperation>>(
+                      *m, "ExampleOperation")
+                      .def(py::init([](int32_t param_a, float param_b, const std::string &param_c,
+                                       const std::vector<int32_t> &param_d) {
+                        auto example = std::make_shared<vision::ExampleOperation>(param_a, param_b, param_c, param_d);
+                        THROW_IF_ERROR(example->ValidateParams());
+                        return example;
                       }));
                 }));
 
