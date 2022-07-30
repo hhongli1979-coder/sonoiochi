@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/fp32/add_fp32.h"
+#include "nnacl/fp32/activation_fp32.h"
 #include "nnacl/fp32/arithmetic_fp32.h"
 #include "nnacl/add_fp32_simd.h"
 
@@ -115,6 +116,27 @@ int ElementAddRelu6(const float *in0, const float *in1, float *out, int size) {
   SIMD_RUN_NO_SCALAR(ElementAddRelu6, index, in0, in1, out, size);
   for (; index < size; index++) {
     out[index] = MSMIN(MSMAX(in0[index] + in1[index], 0), 6);
+  }
+  return NNACL_OK;
+}
+
+int ElementAddSigmoid(const float *in0, const float *in1, float *out, int size) {
+  int index = 0;
+
+  SIMD_RUN_NO_SCALAR(ElementAddSigmoid, index, in0, in1, out, size);
+  for (; index < size; index++) {
+    simd_exp32(-(in0[index] + in1[index]), out + index);
+    out[index] = 1.0f / (1.0f + out[index]);
+  }
+  return NNACL_OK;
+}
+
+int ElementAddTanh(const float *in0, const float *in1, float *out, int size) {
+  int index = 0;
+
+  SIMD_RUN_NO_SCALAR(ElementAddTanh, index, in0, in1, out, size);
+  for (; index < size; index++) {
+    out[index] = TanhOpt(in0[index] + in1[index]);
   }
   return NNACL_OK;
 }

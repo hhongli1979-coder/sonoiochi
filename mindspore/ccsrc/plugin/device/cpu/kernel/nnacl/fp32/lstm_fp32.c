@@ -233,28 +233,24 @@ void LstmStepUnit(float *output, float *input_gate, float *forget_gate, float *c
     UpdateLstmGate(state_gate, packed_state, state_weight, state_bias, lstm_param->batch_, lstm_param->hidden_size_,
                    lstm_param->hidden_size_, lstm_param->state_col_align_, is_vec, packed_output);
   }
-  ElementAdd(input_gate, state_gate, input_gate, lstm_param->batch_ * lstm_param->hidden_size_);
-  ElementAdd(forget_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * 2, forget_gate,
-             lstm_param->batch_ * lstm_param->hidden_size_);
-  ElementAdd(cell_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * 3, cell_gate,
-             lstm_param->batch_ * lstm_param->hidden_size_);
-  ElementAdd(output_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_, output_gate,
-             lstm_param->batch_ * lstm_param->hidden_size_);
-
   // update input_gate
-  Sigmoid(input_gate, lstm_param->batch_ * lstm_param->hidden_size_, input_gate);
+  ElementAddSigmoid(input_gate, state_gate, input_gate, lstm_param->batch_ * lstm_param->hidden_size_);
 
   // update forget_gate
-  Sigmoid(forget_gate, lstm_param->batch_ * lstm_param->hidden_size_, forget_gate);
+  ElementAddSigmoid(forget_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * 2, forget_gate,
+                    lstm_param->batch_ * lstm_param->hidden_size_);
 
   // update cell_gate
-  Tanh(cell_gate, lstm_param->batch_ * lstm_param->hidden_size_, cell_gate);
+  ElementAddTanh(cell_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * 3, cell_gate,
+                 lstm_param->batch_ * lstm_param->hidden_size_);
+
   // update cell state
   UpdataState(cell_state, forget_gate, input_gate, cell_gate, cell_buffer, lstm_param->batch_, lstm_param->hidden_size_,
               lstm_param->zoneout_cell_);
 
   // update output_gate
-  Sigmoid(output_gate, lstm_param->batch_ * lstm_param->hidden_size_, output_gate);
+  ElementAddSigmoid(output_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_, output_gate,
+                    lstm_param->batch_ * lstm_param->hidden_size_);
   // update output
   UpdataOutput(cell_state, output_gate, hidden_state, hidden_buffer, lstm_param->batch_, lstm_param->hidden_size_,
                lstm_param->zoneout_hidden_);
