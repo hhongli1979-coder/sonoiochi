@@ -34,7 +34,7 @@ static const std::map<std::string, Optype> kOpTypeMap = {
 
 class FloatStatusGpuKernelMod : public NativeGpuKernelMod {
  public:
-  explicit FloatStatusGpuKernelMod()(const std::string &kernel_name) { kernel_name_ = kernel_name; }
+  explicit FloatStatusGpuKernelMod(const std::string &kernel_name) { kernel_name_ = kernel_name; }
   ~FloatStatusGpuKernelMod() override = default;
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
