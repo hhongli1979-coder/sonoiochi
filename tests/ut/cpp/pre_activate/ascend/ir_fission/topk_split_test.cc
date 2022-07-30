@@ -80,7 +80,6 @@ TEST_F(TestHWTopKSplit, test_topk_split) {
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConvertConstInputToAttr>());
   auto topk_split = std::make_shared<opt::TopKSplit>();
-  topk_split->supported_checker_ = std::make_shared<MockSupportedChecker>();
   pm->AddPass(topk_split);
   optimizer->AddPassManager(pm);
   FuncGraphPtr new_graph = optimizer->Optimize(kernel_graph);
@@ -122,7 +121,6 @@ TEST_F(TestHWTopKSplit, test_topk_no_split) {
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::ConvertConstInputToAttr>());
   auto topk_split = std::make_shared<opt::TopKSplit>();
-  topk_split->supported_checker_ = std::make_shared<MockSupportedChecker>();
   pm->AddPass(topk_split);
   optimizer->AddPassManager(pm);
   FuncGraphPtr new_graph = optimizer->Optimize(kernel_graph);

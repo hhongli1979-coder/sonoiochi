@@ -17,8 +17,8 @@
 
 #include <algorithm>
 #include "backend/common/optimizer/const_input_to_attr.h"
-#include "backend/common/optimizer/reg_cpu_const_input_to_attr.h"
-#include "backend/common/optimizer/reg_gpu_const_input_to_attr.h"
+//#include "backend/common/optimizer/reg_cpu_const_input_to_attr.h"
+//#include "backend/common/optimizer/reg_gpu_const_input_to_attr.h"
 #include "backend/common/optimizer/reg_ascend_const_input_to_attr.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"

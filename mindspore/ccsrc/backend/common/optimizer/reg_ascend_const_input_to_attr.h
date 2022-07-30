@@ -23,6 +23,7 @@ namespace mindspore::opt {
 #define RER_ASCEND_STATIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, false)
 
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kCastOpName).SetInputAttrInfo(1);
+#if 0
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kConcatOpName, 0);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kEmbeddingLookupOpName, 2, 3, 4, 5);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kExpandDimsOpName, 1);
@@ -97,6 +98,7 @@ RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentMaxOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentMinOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentProdOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentSumOpName, 2);
+#endif
 }  // namespace mindspore::opt
 
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_REG_ASCEND_CONST_INPUT_TO_ATTR_H_

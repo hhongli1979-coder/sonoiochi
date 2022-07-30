@@ -389,6 +389,7 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
   }
 
   auto is_dynamic_impl = common::AnfAlgo::IsKernelDynamicImpl(anf_node);
+  auto dynamic_compile_static = op_info_ptr->dynamic_compile_static();
   auto iter = tbe::opTypeAdapter.find(op_name);
   (*compute_json)[kJType] = (iter != tbe::opTypeAdapter.end()) ? iter->second : op_name;
   (*compute_json)[kJPyModulePath] = python_module_path;
