@@ -204,6 +204,123 @@ static inline int ElementOptMulRelu6IntNum1@SIMD_INSTRUCTION@(int index, const i
   return index;
 }
 
+#if defined(SERVER_INFERENCE) && (!defined(ENABLE_ARM64) || defined(__APPLE__))
+#define NoActUnit@SIMD_INSTRUCTION@(out, MAX, MIN) out
+#define ReluUnit@SIMD_INSTRUCTION@(out, MAX, MIN) MAX(out, 0)
+#define Relu6Unit@SIMD_INSTRUCTION@(out, MAX, MIN) MIN(MAX(out, 0), 6)
+
+#define MulKNK1UnitR4@SIMD_INSTRUCTION@(FUNC_NAME, TYPE, SIMD_TYPE, SIMD_LD, SIMD_MOV, SIMD_ST, SIMD_MUL, ACT, MAX, MIN) \
+static inline int FUNC_NAME(int c_index, const TYPE *in0, TYPE in1_0, TYPE in1_1, TYPE in1_2, TYPE in1_3, TYPE *out, \
+                            int size) {                                                                \
+  const TYPE *in0_1 = in0 + size;                                                                      \
+  const TYPE *in0_2 = in0 + (size << 1);                                                               \
+  const TYPE *in0_3 = in0_2 + size;                                                                    \
+  TYPE *out_1 = out + size;                                                                            \
+  TYPE *out_2 = out + (size << 1);                                                                     \
+  TYPE *out_3 = out_2 + size;                                                                          \
+  SIMD_TYPE in1_r0 = SIMD_MOV(in1_0);                                                                  \
+  SIMD_TYPE in1_r1 = SIMD_MOV(in1_1);                                                                  \
+  SIMD_TYPE in1_r2 = SIMD_MOV(in1_2);                                                                  \
+  SIMD_TYPE in1_r3 = SIMD_MOV(in1_3);                                                                  \
+  for (int block_max_size = size - BLOCK_NUM; c_index <= block_max_size; c_index += BLOCK_NUM) {       \
+     _mm_prefetch(in0 + c_index + 16, 0);                                                              \
+     _mm_prefetch(in0_1 + c_index + 16, 0);                                                            \
+     _mm_prefetch(in0_2 + c_index + 16, 0);                                                            \
+     _mm_prefetch(in0_3 + c_index + 16, 0);                                                            \
+     SIMD_TYPE in0_r0 = SIMD_LD(in0 + c_index);                                                        \
+     SIMD_TYPE in0_r1 = SIMD_LD(in0_1 + c_index);                                                      \
+     SIMD_TYPE in0_r2 = SIMD_LD(in0_2 + c_index);                                                      \
+     SIMD_TYPE in0_r3 = SIMD_LD(in0_3 + c_index);                                                      \
+     SIMD_TYPE out_r0 = ACT(SIMD_MUL(in0_r0, in1_r0), MAX, MIN);                                       \
+     SIMD_TYPE out_r1 = ACT(SIMD_MUL(in0_r1, in1_r1), MAX, MIN);                                       \
+     SIMD_TYPE out_r2 = ACT(SIMD_MUL(in0_r2, in1_r2), MAX, MIN);                                       \
+     SIMD_TYPE out_r3 = ACT(SIMD_MUL(in0_r3, in1_r3), MAX, MIN);                                       \
+     SIMD_ST(out + c_index, out_r0);                                                                   \
+     SIMD_ST(out_1 + c_index, out_r1);                                                                 \
+     SIMD_ST(out_2 + c_index, out_r2);                                                                 \
+     SIMD_ST(out_3 + c_index, out_r3);                                                                 \
+  }                                                                                                    \
+  return c_index;                                                                                      \
+}
+
+#define MulKN1NUnitR4@SIMD_INSTRUCTION@(FUNC_NAME, TYPE, SIMD_TYPE, SIMD_LD, SIMD_MOV, SIMD_ST, SIMD_MUL, ACT, MAX, MIN) \
+static inline int FUNC_NAME(int c_index, const TYPE *in0, const TYPE *in1, TYPE *out, int size) {      \
+  const TYPE *in0_1 = in0 + size;                                                                      \
+  const TYPE *in0_2 = in0 + (size << 1);                                                               \
+  const TYPE *in0_3 = in0_2 + size;                                                                    \
+  TYPE *out_1 = out + size;                                                                            \
+  TYPE *out_2 = out + (size << 1);                                                                     \
+  TYPE *out_3 = out_2 + size;                                                                          \
+  for (int block_max_size = size - BLOCK_NUM; c_index <= block_max_size; c_index += BLOCK_NUM) {       \
+     SIMD_TYPE in0_r0 = SIMD_LD(in0 + c_index);                                                        \
+     SIMD_TYPE in0_r1 = SIMD_LD(in0_1 + c_index);                                                      \
+     SIMD_TYPE in0_r2 = SIMD_LD(in0_2 + c_index);                                                      \
+     SIMD_TYPE in0_r3 = SIMD_LD(in0_3 + c_index);                                                      \
+     SIMD_TYPE in1_r = SIMD_LD(in1 + c_index);                                                         \
+     SIMD_TYPE out_r0 = ACT(SIMD_MUL(in0_r0, in1_r), MAX, MIN);                                        \
+     SIMD_TYPE out_r1 = ACT(SIMD_MUL(in0_r1, in1_r), MAX, MIN);                                        \
+     SIMD_TYPE out_r2 = ACT(SIMD_MUL(in0_r2, in1_r), MAX, MIN);                                        \
+     SIMD_TYPE out_r3 = ACT(SIMD_MUL(in0_r3, in1_r), MAX, MIN);                                        \
+     SIMD_ST(out + c_index, out_r0);                                                                   \
+     SIMD_ST(out_1 + c_index, out_r1);                                                                 \
+     SIMD_ST(out_2 + c_index, out_r2);                                                                 \
+     SIMD_ST(out_3 + c_index, out_r3);                                                                 \
+  }                                                                                                    \
+  return c_index;                                                                                      \
+}
+
+#define MulK11NUnitR4@SIMD_INSTRUCTION@(FUNC_NAME, TYPE, SIMD_TYPE, SIMD_LD, SIMD_MOV, SIMD_ST, SIMD_MUL, ACT, MAX, MIN) \
+static inline int FUNC_NAME(int c_index, const TYPE *in0, const TYPE *in1, TYPE *out, int size) {      \
+  TYPE *out_1 = out + size;                                                                            \
+  TYPE *out_2 = out + (size << 1);                                                                     \
+  TYPE *out_3 = out_2 + size;                                                                          \
+  SIMD_TYPE in0_r0 = SIMD_MOV(in0[0]);                                                                 \
+  SIMD_TYPE in0_r1 = SIMD_MOV(in0[1]);                                                                 \
+  SIMD_TYPE in0_r2 = SIMD_MOV(in0[2]);                                                                 \
+  SIMD_TYPE in0_r3 = SIMD_MOV(in0[3]);                                                                 \
+  for (int block_max_size = size - BLOCK_NUM; c_index <= block_max_size; c_index += BLOCK_NUM) {       \
+     SIMD_TYPE in1_r = SIMD_LD(in1 + c_index);                                                         \
+     SIMD_TYPE out_r0 = ACT(SIMD_MUL(in0_r0, in1_r), MAX, MIN);                                        \
+     SIMD_TYPE out_r1 = ACT(SIMD_MUL(in0_r1, in1_r), MAX, MIN);                                        \
+     SIMD_TYPE out_r2 = ACT(SIMD_MUL(in0_r2, in1_r), MAX, MIN);                                        \
+     SIMD_TYPE out_r3 = ACT(SIMD_MUL(in0_r3, in1_r), MAX, MIN);                                        \
+     SIMD_ST(out + c_index, out_r0);                                                                   \
+     SIMD_ST(out_1 + c_index, out_r1);                                                                 \
+     SIMD_ST(out_2 + c_index, out_r2);                                                                 \
+     SIMD_ST(out_3 + c_index, out_r3);                                                                 \
+  }                                                                                                    \
+  return c_index;                                                                                      \
+}
+
+MulKNK1UnitR4@SIMD_INSTRUCTION@(MulKNK1NoActR4@SIMD_INSTRUCTION@, float, SIMD_F32, SIMD_LD_F32, SIMD_MOV_F32, SIMD_ST_F32, SIMD_MUL_F32, NoActUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_F32, SIMD_MIN_N_F32)
+MulKNK1UnitR4@SIMD_INSTRUCTION@(MulKNK1ReluR4@SIMD_INSTRUCTION@, float, SIMD_F32, SIMD_LD_F32, SIMD_MOV_F32, SIMD_ST_F32, SIMD_MUL_F32, ReluUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_F32, SIMD_MIN_N_F32)
+MulKNK1UnitR4@SIMD_INSTRUCTION@(MulKNK1Relu6R4@SIMD_INSTRUCTION@, float, SIMD_F32, SIMD_LD_F32, SIMD_MOV_F32, SIMD_ST_F32, SIMD_MUL_F32, Relu6Unit@SIMD_INSTRUCTION@, SIMD_MAX_N_F32, SIMD_MIN_N_F32)
+MulKNK1UnitR4@SIMD_INSTRUCTION@(MulKNK1NoActIntR4@SIMD_INSTRUCTION@, int, SIMD_EPI32, SIMD_LD_EPI32, SIMD_MOV_EPI32, SIMD_ST_EPI32, SIMD_MUL_EPI32, NoActUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_EPI32, SIMD_MIN_N_EPI32)
+MulKNK1UnitR4@SIMD_INSTRUCTION@(MulKNK1ReluIntR4@SIMD_INSTRUCTION@, int, SIMD_EPI32, SIMD_LD_EPI32, SIMD_MOV_EPI32, SIMD_ST_EPI32, SIMD_MUL_EPI32, ReluUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_EPI32, SIMD_MIN_N_EPI32)
+MulKNK1UnitR4@SIMD_INSTRUCTION@(MulKNK1Relu6IntR4@SIMD_INSTRUCTION@, int, SIMD_EPI32, SIMD_LD_EPI32, SIMD_MOV_EPI32, SIMD_ST_EPI32, SIMD_MUL_EPI32, Relu6Unit@SIMD_INSTRUCTION@, SIMD_MAX_N_EPI32, SIMD_MIN_N_EPI32)
+
+MulKN1NUnitR4@SIMD_INSTRUCTION@(MulKN1NNoActR4@SIMD_INSTRUCTION@, float, SIMD_F32, SIMD_LD_F32, SIMD_MOV_F32, SIMD_ST_F32, SIMD_MUL_F32, NoActUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_F32, SIMD_MIN_N_F32)
+MulKN1NUnitR4@SIMD_INSTRUCTION@(MulKN1NReluR4@SIMD_INSTRUCTION@, float, SIMD_F32, SIMD_LD_F32, SIMD_MOV_F32, SIMD_ST_F32, SIMD_MUL_F32, ReluUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_F32, SIMD_MIN_N_F32)
+MulKN1NUnitR4@SIMD_INSTRUCTION@(MulKN1NRelu6R4@SIMD_INSTRUCTION@, float, SIMD_F32, SIMD_LD_F32, SIMD_MOV_F32, SIMD_ST_F32, SIMD_MUL_F32, Relu6Unit@SIMD_INSTRUCTION@, SIMD_MAX_N_F32, SIMD_MIN_N_F32)
+MulKN1NUnitR4@SIMD_INSTRUCTION@(MulKN1NNoActIntR4@SIMD_INSTRUCTION@, int, SIMD_EPI32, SIMD_LD_EPI32, SIMD_MOV_EPI32, SIMD_ST_EPI32, SIMD_MUL_EPI32, NoActUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_EPI32, SIMD_MIN_N_EPI32)
+MulKN1NUnitR4@SIMD_INSTRUCTION@(MulKN1NReluIntR4@SIMD_INSTRUCTION@, int, SIMD_EPI32, SIMD_LD_EPI32, SIMD_MOV_EPI32, SIMD_ST_EPI32, SIMD_MUL_EPI32, ReluUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_EPI32, SIMD_MIN_N_EPI32)
+MulKN1NUnitR4@SIMD_INSTRUCTION@(MulKN1NRelu6IntR4@SIMD_INSTRUCTION@, int, SIMD_EPI32, SIMD_LD_EPI32, SIMD_MOV_EPI32, SIMD_ST_EPI32, SIMD_MUL_EPI32, Relu6Unit@SIMD_INSTRUCTION@, SIMD_MAX_N_EPI32, SIMD_MIN_N_EPI32)
+
+MulK11NUnitR4@SIMD_INSTRUCTION@(MulK11NNoActR4@SIMD_INSTRUCTION@, float, SIMD_F32, SIMD_LD_F32, SIMD_MOV_F32, SIMD_ST_F32, SIMD_MUL_F32, NoActUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_F32, SIMD_MIN_N_F32)
+MulK11NUnitR4@SIMD_INSTRUCTION@(MulK11NReluR4@SIMD_INSTRUCTION@, float, SIMD_F32, SIMD_LD_F32, SIMD_MOV_F32, SIMD_ST_F32, SIMD_MUL_F32, ReluUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_F32, SIMD_MIN_N_F32)
+MulK11NUnitR4@SIMD_INSTRUCTION@(MulK11NRelu6R4@SIMD_INSTRUCTION@, float, SIMD_F32, SIMD_LD_F32, SIMD_MOV_F32, SIMD_ST_F32, SIMD_MUL_F32, Relu6Unit@SIMD_INSTRUCTION@, SIMD_MAX_N_F32, SIMD_MIN_N_F32)
+MulK11NUnitR4@SIMD_INSTRUCTION@(MulK11NNoActIntR4@SIMD_INSTRUCTION@, int, SIMD_EPI32, SIMD_LD_EPI32, SIMD_MOV_EPI32, SIMD_ST_EPI32, SIMD_MUL_EPI32, NoActUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_EPI32, SIMD_MIN_N_EPI32)
+MulK11NUnitR4@SIMD_INSTRUCTION@(MulK11NReluIntR4@SIMD_INSTRUCTION@, int, SIMD_EPI32, SIMD_LD_EPI32, SIMD_MOV_EPI32, SIMD_ST_EPI32, SIMD_MUL_EPI32, ReluUnit@SIMD_INSTRUCTION@, SIMD_MAX_N_EPI32, SIMD_MIN_N_EPI32)
+MulK11NUnitR4@SIMD_INSTRUCTION@(MulK11NRelu6IntR4@SIMD_INSTRUCTION@, int, SIMD_EPI32, SIMD_LD_EPI32, SIMD_MOV_EPI32, SIMD_ST_EPI32, SIMD_MUL_EPI32, Relu6Unit@SIMD_INSTRUCTION@, SIMD_MAX_N_EPI32, SIMD_MIN_N_EPI32)
+
+#undef NoActUnit@SIMD_INSTRUCTION@
+#undef ReluUnit@SIMD_INSTRUCTION@
+#undef Relu6Unit@SIMD_INSTRUCTION@
+#undef MulKNK1UnitR4@SIMD_INSTRUCTION@
+#undef MulKN1NUnitR4@SIMD_INSTRUCTION@
+#undef MulK11NUnitR4@SIMD_INSTRUCTION@
+#endif
+
 @SIMD_INSTRUCTION_END@
 #ifdef __cplusplus
 }

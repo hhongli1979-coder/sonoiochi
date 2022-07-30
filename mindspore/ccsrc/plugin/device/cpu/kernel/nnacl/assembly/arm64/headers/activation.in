@@ -1,0 +1,159 @@
+/**
+* Copyright 2022 Huawei Technologies Co., Ltd
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+* http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+#ifndef LMINDSPORE_NNACL_ASSEMBLY_ARM64_HEADERS_ACTIVATION_H
+#define LMINDSPORE_NNACL_ASSEMBLY_ARM64_HEADERS_ACTIVATION_H
+
+.macro ACT_NO_INIT
+.endm
+.macro ACT_NO max, min
+.endm
+
+.macro RELU_INIT
+    dup v1.2d, xzr
+.endm
+.macro RELU_4X16 max, min
+    \max v16.4s, v16.4s, v1.4s
+    \max v17.4s, v17.4s, v1.4s
+    \max v18.4s, v18.4s, v1.4s
+    \max v19.4s, v19.4s, v1.4s
+    \max v20.4s, v20.4s, v1.4s
+    \max v21.4s, v21.4s, v1.4s
+    \max v22.4s, v22.4s, v1.4s
+    \max v23.4s, v23.4s, v1.4s
+    \max v24.4s, v24.4s, v1.4s
+    \max v25.4s, v25.4s, v1.4s
+    \max v26.4s, v26.4s, v1.4s
+    \max v27.4s, v27.4s, v1.4s
+    \max v28.4s, v28.4s, v1.4s
+    \max v29.4s, v29.4s, v1.4s
+    \max v30.4s, v30.4s, v1.4s
+    \max v31.4s, v31.4s, v1.4s
+.endm
+.macro RELU_4X8 max, min
+    \max v16.4s, v16.4s, v1.4s
+    \max v17.4s, v17.4s, v1.4s
+    \max v20.4s, v20.4s, v1.4s
+    \max v21.4s, v21.4s, v1.4s
+    \max v24.4s, v24.4s, v1.4s
+    \max v25.4s, v25.4s, v1.4s
+    \max v28.4s, v28.4s, v1.4s
+    \max v29.4s, v29.4s, v1.4s
+.endm
+.macro RELU_4X4 max, min
+    \max v16.4s, v16.4s, v1.4s
+    \max v20.4s, v20.4s, v1.4s
+    \max v24.4s, v24.4s, v1.4s
+    \max v28.4s, v28.4s, v1.4s
+.endm
+.macro RELU_4X2 max, min
+    \max v16.2s, v16.2s, v1.2s
+    \max v20.2s, v20.2s, v1.2s
+    \max v24.2s, v24.2s, v1.2s
+    \max v28.2s, v28.2s, v1.2s
+.endm
+.macro RELU_1X16 max, min
+    \max v16.4s, v16.4s, v1.4s
+    \max v17.4s, v17.4s, v1.4s
+    \max v18.4s, v18.4s, v1.4s
+    \max v19.4s, v19.4s, v1.4s
+.endm
+.macro RELU_1X8 max, min
+    \max v16.4s, v16.4s, v1.4s
+    \max v17.4s, v17.4s, v1.4s
+.endm
+.macro RELU_1X4 max, min
+    \max v16.4s, v16.4s, v1.4s
+.endm
+.macro RELU_1X2 max, min
+    \max v16.2s, v16.2s, v1.2s
+.endm
+
+.macro RELU6_INIT
+    dup v1.2d, xzr
+    movi v2.4s, #6
+    scvtf v2.4s, v2.4s
+.endm
+.macro RELU6_INT_INIT
+    dup v1.2d, xzr
+    movi v2.4s, #6
+.endm
+.macro RELU6_4X16 max, min
+    RELU_4X16 \max, \min
+    \min v16.4s, v16.4s, v2.4s
+    \min v17.4s, v17.4s, v2.4s
+    \min v18.4s, v18.4s, v2.4s
+    \min v19.4s, v19.4s, v2.4s
+    \min v20.4s, v20.4s, v2.4s
+    \min v21.4s, v21.4s, v2.4s
+    \min v22.4s, v22.4s, v2.4s
+    \min v23.4s, v23.4s, v2.4s
+    \min v24.4s, v24.4s, v2.4s
+    \min v25.4s, v25.4s, v2.4s
+    \min v26.4s, v26.4s, v2.4s
+    \min v27.4s, v27.4s, v2.4s
+    \min v28.4s, v28.4s, v2.4s
+    \min v29.4s, v29.4s, v2.4s
+    \min v30.4s, v30.4s, v2.4s
+    \min v31.4s, v31.4s, v2.4s
+.endm
+.macro RELU6_4X8 max, min
+    RELU_4X8 \max, \min
+    \min v16.4s, v16.4s, v2.4s
+    \min v17.4s, v17.4s, v2.4s
+    \min v20.4s, v20.4s, v2.4s
+    \min v21.4s, v21.4s, v2.4s
+    \min v24.4s, v24.4s, v2.4s
+    \min v25.4s, v25.4s, v2.4s
+    \min v28.4s, v28.4s, v2.4s
+    \min v29.4s, v29.4s, v2.4s
+.endm
+.macro RELU6_4X4 max, min
+    RELU_4X4 \max, \min
+    \min v16.4s, v16.4s, v2.4s
+    \min v20.4s, v20.4s, v2.4s
+    \min v24.4s, v24.4s, v2.4s
+    \min v28.4s, v28.4s, v2.4s
+.endm
+.macro RELU6_4X2 max, min
+    RELU_4X2 \max, \min
+    \min v16.2s, v16.2s, v2.2s
+    \min v20.2s, v20.2s, v2.2s
+    \min v24.2s, v24.2s, v2.2s
+    \min v28.2s, v28.2s, v2.2s
+.endm
+.macro RELU6_1X16 max, min
+    RELU_1X16 \max, \min
+    \min v16.4s, v16.4s, v2.4s
+    \min v17.4s, v17.4s, v2.4s
+    \min v18.4s, v18.4s, v2.4s
+    \min v19.4s, v19.4s, v2.4s
+.endm
+.macro RELU6_1X8 max, min
+    RELU_1X8 \max, \min
+    \min v16.4s, v16.4s, v2.4s
+    \min v17.4s, v17.4s, v2.4s
+.endm
+.macro RELU6_1X4 max, min
+    RELU_1X4 \max, \min
+    \min v16.4s, v16.4s, v2.4s
+.endm
+.macro RELU6_1X2 max, min
+    RELU_1X2 \max, \min
+    \min v16.2s, v16.2s, v2.2s
+.endm
+
+#endif  // LMINDSPORE_NNACL_ASSEMBLY_ARM64_HEADERS_ACTIVATION_H
