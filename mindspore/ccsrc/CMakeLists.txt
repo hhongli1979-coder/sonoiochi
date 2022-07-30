@@ -128,6 +128,7 @@ if(ENABLE_GPU)
     list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/kernel/cuda_impl/cuda_ops/*.cu")
 
     list(APPEND CUDA_NVCC_FLAGS -arch=sm_53 --expt-relaxed-constexpr)
+    add_definitions(-Wno-unknown-pragmas)
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
         list(APPEND CUDA_NVCC_FLAGS -G)
         message("CUDA_NVCC_FLAGS" ${CUDA_NVCC_FLAGS})
