@@ -25,12 +25,17 @@ using complex64 = __complex__ float;
 using complex128 = __complex__ double;
 constexpr size_t kDepthToSpaceInputsNum = 1;
 constexpr size_t kDepthToSpaceOutputsNum = 1;
+constexpr size_t kDepthToSpaceInputDimension = 4;
 }  // namespace
 
 void DepthToSpaceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  auto input_rank = input_shape_.size();
+  if (input_rank != kDepthToSpaceInputDimension) {
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", the input should have a rank of 4, but got input of rank " << input_rank;
+  }
   output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   block_size_ = LongToSize(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "block_size"));
 
