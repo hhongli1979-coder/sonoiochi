@@ -19,18 +19,24 @@
 #include <memory>
 #include <map>
 
+#include "tools/converter/converter.h"
+
 #include "extendrt/delegate/graph_executor/litert/graph_executor.h"
 #include "extendrt/delegate/graph_executor/factory.h"
 
 namespace mindspore {
 const char litert_provider[] = "litert";
 bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
+  auto converter = std::make_shared<mindspore::lite::ConverterImpl>();
+  auto param = std::make_shared<ConverterPara>();
+  param->fmk_type = converter::kFmkTypeMs;
+  converter->TransferFuncGraph(param, std::const_pointer_cast<FuncGraph>(graph));
   return true;
 }
 
 bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
-                                     std::vector<tensor::Tensor> *outputs,
-                                     const std::map<string, string> &compile_options) {
+                                   std::vector<tensor::Tensor> *outputs,
+                                   const std::map<string, string> &compile_options) {
   return true;
 }
 

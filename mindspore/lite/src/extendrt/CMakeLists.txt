@@ -45,6 +45,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/session/delegate_session.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/session/graph_executor_session.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/tensorrt/graph_executor.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/session/lite_infer_session.cc
             )
 
     # if(NOT MSLITE_ENABLE_ACL)
@@ -121,8 +122,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_library(mindspore-kernel-graph OBJECT ${KERNEL_GRAPH_SRC})
     add_dependencies(mindspore-kernel-graph  mindspore-lite-proto)
 
-    add_subdirectory(delegate/graph_executor/litert)
-
     add_library(mindspore-extendrt SHARED ${MSLITE_EXTEND_RUNTIME_SRC})
     add_dependencies(mindspore-extendrt fbs_inner_src)
     add_dependencies(mindspore-extendrt generated_fbs_files)
@@ -131,6 +130,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_dependencies(mindspore-extendrt mindspore-kernel-graph)
 
     add_subdirectory(cxx_api)
+
+    add_subdirectory(delegate/graph_executor/litert)
 
     # if(NOT MSLITE_ENABLE_ACL)
     #     add_subdirectory(mock/lite_runtime)
@@ -146,6 +147,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
                           _mindspore_backend_common_pass_obj)
     target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf mindspore::pybind11_module)
     
+    add_dependencies(mindspore-extendrt msplugin-ge-litert)
+    target_link_libraries(mindspore-extendrt msplugin-ge-litert)
 
     if(NOT WIN32)
         target_link_libraries(mindspore-extendrt dl)
@@ -187,11 +190,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         )
         add_library(tensorrt_stub OBJECT ${TENSORRT_STUB})
         target_link_libraries(mindspore-extendrt tensorrt_stub)
-    endif()
-
-    if(LOAD_PLUGIN_STATIC)
-        add_dependencies(mindspore-extendrt msplugin-ge-litert)
-        target_link_libraries(mindspore-extendrt msplugin-ge-litert)
     endif()
 
     set(TEST_CLOUD_INFER on)

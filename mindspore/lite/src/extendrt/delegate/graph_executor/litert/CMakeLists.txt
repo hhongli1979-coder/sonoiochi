@@ -301,12 +301,17 @@ endif()
 
 set(MSLITE_GE_LITERT_SRC
     ${MSLITE_GE_LITERT_SRC}
-    ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/graph_exec)
+    ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/graph_executor.cc)
+
+set(LITE_SRC ${LITE_SRC} ${MSLITE_GE_LITERT_SRC})
 
 add_library(msplugin_infer_lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(msplugin_infer_lite_src_mid fbs_src)
 
-add_library(msplugin-ge-litert STATIC $<TARGET_OBJECTS:msplugin_infer_lite_src_mid>)
+add_library(msplugin-ge-litert SHARED $<TARGET_OBJECTS:msplugin_infer_lite_src_mid>)
+
+add_dependencies(msplugin-ge-litert mindspore_converter)
+target_link_libraries(msplugin-ge-litert mindspore_converter)
 
 if(MSVC)
     set_target_properties(msplugin-ge-litert PROPERTIES PREFIX lib)
@@ -372,6 +377,8 @@ endif()
 if(SUPPORT_CUDA AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     target_link_libraries(msplugin-ge-litert cuda_lite_kernel_mid cuda_ops mindspore_core)
 endif()
+
+target_link_libraries(msplugin-ge-litert mindspore::protobuf)
 
 if(MSLITE_ENABLE_RUNTIME_GLOG)
     target_link_libraries(msplugin-ge-litert mindspore::glog)
