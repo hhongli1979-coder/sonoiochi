@@ -25,7 +25,7 @@ def isnan(nptype):
     x_np = np.random.rand(2, 3, 4, 4).astype(nptype)
 
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
-    output_ms = P.IsNan()(Tensor(x_np))
+    output_ms = P.isnan()(Tensor(x_np))
     output_np = np.isnan(x_np)
     assert np.allclose(output_ms.asnumpy(), output_np)
 
