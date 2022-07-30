@@ -1086,6 +1086,7 @@ def get_bprop_matrix_square_root(self):
 
             return reshape_op(b1_reshape * b2_reshape, kprod_shape)
 
+        print("Before getting shape")
         shape = shape_op(out)
         print("After getting shape")
         order = shape[-1]
