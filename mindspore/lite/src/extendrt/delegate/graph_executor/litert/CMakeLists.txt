@@ -64,7 +64,7 @@ set(MINDIR_MODEL_SRC
         ${LITE_DIR}/src/extendrt/mindir_loader/mindir_model/mindir_model_loader.cc
         ${LITE_DIR}/src/extendrt/mindir_loader/mindir_model/kernel_mod_util.cc
         )
-    
+
 set(MINDIR_KERNEL_SRC
         ${MINDIR_KERNEL_SRC}
         ${LITE_DIR}/src/extendrt/mindir_loader/mindir_model/inner_kernel.cc)

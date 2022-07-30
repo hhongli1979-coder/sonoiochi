@@ -146,7 +146,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
                           mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
                           _mindspore_backend_common_pass_obj)
     target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf mindspore::pybind11_module)
-    
+
     add_dependencies(mindspore-extendrt msplugin-ge-litert)
     target_link_libraries(mindspore-extendrt msplugin-ge-litert)
 
