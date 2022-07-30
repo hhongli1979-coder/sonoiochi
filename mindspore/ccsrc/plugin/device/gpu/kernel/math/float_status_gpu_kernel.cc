@@ -74,12 +74,12 @@ bool FloatStatusGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
     return false;
   }
-  auto iter = kOpTypeMap.find(kernel_name);
-  if (iter == kOpTypeMap.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << ", only support these types: FloatStatus, IsInf, IsNan, IsFinite "
-    << "currently, but got " << kernel_name;
+  auto iter1 = kOpTypeMap.find(kernel_name_);
+  if (iter1 == kOpTypeMap.end()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", only support these types: FloatStatus, IsInf, IsNan, IsFinite "
+    << "currently, but got " << kernel_name_;
   }
-  kernel_optype_ = iter->second;
+  kernel_optype_ = iter1->second;
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
