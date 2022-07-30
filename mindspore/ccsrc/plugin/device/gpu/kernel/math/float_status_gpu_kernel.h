@@ -34,7 +34,7 @@ static const std::map<std::string, Optype> kOpTypeMap = {
 
 class FloatStatusGpuKernelMod : public NativeGpuKernelMod {
  public:
-  FloatStatusGpuKernelMod() : kernel_optype_(OP_INVALID) {}
+  explicit FloatStatusGpuKernelMod()(const std::string &kernel_name) { kernel_name_ = kernel_name; }
   ~FloatStatusGpuKernelMod() override = default;
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -64,7 +64,7 @@ class FloatStatusGpuKernelMod : public NativeGpuKernelMod {
                                          const std::vector<kernel::AddressPtr> &)>;
   static std::map<std::string, std::vector<std::pair<KernelAttr, FloatStatusGpuKernelMod::FloatStatusFunc>>> kernel_attr_map_;
   FloatStatusFunc kernel_func_;
-  Optype kernel_optype_;
+  Optype kernel_optype_{OP_INVALID};
   size_t input_size_{0};
   bool is_null_input_{true};
   void *cuda_stream_{nullptr};
