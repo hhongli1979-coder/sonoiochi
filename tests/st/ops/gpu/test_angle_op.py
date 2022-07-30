@@ -18,7 +18,6 @@ import pytest
 import mindspore.context as context
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
-from mindspore import dtype as mstype
 
 
 @pytest.mark.level0
@@ -27,9 +26,8 @@ from mindspore import dtype as mstype
 def test_angle_fp32():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     x = np.asarray(np.complex(1 + 1j), dtype=np.complex64)
-    ms_x = Tensor(x, mstype.complex64)
-    output = P.Angle()(ms_x)
-    expect_result = np.angle(x)
-    assert (output.asnumpy() == expect_result).all()
+    output_ms = P.Atan()(Tensor(x))
+    output_np = np.atan2(x)
+    assert np.allclose(output_ms.asnumpy(), output_np)
 
 
