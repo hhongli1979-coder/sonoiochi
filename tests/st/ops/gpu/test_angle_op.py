@@ -15,20 +15,21 @@
 
 import numpy as np
 import pytest
-
 import mindspore.context as context
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
+from mindspore import dtype as mstype
 
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_addv2_fp32():
+def test_angle_fp32():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
-    x = np.array([1]).astype(np.float32)
-    output = P.Angle()(Tensor(x))
-    expect_result = np.array([1])
+    x = np.asarray(np.complex(1 + 1j), dtype=np.complex64)
+    ms_x = Tensor(x, mstype.complex64)
+    output = P.Angle()(ms_x)
+    expect_result = np.angle(x)
     assert (output.asnumpy() == expect_result).all()
 
 
