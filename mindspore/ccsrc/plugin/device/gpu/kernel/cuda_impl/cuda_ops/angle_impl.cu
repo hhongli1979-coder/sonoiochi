@@ -24,7 +24,7 @@
 template <typename S>
 __global__ void Angle(const size_t size, const Complex<S>* input, S* output) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += gridDim.x * blockDim.x) {
-      output[pos] = atan2(input_imag[pos].real(),input_real[pos].imag());
+      output[pos] = atan2(input[pos].real(),input[pos].imag());
   }
   return;
 }
