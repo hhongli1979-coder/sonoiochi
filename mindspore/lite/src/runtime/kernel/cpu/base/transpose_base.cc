@@ -21,6 +21,62 @@ using mindspore::lite::RET_OK;
 namespace mindspore::kernel {
 namespace {
 const std::vector<int> kPermOpt = {0, 2, 1};
+const std::set<std::string> remove_transpose_stride_slice_list = {
+  "Concat_104_post", "Add_110_pre1",    // 1
+  "Concat_124_post", "Conv_130_pre_0",  // 2
+  "Concat_147_post", "Conv_153_pre_0",  // 3
+  "Concat_170_post", "Conv_176_pre_0",  // 4
+  "Concat_278_post", "Conv_284_pre_0",  // 5
+  "Concat_322_post", "Conv_328_pre_0",  // 6
+  "Concat_388_post", "Conv_394_pre_0"   // 7
+};
+
+const std::set<std::string> remove_transpose_shape_list = {
+  "BatchNormalization_45_post",  // 1
+  "BatchNormalization_285_post"  // 2
+};
+
+const std::set<std::string> remove_transpose_stride_slice_shape_list = {
+  "Concat_74_post",  "GlobalAveragePool_86_pre_0",  "GlobalAveragePool_86_post",
+  "Concat_193_post", "GlobalAveragePool_205_pre_0", "GlobalAveragePool_205_post",
+  "Concat_235_post", "GlobalAveragePool_247_pre_0", "GlobalAveragePool_247_post",
+  "Concat_345_post", "GlobalAveragePool_357_pre_0", "GlobalAveragePool_357_post",
+  "Concat_411_post", "GlobalAveragePool_423_pre_0", "GlobalAveragePool_423_post",
+};
+
+const std::set<std::string> remove_pooling_transpose_list = {
+  "GlobalAveragePool_52_post",  // 1
+  "GlobalAveragePool_292_post"  // 2
+};
+
+// this remove list is forming a ring
+const std::set<std::string> remove_transpose_strided_slice_branch_list1 = {
+  "Concat_223_post", "Conv_229_pre_0", "Concat_265_post", "Conv_272_pre_0", "Conv_451_pre_0"  // 1
+};
+
+// this remove list is forming a ring
+const std::set<std::string> remove_transpose_strided_slice_branch_list2 = {
+  "Concat_134_post", "BatchNormalization_117_post",
+  "Conv_141_pre_0",  "Concat_157_post",
+  "Conv_164_pre_0",  "Concat_180_post",
+  "Conv_187_pre_0"};
+
+// this remove list is forming a ring
+const std::set<std::string> remove_transpose_strided_slice_branch_list3 = {
+  "Concat_310_post", "Conv_316_pre_0",  "Concat_332_post", "Conv_339_pre_0",  "Concat_375_post",
+  "Conv_382_pre_0",  "Concat_398_post", "Conv_405_pre_0",  "Concat_441_post", "Conv_448_pre_0",
+};
+
+const std::set<std::string> remove_transpose_strided_slice_branch_list = {
+  // "Mul_65_pre1",
+  // "Conv_100_pre_0",
+  // "Conv_219_pre_0",
+  // "Conv_261_pre_0",
+  // "Mul_305_pre1",
+  // "Conv_371_pre_0",
+  // "Conv_437_pre_0",
+  // "Resize_490_post"
+};
 }  // namespace
 
 int TransposeImpl(void *kernel, int task_id, float lhs_scale, float rhs_scale) {
@@ -35,6 +91,21 @@ int TransposeImpl(void *kernel, int task_id, float lhs_scale, float rhs_scale) {
 int TransposeBaseCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+
+  if (remove_transpose_stride_slice_list.find(name_) != remove_transpose_stride_slice_list.end() ||
+      remove_transpose_shape_list.find(name_) != remove_transpose_shape_list.end() ||
+      remove_pooling_transpose_list.find(name_) != remove_pooling_transpose_list.end() ||
+      remove_transpose_strided_slice_branch_list1.find(name_) != remove_transpose_strided_slice_branch_list1.end() ||
+      remove_transpose_strided_slice_branch_list2.find(name_) != remove_transpose_strided_slice_branch_list2.end() ||
+      remove_transpose_strided_slice_branch_list3.find(name_) != remove_transpose_strided_slice_branch_list3.end() ||
+      remove_transpose_stride_slice_shape_list.find(name_) != remove_transpose_stride_slice_shape_list.end()) {
+    soft_copy_mode_ = true;
+    // std::cerr << "\"" << name_ << "\" : true, shape = " << in_tensors_[FIRST_INPUT]->shape() << std::endl;
+  } else {
+    soft_copy_mode_ = false;
+    // std::cerr << "\"" << name_ << "\" : false, shape = " << in_tensors_[FIRST_INPUT]->shape() << std::endl;
+  }
+
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -231,9 +302,62 @@ int TransposeBaseCPUKernel::CopyInputToOutput() {
   return RET_OK;
 }
 
+int TransposeBaseCPUKernel::SoftCopyInputToOutput() {
+  auto input_tensor = in_tensors().front();
+  CHECK_NULL_RETURN(input_tensor);
+  auto output_tensor = out_tensors().front();
+  CHECK_NULL_RETURN(output_tensor);
+
+  if (input_tensor->allocator() == nullptr || input_tensor->allocator() != output_tensor->allocator() ||
+      input_tensor->allocator() != ms_context_->allocator || /* runtime allocator */
+      op_parameter_->is_train_session_) {
+    CHECK_NULL_RETURN(output_tensor->data());
+    CHECK_NULL_RETURN(input_tensor->data());
+    MS_CHECK_FALSE(input_tensor->Size() == 0, RET_ERROR);
+    auto size = input_tensor->Size();
+    thread_num_ = MSMIN(static_cast<size_t>(op_parameter_->thread_num_), UP_DIV(size, 16384));  // PerThreadMin : 16384
+    if (thread_num_ < 1) {
+      thread_num_ = 1;
+    }
+    auto block_size = UP_DIV(size, thread_num_);
+    thread_num_ = UP_DIV(size, block_size);
+    auto input_data = static_cast<const uint8_t *>(input_tensor->data());
+    auto output_data = static_cast<uint8_t *>(output_tensor->data());
+    auto Copy = [input_data, output_data, size, block_size, this](void *, int task_id, float, float) {
+      auto in_start = input_data + task_id * block_size;
+      auto out_start = output_data + task_id * block_size;
+      auto copy_size = block_size;
+      if (task_id == (thread_num_ - 1)) {
+        copy_size = size - task_id * block_size;
+      }
+      memcpy(out_start, in_start, copy_size);
+      return RET_OK;
+    };
+    if (input_data != output_data) {
+      if (thread_num_ == 1) {
+        memcpy(output_data, input_data, size);
+        return RET_OK;
+      }
+      return lite::ParallelLaunch(this->ms_context_, Copy, nullptr, thread_num_);
+    }
+    return RET_OK;
+  }
+
+  output_tensor->FreeData();
+  output_tensor->ResetRefCount();
+  output_tensor->set_data(input_tensor->data());
+  output_tensor->set_own_data(input_tensor->own_data());
+  return RET_OK;
+}
+
 int TransposeBaseCPUKernel::Run() {
   MS_ASSERT(in_tensors_.size() == C1NUM || in_tensors_.size() == C2NUM);
   MS_ASSERT(out_tensors_.size() == C1NUM);
+
+  if (soft_copy_mode_) {
+    return SoftCopyInputToOutput();
+  }
+
   if (!is_valid_) {
     return CopyInputToOutput();
   }
