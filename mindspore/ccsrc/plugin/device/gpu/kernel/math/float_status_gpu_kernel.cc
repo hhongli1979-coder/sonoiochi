@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/math/float_status_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/slice_impl.cuh"
 #include "kernel/common_utils.h"
 #include <memory>
 #include <utility>
@@ -73,6 +74,12 @@ bool FloatStatusGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
     return false;
   }
+  auto iter = kOpTypeMap.find(kernel_name);
+  if (iter == kOpTypeMap.end()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << ", only support these types: FloatStatus, IsInf, IsNan, IsFinite "
+    << "currently, but got " << kernel_name;
+  }
+  kernel_optype_ = iter->second;
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -104,28 +111,59 @@ int FloatStatusGpuKernelMod::Resize(
 template <typename T>
 bool FloatStatusGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &outputs) {
-  std::map<std::string, std::function<void(const T *, T *, const size_t, cudaStream_t)>> func_map;
-  std::map<std::string, std::function<void(const T *, T *, const size_t, cudaStream_t)>> func_map_normal = {
-    {kFloatStatus, CalFloatStatus<T>},
-    {kIsInf, CalIsInf<T>},
-    {kIsNan, CalIsNan<T>},
-    {kIsFinite, CalIsFinite<T>},
-  };
-  copy(func_map_normal.begin(), func_map_normal.end(), inserter(func_map, func_map.begin()));
-  auto iter = func_map.find(kernel_name_);
-  if (iter == func_map.end()) {
-    MS_LOG(ERROR) << "For 'FloatStatus', only support these types: " << kernel::Map2Str(func_map) << " currently, but got "
-                  << kernel_name_;
-    return false;
-  }
-  auto input_ptr = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);\
-  auto output_ptr;
-  if (strcmp(kernel_name_, kFloatStatus) == 0){
-    output_ptr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
-  }
-  output_ptr = reinterpret_cast<bool *>(outputs.at(kIndex0)->addr);
-  iter->second(input_size_list_[0] / sizeof(T), input_ptr, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream_));
-  return true;
+  // std::map<std::string, std::function<void(const size_t, const T *, T *, cudaStream_t)>> func_map;
+  // std::map<std::string, std::function<void(const size_t, const T *, T *, cudaStream_t)>> func_map_normal = {
+  //   {kFloatStatus, CalFloatStatus<T>},
+  //   {kIsInf, CalIsInf<T>},
+  //   {kIsNan, CalIsNan<T>},
+  //   {kIsFinite, CalIsFinite<T>},
+  // };
+  // copy(func_map_normal.begin(), func_map_normal.end(), inserter(func_map, func_map.begin()));
+  // auto iter = func_map.find(kernel_name_);
+  // if (iter == func_map.end()) {
+  //   MS_LOG(ERROR) << "For 'FloatStatus', only support these types: " << kernel::Map2Str(func_map) << " currently, but got "
+  //                 << kernel_name_;
+  //   return false;
+  // }
+  // auto input_ptr = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
+  // auto output_ptr = reinterpret_cast<bool *>(outputs.at(kIndex0)->addr);
+  // if (kernel_name_ == kFloatStatus){
+  //   output_ptr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
+  // }
+  // iter->second(input_size_list_[0] / sizeof(T), input_ptr, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  // return true;
+    if (is_null_input_) {
+      return true;
+    }
+    T *input = GetDeviceAddress<T>(inputs, 0);
+
+    switch (kernel_optype_) {
+      case OP_STATUS: {
+        float *output = GetDeviceAddress<float>(outputs, 0);
+        FillDeviceArray(outputs[0]->size / sizeof(float), output, 0.0f, reinterpret_cast<cudaStream_t>(cuda_stream_));
+        CalFloatStatus(input_size_ / sizeof(T), input, output, reinterpret_cast<cudaStream_t>(cuda_stream_));
+        break;
+      }
+      case OP_INF: {
+        bool *output = GetDeviceAddress<bool>(outputs, 0);
+        CalIsInf(input_size_ / sizeof(T), input, output, reinterpret_cast<cudaStream_t>(cuda_stream_));
+        break;
+      }
+      case OP_NAN: {
+        bool *output = GetDeviceAddress<bool>(outputs, 0);
+        CalIsNan(input_size_ / sizeof(T), input, output, reinterpret_cast<cudaStream_t>(cuda_stream_));
+        break;
+      }
+      case OP_FINITE: {
+        bool *output = GetDeviceAddress<bool>(outputs, 0);
+        CalIsFinite(input_size_ / sizeof(T), input, output, reinterpret_cast<cudaStream_t>(cuda_stream_));
+        break;
+      }
+      default: {
+        MS_LOG(EXCEPTION) << "FloatStatus type " << kernel_name_ << " is not supported.";
+      }
+    }
+    return true;
 }
 
 std::vector<KernelAttr> FloatStatusGpuKernelMod::GetOpSupport() {
