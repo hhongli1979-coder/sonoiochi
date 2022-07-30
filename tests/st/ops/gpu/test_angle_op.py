@@ -35,7 +35,7 @@ class NetAngle(nn.Cell):
 def test_angle_fp32():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     x = np.asarray(np.complex(1 + 1j), dtype=np.complex64)
-    output_ms = P.Angle()(Tensor(x))
+    output_ms = P.angle()(Tensor(x))
     output_np = np.atan2(x)
     assert np.allclose(output_ms.asnumpy(), output_np)
 
