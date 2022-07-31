@@ -1041,6 +1041,7 @@ def get_bprop_matrix_square_root(self):
     slice_op = P.Slice()
     concat_op = P.Concat()
     matrix_solve_op = MatrixSolve()
+    
     def _KroneckerProduct(b1, b2):
         b1_shape = shape_op(b1)
         b2_shape = shape_op(b2)
