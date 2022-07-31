@@ -19,15 +19,16 @@ import mindspore.nn as nn
 import mindspore.context as context
 from mindspore import Tensor
 from mindspore.ops import operations as P
+import mindspore.common.dtype as mstype 
 
 class NetAngle(nn.Cell):
 
     def __init__(self):
         super().__init__()
-        self.angle = P.Angle()
+        self.Angle = P.Angle()
 
     def construct(self, a, b):
-        return self.angle(a, b)
+        return self.Angle(a, b)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -35,7 +36,7 @@ class NetAngle(nn.Cell):
 def test_angle_fp32():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
     x = np.asarray(np.complex(1 + 1j), dtype=np.complex64)
-    output_ms = P.angle()(Tensor(x))
+    output_ms = P.Angle()(Tensor(x))
     output_np = np.atan2(x)
     assert np.allclose(output_ms.asnumpy(), output_np)
 
