@@ -1098,6 +1098,6 @@ def get_bprop_matrix_square_root(self):
         print("After getting dsqrtm_transpose")
 
         return transpose_op(dsqrtm_transpose)
-
+    print("Before get into brop")
     return bprop
 
