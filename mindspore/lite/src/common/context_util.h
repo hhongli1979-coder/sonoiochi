@@ -19,14 +19,13 @@
 
 #include <set>
 #include <string>
-#include "include/context.h"
 #include "include/api/context.h"
 #include "src/runtime/kernel_exec.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::Context *MSContextFromContext(const lite::Context *context);
-bool DeviceTypePriority(const lite::Context *context, int device_type1, int device_type2);
+mindspore::Context *MSContextFromContext(const InnerContext *context);
+bool DeviceTypePriority(const InnerContext *context, int device_type1, int device_type2);
 DeviceType KernelArchToDeviceType(kernel::KERNEL_ARCH kernel_arch);
 }  // namespace lite
 }  // namespace mindspore

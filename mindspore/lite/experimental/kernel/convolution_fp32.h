@@ -25,7 +25,7 @@ namespace mindspore::kernel {
 class ConvolutionCPUFp32 : public LiteKernel {
  public:
   ConvolutionCPUFp32(OpParameter *parameter, std::vector<lite::Tensor *> in_tensors,
-                     std::vector<lite::Tensor *> out_tensors, const lite::Context *ctx);
+                     std::vector<lite::Tensor *> out_tensors, const lite::InnerContext *ctx);
   virtual ~ConvolutionCPUFp32();
   int Prepare() override;  // init, execute once
 

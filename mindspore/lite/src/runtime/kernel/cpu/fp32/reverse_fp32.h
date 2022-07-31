@@ -18,7 +18,6 @@
 
 #include <vector>
 #include "src/runtime/lite_kernel.h"
-#include "include/context.h"
 
 using mindspore::lite::InnerContext;
 

@@ -43,9 +43,8 @@ class LiteSession {
  public:
   LiteSession();
   virtual ~LiteSession();
-  static LiteSession *CreateSession(const lite::Context *context);
-  static LiteSession *CreateSession(const char *model_buf, size_t size, const lite::Context *context);
-  static LiteSession *CreateSession(const std::string &model_path, const lite::Context *context);
+  static LiteSession *CreateSession(InnerContext *context);
+  static LiteSession *CreateSession(const char *model_buf, size_t size, InnerContext *context);
   int LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type, const size_t &buf_size);
   int LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type, const size_t &buf_size,
                                const std::shared_ptr<mindspore::Context> &ms_context);
