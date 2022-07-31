@@ -16,9 +16,7 @@
 
 #include "plugin/device/gpu/kernel/math/float_status_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/slice_impl.cuh"
-#include "kernel/common_utils.h"
 #include <memory>
-#include <utility>
 
 namespace mindspore {
 namespace kernel {
@@ -153,10 +151,10 @@ std::vector<KernelAttr> FloatStatusGpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, CalFloatStatus, []() { return std::make_shared<FloatStatusGpuKernelMod>(kFloatStatus); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, CalIsInf, []() { return std::make_shared<FloatStatusGpuKernelMod>(kIsInf); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, CalIsNan, []() { return std::make_shared<FloatStatusGpuKernelMod>(kIsNan); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, CalIsFinite, []() { return std::make_shared<FloatStatusGpuKernelMod>(kIsFinite); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, FloatStatus, []() { return std::make_shared<FloatStatusGpuKernelMod>(kFloatStatus); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, IsInf, []() { return std::make_shared<FloatStatusGpuKernelMod>(kIsInf); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, IsNan, []() { return std::make_shared<FloatStatusGpuKernelMod>(kIsNan); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, IsFinite, []() { return std::make_shared<FloatStatusGpuKernelMod>(kIsFinite); });
 
 }  // namespace kernel
 }  // namespace mindspore
