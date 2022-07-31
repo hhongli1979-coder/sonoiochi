@@ -34,6 +34,7 @@
 #include "backend/graph_compiler/segment_runner.h"
 #include "backend/graph_compiler/transform.h"
 #include "pipeline/jit/base.h"
+#include "pipeline/jit/visible.h"
 #include "frontend/parallel/strategy.h"
 
 namespace mindspore {
@@ -175,7 +176,7 @@ uint32_t GetHcclRankId();
 uint32_t GetHcclRankSize();
 void InitPipeline();
 void FinalizeBackend();
-void ClearResAtexit();
+void PIPELINE_EXPORT ClearResAtexit();
 void ReleaseGeTsd();
 void MemoryRecycle();
 
@@ -186,7 +187,7 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_
                         const py::object decrypt = py::none());
 
 // init and exec dataset sub graph
-bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
+bool PIPELINE_EXPORT InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
                      const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                      const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run);
 

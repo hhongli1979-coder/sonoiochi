@@ -36,3 +36,6 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF")
 endif()
 
 add_library(_mindspore_pipeline_jit_obj OBJECT ${_PIPELINE_SRC_FILES})
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    target_compile_definitions(_mindspore_pipeline_jit_obj ${sub}_obj PRIVATE PIPELINE_DLL)
+endif()
