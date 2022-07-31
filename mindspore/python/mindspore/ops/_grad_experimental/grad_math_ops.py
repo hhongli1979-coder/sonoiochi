@@ -1030,29 +1030,36 @@ def get_bprop_nextafter(self):
 def get_bprop_matrix_square_root(self):
     """Grad definition for 'MatrixSquareRoot' operation"""
     shape_op = P.Shape()
-    print("After getting shape_op")
     reduce_prod_op = P.ReduceProd()
-    print("After getting reduce_prod_op")
     eye_op = P.Eye()
-    print("After getting eye_op")
     reshape_op = P.Reshape()
-    print("After getting reshape_op")
     tile_op = P.Tile()
-    print("After getting tile_op")
     transpose_op = P.Transpose()
-    print("After getting transpose_op")
     add_op = P.Add()
-    print("After getting add_op")
     sub_op = P.Sub()
-    print("After getting sub_op")
     size_op = P.Size()
-    print("After getting size_op")
     slice_op = P.Slice()
-    print("After getting slice_op")
     concat_op = P.Concat()
-    print("After getting concat_op")
     matrix_solve_op = MatrixSolve()
-    print("After getting matrix_solve_op")
+    def _KroneckerProduct(b1, b2):
+        b1_shape = shape_op(b1)
+        b2_shape = shape_op(b2)
+        b1_order = b1[-1]
+        b2_order = b2[-1]
+
+        shape_slice_size = [sub_op(size_op(b1_shape), 2)]
+        shape_slice = slice_op(b1_shape, [0], shape_slice_size)
+
+        b1_reshape_shape = concat_op([shape_slice, [b1_order], [1], [b1_order], [1]], 0)
+        b2_reshape_shape = concat_op([shape_slice, [1], [b2_order], [1], [b2_order]], 0)
+
+        b1_reshape = reshape_op(b1, b1_reshape_shape)
+        b2_reshape = reshape_op(b2, b2_reshape_shape)
+
+        order_prod = b1_order * b2_order
+        kprod_shape = concat_op([shape_slice, [order_prod], [order_prod]], 0)
+
+        return reshape_op(b1_reshape * b2_reshape, kprod_shape)
 
     def bprop(input, out, dout):
         print("Before getting shape")
@@ -1074,11 +1081,9 @@ def get_bprop_matrix_square_root(self):
 
         sqrtm_transpose = transpose_op(out)
         print("After getting sqrtm_transpose")
-        k1 = 1
-        # k1 = _KroneckerProduct(eye_batch, sqrtm_transpose)
+        k1 = _KroneckerProduct(eye_batch, sqrtm_transpose)
         print("=== Out _KroneckerProduct, After getting k1 ===")
-        k2 = 1
-        # k2 = _KroneckerProduct(out, eye_batch)
+        k2 = _KroneckerProduct(out, eye_batch)
         print("=== Out _KroneckerProduct, After getting k2 ===")
         ksum = add_op(k1, k2)
         print("After getting ksum")
@@ -1099,5 +1104,7 @@ def get_bprop_matrix_square_root(self):
 
         return transpose_op(dsqrtm_transpose)
     print("Before get into brop")
-    return bprop
+    bp = bprop
+    print("Return")
+    return bp
 
