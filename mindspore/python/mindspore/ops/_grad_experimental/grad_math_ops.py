@@ -1029,6 +1029,7 @@ def get_bprop_nextafter(self):
 @bprop_getters.register(MatrixSquareRoot)
 def get_bprop_matrix_square_root(self):
     """Grad definition for 'MatrixSquareRoot' operation"""
+    print("\n\n\n\n\n\n\n ==== In grad ====")
     shape_op = P.Shape()
     reduce_prod_op = P.ReduceProd()
     eye_op = P.Eye()
@@ -1041,6 +1042,7 @@ def get_bprop_matrix_square_root(self):
     slice_op = P.Slice()
     concat_op = P.Concat()
     matrix_solve_op = MatrixSolve()
+    print("\n\n\n\n\n\n\n ==== After op init ====")
 
     def _KroneckerProduct(b1, b2):
         b1_shape = shape_op(b1)
@@ -1063,8 +1065,8 @@ def get_bprop_matrix_square_root(self):
         return reshape_op(b1_reshape * b2_reshape, kprod_shape)
         
     def bprop(input, out, dout):
-        print("In bprop")
+        print("\n\n\n\n\n\n\n ==== In bprop ====")
         return 1
-
+    print("\n\n\n\n\n\n\n ==== Try get in bprop ====")
     return bprop
 
