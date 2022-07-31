@@ -1042,7 +1042,28 @@ def get_bprop_matrix_square_root(self):
     concat_op = P.Concat()
     matrix_solve_op = MatrixSolve()
 
+    def _KroneckerProduct(b1, b2):
+        b1_shape = shape_op(b1)
+        b2_shape = shape_op(b2)
+        b1_order = b1[-1]
+        b2_order = b2[-1]
+
+        shape_slice_size = [sub_op(size_op(b1_shape), 2)]
+        shape_slice = slice_op(b1_shape, [0], shape_slice_size)
+
+        b1_reshape_shape = concat_op([shape_slice, [b1_order], [1], [b1_order], [1]], 0)
+        b2_reshape_shape = concat_op([shape_slice, [1], [b2_order], [1], [b2_order]], 0)
+
+        b1_reshape = reshape_op(b1, b1_reshape_shape)
+        b2_reshape = reshape_op(b2, b2_reshape_shape)
+
+        order_prod = b1_order * b2_order
+        kprod_shape = concat_op([shape_slice, [order_prod], [order_prod]], 0)
+
+        return reshape_op(b1_reshape * b2_reshape, kprod_shape)
+        
     def bprop(input, out, dout):
+        print("In bprop")
         return 1
 
     return bprop
