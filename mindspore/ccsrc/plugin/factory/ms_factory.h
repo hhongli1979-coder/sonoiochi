@@ -78,7 +78,7 @@ class KernelRegistrar {
 };
 
 // Helper macro for factory registration.
-#define MS_KERNEL_FACTORY_REG(BASE_CLASS, NAME, DERIVE_CLASS)                                                          \
+#define MS_KERNEL_FACTORY_REG(BASE_CLASS, NAME, DERIVE_CLASS);                                                         \
   static_assert(std::is_base_of<BASE_CLASS, DERIVE_CLASS>::value, #DERIVE_CLASS " must be derived from " #BASE_CLASS); \
   static const KernelRegistrar<BASE_CLASS> g_##NAME##_##BASE_CLASS##_reg(                                              \
     #NAME, []() { return std::make_shared<DERIVE_CLASS>(); })
