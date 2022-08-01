@@ -464,3 +464,42 @@ def get_maxpool_3d_grad_grad_vmap_rule(prim, axis_size):
         return (out, 0)
 
     return vmap_rule
+
+
+@vmap_rules_getters.register(G.LayerNormGrad)
+def get_layernorm_grad_vmap_rule(prim, axis_size):
+    """VmapRule for LayerNormGrad."""
+    begin_norm_axis = prim.begin_norm_axis
+    begin_params_axis = prim.begin_params_axis
+
+    @constexpr
+    def preprocess_axis(norm_axis, params_axis):
+        if norm_axis >= 0:
+            norm_axis += 1
+        if params_axis >= 0:
+            params_axis += 1
+        return norm_axis, params_axis
+
+    def vmap_rule(x_bdim, dy_bdim, var_bdim, mean_bdim, gamma_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, dy_bdim, var_bdim, mean_bdim, gamma_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+
+        dy, dy_dim = dy_bdim
+        dy = _bdim_at_front(dy, dy_dim, axis_size)
+
+        var, var_dim = var_bdim
+        var = _bdim_at_front(var, var_dim, axis_size)
+
+        mean, mean_dim = mean_bdim
+        mean = _bdim_at_front(mean, mean_dim, axis_size)
+
+        new_norm_axis, new_params_axis = preprocess_axis(begin_norm_axis, begin_params_axis)
+        batch_layer_norm_grad = G.LayerNormGrad(new_norm_axis, new_params_axis)
+        dx, dg, db = batch_layer_norm_grad(x, dy, var, mean, gamma)
+
+        return (dx, 0), (dg, 0), (db, 0)
+    return vmap_rule
