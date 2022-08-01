@@ -69,6 +69,8 @@ class SparseAddGpuKernelMod : public NativeGpuKernelMod {
   size_t values_size_ = 0;        // That is, sizeof(S)
   size_t threshold_size_ = 0;     // That is, sizeof(K)
   int64_t real_output_size_ = 0;  // Dynamic shape related.
+  size_t x1_num_ = 0;
+  size_t x2_num_ = 0;
   std::vector<size_t> a_indices_shape_{};
   std::vector<size_t> a_values_shape_{};
   std::vector<size_t> dense_shape_{};

@@ -21,76 +21,19 @@
 
 constexpr size_t kNumOfColumn = 2;
 
-template <typename T>
-__device__ int CompareTwoIndices(const T *a_indices, const T *b_indices, size_t a_row, size_t b_row,
-                                 const size_t dims) {
-  for (size_t dim = 0; dim < dims; dim++) {
-    auto a_idx = a_indices[a_row * kNumOfColumn + dim];
-    auto b_idx = b_indices[b_row * kNumOfColumn + dim];
-    if (a_idx < b_idx) {
-      return -1;
-    } else if (a_idx > b_idx) {
-      return 1;
-    }
-  }
-  return 0;
-}
-
 template <typename S>
-__device__ void InitValue(S *whole_values, size_t index) {
-  whole_values[index] = 0;
+__device__ void InitValue(S *whole_values) {
+  *whole_values = 0;
 }
 
 template <>
-__device__ void InitValue<cuComplex>(cuComplex *whole_values, size_t index) {
-  whole_values[index] = {0, 0};
+__device__ void InitValue<cuComplex>(cuComplex *whole_values) {
+  *whole_values = {0, 0};
 }
 
 template <>
-__device__ void InitValue<cuDoubleComplex>(cuDoubleComplex *whole_values, size_t index) {
-  whole_values[index] = {0, 0};
-}
-
-
-template <typename T, typename S>
-__device__ void SparseAddPreprocess(const T *a_indices, const S *a_values, const T *b_indices, const S *b_values,
-                      size_t *a_value_index, size_t *b_value_index, bool *is_from_a, S* whole_values,
-                      size_t *place_holder_index, int64_t *indices, bool *threshold_valid,
-                      size_t *i, size_t *j, size_t *full_count, size_t *cross_count,
-                      const size_t a_indices_num, const size_t b_indices_num) {
-  while (*i < a_indices_num && *j < b_indices_num) {
-    switch (CompareTwoIndices(a_indices, b_indices, *i, *j, kNumOfColumn)) {
-      case -1:
-        is_from_a[*full_count] = true;
-        indices[*full_count] = *i;
-        whole_values[*full_count] = a_values[*i];
-        threshold_valid[*full_count] = true;
-        *i += 1;
-        *full_count += 1;
-        break;
-      case 0:
-        is_from_a[*full_count] = true;
-        indices[*full_count] = *i;
-        a_value_index[*cross_count] = *i;
-        b_value_index[*cross_count] = *j;
-        place_holder_index[*cross_count] = *full_count;
-        InitValue(whole_values, *full_count);
-        threshold_valid[*full_count] = true;
-        *i += 1;
-        *j += 1;
-        *full_count += 1;
-        *cross_count += 1;
-        break;
-      case 1:
-        is_from_a[*full_count] = false;
-        indices[*full_count] = *j;
-        whole_values[*full_count] = b_values[*j];
-        threshold_valid[*full_count] = true;
-        *j += 1;
-        *full_count += 1;
-        break;
-    }
-  }
+__device__ void InitValue<cuDoubleComplex>(cuDoubleComplex *whole_values) {
+  *whole_values = {0, 0};
 }
 
 template <typename S, typename K>
@@ -106,64 +49,6 @@ __device__ bool IsInLimit(cuComplex val, K limit) {
 template <typename K>
 __device__ bool IsInLimit(cuDoubleComplex val, K limit) {
   return (limit * limit) > (val.x * val.x + val.y * val.y);
-}
-
-template <typename T, typename S, typename K>
-__device__ void SparseAddPostprocess(const T *a_indices, const S *a_values, const T *b_indices, const S *b_values,
-                                     const S* res_store_mem, T *sum_indices, S *sum_values,
-                                     size_t *a_value_index, size_t *b_value_index, bool *is_from_a, S* whole_values,
-                                     size_t *place_holder_index, int64_t *indices, bool *threshold_valid,
-                                     size_t *i, size_t *j, size_t *full_count, size_t *cross_count, int64_t *sum_count,
-                                     const size_t a_indices_num, const size_t b_indices_num, K threshold) {
-  for (size_t calculate_num = 0; calculate_num < *cross_count; calculate_num++) {
-    if (IsInLimit(res_store_mem[calculate_num], *threshold)) {
-      threshold_valid[place_holder_index[calculate_num]] = false;
-    } else {
-      whole_values[place_holder_index[calculate_num]] = res_store_mem[calculate_num];
-    }
-  }
-
-  if (*i < a_indices_num) {
-    while (*i < a_indices_num) {
-      indices[*full_count] = *i;
-      is_from_a[*full_count] = true;
-      threshold_valid[*full_count] = true;
-      whole_values[*full_count] = a_values[*i];
-      *i += 1;
-      *full_count += 1;
-    }
-  } else {
-    while (*j < b_indices_num) {
-      indices[*full_count] = *j;
-      is_from_a[*full_count] = false;
-      threshold_valid[*full_count] = true;
-      whole_values[*full_count] = b_values[*j];
-      *j += 1;
-      *full_count += 1;
-    }
-  }
-
-  size_t offset = 0;
-  for (size_t num = 0; num < *full_count; num++) {
-    bool copy_from_a = is_from_a[num];
-    int64_t index_from_input = indices[num];
-    if (!threshold_valid[num]) {
-      offset += 1;
-      continue;
-    } else {
-      if (copy_from_a) {
-        for (size_t column = 0; column < kNumOfColumn; column++) {
-          sum_indices[(num - offset) * kNumOfColumn + column] = a_indices[index_from_input * kNumOfColumn + column];
-        }
-      } else {
-        for (size_t column = 0; column < kNumOfColumn; column++) {
-          sum_indices[(num - offset) * kNumOfColumn + column] = b_indices[index_from_input * kNumOfColumn + column];
-        }
-      }
-    }
-    sum_values[num - offset] = whole_values[num];
-    *sum_count += 1;
-  }
 }
 
 template <typename S>
@@ -182,63 +67,63 @@ __device__ cuDoubleComplex AddImpl(cuDoubleComplex a, cuDoubleComplex b) {
 }
 
 template <typename T, typename S, typename K>
-__global__ void SparseAddKernel(const T *a_indices, const S *a_values, const T *b_indices, const S *b_values,
-                      T *sum_indices, S *sum_values,
-                      size_t *a_value_index, size_t *b_value_index, bool *is_from_a, S* whole_values,
-                      size_t *place_holder_index, int64_t *indices, bool *threshold_valid,
-                      const size_t a_indices_num, const size_t b_indices_num,
-                      S *res_store_mem, int64_t *sum_count,
-                      const K* threshold) {
-  size_t i = 0, j = 0;
-  size_t full_count = 0;
-  size_t cross_count = 0;
-
-  SparseAddPreprocess(a_indices, a_values, b_indices, b_values,
-                      a_value_index, b_value_index, is_from_a, whole_values,
-                      place_holder_index, indices, threshold_valid,
-                      &i, &j, &full_count, &cross_count,
-                      a_indices_num, b_indices_num);
-
-  for (size_t k = blockIdx.x * blockDim.x + threadIdx.x; k < cross_count; k += blockDim.x * gridDim.x) {
-    res_store_mem[k] = AddImpl(a_values[a_value_index[k]], b_values[b_value_index[k]]);
+__global__ void SparseAddKernel(const T *x1_indices, const S *x1_values, const T *x2_indices, const S *x2_values,
+                      const T *dense_shape, const K *threshold, T *sum_indices, S *sum_values,
+                      const size_t x1_num, const size_t x2_num, bool *valid_indices, const T *whole_index_to_coor) {
+  size_t stride = gridDim.x * blockDim.x;
+  size_t threadId = blockIdx.x * blockDim.x + threadIdx.x;
+  T whole_num = dense_shape[0] * dense_shape[1];
+  while (threadId < whole_num) {
+    S val;
+    InitValue(&val);
+    T index = 0;
+    for (size_t i = 0; i < x1_num; i++) {
+      size_t idx = i * kNumOfColumn;
+      if (x1_indices[idx + 1] == threadId) {
+        index = x1_indices[idx];
+	val = AddImpl(val, x1_values[index]);
+      }
+    }
+    for (size_t i = 0; i < x2_num; i++) {
+      size_t idx = i * kNumOfColumn;
+      if (x2_indices[idx + 1] == threadId) {
+        index = x2_indices[idx];
+	val = AddImpl(val, x2_values[index]);
+      }
+    }
+    if (IsInLimit(val, *threshold)) {
+      T valid_index = 0;
+      for (size_t i = 0; i < x1_num + x2_num; i++) {
+        size_t idx = i * kNumOfColumn;
+	if (whole_index_to_coor[idx + 1] == threadId) {
+          valid_index = whole_index_to_coor[idx];
+        }
+      }
+      valid_indices[valid_index] = true;
+      sum_values[valid_index] = val;
+      sum_indices[valid_index * kNumOfColumn] = threadId / dense_shape[1];
+      sum_indices[valid_index * kNumOfColumn + 1] = threadId % dense_shape[1];
+    }
+    threadId += stride;
   }
-
-  SparseAddPostprocess(a_indices, a_values, b_indices, b_values,
-                      res_store_mem, sum_indices, sum_values,
-                      a_value_index, b_value_index, is_from_a, whole_values,
-                      place_holder_index, indices, threshold_valid,
-                      &i, &j, &full_count, &cross_count, sum_count,
-                      a_indices_num, b_indices_num, threshold);
 }
 
 template <typename T, typename S, typename K>
-CUDA_LIB_EXPORT void SparseAdd(const T *a_indices, const S *a_values, const T *b_indices, const S *b_values,
-                      T *sum_indices, S *sum_values,
-                      size_t *a_value_index, size_t *b_value_index, bool *is_from_a, S* whole_values,
-                      size_t *place_holder_index, int64_t *indices, bool *threshold_valid,
-                      const size_t a_indices_num, const size_t b_indices_num,
-                      S *res_store_mem, int64_t *sum_count,
-                      const K *threshold,  const uint32_t &device_id,
-                      cudaStream_t cuda_stream) {
-  SparseAddKernel<<<GET_BLOCKS(1), 1, 0, cuda_stream>>>(
-                      a_indices, a_values, b_indices, b_values,
-                      sum_indices, sum_values,
-                      a_value_index, b_value_index, is_from_a, whole_values,
-                      place_holder_index, indices, threshold_valid,
-                      a_indices_num, b_indices_num,
-                      res_store_mem, sum_count, threshold);
+CUDA_LIB_EXPORT void SparseAdd(const T *x1_indices, const S *x1_values, const T *x2_indices, const S *x2_values,
+                      const T *dense_shape, const K *threshold, T *sum_indices, S *sum_values,
+                      const size_t x1_num, const size_t x2_num, bool *valid_indices, const T *whole_index_to_coor,
+                      const uint32_t &device_id, cudaStream_t cuda_stream) {
+  SparseAddKernel<<<GET_BLOCKS(1), 1, 0, cuda_stream>>>(x1_indices, x1_values, x2_indices, x2_values,
+    dense_shape, threshold, sum_indices, sum_values, x1_num, x2_num, valid_indices, whole_index_to_coor);
 }
 
 #define GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(index_type, val_type, thr_type)                      \
-  template CUDA_LIB_EXPORT void SparseAdd<index_type, val_type, thr_type>(const index_type *a_indices,   \
-    const val_type *a_values, const index_type *b_indices, const val_type *b_values,           \
-    index_type *sum_indices, val_type *sum_values,                                             \
-    size_t *a_value_index, size_t *b_value_index, bool *is_from_a, val_type* whole_values,     \
-    size_t *place_holder_index, int64_t *indices, bool *threshold_valid,                       \
-    const size_t a_indices_num, const size_t b_indices_num,                                    \
-    val_type *res_store_mem, int64_t *sum_count,                                               \
-    const thr_type* threshold,  const uint32_t &device_id,                                     \
-    cudaStream_t cuda_stream);
+  template CUDA_LIB_EXPORT void SparseAdd<index_type, val_type, thr_type>(const index_type *x1_indices,   \
+    const val_type *x1_values, const index_type *x2_indices, const val_type *x2_values,        \
+    const index_type *dense_shape, const thr_type *threshold,                                  \
+    index_type *sum_indices, val_type *sum_values, const size_t x1_num, const size_t x2_num,   \
+    bool *valid_indices, const index_type *whole_index_to_coor,                                \
+    const uint32_t &device_id, cudaStream_t cuda_stream);
 
 GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int64_t, int8_t, int8_t)
 GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int64_t, int16_t, int16_t)
