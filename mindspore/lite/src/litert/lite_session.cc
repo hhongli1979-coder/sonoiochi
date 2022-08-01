@@ -1693,4 +1693,27 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
   set_model(model);
   return RET_OK;
 }
+
+int lite::LiteSession::LoadModelAndCompileByMetaGraph(const schema::MetaGraph* meta_graph, mindspore::ModelType model_type, const size_t &buf_size) {
+
+  auto weight_path = ParseWeightPath();
+  auto *model = lite::ImportFromMetaGraphBuf(meta_graph, buf_size, true, model_type, weight_path);
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "Import model failed";
+    return RET_ERROR;
+  }
+  auto ret = CompileGraph(model);
+  model->buf = nullptr;
+  // if (buf_model_type == mindspore::ModelType::kMindIR) {
+  //   delete[] lite_buf;
+  //   lite_buf = nullptr;
+  // }
+  if (ret != lite::RET_OK) {
+    MS_LOG(ERROR) << "Compile model failed";
+    delete model;
+    return RET_ERROR;
+  }
+  set_model(model);
+  return RET_OK;
+}
 }  // namespace mindspore
