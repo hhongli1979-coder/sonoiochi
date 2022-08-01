@@ -26,6 +26,21 @@
 
 namespace mindspore {
 namespace opt {
+#define MS_FFTS_CHECK_OUTRANGE(vec, index)                                                                         \
+  do {                                                                                                             \
+    if ((index) >= (vec).size()) {                                                                                 \
+      MS_LOG(EXCEPTION) << "Index out of range! Got vec size[" << (vec).size() << "] and index[" << index << "]."; \
+    }                                                                                                              \
+  } while (0)
+
+#define MS_FFTS_SLICE_INDEX_CHECK(slices, index, node)                                                            \
+  do {                                                                                                            \
+    if ((slices).find(index) == (slices).end()) {                                                                 \
+      MS_LOG(INFO) << "No output data slice, no need to infer input for node: " << (node)->fullname_with_scope(); \
+      return false;                                                                                               \
+    }                                                                                                             \
+  } while (0)
+
 using InferSliceFunc = bool (*)(const CNodePtr &, const SliceTensorMap &, SliceTensorMap *);
 
 using PrimInferSliceFuncMap = HashMap<PrimitivePtr, InferSliceFunc, PrimitiveHasher, PrimitiveEqual>;

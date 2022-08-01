@@ -41,7 +41,6 @@ class FFTSKnowledgeLibManager {
   ~FFTSKnowledgeLibManager() = default;
   DISABLE_COPY_AND_ASSIGN(FFTSKnowledgeLibManager);
 
-  void LoadStub();
   void LoadWithPath(const std::string &dir_path);
   void Load();
 

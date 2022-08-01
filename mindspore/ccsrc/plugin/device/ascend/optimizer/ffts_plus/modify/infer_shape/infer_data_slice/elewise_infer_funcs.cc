@@ -27,5 +27,13 @@ bool ElewiseOneInOneOutInferSliceFunc(const CNodePtr &node, const SliceTensorMap
   *input_slices = output_slices;
   return true;
 }
+
+bool ElewiseOneInTwoOutInferSliceFunc(const CNodePtr &node, const SliceTensorMap &output_slices,
+                                      SliceTensorMap *input_slices) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_FFTS_SLICE_INDEX_CHECK(output_slices, 0, node);
+  (*input_slices)[0] = output_slices.at(0);
+  return true;
+}
 }  // namespace opt
 }  // namespace mindspore

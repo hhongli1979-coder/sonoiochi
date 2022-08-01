@@ -30,6 +30,9 @@ using SliceTensorMap = std::map<size_t, std::vector<std::vector<int64_t>>>;
 bool ElewiseOneInOneOutInferSliceFunc(const CNodePtr &node, const SliceTensorMap &output_slices,
                                       SliceTensorMap *input_slices);
 
+bool ElewiseOneInTwoOutInferSliceFunc(const CNodePtr &node, const SliceTensorMap &output_slices,
+                                      SliceTensorMap *input_slices);
+
 // nn_ops
 bool Conv2dInferSliceFunc(const CNodePtr &node, const SliceTensorMap &output_slices, SliceTensorMap *input_slices);
 

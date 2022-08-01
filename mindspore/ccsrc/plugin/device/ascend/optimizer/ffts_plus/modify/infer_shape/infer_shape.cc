@@ -23,6 +23,8 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_shape_utils.h"
+#include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
+#include "graph/operator_factory_impl.h"
 
 namespace mindspore {
 namespace opt {
@@ -70,7 +72,7 @@ void InferNodeShape::GetShapeSlice(const std::vector<int64_t> &shape, size_t axi
   if (axis >= shape.size()) {
     MS_LOG(EXCEPTION) << "Index out of range, shape is " << shape.size() << "-D, but got index " << axis;
   }
-  // TODO(lqk), dynamic shape.
+  // TODO(lqk): dynamic shape.
   if (cut_value == 0 || shape[axis] < SizeToLong(cut_value)) {
     MS_LOG(EXCEPTION) << "Cut length error, shape dim is " << shape[axis] << ", but got cut length " << cut_value;
   }
@@ -263,6 +265,12 @@ bool InferNodeShape::GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output
 }
 
 bool InferNodeShape::CallInferDataSlice(const SliceTensorMap &output_slices, SliceTensorMap *input_slices) {
+  // firstly, call InferDataSlice from cann
+  // if (CallInferDataSliceFromCANN(output_slices, input_slices)) {
+  //   return true;
+  // }
+
+  // secondly, call InferDataSlice from self-defined
   auto infer_func = GetInferSliceFunc(node_);
   if (infer_func == nullptr) {
     MS_LOG(WARNING) << "Op [" << common::AnfAlgo::GetCNodeName(node_)
@@ -338,6 +346,13 @@ bool InferNodeShape::CallOpInferShape(const std::vector<ShapeSliceInfo> &output_
     } else {
       if (!CallInferDataSlice(output_cut_slice, &input_cut_slice)) {
         MS_LOG(WARNING) << "CallInferDataSlice failed!";
+        if (output_cut_slice.find(0) != output_cut_slice.end()) {
+          MS_LOG(WARNING) << "Try to set first input slice with first output slice, node: "
+                          << node_->fullname_with_scope();
+          input_cut_slice.clear();
+          input_cut_slice[0] = output_cut_slice[0];
+          return true;
+        }
         return false;
       }
     }

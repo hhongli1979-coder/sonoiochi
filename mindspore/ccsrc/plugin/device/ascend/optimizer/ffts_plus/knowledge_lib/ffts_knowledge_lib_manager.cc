@@ -15,9 +15,10 @@
  */
 
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib_manager.h"
+#include <dirent.h>
 #include <vector>
 #include <string>
-#include <dirent.h>
+#include <memory>
 #include "utils/hash_map.h"
 #include "base/base.h"
 #include "ir/anf.h"
@@ -32,47 +33,6 @@ FFTSKnowledgeLibManager &FFTSKnowledgeLibManager::GetInstance() {
   return instance;
 }
 
-// TODO: deleted
-void FFTSKnowledgeLibManager::LoadStub() {
-  FFTSKnowledgeLibPtr test = std::make_shared<FFTSKnowledgeLib>("convrelu");
-  size_t graph_id = std::stoul("394590069716394394");
-  // size_t graph_id = std::stoul("14228869973019074669");
-  test->set_graph_id(graph_id);
-  FFTSNodeInfo conv_info;
-  conv_info.core_num = {2};
-  conv_info.cut_type = {0};
-  conv_info.cut_value = {2};
-  conv_info.ffts_mode = 2;
-  conv_info.scope_id = 2;
-  conv_info.node_id = std::stoul("4218518117463134775");
-  // conv_info.node_id = std::stoul("8281125627457383030");
-  conv_info.node_name = "Default/conv2d-Conv2d/Conv2D-op1";
-  conv_info.window_size = 2;
-  // FFTSNodeInfo cast_info;
-  // cast_info.core_num = {2};
-  // cast_info.cut_type = {0};
-  // cast_info.cut_value = {2};
-  // cast_info.ffts_mode = 2;
-  // cast_info.scope_id = 2;
-  // cast_info.node_id = std::stoul("11644460108730255611");
-  // cast_info.node_name = "Default/conv2d-Conv2d/Cast-op73";
-  // cast_info.window_size = 2;
-  FFTSNodeInfo relu_info;
-  relu_info.core_num = {2};
-  relu_info.cut_type = {0};
-  relu_info.cut_value = {2};
-  relu_info.ffts_mode = 2;
-  relu_info.scope_id = 2;
-  relu_info.node_id = std::stoul("15071791097649633591");
-  relu_info.node_name = "Default/ReLU-op2";
-  relu_info.window_size = 2;
-  test->SetNodeInfo("Default/conv2d-Conv2d/Conv2D-op43", conv_info);
-  // test->SetNodeInfo(cast_info.node_name, cast_info);
-  test->SetNodeInfo("Default/ReLU-op44", relu_info);
-
-  knowledge_lib_map_.emplace(graph_id, test);
-}
-
 void FFTSKnowledgeLibManager::LoadWithPath(const std::string &dir_path) {
   DIR *dir = opendir(common::SafeCStr(dir_path));
   if (dir == 0) {
@@ -80,7 +40,7 @@ void FFTSKnowledgeLibManager::LoadWithPath(const std::string &dir_path) {
     return;
   }
 
-  MS_LOG(INFO) << "Load graph tiling libs from " << dir_path;
+  MS_LOG(INFO) << "Start loading graph tiling libs from " << dir_path;
   struct dirent *filename;
   while ((filename = readdir(dir)) != 0) {
     std::string filename_str(filename->d_name);
@@ -88,6 +48,9 @@ void FFTSKnowledgeLibManager::LoadWithPath(const std::string &dir_path) {
       auto knowledge_lib = std::make_shared<FFTSKnowledgeLib>();
       if (knowledge_lib->LoadFromFile(dir_path + "/" + filename_str)) {
         knowledge_lib_map_.emplace(knowledge_lib->graph_id(), knowledge_lib);
+        MS_LOG(INFO) << "Load lib file [" << filename_str << "] succeed with graph id " << knowledge_lib->graph_id();
+      } else {
+        MS_LOG(INFO) << "Load lib file [" << filename_str << "] failed.";
       }
     }
   }
