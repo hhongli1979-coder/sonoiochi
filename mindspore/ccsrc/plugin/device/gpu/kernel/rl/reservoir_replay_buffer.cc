@@ -35,6 +35,9 @@ ReservoirReplayBuffer::ReservoirReplayBuffer(const uint64_t &seed, const size_t 
   seed_ = seed;
   capacity_ = capacity;
 
+  // Init random generator.
+  generator_.seed(seed_);
+
   // Allocate device memory.
   auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
   for (const auto &size : schema) {
@@ -83,7 +86,7 @@ bool ReservoirReplayBuffer::Push(const std::vector<AddressPtr> &transition, cuda
   auto prob = keep_dist(generator_);
   if (prob < replace_threthold) {
     total_++;
-    std::uniform_int_distribution<size_t> pos_dist(0, capacity_);
+    std::uniform_int_distribution<size_t> pos_dist(0, capacity_ - 1);
     size_t pos = pos_dist(generator_);
     return Insert(pos, transition, stream);
   }
@@ -95,7 +98,6 @@ bool ReservoirReplayBuffer::Sample(const size_t &batch_size, const std::vector<A
                                    cudaStream_t stream) {
   if (!rand_state_) {
     auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
-    generator_.seed(seed_);
     rand_state_ = static_cast<curandState *>(allocator.AllocTensorMem(sizeof(curandState) * batch_size));
     RandInit(batch_size, seed_, rand_state_, stream);
   }
