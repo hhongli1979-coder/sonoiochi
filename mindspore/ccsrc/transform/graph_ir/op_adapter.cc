@@ -277,9 +277,7 @@ OutHandler OpAdapterImpl::getOutput(const OperatorPtr &op, int index) {
 std::vector<OutHandler> OpAdapterImpl::getOutputs(const OperatorPtr &op) {
   MS_EXCEPTION_IF_NULL(op);
   if (IsCustomOp(op)) {
-    // TODO(jiaorui): Custom outputs
-    MS_LOG(ERROR) << "Not implemented";
-    return std::vector<OutHandler>{};
+    return getCustomOutputs(op);
   }
   return getNormalOutputs(op);
 }
@@ -335,6 +333,19 @@ std::vector<OutHandler> OpAdapterImpl::getNormalOutputs(const OperatorPtr &op) {
       handles.emplace_back(OutHandler(op, dyn_output_name + std::to_string(i)));
     }
   }
+  return handles;
+}
+
+std::vector<OutHandler> OpAdapterImpl::getCustomOutputs(const OperatorPtr &op) {
+  MS_EXCEPTION_IF_NULL(op);
+  std::vector<OutHandler> handles;
+  auto it = cus_output_map_->find(op->GetOpType());
+  if (it == cus_output_map_->end()) {
+    MS_LOG(ERROR) << "OpAdpator(" << op->GetName() << ")'s OUTPUT is not supported!";
+    return handles;
+  }
+  std::transform(it->second.begin(), it->second.end(), std::back_inserter(handles),
+                 [&op](const std::pair<int, std::string> &item) { return OutHandler(op, item.second); });
   return handles;
 }
 

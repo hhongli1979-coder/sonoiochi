@@ -82,6 +82,7 @@ class OpAdapterImpl {
   OutHandler getCustomOutput(const OperatorPtr &op, int index) const;
   OutHandler getNormalOutput(const OperatorPtr &op, int index);
   std::vector<OutHandler> getNormalOutputs(const OperatorPtr &op);
+  std::vector<OutHandler> getCustomOutputs(const OperatorPtr &op);
   Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                 const std::string &format);
   size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op) const;
