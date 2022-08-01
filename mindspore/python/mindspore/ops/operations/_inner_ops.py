@@ -2077,3 +2077,31 @@ class ClipByNorm(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid("clip_norm_type", clip_norm_type,
                                            [mstype.float16, mstype.float32], self.name)
         return mstype.float32
+
+
+class LogicalNotStr(Primitive):
+    """
+    Calculate the result of logical NOT operation on a string.
+
+    Inputs:
+        - **x** (str) - The input string.
+
+    Outputs:
+        Boolean, True if `x` is empty string, False if it is not.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops.operations import _inner_ops as inner
+        >>> x = ""
+        >>> str_not = inner.LogicalNotStr()
+        >>> output = str_not(x)
+        >>> print(output)
+        True
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize LogicalNotStr"""
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
