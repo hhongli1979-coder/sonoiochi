@@ -206,7 +206,9 @@ void OpLib::RegConvertTargetKernelInfo(const std::shared_ptr<OpInfo> &op_info) {
       MS_LOG(EXCEPTION) << "Const input index is larger than input number: " << index << " vs "
                         << op_info->inputs_ptr().size();
     }
-    auto input_name = op_info->inputs_ptr()[index]->name();
+    auto input_info = op_info->inputs_ptr()[index];
+    MS_EXCEPTION_IF_NULL(input_info);
+    auto input_name = input_info->name();
     reg_info->SetInputAttrInfo(index, input_name);
   }
 }
@@ -279,6 +281,7 @@ bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpI
   op_info->set_fusion_type(obj.at(kFusionType));
   if (imply_type == kTBE) {
     DecodeTBESpecificInfo(obj, op_info);
+    RegConvertTargetKernelInfo(op_info);
   } else if (imply_type == kAKG) {
     DecodeAKGSpecificInfo(obj, op_info);
   }

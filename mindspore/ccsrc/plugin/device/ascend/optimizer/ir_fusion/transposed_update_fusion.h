@@ -30,8 +30,7 @@ namespace opt {
 class TransposedUpdateFusion : public PatternProcessPass {
  public:
   explicit TransposedUpdateFusion(bool multigraph = true, const string &name = "transposed_update_fusion")
-      : PatternProcessPass(name, multigraph),
-        kernel_select_(std::make_shared<KernelSelect>()) {}
+      : PatternProcessPass(name, multigraph), kernel_select_(std::make_shared<KernelSelect>()) {}
   ~TransposedUpdateFusion() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const override;

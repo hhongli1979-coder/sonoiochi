@@ -27,6 +27,7 @@
 namespace mindspore::opt {
 CNodePtr CreateTargetOp(const CNodePtr &cnode, RegisterHelper *reg_info) {
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(reg_info);
   auto target_op_name = reg_info->GetTargetOpName();
   auto input_attr_info_map = reg_info->GetInputAttrInfoMap();
 
@@ -72,12 +73,13 @@ CNodePtr CreateTargetOp(const CNodePtr &cnode, RegisterHelper *reg_info) {
   new_cnode->set_scope(cnode->scope());
   new_cnode->set_primal_attrs(cnode->primal_attrs());
   new_cnode->set_attrs(cnode->attrs());
-  MS_LOG(DEBUG) << "Create op " << new_cnode->fullname_with_scope() << " from " << cnode->fullname_with_scope();
+  MS_LOG(INFO) << "Create op " << new_cnode->fullname_with_scope() << " from " << cnode->fullname_with_scope();
   return new_cnode;
 }
 
 CNodePtr ConvertToTargetOp(const CNodePtr &cnode, RegisterHelper *reg_info) {
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(reg_info);
   auto op_name = reg_info->GetOpName();
   auto target_op_name = reg_info->GetTargetOpName();
   auto is_need_check = reg_info->GetNeedCheckFlag();
@@ -104,10 +106,10 @@ CNodePtr ConvertToTargetOp(const CNodePtr &cnode, RegisterHelper *reg_info) {
     }
     auto input_names_vec = GetValue<std::vector<std::string>>(input_names);
     for (auto &iter : input_attr_info_map) {
-      auto name = iter.second.input_name_;
+      auto attr_name = iter.second.attr_name_;
       auto index = iter.second.input_index_;
-      if ((!name.empty()) && name != input_names_vec[index]) {
-        MS_LOG(ERROR) << "Input name not match: " << name << " vs " << input_names_vec[index];
+      if ((!attr_name.empty()) && attr_name != input_names_vec[index]) {
+        MS_LOG(ERROR) << "Attr name not match input name: " << attr_name << " vs " << input_names_vec[index];
       }
     }
   }
@@ -115,6 +117,7 @@ CNodePtr ConvertToTargetOp(const CNodePtr &cnode, RegisterHelper *reg_info) {
   // create target op
   auto target_op = CreateTargetOp(cnode, reg_info);
   if (target_op == nullptr) {
+    MS_LOG(DEBUG) << "Create target op failed for node " << cnode->fullname_with_scope();
     return cnode;
   }
 

@@ -30,8 +30,8 @@ namespace mindspore::opt {
 class InputAttrInfo {
  public:
   explicit InputAttrInfo(const size_t input_index, const std::string input_name, const std::string attr_name,
-                         const std::string attr_dtype)
-      : input_index_(input_index), input_name_(input_name), attr_name_(attr_name), attr_data_type_(attr_dtype) {}
+                         const std::string attr_data_type)
+      : input_index_(input_index), input_name_(input_name), attr_name_(attr_name), attr_data_type_(attr_data_type) {}
   virtual ~InputAttrInfo() = default;
 
   size_t input_index_;
@@ -50,7 +50,7 @@ class RegisterHelper {
     return *this;
   }
 
-  RegisterHelper &SetPreCheckFunc(std::function<bool(CNodePtr)> pre_check_func) {
+  RegisterHelper &SetPreCheckFunc(std::function<bool(AnfNodePtr)> pre_check_func) {
     pre_check_func_ = pre_check_func;
     return *this;
   }
@@ -74,14 +74,14 @@ class RegisterHelper {
 
   std::string GetOpName() const { return op_name_; }
   std::string GetTargetOpName() const { return target_op_name_; }
-  std::function<bool(CNodePtr)> GetPreCheckFunc() const { return pre_check_func_; }
+  std::function<bool(AnfNodePtr)> GetPreCheckFunc() const { return pre_check_func_; }
   bool GetNeedCheckFlag() const { return need_check_supported_; }
   std::map<size_t, InputAttrInfo> GetInputAttrInfoMap() const { return input_attr_map_; }
 
  private:
   std::string op_name_;
   std::string target_op_name_;
-  std::function<bool(CNodePtr)> pre_check_func_{nullptr};
+  std::function<bool(AnfNodePtr)> pre_check_func_{nullptr};
   bool need_check_supported_{false};
   std::map<size_t, InputAttrInfo> input_attr_map_;
 };

@@ -1266,6 +1266,7 @@ bool AnfAlgo::IsKernelDynamicImpl(const AnfNodePtr &node) {
     return false;
   }
   auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   if (!HasNodeAttr(kAttrIsKernelDynamicImpl, cnode)) {
     return false;
   }

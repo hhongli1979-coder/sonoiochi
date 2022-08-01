@@ -581,7 +581,7 @@ class TBERegOp(RegOp):
 
     def convert_target_kernel_name(self, target_kernel_name):
         """
-        This kernel can covert to other kernel in some scenario.eg onehot to onehotD
+        This kernel can convert to other kernel in some scenario.eg onehot to onehotD
 
         Args:
             target_kernel_name (str): Name of target kernel.

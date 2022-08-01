@@ -585,6 +585,9 @@ AnfNodePtr CreateTensorMoveOp(const FuncGraphPtr &graph, const AnfNodePtr &node)
 bool CheckAICoreSupported(const AnfNodePtr &anf_node) {
   if (common::AnfAlgo::IsDtypeFormatSensitiveOp(anf_node)) {
     auto kernel_builder_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);
+    if (kernel_builder_info == nullptr) {
+      return false;
+    }
     return CheckAICoreSupportedSpec(anf_node, kernel_builder_info);
   } else {
     return CheckAICoreSupportedAny(anf_node);
@@ -594,7 +597,9 @@ bool CheckAICoreSupported(const AnfNodePtr &anf_node) {
 bool CheckAICoreSupportedAny(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   auto cnode = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
+  if (cnode == nullptr) {
+    return false;
+  }
   return kernel::TbeCheckIsSupportedAny(cnode);
 }
 
@@ -602,7 +607,9 @@ bool CheckAICoreSupportedSpec(const AnfNodePtr &anf_node, const kernel::KernelBu
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(select_kernel_build_info);
   auto cnode = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
+  if (cnode == nullptr) {
+    return false;
+  }
   return kernel::TbeCheckIsSupportedSpec(cnode, select_kernel_build_info);
 }
 
