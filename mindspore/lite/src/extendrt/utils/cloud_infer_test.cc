@@ -35,7 +35,8 @@ int main(int argc, const char **argv) {
   auto context = std::make_shared<mindspore::Context>();
   auto &device_info = context->MutableDeviceInfo();
   auto device_context = std::make_shared<mindspore::CPUDeviceInfo>();
-  device_context->SetProvider("tensorrt");
+  // device_context->SetProvider("tensorrt");
+  device_context->SetProvider("litert");
   device_context->SetAllocator(nullptr);
   device_info.emplace_back(device_context);
   ms_model.Build(flags.model_file_, mindspore::kMindIR, context);
