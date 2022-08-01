@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,13 +16,11 @@
 
 #ifndef MINDSPORE_CORE_OPS_MINIMUM_H_
 #define MINDSPORE_CORE_OPS_MINIMUM_H_
-#include <map>
+
 #include <vector>
-#include <string>
 #include <memory>
 
 #include "ops/base_operator.h"
-#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
@@ -37,10 +35,9 @@ class MIND_API Minimum : public BaseOperator {
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Minimum for the inputs.
   void Init() const {}
 };
-
 abstract::AbstractBasePtr MinimumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<abstract::AbstractBasePtr> &input_args);
+using kPrimMinimumPtr = std::shared_ptr<Minimum>;
 }  // namespace ops
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_ADD_H_
+#endif  // MINDSPORE_CORE_OPS_MINIMUM_H_
