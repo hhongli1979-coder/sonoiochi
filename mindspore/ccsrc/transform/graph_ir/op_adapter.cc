@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "transform/graph_ir/op_adapter.h"
+#include <algorithm>
+#include <utility>
 #include "utils/check_convert_utils.h"
 #include "ops/split_combination_ops.h"
 
@@ -275,7 +277,7 @@ OutHandler OpAdapterImpl::getOutput(const OperatorPtr &op, int index) {
 std::vector<OutHandler> OpAdapterImpl::getOutputs(const OperatorPtr &op) {
   MS_EXCEPTION_IF_NULL(op);
   if (IsCustomOp(op)) {
-    // TODO
+    // TODO(jiaorui): Custom outputs
     MS_LOG(ERROR) << "Not implemented";
     return std::vector<OutHandler>{};
   }
@@ -324,9 +326,8 @@ std::vector<OutHandler> OpAdapterImpl::getNormalOutputs(const OperatorPtr &op) {
     return std::vector<OutHandler>{};
   }
   std::vector<OutHandler> handles;
-  for (const auto &item : output_map_) {
-    handles.emplace_back(OutHandler(op, item.second.name));
-  }
+  std::transform(output_map_.begin(), output_map_.end(), std::back_inserter(handles),
+                 [&op](const std::pair<int, OutputDesc> &item) { return OutHandler(op, item.second.name); });
   if (!dyn_output_map_.empty()) {
     auto dyn_output_name = dyn_output_map_.begin()->second.name;
     auto dyn_output_size = op->GetDynamicOutputNum(dyn_output_name);
