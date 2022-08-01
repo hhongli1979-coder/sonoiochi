@@ -64,4 +64,22 @@ RegisterHelper *ConstInputToAttrRegister::GetConstToAttrInfo(const std::string &
   }
   return const_cast<RegisterHelper *>(&iter->second);
 }
+
+ConstInputToAttrRegister::DeprecatedRegisterHelper::DeprecatedRegisterHelper(const string &name,
+                                                                             const string &device_name,
+                                                                             bool is_dynamic_shape, int len, ...) {
+  mindspore::HashSet<size_t> input_to_attr;
+  input_to_attr.reserve(static_cast<size_t>(IntToUint(len)));
+  va_list var_ptr;
+  va_start(var_ptr, len);
+  for (int i = 0; i < len; ++i) {
+    (void)input_to_attr.insert(static_cast<size_t>(IntToUint(va_arg(var_ptr, int))));
+  }
+  va_end(var_ptr);
+  RegisterHelper reg_info(name, device_name, is_dynamic_shape);
+  for (auto& index:input_to_attr) {
+    reg_info.SetInputAttrInfo(index);
+  }
+  ConstInputToAttrRegister::GetInstance().RegConstToAttrInfo(name, device_name, is_dynamic_shape, reg_info);
+}
 }  // namespace mindspore::opt

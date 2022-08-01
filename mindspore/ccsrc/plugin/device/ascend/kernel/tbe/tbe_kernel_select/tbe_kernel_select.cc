@@ -44,11 +44,14 @@ constexpr char kParamTypeOptional[] = "optional";
 mindspore::HashMap<std::string, std::vector<std::shared_ptr<KernelBuildInfo>>> TbeKernelSelect::select_cache_ = {};
 
 void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
-  auto tbe_selecter = TbeKernelSelect(kernel_node, kernel_info_list);
-  tbe_selecter.TbeMetadataInfoEx();
+  auto tbe_selector = TbeKernelSelect(kernel_node, kernel_info_list);
+  tbe_selector.TbeMetadataInfoEx();
 }
 
 bool NeedCheckDynamicImpl(const CNodePtr &cnode) {
+#ifdef TBE_OLD_CONST_TO_INPUT
+  return false;
+#endif
   auto node_name = common::AnfAlgo::GetCNodeName(cnode);
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name, cnode);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
@@ -67,10 +70,10 @@ bool NeedCheckDynamicImpl(const CNodePtr &cnode) {
 
 bool TbeCheckIsSupportedSpec(const CNodePtr &kernel_node, const KernelBuildInfoPtr &select_kernel_build_info) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
-  auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
+  auto tbe_selector = TbeKernelSelect(kernel_node, &kernel_info_list);
   if (NeedCheckDynamicImpl(kernel_node)) {
     common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue(true), kernel_node);
-    auto ret = tbe_selecter.FindKernelInfo(select_kernel_build_info);
+    auto ret = tbe_selector.FindKernelInfo(select_kernel_build_info);
     if (ret) {
       if (common::AnfAlgo::IsDynamicShape(kernel_node)) {
         common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicShape, MakeValue(true), kernel_node);
@@ -80,15 +83,15 @@ bool TbeCheckIsSupportedSpec(const CNodePtr &kernel_node, const KernelBuildInfoP
       common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue(false), kernel_node);
     }
   }
-  return tbe_selecter.FindKernelInfo(select_kernel_build_info);
+  return tbe_selector.FindKernelInfo(select_kernel_build_info);
 }
 
 bool TbeCheckIsSupportedAny(const CNodePtr &kernel_node) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
-  auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
+  auto tbe_selector = TbeKernelSelect(kernel_node, &kernel_info_list);
   if (NeedCheckDynamicImpl(kernel_node)) {
     common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue(true), kernel_node);
-    auto ret = tbe_selecter.CheckIsAnyKernelInfo();
+    auto ret = tbe_selector.CheckIsAnyKernelInfo();
     if (ret) {
       if (common::AnfAlgo::IsDynamicShape(kernel_node)) {
         common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicShape, MakeValue(true), kernel_node);
@@ -98,7 +101,7 @@ bool TbeCheckIsSupportedAny(const CNodePtr &kernel_node) {
       common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue(false), kernel_node);
     }
   }
-  return tbe_selecter.CheckIsAnyKernelInfo();
+  return tbe_selector.CheckIsAnyKernelInfo();
 }
 
 TbeKernelSelect::TbeKernelSelect(CNodePtr kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list)

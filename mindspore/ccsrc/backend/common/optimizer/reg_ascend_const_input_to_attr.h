@@ -19,11 +19,11 @@
 #include "backend/common/optimizer/const_input_to_attr_factory.h"
 
 namespace mindspore::opt {
-#define RER_ASCEND_DYNAMIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, true)
-#define RER_ASCEND_STATIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, false)
+#ifdef TBE_OLD_CONST_TO_INPUT
+#define RER_ASCEND_STATIC_CONST_TO_ATTR(op_name, ...) RER_CONST_TO_ATTR_LIST(op_name, kAscendDevice, false, __VA_ARGS__)
+#define RER_ASCEND_DYNAMIC_CONST_TO_ATTR(op_name, ...) RER_CONST_TO_ATTR_LIST(op_name, kAscendDevice, true, __VA_ARGS__)
 
-RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kCastOpName).SetInputAttrInfo(1);
-#if 0
+RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kCastOpName, 1);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kConcatOpName, 0);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kEmbeddingLookupOpName, 2, 3, 4, 5);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kExpandDimsOpName, 1);
@@ -98,6 +98,11 @@ RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentMaxOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentMinOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentProdOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentSumOpName, 2);
+#else
+#define RER_ASCEND_DYNAMIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, true)
+#define RER_ASCEND_STATIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, false)
+
+RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kCastOpName).SetInputAttrInfo(1);
 #endif
 }  // namespace mindspore::opt
 

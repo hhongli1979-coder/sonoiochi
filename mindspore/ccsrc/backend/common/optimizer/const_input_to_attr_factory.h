@@ -93,6 +93,12 @@ class BACKEND_EXPORT ConstInputToAttrRegister {
                           const RegisterHelper reg_info);
   [[nodiscard]] RegisterHelper *GetConstToAttrInfo(const std::string &op_name, const std::string &device_name,
                                                    bool is_dynamic_shape) const;
+  class DeprecatedRegisterHelper {
+   public:
+    DeprecatedRegisterHelper(const std::string &name, const std::string &device_name, bool is_dynamic_shape, int len,
+                             ...);
+    ~DeprecatedRegisterHelper() = default;
+  };
 
  private:
   ConstInputToAttrRegister() = default;
@@ -109,4 +115,7 @@ class BACKEND_EXPORT ConstInputToAttrRegister {
     opt::RegisterHelper(op_name, device_name, dynamic)
 }  // namespace mindspore::opt
 
+#define RER_CONST_TO_ATTR_LIST(op_name, backend, dynamic, ...)                                       \
+  static ConstInputToAttrRegister::DeprecatedRegisterHelper g_reg_##backend##_##dynamic##_##op_name( \
+    op_name, backend, dynamic, std::tuple_size<decltype(std::make_tuple(__VA_ARGS__))>::value, __VA_ARGS__)
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_CONST_INPUT_TO_ATTR_FACTORY_H_

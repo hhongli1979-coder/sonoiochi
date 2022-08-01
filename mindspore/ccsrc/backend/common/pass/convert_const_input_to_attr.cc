@@ -173,6 +173,15 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
   if (!reg_info) {
     return nullptr;
   }
+
+#ifdef TBE_OLD_CONST_TO_INPUT
+  mindspore::HashSet<size_t> attr_index;
+  for (auto &iter : reg_info->GetInputAttrInfoMap()) {
+    attr_index->insert(iter.second.input_index_);
+  }
+  return ConstInputToAttr(cnode, attr_index);
+#else
   return ConvertToTargetOp(cnode, reg_info);
+#endif
 }
 }  // namespace mindspore::opt
