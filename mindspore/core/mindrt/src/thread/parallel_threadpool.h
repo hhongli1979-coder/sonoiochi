@@ -31,6 +31,7 @@ typedef struct ParallelTask : public Task {
   int task_num;
   std::atomic_bool valid = false;
   std::atomic_bool occupied = false;
+  std::atomic_bool split_to_other_pool = false;
 } ParallelTask;
 class ParallelThreadPool;
 class ParallelWorker : public Worker {
@@ -115,7 +116,23 @@ class ParallelThreadPool : public ActorThreadPool {
 
   inline bool RunTaskOnce(int start, int end);
 
-  bool RunParallel();
+  bool RunParallel(ParallelTask *task = nullptr);
+
+  void ActOtherTask();
+
+  void SetReleaseTask(bool status) { can_release_task_to_other_ = status; }
+
+  bool GetHasOtherTask() { return has_other_task_; }
+
+  void SetHasOtherTask(bool status) { has_other_task_ = status; }
+
+  bool GetIsBusyThreadPool(int id) {
+    if (is_busy_thread_pool_) {
+      can_push_task_id_ = id;
+      return true;
+    }
+    return false;
+  }
 
   size_t tasks_size() { return tasks_size_; }
 
@@ -127,6 +144,12 @@ class ParallelThreadPool : public ActorThreadPool {
   std::atomic_int tasks_end_ = 0;
   ParallelTask *tasks_;
   size_t tasks_size_ = 0;
+  bool is_busy_thread_pool_ = false;
+  bool can_release_task_to_other_ = false;
+  bool can_push_task_id_ = -1;
+  std::atomic_bool has_other_task_ = false;
+  std::mutex other_task_mutex_;
+  std::condition_variable cv_other_task_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_PARALLEL_THREADPOOL_H_

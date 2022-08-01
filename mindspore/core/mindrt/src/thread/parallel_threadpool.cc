@@ -19,6 +19,7 @@
 #endif
 #include "thread/parallel_threadpool.h"
 #include "thread/core_affinity.h"
+#include "thread/worker_thread_manager.h"
 
 namespace mindspore {
 constexpr int kActorParallelThreshold = 5;
@@ -37,10 +38,15 @@ void ParallelWorker::Run() {
 #endif
   while (alive_) {
     // only run either local KernelTask or PoolQueue ActorTask
+    //    parallel_pool_->SetWait(false);
     if (RunLocalKernelTask() || RunQueueActorTask()) {
       spin_count_ = 0;
     } else {
       if (++spin_count_ > max_spin_count_) {
+        // todo: run with other task
+        if (WorkerThreadManager::GetInstance()->GetOtherTask()) {
+          parallel_pool_->SetHasOtherTask(true);
+        }
         WaitUntilActive();
         spin_count_ = 0;
       } else {
@@ -100,10 +106,19 @@ inline bool ParallelThreadPool::RunTaskOnce(int start, int end) {
   return find;
 }
 
-bool ParallelThreadPool::RunParallel() {
+void ParallelThreadPool::ActOtherTask() {
+  has_other_task_ = false;
+  cv_other_task_.notify_one();
+}
+
+bool ParallelThreadPool::RunParallel(ParallelTask *task) {
   bool ret = false;
   bool find;
   int max_num = tasks_size_;
+  std::unique_lock<std::mutex> lock_task(other_task_mutex_);
+  while (has_other_task_) {
+    cv_other_task_.wait(lock_task);
+  }
   if (max_num < kActorParallelThreshold) {
     ParallelTask *p_task;
     do {
@@ -111,7 +126,7 @@ bool ParallelThreadPool::RunParallel() {
       for (int i = 0; i < max_num; i++) {
         if (tasks_[i].valid) {
           int finish = 0;
-          p_task = &tasks_[i];
+          p_task = task == nullptr ? &tasks_[i] : task;
           int expected_index = p_task->started;
           while (expected_index < p_task->task_num) {
             if (p_task->started.compare_exchange_strong(expected_index, expected_index + 1)) {
@@ -119,6 +134,11 @@ bool ParallelThreadPool::RunParallel() {
               find = true;
               expected_index = p_task->started;
               finish++;
+            } else {
+              is_busy_thread_pool_ = true;
+              if (can_release_task_to_other_) {
+                WorkerThreadManager::GetInstance()->ActivateOtherPoolWorker(p_task, can_push_task_id_);
+              }
             }
           }
           if (find) {
@@ -130,6 +150,9 @@ bool ParallelThreadPool::RunParallel() {
       }
       ret = ret || find;
     } while (find);
+    if (p_task->split_to_other_pool) {
+      WorkerThreadManager::GetInstance()->ActPool(can_push_task_id_);
+    }
   } else {
     do {
       int start = tasks_start_;
@@ -243,6 +266,7 @@ int ParallelThreadPool::CreateParallelThreads(size_t actor_thread_num, size_t al
 ParallelThreadPool *ParallelThreadPool::CreateThreadPool(size_t actor_thread_num, size_t all_thread_num,
                                                          const std::vector<int> &core_list, BindMode bind_mode) {
   std::lock_guard<std::mutex> lock(create_thread_pool_muntex_);
+  thread_pool_id_ = WorkerThreadManager::GetInstance()->GetThreadPoolID();
   ParallelThreadPool *pool = new (std::nothrow) ParallelThreadPool();
   if (pool == nullptr) {
     return nullptr;
@@ -262,6 +286,7 @@ ParallelThreadPool *ParallelThreadPool::CreateThreadPool(size_t actor_thread_num
     delete pool;
     return nullptr;
   }
+  WorkerThreadManager::GetInstance()->AddWorkerThreadPool(pool, thread_pool_id_);
   return pool;
 }
 }  // namespace mindspore
