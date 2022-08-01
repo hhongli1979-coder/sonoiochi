@@ -291,11 +291,11 @@ CNodePtr MergeNode(const FuncGraphPtr &graph, const AnfNodePtr &cond, int64_t sw
   auto oppsite_ctrl_data = NewValueNode(const_data);
   auto opposite_ctrl_node = GenerateSwitchNode(graph, cond, oppsite_ctrl_data, 1 - switch_idx);
 
+  std::vector<AnfNodePtr> merge_nodes;
   auto PrimMerge = prim::GetPythonOps("merge", "mindspore.ops.functional")->cast<PrimitivePtr>();
-  std::vector<AnfNodePtr> merge_nodes{NewValueNode(PrimMerge), square_op, opposite_ctrl_node};
-  // merge_nodes.push_back(NewValueNode(PrimMerge));
-  // std::vector<AnfNodePtr> make_tuple_nodes{NewValueNode(prim::kPrimMakeTuple), square_op, opposite_ctrl_node};
-  // merge_nodes.push_back(graph->NewCNode(make_tuple_nodes));
+  merge_nodes.push_back(NewValueNode(PrimMerge));
+  std::vector<AnfNodePtr> make_tuple_nodes{NewValueNode(prim::kPrimMakeTuple), square_op, opposite_ctrl_node};
+  merge_nodes.push_back(graph->NewCNode(make_tuple_nodes));
   auto merge_op = graph->NewCNode(merge_nodes);
 
   return merge_op;
@@ -520,10 +520,10 @@ AnfNodePtr GenerateMergeNodes(const std::vector<AnfNodePtr> &block_nodes,
   MS_EXCEPTION_IF_NULL(PrimMerge);
 
   if (!branch_output_abs[0]->isa<abstract::AbstractTuple>()) {
-    std::vector<AnfNodePtr> merge_nodes{NewValueNode(PrimMerge), block_nodes[1], block_nodes[2]};
-    // merge_nodes.push_back(NewValueNode(PrimMerge));
-    // std::vector<AnfNodePtr> make_tuple_nodes{NewValueNode(prim::kPrimMakeTuple), block_nodes[1], block_nodes[2]};
-    // merge_nodes.push_back(switch_graph->NewCNode(make_tuple_nodes));
+    std::vector<AnfNodePtr> merge_nodes;
+    merge_nodes.push_back(NewValueNode(PrimMerge));
+    std::vector<AnfNodePtr> make_tuple_nodes{NewValueNode(prim::kPrimMakeTuple), block_nodes[1], block_nodes[2]};
+    merge_nodes.push_back(switch_graph->NewCNode(make_tuple_nodes));
     std::vector<AnfNodePtr> tuple_getitem_nodes{NewValueNode(prim::kPrimTupleGetItem),
                                                 switch_graph->NewCNode(merge_nodes),
                                                 NewValueNode(MakeValue(static_cast<int64_t>(0)))};
