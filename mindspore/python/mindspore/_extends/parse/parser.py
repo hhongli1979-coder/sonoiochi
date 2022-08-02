@@ -112,7 +112,7 @@ _hybrid_type = (
 
 # Unsupported python builtin type in JIT Fallback.
 _fallback_unsupported_python_builtin_type = (
-    compile, eval, exec, input, open, delattr, setattr, getattr, hasattr, super, staticmethod, classmethod, __import__,
+    compile, eval, exec, input, open, delattr, setattr, super, staticmethod, classmethod, __import__,
     memoryview, property,
 )
 
@@ -430,6 +430,14 @@ def python_isinstance(x, cmp_type):
     # Convert _c_expression tensor to python tensor.
     x = _convert_python_data(x)
     return isinstance(x, cmp_type)
+
+
+def python_getattr(x, attr_str):
+    return getattr(x, attr_str)
+
+
+def get_type_str(x):
+    return str(type(x))
 
 
 def ms_isinstance(x, cmp_type):
