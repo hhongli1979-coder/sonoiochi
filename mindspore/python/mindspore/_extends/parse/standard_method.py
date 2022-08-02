@@ -257,7 +257,15 @@ def strides_(x):
     return strides
 
 
-def astype(x, dtype, copy_tensor=True):
+def hasattr(x, attr):
+    out1 = getattr(x, attr, None)
+    if out1 is None:
+        out2 = getattr(x, attr, False)
+        return out2 is None
+    return True
+
+
+def astype(x, dtype, copy_tensor=True):  # pylint: disable=redefined-outer-name
     """
     Return a copy of the tensor, casted to a specified type.
 

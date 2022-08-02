@@ -520,7 +520,8 @@ AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNo
 }
 
 AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::object &cls_obj,
-                                  const std::string &attr, const AnfNodePtr &get_attr_node) {
+                                  const std::string &attr, const AnfNodePtr &get_attr_node,
+                                  bool enable_default) {
   // Get attribute or method from ms_class obj.
   MS_EXCEPTION_IF_NULL(manager);
   MS_EXCEPTION_IF_NULL(get_attr_node);
@@ -532,7 +533,10 @@ AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::
     MS_LOG(EXCEPTION) << attr << " is a private variable or magic method, which is not supported.";
   }
   if (!py::hasattr(cls_obj, common::SafeCStr(attr))) {
-    MS_LOG(EXCEPTION) << py::str(cls_obj) << " has not attribute: " << attr << ".";
+    if (!enable_default) {
+      MS_EXCEPTION(AttributeError) << py::str(cls_obj) << " object has not attribute: " << attr << ".";
+    }
+    return nullptr;
   }
   py::object attr_obj = py::getattr(cls_obj, common::SafeCStr(attr));
   AnfNodePtr res_node = ResolveObjectAndAddToManager(manager, attr_obj, get_attr_node);

@@ -141,6 +141,8 @@ convert_object_map = {
     T.zip:          C.zip_operation,
     T.enumerate:    M.enumerate_,
     T.isinstance:   Primitive('isinstance'),
+    T.getattr:      Primitive('getattr'),
+    T.hasattr:      M.hasattr,
 
     # custom define operation
     T.iter:         M.ms_iter,
