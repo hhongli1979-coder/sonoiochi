@@ -24,6 +24,7 @@ from mindspore.common import Tensor
 from mindspore.ops.operations import math_ops
 from mindspore.ops.operations import _inner_ops
 from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops.operations import _quant_ops as Q
 from ..primitive import Primitive
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_assign_vmap_rule, \
     get_unop_vmap_rule, _raise_value_error, _bdim_at_front, _broadcast_by_axis, _handle_broadcasting, \
@@ -759,6 +760,37 @@ def get_square_sum_all_vmap_rule(prim, axis_size):
 
         out_x, out_y = batch_prim(x, y)
         return ((out_x, 0), (out_y, 0))
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(Q.IFMR)
+def get_ifmr_vmap_rule(prim, axis_size):
+    """VmapRule for `IFMR` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    prim.add_prim_attr("batch_rank", batch_rank)
+
+    def vmap_rule(x_bdim, min_bdim, max_bdim, cumsum_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, min_bdim, max_bdim, cumsum_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        data_min, data_min_dim = min_bdim
+        data_max, data_max_dim = max_bdim
+        cumsum, cumsum_dim = cumsum_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+        data_min = _bdim_at_front(data_min, data_min_dim, axis_size)
+        data_max = _bdim_at_front(data_max, data_max_dim, axis_size)
+        cumsum = _bdim_at_front(cumsum, cumsum_dim, axis_size)
+        scale, offset = prim(x, data_min, data_max, cumsum)
+        return (scale, 0), (offset, 0)
 
     return vmap_rule
 
