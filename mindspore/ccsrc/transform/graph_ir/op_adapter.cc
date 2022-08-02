@@ -324,9 +324,8 @@ std::vector<OutHandler> OpAdapterImpl::getNormalOutputs(const OperatorPtr &op) {
     return std::vector<OutHandler>{};
   }
   std::vector<OutHandler> handles;
-  for (const auto &item : output_map_) {
-    handles.emplace_back(OutHandler(op, item.second.name));
-  }
+  std::transform(output_map_.begin(), output_map_.end(), std::back_inserter(handles),
+                 [&op](const auto &item) { return OutHandler(op, item.second.name); });
   if (!dyn_output_map_.empty()) {
     auto dyn_output_name = dyn_output_map_.begin()->second.name;
     auto dyn_output_size = op->GetDynamicOutputNum(dyn_output_name);
@@ -345,9 +344,8 @@ std::vector<OutHandler> OpAdapterImpl::getCustomOutputs(const OperatorPtr &op) {
     MS_LOG(ERROR) << "OpAdpator(" << op->GetName() << ")'s OUTPUT is not supported!";
     return handles;
   }
-  for (const auto &item : it->second) {
-    handles.emplace_back(OutHandler(op, item.second));
-  }
+  std::transform(it->second.begin(), it->second.end(), std::back_inserter(handles),
+                 [&op](const auto &item) { return OutHandler(op, item.second); });
   return handles;
 }
 
