@@ -202,6 +202,9 @@ class DfGraphConvertor {
                    mindspore::HashMap<AnfNodePtr, DfsVisitFlag> *flag_map);
   AnfNodePtr ParseLoadInput(const CNodePtr &cnode);
   void AutoMonadSetControlInput(const AnfNodePtr &node);
+  void SetControlInputForNPUGetFloatStatus(const AnfNodePtr &node);
+  void SetControlInputForNPUClearFloatStatus(const AnfNodePtr &node);
+  void FindGradNodes(const AnfNodePtr &node, AnfNodePtrList &node_list, size_t depth);
   void AutoMonadCollectInput(const AnfNodePtr &node);
   void AutoMonadSetInput(const AnfNodePtr &node);
   void SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &pred, const OperatorPtr &src,

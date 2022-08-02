@@ -62,6 +62,8 @@ constexpr size_t kSwitchInputSize = 4;
 constexpr size_t kSwitchBodyIndex = 2;
 constexpr size_t kSwitchAfterIndex = 3;
 constexpr size_t kAfterIndexInCache = 2;
+constexpr size_t kMaxRecursionDepth = 10;
+constexpr size_t kInitRecursionDepth = 1;
 
 namespace {
 std::vector<AnfNodePtr> GetOrderedCNodes(const FuncGraphPtr fg, const AnfNodePtr node = nullptr) {
@@ -1799,10 +1801,10 @@ bool DfGraphConvertor::IsControlEdgeNode(const AnfNodePtr &node) {
       return false;
     }
 
-    // Ignore apply node of Load, Depend, UpdateState, make_tuple, return
+    // Ignore apply node of Load, Depend, UpdateState, make_tuple, return, TensorMove
     if ((name == prim::kPrimLoad->name()) || (name == prim::kPrimDepend->name()) ||
         (name == prim::kPrimUpdateState->name()) || (name == prim::kPrimMakeTuple->name()) ||
-        (name == prim::kPrimReturn->name())) {
+        (name == prim::kPrimReturn->name()) || (name == prim::kPrimTensorMove->name())) {
       return false;
     }
   }
@@ -1960,9 +1962,98 @@ void DfGraphConvertor::AutoMonadSetControlInput(const AnfNodePtr &node) {
   AutoMonadSetInput(node);
 }
 
+void DfGraphConvertor::SetControlInputForNPUGetFloatStatus(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto depend = cnode->input(kIndex1);
+  if (!IsPrimitiveCNode(depend, prim::kPrimDepend)) {
+    MS_LOG(EXCEPTION) << "The input of NPUGetFloatStatus should be depend node!";
+  }
+  auto depend_cnode = depend->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(depend_cnode);
+  // depend(status, compute_output), P.NPUGetFloatStatus()(status)
+  // compute_output is the result of grad in usual
+  auto compute_output = depend_cnode->input(kIndex2);
+  auto dst_operator = ToOperatorPtr(node);
+  MS_EXCEPTION_IF_NULL(dst_operator);
+  std::vector<ControlEdge> control_edges;
+  if (IsPrimitiveCNode(compute_output, prim::kPrimMakeTuple)) {
+    MS_EXCEPTION_IF_NULL(compute_output);
+    auto maketuple_cnode = compute_output->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(maketuple_cnode);
+    auto inputs = maketuple_cnode->inputs();
+    for (std::size_t i = 1; i < inputs.size(); ++i) {
+      auto src_operator = ToOperatorPtr(inputs[i]);
+      MS_EXCEPTION_IF_NULL(src_operator);
+      control_edges.push_back({src_operator, dst_operator});
+    }
+  } else {
+    auto src_operator = ToOperatorPtr(compute_output);
+    MS_EXCEPTION_IF_NULL(compute_output);
+    control_edges.push_back({src_operator, dst_operator});
+  }
+  control_edge_cache_.emplace(node.get(), control_edges);
+}
+
+void DfGraphConvertor::FindGradNodes(const AnfNodePtr &node, AnfNodePtrList &node_list, size_t depth) {
+  if (depth > kMaxRecursionDepth) {
+    MS_LOG(WARNING) << "Exceed the max recursion depth(10).";
+    return;
+  }
+  auto func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto mng = func_graph->manager();
+  if (mng == nullptr) {
+    mng = Manage(func_graph, true);
+    func_graph->set_manager(mng);
+  }
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  if (manager->node_users().find(node) == manager->node_users().end()) {
+    MS_LOG(EXCEPTION) << "Can't find node in nodes_users.";
+  }
+  auto &users = manager->node_users()[node];
+  for (const auto &iter : users) {
+    auto user_node = iter.first;
+    auto name = GetCNodeTargetFuncName(user_node->cast<CNodePtr>());
+    if (IsControlEdgeNode(user_node)) {
+      node_list.push_back(user_node);
+      return;
+    } else {
+      return FindGradNodes(user_node, node_list, depth + 1);
+    }
+  }
+}
+
+void DfGraphConvertor::SetControlInputForNPUClearFloatStatus(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::vector<ControlEdge> control_edges;
+  auto src_operator = ToOperatorPtr(node);
+  AnfNodePtrList grad_nodes;
+  (void)FindGradNodes(node, grad_nodes, kInitRecursionDepth);
+  if (grad_nodes.empty()) {
+    MS_LOG(EXCEPTION) << "No backward node found in graph!";
+  }
+  for (auto grad_node : grad_nodes) {
+    auto dst_operator = ToOperatorPtr(grad_node);
+    // depend control from NPUClearFloatStatus to the first grad node
+    control_edges.push_back({src_operator, dst_operator});
+  }
+  control_edge_cache_.emplace(node.get(), control_edges);
+}
+
 void DfGraphConvertor::SetOpControlInput(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   AutoMonadSetControlInput(node);
+  // Frontend use depend to control the execution order of
+  // NPUAllocFloatStatus, NPUClearFloatStatus and NPUGetFloatStatus operator.
+  if (IsPrimitiveCNode(node, prim::kPrimNPUGetFloatStatus)) {
+    SetControlInputForNPUGetFloatStatus(node);
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimNPUClearFloatStatus)) {
+    SetControlInputForNPUClearFloatStatus(node);
+  }
   if (control_edge_cache_.find(node.get()) == control_edge_cache_.end()) {
     return;
   }
