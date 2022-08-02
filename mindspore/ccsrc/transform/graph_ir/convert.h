@@ -187,7 +187,7 @@ class DfGraphConvertor {
   bool IsNoOpTypeNode(const AnfNodePtr &node);
   void UpdateTupleOutCache(void);
   void SetGraphInputs(std::vector<Operator> *inputs);
-  AnfNodePtr TransformConstOp(const CNodePtr &node, AnfNodePtr pred);
+  void TransformConstOp(const CNodePtr &node, const AnfNodePtr &pred);
   AnfNodePtr GetRealInputNode(const CNodePtr &node, const AnfNodePtr &input);
   void SetupDatasetIterGetNextNode();
 
@@ -209,7 +209,7 @@ class DfGraphConvertor {
   void SetWhileOutputHandle(const OperatorPtr &prev_while_op);
   void GetWhileUsedInputIndex(const std::vector<AnfNodePtr> &graphs);
 
-  bool IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, uint32_t input_index);
+  bool IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, size_t input_index) const;
   void SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &input, uint64_t input_index);
   void SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &node);
   void SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &node);
@@ -225,9 +225,9 @@ class DfGraphConvertor {
   std::shared_ptr<DfGraph> broadcast_graph_{nullptr};
   mindspore::HashMap<AnfNode *, DfGraph> branches_map_;
   mindspore::HashMap<AnfNode *, OperatorPtr> op_cache_;
-  /* record "tuple_getitem"<->"out_handler" mapping */
+  /* record "getnext"<->"out_handler" mapping */
   mindspore::HashMap<AnfNode *, OutHandler> out_handle_cache_;
-  /* record "make_tuple"<->"out_handler vector" mapping */
+  /* record "value tuple"<->"out_handler vector" mapping */
   mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<OutHandler>>> tuple_out_handle_cache_;
   mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<AnfNodePtr>>> case_input_handle_cache_;
   mindspore::HashMap<std::string, AnfNodePtr> params_;
