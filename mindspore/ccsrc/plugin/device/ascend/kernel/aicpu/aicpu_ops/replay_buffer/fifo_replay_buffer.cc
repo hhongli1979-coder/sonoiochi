@@ -46,7 +46,7 @@ FIFOReplayBuffer::~FIFOReplayBuffer() {
 }
 
 bool FIFOReplayBuffer::Push(const std::vector<AddressPtr> &inputs) {
-  if (inputs.size() != schema_.size()) {
+  if (inputs.size() < schema_.size()) {
     AICPU_LOGE("Transition element num error. Expect %u, but got %u.", schema_.size(), inputs.size());
   }
 
@@ -54,7 +54,7 @@ bool FIFOReplayBuffer::Push(const std::vector<AddressPtr> &inputs) {
   head_ = head_ >= capacity_ ? 0 : head_ + 1;
   size_ = size_ >= capacity_ ? capacity_ : size_ + 1;
 
-  for (size_t i = 0; i < inputs.size(); i++) {
+  for (size_t i = 0; i < schema_.size(); i++) {
     void *offset = reinterpret_cast<uint8_t *>(buffer_[i]->addr) + head_ * schema_[i];
     auto ret = memcpy_s(offset, buffer_[i]->size, inputs[i]->addr, inputs[i]->size);
     if (ret != EOK) {
