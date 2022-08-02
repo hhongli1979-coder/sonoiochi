@@ -137,6 +137,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"__bool__", std::string("list_bool")},     // C.list_bool
        {"__ms_hasnext__", std::string("list_hasnext")},
        {"insert", std::string("list_insert")},
+       {"clear", std::string("list_clear")},      // C.list_clear
+       {"reverse", std::string("list_reverse")},  // C.list_reverse
+       {"extend", std::string("list_extend")},    // C.list_extend
+       {"count", std::string("list_count")}       // C.list_count
      }},
     {kObjectTypeDictionary,
      {
