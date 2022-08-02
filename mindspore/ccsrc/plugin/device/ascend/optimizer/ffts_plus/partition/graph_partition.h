@@ -50,6 +50,7 @@ class GraphPartition {
   ~GraphPartition() = default;
   std::vector<KernelGraphPtr> Partition(const KernelGraphPtr &root_graph);
   bool MergeSubGraph(const KernelGraphPtr &root_graph);
+  void ReplaceEndInput(const KernelGraphPtr &graph, const AnfNodePtr &new_input, const AnfNodePtr &old_input) const;
 
  private:
   void Initialize(const KernelGraphPtr &root_graph);
