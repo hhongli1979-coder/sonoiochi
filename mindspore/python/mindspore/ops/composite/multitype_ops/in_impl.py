@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -100,6 +100,21 @@ def _str_in_dict(x, y):
        bool, if x in y return true, x not in y return false.
    """
     return F.in_dict(x, y)
+
+
+@in_.register("String", "String")
+def _str_in_str(x, y):
+    """
+    Determine if a str in another str.
+
+    Args:
+       x: str
+       y: str
+
+    Returns:
+       bool, if x in y return true, x not in y return false.
+   """
+    return const_utils.check_in_sequence(x, y)
 
 
 @in_.register("Tensor", "List")
