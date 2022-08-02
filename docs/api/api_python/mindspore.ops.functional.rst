@@ -87,6 +87,16 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.softsign
     mindspore.ops.tanh
 
+采样函数
+^^^^^^^^^^
+
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.grid_sample
+
 数学运算函数
 ----------------
 
@@ -153,6 +163,9 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.sinh
     mindspore.ops.sub
     mindspore.ops.tan
+    mindspore.ops.trunc
+    mindspore.ops.truncate_div
+    mindspore.ops.truncate_mod
     mindspore.ops.xlogy
 
 .. list-table::
@@ -321,6 +334,7 @@ Tensor创建
     mindspore.ops.standard_laplace
     mindspore.ops.standard_normal
     mindspore.ops.uniform
+    mindspore.ops.uniform_candidate_sampler
 
 Array操作
 ^^^^^^^^^^^^^^^^
@@ -349,11 +363,13 @@ Array操作
     mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
     mindspore.ops.matrix_set_diag
+    mindspore.ops.matrix_diag_part
     mindspore.ops.meshgrid
     mindspore.ops.narrow
     mindspore.ops.nonzero
     mindspore.ops.one_hot
     mindspore.ops.padding
+    mindspore.ops.population_count
     mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.repeat_elements
@@ -374,6 +390,7 @@ Array操作
     mindspore.ops.tensor_scatter_min
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
+    mindspore.ops.tensor_scatter_elements
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose

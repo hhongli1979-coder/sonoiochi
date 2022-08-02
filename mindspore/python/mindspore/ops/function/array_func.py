@@ -277,8 +277,8 @@ def fill(type, shape, value):
 
     Args:
         type (mindspore.dtype): The specified type of output tensor. The data type only supports
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ and
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+            `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ and
+            `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ .
         shape (tuple[int]): The specified shape of output tensor.
         value (Union(number.Number, bool)): Value to fill the returned tensor.
 
@@ -718,7 +718,7 @@ def size(input_x):
 
     Args:
         input_x (Tensor): Input parameters, the shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_.
 
     Returns:
         int. A scalar representing the elements' size of `input_x`, tensor is the number of elements
@@ -1633,7 +1633,7 @@ def scatter_div(input_x, indices, updates):
     return scatter_div_(input_x, indices, updates)
 
 
-def scatter_nd(indices, updates, shape):
+def scatter_nd(indices, updates, out_shape):
     r"""
     Scatters a tensor into a new tensor depending on the specified indices.
 
@@ -1732,7 +1732,7 @@ def scatter_nd(indices, updates, shape):
          [0. 1.1 0.]
          [0. 0.  0.]]
     """
-    return scatter_nd_(indices, updates, shape)
+    return scatter_nd_(indices, updates, out_shape)
 
 
 def scatter_update(input_x, indices, updates):
@@ -2116,7 +2116,7 @@ def scatter_nd_max(input_x, indices, updates, use_locking=False):
                       is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")
@@ -2240,7 +2240,7 @@ def gather(input_params, input_indices, axis):
             out of range.
 
          2. The data type of input_params cannot be
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
+            `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
             platform currently.
 
     Args:
@@ -3407,15 +3407,14 @@ def population_count(input_x):
     Raises:
         TypeError: If `input_x` is not a Tensor.
         TypeError: If dtype of `input_x` is not int16, uint16 (Ascend).
-                   If dtype of `input_x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU).
+                   If dtype of `input_x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU and GPU).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x_input = Tensor([0, 1, 3], mindspore.int16)
-        >>> population_count = ops.PopulationCount()
-        >>> output = population_count(x_input)
+        >>> input_x = Tensor([0, 1, 3], mindspore.int16)
+        >>> output = ops.population_count(input_x)
         >>> print(output)
         [0 1 2]
     """
@@ -4101,6 +4100,7 @@ __all__ = [
     'scatter_nd_sub',
     'scatter_nd_mul',
     'scatter_nd_div',
+    'scatter_nd_max',
     'scatter_nd_min',
     'tensor_scatter_add',
     'tensor_scatter_sub',
@@ -4115,6 +4115,7 @@ __all__ = [
     'gather_d',
     'gather_nd',
     'one_hot',
+    'index_fill',
     'masked_fill',
     'masked_select',
     'scatter_add',
@@ -4127,6 +4128,7 @@ __all__ = [
     'nonzero',
     'matrix_diag',
     'matrix_set_diag',
+    'matrix_diag_part',
     'diag',
     'meshgrid',
     'adaptive_max_pool2d',

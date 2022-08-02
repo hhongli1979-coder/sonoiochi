@@ -163,8 +163,8 @@ def addn(x):
 
     Args:
         x (Union(tuple[Tensor], list[Tensor])): A tuple or list composed of Tensor, the data type is
-            `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+            `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ or
+            `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ .
 
     Returns:
         Tensor, has the same shape and dtype as each Tensor of `x`.
@@ -234,8 +234,8 @@ def add(x, y):
     Args:
         x (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_.
         y (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -439,8 +439,8 @@ def sub(x, y):
     Args:
         x (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_.
         y (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -482,8 +482,8 @@ def mul(x, y):
     Args:
         x (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_.
         y (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -610,8 +610,8 @@ def pow(x, y):
     Args:
         x (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_.
         y (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -2221,7 +2221,7 @@ def trunc(x):
     Returns a new tensor with the truncated integer values of the elements of input.
 
     Args:
-        - **x** (Tensor) - Input_x is a tensor.
+        - **input_x** (Tensor) - Input_x is a tensor.
 
     Returns:
         Tensor, the same shape and data type as the input.
@@ -2233,9 +2233,8 @@ def trunc(x):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32)
-        >>> trunc = ops.Trunc()
-        >>> output = trunc(x)
+        >>> input_x = Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32)
+        >>> output = ops.trunc(input_x)
         >>> print(output)
         [ 3. 0. 0. -3.]
     """
@@ -2358,8 +2357,8 @@ def le(x, y):
     Args:
         x (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_.
         y (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -2407,8 +2406,8 @@ def gt(x, y):
     Args:
         x (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+            `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ .
         y (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -3588,8 +3587,48 @@ def cummax(x, axis):
 
 
 def sparse_segment_mean(x, indices, segment_ids):
-    """
-    Computes the mean along sparse segments of a tensor.
+    r"""
+    Computes a Tensor such that :math:`output_i = \frac{\sum_j x_{indices[j]}}{N}` where mean is over :math:`j` such
+    that :math:`segment\_ids[j] == i` and :math:`N` is the total number of values summed. If the mean is empty for
+    a given segment ID :math:`i`, :math:`output[i] = 0`.
+
+    Note:
+        - On CPU, values in `segment_ids` are always validated to be sorted, and an error is thrown for indices that
+          are not increasing. Moreover, values in `indices` are validated to be bounded, and an error is thrown when
+          `indices` are out of range[0, x.shape[0]).
+        - On GPU, this does not throw an error for unsorted `segment_ids` and out-of-bound `indices`. Out-of-order
+          `segment_ids` result in safe but unspecified behavior, while out-of-range `indices` will be ignored.
+
+    Args:
+        x (Tensor): A Tensor, and its rank must be greater than or equal to 1.
+        indices (Tensor): A 1-D Tensor, with int32 or int64 data type.
+        segment_ids (Tensor): A 1-D Tensor, must have the same dtype as `indices`.
+            Values should be sorted and can be repeated.
+
+    Returns:
+        Tensor, whose dtype and rank is the same as `x`. The first dimension is equal to the value of the last element
+        of `segment_ids` plus one, and the other dimensions are the same as those of `x`.
+
+    Raises:
+        TypeError: If `x`, `indices` or `segment_ids` is not a Tensor.
+        TypeError: If the dtype of `x` is not one of the following dtype: float16, float32, float64.
+        TypeError: If the dtype of `indices` and `segment_ids` are not one of the following dtype: int32, int64.
+        TypeError: If the dtype of `indices` and `segment_ids` are not the same.
+        ValueError: If the shape of `x`, 'indices' or `segment_ids` don't meet the parameter description.
+        ValueError: If the size of 'indices' and `segment_ids` are not the same.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
+        >>> indices = Tensor([0, 1, 2], dtype=mindspore.int32)
+        >>> segment_ids = Tensor([1,2,2], dtype=mindspore.int32)
+        >>> out = ops.sparse_segment_mean(x, indices, segment_ids)
+        >>> print(out)
+        [[0. 0. 0.]
+         [0. 1. 2.]
+         [2. 4. 5.]]
     """
     return sparse_segment_mean_(x, indices, segment_ids)
 
@@ -3968,7 +4007,7 @@ def renorm(input_x, p, dim, maxnorm):
         ValueError: If the value of `p` less than 1.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
@@ -4606,6 +4645,9 @@ __all__ = [
     'baddbmm',
     'amin',
     'amax',
+    'cummin',
+    'cummax',
+    'sparse_segment_mean',
     'mean',
     'prod',
     'log2',

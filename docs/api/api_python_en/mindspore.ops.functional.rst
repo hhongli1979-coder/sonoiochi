@@ -88,6 +88,16 @@ Activation Functions
     mindspore.ops.soft_shrink
     mindspore.ops.tanh
 
+Sampling Functions
+^^^^^^^^^^^^^^^^^^^^
+
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.grid_sample
+
 Mathematical Functions
 ----------------------
 
@@ -155,6 +165,9 @@ Element-by-Element Functions
     mindspore.ops.sinh
     mindspore.ops.sub
     mindspore.ops.tan
+    mindspore.ops.trunc
+    mindspore.ops.truncate_div
+    mindspore.ops.truncate_mod
     mindspore.ops.xlogy
 
 .. list-table::
@@ -321,6 +334,7 @@ Randomly Generating Functions
     mindspore.ops.standard_laplace
     mindspore.ops.standard_normal
     mindspore.ops.uniform
+    mindspore.ops.uniform_candidate_sampler
 
 Array Functions
 ^^^^^^^^^^^^^^^
@@ -349,12 +363,14 @@ Array Functions
     mindspore.ops.masked_fill
     mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
+    mindspore.ops.matrix_diag_part
     mindspore.ops.matrix_set_diag
     mindspore.ops.meshgrid
     mindspore.ops.narrow
     mindspore.ops.nonzero
     mindspore.ops.one_hot
     mindspore.ops.padding
+    mindspore.ops.population_count
     mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.repeat_elements
@@ -375,6 +391,7 @@ Array Functions
     mindspore.ops.tensor_scatter_div
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
+    mindspore.ops.tensor_scatter_elements
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose

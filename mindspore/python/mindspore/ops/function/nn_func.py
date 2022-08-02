@@ -318,7 +318,7 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
         >>> label = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mindspore.float32)
         >>> weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
         >>> pos_weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
-        >>> output = ops.bce_with_logits_loss(logits, label, weight, pos_weight, reduction)
+        >>> output = ops.binary_cross_entropy_with_logits(logits, label, weight, pos_weight)
         >>> print(output)
         0.3463612
     """
@@ -628,7 +628,7 @@ def _interpolate_output_shape(shape, scales, sizes, mode):
     return Tensor(ret)
 
 
-def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_mode="align_corners", mode="bilinear"):
+def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_mode="align_corners", mode="linear"):
     r"""
     Using the interpolate method specified by `mode` resize the input tensor `x`.
 
@@ -636,11 +636,13 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
         - This is an experimental prototype that is subject to change.
         - The `roi` is reserved interface for 'crop_and_resize' coordinate transformation mode,
           which is not support now.
+        - The Ascend platforms is currently not supported when `mode` is "linear".
         - The 'half_pixel' coordinate_transformation_mode is currently not supported on CPU device
           when mode is "bilinear".
 
     Args:
-        x (Tensor): a tensor which to resize. `x` is a 4-D tensor when `mode` is "bilinear".
+        x (Tensor): a tensor which to resize. `x` is a 3-D tensor when `mode` is "linear". `x` is a 4-D tensor when
+            `mode` is "bilinear".
         roi (tuple[float], optional): a tuple of float. Only takes effect when attr coordinate_transformation_mode is
             'crop_and_resize'.
         scales (tuple[float], optional): a tuple of float. Describe the scale along each dimension.
@@ -648,8 +650,8 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
             `scales` and `sizes` can be specified.
         sizes (tuple[int], optional): a tuple of int, describes the shape of the output tensor. The numbers in `sizes`
             must all be positive. Only one of `scales` and `sizes` can be specified.  If `sizes` is specified, then set
-            `scales` to 'None' in this operator's input list. It is 2 int elements :math:`(new\_height, new\_width)`
-            when `mode` is "bilinear".
+            `scales` to 'None' in this operator's input list. It is 1 int elements :math:`(new\_width,)` when `mode`
+            is "linear". It is 2 int elements :math:`(new\_height, new\_width)` when `mode` is "bilinear".
         coordinate_transformation_mode (string): Default is 'align_corners'. Describes how to transform the coordinate
             in the resized tensor to the coordinate in the original tensor. Other optional: 'half_pixel', 'asymmetric'.
             For example, we want to resize the original tensor along axis x. Let's denote `new_i` as the i-th coordinate
@@ -665,7 +667,7 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
 
                 old_i = new_length != 0 ? new_i * old_length / new_length : 0  # if set to 'asymmetric'
 
-        mode (string): The method used to interpolate: 'bilinear'. Default is 'bilinear'.
+        mode (string): The method used to interpolate: 'linear' | 'bilinear'. Default is 'linear'.
 
     Returns:
         Resized tensor, with the same data type as input `x`.
@@ -686,6 +688,13 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
         ValueError: If `mode` is not in the support list.
 
     Examples:
+        >>> # case 1: linear mode
+        >>> x = Tensor([[[1, 2, 3], [4, 5, 6]]], mindspore.float32)
+        >>> output = ops.interpolate(x, None, None, (6,), "align_corners")
+        >>> print(output)
+        [[[1. 1.4 1.8 2.2 2.6 3.]
+          [4. 4.4 4.8 5.2 5.6 6.]]]
+        >>> # case 2: bilinear mode
         >>> x = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)
         >>> output = ops.interpolate(x, None, None, (5, 5), "asymmetric", "bilinear")
         >>> print(output)
@@ -717,8 +726,7 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
         resize_bilinear_inner = _get_cache_prim(IMG.ResizeBilinearV2)(align_corners, half_pixel_centers)
         return resize_bilinear_inner(x, output_size)
 
-    raise TypeError(
-        "Input Error: For interpolate,  {} mode is not support now".format(mode))
+    raise ValueError("Input Error: For interpolate,  {} mode is not support now".format(mode))
 
 
 def softsign(x):
@@ -1307,7 +1315,7 @@ def _nll_loss(inputs, target, target_dim=-1, weight=None, ignore_index=None, red
     return loss
 
 
-def smooth_l1_loss(logits, labels, beta=1.0):
+def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
     r"""
     Computes smooth L1 loss, a robust L1 loss.
 
@@ -1324,20 +1332,35 @@ def smooth_l1_loss(logits, labels, beta=1.0):
         |x_i - y_i| - 0.5 \text{beta}, & \text{otherwise. }
         \end{cases}
 
+    If `reduction` is not `none`, then:
+
+    .. math::
+        L =
+        \begin{cases}
+            \operatorname{mean}(L_{i}), &  \text{if reduction} = \text{'mean';}\\
+            \operatorname{sum}(L_{i}),  &  \text{if reduction} = \text{'sum'.}
+        \end{cases}
+
     Here :math:`\text{beta}` controls the point where the loss function changes from quadratic to linear.
     Its default value is 1.0. :math:`N` is the batch size.
+
+    Note:
+        For Ascend platform, the 'reduction' is not support set to 'sum' or 'mean' for now.
 
     Args:
         logits (Tensor): Tensor of shape :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         labels (Tensor): Ground truth data, tensor of shape :math:`(N, *)`, same shape and dtype as the `logits`.
         beta (float): A parameter used to control the point where the function will change from
             quadratic to linear. Default: 1.0.
+        reduction (str): Apply specific reduction method to the output: 'none', 'mean' or 'sum'. Default: 'none'.
 
     Returns:
-        Tensor. Same shape and data type as `logits`.
+        Tensor, if `reduction` is 'none', then output is a tensor with the same shape as `logits`.
+        Otherwise the shape of output tensor is `(1,)`.
 
     Raises:
         TypeError: If `beta` is not a float.
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
         TypeError: If dtype of `logits` or `labels` is neither float16 nor float32.
         ValueError: If `beta` is less than or equal to 0.
         ValueError: If shape of `logits` is not the same as `labels`.
@@ -1354,7 +1377,7 @@ def smooth_l1_loss(logits, labels, beta=1.0):
         [0.  0.  0.5]
     """
 
-    return P.SmoothL1Loss(beta)(logits, labels)
+    return P.SmoothL1Loss(beta, reduction)(logits, labels)
 
 
 def intopk(x1, x2, k):
@@ -1601,13 +1624,13 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
     far away from the border, it will keep being reflected until becoming in bound.
 
     Args:
-        input_x (Tensor): input with shape of :math:`(N, C, H_{in}, W_{in})`(4-D case) or :math:`(N, C, D_{in},
-            H_{in}, W_{in})`(5-D case) and dtype of float32 or float64.
-        grid (Tensor): flow-field with shape of :math:`(N, H_{out}, W_{out}, 2)`(4-D case) or :math:`(N, D_{out},
-            H_{out}, W_{out}, 3)`(5-D case) and same dtype as `input_x`.
+        input_x (Tensor): input with shape of :math:`(N, C, H_{in}, W_{in})` (4-D case) or :math:`(N, C, D_{in},
+            H_{in}, W_{in})` (5-D case) and dtype of float32 or float64.
+        grid (Tensor): flow-field with shape of :math:`(N, H_{out}, W_{out}, 2)` (4-D case) or :math:`(N, D_{out},
+            H_{out}, W_{out}, 3)` (5-D case) and same dtype as `input_x`.
         interpolation_mode (str): An optional string specifying the interpolation method. The optional values are
             "bilinear", "nearest" or "bicubic". Default: "bilinear". Note: `bicubic` supports only 4-D input. When
-            `interpolation_mode`="bilinear"` and the input is 5-D, the interpolation mode used internally will actually
+            `interpolation_mode="bilinear"` and the input is 5-D, the interpolation mode used internally will actually
             be trilinear. However, when the input is 4-D, the interpolation mode will legistimately be bilinear.
         padding_mode (str): An optional string specifying the pad method. The optional values are "zeros", "border" or
             "reflection". Default: "zeros".
@@ -1617,8 +1640,8 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
             `False`.
 
     Outputs:
-        Tensor, dtype is the same as `input_x` and whose shape is: math:`(N, C, H_{out}, W_{out})`(4-D) and
-            :math:`(N, C, D_{out}, H_{out}, W_{out})`(5-D).
+        Tensor, dtype is the same as `input_x` and whose shape is :math:`(N, C, H_{out}, W_{out})`(4-D) and
+        :math:`(N, C, D_{out}, H_{out}, W_{out})`(5-D).
 
     Raises:
         TypeError: If `input_x` or `grid` is not a Tensor.
@@ -1637,7 +1660,7 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
     Examples:
         >>> input_x = Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32))
         >>> grid = Tensor(np.arange(0.2, 1, 0.1).reshape((2, 2, 1, 2)).astype(np.float32))
-        >>> output = grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zeros',
+        >>> output = ops.grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zeros',
                                      align_corners=True)
         >>> print(output)
         [[[[ 1.9      ]
@@ -1695,7 +1718,8 @@ def ctc_greedy_decoder(inputs, sequence_length, merge_repeated=True):
         >>> inputs = Tensor(np.array([[[0.6, 0.4, 0.2], [0.8, 0.6, 0.3]],
         ...                           [[0.0, 0.6, 0.0], [0.5, 0.4, 0.5]]]), mindspore.float32)
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
-        >>> decoded_indices, decoded_values, decoded_shape, log_probability = ctc_greedy_decode(inputs, sequence_length)
+        >>> decoded_indices, decoded_values, decoded_shape, log_probability = ops.ctc_greedy_decode(inputs,
+                                                                                                    sequence_length)
         >>> print(decoded_indices)
         [[0 0]
          [0 1]

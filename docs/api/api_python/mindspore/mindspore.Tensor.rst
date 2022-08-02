@@ -78,7 +78,7 @@ mindspore.Tensor
         - **ValueError** - 如果 `kernel_size`，`dilation`，`stride` 值小于等于0或者个数大于2。
         - **ValueError** - 如果 `padding_value` 值小于0或者个数大于2。
 
-    .. py:methond:: approximate_equal(y, tolerance=1e-5)
+    .. py:method:: approximate_equal(y, tolerance=1e-5)
 
         逐元素计算abs(x-y)，如果小于tolerance则为True，否则为False。
         
@@ -106,7 +106,7 @@ mindspore.Tensor
         - **TypeError** - `tolerance` 不是float类型。
         - **RuntimeError** - `variable` 与 `value` 之间的类型转换不被支持。
 
-    .. py:method:: arg_min_with_value(axis=0, keep_dims=False)
+    .. py:method:: argmin_with_value(axis=0, keep_dims=False)
 
         根据指定的索引计算最小值，并返回索引和值。
 
@@ -591,7 +591,7 @@ mindspore.Tensor
 
         .. note::
             1. input_indices 的值必须在 `[0, input_params.shape[axis])` 的范围内，结果未定义超出范围。
-            2. 当前在Ascend平台，input_params的值不能是 `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ 类型。
+            2. 当前在Ascend平台，input_params的值不能是 `bool_ <https://www.mindspore.cn/docs/zh-CN/r1.8/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 类型。
 
         **参数：**
 
@@ -745,6 +745,18 @@ mindspore.Tensor
         - **TypeError** - 当前Tensor和 `x2` 的数据类型不同。
         - **ValueError** - 当前Tensor和 `x2` 无法广播。
         - **ValueError** - `atol` 和 `rtol` 中的任何一个小于零。
+
+    .. py:method:: isfinite()
+
+        判断输入数据每个位置上的值是否是有限数。
+
+        **返回：**
+
+        Tensor，输出的shape与输入相同，数据类型为bool。
+
+        **异常：**
+
+        - **TypeError** - 如果当前Tensor不是Tensor。
 
     .. py:method:: item(index=None)
 
@@ -1841,8 +1853,8 @@ mindspore.Tensor
     .. py:method:: xlogy(y)
 
         计算原Tensor乘以输入Tensor的对数。当原Tensor为零时，则返回零。原Tensor的数据类型需要是
-        `number <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore.html#mindspore.dtype>`_ 或
-        `bool_ <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore.html#mindspore.dtype>`_。
+        `number <https://www.mindspore.cn/docs/zh-CN/r1.8/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 或
+        `bool_ <https://www.mindspore.cn/docs/zh-CN/r1.8/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_。
         后面为了使表达清晰，使用 `x` 代替原Tensor。
 
         .. math::
