@@ -49,9 +49,11 @@ void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<Ke
 }
 
 bool NeedCheckDynamicImpl(const CNodePtr &cnode) {
-#ifdef TBE_OLD_CONST_TO_INPUT
-  return false;
-#endif
+  auto old_selector = common::GetEnv(kTbeOldSelector);
+  if (old_selector == "1") {
+    return false;
+  }
+
   auto node_name = common::AnfAlgo::GetCNodeName(cnode);
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name, cnode);
   MS_EXCEPTION_IF_NULL(op_info_ptr);

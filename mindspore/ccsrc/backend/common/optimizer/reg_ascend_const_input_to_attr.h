@@ -19,7 +19,7 @@
 #include "backend/common/optimizer/const_input_to_attr_factory.h"
 
 namespace mindspore::opt {
-#ifdef TBE_OLD_CONST_TO_INPUT
+#if 1
 #define RER_ASCEND_STATIC_CONST_TO_ATTR(op_name, ...) RER_CONST_TO_ATTR_LIST(op_name, kAscendDevice, false, __VA_ARGS__)
 #define RER_ASCEND_DYNAMIC_CONST_TO_ATTR(op_name, ...) RER_CONST_TO_ATTR_LIST(op_name, kAscendDevice, true, __VA_ARGS__)
 
@@ -99,10 +99,10 @@ RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentMinOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentProdOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentSumOpName, 2);
 #else
-#define RER_ASCEND_DYNAMIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, true)
-#define RER_ASCEND_STATIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, false)
+#define REG_ASCEND_DYNAMIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, true)
+#define REG_ASCEND_STATIC_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, false)
 
-RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kCastOpName).SetInputAttrInfo(1);
+REG_ASCEND_STATIC_CONST_TO_ATTR(kCastOpName).SetInputAttrInfo(1);
 #endif
 }  // namespace mindspore::opt
 
