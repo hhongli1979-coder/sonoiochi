@@ -353,6 +353,7 @@ Array Functions
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
+    mindspore.ops.gather_elements
     mindspore.ops.gather_nd
     mindspore.ops.index_add
     mindspore.ops.inplace_add
