@@ -52,7 +52,7 @@ void *AscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persisten
   auto align_size = GetCommonAlignSize(size);
   const auto device_addr = AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem);
   if (device_addr == nullptr) {
-    MS_LOG(EXCEPTION) << "Fail to alloc memory, size: " << align_size
+    MS_LOG(WARNING) << "Fail to alloc memory, size: " << align_size
                       << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
   }
   return device_addr;

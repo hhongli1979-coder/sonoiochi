@@ -80,7 +80,7 @@ size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size, bool from_persistent_
       alloc_mem_size = alloc_mem_size + alloc_mem_unit_size;
     }
   }
-  alloc_mem_size = std::min(alloc_mem_size, device_free_mem_size);
+  alloc_mem_size = std::max(alloc_mem_size, device_free_mem_size);
   return alloc_mem_size;
 }
 

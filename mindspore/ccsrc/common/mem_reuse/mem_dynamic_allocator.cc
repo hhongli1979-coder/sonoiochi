@@ -267,7 +267,7 @@ size_t DynamicMemPoolBestFit::CalMemBlockAllocSize(size_t size, bool from_persis
   while (alloc_mem_size < size) {
     alloc_mem_size = alloc_mem_size * kDouble;
   }
-  alloc_mem_size = std::min(alloc_mem_size, device_free_mem_size);
+  alloc_mem_size = std::max(alloc_mem_size, device_free_mem_size);
   return alloc_mem_size;
 }
 

@@ -235,6 +235,7 @@ void MemScheduler::OptMemUsage(float mem_used_factor) {
 }
 
 bool MemScheduler::Optimize() {
+  MS_LOG(ERROR) << "Start Optimize";
   AdjustFirstEventIndex();
   float mem_used_factor = kMaxMemReuseFactor;
   while (mem_used_factor >= kMinMemReuseFactor) {
@@ -243,16 +244,19 @@ bool MemScheduler::Optimize() {
     for (size_t mock_time = 0; mock_time < kMockTimes; ++mock_time) {
       ret = Mock();
       if (!ret) {
+        MS_LOG(ERROR) << "Optimize mock fail, factor: " << mem_used_factor << ", mock time: " << mock_time ;
         break;
       }
     }
     if (ret) {
       optimized_ = true;
+      MS_LOG(ERROR) << "Optimize success";
       return true;
     }
     Clear();
     mem_used_factor -= kRetryFactor;
   }
+  MS_LOG(ERROR) << "Optimize fail";
   return false;
 }
 
@@ -261,17 +265,20 @@ bool MemScheduler::Mock() {
   for (size_t step = 0; step < total_step_; ++step) {
     bool ret = PreCompute(nullptr);
     if (!ret) {
+      MS_LOG(ERROR) << "Mock fail for precompute " << step ;
       return false;
     }
     auto &step_keys = step_keys_[step];
     for (auto &key : step_keys) {
       auto ptr = GetOrMalloc(key, 0);
       if (ptr == nullptr) {
+        MS_LOG(ERROR) << "Mock fail for nullptr " << step;
         return false;
       }
     }
     ret = PostCompute(nullptr);
     if (!ret) {
+      MS_LOG(ERROR) << "Mock fail for postcompute " << step ;
       return false;
     }
   }
