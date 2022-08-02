@@ -53,11 +53,10 @@ int ConvolutionTensorRT::AddInnerOp(TensorRTContext *ctx) {
     return RET_ERROR;
   }
 
-  nvinfer1::ITensor *conv_input = tensorrt_in_tensors_[0].trt_tensor_;
-  if (tensorrt_in_tensors_[0].trt_tensor_->getDimensions().nbDims == DIMENSION_4D &&
-      tensorrt_in_tensors_[0].format_ == Format::NHWC) {
+  nvinfer1::ITensor *conv_input = input(ctx, 0).trt_tensor_;
+  if (input(ctx, 0).trt_tensor_->getDimensions().nbDims == DIMENSION_4D && input(ctx, 0).format_ == Format::NHWC) {
     // transpose: NHWC->NCHW
-    nvinfer1::IShuffleLayer *transpose_layer_in = NHWC2NCHW(ctx, *tensorrt_in_tensors_[0].trt_tensor_);
+    nvinfer1::IShuffleLayer *transpose_layer_in = NHWC2NCHW(ctx, *input(ctx, 0).trt_tensor_);
     if (transpose_layer_in == nullptr) {
       MS_LOG(ERROR) << "transpose: NHWC->NCHW failed";
       return RET_ERROR;
@@ -124,8 +123,8 @@ int ConvolutionTensorRT::AddInnerOp(TensorRTContext *ctx) {
     }
     activation_layer->setName((op_name_ + "_activation").c_str());
   }
-  activation_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(ITensorHelper{activation_layer->getOutput(0), Format::NCHW, false});
+  auto out_tensor = activation_layer->getOutput(0);
+  ctx->RegisterTensor(ITensorHelper{out_tensor, Format::NCHW, false}, out_tensors_[0].Name());
   return RET_OK;
 }
 
@@ -166,8 +165,10 @@ void ConvolutionTensorRT::SetAttributes(const schema::Conv2DFusion *conv_op, nvi
       if (padding_val[0] != padding_val[1] || padding_val[DIMENSION_2D] != padding_val[DIMENSION_3D]) {
         MS_LOG(WARNING) << op_name_ << " has different up and down padding value";
       }
-      nvinfer1::Dims2 dims(padding_val[0], padding_val[DIMENSION_2D]);
-      conv_layer->setPaddingNd(dims);
+      nvinfer1::Dims2 pre_dims(padding_val[0], padding_val[DIMENSION_2D]);
+      nvinfer1::Dims2 post_dims(padding_val[1], padding_val[DIMENSION_3D]);
+      conv_layer->setPrePadding(pre_dims);
+      conv_layer->setPostPadding(post_dims);
     } else if (padding == nullptr || padding->size() == 0) {
       nvinfer1::Dims2 dims;
       conv_layer->setPaddingNd(dims);

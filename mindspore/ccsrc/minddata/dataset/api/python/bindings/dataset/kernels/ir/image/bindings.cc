@@ -70,6 +70,7 @@
 #include "minddata/dataset/kernels/ir/vision/rgb_to_bgr_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
+#include "minddata/dataset/kernels/ir/vision/solarize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/to_tensor_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
@@ -218,7 +219,7 @@ PYBIND_REGISTER(
 
 PYBIND_REGISTER(GetImageNumChannels, 1, ([](py::module *m) {
                   (void)m->def("get_image_num_channels", ([](const std::shared_ptr<Tensor> &image) {
-                                 int channels;
+                                 dsize_t channels;
                                  THROW_IF_ERROR(ImageNumChannels(image, &channels));
                                  return channels;
                                }));
@@ -699,6 +700,17 @@ PYBIND_REGISTER(
         return slice_patches;
       }));
   }));
+
+PYBIND_REGISTER(SolarizeOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<vision::SolarizeOperation, TensorOperation, std::shared_ptr<vision::SolarizeOperation>>(
+                      *m, "SolarizeOperation")
+                      .def(py::init([](const std::vector<float> &threshold) {
+                        auto solarize = std::make_shared<vision::SolarizeOperation>(threshold);
+                        THROW_IF_ERROR(solarize->ValidateParams());
+                        return solarize;
+                      }));
+                }));
 
 PYBIND_REGISTER(ToTensorOperation, 1, ([](const py::module *m) {
                   (void)

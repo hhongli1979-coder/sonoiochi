@@ -29,6 +29,9 @@ class MIND_API ArgMaxWithValue : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ArgMaxWithValue);
   ArgMaxWithValue() : BaseOperator(kNameArgMaxWithValue) { InitIOName({"input_x"}, {"index", "output_x"}); }
+
+  int64_t axis() const;
+  bool keep_dims() const;
 };
 abstract::AbstractBasePtr ArgMaxWithValueInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                const std::vector<abstract::AbstractBasePtr> &input_args);

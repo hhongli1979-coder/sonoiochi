@@ -17,10 +17,10 @@
 #include "common/common_test.h"
 #include "gmock/gmock.h"
 #include "schema/inner/model_generated.h"
-#include "src/runtime/sub_graph_kernel.h"
+#include "src/litert/sub_graph_kernel.h"
 #include "ir/dtype/type_id.h"
 #include "include/model.h"
-#include "src/runtime/lite_session.h"
+#include "src/litert/lite_session.h"
 
 namespace mindspore {
 namespace lite {
@@ -30,9 +30,9 @@ class SessionMock : public LiteSession {
 };
 }  // namespace lite
 
-class OptAllocator : public mindspore::CommonTest {
+class OptimizeAllocator : public mindspore::CommonTest {
  public:
-  OptAllocator() = default;
+  OptimizeAllocator() = default;
 };
 
 void CreateModel1(mindspore::schema::MetaGraphT *meta_graph) {
@@ -120,7 +120,7 @@ void CreateModel1(mindspore::schema::MetaGraphT *meta_graph) {
   meta_graph->outputIndex = {3};
 }
 
-TEST_F(OptAllocator, RuntimeAllocator1) {
+TEST_F(OptimizeAllocator, RuntimeAllocator1) {
   auto meta_graph = std::make_shared<mindspore::schema::MetaGraphT>();
   CreateModel1(meta_graph.get());
 

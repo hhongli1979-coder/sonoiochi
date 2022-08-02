@@ -15,10 +15,7 @@
  */
 #include "ops/reduce.h"
 #include <string>
-#include <algorithm>
 #include <memory>
-#include <set>
-#include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -31,6 +28,16 @@ void Reduce::set_keep_dims(const bool keep_dims) { (void)this->AddAttr(kKeepDims
 bool Reduce::get_keep_dims() const { return GetValue<bool>(GetAttr(kKeepDims)); }
 
 void Reduce::Init(const bool keep_dims) { this->set_keep_dims(keep_dims); }
+
+void Reduce::set_axis(const std::vector<int64_t> &axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
+
+std::vector<int64_t> Reduce::get_axis() const {
+  auto value_ptr = this->GetAttr(kAxis);
+  if (value_ptr->isa<api::Int64Imm>()) {
+    return {GetValue<int64_t>(value_ptr)};
+  }
+  return GetValue<std::vector<int64_t>>(value_ptr);
+}
 
 MIND_API_OPERATOR_IMPL(Reduce, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameReduce, Reduce);

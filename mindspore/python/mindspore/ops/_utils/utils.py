@@ -51,6 +51,8 @@ def get_broadcast_shape(x_shape, y_shape, prim_name, shape_type="", arg_name1="x
     y_len = len(y_shape)
     length = x_len if x_len < y_len else y_len
     broadcast_shape_back = []
+    if is_dim_unknown(x_shape) or is_dim_unknown(y_shape):
+        return [-2]
 
     for i in range(-length, 0):
         if x_shape[i] == 1:
@@ -142,14 +144,6 @@ def is_shape_unknown(shape):
         if i < 0:
             return True
     return False
-
-
-@constexpr
-def is_shape_known(shape):
-    for i in shape:
-        if i < 0:
-            return False
-    return True
 
 
 @constexpr

@@ -37,6 +37,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
+#include "tools/converter/graphdef_transform.h"
 
 using std::string;
 using std::vector;
@@ -49,7 +50,6 @@ constexpr int kLstmWeightShapeSize = 3;
 constexpr int kSingleDirBiasTensorSize = 4;
 constexpr int kLstmBiasShapeSize = 2;
 constexpr int kLstmBiasIndex = 3;
-constexpr size_t kBitNumPerByte = 8;
 constexpr size_t kGatherAxisIndex = 3;
 
 int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const std::vector<double> &input_scales,
@@ -124,6 +124,16 @@ int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const s
 }
 }  // namespace
 
+QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode) {
+  MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
+  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr";
+    return nullptr;
+  }
+  return GetCNodeQuantHolder(primitive);
+}
+
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
   MS_CHECK_TRUE_RET(primitive != nullptr, nullptr);
   QuantParamHolderPtr quant_params_holder = nullptr;
@@ -165,79 +175,6 @@ bool TensorQuantParamsInited(const schema::TensorT &tensor) {
     }
   }
   return true;
-}
-
-static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k) {
-  MS_ASSERT(data != nullptr);
-  std::set<float> set_unique{};
-  for (size_t i = 0; i < elem_count; i++) {
-    set_unique.emplace(data[i]);
-  }
-  std::vector<float> data_unique;
-  data_unique.assign(set_unique.begin(), set_unique.end());
-  std::vector<float> clusters{};
-  if (set_unique.size() < k) {
-    return clusters;
-  }
-  // init cluster
-  MS_ASSERT(k != 1);
-  float cluster_ratio = static_cast<float>(data_unique.size()) / (k - 1);
-  std::sort(data_unique.begin(), data_unique.end());
-  for (size_t i = 0; i < k; i++) {
-    size_t index = std::floor(i * cluster_ratio);
-    if (i * cluster_ratio - index > 0) {
-      clusters.emplace_back((data_unique[index] + data_unique[index + 1]) / 2);
-    } else {
-      clusters.emplace_back(data_unique[index]);
-    }
-  }
-  return clusters;
-}
-
-std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam) {
-  MS_ASSERT(data != nullptr);
-  MS_CHECK_TRUE_MSG(elem_count != 0, std::vector<int8_t>{}, "elem_count is zero.");
-  std::vector<float> clusters = InitClusters(data, elem_count, k);
-  std::vector<int8_t> clusters_index{};
-  double error{0};
-  if (clusters.size() < k) {
-    MS_LOG(WARNING) << "K is less than the size of data so KMeans function is not executed.";
-    return clusters_index;
-  }
-  for (size_t epoch = 0; epoch < epochs; epoch++) {
-    double error_cur{0};
-    clusters_index.clear();
-    std::vector<std::vector<float>> clusters_data(clusters.size());
-    for (size_t i = 0; i < elem_count; i++) {
-      size_t index = 0;
-      const int pow_index = 2;
-      float min_distance = pow(data[i] - clusters[0], pow_index);
-      for (size_t j = 1; j < clusters.size(); j++) {
-        if (pow(data[i] - clusters[j], pow_index) < min_distance) {
-          min_distance = pow(data[i] - clusters[j], pow_index);
-          index = j;
-        }
-      }
-      clusters_index.emplace_back(index + INT8_MIN);
-      clusters_data[index].emplace_back(data[i]);
-    }
-    for (size_t j = 0; j < clusters.size(); j++) {
-      if (!clusters_data[j].empty()) {
-        clusters[j] = std::accumulate(clusters_data[j].begin(), clusters_data[j].end(), 0.0) / clusters_data[j].size();
-      }
-    }
-    // compare error
-    for (size_t j = 0; j < elem_count; j++) {
-      error_cur += pow(data[j] - clusters[clusters_index[j]], 2);
-    }
-    error_cur = pow(error_cur / elem_count, 0.5);
-    if (std::abs((error_cur - error) / error_cur) <= 0.0f) {
-      break;
-    }
-    error = error_cur;
-  }
-  // update data
-  return clusters_index;
 }
 
 std::string NodePrimitiveType(const CNodePtr &cnode) {
@@ -528,8 +465,9 @@ void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<in
 }
 
 int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
-                        const PrimitivePtr &primitive, QuantType quant_type, WeightQuantType weight_quant_type,
-                        TypeId quant_data_type, double init_scale, int index, int preferred_dim, bool symmetric) {
+                        const PrimitivePtr &primitive, schema::QuantType quant_type, WeightQuantType weight_quant_type,
+                        TypeId quant_data_type, double init_scale, int index, int preferred_dim, bool symmetric,
+                        bool use_auto_tune_alg) {
   MS_CHECK_TRUE_RET(primitive != nullptr, RET_NULL_PTR);
   MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
   auto dims = weight->shape();
@@ -553,17 +491,8 @@ int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
     return RET_ERROR;
   }
   MixedBitWeightQuantizer quantizer(init_scale);
-  auto ret =
-    quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params, &quant_data);
-  if (ret == RET_NO_CHANGE) {
-    const int quant_min = QuantMin(k8Bit, false, false);  // -128
-    const int quant_max = QuantMax(k8Bit);                // 127
-    MS_LOG(WARNING)
-      << parameter_node->fullname_with_scope()
-      << " mixed bit quantization search failed, the current layer rolls back to 8 bit fixed quantization.";
-    return FixedBitQuantFilter<int8_t>(parameter_node, weight, primitive, QuantType_QUANT_WEIGHT, quant_max, quant_min,
-                                       k8Bit, FIXED_BIT_PER_CHANNEL, kNumberTypeInt8, index, preferred_dim, symmetric);
-  }
+  auto ret = quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params,
+                                      &quant_data, parameter_node->fullname_with_scope(), use_auto_tune_alg);
   if (ret != RET_OK) {
     return ret;
   }
@@ -592,21 +521,6 @@ bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support
     }
   }
   return false;
-}
-
-std::string BoolVectorToString(const std::vector<bool> &bool_vec) {
-  size_t size_in_byte = static_cast<size_t>(ceil(bool_vec.size() / kBitNumPerByte));
-  std::string str(size_in_byte, '\0');
-  auto iter = str.begin();
-  size_t shift = kBitNumPerByte;
-  for (bool bit : bool_vec) {
-    *iter |= bit << (shift - 1);
-    if (--shift == 0) {
-      iter++;
-      shift = kBitNumPerByte;
-    }
-  }
-  return str;
 }
 
 int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive) {
@@ -700,47 +614,6 @@ int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive
 int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim) {
   return DeQuantData(reinterpret_cast<const int8_t *>(tensor->Data().get()), tensor->ElementNum(),
                      tensor->QuantParams(), dequant_data, preferred_dim);
-}
-
-int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input) {
-  if (bit_num > 0 && bit_num < k8Bit) {
-    std::vector<int8_t> origin_data(tensor_input->data.size());
-    auto status = memcpy_s(origin_data.data(), origin_data.size() * sizeof(int8_t), tensor_input->data.data(),
-                           tensor_input->data.size() * sizeof(uint8_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << tensor_input->name << " memcpy failed. " << status;
-      return RET_ERROR;
-    }
-    std::vector<uint8_t> pack_data{};
-    BitPack::BitPacking<int8_t, uint8_t>(bit_num, origin_data, &pack_data);
-    tensor_input->data.resize(pack_data.size() * sizeof(uint8_t));
-    status = memcpy_s(tensor_input->data.data(), tensor_input->data.size() * sizeof(uint8_t), pack_data.data(),
-                      pack_data.size() * sizeof(uint8_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy_s failed. " << status;
-      return RET_ERROR;
-    }
-  } else if (bit_num > k8Bit && bit_num < k16Bit) {
-    auto shape_size =
-      std::accumulate(tensor_input->dims.begin(), tensor_input->dims.end(), size_t(1), std::multiplies<size_t>());
-    std::vector<int16_t> origin_data(shape_size);
-    auto status = memcpy_s(origin_data.data(), origin_data.size() * sizeof(int16_t), tensor_input->data.data(),
-                           tensor_input->data.size() * sizeof(uint8_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy failed. " << status;
-      return RET_ERROR;
-    }
-    std::vector<uint16_t> pack_data{};
-    BitPack::BitPacking<int16_t, uint16_t>(bit_num, origin_data, &pack_data);
-    tensor_input->data.resize(pack_data.size() * sizeof(uint16_t));
-    status = memcpy_s(tensor_input->data.data(), tensor_input->data.size() * sizeof(uint8_t), pack_data.data(),
-                      pack_data.size() * sizeof(uint16_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy_s failed. " << status;
-      return RET_ERROR;
-    }
-  }
-  return RET_OK;
 }
 
 int GetElementNumFromShape(const std::vector<int> &dims, int *total_size) {

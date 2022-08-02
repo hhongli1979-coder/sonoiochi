@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """cell"""
+from __future__ import absolute_import
+
 import gc
 import inspect
 import os
@@ -34,7 +36,7 @@ from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor, cells_compile_cache
 from ..common.parameter import Parameter, ParameterTuple
-from ..common.tensor import Tensor
+from ..common.tensor import Tensor, CSRTensor, COOTensor
 from ..ops.operations import Cast
 from ..ops.primitive import Primitive
 from ..ops.operations import _inner_ops as inner
@@ -142,6 +144,7 @@ class Cell(Cell_):
         self._dynamic_shape_inputs = None
         self.saved_dynamic_shape = None
         self._jit_config_dict = dict()
+        self.grad_ops_label = False
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -303,8 +306,6 @@ class Cell(Cell_):
         if '_params' in self.__dict__:
             params = self.__dict__['_params']
             if name in params:
-                if context._get_mode() == context.PYNATIVE_MODE:
-                    return self.cast_param(params[name])
                 return params[name]
         if '_cells' in self.__dict__:
             cells = self.__dict__['_cells']
@@ -313,16 +314,11 @@ class Cell(Cell_):
         if '_tensor_list' in self.__dict__:
             tensor_list = self.__dict__['_tensor_list']
             if name in tensor_list:
-                return self.cast_param(tensor_list[name])
+                return tensor_list[name]
         if '_params_list' in self.__dict__:
             params_list = self.__dict__['_params_list']
             if name in params_list:
-                para_list = params_list[name]
-                cast_list = list()
-                for para in para_list:
-                    cast_list.append(self.cast_param(para))
-                para_list = ParameterTuple(cast_list)
-                return para_list
+                return ParameterTuple(params_list[name])
         raise AttributeError("The '{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
@@ -438,7 +434,8 @@ class Cell(Cell_):
 
         if len(inputs) < positional_args:
             raise TypeError(f"For 'Cell', the function construct need {positional_args} positional argument, "
-                            f"but got {len(inputs)}.")
+                            f"but got {len(inputs)}. When using set_inputs, please make sure that all networks"
+                            f"and loss functions are configured with set_inputs.")
 
         if len(inputs) > positional_args + default_args:
             raise TypeError(f"For 'Cell', the function construct need {positional_args} positional argument and "
@@ -546,6 +543,8 @@ class Cell(Cell_):
         Returns:
             Tuple, the inputs after data type cast.
         """
+        msg = f"'auto_cast_inputs' is deprecated from version 2.0 and will be removed in a future version."
+        logger.warning(msg)
         cast_inputs = inputs
         mixed_type = self.get_mixed_precision_type()
         if mixed_type == MixedPrecisionType.FP16:
@@ -595,8 +594,7 @@ class Cell(Cell_):
 
         try:
             _pynative_executor.new_graph(self, *args, **kwargs)
-            cast_inputs = self.auto_cast_inputs(args)
-            output = self._run_construct(cast_inputs, kwargs)
+            output = self._run_construct(args, kwargs)
             _pynative_executor.end_graph(self, output, *args, **kwargs)
         except Exception as err:
             _pynative_executor.clear_res()
@@ -869,7 +867,9 @@ class Cell(Cell_):
 
     def set_inputs(self, *inputs):
         """
-        Save set inputs for computation graph.
+        Save set inputs for computation graph. The number of inputs should be the same with that of the datasets. When
+        using Model for dynamic shape, please make sure that all networks and loss functions passed to the Model are
+        configured with set_inputs. The inputs can be Tensor of either dynamic or static shape.
 
         Args:
             inputs (tuple): Inputs of the Cell object.
@@ -877,9 +877,8 @@ class Cell(Cell_):
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import nn, Tensor
+            >>> from mindspore import nn, Tensor, context
             >>>
-            >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
             >>> class reluNet(nn.Cell):
             ...     def __init__(self):
             ...         super(reluNet, self).__init__()
@@ -896,6 +895,9 @@ class Cell(Cell_):
         NOTE:
             This is an experimental interface that is subject to change or deletion.
         """
+        if self.grad_ops_label:
+            logger.warning(f'For Cell, set_inputs must be set before the gradient function of the network is'
+                           f'generated.')
         self._dynamic_shape_inputs = inputs
         self._check_construct_args(*inputs)
         for ele in self._dynamic_shape_inputs:
@@ -961,6 +963,8 @@ class Cell(Cell_):
             if isinstance(i, Tensor):
                 if i.has_init:
                     i.init_data()
+                new_inputs.append(i)
+            elif isinstance(i, (CSRTensor, COOTensor)):
                 new_inputs.append(i)
             elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
                 new_inputs.append(i)
@@ -1036,6 +1040,8 @@ class Cell(Cell_):
         Returns:
             Parameter, the input parameter with type automatically cast.
         """
+        msg = f"'cast_param' is deprecated from version 2.0 and will be removed in a future version."
+        logger.warning(msg)
         mixed_type = self.get_mixed_precision_type()
         if mixed_type != MixedPrecisionType.NOTSET:
             if mixed_type == MixedPrecisionType.FP32:
@@ -1633,11 +1639,15 @@ class Cell(Cell_):
             this interface needs to be called by the cell.
         """
         self._auto_parallel_mode = True
-        self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
     def set_jit_config(self, jit_config):
-        """Set jit config for cell."""
+        """
+        Set jit config for cell.
+
+        Args:
+            jit_config (JitConfig): Jit config for compile. For details, please refer to :class:`mindspore.JitConfig`.
+        """
         if self._jit_config_dict:
             logger.warning("For Cell, jit config can only be set once, ignore this setting.")
         else:
@@ -2263,32 +2273,6 @@ class GraphCell(Cell):
         self.phase = "graph_load_from_mindir"
         self._add_attr("graph_load_from_mindir", self.graph)
         return self.compile_and_run(*inputs)
-
-
-class JitConfig:
-    """
-    Jit config for compile.
-
-    Note:
-        This is an experimental function that is subject to change or deletion.
-
-    jit_level (str): Option for argument `level` for Optimization of lift graph.
-        Supports ["O0", "O1", "O2"]. Default: "O1".
-        - "O0": Basic optimization.
-        - "O1": Manual optimization.
-        - "O2": Manual optimization and graph computation fusion.
-    task_sink (bool): Determines whether to pass the data through dataset channel. Default: True.
-    """
-    def __init__(self, jit_level="O1", task_sink=True, **kwargs):
-        if jit_level not in ["O0", "O1", "O2"]:
-            raise ValueError("For 'jit_level' must be one of ['O0', 'O1', 'O2'].")
-        if not isinstance(task_sink, bool):
-            raise TypeError("For 'task_sink' must be bool.")
-        self.jit_config_dict = dict()
-        self.jit_config_dict["jit_level"] = jit_level
-        self.jit_config_dict["task_sink"] = str(int(task_sink))
-        for key, value in kwargs.items():
-            self.jit_config_dict[key] = value
 
 
 def _check_param_list_tuple(value):

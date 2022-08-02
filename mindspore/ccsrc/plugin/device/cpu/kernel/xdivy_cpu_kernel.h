@@ -18,7 +18,6 @@
 #include <complex>
 #include <vector>
 #include <map>
-#include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -41,16 +40,15 @@ class XdivyCpuKernelMod : public NativeCpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
+ protected:
   void ResetResource() noexcept {
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
-    x_shape_.clear();
-    y_shape_.clear();
-    out_shape_.clear();
+    index_listx_.clear();
+    index_listy_.clear();
   }
 
  private:
@@ -63,9 +61,10 @@ class XdivyCpuKernelMod : public NativeCpuKernelMod {
   static std::vector<KernelAttr> support_ops_;
   static std::map<mindspore::TypeId, XdivyFunc> func_map_;
   XdivyFunc kernel_func_;
-  ShapeVector x_shape_;
-  ShapeVector y_shape_;
-  ShapeVector out_shape_;
+  // Broadcast related.
+  std::vector<int64_t> index_listx_{};
+  std::vector<int64_t> index_listy_{};
+  bool is_need_broadcast_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore

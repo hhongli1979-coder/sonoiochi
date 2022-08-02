@@ -37,7 +37,6 @@ import time
 import uuid
 import multiprocessing
 from enum import Enum
-from functools import partial
 from importlib import import_module
 import sys
 import threading
@@ -811,8 +810,8 @@ class Dataset:
             offload (bool, optional): Flag to indicate whether offload is used (Default=None).
 
         Note:
-            - Input `operations` mainly accept c_transforms, py_transforms operator in mindspore.dataset part, plus user
-              defined Python function(PyFuncs).
+            - Input `operations` accepts TensorOperations defined in mindspore.dataset part, plus user-defined
+              Python functions (PyFuncs).
             - Do not add network computing operators from mindspore.nn and mindspore.ops or others into this
               `operations`.
 
@@ -1304,7 +1303,7 @@ class Dataset:
         Returns:
             Dataset, dataset for transferring.
         """
-        return self.to_device(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
+        return TransferDataset(self, send_epoch_end, create_data_info_queue)
 
     @check_device_send
     def to_device(self, send_epoch_end=True, create_data_info_queue=False):
@@ -1607,7 +1606,9 @@ class Dataset:
         # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
         runtime_getter = self._init_tree_getters()
         self.runtime_context = runtime_getter[1]
+        api_tree = runtime_getter[2]
         output_shapes = runtime_getter[0].GetOutputShapes(estimate)
+        del api_tree
         del self.runtime_context
 
         if estimate:
@@ -1632,8 +1633,9 @@ class Dataset:
             # We have a hang problem when two-level pipeline with multiprocessing, we need to extend the life cycle
             # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
             self.runtime_context = runtime_getter[1]
+            api_tree = runtime_getter[2]
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
-
+            del api_tree
             del self.runtime_context
         return self.saved_output_types
 
@@ -2510,7 +2512,9 @@ class BatchDataset(UnionBaseDataset):
         """
         Per iterator bootstrap callback.
         """
-        if self.python_multiprocessing:
+        if self.python_multiprocessing and platform.system().lower() == 'windows':
+            logger.warning("Python multiprocessing is not supported on Windows platform.")
+        if self.python_multiprocessing and platform.system().lower() != 'windows':
             if self.per_batch_map is None:
                 logger.warning("per_batch_map is None so python_multiprocessing is ignored for batch.")
                 return
@@ -2761,13 +2765,12 @@ class Pipe:
     Class to handle communication between the master process and the worker processes.
     """
 
-    def __init__(self, shared_memory=False, max_rowsize=16):
+    def __init__(self, warning_ctl, shared_memory=False, max_rowsize=16):
         self.shared_memory = shared_memory
         self.eof = multiprocessing.Event()
-        count = multiprocessing.Value('i', 0)
         if self.shared_memory:
-            self.in_queue = _SharedQueue(1, count, max_rowsize=max_rowsize)
-            self.res_queue = _SharedQueue(1, count, max_rowsize=max_rowsize)
+            self.in_queue = _SharedQueue(1, warning_ctl, max_rowsize=max_rowsize)
+            self.res_queue = _SharedQueue(1, warning_ctl, max_rowsize=max_rowsize)
         else:
             self.in_queue = _Queue(1)
             self.res_queue = _Queue(1)
@@ -2775,7 +2778,7 @@ class Pipe:
         self.res_queue._joincancelled = True  # pylint: disable=W0212
 
     def master_send(self, func_index, data):
-        self.in_queue.put_nowait((func_index, tuple(data)))
+        self.in_queue.put_nowait((func_index, *data))
 
     def master_receive(self):
         return self.res_queue.get_until(timeout=1, exit_signal=self.eof)
@@ -2792,10 +2795,10 @@ class Pipe:
         result = self.in_queue.get_until(timeout=1, exit_signal=self.eof)
         if result is None:
             return result
-        if len(result) != 2:
-            raise RuntimeError(f"Corrupted data. Worker received {len(result)} elements, it should be 2.")
-        func_index, data = result[0], result[1]
-        return func_index, data
+        if len(result) == 1:
+            raise RuntimeError(f"Corrupted data. Worker received {len(result)} elements, it should be more than 1.")
+        func_index, *data = result
+        return func_index, tuple(data)
 
     def worker_close(self):
         self.res_queue.cancel_join_thread()
@@ -2825,12 +2828,9 @@ def _worker_loop(operations, pipe):
         """
         signal.signal(signal.SIGINT, signal.SIG_IGN)
 
-    def _subprocess_handle(eof, signum, frame):
-        threading.Thread(target=eof.set()).start()
 
     while not _main_process_already_exit():
         _ignore_sigint()
-        signal.signal(signal.SIGTERM, partial(_subprocess_handle, pipe.eof))
 
         result = pipe.worker_receive()
         if result is None:
@@ -2855,9 +2855,9 @@ class _MPWorker(multiprocessing.Process):
     Worker process for multiprocessing.
     """
 
-    def __init__(self, operations, max_rowsize=16):
+    def __init__(self, operations, warning_ctl, max_rowsize=16):
         shared_memory = get_enable_shared_mem()
-        self.pipe = Pipe(shared_memory=shared_memory, max_rowsize=max_rowsize)
+        self.pipe = Pipe(warning_ctl, shared_memory=shared_memory, max_rowsize=max_rowsize)
         super().__init__(target=worker_target(operations), args=(self.pipe,), daemon=True)
 
     def execute(self, idx, *args):
@@ -2880,6 +2880,12 @@ class _MPWorker(multiprocessing.Process):
             # Process has been closed already
             return
         return
+
+    def is_alive(self):
+        try:
+            return super().is_alive()
+        except ValueError:
+            return False
 
 
 class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
@@ -2925,10 +2931,14 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         self.watch_dog = None
         self.ppid = os.getpid()
         self.hook = None
+        self.warning_ctl = None
         self.threads_to_workers = {}
 
     def __del__(self):
-        self.terminate()
+        try:
+            self.terminate()
+        except TypeError:
+            pass
 
     # This wait function is for cleaning zombie subprocesses
     @staticmethod
@@ -2987,9 +2997,9 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
             try:
                 if p.exitcode is None:
                     p.terminate()
-            except Exception:  # pylint: disable=W0703
+            except Exception:  # pylint: disable=broad-except
                 # process has been closed already
-                continue
+                pass
         for p in processes:
             if p._closed is False:  # pylint: disable=W0212
                 # We don't use w.join because join can only used in main process or join will raise an error.
@@ -3082,8 +3092,9 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
 
         # Construct python worker processes
         self.workers = []
+        self.warning_ctl = multiprocessing.Value('i', 0)
         for _ in range(self.num_parallel_workers):
-            worker = _MPWorker(self.operations, self.max_row_size)
+            worker = _MPWorker(self.operations, self.warning_ctl, self.max_row_size)
             worker.start()
             self.workers.append(worker)
 
@@ -3372,6 +3383,9 @@ class MapDataset(UnionBaseDataset):
         """
         Per iterator bootstrap callback.
         """
+        if self.python_multiprocessing and platform.system().lower() == 'windows':
+            logger.warning("Python multiprocessing is not supported on Windows platform.")
+            return
         if self.python_multiprocessing:
             iter_specific_operations = []
             callable_list = []

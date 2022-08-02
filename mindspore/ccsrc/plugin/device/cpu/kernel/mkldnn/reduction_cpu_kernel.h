@@ -17,10 +17,8 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_REDUCTION_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_REDUCTION_CPU_KERNEL_H_
 
-#include <memory>
 #include <vector>
 #include <map>
-#include <string>
 #include <utility>
 #include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
 
@@ -42,7 +40,6 @@ class ReductionCpuKernelMod : public MKLCpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:

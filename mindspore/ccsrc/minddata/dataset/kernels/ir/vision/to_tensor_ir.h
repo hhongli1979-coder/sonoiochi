@@ -20,8 +20,6 @@
 #include <map>
 #include <memory>
 #include <string>
-#include <utility>
-#include <vector>
 
 #include "include/api/status.h"
 #include "minddata/dataset/include/dataset/constants.h"
@@ -36,6 +34,7 @@ constexpr char kToTensorOperation[] = "ToTensor";
 class ToTensorOperation : public TensorOperation {
  public:
   explicit ToTensorOperation(const std::string &output_type);
+  explicit ToTensorOperation(const DataType &output_type);
 
   ~ToTensorOperation();
 

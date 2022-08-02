@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "ps/core/communicator/ssl_client.h"
 #include "distributed/rpc/tcp/tcp_client.h"
 
 namespace mindspore {
@@ -22,7 +23,10 @@ namespace rpc {
 bool TCPClient::Initialize() {
   bool rt = false;
   if (tcp_comm_ == nullptr) {
-    tcp_comm_ = std::make_unique<TCPComm>();
+    if (enable_ssl_) {
+      ps::core::SSLClient::GetInstance().GetSSLCtx();
+    }
+    tcp_comm_ = std::make_unique<TCPComm>(enable_ssl_);
     MS_EXCEPTION_IF_NULL(tcp_comm_);
 
     // This message handler is used to accept and maintain the received message from the tcp server.
@@ -52,11 +56,12 @@ void TCPClient::Finalize() {
   }
 }
 
-bool TCPClient::Connect(const std::string &dst_url, size_t retry_count) {
+bool TCPClient::Connect(const std::string &dst_url, size_t retry_count, const MemFreeCallback &free_cb) {
   size_t interval = 5;
   for (size_t i = 0; i < retry_count; ++i) {
     if (tcp_comm_->Connect(dst_url)) {
       MS_LOG(INFO) << "Connected to the tcp server " << dst_url << " successfully.";
+      tcp_comm_->SetMessageFreeCallback(dst_url, free_cb);
       return true;
     } else {
       MS_LOG(WARNING) << "Failed to connect to the tcp server : " << dst_url << ", retry to reconnect(" << (i + 1)

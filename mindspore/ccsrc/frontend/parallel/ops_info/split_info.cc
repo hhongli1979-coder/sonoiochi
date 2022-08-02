@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "include/common/utils/parallel_context.h"
@@ -144,7 +145,7 @@ std::vector<StrategyPtr> SplitInfo::GenerateOpStrategies(int64_t stage_id) {
   return sp_vector;
 }
 
-std::shared_ptr<Strategys> SplitInfo::GenerateBatchStrategies() {
+std::shared_ptr<Strategies> SplitInfo::GenerateBatchStrategies() {
   if (GetAttrs() != SUCCESS) {
     MS_LOG(EXCEPTION) << name_ << ": Get attr failed";
   }
@@ -157,8 +158,8 @@ std::shared_ptr<Strategys> SplitInfo::GenerateBatchStrategies() {
       input_strategy[0] = stage_device_size_;
     }
   }
-  Strategys strategy_v = {input_strategy};
-  return std::make_shared<Strategys>(strategy_v);
+  Strategies strategy_v = {input_strategy};
+  return std::make_shared<Strategies>(strategy_v);
 }
 
 Status SplitInfo::InferAsLossDivisor() {
@@ -184,5 +185,8 @@ Status SplitInfo::InferAsLossDivisor() {
                << as_loss_divisor_;
   return SUCCESS;
 }
+
+REGISTER(SplitInfo);
+REGISTER(SplitVInfo);
 }  // namespace parallel
 }  // namespace mindspore

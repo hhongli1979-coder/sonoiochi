@@ -19,6 +19,7 @@
 #include <functional>
 
 #include "frontend/parallel/ops_info/inplace_add_info.h"
+#include "frontend/parallel/dynamic_creator.h"
 
 namespace mindspore {
 namespace parallel {
@@ -27,7 +28,7 @@ Status InplaceAddInfo::CheckStrategy(const StrategyPtr &strategy) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy";
     return FAILED;
   }
-  Strategys strategies = strategy->GetInputDim();
+  Strategies strategies = strategy->GetInputDim();
   auto x_strategy = strategies.at(0);
   auto input_v_strategy = strategies.at(1);
   if (x_strategy[0] != 1 || input_v_strategy[0] != 1) {
@@ -94,5 +95,8 @@ void InplaceAddInfo::ReComputeBatchSplitFlagList() {
   split_flag_list_[0] = false;
   split_flag_list_[1] = false;
 }
+
+REGISTER(InplaceAddInfo);
+REGISTER(InplaceSubInfo);
 }  // namespace parallel
 }  // namespace mindspore

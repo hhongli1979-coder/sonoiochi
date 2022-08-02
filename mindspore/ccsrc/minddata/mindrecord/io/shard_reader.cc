@@ -356,6 +356,11 @@ std::vector<std::tuple<int, int, int, uint64_t>> ShardReader::ReadRowGroupSummar
       // return -1 when page's size equals to 0.
       auto last_page_id = shard_header_->GetLastPageId(shard_id);
       if (static_cast<int>(last_page_id) == -1) {
+        // Empty mindrecord file which does not contain any samples
+        MS_LOG(WARNING) << "The mindrecord file: " << file_paths_[shard_id]
+                        << " does not contain any samples, pls remove it.";
+        row_group_summary.emplace_back(shard_id, 0, 0, 0);
+        shard_sample_count_.push_back(total_count);
         continue;
       }
       for (uint64_t page_id = 0; page_id <= last_page_id; ++page_id) {
@@ -656,7 +661,9 @@ int ShardReader::SelectCallback(void *p_data, int num_fields, char **p_fields, c
   auto *records = static_cast<std::vector<std::vector<std::string>> *>(p_data);
   if (num_fields > 0 && num_fields <= kMaxFieldCount) {
     for (int i = 0; i < num_fields; ++i) {
-      if (p_fields[i] == nullptr) p_fields[i] = const_cast<char *>("");
+      if (p_fields[i] == nullptr) {
+        p_fields[i] = const_cast<char *>("");
+      }
     }
   }
   records->emplace_back(p_fields, p_fields + num_fields);

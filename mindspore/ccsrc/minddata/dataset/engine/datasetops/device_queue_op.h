@@ -34,7 +34,9 @@
 
 #ifdef ENABLE_TDTQUE
 #include "minddata/dataset/util/queue.h"
-#include "minddata/dataset/engine/tdt/tdt_plugin.h"
+#include "minddata/dataset/engine/device_queue_impl/device_queue_base.h"
+#include "minddata/dataset/engine/device_queue_impl/tdt/tdt_plugin.h"
+#include "minddata/dataset/engine/device_queue_impl/host_queue/host_queue_plugin.h"
 #endif
 
 #ifdef ENABLE_GPUQUE
@@ -61,7 +63,7 @@ class DeviceQueueOp : public PipelineOp {
 
   //  Name: constructor
   //  Description
-  DeviceQueueOp(std::string channel_name, DeviceType device_type, int32_t device_id, bool send_epoch_end,
+  DeviceQueueOp(const std::string channel_name, DeviceType device_type, int32_t device_id, bool send_epoch_end,
                 int32_t total_batch, bool create_data_info_queue);
 
   //  Name: destructor
@@ -137,6 +139,8 @@ class DeviceQueueOp : public PipelineOp {
 #ifdef ENABLE_TDTQUE
   void WaitContinueSignal() const;
   Status SendDataToAscend();
+  Status SendEpochEndToAscend(const TensorRow &curr_row, const bool &is_profiling_enable, int32_t *tdt_cost,
+                              bool *is_break_loop);
   void LimitSendingBatches(int64_t send_batch, int64_t *sending_num, std::shared_ptr<ConfigManager> cfg);
   Status SendRowToTdt(TensorRow curr_row, bool is_profiling_enable, int32_t *tdt_cost);
   // check status that push data into device
@@ -193,7 +197,7 @@ class DeviceQueueOp : public PipelineOp {
   bool dynamic_shape_{false};
 
 #ifdef ENABLE_TDTQUE
-  std::shared_ptr<TdtPlugin> tdtInstancePtr;
+  std::shared_ptr<DeviceQueueBase> tdtInstancePtr;
 #endif
 #ifdef ENABLE_DUMP_IR
   std::shared_ptr<MDChannelInfo> md_channel_info_;

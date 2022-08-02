@@ -151,17 +151,17 @@ DataType Converter::GetOutputDataType() {
   }
 }
 
-void Converter::SetExportMindIR(bool export_mindir) {
+void Converter::SetExportMindIR(ModelType export_mindir) {
   if (data_ != nullptr) {
     data_->export_mindir = export_mindir;
   }
 }
 
-bool Converter::GetExportMindIR() const {
+ModelType Converter::GetExportMindIR() const {
   if (data_ != nullptr) {
     return data_->export_mindir;
   } else {
-    return false;
+    return kMindIR_Lite;
   }
 }
 
@@ -260,6 +260,20 @@ bool Converter::GetNoFusion() {
     return data_->no_fusion;
   } else {
     return false;
+  }
+}
+
+void Converter::SetDevice(const std::string &device) {
+  if (data_ != nullptr) {
+    data_->device = device;
+  }
+}
+
+std::string Converter::GetDevice() {
+  if (data_ != nullptr) {
+    return data_->device;
+  } else {
+    return "";
   }
 }
 

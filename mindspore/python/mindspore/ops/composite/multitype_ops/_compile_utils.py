@@ -351,6 +351,7 @@ def _tensor_index_by_bool(data, bool_value):
 
 
 def check_range(x, dim_size):
+    """Check whether x is within the range of dim_size"""
     tensor_x = const_utils.scalar_to_tensor(x)
     if tensor_x >= dim_size or tensor_x < -dim_size:
         return tensor_x
@@ -359,6 +360,7 @@ def check_range(x, dim_size):
 
 
 def get_stride_info_from_integer(tensor_int):
+    """Convert integer to slice"""
     begin_strides = [tensor_int]
     end_strides = [tensor_int + const_utils.scalar_to_tensor(1)]
     step_strides = [const_utils.scalar_to_tensor(1)]
@@ -857,6 +859,7 @@ def tensor_setitem_by_tensor_with_tensor(data, index, value_tensor):
     tensor_dtype = const_utils.get_index_tensor_dtype(index_dtype)
     if tensor_dtype == const_utils.INT_:
         return _tensor_setitem_by_int_tensor_with_tensor(data, index, value_tensor)
+
     if is_shape_unknown(F.shape(data)):
         const_utils.raise_unimplemented_error(
             "Not supported to take the subscript of dynamic shape tensor using Boolean type")
@@ -1034,6 +1037,7 @@ def tensor_setitem_by_number_with_tensor(data, index, value):
     if is_shape_unknown(data_shape):
         index = Tensor(np.array([index]), mstype.int32)
         return _tensor_setitem_by_int_tensor_with_tensor(data, index, value)
+
     index = const_utils.int_to_index(index, data_shape)
     value_shape = const_utils.tuple_slice(F.shape(index), None, -1)
     value = _broadcast(value_shape, value.astype(F.dtype(data)))
@@ -1055,6 +1059,7 @@ def tensor_setitem_by_ellipsis_with_tensor(data, value):
     data_shape = F.shape(data)
     data_dtype = F.dtype(data)
     value = value.astype(data_dtype)
+
     if is_shape_unknown(data_shape):
         data_shape = F.dyn_shape(data)
         data = dynamic_broadcast_to(value, data_shape)
@@ -1084,6 +1089,7 @@ def tensor_setitem_by_bool(data, index, value):
         value = const_utils.make_tensor(value, mstype.int32)
     elif isinstance(value, float):
         value = const_utils.make_tensor(value, mstype.float32)
+
     if is_shape_unknown(data_shape) and index:
         data_shape = F.dyn_shape(data)
         data = dynamic_broadcast_to(value, data_shape)

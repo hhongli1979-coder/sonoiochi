@@ -19,13 +19,15 @@
 #include <string>
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
+#include "plugin/device/ascend/optimizer/ascend_comm_op_reuse.h"
+#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "common/graph_kernel/adapter/expander.h"
 #include "common/graph_kernel/value_graph_binder.h"
-#include "backend/common/session/ascend_auto_monad.h"
+#include "plugin/device/ascend/hal/hardware/ascend_auto_monad.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
-#include "runtime/device/kernel_adjust.h"
+#include "plugin/device/ascend/hal/device/kernel_adjust.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/common/debug/anf_ir_dump.h"
@@ -105,6 +107,7 @@ void AscendGraphOptimization::OptimizeGraphWithoutDeviceInfo(const KernelGraphPt
   CheckControlFlowDynamicShape(graph);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  CommOpReuse(graph);
   if (context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
     HandleControlFlow(NOT_NULL(graph));
   }
@@ -112,6 +115,8 @@ void AscendGraphOptimization::OptimizeGraphWithoutDeviceInfo(const KernelGraphPt
   // add all graphs to manager first, so that don't have to make new manager in following passes.
   memo_.clear();
   AddGraphToManager(NOT_NULL(graph), NOT_NULL(graph_manager_));
+
+  PlatformInfoInitialization();
 
   memo_.clear();
   IRFusionOptimization(graph);
@@ -149,7 +154,9 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   }
 
   auto execution_order = graph->execution_order();
+  graph->EnableRuntimeCache();
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
+  graph->DisableRuntimeCache();
   graph->set_execution_order(execution_order);
 
   device::KernelAdjust::GetInstance().InsertOverflowCheckOperations(NOT_NULL(graph));
@@ -163,10 +170,34 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   MS_LOG(INFO) << "Status record: end optimize execution order. graph id: " << graph->graph_id();
 }
 
-void AscendGraphOptimization::PostOptimization(const KernelGraphPtr &graph) {
+void AscendGraphOptimization::PostOptimization(const KernelGraphPtr &graph) const {
   MS_LOG(INFO) << "Status record: start post optimization. graph id: " << graph->graph_id();
   graph->SetOptimizerFlag();
   MS_LOG(INFO) << "Status record: end post optimization. graph id: " << graph->graph_id();
+}
+
+void AscendGraphOptimization::CommOpReuse(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto max_comm_op_reuse_num_env = common::GetEnv("MS_COMM_COMPILER_OPT");
+  if (!graph->is_graph_run_mode() || max_comm_op_reuse_num_env.empty()) {
+    return;
+  }
+  MS_LOG(INFO) << "Status record: start comm op reuse. graph id: " << graph->graph_id();
+  const size_t max_comm_op_reuse_num = LongToSize(std::stol(max_comm_op_reuse_num_env));
+  MS_LOG(INFO) << "MAX_COMM_OP_REUSE_NUM: " << max_comm_op_reuse_num;
+  opt::AscendCommOpReuse comm_io_reuse(graph, max_comm_op_reuse_num);
+  comm_io_reuse.Run();
+  MS_LOG(INFO) << "Status record: end comm op reuse. graph id: " << graph->graph_id();
+
+#ifdef ENABLE_DUMP_IR
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    std::string file_name = "hwopt_comm_reuse_after_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
 }
 
 void AscendGraphOptimization::HardWareOptimization(const KernelGraphPtr &graph) {
@@ -190,7 +221,7 @@ void AscendGraphOptimization::HardWareOptimization(const KernelGraphPtr &graph) 
 }
 
 void AscendGraphOptimization::AddGraphToManager(const NotNull<KernelGraphPtr> graph,
-                                                NotNull<FuncGraphManagerPtr> manager, bool is_root) {
+                                                const NotNull<FuncGraphManagerPtr> manager, bool is_root) {
   if (memo_.find(graph) != memo_.end()) {
     return;
   }
@@ -210,23 +241,12 @@ void AscendGraphOptimization::IRFusionOptimization(const KernelGraphPtr &graph) 
   memo_.insert(graph);
 
   opt::AscendBackendIRFusionOptimization(graph);
-
-#ifdef ENABLE_DUMP_IR
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
-  if (save_graphs) {
-    std::string file_name = "select_kernel_before_graph_" + std::to_string(graph->graph_id()) + ".ir";
-    DumpIR(file_name, graph);
-  }
-#endif
-
   for (auto &child_graph : graph->child_graph_order()) {
     IRFusionOptimization(NOT_NULL(child_graph.lock()));
   }
 }
 
-void AscendGraphOptimization::HandleControlFlow(const NotNull<KernelGraphPtr> graph) {
+void AscendGraphOptimization::HandleControlFlow(const NotNull<KernelGraphPtr> graph) const {
   MS_LOG(INFO) << "Status record: start handle control flow. graph id: " << graph->graph_id();
   PROF_START(handle_control_flow);
   AscendAutoMonad auto_monad(graph);
@@ -235,7 +255,7 @@ void AscendGraphOptimization::HandleControlFlow(const NotNull<KernelGraphPtr> gr
   MS_LOG(INFO) << "Status record: end handle control flow. graph id: " << graph->graph_id();
 }
 
-void AscendGraphOptimization::RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph) {
+void AscendGraphOptimization::RootGraphExecutorValidate(const NotNull<KernelGraphPtr> graph) {
   MS_LOG(INFO) << "Status record: start graph executor validate. graph id: " << graph->graph_id();
   AscendAutoMonad auto_monad(graph);
   auto_monad.GenerateExecuteOrder();
@@ -244,6 +264,15 @@ void AscendGraphOptimization::RootGraphExecutorValidate(NotNull<KernelGraphPtr> 
 
 void AscendGraphOptimization::RecurseSelectKernelInfo(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
+#ifdef ENABLE_DUMP_IR
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    std::string file_name = "select_kernel_before_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph, true, kTopStack);
+  }
+#endif
   if (memo_.find(graph) != memo_.end()) {
     return;
   }
@@ -253,9 +282,6 @@ void AscendGraphOptimization::RecurseSelectKernelInfo(const KernelGraphPtr &grap
   MS_LOG(INFO) << "Status record: end select kernel info. graph id: " << graph->graph_id();
 
 #ifdef ENABLE_DUMP_IR
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
     std::string file_name = "select_kernel_after_graph_" + std::to_string(graph->graph_id()) + ".ir";
     DumpIR(file_name, graph);
@@ -303,13 +329,13 @@ void AscendGraphOptimization::UpdateRefOutputMap(const KernelGraphPtr &graph) {
     UpdateRefOutputMap(NOT_NULL(child_graph_ptr));
     // copy ref map to final graph
     auto child_ref_map = child_graph_ptr->GetRefMap();
-    for (auto &item : child_ref_map) {
-      if (graph->IsInRefOutputMap(item.first)) {
-        MS_LOG(DEBUG) << "The ref pair <" << item.first.first->DebugString() << ", " << item.first.second
+    for (auto item = child_ref_map.cbegin(); item != child_ref_map.cend(); ++item) {
+      if (graph->IsInRefOutputMap(item->first)) {
+        MS_LOG(DEBUG) << "The ref pair <" << item->first.first->DebugString() << ", " << item->first.second
                       << "> is already in " << graph->ToString();
         continue;
       }
-      graph->AddRefCorrespondPairs(item.first, item.second);
+      graph->AddRefCorrespondPairs(item->first, item->second);
     }
   }
 }

@@ -24,6 +24,7 @@
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/step_parallel_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/comm_manager.h"
 
@@ -52,13 +53,13 @@ inline bool is_comm_ops(const AnfNodePtr &node) {
 }  // namespace
 
 void AddCommOpReuseTag(const FuncGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(parallel::ParallelContext::GetInstance());
-  std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  if (parallel_mode != parallel::kAutoParallel && parallel_mode != parallel::kSemiAutoParallel) {
+  if (parallel::g_device_manager == nullptr) {
+    MS_LOG(INFO) << "parallel::g_device_manager is not initialized.";
     return;
   }
-  if (!graph->has_flag(parallel::kAutoParallel) && !graph->has_flag(parallel::kSemiAutoParallel)) {
+  MS_EXCEPTION_IF_NULL(graph);
+
+  if (!parallel::IsAutoParallelCareGraph(graph)) {
     return;
   }
   AnfNodePtr return_node = graph->get_return();
@@ -82,11 +83,10 @@ void AddCommOpReuseTag(const FuncGraphPtr &graph) {
       group_name = GetValue<std::string>(comm_prim->GetAttr(parallel::GROUP));
     }
     std::vector<unsigned int> rank_list = {};
-    MS_EXCEPTION_IF_NULL(parallel::g_device_manager);
     auto long_rank_list = parallel::g_device_manager->FindRankListByHashName(group_name);
-    std::transform(long_rank_list.begin(), long_rank_list.end(), std::back_inserter(rank_list),
-                   [](int64_t d) -> unsigned int { return IntToUint(LongToInt(d)); });
-    comm_prim->AddAttr(kAttrRankList, MakeValue<std::vector<unsigned int>>(rank_list));
+    (void)std::transform(long_rank_list.begin(), long_rank_list.end(), std::back_inserter(rank_list),
+                         [](int64_t d) -> unsigned int { return IntToUint(LongToInt(d)); });
+    (void)comm_prim->AddAttr(kAttrRankList, MakeValue<std::vector<unsigned int>>(rank_list));
   }
 }
 }  // namespace opt

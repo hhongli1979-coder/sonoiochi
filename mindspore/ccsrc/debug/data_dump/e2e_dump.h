@@ -27,6 +27,9 @@
 #include "runtime/device/device_address.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "debug/data_dump/dump_utils.h"
+#ifdef ENABLE_DEBUGGER
+#include "debug/debugger/debugger.h"
+#endif
 #ifdef ENABLE_D
 #include "proto/dump_data.pb.h"
 #endif
@@ -88,7 +91,7 @@ class E2eDump {
   static void DumpTensorToFile(const std::string &dump_path, const debugger::dump::DumpData &dump_data, char *data_ptr);
 
   static void DumpOpDebugToFile(const std::string &dump_path, const debugger::dump::DumpData &dump_data,
-                                char *data_ptr);
+                                const char *data_ptr);
 #endif
 
   static bool IsDeviceTargetGPU();
@@ -118,11 +121,11 @@ class E2eDump {
                                       const Debugger *debugger);
 
 #ifdef ENABLE_D
-  static nlohmann::json ParseOverflowInfo(char *data_ptr);
+  static nlohmann::json ParseOverflowInfo(const char *data_ptr);
 
   static bool ConvertFormatForOneTensor(dump_data_t *dump_tensor_info);
 
-  static void ConvertFormatForTensors(std::vector<dump_data_t> *dump_tensor_vec, uint32_t start_idx, uint32_t end_idx);
+  static void ConvertFormatForTensors(std::vector<dump_data_t> *dump_tensor_vec, size_t start_idx, size_t end_idx);
 
   static bool DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_info);
 

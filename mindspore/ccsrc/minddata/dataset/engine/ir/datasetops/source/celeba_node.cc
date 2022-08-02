@@ -65,8 +65,8 @@ std::shared_ptr<DatasetNode> CelebANode::Copy() {
 #else
   auto node = std::make_shared<CelebANode>(dataset_dir_, usage_, sampler, decode_, extensions_, cache_);
 #endif
-  node->SetNumWorkers(num_workers_);
-  node->SetConnectorQueueSize(connector_que_size_);
+  (void)node->SetNumWorkers(num_workers_);
+  (void)node->SetConnectorQueueSize(connector_que_size_);
   return node;
 }
 
@@ -156,10 +156,11 @@ Status CelebANode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size
       if (usage_ == "valid") {
         usage_type = '1';
       } else {
-        if (usage_ == "test")
+        if (usage_ == "test") {
           usage_type = '2';
-        else
+        } else {
           RETURN_STATUS_UNEXPECTED("Invalid usage.");
+        }
       }
     }
     if (!partition_file.is_open()) {

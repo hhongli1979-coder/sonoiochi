@@ -33,8 +33,8 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/gpu/hal/device/gpu_bucket.h"
-#include "profiler/device/gpu/gpu_profiling.h"
-#include "profiler/device/gpu/gpu_profiling_utils.h"
+#include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
+#include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
@@ -258,24 +258,6 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *const device_ptr
   return device_address;
 }
 
-void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
-  auto kernel_graph = graph->cast<KernelGraphPtr>();
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_inst);
-  if (kernel_graph->is_dynamic_shape()) {
-    profiler_inst->SetNetDynamicShapeStatus();
-  }
-  if (!kernel_graph->is_from_single_op()) {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    if (kernel_graph->is_dynamic_shape() && (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode ||
-                                             kernel_graph->has_flag(kFlagPyNativeRunInGraph))) {
-      opt::DynamicShapeConvertPass(kernel_graph);
-    }
-  }
-}
-
 void GPUKernelExecutor::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   // Operator fusion optimization.
@@ -346,6 +328,7 @@ void GPUKernelExecutor::FuseOperators(const KernelGraphPtr &graph) const {
     pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
     pm->AddPass(std::make_shared<opt::NeighborExchangeV2Fusion>());
     pm->AddPass(std::make_shared<opt::NeighborExchangeV2GradFusion>());
+    pm->AddPass(std::make_shared<opt::BiasDropoutAddFusion>());
   }
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);

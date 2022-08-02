@@ -26,10 +26,29 @@ constexpr size_t kPopulationCountInputsNum = 1;
 constexpr size_t kPopulationCountOutputsNum = 1;
 
 template <typename T>
-void PopulationCount(const T *in0, T *out0, size_t start, size_t end) {
+inline uint8_t PopCnt(const T v);
+
+#define POPCNT(T, N)                  \
+  template <>                         \
+  uint8_t PopCnt<T>(const T v) {      \
+    return std::bitset<N>(v).count(); \
+  }
+
+POPCNT(int8_t, 8);
+POPCNT(uint8_t, 8);
+POPCNT(int16_t, 16);
+POPCNT(uint16_t, 16);
+POPCNT(int32_t, 32);
+POPCNT(uint32_t, 32);
+POPCNT(int64_t, 64);
+POPCNT(uint64_t, 64);
+
+#undef POPCNT
+
+template <typename T>
+void PopulationCount(const T *in0, uint8_t *out0, size_t start, size_t end) {
   for (size_t index = start; index < end; index++) {
-    auto ind = log2(in0[index]) + 1;
-    out0[index] = ind;
+    out0[index] = PopCnt<T>(in0[index]);
   }
 }
 }  // namespace
@@ -38,45 +57,67 @@ bool PopulationCountCpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
                                        const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
-  auto input_shape = inputs[kZero]->GetShapeVector();
-  input_size_ = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<size_t>());
-  dtype_ = inputs[kZero]->GetDtype();
-  return true;
-}
-
-bool PopulationCountCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                         const std::vector<kernel::AddressPtr> &workspace,
-                                         const std::vector<kernel::AddressPtr> &outputs) {
-  bool ret = true;
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kPopulationCountInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kPopulationCountOutputsNum, kernel_name_);
-  if (dtype_ == kNumberTypeInt16) {
-    ret = LaunchKernel<int16_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeInt8) {
-    ret = LaunchKernel<int8_t>(inputs, outputs);
-  } else {
-    MS_EXCEPTION(TypeError) << "Unsupported input data type for operator [" << kernel_name_
-                            << "]: " << TypeIdToType(dtype_)->ToString();
+  if (inputs.size() != kPopulationCountInputsNum || outputs.size() != kPopulationCountOutputsNum) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "': input and output size should be " << kPopulationCountInputsNum
+                  << " and " << kPopulationCountOutputsNum << ", but get " << inputs.size() << " and "
+                  << outputs.size();
+    return false;
   }
-  return ret;
+  dtype_ = inputs[kZero]->GetDtype();
+  switch (dtype_) {
+    case kNumberTypeInt8:
+      kernel_func_ = &PopulationCountCpuKernelMod::LaunchKernel<int8_t>;
+      break;
+    case kNumberTypeInt16:
+      kernel_func_ = &PopulationCountCpuKernelMod::LaunchKernel<int16_t>;
+      break;
+    case kNumberTypeInt32:
+      kernel_func_ = &PopulationCountCpuKernelMod::LaunchKernel<int32_t>;
+      break;
+    case kNumberTypeInt64:
+      kernel_func_ = &PopulationCountCpuKernelMod::LaunchKernel<int64_t>;
+      break;
+    case kNumberTypeUInt8:
+      kernel_func_ = &PopulationCountCpuKernelMod::LaunchKernel<uint8_t>;
+      break;
+    case kNumberTypeUInt16:
+      kernel_func_ = &PopulationCountCpuKernelMod::LaunchKernel<uint16_t>;
+      break;
+    case kNumberTypeUInt32:
+      kernel_func_ = &PopulationCountCpuKernelMod::LaunchKernel<uint32_t>;
+      break;
+    case kNumberTypeUInt64:
+      kernel_func_ = &PopulationCountCpuKernelMod::LaunchKernel<uint64_t>;
+      break;
+    default:
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "': cat not support the data type " << TypeIdToString(dtype_);
+      return false;
+  }
+  return true;
 }
 
 template <typename T>
 bool PopulationCountCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                                const std::vector<AddressPtr> &outputs) {
   const T *input_0_addr = reinterpret_cast<T *>(inputs[kZero]->addr);
-  T *output_0_addr = reinterpret_cast<T *>(outputs[kZero]->addr);
+  uint8_t *output_0_addr = reinterpret_cast<uint8_t *>(outputs[kZero]->addr);
+  size_t length = inputs[kZero]->size / sizeof(T);
+  constexpr size_t min_block_size = 1024;
+  auto block_size = std::max(min_block_size, length / GetActorMgrInnerThreadPool()->GetKernelThreadNum());
   auto task = std::bind(PopulationCount<T>, input_0_addr, output_0_addr, std::placeholders::_1, std::placeholders::_2);
-  ParallelLaunchAutoSearch(task, input_size_ * kPopulationCountInputsNum, this, &parallel_search_info_);
+  ParallelLaunch(task, length, block_size, this);
   return true;
 }
 
 std::vector<KernelAttr> PopulationCountCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {
-    KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
-
-    KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8)};
-
+  std::vector<KernelAttr> support_list = {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeUInt8),
+                                          KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeUInt8),
+                                          KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt8),
+                                          KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt8),
+                                          KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+                                          KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt8),
+                                          KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt8),
+                                          KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt8)};
   return support_list;
 }
 

@@ -21,8 +21,6 @@
 #include "kernel/common_utils.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "kernel/kernel_build_info.h"
-#include "kernel/oplib/opinfo.h"
 #include "kernel/oplib/oplib.h"
 #include "plugin/device/cpu/kernel/pyfunc/py_func_cpu_kernel.h"
 #include "plugin/device/cpu/kernel/custom/custom_aot_cpu_kernel.h"
@@ -511,17 +509,19 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
     GetOutputFormatsAndDtypes(kernel_node, selected_kernel_attr, &selected_output_formats, &selected_output_types);
     for (size_t index = 0; index < selected_kernel_attr.GetInputSize(); index++) {
       input_types[index] = selected_kernel_attr.GetInputAttr(index).first;
-      input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).second);
+      (void)input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).second);
     }
   }
   SetKernelBuildInfo(input_formats, input_types, selected_output_formats, selected_output_types, kernel_node.get());
   return {};
 }
 
-void SetKernelInfo(const CNodePtr &kernel_node) {
+void CPUGraphKernelInfo::SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto [msg, etype] = SetKernelInfoWithMsg(kernel_node);
-  if (msg.empty()) return;
+  if (msg.empty()) {
+    return;
+  }
   MS_EXCEPTION(etype) << msg;
 }
 }  // namespace cpu

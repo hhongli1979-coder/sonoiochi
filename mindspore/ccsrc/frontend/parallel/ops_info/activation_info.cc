@@ -26,6 +26,7 @@
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/costmodel.h"
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/redistribution_operator_infer.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
@@ -108,7 +109,7 @@ Status Softmax::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  Strategys stra = strategy->GetInputDim();
+  Strategies stra = strategy->GetInputDim();
   Dimensions input_strategy = stra.at(0);
 
   for (auto &element : axis_) {
@@ -187,7 +188,7 @@ std::vector<StrategyPtr> Softmax::GenerateOpStrategies(int64_t stage_id) {
   }
 
   Shape input0_split;
-  (void)input0_split.insert(input0_split.begin(), inputs_shape_[0].size(), 1);
+  (void)input0_split.insert(input0_split.cbegin(), inputs_shape_[0].size(), 1);
   for (auto &element : axis_) {
     int64_t axis_index = element;
     if (element < 0) {
@@ -243,7 +244,7 @@ Status CumOpBase::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  Strategys stra = strategy->GetInputDim();
+  Strategies stra = strategy->GetInputDim();
   Dimensions input_strategy = stra.at(0);
   if (input_strategy.size() <= LongToSize(axis_)) {
     MS_LOG(ERROR) << "The " << name_ << " input strategy length: " << input_strategy.size() << ", is less ot equal to "
@@ -292,7 +293,7 @@ Status CumOpBase::InferMirrorOps() {
 }
 
 Status ActivationBase::InferDevMatrixShape() {
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   Dimensions input_strategy = stra.at(0);
 
   dev_matrix_shape_ = input_strategy;
@@ -334,7 +335,7 @@ Status ActivationBase::InferTensorMap() {
   size_t size = inputs_shape_.at(0).size();
   // such as 4: tensor_map_index [3,2,1,0]
   for (size_t i = 0; i < size; ++i) {
-    tensor_map_index.push_back((int64_t)(size - i - 1));
+    tensor_map_index.push_back(static_cast<int64_t>(size - i - 1));
   }
 
   inputs_tensor_map_.push_back(tensor_map_index);
@@ -371,7 +372,7 @@ Status DropoutInfo::InferTensorMap() {
   size_t size = inputs_shape_.at(0).size();
   // such as 4: tensor_map_index [3,2,1,0]
   for (size_t i = 0; i < size; ++i) {
-    tensor_map_in.push_back((int64_t)(size - i - 1));
+    tensor_map_in.push_back(static_cast<int64_t>(size - i - 1));
   }
 
   inputs_tensor_map_.push_back(tensor_map_in);
@@ -488,7 +489,7 @@ Status ExpandDimsInfo::InferTensorMap() {
     MS_LOG(ERROR) << name_ << ": Invalid positive axis " << positive_axis_;
     return FAILED;
   }
-  (void)output_tensor_map.insert(output_tensor_map.begin() + positive_axis_, NO_SPLIT_MAP);
+  (void)output_tensor_map.insert(output_tensor_map.cbegin() + positive_axis_, NO_SPLIT_MAP);
   outputs_tensor_map_.push_back(output_tensor_map);
 
   MS_LOG(INFO) << name_ << ": The tensor map of input is " << ShapeToString(input_tensor_map)
@@ -643,5 +644,39 @@ Status L2LossInfo::InferForwardCommunication() {
 
   return SUCCESS;
 }
+
+REGISTER(ActivationInfo);
+REGISTER(GeLUInfo);
+REGISTER(FastGeLUInfo);
+REGISTER(TanhInfo);
+REGISTER(SoftmaxInfo);
+REGISTER(LogSoftmaxInfo);
+REGISTER(CumSumInfo);
+REGISTER(CumProdInfo);
+REGISTER(EluInfo);
+REGISTER(ReLUInfo);
+REGISTER(RepeatElementsInfo);
+REGISTER(ReLU6Info);
+REGISTER(SoftsignInfo);
+REGISTER(SoftplusInfo);
+REGISTER(CastInfo);
+REGISTER(SqrtInfo);
+REGISTER(NegInfo);
+REGISTER(ExpandDimsInfo);
+REGISTER(SqueezeInfo);
+REGISTER(SquareInfo);
+REGISTER(SigmoidInfo);
+REGISTER(DropoutInfo);
+REGISTER(HShrinkInfo);
+REGISTER(HSigmoidInfo);
+REGISTER(IsFiniteInfo);
+REGISTER(MishInfo);
+REGISTER(RintInfo);
+REGISTER(SeLUInfo);
+REGISTER(SoftShrinkInfo);
+REGISTER(L2LossInfo);
+REGISTER(ErfinvInfo);
+REGISTER(InvertInfo);           // has not bprop
+REGISTER(PopulationCountInfo);  // has not bprop
 }  // namespace parallel
 }  // namespace mindspore

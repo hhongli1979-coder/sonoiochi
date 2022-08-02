@@ -46,6 +46,7 @@ from mindspore.profiler.parser.optime_parser import OPComputeTimeParser
 from mindspore.profiler.parser.step_trace_parser import GpuStepTraceParser, AscendStepTraceParser
 from mindspore.profiler.parser.hccl_parser import HcclParser
 from mindspore.profiler.parser.op_intermediate_parser import OPIntermediateParser
+from mindspore.profiler.parser.msadvisor_analyzer import Msadvisor
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
@@ -140,12 +141,14 @@ class Profiler:
         self._cpu_profiler = None
         self._gpu_profiler = None
         self._md_profiler = None
+        self._profiler_manager = None
         self._init_time = None
         self._ascend_job_id = ''
         self._job_id_env = None
         self._filt_optype_names = ''
         self._output_path = ''
         self._rank_size = 0
+        self._ascend_profiler = None
         _environment_check()
         # get device_id and device_target
         self._get_devid_rankid_and_devtarget()
@@ -156,9 +159,7 @@ class Profiler:
         self.start_profile = True
         self._profile_memory = False
         self._stop_time = 0
-        self._ascend_dynamic_status = False
-        self._cpu_dynamic_status = False
-        self._gpu_dynamic_status = False
+        self._dynamic_status = False
         self._decide_device_target(kwargs)
         if self.start_profile:
             self.start()
@@ -230,9 +231,11 @@ class Profiler:
 
     def _decide_device_target(self, kwargs):
         """Complete Profiler initialization according to device_target"""
+        profiler_manager = c_expression.ProfilerManager
+        self._profiler_manager = profiler_manager.get_instance()
         if self._device_target:
-            cpu_profiler = c_expression.CPUProfiler
-            self._cpu_profiler = cpu_profiler.get_instance()
+            cpu_profiler = c_expression.Profiler
+            self._cpu_profiler = cpu_profiler.get_instance("CPU")
             self._cpu_profiler.init(self._output_path)
 
         if self._device_target and self._device_target == DeviceTarget.CPU.value:
@@ -263,8 +266,8 @@ class Profiler:
             raise RuntimeError("Pynative model is not supported on GPU currently.")
         self._parse_parameter_for_gpu(kwargs)
 
-        gpu_profiler = c_expression.GPUProfiler
-        self._gpu_profiler = gpu_profiler.get_instance()
+        gpu_profiler = c_expression.Profiler
+        self._gpu_profiler = gpu_profiler.get_instance("GPU")
         self._gpu_profiler.init(self._output_path)
         if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
             self._dev_id = str(get_rank())
@@ -288,7 +291,7 @@ class Profiler:
             logger.critical(msg)
             raise ValueError(msg)
         # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
-        self._ascend_profiler = c_expression.AscendProfiler.get_instance()
+        self._ascend_profiler = c_expression.Profiler.get_instance("Ascend")
         self._ascend_profiler.init(self._output_path, int(self._dev_id), self._ascend_profiling_options)
         base_profiling_container_path = os.path.join(self._output_path, "container")
         container_path = os.path.join(base_profiling_container_path, self._dev_id)
@@ -397,7 +400,7 @@ class Profiler:
         Collect and analyze training performance data, support calls during and after training. The example shows above.
         """
         Profiler._has_initialized = False
-        self._cpu_dynamic_status = self._cpu_profiler.dynamic_status()
+        self._dynamic_status = self._profiler_manager.dynamic_status()
         _environment_check()
 
         self._cpu_profiler.stop()
@@ -414,6 +417,7 @@ class Profiler:
 
     def _ascend_pynative_analyse(self):
         """Collect and analyse ascend pynative model performance data."""
+        self._ascend_profiler.finalize()
         op_intermediate_parser = OPIntermediateParser(self._output_path, self._rank_id)
         op_intermediate_parser.parser_pynative_op_type()
         op_intermediate_parser.parser_pynative_op_intermediate_detail()
@@ -444,8 +448,6 @@ class Profiler:
         if GlobalComm.INITED:
             self._rank_size = get_group_size()
 
-        self._ascend_dynamic_status = self._ascend_profiler.dynamic_status()
-
         if self._has_started:
             self.stop()
         else:
@@ -455,6 +457,16 @@ class Profiler:
             self._ascend_pynative_analyse()
         else:
             self._ascend_graph_analyse()
+
+        # Call MSAdvisor function
+        try:
+            msadvisor = Msadvisor(self._get_profiling_job_id(), self._rank_id, self._output_path)
+            logger.info("MSAdvisor starts running.")
+            msadvisor.analyse()
+        except (ProfilerFileNotFoundException, ValueError, FileNotFoundError, OSError) as err:
+            logger.warning("MSAdvisor running failed. %s", err)
+        finally:
+            pass
 
     def _ascend_graph_memory_analyse(self, points):
         """Analyse memory usage info."""
@@ -492,7 +504,7 @@ class Profiler:
         hwts_output_filename = os.path.join(self._output_path, hwts_output_filename)
         source_path = validate_and_normalize_path(source_path)
         hwts_output_filename = validate_and_normalize_path(hwts_output_filename)
-        hwtslog_parser = HWTSLogParser(source_path, hwts_output_filename, self._ascend_dynamic_status)
+        hwtslog_parser = HWTSLogParser(source_path, hwts_output_filename, self._dynamic_status)
         logger.info("Profiling: analyzing hwts data.")
         hwtslog_parser.execute()
 
@@ -561,11 +573,7 @@ class Profiler:
         self._check_output_path(output_path=self._output_path)
         source_path = os.path.join(self._output_path, job_id)
         op_parser_obj = self._ascend_graph_op_analyse(source_path)
-        framework_parser = op_parser_obj[0]
-        aicpu_data_parser = op_parser_obj[1]
-        optime_parser = op_parser_obj[2]
-        op_task_dict = op_parser_obj[3]
-
+        framework_parser, aicpu_data_parser, optime_parser, op_task_dict = op_parser_obj
         self._ascend_graph_minddata_analyse(source_path)
 
         # analyse op compute time info
@@ -577,15 +585,15 @@ class Profiler:
         finally:
             pass
 
-        if self._ascend_dynamic_status and self._profile_communication:
+        if self._dynamic_status and self._profile_communication:
             raise RuntimeError("The profile_communication parameter cannot be set on the dynamic shape network.")
-        if self._ascend_dynamic_status and self._profile_memory:
+        if self._dynamic_status and self._profile_memory:
             raise RuntimeError("The profile_memory parameter cannot be set on the dynamic shape network.")
 
         # analyse step trace info
         points = None
         is_training_mode_flag = False
-        if not self._ascend_dynamic_status:
+        if not self._dynamic_status:
             try:
                 logger.info("Profiling: analyzing the step trace data.")
                 points, is_training_mode_flag = self._analyse_step_trace(source_path, framework_parser)
@@ -607,14 +615,14 @@ class Profiler:
         self._ascend_graph_hccl_analyse()
 
         # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
-        if not self._ascend_dynamic_status:
+        if not self._dynamic_status:
             flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
                                        self._dev_id, self._rank_id, is_training_mode_flag)
             logger.info("Profiling: analyzing the operation FLOPs.")
             flops_parser.execute()
             logger.info("Profiling: analyzing the parallel strategy.")
         self._analyse_parallel_strategy()
-        if self._ascend_dynamic_status:
+        if self._dynamic_status:
             dynamic_parser = DynamicFrameWorkParser(self._output_path, self._rank_id)
             dynamic_parser.write_dynamic_shape_data()
 
@@ -698,8 +706,8 @@ class Profiler:
 
     def _ascend_pynative_start(self):
         """Ascend pynative mode start profiling."""
-        pynative_profiler = c_expression.PynativeProfiler
-        self._pynative_profiler = pynative_profiler.get_instance()
+        pynative_profiler = c_expression.Profiler
+        self._pynative_profiler = pynative_profiler.get_instance("PyNative")
         self._pynative_profiler.init(self._output_path)
         self._ascend_profiler.start()
 
@@ -764,7 +772,6 @@ class Profiler:
         """Collect and analyse gpu performance data."""
         self._dev_id = context.get_context("device_id")
         self._rank_size = 1
-        self._gpu_dynamic_status = self._gpu_profiler.dynamic_status()
         if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
             self._dev_id = str(get_rank())
 
@@ -806,7 +813,7 @@ class Profiler:
             logger.warning(err.message)
         finally:
             pass
-        if self._gpu_dynamic_status:
+        if self._dynamic_status:
             raise RuntimeError('Profiler does not support dynamic shape network on GPU platform currently.')
         logger.warning(
             '\nThe GPU supports only the training mode or inference mode, '
@@ -839,7 +846,7 @@ class Profiler:
         except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
             logger.warning('Fail to write timeline data: %s', err)
             raise RuntimeError('Fail to write timeline data.')
-        if self._cpu_dynamic_status:
+        if self._dynamic_status:
             raise RuntimeError('Profiler does not support dynamic shape network on CPU platform currently.')
 
     def _analyse_step_trace(self, source_path=None, framework_parser=None, is_training_mode_flag=True,

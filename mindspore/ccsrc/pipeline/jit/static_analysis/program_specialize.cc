@@ -481,7 +481,7 @@ void FuncGraphSpecializer::Run() {
 }
 
 void FuncGraphSpecializer::FirstPass() {
-  while (todo_.size()) {
+  while (!todo_.empty()) {
     AnfNodePtr node = todo_.back();
     todo_.pop_back();
     if (node->func_graph() == nullptr) {
@@ -669,7 +669,7 @@ bool CheckAbstractSequence(const AbstractSequencePtr &abs) {
 // First elimination.
 // Eliminate the unused items of Tuple/List.
 // Just adjust the nodes, not change the abstracts and dead nodes.
-void FuncGraphSpecializer::EliminateUnusedSequenceItem(const CNodePtr &cnode) {
+void FuncGraphSpecializer::EliminateUnusedSequenceItem(const CNodePtr &cnode) const {
   if (cnode == nullptr || cnode->abstract() == nullptr) {
     MS_LOG(EXCEPTION) << "The parameter \'node\' and its abstract should not be null.";
   }
@@ -783,9 +783,21 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
       MS_LOG(EXCEPTION) << "Fail to get input's abstract value, with input config: " << input_conf->ToString()
                         << ", in old node: " << c_old->DebugString();
     }
-    // First try to check if node_input can be replaced by a ValueNode. If cannot, then try to check if
-    // can be replaced by another CNode from anfnode_config_map, otherwise use the replicated node.
-    AnfNodePtr replace_node = BuildPossibleValueNode(node_input, abs, attrs, node);
+    bool ignore_build_value = false;
+    AnfNodePtr replace_node = nullptr;
+    if (specializer_->engine()->check_isolated_side_effect()) {
+      auto cnode_input = dyn_cast<CNode>(node_input);
+      ignore_build_value = (cnode_input != nullptr && cnode_input->has_isolated_side_effect_node());
+      if (ignore_build_value) {
+        MS_LOG(INFO) << "Don't build value node for CNode which contains isolated side-effect inputs, node: "
+                     << cnode_input->DebugString() << ", flag: " << cnode_input->has_isolated_side_effect_node();
+      }
+    }
+    if (!ignore_build_value) {
+      // First try to check if node_input can be replaced by a ValueNode. If cannot, then try to check if
+      // can be replaced by another CNode from anfnode_config_map, otherwise use the replicated node.
+      replace_node = BuildPossibleValueNode(node_input, abs, attrs, node);
+    }
     if (replace_node == nullptr) {
       replace_node = BuildReplacedNode(input_conf);
       replace_node->set_abstract(abs);
@@ -1050,41 +1062,51 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
   for (auto &argvals_map : origin_eval_cache) {
     auto argvals = argvals_map.first;
     args_vector.push_back(argvals);
+  }
+  // If joinable, maybe choices size is 1 or dynamic shape.
+  constexpr auto args_size = 2;
+  if (args_vector.size() < args_size) {
+    MS_LOG(EXCEPTION) << "Should have " << args_size << " or more choices, but: " << args_vector.size();
+  }
+  AbstractBasePtrList joined_argvals = args_vector[0];
+  for (size_t i = 1; i < args_vector.size(); ++i) {
+    // The args may be not joinable (AbstractScalar join with AbstractTensor), just ignore that case.
+    try {
+      MS_LOG_TRY_CATCH_SCOPE;
+      joined_argvals = abstract::AbstractJoin(joined_argvals, args_vector[i]);
+    } catch (const std::exception &e) {
+      MS_LOG(DEBUG) << "Cannot join, args1: " << ::mindspore::ToString(joined_argvals)
+                    << ", args2: " << ::mindspore::ToString(args_vector[i]);
+      return std::make_pair(AbstractBasePtrList(), nullptr);
+    }
+  }
+  MS_LOG(DEBUG) << "Joined argvals: " << joined_argvals.size() << ", " << ::mindspore::ToString(joined_argvals);
+
+  EvaluatorCacheMgrPtr real = std::make_shared<EvaluatorCacheMgr>();
+  const auto joined_eval_result = origin_eval_cache.get(joined_argvals);
+  if (joined_eval_result != nullptr) {
+    MS_LOG(DEBUG) << "Find unique choice in original eval cache for joined argvals: " << joined_eval_result->ToString();
+    real->SetValue(joined_argvals, joined_eval_result);
+    eval_cache_[eval] = real;
+    return std::make_pair(joined_argvals, joined_eval_result->abstract());
+  }
+  for (const auto &argvals : args_vector) {
     broaded_argvals.clear();
     BroadenArgs(argvals, &broaded_argvals);
     (void)choices.insert(broaded_argvals);
     MS_LOG(DEBUG) << "Broaded_argvals: " << broaded_argvals.size() << ", " << ::mindspore::ToString(broaded_argvals);
   }
   if (choices.size() == 1) {
-    constexpr auto args_size = 2;
-    if (args_vector.size() < args_size) {
-      MS_LOG(EXCEPTION) << "Should have " << args_size << " or more choices, but: " << args_vector.size();
-    }
-    AbstractBasePtrList joined_argvals = args_vector[0];
-    for (size_t i = 1; i < args_vector.size(); ++i) {
-      joined_argvals = abstract::AbstractJoin(joined_argvals, args_vector[i]);
-    }
-    MS_LOG(DEBUG) << "Joined argvals: " << joined_argvals.size() << ", " << ::mindspore::ToString(joined_argvals);
-
-    EvaluatorCacheMgrPtr real = std::make_shared<EvaluatorCacheMgr>();
-    const auto joined_eval_result = origin_eval_cache.get(joined_argvals);
-    if (joined_eval_result != nullptr) {
-      MS_LOG(DEBUG) << "Find unique Choices in original eval cache, so use it: " << joined_eval_result->ToString();
-      real->SetValue(joined_argvals, joined_eval_result);
-      eval_cache_[eval] = real;
-      return std::make_pair(joined_argvals, joined_eval_result->abstract());
-    } else {
-      ConfigPtrList args_conf_list;
-      (void)std::transform(broaded_argvals.cbegin(), broaded_argvals.cend(), std ::back_inserter(args_conf_list),
-                           [](const AbstractBasePtr &v) -> ConfigPtr { return std::make_shared<VirtualConfig>(v); });
-      MS_LOG(DEBUG) << "Cannot find joined argvals in cache, run with broaded argsvals: " << broaded_argvals.size()
-                    << ", " << ::mindspore::ToString(broaded_argvals);
-      res = eval->SingleRun(engine_, args_conf_list, nullptr);
-      MS_EXCEPTION_IF_NULL(res);
-      real->SetValue(broaded_argvals, res);
-      eval_cache_[eval] = real;
-      return std::make_pair(broaded_argvals, res->abstract());
-    }
+    ConfigPtrList args_conf_list;
+    (void)std::transform(broaded_argvals.cbegin(), broaded_argvals.cend(), std ::back_inserter(args_conf_list),
+                         [](const AbstractBasePtr &v) -> ConfigPtr { return std::make_shared<VirtualConfig>(v); });
+    MS_LOG(DEBUG) << "Cannot find joined argvals in cache, run with broaded argsvals: " << broaded_argvals.size()
+                  << ", " << ::mindspore::ToString(broaded_argvals);
+    res = eval->SingleRun(engine_, args_conf_list, nullptr);
+    MS_EXCEPTION_IF_NULL(res);
+    real->SetValue(broaded_argvals, res);
+    eval_cache_[eval] = real;
+    return std::make_pair(broaded_argvals, res->abstract());
   }
   MS_LOG(DEBUG) << "Choices.size: " << choices.size();
   return std::make_pair(AbstractBasePtrList(), nullptr);
@@ -1113,11 +1135,11 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
   while (IsPrimitiveCNode(func, prim::kPrimPartial)) {
     std::vector<AnfNodePtr> inputs = func->cast<CNodePtr>()->inputs();
     // First element is partial, second is func so arg is start from 2
-    (void)args.insert(args.begin(), inputs.begin() + SizeToInt(arg_start_index), inputs.end());
+    (void)args.insert(args.cbegin(), inputs.cbegin() + SizeToInt(arg_start_index), inputs.cend());
     func = inputs[1];
   }
   new_inputs = args;
-  (void)new_inputs.insert(new_inputs.begin(), func);
+  (void)new_inputs.insert(new_inputs.cbegin(), func);
 
   // Deal with the CNode|Parameter function call including Partial closure ahead.
   if (!func->isa<ValueNode>() && func->abstract()->isa<AbstractFunction>() &&
@@ -1127,7 +1149,8 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
     std::pair<AbstractBasePtrList, AbstractBasePtr> result;
     AbstractBasePtrList empty_args;
     auto status = AcquireUniqueEvalVal(func_abs, eval, empty_args, &result);
-    MS_LOG(DEBUG) << "Poly: " << (status == kSpecializePoly) << ", func: " << func->type_name() << ", "
+    MS_LOG(DEBUG) << "Poly: " << (status == kSpecializePoly) << ", func: " << func->ToString() << ", "
+                  << ", abstract: " << func_abs->ToString() << ", "
                   << func->func_graph()->has_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER);
     // If a node is a poly node, or an input parameter is a PartialAbstractClosure, expand it early
     MS_EXCEPTION_IF_NULL(func->func_graph());

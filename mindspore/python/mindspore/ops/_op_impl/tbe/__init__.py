@@ -33,6 +33,8 @@ from .acosh_grad_ds import _acosh_grad_ds_tbe
 from .adam_apply_one_with_decay import _adam_apply_one_with_decay_tbe
 from .apply_centered_rms_prop import _apply_centered_rms_prop_tbe
 from .apply_centered_rms_prop_ds import _apply_centered_rms_prop_ds_tbe
+from .add import _add_tbe
+from .add_ds import _add_ds_tbe
 from .add_n import _add_n_tbe
 from .add_n_ds import _add_n_ds_tbe
 from .addcdiv import _addcdiv_tbe
@@ -137,8 +139,6 @@ from .sigmoid_cross_entropy_with_logits_ds import _sigmoid_cross_entropy_with_lo
 from .sigmoid_cross_entropy_with_logits_grad import _sigmoid_cross_entropy_with_logits_grad_tbe
 from .sparse_apply_adadelta import _sparse_apply_adadelta_tbe
 from .sigmoid_cross_entropy_with_logits_grad_ds import _sigmoid_cross_entropy_with_logits_grad_ds_tbe
-from .tensor_add import _tensor_add_tbe
-from .tensor_add_ds import _tensor_add_ds_tbe
 from .trans_data import _trans_data_tbe
 from .trans_data_ds import _trans_data_ds_tbe
 from .trans_data_rnn import _trans_data_rnn_tbe
@@ -269,6 +269,7 @@ from .truncate_mod_ds import _truncate_mod_ds_tbe
 from .unsorted_segment_sum import _unsorted_segment_sum_tbe
 from .unsorted_segment_sum_ds import _unsorted_segment_sum_ds_tbe
 from .unsorted_segment_prod import _unsorted_segment_prod_tbe
+from .unsorted_segment_prod_ds import _unsorted_segment_prod_ds_tbe
 from .logsoftmax_grad import _logsoftmax_grad_tbe
 from .logsoftmax_grad_ds import _logsoftmax_grad_ds_tbe
 from .logsoftmax import _logsoftmax_tbe
@@ -288,6 +289,7 @@ from .minimum_grad_ds import _minimum_grad_ds_tbe
 from .concat import _concat_tbe
 from .concat_ds import _concat_ds_tbe
 from .slice import _slice_tbe
+from .slice_ds import _slice_ds_tbe
 from .sign import _sign_tbe
 from .sign_ds import _sign_ds_tbe
 from .greater import _greater_tbe
@@ -314,6 +316,7 @@ from .l2_loss_ds import _l2_loss_ds_tbe
 from .l2_normalize import _l2_normalize_tbe
 from .l2_normalize_grad import _l2_normalize_grad_tbe
 from .square_sum_v1 import _square_sum_v1_tbe
+from .square_sum_v1_ds import _square_sum_v1_ds_tbe
 from .square_sum_v2 import _square_sum_v2_tbe
 from .confusion_transpose_d import _confusion_transpose_d_tbe
 from .confusion_softmax_grad import _confusion_softmax_grad_tbe
@@ -362,6 +365,7 @@ from .floor_mod_ds import _floor_mod_ds_tbe
 from .scatter_nd_update import _scatter_nd_update_tbe
 from .scatter_nd_update_ds import _scatter_nd_update_ds_tbe
 from .avg_pool import _avg_pool_tbe
+from .avg_pool_ds import _avg_pool_ds_tbe
 from .avg_pool_grad import _avg_pool_grad_tbe
 from .avg_pool_grad_vm import _avg_pool_grad_vm_tbe
 from .avg_pool_3d import _avg_pool_3d_tbe
@@ -454,8 +458,11 @@ from .reduce_all import _reduce_all_tbe
 from .reduce_any import _reduce_any_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
 from .sparse_apply_adagrad_ds import _sparse_apply_adagrad_ds
+from .sparse_apply_adagrad_v2_ds import _sparse_apply_adagrad_v2_ds
 from .unsorted_segment_min import _unsorted_segment_min_tbe
+from .unsorted_segment_min_ds import _unsorted_segment_min_ds_tbe
 from .unsorted_segment_max import _unsorted_segment_max_tbe
+from .unsorted_segment_max_ds import _unsorted_segment_max_ds_tbe
 from .asin import _asin_tbe
 from .asin_ds import _asin_ds_tbe
 from .asin_grad import _asin_grad_tbe
@@ -538,6 +545,7 @@ from .parallel_concat import _parallel_concat_tbe
 from .adam_apply_one_assign import _adam_apply_one_assign_tbe
 from .adam_apply_one_with_decay_assign import _adam_apply_one_with_decay_assign_tbe
 from .ifmr import _ifmr_tbe
+from .ifmr_ds import _ifmr_ds_tbe
 from .acts_ulq import _acts_ulq_tbe
 from .acts_ulq_input_grad import _acts_ulq_input_grad_tbe
 from .act_ulq_clamp_min_grad import _act_ulq_clamp_min_grad_tbe
@@ -586,6 +594,7 @@ from .hshrink_grad import _hshrink_grad_tbe
 from .new_im2col import _new_im2col_tbe
 from .trunc import _trunc_tbe
 from .extract_volume_patches import _extract_volume_patches_tbe
+from .multilabel_margin_loss import _multilabel_margin_loss_tbe
 from .round_ds import _round_ds_tbe
 from .is_close import _is_close_tbe
 from .apply_adam_with_amsgrad import _apply_adam_with_amsgrad_tbe
@@ -606,3 +615,4 @@ from .hard_swish import _hard_swish_tbe
 from .hard_swish_grad import _hard_swish_grad_tbe
 from .hard_swish_ds import _hard_swish_ds_tbe
 from .hard_swish_grad_ds import _hard_swish_grad_ds_tbe
+from .arg_min_with_value_ds import _arg_min_with_value_ds_tbe

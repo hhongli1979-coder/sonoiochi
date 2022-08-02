@@ -36,7 +36,7 @@ if(ENABLE_CPU)
     elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
         set(X86_64_SIMD "off")
     elseif("${X86_64_SIMD}" STREQUAL "off" AND NOT ${ENABLE_ASAN})
-        set(X86_64_SIMD "avx")
+        set(X86_64_SIMD "avx512")
     endif()
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/cpu/kernel)
     add_subdirectory(plugin/device/cpu/kernel/nnacl)
@@ -183,9 +183,8 @@ ms_protobuf_generate(DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS DISTRIBUTED_CLUSTER_TOPOL
 list(APPEND MINDSPORE_PROTO_LIST ${DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS})
 
 if(NOT ENABLE_SECURITY)
-    include_directories("${CMAKE_BINARY_DIR}/profiler/device/ascend")
     file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-      "profiler/device/ascend/memory_profiling.proto")
+      "plugin/device/ascend/hal/profiler/memory_profiling.proto")
     ms_protobuf_generate_py(PROFILER_MEM_PROTO_PY PROFILER_MEM_PROTO_HDRS_PY PROFILER_MEM_PROTO_PYS
       ${PROFILER_PROTO_LIST})
     list(APPEND MINDSPORE_PROTO_LIST ${PROFILER_MEM_PROTO_PY})
@@ -279,7 +278,6 @@ set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID
 add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
 
 set(COMMON_SUB_COMP
-        transform/graph_ir
         utils
         common
         common/debug
@@ -333,16 +331,20 @@ set(BACKEND_SUB_COMP
         plugin/device/ascend/hal/device
         plugin/device/ascend/hal/hardware
         plugin/device/ascend/hal/hccl_adapter
+        plugin/device/ascend/hal/profiler
         plugin/device/ascend/kernel
         plugin/device/ascend/optimizer
         plugin/device/cpu/hal/device
         plugin/device/cpu/hal/hardware
+        plugin/device/cpu/hal/profiler
         plugin/device/cpu/kernel
         plugin/device/cpu/optimizer
         plugin/device/gpu/hal/device
         plugin/device/gpu/hal/hardware
+        plugin/device/gpu/hal/profiler
         plugin/device/gpu/kernel
         plugin/device/gpu/optimizer
+        transform/graph_ir
         )
 
 foreach(_comp ${BACKEND_SUB_COMP})

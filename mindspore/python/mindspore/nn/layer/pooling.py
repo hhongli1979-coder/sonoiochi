@@ -541,9 +541,9 @@ class AdaptiveAvgPool2d(Cell):
 
     Raises:
         ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is not float16, float32 or float64.
-        ValueError: If the dimension of `input_x` is less than or equal to the dimension of `output_size`.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+        ValueError: If the dimension of `x` is less than or equal to the dimension of `output_size`.
 
     Supported Platforms:
         ``GPU``
@@ -668,6 +668,9 @@ class AdaptiveMaxPool2d(Cell):
         Output(i,j) &= {\max Input[h_{start}:h_{end}, w_{start}:w_{end}]}
         \end{align}
 
+    Note:
+        Ascend platform only supports float16 type for input_x.
+
     Args:
         output_size (Union[int, tuple]): The target output size is H x W.
             ouput_size can be a tuple, or a single H for H x H, and H and W can be int or None
@@ -694,7 +697,7 @@ class AdaptiveMaxPool2d(Cell):
         ValueError: If the dimension of `input_x` is not NCHW or CHW.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # case 1: output_size=(None, 2)
@@ -753,7 +756,6 @@ class AdaptiveMaxPool3d(Cell):
             `ouput_size` can be a tuple with 3 elements, or a single D for :math:`(D, D, D)`. :math:`D`,
             :math:`H` and :math:`W` can be int or None which means the output size is the same as that of
             the input.
-
         return_indices (bool): If `return_indices` is True, the indices of max value would be output.
             Default: False.
 
@@ -771,7 +773,7 @@ class AdaptiveMaxPool3d(Cell):
         ValueError: If the dimensions number of `x` is not 4 or 5.
         TypeError: If dtype of `x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64,
                    float16, float32 or float64.
-        ValueError: If the shape of `output_size` is not (3,).
+        ValueError: If `output_size` is neither an int nor a tuple with shape (3,).
 
     Supported Platforms:
         ``GPU``

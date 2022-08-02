@@ -30,7 +30,7 @@ namespace distributed {
 namespace rpc {
 class TCPClient {
  public:
-  TCPClient() = default;
+  explicit TCPClient(bool enable_ssl = false) : enable_ssl_(enable_ssl) {}
   ~TCPClient() = default;
 
   // Build or destroy the TCP client.
@@ -38,7 +38,13 @@ class TCPClient {
   void Finalize();
 
   // Connect to the specified server.
-  bool Connect(const std::string &dst_url, size_t retry_count = 60);
+  // Function free_cb binds with client's each connection. It frees the real memory after message is sent to the peer.
+  bool Connect(
+    const std::string &dst_url, size_t retry_count = 60, const MemFreeCallback &free_cb = [](void *data) {
+      MS_ERROR_IF_NULL(data);
+      delete static_cast<char *>(data);
+      return true;
+    });
 
   // Check if the connection to dst_url has been established.
   bool IsConnected(const std::string &dst_url);
@@ -70,6 +76,8 @@ class TCPClient {
 
   // The received message from the meta server by calling the method `ReceiveSync`.
   MessageBase *received_message_{nullptr};
+
+  bool enable_ssl_;
 
   DISABLE_COPY_AND_ASSIGN(TCPClient);
 };

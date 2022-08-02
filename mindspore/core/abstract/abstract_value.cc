@@ -351,7 +351,7 @@ void CheckSequenceNodesValid(const AnfNodeWeakPtrList &sequence_nodes) {
       MS_LOG(ERROR) << "current_sequence_node is null.";
       return;
     }
-    MS_LOG(ERROR) << "sequence_nodes[" << i << "]: " << current_sequence_node << "/"
+    MS_LOG(DEBUG) << "sequence_nodes[" << i << "]: " << current_sequence_node << "/"
                   << current_sequence_node->DebugString()
                   << ", flags: " << GetSequenceNodeElementsUseFlags(current_sequence_node);
   }
@@ -760,6 +760,19 @@ bool AbstractSequence::operator==(const AbstractSequence &other) const {
   return true;
 }
 
+void AbstractTuple::set_shape(const BaseShapePtr &shape) {
+  auto tuple_shape = dyn_cast<TupleShape>(shape);
+  MS_EXCEPTION_IF_NULL(tuple_shape);
+  if (tuple_shape->shape().size() != elements_.size()) {
+    MS_LOG(EXCEPTION) << "Size mismatch: " << tuple_shape->shape().size() << " vs " << elements_.size();
+  }
+
+  for (size_t i = 0; i < elements_.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(elements_[i]);
+    elements_[i]->set_shape(tuple_shape->shape()[i]);
+  }
+}
+
 bool AbstractTuple::operator==(const AbstractTuple &other) const { return AbstractSequence::operator==(other); }
 
 bool AbstractTuple::operator==(const AbstractBase &other) const {
@@ -964,6 +977,10 @@ bool AbstractTensor::equal_to(const AbstractTensor &other) const {
   if (!IsEqual(shape(), other.shape())) {
     return false;
   }
+  // Check shape value.
+  if (!IsEqual(get_shape_value(), other.get_shape_value())) {
+    return false;
+  }
   // Check min and max values.
   return IsEqual(get_min_value(), other.get_min_value()) && IsEqual(get_max_value(), other.get_max_value());
 }
@@ -987,6 +1004,7 @@ AbstractBasePtr AbstractTensor::Clone() const {
   clone->set_shape(shp->Clone());
   clone->set_value(GetValueTrack());
   clone->set_value_range(get_min_value(), get_max_value());
+  clone->set_shape_value(get_shape_value());
   return clone;
 }
 
@@ -1402,7 +1420,6 @@ const T AbstractSparseTensor::GetAbsPtrAt(size_t index) const {
   if (index >= size()) {
     MS_LOG(EXCEPTION) << "Index should be in range of [0, " << size() << "), but got " << index
                       << " for abstract: " << ToString();
-    return nullptr;
   }
   AbstractBasePtr base = elements()[index];
   MS_EXCEPTION_IF_NULL(base);
@@ -1426,18 +1443,25 @@ BaseShapePtrList AbstractSparseTensor::ElementsShapeTupleRecursive() const {
   return element_shape_list;
 }
 
-const TypeId AbstractSparseTensor::GetTypeIdAt(size_t index) const {
+const TypeId AbstractSparseTensor::GetTensorTypeIdAt(size_t index) const {
   size_t shape_idx = size() - 1;
-  if (index < shape_idx) {
-    auto abs_tensor = GetAbsPtrAt<abstract::AbstractTensorPtr>(index);
-    MS_EXCEPTION_IF_NULL(abs_tensor);
-    return abs_tensor->element()->BuildType()->type_id();
-  } else if (index < shape_idx + shape()->size()) {
-    return shape()->elements()[index - shape_idx]->BuildType()->type_id();
+  if (index >= shape_idx || index < 0) {
+    MS_LOG(EXCEPTION) << "Index must be in range of [0, " << shape_idx << "), but got " << index << " for "
+                      << ToString();
+    return kTypeUnknown;
   }
-  MS_LOG(EXCEPTION) << "Index must be in range of [0, " << shape_idx + shape()->size() << "), but got " << index
-                    << " for " << ToString();
-  return kTypeUnknown;
+  auto abs_tensor = GetAbsPtrAt<abstract::AbstractTensorPtr>(index);
+  MS_EXCEPTION_IF_NULL(abs_tensor);
+  return abs_tensor->element()->BuildType()->type_id();
+}
+
+const TypeId AbstractSparseTensor::GetShapeTypeIdAt(size_t index) const {
+  if (index >= shape()->size() || index < 0) {
+    MS_LOG(EXCEPTION) << "Index must be in range of [0, " << shape()->size() << "), but got " << index << " for "
+                      << ToString();
+    return kTypeUnknown;
+  }
+  return shape()->elements()[index]->BuildType()->type_id();
 }
 
 TypePtr AbstractSparseTensor::BuildType() const { return std::make_shared<SparseTensorType>(); }
@@ -1479,12 +1503,10 @@ AbstractBasePtr AbstractRowTensor::Clone() const {
   return clone;
 }
 
-AbstractBasePtr AbstractRowTensor::Broaden() const {
+AbstractRowTensorPtr AbstractRowTensor::MakeAbstract(const BaseShapePtr &shp) const {
   MS_EXCEPTION_IF_NULL(element());
   auto broaden = std::make_shared<AbstractRowTensor>(element()->Broaden());
-  auto shp = shape();
-  MS_EXCEPTION_IF_NULL(shp);
-  broaden->set_shape(shp->Clone());
+  broaden->set_shape(shp);
   broaden->set_value(kAnyValue);
   MS_EXCEPTION_IF_NULL(indices_);
   MS_EXCEPTION_IF_NULL(values_);
@@ -1501,27 +1523,17 @@ AbstractBasePtr AbstractRowTensor::Broaden() const {
   return broaden;
 }
 
+AbstractBasePtr AbstractRowTensor::Broaden() const {
+  auto shp = shape()->Clone();
+  MS_EXCEPTION_IF_NULL(shp);
+  return MakeAbstract(shp);
+}
+
 AbstractBasePtr AbstractRowTensor::BroadenWithShape() const {
-  MS_EXCEPTION_IF_NULL(element());
-  auto broaden = std::make_shared<AbstractRowTensor>(element()->Broaden());
   auto shp = shape()->Clone();
   MS_EXCEPTION_IF_NULL(shp);
   shp->Broaden();
-  broaden->set_shape(shp);
-  broaden->set_value(kAnyValue);
-  MS_EXCEPTION_IF_NULL(indices_);
-  MS_EXCEPTION_IF_NULL(values_);
-  MS_EXCEPTION_IF_NULL(dense_shape_);
-  auto indices_clone = indices_->Clone();
-  auto value_clone = values_->Clone();
-  auto dense_clone = dense_shape_->Clone();
-  MS_EXCEPTION_IF_NULL(indices_clone);
-  MS_EXCEPTION_IF_NULL(value_clone);
-  MS_EXCEPTION_IF_NULL(dense_clone);
-  broaden->set_indices(indices_clone->cast<AbstractTensorPtr>());
-  broaden->set_values(value_clone->cast<AbstractTensorPtr>());
-  broaden->set_dense_shape(dense_clone->cast<AbstractTuplePtr>());
-  return broaden;
+  return MakeAbstract(shp);
 }
 
 std::string AbstractRowTensor::ToString() const {
@@ -1548,8 +1560,8 @@ TypePtr AbstractCOOTensor::BuildType() const {
   MS_EXCEPTION_IF_NULL(values());
   MS_EXCEPTION_IF_NULL(shape());
   TypePtrList elements{indices()->element()->BuildType(), values()->element()->BuildType()};
-  std::transform(shape()->elements().begin(), shape()->elements().end(), std::back_inserter(elements),
-                 [](AbstractBasePtr p) { return p->BuildType(); });
+  (void)std::transform(shape()->elements().begin(), shape()->elements().end(), std::back_inserter(elements),
+                       [](const AbstractBasePtr &p) { return p->BuildType(); });
   return std::make_shared<COOTensorType>(elements);
 }
 
@@ -1599,8 +1611,8 @@ TypePtr AbstractCSRTensor::BuildType() const {
   MS_EXCEPTION_IF_NULL(shape());
   TypePtrList elements{indptr()->element()->BuildType(), indices()->element()->BuildType(),
                        values()->element()->BuildType()};
-  std::transform(shape()->elements().begin(), shape()->elements().end(), std::back_inserter(elements),
-                 [](AbstractBasePtr p) { return p->BuildType(); });
+  (void)std::transform(shape()->elements().begin(), shape()->elements().end(), std::back_inserter(elements),
+                       [](const AbstractBasePtr &p) { return p->BuildType(); });
   return std::make_shared<CSRTensorType>(elements);
 }
 

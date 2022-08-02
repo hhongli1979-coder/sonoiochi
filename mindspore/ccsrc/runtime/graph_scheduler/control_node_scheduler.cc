@@ -45,50 +45,6 @@ std::string GetStackActorNameByExitName(const std::string &exit_name) {
   return exit_name.substr(0, pos) + kStackActorNameSuffix;
 }
 
-// Fetch the depend nodes according to the monad node.
-void FetchRealDependNodeByAutoMonad(const AnfNodePtr &node, std::set<AnfNodePtr> *const depend_nodes) {
-  // Find the real input node, include the monad node and make tuple node.
-  const std::vector<PrimitivePtr> return_types = {prim::kPrimDepend, prim::kPrimUpdateState, prim::kPrimLoad,
-                                                  prim::kPrimMakeTuple};
-  const auto &node_with_index = common::AnfAlgo::VisitKernelWithReturnType(node, 0, false, return_types);
-  auto real_node = node_with_index.first;
-  MS_EXCEPTION_IF_NULL(real_node);
-  if (!real_node->isa<CNode>()) {
-    return;
-  }
-
-  const auto &real_cnode = real_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(real_cnode);
-  const auto &real_inputs = real_cnode->inputs();
-
-  // Make tuple node needs to be expanded.
-  if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimMakeTuple)) {
-    for (size_t i = 1; i < real_inputs.size(); ++i) {
-      MS_EXCEPTION_IF_NULL(real_inputs[i]);
-      FetchRealDependNodeByAutoMonad(real_inputs[i], depend_nodes);
-    }
-    return;
-  }
-
-  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> recursion_prims = {
-    prim::kPrimDepend, prim::kPrimUpdateState, prim::kPrimLoad, prim::kPrimMakeTuple};
-  if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimDepend) ||
-      common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimLoad)) {
-    FetchRealDependNodeByAutoMonad(real_inputs[kDependAttachNodeIndex], depend_nodes);
-    // The real input may be this scene:  depend/load --> load/depend, so need add the control arrow for real input
-    // node in this scene.
-    if (IsOneOfPrimitiveCNode(real_inputs[kRealInputIndexInDepend], recursion_prims)) {
-      FetchRealDependNodeByAutoMonad(real_inputs[kRealInputIndexInDepend], depend_nodes);
-    }
-  } else if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimUpdateState)) {
-    for (size_t i = kUpdateStateRealInput; i < real_inputs.size(); ++i) {
-      FetchRealDependNodeByAutoMonad(real_inputs[i], depend_nodes);
-    }
-  } else {
-    (void)depend_nodes->emplace(real_node);
-  }
-}
-
 // Parameter and ref node can not copy the device tensor.
 bool is_need_copy_device_tensor(const AnfNodePtr &backend_node, size_t index) {
   MS_EXCEPTION_IF_NULL(backend_node);
@@ -107,29 +63,6 @@ bool is_need_copy_device_tensor(const AnfNodePtr &backend_node, size_t index) {
   }
 
   return true;
-}
-
-std::vector<AnfNodePtr> FetchAllMonadNodeByNode(const AnfNodePtr &node) {
-  if (!node->isa<CNode>()) {
-    return {};
-  }
-  if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState) ||
-      common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend) ||
-      common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimLoad)) {
-    return {node};
-  }
-
-  std::vector<AnfNodePtr> results;
-  if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
-    const auto &cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    for (const auto &input : cnode->inputs()) {
-      MS_EXCEPTION_IF_NULL(input);
-      const auto &result = FetchAllMonadNodeByNode(input);
-      results.insert(results.end(), result.begin(), result.end());
-    }
-  }
-  return results;
 }
 
 // Check whether the exit actor corresponding to the call node to the to actor already exists control arrow.
@@ -204,11 +137,10 @@ std::vector<SwitchActorPtr> ControlNodeScheduler::BuildSwitchActor(const GraphCo
   return switch_actors;
 }
 
-void ControlNodeScheduler::BuildDataSourceActorForControlNode(const GraphCompilerInfo &graph_compiler_info,
-                                                              const HostTensorQueuePtr &host_queue,
-                                                              const HostQueueDSActorPtr &host_queue_ds_actor,
-                                                              const AID &memory_manager_aid,
-                                                              std::vector<DataSourceActorPtr> *data_source_actors) {
+void ControlNodeScheduler::BuildDataSourceActorForControlNode(
+  const GraphCompilerInfo &graph_compiler_info, const HostTensorQueuePtr &host_queue,
+  const HostQueueDSActorPtr &host_queue_ds_actor, const AID &memory_manager_aid,
+  std::vector<DataSourceActorPtr> *data_source_actors) const {
   HostQueueDSActorPtr control_node_ds_actor = host_queue_ds_actor;
   const auto parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
@@ -216,8 +148,8 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(const GraphCompile
   // Initialize the parameter in the control node, first get all the front parameters in the control node, then find
   // the corresponding backend parameter from the map, and insert it into the host data source actor.
   const auto &control_node_parameters = parser->control_node_parameters();
-  for (const auto &parameter : control_node_parameters) {
-    if (IsPersistentDeviceTensor(parameter.first)) {
+  for (const auto &parameter_with_index : control_node_parameters) {
+    if (IsPersistentDeviceTensor(parameter_with_index.first)) {
       continue;
     }
     if (control_node_ds_actor == nullptr) {
@@ -230,22 +162,24 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(const GraphCompile
     }
 
     auto &node_map = control_node_ds_actor->data_node_position_map_;
-    if (node_map.find(parameter.first) != node_map.end()) {
+    if (node_map.find(parameter_with_index) != node_map.end()) {
       continue;
     }
-    const auto &backend_parameter_with_context =
-      parser->FetchBackendParameterWithContextByFrontParameter({parameter.first, 0});
-    const auto &backend_node = backend_parameter_with_context.first;
-    const auto &device_context = backend_parameter_with_context.second;
-    MS_EXCEPTION_IF_NULL(backend_node);
-    auto iter =
-      find(control_node_ds_actor->data_nodes_.begin(), control_node_ds_actor->data_nodes_.end(), backend_node);
-    if (iter != control_node_ds_actor->data_nodes_.end()) {
-      (void)node_map.emplace(parameter.first, iter - control_node_ds_actor->data_nodes_.begin());
+    const auto &node_with_index_with_context =
+      parser->FetchBackendParameterWithContextByFrontParameter(parameter_with_index);
+    const auto &node_with_index = node_with_index_with_context.first;
+    const auto &device_context = node_with_index_with_context.second;
+    MS_EXCEPTION_IF_NULL(node_with_index.first);
+    auto iter = find(control_node_ds_actor->data_node_with_indexs_.begin(),
+                     control_node_ds_actor->data_node_with_indexs_.end(), node_with_index);
+    if (iter != control_node_ds_actor->data_node_with_indexs_.end()) {
+      (void)node_map.emplace(parameter_with_index, iter - control_node_ds_actor->data_node_with_indexs_.begin());
+      MS_LOG(DEBUG) << "Insert front node:" << parameter_with_index.first->DebugString()
+                    << " index:" << parameter_with_index.second << " to host queue data source actor.";
     } else {
-      if (parameter.first->kernel_info() == nullptr) {
+      if (parameter_with_index.first->kernel_info() == nullptr) {
         // Create kernel info for control node parameters.
-        const auto &backend_kernel_info = static_cast<device::KernelInfo *>(backend_node->kernel_info());
+        const auto &backend_kernel_info = static_cast<device::KernelInfo *>(node_with_index.first->kernel_info());
         MS_EXCEPTION_IF_NULL(backend_kernel_info);
         const auto &backend_build_info = backend_kernel_info->GetMutableSelectKernelBuildInfo();
         MS_EXCEPTION_IF_NULL(backend_build_info);
@@ -256,23 +190,24 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(const GraphCompile
 
         auto kernel_info = std::make_shared<device::KernelInfo>();
         kernel_info->set_select_kernel_build_info(builder->Build());
-        parameter.first->set_kernel_info(kernel_info);
+        parameter_with_index.first->set_kernel_info(kernel_info);
       }
 
       // Create device tensor.
-      const auto &device_address = AnfAlgo::GetMutableOutputAddr(backend_node, 0, false);
+      const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_with_index.first, node_with_index.second, false);
       MS_EXCEPTION_IF_NULL(device_address);
       auto new_address = device_context->device_res_manager_->CreateDeviceAddress(
         nullptr, device_address->GetSize(), device_address->format(), device_address->type_id(),
         device_address->host_shape());
       MS_EXCEPTION_IF_NULL(new_address);
-      MS_LOG(INFO) << "Create new address for node that has no corresponding backend node:"
-                   << common::AnfAlgo::GetNodeDebugString(parameter.first) << " addr:" << new_address
-                   << " size:" << device_address->GetSize() << ", type id:" << device_address->type_id();
-      AnfAlgo::SetOutputAddr(new_address, 0, parameter.first.get());
+      MS_LOG(DEBUG) << "Create new address for node that has no corresponding backend node:"
+                    << parameter_with_index.first->DebugString() << " index:" << parameter_with_index.second
+                    << " addr:" << new_address << " size:" << device_address->GetSize()
+                    << ", type id:" << device_address->type_id();
+      AnfAlgo::SetOutputAddr(new_address, parameter_with_index.second, parameter_with_index.first.get());
 
-      (void)node_map.emplace(parameter.first, control_node_ds_actor->data_nodes_.size());
-      (void)control_node_ds_actor->data_nodes_.emplace_back(parameter.first);
+      (void)node_map.emplace(parameter_with_index, control_node_ds_actor->data_node_with_indexs_.size());
+      (void)control_node_ds_actor->data_node_with_indexs_.emplace_back(parameter_with_index);
       (void)control_node_ds_actor->device_contexts_.emplace_back(device_context);
     }
   }
@@ -597,7 +532,7 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
 void ControlNodeScheduler::Link(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) {
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->control_actors_);
-
+  MS_LOG(DEBUG) << "Control node scheduler link start.";
   // Link data arrows and partial arrows between control actors.
   LinkArrowForControlActor(actor_set->control_actors_.get(), graph_compiler_info);
 
@@ -621,11 +556,14 @@ void ControlNodeScheduler::Link(ActorSet *const actor_set, const GraphCompilerIn
 
   LinkControlArrowForLoopCountActor(actor_set, graph_compiler_info);
 
+  LinkDataArrowForCustomActor(actor_set, graph_compiler_info);
+
   LinkControlArrowForCustomActor(actor_set, graph_compiler_info);
+  MS_LOG(DEBUG) << "Control node scheduler link end.";
 }
 
 void ControlNodeScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
-                                                          const GraphCompilerInfo &graph_compiler_info) {
+                                                          const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
@@ -694,7 +632,7 @@ void ControlNodeScheduler::ClearActorData(const ControlActorSet *control_actor_s
 }
 
 void ControlNodeScheduler::LinkArrowForControlActor(ControlActorSet *const control_actor_set,
-                                                    const GraphCompilerInfo &graph_compiler_info) {
+                                                    const GraphCompilerInfo &graph_compiler_info) const {
   if (control_actor_set == nullptr) {
     return;
   }
@@ -771,7 +709,7 @@ void ControlNodeScheduler::LinkArrowForControlActor(ControlActorSet *const contr
 }
 
 void ControlNodeScheduler::LinkArrowFromStackActor(StackActor *const stack_actor, ControlActor *const to_actor,
-                                                   const GraphCompilerInfo &graph_compiler_info) {
+                                                   const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(stack_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(graph_compiler_info.control_node_parser_);
@@ -813,7 +751,7 @@ void ControlNodeScheduler::LinkArrowFromStackActor(StackActor *const stack_actor
 void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_actor,
                                                       const KernelWithIndex &from_node_with_index,
                                                       const KernelWithIndex &to_node_with_index,
-                                                      const GraphCompilerInfo &graph_compiler_info) {
+                                                      const GraphCompilerInfo &graph_compiler_info) const {
   MS_LOG(DEBUG) << "Link arrow by formal parameter, from node:" << from_node_with_index.first->DebugString()
                 << " from index:" << from_node_with_index.second << " to actor:" << to_actor->GetAID()
                 << " to index:" << to_node_with_index.second;
@@ -866,7 +804,7 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
 }
 
 void ControlNodeScheduler::LinkArrowByValueNode(const AnfNodePtr &value_node, ControlActor *const to_actor,
-                                                size_t from_index, size_t to_index) {
+                                                size_t from_index, size_t to_index) const {
   MS_EXCEPTION_IF_NULL(value_node);
   MS_EXCEPTION_IF_NULL(to_actor);
 
@@ -901,7 +839,7 @@ void ControlNodeScheduler::LinkArrowByValueNode(const AnfNodePtr &value_node, Co
 void ControlNodeScheduler::LinkArrowByParameter(const AnfNodePtr &parameter, ControlActor *const to_actor,
                                                 const KernelWithIndex &from_node_with_index,
                                                 const KernelWithIndex &to_node_with_index,
-                                                const ControlNodeParserPtr &parser) {
+                                                const ControlNodeParserPtr &parser) const {
   MS_EXCEPTION_IF_NULL(parser);
   MS_LOG(DEBUG) << "Link arrow by parameter:" << parameter->DebugString() << " indx:" << from_node_with_index.second
                 << " for actor:" << to_actor->GetAID();
@@ -943,7 +881,7 @@ void ControlNodeScheduler::LinkArrowByParameter(const AnfNodePtr &parameter, Con
 void ControlNodeScheduler::LinkArrowByCallNode(const AnfNodePtr &call_node, ControlActor *const to_actor,
                                                const KernelWithIndex &from_node_with_index,
                                                const KernelWithIndex &to_node_with_index,
-                                               const ControlNodeParserPtr &parser) {
+                                               const ControlNodeParserPtr &parser) const {
   MS_EXCEPTION_IF_NULL(parser);
   MS_EXCEPTION_IF_NULL(call_node);
   MS_EXCEPTION_IF_NULL(to_actor);
@@ -999,7 +937,7 @@ void ControlNodeScheduler::LinkArrowByCallNode(const AnfNodePtr &call_node, Cont
 void ControlNodeScheduler::LinkArrowByKernel(const AnfNodePtr &kernel, ControlActor *const to_actor,
                                              const KernelWithIndex &from_node_with_index,
                                              const KernelWithIndex &to_node_with_index,
-                                             const GraphCompilerInfo &graph_compiler_info) {
+                                             const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(to_actor);
   const auto &from_node = from_node_with_index.first;
@@ -1035,7 +973,7 @@ void ControlNodeScheduler::LinkArrowByKernel(const AnfNodePtr &kernel, ControlAc
 }
 
 void ControlNodeScheduler::LinkControlArrowForControlActor(ActorSet *const actor_set,
-                                                           const GraphCompilerInfo &graph_compiler_info) {
+                                                           const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   auto control_actor_set = actor_set->control_actors_.get();
   MS_EXCEPTION_IF_NULL(control_actor_set);
@@ -1080,13 +1018,13 @@ void ControlNodeScheduler::LinkControlArrowForControlActor(ActorSet *const actor
       continue;
     }
 
-    auto from_actor = control_actor;
+    auto to_actor = control_actor;
     if (parser->IsNeedStackControlNode(node)) {
       const auto &stack_actor_name = GetActorName(node) + kStackActorNameSuffix;
       auto actor = FetchActor(stack_actor_name);
       MS_EXCEPTION_IF_NULL(actor);
-      from_actor = dynamic_cast<ControlActor *>(actor);
-      MS_EXCEPTION_IF_NULL(from_actor);
+      to_actor = dynamic_cast<ControlActor *>(actor);
+      MS_EXCEPTION_IF_NULL(to_actor);
     }
 
     const auto &cnode = node->cast<CNodePtr>();
@@ -1097,7 +1035,7 @@ void ControlNodeScheduler::LinkControlArrowForControlActor(ActorSet *const actor
       std::vector<AnfNodePtr> monad_nodes = FetchAllMonadNodeByNode(input);
       for (const auto &monad_node : monad_nodes) {
         MS_EXCEPTION_IF_NULL(monad_node);
-        LinkControlArrowByAutoMonad(from_actor, monad_node, parser);
+        LinkControlArrowByAutoMonad(to_actor, monad_node, parser);
       }
     }
   }
@@ -1124,7 +1062,7 @@ void ControlNodeScheduler::LinkControlArrowForControlActor(ActorSet *const actor
 }
 
 void ControlNodeScheduler::LinkControlArrowForEntranceActor(ActorSet *const actor_set,
-                                                            const GraphCompilerInfo &graph_compiler_info) {
+                                                            const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   auto control_actor_set = actor_set->control_actors_.get();
   MS_EXCEPTION_IF_NULL(control_actor_set);
@@ -1180,7 +1118,7 @@ void ControlNodeScheduler::LinkControlArrowForEntranceActor(ActorSet *const acto
 }
 
 void ControlNodeScheduler::LinkControlArrowForLoopCountActor(const ActorSet *actor_set,
-                                                             const GraphCompilerInfo &graph_compiler_info) {
+                                                             const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   auto loop_count_actor = actor_set->loop_count_actor_;
   MS_EXCEPTION_IF_NULL(loop_count_actor);
@@ -1205,7 +1143,7 @@ void ControlNodeScheduler::LinkControlArrowForLoopCountActor(const ActorSet *act
 }
 
 void ControlNodeScheduler::LinkControlArrowForKernelActor(ActorSet *const actor_set,
-                                                          const GraphCompilerInfo &graph_compiler_info) {
+                                                          const GraphCompilerInfo &graph_compiler_info) const {
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
 
@@ -1271,7 +1209,7 @@ void ControlNodeScheduler::LinkControlArrowForKernelActor(ActorSet *const actor_
 }
 
 void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, const AnfNodePtr &from_node,
-                                                       const ControlNodeParserPtr &parser) {
+                                                       const ControlNodeParserPtr &parser) const {
   MS_LOG(DEBUG) << "Link auto monad control arrow from node:" << from_node->DebugString()
                 << " to actor:" << to_actor->GetAID();
   MS_EXCEPTION_IF_NULL(to_actor);
@@ -1284,7 +1222,7 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
   for (const auto &depend_node : depend_nodes) {
     MS_EXCEPTION_IF_NULL(depend_node);
     MS_LOG(DEBUG) << "Add depend node:" << depend_node->DebugString() << " for actor:" << to_actor->GetAID();
-    auto from_actor = FetchActor(depend_node->DebugString());
+    auto from_actor = FetchActor(GetActorName(depend_node));
     auto graph = parser->FetchKernelGraphByFrontNode(depend_node);
 
     std::vector<AbstractActor *> from_actors;
@@ -1343,13 +1281,14 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
     for (const auto &actor : from_actors) {
       MS_LOG(DEBUG) << "Add stack control aid:" << actor->GetAID() << " for actor:" << stack_actor->GetAID();
       (void)stack_actor->stack_control_aids_.emplace(actor->GetAID());
+      stack_actor->control_aid_to_indexs_[actor->GetAID()] = stack_actor->input_stack_controls_num_;
     }
   }
   MS_LOG(DEBUG) << "Link auto monad control arrow from node:" << from_node->DebugString()
                 << " to actor:" << to_actor->GetAID() << " end";
 }
 
-void ControlNodeScheduler::LinkControlArrowByKernelGraphGroup(const GraphCompilerInfo &graph_compiler_info) {
+void ControlNodeScheduler::LinkControlArrowByKernelGraphGroup(const GraphCompilerInfo &graph_compiler_info) const {
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
 
@@ -1370,7 +1309,7 @@ void ControlNodeScheduler::LinkControlArrowByKernelGraphGroup(const GraphCompile
   }
 }
 
-void ControlNodeScheduler::LinkBranchIDArrowForControlActor(ControlActorSet *const control_actor_set) {
+void ControlNodeScheduler::LinkBranchIDArrowForControlActor(ControlActorSet *const control_actor_set) const {
   MS_EXCEPTION_IF_NULL(control_actor_set);
 
   // Connect the branch id arrows from the entrance actor to the exit actor for each funcgraph.
@@ -1413,7 +1352,7 @@ void ControlNodeScheduler::LinkBranchIDArrowForControlActor(ControlActorSet *con
   }
 }
 
-void ControlNodeScheduler::LinkDataArrowForKernelActor(const GraphCompilerInfo &graph_compiler_info) {
+void ControlNodeScheduler::LinkDataArrowForKernelActor(const GraphCompilerInfo &graph_compiler_info) const {
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
 
@@ -1440,8 +1379,69 @@ void ControlNodeScheduler::LinkDataArrowForKernelActor(const GraphCompilerInfo &
   }
 }
 
+void ControlNodeScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set,
+                                                       const GraphCompilerInfo &graph_compiler_info) const {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  const auto &parser = graph_compiler_info.control_node_parser_;
+  MS_EXCEPTION_IF_NULL(parser);
+
+  for (const auto &custom_actor : actor_set->custom_actors_) {
+    MS_EXCEPTION_IF_NULL(custom_actor);
+    auto kernel = custom_actor->kernel().lock();
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (AnfUtils::GetCustomActorType(kernel) != kInfer) {
+      continue;
+    }
+    // Kernel in depends form map should link data arrow for infer shape.
+    auto base_node = AnfUtils::GetCustomActorBaseNode(kernel);
+    MS_EXCEPTION_IF_NULL(base_node);
+    auto dynamic_shape_depends = abstract::GetValueDependArgIndices(base_node);
+    for (auto iter = dynamic_shape_depends.begin(); iter != dynamic_shape_depends.end(); ++iter) {
+      auto input_node = common::AnfAlgo::GetInputNode(base_node, *iter);
+      MS_EXCEPTION_IF_NULL(input_node);
+      KernelWithIndex from_kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
+      const AnfNodePtr real_input_node = from_kernel_with_index.first;
+      MS_EXCEPTION_IF_NULL(real_input_node);
+      if (real_input_node->isa<ValueNode>()) {
+        continue;
+      }
+      auto graph = AnfAlgo::FetchKernelGraph(real_input_node);
+      MS_EXCEPTION_IF_NULL(graph);
+      if (!parser->IsControlFlowDataArrow(graph, real_input_node)) {
+        continue;
+      }
+
+      // Link data arrow from entrance actor or stack actor to infer shape custom actor.
+      const auto &front_node_with_index = GetFrontNodeByKernelGraph(real_input_node, graph.get());
+      MS_EXCEPTION_IF_NULL(front_node_with_index.first);
+      AbstractActor *from_base_actor = nullptr;
+      if (parser->IsCallInputKernelGraph(graph.get())) {
+        from_base_actor = FetchActor(parser->FetchGroupNameByKernelGraph(graph) + kStackActorNameSuffix);
+        MS_EXCEPTION_IF_NULL(from_base_actor);
+      } else {
+        if (!front_node_with_index.first->isa<Parameter>()) {
+          MS_LOG(EXCEPTION) << "Invalid front node:" << front_node_with_index.first->DebugString()
+                            << " index:" << front_node_with_index.second
+                            << " for custom actor:" << custom_actor->GetAID()
+                            << " kernel:" << kernel->fullname_with_scope() << " input index:" << *iter
+                            << ",it should be a parameter.";
+        }
+        const auto &func_graph = front_node_with_index.first->func_graph();
+        MS_EXCEPTION_IF_NULL(func_graph);
+        from_base_actor = FetchActor(func_graph->ToString() + kEntranceActorNameSuffix);
+        MS_EXCEPTION_IF_NULL(from_base_actor);
+      }
+      const auto &from_actor = dynamic_cast<ControlActor *>(from_base_actor);
+      size_t from_index = from_actor->FetchNodePosition(front_node_with_index);
+      MS_LOG(DEBUG) << "Link data arrow from actor:" << from_actor->GetAID()
+                    << " to custom actor:" << custom_actor->GetAID();
+      SchedulerHelper::AddDataArrow(from_actor, custom_actor.get(), from_index, *iter);
+    }
+  }
+}
+
 void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &graph, ControlActor *const entrance_actor,
-                                                      const ControlNodeParserPtr &parser) {
+                                                      const ControlNodeParserPtr &parser) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(parser);
   MS_LOG(DEBUG) << "Link data arrow by kernel graph:" << graph->ToString();
@@ -1525,7 +1525,7 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
 }
 
 void ControlNodeScheduler::LinkDataArrowForOutputActor(ActorSet *const actor_set,
-                                                       const GraphCompilerInfo &graph_compiler_info) {
+                                                       const GraphCompilerInfo &graph_compiler_info) const {
   auto &to_actor = actor_set->output_actor_;
   MS_EXCEPTION_IF_NULL(to_actor);
 
@@ -1558,7 +1558,7 @@ void ControlNodeScheduler::LinkDataArrowForOutputActor(ActorSet *const actor_set
   actor_set->output_actor_->device_contexts_ = iter->second;
 }
 
-void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompilerInfo &graph_compiler_info) {
+void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(graph_compiler_info.control_node_parser_);
   const auto &root_graph = graph_compiler_info.control_node_parser_->root_func_graph_;
   MS_EXCEPTION_IF_NULL(root_graph);
@@ -1581,18 +1581,16 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompile
   for (size_t i = 0; i < to_actor->formal_parameters_.size(); ++i) {
     const auto &formal_parameter = to_actor->formal_parameters_[i];
     MS_EXCEPTION_IF_NULL(formal_parameter.first);
-    const auto &iter = host_ds_actor->data_node_position_map_.find(formal_parameter.first);
+    MS_LOG(DEBUG) << "Formal parameter:" << formal_parameter.first->DebugString()
+                  << " index:" << formal_parameter.second;
+    const auto &iter = host_ds_actor->data_node_position_map_.find(formal_parameter);
     if (iter != host_ds_actor->data_node_position_map_.end()) {
-      // If tuple parameter exists in control node cases, fetch the correct parameter
-      // by add the kernel index (formal_parameter.second) to the iter.
-      if (iter->second + formal_parameter.second >= host_ds_actor->data_nodes().size()) {
-        MS_LOG(EXCEPTION) << "Index exceeds data_node.size()";
-      }
-      const auto &parameter = host_ds_actor->data_nodes()[iter->second + formal_parameter.second];
-      SchedulerHelper::AddDataArrow(host_ds_actor, to_actor, 0, i, parameter);
+      const auto &parameter_with_index = host_ds_actor->data_nodes()[iter->second];
+      SchedulerHelper::AddDataArrow(host_ds_actor, to_actor, parameter_with_index.second, i,
+                                    parameter_with_index.first);
     } else {
       MS_LOG(INFO) << "Invalid formal parameter:" << formal_parameter.first->DebugString()
-                   << " for actor:" << to_actor->GetAID();
+                   << " index:" << formal_parameter.second << " for actor:" << to_actor->GetAID();
     }
   }
 }
