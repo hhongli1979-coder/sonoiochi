@@ -54,7 +54,7 @@ std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &
   // can add the filter list for more operators here....
   if (node_name == "BatchNorm") {
     MS_LOG(INFO) << "loading node named " << node_name;
-    (void)real_outputs.insert(real_outputs.end(), {0, 3, 4});
+    (void)real_outputs.insert(real_outputs.cend(), {0, 3, 4});
   } else {
     // by default, TensorLoader will load all outputs
     for (size_t j = 0; j < output_size; ++j) {
@@ -246,7 +246,8 @@ void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info,
  */
 std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
   std::string error_info = "";
-  bool sink_mode = ConfigManager::GetInstance().dataset_mode() || graph_ptr->IsDatasetGraph();
+  bool sink_mode =
+    ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE || graph_ptr->IsDatasetGraph();
   auto debugger = Debugger::GetInstance();
   if (debugger->CheckDebuggerDumpEnabled() && sink_mode && IsDeviceTargetGPU()) {
     error_info = "e2e_dump is not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";

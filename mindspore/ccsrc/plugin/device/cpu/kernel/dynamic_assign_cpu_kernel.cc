@@ -58,7 +58,7 @@ bool DynamicAssignCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
 
 template <typename T>
 void DynamicAssignCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
+                                             const std::vector<kernel::AddressPtr> &) {
   auto node = node_wpt_.lock();
   if (!node) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', node_wpt_(kernel_node) is expired. Error no: " << node;
@@ -107,7 +107,7 @@ void DynamicAssignCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
     auto node_ptr = out_node->cast<ParameterPtr>();
     auto value = node_ptr->default_param();
     auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
-    tensor->set_shape(input_x_shape);
+    (void)tensor->set_shape(input_x_shape);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', output must be a Parameter.";
   }

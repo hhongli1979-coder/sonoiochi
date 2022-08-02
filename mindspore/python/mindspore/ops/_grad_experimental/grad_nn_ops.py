@@ -26,6 +26,7 @@ from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..operations.nn_ops import MaxUnpool2D
 from ..operations.nn_ops import MaxUnpool3D
+from ..operations.nn_ops import Dilation2D
 from ..operations.nn_ops import FractionalMaxPool
 from ..operations._grad_ops import FractionalMaxPoolGrad
 from ..operations.nn_ops import FractionalMaxPool3DWithFixedKsize
@@ -39,6 +40,8 @@ from ..operations.nn_ops import PSROIPooling
 from ..operations._grad_ops import PSROIPoolingGrad
 from ..operations.nn_ops import AvgPoolV1
 from ..operations._grad_ops import AvgPoolGradV1
+from ..operations.nn_ops import UpsampleNearest3D
+from ..operations._grad_ops import UpsampleNearest3DGrad
 from ..operations.nn_ops import MaxPoolV1
 from ..operations._grad_ops import MaxPoolGradV1
 from ..operations.nn_ops import ReLUV3
@@ -108,6 +111,23 @@ def get_bprop_multilabel_margin_loss(self):
     return bprop
 
 
+@bprop_getters.register(Dilation2D)
+def get_bprop_dilation2d(self):
+    """Grad definition for `Dilation2D` operation"""
+
+    input_grad = G.Dilation2DBackpropInput(stride=self.stride, dilation=self.dilation,
+                                           pad_mode=self.pad_mode, data_format=self.data_format)
+    filter_grad = G.Dilation2DBackpropFilter(stride=self.stride, dilation=self.dilation,
+                                             pad_mode=self.pad_mode, data_format=self.data_format)
+
+    def bprop(x, _filter, out, dout):
+        dx = input_grad(x, _filter, dout)
+        dfilter = filter_grad(x, _filter, dout)
+        return dx, dfilter
+
+    return bprop
+
+
 @bprop_getters.register(P.CeLU)
 def get_bprop_celu(self):
     """Grad definition for `CeLU` operation."""
@@ -132,6 +152,20 @@ def get_bprop_multi_margin_loss(self):
     def bprop(x, target, weight, out, dout):
         dx = input_grad(dout, x, target, weight)
         return dx, zeros_like(target), zeros_like(weight)
+
+    return bprop
+
+
+@bprop_getters.register(UpsampleNearest3D)
+def get_bprop_upsample_nearest_3d(self):
+    """Grad definition for `UpsampleNearest3D` operation."""
+    output_size = self.output_size
+    scales = self.scales
+    def bprop(x, out, dout):
+        x_shape = P.Shape()(x)
+        grad_op = UpsampleNearest3DGrad(x_shape, output_size, scales)
+        dx = grad_op(dout)
+        return (dx,)
 
     return bprop
 

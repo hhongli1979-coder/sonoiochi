@@ -15,9 +15,12 @@
  */
 
 #include "frontend/parallel/ops_info/layer_norm_info.h"
+
 #include <algorithm>
 #include <vector>
+
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 
 namespace mindspore {
@@ -190,10 +193,10 @@ Status LayerNormInfo::GenerateGammaAndBetaStrategies(const std::vector<StrategyP
     Strategies tmp_strategy;
     Dimensions input_strategy = sp->GetInputDim()[0];
     Dimensions gamma_strategy = input_strategy;
-    (void)gamma_strategy.erase(gamma_strategy.begin(),
-                               gamma_strategy.begin() + static_cast<different_type>(gamma_diff));
+    (void)gamma_strategy.erase(gamma_strategy.cbegin(),
+                               gamma_strategy.cbegin() + static_cast<different_type>(gamma_diff));
     Dimensions beta_strategy = input_strategy;
-    (void)beta_strategy.erase(beta_strategy.begin(), beta_strategy.begin() + static_cast<different_type>(beta_diff));
+    (void)beta_strategy.erase(beta_strategy.cbegin(), beta_strategy.cbegin() + static_cast<different_type>(beta_diff));
 
     // reset the strategy
     tmp_strategy.push_back(input_strategy);
@@ -244,5 +247,7 @@ Status LayerNormInfo::InitShapes() {
   beta_shape_ = inputs_shape_[LAYER_NORM_BETA_INDEX];
   return SUCCESS;
 }
+
+REGISTER(LayerNormInfo);
 }  // namespace parallel
 }  // namespace mindspore

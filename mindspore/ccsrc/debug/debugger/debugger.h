@@ -42,8 +42,6 @@ using debugger::WatchCondition;
 using debugger::WatchCondition_Parameter;
 using debugger::WatchNode;
 using debugger::WatchpointHit;
-using DeviceTensor = mindspore::device::DeviceAddress;
-using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
 using mindspore::kernel::KernelLaunchInfo;
 
 template <class T>
@@ -199,7 +197,7 @@ class BACKEND_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
 
   void ClearDumpDataBuilder(const std::string &node_name);
 
-  void WaitForWriteFileFinished();
+  void WaitForWriteFileFinished() const;
 
  private:
   // private constructor for singleton

@@ -17,16 +17,19 @@
 
 """The names of functional part are summarized here."""
 
+from functools import partial
 import numpy as np
 
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import ms_function
 from mindspore.common import Tensor
+from mindspore.common._decorator import deprecated
 from mindspore.common import dtype as mstype
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.nn.grad.cell_grad import _JvpInner
 from mindspore.nn.grad.cell_grad import _VjpInner
+from mindspore.nn.grad.cell_grad import _LinearizeInner
 from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.primitive import constexpr, Primitive
@@ -439,6 +442,72 @@ def jvp(fn, inputs, v):
     return _wrap_container(v, inputs)
 
 
+def linearize(fn, inputs):
+    """
+    Produces a linear approximation to fun using jvp() and partial eval.
+    This function is mainly useful if you want to apply jvp multiple times.
+
+    Args:
+        fn (Union[Function, Cell]): The function or net that takes Tensor inputs and returns single tensor or tuple of
+            Tensors.
+        inputs (Union[Tensor, Tuple or List of Tensors]): The inputs to `fn`.
+
+    Returns:
+        Tuple, tuple of output and jvp_fn.
+
+        - **netout** (Tensor or Tuple of Tensors) - The output of "fn(inputs)".
+        - **jvp_fn** (Function) - The function that evaluates the Jacobian-vector product.
+
+    Raises:
+        TypeError: If the input is not a tensor or tuple or list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, Parameter , ops
+        >>> from mindspore import nn
+        >>> from mindspore.ops.functional import linearize
+
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.matmul = ops.MatMul()
+        ...     def construct(self, x , y):
+        ...         out = self.matmul(x , y)
+        ...         return out
+        >>> x = Tensor(np.array([[1, 2 , 3 ], [3, 4 , 5]]).astype(np.float32))
+        >>> y = Tensor(np.array([[1, 2], [3, 4] , [5 , 6]]).astype(np.float32))
+        >>> v = (Tensor(np.array([[1, 1 , 1], [1, 1 , 1]]).astype(np.float32)),
+            Tensor(np.array([[1, 1], [1, 1], [0 , 0]]).astype(np.float32)))
+        >>> output , jvp_fn = linearize(Net() , (x,y))
+        >>> print(output)
+        [[22. 28.]
+        [40. 52.]]
+        >>> jvp = jvp_fn(v)
+        >>> print(jvp)
+        [[12. 15.]
+        [16. 19.]]
+    """
+    @ms_function(hash_args=fn)
+    def _wrap_container(*arg):
+        args = arg[1:-1]
+        vectors = arg[-1]
+        output = arg[0]
+        if isinstance(vectors, list):
+            vectors = tuple(vectors)
+        return linearize_inner(fn, vectors, output, args)
+
+    linearize_inner = _LinearizeInner()
+    if not isinstance(inputs, (Tensor, tuple, list)):
+        _raise_type_error()
+    if isinstance(inputs, Tensor):
+        inputs = (inputs,)
+    output = fn(*inputs)
+    return output, partial(_wrap_container, output, *inputs)
+
+
 def vjp(fn, inputs, v):
     """
     Compute the vector-jacobian-product of the given network.
@@ -505,44 +574,13 @@ def shard(fn, in_strategy, out_strategy, device="Ascend", level=0):
     return shard_fn(fn, in_strategy, out_strategy, device, level)
 
 
+@deprecated("1.8", "range", False)
 def arange(start=0, stop=None, step=1, rtype=None):
-    """
-    Returns evenly spaced values within a given interval.
-
-    Args:
-        start(Union[int, float]): Start value of interval. The interval includes this value. When
-            `stop` is None, `start` must be greater than 0, and the interval is :math:`[0, start)`.
-            When `stop` is not None, `start` must be less than `stop`.
-        stop(Union[int, float], optional): End value of interval. The interval does not
-            include this value. Default is None.
-        step(Union[int, float], optional): Spacing between values. For any output
-            `out`, this is the distance between two adjacent values, :math:`out[i+1] - out[i]`.
-            The default step size is 1. If `step` is specified as a position argument,
-            `start` must also be given.
-        rtype (Union[:class:`mindspore.dtype`, str], optional): Designated tensor type.
-            If rtype is None, the data type of the new tensor will be inferred from start,
-            stop and step. Default is None.
-
-    Returns:
-        Tensor with evenly spaced values.
-
-    Raises:
-        TypeError: If input arguments have types not specified above.
-        ValueError: If input arguments have values not specified above.
+    r"""
+    The ops.arange interface is deprecated, please use :class:`mindspore.ops.range`
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore.ops as ops
-        >>> print(ops.arange(0, 5, 1))
-        [0 1 2 3 4]
-        >>> print(ops.arange(3))
-        [0 1 2]
-        >>> print(ops.arange(start=0, stop=3))
-        [0 1 2]
-        >>> print(ops.arange(0, stop=3, step=0.5))
-        [0.  0.5 1.  1.5 2.  2.5]
+        deprecated
     """
     if stop is None:
         start, stop = 0, start
@@ -825,6 +863,7 @@ tensor_operator_registry.register('reduce_max', P.ReduceMax)
 tensor_operator_registry.register('reduce_min', P.ReduceMin)
 tensor_operator_registry.register('random_categorical', random_categorical)
 tensor_operator_registry.register('maximum', P.Maximum)
+tensor_operator_registry.register('mirror_pad', P.MirrorPad)
 tensor_operator_registry.register('minimum', P.Minimum)
 tensor_operator_registry.register('matrix_determinant', matrix_determinant)
 tensor_operator_registry.register('log1p', log1p)
@@ -833,6 +872,7 @@ tensor_operator_registry.register('ceil', P.Ceil)
 tensor_operator_registry.register('fill', P.Fill)
 tensor_operator_registry.register('tile', P.Tile)
 tensor_operator_registry.register('logical_not', P.LogicalNot)
+tensor_operator_registry.register('logit', logit)
 tensor_operator_registry.register('sum', P.ReduceSum)
 tensor_operator_registry.register('split', P.Split)
 tensor_operator_registry.register('select', P.Select)
@@ -889,6 +929,7 @@ tensor_operator_registry.register('log', log)
 tensor_operator_registry.register('lerp', lerp)
 tensor_operator_registry.register('floor', floor)
 # support sparse tensor operators
+tensor_operator_registry.register('csr_add', csr_add)
 tensor_operator_registry.register('csr_mul', csr_mul)
 tensor_operator_registry.register('csr2coo', csr2coo)
 tensor_operator_registry.register('coo2csr', coo2csr)
@@ -917,8 +958,8 @@ tensor_operator_registry.register('norm', norm)
 tensor_operator_registry.register('renorm', renorm)
 tensor_operator_registry.register('adaptive_max_pool2d', AdaptiveMaxPool2D)
 tensor_operator_registry.register('coalesce', coalesce)
-tensor_operator_registry.register('arg_min_with_value', min)
-tensor_operator_registry.register('unsorted_segment_sum', P.UnsortedSegmentSum)
+tensor_operator_registry.register('argmin_with_value', min)
 tensor_operator_registry.register('coo_add', sparse_add)
+tensor_operator_registry.register('top_k', P.TopK)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

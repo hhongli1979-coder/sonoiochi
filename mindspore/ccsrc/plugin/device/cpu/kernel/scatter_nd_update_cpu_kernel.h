@@ -30,9 +30,9 @@ struct ComputeParams {
   T *x_{nullptr};
   int *indices_{nullptr};
   T *updates_{nullptr};
-  int unit_size_{0};
-  int indices_unit_rank_{0};
-  std::vector<int> *out_strides_{nullptr};
+  size_t unit_size_{0};
+  size_t indices_unit_rank_{0};
+  std::vector<size_t> *out_strides_{nullptr};
   size_t x_mem_size_{0};
 };
 
@@ -55,17 +55,13 @@ class ScatterUpdateCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
 
   TypeId dtype_{kTypeUnknown};
-  int unit_size_{0};
+  size_t unit_size_{0};
   size_t num_units_{0};
-  int indices_unit_rank_{0};
-  std::vector<int> out_strides_;
+  size_t indices_unit_rank_{0};
+  std::vector<size_t> out_strides_;
 };
 
 class ScatterNdUpdateCpuKernelMod : public ScatterUpdateCpuKernelMod {
- protected:
-  void *ScatterUpdateRealData(const std::vector<AddressPtr> &inputs,
-                              const std::vector<kernel::AddressPtr> &outputs) override;
-
   std::vector<KernelAttr> GetOpSupport() override {
     static std::vector<KernelAttr> support_list = {KernelAttr()
                                                      .AddInputAttr(kNumberTypeFloat32)
@@ -92,13 +88,13 @@ class ScatterNdUpdateCpuKernelMod : public ScatterUpdateCpuKernelMod {
                                                      .AddOutputAttr(kNumberTypeInt64)};
     return support_list;
   }
-};
 
-class TensorScatterUpdateCpuKernelMod : public ScatterUpdateCpuKernelMod {
  protected:
   void *ScatterUpdateRealData(const std::vector<AddressPtr> &inputs,
                               const std::vector<kernel::AddressPtr> &outputs) override;
+};
 
+class TensorScatterUpdateCpuKernelMod : public ScatterUpdateCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override {
     static std::vector<KernelAttr> support_list = {KernelAttr()
                                                      .AddInputAttr(kNumberTypeFloat32)
@@ -136,6 +132,10 @@ class TensorScatterUpdateCpuKernelMod : public ScatterUpdateCpuKernelMod {
                                                      .AddOutputAttr(kNumberTypeBool)};
     return support_list;
   }
+
+ protected:
+  void *ScatterUpdateRealData(const std::vector<AddressPtr> &inputs,
+                              const std::vector<kernel::AddressPtr> &outputs) override;
 };
 }  // namespace kernel
 }  // namespace mindspore

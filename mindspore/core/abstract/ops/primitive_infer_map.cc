@@ -25,6 +25,7 @@
 #include "ops/reciprocal.h"
 #include "ops/real_div.h"
 #include "ops/add.h"
+#include "ops/arg_min.h"
 #include "ops/equal.h"
 #include "ops/greater_equal.h"
 #include "ops/greater.h"
@@ -67,7 +68,6 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
   static const auto &kResizeBicubic = prim::kPrimResizeBicubic->name();
-  static const auto &kRandomPoisson = prim::kPrimRandomPoisson->name();
   static const auto &kRandomCategorical = prim::kPrimRandomCategorical->name();
   static const auto &kMatrixDiagV3 = prim::kPrimMatrixDiagV3->name();
   static const auto &kMatrixDiagPartV3 = prim::kPrimMatrixDiagPartV3->name();
@@ -107,6 +107,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentSum = prim::kPrimSegmentSum->name();
   static const auto &kBlackmanWindow = prim::kPrimBlackmanWindow->name();
   static const auto &kHammingWindow = prim::kPrimHammingWindow->name();
+  static const auto &kResizeArea = prim::kPrimResizeArea->name();
   static const auto &kExpand = prim::kPrimExpand->name();
   static const auto &kSspaddmm = prim::kPrimSspaddmm->name();
   static const auto &kBartlettWindow = prim::kPrimBartlettWindow->name();
@@ -117,6 +118,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSegmentProd = prim::kPrimSegmentProd->name();
   static const auto &kStandardNormal = prim::kPrimStandardNormal->name();
   static const auto &kStandardLaplace = prim::kPrimStandardLaplace->name();
+  static const auto &kCropAndResizeGradImage = prim::kPrimCropAndResizeGradImage->name();
 
   // Common host depends.
   static PrimShapeDependMap host_depends{{kExtractGlimpse, ShapeSet{1}},
@@ -156,7 +158,6 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kScatterNd, ShapeSet{2}},
                                          {kSliceGrad, ShapeSet{2, 3}},
                                          {kFillV2, ShapeSet{0}},
-                                         {kRandomPoisson, ShapeSet{0}},
                                          {kRandomCategorical, ShapeSet{1}},
                                          {kRandomGamma, ShapeSet{0, 1}},
                                          {kDynamicBroadcastTo, ShapeSet{1}},
@@ -174,15 +175,18 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
                                          {kHammingWindow, ShapeSet{0}},
+                                         {kResizeArea, ShapeSet{1}},
                                          {kExpand, ShapeSet{1}},
                                          {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}},
                                          {kBartlettWindow, ShapeSet{0}},
                                          {kResizeNearestNeighborGrad, ShapeSet{1}},
                                          {kStandardNormal, ShapeSet{0}},
-                                         {kStandardLaplace, ShapeSet{0}}};
+                                         {kStandardLaplace, ShapeSet{0}},
+                                         {kCropAndResizeGradImage, ShapeSet{3}}};
   return host_depends;
 }
-std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_num) {
+
+std::set<int64_t> GetValueDependArgIndices(const std::string &prim_name, size_t input_num) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -199,10 +203,16 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
                        [&](int64_t idx) { return idx < SizeToLong(input_num); });
     return res;
   }
+
+  auto op_infer = GetPrimitiveInferImpl(std::make_shared<Primitive>(prim_name)).Get();
+  if (op_infer != nullptr) {
+    return op_infer->GetValueDependArgIndices();
+  }
+
   return {};
 }
 
-std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
+std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->inputs().empty()) {
     MS_LOG(EXCEPTION) << "Invalid inputs";
@@ -210,7 +220,7 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->ToString();
-  return GetDependsFormMap(prim_name, cnode->inputs().size() - 1);
+  return GetValueDependArgIndices(prim_name, cnode->inputs().size() - 1);
 }
 
 void RegisterHostDependsImpl(const std::string &prim_name, const std::set<int64_t> &host_depends) {
@@ -232,10 +242,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimIsConsant, R{InferImplIsConstant, nullptr, true}},
     // Maths
     {prim::kPrimMatMul, R{InferImplMatMul, nullptr, true}},
-    {prim::kPrimBatchMatMul, R{InferImplBatchMatMul, nullptr, true}},
-    {prim::kPrimMaximumGrad, R{InferImplMinOrMaxGrad, nullptr, true}},
-    {prim::kPrimMinimumGrad, R{InferImplMinOrMaxGrad, nullptr, true}},
-    {prim::kPrimSqrt, R{InferImplSqrt, nullptr, true}},
     {prim::kPrimRealInner, R{InferImplReal, nullptr, true}},
     // Array
     {prim::kPrimRange, R{InferImplRange, nullptr, true}},
@@ -245,7 +251,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimUnique, R{InferImplUnique, nullptr, true}},
     {prim::kPrimUniqueWithPad, R{InferImplUniqueWithPad, nullptr, true}},
     {prim::kPrimUniqueGrad, R{InferImplUniqueGrad, nullptr, true}},
-    {prim::kPrimUniqueConsecutive, R{InferImplUniqueConsecutive, nullptr, true}},
     {prim::kPrimEmbeddingLookup, R{InferImplEmbeddingLookup, nullptr, true}},
     {prim::kPrimSparseGatherV2, R{InferImplGatherV2, nullptr, true}},
     {prim::kPrimUnsortedSegmentMax, R{InferImplUnsortedSegmentMax, nullptr, true}},
@@ -263,8 +268,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMapUniform, R{InferImplMapUniform, nullptr, true}},
     {prim::kPrimSplit, R{InferImplSplit, nullptr, true}},
     {prim::kPrimSequenceMask, R{InferImplSequenceMask, nullptr, true}},
-    {prim::kPrimSort, R{InferImplSort, nullptr, true}},
-    {prim::kPrimMaskedSelect, R{InferImplMaskedSelect, nullptr, true}},
     {prim::kPrimTensorCopySlices, R{InferImplTensorCopySlices, nullptr, true}},
     {prim::kPrimFlattenConcat, R{InferImplFlattenConcat, nullptr, true}},
     {prim::kPrimOCRRecognitionPreHandle, R{InferImplOCRRecognitionPreHandle, nullptr, true}},
@@ -283,7 +286,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimDictGetKeys, R{InferImplDictGetKeys, nullptr, true}},
     {prim::kPrimDictGetValues, R{InferImplDictGetValues, nullptr, true}},
     {prim::kPrimDictItems, R{InferImplDictItems, nullptr, true}},
-    {prim::kPrimListAppend, R{InferImplListAppend, nullptr, true}},
     {prim::kPrimTupleLen, R{InferImplTupleLen, nullptr, true}},
     {prim::kPrimListLen, R{InferImplListLen, nullptr, true}},
     {prim::kPrimArrayLen, R{InferImplArrayLen, nullptr, true}},
@@ -292,11 +294,9 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimPoolingGrad, R{InferImplPoolingGrad, nullptr, true}},
     {prim::kPrimBatchNorm, R{InferImplBatchNorm, nullptr, true}},
     {prim::kPrimBpropCut, R{InferImplBpropCut, nullptr, true}},
-    {prim::kPrimDropout, R{InferImplDropout, nullptr, true}},
-    {prim::kPrimSparseApplyFtrl, R{InferImplSparseApplyFtrl, nullptr, true}},
+    {prim::kPrimBiasDropoutAdd, R{InferImplBiasDropoutAdd, nullptr, true}},
     {prim::kPrimSparseApplyProximalAdagrad, R{InferImplSparseApplyProximalAdagrad, nullptr, true}},
     {prim::kPrimSGD, R{InferImplSGD, nullptr, true}},
-    {prim::kPrimCTCGreedyDecoder, R{InferImplCTCGreedyDecoder, nullptr, true}},
     {prim::kPrimHSigmoid, R{InferImplHSigmoid, nullptr, true}},
     {prim::kPrimHSigmoidGrad, R{InferImplHSigmoidGrad, nullptr, true}},
     // Others
@@ -349,10 +349,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     // RL Ops
     {prim::kPrimTensorArrayStack, R{InferImplTensorArrayStack, nullptr, true}},
     {prim::kPrimKMeansCentroids, R{InferImplKMeansCentroids, nullptr, true}},
-
-    // RPC Ops
-    {prim::kPrimRpcRecv, R{ops::RpcRecvInfer, nullptr, true}},
-    {prim::kPrimRpcSend, R{ops::RpcSendInfer, nullptr, true}},
   };
   return prim_eval_implement_map;
 }
@@ -363,6 +359,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimMul, R{ops::MulInfer, nullptr, true}},
     {prim::kPrimMod, R{ops::ModInfer, nullptr, true}},
     {prim::kPrimAdd, R{ops::AddInfer, nullptr, false}},
+    {prim::kPrimArgMin, R{ops::ArgMinInfer, nullptr, true}},
     {prim::kPrimSqrtGrad, R{InferImplSqrtGrad, nullptr, true}},
     {prim::kPrimSub, R{ops::SubInfer, nullptr, false}},
     {prim::kPrimNeg, R{ops::NegInfer, nullptr, false}},
@@ -431,6 +428,103 @@ StandardPrimitiveImplReg GetPrimitiveInferImpl(const PrimitivePtr &primitive) {
 void RegisterStandardPrimitiveImpl(const PrimitivePtr &primitive, const StandardPrimitiveImplReg &impl_reg) {
   auto &prim_eval_map = GetPrimitiveToEvalImplMap();
   prim_eval_map[primitive] = impl_reg;
+}
+
+class OpInferCommon : public OpInferBase {
+ public:
+  OpInferCommon() = delete;
+  OpInferCommon(const InferAbstractImpl &infer_impl, const InferValueImpl &infer_value_impl)
+      : infer_impl_(infer_impl), infer_value_impl_(infer_value_impl) {}
+  ~OpInferCommon() = default;
+
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override;
+
+ private:
+  InferAbstractImpl infer_impl_{nullptr};
+  InferValueImpl infer_value_impl_{nullptr};
+};
+
+BaseShapePtr OpInferCommon::InferShape(const PrimitivePtr &primitive,
+                                       const std::vector<AbstractBasePtr> &input_args) const {
+  if (!infer_impl_) {
+    return nullptr;
+  }
+
+  auto inferred_res = infer_impl_(nullptr, primitive, input_args);
+  if (inferred_res == nullptr) {
+    return nullptr;
+  }
+
+  return inferred_res->BuildShape();
+}
+
+TypePtr OpInferCommon::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+  if (!infer_impl_) {
+    return nullptr;
+  }
+
+  auto inferred_res = infer_impl_(nullptr, primitive, input_args);
+  if (inferred_res == nullptr) {
+    return nullptr;
+  }
+
+  return inferred_res->BuildType();
+}
+
+ValuePtr OpInferCommon::InferValue(const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args) const {
+  if (!infer_value_impl_) {
+    return nullptr;
+  }
+  return infer_value_impl_(primitive, input_args);
+}
+
+AbstractBasePtr OpInferCommon::InferShapeAndType(const abstract::AnalysisEnginePtr &engine,
+                                                 const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) const {
+  if (!infer_impl_) {
+    return nullptr;
+  }
+
+  return infer_impl_(engine, primitive, input_args);
+}
+
+StandardPrimitiveImplReg::StandardPrimitiveImplReg(const InferAbstractImpl &infer_abstract,
+                                                   const InferValueImpl &infer_value, bool in_white_list) {
+  op_infer_ = std::make_shared<OpInferCommon>(infer_abstract, infer_value);
+  is_impl_infer_shape_and_type_ = infer_abstract != nullptr;
+  is_impl_infer_value_ = infer_value != nullptr;
+  in_white_list_ = in_white_list;
+}
+
+AbstractBasePtr StandardPrimitiveImplReg::InferShapeAndType(const abstract::AnalysisEnginePtr &engine,
+                                                            const PrimitivePtr &primitive,
+                                                            const std::vector<AbstractBasePtr> &input_args) const {
+  if (op_infer_ == nullptr) {
+    return nullptr;
+  }
+
+  return op_infer_->InferShapeAndType(engine, primitive, input_args);
+}
+
+BaseShapePtr StandardPrimitiveImplReg::InferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args) const {
+  if (op_infer_ == nullptr) {
+    return nullptr;
+  }
+
+  return op_infer_->InferShape(prim, args);
+}
+
+ValuePtr StandardPrimitiveImplReg::InferValue(const PrimitivePtr &prim, const AbstractBasePtrList &args) const {
+  if (op_infer_ == nullptr) {
+    return nullptr;
+  }
+
+  return op_infer_->InferValue(prim, args);
 }
 }  // namespace abstract
 }  // namespace mindspore

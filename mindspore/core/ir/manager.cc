@@ -626,14 +626,10 @@ void FuncGraphManager::InsertFrontParameter(const FuncGraphPtr &fg, const AnfNod
 bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
   MS_EXCEPTION_IF_NULL(old_node);
   MS_EXCEPTION_IF_NULL(new_node);
-  auto func_graph = old_node->func_graph();
   auto tr = Transact();
   bool success = tr.Replace(old_node, new_node);
   if (success) {
     tr.Commit();
-    if (func_graph != nullptr) {
-      func_graph->ReplaceInOrder(old_node, new_node);
-    }
   }
   return success;
 }
@@ -641,14 +637,10 @@ bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new
 bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node, const AnfNodePtr &mask_node) {
   MS_EXCEPTION_IF_NULL(old_node);
   MS_EXCEPTION_IF_NULL(new_node);
-  auto func_graph = old_node->func_graph();
   auto tr = Transact();
   bool success = tr.Replace(old_node, new_node, mask_node);
   if (success) {
     tr.Commit();
-    if (func_graph != nullptr) {
-      func_graph->ReplaceInOrder(old_node, new_node);
-    }
   }
   return success;
 }
@@ -781,8 +773,8 @@ void FuncGraphManager::CommitChanges(std::vector<change::ChangePtr> &&changes) {
 
 void FuncGraphManager::EraseOneGraph(const FuncGraphPtr &fg) {
   MS_EXCEPTION_IF_NULL(fg);
-  size_t erase_cnt = func_graphs_.erase(fg->shared_from_base<FuncGraph>());
-  if (!erase_cnt) {
+  bool erase_ret = func_graphs_.erase(fg->shared_from_base<FuncGraph>());
+  if (!erase_ret) {
     return;
   }
   fg->DecAttachedMngCnt();

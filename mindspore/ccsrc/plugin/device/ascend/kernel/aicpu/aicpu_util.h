@@ -82,6 +82,8 @@ constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kTensorScatterElements = "TensorScatterElements";
 constexpr auto kExtractGlimpse = "ExtractGlimpse";
+constexpr auto kUpsampleNearest3D = "UpsampleNearest3D";
+constexpr auto kUpsampleNearest3DGrad = "UpsampleNearest3DGrad";
 constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
@@ -123,6 +125,8 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kHistogram, "HistogramD"},
   {kMaxPoolV1, "MaxPool"},
   {kMaxPoolGradV1, "MaxPoolGrad"},
+  {kUpsampleNearest3D, "UpsampleNearest3d"},
+  {kUpsampleNearest3DGrad, "UpsampleNearest3dGrad"},
   {kNameRangeV2, "Range"},
   {kReLUV3, "Relu"},
   {kStack, "Pack"},
@@ -187,7 +191,7 @@ class OpKernelBin {
   ~OpKernelBin() = default;
 
   const std::string &GetName() const { return name_; }
-  const uint8_t *GetBinData() const { return (const uint8_t *)data_.data(); }
+  const uint8_t *GetBinData() const { return reinterpret_cast<const uint8_t *>(data_.data()); }
   size_t GetBinDataSize() const { return data_.size(); }
   OpKernelBin(const OpKernelBin &) = delete;
   const OpKernelBin &operator=(const OpKernelBin &) = delete;

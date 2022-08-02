@@ -38,10 +38,10 @@ constexpr auto kSegmentMinOpName = "SegmentMin";
 constexpr auto kSegmentSumOpName = "SegmentSum";
 constexpr auto kSegmentMeanOpName = "SegmentMean";
 constexpr auto kSegmentProdOpName = "SegmentProd";
+constexpr auto kLuUnpackOpName = "LuUnpack";
 constexpr auto kConcatOpName = "Concat";
 constexpr auto kListDiffOpName = "ListDiff";
 constexpr auto kUniqueOpName = "Unique";
-constexpr auto kUniqueWithPadOpName = "UniqueWithPad";
 constexpr auto kUniqueConsecutiveOpName = "UniqueConsecutive";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
 constexpr auto kComputeAccidentalHitsOpName = "ComputeAccidentalHits";
@@ -298,6 +298,7 @@ constexpr auto kLessEqualOpName = "LessEqual";
 constexpr auto kSquareOpName = "Square";
 constexpr auto kSelectOpName = "Select";
 constexpr auto kCSRSparseMatrixToSparseTensorOpName = "CSRSparseMatrixToSparseTensor";
+constexpr auto kSparseSparseMinimumOpName = "SparseSparseMinimum";
 constexpr auto kReduceSumOpName = "ReduceSum";
 constexpr auto kReduceMinOpName = "ReduceMin";
 constexpr auto kReduceMaxOpName = "ReduceMax";
@@ -380,6 +381,7 @@ constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
+constexpr auto kResizeAreaOpName = "ResizeArea";
 constexpr auto kNonZeroOpName = "NonZero";
 constexpr auto kExtractGlimpse = "ExtractGlimpse";
 constexpr auto kConv3DTransposeOpName = "Conv3DTranspose";
@@ -519,6 +521,7 @@ constexpr auto kAttrNumSplit = "num_split";
 constexpr auto kAttrReduction = "reduction";
 constexpr auto kAttrOutputNum = "output_num";
 constexpr auto kAttrOutputSize = "output_size";
+constexpr auto kAttrScales = "scales";
 constexpr auto kAttrSizeSplits = "size_splits";
 constexpr auto kAttrOutputDefault = "output_default";
 constexpr auto kAttrPrimitiveTarget = "primitive_target";
@@ -872,7 +875,6 @@ const std::set<std::string> kHWSpecialFormatSet = {
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
 const std::set<std::string> kComputeDepend = {kUniqueOpName,
-                                              kUniqueWithPadOpName,
                                               kUniqueConsecutiveOpName,
                                               kComputeAccidentalHitsOpName,
                                               kSubAndFilterOpName,
@@ -892,11 +894,14 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kSegmentMaxOpName,
                                               kCSRSparseMatrixToSparseTensorOpName,
                                               kSegmentMinOpName,
+                                              kLuUnpackOpName,
                                               kSegmentSumOpName,
                                               kResizeBicubicOpName,
+                                              kResizeAreaOpName,
                                               kSegmentMeanOpName,
                                               kSegmentProdOpName,
-                                              kNonZeroOpName};
+                                              kNonZeroOpName,
+                                              kSparseSparseMinimumOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
@@ -927,7 +932,8 @@ static inline uint64_t GetCurrentUSec() {
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Fail gettimeofday, ret = " << ret;
   }
-  return static_cast<uint64_t>(tv.tv_usec + tv.tv_sec * 1000000);
+  constexpr int64_t constNum = 1000000;
+  return static_cast<uint64_t>(tv.tv_usec + tv.tv_sec * constNum);
 }
 
 #define PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()

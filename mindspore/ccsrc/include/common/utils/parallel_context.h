@@ -49,12 +49,13 @@ constexpr char kSameServerGroupParallel[] = "same_server_group_parallel";
 constexpr char kNoGroupParallel[] = "no_group_parallel";
 
 constexpr char kIsFirstIteration[] = "is_first_iteration";
+constexpr char kPynativeShard[] = "pynative_shard";
 
 constexpr char kFusionAuto[] = "auto";
 constexpr char kFusionSize[] = "size";
 constexpr char kFusionIndex[] = "index";
 constexpr int64_t kFusionThreshold = 64;
-constexpr int64_t kDataParallelFusionThreshold = 0;
+constexpr int64_t kDataParallelFusionThreshold = -1;
 
 class COMMON_EXPORT ParallelContext {
  public:
@@ -86,16 +87,16 @@ class COMMON_EXPORT ParallelContext {
 
   int64_t dp_fusion_threshold_mb() const { return dp_fusion_threshold_mb_; }
 
-  void set_allgather_fusion_threshold_mb(int64_t allgather_fusion_threshold);
+  void set_allgather_fusion_threshold_mb(int64_t fusion_threshold);
   int64_t allgather_fusion_threshold_mb() const { return allgather_fusion_threshold_mb_; }
 
-  void set_reducescatter_fusion_threshold_mb(int64_t rs_fusion_threshold);
+  void set_reducescatter_fusion_threshold_mb(int64_t fusion_threshold);
   int64_t reducescatter_fusion_threshold_mb() const { return reducescatter_fusion_threshold_mb_; }
 
   bool set_fusion_mode(const std::string &fusion_mode);
   std::string get_fusion_mode() const { return fusion_mode_; }
 
-  void set_pipeline_stage_split_num(const int64_t stages);
+  void set_pipeline_stage_split_num(const int64_t stage_num);
   int64_t pipeline_stage_split_num() const { return pipeline_stage_split_num_; }
 
   void set_global_rank(int64_t global_rank);
@@ -164,7 +165,7 @@ class COMMON_EXPORT ParallelContext {
 
   bool set_communi_parallel_mode(const std::string &communi_parallel_mode);
   std::string communi_parallel_mode() const { return communi_parallel_mode_; }
-  void set_enable_all2all(const bool);
+  void set_enable_all2all(const bool enable);
   bool enable_all2all() const { return enable_all2all_; }
   void set_dataset_repeat_dim_right(const bool dataset_repeat_dim_right) {
     dataset_repeat_dim_right_ = dataset_repeat_dim_right;
@@ -174,14 +175,15 @@ class COMMON_EXPORT ParallelContext {
   void Reset();
   void ParallelParameterContextInitShape(const FuncGraphPtr &func_graph);
   void ParallelParameterContextRestoreShape(const FuncGraphPtr &func_graph, const ParameterPtr &param_node,
-                                            const AbstractBasePtr &ptr);
+                                            const AbstractBasePtr &ptr) const;
   void ParallelParameterContextCkptShape(const FuncGraphPtr &func_graph, const ParameterPtr &param_node,
-                                         const AbstractBasePtr &ptr);
-  void set_sharding_propagation(const bool);
+                                         const AbstractBasePtr &ptr) const;
+  void set_sharding_propagation(const bool stra_pto);
   bool sharding_propagation() const { return sharding_propagation_; }
 
  private:
   ParallelContext();
+  bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) const;
 
   bool gradients_mean_;
   bool full_batch_;
@@ -226,5 +228,4 @@ class COMMON_EXPORT ParallelContext {
   std::string fusion_mode_;
 };
 }  // namespace mindspore::parallel
-
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PARALLEL_CONTEXT_H_

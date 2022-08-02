@@ -50,7 +50,7 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
                                        const std::string &op_y_name = "input2");
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name,
                                        const std::vector<abstract::AbstractBasePtr> &input_args);
-
+int64_t ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, const int64_t &axis, const size_t dim);
 abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
                                         const std::vector<abstract::AbstractBasePtr> &input_args,
                                         const std::string &prim_name);
@@ -71,7 +71,7 @@ bool ObscureShapeEqual(const ShapeVector &lhs, const ShapeVector &rhs);
 // Ops like DynamicBroadcastTo or Reshape can directly get the shape value
 // from input which represents shape by invoking this function
 // Do not support input with type of AbstractTuple of AbstractTensor
-ShapeVector GetShapeValue(const AbstractBasePtr &input_arg);
+ShapeVector GetShapeValue(const PrimitivePtr &primitive, const AbstractBasePtr &input_arg);
 
 // Infer shape value of make-shape op that only transform shapes, e.g. Concat, Stack, StridedSlice
 // Do not support op with multiple outputs for now

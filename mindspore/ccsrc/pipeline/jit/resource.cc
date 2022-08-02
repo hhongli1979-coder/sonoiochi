@@ -24,6 +24,7 @@
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/step_parallel_utils.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -212,13 +213,14 @@ BuiltInTypeMap &GetMethodMap() {
        {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdate
        {"lerp", std::string("lerp")},                                      // lerp()
        {"log1p", std::string("log1p")},                                    // P.Log1p()
+       {"logit", std::string("logit")},                                    // Logit()
        {"log_matrix_determinant", std::string("log_matrix_determinant")},  // log_matrix_determinant()
        {"matrix_determinant", std::string("matrix_determinant")},          // log_matrix_determinant()
        {"max", std::string("max")},                                        // P.reduce_max()
        {"min", std::string("min")},                                        // P.reduce_min()
        {"pow", std::string("pow")},                                        // P.Pow()
        {"cosh", std::string("cosh")},                                      // P.Cosh()
-       {"round", std::string("round")},                                    // P.Round()
+       {"round", std::string("round_")},                                   // P.Round()
        {"fill", std::string("fill")},                                      // P.fill()
        {"fills", std::string("fills")},                                    // P.fills
        {"ptp", std::string("ptp")},                                        // P.reduce_max() - P.reduce_min()
@@ -270,6 +272,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"erf", std::string("erf")},                                        // P.Erf()
        {"erfc", std::string("erfc")},                                      // P.Erfc()
        {"arg_min_with_value", std::string("arg_min_with_value")},          // P.ArgMinWithValue
+       {"top_k", std::string("top_k")},                                    // P.TopK()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -285,6 +288,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_coo", std::string("csr_to_coo")},      // C.csr_to_coo
        {"to_dense", std::string("csr_to_dense")},  // C.csr_to_dense
        {"mm", std::string("csr_mm")},              // C.csr_mm
+       {"add", std::string("csr_add")},            // C.csr_add
+       {"softmax", std::string("csr_softmax")},    // C.csr_softmax
      }},
     {kObjectTypeCOOTensorType,
      {
@@ -441,9 +446,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
 
 void Resource::CacheFuncGraph() const {
   FuncGraphPtr layout_fg = nullptr;
-  std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  if (func_graph_->has_flag(parallel::kAutoParallel) &&
-      ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel))) {
+  if (parallel::IsAutoParallelCareGraph(func_graph_)) {
     layout_fg = GetResult(kStepParallelGraph).cast<FuncGraphPtr>();
   }
   compile_cache_manager_->CacheFuncGraph(func_graph_, layout_fg);

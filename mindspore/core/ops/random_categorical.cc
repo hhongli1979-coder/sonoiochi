@@ -34,7 +34,7 @@ abstract::ShapePtr RandomCategoricalInferShape(const PrimitivePtr &primitive,
     return logits_shape_ptr->cast<abstract::ShapePtr>();
   }
   if (logits_shape.size() != kDim2) {
-    MS_EXCEPTION(TypeError) << "logits shape size only support 2D";
+    MS_EXCEPTION(ValueError) << "logits shape size only support 2D";
   }
   std::vector<int64_t> output_shape;
   for (size_t i = 0; i < logits_shape.size() - 1; ++i) {
@@ -85,6 +85,9 @@ void AddNumSample(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
     MS_EXCEPTION(TypeError) << "For '" << prim->name()
                             << "', the second input type should be scalar or tensor, but got invalid abstract type:"
                             << nun_sample_arg->type_name() << ".";
+  }
+  if (num_sample <= 0) {
+    MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', num_sample must greater than 0, but got " << num_sample;
   }
   prim->AddAttr(kNumSample, MakeValue(num_sample));
 }

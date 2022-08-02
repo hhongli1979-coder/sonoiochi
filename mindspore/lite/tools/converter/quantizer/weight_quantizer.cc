@@ -26,6 +26,17 @@
 #include "tools/converter/quantizer/tensor_compressor.h"
 
 namespace mindspore::lite::quant {
+static const float kScaleFactor = (0.01 * 0.01 * 0.01 * 24.0);
+float WeightQuantizer::GetMinScale() const {
+  size_t max_tensor_size = 1;
+  for (auto tensor : weight_quantized_tensors_) {
+    if (tensor->DataSize() > max_tensor_size) {
+      max_tensor_size = tensor->DataSize();
+    }
+  }
+  return (max_tensor_size > 0) ? std::sqrt(kScaleFactor / max_tensor_size) : kScaleFactor;
+}
+
 int WeightQuantizer::WeightQuant(const FuncGraphPtr &func_graph,
                                  const std::set<PrimitivePtr> &support_weight_quant_types,
                                  const std::set<PrimitivePtr> &per_layer_types,
@@ -87,11 +98,19 @@ int WeightQuantizer::DoCompression(const CNodePtr &cnode, const ParameterPtr &pa
   MS_CHECK_GT(static_cast<int>(tensor_quant_params.size()), idx - 1, RET_ERROR);
   auto quant_params = tensor_quant_params.at(idx - 1);
   if (type_id_ == kNumberTypeInt8) {
-    ret = compressor.PackRepetition<int8_t>(cnode, parameter, bit_num_, quant_params);
+    ret = compressor.DoSparseCompress<int8_t>(parameter, bit_num_, quant_params);
   } else if (type_id_ == kNumberTypeInt16) {
-    ret = compressor.PackRepetition<int16_t>(cnode, parameter, bit_num_, quant_params);
+    ret = compressor.DoSparseCompress<int16_t>(parameter, bit_num_, quant_params);
   }
-  if (ret == RET_OK) {
+  if (ret != RET_OK) {
+    if (bit_num_ != k8Bit && bit_num_ != k16Bit) {
+      auto status = compressor.DoBitPack(parameter, bit_num_);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "do bit pack failed. " << status;
+        return RET_ERROR;
+      }
+    }
+  } else {
     MS_LOG(INFO) << parameter->fullname_with_scope() << " compression success.";
   }
   return RET_OK;
@@ -104,7 +123,7 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
   CHECK_NULL_RETURN(primitive);
   auto status = MixedBitQuantFilter(parameter, tensor_info, primitive, param_->commonQuantParam.quant_type,
                                     WeightQuantType::MIXED_BIT_PER_LAYER, type_id_, mixed_bit_init_scale_, idx - 1,
-                                    preferred_dim, symmetric);
+                                    preferred_dim, symmetric, is_auto_tune_);
   if (status == RET_OK) {
     FSEEncoder fse_encoder;
     auto quant_param_holder = GetCNodeQuantHolder(primitive);
@@ -116,6 +135,7 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
       MS_LOG(ERROR) << "fse encode compress failed." << status;
       return RET_ERROR;
     }
+    quant_param_holder->ClearQuantParams();
   }
   // rollback to 8 bit.
   if (status == RET_ERROR || status == RET_NO_CHANGE) {
@@ -144,8 +164,9 @@ int WeightQuantizer::DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CN
     ParameterPtr parameter;
     tensor::TensorPtr tensor_info;
     GetLiteParameter(input, &parameter, &tensor_info);
-    if (parameter == nullptr || tensor_info == nullptr || tensor_info->data_type() != TypeId::kNumberTypeFloat32) {
-      MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " can not quant weight";
+    if (parameter == nullptr || tensor_info == nullptr || tensor_info->data_type() != TypeId::kNumberTypeFloat32 ||
+        tensor_info->compression_type() != kNoCompression) {
+      MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " dont need quant weight";
       continue;
     }
     auto quant_strategy = std::make_unique<QuantStrategy>(param_->commonQuantParam.min_quant_weight_size,

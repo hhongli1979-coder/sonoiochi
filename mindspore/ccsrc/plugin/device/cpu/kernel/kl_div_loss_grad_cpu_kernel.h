@@ -43,20 +43,18 @@ class KLDivLossGradCpuKernelMod : public NativeCpuKernelMod {
              const std::vector<KernelTensorPtr> &outputs,
              const std::map<uint32_t, tensor::TensorPtr> &onHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   template <typename T>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                     const std::vector<AddressPtr> &outputs);
 
-  bool CheckParams();
+  bool CheckParams() const;
 
   using KLDivLossGradFunc = std::function<bool(KLDivLossGradCpuKernelMod *, const std::vector<AddressPtr> &,
                                                const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
 
- private:
   static std::vector<std::pair<KernelAttr, KLDivLossGradFunc>> func_list_;
   KLDivLossGradFunc kernel_func_;
   std::string reductionMode_ = "mean";

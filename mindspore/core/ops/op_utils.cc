@@ -59,7 +59,7 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
       (void)broadcast_shape.push_back(abstract::Shape::SHP_ANY);
     } else {
       MS_EXCEPTION(ValueError) << "For '" << op_name << "', the two input '" << op_x_name << "' and '" << op_y_name
-                               << "' can not broadcast";
+                               << " with shape: " << x_shape << " and " << y_shape << " can not broadcast";
     }
   }
   return broadcast_shape;
@@ -76,18 +76,7 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::ve
   auto x_max_shape = x_shape_map[kMaxShape];
   auto y_min_shape = y_shape_map[kMinShape];
   auto y_max_shape = y_shape_map[kMaxShape];
-  if (x_min_shape.empty()) {
-    x_min_shape = x_shape;
-  }
-  if (x_max_shape.empty()) {
-    x_max_shape = x_shape;
-  }
-  if (y_min_shape.empty()) {
-    y_min_shape = y_shape;
-  }
-  if (y_max_shape.empty()) {
-    y_max_shape = y_shape;
-  }
+
   if (x_shape == y_shape) {
     return std::make_shared<abstract::Shape>(x_shape, x_min_shape, x_max_shape);
   }
@@ -358,8 +347,8 @@ AbstractBasePtrList ConstructArgs(const std::vector<ShapeVector> &args_shape_lis
 ShapeVector RunCInferShapeValue(const PrimitivePtr &prim, const AbstractBasePtrList &args) {
   ShapeVector shape_value;
   auto eval_impl = abstract::GetPrimitiveInferImpl(prim);
-  if (eval_impl.infer_value_impl_ != nullptr) {
-    auto value = eval_impl.infer_value_impl_(prim, args);
+  if (eval_impl.IsImplInferValue()) {
+    auto value = eval_impl.InferValue(prim, args);
     if (value != nullptr) {
       shape_value = CheckAndConvertUtils::CheckTensorIntValue("shape", value, prim->name());
       MS_LOG(DEBUG) << "Inferred shape value: " << shape_value;
@@ -399,7 +388,7 @@ std::vector<ShapeVector> ConvertShape(const std::vector<ShapeVector> &shapes) {
 
 bool HasInferValue(const PrimitivePtr &prim) {
   auto eval_impl = abstract::GetPrimitiveInferImpl(prim);
-  if (eval_impl.infer_value_impl_ != nullptr) {
+  if (eval_impl.IsImplInferValue()) {
     return true;
   }
   return false;
@@ -432,8 +421,9 @@ ValuePtr EvalShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrLis
 }
 }  // namespace
 
-ShapeVector GetShapeValue(const AbstractBasePtr &arg) {
+ShapeVector GetShapeValue(const PrimitivePtr &primitive, const AbstractBasePtr &arg) {
   auto abs_value = arg->BuildValue();
+  MS_EXCEPTION_IF_NULL(abs_value);
   if (arg->isa<abstract::AbstractTensor>()) {
     auto abs_tensor = arg->cast<abstract::AbstractTensorPtr>();
     if (abs_value->isa<tensor::Tensor>()) {
@@ -462,7 +452,11 @@ ShapeVector GetShapeValue(const AbstractBasePtr &arg) {
     auto out_shape = GetValue<std::vector<int64_t>>(abs_value);
     return out_shape;
   }
-  MS_EXCEPTION(TypeError) << "Input arg must be abstract tensor or tuple.";
+
+  auto size_type = arg->BuildType();
+  MS_EXCEPTION_IF_NULL(size_type);
+  MS_EXCEPTION(TypeError) << "For " << primitive->name() << "Input arg must be abstract tensor or tuple, but got"
+                          << size_type->ToString() << ".";
 }
 
 ValuePtr InferMakeShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrList &args) {
