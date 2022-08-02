@@ -47,6 +47,9 @@ inline const char *SafeCStr(const std::string &str) { return str.c_str(); }
 MS_CORE_API const char *SafeCStr(const std::string &&str);
 
 static inline std::string GetEnv(const std::string &envvar) {
+//  if (envvar == "GRAPH_OP_RUN") {
+//    return std::string("1");
+//  }
   const char *value = std::getenv(envvar.c_str());
 
   if (value == nullptr) {
