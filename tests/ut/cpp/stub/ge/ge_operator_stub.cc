@@ -16,14 +16,18 @@
 #include "graph/ascend_string.h"
 #include "graph/operator.h"
 #include "graph/operator_factory.h"
+#include "graph/operator_factory_impl.h"
+
 namespace ge {
 AscendString::AscendString(char const *name) {}
 
+// Operator class
 Operator::Operator(const AscendString &name, const AscendString &type) {}
 Operator::Operator(const char *name, const char *type) {}
 Operator::Operator(const std::string &type) {}
 
 std::string Operator::GetName() const { return ""; }
+std::string Operator::GetOpType() const { return ""; }
 
 void Operator::InputRegister(const std::string &name) {}
 void Operator::InputRegister(const char *name) {}
@@ -44,7 +48,11 @@ void Operator::AttrRegister(const char *name, int64_t attr_value) {}
 void Operator::RequiredAttrRegister(const std::string &name) {}
 void Operator::RequiredAttrRegister(const char *name) {}
 
+// OperatorCreatorRegister
 OperatorCreatorRegister::OperatorCreatorRegister(const std::string &operator_type, OpCreator const &op_creator) {}
 OperatorCreatorRegister::OperatorCreatorRegister(char const *,
                                                  std::function<ge::Operator(ge::AscendString const &)> const &) {}
+
+// OperatorFactoryImpl
+InferDataSliceFunc OperatorFactoryImpl::GetInferDataSliceFunc(std::string const &operator_type) { return nullptr; }
 }  // namespace ge

@@ -27,8 +27,6 @@
 namespace mindspore {
 namespace opt {
 namespace {
-constexpr auto kOriginFormat = "NCHW";
-
 bool HasSameCutId(const std::vector<int64_t> &lhs, const std::vector<int64_t> &rhs) {
   for (auto i : lhs) {
     if (std::any_of(rhs.begin(), rhs.end(), [i](const int64_t j) { return i == j; })) {
@@ -36,6 +34,14 @@ bool HasSameCutId(const std::vector<int64_t> &lhs, const std::vector<int64_t> &r
     }
   }
   return false;
+}
+
+std::string TransDefaultFormat(const std::string &orig_format, const std::vector<int64_t> &shape) {
+  if (orig_format != kOpFormat_DEFAULT) {
+    return orig_format;
+  }
+  std::string ret_format = shape.size() == kNCHWShapeSize ? kOpFormat_NCHW : kOpFormat_ND;
+  return ret_format;
 }
 }  // namespace
 
@@ -111,12 +117,16 @@ void OpCutId::EraseSplitUnSupportFormat(const AnfNodePtr &node, const std::vecto
       MS_EXCEPTION_IF_NULL(input_info);
       auto index = input_info->GetIndex();
       const auto &ori_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, index);
+      const auto &ori_format = kOpFormat_DEFAULT;
       const auto &dev_shape = AnfAlgo::GetInputDeviceShape(node, index);
       const auto &dev_format = AnfAlgo::GetInputFormat(node, index);
+      const auto &ge_ori_format = TransDefaultFormat(ori_format, ori_shape);
+      const auto &ge_dev_format = TransDefaultFormat(dev_format, dev_shape);
       MS_LOG(INFO) << "Current node" << node->DebugString() << "'s input ori_shape is " << ori_shape
                    << "and dev_shape is " << dev_shape;
       MS_LOG(INFO) << "Current node" << node->DebugString() << "'s input dev_format is " << dev_format;
-      if ((kOriginFormat != dev_format) && (!CheckSupportFormat(dev_shape, dev_format, ori_shape, kOriginFormat))) {
+      if ((ge_ori_format != ge_dev_format) &&
+          (!CheckSupportFormat(dev_shape, ge_dev_format, ori_shape, ge_ori_format))) {
         iter = op_cuts->erase(iter);
         input_not_support = true;
         break;
@@ -132,12 +142,16 @@ void OpCutId::EraseSplitUnSupportFormat(const AnfNodePtr &node, const std::vecto
       MS_EXCEPTION_IF_NULL(output_info);
       auto index = output_info->GetIndex();
       const auto &ori_shape = common::AnfAlgo::GetOutputInferShape(node, index);
+      const auto &ori_format = kOpFormat_DEFAULT;
       const auto &dev_shape = AnfAlgo::GetOutputDeviceShape(node, index);
       const auto &dev_format = AnfAlgo::GetOutputFormat(node, index);
+      const auto &ge_ori_format = TransDefaultFormat(ori_format, ori_shape);
+      const auto &ge_dev_format = TransDefaultFormat(dev_format, dev_shape);
       MS_LOG(INFO) << "Current node" << node->DebugString() << "'s output ori_shape is " << ori_shape
                    << "and dev_shape is " << dev_shape;
       MS_LOG(INFO) << "Current node" << node->DebugString() << "'s output dev_format is " << dev_format;
-      if ((kOriginFormat != dev_format) && (!CheckSupportFormat(dev_shape, dev_format, ori_shape, kOriginFormat))) {
+      if ((ge_ori_format != ge_dev_format) &&
+          (!CheckSupportFormat(dev_shape, ge_dev_format, ori_shape, ge_ori_format))) {
         iter = op_cuts->erase(iter);
         output_not_support = true;
         break;
@@ -173,12 +187,16 @@ void OpCutId::EraseReduceUnSupportFormat(const AnfNodePtr &node, const std::vect
       MS_EXCEPTION_IF_NULL(input_info);
       auto index = input_info->GetIndex();
       const auto &ori_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, index);
+      const auto &ori_format = kOpFormat_DEFAULT;
       const auto &dev_shape = AnfAlgo::GetInputDeviceShape(node, index);
       const auto &dev_format = AnfAlgo::GetInputFormat(node, index);
+      const auto &ge_ori_format = TransDefaultFormat(ori_format, ori_shape);
+      const auto &ge_dev_format = TransDefaultFormat(dev_format, dev_shape);
       MS_LOG(INFO) << "Current node" << node->DebugString() << "'s input ori_shape is " << ori_shape
                    << "and dev_shape is " << dev_shape;
       MS_LOG(INFO) << "Current node" << node->DebugString() << "'s input dev_format is " << dev_format;
-      if ((kOriginFormat != dev_format) && (!CheckSupportFormat(dev_shape, dev_format, ori_shape, kOriginFormat))) {
+      if ((ge_ori_format != ge_dev_format) &&
+          (!CheckSupportFormat(dev_shape, ge_dev_format, ori_shape, ge_ori_format))) {
         iter = op_cuts->erase(iter);
         not_reduce_support = true;
         break;
@@ -218,15 +236,15 @@ void OpCutId::MergeSplitReduce() {
     std::map<int64_t, std::map<int64_t, int64_t>> input_common;
     DefaultSplitCutSelection(op_calc_info, &input_common);
     std::vector<OpCut> op_cuts;
-    MS_LOG(INFO) << "Current node has " << op_cuts.size() << " segmentation schemes.";
     MatchReduceInfo(op_calc_info, input_common, &op_cuts);
+    MS_LOG(INFO) << "Current node [" << node->fullname_with_scope() << "] has total " << op_cuts.size()
+                 << " segmentation schemes.";
     EraseUnSupportFormat(cnode, op_calc_info, &op_cuts);
     if (!op_cuts.empty()) {
       node_op_cut_[cnode] = op_cuts;
-      MS_LOG(INFO) << "After erase, node has " << op_cuts.size() << " segmentation schemes.";
-    } else {
-      MS_LOG(INFO) << "All op_cut is erased.";
     }
+    MS_LOG(INFO) << "After erase, node [" << node->fullname_with_scope() << "] has " << op_cuts.size()
+                 << " segmentation schemes left.";
   }
 }
 

@@ -77,7 +77,7 @@ using NodeCutPlanInfoPtr = std::shared_ptr<NodeCutPlanInfo>;
 using FFTSCutPlanInfo = std::map<std::string, NodeCutPlanInfoPtr>;
 
 // Parse & get cut plans from OpCalcInfo according to indexes in OpCuts
-bool ParseOpCutInfo(const kernel::OpCalcInfo &op_calc_info, const std::vector<OpCut> &op_cuts,
+bool ParseOpCutInfo(const AnfNodePtr &node, const kernel::OpCalcInfo &op_calc_info, const std::vector<OpCut> &op_cuts,
                     const NodeCutPlanInfoPtr &node_cut_plan_info);
 }  // namespace opt
 }  // namespace mindspore

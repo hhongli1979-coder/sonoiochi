@@ -58,6 +58,8 @@ class FFTSPlusGraphOptimizer {
 
   void GenerateFFTSNode(const KernelGraphPtr &graph);
 
+  bool CheckNeedModify(const KernelGraphPtr &graph);
+
   std::mutex mutex_;
   HashMap<size_t, FFTSKnowledgeLibPtr> ffts_knowledge_libs_;
   pgm::Pgm pgm_;

@@ -21,10 +21,15 @@
 #include <memory>
 #include "utils/anf_utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "kernel/kernel.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_shape_utils.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_shape_utils.h"
 #include "graph/operator_factory_impl.h"
+#include "graph/utils/op_desc_utils.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/debug/ge_attr_define.h"
 
 namespace mindspore {
 namespace opt {
@@ -49,52 +54,6 @@ InferNodeShape::InferNodeShape(const CNodePtr &node, const NodeCutPlanInfoPtr &n
   node_ = node;
   node_cut_plan_info_ = node_cut_plan_info;
   node_slice_info_ = std::make_shared<NodeSliceInfo>();
-}
-
-std::vector<ShapeSliceInfo> InferNodeShape::InferNodeInputShapeStub(const CNodePtr &node, size_t axis,
-                                                                    size_t cut_value) {
-  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
-  ShapeSliceInfo input_shape_slice;
-  GetShapeSlice(input_shape, axis, cut_value, &input_shape_slice);
-  return std::vector<ShapeSliceInfo>{input_shape_slice};
-}
-
-std::vector<ShapeSliceInfo> InferNodeShape::InferNodeOutputShapeStub(const CNodePtr &node, size_t axis,
-                                                                     size_t cut_value) {
-  auto output_shape = common::AnfAlgo::GetOutputInferShape(node, 0);
-  ShapeSliceInfo output_shape_slice;
-  GetShapeSlice(output_shape, axis, cut_value, &output_shape_slice);
-  return std::vector<ShapeSliceInfo>{output_shape_slice};
-}
-
-void InferNodeShape::GetShapeSlice(const std::vector<int64_t> &shape, size_t axis, size_t cut_value,
-                                   ShapeSliceInfo *shape_slice) {
-  if (axis >= shape.size()) {
-    MS_LOG(EXCEPTION) << "Index out of range, shape is " << shape.size() << "-D, but got index " << axis;
-  }
-  // TODO(lqk): dynamic shape.
-  if (cut_value == 0 || shape[axis] < SizeToLong(cut_value)) {
-    MS_LOG(EXCEPTION) << "Cut length error, shape dim is " << shape[axis] << ", but got cut length " << cut_value;
-  }
-  shape_slice->tensor_idx = 0;
-  for (size_t i = 0; i < shape.size(); ++i) {
-    shape_slice->shape_range[i] = std::vector<DimRange>{};
-  }
-
-  size_t base_size = shape[axis] / cut_value;
-  size_t len = shape[axis] % cut_value;
-  size_t begin_index = 0;
-  for (size_t dim = 0; dim < shape.size(); ++dim) {
-    if (dim == axis) {
-      for (size_t cut_idx = 0; cut_idx < cut_value; ++cut_idx) {
-        size_t cut_size = cut_idx < len ? base_size + 1 : base_size;
-        (void)shape_slice->shape_range[dim].emplace_back(begin_index, begin_index + cut_size);
-        begin_index += cut_size;
-      }
-    } else {
-      (void)shape_slice->shape_range[dim].emplace_back(0, shape[dim]);
-    }
-  }
 }
 
 void InferNodeShape::MergeAllCutPlans() {
@@ -264,11 +223,58 @@ bool InferNodeShape::GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output
   return true;
 }
 
+bool InferNodeShape::CallInferDataSliceFromCANN(const SliceTensorMap &output_slices, SliceTensorMap *input_slices) {
+  // create ge operator
+  ::ge::ComputeGraphPtr ge_graph = std::make_shared<::ge::ComputeGraph>("default");
+  device::tiling::OpTilingCalculateAdapter op_converter;
+  AnfAlgo::SetKernelMod(std::make_shared<kernel::TbeKernelMod>(std::make_shared<kernel::KernelPack>()), node_.get());
+  auto ge_op = op_converter.AnfNodeToGeOperatorAdapter(node_, &ge_graph, std::map<uint32_t, tensor::TensorPtr>{}, "");
+  AnfAlgo::SetKernelMod(nullptr, node_.get());
+  auto op_desc = ::ge::OpDescUtils::GetOpDescFromOperator(ge_op);
+
+  // set output tensor data slice
+  for (const auto &index_with_slice_shape : output_slices) {
+    size_t real_index = AnfAlgo::GetOriginalInputIndex(node_, index_with_slice_shape.first);
+    auto output_tensor_desc = op_desc->MutableOutputDesc(real_index);
+    if (!::ge::AttrUtils::SetListListInt(output_tensor_desc, ::ge::ATTR_NAME_DATA_SLICE,
+                                         index_with_slice_shape.second)) {
+      MS_LOG(INFO) << "Set output tensor slice shape attr failed, node: " << node_->fullname_with_scope();
+      return false;
+    }
+  }
+
+  // call InferDataSlice
+  auto cann_infer_func = ::ge::OperatorFactoryImpl::GetInferDataSliceFunc(ge_op.GetOpType());
+  if (cann_infer_func == nullptr) {
+    MS_LOG(INFO) << "Cannot find InferDataSlice function from CANN, node: " << node_->fullname_with_scope();
+    return false;
+  }
+  auto status = cann_infer_func(ge_op);
+  if (status != 0) {
+    MS_LOG(INFO) << "Call InferDataSlice function from CANN failed, node: " << node_->fullname_with_scope();
+    return false;
+  }
+
+  // get input tensor data slice
+  size_t input_tensor_size = op_desc->GetAllInputsSize();
+  for (size_t i = 0; i < input_tensor_size; ++i) {
+    auto input_tensor_desc = op_desc->MutableInputDesc(i);
+    std::vector<std::vector<int64_t>> input_shape_slice;
+    if (::ge::AttrUtils::GetListListInt(input_tensor_desc, ::ge::ATTR_NAME_DATA_SLICE, input_shape_slice)) {
+      size_t graph_index = AnfAlgo::GetRealInputIndex(node_, i);
+      (*input_slices)[graph_index] = input_shape_slice;
+    }
+  }
+
+  return true;
+}
+
 bool InferNodeShape::CallInferDataSlice(const SliceTensorMap &output_slices, SliceTensorMap *input_slices) {
   // firstly, call InferDataSlice from cann
-  // if (CallInferDataSliceFromCANN(output_slices, input_slices)) {
-  //   return true;
-  // }
+  if (CallInferDataSliceFromCANN(output_slices, input_slices)) {
+    MS_LOG(INFO) << "Call InferDataSlice from cann succeed for node " << node_->fullname_with_scope();
+    return true;
+  }
 
   // secondly, call InferDataSlice from self-defined
   auto infer_func = GetInferSliceFunc(node_);
@@ -429,30 +435,6 @@ bool InferShape::InferShapeForFFTS(const KernelGraphPtr &graph, const std::vecto
   }
   MS_LOG(INFO) << "FFTSPlus end infer shape for graph: " << graph->graph_id() << ".";
   return true;
-}
-
-// TODO(ycj): 正式函数
-void InferShape::InferShapeForFFTSStub(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib,
-                                       HashMap<AnfNodePtr, NodeSliceInfoPtr> *node_slice_info_map) {
-  auto nodes = TopoSort(graph->get_return());
-  auto infer_node_shape = std::make_shared<InferNodeShape>();
-  // slice all real cnode
-  for (auto &node : nodes) {
-    FFTSNodeInfo node_info;
-    if (AnfUtils::IsRealCNodeKernel(node) && knowledge_lib->GetNodeInfo(node->fullname_with_scope(), &node_info)) {
-      auto cnode = node->cast<CNodePtr>();
-      auto node_slice_info = std::make_shared<NodeSliceInfo>();
-      node_slice_info->InitStub(cnode);
-      auto input_shape_slices =
-        infer_node_shape->InferNodeInputShapeStub(cnode, node_info.cut_type[0], node_info.cut_value[0]);
-      auto output_shape_slices =
-        infer_node_shape->InferNodeOutputShapeStub(cnode, node_info.cut_type[0], node_info.cut_value[0]);
-      node_slice_info->set_scope_id(node_info.scope_id);
-      node_slice_info->UpdateInputTensorSlices(node_info.cut_value[0], &input_shape_slices);
-      node_slice_info->UpdateOutputTensorSlices(node_info.cut_value[0], &output_shape_slices);
-      node_slice_info_map->emplace(cnode, node_slice_info);
-    }
-  }
 }
 }  // namespace opt
 }  // namespace mindspore

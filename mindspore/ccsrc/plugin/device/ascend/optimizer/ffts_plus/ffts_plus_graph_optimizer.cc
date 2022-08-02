@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/optimizer/ffts_plus/ffts_plus_graph_optimizer.h"
+#include <dlfcn.h>
 #include <vector>
 #include "include/common/thread_pool.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -62,6 +63,8 @@ bool FFTSPlusGraphOptimizer::QueryKnowledgeLib(const KernelGraphPtr &graph) {
 
 void FFTSPlusGraphOptimizer::FilterAndGenerateCutPlan(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "[FFTSPlus] Start get valid cut plan for graph" << graph->graph_id() << ".";
+
+  // set cut id
   auto cut_id_processer = std::make_unique<OpCutId>(graph);
   MS_EXCEPTION_IF_NULL(cut_id_processer);
   cut_id_processer->SetOpCutId();
@@ -71,6 +74,7 @@ void FFTSPlusGraphOptimizer::FilterAndGenerateCutPlan(const KernelGraphPtr &grap
     return;
   }
 
+  // get cut plan with op slice info
   FFTSCutPlanInfo graph_cut_plan;
   auto nodes = TopoSort(graph->get_return());
   for (const auto &node : nodes) {
@@ -88,12 +92,14 @@ void FFTSPlusGraphOptimizer::FilterAndGenerateCutPlan(const KernelGraphPtr &grap
       continue;
     }
     auto node_cut_plan_info = std::make_shared<NodeCutPlanInfo>(cnode);
-    if (!ParseOpCutInfo(op_calc_info, iter->second, node_cut_plan_info)) {
+    if (!ParseOpCutInfo(node, op_calc_info, iter->second, node_cut_plan_info)) {
       continue;
     }
 
     graph_cut_plan[cnode->fullname_with_scope()] = node_cut_plan_info;
   }
+
+  // update cut plan with ffts knowledge lib
   std::lock_guard<std::mutex> lock(mutex_);
   ffts_valid_cut_plans_[graph->graph_id()] = std::move(graph_cut_plan);
 
@@ -101,16 +107,16 @@ void FFTSPlusGraphOptimizer::FilterAndGenerateCutPlan(const KernelGraphPtr &grap
     MS_LOG(INFO) << "Current graph lack knowledge lib, graph id is" << graph->graph_id();
     return;
   }
-  auto &knowledge_libs = ffts_knowledge_libs_[graph->graph_id()];
+  auto &knowledge_lib = ffts_knowledge_libs_[graph->graph_id()];
   for (auto &node_cut_plan : graph_cut_plan) {
     FFTSNodeInfo node_info;
-    if (!knowledge_libs->GetNodeInfo(node_cut_plan.first, &node_info)) {
+    if (!knowledge_lib->GetNodeInfo(node_cut_plan.first, &node_info)) {
       continue;
     }
     if (!CheckNAxisCutTypeAndValue(node_cut_plan.second, &node_info)) {
       continue;
     }
-    knowledge_libs->SetNodeInfo(node_cut_plan.first, node_info);
+    knowledge_lib->SetNodeInfo(node_cut_plan.first, node_info);
     CheckAndUpdateCutPlan(node_info, node_cut_plan.second);
   }
   MS_LOG(INFO) << "[FFTSPlus] End get valid cut plan for graph" << graph->graph_id() << ".";
@@ -126,31 +132,51 @@ void FFTSPlusGraphOptimizer::OnlineTuning(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "[FFTSPlus] PGM finished with graph " << graph->graph_id() << ".";
 }
 
-void FFTSPlusGraphOptimizer::ModifyGraph(const KernelGraphPtr &graph) {
-  MS_LOG(INFO) << "[FFTSPlus] Start split node for graph " << graph->graph_id() << ".";
-
+bool FFTSPlusGraphOptimizer::CheckNeedModify(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (ffts_knowledge_libs_.count(graph->graph_id()) == 0) {
-    MS_LOG(INFO) << "Current graph lack knowledge lib, skip ffts graph modify, graph id is" << graph->graph_id();
-    return;
+    MS_LOG(INFO) << "Current graph lack knowledge lib, graph id is" << graph->graph_id();
+    return false;
   }
   if (ffts_valid_cut_plans_.count(graph->graph_id()) == 0) {
-    MS_LOG(INFO) << "Current graph lack knowledge lib, skip ffts graph modify, graph id is" << graph->graph_id();
+    MS_LOG(INFO) << "Current graph lack valid cutplan, graph id is" << graph->graph_id();
+    return false;
+  }
+  return true;
+}
+
+void FFTSPlusGraphOptimizer::ModifyGraph(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (!CheckNeedModify(graph)) {
+    MS_LOG(INFO) << "Skip modify graph, graph id is" << graph->graph_id();
     return;
   }
+
+  MS_LOG(INFO) << "[FFTSPlus] Start split node for graph " << graph->graph_id() << ".";
+
   FFTSPlusGraphModify(graph, ffts_knowledge_libs_[graph->graph_id()], ffts_valid_cut_plans_[graph->graph_id()]);
 
 #ifdef ENABLE_DUMP_IR
-  DumpIR("hwopt_d_ffts_after_modify_graph_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    DumpIR("hwopt_d_ffts_after_modify_graph_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
+  }
 #endif
 
   MS_LOG(INFO) << "[FFTSPlus] End split node for graph " << graph->graph_id() << ".";
 }
 
 void FFTSPlusGraphOptimizer::GenerateFFTSNode(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (!CheckNeedModify(graph)) {
+    MS_LOG(INFO) << "Skip generate ffts node, graph id is" << graph->graph_id();
+    return;
+  }
+
   MS_LOG(INFO) << "[FFTSPlus] Start create ffts node for graph " << graph->graph_id() << ".";
 
-  MS_EXCEPTION_IF_NULL(graph);
   auto scope_nodes_map = GetScopeNodes(graph);
   for (const auto &[scope_id, scope_nodes] : scope_nodes_map) {
     auto ffts_node_modify = std::make_shared<FFTSNodeModify>(scope_id, scope_nodes);
@@ -158,7 +184,12 @@ void FFTSPlusGraphOptimizer::GenerateFFTSNode(const KernelGraphPtr &graph) {
   }
 
 #ifdef ENABLE_DUMP_IR
-  DumpIR("hwopt_d_ffts_after_genarate_fftsop_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    DumpIR("hwopt_d_ffts_after_genarate_fftsop_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
+  }
 #endif
 
   MS_LOG(INFO) << "[FFTSPlus] End create ffts node for graph " << graph->graph_id() << ".";
@@ -200,6 +231,12 @@ void FFTSPlusGraphOptimizer::OptimizeGraph(const KernelGraphPtr &kernel_graph) {
     subgraph_list = partition.Partition(kernel_graph);
   }
 
+  const std::string kOpsProtoSoPath = "/usr/local/Ascend/latest/opp/op_proto/built-in/libopsproto.so";
+  auto handle = dlopen(kOpsProtoSoPath.c_str(), RTLD_NOW | RTLD_NODELETE);
+  if (handle == nullptr) {
+    MS_LOG(EXCEPTION) << "Load libopsproto.so failed, please check the path " << kOpsProtoSoPath;
+  }
+
   size_t thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
   bool enable_multi_thread = (subgraph_list.size() > 1) && (thread_num > subgraph_list.size());
   if (enable_multi_thread) {
@@ -219,6 +256,8 @@ void FFTSPlusGraphOptimizer::OptimizeGraph(const KernelGraphPtr &kernel_graph) {
       OptimizeSubGraph(subgraph);
     }
   }
+
+  dlclose(handle);
 
   // Merge subgraph.
   if (common::GetEnv("DISABLE_PRE_PARTITION") != "1") {

@@ -25,6 +25,7 @@
 #include "include/common/utils/utils.h"
 #include "external/graph/tensor.h"
 #include "external/register/op_tiling_registry.h"
+#include "kernel/oplib/super_bar.h"
 #include "graph/utils/graph_utils.h"
 #include "common/ge_inner_error_codes.h"
 #include "graph/utils/op_desc_utils.h"
@@ -119,10 +120,12 @@ void OpTilingCalculateAdapter::ConvertInputShapeAndType(const CNodePtr &node, ::
     // ge info
     ::ge::DataType ge_dtype = ascend::GeTypesConvert::TransTypeIdToGeDataType(ms_dtype);
     ::ge::Format ge_format = ascend::GeTypesConvert::GetGeFormat(ms_format, ms_shape.size());
+    ::ge::Format ge_origin_format = ascend::GeTypesConvert::GetGeFormat(kOpFormat_DEFAULT, ms_ori_shape.size());
 
     auto input_name = GetInputName(node, real_index);
     ::ge::GeTensorDesc ge_tensor_desc;
     ge_tensor_desc.SetFormat(ge_format);
+    ge_tensor_desc.SetOriginFormat(ge_origin_format);
     ge_tensor_desc.SetDataType(ge_dtype);
     ge_tensor_desc.SetShape(::ge::GeShape(ms_shape));
     ge_tensor_desc.SetOriginShape(::ge::GeShape(ms_ori_shape));
@@ -143,10 +146,12 @@ void OpTilingCalculateAdapter::ConvertOutputShapeAndType(const CNodePtr &node, :
 
     ::ge::DataType ge_dtype = ascend::GeTypesConvert::TransTypeIdToGeDataType(ms_dtype);
     ::ge::Format ge_format = ascend::GeTypesConvert::GetGeFormat(ms_format, ms_shape.size());
+    ::ge::Format ge_origin_format = ascend::GeTypesConvert::GetGeFormat(kOpFormat_DEFAULT, ms_ori_shape.size());
 
     auto output_name = GetOutputName(node, i);
     ::ge::GeTensorDesc ge_tensor_desc;
     ge_tensor_desc.SetFormat(ge_format);
+    ge_tensor_desc.SetOriginFormat(ge_origin_format);
     ge_tensor_desc.SetDataType(ge_dtype);
     ge_tensor_desc.SetShape(::ge::GeShape(ms_shape));
     ge_tensor_desc.SetOriginShape(::ge::GeShape(ms_ori_shape));
@@ -162,32 +167,35 @@ void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPt
   if (primitive == nullptr) {
     return;
   }
-  auto to_convert_attr = GetConvertAttr(primitive->name());
-  if (to_convert_attr.empty()) {
-    MS_LOG(DEBUG) << "The attrs of node " << primitive->name() << " does not need to be converted.";
-    return;
-  }
-  for (const auto &attr : primitive->attrs()) {
-    auto &key = attr.first;
-    auto iter = to_convert_attr.find(key);
-    if (iter == to_convert_attr.end()) {
+
+  auto op_info_ptr = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name_, node);
+  MS_EXCEPTION_IF_NULL(op_info_ptr);
+  for (const auto &attr : op_info_ptr->attrs_ptr()) {
+    auto ge_attr_name = attr->name();
+    auto ge_op_type =
+      kernel::SuperBar::GetSBNodeType(common::AnfAlgo::GetCNodeName(node), common::AnfAlgo::IsDynamicShape(node));
+    auto attr_name = kernel::SuperBar::GetSBNodeAttr(ge_op_type, ge_attr_name);
+    auto value = primitive->GetAttr(attr_name);
+    if (value == nullptr) {
+      MS_LOG(INFO) << "value is empty!";
       continue;
     }
-    auto &new_key = iter->second;
-    auto &value = attr.second;
-    MS_EXCEPTION_IF_NULL(value);
+
     // Should add more types.
-    if (value->isa<Int64Imm>()) {
-      (void)::ge::AttrUtils::SetInt(*(*op_desc), new_key, GetValue<int64_t>(value));
+    if (value->isa<IntegerImm>()) {
+      (void)::ge::AttrUtils::SetInt(*(*op_desc), ge_attr_name, GetValue<int64_t>(value));
     } else if (value->isa<StringImm>()) {
-      (void)::ge::AttrUtils::SetStr(*(*op_desc), new_key, GetValue<string>(value));
-    } else if (value->isa<FP32Imm>()) {
-      (void)::ge::AttrUtils::SetFloat(*(*op_desc), new_key, GetValue<float>(value));
+      (void)::ge::AttrUtils::SetStr(*(*op_desc), ge_attr_name, GetValue<string>(value));
+    } else if (value->isa<FloatImm>()) {
+      (void)::ge::AttrUtils::SetFloat(*(*op_desc), ge_attr_name, GetValue<float>(value));
     } else if (value->isa<BoolImm>()) {
-      (void)::ge::AttrUtils::SetBool(*(*op_desc), new_key, GetValue<bool>(value));
+      (void)::ge::AttrUtils::SetBool(*(*op_desc), ge_attr_name, GetValue<bool>(value));
+    } else if (value->isa<ValueSequence>()) {
+      const auto &value_list = GetValue<std::vector<int64_t>>(value);
+      (void)::ge::AttrUtils::SetListInt(*(*op_desc), ge_attr_name, value_list);
     } else {
-      MS_LOG(EXCEPTION) << "Currently not support to convert the attr '" << key << "' with value: " << value->ToString()
-                        << ", perhaps you should add more supported type.";
+      MS_LOG(EXCEPTION) << "Currently not support to convert the attr '" << attr_name
+                        << "' with value: " << value->ToString() << ", perhaps you should add more supported type.";
     }
   }
 }
