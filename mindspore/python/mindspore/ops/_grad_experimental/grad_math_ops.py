@@ -55,6 +55,16 @@ def _generate_perm(x_dim):
     return perm
 
 
+@bprop_getters.register(P.AddV2)
+def get_bprop_add_v2(self):
+    """Grad definition for `AddV2` operation."""
+
+    def bprop(x, y, out, dout):
+        return binop_grad_common(x, y, dout, dout)
+
+    return bprop
+
+
 @bprop_getters.register(P.ACos)
 def get_bprop_acos(self):
     """Grad definition for `ACos` operation."""

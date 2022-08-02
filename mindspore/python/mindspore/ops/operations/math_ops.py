@@ -367,7 +367,7 @@ class AddV2(Primitive):
 
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> from mindspore.ops.operations.math_ops import AddV2
