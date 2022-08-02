@@ -36,7 +36,6 @@ from ..operations.math_ops import Hypot
 from ..operations.math_ops import ReduceStd
 from ..operations.math_ops import MatrixSolve
 from ..operations.math_ops import CholeskySolve
-from ..operations.math_ops import AddV2
 
 transpose = P.Transpose()
 
@@ -45,6 +44,16 @@ transpose = P.Transpose()
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
     return perm
+
+
+@bprop_getters.register(P.AddV2)
+def get_bprop_add_v2(self):
+    """Grad definition for `AddV2` operation."""
+
+    def bprop(x, y, out, dout):
+        return binop_grad_common(x, y, dout, dout)
+
+    return bprop
 
 
 @bprop_getters.register(P.ACos)
@@ -831,16 +840,6 @@ def get_bprop_igammac(self):
             return neg_(reshape_(reduce_sum_(partial_a * dout, ra), sa)), \
                    neg_(reshape_(reduce_sum_(partial_x * dout, rx), sx))
         return neg_(reshape_(partial_a * dout, sa)), neg_(reshape_(partial_x * dout, sx))
-
-    return bprop
-
-
-@bprop_getters.register(AddV2)
-def get_bprop_add_v2(self):
-    """Grad definition for `AddV2` operation."""
-
-    def bprop(x, y, out, dout):
-        return binop_grad_common(x, y, dout, dout)
 
     return bprop
 
