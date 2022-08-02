@@ -24,4 +24,5 @@ from .batch_to_space import _batch_to_space_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
 from .concat import _concat_tbe
 from .scatter_nd import _scatter_nd_tbe
+from .scatter_nd_ds import _scatter_nd_ds_tbe
 from .bias_add_grad import _bias_add_grad_tbe

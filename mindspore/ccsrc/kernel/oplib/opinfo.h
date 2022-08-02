@@ -112,7 +112,7 @@ class OpInfo {
   OpImplyType imply_type() const { return imply_type_; }
   std::string impl_path() const { return impl_path_; }
   std::string kernel_name() const { return kernel_name_; }
-  bool dynamic_shape() const { return dynamic_shape_; }
+  bool dynamic_shape() const { return dynamic_shape_ || dynamic_shape_support_; }
   bool async() const { return async_; }
   bool dynamic_compile_static() const { return dynamic_compile_static_; }
   bool dynamic_rank_support() const { return dynamic_rank_support_; }

@@ -48,7 +48,7 @@ static std::string ImplTypeToStr(OpImplyType impl_type) {
       return "unknown";
   }
 }
-} // namespace
+}  // namespace
 
 std::map<OpImplyType, std::multimap<std::string, OpInfoPtr>> OpLib::op_info_ = {};
 
@@ -365,31 +365,47 @@ std::shared_ptr<OpInfo> OpLib::FindOp(const std::string &op_name, OpImplyType im
     return nullptr;
   }
   std::string processor = is_gpu ? kCUDA : (is_cpu ? kCpu : kAiCore);
+  std::vector<std::shared_ptr<OpInfo>> op_info_list;
   while (begin != end) {
-    if (begin->second->op_name() == sb_node_name) {
-      if (imply_type == kAKG) {
-        if (begin->second->processor() == processor) {
-          return begin->second;
-        }
-        ++begin;
-        continue;
-      }
-      if (imply_type == kTBE && is_dynamic_shape) {
-        auto ret = std::make_shared<OpInfo>(*begin->second);
-        MS_EXCEPTION_IF_NULL(ret);
-        for (const auto &iter_input : ret->inputs_ptr()) {
-          iter_input->set_formats(iter_input->unknowshape_formats());
-        }
-        for (const auto &iter_output : ret->outputs_ptr()) {
-          iter_output->set_formats(iter_output->unknowshape_formats());
-        }
-        return ret;
-      }
-      return begin->second;
+    if (begin->second->op_name() != sb_node_name) {
+      continue;
     }
+    if (imply_type == kAKG) {
+      if (begin->second->processor() == processor) {
+        return begin->second;
+      }
+      ++begin;
+      continue;
+    }
+    auto op_info = begin->second;
+    // if not dynamic shape, get opinfo immediately
+    if (!is_dynamic_shape) {
+      MS_LOG(DEBUG) << "Find static opinfo " << op_name;
+      return op_info;
+    }
+    if (imply_type == kTBE) {
+      op_info = std::make_shared<OpInfo>(*begin->second);
+      MS_EXCEPTION_IF_NULL(op_info);
+      for (const auto &iter_input : op_info->inputs_ptr()) {
+        iter_input->set_formats(iter_input->unknowshape_formats());
+      }
+      for (const auto &iter_output : op_info->outputs_ptr()) {
+        iter_output->set_formats(iter_output->unknowshape_formats());
+      }
+    }
+    // The dynamic shape operator is preferred
+    if (op_info->dynamic_shape()) {
+      MS_LOG(DEBUG) << "Find dynamic opinfo " << op_name;
+      return op_info;
+    }
+    (void)op_info_list.emplace_back(op_info);
     ++begin;
   }
-
+  // If is_dynamic_shape is true, but op_info have no dynamic shape, use first opinfo
+  if (!op_info_list.empty()) {
+    MS_LOG(DEBUG) << op_name << " get op info size " << op_info_list.size() << ", select first opinfo";
+    return op_info_list.front();
+  }
   MS_LOG(INFO) << "FindOp failed: opname: " << sb_node_name << ", imply_type: " << imply_type
                << ", current op num: " << iter->second.size() << " is_dynamic_shape:" << is_dynamic_shape;
   return nullptr;

@@ -43,7 +43,7 @@ super_bar_config = {
         "BCEWithLogitsLoss": "SigmoidCrossEntropyWithLogitsV2",
         "BNInference": "BNInferenceD",
         "BroadcastTo": "BroadcastToD",
-        "CeLU": "Celu",
+        # "CeLU": "Celu",
         "Conv2DBackpropFilter": "Conv2DBackpropFilterD",
         "Conv2DBackpropInput": "Conv2DBackpropInputD",
         "Conv2DTranspose": "Conv2DTransposeD",
@@ -132,7 +132,11 @@ super_bar_config = {
         "UnsortedSegmentMin": "UnsortedSegmentMinD",
         "UnsortedSegmentProd": "UnsortedSegmentProdD",
         "UnsortedSegmentSum": "UnsortedSegmentSumD",
-        "Unstack": "Unpack"
+        "Unstack": "Unpack",
+        "AdaptiveMaxPool2D": "AdaptiveMaxPool2d",
+        "KLDivLoss": "KLDiv",
+        "HSwishGrad": "HardSwishGrad",
+        "HSwish": "HardSwish",
     },
     "DynamicShapeNode": {
         "Conv2DBackpropFilter": "Conv2DBackpropFilter",
@@ -149,7 +153,13 @@ super_bar_config = {
         "StridedSlice": "StridedSlice",
         "Tile": "Tile",
         "Transpose": "Transpose",
-        "UnsortedSegmentSum": "UnsortedSegmentSum"
+        "UnsortedSegmentSum": "UnsortedSegmentSum",
+        "ArgminV2": "ArgMin",
+        "CeLU": "CeluV2",
+        "SquareSumAll": "SquareSumAll",
+        "KLDivLoss": "KLDiv",
+        "HSwishGrad": "HardSwishGrad",
+        "HSwish": "HardSwish",
     },
     "NodeAttrMap": {
         "Conv2D": {
@@ -277,6 +287,9 @@ super_bar_config = {
         },
         "BatchNormGrad": {
             "data_format": "format"
+        },
+        "ArgMin": {
+            "dimension": "axis"
         }
     },
     "AttrDefaultValue": {
@@ -322,7 +335,7 @@ super_bar_config = {
         "Conv2DBackpropFilter": [2, 0, 1]
     },
     "SkipNodes": ["Reshape", "UnsortedSegmentSum", "ReduceMean", "DynamicGRUV2", "DynamicRNN", "SpaceToBatch",
-                  "BatchToSpace", "Concat", "Identity", "ScatterNd", "BiasAddGrad"]
+                  "BatchToSpace", "Concat", "Identity", "ScatterNd", "BiasAddGrad", "Squeeze"]
 }
 
 
