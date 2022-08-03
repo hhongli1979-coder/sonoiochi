@@ -84,6 +84,11 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
   void DoBreakLoop() override { cache_.clear(); }
 
  protected:
+  using CacheKey = abstract::AbstractBasePtrList;
+  using CacheHash = abstract::AbstractBasePtrListHasher;
+  using CacheEqual = abstract::AbstractBasePtrListEqual;
+  using Cache = std::unordered_map<CacheKey, FuncGraphPtr, CacheHash, CacheEqual>;
+
   template <typename Derived>
   std::shared_ptr<Derived> shared_from_base() {
     return std::static_pointer_cast<Derived>(shared_from_this());
@@ -91,7 +96,7 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
   FuncGraphPtr GenerateStubFunc(const TypePtrList &types) const;
   std::string name_;
   std::vector<Signature> signatures_;
-  std::unordered_map<TypePtrList, FuncGraphPtr, TypeListHasher, TypeListEqual> cache_;
+  Cache cache_;
 
  private:
   DebugInfoPtr debug_info_{nullptr};
