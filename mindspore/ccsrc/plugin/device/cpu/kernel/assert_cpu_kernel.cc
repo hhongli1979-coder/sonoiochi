@@ -107,7 +107,7 @@ int AssertCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
 }
 
 std::vector<KernelAttr> AssertCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {KernelAttr().AddSkipCheckAttr(true)};
+  static const std::vector<KernelAttr> support_list = {KernelAttr().AddSkipCheckAttr(true)};
   return support_list;
 }
 
