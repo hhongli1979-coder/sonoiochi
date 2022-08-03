@@ -129,11 +129,9 @@ def test_fix_expanddims_loss_scale():
         def construct(self, x, y, data):
             if x > y:
                 out = 1
-            else:
-                out = 2
-            if x > y:
                 out = self.op(data, out)
             else:
+                out = 2
                 out = self.op(data, out)
             return out
     net = ControlOneIfOneScaleOneScale()
