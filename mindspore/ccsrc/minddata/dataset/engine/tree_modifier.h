@@ -24,7 +24,9 @@
 #include <utility>
 #include <vector>
 
+#include "minddata/dataset/engine/datasetops/python_runtime.h"
 #include "minddata/dataset/engine/execution_tree.h"
+#include "minddata/dataset/engine/perf/python_mp_cb.h"
 #include "minddata/dataset/engine/tree_adapter.h"
 
 namespace mindspore {
@@ -84,7 +86,24 @@ class ResizeConnectorRequest : public ChangeRequest {
   int32_t new_size_;
 };
 
-/// A callback class used by Aututune to queue changes for opertors
+/// ChangeRequest to change the size of the output connector of an operator.
+class ChangePythonMpRequest : public ChangeRequest {
+ public:
+  /// Constructor
+  /// \param new_size new queue size.
+  explicit ChangePythonMpRequest(bool enable_python_mp) : enable_python_mp_(enable_python_mp) {}
+  virtual ~ChangePythonMpRequest() = default;
+
+  /// Actual change to resize the output connector of the given operator
+  /// \param op pointer to the operator that the change will be applied on
+  /// \return Status return Status code
+  Status ApplyChange(DatasetOp *op) override;
+
+ private:
+  bool enable_python_mp_;
+};
+
+/// A callback class used by AutoTune to queue changes for operators
 class AutotuneCallback : public DSCallback {
  public:
   AutotuneCallback(int32_t step_size, DatasetOp *op)
@@ -134,6 +153,16 @@ class TreeModifier {
       itr->AddCallbacks({cb});
       (void)callbacks.insert(std::make_pair(itr->id(), cb));
     }
+#ifdef ENABLE_PYTHON
+    // loop over all ops to create PythonMpCallback for PythonRuntime ops
+    for (auto itr = tree_->begin(); itr != tree_->end(); ++itr) {
+      if (itr->IsPython() && (itr->Name() == "MapOp" || itr->Name() == "BatchOp")) {
+        auto cb = std::make_shared<PythonMpCallback>(1, itr.get().get());
+        itr->AddCallbacks({cb});
+        python_mp_callbacks_.insert(std::make_pair(itr->id(), cb));
+      }
+    }
+#endif
   }
 
   /// Add changeRequest to the callback associated with the op.
@@ -150,10 +179,35 @@ class TreeModifier {
   /// \return Number of change requests received
   uint64_t GetRequestsCount() const { return num_requests_; }
 
+#ifdef ENABLE_PYTHON
+  /// \brief Switch the status of sample collection from disabled to enabled or vice versa
+  /// \param op_id Operator ID
+  /// \param enable_sample_collection whether the samples are for enabled mode or disabled
+  /// \return Status return Status code
+  Status UpdatePythonMpSampleCollection(const int32_t &op_id, const bool &enable_sample_collection);
+
+  /// \brief Whether Python MP is efficient or not for an op
+  /// \param op_id Operator ID
+  /// \param result true if Python MP is efficient, false otherwise (output)
+  /// \return Status return Status code
+  Status IsPythonMpEfficient(const int32_t &op_id, bool *result) const;
+
+  /// \brief Whether Python MP sample is ready for enabled/disabled scenarios
+  /// \param op_id Operator ID
+  /// \param is_mp_enabled whether multiprocessing is enabled or not
+  /// \param result true if sample is ready, false otherwise (output)
+  /// \return Status return Status code
+  Status IsPythonMpSampleReady(const int32_t &op_id, const bool is_mp_enabled, bool *result) const;
+#endif
+
  private:
   ExecutionTree *tree_;
   std::map<int32_t, std::shared_ptr<AutotuneCallback>> callbacks;
   uint64_t num_requests_ = 0;  // counter for number of requests received
+#ifdef ENABLE_PYTHON
+  std::map<int32_t, std::shared_ptr<PythonMpCallback>> python_mp_callbacks_;
+#endif
+  static constexpr uint64_t kMinPythonMpSamples = 100;
 };
 }  // namespace dataset
 }  // namespace mindspore

@@ -2512,24 +2512,20 @@ class BatchDataset(UnionBaseDataset):
         """
         Per iterator bootstrap callback.
         """
-        if self.python_multiprocessing and platform.system().lower() == 'windows':
+        if self.per_batch_map is None:
+            return
+        self.per_batch_map = FuncWrapper(self.per_batch_map)
+        if platform.system().lower() == 'windows': # TODO: need to make sure C layer won't autotune this!
             logger.warning("Python multiprocessing is not supported on Windows platform.")
-        if self.python_multiprocessing and platform.system().lower() != 'windows':
-            if self.per_batch_map is None:
-                logger.warning("per_batch_map is None so python_multiprocessing is ignored for batch.")
-                return
+            return
+        # If user didn't specify num_parallel_workers, set it to default
+        if self.num_parallel_workers is None:
+            self.num_parallel_workers = get_num_parallel_workers()
 
-            # If user didn't specify num_parallel_workers, set it to default
-            if self.num_parallel_workers is None:
-                self.num_parallel_workers = get_num_parallel_workers()
-
-            self.process_pool = _PythonMultiprocessing(str(self), self.num_parallel_workers, [self.per_batch_map],
-                                                       self.max_rowsize * self.batch_size)
-            # Wrap per_batch_map into _PythonCallable
-            self.per_batch_map = _PythonCallable(self.per_batch_map, 0, self.process_pool)
-        else:
-            if self.per_batch_map is not None:
-                self.per_batch_map = FuncWrapper(self.per_batch_map)
+        self.process_pool = _PythonMultiprocessing(str(self), self.num_parallel_workers, [self.per_batch_map],
+                                                   self.python_multiprocessing, self.max_rowsize * self.batch_size)
+        # Wrap per_batch_map into _PythonCallable
+        self.per_batch_map = _PythonCallable(self.per_batch_map, 0, self.process_pool)
 
 
 class BatchInfo(cde.CBatchInfo):
@@ -2738,7 +2734,7 @@ class _PythonCallable:
 
     def __call__(self, *args):
         result = None
-        if self.pool.is_running() and check_iterator_cleanup() is False:
+        if self.pool.is_mp_enabled() and self.pool.is_running() and check_iterator_cleanup() is False:
             try:
                 result = self.pool.execute(self.idx, *args)
             except multiprocessing.TimeoutError:
@@ -2904,7 +2900,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
             logger.critical("Uncaught exception: ", exc_info=(ex_type, value, tb))
             self.mp_pool_exit_preprocess()
 
-    def __init__(self, op_name, num_parallel_workers, operations, max_row_size=16):
+    def __init__(self, op_name, num_parallel_workers, operations, enabled, max_row_size=16):
         super(_PythonMultiprocessing, self).__init__()
         self.op_name = op_name
         self.num_parallel_workers = num_parallel_workers
@@ -2924,6 +2920,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         self.hook = None
         self.warning_ctl = None
         self.threads_to_workers = {}
+        self.enabled = enabled
 
     def __del__(self):
         try:
@@ -2931,7 +2928,6 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         except TypeError:
             pass
 
-    # This wait function is for cleaning zombie subprocesses
     @staticmethod
     def wait_pid():
         """
@@ -3061,10 +3057,12 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         _PythonMultiprocessing._terminate_processes(workers)
         os.kill(os.getpid(), signal.SIGTERM)
 
-    def launch(self, op_id=-1):
+    def launch(self, num_workers, op_id=-1):
+        self.num_parallel_workers = num_workers
         self.op_id = op_id
         logger.info("Launching new Python Multiprocessing pool for Op:" + str(self.op_id))
         self.create_pool()
+        self.enabled = True
 
     def create_pool(self):
         """
@@ -3100,6 +3098,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
 
     def terminate(self):
         logger.info("Terminating Python Multiprocessing for Op:" + str(self.op_id))
+        self.enabled = False
         self.close_all_workers()
         self.abort_watchdog()
 
@@ -3110,7 +3109,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         Returns:
             list of strings
         """
-        if not self.is_mp_enabled:
+        if not self.is_mp_enabled():
             return []
         if not self.pids:
             self.pids = []
@@ -3129,8 +3128,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
                 self.num_parallel_workers +
                 num_new_workers) + ".")
         self.terminate()
-        self.num_parallel_workers += num_new_workers
-        self.launch(self.op_id)
+        self.launch(self.num_parallel_workers + num_new_workers, self.op_id)
 
     def remove_workers(self, num_removed_workers):
         logger.info(
@@ -3139,11 +3137,10 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
                 self.num_parallel_workers -
                 num_removed_workers) + ".")
         self.terminate()
-        self.num_parallel_workers -= num_removed_workers
-        self.launch(self.op_id)
+        self.launch(self.num_parallel_workers - num_removed_workers, self.op_id)
 
     def is_mp_enabled(self):
-        return self.workers is not None
+        return self.enabled
 
     def check_shared_memory(self):
         """
@@ -3374,38 +3371,38 @@ class MapDataset(UnionBaseDataset):
         """
         Per iterator bootstrap callback.
         """
-        if self.python_multiprocessing and platform.system().lower() == 'windows':
+        if platform.system().lower() == 'windows':
             logger.warning("Python multiprocessing is not supported on Windows platform.")
             return
-        if self.python_multiprocessing:
-            iter_specific_operations = []
-            callable_list = []
+        # if self.python_multiprocessing:
+        iter_specific_operations = []
+        callable_list = []
 
-            # If user didn't specify num_parallel_workers, set it to default
-            if self.num_parallel_workers is None:
-                self.num_parallel_workers = get_num_parallel_workers()
+        # If user didn't specify num_parallel_workers, set it to default
+        if self.num_parallel_workers is None:
+            self.num_parallel_workers = get_num_parallel_workers()
 
-            # Pass #1, look for Python callables and build list
+        # Pass #1, look for Python callables and build list
+        for op in self.operations:
+            # our c transforms is now callable and should not be run in Python multithreading
+            if MapDataset.__operation_valid_for_multiprocessing(op):
+                callable_list.append(op)
+
+        if callable_list:
+            self.process_pool = _PythonMultiprocessing(str(self), self.num_parallel_workers, callable_list,
+                                                       self.python_multiprocessing, self.max_rowsize)
+            # Pass #2
+            idx = 0
             for op in self.operations:
                 # our c transforms is now callable and should not be run in Python multithreading
                 if MapDataset.__operation_valid_for_multiprocessing(op):
-                    callable_list.append(op)
-
-            if callable_list:
-                self.process_pool = _PythonMultiprocessing(str(self), self.num_parallel_workers, callable_list,
-                                                           self.max_rowsize)
-                # Pass #2
-                idx = 0
-                for op in self.operations:
-                    # our c transforms is now callable and should not be run in Python multithreading
-                    if MapDataset.__operation_valid_for_multiprocessing(op):
-                        # Wrap Python callable into _PythonCallable
-                        iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool))
-                        idx += 1
-                    else:
-                        # CPP ops remain the same
-                        iter_specific_operations.append(op)
-                self.operations = iter_specific_operations
+                    # Wrap Python callable into _PythonCallable
+                    iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool))
+                    idx += 1
+                else:
+                    # CPP ops remain the same
+                    iter_specific_operations.append(op)
+            self.operations = iter_specific_operations
 
     def __decompose_callable_operations(self):
         """

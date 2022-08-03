@@ -23,11 +23,10 @@
 #include <utility>
 #include <vector>
 
-#include "minddata/dataset/api/python/python_mp.h"
 #include "minddata/dataset/callback/ds_callback.h"
 #include "minddata/dataset/engine/dataset_iterator.h"
 #include "minddata/dataset/engine/datasetops/map_op/map_job.h"
-#include "minddata/dataset/engine/datasetops/parallel_op.h"
+#include "minddata/dataset/engine/datasetops/python_runtime.h"
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/queue.h"
 #include "minddata/dataset/util/wait_post.h"
@@ -70,7 +69,7 @@ struct MapWorkerJob {
 //     for the Tensors produced by TensorOp Compute().
 // Remainder Columns : columns that exist in the dataset but are not mentioned in Input Columns.
 //     These columns will not be passed to TensorOp Compute(), but will be appended to the end of the Output Columns.
-class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
+class MapOp : public PythonRuntime<std::unique_ptr<MapWorkerJob>, TensorRow> {
  public:
   // Constructor of MapOp
   // @note The builder class should be used to call it.
@@ -138,14 +137,6 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
     return false;
   }
 
-  /// Set the instance of python multiprocessing which will passed from python
-  /// \param python_mp PythonMultiprocessingRuntime
-  void SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_mp);
-
-  /// Return the list of PIDs of worker processes
-  /// \return vector of int
-  std::vector<int32_t> GetMPWorkerPIDs() const override;
-
  private:
   // A helper function to create jobs for workers.
   Status GenerateWorkerJob(const std::unique_ptr<MapWorkerJob> *worker_job);
@@ -169,8 +160,6 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
   std::vector<size_t> to_process_indices_;
 
   std::unique_ptr<ChildIterator> child_iterator_;  // An iterator for fetching.
-
-  std::shared_ptr<PythonMultiprocessingRuntime> python_mp_;  // python multiprocessing instance
 
   // Private function for worker/thread to loop continuously. It comprises the main
   // logic of MapOp: getting the data from previous Op, validating user specified column names,
@@ -203,11 +192,6 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
   // Private function for initializing private variables such as in_columns_, out_columns_.
   // @return - Status
   Status InitPrivateVariable(std::unordered_map<std::string, int32_t> *col_name_id_map);
-
- protected:
-  Status Launch() override;
-  Status AddNewWorkers(int32_t num_new_workers) override;
-  Status RemoveWorkers(int32_t num_workers) override;
 };
 }  // namespace dataset
 }  // namespace mindspore
