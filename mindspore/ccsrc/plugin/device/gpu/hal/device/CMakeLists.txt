@@ -4,13 +4,10 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF")
 endif()
 
 if(ENABLE_GPU)
+    list(APPEND DEVICE_SRC_LIST "ps/gpu_ps_cache.cc")
     list(APPEND DEVICE_SRC_LIST "distribution/collective_init.cc")
     list(APPEND DEVICE_SRC_LIST "gpu_comm_manager.cc")
-else()
-    list(APPEND DEVICE_SRC_LIST "distribution/collective_fake_init.cc")
-endif()
 
-if(ENABLE_GPU)
     if(ENABLE_MPI)
         set_property(SOURCE "mpi/mpi_initializer.cc"
                 PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
@@ -37,9 +34,7 @@ if(ENABLE_GPU)
         target_link_libraries(_ms_mpi PRIVATE gpu_collective)
     endif()
 
-    # add_library(_mindspore_device_cuda_obj OBJECT ${CUDA_SRC_LIST})
+    set_property(SOURCE ${DEVICE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
+    add_library(_mindspore_plugin_device_gpu_hal_device_obj OBJECT ${DEVICE_SRC_LIST})
 endif()
-
-set_property(SOURCE ${DEVICE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
-add_library(_mindspore_plugin_device_gpu_hal_device_obj OBJECT ${DEVICE_SRC_LIST})
 
