@@ -178,6 +178,7 @@ def test_ascend_lenet2():
     assert loss_output.asnumpy() < 0.004
     assert loss_output.asnumpy() > 0.003
 
+
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -193,6 +194,7 @@ def test_ascend_lenet3():
     loss_output = test_ascend_lenet()
     assert loss_output.asnumpy() < 0.004
     assert loss_output.asnumpy() > 0.003
+
 
 class GradWrapTuple(nn.Cell):
     """
