@@ -1191,7 +1191,6 @@ MS_CORE_API std::string GetCNodeTarget(const AnfNodePtr &node);
 MS_CORE_API void SetCNodeNotSupported(const CNodePtr &node, std::string device_name);
 std::string GetOriginNodeTarget(const AnfNodePtr &node);
 MS_CORE_API bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes);
-enum class RunMode { kUnknown, kKernelMode, kGraphMode };
 struct GraphSegment {
   GraphSegment(const std::vector<AnfNodePtr> &nodes, bool is_cut) : nodes_(nodes), is_cut_(is_cut) {}
   void AddPreSegment(const std::shared_ptr<GraphSegment> &segment) { (void)pre_segments_.insert(segment); }
@@ -1199,7 +1198,7 @@ struct GraphSegment {
   std::set<std::shared_ptr<GraphSegment>> pre_segments_;
   bool is_cut_{false};
   uint32_t graph_id_{0};
-  RunMode run_mode_{RunMode::kUnknown};
+  uint32_t run_mode_{0};  // 0:kUnknown, 1:kKernelMode, 2: kGraphMode
 };
 using GraphSegmentPtr = std::shared_ptr<GraphSegment>;
 

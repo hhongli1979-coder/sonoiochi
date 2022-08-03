@@ -507,7 +507,7 @@ void AddSegment(const std::vector<AnfNodePtr> &nodes, std::vector<GraphSegmentPt
   MS_EXCEPTION_IF_NULL(segments);
   MS_EXCEPTION_IF_NULL(node_to_segment);
   auto segment = std::make_shared<GraphSegment>(nodes, false);
-  segment->run_mode_ = run_mode;
+  segment->run_mode_ = static_cast<uint32_t>(run_mode);
   segments->emplace_back(segment);
   for (auto &node : nodes) {
     (*node_to_segment)[node] = segment;
