@@ -621,6 +621,21 @@ bool MetaUnpackPrepareAction(const ResourcePtr &resource) {
   return MetaUnpackPreparePass(resource);
 }
 
+bool ParallelDatasetHandleAction(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel ||
+      parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
+    return false;
+  }
+  if (resource->manager() == nullptr) {
+    MS_LOG(EXCEPTION) << "ParallelDatasetHandlePass error, manager is null.";
+  }
+  if (resource->func_graph() == nullptr) {
+    MS_LOG(EXCEPTION) << "ParallelDatasetHandlePass error, graph is null.";
+  }
+  return ParallelDatasetHandlePass(resource);
+}
+
 namespace {
 abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
@@ -1528,6 +1543,7 @@ static std::vector<ActionItem> CommonPipeline() {
   }
 
   (void)actions.emplace_back(std::make_pair("meta_unpack_prepare", MetaUnpackPrepareAction));
+  (void)actions.emplace_back(std::make_pair("parallel_dataset_handle", ParallelDatasetHandlePass));
   // Evaluate type and shape, and specialize.
   (void)actions.emplace_back(std::make_pair("abstract_specialize", AbstractSpecializeAction));
   // Auto-monad for side-effects handling.
