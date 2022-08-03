@@ -121,7 +121,9 @@ int PropagateQuantParamPass::ForwardPropagate(const std::list<CNodePtr> &nodes) 
     }
     // Infer quant param with forward (output->input).
     auto curr_quant_holder = GetCNodeQuantHolder(cnode);
-    CHECK_NULL_RETURN(curr_quant_holder);
+    if (curr_quant_holder == nullptr) {
+      continue;
+    }
     auto curr_input_quant_params = curr_quant_holder->get_input_quant_params();
     for (size_t i = 0; i < curr_input_quant_params.size(); ++i) {
       auto quant_param = curr_input_quant_params.at(i);
@@ -186,7 +188,9 @@ int PropagateQuantParamPass::BackwardPropagate(const std::list<CNodePtr> &nodes)
     }
     // Infer quant param with forward (output<-input).
     auto curr_quant_holder = GetCNodeQuantHolder(cnode);
-    CHECK_NULL_RETURN(curr_quant_holder);
+    if (curr_quant_holder == nullptr) {
+      continue;
+    }
     auto curr_output_quant_params = curr_quant_holder->get_output_quant_params();
     for (size_t i = 0; i < curr_output_quant_params.size(); ++i) {
       if (IsValid(curr_output_quant_params.at(i))) {
@@ -266,8 +270,22 @@ int PropagateQuantParamPass::FindNodeDepends(const std::list<CNodePtr> &nodes,
 }
 
 int PropagateQuantParamPass::Propagate() {
-  CHECK_NULL_RETURN(func_graph_);
-  auto nodes = func_graph_->GetOrderedCnodes();
+  std::set<FuncGraphPtr> all_func_graphs{};
+  quant::GetFuncGraphs(func_graph_, &all_func_graphs);
+  // Support for multi-subgraph models
+  for (auto &item : all_func_graphs) {
+    auto status = DoSingleGraphPropagate(item);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Do Quantize failed.";
+      return status;
+    }
+  }
+  return RET_OK;
+}
+
+int PropagateQuantParamPass::DoSingleGraphPropagate(const FuncGraphPtr &fun_graph) {
+  CHECK_NULL_RETURN(fun_graph);
+  auto nodes = fun_graph->GetOrderedCnodes();
 
   for (const auto &cnode : nodes) {
     auto ret = PropagateSelf(cnode, true);

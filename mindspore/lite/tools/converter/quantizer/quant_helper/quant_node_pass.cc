@@ -288,6 +288,9 @@ int QuantNodePass::Quant() {
   auto cnodes = func_graph_->GetOrderedCnodes();
   for (const auto &cnode : cnodes) {
     auto quant_holder = GetCNodeQuantHolder(cnode);
+    if (quant_holder == nullptr) {
+      continue;
+    }
     auto quant_type = quant_holder->quant_type();
     auto node_name = cnode->fullname_with_scope();
     if (quant_type == schema::QuantType_QUANT_NONE) {
