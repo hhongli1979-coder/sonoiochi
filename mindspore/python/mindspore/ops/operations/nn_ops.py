@@ -9500,6 +9500,7 @@ class ApplyAdamWithAmsgrad(Primitive):
     @prim_attr_register
     def __init__(self, beta1=0.9, beta2=0.999, epsilon=1e-8, use_locking=False):
         """Initialize ApplyAdamWithAmsgrad"""
+        super(ApplyAdamWithAmsgrad, self).__init__(beta1, beta2, epsilon, use_locking)
         validator.check_value_type("beta1", beta1, [float], self.name)
         validator.check_value_type("beta2", beta2, [float], self.name)
         validator.check_value_type("epsilon", epsilon, [float], self.name)
