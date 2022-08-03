@@ -117,16 +117,16 @@ void TransposeFwdCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
     ParallelRun(input_addr, output_addr, output_shape, data_count, &transpose_param_);
     return;
   }
-  bool res{static_cast<bool>(NNACL_OK)};
-  res = DoTranspose(input_addr, output_addr, output_shape, &transpose_param_);
-  if (res != static_cast<bool>(NNACL_OK)) {
+  ErrorCodeCommonEnum res = DoTranspose(input_addr, output_addr, output_shape, output_shape_.size(), &transpose_param_);
+  if (res != NNACL_OK) {
     MS_LOG(EXCEPTION) << "Transpose run failed.";
   }
 }
 
 template <typename T>
-int TransposeFwdCpuKernelMod::DoTranspose(const T *in_data, T *out_data, const int *output_shape,
-                                          const TransposeParameter *transpose_param) {
+ErrorCodeCommonEnum TransposeFwdCpuKernelMod::DoTranspose(const T *in_data, T *out_data, const int *output_shape,
+                                                          int output_shape_size,
+                                                          const TransposeParameter *transpose_param) const {
   NNACL_CHECK_NULL_RETURN_ERR(in_data);
   NNACL_CHECK_NULL_RETURN_ERR(out_data);
   NNACL_CHECK_NULL_RETURN_ERR(output_shape);
@@ -152,6 +152,11 @@ int TransposeFwdCpuKernelMod::DoTranspose(const T *in_data, T *out_data, const i
       return NNACL_PARAM_INVALID;
     }
   }
+
+  if (static_cast<unsigned int>(output_shape_size) < num_axes) {
+    return NNACL_PARAM_INVALID;
+  }
+
   if (num_axes == kIndex2) {
     TransposeDim2(in_data, out_data, strides, out_strides, perm, output_shape);
   } else if (num_axes == kIndex3) {
@@ -212,7 +217,7 @@ void TransposeFwdCpuKernelMod::TransposeDim3(const T *in_data, T *out_data, cons
 
 template <typename T>
 void TransposeFwdCpuKernelMod::TransposeDim4(const T *in_data, T *out_data, const int *strides, const int *out_strides,
-                                             const int *perm, const int *output_shape) {
+                                             const int *perm, const int *output_shape) const {
   const int stride0 = strides[perm[kIndex0]];
   const int stride1 = strides[perm[kIndex1]];
   const int stride2 = strides[perm[kIndex2]];
@@ -244,7 +249,7 @@ void TransposeFwdCpuKernelMod::TransposeDim4(const T *in_data, T *out_data, cons
 
 template <typename T>
 void TransposeFwdCpuKernelMod::TransposeDim5(const T *in_data, T *out_data, const int *strides, const int *out_strides,
-                                             const int *perm, const int *output_shape) {
+                                             const int *perm, const int *output_shape) const {
   const int stride0 = strides[perm[kIndex0]];
   const int stride1 = strides[perm[kIndex1]];
   const int stride2 = strides[perm[kIndex2]];
@@ -283,7 +288,7 @@ void TransposeFwdCpuKernelMod::TransposeDim5(const T *in_data, T *out_data, cons
 
 template <typename T>
 void TransposeFwdCpuKernelMod::TransposeDim6(const T *in_data, T *out_data, const int *strides, const int *out_strides,
-                                             const int *perm, const int *output_shape) {
+                                             const int *perm, const int *output_shape) const {
   const int stride0 = strides[perm[kIndex0]];
   const int stride1 = strides[perm[kIndex1]];
   const int stride2 = strides[perm[kIndex2]];
@@ -329,7 +334,7 @@ void TransposeFwdCpuKernelMod::TransposeDim6(const T *in_data, T *out_data, cons
 
 template <typename T>
 void TransposeFwdCpuKernelMod::TransposeDim7(const T *in_data, T *out_data, const int *strides, const int *out_strides,
-                                             const int *perm, const int *output_shape) {
+                                             const int *perm, const int *output_shape) const {
   const int stride0 = strides[perm[kIndex0]];
   const int stride1 = strides[perm[kIndex1]];
   const int stride2 = strides[perm[kIndex2]];
