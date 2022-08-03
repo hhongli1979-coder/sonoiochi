@@ -87,6 +87,16 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.softsign
     mindspore.ops.tanh
 
+采样函数
+^^^^^^^^^^
+
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.grid_sample
+
 数学运算函数
 ----------------
 
@@ -153,6 +163,9 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.sinh
     mindspore.ops.sub
     mindspore.ops.tan
+    mindspore.ops.trunc
+    mindspore.ops.truncate_div
+    mindspore.ops.truncate_mod
     mindspore.ops.xlogy
 
 .. list-table::
@@ -202,11 +215,15 @@ Reduction函数
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.amax
+    mindspore.ops.amin
     mindspore.ops.argmin
     mindspore.ops.logsumexp
     mindspore.ops.max
-    mindspore.ops.norm
+    mindspore.ops.mean
     mindspore.ops.min
+    mindspore.ops.norm
+    mindspore.ops.prod
 
 .. list-table::
    :widths: 50 50
@@ -214,14 +231,6 @@ Reduction函数
 
    * - functional
      - Description
-   * - mindspore.ops.amax
-     - Refer to :class:`mindspore.ops.ReduceMax`.
-   * - mindspore.ops.mean
-     - Refer to :class:`mindspore.ops.ReduceMean`.
-   * - mindspore.ops.amin
-     - Refer to :class:`mindspore.ops.ReduceMin`.
-   * - mindspore.ops.prod
-     - Refer to :class:`mindspore.ops.ReduceProd`.
    * - mindspore.ops.reduce_sum
      - Refer to :class:`mindspore.ops.ReduceSum`.
 
@@ -322,8 +331,10 @@ Tensor创建
     mindspore.ops.multinomial
     mindspore.ops.normal
     mindspore.ops.poisson
+    mindspore.ops.standard_laplace
     mindspore.ops.standard_normal
     mindspore.ops.uniform
+    mindspore.ops.uniform_candidate_sampler
 
 Array操作
 ^^^^^^^^^^^^^^^^
@@ -335,6 +346,7 @@ Array操作
 
     mindspore.ops.adaptive_max_pool2d
     mindspore.ops.batch_to_space_nd
+    mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.broadcast_to
     mindspore.ops.col2im
     mindspore.ops.concat
@@ -350,11 +362,14 @@ Array操作
     mindspore.ops.masked_fill
     mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
+    mindspore.ops.matrix_set_diag
+    mindspore.ops.matrix_diag_part
     mindspore.ops.meshgrid
     mindspore.ops.narrow
     mindspore.ops.nonzero
     mindspore.ops.one_hot
     mindspore.ops.padding
+    mindspore.ops.population_count
     mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.repeat_elements
@@ -368,6 +383,7 @@ Array操作
     mindspore.ops.slice
     mindspore.ops.space_to_batch_nd
     mindspore.ops.split
+    mindspore.ops.squeeze
     mindspore.ops.stack
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_div
@@ -375,6 +391,7 @@ Array操作
     mindspore.ops.tensor_scatter_min
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
+    mindspore.ops.tensor_scatter_elements
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose
@@ -403,8 +420,6 @@ Array操作
      - Refer to :class:`mindspore.ops.DType`.
    * - mindspore.ops.sort
      - Refer to :class:`mindspore.ops.Sort`.
-   * - mindspore.ops.squeeze
-     - Refer to :class:`mindspore.ops.Squeeze`.
    * - mindspore.ops.strided_slice
      - Refer to :class:`mindspore.ops.StridedSlice`.
    * - mindspore.ops.tensor_scatter_update
@@ -461,8 +476,9 @@ Parameter操作函数
     mindspore.ops.assign_sub
     mindspore.ops.scatter_add
     mindspore.ops.scatter_div
-    mindspore.ops.scatter_min
     mindspore.ops.scatter_max
+    mindspore.ops.scatter_min
+    mindspore.ops.scatter_mul
     mindspore.ops.scatter_nd_add
     mindspore.ops.scatter_nd_div
     mindspore.ops.scatter_nd_min

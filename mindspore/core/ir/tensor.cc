@@ -633,8 +633,7 @@ TensorDataPtr MakeChunkData(TypeId data_type, size_t size) {
 
 template <typename T>
 TensorDataPtr MakeSubData(const TensorPtr &owner, size_t offset, const TensorDataPtr &data) {
-  const size_t data_bytes = data->nbytes();
-  if (data_bytes == 0) {
+  if (data->nbytes() == 0) {
     MS_LOG(EXCEPTION) << "Tensor data size is 0.";
   }
   auto sub_data = std::make_shared<TensorSubDataImpl<T>>(owner, offset, data->size(), data->ndim());
@@ -1009,7 +1008,7 @@ TensorPtrList Tensor::FlattenTensors(const TensorPtrList &tensors, size_t fusion
       size_t offset = 0;
       for (auto &tensor : chunk.tensors) {
         auto sub_data = MakeTensorSubData(chunk_tensor, offset, tensor->data_ptr());
-        offset += sub_data->nbytes();
+        offset += static_cast<size_t>(sub_data->nbytes());
         tensor->data_ = sub_data;
       }
       // Save chunk tensor to result list.
@@ -1154,7 +1153,6 @@ TensorPtr COOTensor::GetTensorAt(size_t index) const {
     return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), scalar->type());
   }
   MS_LOG(EXCEPTION) << "Invalid index: " << index << " for COOTensor: " << ToString();
-  return nullptr;
 }
 
 std::string COOTensor::ToString() const {

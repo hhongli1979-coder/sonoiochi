@@ -156,7 +156,10 @@ class TopCellInfo {
     (void)op_info_with_tensor_id_[op_info].emplace_back(tensor_id);
   }
   const OpInfoWithTensorId &op_info_with_tensor_id() const { return op_info_with_tensor_id_; }
-  TensorIdWithTensorObject &tensor_id_with_tensor_object() { return tensor_id_with_tensor_object_; }
+  const TensorIdWithTensorObject &tensor_id_with_tensor_object() const { return tensor_id_with_tensor_object_; }
+  void SetTensorIdWithTensorObject(const std::string &id, const tensor::TensorPtr &tensor) {
+    (void)tensor_id_with_tensor_object_[id].emplace_back(tensor);
+  }
   ad::KPynativeCellPtr k_pynative_cell_ptr() const { return k_pynative_cell_ptr_; }
   void set_k_pynative_cell_ptr(const ad::KPynativeCellPtr &k_pynative_cell_ptr) {
     k_pynative_cell_ptr_ = k_pynative_cell_ptr;
@@ -278,7 +281,8 @@ class GradExecutor {
                                     const FuncGraphPtr &ms_func_graph) const;
   void UpdateMsFunctionForwardTensors(const OpExecInfoPtr &op_exec_info, const ValuePtr &new_forward_value) const;
   CNodePtr MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph,
-                                    const py::object &actual_out, const py::args &args, const ValuePtr &actual_out_v);
+                                    const py::object &actual_out, const py::args &args,
+                                    const ValuePtr &actual_out_v) const;
   void MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, const py::args &args, ValuePtrList *input_values,
                               CNodePtr *ms_function_cnode) const;
   void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const CNodePtr &cnode);
@@ -498,14 +502,14 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   ForwardExecutorPtr forward_executor() const;
 
   bool grad_flag() const;
-  void set_grad_flag(bool flag);
   void SetDynamicInput(const py::object &cell, const py::args &args) const;
+  void set_grad_flag(bool flag) const;
   py::object GetDynamicInput(const py::object &actual_input) const;
   void set_graph_phase(const std::string &graph_phase) const;
-  void set_py_exe_path(const py::object &py_exe_path);
+  void set_py_exe_path(const py::object &py_exe_path) const;
   void set_kernel_build_server_dir(const py::object &kernel_build_server_dir);
-  void SetHookChanged(const py::object &cell);
   void NewGraph(const py::object &cell, const py::args &args) const;
+  void SetHookChanged(const py::object &cell) const;
   void EndGraph(const py::object &cell, const py::object &out, const py::args &args);
   void GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
                const py::object &grad_position, const py::args &args);
@@ -523,8 +527,8 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   // Abnormal existed
   void ClearRes();
   // Sync stream
-  void Sync();
-  void SetLazyBuild(bool enable);
+  void Sync() const;
+  void SetLazyBuild(bool enable) const;
   void ExecuteLazyTask() const;
   bool IsFirstCell() const;
 

@@ -3,7 +3,7 @@ mindspore.ops.BCEWithLogitsLoss
 
 .. py:class:: mindspore.ops.BCEWithLogitsLoss(reduction='mean')
 
-    输入经过sigmoid激活函数后作为预测值，BCEWithLogitsLoss计算预测值和目标值之间的二值交叉熵损失。
+    输入经过sigmoid激活函数后作为预测值，`BCEWithLogitsLoss` 计算预测值和目标值之间的二值交叉熵损失。
 
     将输入 `logits` 设置为 :math:`X` ，输入 `labels` 设置为 :math:`Y` ，输入 `weight` 设置为 :math:`W` ，输出设置为 :math:`L` 。则，
 
@@ -25,7 +25,7 @@ mindspore.ops.BCEWithLogitsLoss
 
     **参数：**
 
-    - **reduction** (str) - 指定用于输出结果的计算方式。取值为'mean'、'sum'或'none'，不区分大小写。如果'none'，则不执行reduction。默认值：'mean'。
+    - **reduction** (str) - 指定用于输出结果的计算方式。取值为 'mean' 、 'sum' 或 'none' ，不区分大小写。如果 'none' ，则不执行 `reduction` 。默认值：'mean' 。
 
     **输入：**
 
@@ -36,10 +36,12 @@ mindspore.ops.BCEWithLogitsLoss
 
     **输出：**
 
-    Tensor或Scalar，如果 `reduction` 为'none'，则为shape和数据类型与输入'logits'相的Tensor。否则，输出为Scalar。
+    Tensor或Scalar，如果 `reduction` 为 'none' ，则为shape和数据类型与输入 `logits` 相同的Tensor。否则，输出为Scalar。
 
     **异常：**
 
+    - **TypeError** - 任何输入不是Tensor。
     - **TypeError** - 任何输入的数据类型既不是float16也不是float32。
+    - **TypeError** - `reduction` 的数据类型不是string。
     - **ValueError** - `weight` 或 `pos_weight` 不能广播到shape为 `logits` 的Tensor。
-    - **ValueError** - `reduction` 不为'none'、'mean'或'sum'。
+    - **ValueError** - `reduction` 不为 'none' 、 'mean' 或 'sum' 。

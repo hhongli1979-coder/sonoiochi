@@ -288,6 +288,7 @@ from .minimum_grad_ds import _minimum_grad_ds_tbe
 from .concat import _concat_tbe
 from .concat_ds import _concat_ds_tbe
 from .slice import _slice_tbe
+from .slice_ds import _slice_ds_tbe
 from .sign import _sign_tbe
 from .sign_ds import _sign_ds_tbe
 from .greater import _greater_tbe
@@ -451,6 +452,7 @@ from .reduce_all import _reduce_all_tbe
 from .reduce_any import _reduce_any_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
 from .sparse_apply_adagrad_ds import _sparse_apply_adagrad_ds
+from .sparse_apply_adagrad_v2_ds import _sparse_apply_adagrad_v2_ds
 from .unsorted_segment_min import _unsorted_segment_min_tbe
 from .unsorted_segment_min_ds import _unsorted_segment_min_ds_tbe
 from .unsorted_segment_max import _unsorted_segment_max_tbe

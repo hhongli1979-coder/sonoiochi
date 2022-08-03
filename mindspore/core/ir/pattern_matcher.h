@@ -617,7 +617,7 @@ class PConstant : public PBase<PConstant<T> > {
     MS_EXCEPTION_IF_NULL(source_data);
     if (x_tensor_ptr->DataSize() == 1) {
       auto tensor_type_byte = GetTypeByte(tensor_type_ptr);
-      char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c());
+      char *data = static_cast<char *>(new_tensor_ptr->data_c());
       for (int i = 0; i < new_tensor_ptr->ElementsNum(); i++) {
         ret = memcpy_s(data + IntToSize(i) * tensor_type_byte, tensor_type_byte, source_data, tensor_type_byte);
         if (ret != 0) {
@@ -626,7 +626,7 @@ class PConstant : public PBase<PConstant<T> > {
         }
       }
     } else {
-      char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c());
+      char *data = static_cast<char *>(new_tensor_ptr->data_c());
       ret = memcpy_s(data, new_tensor_ptr->Size(), source_data, new_tensor_ptr->Size());
       if (ret != 0) {
         MS_LOG(INFO) << "memcpy_s error, error no " << ret << ", source size " << new_tensor_ptr->Size()
@@ -854,36 +854,44 @@ BIN_OPERATION_PATTERN(operator-, prim::kPrimSub, false);
 
 // Macros for match and replace
 #define MATCH_REPLACE(OrigNode, CaptureNode, ReplaceWith) \
-  if ((CaptureNode).TryCapture(OrigNode)) {               \
-    auto rep = (ReplaceWith).GetNode(OrigNode);           \
-    if (rep != nullptr) {                                 \
-      return rep;                                         \
+  do {                                                    \
+    if ((CaptureNode).TryCapture(OrigNode)) {             \
+      auto rep = (ReplaceWith).GetNode(OrigNode);         \
+      if (rep != nullptr) {                               \
+        return rep;                                       \
+      }                                                   \
     }                                                     \
-  }
+  } while (0)
 
 #define MATCH_REPLACE_IF(OrigNode, CaptureNode, ReplaceWith, Condition) \
-  if ((CaptureNode).TryCapture(OrigNode) && (Condition)) {              \
-    auto rep = (ReplaceWith).GetNode(OrigNode);                         \
-    if (rep != nullptr) {                                               \
-      return rep;                                                       \
+  do {                                                                  \
+    if ((CaptureNode).TryCapture(OrigNode) && (Condition)) {            \
+      auto rep = (ReplaceWith).GetNode(OrigNode);                       \
+      if (rep != nullptr) {                                             \
+        return rep;                                                     \
+      }                                                                 \
     }                                                                   \
-  }
+  } while (0)
 
 #define MATCH_REPLACE_LAMBDA(OrigNode, CaptureNode, Lambda) \
-  if ((CaptureNode).TryCapture(OrigNode)) {                 \
-    auto rep = (Lambda)();                                  \
-    if (rep != nullptr) {                                   \
-      return rep;                                           \
+  do {                                                      \
+    if ((CaptureNode).TryCapture(OrigNode)) {               \
+      auto rep = (Lambda)();                                \
+      if (rep != nullptr) {                                 \
+        return rep;                                         \
+      }                                                     \
     }                                                       \
-  }
+  } while (0)
 
 #define MATCH_REPLACE_LAMBDA_IF(OrigNode, CaptureNode, Lambda, Condition) \
-  if ((CaptureNode).TryCapture(OrigNode) && (Condition)) {                \
-    auto rep = (Lambda)();                                                \
-    if (rep != nullptr) {                                                 \
-      return rep;                                                         \
+  do {                                                                    \
+    if ((CaptureNode).TryCapture(OrigNode) && (Condition)) {              \
+      auto rep = (Lambda)();                                              \
+      if (rep != nullptr) {                                               \
+        return rep;                                                       \
+      }                                                                   \
     }                                                                     \
-  }
+  } while (0)
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_PATTERN_MATCHER_H_

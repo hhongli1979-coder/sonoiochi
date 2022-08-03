@@ -209,6 +209,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"copy", std::string("copy")},                                      // copy()
        {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdate
        {"lerp", std::string("lerp")},                                      // lerp()
+       {"log1p", std::string("log1p")},                                    // P.Log1p()
        {"log_matrix_determinant", std::string("log_matrix_determinant")},  // log_matrix_determinant()
        {"matrix_determinant", std::string("matrix_determinant")},          // log_matrix_determinant()
        {"max", std::string("max")},                                        // P.reduce_max()
@@ -266,8 +267,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"xlogy", std::string("xlogy")},                                    // P.Xlogy()
        {"erf", std::string("erf")},                                        // P.Erf()
        {"erfc", std::string("erfc")},                                      // P.Erfc()
-       {"arg_min_with_value", std::string("arg_min_with_value")},          // P.ArgMinWithValue
+       {"argmin_with_value", std::string("argmin_with_value")},            // P.ArgMinWithValue
        {"top_k", std::string("top_k")},                                    // P.TopK()
+       {"isfinite", std::string("isfinite")},                              // P.isfinite()
      }},
     {kObjectTypeRowTensorType,
      {

@@ -55,15 +55,17 @@ using KernelMapTensor = std::map<session::KernelWithIndex, BaseRef, session::Ker
 
 class BACKEND_EXPORT KernelGraph : public FuncGraph {
  public:
-  KernelGraph() : graph_id_(0), start_label_(nullptr), end_goto_(nullptr), current_epoch_(0), is_dynamic_shape_(false) {
-    inputs_ = std::make_shared<std::vector<AnfNodePtr>>();
-    execution_order_ = {};
-    mem_reuse_exec_order_ = {};
-    executable_ = true;
-    summary_node_exist_ = false;
-    stream_distinction_label_ = kInvalidDistincLabel;
-    device_target_ = DeviceType::kUnknown;
-  }
+  KernelGraph()
+      : inputs_(std::make_shared<std::vector<AnfNodePtr>>()),
+        graph_id_(0),
+        stream_distinction_label_(kInvalidDistincLabel),
+        device_target_(DeviceType::kUnknown),
+        executable_(true),
+        summary_node_exist_(false),
+        start_label_(nullptr),
+        end_goto_(nullptr),
+        current_epoch_(0),
+        is_dynamic_shape_(false) {}
 
   KernelGraph(const KernelGraph &graph) : FuncGraph(graph) {
     inputs_ = graph.inputs_;
@@ -132,13 +134,13 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   CNodePtr NewCNode(std::vector<AnfNodePtr> &&inputs) override;
   CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs) override;
   CNodePtr NewCNodeWithInfos(const std::vector<AnfNodePtr> &inputs, const CNodePtr &ori_cnode = nullptr);
-  void CreateKernelInfoFromNewParameter(const CNodePtr &cnode);
+  void CreateKernelInfoFromNewParameter(const CNodePtr &cnode) const;
   CNodePtr NewCNode(const CNodePtr &cnode);
   void ResetAssignInputFeatureMapFlag(const CNodePtr &cnode) const;
   ParameterPtr NewParameter(const ParameterPtr &parameter = nullptr);
   ParameterPtr NewParameter(const abstract::AbstractBasePtr &abstract);
   ValueNodePtr NewValueNode(const AbstractBasePtr &abstract, const ValuePtr &value);
-  ValueNodePtr NewValueNode(const ValueNodePtr &value_node = nullptr);
+  ValueNodePtr NewValueNode(const ValueNodePtr &value_node = nullptr) const;
   ValueNodePtr NewValueNode(const tensor::TensorPtr &input_tensor);
   // trans tuple output to maketuple + no_tuple out
   AnfNodePtr TransTupleToMakeTuple(const AnfNodePtr &node);
@@ -289,15 +291,15 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     }
     tuple_parameter_to_make_tuple_map_[param] = make_tuple;
   }
-  AnfNodePtr FindTupleParameterToMakeTupleMap(const AnfNodePtr &param) {
+  AnfNodePtr FindTupleParameterToMakeTupleMap(const AnfNodePtr &param) const {
     if (tuple_parameter_to_make_tuple_map_.find(param) != tuple_parameter_to_make_tuple_map_.end()) {
-      return tuple_parameter_to_make_tuple_map_[param];
+      return tuple_parameter_to_make_tuple_map_.at(param);
     } else {
       return nullptr;
     }
   }
   void RemoveNodeFromGraph(const AnfNodePtr &node);
-  void EnableRuntimeCache();
+  void EnableRuntimeCache() const;
   void UpdateGraphDynamicAttr();
   void SetGraphDynamicAttr(bool is_dynamic_shape) { is_dynamic_shape_ = is_dynamic_shape; }
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
@@ -360,7 +362,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     post_graph_finished_count_ = 0;
     pre_graph_finished_count_ = 0;
   }
-  void OnRunGraphFinished() {
+  void OnRunGraphFinished() const {
     for (auto post_graph : post_graphs_) {
       auto post_graph_ptr = post_graph.second.lock();
       if (post_graph_ptr != nullptr) {
@@ -472,7 +474,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void CheckLoop();
   uint32_t GetLoopNum(const std::map<AnfNodePtr, size_t> &none_zero_nodes);
   void GetLoopNodesByDFS(const AnfNodePtr &node, uint32_t *loop_num);
-  void PostNewCNode(const CNodePtr &cnode);
+  void PostNewCNode(const CNodePtr &cnode) const;
 
   // members
   std::shared_ptr<std::vector<AnfNodePtr>> inputs_;

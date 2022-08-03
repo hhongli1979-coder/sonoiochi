@@ -188,7 +188,7 @@ Sampling Operator
     mindspore.ops.ComputeAccidentalHits
     mindspore.ops.LogUniformCandidateSampler
     mindspore.ops.UniformCandidateSampler
- 
+    
 Image Processing
 ^^^^^^^^^^^^^^^^
 
@@ -290,6 +290,7 @@ Element-wise Operator
     mindspore.ops.SquareSumAll
     mindspore.ops.Sub
     mindspore.ops.Tan
+    mindspore.ops.Trunc
     mindspore.ops.TruncateDiv
     mindspore.ops.TruncateMod
     mindspore.ops.Xdivy
