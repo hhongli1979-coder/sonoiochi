@@ -28,6 +28,7 @@
 #include "utils/ms_context.h"
 #include "ps/ps_context.h"
 #include "utils/anf_utils.h"
+#include "runtime/device/kernel_info.h"
 #ifdef ENABLE_D
 #include "include/transform/graph_ir/utils.h"
 #endif
