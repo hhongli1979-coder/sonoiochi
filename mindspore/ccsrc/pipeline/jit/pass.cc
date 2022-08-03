@@ -85,6 +85,32 @@ void UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &resource)
                        [](const AnfNodePtr &p) { return p->abstract(); });
   resource->set_args_abs(args_abs);
 }
+
+void HandleParallelDatasetParameter(const std::vector<AnfNodePtr> &parameters, uint32_t world_rank_size) {
+  std::vector<ParameterPtr> input_parameter_vector;
+  for (auto &parameter : parameters) {
+    ParameterPtr parameter_ptr = parameter->cast<ParameterPtr>();
+    if (parameter_ptr == nullptr) {
+      MS_LOG(INFO) << parameter->ToString() << " is not a parameter.";
+      continue;
+    }
+    if (parameter_ptr->has_default()) {
+      continue;
+    }
+    input_parameter_vector.push_back(parameter_ptr);
+    MS_LOG(INFO) << "Find input parameter:" << parameter_ptr->fullname_with_scope();
+  }
+  MS_LOG(INFO) << "=====input_parameter_vector size:" << input_parameter_vector.size() << ", world size:" << world_rank_size;
+}
+
+void HandleParallelDatasetGetNext(const std::vector<AnfNodePtr> &all_nodes, uint32_t world_rank_size) {
+  for (auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimGetNext)) {
+      continue;
+    }
+    MS_LOG(INFO) << "Find getnext node :" << node->fullname_with_scope() << ", world rank size:" << world_rank_size;
+  }
+}
 }  // namespace
 
 bool BatchNormTransformPass(const ResourcePtr &resource) {
@@ -812,6 +838,34 @@ bool MetaUnpackPreparePass(const ResourcePtr &resource) {
   (void)infer_opt_prepare->step(func_graph, false);
   return true;
 }
+
+bool ParallelDatasetHandlePass(const ResourcePtr &resource) {
+  FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto parameters = func_graph->parameters();
+  AnfNodePtr ret = func_graph->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  std::string world_group;
+  if (backend == kAscendDevice || backend == kDavinciDevice) {
+    world_group = parallel::HCCL_WORLD_GROUP;
+  } else if (backend == kGPUDevice) {
+    world_group = parallel::NCCL_WORLD_GROUP;
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid communication backend: " << backend;
+  }
+  uint32_t world_rank_size = 0;
+  if (!CommManager::GetInstance().GetRankSize(world_group, &world_rank_size)) {
+    MS_LOG(EXCEPTION) << "Get rank size failed";
+  }
+  HandleParallelDatasetParameter(parameters, world_rank_size);
+  HandleParallelDatasetGetNext(all_nodes, world_rank_size);
+  return true;
+}
+
 
 bool PynativeOptPass(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
