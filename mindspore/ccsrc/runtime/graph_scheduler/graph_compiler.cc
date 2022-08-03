@@ -596,7 +596,9 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   session_->SetInputNodeUsage(graph, manager);
   graph->SetOptimizerFlag();
 
-  if (run_mode == device::RunMode::kUnknown) {
+  if (segment->run_mode_ != device::RunMode::kUnknown) {
+    graph->set_run_mode(segment->run_mode_);
+  } else if (run_mode == device::RunMode::kUnknown) {
     graph->set_run_mode(device_context->GetRunMode(graph));
   } else {
     graph->set_run_mode(run_mode);

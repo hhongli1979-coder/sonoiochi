@@ -501,10 +501,12 @@ bool IsSubGraph(const AnfNodePtr &node) {
 }
 
 void AddSegment(const std::vector<AnfNodePtr> &nodes, std::vector<GraphSegmentPtr> *segments,
-                std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment) {
+                std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment,
+                device::RunMode run_mode = device::RunMode::kUnknown) {
   MS_EXCEPTION_IF_NULL(segments);
   MS_EXCEPTION_IF_NULL(node_to_segment);
   auto segment = std::make_shared<GraphSegment>(nodes, false);
+  segment->run_mode_ = run_mode;
   segments->emplace_back(segment);
   for (auto &node : nodes) {
     (*node_to_segment)[node] = segment;
@@ -529,13 +531,13 @@ struct SplitDynamicNodesHelper {
     MS_EXCEPTION_IF_NULL(node_to_segment);
     if (is_force) {
       if (pre_nodes.size() < merge_node_threshold) {
-        AddSegment(pre_nodes, segments, node_to_segment);
+        AddSegment(pre_nodes, segments, node_to_segment, device::RunMode::kKernelMode);
       } else {
         if (!pre_common_nodes.empty()) {
-          AddSegment(pre_common_nodes, segments, node_to_segment);
+          AddSegment(pre_common_nodes, segments, node_to_segment, device::RunMode::kGraphMode);
         }
         if (!pre_dynamic_nodes.empty()) {
-          AddSegment(pre_dynamic_nodes, segments, node_to_segment);
+          AddSegment(pre_dynamic_nodes, segments, node_to_segment, device::RunMode::kKernelMode);
         }
       }
 
@@ -548,10 +550,10 @@ struct SplitDynamicNodesHelper {
     if (is_std) {
       if (pre_common_nodes.size() > merge_node_threshold) {
         if (!pre_common_nodes.empty()) {
-          AddSegment(pre_common_nodes, segments, node_to_segment);
+          AddSegment(pre_common_nodes, segments, node_to_segment, device::RunMode::kGraphMode);
         }
         if (!pre_dynamic_nodes.empty()) {
-          AddSegment(pre_dynamic_nodes, segments, node_to_segment);
+          AddSegment(pre_dynamic_nodes, segments, node_to_segment, device::RunMode::kKernelMode);
         }
         pre_common_nodes.clear();
         pre_common_nodes_set.clear();
@@ -620,8 +622,9 @@ void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<G
   auto segment_target = GetCNodeTarget(segment_nodes[0]);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  // bool enable_mindrt = context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
-  if (segment_target != kAscendDevice) {
+  bool enable_mindrt = context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
+  bool is_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  if (segment_target != kAscendDevice || (enable_mindrt && !is_sink)) {
     AddSegment(segment_nodes, segments, node_to_segment);
     return;
   }

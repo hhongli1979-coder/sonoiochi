@@ -158,7 +158,7 @@ class AscendStreamAssign {
   uint32_t GetIndexByKey(const NotNull<KernelGraphPtr> &graph_ptr, const CNodeKey &key) const;
   uint32_t GetIndependentStreamSwitchStreamId(const NotNull<KernelGraphPtr> &graph_ptr) const;
   void GetIndependentMaxTarget(const NotNull<KernelGraphPtr> &graph_ptr);
-  bool IsTaskSink() const;
+  bool IsTaskSink(const NotNull<KernelGraphPtr> &graph_ptr) const;
   bool IsHcom(const CNodePtr &cur_cnode_ptr) const;
   bool IsIndependentNode(const CNodePtr &node_ptr);
   vector<CNodePtr>::iterator FindFirstUserInExecutionOrder(vector<CNodePtr>::iterator begin,

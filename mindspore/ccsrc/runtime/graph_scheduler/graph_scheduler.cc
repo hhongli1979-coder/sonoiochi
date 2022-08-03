@@ -1007,7 +1007,7 @@ std::vector<SuperKernelActorPtr> GraphScheduler::BuildSuperKernelActor(const Gra
     const auto &graph = graph_compiler_info.graphs_[i];
     const auto &device_context = graph_compiler_info.device_contexts_[i];
     MS_EXCEPTION_IF_NULL(graph);
-    if (!graph->is_graph_run_mode() && graph->is_dynamic_shape()) {
+    if (!graph->is_graph_run_mode()) {
       continue;
     }
 
