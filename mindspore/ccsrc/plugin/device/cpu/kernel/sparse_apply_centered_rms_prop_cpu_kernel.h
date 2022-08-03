@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_SPARSE_APPLY_CENTERED_RMS_PROP_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_SPARSE_APPLY_CENTERED_RMS_PROP_CPU_KERNEL_H_
 
-#include <utility>
 #include <vector>
 #include <map>
 
@@ -47,7 +46,7 @@ class SparseApplyCenteredRMSPropCpuKernelMod : public SparseOptimizerCpuKernelMo
 
   template <typename I, typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
-                    const std::vector<AddressPtr> &outputs);
+                    const std::vector<AddressPtr> &outputs) const;
 
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 

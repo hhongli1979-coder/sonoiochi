@@ -74,7 +74,11 @@ void GridSampler2DCpuKernelMod::ComputeTask(T *x_addr, T *grid_addr, T *output_a
       count--;
     }
     out_iter[count] = out_iter[kOne] % output_shape_[count];
-    out_iter[1] /= output_shape_[count--];
+    out_iter[1] /= LongToSize(output_shape_[count]);
+    if (count == 0) {
+      break;
+    }
+    count--;
   }
   const size_t out_c = output_shape_[kOne];
   int64_t grid_offset =
@@ -144,9 +148,10 @@ void GridSampler2DCpuKernelMod::ComputeTask(float16 *x_addr, float16 *grid_addr,
     }
     out_iter[count] = out_iter[kOne] % LongToSize(output_shape_[count]);
     out_iter[1] /= LongToSize(output_shape_[count]);
-    if (count > 0) {
-      count--;
+    if (count == 0) {
+      break;
     }
+    count--;
   }
   const size_t out_c = LongToSize(output_shape_[kOne]);
   int64_t grid_offset =
