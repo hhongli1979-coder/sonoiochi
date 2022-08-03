@@ -25,6 +25,7 @@ from . import (
     math_func,
     nn_func,
     linalg_func,
+    clip_func
 )
 from .array_func import (
     unique,
@@ -334,6 +335,12 @@ from .random_func import (
     uniform_candidate_sampler,
     poisson,
 )
+from .clip_func import (
+    clip_by_norm,
+    clip_list_by_norm,
+    clip_by_value,
+    clip_list_by_value,
+)
 
 __all__ = []
 __all__.extend(array_func.__all__)
@@ -343,4 +350,5 @@ __all__.extend(nn_func.__all__)
 __all__.extend(linalg_func.__all__)
 __all__.extend(sparse_func.__all__)
 __all__.extend(random_func.__all__)
+__all__.extend(clip_func.__all__)
 __all__.sort()

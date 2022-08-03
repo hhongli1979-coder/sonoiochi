@@ -16,6 +16,7 @@
 """basic"""
 import math
 import numpy as np
+from mindspore import log as logger
 import mindspore.common.dtype as mstype
 from mindspore import context
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
@@ -549,6 +550,7 @@ class ClipByNorm(Cell):
 
     def __init__(self, axis=None):
         """Initialize ClipByNorm."""
+        logger.warning("'nn.ClipByNorm' is deprecated and will be removed in a future version, use 'clip_by_norm' instead")
         super(ClipByNorm, self).__init__()
         self.clip_by_norm = inner.ClipByNorm(axis)
 
