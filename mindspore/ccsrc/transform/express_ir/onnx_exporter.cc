@@ -1114,7 +1114,7 @@ class OnnxExporter {
   void SetValueInfoType(const AnfNodePtr &node, onnx::ValueInfoProto *value_proto, int64_t output_index = -1) const;
 
   void MatchAndMark(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &nodes,
-                    mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr);
+                    mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr) const;
   void MatchAndMarkCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                          mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr) const;
   void ExportNodes(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, std::string> *node_map_ptr,
@@ -1218,7 +1218,7 @@ class OnnxExporter {
                                onnx::GraphProto *const);
 
   void ConvertTupleToTensor(const ValuePtr &value, onnx::TensorProto *tensor_proto) const;
-  void SetTensorData(const ValuePtr &value, onnx::TensorProto *tensor_proto);
+  void SetTensorData(const ValuePtr &value, onnx::TensorProto *tensor_proto) const;
 
   void AddOutputWithCast(onnx::NodeProto *node_proto, const std::string &output_name,
                          onnx::TensorProto_DataType target_type, onnx::GraphProto *graph_proto) const;
@@ -1389,7 +1389,7 @@ void OnnxExporter::SetValueInfoType(const AnfNodePtr &node, onnx::ValueInfoProto
 }
 
 void OnnxExporter::MatchAndMark(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &nodes,
-                                mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr) {
+                                mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr) const {
   auto &op_merged_infos = *op_merged_infos_ptr;
 
   for (auto &node : nodes) {
@@ -3672,7 +3672,7 @@ void OnnxExporter::ConvertTupleToTensor(const ValuePtr &value, onnx::TensorProto
   }
 }
 
-void OnnxExporter::SetTensorData(const ValuePtr &value, onnx::TensorProto *tensor_proto) {
+void OnnxExporter::SetTensorData(const ValuePtr &value, onnx::TensorProto *tensor_proto) const {
   if (value->isa<Int32Imm>()) {
     auto attr_value = dyn_cast<Int32Imm>(value)->value();
     tensor_proto->set_data_type(onnx::TensorProto_DataType_INT32);
