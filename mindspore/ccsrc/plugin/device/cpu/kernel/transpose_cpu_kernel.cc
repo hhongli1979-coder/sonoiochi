@@ -245,33 +245,33 @@ void TransposeFwdCpuKernelMod::TransposeDim4(const T *in_data, T *out_data, cons
 template <typename T>
 void TransposeFwdCpuKernelMod::TransposeDim5(const T *in_data, T *out_data, const int *strides, const int *out_strides,
                                              const int *perm, const int *output_shape) {
-  const int stride0 = strides[perm[kIndex0]];
-  const int stride1 = strides[perm[kIndex1]];
-  const int stride2 = strides[perm[kIndex2]];
-  const int stride3 = strides[perm[kIndex3]];
-  const int stride4 = strides[perm[kIndex4]];
-  const int out_stride0 = out_strides[kIndex0];
-  const int out_stride1 = out_strides[kIndex1];
-  const int out_stride2 = out_strides[kIndex2];
-  const int out_stride3 = out_strides[kIndex3];
-  const int output0 = output_shape[kIndex0];
-  const int output1 = output_shape[kIndex1];
-  const int output2 = output_shape[kIndex2];
-  const int output3 = output_shape[kIndex3];
-  const int output4 = output_shape[kIndex4];
-  for (size_t i = 0; i < (unsigned int)output0; ++i) {
+  const size_t stride0 = strides[perm[kIndex0]];
+  const size_t stride1 = strides[perm[kIndex1]];
+  const size_t stride2 = strides[perm[kIndex2]];
+  const size_t stride3 = strides[perm[kIndex3]];
+  const size_t stride4 = strides[perm[kIndex4]];
+  const size_t out_stride0 = out_strides[kIndex0];
+  const size_t out_stride1 = out_strides[kIndex1];
+  const size_t out_stride2 = out_strides[kIndex2];
+  const size_t out_stride3 = out_strides[kIndex3];
+  const size_t output0 = output_shape[kIndex0];
+  const size_t output1 = output_shape[kIndex1];
+  const size_t output2 = output_shape[kIndex2];
+  const size_t output3 = output_shape[kIndex3];
+  const size_t output4 = output_shape[kIndex4];
+  for (size_t i = 0; i < output0; ++i) {
     size_t out_stride0_i = i * out_stride0;
     size_t stride0_i = i * stride0;
-    for (size_t j = 0; j < (unsigned int)output1; ++j) {
+    for (size_t j = 0; j < output1; ++j) {
       size_t out_stride1_j = j * out_stride1;
       size_t stride1_j = j * stride1;
-      for (size_t k = 0; k < (unsigned int)output2; ++k) {
+      for (size_t k = 0; k < output2; ++k) {
         size_t out_stride2_k = k * out_stride2;
         size_t stride2_k = k * stride2;
-        for (size_t m = 0; m < (unsigned int)output3; ++m) {
+        for (size_t m = 0; m < output3; ++m) {
           size_t out_stride3_m = m * out_stride3;
           size_t stride3_m = m * stride3;
-          for (size_t n = 0; n < (unsigned int)output4; ++n) {
+          for (size_t n = 0; n < output4; ++n) {
             out_data[out_stride0_i + out_stride1_j + out_stride2_k + out_stride3_m + n] =
               in_data[stride0_i + stride1_j + stride2_k + stride3_m + n * stride4];
           }
@@ -283,40 +283,40 @@ void TransposeFwdCpuKernelMod::TransposeDim5(const T *in_data, T *out_data, cons
 
 template <typename T>
 void TransposeFwdCpuKernelMod::TransposeDim6(const T *in_data, T *out_data, const int *strides, const int *out_strides,
-                                             const int *perm, const int *output_shape) {
-  const int stride0 = strides[perm[kIndex0]];
-  const int stride1 = strides[perm[kIndex1]];
-  const int stride2 = strides[perm[kIndex2]];
-  const int stride3 = strides[perm[kIndex3]];
-  const int stride4 = strides[perm[kIndex4]];
-  const int stride5 = strides[perm[kIndex5]];
-  const int out_stride0 = out_strides[kIndex0];
-  const int out_stride1 = out_strides[kIndex1];
-  const int out_stride2 = out_strides[kIndex2];
-  const int out_stride3 = out_strides[kIndex3];
-  const int out_stride4 = out_strides[kIndex4];
-  const int output0 = output_shape[kIndex0];
-  const int output1 = output_shape[kIndex1];
-  const int output2 = output_shape[kIndex2];
-  const int output3 = output_shape[kIndex3];
-  const int output4 = output_shape[kIndex4];
-  const int output5 = output_shape[kIndex5];
-  for (size_t i = 0; i < (unsigned int)output0; ++i) {
+                                             const int *perm, const int *output_shape) const {
+  const size_t stride0 = strides[perm[kIndex0]];
+  const size_t stride1 = strides[perm[kIndex1]];
+  const size_t stride2 = strides[perm[kIndex2]];
+  const size_t stride3 = strides[perm[kIndex3]];
+  const size_t stride4 = strides[perm[kIndex4]];
+  const size_t stride5 = strides[perm[kIndex5]];
+  const size_t out_stride0 = out_strides[kIndex0];
+  const size_t out_stride1 = out_strides[kIndex1];
+  const size_t out_stride2 = out_strides[kIndex2];
+  const size_t out_stride3 = out_strides[kIndex3];
+  const size_t out_stride4 = out_strides[kIndex4];
+  const size_t output0 = output_shape[kIndex0];
+  const size_t output1 = output_shape[kIndex1];
+  const size_t output2 = output_shape[kIndex2];
+  const size_t output3 = output_shape[kIndex3];
+  const size_t output4 = output_shape[kIndex4];
+  const size_t output5 = output_shape[kIndex5];
+  for (size_t i = 0; i < output0; ++i) {
     size_t out_stride0_i = i * out_stride0;
     size_t stride0_i = i * stride0;
-    for (size_t j = 0; j < (unsigned int)output1; ++j) {
+    for (size_t j = 0; j < output1; ++j) {
       size_t out_stride1_j = j * out_stride1;
       size_t stride1_j = j * stride1;
-      for (size_t k = 0; k < (unsigned int)output2; ++k) {
+      for (size_t k = 0; k < output2; ++k) {
         size_t out_stride2_k = k * out_stride2;
         size_t stride2_k = k * stride2;
-        for (size_t m = 0; m < (unsigned int)output3; ++m) {
+        for (size_t m = 0; m < output3; ++m) {
           size_t out_stride3_m = m * out_stride3;
           size_t stride3_m = m * stride3;
-          for (size_t n = 0; n < (unsigned int)output4; ++n) {
+          for (size_t n = 0; n < output4; ++n) {
             size_t out_stride4_n = n * out_stride4;
             size_t stride4_n = n * stride4;
-            for (size_t g = 0; g < (unsigned int)output5; ++g) {
+            for (size_t g = 0; g < output5; ++g) {
               out_data[out_stride0_i + out_stride1_j + out_stride2_k + out_stride3_m + out_stride4_n + g] =
                 in_data[stride0_i + stride1_j + stride2_k + stride3_m + stride4_n + g * stride5];
             }
@@ -350,25 +350,25 @@ void TransposeFwdCpuKernelMod::TransposeDim7(const T *in_data, T *out_data, cons
   const int output4 = output_shape[kIndex4];
   const int output5 = output_shape[kIndex5];
   const int output6 = output_shape[kIndex6];
-  for (size_t i = 0; i < (unsigned int)output0; ++i) {
+  for (size_t i = 0; i < output0; ++i) {
     size_t out_stride0_i = i * out_stride0;
     size_t stride0_i = i * stride0;
-    for (size_t j = 0; j < (unsigned int)output1; ++j) {
+    for (size_t j = 0; j < output1; ++j) {
       size_t out_stride1_j = j * out_stride1;
       size_t stride1_j = j * stride1;
-      for (size_t k = 0; k < (unsigned int)output2; ++k) {
+      for (size_t k = 0; k < output2; ++k) {
         size_t out_stride2_k = k * out_stride2;
         size_t stride2_k = k * stride2;
-        for (size_t m = 0; m < (unsigned int)output3; ++m) {
+        for (size_t m = 0; m < output3; ++m) {
           size_t out_stride3_m = m * out_stride3;
           size_t stride3_m = m * stride3;
-          for (size_t n = 0; n < (unsigned int)output4; ++n) {
+          for (size_t n = 0; n < output4; ++n) {
             size_t out_stride4_n = n * out_stride4;
             size_t stride4_n = n * stride4;
-            for (size_t g = 0; g < (unsigned int)output5; ++g) {
+            for (size_t g = 0; g < output5; ++g) {
               size_t out_stride5_g = g * out_stride5;
               size_t stride5_g = g * stride5;
-              for (size_t s = 0; s < (unsigned int)output6; ++s) {
+              for (size_t s = 0; s < output6; ++s) {
                 out_data[out_stride0_i + out_stride1_j + out_stride2_k + out_stride3_m + out_stride4_n + out_stride5_g +
                          s] =
                   in_data[stride0_i + stride1_j + stride2_k + stride3_m + stride4_n + stride5_g + s * stride6];
@@ -418,8 +418,8 @@ void TransposeFwdCpuKernelMod::TransposeDims(const T *in_data, T *out_data, cons
   if (count <= 0) {
     return;
   }
-  count = MSMIN(offset_size, (unsigned int)count);
-  for (int idx = task_offset; (unsigned int)idx < task_offset + count; ++idx) {
+  count = MSMIN(offset_size, static_cast<unsigned int>(count));
+  for (int idx = task_offset; static_cast<unsigned int>(idx) < task_offset + count; ++idx) {
     int pos = idx;
     int output_idx = 0;
     int input_idx = 0;

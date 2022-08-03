@@ -77,7 +77,7 @@ class TransposeFwdCpuKernelMod : public DeprecatedNativeCpuKernelMod {
                      const int *output_shape);
   template <typename T>
   void TransposeDim6(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDim7(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
                      const int *output_shape);
