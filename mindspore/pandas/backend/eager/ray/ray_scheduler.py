@@ -27,7 +27,7 @@ class RayScheduler():
     @classmethod
     def init(cls):
         if not ray.is_initialized():
-            # ray.init(num_cpus=1, log_to_driver=True, local_mode=True) # for debug
+            #ray.init(num_cpus=1, log_to_driver=True, local_mode=True) # for debug
             ray.init()
 
             #get workers ready to measure performance more accurately

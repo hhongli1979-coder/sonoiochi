@@ -286,3 +286,12 @@ class LogicalPlanBuilder:
         cls.cross_reference(node_id, df)
         return df
 
+    @classmethod
+    def stream_source(cls, fn):
+        kwargs: dict = {'fn': fn}
+        t = Function.UDF
+        node_id = cls.dag.add_source_node(name=Operator.SOURCE, func=t, **kwargs)
+        df = mpd.Parallel()
+        cls.cross_reference(node_id, df)
+        return df
+

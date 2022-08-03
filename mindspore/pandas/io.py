@@ -134,3 +134,10 @@ def from_numpy(input_array):
         from .compiler.query_compiler import QueryCompiler as qc
         qc_ = qc
     return qc_.from_numpy(input_array)
+
+
+def stream_source(iter_fn):
+    if config.mode == 'lazy':
+        from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
+        qc_ = qc
+    return qc_.stream_source(iter_fn)

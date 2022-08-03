@@ -16,26 +16,26 @@ import copy
 import ray
 import mindspore.pandas as mpd
 import mindspore.pandas.dist.eager_executor as ex
+import mindspore.pandas.dist.stream_executor as strm
 from mindspore.pandas.compiler.query_plan import Operator, Function
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
+from mindspore.pandas.compiler.graph import ExecutionPlan, PhysicalPlan
 
 @ray.remote
 class CoordinatorActor:
-    def __init__(self, workspace, plan, debug, pr_stats, pr_details):
+    def __init__(self, plan, debug, pr_stats, pr_details):
         if mpd.config.process_mode == 'batch':
-            self.coordinator = BatchCoordinator(workspace, plan, debug, pr_stats, pr_details)
+            self.coordinator = BatchCoordinator(plan, debug, pr_stats, pr_details)
         else:
-            self.coordinator = StreamCoordinator(workspace, plan, debug, pr_stats, pr_details)
+            self.coordinator = StreamCoordinator(plan, debug, pr_stats, pr_details)
 
     def run(self):
         return self.coordinator.run()
 
 
 class BatchCoordinator:
-    def __init__(self, workspace, plan, debug, pr_stats, pr_details):
-        self.ws = workspace
-        self.snapshot = workspace.snapshot
+    def __init__(self, plan, debug, pr_stats, pr_details):
         self.plan = plan
         self.graph = plan.graph
         self.root = plan.root
@@ -92,14 +92,14 @@ class BatchCoordinator:
                 if name == Operator.REGION:
                     #print('start region node_id', node_id)
                     #TODO: anyway to get rid of the recursive call?
-                    temp_exec = BatchCoordinator(self.ws, func, self.debug, self.pr_stats, self.pr_details)
+                    temp_exec = BatchCoordinator(func, self.debug, self.pr_stats, self.pr_details)
                     result = temp_exec.run()
                     result.node_id = node_id
                     self.plan.cache(node_id, result)
                     #print('end region node_id', node_id,' result', result)
                     continue
                 elif name == Operator.TASKCHAIN:
-                    remote_executor = ex.EagerExecutor.remote(self.ws, func, self.debug, self.pr_stats, self.pr_details)
+                    remote_executor = ex.EagerExecutor.remote(func, self.debug, self.pr_stats, self.pr_details)
                     result = ray.get(remote_executor.run.remote())
                     partitions = result.backend_frame.partitions
                     continue
@@ -120,9 +120,7 @@ class BatchCoordinator:
 
 
 class StreamCoordinator:
-    def __init__(self, workspace, plan, debug, pr_stats, pr_details):
-        self.ws = workspace
-        self.snapshot = workspace.snapshot
+    def __init__(self, plan, debug, pr_stats, pr_details):
         self.plan = plan
         self.graph = plan.graph
         self.root = plan.root
@@ -132,5 +130,170 @@ class StreamCoordinator:
 
 
     def run(self):
-        #TODO: Add some complicated code here...
-        return None
+        order_of_exec = self.plan.postorder_nodes(self.root)
+
+        for node_id in order_of_exec:
+            func = self.graph.nodes[node_id]['func']
+            node_id = self.graph.nodes[node_id]['id']
+            name = self.graph.nodes[node_id]['name']
+
+            result = self.plan.result(node_id)
+            
+            if result is None:
+                print("in lazy mode, executing", func, node_id, self.graph.nodes[node_id]['name'])
+                args = self.graph.nodes[node_id]['args']
+                kwargs = copy.deepcopy(args)
+
+                if name == Operator.REGION:
+                    temp_exec = RegionCoordinator(func, self.debug, self.pr_stats, self.pr_details)
+                    output = temp_exec.run()
+                    print('RegionCoordinator output', output)
+                    result = mpd.Parallel(output)
+                    result.node_id = node_id
+                    self.plan.cache(node_id, result)
+
+                else:
+                    raise NotImplementedError("Coordintor: unexpected node ", name)
+
+
+            if result is None:
+                raise RuntimeError("Result of an intermediate operator is None.")
+
+        final_result = self.plan.result(self.root)
+        return final_result
+
+
+
+class RegionCoordinator:
+    def __init__(self, plan, debug, pr_stats, pr_details):
+        self.plan = plan
+        self.graph = plan.graph
+        self.root = plan.root
+        self.debug = debug
+        self.pr_stats = pr_stats
+        self.pr_details = pr_details
+
+        # Create Parallelized execution plan
+        self.exec_plan = ExecutionPlan()
+        self.executors = []
+        self.source_node = None
+
+        in_graph = plan.graph
+        in_root = plan.root
+        dfs_nodes = plan.preorder_nodes(plan.root)
+        old_new_map = dict()
+        print('dfs_nodes', dfs_nodes, ' len', len(dfs_nodes))
+        
+        #parallelize taskchain and build execution plan
+        for node_id in dfs_nodes:
+            node = in_graph.nodes[node_id]
+            
+            func = node['func']
+            name = node['name']
+            print('physical graph node id', node_id, ' func', func, ' name', name)
+            
+            if name == Operator.MAP1:
+                for i in range(mpd.config.stream_parallelism):
+                    new_node_id = self.exec_plan.clone_node(node)
+                    res = plan.result(node_id)
+                    if res is not None:
+                        self.exec_plan.cache(new_node_id, res)
+                    
+                    if not node_id in old_new_map:
+                        old_new_map[node_id] = []
+                    old_new_map[node_id].append(new_node_id)
+            else:
+                new_node_id = self.exec_plan.clone_node(node)
+                res = plan.result(node_id)
+                if res is not None:
+                    self.exec_plan.cache(new_node_id, res)
+                if not node_id in old_new_map:
+                    old_new_map[node_id] = []
+                old_new_map[node_id].append(new_node_id)
+                
+                if node_id == in_root:
+                    self.exec_plan.root = new_node_id
+
+        for node_id in dfs_nodes:
+            edges = plan.edges(node_id)
+            for edge in edges:
+                src_node = in_graph.nodes[edge[0]]
+                dest_node = in_graph.nodes[edge[1]]
+                print('src_node', src_node['id'], ' name', src_node['name'])
+                print('dest_node', dest_node['id'], ' name', dest_node['name'])
+                new_src_nodes = old_new_map[edge[0]]
+                new_dest_nodes = old_new_map[edge[1]]
+                for i in range(len(new_src_nodes)):
+                    for j in range(len(new_dest_nodes)):
+                        u = new_src_nodes[i]
+                        v = new_dest_nodes[j]
+                        print('edge ', u,' --- ', v)
+                        self.exec_plan.add_edge(new_src_nodes[i], new_dest_nodes[j])
+
+        # create executor actors 
+        exec_nodes = self.exec_plan.preorder_nodes(self.exec_plan.root)
+        for node_id in exec_nodes:
+            node = self.exec_plan.graph.nodes[node_id]
+            func = node['func']
+            name = node['name']
+            args = node['args']
+            print('execution graph node id', node_id, ' func', func, ' name', name, ' args', args)
+            
+            if func == Function.TASKCHAIN:
+                chain_graph = args['_graph']
+            elif name == Operator.SOURCE and func == Function.UDF:
+                chain_graph = PhysicalPlan()
+                chain_graph.clone_node(node)
+                self.source_node = node_id
+            
+            executor = strm.StreamExecutor.options(max_concurrency=5).remote(node_id, chain_graph)
+            self.executors.append(executor)
+            self.exec_plan.add_executor(node_id, executor)
+        
+        #link downstream (parent) executors
+        exec_nodes = self.exec_plan.preorder_nodes(self.exec_plan.root)
+        for node_id in exec_nodes:
+            executor = self.exec_plan.get_executor(node_id)
+            parent_id_list = self.exec_plan.parents(node_id)
+            print('execution graph node id', node_id, ' parent_id_list', parent_id_list)
+            for parent_id in parent_id_list:
+                parent_executor = self.exec_plan.get_executor(parent_id)
+                print('parent_executor', parent_executor)
+                rc = ray.get(executor.add_dest_executor.remote(parent_executor))
+                if rc == 0:
+                    print('parent_executor added')
+                else:
+                    print('parent_executor failed to add')
+        
+        
+        if self.debug:
+            print("=== Execution Plan (add parallelism) ===")
+            print(self.exec_plan.print(self.exec_plan.root, self.pr_stats, self.pr_details))
+            
+        
+
+    def run(self):
+        pending_fids = []
+        ready_fids = []
+        exec_nodes = self.exec_plan.preorder_nodes(self.exec_plan.root)
+        for node_id in exec_nodes:
+            if node_id != self.source_node:
+                executor = self.exec_plan.get_executor(node_id)
+                run_fid = executor.run.remote()
+                pending_fids.append(run_fid)
+        
+        executor = self.exec_plan.get_executor(self.source_node)
+        run_fid = executor.run.remote()
+        pending_fids.append(run_fid)
+
+        
+        while pending_fids:
+            print('pending_fids', pending_fids)
+            ready_fids, pending_fids = ray.wait(pending_fids)
+        
+        print('all done')
+        sink_executor = self.exec_plan.get_executor(self.exec_plan.root)
+        final_result = ray.get(sink_executor.get.remote())
+        print('final_result', final_result)
+        return final_result
+

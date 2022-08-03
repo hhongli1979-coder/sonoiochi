@@ -99,7 +99,7 @@ class WorkSpace:
     @classmethod
     def _execute(cls, workspace, plan, debug, pr_stats, pr_details):
         if mpd.config.runtime == 'dist':
-            client = dist_client.Client(workspace, plan, debug, pr_stats, pr_details)
+            client = dist_client.Client(plan, debug, pr_stats, pr_details)
             result = client.run()
         else:
             executor = Executor(workspace, plan, debug, pr_stats, pr_details)

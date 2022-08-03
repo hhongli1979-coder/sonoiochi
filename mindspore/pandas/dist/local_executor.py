@@ -244,6 +244,9 @@ class Executor:
         assert len(child_ids) == 1 
         input_frame = self.plan.result(child_ids[0])
         fn = kwargs.pop('fn')
+        print('map input data', input_frame)
+        print('map input data type', type(input_frame))
+        print('map input fn', fn)
         return fn(input_frame)
         #return qc.map(input_frame, fn) 
 
@@ -252,6 +255,9 @@ class Executor:
         assert len(child_ids) == 1
         input_frame = self.plan.result(child_ids[0])
         fn = kwargs.pop('fn')
+        print('reduce input data', input_frame)
+        print('reduce input data type', type(input_frame))
+        print('reduce input fn', fn)
         if fn is None:
             raise error
         return fn(input_frame)
@@ -292,6 +298,8 @@ class Executor:
     def run_node_reference(self, node_id, **kwargs):
         _id = kwargs['_id']
         _offset = kwargs['_offset']
+        print('_offset', _offset)
+        print('self.input', self.input)
         if self.multi_input:
            return self.input[offset]
         else:
@@ -349,6 +357,7 @@ class Executor:
                 # TODO: Do we need to preserve the internal rewr plan/opt plan?
                 ###kwargs = copy.deepcopy(args)
                 kwargs = args
+                print('>>> args', args)
 
                 try:
                     '''
