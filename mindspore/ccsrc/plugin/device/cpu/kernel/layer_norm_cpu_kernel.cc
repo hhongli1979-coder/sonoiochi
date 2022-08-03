@@ -26,32 +26,58 @@ constexpr size_t kLayerNormInputsNum = 3;
 constexpr size_t kLayerNormOutputsNum = 3;
 }  // namespace
 
-void LayerNormCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  auto x_shape = Convert2SizeT(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
-  auto begin_norm_axis = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "begin_norm_axis");
-  auto begin_params_axis = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "begin_params_axis");
+bool LayerNormCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                 const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  dtype_ = inputs[0]->GetDtype();
+  batch_rank_ = base_operator->get_batch_rank();
+  auto x_shape = inputs[0]->GetShapeVector();
+
+  auto begin_norm_axis_ptr = base_operator->GetAttr("begin_norm_axis");
+  MS_EXCEPTION_IF_NULL(begin_norm_axis_ptr);
+  auto begin_norm_axis = GetValue<int64_t>(begin_norm_axis_ptr);
+
+  auto begin_params_axis_ptr = base_operator->GetAttr("begin_params_axis");
+  MS_EXCEPTION_IF_NULL(begin_params_axis_ptr);
+  auto begin_params_axis = GetValue<int64_t>(begin_params_axis_ptr);
+
+  for (size_t i = 0; i < longToSize(batch_rank_); i++) {
+    batch_size_ *= x_shape[i];
+  }
+
   if (begin_norm_axis < 0) {
-    begin_norm_axis += SizeToLong(x_shape.size());
+    begin_norm_axis += (SizeToLong(x_shape.size()) - batch_rank_);
   }
   if (begin_params_axis < 0) {
-    begin_params_axis += SizeToLong(x_shape.size());
+    begin_params_axis += (SizeToLong(x_shape.size()) - batch_rank);
   }
-  for (size_t i = 0; i < LongToSize(begin_norm_axis); i++) {
+  for (size_t i = batch_rank_; i < LongToSize(begin_norm_axis) + LongToSize(batch_rank_); i++) {
     block_num_ *= x_shape[i];
   }
-  for (size_t i = LongToSize(begin_norm_axis); i < x_shape.size(); i++) {
+  for (size_t i = LongToSize(begin_norm_axis) + LongToSize(batch_rank_); i < x_shape.size(); i++) {
     block_size_ *= x_shape[i];
   }
-  for (size_t i = LongToSize(begin_params_axis); i < x_shape.size(); i++) {
+  for (size_t i = LongToSize(begin_params_axis) + LongToSize(batch_rank_); i < x_shape.size(); i++) {
     param_num_ *= x_shape[i];
   }
   if (block_num_ == 0 || block_size_ == 0) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'input_x' must be at least 1, but got "
                       << Vector2Str(x_shape);
   }
+  return True;
+}
+
+int LayerNormCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                  const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs,
+                                  const std::map<uint32_t, tensor::TensorPtr> &others) {
+  int ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs, others);
+  if (ret != 0) {
+    MS_LOG(WARNING) << kernel_name_ << "resize failed";
+    return ret;
+  }
+  return KRET_OK;
 }
 
 bool LayerNormCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -74,10 +100,10 @@ template <typename T>
 void LayerNormCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &outputs) {
   size_t f_size = sizeof(T);
-  if (inputs[1]->size != f_size * param_num_ || inputs[2]->size != f_size * param_num_) {
+  if (inputs[1]->size != batch_size_ * f_size * param_num_ || inputs[2]->size != batch_size * f_size * param_num_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the product of gamma and beta's shape must be " << param_num_;
   }
-  if (outputs[1]->size != f_size * block_num_ || outputs[2]->size != f_size * block_num_) {
+  if (outputs[1]->size != batch_size_ * f_size * block_num_ || outputs[2]->size != batch_size * f_size * block_num_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the product of mean and var's shape must be " << block_num_;
   }
   auto x = reinterpret_cast<T *>(inputs[0]->addr);
@@ -87,14 +113,14 @@ void LayerNormCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   auto mean = reinterpret_cast<T *>(outputs[1]->addr);
   auto var = reinterpret_cast<T *>(outputs[2]->addr);
   size_t thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
-  if (block_num_ < thread_num) {
-    thread_num = block_num_;
+  if (block_num_ * batch_size_ < thread_num) {
+    thread_num = block_num_ * batch_size_;
   }
   std::vector<common::Task> tasks;
   tasks.reserve(thread_num);
   auto task = [this, &x, &gamma, &beta, &y, &mean, &var, thread_num](size_t start) {
-    for (size_t c = 0; c < ceil(static_cast<double>(block_num_) / thread_num); ++c) {
-      if (c * thread_num + start >= block_num_) {
+    for (size_t c = 0; c < ceil(static_cast<double>(block_num_ * batch_size_) / thread_num); ++c) {
+      if (c * thread_num + start >= block_num_ * batch_size_) {
         continue;
       }
       size_t i = c * thread_num + start;
@@ -106,10 +132,12 @@ void LayerNormCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
       }
       T block_mean = sum / static_cast<T>(block_size_);
       T block_var = square_sum / static_cast<T>(block_size_) - block_mean * block_mean;
+      auto gamma_tmp = gamma + i / block_num_ * param_num_;
+      auto beta_tmp = beta + i / block_num_ * param_num_;
       for (size_t j = i * block_size_; j < (i + 1) * block_size_; ++j) {
         auto param_shift = j % param_num_;
-        y[j] = (x[j] - block_mean) / (T)std::sqrt(static_cast<double>(block_var) + eps_) * gamma[param_shift] +
-               beta[param_shift];
+        y[j] = (x[j] - block_mean) / (T)std::sqrt(static_cast<double>(block_var) + eps_) * gamma_tmp[param_shift] +
+               beta_tmp[param_shift];
       }
       mean[i] = block_mean;
       var[i] = block_var;
@@ -123,6 +151,24 @@ void LayerNormCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
     (void)tasks.emplace_back(block);
   }
   ParallelLaunch(tasks);
+}
+
+std::vector<KernelAttr> LayerNormCpuKernelMod::GetOpSupport() {
+  static std::vector<KernelAttr> kernel_attr_list = {KernelAttr()
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddOutputAttr(kNumberTypeFloat32)
+                                                       .AddOutputAttr(kNumberTypeFloat32)
+                                                       .AddOutputAttr(kNumberTypeFloat32),
+                                                     KernelAttr()
+                                                       .AddInputAttr(kNumberTypeFloat16)
+                                                       .AddInputAttr(kNumberTypeFloat16)
+                                                       .AddInputAttr(kNumberTypeFloat16)
+                                                       .AddOutputAttr(kNumberTypeFloat16)
+                                                       .AddOutputAttr(kNumberTypeFloat16)
+                                                       .AddOutputAttr(kNumberTypeFloat16)};
+  return kernel_attr_list;
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, LayerNorm, LayerNormCpuKernelMod);

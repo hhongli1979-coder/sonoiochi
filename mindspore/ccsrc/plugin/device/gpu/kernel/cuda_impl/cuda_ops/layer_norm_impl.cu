@@ -100,28 +100,34 @@ inline __device__ void BlockReduce(const int &col_dim, T *mean, T *var, T *num, 
 }
 
 template <typename T>
-inline __device__ void LayerNorm(const int &row, const int &col_dim, const int &param_dim, const T *x,
+inline __device__ void LayerNorm(const int block_num, const int &row, const int &col_dim, const int &param_dim, const T *x,
                                  const T *share_mem, const T *gamma, const T *beta, const T epsilon, T *y) {
   for (int col = threadIdx.x; col < col_dim; col += blockDim.x) {
     int pos = row * col_dim + col;
     int i = pos % param_dim;
-    y[pos] = (x[pos] - share_mem[0]) / sqrt(share_mem[1] + epsilon) * gamma[i] + beta[i];
+    auto gamma_tmp = gamma + row / block_num * param_dim;
+    auto beta_tmp = beta + row / block_num * param_dim;
+    y[pos] = (x[pos] - share_mem[0]) / sqrt(share_mem[1] + epsilon) * gamma_tmp[i] + beta_tmp[i];
   }
 }
 
 template <>
-inline __device__ void LayerNorm(const int &row, const int &col_dim, const int &param_dim, const half *x,
+inline __device__ void LayerNorm(const int block_num, const int &row,
+                                 const int &col_dim, const int &param_dim, const half *x,
                                  const half *share_mem, const half *gamma, const half *beta, const half epsilon,
                                  half *y) {
   for (int col = threadIdx.x; col < col_dim; col += blockDim.x) {
     int pos = row * col_dim + col;
     int i = pos % param_dim;
-    y[pos] = (x[pos] - share_mem[0]) / hsqrt(share_mem[1] + epsilon) * gamma[i] + beta[i];
+    auto gamma_tmp = gamma + row / block_num * param_dim;
+    auto beta_tmp = beta + row / block_num * param_dim;
+    y[pos] = (x[pos] - share_mem[0]) / hsqrt(share_mem[1] + epsilon) * gamma_tmp[i] + beta_tmp[i];
   }
 }
 
 template <typename T>
-__global__ void LayerNormKernel(const int row_dim, const int col_dim, const int param_dim, const T epsilon, const T *x,
+__global__ void LayerNormKernel(const int block_num, const int row_dim,
+                                const int col_dim, const int param_dim, const T epsilon, const T *x,
                                 const T *gamma, const T *beta, T *y, T *mean_addr, T *var_addr) {
   for (auto row = blockIdx.x; row < row_dim; row += gridDim.x) {
     T mean = 0;
@@ -135,23 +141,23 @@ __global__ void LayerNormKernel(const int row_dim, const int col_dim, const int 
     BlockReduce(col_dim, &mean, &var, &num, mean_addr, var_addr, share_mem.addr());
 
     __syncthreads();
-    LayerNorm(row, col_dim, param_dim, x, share_mem.addr(), gamma, beta, epsilon, y);
+    LayerNorm(block_num, row, col_dim, param_dim, x, share_mem.addr(), gamma, beta, epsilon, y);
   }
 }
 
 template <typename T>
-void LayerNorm(const int &row_dim, const int &col_dim, const int &param_dim, const T &epsilon, const T *x,
+void LayerNorm(const int block_num, const int &row_dim, const int &col_dim, const int &param_dim, const T &epsilon, const T *x,
                const T *gamma, const T *beta, T *y, T *mean, T *var, cudaStream_t stream) {
   const int thread_per_block = 256;
   // keep the mean/var/num after warp reduce
   int share_mem_size = thread_per_block / WARP_SIZE * 3 * sizeof(T);
-  LayerNormKernel<<<row_dim, thread_per_block, share_mem_size, stream>>>(row_dim, col_dim, param_dim, epsilon, x, gamma,
+  LayerNormKernel<<<row_dim, thread_per_block, share_mem_size, stream>>>(block_num, row_dim, col_dim, param_dim, epsilon, x, gamma,
                                                                          beta, y, mean, var);
 }
 
-template CUDA_LIB_EXPORT void LayerNorm(const int &row_dim, const int &col_dim, const int &param_dim,
+template CUDA_LIB_EXPORT void LayerNorm(const int block_num, const int &row_dim, const int &col_dim, const int &param_dim,
                                         const float &epsilon, const float *x, const float *gamma, const float *beta,
                                         float *y, float *mean, float *var, cudaStream_t stream);
-template CUDA_LIB_EXPORT void LayerNorm(const int &row_dim, const int &col_dim, const int &param_dim,
+template CUDA_LIB_EXPORT void LayerNorm(const int block_num, const int &row_dim, const int &col_dim, const int &param_dim,
                                         const half &epsilon, const half *x, const half *gamma, const half *beta,
                                         half *y, half *mean, half *var, cudaStream_t stream);
