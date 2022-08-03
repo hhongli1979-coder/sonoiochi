@@ -184,8 +184,8 @@ void DeprecatedMKLCpuKernelMod::ExecutePrimitive() {
   MS_EXCEPTION_IF_NULL(primitive_);
 #ifdef USE_MS_THREADPOOL_FOR_DNNL
   // add auto search
-  const std::vector<size_t> kSearchThreadList{4, 8, 16, 24, 32};
-  const size_t kAvgCount = 5;
+  const std::vector<size_t> kSearchThreadList{1, 4, 8, 16, 24, 32};
+  const size_t kAvgCount = 4;
   const size_t kDiff = 2;
   size_t current_pow = parallel_search_info_.search_count / kAvgCount;
   auto mkl_pool = dynamic_cast<mkl_threadpool *>(mkl_threadpool_.get());
@@ -392,8 +392,8 @@ void MKLCpuKernelMod::ExecutePrimitive() {
   MS_EXCEPTION_IF_NULL(primitive_);
 #ifdef USE_MS_THREADPOOL_FOR_DNNL
   // add auto search
-  const std::vector<size_t> kSearchThreadList{4, 8, 16, 24, 32};
-  const size_t kAvgCount = 5;
+  const std::vector<size_t> kSearchThreadList{1, 4, 8, 16, 24, 32};
+  const size_t kAvgCount = 4;
   const size_t kDiff = 2;
   size_t current_pow = parallel_search_info_.search_count / kAvgCount;
   auto mkl_pool = dynamic_cast<mkl_threadpool *>(mkl_threadpool_.get());

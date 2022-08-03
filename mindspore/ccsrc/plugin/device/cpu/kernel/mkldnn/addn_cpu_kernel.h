@@ -51,7 +51,6 @@ class AddNCpuKernelMod : public DeprecatedMKLCpuKernelMod {
 
   size_t input_num_{0};
   std::vector<size_t> output_shape_;
-  TypeId dtype_{kNumberTypeFloat32};
 };
 }  // namespace kernel
 }  // namespace mindspore
