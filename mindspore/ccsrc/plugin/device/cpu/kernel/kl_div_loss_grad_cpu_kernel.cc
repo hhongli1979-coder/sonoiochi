@@ -20,6 +20,7 @@
 #include <algorithm>
 #include "include/common/thread_pool.h"
 #include "mindspore/core/ops/grad/kl_div_loss_grad.h"
+#include "mindspore/core/ops/op_name.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/eigen/eigen_common_utils.h"
 #include "plugin/device/cpu/kernel/kl_div_loss_grad_cpu_kernel.h"
@@ -64,30 +65,31 @@ bool KLDivLossGradCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, co
   return kernel_func_(this, inputs, workspace, outputs);
 }
 
-int KLDivLossGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+int KLDivLossGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                      const std::vector<KernelTensorPtr> &inputs_size,
                                       const std::vector<KernelTensorPtr> &outputs,
                                       const std::map<uint32_t, tensor::TensorPtr> &onHost) {
   int ret = 0;
-  if ((ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs, onHost)) != 0) {
+  if ((ret = NativeCpuKernelMod::Resize(base_operator, inputs_size, outputs, onHost)) != 0) {
     MS_LOG(WARNING) << kernel_name_ << " resize failed.";
     return ret;
   }
 
-  std::vector<int64_t> input_grad_shape = inputs[kIndex0]->GetShapeVector();
+  std::vector<int64_t> input_grad_shape = inputs_size[kIndex0]->GetShapeVector();
   if (input_grad_shape.size() >= 1) {
     for (size_t i = 0; i < input_grad_shape.size(); ++i) {
       input_grad_shape_size_ *= input_grad_shape[i];
     }
   }
 
-  std::vector<int64_t> input_x_shape = inputs[kIndex1]->GetShapeVector();
+  std::vector<int64_t> input_x_shape = inputs_size[kIndex1]->GetShapeVector();
   if (input_x_shape.size() >= 1) {
     for (size_t i = 0; i < input_x_shape.size(); ++i) {
       input_x_shape_size_ *= input_x_shape[i];
     }
   }
 
-  std::vector<int64_t> input_target_shape = inputs[kIndex2]->GetShapeVector();
+  std::vector<int64_t> input_target_shape = inputs_size[kIndex2]->GetShapeVector();
   if (input_target_shape.size() >= 1) {
     for (size_t i = 0; i < input_target_shape.size(); ++i) {
       input_target_shape_size_ *= input_target_shape[i];
@@ -144,9 +146,9 @@ bool KLDivLossGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
 
   float coefficient = -1.0;
   if (reductionMode_ == ops::kMean) {
-    coefficient /= input_x_shape_size_;
+    coefficient /= SizeToFloat(input_x_shape_size_);
   } else if (reductionMode_ == ops::kBatchMean) {
-    coefficient /= batch_size_;
+    coefficient /= LongToFloat(batch_size_);
   }
 
   double bcast = 1.0;
