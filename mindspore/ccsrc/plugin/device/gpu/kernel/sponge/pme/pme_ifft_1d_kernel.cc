@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "plugin/device/gpu/kernel/sponge/pme/pme_ifft_1d_kernel.h"
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_GENERATOR_COMPONENT_CONST_BLOCKS_THREAD_POOL_H_
-#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_GENERATOR_COMPONENT_CONST_BLOCKS_THREAD_POOL_H_
-
-namespace mindspore::lite::micro {
-extern const char thread_header[];
-}  // namespace mindspore::lite::micro
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_GENERATOR_COMPONENT_CONST_BLOCKS_THREAD_POOL_H_
+namespace mindspore {
+namespace kernel {
+MS_REG_GPU_KERNEL_ONE(PMEIFFT1D, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+                      PMEIFFT1DGpuKernelMod, float)
+}  // namespace kernel
+}  // namespace mindspore

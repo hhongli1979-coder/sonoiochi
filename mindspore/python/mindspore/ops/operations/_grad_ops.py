@@ -3332,6 +3332,46 @@ class MedianGrad(Primitive):
         self.init_prim_io_names(inputs=['y_grad', 'x', 'y', 'indices'], outputs=['x_grad'])
 
 
+class SparseSegmentSqrtNGrad(Primitive):
+    """
+    Computes gradients for SparseSegmentSqrtNGrad operation.
+
+    Inputs:
+        - **x** (Tensor) - A tensor.
+        - **indices** (Tensor) - Indices is a 1-D tensor. Must be one of the following types: int32, int64.
+          Has same rank as segment_ids. The shape should be :math:`(N,)`.
+        - **segment_ids** (Tensor) - Segment_ids is a 1-D tensor. Must be one of the following types: int32, int64.
+          Values should be sorted and can be repeated. The shape should be :math:`(N,)`.
+        - **output_dim0** (Tensor) - Output_dim0 is a 0-D tensor. Dimension 0 of `x` passed to SparseSegmentSqrtN op.
+
+    Outputs:
+        A Tensor. Has the same type as `x` .
+        Has same shape as `x`, except for dimension 0 which is the value of `output_dim0`.
+
+    Raises:
+        TypeError: If `x` or `indices` or `segment_ids` or `output_dim0` is not a tensor.
+        TypeError: If the dtype of `x` is not any of the following data types: {float16, float32, float64}.
+        TypeError: If the dtype of `indices` is not int32.
+        TypeError: If the dtype of `segment_ids` is not int32.
+        TypeError: If the dtype of `output_dim0` is not int32.
+        ValueError: If dimension size of `x` less than 1.
+        ValueError: If rank of `indices` or `segment_ids` is not 1.
+        ValueError: If dimension size of `output_dim0` is not 0.
+        ValueError: If shape[0] of `indices` is not corresponding to shape[0] of `segment_ids`.
+        ValueError: If indices in `segment_ids` are not contiguous or do not start from 0.
+        ValueError: If `segment_ids` is not sorted.
+        ValueError: If `indices` is out of range of x's first shape.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentSqrtNGrad"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids', 'output_dim0'], outputs=['y'])
+
+
 class GridSampler2DGrad(Primitive):
     """
     Computes gradients for GridSampler2D operation.
@@ -3518,3 +3558,39 @@ class ResizeBicubicGrad(Primitive):
         return {'shape': out_shape,
                 'dtype': original_image_dtype,
                 'value': None}
+
+
+class FractionalMaxPoolGradWithFixedKsize(Primitive):
+    """
+    Computes the gradients of FractionalMaxPoolWithFixedKsize.
+
+    Args:
+        data_format (str): The optional value for data format, is 'NCHW'. Default: "NCHW".
+
+    Inputs:
+        - **origin_input** (Tensor) - Tensor with data format "NCHW", data type must be int32 or int64.
+        - **out_backprop** (Tensor) - The gradients with respect to the output of FractionalMaxPoolWithFixedKsize
+        function. Tensor with data format "NCHW", whose data type is float16, float32, float64, int32 or int64.
+        - **argmax** (Tensor) - The second output of FractionalMaxPoolWithFixedKsize function, whose data
+        type is int64.
+
+    Outputs:
+        - **y** (Tensor) - Tensor, with the same shape as `origin_input`, and the same data type as
+        the input `out_backprop`.
+
+    Raises:
+        TypeError: If data type of `out_backprop` is not one of the following: float16, float32, float64, int32, int64.
+        TypeError: If data type of `argmax` is not int64.
+        ValueError: If the shape of `out_backprop` and `argmax` is not equal.
+        ValueError: If the first dimension size of `origin_input` and `out_backprop` is not equal.
+        ValueError: If the second dimension size of `origin_input` and `out_backprop` is not equal.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, data_format="NCHW"):
+        self.data_format = validator.check_string(data_format, ['NCHW'], 'data_format', self.name)
+        self.add_prim_attr("data_format", self.data_format)
+        self.init_prim_io_names(inputs=['origin_input', 'out_backprop', 'argmax'], outputs=['y'])

@@ -92,6 +92,8 @@ from mindspore.ops.operations.nn_ops import FractionalMaxPool, DataFormatVecPerm
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGrad
 from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
+from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize
+from mindspore.ops.operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
 from mindspore.ops.operations.nn_ops import FractionalAvgPool
 from mindspore.ops.operations._grad_ops import FractionalAvgPoolGrad
 from mindspore.ops.operations.image_ops import RGBToHSV
@@ -125,6 +127,8 @@ from mindspore.ops.operations.sparse_ops import SparseMatrixTranspose
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToSparseTensor
 from mindspore.ops.operations.sparse_ops import SparseTensorToCSRSparseMatrix
 from mindspore.ops.operations.sparse_ops import SparseSparseMinimum
+from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtN
+from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegments
 from mindspore.ops.operations.other_ops import BlackmanWindow
 from mindspore.ops.operations.nn_ops import SparseApplyCenteredRMSProp
 from mindspore.ops.operations.nn_ops import SparseApplyProximalGradientDescent
@@ -2278,6 +2282,19 @@ test_case_math_ops = [
         'block': P.Erfinv(),
         'desc_inputs': [Tensor(np.array([0.1, 0.1, 0.1]).astype(np.float16))],
         'desc_bprop': [Tensor(np.array([1, 1, 1]).astype(np.float16))]}),
+    ('SparseSegmentSqrtN', {
+        'block': SparseSegmentSqrtN(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([0, 1]).astype(np.int32))],
+        'desc_bprop': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32))]}),
+    ('SparseSegmentSqrtNWithNumSegments', {
+        'block': SparseSegmentSqrtNWithNumSegments(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([3]).astype(np.int32))],
+        'desc_bprop': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32))]}),
     ('IndexAdd', {
         'block': IndexAdd(1),
         'desc_inputs': (Tensor(np.array([0, 1, 2]).astype(np.int32)),
@@ -2336,6 +2353,24 @@ test_case_math_ops = [
 ]
 
 test_case_nn_ops = [
+    ('FractionalMaxPoolWithFixedKsize_1', {
+        'block': FractionalMaxPoolWithFixedKsize(ksize=(2, 2), output_shape=(2, 2), data_format="NCHW"),
+        'desc_inputs': [([3, 4, 6, 6], {'dtype': np.int64}),
+                        ([3, 4, 2], {'dtype': np.float32})],
+        'desc_bprop': [([3, 4, 2, 2], {'dtype': np.int64}),
+                       ([3, 4, 2, 2], {'dtype': np.int64})]}),
+    ('FractionalMaxPoolWithFixedKsize_2', {
+        'block': FractionalMaxPoolWithFixedKsize(ksize=2, output_shape=14, data_format="NCHW"),
+        'desc_inputs': [([100, 3, 28, 28], {'dtype': np.int64}),
+                        ([100, 3, 2], {'dtype': np.float32})],
+        'desc_bprop': [([100, 3, 14, 14], {'dtype': np.int64}),
+                       ([100, 3, 14, 14], {'dtype': np.int64})]}),
+    ('FractionalMaxPoolGradWithFixedKsize', {
+        'block': FractionalMaxPoolGradWithFixedKsize(data_format="NCHW"),
+        'desc_inputs': [Tensor(np.random.randint(0, 100, size=(3, 4, 6, 6)).astype(np.int32)),
+                        [3, 4, 2, 2],
+                        Tensor(np.random.randint(0, 35, size=(3, 4, 2, 2)).astype(np.int64))],
+        'skip': ['backward']}),
     ('FractionalMaxPool', {
         'block': FractionalMaxPool(pooling_ratio=[1.0, 1.4, 1.4, 1.0]),
         'desc_inputs': [([1, 12, 12, 4], {'dtype': np.int64})],

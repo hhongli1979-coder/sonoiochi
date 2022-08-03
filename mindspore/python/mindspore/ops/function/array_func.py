@@ -1023,6 +1023,9 @@ def slice(input_x, begin, size):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> import numpy as np
         >>> data = Tensor(np.array([[[1, 1, 1], [2, 2, 2]],
         ...                         [[3, 3, 3], [4, 4, 4]],
         ...                         [[5, 5, 5], [6, 6, 6]]]).astype(np.int32))
@@ -3175,7 +3178,7 @@ def affine_grid(theta, output_size, align_corners=False):
         >>> import mindspore.ops as ops
         >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
         >>> out_size = (1, 3, 2, 3)
-        >>> output = op.affine_grid(theta, out_size, False)
+        >>> output = ops.affine_grid(theta, out_size, False)
         >>> print(output)
         [[[[-0.78333336 -0.06666666]
         [-0.25       -0.4       ]
@@ -4120,7 +4123,8 @@ def unsorted_segment_sum(input_x, segment_ids, num_segments):
 
     Examples:
         >>> from mindspore import Tensor
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
+        >>> import mindspore
         >>> input_x = Tensor([1, 2, 3, 4], mindspore.float32)
         >>> segment_ids = Tensor([0, 0, 1, 2], mindspore.int32)
         >>> num_segments = 4
@@ -4179,10 +4183,10 @@ def top_k(input_x, k, sorted=True):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore.ops as ops
-        >>> import mindspore as ms
         >>> from mindspore import Tensor
-        >>> input_x = Tensor([1, 2, 3, 4, 5], ms.float16)
+        >>> from mindspore import ops
+        >>> import mindspore
+        >>> input_x = Tensor([1, 2, 3, 4, 5], mindspore.float16)
         >>> k = 3
         >>> values, indices = ops.top_k(input_x, k, sorted=True)
         >>> print((values, indices))
