@@ -77,7 +77,7 @@ TypePtr CdistGradInferType(const PrimitivePtr &primitive, const std::vector<Abst
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypePtr> valid_types = {kFloat32, kFloat16};
+  const std::set<TypePtr> valid_types = {kFloat64, kFloat32, kFloat16};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("grad", input_args[0]->BuildType());
   (void)types.emplace("input_x", input_args[1]->BuildType());

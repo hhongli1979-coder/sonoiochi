@@ -1301,7 +1301,7 @@ class Cdist(Primitive):
     Refer to :func:`mindspore.ops.cdist` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
