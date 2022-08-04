@@ -194,6 +194,15 @@ class Sum:
         return result
 
 
+class BasicSum:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        result = df.sum(**self.kwargs)
+        return result
+
+
 class ReduceSum:
     def __init__(self, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
         self.axis = axis
@@ -349,22 +358,32 @@ class MathOp:
         self.fill_value = fill_value
         if op == 'add':
             self.func = pandas.DataFrame.add
+            self.series_func = pandas.Series.add
         elif op == 'sub':
             self.func = pandas.DataFrame.sub
+            self.series_func = pandas.Series.sub
         elif op == 'mul':
             self.func = pandas.DataFrame.mul
+            self.series_func = pandas.Series.mul
         elif op == 'div':
             self.func = pandas.DataFrame.div
+            self.series_func = pandas.Series.div
         elif op == 'truediv':
             self.func = pandas.DataFrame.truediv
+            self.series_func = pandas.Series.truediv
         elif op == 'floordiv':
             self.func = pandas.DataFrame.floordiv
+            self.series_func = pandas.Series.floordiv
         elif op == 'mod':
             self.func = pandas.DataFrame.mod
+            self.series_func = pandas.Series.mod
         elif op == 'pow':
             self.func = pandas.DataFrame.pow
+            self.series_func = pandas.Series.pow
 
     def __call__(self, df, other):
+        if isinstance(df, pandas.Series):
+            return self.series_func(df, other)
         return self.func(df, other, axis=self.axis, level=self.level, fill_value=self.fill_value)
 
 
@@ -745,3 +764,19 @@ def _task_chain_helper(graph, df):
 def task_chain(graph, **kwargs):
     ##todo... tbd if it is better to create executor once or create inside the function... 
     return (lambda df_input_list: _task_chain_helper(graph, df_input_list))
+
+
+class CSVIterator:
+    def __init__(self, file_path, chunksize, **kwargs):
+        self.reader = None
+        self.file_path = file_path
+        self.chunksize = chunksize
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.reader is None:
+            self.reader = pandas.read_csv(self.file_path, chunksize=self.chunksize)
+        chunk = self.reader.get_chunk()
+        return chunk

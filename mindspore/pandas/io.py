@@ -110,10 +110,13 @@ def read_csv(
         from .compiler.query_compiler import QueryCompiler as qc
         qc_ = qc
 
-    if chunksize or iterator:
-        return qc_.default_to_pandas_general(pandas.read_csv, filepath_or_buffer, **kwargs)
-    else:
+    if config.mode == 'lazy':
         return qc_.read_csv(filepath_or_buffer, **kwargs)
+    else:
+        if chunksize or iterator:
+            return qc_.default_to_pandas_general(pandas.read_csv, filepath_or_buffer, **kwargs)
+        else:
+            return qc_.read_csv(filepath_or_buffer, **kwargs)
 
 
 def read_feather(path, columns=None, use_threads=True, storage_options=None):
