@@ -214,7 +214,7 @@ class DfGraphConvertor {
   void SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &node);
   std::vector<OutHandler> GetAllInputHandle(const CNodePtr &node);
   void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
-  void SetGraphOutput();
+  void SetGraphOutputs();
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   std::shared_ptr<DfGraph> df_graph_{nullptr};
