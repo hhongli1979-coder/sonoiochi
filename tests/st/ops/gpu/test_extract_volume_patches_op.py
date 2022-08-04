@@ -24,13 +24,14 @@ import mindspore.common.dtype as mstype
 from operator import mul
 from functools import reduce
 from mindspore.ops.functional import vmap
+import mindspore.ops as ops
 
 context.set_context(device_id=7)
 
 class Net(nn.Cell):
     def __init__(self, kernel_size, strides, padding):
         super(Net, self).__init__()
-        self.extractvolumepatches = inner.ExtractVolumePatches(kernel_size, strides, padding)
+        self.extractvolumepatches = ops.ExtractVolumePatches(kernel_size, strides, padding)
 
     def construct(self, input_x):
         return self.extractvolumepatches(input_x)
