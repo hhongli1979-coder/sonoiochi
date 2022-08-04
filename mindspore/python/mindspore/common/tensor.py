@@ -181,6 +181,8 @@ class Tensor(Tensor_):
         if isinstance(input_data, (float, list, tuple)):
             if np.array(input_data).dtype == np.float64:
                 return mstype.float32
+        if isinstance(input_data, int):
+            return mstype.int32
         return dtype
 
     def __deepcopy__(self, memodict):
