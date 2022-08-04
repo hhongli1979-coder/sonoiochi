@@ -600,6 +600,12 @@ std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::j
   }
   // get op info
   if (job_type == kGetOpInfo) {
+    if (json.at(kStatus) == kFailed) {
+      auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
+      auto message = FilterExceptionMessage(all_logs);
+      MS_LOG(INFO) << json_name << " " << kGetOpInfo << " failed.\nRes: " << message;
+      return "";
+    }
     return res;
   }
   // others
