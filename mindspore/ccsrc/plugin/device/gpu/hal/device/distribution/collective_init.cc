@@ -32,6 +32,10 @@ bool CollectiveInitializer::collective_inited() const { return collective_inited
 const void *CollectiveInitializer::collective_handle() { return collective_handle_; }
 
 void CollectiveInitializer::InitCollective() {
+  if (CollectiveInitializer::instance().collective_inited_) {
+    MS_LOG(WARNING) << "GPU collective is already initialized.";
+    return;
+  }
   if (common::UseMPI()) {
     void *handle = dlopen("libgpu_collective.so", RTLD_LAZY);
     if (handle == nullptr) {
@@ -65,6 +69,8 @@ void CollectiveInitializer::FinalizeCollective() {
     if (dlclose(CollectiveInitializer::instance().collective_handle_) != 0) {
       MS_LOG(EXCEPTION) << "Closing libgpu_collective.so handle failed.";
     }
+    CollectiveInitializer::instance().collective_handle_ = nullptr;
+    CollectiveInitializer::instance().collective_inited_ = false;
   }
 }
 
