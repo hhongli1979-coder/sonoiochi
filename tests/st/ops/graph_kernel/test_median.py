@@ -33,6 +33,7 @@ class Grad(Cell):
         gout = self.grad(self.network)(input_x)
         return gout
 
+
 class MedianC(Cell):
     def __init__(self, global_median, axis, keep_dims):
         super().__init__()
