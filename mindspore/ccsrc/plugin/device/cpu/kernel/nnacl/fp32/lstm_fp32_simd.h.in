@@ -1,0 +1,106 @@
+/**
+ * Copyright 2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef MINDSPORE_NNACL_FP32_LSTM_@SIMD_INSTRUCTION@_H_
+#define MINDSPORE_NNACL_FP32_LSTM_@SIMD_INSTRUCTION@_H_
+
+#include "nnacl/intrinsics/ms_simd_instructions.h"
+#include "nnacl/intrinsics/ms_simd_@SIMD_INSTRUCTION_LOWER@_instructions.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+@SIMD_INSTRUCTION_BEGIN@
+
+static inline int LstmUnitWithoutGate@SIMD_INSTRUCTION@(int64_t index, float *cell_state, float *hidden_state,
+                                                        float *input_gate, float *forget_gate, float *cell_gate,
+                                                        float *output_gate, const float *state_gate, int64_t size) {
+  const float *out_weight = state_gate + size;
+  const float *forget_weight = state_gate + (size << 1);
+  const float *cell_weight = state_gate + size * 3;
+  for (int64_t block_max_size = size - BLOCK_NUM + 1; index < block_max_size; index += BLOCK_NUM) {
+    SIMD_F32 input = SIMD_LD_F32(input_gate + index);
+    SIMD_F32 input_w = SIMD_LD_F32(state_gate + index);
+    SIMD_F32 forget = SIMD_LD_F32(forget_gate + index);
+    SIMD_F32 forget_w = SIMD_LD_F32(forget_weight + index);
+    SIMD_F32 cell = SIMD_LD_F32(cell_gate + index);
+    SIMD_F32 cell_w = SIMD_LD_F32(cell_weight + index);
+    SIMD_F32 out = SIMD_LD_F32(output_gate + index);
+    SIMD_F32 out_w = SIMD_LD_F32(out_weight + index);
+    input = SIMD_DIV_F32(SIMD_MOV_F32(1.0f),
+                         SIMD_ADD_F32(SIMD_MOV_F32(1.0f), SIMD_EXP_F32(SIMD_SUB_F32(SIMD_SET0_F32, SIMD_ADD_F32(input, input_w)))));
+    forget = SIMD_DIV_F32(SIMD_MOV_F32(1.0f),
+                          SIMD_ADD_F32(SIMD_MOV_F32(1.0f), SIMD_EXP_F32(SIMD_SUB_F32(SIMD_SET0_F32, SIMD_ADD_F32(forget, forget_w)))));
+    cell = SIMD_TANH_F32(SIMD_ADD_F32(cell, cell_w));
+    out = SIMD_DIV_F32(SIMD_MOV_F32(1.0f),
+                       SIMD_ADD_F32(SIMD_MOV_F32(1.0f), SIMD_EXP_F32(SIMD_SUB_F32(SIMD_SET0_F32, SIMD_ADD_F32(out, out_w)))));
+    SIMD_F32 cell_s = SIMD_FMADD_F32(input, cell, SIMD_MUL_F32(SIMD_LD_F32(cell_state + index), forget));
+    SIMD_F32 hidden_s = SIMD_MUL_F32(SIMD_TANH_F32(cell_s), out);
+    SIMD_ST_F32(cell_state + index, cell_s);
+    SIMD_ST_F32(hidden_state + index, hidden_s);
+  }
+  return index;
+}
+
+static inline int LstmUnitWithGate@SIMD_INSTRUCTION@(int64_t index, float *cell_state, float *hidden_state,
+                                                     float *input_gate, float *forget_gate, float *cell_gate,
+                                                     float *output_gate, const float *state_gate, int64_t size) {
+  const float *out_weight = state_gate + size;
+  const float *forget_weight = state_gate + (size << 1);
+  const float *cell_weight = state_gate + size * 3;
+  for (int64_t block_max_size = size - BLOCK_NUM + 1; index < block_max_size; index += BLOCK_NUM) {
+    SIMD_F32 input = SIMD_LD_F32(input_gate + index);
+    SIMD_F32 input_w = SIMD_LD_F32(state_gate + index);
+    SIMD_F32 forget = SIMD_LD_F32(forget_gate + index);
+    SIMD_F32 forget_w = SIMD_LD_F32(forget_weight + index);
+    SIMD_F32 cell = SIMD_LD_F32(cell_gate + index);
+    SIMD_F32 cell_w = SIMD_LD_F32(cell_weight + index);
+    SIMD_F32 out = SIMD_LD_F32(output_gate + index);
+    SIMD_F32 out_w = SIMD_LD_F32(out_weight + index);
+    input = SIMD_DIV_F32(SIMD_MOV_F32(1.0f),
+                         SIMD_ADD_F32(SIMD_MOV_F32(1.0f), SIMD_EXP_F32(SIMD_SUB_F32(SIMD_SET0_F32, SIMD_ADD_F32(input, input_w)))));
+    forget = SIMD_DIV_F32(SIMD_MOV_F32(1.0f),
+                          SIMD_ADD_F32(SIMD_MOV_F32(1.0f), SIMD_EXP_F32(SIMD_SUB_F32(SIMD_SET0_F32, SIMD_ADD_F32(forget, forget_w)))));
+    cell = SIMD_TANH_F32(SIMD_ADD_F32(cell, cell_w));
+    out = SIMD_DIV_F32(SIMD_MOV_F32(1.0f),
+                       SIMD_ADD_F32(SIMD_MOV_F32(1.0f), SIMD_EXP_F32(SIMD_SUB_F32(SIMD_SET0_F32, SIMD_ADD_F32(out, out_w)))));
+    SIMD_F32 cell_s = SIMD_FMADD_F32(input, cell, SIMD_MUL_F32(SIMD_LD_F32(cell_state + index), forget));
+    SIMD_F32 hidden_s = SIMD_MUL_F32(SIMD_TANH_F32(cell_s), out);
+    SIMD_ST_F32(input_gate + index, input);
+    SIMD_ST_F32(forget_gate + index, forget);
+    SIMD_ST_F32(cell_gate + index, cell);
+    SIMD_ST_F32(output_gate + index, out);
+    SIMD_ST_F32(cell_state + index, cell_s);
+    SIMD_ST_F32(hidden_state + index, hidden_s);
+  }
+  return index;
+}
+
+static inline int LstmStateWithZone@SIMD_INSTRUCTION@(int64_t index, float *state, const float *pre_state, float zone,
+                                                      int64_t size) {
+  SIMD_F32 zone_v = SIMD_MOV_F32(zone);
+  SIMD_F32 zone_diff_v = SIMD_MOV_F32(1 - zone);
+  for (int64_t block_max_size = size - BLOCK_NUM + 1; index < block_max_size; index += BLOCK_NUM) {
+    SIMD_F32 dst = SIMD_FMADD_F32(SIMD_LD_F32(state + index), zone_diff_v, SIMD_MUL_F32(SIMD_LD_F32(pre_state + index), zone_v));
+    SIMD_ST_F32(state + index, dst);
+  }
+  return index;
+}
+
+@SIMD_INSTRUCTION_END@
+#ifdef __cplusplus
+}
+#endif
+#endif
