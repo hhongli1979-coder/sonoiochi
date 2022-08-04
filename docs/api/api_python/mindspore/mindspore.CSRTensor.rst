@@ -37,12 +37,12 @@ mindspore.CSRTensor
     
     .. py:method:: add()
 
-        添加两个CSR张量：C = alpha * A + beta * B
+        两个CSR张量求和：C = alpha * A + beta * B
 
         参数：
-            b (CSRTensor): 稀疏CSR张量.
-            alpha(Tensor): 稠密张量, shape必须可以广播给self.
-            beta(Tensor): 稠密张量, shape必须可以广播给b .
+            - **b**  (CSRTensor): 稀疏CSR张量.
+            - **alpha** (Tensor): 稠密张量, shape必须可以广播给self.
+            - **beta** (Tensor): 稠密张量, shape必须可以广播给b .
 
 
         返回：
