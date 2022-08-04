@@ -1866,6 +1866,7 @@ OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &node, const AnfN
     auto idx = std::find(inputs_.begin(), inputs_.end(), pred) - inputs_.begin();
     OperatorPtr op = subgraph_input_cache_[idx];
     out_handler.op = op;
+    return out_handler;
   } else if (IsAfterGraph() && pred->isa<Parameter>()) {
     auto idx = std::find(inputs_.begin(), inputs_.end(), pred) - inputs_.begin();
     auto idx_cond = prev_after_cond_map_[idx];
@@ -1875,6 +1876,7 @@ OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &node, const AnfN
       auto idx_out = prev_cond_to_while_out_index_[idx_cond];
       out_handler = while_output_handle_cache_[prev_while_node_]->at(idx_out);
     }
+    return out_handler;
   }
 
   if (!pred->isa<CNode>()) {
@@ -2050,7 +2052,7 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
     auto it = out_handle_cache_.find(pred.get());
     auto handle = (it == out_handle_cache_.end()) ? GetNormalOpInput(node, pred) : it->second;
     int ret = adpt->setInput(src, SizeToInt(i), handle);
-    if (ret == SUCCESS) {
+    if (ret != SUCCESS) {
       MS_LOG(WARNING) << "Set node input handle failed, node:" << node->fullname_with_scope()
                       << ", input node: " << pred->fullname_with_scope() << ", index: " << i;
     } else {
