@@ -44,7 +44,6 @@ mindspore.CSRTensor
             - **alpha** (Tensor): 稠密张量, shape必须可以广播给self.
             - **beta** (Tensor): 稠密张量, shape必须可以广播给b .
 
-
         返回：
             CSRTensor，求和。
 
