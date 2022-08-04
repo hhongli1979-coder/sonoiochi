@@ -15,7 +15,7 @@
 functions = "pandas"
 mode = "lazy"
 runtime = "dist"            #dist or local
-process_mode = "batch"      #batch or stream
+process_mode = "stream"      #batch or stream
 backend = "python"
 concurrency = "ray"
 partition_shape = (2, 1)
@@ -25,3 +25,5 @@ deploy_datasystem = True
 mblock_size = 1
 num_op_actors = 16
 use_shuffle_actor = True
+
+stream_parallelism = 3

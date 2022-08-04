@@ -27,7 +27,7 @@ from .command import (explain, explain_detail, run, debug, disable, enable)
 from .dataframe import (DataFrame)
 from .general import (to_datetime, concat, date_range, pivot_table)
 from .groupby import (DataFrameGroupBy, SeriesGroupBy)
-from .io import (read_csv, from_numpy)
+from .io import (read_csv, from_numpy, stream_source)
 from .series import (Series)
 from .resampling import Resampler
 from .parallel import Parallel
@@ -42,6 +42,7 @@ __all__ = ["DataFrame",
            "date_range",
            "Resampler",
            "Parallel",
-           "NaT"]
+           "NaT",
+           "stream_source"]
 
 __all__.sort()

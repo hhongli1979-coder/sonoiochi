@@ -131,6 +131,8 @@ class DirectedGraph:
                 out += " {0}".format(stats)
         if pr_details and len(pairs['args']) > 0:
             out += " args={0}".format(pairs['args'])
+        if 'executor' in pairs:
+            out += " executor={0}".format(pairs['executor'])
         out += '\n'
         if pairs['name'] in [Operator.TASKCHAIN, Operator.REGION]:
             plan = pairs['func']
@@ -260,3 +262,28 @@ class PhysicalPlan(DirectedGraph):
     def __init__(self):
         super().__init__()
         self.root = None
+
+
+class ExecutionPlan(DirectedGraph):
+    """
+    This class represents a physical plan in the optimize phase
+    """
+    def __init__(self):
+        super().__init__()
+        self.root = None
+
+
+    def add_executor(self, node_id, executor):
+        self.graph.nodes[node_id]['executor'] = executor
+
+
+    def get_executor(self, node_id):
+        try:
+            result = self.graph.nodes[node_id]['executor']
+        except KeyError:
+            return None
+        else:
+            return result
+
+
+    
