@@ -68,6 +68,7 @@ constexpr auto kRsqrt = "Rsqrt";
 constexpr auto kErf = "Erf";
 constexpr auto kErfc = "Erfc";
 constexpr auto kSoftsign = "Softsign";
+constexpr auto kReLU = "ReLU";
 
 class ArithmeticSelfCpuKernelFunc : public CpuKernelFunc {
  public:
@@ -115,7 +116,7 @@ void Sign(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size
 }
 
 template <typename T>
-void Neg(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+void Neg(ArithmeticSelfCpuKernelFunc *, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = -in[i];
@@ -509,22 +510,27 @@ void Rsqrt(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t siz
 }
 
 template <typename T>
-void Softsign(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+void Softsign(ArithmeticSelfCpuKernelFunc *, const T *in, T *out, size_t size) {
   if constexpr ((std::is_same_v<T, uint8_t>) || (std::is_same_v<T, uint16_t>) || (std::is_same_v<T, uint32_t>) ||
                 (std::is_same_v<T, uint64_t>)) {
     MS_LOG(EXCEPTION) << "'Softsign' cannot be instantiated.";
-  } else if constexpr (std::is_same_v<T, float>) {
-    auto task = [&in, &out](size_t start, size_t end) { (void)SoftsignFp32Opt(in + start, end - start, out + start); };
-    constexpr float min_batch_size = 5000;
-    ParallelLaunch(task, size, min_batch_size);
   } else {
-    auto task = [&in, &out](size_t start, size_t end) {
-      for (size_t i = start; i < end; i++) {
-        out[i] = in[i] / (static_cast<T>(1.0) + abs(in[i]));
-      }
-    };
-    constexpr float min_batch_size = 1024;
-    ParallelLaunch(task, size, min_batch_size);
+    if constexpr (std::is_same_v<T, float>) {
+      auto task = [&in, &out](size_t start, size_t end) {
+        auto length = SizeToInt(end - start);
+        (void)SoftsignFp32Opt(in + start, length, out + start);
+      };
+      constexpr float min_batch_size = 5000;
+      ParallelLaunch(task, size, min_batch_size);
+    } else {
+      auto task = [&in, &out](size_t start, size_t end) {
+        for (size_t i = start; i < end; i++) {
+          out[i] = in[i] / (static_cast<T>(1.0) + std::abs(in[i]));
+        }
+      };
+      constexpr float min_batch_size = 1024;
+      ParallelLaunch(task, size, min_batch_size);
+    }
   }
 }
 
@@ -679,13 +685,21 @@ void ArithmeticSelfCpuKernelFunc::LaunchKernelComplex(const std::vector<AddressP
   const size_t lens = outputs[0]->size / sizeof(T);
   static const std::unordered_map<std::string,
                                   std::function<void(ArithmeticSelfCpuKernelFunc *, const T *, T *, size_t)>>
-    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},      {prim::kPrimAcosh->name(), ComplexAcosh<T>},
-                          {prim::kPrimAsinh->name(), ComplexAsinh<T>}, {prim::kPrimNeg->name(), Neg<T>},
-                          {prim::kPrimSinh->name(), ComplexSinh<T>},   {prim::kPrimCosh->name(), ComplexCosh<T>},
-                          {prim::kPrimSin->name(), ComplexSin<T>},     {prim::kPrimCos->name(), ComplexCos<T>},
-                          {prim::kPrimRsqrt->name(), Rsqrt<T>},        {prim::kPrimTan->name(), Tan<T>},
-                          {prim::kPrimTanh->name(), Tanh<T>},          {prim::kPrimAtanh->name(), Atanh<T>},
-                          {prim::kPrimSign->name(), ComplexSign<T>},   {prim::kPrimLog->name(), ComplexLog<T>},
+    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},
+                          {prim::kPrimAcosh->name(), ComplexAcosh<T>},
+                          {prim::kPrimAsinh->name(), ComplexAsinh<T>},
+                          {prim::kPrimNeg->name(), Neg<T>},
+                          {prim::kPrimSinh->name(), ComplexSinh<T>},
+                          {prim::kPrimCosh->name(), ComplexCosh<T>},
+                          {prim::kPrimSin->name(), ComplexSin<T>},
+                          {prim::kPrimCos->name(), ComplexCos<T>},
+                          {prim::kPrimRsqrt->name(), Rsqrt<T>},
+                          {prim::kPrimSqrt->name(), Sqrt<T>},
+                          {prim::kPrimTan->name(), Tan<T>},
+                          {prim::kPrimTanh->name(), Tanh<T>},
+                          {prim::kPrimAtanh->name(), Atanh<T>},
+                          {prim::kPrimSign->name(), ComplexSign<T>},
+                          {prim::kPrimLog->name(), ComplexLog<T>},
                           {prim::kPrimExp->name(), ComplexExp<T>}};
   const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
   if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
@@ -918,7 +932,9 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
   {kSqrt,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     []() { return std::make_shared<SqrtMKLKernelFunc>(); }}}},
+     []() { return std::make_shared<SqrtMKLKernelFunc>(); }},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
   {kLog,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},

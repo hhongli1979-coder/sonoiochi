@@ -47,7 +47,7 @@
 #include "tools/converter/quantizer/huffman_encode.h"
 #include "tools/converter/quantizer/quant_params.h"
 #include "tools/converter/quantizer/mixed_bit_weight_quantizer.h"
-#include "src/runtime/lite_session.h"
+#include "src/litert/lite_session.h"
 #include "src/common/file_utils.h"
 #include "src/common/quant_utils.h"
 #include "include/api/model.h"
@@ -59,8 +59,6 @@ QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
 
 QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode);
 
-std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam);
-
 int UpdateTensorDataAndSize(const AnfNodePtr &node, const tensor::TensorPtr &weight, void *quant_datas, int new_size,
                             TypeId new_data_type);
 
@@ -71,7 +69,8 @@ bool TensorQuantParamsInited(const schema::TensorT &tensor);
 
 int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
                         const PrimitivePtr &primitive, schema::QuantType quant_type, WeightQuantType weight_quant_type,
-                        TypeId quant_data_type, double init_scale, int index, int preferred_dim, bool symmetric);
+                        TypeId quant_data_type, double init_scale, int index, int preferred_dim, bool symmetric,
+                        bool use_auto_tune_alg);
 
 int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_first);
 

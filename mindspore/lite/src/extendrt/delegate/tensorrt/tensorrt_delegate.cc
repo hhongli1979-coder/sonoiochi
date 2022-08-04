@@ -19,8 +19,8 @@
 #include <vector>
 #include <fstream>
 #include <string>
-#include "src/runtime/delegate/delegate_utils.h"
-#include "src/runtime/delegate/auto_registration_factory.h"
+#include "src/litert/delegate/delegate_utils.h"
+#include "src/litert/delegate/auto_registration_factory.h"
 
 namespace mindspore::lite {
 TensorRTDelegate::~TensorRTDelegate() {
@@ -176,6 +176,8 @@ TensorRTOp *TensorRTDelegate::FindTensorRTOp(kernel::Kernel *kernel, const schem
     TensorRTOp *tensorrt_op =
       plugin_factory.GetCreator(node_type)(primitive, in_tensors, out_tensors, name, kernel->quant_type());
     if (tensorrt_op == nullptr) {
+      MS_LOG(WARNING) << "Unsupported op type for TensorRT. kernel->name:" << kernel->name()
+                      << " type:" << schema::EnumNamePrimitiveType(primitive->value_type());
       return nullptr;
     }
     if (!support_resize_) {

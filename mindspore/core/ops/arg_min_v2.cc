@@ -24,19 +24,6 @@
 
 namespace mindspore {
 namespace ops {
-int64_t InferImplReduceFuncCheckAxis(const PrimitivePtr &prim, const int64_t &axis, const size_t &dim) {
-  int64_t dim_ = static_cast<int64_t>(dim);
-  if (axis < -dim_ || axis >= dim_) {
-    MS_LOG(EXCEPTION) << "For '" << prim->name() << "', 'axis' must be in [" << -dim_ << ", " << dim_
-                      << "). But got 'axis' = " << axis << ".";
-  }
-  int64_t ret_axis = axis;
-  if (axis >= -dim_ && axis < 0) {
-    ret_axis += dim_;
-  }
-  return ret_axis;
-}
-
 void InferImplReduceFuncCalShape(const PrimitivePtr &primitive, ShapeVector *shape, const ShapeVector &x_shape,
                                  const ValuePtr &axis) {
   MS_EXCEPTION_IF_NULL(axis);
@@ -53,9 +40,9 @@ void InferImplReduceFuncCalShape(const PrimitivePtr &primitive, ShapeVector *sha
       MS_EXCEPTION_IF_NULL(axis_ptr_list);
       axis_ptr_value_list = axis_ptr_list->value();
     }
-    if (!axis_ptr_value_list.size()) {
+    if (axis_ptr_value_list.size() < 1) {
       MS_LOG(EXCEPTION) << "For '" << primitive->name()
-                        << "', element of 'axis' must not be noe if it is one of these types: [tuple/list].";
+                        << "', element of 'axis' must not be none if it is one of these types: [tuple/list].";
     } else {
       (void)shape->insert(shape->end(), x_shape.begin(), x_shape.end());
       ValuePtrList axis_items = axis_ptr_value_list;
@@ -63,7 +50,7 @@ void InferImplReduceFuncCalShape(const PrimitivePtr &primitive, ShapeVector *sha
       std::vector<int64_t> axis_value_list;
       for (it = axis_items.begin(); it != axis_items.end(); ++it) {
         auto axis_value = GetValue<int64_t>(*it);
-        auto axis_positive_value = InferImplReduceFuncCheckAxis(primitive, axis_value, x_shape.size());
+        auto axis_positive_value = ReduceFuncCheckAxisInferImpl(primitive, axis_value, x_shape.size());
         axis_value_list.push_back(axis_positive_value);
       }
       std::sort(axis_value_list.begin(), axis_value_list.end());
@@ -75,7 +62,7 @@ void InferImplReduceFuncCalShape(const PrimitivePtr &primitive, ShapeVector *sha
   } else if (axis->isa<Int32Imm>() || axis->isa<Int64Imm>()) {
     (void)shape->insert(shape->end(), x_shape.begin(), x_shape.end());
     int64_t axis_value = GetValue<int64_t>(axis);
-    axis_value = InferImplReduceFuncCheckAxis(primitive, axis_value, x_shape.size());
+    axis_value = ReduceFuncCheckAxisInferImpl(primitive, axis_value, x_shape.size());
     (void)shape->erase(shape->begin() + axis_value);
   } else {
     MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', 'axis' must be one of these types: [int/tuple/list].";
@@ -152,7 +139,8 @@ abstract::AbstractBasePtr ArgminV2Infer(const abstract::AnalysisEnginePtr &, con
                                         const std::vector<abstract::AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 2;
-  CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kEqual, input_num, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kEqual, input_num,
+                                           primitive->name());
   return abstract::MakeAbstract(ArgminV2InferShape(primitive, input_args), ArgminV2InferType(primitive, input_args));
 }
 

@@ -124,6 +124,7 @@ class SqrtGrad(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SqrtGrad"""
+        self.init_prim_io_names(inputs=['y', 'dy'], outputs=['z'])
 
 
 class BatchNormGrad(Primitive):
@@ -2022,6 +2023,61 @@ class ResizeNearestNeighborV2Grad(Primitive):
         self.add_prim_attr('data_format', self.format)
 
 
+class UpsampleNearest3DGrad(Primitive):
+    r"""
+    Upsample the 3-D gradient data  with the nearest neighbor interpolation algorithm.
+
+    Args:
+        input_size (listInt): An required listInt. contain 5 elements: [min_batch, channels, depth, height, width].
+            Must: input_size[0] == grad_output_tensor_size[0], input_size[1] == grad_output_tensor_size[1].
+        output_size (listInt): An optional listInt. Defaults to none.
+            contain 3 elements: depth, height, width. The number of elements of 'output_size' should
+            be the same as the rank of input 'grad_output'. Only one of 'scales' and 'output_size' can be specified.
+            Must: grad_output_tensor_size[2] == floor(input_size[2] * scales[0]) == output_size[0]
+            grad_output_tensor_size[3] == floor(input_size[3] * scales[1]) == output_size[1]
+            grad_output_tensor_size[4] == floor(input_size[4] * scales[2]) == output_size[2].
+        scales (listFloat): An optional listFloat. Defaults to none.
+            The scale array along each dimension, contain 3 elements: scale_depth, scale_height, scale_width.
+            The number of elements of 'scales' should be the same as the rank of input 'grad_output'.
+            One of 'scales' and 'output_size' MUST be specified and it is an error if both are specified.
+    Inputs:
+        - **grad_output** (Tensor) - Tensor of shape [N, C, D, H, W], Must be one of the following types:
+            float16, float32, float64.
+
+    Outputs:
+        Tensor, A 5-D tensor. Has the same type as input grad_output, shape depends on x and output_size/scales.
+
+    Raises:
+        TypeError: If `input_size` is not listInt.
+        TypeError: When `output_size` is not none and `output_size` is not listInt.
+        TypeError: When `scales` is not none and `scales` is not listFloat.
+        TypeError: If dtype of `x` is not int [float16, float32, float64].
+        ValueError: If any value of `input_size` is negative.
+        ValueError: If any value of `output_size` is negative.
+        ValueError: If any value of `scales` is negative.
+        ValueError: If shape of `x` is not 5D.
+
+    Supported Platforms:
+        ``GPU`` ``Ascend`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self, input_size, output_size=None, scales=None):
+        """Initialize UpsampleNearest3DGrad."""
+        self.init_prim_io_names(inputs=['grad_output'], outputs=['y'])
+        validator.check_value_type("input_size", input_size, [list, tuple], self.name)
+        validator.check_positive_int_sequence(input_size, "input_size", self.name)
+        if output_size is not None:
+            validator.check_value_type("output_size", output_size, [list, tuple], self.name)
+            validator.check_positive_int_sequence(output_size, "output_size", self.name)
+        else:
+            self.add_prim_attr("output_size", [])
+        if scales is not None:
+            validator.check_value_type("scales", scales, [list, tuple], self.name)
+            validator.check_positive_float_sequence(scales, "scales", self.name)
+        else:
+            self.add_prim_attr("scales", [])
+
+
 class ROIAlignGrad(PrimitiveWithInfer):
     """
     ROIAlignGrad operator.
@@ -3276,6 +3332,46 @@ class MedianGrad(Primitive):
         self.init_prim_io_names(inputs=['y_grad', 'x', 'y', 'indices'], outputs=['x_grad'])
 
 
+class SparseSegmentSqrtNGrad(Primitive):
+    """
+    Computes gradients for SparseSegmentSqrtNGrad operation.
+
+    Inputs:
+        - **x** (Tensor) - A tensor.
+        - **indices** (Tensor) - Indices is a 1-D tensor. Must be one of the following types: int32, int64.
+          Has same rank as segment_ids. The shape should be :math:`(N,)`.
+        - **segment_ids** (Tensor) - Segment_ids is a 1-D tensor. Must be one of the following types: int32, int64.
+          Values should be sorted and can be repeated. The shape should be :math:`(N,)`.
+        - **output_dim0** (Tensor) - Output_dim0 is a 0-D tensor. Dimension 0 of `x` passed to SparseSegmentSqrtN op.
+
+    Outputs:
+        A Tensor. Has the same type as `x` .
+        Has same shape as `x`, except for dimension 0 which is the value of `output_dim0`.
+
+    Raises:
+        TypeError: If `x` or `indices` or `segment_ids` or `output_dim0` is not a tensor.
+        TypeError: If the dtype of `x` is not any of the following data types: {float16, float32, float64}.
+        TypeError: If the dtype of `indices` is not int32.
+        TypeError: If the dtype of `segment_ids` is not int32.
+        TypeError: If the dtype of `output_dim0` is not int32.
+        ValueError: If dimension size of `x` less than 1.
+        ValueError: If rank of `indices` or `segment_ids` is not 1.
+        ValueError: If dimension size of `output_dim0` is not 0.
+        ValueError: If shape[0] of `indices` is not corresponding to shape[0] of `segment_ids`.
+        ValueError: If indices in `segment_ids` are not contiguous or do not start from 0.
+        ValueError: If `segment_ids` is not sorted.
+        ValueError: If `indices` is out of range of x's first shape.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentSqrtNGrad"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids', 'output_dim0'], outputs=['y'])
+
+
 class GridSampler2DGrad(Primitive):
     """
     Computes gradients for GridSampler2D operation.
@@ -3464,55 +3560,37 @@ class ResizeBicubicGrad(Primitive):
                 'value': None}
 
 
-class UpsampleNearest3DGrad(Primitive):
+class FractionalMaxPoolGradWithFixedKsize(Primitive):
     """
-    Computes gradients for UpsampleNearest3DGrad operation.
+    Computes the gradients of FractionalMaxPoolWithFixedKsize.
 
     Args:
-        input_size (Union[tuple[int], list[int]]): A list or tuple of int specifying the forward pass
-            input Tensor size.
-        output_size (Union[tuple[int], list[int]]): A list or tuple of int specifying the output volumetric size.
-            Default: None.
-        scales (Union[tuple[float], list[float]]): A list or tuple of float specifying the upsampling factors.
-            Default: None.
+        data_format (str): The optional value for data format, is 'NCHW'. Default: "NCHW".
 
     Inputs:
-        - **dy** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`. With float16 or
-            float32 data type.
+        - **origin_input** (Tensor) - Tensor with data format "NCHW", data type must be int32 or int64.
+        - **out_backprop** (Tensor) - The gradients with respect to the output of FractionalMaxPoolWithFixedKsize
+        function. Tensor with data format "NCHW", whose data type is float16, float32, float64, int32 or int64.
+        - **argmax** (Tensor) - The second output of FractionalMaxPoolWithFixedKsize function, whose data
+        type is int64.
 
     Outputs:
-        - **dx** (Tensor) - A 5-D tensor whose dtype and shape are the same as `input_x` and 'dy'.
+        - **y** (Tensor) - Tensor, with the same shape as `origin_input`, and the same data type as
+        the input `out_backprop`.
 
     Raises:
-        TypeError: If data type of `dy` is not float16, float32.
-        TypeError: If `input_size` is not provided.
-        ValueError: If size of `dy` is not a 5D tensor.
-        ValueError: If `output_size` is a list or tuple and if `output_size` length is not 3.
-        ValueError: If `scales` is a list or tuple and if `scales` length is not 3.
-        ValueError: If both `output_size` and `scales` are None.
-        ValueError: If both `output_size` and `scales` are non-empty lists.
-
+        TypeError: If data type of `out_backprop` is not one of the following: float16, float32, float64, int32, int64.
+        TypeError: If data type of `argmax` is not int64.
+        ValueError: If the shape of `out_backprop` and `argmax` is not equal.
+        ValueError: If the first dimension size of `origin_input` and `out_backprop` is not equal.
+        ValueError: If the second dimension size of `origin_input` and `out_backprop` is not equal.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``CPU``
     """
 
     @prim_attr_register
-    def __init__(self, input_size, output_size=None, scales=None):
-        self.init_prim_io_names(inputs=['dy'], outputs=['dx'])
-        if output_size is None:
-            output_size = []
-        if scales is None:
-            scales = []
-        validator.check_value_type('output_size', output_size, [list, tuple], self.name)
-        for item in output_size:
-            validator.check_value_type('output_size_item', item, int, self.name)
-        validator.check_value_type('scales', scales, [list, tuple], self.name)
-        for item in scales:
-            validator.check_value_type('scales_item', item, float, self.name)
-        validator.check_value_type('input_size', input_size, [list, tuple], self.name)
-        for item in input_size:
-            validator.check_value_type('input_size_item', item, int, self.name)
-        self.add_prim_attr('output_size', output_size)
-        self.add_prim_attr('scales', scales)
-        self.add_prim_attr('input_size', input_size)
+    def __init__(self, data_format="NCHW"):
+        self.data_format = validator.check_string(data_format, ['NCHW'], 'data_format', self.name)
+        self.add_prim_attr("data_format", self.data_format)
+        self.init_prim_io_names(inputs=['origin_input', 'out_backprop', 'argmax'], outputs=['y'])

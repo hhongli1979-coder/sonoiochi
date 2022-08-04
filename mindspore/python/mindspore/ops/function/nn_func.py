@@ -318,7 +318,7 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
         >>> label = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mindspore.float32)
         >>> weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
         >>> pos_weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
-        >>> output = ops.bce_with_logits_loss(logits, label, weight, pos_weight, reduction)
+        >>> output = ops.binary_cross_entropy_with_logits(logits, label, weight, pos_weight)
         >>> print(output)
         0.3463612
     """
@@ -689,7 +689,7 @@ def _check_interpolate_inputs(input_dims, roi, scales, sizes, coordinate_transfo
     elif mode == "bilinear":
         validator.check_int(input_dims, 4, Rel.EQ, "input dims", prim_name)
     else:
-        raise TypeError(f"{msg_prefix} mode must be 'linear' or 'bilinear', but got {mode}")
+        raise ValueError(f"{msg_prefix} mode must be 'linear' or 'bilinear', but got {mode}")
 
     if sizes is None and scales is None:
         raise ValueError(f"{msg_prefix} 'sizes' and 'scale' both none.")
@@ -1689,8 +1689,8 @@ def mish(x):
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> output = ops.mish(input_x)
         >>> print(output)
-        [[-0.3034014  3.9974129 -0.00026832]
-         [ 1.9439590  -0.0033576 9.0000000]]
+        [[-3.0340147e-01  3.9974129e+00 -2.68311895e-03]
+         [ 1.9439590e+00  -3.3576239e-02 8.99999990e+00]]
     """
     return mish_(x)
 

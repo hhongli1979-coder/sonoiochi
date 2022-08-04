@@ -417,6 +417,16 @@ class HypotFunc(nn.Cell):
         return y
 
 
+class HeavisideFunc(nn.Cell):
+    def __init__(self):
+        super(HeavisideFunc, self).__init__()
+        self.heaviside_ = ops.function.heaviside
+
+    def construct(self, x, values):
+        y = self.heaviside_(x, values)
+        return y
+
+
 class LogAddExpFunc(nn.Cell):
     def __init__(self):
         super(LogAddExpFunc, self).__init__()
@@ -569,6 +579,15 @@ class Rot90Func(nn.Cell):
         return self.rot90(x, self.k, self.dims)
 
 
+class RemainderNet(nn.Cell):
+    def __init__(self):
+        super(RemainderNet, self).__init__()
+        self.remainder = ops.remainder
+
+    def construct(self, x, y):
+        return self.remainder(x, y)
+
+
 test_case_math_ops = [
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),
@@ -708,6 +727,10 @@ test_case_math_ops = [
         'block': Rot90Func(),
         'desc_inputs': [Tensor(np.array([[0, 1], [2, 3]]).astype(np.float32))],
         'skip': ['backward']}),
+    ('Remainder', {
+        'block': RemainderNet(),
+        'desc_inputs': [Tensor(np.array([-1.0, 5.0, 6.0]), ms.float32), Tensor(np.array([3.0, 2.0, 3.0]), ms.float32)],
+        'skip': ['backward']}),
 ]
 
 test_case_lists = [test_case_math_ops]
@@ -753,6 +776,11 @@ raise_set = [
         'block': HypotFunc(),
         'desc_inputs': [Tensor(np.array([3, 5, 7]).astype(np.float32)),
                         Tensor(np.array([4, 12, 24]).astype(np.float32))]}),
+    ('Heaviside', {
+        'block': HeavisideFunc(),
+        'desc_inputs': [Tensor(np.array([4, 4, 12]).astype(np.float32)),
+                        Tensor(np.array([4, 8, 12]).astype(np.float32))],
+        'skip': ['backward']}),
     ('Trunc', {
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
@@ -858,6 +886,16 @@ raise_set = [
                                          [-0.45, -0.17, 62.0]]).astype(np.float32)),
                         Tensor(np.array([1.55, 1.94, 0.0]).astype(np.float32))
                         ],
+        'skip': ['backward']}),
+    ('Remainder_Error_1', {
+        'block': (RemainderNet(), {'exception': TypeError}),
+        'desc_inputs': [Tensor(np.array([-4.0, 5.0, 6.0]), ms.float32),
+                        [3.0, 2.0, 3.0]],
+        'skip': ['backward']}),
+    ('Remainder_Error_2', {
+        'block': (RemainderNet(), {'exception': ValueError}),
+        'desc_inputs': [Tensor(np.array([-4.0, 5.0, 6.0]), ms.float32),
+                        Tensor(np.array([3.0, 2.0]), ms.float32)],
         'skip': ['backward']}),
 ]
 

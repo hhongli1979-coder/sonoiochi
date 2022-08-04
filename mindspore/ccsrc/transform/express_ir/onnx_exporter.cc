@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -205,10 +205,10 @@ std::string MakeOutputName(const std::string &node_name, int output_index) {
   return node_name + "_" + std::to_string(output_index);
 }
 
-size_t RavelIndex(const std::vector<int64_t> &index, const std::vector<int64_t> &shape) {
+int64_t RavelIndex(const std::vector<int64_t> &index, const std::vector<int64_t> &shape) {
   MS_EXCEPTION_IF_CHECK_FAIL(index.size() <= shape.size(), "Index ndims must be <= shape ndims");
-  size_t result = 0;
-  size_t stride = 1;
+  int64_t result = 0;
+  int64_t stride = 1;
   for (size_t i = 0; i < shape.size() - index.size(); ++i) {
     stride *= shape[shape.size() - 1 - i];
   }
@@ -765,7 +765,7 @@ LoopParts MatchGraph(const CNodePtr &start_node) {
     if (!ignored_loop_params_mask.at(loop_i)) {
       auto output_i = loop_i;
       for (size_t i = 0; i < loop_i; ++i) {
-        output_i -= ignored_loop_params_mask.at(i);
+        output_i -= static_cast<int>(ignored_loop_params_mask.at(i));
       }
       result.after_param_to_output_indices.push_back(std::make_pair(after_i, output_i));
     }
@@ -1111,12 +1111,12 @@ class OnnxExporter {
 
   static onnx::TensorProto_DataType GetOnnxDataType(TypeId type_id);
   static onnx::TensorProto_DataType GetOutputType(const AnfNodePtr &node, int64_t output_index = -1);
-  void SetValueInfoType(const AnfNodePtr &node, onnx::ValueInfoProto *value_proto, int64_t output_index = -1);
+  void SetValueInfoType(const AnfNodePtr &node, onnx::ValueInfoProto *value_proto, int64_t output_index = -1) const;
 
   void MatchAndMark(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &nodes,
                     mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr);
   void MatchAndMarkCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                         mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr);
+                         mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr) const;
   void ExportNodes(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, std::string> *node_map_ptr,
                    onnx::GraphProto *graph_proto);
 
@@ -1142,6 +1142,8 @@ class OnnxExporter {
                                 std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimExpandDims(const FuncGraphPtr &func_graph, const CNodePtr &node,
                             std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimPad(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                     std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimBatchMatMul(const FuncGraphPtr &func_graph, const CNodePtr &node,
                              std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimGeLU(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -1217,11 +1219,11 @@ class OnnxExporter {
   std::string GetNodeInputName(const AnfNodePtr &node, std::map<AnfNodePtr, std::string> *node_map_ptr,
                                onnx::GraphProto *const);
 
-  void ConvertTupleToTensor(const ValuePtr &value, onnx::TensorProto *tensor_proto);
+  void ConvertTupleToTensor(const ValuePtr &value, onnx::TensorProto *tensor_proto) const;
   void SetTensorData(const ValuePtr &value, onnx::TensorProto *tensor_proto);
 
   void AddOutputWithCast(onnx::NodeProto *node_proto, const std::string &output_name,
-                         onnx::TensorProto_DataType target_type, onnx::GraphProto *graph_proto);
+                         onnx::TensorProto_DataType target_type, onnx::GraphProto *graph_proto) const;
 
   std::string GenerateUniqueName() { return std::to_string(++onnx_node_index_); }
   std::string RegisterNodeWithUniqueName(const AnfNodePtr &node, std::map<AnfNodePtr, std::string> *node_map_ptr) {
@@ -1360,7 +1362,7 @@ onnx::TensorProto_DataType OnnxExporter::GetOnnxDataType(TypeId type_id) {
 }
 
 void OnnxExporter::SetValueInfoType(const AnfNodePtr &node, onnx::ValueInfoProto *const value_proto,
-                                    int64_t output_index) {
+                                    int64_t output_index) const {
   auto dtype = GetOutputType(node, output_index);
   auto shape = node->Shape();
 
@@ -1420,7 +1422,7 @@ struct MergeRule {
 };
 
 void OnnxExporter::MatchAndMarkCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                     mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr) {
+                                     mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr) const {
   auto &op_merged_infos = *op_merged_infos_ptr;
   const auto ignore = [&op_merged_infos](const AnfNodePtr &node) {
     op_merged_infos[node].mode = OP_MERGE_IGNORE;
@@ -1675,7 +1677,7 @@ void OnnxExporter::ExportPrimStridedSlice(const FuncGraphPtr &, const CNodePtr &
   const auto &x_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape())->shape();
   auto end_ignore_mask = GetOpAttribute<int64_t>(node, "end_mask");
   for (size_t i = 0; i < end_value.size(); ++i) {
-    if (((unsigned int)end_ignore_mask & (1 << i)) != 0) {
+    if ((static_cast<uint64_t>(end_ignore_mask) & (1 << i)) != 0) {
       end_value[i] = x_shape[i];
     }
   }
@@ -1868,6 +1870,40 @@ void OnnxExporter::ExportPrimExpandDims(const FuncGraphPtr &, const CNodePtr &no
   node_proto->add_output(node_name);
   node_proto->add_input(input_x);
   node_proto->add_input(name_shape);
+}
+
+// MindSpore Pad -> ONNX Pad
+void OnnxExporter::ExportPrimPad(const FuncGraphPtr &, const CNodePtr &node,
+                                 std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+  auto x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+
+  auto paddings = GetOpAttributePtr<ValueTuple>(node, "paddings");
+  std::vector<std::vector<int64_t>> paddings_values = GetValue<std::vector<std::vector<int64_t>>>(paddings);
+  std::vector<int64_t> pads_sequence;
+  for (size_t i = 0; i < paddings_values.size(); ++i) {
+    pads_sequence.push_back(paddings_values[i][0]);
+  }
+  for (size_t j = 0; j < paddings_values.size(); ++j) {
+    pads_sequence.push_back(paddings_values[j][1]);
+  }
+  auto pads_ptr = MakeValue<std::vector<int64_t>>(pads_sequence);
+  auto pads = NewValueNode(pads_ptr)->cast<AnfNodePtr>();
+
+  auto pads_name = RegisterNodeWithUniqueName(pads, node_map_ptr);
+  onnx::NodeProto *pads_node = graph_proto->add_node();
+  pads_node->add_output(pads_name);
+  pads_node->set_op_type("Constant");
+  onnx::AttributeProto *pads_attr_proto = pads_node->add_attribute();
+  pads_attr_proto->set_name("value");
+  pads_attr_proto->set_type(onnx::AttributeProto_AttributeType_TENSOR);
+  ConvertTupleToTensor(pads_ptr, pads_attr_proto->mutable_t());
+
+  auto ms_pad_node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  onnx::NodeProto *onnx_pad_node = graph_proto->add_node();
+  onnx_pad_node->set_op_type("Pad");
+  onnx_pad_node->add_output(ms_pad_node_name);
+  onnx_pad_node->add_input(x_name);
+  onnx_pad_node->add_input(pads_name);
 }
 
 // MindSpore BatchMatMul -> ONNX Transpose + MatMul
@@ -2827,7 +2863,7 @@ void ExportLSTMWeights(const CNodePtr &node, const std::string &node_name, const
   auto num_layers = GetOpAttribute<int64_t>(node, "num_layers");
   auto has_bias = GetOpAttribute<bool>(node, "has_bias");
   auto bidirectional = GetOpAttribute<bool>(node, "bidirectional");
-  auto num_dir = 1 + bidirectional;
+  auto num_dir = 1 + static_cast<int>(bidirectional);
   auto num_gates = 4;
   auto gate_size = num_gates * hidden_size;
 
@@ -2909,7 +2945,7 @@ void OnnxExporter::ExportPrimLSTM(const FuncGraphPtr &, const CNodePtr &node,
   auto x_input_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape())->shape();
   auto seq_len = x_input_shape[0];
   auto batch_size = x_input_shape[1];
-  auto num_dir = 1 + bidirectional;
+  auto num_dir = 1 + static_cast<int>(bidirectional);
 
   auto weights_name = GetNodeInputName(node->input(kFourNum), node_map_ptr, graph_proto);
   auto dtype = GetOutputType(node->input(kOneNum));
@@ -3031,16 +3067,16 @@ void OnnxExporter::ExportPrimTensorCopySlices(const FuncGraphPtr &, const CNodeP
     MS_EXCEPTION_IF_CHECK_FAIL(stride == 1, "Slice must be contiguous");
   }
 
-  size_t flat_begin_index = RavelIndex(begin, x_shape);
+  int64_t flat_begin_index = RavelIndex(begin, x_shape);
 
   std::vector<int64_t> end_inclusive;
   (void)std::transform(end.begin(), end.end(), std::back_inserter(end_inclusive), [](auto x) { return x - 1; });
   (void)std::transform(x_shape.begin() + end.size(), x_shape.end(), std::back_inserter(end_inclusive),
                        [](auto x) { return x - 1; });
-  size_t flat_end_index = RavelIndex(end_inclusive, x_shape) + 1;
+  int64_t flat_end_index = RavelIndex(end_inclusive, x_shape) + 1;
 
   int64_t x_size = std::accumulate(x_shape.begin(), x_shape.end(), 1, std::multiplies<int64_t>());
-  size_t value_size = std::accumulate(value_shape.begin(), value_shape.end(), 1, std::multiplies<size_t>());
+  int64_t value_size = std::accumulate(value_shape.begin(), value_shape.end(), 1, std::multiplies<int64_t>());
   MS_EXCEPTION_IF_CHECK_FAIL(value_size == flat_end_index - flat_begin_index, "Cannot copy 'value' to target slice");
 
   auto flat_x_name = node_name + "_flat_x";
@@ -3115,6 +3151,7 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimGreaterEqual, &OnnxExporter::ExportPrimGreaterEqual},
     {prim::kPrimSqueeze, &OnnxExporter::ExportPrimSqueeze},
     {prim::kPrimExpandDims, &OnnxExporter::ExportPrimExpandDims},
+    {prim::kPrimPad, &OnnxExporter::ExportPrimPad},
     {prim::kPrimBatchMatMul, &OnnxExporter::ExportPrimBatchMatMul},
     {prim::kPrimGeLU, &OnnxExporter::ExportPrimGeLU},
     {prim::kPrimLstm, &OnnxExporter::ExportPrimLSTM},
@@ -3298,7 +3335,7 @@ onnx::TensorProto_DataType OnnxExporter::GetOutputType(const AnfNodePtr &node, i
 }
 
 void OnnxExporter::AddOutputWithCast(onnx::NodeProto *node_proto, const std::string &output_name,
-                                     onnx::TensorProto_DataType target_type, onnx::GraphProto *graph_proto) {
+                                     onnx::TensorProto_DataType target_type, onnx::GraphProto *graph_proto) const {
   if (target_type == onnx::TensorProto_DataType_UNDEFINED) {
     node_proto->add_output(output_name);
   } else {
@@ -3622,7 +3659,7 @@ std::string OnnxExporter::GetNodeInputName(const AnfNodePtr &orig_node, std::map
   MS_LOG(EXCEPTION) << "Unexpected node type " << node->type_name();
 }
 
-void OnnxExporter::ConvertTupleToTensor(const ValuePtr &value, onnx::TensorProto *const tensor_proto) {
+void OnnxExporter::ConvertTupleToTensor(const ValuePtr &value, onnx::TensorProto *const tensor_proto) const {
   auto tuple_ptr = dyn_cast<ValueTuple>(value);
   MS_EXCEPTION_IF_NULL(tuple_ptr);
   if (tuple_ptr->size() == 0) {

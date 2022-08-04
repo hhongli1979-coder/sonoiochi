@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_OP_NAME_H
 #define MINDSPORE_CORE_OPS_OP_NAME_H
+#include <stddef.h>
 
 namespace mindspore::ops {
 constexpr auto kAlpha = "alpha";
@@ -86,6 +87,7 @@ constexpr auto kFreqUpperLimit = "freq_upper_limit";
 constexpr auto kFreezeBn = "freeze_bn";
 constexpr auto kGateOrder = "gate_order";
 constexpr auto kGlobal = "global";
+constexpr auto kGlobalMedian = "global_median";
 constexpr auto kGrad = "grad";
 constexpr auto kIsGrad = "is_grad";
 constexpr auto kGradientScale = "gradient_scale";
@@ -154,6 +156,7 @@ constexpr auto kOutMaxValue = "out_max_value";
 constexpr auto kOutputChannel = "output_channel";
 constexpr auto kOutputNum = "output_num";
 constexpr auto kOutputPaddings = "output_paddings";
+constexpr auto kOutputSize = "output_size";
 constexpr auto kOutputType = "output_type";
 constexpr auto kOutIdx = "out_idx";
 constexpr auto kOutQuantized = "out_quantized";
@@ -188,6 +191,7 @@ constexpr auto kRoundMode = "round_mode";
 constexpr auto kRtol = "rtol";
 constexpr auto kSame = "same";
 constexpr auto kScale = "scale";
+constexpr auto kScales = "scales";
 constexpr auto kSeed = "seed";
 constexpr auto kSeed2 = "seed2";
 constexpr auto kSeqDim = "seq_dim";
@@ -325,6 +329,14 @@ constexpr auto kSearchStep = "search_step";
 constexpr auto kWithOffset = "with_offset";
 constexpr auto kLinearSumAssignment = "linear_sum_assignment";
 constexpr auto kNbins = "nbins";
+constexpr auto kCapacity = "capacity";
+constexpr auto kShapes = "shapes";
+constexpr auto kTypes = "types";
+constexpr auto kSchema = "schema";
+constexpr auto kSeed0 = "seed0";
+constexpr auto kSeed1 = "seed1";
+constexpr auto kHandle = "handle";
+constexpr auto kBatchSize = "batch_size";
 
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;

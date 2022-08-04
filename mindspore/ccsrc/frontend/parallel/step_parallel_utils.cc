@@ -504,6 +504,10 @@ void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
     auto slice_prim = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(slice_prim);
     if (slice_prim->HasAttr(FUNC_GRAPH_FLAG_STRIDED_SLICE)) {
+      if (slice_prim->HasAttr(INTERLEAVED_NUM) &&
+          GetValue<int64_t>(slice_prim->GetAttr(INTERLEAVED_NUM)) == MICRO_INTERLEAVED_SIZE) {
+        ParallelContext::GetInstance()->set_enable_micro_interleaved(true);
+      }
       SetStridedSliceStrategy(cnode);
     }
   }
@@ -658,7 +662,9 @@ void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes) {
 }
 
 std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node, const string &key) {
-  if (!node) return nullptr;
+  if (!node) {
+    return nullptr;
+  }
   auto cnode = node->cast<CNodePtr>();
   auto prim = GetCNodePrimitive(cnode);
   if (prim && prim->HasAttr(key)) {
@@ -793,6 +799,7 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
   std::vector<Shapes> shape_all;
   std::vector<AnfNodePtr> all_inputs = node->inputs();
 
+  const int concat_size = 2;
   size_t inputs_size = all_inputs.size();
   for (size_t i = 1; i < inputs_size; ++i) {
     Shapes input_shapes;
@@ -811,13 +818,13 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
       g_RefMap[parameters[0]] = node_pair;
       input_shapes = GetRefKeyNodeShape(input, func_graph);
     } else if (input->isa<CNode>() || IsValueNode<Tensor>(input) || input->isa<Parameter>() ||
-               ((IsValueNode<ValueList>(input) || IsValueNode<ValueTuple>(input)) && (inputs_size == 2))) {
+               ((IsValueNode<ValueList>(input) || IsValueNode<ValueTuple>(input)) && (inputs_size == concat_size))) {
       input_shapes = GetNodeShape(input);
     } else {
       continue;
     }
     if (input_shapes.size() != 1) {
-      if (inputs_size == 2) {  // like concat
+      if (inputs_size == concat_size) {  // like concat
         shape_inputs = input_shapes;
         break;
       } else {
@@ -831,6 +838,35 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
   shape_outputs = GetNodeShape(node);
   shape_all.push_back(shape_outputs);
   return shape_all;
+}
+
+void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const std::string &backward_comm_name,
+                       int32_t fusion_id) {
+  if (fusion_id <= 0) {
+    return;
+  }
+  if (GetValueNode<PrimitivePtr>(comm_node->input(0))->HasAttr(GROUP)) {
+    auto comm_group = GetValue<std::string>(GetValueNode<PrimitivePtr>(comm_node->input(0))->GetAttr(GROUP));
+    std::string fusion_key = backward_comm_name + "_" + comm_group + "_" + std::to_string(fusion_id);
+    if (!IsPrimitiveCNode(node, prim::kPrimLoad)) {
+      node->AddPrimalAttr(kRelatedFusionKey, MakeValue<std::string>(fusion_key));
+      node->AddPrimalAttr(kRelatedNodeId, MakeValue<std::string>(node->UniqueId()));
+      return;
+    }
+    auto func_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto manager = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    auto user_set = manager->node_users()[node];
+    for (auto &pair : user_set) {
+      if (!IsPrimitiveCNode(pair.first)) {
+        continue;
+      }
+      auto next_cnode = pair.first->cast<CNodePtr>();
+      next_cnode->AddPrimalAttr(kRelatedFusionKey, MakeValue<std::string>(fusion_key));
+      next_cnode->AddPrimalAttr(kRelatedNodeId, MakeValue<std::string>(node->UniqueId()));
+    }
+  }
 }
 
 OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
@@ -849,6 +885,37 @@ OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
 
   auto attrs = prim->attrs();
   return OperatorInstanceByName(prim_name, attrs, shape_list);
+}
+
+bool IsPynativeParallel() {
+  auto parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  auto execution_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
+  return (execution_mode == kPynativeMode) && (parallel_mode == kSemiAutoParallel || parallel_mode == kAutoParallel);
+}
+
+// compile graph order:
+// 1, ParallelParameterContextInitShape/Ckpt/Restore
+// 2, PynativeShard: find 'shard' node and set 'pynative_shard' flag for root graph
+// 3, PipelineSplit: insert virtual dataset
+// 4, StepAutoParallel
+// 5, StepParallel
+// if IsPynativeParallel() is true, it maybe has some graphs that we no care, so need to check 'pynative_shard' flag
+bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (func_graph->has_flag(kStandalone)) {
+    return false;
+  }
+
+  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  if (parallel_mode != kAutoParallel && parallel_mode != kSemiAutoParallel) {
+    return false;
+  }
+
+  if (IsPynativeParallel() && !func_graph->has_flag(kPynativeShard)) {
+    return false;
+  }
+  return true;
 }
 }  // namespace parallel
 }  // namespace mindspore

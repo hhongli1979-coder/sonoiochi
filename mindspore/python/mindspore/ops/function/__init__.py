@@ -168,6 +168,7 @@ from .math_func import (
     isnan,
     isclose,
     hypot,
+    heaviside,
     same_type_shape,
     gcd,
     log,
@@ -176,6 +177,7 @@ from .math_func import (
     linspace,
     matrix_solve,
     maximum,
+    median,
     logaddexp,
     logaddexp2,
     logit,
@@ -255,7 +257,8 @@ from .math_func import (
     approximate_equal,
     frac,
     kron,
-    rot90
+    rot90,
+    remainder
 )
 from .nn_func import (
     adaptive_avg_pool2d,
@@ -332,7 +335,15 @@ from .random_func import (
     standard_normal,
     random_gamma,
     uniform_candidate_sampler,
-    poisson,
+)
+from .grad import (
+    grad_func,
+    grad,
+    jet,
+    derivative,
+    jvp,
+    vjp,
+    linearize
 )
 
 __all__ = []
@@ -343,4 +354,5 @@ __all__.extend(nn_func.__all__)
 __all__.extend(linalg_func.__all__)
 __all__.extend(sparse_func.__all__)
 __all__.extend(random_func.__all__)
+__all__.extend(grad_func.__all__)
 __all__.sort()

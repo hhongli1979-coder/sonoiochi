@@ -36,7 +36,6 @@ class SegmentMinCPUKernelMod : public DeprecatedNativeCpuKernelMod {
     return kernel_func_(this, inputs, workspace, outputs);
   };
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
@@ -54,7 +53,7 @@ class SegmentMinCPUKernelMod : public DeprecatedNativeCpuKernelMod {
   SegmentMinFunc kernel_func_;
 
   template <typename T>
-  std::vector<int64_t> CalcSegmentIds(const T *segment_ids_data_addr);
+  std::vector<int64_t> CalcSegmentIds(const T *segment_ids_data_addr) const;
 
   template <typename T1, typename T2>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,

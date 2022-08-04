@@ -116,6 +116,14 @@ class _MathBinaryOp(_BinaryOp):
     def infer_dtype(self, x_dtype, y_dtype):
         return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type, self.name)
 
+    def _convert_back_shape(self, shape_value, cmp_shape):
+        if isinstance(cmp_shape, (Tensor, Tensor_)):
+            cmp_shape = cmp_shape.asnumpy()
+        if not isinstance(cmp_shape, tuple):
+            return shape_value
+        real_shape = [dim if cmp_dim > 0 else cmp_dim for dim, cmp_dim in zip(shape_value, cmp_shape)]
+        return tuple(real_shape)
+
 
 class _BitwiseBinaryOp(_MathBinaryOp):
     """
@@ -228,6 +236,11 @@ class Add(_MathBinaryOp):
             out = np.array(out, x.dtype)
             return Tensor(out)
         return None
+
+    def _infer_shape_value(self, x, y):
+        shape_value = self._infer_specified_add_value(x, y)
+        shape_value = self._convert_back_shape(shape_value, x)
+        return self._convert_back_shape(shape_value, y)
 
 
 class Addcdiv(Primitive):
@@ -2017,10 +2030,6 @@ class Mul(_MathBinaryOp):
             return out
         return None
 
-    def _convert_back_shape(self, shape_value, cmp_shape):
-        real_shape = [dim if cmp_dim > 0 else cmp_dim for dim, cmp_dim in zip(shape_value, cmp_shape)]
-        return tuple(real_shape)
-
     def _infer_min_value(self, x, y):
         """Calculate min value for output for Mul op"""
         return self._infer_specified_mul_value(x, y)
@@ -2040,7 +2049,8 @@ class Mul(_MathBinaryOp):
 
     def _infer_shape_value(self, x, y):
         shape_value = self._infer_specified_mul_value(x, y)
-        return self._convert_back_shape(shape_value, x)
+        shape_value = self._convert_back_shape(shape_value, x)
+        return self._convert_back_shape(shape_value, y)
 
 
 class SquaredDifference(Primitive):
@@ -2714,6 +2724,47 @@ class Hypot(Primitive):
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
 
 
+class Heaviside(Primitive):
+    r"""
+    Computes the Heaviside step function for each element in input.
+
+    .. math::
+            \text { heaviside }(\text { x, values })=\left\{\begin{array}{ll}
+            0, & \text { if x }<0 \\
+            \text { values, } & \text { if x }==0 \\
+            1, & \text { if x }>0
+            \end{array}\right.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. With real number data type.
+        - **values** (Tensor) - The values to use where x is zero. Values can be broadcast with x.
+          'x' should have the same dtype with 'values'.
+
+    Outputs:
+        Tensor, has the same type as 'x' and 'values'.
+
+    Raises:
+        TypeError: If `x` or `values` is not Tensor.
+        TypeError: If data type `x` and `values` is different.
+        ValueError: If shape of two inputs are not broadcastable.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-1.5, 0., 2.]))
+        >>> values = Tensor(np.array([0.5]))
+        >>> heaviside = ops.Heaviside()
+        >>> y = heaviside(x, values)
+        >>> print(y)
+            [0.  0.5 1. ]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x', 'values'], outputs=['y'])
+
+
 class Erf(Primitive):
     r"""
     Computes the Gauss error function of `x` element-wise.
@@ -2932,6 +2983,11 @@ class Div(_MathBinaryOp):
             out = np.array(x / y, x.dtype)
             return Tensor(out)
         return None
+
+    def _infer_shape_value(self, x, y):
+        shape_value = self._infer_specified_div_value(x, y)
+        shape_value = self._convert_back_shape(shape_value, x)
+        return self._convert_back_shape(shape_value, y)
 
 
 class DivNoNan(Primitive):
@@ -3498,6 +3554,44 @@ class Asinh(Primitive):
     def __init__(self):
         """Initialize Asinh"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+
+class Sinc(Primitive):
+    r"""
+    Computes the normalized sinc of input.
+
+    Refer to :func:`mindspore.ops.sinc` for more detail.
+
+    .. math::
+
+        y_i = \begin{cases}1 & \text{ if } x_i= 0\\ \frac{sin(\pi x_i)}{x_i} &
+        \text{ otherwise } \end{cases}
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        Tensor, has the same shape as the `x`. The dtype of output is float32 when dtype of `x` is in
+        [uint8, uint8, uint16, int16, uint32, int32, uint64, int64, bool]. Otherwise output has the
+        same dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> sinc = ops.Sinc()
+        >>> x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
+        >>> output = sinc(x)
+        >>> print(output)
+        [0.47735003 0.8759357  0.7224278  0.47735003]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Sinc"""
 
 
 class Sinh(Primitive):
@@ -4604,7 +4698,7 @@ class Atanh(Primitive):
     Refer to :func:`mindspore.ops.atanh` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, -0.5]), mindspore.float32)
@@ -5536,7 +5630,7 @@ class ComplexAbs(Primitive):
        TypeError: If the input type is not complex64 or complex128.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.asarray(np.complex(3+4j)), mindspore.complex64)
@@ -5684,23 +5778,7 @@ class Trunc(Primitive):
     """
     Returns a new tensor with the truncated integer values of the elements of input.
 
-    Inputs:
-        - **input_x** (Tensor) - Input_x is a tensor.
-
-    Outputs:
-        Tensor, the same shape and data type as the input.
-
-    Raises:
-        TypeError: If `input_x` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
-
-    Examples:
-        >>> trunc = ops.Trunc()
-        >>> output = trunc(Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32))
-        >>> print(output)
-        [ 3. 0. 0. -3.]
+    Refer to :func:`mindspore.ops.trunc` for more detail.
     """
 
     @prim_attr_register
@@ -6291,7 +6369,7 @@ class Median(Primitive):
         ValueError: If `axis` is not in range of [-x.dim, x.dim-1].
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # case 1 : common median compute
@@ -6438,7 +6516,7 @@ class Renorm(Primitive):
 
     Examples:
         >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
-        >>> y = Renorm(x, p=1, dim=0, maxnorm=5.)
+        >>> y = Renorm(p=1, dim=0, maxnorm=5.)(x)
         >>> print(y)
         [[1.       1.        1.        ]
         [1.6666666 1.6666666 1.6666666 ]
@@ -6647,17 +6725,19 @@ class FFTWithSize(Primitive):
         IRFFT requires complex64 or complex128 inputs, return float32 or float64 outputs.
 
     Args:
-        signal_ndim(int): The number of dimensions in each signal, this controls how many dimensions of the fourier
-                          transform are realized, can only be 1, 2 or 3.
-        inverse(bool): Whether it is the inverse transformation, used to select FFT or IFFT and RFFT or IRFFT.
-        real(bool): Whether it is the real transformation, used to select FFT/IFFT or RFFT/IRFFT.
-        norm(str): The default normalization ("backward") has the direct (forward) transforms unscaled
+        signal_ndim (int): The number of dimensions in each signal, this controls how many dimensions of the fourier
+            transform are realized, can only be 1, 2 or 3.
+        inverse (bool): Whether it is the inverse transformation, used to select FFT or IFFT and RFFT or IRFFT.
+            inverse=False means FFT or RFFT, inverse=True means IFFT or IRFFT.
+        real (bool): Whether it is the real transformation, used to select FFT/IFFT or RFFT/IRFFT.
+            real=False means FFT or IFFT, real=True means RFFT or IRFFT.
+        norm (str): The default normalization ("backward") has the direct (forward) transforms unscaled
             and the inverse (backward) transforms scaled by 1/n.
             "ortho" has both direct and inverse transforms are scaled by 1/sqrt(n).
             "forward" has the direct transforms scaled by 1/n and the inverse transforms unscaled.
             n is the input x's element numbers.
-        onesided(bool): Controls whether the input is halved to avoid redundancy. Default: True.
-        signal_sizes(list): Size of the original signal (the signal before rfft, no batch dimension),
+        onesided (bool): Controls whether the input is halved to avoid redundancy. Default: True.
+        signal_sizes (list): Size of the original signal (the signal before rfft, no batch dimension),
             only in irfft mode and set onesided=true requires the parameter. Default: [].
 
     Inputs:
@@ -6760,6 +6840,48 @@ class NextAfter(Primitive):
     def __init__(self):
         """Initialize NextAfter"""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
+
+
+class CompareAndBitpack(Primitive):
+    """
+    Compare values of `x` to `threshold` and pack resulting bits into a `uint8`.
+
+    Each comparison returns a boolean true (if x_value > threshold) or and false otherwise.
+
+    Given an `x` shaped `[s0, s1, ..., s_n]`, the output is a `uint8` tensor shaped `[s0, s1, ..., s_n / 8]`.
+
+    Inputs:
+        - **x** (Tensor) - Input tensor. Values to compare against `threshold` and bitpack. The data type must be
+          bool, float16, float32, float64, int8, int16, int32, int64.
+          Note: Currently, the innermost dimension of the tensor must be divisible by 8.
+        - **threshold** (Tensor) - A 0D Tensor, whose data type is same as x.
+
+    Outputs:
+        Tensor, has the uint8 type.
+
+    Raises:
+        TypeError: If `x` or `threshold` is not a Tensor.
+        TypeError: If the dtype of 'x' is not one of: bool, float16, float32, float64, int8, int16, int32, int64.
+        TypeError: If `threshold`'s type is not as same 'x'.
+        ValueError: If `threshold` is not a 0D Tensor.
+        ValueError: If `x` is a 0D Tensor.
+        ValueError: If the innermost dimension of `x`'s shape is not disvisible by 8.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32)
+        >>> threshold = Tensor(6, mindspore.float32)
+        >>> net = ops.CompareAndBitpack()
+        >>> output = net(x, threshold)
+        >>> print(output)
+        [3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize CompareAndBitPack"""
 
 
 class Orgqr(Primitive):

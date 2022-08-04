@@ -436,7 +436,8 @@ class Cast(PrimitiveWithInfer):
             out['min_value'] = min_value
             out['max_value'] = max_value
         if 'shape_value' in x:
-            out['shape_value'] = x['shape_value']
+            np_dst_type = mstype.dtype_to_nptype(dst_type)
+            out['shape_value'] = tuple(np.array(x['shape_value']).astype(np_dst_type))
         return out
 
 
@@ -704,8 +705,8 @@ class Reshape(PrimitiveWithInfer):
             max_shape = list(shape_v)
             min_shape = list(shape_v)
             if neg_index != -1:
-                max_shape[neg_index] = int(max_arr_prod / dim_prod)
-                min_shape[neg_index] = int(min_arr_prod / dim_prod)
+                max_shape[neg_index] = int(max_arr_prod // dim_prod)
+                min_shape[neg_index] = int(min_arr_prod // dim_prod)
             out['max_shape'] = tuple(max_shape)
             out['min_shape'] = tuple(min_shape)
         return out
@@ -719,7 +720,7 @@ class Reshape(PrimitiveWithInfer):
                              f"The product of 'input_shape' should > 0, but got {dim_prod}.")
         arr_prod = np.prod(x_shp)
         if neg_index != -1:
-            shape_v[neg_index] = int(arr_prod / dim_prod)
+            shape_v[neg_index] = int(arr_prod // dim_prod)
             dim_prod *= shape_v[neg_index]
         if dim_prod != arr_prod:
             raise ValueError(f"For '{self.name}', the product of the 'input_x' shape "
@@ -1231,6 +1232,8 @@ class UniqueWithPad(PrimitiveWithCheck):
         """init UniqueWithPad"""
 
     def __check__(self, x, pad_num):
+        validator.check_tensor_dtype_valid("x", x['dtype'], [mstype.int32, mstype.int64, mstype.float32], self.name)
+        validator.check_subclass("pad_num", pad_num['dtype'], [mstype.int32, mstype.int64, mstype.float32], self.name)
         x_shape = list(x['shape'])
         validator.check("rank of x", len(x_shape), '', 1, Rel.EQ, self.name)
 
@@ -2367,6 +2370,9 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> import mindspore
         >>> input_x = Tensor([1, 2, 3, 4], mindspore.float32)
         >>> segment_ids = Tensor([0, 0, 1, 2], mindspore.int32)
         >>> num_segments = 4
@@ -2853,10 +2859,15 @@ class Stack(PrimitiveWithInfer):
                    'dtype': x_type[0],
                    'value': infered_value}
 
+        def unpack(x):
+            if isinstance(x, (tuple, list)) and len(x) == 1:
+                return unpack(x[0])
+            return x
+
         if 'shape_value' in value and value['shape_value'] is not None:
             input_shape_value = []
             for item in value['shape_value']:
-                item = item[0]
+                item = unpack(item)
                 item = np.array(item)
                 input_shape_value.append(item)
             infered_shape_value = np.stack(input_shape_value, axis=self.axis)
@@ -2966,6 +2977,9 @@ class Slice(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> import numpy as np
         >>> data = Tensor(np.array([[[1, 1, 1], [2, 2, 2]],
         ...                         [[3, 3, 3], [4, 4, 4]],
         ...                         [[5, 5, 5], [6, 6, 6]]]).astype(np.int32))
@@ -3398,6 +3412,7 @@ class StridedSlice(PrimitiveWithInfer):
                     'value': value,
                     'max_value': max_value_slice,
                     'min_value': min_value_slice}
+
         if "shape_value" in x:
             validator.check_value_type("shape_value", x["shape_value"], [tuple], self.name)
             shape_value_slice = self._compute_dynamic_slicing_value(x["shape_value"], begin_v, end_v, strides_v)
@@ -5556,23 +5571,24 @@ class SpaceToBatchND(PrimitiveWithInfer):
     def __init__(self, block_shape, paddings):
         """Initialize SpaceToBatchND"""
         validator.check_value_type('paddings type', paddings, [list, tuple], self.name)
-        validator.check('paddings length', len(paddings), '', 2, Rel.EQ, self.name)
+        validator.check('paddings length', len(paddings), 'default value', 2, Rel.EQ, self.name)
 
         if isinstance(block_shape, int):
             block_shape = (block_shape,) * np.array(paddings).shape[0]
 
         self.add_prim_attr("block_shape", block_shape)
         validator.check_value_type('block_shape type', block_shape, [list, tuple], self.name)
-        validator.check('block_shape shape', len(np.array(block_shape).shape), '', 1, Rel.EQ, self.name)
+        validator.check('block_shape shape', len(np.array(block_shape).shape), 'default value', 1, Rel.EQ, self.name)
         block_rank = len(block_shape)
         if context.get_context("device_target") == "Ascend":
-            validator.check('block_shape length', block_rank, '', 2, Rel.EQ, self.name)
+            validator.check('block_shape length', block_rank, 'default value', 2, Rel.EQ, self.name)
         for elem in block_shape:
-            validator.check('block_shape element', elem, '', 1, Rel.GE, self.name)
+            validator.check('block_shape element', elem, 'min value', 1, Rel.GE, self.name)
             validator.check_value_type('block_shape element', elem, [int], self.name)
         self.block_shape = block_shape
 
-        validator.check('paddings shape', np.array(paddings).shape, '', (block_rank, 2), Rel.EQ, self.name)
+        validator.check(
+            'paddings shape', np.array(paddings).shape, 'default value', (block_rank, 2), Rel.EQ, self.name)
         for elem in itertools.chain(*paddings):
             validator.check_non_negative_int(elem, 'paddings element', self.name)
             validator.check_value_type('paddings element', elem, [int], self.name)
@@ -6485,10 +6501,13 @@ class TensorScatterUpdate(_TensorScatterOp):
             input_x_value = input_x_value.asnumpy()
         if indices_value is None or updates_value is None:
             return None
-        indices = indices_value.asnumpy()
+        if isinstance(indices_value, (Tensor, Tensor_)):
+            indices_value = indices_value.asnumpy()
+        if isinstance(updates_value, (Tensor, Tensor_)):
+            updates_value = updates_value.asnumpy()
         input_x = np.array(input_x_value)
         updates = np.array(updates_value)
-        for i, indice in enumerate(indices):
+        for i, indice in enumerate(indices_value):
             input_x[indice] = updates[i]
         output = tuple(input_x.tolist())
         return output
@@ -6504,6 +6523,9 @@ class TensorScatterUpdate(_TensorScatterOp):
         args = {"input_x": input_x_dtype, "updates": updates_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
         return input_x_dtype
+
+    def _infer_shape_value(self, input_x_value, indices_value, updates_value):
+        return self._infer_specified_value(input_x_value, indices_value, updates_value)
 
 
 class TensorScatterMax(_TensorScatterOp):
@@ -7941,13 +7963,12 @@ class TopK(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops.operations.nn_ops import TopK
-        >>> import mindspore as ms
         >>> from mindspore import Tensor
-        >>> top_k = TopK(sorted=True)
-        >>> input_x = Tensor([1, 2, 3, 4, 5], ms.float16)
+        >>> from mindspore import ops
+        >>> import mindspore
+        >>> input_x = Tensor([1, 2, 3, 4, 5], mindspore.float16)
         >>> k = 3
-        >>> values, indices = top_k(input_x, k)
+        >>> values, indices = ops.TopK(sorted=True)(input_x, k)
         >>> print((values, indices))
         (Tensor(shape=[3], dtype=Float16, value= [ 5.0000e+00,  4.0000e+00,  3.0000e+00]), Tensor(shape=[3],
           dtype=Int32, value= [4, 3, 2]))

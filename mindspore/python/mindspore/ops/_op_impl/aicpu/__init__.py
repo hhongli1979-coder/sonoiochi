@@ -13,6 +13,8 @@
 # limitations under the License.
 
 """aicpu ops"""
+from .fractional_max_pool_with_fixed_ksize import _fractional_max_pool_with_fixed_ksize_aicpu
+from .fractional_max_pool_grad_with_fixed_ksize import _fractional_max_pool_grad_with_fixed_ksize_aicpu
 from .extract_glimpse import _extract_glimpse_aicpu
 from .nextafter import _nextafter_aicpu
 from .fill_diagonal import _fill_diagonal_aicpu
@@ -51,6 +53,8 @@ from .edit_distance import _edit_distance_aicpu
 from .unique_with_pad import _unique_with_pad_aicpu
 from .bartlett_window import _bartlett_window_aicpu
 from .add_n import _add_n_aicpu
+from .sqrt import _sqrt_aicpu
+from .sqrt_grad import _sqrt_grad_aicpu
 from .sub_and_filter import _sub_and_filter_aicpu
 from .pad_and_shift import _pad_and_shift_aicpu
 from .data_format_vec_permute import _data_format_vec_permute_aicpu
@@ -78,6 +82,7 @@ from .fill_v2 import _fill_v2_aicpu
 from .flatten import _flatten_aicpu
 from .sin import _sin_aicpu
 from .cos import _cos_aicpu
+from .sinc import _sinc_aicpu
 from .sinh import _sinh_aicpu
 from .cosh import _cosh_aicpu
 from .sign import _sign_aicpu
@@ -93,6 +98,7 @@ from .random_poisson import _random_poisson_aicpu
 from .random_choice_with_mask import _random_choice_with_mask_aicpu
 from .rsqrt import _rsqrt_aicpu
 from .rsqrt_grad import _rsqrt_grad_aicpu
+from .sparseaddmm import _sparse_addmm_aicpu
 from .search_sorted import _search_sorted_aicpu
 from .stack import _stack_aicpu
 from .unstack import _unstack_aicpu
@@ -142,6 +148,8 @@ from .sub import _sub_aicpu
 from .not_equal import _not_equal_aicpu
 from .poisson import _poisson_aicpu
 from .update_cache import _update_cache_aicpu
+from .upsample_nearest_3d import _upsample_nearest_3d_aicpu
+from .upsample_nearest_3d_grad import _upsample_nearest_3d_grad_aicpu
 from .cache_swap_table import _cache_swap_table_aicpu
 from .uniform_int import _uniform_int_aicpu
 from .uniform_real import _uniform_real_aicpu
@@ -157,6 +165,7 @@ from .fused_sparse_ftrl import _fused_sparse_ftrl_aicpu
 from .fused_sparse_proximal_adagrad import _fused_sparse_proximal_adagrad_aicpu
 from .meshgrid import _meshgrid_aicpu
 from .hypot import _hypot_aicpu
+from .heaviside import _heaviside_aicpu
 from .div import _div_aicpu
 from .xdivy import _xdivy_aicpu
 from .xlogy import _xlogy_aicpu
@@ -263,6 +272,9 @@ from .segment_mean import _segment_mean_aicpu
 from .segment_min import _segment_min_aicpu
 from .segment_prod import _segment_prod_aicpu
 from .segment_sum import _segment_sum_aicpu
+from .sparse_segment_sqrt_n import _sparse_segment_sqrt_n_aicpu
+from .sparse_segment_sqrt_n_grad import _sparse_segment_sqrt_n_grad_aicpu
+from .sparse_segment_sqrt_n_with_num_segments import _sparse_segment_sqrt_n_with_num_segments_aicpu
 from .scatter_nd_max import _scatter_nd_max_aicpu
 from .conj import _conj_aicpu
 from .ctc_loss_v2 import _ctc_loss_v2_aicpu
@@ -272,6 +284,7 @@ from .cholesky import _cholesky_aicpu
 from .sspaddmm import _sspaddmm_aicpu
 from .cholesky_solve import _cholesky_solve_aicpu
 from .resize_area import _resize_area_aicpu
+from .compare_and_bitpack import _compare_and_bitpack_aicpu
 from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
 from .addcdiv import _addcdiv_aicpu
 from . left_shift import _left_shift_aicpu

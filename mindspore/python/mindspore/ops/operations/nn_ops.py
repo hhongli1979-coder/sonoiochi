@@ -1081,6 +1081,7 @@ class InstanceNorm(PrimitiveWithInfer):
         self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         self.momentum = validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
         self._update_parameter = True
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class BNTrainingReduce(Primitive):
@@ -6655,7 +6656,7 @@ class ApplyProximalGradientDescent(Primitive):
           With float32 or float16 data type.
         - **l2** (Union[Number, Tensor]) - l2 regularization strength, must be a scalar.
           With float32 or float16 data type.
-        - **delta** (Tensor) - A tensor for the change, has the same shape and data type as `var`.
+        - **delta** (Tensor) - A tensor for the change.
 
     Outputs:
         Tensor, represents the updated `var`.
@@ -7227,52 +7228,7 @@ class CTCGreedyDecoder(Primitive):
     r"""
     Performs greedy decoding on the logits given in inputs.
 
-    Args:
-        merge_repeated (bool): If true, merge repeated classes in output. Default: True.
-
-    Inputs:
-        - **inputs** (Tensor) - The input Tensor must be a 3-D tensor whose shape is
-          :math:`(max\_time, batch\_size, num\_classes)`. `num_classes` must be `num_labels + 1` classes,
-          `num_labels` indicates the number of actual labels. Blank labels are reserved.
-          Default blank label is `num_classes - 1`. Data type must be float32 or float64.
-        - **sequence_length** (Tensor) - A tensor containing sequence lengths with the shape of :math:`(batch\_size, )`.
-          The type must be int32. Each value in the tensor must be equal to or less than `max_time`.
-
-    Outputs:
-        - **decoded_indices** (Tensor) - A tensor with shape of :math:`(total\_decoded\_outputs, 2)`.
-          Data type is int64.
-        - **decoded_values** (Tensor) - A tensor with shape of :math:`(total\_decoded\_outputs, )`,
-          it stores the decoded classes. Data type is int64.
-        - **decoded_shape** (Tensor) - A tensor with shape of :math:`(batch\_size, max\_decoded\_legth)`.
-          Data type is int64.
-        - **log_probability** (Tensor) - A tensor with shape of :math:`(batch\_size, 1)`,
-          containing sequence log-probability, has the same type as `inputs`.
-
-    Raises:
-        TypeError: If `merge_repeated` is not a bool.
-        ValueError: If length of shape of `inputs` is not equal to 3.
-        ValueError: If length of shape of `sequence_length` is not equal to 1.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> inputs = Tensor(np.array([[[0.6, 0.4, 0.2], [0.8, 0.6, 0.3]],
-        ...                           [[0.0, 0.6, 0.0], [0.5, 0.4, 0.5]]]), mindspore.float32)
-        >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
-        >>> ctc_greedyDecoder = ops.CTCGreedyDecoder()
-        >>> decoded_indices, decoded_values, decoded_shape, log_probability = ctc_greedyDecoder(inputs, sequence_length)
-        >>> print(decoded_indices)
-        [[0 0]
-         [0 1]
-         [1 0]]
-        >>> print(decoded_values)
-        [0 1 0]
-        >>> print(decoded_shape)
-        [2 2]
-        >>> print(log_probability)
-        [[-1.2]
-         [-1.3]]
+    Refer to :func:`mindspore.ops.ctc_greedy_decoder` for more detail.
     """
 
     @prim_attr_register
@@ -7685,7 +7641,7 @@ class DynamicGRUV2(PrimitiveWithInfer):
         return b_dtype, b_dtype, b_dtype, b_dtype, b_dtype, b_dtype
 
 
-class InTopK(PrimitiveWithInfer):
+class InTopK(Primitive):
     r"""
     Determines whether the targets are in the top `k` predictions.
 
@@ -7708,18 +7664,6 @@ class InTopK(PrimitiveWithInfer):
         """Initialize InTopK"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'k'], outputs=['y'])
         validator.check_value_type("k", k, [int], self.name)
-
-    def infer_dtype(self, x1_dtype, x2_dtype):
-        validator.check_tensor_dtype_valid("x1", x1_dtype, (mstype.float16, mstype.float32,), self.name)
-        validator.check_tensor_dtype_valid("x2", x2_dtype, (mstype.int32,), self.name)
-
-        return mstype.tensor_type(mstype.bool_)
-
-    def infer_shape(self, x1_shape, x2_shape):
-        validator.check("x1 shape", len(x1_shape), "", 2, Rel.EQ, self.name)
-        validator.check("x2 shape", len(x2_shape), "", 1, Rel.EQ, self.name)
-        validator.check("size of x2", x2_shape[0], "x1's first dimension", x1_shape[0], Rel.EQ, self.name)
-        return x2_shape
 
 
 class LRN(PrimitiveWithInfer):
@@ -10330,24 +10274,26 @@ class UpsampleNearest3D(Primitive):
             Default: None.
 
     Inputs:
-        - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
+        - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`. Must be one of the
+          following types: [float16, float32, float64].
 
     Outputs:
         - **y** (Tensor) - Upsampled output with the same data type as `x`.
           Tensor of shape :math:`(N, C, D_{out}, H_{out}, W_{out})`.
 
     Raises:
-        TypeError: If `x` is not a 5D tensor.
-        TypeError: If data type of `x` is not float16, float32.
-        TypeError: If data type of `output_size` is not list(int).
-        TypeError: If data type of `scales` is not list(float).
-        ValueError: If `output_size` is a list and if `output_size` length is not 3.
-        ValueError: If `scales` is a list and if `scales` length is not 3.
-        ValueError: If both `output_size` and `scales` are None.
-        ValueError: If both `output_size` and `scales` are non-empty lists.
+        TypeError: When `output_size` is not none and `output_size` is not list[int] or tuple[int].
+        TypeError: When `scales` is not none and `scales` is not list[float] or tuple[float].
+        TypeError: If dtype of `x` is not int [float16, float32, float64].
+        ValueError: If any value of `output_size` is negative or zero when `output_size` is not empty.
+        ValueError: If any value of `scales` is negative or zero when `scales` is not empty.
+        ValueError: If shape of `x` is not 5D.
+        ValueError: If none of `scales` and `output_size` is specified or both specified.
+        ValueError: If size of `scales` is not equal 3 when `scales` is specified.
+        ValueError: If size of `output_size` is not equal 3 when `output_size` is specified.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
@@ -10372,6 +10318,7 @@ class UpsampleNearest3D(Primitive):
 
     @prim_attr_register
     def __init__(self, output_size=None, scales=None):
+        """Initialize UpsampleNearest3D."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         if output_size is None:
             output_size = []
@@ -10661,3 +10608,88 @@ class SparseApplyProximalGradientDescent(Primitive):
         self.init_prim_io_names(inputs=['var', 'alpha', 'l1', 'l2', 'grad', 'indices'],
                                 outputs=['var'])
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
+
+
+class FractionalMaxPoolWithFixedKsize(Primitive):
+    r"""
+    Fractional max pooling operation.
+
+    Applies a 2D fractional max pooling to an input signal composed of multiple input planes.
+    The max-pooling operation is applied in kH × kW regions by a stochastic step size determined by
+    the target output size. For any input size, the size of the specified output is H x W. The number
+    of output features is equal to the number of input planes.
+
+    Fractional MaxPooling is described in the paper `Fractional Max-Pooling <https://arxiv.org/pdf/1412.6071>`_.
+
+    Args:
+        ksize (Union[int, tuple[int]]): The size of kernel window used to take the maximum value.
+            The target ksize is H x W. ksize can be a tuple, or a single K for K x K.
+            specifying the window size (H, W) of the input tensor.
+        output_shape (Union[int, tuple[int]]): The target output size is H x W.
+            output_shape can be a tuple, or a single H for H x H.
+            specifying the size (H, W) of the output tensor.
+        data_format (str): The optional value for data format, is 'NCHW'.
+            Default: "NCHW".
+
+    Inputs:
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, C, H_{in}, W_{in})`,
+          with float16, float32, float64, int32, int64 data type.
+        - **random_samples** (Tensor) - Tensor of shape :math:`(N, C, 2)`.
+          with float16, float32, float64 data type.
+
+    Outputs:
+        - **y** (Tensor) - Has the same type as the `input_x`.
+          Has the shape :math:`(N, C, output\underline{~}shape{H}, output\underline{~}shape{W})`.
+        - **argmax** (Tensor) -A tensor whose data type must be int64. Has the same shape as the `y`.
+    Raises:
+        TypeError: If data type of `input_x` is not one of the following: float16, float32, float64, int32, int64.
+        TypeError: If data type of `random_samples` is not one of the following: float16, float32, float64.
+        ValueError: If `ksize` is not a number and `ksize` is not a tuple of length 2.
+        ValueError: If `output_shape` is not a number and `output_shape` is not a tuple of length 2.
+        ValueError: If the sum of `ksize`,`output_shape` and -1 is larger than the corresponding dimension of `input_x`.
+        ValueError: If the dimension of `random_samples` is not 3.
+        ValueError: If the first dimension size of `input_x` and `random_samples` is not equal.
+        ValueError: If the second dimension size of `input_x` and `random_samples` is not equal.
+        ValueError: If the third dimension size of `random_samples` is not 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> # the ksize is an int number and the output_shape is a tuple.
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations import nn_ops
+        >>> ksize = 2
+        >>> output_shape = (2,2)
+        >>> data_format = "NCHW"
+        >>> input_x = Tensor(np.array([0.3220, 0.9545, 0.7879, 0.0975, 0.3698,
+        ...                            0.5135, 0.5740, 0.3435, 0.1895, 0.8764,
+        ...                            0.9581, 0.4760, 0.9014, 0.8522, 0.3664,
+        ...                            0.4980, 0.9673, 0.9879, 0.6988, 0.9022,
+        ...                            0.9304, 0.1558, 0.0153, 0.1559, 0.9852]).reshape([1, 1, 5, 5]), mstype.float32)
+        >>> random_samples = Tensor(np.array([[[0.8, 0.8]]]), mstype.float32)
+        >>> net = nn_ops.FractionalMaxPoolWithFixedKsize(ksize, output_shape, data_format)
+        >>> y, argmax = net(input_x, random_samples)
+        >>> print(y)
+        [[[[0.9545 0.8764]
+           [0.9673 0.9852]]]]
+        >>> print(argmax)
+        [[[[ 1  9]
+           [16 24]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, ksize, output_shape, data_format="NCHW"):
+        """Initialize FractionalMaxPoolWithFixedKsize."""
+        validator.check_value_type('ksize', ksize, [int, tuple], self.name)
+        self.ksize = _check_positive_int_or_tuple(
+            "ksize", ksize, self.name, allow_four=False, ret_four=False)
+        self.add_prim_attr("ksize", self.ksize)
+        validator.check_value_type('output_shape', output_shape, [int, tuple], self.name)
+        self.output_shape = _check_positive_int_or_tuple(
+            "output_shape", output_shape, self.name, allow_four=False, ret_four=False)
+        self.add_prim_attr("output_shape", self.output_shape)
+        self.data_format = validator.check_string(data_format, ['NCHW'], 'data_format', self.name)
+        self.init_prim_io_names(inputs=['input_x', 'random_samples'], outputs=['y', 'argmax'])

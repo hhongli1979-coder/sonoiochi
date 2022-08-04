@@ -40,12 +40,16 @@ from ..operations.nn_ops import PSROIPooling
 from ..operations._grad_ops import PSROIPoolingGrad
 from ..operations.nn_ops import AvgPoolV1
 from ..operations._grad_ops import AvgPoolGradV1
+from ..operations.nn_ops import UpsampleNearest3D
+from ..operations._grad_ops import UpsampleNearest3DGrad
 from ..operations.nn_ops import MaxPoolV1
 from ..operations._grad_ops import MaxPoolGradV1
 from ..operations.nn_ops import ReLUV3
 from ..operations._grad_ops import ReluGrad
 from ..operations.image_ops import ResizeLinear1D
 from ..operations.nn_ops import MaxPool3DWithArgmax
+from ..operations.nn_ops import FractionalMaxPoolWithFixedKsize
+from ..operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
 
 
 @bprop_getters.register(P.CTCLossV2)
@@ -150,6 +154,20 @@ def get_bprop_multi_margin_loss(self):
     def bprop(x, target, weight, out, dout):
         dx = input_grad(dout, x, target, weight)
         return dx, zeros_like(target), zeros_like(weight)
+
+    return bprop
+
+
+@bprop_getters.register(UpsampleNearest3D)
+def get_bprop_upsample_nearest_3d(self):
+    """Grad definition for `UpsampleNearest3D` operation."""
+    output_size = self.output_size
+    scales = self.scales
+    def bprop(x, out, dout):
+        x_shape = P.Shape()(x)
+        grad_op = UpsampleNearest3DGrad(x_shape, output_size, scales)
+        dx = grad_op(dout)
+        return (dx,)
 
     return bprop
 
@@ -359,5 +377,17 @@ def get_bprop_maxpool3dwithargmax(self):
     def bprop(x, out, dout):
         dx = maxpool3dwithargmax_grad(x, dout[0], out[1])
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(FractionalMaxPoolWithFixedKsize)
+def get_bprop_fractional_max_pool_with_fixed_ksize(self):
+    """Grad definition for 'FractionalMaxPoolWithFixedKsize' operation."""
+    input_grad = FractionalMaxPoolGradWithFixedKsize(data_format=self.data_format)
+
+    def bprop(x, random_samples, out, dout):
+        dx = input_grad(x, dout[0], out[1])
+        return (dx, zeros_like(random_samples))
 
     return bprop

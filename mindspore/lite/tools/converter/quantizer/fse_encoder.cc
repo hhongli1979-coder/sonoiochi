@@ -31,7 +31,7 @@
 namespace mindspore::lite::quant {
 namespace {
 constexpr int kFseTableExtendSize = 3;
-constexpr int kFrenqTableExtendSize = 2;
+constexpr int kFreqTableExtendSize = 2;
 constexpr int kAlignSize = 8;
 constexpr float kUpRoundOffSet = 0.5;
 constexpr size_t kMaxModelBufferSize = static_cast<size_t>(1024) * 1024 * 1024 * 2;  // 2G
@@ -61,7 +61,7 @@ int FSEEncoder::FSECreateStatesForEncoding(uint32_t *frequency, int frequency_co
     return RET_ERROR;
   }
 
-  std::vector<uint32_t> cfreqs(frequency_count + kFrenqTableExtendSize);
+  std::vector<uint32_t> cfreqs(frequency_count + kFreqTableExtendSize);
   cfreqs[0] = 0;
   for (int i = 1; i < frequency_count + 1; i++) {
     cfreqs[i] = cfreqs[i - 1] + frequency[i - 1];
@@ -75,7 +75,7 @@ int FSEEncoder::FSECreateStatesForEncoding(uint32_t *frequency, int frequency_co
 
   int total = 0;
   for (int sym = 0; sym < frequency_count; sym++) {
-    if (frequency[sym] >= kFrenqTableExtendSize) {
+    if (frequency[sym] >= kFreqTableExtendSize) {
       int max_bits_out = table_log - FSEBitStream::CountBits(frequency[sym] - 1);
       int min_state_plus = frequency[sym] << max_bits_out;
       delta_bit_count[sym] = (static_cast<size_t>(max_bits_out) << k16Bit) - min_state_plus;
@@ -91,72 +91,24 @@ int FSEEncoder::FSECreateStatesForEncoding(uint32_t *frequency, int frequency_co
   return RET_OK;
 }
 
-int ConvertTensor2Quant(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param, FSEQuant *quants) {
-  CHECK_NULL_RETURN(weight);
-  CHECK_NULL_RETURN(quants);
+int FSEEncoder::Compress(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param) {
   auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(tensor_info);
-
-  auto data_c = static_cast<int16_t *>(tensor_info->data_c());
-  auto data_size = tensor_info->DataSize();
-
-  auto min_max = GetMinMaxValue(static_cast<int16_t *>(tensor_info->data_c()), data_size);
-  int qmin = min_max.first;
-  int qmax = min_max.second;
-  int uncompressed_frequency_count = qmax - qmin + 1;
-
-  std::vector<int> uncompressed_frequency(uncompressed_frequency_count);
-  for (int i = 0; i < uncompressed_frequency_count; i++) {
-    uncompressed_frequency[i] = 0;
-  }
-  for (size_t i = 0; i < data_size; i++) {
-    auto data = static_cast<int16_t>(data_c[i]);
-    int q = data - qmin;
-    uncompressed_frequency[q] += 1;
-  }
-
-  std::vector<uint16_t> uncompressed_freqs_to_compressed_sym(uncompressed_frequency_count);
-  int sym = 0;
-  for (int i = 0; i < uncompressed_frequency_count; i++) {
-    if (uncompressed_frequency[i] != 0) {
-      if (sym >= MAX_SYMS) {
-        return RET_ERROR;  // too many symbols!
-      }
-      uncompressed_freqs_to_compressed_sym[i] = sym;
-      quants->frequency[sym] = uncompressed_frequency[i];
-      // real = varCorr * (q - zp) * scale + meanCorr
-      quants->centroids[sym] =
-        q_param.front().varCorr * static_cast<float>(i + qmin - q_param.front().zeroPoint) * (q_param.front().scale) +
-        q_param.front().meanCorr;
-      sym++;
-    }
-  }
-  MS_LOG(INFO) << "uncompressed frequency count:" << uncompressed_frequency_count << " sym:" << sym;
-  quants->size = sym;
-  quants->symbol_table_count = data_size;
-  quants->symbol_table = static_cast<uint16_t *>(malloc(quants->symbol_table_count * sizeof(uint16_t)));
-  if (quants->symbol_table == nullptr) {
-    MS_LOG(ERROR) << "malloc memory failed.";
-    return RET_ERROR;
-  }
-  for (int i = 0; i < quants->symbol_table_count; i++) {
-    auto data = static_cast<int16_t>(data_c[i]);
-    int q = data - qmin;
-    sym = uncompressed_freqs_to_compressed_sym[q];
-    quants->symbol_table[i] = sym;
-  }
-  return RET_OK;
-}
-
-int FSEEncoder::Compress(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param) {
-  MS_ASSERT(tensor_input);
-  int table_log = 0;
   FSEQuant fse_quant;
-  auto ret = ConvertTensor2Quant(weight, q_param, &fse_quant);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Convert tensor 2 quant failed.";
+  int ret = RET_ERROR;
+  if (tensor_info->data_type() == kNumberTypeInt16) {
+    ret = SqueezeQuant<int16_t>(weight, q_param, &fse_quant);
+  } else if (tensor_info->data_type() == kNumberTypeInt8) {
+    ret = SqueezeQuant<int8_t>(weight, q_param, &fse_quant);
+  } else {
+    MS_LOG(ERROR) << " type_id:" << tensor_info->data_type() << " don't support.";
     return ret;
   }
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Squeeze quant data failed.";
+    return ret;
+  }
+  int table_log = 0;
   ret = NormalizeFrequency(&fse_quant, &table_log);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Normalize frequency failed.";
@@ -222,8 +174,8 @@ int FSEEncoder::NormalizeFrequency(FSEQuant *q, int *table_log) {
   CHECK_NULL_RETURN(q);
   CHECK_NULL_RETURN(table_log);
   // The higher the number, the more accurate we'll be to the shannon entropy,
-  // but also the larger the table, so `+3` is a good compromise.
-  *table_log = std::min(MAX_TABLE_LOG, (FSEBitStream::CountBits((uint32_t)q->size) + kFseTableExtendSize));
+  // but also the larger the table, so `+3` is a good compromise. +1 inorder to round up
+  *table_log = std::min(MAX_TABLE_LOG, (FSEBitStream::CountBits((uint32_t)q->size) + 1 + kFseTableExtendSize));
   const int new_table_size = 1 << (*table_log);
   int curr_table_size = 0;
   for (int i = 0; i < q->size; i++) {
@@ -410,7 +362,7 @@ int FSEEncoder::SerializingToTensor(const ParameterPtr &weight, FSEBitStream *bs
   size_t out_size = 0;
   auto ret = SerializingToBuffer(bs, fse_quant, table_log, max_size, out8, &out_size);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << weight->name() << " Store data to new_tensor failed. You can try to use 8bit fixed quantization.";
+    MS_LOG(ERROR) << weight->name() << " Store data to new_tensor failed.";
     free(out8);
     return ret;
   }
@@ -426,6 +378,9 @@ int FSEEncoder::SerializingToTensor(const ParameterPtr &weight, FSEBitStream *bs
   free(out8);
   weight->set_default_param(new_tensor);
   weight->set_abstract(new_tensor->ToAbstract());
+  auto ratio = 1.0 * tensor_info->Size() / new_tensor->Size();
+  MS_LOG(INFO) << weight->fullname_with_scope() << " origin:" << tensor_info->Size()
+               << " new_tensor:" << new_tensor->Size() << " ratio:" << ratio;
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant

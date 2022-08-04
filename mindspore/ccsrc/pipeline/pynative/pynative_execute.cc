@@ -38,7 +38,6 @@
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
-#include "runtime/device/context_extends.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/scoped_long_running.h"
@@ -506,7 +505,6 @@ void PlantTensorTupleToVector(const py::tuple &tuple_inputs, const PrimitivePtr 
     MS_EXCEPTION_IF_NULL(tensor);
     (void)input_tensors->emplace_back(tensor);
   }
-  op_prim->set_attr(kAttrDynInputSizes, MakeValue(std::vector<int64_t>{SizeToLong(tuple_inputs.size())}));
 }
 
 void ConvertValueTupleToTensor(const py::object &input_object, std::vector<tensor::TensorPtr> *input_tensors) {
@@ -544,10 +542,13 @@ void ConvertCSRTensorToTensorList(const py::object &input_object, const Primitiv
 }
 
 void ConvertMultiPyObjectToTensor(const py::object &input_object, const PrimitivePtr &op_prim,
-                                  std::vector<tensor::TensorPtr> *input_tensors, int64_t *const tensor_mask) {
+                                  std::vector<tensor::TensorPtr> *input_tensors, int64_t *const tensor_mask,
+                                  size_t index, std::map<size_t, int64_t> *dyn_input_map) {
   MS_EXCEPTION_IF_NULL(op_prim);
   MS_EXCEPTION_IF_NULL(input_tensors);
   MS_EXCEPTION_IF_NULL(tensor_mask);
+  MS_EXCEPTION_IF_NULL(dyn_input_map);
+  size_t old_size = input_tensors->size();
 
   if (!py::isinstance<py::tuple>(input_object)) {
     MS_LOG(EXCEPTION) << "The input should be a tuple!";
@@ -563,17 +564,50 @@ void ConvertMultiPyObjectToTensor(const py::object &input_object, const Primitiv
   }
   if (py::isinstance<tensor::Tensor>(tuple_inputs[0])) {
     PlantTensorTupleToVector(tuple_inputs, op_prim, input_tensors);
+    size_t cur_input_size = input_tensors->size() - old_size;
+    if (input_tensors->size() <= old_size) {
+      MS_LOG(EXCEPTION) << "For op " << op_prim->name() << "No." << index << " input size error, input size is "
+                        << cur_input_size;
+    }
+    dyn_input_map->insert(std::pair<size_t, int64_t>{index, cur_input_size});
   } else {
     ConvertValueTupleToTensor(input_object, input_tensors);
     *tensor_mask = kValueNodeTensorMask;
   }
 }
 
+void SetDynInputAttr(const PrimitivePtr &op_prim, const std::map<size_t, int64_t> &dyn_input_map) {
+  MS_EXCEPTION_IF_NULL(op_prim);
+  std::vector<int64_t> dyn_input_list = {};
+  for (auto iter = dyn_input_map.begin(); iter != dyn_input_map.end(); ++iter) {
+    size_t current_list_size = dyn_input_list.size();
+    size_t dyn_input_position = iter->first;
+    if (current_list_size < dyn_input_position + 1) {
+      for (size_t j = current_list_size; j < dyn_input_position; j++) {
+        dyn_input_list.push_back(-1);
+      }
+      dyn_input_list.push_back(SizeToLong(iter->second));
+    } else {
+      if (dyn_input_list[dyn_input_position] != -1) {
+        MS_LOG(INFO) << "op: " << op_prim->instance_name()
+                     << "attr kAttrDynInputSizes is setting a unexpected value, the value is " << dyn_input_list
+                     << " and will add value: " << iter->second << "in position: " << dyn_input_position;
+      }
+      dyn_input_list[dyn_input_position] = SizeToLong(iter->second);
+    }
+  }
+  if (dyn_input_list.size() != 0) {
+    op_prim->set_attr(kAttrDynInputSizes, MakeValue(std::vector<int64_t>{dyn_input_list}));
+  }
+}
+
 void ConvertPyObjectToTensor(const OpExecInfoPtr &op_run_info, size_t index, const PrimitivePtr &op_prim,
-                             std::vector<tensor::TensorPtr> *input_tensors, int64_t *const tensor_mask) {
+                             std::vector<tensor::TensorPtr> *input_tensors, int64_t *const tensor_mask,
+                             std::map<size_t, int64_t> *dyn_input_map) {
   MS_EXCEPTION_IF_NULL(op_prim);
   MS_EXCEPTION_IF_NULL(input_tensors);
   MS_EXCEPTION_IF_NULL(tensor_mask);
+  MS_EXCEPTION_IF_NULL(dyn_input_map);
   const py::object &input_object = op_run_info->op_inputs[index];
   tensor::TensorPtr tensor_ptr = nullptr;
   if (py::isinstance<tensor::Tensor>(input_object)) {
@@ -600,10 +634,10 @@ void ConvertPyObjectToTensor(const OpExecInfoPtr &op_run_info, size_t index, con
     for (size_t i = 0; i < tuple_inputs.size(); ++i) {
       tuple_inputs[i] = list_inputs[i];
     }
-    ConvertMultiPyObjectToTensor(tuple_inputs, op_prim, input_tensors, tensor_mask);
+    ConvertMultiPyObjectToTensor(tuple_inputs, op_prim, input_tensors, tensor_mask, index, dyn_input_map);
     return;
   } else if (py::isinstance<py::tuple>(input_object)) {
-    ConvertMultiPyObjectToTensor(input_object, op_prim, input_tensors, tensor_mask);
+    ConvertMultiPyObjectToTensor(input_object, op_prim, input_tensors, tensor_mask, index, dyn_input_map);
     return;
   } else if (py::isinstance<tensor::CSRTensor>(input_object)) {
     ConvertCSRTensorToTensorList(input_object, op_prim, input_tensors);
@@ -664,6 +698,7 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
     MS_LOG(EXCEPTION) << "The op input size " << input_num << ", but the size of input mask "
                       << op_run_info->inputs_mask.size();
   }
+  std::map<size_t, int64_t> dyn_input_map = {};
   for (size_t index = 0; index < input_num; ++index) {
     // convert const input to attr
     if (need_convert_input_to_attr && RunOpConvertConstInputToAttr(op_run_info, index, op_prim, input_to_attr)) {
@@ -671,12 +706,13 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
     }
     // convert const and tuple input to tensor
     int64_t tensor_mask = op_run_info->inputs_mask[index];
-    ConvertPyObjectToTensor(op_run_info, index, op_prim, input_tensors, &tensor_mask);
+    ConvertPyObjectToTensor(op_run_info, index, op_prim, input_tensors, &tensor_mask, &dyn_input_map);
     // Mark tensors, common tensor data : 0, weight param: 1, valuenode(float_, int_): 2
     op_run_info->inputs_mask[index] = tensor_mask;
     std::vector<int64_t> new_mask(input_tensors->size() - tensors_mask->size(), tensor_mask);
     tensors_mask->insert(tensors_mask->end(), new_mask.begin(), new_mask.end());
   }
+  SetDynInputAttr(op_prim, dyn_input_map);
   op_prim->EndRecordAddAttr();
 }
 
@@ -1105,24 +1141,20 @@ void UpdateValueToDynamicShape(const ValuePtr &value,
   }
 }
 
-ValuePtr SetSensValue(const ValuePtr &value, TensorIdWithTensorObject *tensor_id_with_tensor_object) {
+ValuePtr MakeSensValue(const ValuePtr &value, const TopCellInfoPtr &top_cell) {
   MS_EXCEPTION_IF_NULL(value);
-  MS_EXCEPTION_IF_NULL(tensor_id_with_tensor_object);
+  MS_EXCEPTION_IF_NULL(top_cell);
   if (value->isa<ValueTuple>()) {
-    ValuePtrList values;
     auto value_tuple = value->cast<ValueTuplePtr>();
+    ValuePtrList values;
     (void)std::transform(value_tuple->value().begin(), value_tuple->value().end(), std::back_inserter(values),
-                         [tensor_id_with_tensor_object](const ValuePtr &elem) {
-                           return SetSensValue(elem, tensor_id_with_tensor_object);
-                         });
+                         [&top_cell](const ValuePtr &elem) { return MakeSensValue(elem, top_cell); });
     return std::make_shared<ValueTuple>(values);
   } else if (value->isa<ValueList>()) {
-    ValuePtrList values;
     auto value_list = value->cast<ValueTuplePtr>();
+    ValuePtrList values;
     (void)std::transform(value_list->value().begin(), value_list->value().end(), std::back_inserter(values),
-                         [tensor_id_with_tensor_object](const ValuePtr &elem) {
-                           return SetSensValue(elem, tensor_id_with_tensor_object);
-                         });
+                         [&top_cell](const ValuePtr &elem) { return MakeSensValue(elem, top_cell); });
     return std::make_shared<ValueList>(values);
   } else if (value->isa<tensor::Tensor>()) {
     auto tensor_value = value->cast<tensor::TensorPtr>();
@@ -1131,7 +1163,7 @@ ValuePtr SetSensValue(const ValuePtr &value, TensorIdWithTensorObject *tensor_id
     sens_tensor->set_base_shape(tensor_value->base_shape_ptr());
     MS_LOG(DEBUG) << "Make new tensor for sens id " << sens_tensor->id() << ", abstract "
                   << sens_tensor->ToAbstract()->ToString();
-    (*tensor_id_with_tensor_object)[sens_tensor->id()].emplace_back(sens_tensor);
+    top_cell->SetTensorIdWithTensorObject(sens_tensor->id(), sens_tensor);
     return sens_tensor;
   } else {
     return value;
@@ -2467,9 +2499,6 @@ void GradExecutor::SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr
     MS_EXCEPTION_IF_NULL(value_node);
     TensorValueToTensor(value_node->value(), &tensors_in_bprop_graph);
   }
-  // Check exception case.
-  auto &tensor_id_with_tensor_object = top_cell()->tensor_id_with_tensor_object();
-  MS_LOG(DEBUG) << "Current tensor_id_with_tensor_object size " << tensor_id_with_tensor_object.size();
   // Save tensor in value node of bprop graph
   for (const auto &tensor : tensors_in_bprop_graph) {
     MS_EXCEPTION_IF_NULL(tensor);
@@ -2477,7 +2506,7 @@ void GradExecutor::SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr
       continue;
     }
     tensor->set_is_forward_output(true);
-    (void)tensor_id_with_tensor_object[tensor->id()].emplace_back(tensor);
+    top_cell()->SetTensorIdWithTensorObject(tensor->id(), tensor);
     MS_LOG(DEBUG) << "Save forward tensor " << tensor.get() << " id " << tensor->id()
                   << " device address: " << tensor->device_address() << " shape and dtype "
                   << tensor->GetShapeAndDataTypeInfo();
@@ -2504,11 +2533,18 @@ MsBackendPolicy ForwardExecutor::GetBackendPolicy(const OpExecInfoPtr &op_exec_i
     if (ms_context->backend_policy() == "ge") {
       MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
     }
-    if (!context::IsTsdOpened(ms_context)) {
-      if (!context::OpenTsd(ms_context)) {
+#ifdef WITH_BACKEND
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+
+    if (!device_context->GetDeprecatedInterface()->IsTsdOpened(ms_context)) {
+      if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
         MS_LOG(EXCEPTION) << "Open tsd failed";
       }
     }
+#endif
   }
   return backend_policy;
 }
@@ -2773,7 +2809,7 @@ ForwardExecutorPtr GradExecutor::forward() const {
   return forward_executor;
 }
 
-TopCellInfoPtr GradExecutor::top_cell() const {
+const TopCellInfoPtr &GradExecutor::top_cell() const {
   MS_EXCEPTION_IF_NULL(top_cell_);
   return top_cell_;
 }
@@ -3299,7 +3335,7 @@ ValuePtr GradExecutor::GetSensValueForDynamicShapeOutput(const py::object &out, 
   }
   MS_LOG(DEBUG) << "Set sens value with op info: " << kSensInfo;
   // Create sens value
-  auto sens_value = SetSensValue(out_value, &(top_cell()->tensor_id_with_tensor_object()));
+  auto sens_value = MakeSensValue(out_value, top_cell());
   // Ready for replace
   std::vector<tensor::TensorPtr> all_op_tensors;
   // Get output tensors
@@ -3656,7 +3692,7 @@ std::vector<AnfNodePtr> GradExecutor::GetWeightsArgs(const py::object &weights, 
   return w_args;
 }
 
-std::vector<size_t> GradExecutor::GetGradPositionArgs(const py::object &grad_position) {
+std::vector<size_t> GradExecutor::GetGradPositionArgs(const py::object &grad_position) const {
   std::vector<size_t> pos_args;
   if (py::isinstance<py::tuple>(grad_position)) {
     const auto &tuple = grad_position.cast<py::tuple>();
@@ -3873,7 +3909,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
     if (find_top_cell != nullptr) {
       MS_LOG(DEBUG) << "Find already run top cell";
       forward_run = find_top_cell->forward_already_run();
-      auto curr_top_cell = top_cell();
+      const auto &curr_top_cell = top_cell();
       set_top_cell(find_top_cell);
       bool input_args_changed =
         !find_top_cell->input_args_id().empty() && find_top_cell->input_args_id() != input_args_id;
@@ -3892,7 +3928,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
 }
 
 void GradExecutor::CheckNeedCompileGraph() {
-  auto new_top_cell = top_cell();
+  const auto &new_top_cell = top_cell();
   const auto &already_top_cell_id = new_top_cell->already_run_cell_id();
   // Update top cell by current cell op info
   if (already_run_top_cell_.find(already_top_cell_id) == already_run_top_cell_.end()) {

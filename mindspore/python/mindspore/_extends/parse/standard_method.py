@@ -16,6 +16,7 @@
 # ============================================================================
 """standard_method"""
 
+from __future__ import absolute_import
 from mindspore import Tensor, CSRTensor, COOTensor, ms_class
 from mindspore import dtype as mstype
 
@@ -24,9 +25,10 @@ from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
-from ...ops.composite.base import _append, _insert
+from ...ops.composite.base import _append, _insert, _pop
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
+from ...ops.operations.math_ops import Median
 from ...ops.operations._inner_ops import Format
 from ...ops.operations import _csr_ops
 from ...ops.primitive import constexpr
@@ -629,6 +631,19 @@ def argmin(x, axis=None):
         axis = check_axis_in_range_const(axis, F.rank(x))
     # P.Argmin is currently not supported
     return P.Argmax(axis)(F.neg_tensor(x))
+
+
+def median(x, global_median, axis=0, keep_dims=False):
+    r"""
+    Computes the median of input tensor.
+
+    .. warning::
+        When attr `global_median` is True, the second output Tensor value is meaningless.
+
+    """
+    check_axis_in_range_const(axis, x.ndim)
+    median_ = Median(global_median, axis, keep_dims)
+    return median_(x)
 
 
 def cumsum(x, axis=None, dtype=None):
@@ -1843,11 +1858,12 @@ def masked_fill(x, mask, value):
     return F.masked_fill(x, mask, value)
 
 
-def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
+def col2im(*inputs):
     """
+    inputs: input_x, output_size, kernel_size, dilation, padding_value, stride
     Combines an array of sliding local blocks into a large containing tensor.
     """
-    return F.col2im(input_x, output_size, kernel_size, dilation, padding_value, stride)
+    return F.col2im(*inputs)
 
 
 def narrow(x, axis, start, length):
@@ -2420,14 +2436,20 @@ def list_hasnext(xs):
     return len(xs) > 0
 
 
-# pylint: disable=redefined-outer-name
-def list_append(self_, item):
-    return _append(self_, item)
+def list_append(self_, list_item):
+    """Append into list"""
+    return _append(self_, list_item)
 
 
 def list_insert(self_, index, obj):
     """Insert into list"""
     return _insert(self_, index, obj)
+
+
+def list_pop(self_, index=-1):
+    """Pop from list"""
+    self_, pop_val = _pop(self_, index)
+    return self_, pop_val
 
 
 def dict_get(self_, key_index, default_value=None):
@@ -2597,3 +2619,11 @@ def erfc(x):
     Refer to :func:`mindspore.ops.erfc` for more details.
     """
     return F.erfc(x)
+
+
+def isfinite(x):
+    r"""
+    Determines which elements are finite for each position.
+    Refer to :func:`mindspore.ops.isfinite` for more details.
+    """
+    return F.isfinite(x)

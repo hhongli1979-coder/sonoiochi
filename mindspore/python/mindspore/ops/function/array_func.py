@@ -1023,6 +1023,9 @@ def slice(input_x, begin, size):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> import numpy as np
         >>> data = Tensor(np.array([[[1, 1, 1], [2, 2, 2]],
         ...                         [[3, 3, 3], [4, 4, 4]],
         ...                         [[5, 5, 5], [6, 6, 6]]]).astype(np.int32))
@@ -1622,7 +1625,7 @@ def scatter_div(input_x, indices, updates):
     return scatter_div_(input_x, indices, updates)
 
 
-def scatter_nd(indices, updates, shape):
+def scatter_nd(indices, updates, out_shape):
     r"""
     Scatters a tensor into a new tensor depending on the specified indices.
 
@@ -1721,7 +1724,7 @@ def scatter_nd(indices, updates, shape):
          [0. 1.1 0.]
          [0. 0.  0.]]
     """
-    return scatter_nd_(indices, updates, shape)
+    return scatter_nd_(indices, updates, out_shape)
 
 
 def scatter_update(input_x, indices, updates):
@@ -2331,12 +2334,13 @@ def gather_elements(x, dim, index):
 
     Args:
         x (Tensor): The input tensor.
-        dim (int): The axis along which to index. It must be int32 or int64. The value range is [-x_rank, x_rank).
+        dim (int): The axis along which to index. It must be int32 or int64. The value range is [-x.ndim, x.ndim).
         index (Tensor): The indices of elements to gather. It can be one of the following data types:
-            int32, int64. The value range of each index element is [-x_rank[dim], x_rank[dim]).
+            int32, int64. The value range of each index element is [-x.shape(dim), x.shape(dim)).
 
     Returns:
-        Tensor, the shape of tensor is :math:`(z_1, z_2, ..., z_{n-1})`, has the same data type with `x`.
+        Tensor, has the same shape as index tensor, the shape of tensor is :math:`(z_1, z_2, ..., z_{n-1})`,
+        and has the same data type with `x`.
 
     Raises:
         TypeError: If dtype of `dim` or `index` is neither int32 nor int64.
@@ -3174,7 +3178,7 @@ def affine_grid(theta, output_size, align_corners=False):
         >>> import mindspore.ops as ops
         >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
         >>> out_size = (1, 3, 2, 3)
-        >>> output = op.affine_grid(theta, out_size, False)
+        >>> output = ops.affine_grid(theta, out_size, False)
         >>> print(output)
         [[[[-0.78333336 -0.06666666]
         [-0.25       -0.4       ]
@@ -3537,15 +3541,14 @@ def population_count(input_x):
     Raises:
         TypeError: If `input_x` is not a Tensor.
         TypeError: If dtype of `input_x` is not int16, uint16 (Ascend).
-                   If dtype of `input_x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU).
+                   If dtype of `input_x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU and GPU).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x_input = Tensor([0, 1, 3], mindspore.int16)
-        >>> population_count = ops.PopulationCount()
-        >>> output = population_count(x_input)
+        >>> input_x = Tensor([0, 1, 3], mindspore.int16)
+        >>> output = ops.population_count(input_x)
         >>> print(output)
         [0 1 2]
     """
@@ -4120,7 +4123,8 @@ def unsorted_segment_sum(input_x, segment_ids, num_segments):
 
     Examples:
         >>> from mindspore import Tensor
-        >>> import mindspore.ops as ops
+        >>> from mindspore import ops
+        >>> import mindspore
         >>> input_x = Tensor([1, 2, 3, 4], mindspore.float32)
         >>> segment_ids = Tensor([0, 0, 1, 2], mindspore.int32)
         >>> num_segments = 4
@@ -4179,10 +4183,10 @@ def top_k(input_x, k, sorted=True):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore.ops as ops
-        >>> import mindspore as ms
         >>> from mindspore import Tensor
-        >>> input_x = Tensor([1, 2, 3, 4, 5], ms.float16)
+        >>> from mindspore import ops
+        >>> import mindspore
+        >>> input_x = Tensor([1, 2, 3, 4, 5], mindspore.float16)
         >>> k = 3
         >>> values, indices = ops.top_k(input_x, k, sorted=True)
         >>> print((values, indices))

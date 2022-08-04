@@ -63,6 +63,12 @@ void ConvertCTensorToPyTensor(const py::tuple &input_args, py::tuple *convert_ar
     if (py::isinstance<tensor::Tensor>(input_args[i])) {
       (*convert_args)[i] =
         python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, input_args[i]);
+    } else if (py::isinstance<tensor::CSRTensor>(input_args[i])) {
+      (*convert_args)[i] = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE,
+                                                    parse::PYTHON_MOD_CONVERT_TO_MS_CSRTENSOR, input_args[i]);
+    } else if (py::isinstance<tensor::COOTensor>(input_args[i])) {
+      (*convert_args)[i] = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE,
+                                                    parse::PYTHON_MOD_CONVERT_TO_MS_COOTENSOR, input_args[i]);
     } else if (py::isinstance<py::tuple>(input_args[i])) {
       auto tuple_inp_arg = py::cast<py::tuple>(input_args[i]);
       py::tuple convert_tuple_arg(tuple_inp_arg.size());
@@ -129,6 +135,7 @@ PrimitivePy &PrimitivePy::operator=(const PrimitivePy &other) {
   if (this == &other) {
     return *this;
   }
+  Primitive::operator=(other);
   python_obj_ = other.python_obj_;
   bprop_cls_name_ = other.bprop_cls_name_;
   adapter_ = other.adapter_;
@@ -161,11 +168,9 @@ void PrimitivePy::set_signatures(const std::vector<Signature> &signatures) {
 py::function PrimitivePy::GetVmapRuleFunction(const bool, int axis_size) {
   constexpr char get_vmap_rule_func_name[] = "get_vmap_rule";
   if (py::hasattr(python_obj_, get_vmap_rule_func_name)) {
-    py::function fn = python_obj_.attr(get_vmap_rule_func_name)().cast<py::function>();
-    return fn;
+    return python_obj_.attr(get_vmap_rule_func_name)().cast<py::function>();
   }
-  auto fn = GetVmapRuleFunctionByObj(python_obj_, axis_size);
-  return fn;
+  return GetVmapRuleFunctionByObj(python_obj_, axis_size);
 }
 
 py::function PrimitivePy::GetBpropFunction() {
@@ -173,10 +178,8 @@ py::function PrimitivePy::GetBpropFunction() {
   if (py::hasattr(python_obj_, get_bprop_func_name)) {
     py::function fn = python_obj_.attr(get_bprop_func_name)().cast<py::function>();
     return fn;
-  } else {
-    auto fn = GetBpropFunctionByObj(python_obj_);
-    return fn;
   }
+
   auto fn = GetBpropFunctionByObj(python_obj_);
   return fn;
 }

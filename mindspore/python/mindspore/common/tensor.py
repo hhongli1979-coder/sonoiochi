@@ -1226,7 +1226,7 @@ class Tensor(Tensor_):
             ValueError: If the value of `p` less than 1.
 
         Supported Platforms:
-            ``Ascend`` ``CPU``
+            ``Ascend`` ``CPU`` ``GPU``
 
         Examples:
             >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
@@ -1457,6 +1457,29 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('isclose')(self, x2, rtol, atol, equal_nan)
+
+    def isfinite(self):
+        r"""
+        Determines which elements are finite for each position.
+
+        Returns:
+            Tensor, has the same shape of input, and the dtype is bool.
+
+        Raises:
+            TypeError: If self Tensor is not Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> a = Tensor(np.array([np.log(-1), 1, np.log(0)]), mindspore.float32)
+            >>> output = a.isfinite()
+            >>> print(output)
+            [False True False]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('isfinite')()(self)
 
     def inv(self):
         r"""
@@ -3939,11 +3962,11 @@ class Tensor(Tensor_):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
-            >>> import mindspore
             >>> import numpy as np
+            >>> import mindspore.common.dtype as mstype
             >>> from mindspore import Tensor
-            >>> x = Tensor(np.random.random((10, 5)).astype(np.float32))
-            >>> output = x.random_categorical(x, 8)
+            >>> x = Tensor(np.random.random((10, 5)).astype(np.float32), mstype.float32)
+            >>> output = x.random_categorical(8)
             >>> result = output.shape
             >>> print(result)
             (10, 8)
@@ -3985,20 +4008,36 @@ class Tensor(Tensor_):
     def gather_elements(self, dim, index):
         """
         Gathers elements along an axis specified by dim.
-        Refer to :func:`mindspore.ops.gather_elements` for more detail.
+
+        For a 3-D tensor, the output is:
+
+        .. code-block::
+
+            output[i][j][k] = x[index[i][j][k]][j][k]  # if dim == 0
+
+            output[i][j][k] = x[i][index[i][j][k]][k]  # if dim == 1
+
+            output[i][j][k] = x[i][j][index[i][j][k]]  # if dim == 2
+
+        `x` and `index` have the same length of dimensions, and all dimensions except `dim` have the same size.
+        If `dim` = i, `x` is an n-D tensor with shape :math:`(z_0, z_1, ..., z_i, ..., z_{n-1})`,
+        the `index` must be an n-D tensor with shape :math:`(z_0, z_1, ..., y, ..., z_{n-1})`
+        where `y`>=1 and the output will have the same shape with `index`.
 
         Args:
-            dim (int): The axis along which to index. It must be int32 or int64. The value range is [-x_rank, x_rank).
+            dim (int): The axis along which to index. It must be int32 or int64.
+                The value range is [-self.ndim, self.ndim).
             index (Tensor): The indices of elements to gather. It can be one of the following data types:
-                int32, int64. The value range of each index element is [-x_rank[dim], x_rank[dim]).
+                int32, int64. The value range of each index element is [-self.shape(dim), self.shape(dim)).
 
         Returns:
-            Tensor, has the same shape as index tensor and same data type as input tensor.
+            Tensor, has the same shape as index tensor, the shape of tensor is :math:`(z_1, z_2, ..., z_{n-1})`,
+            and has the same data type with `self.dtype`.
 
         Raises:
             TypeError: If dtype of `dim` or `index` is neither int32 nor int64.
-            ValueError: If length of shape of current tensor is not equal to length of shape of `index`.
-            ValueError: If the size of the dimension except `dim` is not equal between current tensor and `index`.
+            ValueError: If length of shape of `self` is not equal to length of shape of `index`.
+            ValueError: If the size of the dimension except `dim` is not equal between `self` and `index`.
             ValueError: If the value of `dim` is not in the expected range.
 
         Supported Platforms:
@@ -4044,6 +4083,8 @@ class Tensor(Tensor_):
 
     def svd(self, full_matrices=False, compute_uv=True):
         """
+        Computes the singular value decompositions of one or more matrices.
+
         Refer to :func:`mindspore.ops.svd` for more detail.
 
         Args:
@@ -4684,6 +4725,56 @@ class Tensor(Tensor_):
         validator.check_is_int(k, 'k')
         validator.check_bool(sorted, 'sorted')
         return tensor_operator_registry.get("top_k")(sorted)(self, k)
+
+    def median(self, global_median=False, axis=0, keep_dims=False):
+        r"""
+        Computes the median of input tensor.
+
+        .. warning::
+            When attr `global_median` is True, the second output Tensor value is meaningless.
+
+        Args:
+            global_median (bool): Whether the output tensor is the global median of all input tensor elements or not.
+                Default: False.
+            axis (int): The dimension need to reduce. Default: 0.
+            keepdim (bool): Whether the output tensor need to retain `axis` dimension or not. Default: False.
+
+        Outputs:
+              Not exist when global_median is True.
+
+        Returns:
+            y (Tensor) - Has the same dtype as the self Tensor.
+                If `keep_dims` is true, the output tensors have the same dimension as the self Tensor except in
+                dimension `axis` which are of size 1. Otherwise, the outputs tensor have 1 fewer dimension than input.
+            indices (Tensor) - Has the same shape as the `y`, but dtype is int64.
+                Not exist when global_median is True.
+
+        Raises:
+            TypeError: If dtype of self Tensor is not one of the following: int16, int32, int64, float32, double.
+            TypeError: If `global_median` is not a bool.
+            TypeError: If `axis` is not a int.
+            TypeError: If `keep_dims` is not a bool.
+            ValueError: If `axis` is not in range of [-len(`self.shape`), len(`self.shape`) - 1).
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> # case 1 : common median compute
+            >>> x = Tensor(np.array([[0.57, 0.11, 0.21],[0.38, 0.50, 0.57], [0.36, 0.16, 0.44]]).astype(np.float32))
+            >>> y = x.median(global_median=False, axis=0, keep_dims=False)
+            >>> print(y)
+            (Tensor(shape=[3], dtype=Float32, value=[0.38, 0.16, 0.44]),
+             Tensor(shape=[3], dtype=Int64, value=[1, 2, 2]))
+            >>> # case 2 : global median compute
+            >>> x = Tensor(np.array([1, 7, 6],[5, 1, 3],[9, 17, 1]), mindspore.int32)
+            >>> y = x.median(global_median=True)
+            >>> print(y)
+            (Tensor(shape=[1], dtype=Int32, value=[5]), Tensor(shape=[1], dtype=Int64, value=[1]))
+        """
+        self._init_check()
+        validator.check_axis_in_range(axis, self.ndim)
+        return tensor_operator_registry.get('median')(global_median, axis, keep_dims)(self)
 
 
 class RowTensor(RowTensor_):

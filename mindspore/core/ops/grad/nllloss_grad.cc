@@ -50,8 +50,8 @@ void CheckNLLLossGradShapeValid(const std::string &prim_name, const ShapeVector 
   }
 
   CheckValueIn("x rank", x_shape.size(), {1, 2}, prim_name);
-  CheckAndConvertUtils::CheckInteger("target rank", SizeToLong(t_shape.size()), kEqual, 1, prim_name);
-  CheckAndConvertUtils::CheckInteger("weight rank", SizeToLong(w_shape.size()), kEqual, 1, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("target rank", SizeToLong(t_shape.size()), kEqual, 1, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("weight rank", SizeToLong(w_shape.size()), kEqual, 1, prim_name);
   if (x_shape.size() == 1) {
     CheckAndConvertUtils::Check("target_shape", 1, kEqual, t_shape[0], prim_name);
     CheckAndConvertUtils::Check("weight_shape", x_shape[0], kEqual, w_shape[0], prim_name);
@@ -133,8 +133,8 @@ AbstractBasePtr NLLLossGradInfer(const abstract::AnalysisEnginePtr &, const Prim
                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  const size_t input_num = 5;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
+  const int64_t input_num = 5;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
   auto types = NLLLossGradInferType(primitive, input_args);
   auto shapes = NLLLossGradInferShape(primitive, input_args);
   return abstract::MakeAbstract(shapes, types);

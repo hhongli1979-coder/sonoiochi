@@ -59,7 +59,7 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
       (void)broadcast_shape.push_back(abstract::Shape::SHP_ANY);
     } else {
       MS_EXCEPTION(ValueError) << "For '" << op_name << "', the two input '" << op_x_name << "' and '" << op_y_name
-                               << "' can not broadcast";
+                               << " with shape: " << x_shape << " and " << y_shape << " can not broadcast";
     }
   }
   return broadcast_shape;
@@ -367,7 +367,7 @@ ShapeVector MakeFakeShape(const ShapeVector &shape) {
   return new_shape;
 }
 
-ShapeVector MakeFakeShapeBack(const PrimitivePtr &prim, const ShapeVector &shape, const ShapeVector &unknown_shape) {
+ShapeVector MakeFakeShapeBack(const ShapeVector &shape, const ShapeVector &unknown_shape) {
   ShapeVector new_shape = shape;
   MS_EXCEPTION_IF_CHECK_FAIL(shape.size() == unknown_shape.size(),
                              "Input and output shape size must be consistent for element-wise op");
@@ -414,7 +414,7 @@ ValuePtr EvalShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrLis
     return nullptr;
   }
   if (convert_shape) {
-    shape_value = MakeFakeShapeBack(prim, shape_value, arg_shapes[0]);
+    shape_value = MakeFakeShapeBack(shape_value, arg_shapes[0]);
     MS_LOG(DEBUG) << "Convert back shape: " << shape_value;
   }
   return MakeValue(shape_value);

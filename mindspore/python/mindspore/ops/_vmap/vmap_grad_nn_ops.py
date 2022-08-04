@@ -23,7 +23,7 @@ from mindspore.ops import constexpr
 from ..primitive import Primitive
 from ..composite import _VmapGeneralRule
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _raise_value_error, _bdim_at_front,\
-     _vmap_clone_prim, _bdim_at_any
+    _vmap_clone_prim, _bdim_at_any
 
 
 @vmap_rules_getters.register(G.NLLLossGrad)
@@ -68,10 +68,10 @@ def get_nll_loss_grad_vmap_rule(prim, axis_size):
         if w_dim is not None or tw_dim is not None:
             _raise_value_error("The source axis of weight and total_weight in `NLLLossGrad` must be None for now, "
                                "but got {} and {}.".format(w_dim, tw_dim))
-        if lg_dim is not None and (base_x_len != 2 or reduction_type != "none"):
+        if lg_dim is not None and reduction_type != "none":
             _raise_value_error("The source axis of loss_grad in `NLLLossGrad` can be not None "
-                               "just when x is 2d and reduction type is none, "
-                               "but x is {}d and reduction type is {}.".format(base_x_len, reduction_type))
+                               "just when reduction type is none for vmap, "
+                               "but reduction type is {}.".format(reduction_type))
 
         # If stacked, move vmap_dim to first dim and reshape to right shape.
         if x_dim is not None:
@@ -462,5 +462,35 @@ def get_maxpool_3d_grad_grad_vmap_rule(prim, axis_size):
             out_shape[cdhw_reverse_index:]
         out = F.reshape(out, real_out_shape)
         return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(G.InstanceNormGrad)
+def get_instance_norm_grad_rule(prim, axis_size):
+    """VmapRule for `InstanceNormGrad` operation."""
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_prim = _vmap_clone_prim(prim)
+    batch_prim.add_prim_attr('batch_rank', batch_rank)
+
+    def vmap_rule(dy_bdim, x_bdim, gamma_bdim, mean_bdim, variance_bdim):
+        dy, dy_dim = dy_bdim
+        x, x_dim = x_bdim
+        gamma, gamma_dim = gamma_bdim
+        mean, mean_dim = mean_bdim
+        variance, variance_dim = variance_bdim
+
+        dy = _bdim_at_front(dy, dy_dim, axis_size)
+        x = _bdim_at_front(x, x_dim, axis_size)
+        gamma = _bdim_at_front(gamma, gamma_dim, axis_size)
+        mean = _bdim_at_front(mean, mean_dim, axis_size)
+        variance = _bdim_at_front(variance, variance_dim, axis_size)
+
+        output_x, updated_moving_mean, updated_moving_variance = batch_prim(dy, x, gamma, mean, variance)
+        return (output_x, 0), (updated_moving_mean, 0), (updated_moving_variance, 0)
 
     return vmap_rule

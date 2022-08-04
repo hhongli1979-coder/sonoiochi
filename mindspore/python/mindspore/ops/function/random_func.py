@@ -152,12 +152,13 @@ def random_categorical(logits, num_sample, seed=0, dtype=mstype.int64):
 
     Examples:
         >>> from mindspore.ops import functional as F
+        >>> from mindspore import Tensor
+        >>> import mindspore.common.dtype as mstype
         >>> import numpy as np
-        >>> logits = np.random.random((10, 5)).astype(np.float32)
+        >>> logits = Tensor(np.random.random((10, 5)).astype(np.float32), mstype.float32)
         >>> net = F.random_categorical(logits, 8)
-        >>> output = net(Tensor(logits))
-        >>> result = output.shape
-        >>> print(result)F
+        >>> result = net.shape
+        >>> print(result)
         (10, 8)
     """
     random_categorical_ = P.RandomCategorical(dtype)
@@ -264,9 +265,9 @@ def standard_normal(shape, seed=0, seed2=0):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore import ops
         >>> shape = (4, 4)
-        >>> output = F.standard_normal(shape)
+        >>> output = ops.standard_normal(shape)
         >>> result = output.shape
         >>> print(result)
         (4, 4)
@@ -289,7 +290,7 @@ def uniform_candidate_sampler(true_classes, num_true, num_sampled, unique, range
         num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape
             of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
         unique (bool): Whether all sampled classes in a batch are unique.
-        range_max (int): The number of possible classes, must be non-negative.
+        range_max (int): The number of possible classes, must be positive.
         seed (int): Used for random number generation, must be non-negative. If seed has a value of 0,
             the seed will be replaced with a randomly generated value. Default: 0.
         remove_accidental_hits (bool): Whether accidental hit is removed. Default: False.
@@ -327,7 +328,7 @@ def uniform_candidate_sampler(true_classes, num_true, num_sampled, unique, range
     return sampled_candidates, true_expected_count, sampled_expected_count
 
 
-def poisson(shape, rate, seed=None, dtype=mstype.float32):
+def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
     r"""
     Generates random numbers according to the Poisson random number distribution.
 
@@ -357,9 +358,10 @@ def poisson(shape, rate, seed=None, dtype=mstype.float32):
         TypeError: If `seed` is not an int.
         TypeError: If `dtype` is not mindspore.dtype.int64, mindspore.dtype.int32, mindspore.dtype.float64,
           mindspore.dtype.float32 nor mindspore.dtype.float16.
+        ValueError: If elements of input `shape` tensor is not positive.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> from mindspore import Tensor, ops
@@ -367,19 +369,19 @@ def poisson(shape, rate, seed=None, dtype=mstype.float32):
         >>> # case 1: It can be broadcast.
         >>> shape = Tensor(np.array([4, 1]), mindspore.int32)
         >>> rate = Tensor(np.array([5.0, 10.0]), mindspore.float32)
-        >>> output = ops.poisson(shape, rate, seed=5, dtype=mindspore.float64)
+        >>> output = ops.random_poisson(shape, rate, seed=5, dtype=mindspore.float64)
         >>> print(output.shape, output.dtype)
         (4, 1, 2) Float64
         >>> # case 2: It can not be broadcast. It is recommended to use the same shape.
         >>> shape = Tensor(np.array([2, 2]), mindspore.int32)
         >>> rate = Tensor(np.array([[5.0, 10.0], [5.0, 1.0]]), mindspore.float32)
-        >>> output = ops.poisson(shape, rate, seed=5, dtype=mindspore.int64)
+        >>> output = ops.random_poisson(shape, rate, seed=5, dtype=mindspore.int64)
         >>> print(output.shape, output.dtype)
         (2, 2, 2, 2) Int64
     """
     seed1, seed2 = _get_seed(seed, "poisson")
-    random_poisson = P.random_ops.RandomPoisson(seed1, seed2, dtype)
-    value = random_poisson(shape, rate)
+    prim_random_poisson = P.random_ops.RandomPoisson(seed1, seed2, dtype)
+    value = prim_random_poisson(shape, rate)
     return value
 
 
@@ -390,6 +392,5 @@ __all__ = [
     'standard_normal',
     'random_gamma',
     'uniform_candidate_sampler',
-    'poisson'
 ]
 __all__.sort()

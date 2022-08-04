@@ -42,11 +42,14 @@ from ..operations.math_ops import (
     BesselK1,
     BesselK1e,
     MatrixSolve,
+    Median,
     Orgqr,
     Renorm,
     Hypot,
+    Heaviside,
     Lcm,
     Gcd,
+    Sinc,
     SparseSegmentMean,
     InplaceUpdateV2,
 )
@@ -106,6 +109,7 @@ logical_not_ = P.LogicalNot()
 logical_or_ = P.LogicalOr()
 logical_and_ = P.LogicalAnd()
 sin_ = P.Sin()
+sinc_ = Sinc()
 cos_ = P.Cos()
 tan_ = P.Tan()
 asin_ = P.Asin()
@@ -1176,6 +1180,37 @@ def sin(x):
         [0.5810352 0.27635565 0.41687083 0.5810352]
     """
     return sin_(x)
+
+
+def sinc(x):
+    r"""
+    Computes the normalized sinc of input.
+
+    .. math::
+
+        out_i = sinc(x_i)
+
+    Args:
+        x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Returns:
+        Tensor, has the same shape as the `x`. The dtype of output is float32 when dtype of `x` is in
+        [uint8, uint8, uint16, int16, uint32, int32, uint64, int64, bool]. Otherwise output has the
+        same dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
+        >>> output = ops.sinc(x)
+        >>> print(output)
+        [0.47735003 0.8759357  0.7224278  0.47735003]
+    """
+    return sinc_(x)
 
 
 def cos(x):
@@ -2254,8 +2289,7 @@ def truncate_div(x, y):
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
         >>> y = Tensor(np.array([3, 3, 3]), mindspore.int32)
-        >>> truncate_div = ops.truncate_div()
-        >>> output = truncate_div(x, y)
+        >>> output = ops.truncate_div(x, y)
         >>> print(output)
         [0 1 0]
     """
@@ -2294,20 +2328,19 @@ def truncate_mod(x, y):
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
         >>> y = Tensor(np.array([3, 3, 3]), mindspore.int32)
-        >>> truncate_mod = ops.truncate_mod()
-        >>> output = truncate_mod(x, y)
+        >>> output = ops.truncate_mod(x, y)
         >>> print(output)
         [ 2  1 -1]
     """
     return truncate_mod_(x, y)
 
 
-def trunc(x):
+def trunc(input_x):
     r"""
     Returns a new tensor with the truncated integer values of the elements of input.
 
     Args:
-        - **x** (Tensor) - Input_x is a tensor.
+        - **input_x** (Tensor) - input_x is a tensor.
 
     Returns:
         Tensor, the same shape and data type as the input.
@@ -2319,9 +2352,8 @@ def trunc(x):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32)
-        >>> trunc = ops.Trunc()
-        >>> output = trunc(x)
+        >>> input_x = Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32)
+        >>> output = ops.trunc(input_x)
         >>> print(output)
         [ 3. 0. 0. -3.]
     """
@@ -3023,6 +3055,53 @@ def minimum(x, y):
     return minimum_(x, y)
 
 
+def median(x, global_median=False, axis=0, keep_dims=False):
+    r"""
+    Computes the median of input tensor.
+
+    .. warning::
+        When attr `global_median` is True, the second output Tensor value is meaningless.
+
+    Args:
+        x (Tensor) - The first input is a tensor whose data type is number.
+        global_median (bool) - Whether the output tensor is the global median of all input tensor elements or not.
+          Default: False.
+        axis (int) - The dimension need to reduce. Default: 0.
+        keep_dims (bool) - Whether the output tensor need to retain `axis` dimension or not. Default: False.
+
+    Returns:
+        y (Tensor) - Has the same dtype as the `x`. If `global_median` is true, the `y` has only one
+          element. If `keep_dims` is true, the `y` has the same shape as the `x` except the shape of `y` in dimension
+          `axis` is size 1. Otherwise, the `y` lacks `axis` dimension than input.
+        indices (Tensor) - Has the same shape as the `y`, but dtype is int64.
+
+    Raises:
+        TypeError: If dtype of `x` is not one of the following: int16, int32, int64, float32, double.
+        TypeError: If input `x` is not a Tensor.
+        TypeError: If `global_median` is not a bool.
+        TypeError: If `axis` is not a int.
+        TypeError: If `keep_dims` is not a bool.
+        ValueError: If `axis` is not in range of [-x.dim, x.dim-1].
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> # case 1 : common median compute
+        >>> x = Tensor(np.array([[0.57, 0.11, 0.21],[0.38, 0.50, 0.57], [0.36, 0.16, 0.44]]).astype(np.float32))
+        >>> y = ops.median(x, global_median=False, axis=0, keep_dims=False)
+        >>> print(y)
+        (Tensor(shape=[3], dtype=Float32, value=[0.38, 0.16, 0.44]), Tensor(shape=[3], dtype=Int64, value=[1, 2, 2]))
+        >>> # case 2 : global median compute
+        >>> x = Tensor(np.array([1, 7, 6],[5, 1, 3],[9, 17, 1]), mindspore.int32)
+        >>> y = ops.median(x, global_median=True)
+        >>> print(y)
+        (Tensor(shape=[1], dtype=Int32, value=[5]), Tensor(shape=[1], dtype=Int64, value=[1]))
+    """
+    median_ = Median(global_median, axis, keep_dims)
+    return median_(x)
+
+
 def orgqr(x, tau):
     r"""
     Computes the first :math:`N` columns of a product of Householder matrices. Take the case of input without batch
@@ -3104,6 +3183,45 @@ def hypot(x1, x2):
 
     hypot_ = Hypot()
     return hypot_(x1, x2)
+
+
+def heaviside(x, values):
+    r"""
+    Computes the Heaviside step function for each element in input.
+
+    .. math::
+            \text { heaviside }(\text { x, values })=\left\{\begin{array}{ll}
+            0, & \text { if x }<0 \\
+            \text { values, } & \text { if x }==0 \\
+            1, & \text { if x }>0
+            \end{array}\right.
+
+    Args:
+        - **x** (Tensor) - The input tensor. With real number data type.
+        - **values** (Tensor) - The values to use where x is zero. Values can be broadcast with x.
+          'x' should have the same dtype with 'values'.
+
+    Returns:
+        Tensor, has the same type as 'x' and 'values'.
+
+    Raises:
+        TypeError: If `x` or `values` is not Tensor.
+        TypeError: If data type `x` and `values` is different.
+        ValueError: If shape of two inputs are not broadcastable.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+    Examples:
+        >>> x = Tensor(np.array([-1.5, 0., 2.]))
+        >>> values = Tensor(np.array([0.5]))
+        >>> heaviside = ops.Heaviside()
+        >>> y = heaviside(x, values)
+        >>> print(y)
+        [ 0.  0.5 1. ]
+    """
+
+    heaviside_ = Heaviside()
+    return heaviside_(x, values)
 
 
 def logaddexp(x1, x2):
@@ -4377,7 +4495,7 @@ def renorm(input_x, p, dim, maxnorm):
         ValueError: If the value of `p` less than 1.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
@@ -5235,6 +5353,55 @@ def any(x, axis=(), keep_dims=False):
     return _get_cache_prim(P.ReduceAny)(keep_dims)(x, axis)
 
 
+def remainder(x, y):
+    r"""
+    Computes the remainder of dividing the first input tensor by the second input tensor element-wise.
+
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors or one tensor and one scalar. When the inputs are two tensors,
+    both dtypes cannot be bool, and the shapes of them could be broadcast. When the inputs are one tensor
+    and one scalar, the scalar could only be a constant.
+
+    .. math::
+
+        out_{i} = input_{i} \text{ % } other_{i}
+
+    .. warning::
+        - The input data does not support 0.
+        - When the elements of input exceed 2048, the accuracy of operator cannot guarantee the requirement of
+          double thousandths in the mini form.
+        - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
+        - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
+
+    Args:
+        x (Union[Tensor, numbers.Number, bool]): The first input is a number, a bool
+            or a tensor whose data type is number.
+        y (Union[Tensor, numbers.Number, bool]): When the first input is a tensor, The second input
+            could be a number, a bool or a tensor whose data type is number.
+
+    Outputs:
+        Tensor, the shape is the same as the one after broadcasting,
+            and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If neither `x` nor `y` is one of the following: Tensor, number, bool.
+        ValueError: If the shape `x` and `y` cannot be broadcasted to each other.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-4.0, 5.0, 6.0]).astype(np.float16))
+        >>> y = Tensor(np.array([3.0, 2.0, 3.0]).astype(np.float16))
+        >>> output = ops.remainder(x, y)
+        >>> print(output)
+        [2.  1.  0.]
+    """
+
+    out = x - tensor_floordiv(x, y) * y
+    return out
+
+
 __all__ = [
     'addn',
     'absolute',
@@ -5300,6 +5467,7 @@ __all__ = [
     'same_type_shape',
     'maximum',
     'minimum',
+    'median',
     'floor',
     'logical_not',
     'logical_or',
@@ -5369,6 +5537,7 @@ __all__ = [
     'approximate_equal',
     'frac',
     'kron',
-    'rot90'
+    'rot90',
+    'remainder'
 ]
 __all__.sort()

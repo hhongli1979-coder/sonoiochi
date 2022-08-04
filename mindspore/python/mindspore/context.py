@@ -289,10 +289,6 @@ class _Context:
 
     def set_mempool_block_size(self, mempool_block_size):
         """Set the block size of memory pool."""
-        if _get_mode() == GRAPH_MODE:
-            logger.warning("Graph mode doesn't support to set parameter 'mempool_block_size' of context currently, "
-                           "you can use context.set_context to set pynative mode.")
-            return
         if not Validator.check_str_by_regular(mempool_block_size, _re_pattern):
             raise ValueError("For 'context.set_context', the argument 'mempool_block_size' should be in "
                              "correct format! Such as \"10GB\", "
@@ -745,7 +741,7 @@ def set_context(**kwargs):
             The actual used memory size is the minimum of the available memory of the device and max_device_memory.
         variable_memory_max_size (str): This parameter is deprecated, and will be removed in a future version.
             Please use parameter 'max_device_memory' instead.
-        mempool_block_size (str): Set the size of the memory pool block in PyNative mode for devices.
+        mempool_block_size (str): Set the size of the memory pool block for devices.
             The format is "xxGB". Default: "1GB". Minimum size is "1G". The actual used memory block size is the minimum
             of the available memory of the device and mempool_block_size.
         save_graphs (bool): Whether to save graphs. Default: False.
@@ -807,7 +803,7 @@ def set_context(**kwargs):
             For details of graph kernel fusion, please check
             `Enabling Graph Kernel Fusion
             <https://www.mindspore.cn/tutorials/experts/en/master/debug/graph_fusion_engine.html>`_.
-        graph_kernel_flags (str) –
+        graph_kernel_flags (str):
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Only for experienced users.
             For example, context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text"). Some general options:
@@ -869,10 +865,11 @@ def set_context(**kwargs):
         disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to NHWC.
             When the network training performance of fp16 is worse than fp32,
             `disable_format_transform` can be set to True to try to improve training performance. Default: False.
-         support_binary (bool): Whether to support run .pyc or .so in graph mode. If want to support run .so or .pyc
-             in graph mode, coulde set 'support_binary' to be True, and run once .py file. It would save the source
-             of the interfaces would be compiled by MindSpore to the interfaces definition .py file that should be
-             guaranteed to be writable. Then compile the .py file to the .pyc or .so file, and could run in Graph mode.
+        support_binary (bool): Whether to support run .pyc or .so in graph mode. If want to support run .so or .pyc
+            in graph mode, coulde set 'support_binary' to be True, and run once .py file. It would save the source
+            of the interfaces would be compiled by MindSpore to the interfaces definition .py file that should be
+            guaranteed to be writable. Then compile the .py file to the .pyc or .so file, and could run in Graph mode.
+
     Raises:
         ValueError: If input key is not an attribute in context.
 

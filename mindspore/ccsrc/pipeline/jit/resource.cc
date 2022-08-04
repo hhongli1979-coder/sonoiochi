@@ -24,6 +24,7 @@
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/step_parallel_utils.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -132,10 +133,11 @@ BuiltInTypeMap &GetMethodMap() {
        {"__setitem__", prim::kPrimListSetItem},    // P.list_setitem,
        {"__ms_iter__", prim::kPrimIdentity},       // P.identity
        {"__ms_next__", std::string("list_next")},  // C.list_next
-       {"append", std::string("list_append")},     // C.list_next
+       {"append", std::string("list_append")},     // C.list_append
        {"__bool__", std::string("list_bool")},     // C.list_bool
        {"__ms_hasnext__", std::string("list_hasnext")},
-       {"insert", std::string("list_insert")},
+       {"insert", std::string("list_insert")},  // C.list_insert
+       {"pop", std::string("list_pop")}         // C.list_pop
      }},
     {kObjectTypeDictionary,
      {
@@ -204,6 +206,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"expand_dims", std::string("expand_dims")},                        // P.expand_dims()
        {"squeeze", std::string("squeeze")},                                // P.squeeze()
        {"astype", std::string("astype")},                                  // P.cast()
+       {"median", std::string("median")},                                  // P.median()
        {"cumsum", std::string("cumsum")},                                  // P.cumsum()
        {"cummin", std::string("cummin")},                                  // cummin()
        {"cummax", std::string("cummax")},                                  // cummax()
@@ -270,8 +273,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"xlogy", std::string("xlogy")},                                    // P.Xlogy()
        {"erf", std::string("erf")},                                        // P.Erf()
        {"erfc", std::string("erfc")},                                      // P.Erfc()
-       {"arg_min_with_value", std::string("arg_min_with_value")},          // P.ArgMinWithValue
+       {"argmin_with_value", std::string("argmin_with_value")},            // P.ArgMinWithValue
        {"top_k", std::string("top_k")},                                    // P.TopK()
+       {"isfinite", std::string("isfinite")},                              // P.isfinite()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -445,9 +449,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
 
 void Resource::CacheFuncGraph() const {
   FuncGraphPtr layout_fg = nullptr;
-  std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  if (func_graph_->has_flag(parallel::kAutoParallel) &&
-      ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel))) {
+  if (parallel::IsAutoParallelCareGraph(func_graph_)) {
     layout_fg = GetResult(kStepParallelGraph).cast<FuncGraphPtr>();
   }
   compile_cache_manager_->CacheFuncGraph(func_graph_, layout_fg);

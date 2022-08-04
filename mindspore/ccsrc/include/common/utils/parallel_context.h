@@ -49,12 +49,15 @@ constexpr char kSameServerGroupParallel[] = "same_server_group_parallel";
 constexpr char kNoGroupParallel[] = "no_group_parallel";
 
 constexpr char kIsFirstIteration[] = "is_first_iteration";
+constexpr char kPynativeShard[] = "pynative_shard";
 
 constexpr char kFusionAuto[] = "auto";
 constexpr char kFusionSize[] = "size";
 constexpr char kFusionIndex[] = "index";
 constexpr int64_t kFusionThreshold = 64;
 constexpr int64_t kDataParallelFusionThreshold = -1;
+constexpr char kRelatedFusionKey[] = "related_fusion_key";
+constexpr char kRelatedNodeId[] = "related_node_id";
 
 class COMMON_EXPORT ParallelContext {
  public:
@@ -180,8 +183,12 @@ class COMMON_EXPORT ParallelContext {
   void set_sharding_propagation(const bool stra_pto);
   bool sharding_propagation() const { return sharding_propagation_; }
 
+  void set_enable_micro_interleaved(const bool);
+  bool enable_micro_interleaved() const { return enable_micro_interleaved_; }
+
  private:
   ParallelContext();
+  bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) const;
 
   bool gradients_mean_;
   bool full_batch_;
@@ -223,8 +230,8 @@ class COMMON_EXPORT ParallelContext {
   bool dataset_repeat_dim_right_ = false;
   bool hccl_test_available_ = false;
   bool sharding_propagation_;
+  bool enable_micro_interleaved_ = false;
   std::string fusion_mode_;
 };
 }  // namespace mindspore::parallel
-
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PARALLEL_CONTEXT_H_

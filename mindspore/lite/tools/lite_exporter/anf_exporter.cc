@@ -40,8 +40,8 @@
 #include "tools/common/graph_util.h"
 #include "tools/common/meta_graph_utils.h"
 #include "src/common/ops/anf_utils.h"
-#include "src/runtime/tensor_category.h"
-#include "src/runtime/weight_decoder.h"
+#include "src/litert/tensor_category.h"
+#include "src/litert/weight_decoder.h"
 #include "tools/common/node_util.h"
 #include "src/common/log_util.h"
 #include "tools/converter/converter_context.h"
@@ -160,6 +160,9 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     MS_CHECK_TRUE_MSG(meta_graph->allTensors.size() > activate_index, RET_ERROR, "allTensors size is wrong.");
     auto tensor_input = meta_graph->allTensors[activate_index].get();
     CHECK_NULL_RETURN(tensor_input);
+
+    tensor_input->quantClusters = quant_param_holder->GetQuantClusters(i);
+
     if (!quant::TensorQuantParamsInited(*tensor_input)) {
       tensor_input->quantParams.clear();
       for (auto input_quant_param : input_quant_params[i]) {
