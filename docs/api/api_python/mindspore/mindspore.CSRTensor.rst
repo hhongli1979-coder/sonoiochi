@@ -41,7 +41,7 @@ mindspore.CSRTensor
 
         参数：
             - **b**  (CSRTensor): 稀疏CSR张量.
-            - **alpha** (Tensor): 稠密张量, shape必须可以广播给self.
+            - **alpha** (Tensor) - 稠密张量, shape必须可以广播给self。
             - **beta** (Tensor): 稠密张量, shape必须可以广播给b .
 
         返回：
