@@ -43,7 +43,7 @@ class Net(nn.Cell):
 def test_extract_volume_patches_valid():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     net = Net([1, 1, 2, 2, 2], [1, 1, 1, 1, 1], "VALID")
-    input_x = Tensor(np.arange(10).reshape(1, 1, 2, 3, 3).astype(np.float32))
+    input_x = Tensor(np.arange(18).reshape(1, 1, 2, 3, 3).astype(np.float32))
     output = net(input_x)
     expect = Tensor(1, 8, 2, 2, 2)
     assert (output.asnumpy() == expect).all()
@@ -55,7 +55,7 @@ def test_extract_volume_patches_valid():
 def test_extract_volume_patches_same():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     net = Net([1, 1, 2, 2, 2], [1, 1, 1, 1, 1], "SAME")
-    input_x = Tensor(np.arange(10).reshape(1, 1, 2, 3, 3).astype(np.float32))
+    input_x = Tensor(np.arange(18).reshape(1, 1, 2, 3, 3).astype(np.float32))
     output = net(input_x)
     expect = Tensor(1, 3, 3, 3, 8)
     assert (output.asnumpy() == expect).all()
