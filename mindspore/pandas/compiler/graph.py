@@ -212,15 +212,20 @@ class DirectedGraph:
     def delete_node(self, node_id):
         parents = self.parents(node_id)
         children = self.children(node_id)
-        assert(len(parents) == len(children) or len(children) == 0) 
+        assert(len(parents) == len(children) or len(children) == 0 or len(parents) ==0) 
         #assert(len(parents) <= len(children) or len(children) == 0)
-        for i in range(len(children)):
-            self.add_edge(parents[i], children[i])
+        if len(parents) != 0:
+            for i in range(len(children)):
+                self.add_edge(parents[i], children[i])
         for parent in parents:
             self.remove_edge(parent, node_id)
         for child in self.children(node_id):
             self.remove_edge(node_id, child)
-
+        if node_id == self.root:
+            if len(children) == 1:
+                self.root = children[0]
+            else:
+                print("deleting root note that has more than one child.  Do not know which to make new root!!")
 
     def move_node_to_plan_at_root(self, node_id, inner_plan):
         node = self.graph.nodes[node_id] 

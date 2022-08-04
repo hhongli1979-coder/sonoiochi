@@ -91,17 +91,13 @@ class Parallel():
         return self.backend_frame.values()
 
     def map(self, fn, *kwargs):
-        if config.mode == 'lazy':
-            return self._qc.map(self, ff.map_fn(fn))
-        return mpd.Parallel(backend_frame=self.backend_frame.map(ff.map_fn(fn)))
+        return self._qc.map(self, ff.map_fn(fn))
 
     def flat_map(self, fn, *kwargs):
-        if config.mode == 'lazy':
-            return self._qc.map(self, ff.flat_map_fn(fn))
-        return mpd.Parallel(backend_frame=self.backend_frame.map(ff.flat_map_fn(fn)))
+        return self._qc.map(self, ff.flat_map_fn(fn))
 
     def filter(self, fn, *kwargs):
-        return mpd.Parallel(self.backend_frame.map(ff.filter_fn(fn)))
+        return self._qc.map(self, ff.filter_fn(fn))
 
     def reduce(self, fn, *kwargs):
         if config.mode == 'lazy':
@@ -111,6 +107,11 @@ class Parallel():
         return mpd.Parallel(bf)
 
     def reduceByKey(self, merge_fn, *kwargs):
+        if config.mode == 'lazy':
+            keyby_fn = ff.groupby_reduce_fn(merge_fn)
+            reduce_fn = ff.keyed_reduce_fn(merge_fn)
+            #bf = self.backend_frame.reduceByKey(keyby_fn, reduce_fn)
+            return self._qc.reduceByKey(self, keyby_fn, reduce_fn)
         if config.concurrency in ['singlethread', 'multithread'] or config.use_shuffle_actor == False:
             # first reduce every partition into a dictionary of keys and reduced values
             key_fn = ff.groupby_reduce_fn(merge_fn)
@@ -130,6 +131,14 @@ class Parallel():
             keyby_fn = ff.groupby_reduce_fn(merge_fn)
             reduce_fn = ff.keyed_reduce_fn(merge_fn)
             bf = self.backend_frame.reduceByKey(keyby_fn, reduce_fn)
+        ''' 
+        key_ff = ff.first_row()
+        bf will have 3 output dimensions--- r,c,key
+        bf  = self.qc.split_by_key(key_fn)
+        key_fn = ff.groupby_reduce_fn(merge_fn)
+        bf = self.backend_frame.reduce_key(key_fn)  ##can be changed to reduce with axis 2 later
+        df = self.gc.reduce(red_fn)
+        '''
         return mpd.Parallel(bf)
 
     def count(self):

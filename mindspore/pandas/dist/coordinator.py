@@ -34,6 +34,8 @@ class CoordinatorActor:
         return self.coordinator.run()
 
 
+## Coordinators access Eager frames which has partition list of all partitions.  
+## Coordinator will loop over partitions and execute target function in parallel 
 class BatchCoordinator:
     def __init__(self, plan, debug, pr_stats, pr_details):
         self.plan = plan
@@ -68,6 +70,13 @@ class BatchCoordinator:
         #print('output_frame shape', output_frame.backend_frame.partitions.shape)
         return output_frame
 
+        def run_reduce_key(self, node_id, **kwargs):
+            child_ids = self.plan.children(node_id)
+            assert len(child_ids) == 1
+            input_frame = self.plan.result(child_ids[0])
+            key_fn = kwargs.pop('keyby_fn')
+            reduce_fn = kwargs.pop('reduce_fn')
+            return qc.reduceByKey(input_frame, key_fn, reduce_fn)
 
     def run(self):
         order_of_exec = self.plan.postorder_nodes(self.root)
@@ -108,7 +117,12 @@ class BatchCoordinator:
                     result = func_call(node_id, **kwargs)
                     result.node_id = node_id
                     self.plan.cache(node_id, result)
-                else:
+                elif name == Operator.REDUCEBYEY:
+                    func_call = self.run_task_chain
+                    result = func_call(node_id, **kwargs)
+                    result.node_id = node_id
+                    self.plan.cache(node_id, result)
+
                     raise NotImplementedError("Coordintor: unexpected node ", name)
 
 

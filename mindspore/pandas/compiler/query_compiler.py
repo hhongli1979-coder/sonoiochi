@@ -1658,6 +1658,10 @@ class QueryCompiler:
         frame = input_dataframe.backend_frame.reduce(fn)
         return type(input_dataframe)(data=frame)
 
+    @classmethod
+    def reduceByKey(cls, input_dataframe, keyby_fn, reduce_fn):
+        frame = input_dataframe.backend_frame.reduceByKey(keyby_fn, reduce_fn)
+        return type(input_dataframe)(data=frame)
 
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):

@@ -47,6 +47,7 @@ class Operator(Enum):
     REDUCE = 14
     REGION = 15
     TASKCHAIN = 16
+    REDUCEBYKEY = 17
 
     def __str__(self):
         str_map: dict = {
@@ -66,7 +67,8 @@ class Operator(Enum):
             Operator.MAP1: 'Map',
             Operator.REDUCE: 'Reduce',
             Operator.REGION: 'Region',
-            Operator.TASKCHAIN: 'TaskChain'
+            Operator.TASKCHAIN: 'TaskChain',
+            Operator.REDUCEBYKEY: 'ReduceByKey'
         }
         try:
             str = str_map[self]

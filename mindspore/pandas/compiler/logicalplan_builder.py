@@ -295,3 +295,12 @@ class LogicalPlanBuilder:
         cls.cross_reference(node_id, df)
         return df
 
+    @classmethod
+    def reduceByKey(cls, input_obj, keyby_fn, reduce_fn):
+        kwargs: dict = {'keyby_fn': keyby_fn, 'reduce_fn': reduce_fn}
+        t = Function.UDF
+        node_id = cls.dag.add_1op_node(name=Operator.REDUCEBYKEY, func=t,
+                                       child=input_obj.node_id, **kwargs)
+        df = type(input_obj)()
+        cls.cross_reference(node_id, df)
+        return df

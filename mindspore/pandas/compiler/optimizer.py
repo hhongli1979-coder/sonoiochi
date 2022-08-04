@@ -670,16 +670,12 @@ class Optimizer:
         parent_ids = self.phys_plan.parents(node_id)
         ##rule 1: one parent is task chain
         cond1 = False
-        if len(child_ids) == 1:
+        if op == Operator.MAP1 and len(child_ids) == 1:
             child_node, child_op, child_fn = self.get_node(child_ids[0])
             if child_fn == Function.TASKCHAIN:
-                print("in chain_mrege_check" , child_node['args'])
-                plan = child_node['args']['_graph']
-                inner_op= plan.graph.nodes[plan.root]['name']
-                if inner_op == Operator.MAP1:
-                    cond1 = True
+                cond1 = True
         ##rule2, if only 1 parent
-        cond2 = len(parent_ids) == 1
+        cond2 = len(parent_ids) <= 1
         if cond1 and cond2:
             return True
         else: 
@@ -688,7 +684,7 @@ class Optimizer:
 
     def task_chain_new_check(self,node_id):
         node, op, fn = self.get_node(node_id)
-        return op != Operator.SOURCE
+        return op != Operator.SOURCE and op != Operator.REDUCEBYKEY
 
     def create_task_chain2(self):
         dfs_nodes = self.phys_plan.postorder_nodes(self.phys_plan.root)
