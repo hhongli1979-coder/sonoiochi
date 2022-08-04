@@ -194,7 +194,7 @@ __global__ void ComputeInferenceGradsKernel(const T *dy, const T *x, const float
 }
 
 template <typename T>
-CUDA_LIB_EXPORT void BatchNormGradGradTraining(const T *dy, const T *x, const float *scale, const float *mean,
+void BatchNormGradGradTraining(const T *dy, const T *x, const float *scale, const float *mean,
                                                const float *variance, const T *dout_dx, const float *dout_dscale,
                                                const float *dout_dbias, T *ddy, T *dx, float *dscale, float *inv_std,
                                                float *x_hat, float *mean_dy, float *mean_dout_dx,
@@ -220,7 +220,7 @@ CUDA_LIB_EXPORT void BatchNormGradGradTraining(const T *dy, const T *x, const fl
 }
 
 template <typename T>
-CUDA_LIB_EXPORT void BatchNormGradGradInference(const T *dy, const T *x, const float *scale, const float *mean,
+void BatchNormGradGradInference(const T *dy, const T *x, const float *scale, const float *mean,
                                                 const float *variance, const T *dout_dx, const float *dout_dscale,
                                                 const float *dout_dbias, T *ddy, T *dx, float *dscale, float *inv_std,
                                                 float *tmp, const ShapeInfo &shape_info, DataFormat format,

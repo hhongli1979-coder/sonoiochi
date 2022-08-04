@@ -280,7 +280,7 @@ void KernelHelper(BinaryFunctor fun, DataType init, const DataType *input_ptr, D
 }
 
 template <typename DataType, typename IndexType>
-CUDA_LIB_EXPORT void CumMinMax(CumOpType cum_op_type, const DataType *input_ptr, DataType *value_ptr,
+void CumMinMax(CumOpType cum_op_type, const DataType *input_ptr, DataType *value_ptr,
                                IndexType *index_ptr, size_t outer_size_st, size_t axis_size_st, size_t inner_size_st,
                                const uint32_t &device_id, cudaStream_t cuda_stream) {
   switch (cum_op_type) {

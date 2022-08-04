@@ -239,7 +239,7 @@ __global__ void GridSampler2DGradKernel(const size_t size, T *grad_addr, T *inpu
 }
 
 template <typename T>
-CUDA_LIB_EXPORT void GridSampler2DGrad(const size_t size, const size_t dinput_size,
+void GridSampler2DGrad(const size_t size, const size_t dinput_size,
                                        const size_t dgrid_size, T *grad_addr, T *input_addr,
                                        T *grid_addr, T *dinput_addr, T *dgrid_addr,
                                        const std::vector<size_t> &grad_shape,
@@ -523,7 +523,7 @@ __global__ void GridSampler3DGradKernel(const size_t size, T *grad_addr, T *inpu
 }
 
 template <typename T>
-CUDA_LIB_EXPORT void GridSampler3DGrad(const size_t size, const size_t dinput_size,
+void GridSampler3DGrad(const size_t size, const size_t dinput_size,
                                        const size_t dgrid_size, T *grad_addr, T *input_addr,
                                        T *grid_addr, T *dinput_addr, T *dgrid_addr,
                                        const std::vector<size_t> &grad_shape,

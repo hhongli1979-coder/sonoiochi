@@ -85,7 +85,7 @@ __global__ void ReverseSequence(const size_t size, const T *input, const S *seq_
 }
 
 template <typename T, typename S>
-CUDA_LIB_EXPORT void CalReverseSequence(const size_t size, const T *input, const S *seq_len, const int64_t batch_dim,
+void CalReverseSequence(const size_t size, const T *input, const S *seq_len, const int64_t batch_dim,
                                         const int64_t seq_dim, size_t *cur_pos_arr, const size_t *input_shape_ptr,
                                         size_t *input_shape_cum_ptr, size_t shape_size, T *output,
                                         cudaStream_t cuda_stream) {
