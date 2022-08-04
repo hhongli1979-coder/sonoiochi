@@ -977,6 +977,19 @@ void Somas::RefNodeProcess(const session::KernelGraph &graph) {
 
         if (AnfUtils::IsRealCNodeKernel(origin_pair.first)) {
           output_tensor->type_ = kUnion;
+          if (nodes_map_.find(origin_pair.first.get()) == nodes_map_.end()) {
+            auto cnode = origin_pair.first->cast<CNodePtr>();
+            if (!common::AnfAlgo::IsNopNode(cnode)) {
+              MS_LOG(EXCEPTION) << "Node[" << origin_pair.first->fullname_with_scope() << "] find input node["
+                                << cnode->fullname_with_scope() << "] doesn't exist in nodes_map and is not a nop node!!!!";
+            }
+            origin_pair = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, false);
+          }
+          if (!origin_pair.first->isa<CNode>()) {
+            MS_LOG(EXCEPTION)
+              << "The origin_pair.first is not a cnode. Info origin_pair.first: "
+              << origin_pair.first->DebugString();
+          }
           auto ori_node = origin_pair.first->cast<CNodePtr>();
           auto ori_index = origin_pair.second;
           if (nodes_map_.find(ori_node.get()) == nodes_map_.end()) {
