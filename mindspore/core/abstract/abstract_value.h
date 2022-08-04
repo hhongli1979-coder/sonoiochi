@@ -21,6 +21,7 @@
 
 #include <utility>
 #include <vector>
+#include <set>
 #include <string>
 #include <memory>
 
@@ -55,7 +56,9 @@ class MS_CORE_API AbstractBase : public Base {
   /// \param[in] shape The dimension of an anf node. Default: kNoShape.
   explicit AbstractBase(const ValuePtr &value = nullptr, const TypePtr &type = kAnyType,
                         const BaseShapePtr &shape = kNoShape)
-      : value_(value), type_(type), shape_(shape) {}
+      : value_(value), type_(type), shape_(shape) {
+    name_ = std::to_string(id_++);
+  }
 
   /// \brief Destructor of AbstractBase.
   ~AbstractBase() override = default;
@@ -206,13 +209,19 @@ class MS_CORE_API AbstractBase : public Base {
   static void set_interpret_bool_checker(InterpretBoolChecker checker) { interpret_bool_checker_ = checker; }
   static inline InterpretBoolChecker interpret_bool_checker() { return interpret_bool_checker_; }
 
+  std::string name() const { return name_; }
+
+  void set_name(const std::string &name);
+
  protected:
   /// \brief Build a value when value is not set.
   ///
   /// \return A pointer to the Value.
   virtual ValuePtr RealBuildValue() const { return kAnyValue; }
+  std::string name_;
 
  private:
+  static size_t id_;
   ValuePtr value_;
   TypePtr type_;
   BaseShapePtr shape_;
