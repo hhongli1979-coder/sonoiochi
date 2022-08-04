@@ -145,15 +145,11 @@ int InsertQuantNodeManager::InsertQuantDtypeCastNode(const FuncGraphPtr &graph) 
   for (auto &cnode : cnodes) {
     for (size_t i = 1; i < cnode->inputs().size(); i++) {
       auto input_node = cnode->input(i);
-      auto ret = CheckDataType(input_node, kNumberTypeFloat32);
-      if (ret == RET_NO_CHANGE) {
-        continue;
-      } else if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Check data type failed.";
-        return ret;
-      }
       bool is_graph_input = IsGraphInput(input_node);
-      ret = InsertCastNode(graph, cnode, i, is_graph_input);
+      if (!input_node->isa<mindspore::CNode>() && !is_graph_input) {
+        continue;
+      }
+      auto ret = InsertCastNode(graph, cnode, i, is_graph_input);
       if (ret == RET_NO_CHANGE) {
         continue;
       } else if (ret != RET_OK) {
