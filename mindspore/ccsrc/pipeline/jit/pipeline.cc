@@ -1126,6 +1126,7 @@ void Pipeline::Run() {
         CheckInterpretNodeLineInfos();
         CacheValidateFuncGraph(resource_);
 #ifndef ENABLE_SECURITY
+
 #ifdef WITH_BACKEND
         MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
         if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
@@ -1133,7 +1134,7 @@ void Pipeline::Run() {
             {kAscendDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
           MS_EXCEPTION_IF_NULL(device_context);
           MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-          device_context->GetDeprecatedInterface()->DumpProfileParallelStrategy(resource_->func_graph());
+          profiler::ascend::ParallelStrategy::GetInstance()->DumpProfileParallelStrategy(resource_->func_graph());
         }
 #endif
 #endif
