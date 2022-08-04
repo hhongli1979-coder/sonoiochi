@@ -1394,7 +1394,7 @@ void DfGraphConvertor::GetCallNodeInputs(const CNodePtr &node) {
   return;
 }
 
-// TODO delete:
+// TODO(jiaorui): delete
 void DfGraphConvertor::UpdateTupleOutCache() {
   for (auto &it : tuple_out_handle_cache_) {
     std::size_t len = it.second->size();
@@ -1800,7 +1800,7 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
   }
   for (auto &handle : *handles) {
     AddGraphConstInput(handle.op);
-    // TODO compute_sout
+    // TODO(jiaorui): compute_sout
   }
   auto ret = adpt->setInput(Convert(node), input_index, handles);
   if (ret != SUCCESS) {
@@ -1819,7 +1819,7 @@ std::vector<OutHandler> DfGraphConvertor::GetAllInputHandle(const CNodePtr &node
     auto handler = GetNormalOpInput(node, input);
     handles.emplace_back(handler);
     // TODO(jiaorui): is_pred_handler?
-    // TODO Draw:
+    // TODO(jiaorui): Draw
     AddGraphConstInput(handler.op);
   }
   return handles;
@@ -1917,7 +1917,7 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
   }
 
   for (size_t i = 1; i < input_size; i++) {
-    // TODO case_input_handle_cache_
+    // TODO(jiaorui): case_input_handle_cache_
     AnfNodePtr pred = (case_flag != 0) ? case_input_handle_cache_[node.get()]->at(i - 1) : inputs[i];
     MS_EXCEPTION_IF_NULL(pred);
     if (!IsDataInput(node, pred, i)) {
