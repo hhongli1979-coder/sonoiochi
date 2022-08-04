@@ -261,8 +261,13 @@ class Executor:
         else:
             return qc.map(input_frame, fn)
 
-
-
+    def run_reduce_key(self, node_id, **kwargs):
+        child_ids = self.plan.children(node_id)
+        assert len(child_ids) == 1
+        input_frame = self.plan.result(child_ids[0])
+        key_fn = kwargs.pop('keyby_fn')
+        reduce_fn = kwargs.pop('reduce_fn')
+        return qc.reduceByKey(input_frame, key_fn, reduce_fn) 
 
     def run_select(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
@@ -336,6 +341,8 @@ class Executor:
                             func_call = self.run_map
                         elif self.graph.nodes[node_id]['name'] == Operator.REDUCE:
                             func_call = self.run_reduce
+                        elif self.graph.nodes[node_id]['name'] == Operator.REDUCEBYKEY:
+                            func_call = self.run_reduce_key
                         else:
                             print("UDF function not supported", name)
 

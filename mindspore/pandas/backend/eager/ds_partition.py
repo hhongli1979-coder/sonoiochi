@@ -183,6 +183,8 @@ class RemoteMetaData(object):
             meta_data = RemoteMetaData(len(data.index), 1, pandas.Series)
         elif numpy.isscalar(data):
             meta_data = RemoteMetaData(1, 1, numpy.ScalarType)
+        elif isinstance(data, list):
+            meta_data = RemoteMetaData(len(data), 1, list)
         else:
             raise TypeError(f"Unsupported type: {type(data)}")
         return meta_data

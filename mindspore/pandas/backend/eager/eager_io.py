@@ -193,7 +193,7 @@ def create_backend_frame(data, index, columns, dtype, copy, container_type=panda
         if data is None:
             data = []
         if isinstance(data, list):
-            partition = Partition.put(data, (0, 0), container_type=container_type)
+            partition = Partition.put(data, coord=(0, 0), container_type=container_type)
             output_frame = EagerFrame(np.array([[partition]]))  # single partition
 
             # TODO: add code to figure out repartition shape
