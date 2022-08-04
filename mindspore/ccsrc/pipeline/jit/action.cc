@@ -595,6 +595,7 @@ bool SymbolResolveAction(const ResourcePtr &resource) {
 }
 
 bool AutoMonadAction(const ResourcePtr &resource) {
+  MS_LOG(EXCEPTION) << "Stop";
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->manager() == nullptr) {
     MS_LOG(EXCEPTION) << "Auto-Monad failed, manager is null";

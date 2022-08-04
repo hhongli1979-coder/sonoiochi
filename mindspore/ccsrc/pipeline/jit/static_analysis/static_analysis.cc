@@ -506,10 +506,12 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<FuncGraphAbs
   MS_EXCEPTION_IF_NULL(func);
   auto inf_pair = evaluators_.find(func);
   if (inf_pair != evaluators_.end()) {
+    MS_LOG(DEBUG) << "Get cached evaluator";
     return inf_pair->second;
   }
   std::shared_ptr<FuncGraphEvaluator> func_graph_evaluator =
     std::make_shared<FuncGraphEvaluator>(func->func_graph(), func->context());
+  MS_LOG(DEBUG) << "New evaluator";
   evaluators_[func] = func_graph_evaluator;
   return func_graph_evaluator;
 }
