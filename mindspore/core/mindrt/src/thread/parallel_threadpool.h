@@ -27,8 +27,9 @@
 namespace mindspore {
 typedef struct ParallelTask : public Task {
   ParallelTask() : Task(nullptr, nullptr) {}
-  std::atomic_int started{0};
-  int task_num;
+  std::atomic_int front_index{0};
+  int rear_index = 0;
+  int started_num = -1;
   std::atomic_bool valid = false;
   std::atomic_bool occupied = false;
 } ParallelTask;
