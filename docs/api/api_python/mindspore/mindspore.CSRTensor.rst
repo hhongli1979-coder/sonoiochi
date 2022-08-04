@@ -35,7 +35,7 @@ mindspore.CSRTensor
         返回：
             CSRTensor。
     
-    .. py:method:: add()
+    .. py:method:: add(b, alpha, beta)
 
         两个CSR张量求和：C = alpha * A + beta * B
 
