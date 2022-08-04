@@ -1023,7 +1023,8 @@ void DfGraphConvertor::BuildWhileAfterSubGraph() {
   }
   MS_LOG(INFO) << "trace output";
   if (graph_outputs_.empty()) {
-    TraceOutput(anf_graph_->get_return()->input(1));
+    SetGraphOutputs();
+    // TraceOutput(anf_graph_->get_return()->input(1));
   }
   compute_sout_ << "}" << endl;
   return;
@@ -1640,7 +1641,8 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
   MS_LOG(INFO) << "set graph input num: " << inputs.size();
   (void)df_graph_->SetInputs(inputs);
 
-  SetGraphOutput();
+  SetGraphOutputs();
+  (void)df_graph_->SetOutputs(graph_outputs_);
 
   compute_sout_ << "}" << endl;
   // For the graph(e.g. eval_subgraph) whose IterNum is 1, donot set NeedIteration flag.
@@ -1650,7 +1652,7 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
   return *this;
 }
 
-void DfGraphConvertor::SetGraphOutput() {
+void DfGraphConvertor::SetGraphOutputs() {
   MS_LOG(DEBUG) << "trace output";
   if (cur_while_node_ == nullptr) {
     graph_outputs_.clear();
@@ -1670,7 +1672,6 @@ void DfGraphConvertor::SetGraphOutput() {
     MS_LOG(INFO) << "graph output " << i << ": node: " << graph_outputs_[i].first.GetName()
                  << ", out: " << graph_outputs_[i].second;
   }
-  (void)df_graph_->SetOutputs(graph_outputs_);
 }
 
 void DfGraphConvertor::UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const {
@@ -2032,6 +2033,12 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
 
   if (IsPrimitiveCNode(node, prim::kPrimMerge)) {
     SetMergeInput(adpt, node);
+    return;
+  }
+
+  if (IsPrimitiveCNode(node, prim::kPrimReturn) && cur_while_node_ != nullptr) {
+    MS_LOG(INFO) << "The return node not set handle, node: " << node->fullname_with_scope()
+                 << ", func_graph: " << anf_graph_->ToString();
     return;
   }
 
