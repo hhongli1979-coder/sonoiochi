@@ -387,16 +387,10 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   }
 
-  NodeDebugInfoPtr debug_info;
-  if (this->bound_node() != nullptr) {
-    debug_info = this->bound_node()->debug_info();
-  }
-  FuncGraphPtr cloned_func_graph =
-    BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope_, debug_info));
-  func_graph_cache_[args_abs_list] = cloned_func_graph;
+  func_graph_cache_[args_abs_list] = generated_func_graph;
   MS_EXCEPTION_IF_NULL(engine);
-  engine->func_graph_manager()->AddFuncGraph(cloned_func_graph);
-  return cloned_func_graph;
+  engine->func_graph_manager()->AddFuncGraph(generated_func_graph);
+  return generated_func_graph;
 }
 
 EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,

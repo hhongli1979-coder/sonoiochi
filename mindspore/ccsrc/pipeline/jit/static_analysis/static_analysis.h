@@ -329,7 +329,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<ShardTransformedAbstractClosure> &func);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<VmapTransformedAbstractClosure> &func);
 
-  FuncGraphManagerPtr func_graph_manager() { return func_graph_manager_; }
+  const FuncGraphManagerPtr &func_graph_manager() const { return func_graph_manager_; }
   const AnfNodeConfigMap &anfnode_config_map() const { return anfnode_config_map_; }
 
   // Set the analysis result for orig to the result for new.
@@ -337,8 +337,8 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvalResultPtr ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf);
   const PrimEvaluatorMap &PrimConstructors() const { return prim_constructors_; }
 
-  FuncGraphPtr root_func_graph() const { return root_func_graph_; }
-  AnalysisContextPtr root_context() const { return root_context_; }
+  const FuncGraphPtr &root_func_graph() const { return root_func_graph_; }
+  const AnalysisContextPtr &root_context() const { return root_context_; }
   void set_root_context(const AnalysisContextPtr &context) { root_context_ = context; }
 
   mindspore::HashMap<PrimitivePyPtr, EvaluatorPtr> prim_py_evaluators_;
