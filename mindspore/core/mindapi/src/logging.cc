@@ -49,7 +49,7 @@ class LogWriterImpl {
     writer_ < log_stream;
   }
 
-  void WriteAndThrow(const LogStream &stream) const __attribute__((noreturn)) {
+  void WriteAndThrow(const LogStream &stream) const {
     mindspore::LogStream log_stream;
     log_stream << stream.stream_.rdbuf();
     writer_ ^ log_stream;

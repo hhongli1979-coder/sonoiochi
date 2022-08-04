@@ -38,6 +38,7 @@
 #else
 #include "toolchain/slog.h"
 #endif
+
 // NOTICE: when relative path of 'log_adapter.h' changed, macro 'LOG_HDR_FILE_REL_PATH' must be changed
 #define LOG_HDR_FILE_REL_PATH "mindspore/core/utils/log_adapter.h"
 
@@ -259,7 +260,7 @@ class MS_CORE_API LogWriter {
   /// \brief Output log message from the input log stream and then throw exception.
   ///
   /// \param[in] stream The input log stream.
-  void operator^(const LogStream &stream) const __attribute__((noreturn));
+  void operator^(const LogStream &stream) const;
 #endif
 
   static void set_exception_handler(const ExceptionHandler &exception_handler);

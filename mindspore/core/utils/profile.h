@@ -139,7 +139,7 @@ class MS_CORE_API DumpTime {
     try {
       Save();
     } catch (const std::exception &e) {
-      MS_LOG(ERROR) << "Cannot save file by profile::DumpTime::save";
+      MS_LOG(ERROR) << "Cannot save file by profile::DumpTime::save" << e.what();
     } catch (...) {
       MS_LOG(ERROR) << "Uncaught exception";
     }

@@ -61,6 +61,7 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
   // Generate a Graph for this type signature.
   virtual FuncGraphPtr GenerateFromTypes(const TypePtrList &) {
     MS_LOG(EXCEPTION) << "Undefined the method of generating graph from types.";
+    return nullptr;
   }
 
   std::string name() { return name_; }

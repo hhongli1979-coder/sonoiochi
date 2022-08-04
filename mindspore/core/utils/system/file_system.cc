@@ -237,7 +237,7 @@ WinWriteFile::~WinWriteFile() {
       file_ = nullptr;
     }
   } catch (const std::exception &e) {
-    MS_LOG(ERROR) << "Exception when closing file.";
+    MS_LOG(ERROR) << "Exception when closing file." << e.what();
   } catch (...) {
     MS_LOG(ERROR) << "Non standard exception when closing file.";
   }

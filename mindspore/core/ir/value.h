@@ -447,6 +447,7 @@ class MS_CORE_API RefKey final : public StringImm {
 
   abstract::AbstractBasePtr ToAbstract() override {
     MS_LOG(EXCEPTION) << "RefKey can't be converted to abstract, ref_key: " << ToString();
+    return nullptr;
   }
 };
 using RefKeyPtr = std::shared_ptr<RefKey>;

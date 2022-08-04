@@ -125,7 +125,8 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
   /// \param[in] tid Define a type id.
   ///
   /// \return The result of the judgment.
-  static bool IsDerivedFrom(uint32_t tid) __attribute__((__always_inline__)) { return tid == Base::kTypeId; }
+
+  static bool IsDerivedFrom(uint32_t tid) { return tid == Base::kTypeId; }
 
   /// \brief Judge whether this object is an instance of a given class which is derived from Base.
   ///
@@ -203,14 +204,12 @@ inline T *dyn_cast_ptr(const std::shared_ptr<U> &r) {
   return nullptr;
 }
 
-#define MS_DECLARE_PARENT(current_t, parent_t)                                             \
-  static constexpr uint32_t kTypeId = ConstStringHash(#parent_t "_" #current_t);           \
-  static bool IsDerivedFrom(uint32_t tid) __attribute__((__always_inline__)) {             \
-    return (tid == current_t::kTypeId) || parent_t::IsDerivedFrom(tid);                    \
-  }                                                                                        \
-  uint32_t tid() const override { return current_t::kTypeId; }                             \
-  bool IsFromTypeId(uint32_t tid) const override { return current_t::IsDerivedFrom(tid); } \
-  bool IsSameTypeId(uint32_t tid) const override { return tid == current_t::kTypeId; }     \
+#define MS_DECLARE_PARENT(current_t, parent_t)                                                                    \
+  static constexpr uint32_t kTypeId = ConstStringHash(#parent_t "_" #current_t);                                  \
+  static bool IsDerivedFrom(uint32_t tid) { return (tid == current_t::kTypeId) || parent_t::IsDerivedFrom(tid); } \
+  uint32_t tid() const override { return current_t::kTypeId; }                                                    \
+  bool IsFromTypeId(uint32_t tid) const override { return current_t::IsDerivedFrom(tid); }                        \
+  bool IsSameTypeId(uint32_t tid) const override { return tid == current_t::kTypeId; }                            \
   std::string type_name() const override { return #current_t; }
 
 class Type;
