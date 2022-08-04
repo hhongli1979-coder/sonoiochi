@@ -35,34 +35,50 @@ abstract::TupleShapePtr GridSampler3DGradInferShape(const PrimitivePtr &primitiv
   auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kZero]->BuildShape())[kShape];
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kOne]->BuildShape())[kShape];
   auto grid_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kTwo]->BuildShape())[kShape];
-  if (grad_shape.size() != kFive) {
+  int64_t batch_rank = 0;
+  if (primitive->HasAttr(kBatchRank)) {
+    batch_rank = GetValue<int64_t>(primitive->GetAttr(kBatchRank));
+  }
+  // make sure the shape is {*B, N, C, D, H, W}, which is {batch_rank + 5} dimensions.
+  int64_t grad_rank = grad_shape.size() - batch_rank;
+  if (grad_rank != kFive) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', 'grad' must be a 5-D tensor, but got a "
-                             << std::to_string(grad_shape.size()) << "-D tensor.";
+                             << std::to_string(grad_rank) << "-D tensor.";
   }
-  if (input_x_shape.size() != kFive) {
+  int64_t input_x_rank = input_x_shape.size() - batch_rank;
+  if (input_x_rank != kFive) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', 'input_x' must be a 5-D tensor, but got a "
-                             << std::to_string(input_x_shape.size()) << "-D tensor.";
+                             << std::to_string(input_x_rank) << "-D tensor.";
   }
-  if (grid_shape.size() != kFive) {
+  int64_t grid_rank = grid_shape.size() - batch_rank;
+  if (grid_rank != kFive) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', 'grid' must be a 5-D tensor, but got a "
-                             << std::to_string(grid_shape.size()) << "-D tensor.";
+                             << std::to_string(grid_rank) << "-D tensor.";
   }
-  if (input_x_shape[kZero] != grid_shape[kZero]) {
+  // check if batch dimension shapes of `input_x`, `grid` and `grad` are the same.
+  for (int64_t index = 0; index < batch_rank; index++) {
+    if (input_x_shape[index] != grid_shape[index] || input_x_shape[index] != grad_shape[index]) {
+      MS_EXCEPTION(ValueError) << "The batch dimension of `input_x`, `grid` and `grad` must be equal, but got "
+                               << input_x_shape[index] << ", " << grid_shape[index] << " and " << grad_shape[index];
+    }
+  }
+  if (input_x_shape[batch_rank] != grid_shape[batch_rank]) {
     MS_EXCEPTION(ValueError)
       << "For '" << primitive->name()
       << "', the first dimension of 'grid' and 'input_x' must be equal. But got the shape of 'grid': "
       << input_args[kTwo]->BuildShape()->ToString()
       << ", the shape of 'input_x': " << input_args[kOne]->BuildShape()->ToString() << ".";
   }
-  if (grid_shape[kFour] != SizeToLong(kThree)) {
+  if (grid_shape[batch_rank + kFour] != SizeToLong(kThree)) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the last dimension of 'grid' must be 3, but got "
-                             << std::to_string(grid_shape[kFour]) << ".";
+                             << std::to_string(grid_shape[batch_rank + kFour]) << ".";
   }
-  std::vector<int64_t> out_shape = {input_x_shape[kZero], input_x_shape[kOne], grid_shape[kOne], grid_shape[kTwo],
-                                    grid_shape[kThree]};
+  std::vector<int64_t> out_shape = {input_x_shape[batch_rank + kZero], input_x_shape[batch_rank + kOne],
+                                    grid_shape[batch_rank + kOne], grid_shape[batch_rank + kTwo],
+                                    grid_shape[batch_rank + kThree]};
   bool shape_error = false;
   for (size_t i = kZero; i < kFive; i++) {
-    if (out_shape[i] != grad_shape[i]) {
+    if (out_shape[i] != grad_shape[batch_rank + i]) {
       shape_error = true;
       break;
     }

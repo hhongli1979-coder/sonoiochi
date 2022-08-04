@@ -46,16 +46,26 @@ class GridSampler2DGradKernelMod : public NativeGpuKernelMod {
     T *grid_addr = GetDeviceAddress<T>(inputs, kIndex2);
     T *dinput_addr = GetDeviceAddress<T>(outputs, kIndex0);
     T *dgrid_addr = GetDeviceAddress<T>(outputs, kIndex1);
-
-    GridSampler2DGrad(size_, dinput_size_, dgrid_size_, grad_addr, input_addr, grid_addr, dinput_addr, dgrid_addr,
-                      grad_shape_, input_shape_, grid_shape_, dinput_shape_, dgrid_shape_, grad_stride_, input_stride_,
-                      grid_stride_, dinput_stride_, dgrid_stride_, interpolation_mode_, padding_mode_, align_corners_,
-                      reinterpret_cast<cudaStream_t>(stream_ptr));
+    auto grad_size = std::accumulate(grad_shape_.begin(), grad_shape_.end(), size_t(1), std::multiplies<size_t>());
+    auto input_size = std::accumulate(input_shape_.begin(), input_shape_.end(), size_t(1), std::multiplies<size_t>());
+    auto grid_size = std::accumulate(grid_shape_.begin(), grid_shape_.end(), size_t(1), std::multiplies<size_t>());
+    auto dinput_size =
+      std::accumulate(dinput_shape_.begin(), dinput_shape_.end(), size_t(1), std::multiplies<size_t>());
+    auto dgrid_size = std::accumulate(dgrid_shape_.begin(), dgrid_shape_.end(), size_t(1), std::multiplies<size_t>());
+    for (size_t batch_index = 0; batch_index < batch_size_; batch_index++) {
+      GridSampler2DGrad(size_, dinput_size_, dgrid_size_, grad_addr + batch_index * grad_size,
+                        input_addr + batch_index * input_size, grid_addr + batch_index * grid_size,
+                        dinput_addr + batch_index * dinput_size, dgrid_addr + batch_index * dgrid_size, grad_shape_,
+                        input_shape_, grid_shape_, dinput_shape_, dgrid_shape_, grad_stride_, input_stride_,
+                        grid_stride_, dinput_stride_, dgrid_stride_, interpolation_mode_, padding_mode_, align_corners_,
+                        reinterpret_cast<cudaStream_t>(stream_ptr));
+    }
     return true;
   }
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override {
+    MS_EXCEPTION_IF_NULL(base_operator);
     auto kernel_ptr = std::dynamic_pointer_cast<ops::GridSampler2DGrad>(base_operator);
     if (kernel_ptr == nullptr) {
       MS_EXCEPTION(ValueError)
@@ -68,6 +78,7 @@ class GridSampler2DGradKernelMod : public NativeGpuKernelMod {
     interpolation_mode_ = kGridSamplerInterpolationMap[kernel_ptr->get_interpolation_mode()];
     padding_mode_ = kGridSamplerPaddingMap[kernel_ptr->get_padding_mode()];
     align_corners_ = kernel_ptr->get_align_corners();
+    batch_rank_ = base_operator->get_batch_rank();
     return true;
   }
 
@@ -81,9 +92,13 @@ class GridSampler2DGradKernelMod : public NativeGpuKernelMod {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be equal " << kGridSamplerGradInputNum << ".";
       return KRET_RESIZE_FAILED;
     }
+    auto input_shape_vec = inputs[kIndex0]->GetShapeVector();
+    batch_size_ = std::accumulate(input_shape_vec.begin(), input_shape_vec.begin() + batch_rank_, size_t(1),
+                                  std::multiplies<size_t>());
     auto convert_int64_shape_to_sizet_shape = [=](std::vector<int64_t> int64_shape) -> std::vector<size_t> {
       std::vector<size_t> size_t_shape;
-      (void)std::transform(int64_shape.begin(), int64_shape.end(), std::back_inserter(size_t_shape), LongToSize);
+      (void)std::transform(int64_shape.begin() + batch_rank_, int64_shape.end(), std::back_inserter(size_t_shape),
+                           LongToSize);
       return size_t_shape;
     };
     grad_shape_ = convert_int64_shape_to_sizet_shape(inputs[kIndex0]->GetShapeVector());
@@ -154,6 +169,8 @@ class GridSampler2DGradKernelMod : public NativeGpuKernelMod {
     size_ = 0;
     dinput_size_ = 0;
     dgrid_size_ = 0;
+    batch_rank_ = 0;
+    batch_size_ = 1;
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
@@ -177,6 +194,8 @@ class GridSampler2DGradKernelMod : public NativeGpuKernelMod {
   size_t size_;
   size_t dinput_size_;
   size_t dgrid_size_;
+  size_t batch_rank_{0};
+  size_t batch_size_{1};
 };
 
 template <typename T>
@@ -195,15 +214,26 @@ class GridSampler3DGradKernelMod : public NativeGpuKernelMod {
     T *grid_addr = GetDeviceAddress<T>(inputs, kIndex2);
     T *dinput_addr = GetDeviceAddress<T>(outputs, kIndex0);
     T *dgrid_addr = GetDeviceAddress<T>(outputs, kIndex1);
-    GridSampler3DGrad(size_, dinput_size_, dgrid_size_, grad_addr, input_addr, grid_addr, dinput_addr, dgrid_addr,
-                      grad_shape_, input_shape_, grid_shape_, dinput_shape_, dgrid_shape_, grad_stride_, input_stride_,
-                      grid_stride_, dinput_stride_, dgrid_stride_, interpolation_mode_, padding_mode_, align_corners_,
-                      reinterpret_cast<cudaStream_t>(stream_ptr));
+    auto grad_size = std::accumulate(grad_shape_.begin(), grad_shape_.end(), size_t(1), std::multiplies<size_t>());
+    auto input_size = std::accumulate(input_shape_.begin(), input_shape_.end(), size_t(1), std::multiplies<size_t>());
+    auto grid_size = std::accumulate(grid_shape_.begin(), grid_shape_.end(), size_t(1), std::multiplies<size_t>());
+    auto dinput_size =
+      std::accumulate(dinput_shape_.begin(), dinput_shape_.end(), size_t(1), std::multiplies<size_t>());
+    auto dgrid_size = std::accumulate(dgrid_shape_.begin(), dgrid_shape_.end(), size_t(1), std::multiplies<size_t>());
+    for (size_t batch_index = 0; batch_index < batch_size_; batch_index++) {
+      GridSampler3DGrad(size_, dinput_size_, dgrid_size_, grad_addr + batch_index * grad_size,
+                        input_addr + batch_index * input_size, grid_addr + batch_index * grid_size,
+                        dinput_addr + batch_index * dinput_size, dgrid_addr + batch_index * dgrid_size, grad_shape_,
+                        input_shape_, grid_shape_, dinput_shape_, dgrid_shape_, grad_stride_, input_stride_,
+                        grid_stride_, dinput_stride_, dgrid_stride_, interpolation_mode_, padding_mode_, align_corners_,
+                        reinterpret_cast<cudaStream_t>(stream_ptr));
+    }
     return true;
   }
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override {
+    MS_EXCEPTION_IF_NULL(base_operator);
     auto kernel_ptr = std::dynamic_pointer_cast<ops::GridSampler3DGrad>(base_operator);
     if (kernel_ptr == nullptr) {
       MS_EXCEPTION(ValueError)
@@ -216,6 +246,7 @@ class GridSampler3DGradKernelMod : public NativeGpuKernelMod {
     interpolation_mode_ = kGridSamplerInterpolationMap[kernel_ptr->get_interpolation_mode()];
     padding_mode_ = kGridSamplerPaddingMap[kernel_ptr->get_padding_mode()];
     align_corners_ = kernel_ptr->get_align_corners();
+    batch_rank_ = base_operator->get_batch_rank();
     return true;
   }
 
@@ -229,10 +260,13 @@ class GridSampler3DGradKernelMod : public NativeGpuKernelMod {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be equal " << kGridSamplerGradInputNum << ".";
       return KRET_RESIZE_FAILED;
     }
-
+    auto input_shape_vec = inputs[kIndex0]->GetShapeVector();
+    batch_size_ = std::accumulate(input_shape_vec.begin(), input_shape_vec.begin() + batch_rank_, size_t(1),
+                                  std::multiplies<size_t>());
     auto convert_int64_shape_to_sizet_shape = [=](std::vector<int64_t> int64_shape) -> std::vector<size_t> {
       std::vector<size_t> size_t_shape;
-      (void)std::transform(int64_shape.begin(), int64_shape.end(), std::back_inserter(size_t_shape), LongToSize);
+      (void)std::transform(int64_shape.begin() + batch_rank_, int64_shape.end(), std::back_inserter(size_t_shape),
+                           LongToSize);
       return size_t_shape;
     };
     grad_shape_ = convert_int64_shape_to_sizet_shape(inputs[kIndex0]->GetShapeVector());
@@ -303,6 +337,8 @@ class GridSampler3DGradKernelMod : public NativeGpuKernelMod {
     size_ = 0;
     dinput_size_ = 0;
     dgrid_size_ = 0;
+    batch_rank_ = 0;
+    batch_size_ = 1;
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
@@ -326,6 +362,8 @@ class GridSampler3DGradKernelMod : public NativeGpuKernelMod {
   size_t size_;
   size_t dinput_size_;
   size_t dgrid_size_;
+  size_t batch_rank_{0};
+  size_t batch_size_{1};
 };
 }  // namespace kernel
 }  // namespace mindspore

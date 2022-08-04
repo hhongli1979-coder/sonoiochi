@@ -407,6 +407,10 @@ _ops_vmap_clone_prim_dict = {
     "UniformCandidateSampler": UniformCandidateSampler,
     "CdistGrad": G.CdistGrad,
     "Cdist": P.Cdist,
+    "GridSampler2D": nps.GridSampler2D,
+    "GridSampler3D": nps.GridSampler3D,
+    "GridSampler2DGrad": G.GridSampler2DGrad,
+    "GridSampler3DGrad": G.GridSampler3DGrad,
     "InstanceNorm": nps.InstanceNorm,
     "InstanceNormGrad": G.InstanceNormGrad,
 }
