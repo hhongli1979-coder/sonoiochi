@@ -44,9 +44,11 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   int Prepare() override;
   int FullConnectionPrepare();
   int MatmulPrepare();
+  int Conv1x1Prepare();
   int ReSize() override;
   int FullConnectionReSize();
   int MatmulReSize();
+  int Conv1x1ReSize();
   int Run() override;
 
   using ParallelRun = int (MatmulFp32BaseCPUKernel::*)(int task_id) const;
