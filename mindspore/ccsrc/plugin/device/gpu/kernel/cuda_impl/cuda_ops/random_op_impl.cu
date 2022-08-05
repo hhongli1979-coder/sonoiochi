@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "random_op_impl.cuh"
 
 __global__ void SetupKernel(int seed, curandState *globalState) {
