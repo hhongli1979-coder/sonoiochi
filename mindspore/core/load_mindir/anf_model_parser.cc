@@ -264,6 +264,12 @@ tensor::TensorPtr MSANFModelParser::GenerateTensorPtrFromTensorProto(const mind_
   const std::string &tensor_buf = attr_tensor.raw_data();
   if (attr_tensor.has_raw_data()) {
     auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor->data_c());
+
+    MS_LOG(INFO) << "==========";
+    MS_LOG(INFO) << "attr tensor name is "<< attr_tensor.name();
+    MS_LOG(INFO) << "tensor_data_buf is " << tensor_data_buf << "tensor->data().nbytes() is " << tensor->data().nbytes();
+    MS_LOG(INFO) << "tensor_buf.data() is " <<  tensor_buf.data();
+    MS_LOG(INFO) << "tensor_buf.size() is " << tensor_buf.size();
     auto ret = memcpy_s(tensor_data_buf, tensor->data().nbytes(), tensor_buf.data(), tensor_buf.size());
     if (ret != 0) {
       MS_LOG(ERROR) << "Failed to get tensor form tensor proto.";

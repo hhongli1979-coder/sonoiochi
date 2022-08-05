@@ -347,6 +347,8 @@ int MindIRSerializer::ParamDict(const FuncGraphPtr &func_graph) {
         return RET_ERROR;
       }
       auto para_node = para->cast<ParameterPtr>();
+      auto para_name = para_node->fullname_with_scope();
+      MS_LOG(ERROR) <<"+++++++++351 para name is " << para_name;
       param_dict_[para->ToString()] = para_node;
     }
   }
@@ -364,6 +366,7 @@ int MindIRSerializer::IfSaveTogether(bool *save_together) {
     if (!para->has_default()) {
       continue;
     }
+    MS_LOG(ERROR) <<"+++++++++369 dafault name is " << para->fullname_with_scope();
     auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(para->default_param());
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "param node default_param is not tensor.";
