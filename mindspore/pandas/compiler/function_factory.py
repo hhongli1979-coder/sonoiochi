@@ -57,6 +57,12 @@ class FunctionFactory:
     def sum(cls, axis=0, skipna=True, numeric_only=False, **kwargs):
         return cls.ff_.Sum(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
 
+
+    @classmethod
+    def basic_sum(cls, **kwargs):
+        return cls.ff_.BasicSum(**kwargs)
+
+
     @classmethod
     def reduce_sum(cls, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
         return cls.ff_.ReduceSum(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
@@ -213,3 +219,7 @@ class FunctionFactory:
     @classmethod
     def task_chain(cls, graph, **kwargs):
         return cls.ff_.task_chain(graph, **kwargs)
+
+    @classmethod
+    def csv_iterator(cls, file_path, chunksize, **kwargs):
+        return cls.ff_.CSVIterator(file_path, chunksize, **kwargs)

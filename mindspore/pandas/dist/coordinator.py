@@ -22,6 +22,7 @@ from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
 from mindspore.pandas.compiler.graph import ExecutionPlan, PhysicalPlan
 
+
 @ray.remote
 class CoordinatorActor:
     def __init__(self, plan, debug, pr_stats, pr_details):
@@ -161,7 +162,6 @@ class StreamCoordinator:
                 if name == Operator.REGION:
                     temp_exec = RegionCoordinator(func, self.debug, self.pr_stats, self.pr_details)
                     output = temp_exec.run()
-                    print('RegionCoordinator output', output)
                     result = mpd.Parallel(output)
                     result.node_id = node_id
                     self.plan.cache(node_id, result)
@@ -196,7 +196,6 @@ class RegionCoordinator:
         in_root = plan.root
         dfs_nodes = plan.preorder_nodes(plan.root)
         old_new_map = dict()
-        print('dfs_nodes', dfs_nodes, ' len', len(dfs_nodes))
         
         #parallelize taskchain and build execution plan
         for node_id in dfs_nodes:
@@ -233,8 +232,6 @@ class RegionCoordinator:
             for edge in edges:
                 src_node = in_graph.nodes[edge[0]]
                 dest_node = in_graph.nodes[edge[1]]
-                print('src_node', src_node['id'], ' name', src_node['name'])
-                print('dest_node', dest_node['id'], ' name', dest_node['name'])
                 new_src_nodes = old_new_map[edge[0]]
                 new_dest_nodes = old_new_map[edge[1]]
                 for i in range(len(new_src_nodes)):
@@ -251,7 +248,7 @@ class RegionCoordinator:
             func = node['func']
             name = node['name']
             args = node['args']
-            print('execution graph node id', node_id, ' func', func, ' name', name, ' args', args)
+            #print('execution graph node id', node_id, ' func', func, ' name', name, ' args', args)
             
             if func == Function.TASKCHAIN:
                 chain_graph = args['_graph']
@@ -269,22 +266,19 @@ class RegionCoordinator:
         for node_id in exec_nodes:
             executor = self.exec_plan.get_executor(node_id)
             parent_id_list = self.exec_plan.parents(node_id)
-            print('execution graph node id', node_id, ' parent_id_list', parent_id_list)
+            #print('execution graph node id', node_id, ' parent_id_list', parent_id_list)
             for parent_id in parent_id_list:
                 parent_executor = self.exec_plan.get_executor(parent_id)
-                print('parent_executor', parent_executor)
+                #print('parent_executor', parent_executor)
                 rc = ray.get(executor.add_dest_executor.remote(parent_executor))
                 if rc == 0:
                     print('parent_executor added')
                 else:
                     print('parent_executor failed to add')
-        
-        
+
         if self.debug:
             print("=== Execution Plan (add parallelism) ===")
             print(self.exec_plan.print(self.exec_plan.root, self.pr_stats, self.pr_details))
-            
-        
 
     def run(self):
         pending_fids = []
@@ -295,19 +289,21 @@ class RegionCoordinator:
                 executor = self.exec_plan.get_executor(node_id)
                 run_fid = executor.run.remote()
                 pending_fids.append(run_fid)
-        
+
         executor = self.exec_plan.get_executor(self.source_node)
         run_fid = executor.run.remote()
         pending_fids.append(run_fid)
 
-        
         while pending_fids:
             print('pending_fids', pending_fids)
             ready_fids, pending_fids = ray.wait(pending_fids)
-        
+
+        #for debugging ray, slow down program termination so get all outputs
+        #import time
+        #time.sleep(5)
+
         print('all done')
         sink_executor = self.exec_plan.get_executor(self.exec_plan.root)
         final_result = ray.get(sink_executor.get.remote())
-        print('final_result', final_result)
         return final_result
 

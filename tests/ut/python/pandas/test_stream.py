@@ -42,6 +42,12 @@ def add_value(data):
     value = data[1]
     return (key, value + 10)
 
+def sub_value(data):
+    key = data[0]
+    value = data[1]
+    return (key, value - 5)
+
+
 def simple_reduce(data1, data2):
     key1 = data1[0]
     value1 = data1[1]
@@ -58,7 +64,8 @@ else:
 
 par1 = mpd.stream_source(it)
 par2 = par1.map(add_value)
-par3 = par2.reduce(simple_reduce)
-result = mpd.debug(par3, pr_details=True, pr_stats=True)
+par3 = par2.map(sub_value)
+par4 = par3.reduce(simple_reduce)
+result = mpd.debug(par4, pr_details=True, pr_stats=True)
 print('result', result)
 

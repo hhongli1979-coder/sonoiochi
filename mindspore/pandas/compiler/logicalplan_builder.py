@@ -18,6 +18,7 @@ from pandas._libs.lib import no_default
 from .query_plan import Function, fn_op_map, Operator
 from .statistics import Statistics
 from .workspace import WorkSpace
+from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 import ray
 
 
@@ -53,7 +54,17 @@ class LogicalPlanBuilder:
     @classmethod
     def read_csv(cls, filepath, **kwargs):
         kwargs['filepath'] = filepath
-        node_id = cls.dag.add_source_node(name=fn_op_map[Function.READ_CSV], func=Function.READ_CSV, **kwargs)
+        chunksize = kwargs.pop('chunksize')
+        iterator = kwargs.pop('iterator')
+        if chunksize or iterator:
+            if chunksize is None:
+                chunksize = 1
+            fn = ff.csv_iterator(filepath, chunksize, **kwargs)
+            kwargs: dict = {'fn': fn}
+            t = Function.UDF
+            node_id = cls.dag.add_source_node(name=Operator.SOURCE, func=t, **kwargs)
+        else:
+            node_id = cls.dag.add_source_node(name=fn_op_map[Function.READ_CSV], func=Function.READ_CSV, **kwargs)
         df = mpd.DataFrame()
         cls.cross_reference(node_id, df)
         return df
