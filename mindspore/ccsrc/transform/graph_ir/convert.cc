@@ -1773,9 +1773,9 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
   }
   for (auto &handle : *handles) {
     AddGraphConstInput(handle.op);
-    // TODO(jiaorui): compute_sout
   }
   auto ret = adpt->setInput(Convert(node), input_index, handles);
+  DrawOpInput(node, input, input_index);
   if (ret != SUCCESS) {
     MS_LOG(EXCEPTION) << "Set node input handle failed, node:" << node->fullname_with_scope()
                       << ", input node: " << input->fullname_with_scope();
@@ -1791,7 +1791,7 @@ std::vector<OutHandler> DfGraphConvertor::GetAllInputHandle(const CNodePtr &node
     TransformConstOp(node, input);
     auto handler = GetNormalOpInput(node, input);
     handles.emplace_back(handler);
-    // TODO(jiaorui): Draw
+    DrawOpInput(node, input, i);
     AddGraphConstInput(handler.op);
   }
   return handles;
