@@ -128,7 +128,7 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
   }
 
   // size for node_def
-  args_.append(reinterpret_cast<const char *>(&node_def_len), sizeof(uint32_t));
+  (void)args_.append(reinterpret_cast<const char *>(&node_def_len), sizeof(uint32_t));
 
   // When it's aicpu customized ops, taskArgs should append customized attr
   if (node_def_len != 0) {
