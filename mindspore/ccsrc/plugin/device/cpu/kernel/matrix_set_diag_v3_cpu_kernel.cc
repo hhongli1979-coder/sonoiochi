@@ -144,7 +144,7 @@ void MatrixSetDiagV3CpuKernelMod::singleCal(const std::vector<kernel::AddressPtr
       int64_t n = t % SizeToLong(input_columns_);
       int64_t x = n - std::max(k_upper_, ZERO);
       if (n - m == k_upper_)
-        output_data[elem] = diagonal_data[LongToSize(index * diagonal_columns_ + x)];
+        output_data[elem] = diagonal_data[LongToSize(index * (static_cast<int64_t>(diagonal_columns_)) + x)];
       else
         output_data[elem] = input_data[elem];
     }
@@ -301,8 +301,8 @@ std::vector<std::pair<KernelAttr, MatrixSetDiagV3CpuKernelMod::MatrixSetDiagV3Fu
 
 std::vector<KernelAttr> MatrixSetDiagV3CpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
-  std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, MatrixSetDiagV3Func> &pair) { return pair.first; });
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, MatrixSetDiagV3Func> &pair) { return pair.first; });
   return support_list;
 }
 
