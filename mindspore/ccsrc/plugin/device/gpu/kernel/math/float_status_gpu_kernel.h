@@ -40,6 +40,7 @@ class FloatStatusGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
   
+  template <typename T>
   int Resize(
       const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
       const std::vector<KernelTensorPtr> &outputs,
@@ -66,6 +67,7 @@ class FloatStatusGpuKernelMod : public NativeGpuKernelMod {
   FloatStatusFunc kernel_func_;
   Optype kernel_optype_{OP_INVALID};
   size_t input_size_{0};
+  size_t output_size_{0};
   bool is_null_input_{true};
   void *cuda_stream_{nullptr};
 };
