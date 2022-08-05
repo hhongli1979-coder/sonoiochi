@@ -48,7 +48,7 @@ abstract::TupleShapePtr SplitVInferShape(const PrimitivePtr &primitive,
   if (default_idx == size_splits.end()) {
     int64_t sum_of_size_splits = 0;
     for (int64_t i = 0; i < num_split; i++) {
-      (void)CheckAndConvertUtils::CheckInRange("elements of size_splits", size_splits[i], kIncludeBoth,
+      CheckAndConvertUtils::CheckInRange("elements of size_splits", size_splits[i], kIncludeBoth,
                                                {0, shape_of_split_dim}, prim_name);
       sum_of_size_splits += size_splits[LongToSize(i)];
     }
@@ -62,7 +62,7 @@ abstract::TupleShapePtr SplitVInferShape(const PrimitivePtr &primitive,
     } else {
       int64_t sum_of_size_splits = 0;
       for (int64_t i = 0; i < num_split - 1; i++) {
-        (void)CheckAndConvertUtils::CheckInRange("elements of size_splits", size_splits[i], kIncludeBoth,
+        CheckAndConvertUtils::CheckInRange("elements of size_splits", size_splits[i], kIncludeBoth,
                                                  {0, shape_of_split_dim}, prim_name);
         sum_of_size_splits += size_splits[LongToSize(i)];
       }
@@ -73,7 +73,7 @@ abstract::TupleShapePtr SplitVInferShape(const PrimitivePtr &primitive,
   std::vector<abstract::BaseShapePtr> shape_tuple;
   for (int64_t i = 0; i < num_split; i++) {
     auto shape = x_shape;
-    shape[split_dim] = size_splits[LongToSize(i)];
+    shape[LongToSize(split_dim)] = size_splits[LongToSize(i)];
     abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(shape);
     shape_tuple.push_back(out_shape);
   }
