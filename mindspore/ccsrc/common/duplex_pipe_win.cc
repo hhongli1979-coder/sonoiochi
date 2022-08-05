@@ -21,23 +21,34 @@ DuplexPipe::~DuplexPipe() {}
 
 int DuplexPipe::Open(const std::initializer_list<std::string> &arg_list, bool append_fds) {
   DP_EXCEPTION << "Not support for Windows by now.";
+  return -1;
 }
 
 void DuplexPipe::Write(const std::string &buf, bool flush) const { DP_EXCEPTION << "Not support for Windows by now."; }
 
-std::string DuplexPipe::Read() { DP_EXCEPTION << "Not support for Windows by now."; }
+std::string DuplexPipe::Read() {
+  DP_EXCEPTION << "Not support for Windows by now.";
+  return "ms_error";
+}
 
 void DuplexPipe::WriteWithStdout(const std::string &buf, bool flush) {
   DP_EXCEPTION << "Not support for Windows by now.";
 }
 
-std::string DuplexPipe::ReadWithStdin() { DP_EXCEPTION << "Not support for Windows by now."; }
+std::string DuplexPipe::ReadWithStdin() {
+  DP_EXCEPTION << "Not support for Windows by now.";
+  return "ms_error";
+}
 
 const DuplexPipe &DuplexPipe::operator<<(const std::string &buf) const {
   DP_EXCEPTION << "Not support for Windows by now.";
+  return *this;
 }
 
-DuplexPipe &DuplexPipe::operator>>(std::string &buf) { DP_EXCEPTION << "Not support for Windows by now."; }
+DuplexPipe &DuplexPipe::operator>>(std::string &buf) {
+  DP_EXCEPTION << "Not support for Windows by now.";
+  return *this;
+}
 
 void DuplexPipe::Close() noexcept { DP_EXCEPTION << "Not support for Windows by now."; }
 
