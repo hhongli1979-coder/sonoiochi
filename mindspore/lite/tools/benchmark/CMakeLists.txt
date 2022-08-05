@@ -8,6 +8,8 @@ else()
     set(BENCHMARK_LINK_LIB mindspore-extendrt)
 endif()
 
+add_compile_definitions(PARALLEL_INFERENCE)
+
 set(PROVIDERS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../providers)
 if(TARGET_HIMIX)
     add_subdirectory(${PROVIDERS_DIR}/nnie nnie)
