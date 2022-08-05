@@ -30,6 +30,7 @@
 
 namespace mindspore {
 namespace abstract {
+size_t AbstractBase::id_ = 0;
 using mindspore::common::IsEqual;
 AbstractBase::TraceNodeProvider AbstractBase::trace_node_provider_ = nullptr;
 
@@ -85,6 +86,10 @@ std::string ExtractLoggingInfo(const std::string &info) {
 
 static inline bool IsUndeterminedType(const TypePtr &type) {
   return (type != nullptr) && (type->type_id() == kObjectTypeUndeterminedType);
+}
+
+void AbstractBase::set_name(const std::string &name) {
+  name_ = name;
 }
 
 bool AbstractBase::operator==(const AbstractBase &other) const {
