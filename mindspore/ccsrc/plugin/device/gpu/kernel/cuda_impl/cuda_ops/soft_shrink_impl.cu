@@ -16,40 +16,72 @@
 
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/soft_shrink_impl.cuh"
 #include "include/cuda_fp16.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementswise_op_impl.cuh"
 
-template <typename T>
-__global__ void SoftShrinkComp(size_t size, const T *input, const float lambd, T *output) {
-  const T positive_lambd = static_cast<T>(lambd);
-  const T negative_lambd = static_cast<T>(-1 * lambd);
-  const T zero = static_cast<T>(0);
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
-    output[pos] = (input[pos] > positive_lambd)
-                    ? (input[pos] - positive_lambd)
-                    : ((input[pos] < negative_lambd) ? (input[pos] + positive_lambd) : (zero));
+template <typename T, typename IsInteger = void>
+struct SoftShrinkFunctor {
+  T positive_lambd_;
+  T negative_lambd_;
+  T zero_;
+  explicit SoftShrinkFunctor(T lambd)
+      : positive_lambd_(static_cast<T>(lambd)), negative_lambd_(static_cast<T>(-1 * lambd)), zero_(static_cast<T>(0)) {}
+  __device__ __forceinline__ T operator()(T x) const {
+    return (x > positive_lambd_) ? (x - positive_lambd_) : ((x < negative_lambd_) ? (x + positive_lambd_) : (zero));
   }
-}
+};
 
-template <typename T>
-__global__ void SoftShrinkGradComp(size_t size, const T *dy_addr, const T *x_addr, const float lambd, T *dx_addr) {
-  const T positive_lambd = static_cast<T>(lambd);
-  const T negative_lambd = static_cast<T>(-1 * lambd);
-  const T zero = static_cast<T>(0);
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
-    dx_addr[pos] = (x_addr[pos] >= negative_lambd && x_addr[pos] <= positive_lambd) ? zero : dy_addr[pos];
+template <>
+struct SoftShrinkFunctor<half> {
+  half positive_lambd_;
+  half negative_lambd_;
+  half zero_;
+  explicit SoftShrinkFunctor(half lambd)
+      : positive_lambd_(static_cast<half>(lambd)),
+        negative_lambd_(static_cast<half>(-1 * lambd)),
+        zero_(static_cast<half>(0)) {}
+  __device__ __forceinline__ T operator()(T x) const {
+    return (x > positive_lambd_) ? (x - positive_lambd_) : ((x < negative_lambd_) ? (x + positive_lambd_) : (zero));
   }
-}
+};
+
+template <typename T, typename IsInteger = void>
+struct SoftShrinkGradFunctor {
+  T positive_lambd_;
+  T negative_lambd_;
+  T zero_;
+  explicit SoftShrinkGradFunctor(T lambd)
+      : positive_lambd_(static_cast<T>(lambd)), negative_lambd_(static_cast<T>(-1 * lambd)), zero_(static_cast<T>(0)) {}
+  __device__ __forceinline__ T operator()(T x1, T x2) const {
+    return (x2 >= negative_lambd_ && x2 <= positive_lambd_) ? zero_ : x1;
+  }
+};
+
+template <>
+struct SoftShrinkGradFunctor<half> {
+  half positive_lambd_;
+  half negative_lambd_;
+  half zero_;
+  explicit SoftShrinkGradFunctor(half lambd)
+      : positive_lambd_(static_cast<half>(lambd)),
+        negative_lambd_(static_cast<half>(-1 * lambd)),
+        zero_(static_cast<half>(0)) {}
+  __device__ __forceinline__ T operator()(T x1, T x2) const {
+    return (x2 >= negative_lambd_ && x2 <= positive_lambd_) ? zero_ : x1;
+  }
+};
 
 template <typename T>
 void SoftShrink(const size_t &size, const T *input, const float lambd, T *output, const uint32_t &device_id,
                 cudaStream_t cuda_stream) {
-  SoftShrinkComp<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, lambd, output);
+  SoftShrinkFunctor<T> functor{lambd};
+  cuda::elementwise::Unary(functor, (uint)(size), output, input, cuda_stream);
 }
 
 template <typename T>
 void SoftShrinkGrad(const size_t &size, const T *dy_addr, const T *x_addr, const float lambd, T *dx_addr,
                     const uint32_t &device_id, cudaStream_t cuda_stream) {
-  SoftShrinkGradComp<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, dy_addr, x_addr,
-                                                                                                lambd, dx_addr);
+  SoftShrinkGradFunctor<T> functor{lambd};
+  cuda::elementwise::Binary(functor, (uint)(size), dx_addr, dy_addr, x_addr, cuda_stream);
 }
 
 template CUDA_LIB_EXPORT void SoftShrink(const size_t &size, const half *input, const float lambd, half *output,
