@@ -62,7 +62,8 @@ class TransposeFwdCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   void ParallelRun(const T *input_addr, T *output_addr, const int *output_shape, size_t count,
                    const TransposeParameter *transpose_param);
   template <typename T>
-  int DoTranspose(const T *in_data, T *out_data, const int *output_shape, const TransposeParameter *transpose_param);
+  ErrorCodeCommonEnum DoTranspose(const T *in_data, T *out_data, const int *output_shape, int output_shape_size,
+                                  const TransposeParameter *transpose_param) const;
   template <typename T>
   void TransposeDim2(const T *in_data, T *out_data, const int *strides, const int *, const int *perm,
                      const int *output_shape) const;
@@ -71,16 +72,16 @@ class TransposeFwdCpuKernelMod : public DeprecatedNativeCpuKernelMod {
                      const int *output_shape) const;
   template <typename T>
   void TransposeDim4(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDim5(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDim6(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDim7(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDims(const T *in_data, T *out_data, const int *output_shape, const TransposeParameter *transpose_param,
                      int task_id, int thread_num);
