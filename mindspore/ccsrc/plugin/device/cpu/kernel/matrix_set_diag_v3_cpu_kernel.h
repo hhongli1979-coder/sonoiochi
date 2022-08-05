@@ -58,10 +58,10 @@ class MatrixSetDiagV3CpuKernelMod : public DeprecatedNativeCpuKernelMod {
   std::vector<int64_t> x_shape_;
   TypeId input_dtype_;
   std::string align_;
-  size_t input_columns_ = 1;
-  size_t input_rows_ = 1;
-  size_t diagonal_columns_ = 1;
-  size_t diagonal_rows_ = 1;
+  int64_t input_columns_ = 1;
+  int64_t input_rows_ = 1;
+  int64_t diagonal_columns_ = 1;
+  int64_t diagonal_rows_ = 1;
   size_t k_len_ = 0;
   int64_t k_lower_ = 0;
   int64_t k_upper_ = 0;
