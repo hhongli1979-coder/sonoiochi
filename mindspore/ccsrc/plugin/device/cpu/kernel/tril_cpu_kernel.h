@@ -38,13 +38,12 @@ class TrilCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   template <typename T>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   int64_t diagonal_{0};
   std::vector<size_t> input_shape_;
-  size_t input_dims_;
+  size_t input_dims_{0};
   TypeId dtype_{kTypeUnknown};
 };
 }  // namespace kernel

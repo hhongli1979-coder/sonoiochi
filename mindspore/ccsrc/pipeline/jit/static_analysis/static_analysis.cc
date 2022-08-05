@@ -121,18 +121,18 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
     ResetFunctionCallDepth();
     ResetStackFrameDepth();
     AnalysisContextPtr dummy_context = AnalysisContext::DummyContext();
+    MS_LOG(DEBUG) << func_graph->ToString() << ": Run begin.";
     AnalysisContextPtr root_context = Run(func_graph, dummy_context, args_conf_list);
+    AnalysisSchedule::GetInstance().Wait();
     MS_EXCEPTION_IF_NULL(root_context);
     auto root_context_fg = root_context->func_graph();
     MS_EXCEPTION_IF_NULL(root_context_fg);
     AnfNodeConfigPtr output_conf = MakeConfig(root_context_fg->get_return(), root_context, root_context_fg);
     MS_EXCEPTION_IF_NULL(func_graph);
-    MS_LOG(INFO) << func_graph->ToString() << ": Run finished.";
+    MS_LOG(DEBUG) << func_graph->ToString() << ": Run finished.";
 
     MS_EXCEPTION_IF_NULL(output_conf);
     auto eval_result = output_conf->ObtainEvalResult();
-    // Set the sequence nodes' elements use flags all true.
-    SetSequenceElementsUseFlagsRecursively(eval_result->abstract(), true);
     result.eval_result = eval_result;
     result.context = root_context;
   } catch (const std::exception &ex) {
@@ -140,6 +140,10 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
     AnalysisSchedule::GetInstance().HandleException(ex);
   }
   AnalysisSchedule::GetInstance().Wait();
+  MS_LOG(DEBUG) << func_graph->ToString() << ": Run end.";
+  // Set the sequence nodes' elements use flags all true.
+  SetSequenceElementsUseFlagsRecursively(result.eval_result->abstract(), true);
+  MS_LOG(DEBUG) << func_graph->ToString() << ":SetSequenceElementsUseFlagsRecursively Run end.";
   return result;
 }
 
@@ -150,7 +154,7 @@ AnalysisContextPtr AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Ana
   return root_context_;
 }
 
-void AnalysisEngine::SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const EvalResultPtr &result) {
+void AnalysisEngine::SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const EvalResultPtr &result) const {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(result);
   static AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
@@ -257,7 +261,7 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   return eval_result;
 }
 
-AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf) {
+AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf) const {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(value_node);
   auto out = ToAbstract(value_node->value(), conf->context(), conf);
@@ -659,7 +663,7 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
   }
 }
 
-void AnalysisEngine::SetUndeterminedFlag(const FuncGraphPtr &possible_parent_fg) {
+void AnalysisEngine::SetUndeterminedFlag(const FuncGraphPtr &possible_parent_fg) const {
   MS_EXCEPTION_IF_NULL(possible_parent_fg);
   static std::mutex fg_lock;
   std::lock_guard<std::mutex> infer_lock(fg_lock);
@@ -675,10 +679,10 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
   *continue_flag = false;
   // Find latest entry function to handle nested recursion.
   EvaluatorPtr latest_entry = eval;
-  auto latest_entry_iter = eval_trace_.rbegin();
-  for (auto r_it = eval_trace_.rbegin(); *r_it != *it;) {
-    auto it_temp = std::find(evaluators.begin(), evaluators.end(), r_it->evaluator_);
-    if (it_temp != evaluators.end()) {
+  auto latest_entry_iter = eval_trace_.crbegin();
+  for (auto r_it = eval_trace_.crbegin(); *r_it != *it;) {
+    auto it_temp = std::find(evaluators.cbegin(), evaluators.cend(), r_it->evaluator_);
+    if (it_temp != evaluators.cend()) {
       latest_entry = *it_temp;
       latest_entry_iter = r_it;
       break;
@@ -694,19 +698,20 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
   bool has_undetermined = false;
   // Check whether sub loop has untraced undetermined evaluator.
   mindspore::HashSet<EvaluatorArgs, EvaluatorArgsHasher, EvaluatorArgsEqual> undetermined_evals;
-  for (auto r_it = eval_trace_.rbegin(); r_it != latest_entry_iter; r_it++) {
-    undetermined_evals.insert(*r_it);
+  for (auto r_it = eval_trace_.crbegin(); r_it != latest_entry_iter; r_it++) {
+    (void)undetermined_evals.insert(*r_it);
   }
   MS_LOG(DEBUG) << "undetermined_evals size(): " << undetermined_evals.size();
 
-  for (auto u_eval : undetermined_evals) {
+  for (const auto &u_eval : undetermined_evals) {
     MS_LOG(DEBUG) << u_eval.evaluator_->ToString() << "check undetermined.";
     auto &alternate_evaluator = multi_poss_[u_eval.evaluator_];
     auto eval_cache = alternate_evaluator->evaluator_cache_mgr();
     const auto &alt_eval_args = EvaluatorArgs(alternate_evaluator, args_spec_list);
-    if ((!undetermined_evals.count(alt_eval_args)) &&
-        (((!continued_evals_.count(u_eval)) && (eval_cache->GetValue(args_spec_list) != nullptr)) ||
-         (eval_cache->GetValue(args_spec_list) == nullptr))) {
+    auto is_not_undetermined_eval = (undetermined_evals.find(alt_eval_args) == undetermined_evals.cend());
+    auto is_not_continued_eval = (continued_evals_.find(u_eval) == continued_evals_.cend());
+    auto args_not_evaluated = (eval_cache->GetValue(args_spec_list) == nullptr);
+    if (is_not_undetermined_eval && (args_not_evaluated || is_not_continued_eval)) {
       MS_LOG(DEBUG) << u_eval.evaluator_->ToString() << "has undetermined.";
       has_undetermined = true;
       break;
@@ -810,14 +815,15 @@ bool NeedWaitForBranches(const AbstractBasePtr &abstract) {
 }
 
 void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList args_conf_list, AnfNodeConfigPtr out_conf,
-                   const std::string &thread_id, AsyncAbstractPtr async_result_branch,
-                   AsyncAbstractPtr async_result_main, AsyncInferTaskPtr async_task,
-                   const trace::TraceGraphEvalStack &graph_evals,
-                   const trace::TraceCNodeEvalStack &trace_c_node_evals) {
+                   std::string thread_id, AsyncAbstractPtr async_result_branch, AsyncAbstractPtr async_result_main,
+                   AsyncInferTaskPtr async_task, trace::TraceGraphEvalStack graph_evals,
+                   trace::TraceCNodeEvalStack trace_c_node_evals) {
   AnalysisSchedule::set_thread_id(thread_id);
   // Restore trace stack for dump stack when there is exception.
   trace::TraceEvalCNodeStackPrepare(trace_c_node_evals);
+  trace_c_node_evals.clear();
   trace::TraceGraphEvalStackPrepare(graph_evals);
+  graph_evals.clear();
 
   try {
     // Wait for Signal to run
@@ -828,9 +834,11 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
     // Acquire GIL for eval to callback python.
     EvalResultPtr result;
     {
+      MS_LOG(DEBUG) << std::this_thread::get_id() << " begin.";
       py::gil_scoped_acquire py_guard;
       result = eval->Run(engine, args_conf_list, out_conf);
     }
+    MS_LOG(DEBUG) << std::this_thread::get_id() << " end.";
     MS_EXCEPTION_IF_NULL(result);
     MS_EXCEPTION_IF_NULL(result->abstract());
 
@@ -848,6 +856,9 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
     MS_LOG(INFO) << "Eval node: " << out_conf->node()->ToString() << "  " << eval->ToString() << " threw exception.";
     AnalysisSchedule::GetInstance().HandleException(ex);
   }
+  trace::ClearTraceStack();
+  ClearThreadLocal();
+  MS_LOG(DEBUG) << AnalysisSchedule::thread_id() << " exited.";
   // Thread number will be drop when thread exits.
   AnalysisSchedule::GetInstance().DecreaseThreadCount();
 }
@@ -932,7 +943,12 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   MS_EXCEPTION_IF_NULL(out_conf);
   MS_EXCEPTION_IF_NULL(out_conf->node());
   // Release GIL for C++
+  MS_LOG(DEBUG) << std::this_thread::get_id() << " begin.";
   py::gil_scoped_release infer_gil_release;
+
+  // Only one thread to run
+  AnalysisSchedule::GetInstance().WaitForRun();
+
   // Wait for the last switch node to finish.
   MS_LOG(DEBUG) << GetInferThread() << "async : entry switch  " << out_conf->ToString();
   auto eval_result = AnalysisResultCacheMgr::GetInstance().GetSwitchValue(out_conf);
@@ -958,13 +974,13 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     AsyncAbstractPtr control_run_order = std::make_shared<AsyncAbstract>();
     control_run_order->set_result(std::make_shared<AbstractScalar>(1));
     AsyncInferTaskPtr async_task = AsyncInferTask::MakeShared(control_run_order, thread_id);
-
     AnalysisSchedule::GetInstance().IncreaseThreadCount();
     MS_LOG(DEBUG) << GetInferThread() << "async : " << evaluator->ToString();
     auto thread = std::thread(ExecEvaluator, evaluator, shared_from_this(), args_conf_list, out_conf, thread_id,
                               async_result_branch, async_result_main, async_task, trace::GetCurrentGraphEvalStack(),
                               trace::GetCNodeDebugStack());
     thread.detach();
+
     // Push to list of running loop
     MS_LOG(DEBUG) << " add to schedule: " << async_task.get();
     AnalysisSchedule::GetInstance().Add2Schedule(async_task);  // Activate order witch child thread.
@@ -995,6 +1011,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     }
   }
 
+  MS_LOG(DEBUG) << std::this_thread::get_id() << " finish.";
   const auto &processed_result = ProcessEvalResults(out_specs, out_conf->node());
   if (processed_result != nullptr) {
     // This is the final switch()() value.
@@ -1028,8 +1045,8 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
     const auto current_inf = EvaluatorArgs(eval, args_spec_list);
     MS_LOG(DEBUG) << "Check Evaluator " << eval->ToString();
     // If current evaluator is under tracing, then skip current evaluator to avoid recursively evaluating.
-    auto it = std::find(eval_trace_.rbegin(), eval_trace_.rend(), current_inf);
-    if (it == eval_trace_.rend()) {
+    auto it = std::find(eval_trace_.crbegin(), eval_trace_.crend(), current_inf);
+    if (it == eval_trace_.crend()) {
       eval_trace_.push_back(current_inf);
       auto eval_result = eval->Run(shared_from_this(), args_conf_list, out_conf);
       auto eval_abstract = eval_result->abstract();

@@ -25,10 +25,21 @@
 
 namespace mindspore {
 namespace ops {
+int64_t ArgMaxWithValue::axis() const {
+  auto value_ptr = GetAttr("axis");
+  MS_EXCEPTION_IF_NULL(value_ptr);
+  return GetValue<int64_t>(value_ptr);
+}
+
+bool ArgMaxWithValue::keep_dims() const {
+  auto value_ptr = GetAttr("keep_dims");
+  MS_EXCEPTION_IF_NULL(value_ptr);
+  return GetValue<bool>(value_ptr);
+}
+
 namespace {
 abstract::TupleShapePtr ArgMaxWithValueInferShape(const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
-  auto prim_name = primitive->name();
   auto x_shape_ptr = input_args[0]->BuildShape();
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr);
   auto x_shape = x_shape_map[kShape];
@@ -42,18 +53,20 @@ abstract::TupleShapePtr ArgMaxWithValueInferShape(const PrimitivePtr &primitive,
     }
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{x_shape_ptr, x_shape_ptr});
   }
+
+  if (axis < -x_rank || axis >= x_rank) {
+    MS_EXCEPTION(ValueError) << "For ArgMaxWithValue, axis must be in range [" << -x_rank << ", " << x_rank
+                             << "), but got " << axis << ".";
+  }
   if (axis < 0) {
     axis += x_rank;
-  }
-  if (axis < 0 || axis >= x_rank) {
-    MS_EXCEPTION(ValueError) << "For ArgMaxWithValue, axis must be in range [-x_rank, x_rank), but got" << axis << ".";
   }
   (void)primitive->AddAttr("dimension", MakeValue(axis));
   // Calculate all the shapes.
   auto cal_shape = [axis, keep_dims](ShapeVector &shape, const ShapeVector &x_shape) -> void {
     (void)shape.insert(shape.end(), x_shape.begin(), x_shape.end());
     if (keep_dims) {
-      shape[axis] = 1;
+      shape[LongToSize(axis)] = 1;
     } else {
       (void)shape.erase(shape.begin() + axis);
     }

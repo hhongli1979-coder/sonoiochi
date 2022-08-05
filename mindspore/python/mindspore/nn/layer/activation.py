@@ -334,7 +334,7 @@ class ReLU(Cell):
 
     Inputs:
         - **x** (Tensor) - The input of ReLU is a Tensor of any dimension. The data type is `number <https://www.mind
-          spore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+          spore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ .
 
     Outputs:
         Tensor, with the same type and shape as the `x`.
@@ -592,6 +592,8 @@ class SiLU(Cell):
         >>> x = Tensor(np.array([-1, 2, -3, 2, -1]), mindspore.float16)
         >>> silu = nn.SiLU()
         >>> output = silu(x)
+        >>> print(output)
+        [-0.269  1.762  -0.1423  1.762  -0.269]
     """
 
     def __init__(self):

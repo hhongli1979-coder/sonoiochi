@@ -13,9 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """Callback related classes and functions."""
+from __future__ import absolute_import
 
 from contextlib import ExitStack
+import numpy as np
 
+from mindspore.common.tensor import Tensor
 from mindspore import log as logger
 from mindspore.train.serialization import _fill_param_into_net
 from mindspore.train.summary.summary_record import _cache_summary_tensor_data
@@ -90,7 +93,7 @@ class Callback:
     recording current attributes. Users can add custimized attributes to the information.
     Training process can also be stopped by calling `request_stop` method. For details
     of custom Callback, please check
-    `Callback <https://www.mindspore.cn/tutorials/experts/en/master/debug/custom_debug.html>`_.
+    `Callback <https://www.mindspore.cn/tutorials/experts/en/r1.8/debug/custom_debug.html>`_.
 
     Examples:
         >>> import numpy as np
@@ -434,7 +437,7 @@ class RunContext:
     `RunContext.original_args()` and add extral attributes to the information, but also can stop the
     training process by calling `request_stop` method. For details of custom Callback,
     please check
-    `Callback <:https//www.mindspore.cn/tutorials/experts/en/master/debug/custom_debug.html>`_.
+    `Callback <:https//www.mindspore.cn/tutorials/experts/en/r1.8/debug/custom_debug.html>`_.
 
     `RunContext.original_args()` holds the model context information as a dictionary variable, and
     different attributes of the dictionary are stored in training or eval process. Details are as follows:
@@ -521,3 +524,13 @@ class RunContext:
             bool, if true, model.train() stops iterations.
         """
         return self._stop_requested
+
+
+def _handle_loss(loss):
+    """Handle loss."""
+    if isinstance(loss, (tuple, list)):
+        if isinstance(loss[0], Tensor) and isinstance(loss[0].asnumpy(), np.ndarray):
+            loss = loss[0]
+    elif isinstance(loss, Tensor) and isinstance(loss.asnumpy(), np.ndarray):
+        loss = float(np.mean(loss.asnumpy()))
+    return loss

@@ -55,7 +55,7 @@ void GridSampler3DGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   stride_compute(dgrid_stride_, dgrid_shape_);
   interpolation_mode = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "interpolation_mode");
   padding_mode = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "padding_mode");
-  align_corners = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "align_corners");
+  align_corners_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "align_corners");
 }
 
 bool GridSampler3DGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -73,7 +73,7 @@ bool GridSampler3DGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr>
 
 template <typename T>
 void GridSampler3DGradCpuKernelMod::BilinearKernel(std::vector<T *> addr, std::vector<T> location, std::vector<T> mult,
-                                                   std::vector<size_t> ptr) {
+                                                   std::vector<size_t> ptr) const {
   T x = location[kZero], y = location[kOne], z = location[kTwo];
   int64_t x_tnw = static_cast<int64_t>(std::floor(x));
   int64_t y_tnw = static_cast<int64_t>(std::floor(y));
@@ -173,7 +173,7 @@ void GridSampler3DGradCpuKernelMod::BilinearKernel(std::vector<T *> addr, std::v
 
 template <typename T>
 void GridSampler3DGradCpuKernelMod::ComputeTask(T *grad_addr, T *x_addr, T *grid_addr, T *dx_addr, T *dgrid_addr,
-                                                const size_t &n) {
+                                                const size_t &n) const {
   size_t grid_ptr_N = n * grid_stride_[kZero];
   size_t dgrid_ptr_NDHW = n * dgrid_stride_[kZero];
   for (size_t d = kZero; d < LongToSize(grid_shape_[kOne]); d++) {
@@ -184,9 +184,9 @@ void GridSampler3DGradCpuKernelMod::ComputeTask(T *grad_addr, T *x_addr, T *grid
         T y = grid_addr[grid_ptr_NDHW + grid_stride_[kFour]];
         T z = grid_addr[grid_ptr_NDHW + kTwo * grid_stride_[kFour]];
         T gx_mult, gy_mult, gz_mult;
-        x = grid_sampler_compute_source_index_set_grad(x, x_shape_[kFour], padding_mode, align_corners, &gx_mult);
-        y = grid_sampler_compute_source_index_set_grad(y, x_shape_[kThree], padding_mode, align_corners, &gy_mult);
-        z = grid_sampler_compute_source_index_set_grad(z, x_shape_[kTwo], padding_mode, align_corners, &gz_mult);
+        x = grid_sampler_compute_source_index_set_grad(x, x_shape_[kFour], padding_mode, align_corners_, &gx_mult);
+        y = grid_sampler_compute_source_index_set_grad(y, x_shape_[kThree], padding_mode, align_corners_, &gy_mult);
+        z = grid_sampler_compute_source_index_set_grad(z, x_shape_[kTwo], padding_mode, align_corners_, &gz_mult);
         if (interpolation_mode == "bilinear") {
           size_t grad_ptr_NCDHW =
             n * grad_stride_[kZero] + d * grad_stride_[kTwo] + h * grad_stride_[kThree] + w * grad_stride_[kFour];
@@ -246,7 +246,7 @@ void GridSampler3DGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
 template <typename T>
 T GridSampler3DGradCpuKernelMod::grid_sampler_compute_source_index_set_grad(T coord, int64_t size,
                                                                             const std::string &padding_mode,
-                                                                            bool align_corners, T *grad_x) {
+                                                                            bool align_corners, T *grad_x) const {
   T grad_clip, grad_refl;
   if (align_corners) {
     *grad_x = static_cast<T>(size - kOne) / kTwo;
@@ -260,9 +260,9 @@ T GridSampler3DGradCpuKernelMod::grid_sampler_compute_source_index_set_grad(T co
     *grad_x = (*grad_x) * grad_clip;
   } else if (padding_mode == "reflection") {
     if (align_corners) {
-      coord = reflect_coordinates_set_grad(coord, kZero, kTwo * (size - kOne), &grad_refl);
+      coord = reflect_coordinates_set_grad(coord, 0, (size - 1) * static_cast<int64_t>(kTwo), &grad_refl);
     } else {
-      coord = reflect_coordinates_set_grad(coord, -kOne, kTwo * size - kOne, &grad_refl);
+      coord = reflect_coordinates_set_grad(coord, -1, (size * static_cast<int64_t>(kTwo)) - 1, &grad_refl);
     }
     coord = clip_coordinates_set_grad(coord, size, &grad_clip);
     *grad_x = (*grad_x) * grad_refl * grad_clip;
@@ -271,7 +271,7 @@ T GridSampler3DGradCpuKernelMod::grid_sampler_compute_source_index_set_grad(T co
 }
 
 template <typename T>
-T GridSampler3DGradCpuKernelMod::clip_coordinates_set_grad(T x, int64_t clip_limit, T *grad_x) {
+T GridSampler3DGradCpuKernelMod::clip_coordinates_set_grad(T x, int64_t clip_limit, T *grad_x) const {
   if (x <= static_cast<T>(kZero)) {
     *grad_x = static_cast<T>(kZero);
     return static_cast<T>(kZero);
@@ -288,7 +288,8 @@ T GridSampler3DGradCpuKernelMod::clip_coordinates_set_grad(T x, int64_t clip_lim
 }
 
 template <typename T>
-T GridSampler3DGradCpuKernelMod::reflect_coordinates_set_grad(T x, int64_t twice_low, int64_t twice_high, T *grad_x) {
+T GridSampler3DGradCpuKernelMod::reflect_coordinates_set_grad(T x, int64_t twice_low, int64_t twice_high,
+                                                              T *grad_x) const {
   if (twice_low == twice_high) {
     *grad_x = static_cast<T>(kZero);
     return static_cast<T>(kZero);
@@ -316,13 +317,14 @@ T GridSampler3DGradCpuKernelMod::reflect_coordinates_set_grad(T x, int64_t twice
 
 template <typename T>
 void GridSampler3DGradCpuKernelMod::safe_add_3d(T *data, int64_t d, int64_t h, int64_t w, size_t sD, size_t sH,
-                                                size_t sW, int64_t D, int64_t H, int64_t W, T delta) {
+                                                size_t sW, int64_t D, int64_t H, int64_t W, T delta) const {
   if (within_bounds_3d(d, h, w, D, H, W)) {
     data[d * sD + h * sH + w * sW] += static_cast<T>(delta);
   }
 }
 
-bool GridSampler3DGradCpuKernelMod::within_bounds_3d(int64_t d, int64_t h, int64_t w, int64_t D, int64_t H, int64_t W) {
+bool GridSampler3DGradCpuKernelMod::within_bounds_3d(int64_t d, int64_t h, int64_t w, int64_t D, int64_t H,
+                                                     int64_t W) const {
   int64_t iD = D;
   int64_t iH = H;
   int64_t iW = W;

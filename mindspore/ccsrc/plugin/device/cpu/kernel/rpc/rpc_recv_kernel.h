@@ -28,10 +28,10 @@ namespace kernel {
 // data is received and inputs are ready.
 class RpcRecvKernelMod : public RpcKernelMod {
  public:
-  RpcRecvKernelMod() : recv_monad_(false) {}
+  RpcRecvKernelMod() : recv_monad_(false), is_dynamic_shape_(false) {}
   ~RpcRecvKernelMod() override = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &) override {
     if (recv_monad_) {
       MS_LOG(DEBUG) << "RpcRecv has a monad as input, no need to launch it.";
@@ -85,7 +85,6 @@ class RpcRecvKernelMod : public RpcKernelMod {
 
   void set_real_data_offset(const std::vector<size_t> &real_data_offset) { real_data_offset_ = real_data_offset; }
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:

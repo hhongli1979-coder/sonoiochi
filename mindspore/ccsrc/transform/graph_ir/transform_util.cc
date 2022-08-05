@@ -17,8 +17,8 @@
 #include "transform/graph_ir/transform_util.h"
 #include <utility>
 #include <map>
+#include <algorithm>
 
-#include "securec/include/securec.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #ifndef ENABLE_LITE_ACL
@@ -169,7 +169,7 @@ std::vector<GeTensorPtr> TransformUtil::ConvertInputTensors(const std::vector<Me
 
     auto ge_tensor_ptr = TransformUtil::ConvertTensor(me_tensors[index], format);
     if (ge_tensor_ptr != nullptr) {
-      ge_tensors.emplace_back(ge_tensor_ptr);
+      (void)ge_tensors.emplace_back(ge_tensor_ptr);
     } else {
       MS_LOG(ERROR) << "Convert me_tensor " << index << " to Ge Tensor failed!";
       ge_tensors.clear();
@@ -203,9 +203,10 @@ GeTensorPtr ConvertStringTensor(const MeTensorPtr &tensor, const std::string &fo
     }
     size_t elements_num = (data_buff_size / single_char_offset) / string_max_length;
     std::vector<std::string> string_vector;
+    char *string_element = new char[string_max_length];
+    size_t string_length = 0;
     for (size_t i = 0; i < elements_num; i++) {
-      char *string_element = new char[string_max_length];
-      size_t string_length = 0;
+      std::fill_n(string_element, string_max_length, '\0');
       for (size_t j = 0; j < string_max_length; j++) {
         char char_element = data_ptr[i * string_max_length * single_char_offset + single_char_offset * j];
         if (static_cast<int>(char_element) == 0) {
@@ -216,10 +217,12 @@ GeTensorPtr ConvertStringTensor(const MeTensorPtr &tensor, const std::string &fo
         }
       }
       std::string string_to_add(string_element, string_length);
-      string_vector.emplace_back(string_to_add);
+      (void)string_vector.emplace_back(string_to_add);
     }
+    delete[] string_element;
+    string_element = nullptr;
     tensor_ptr = make_shared<GeTensor>(*desc);
-    tensor_ptr->SetData(string_vector);
+    (void)tensor_ptr->SetData(string_vector);
   } else {
     auto string_length = LongToSize(std::stol(buf.format.substr(0, buf.format.length() - 1)));
     if (string_length == 0) {
@@ -232,7 +235,9 @@ GeTensorPtr ConvertStringTensor(const MeTensorPtr &tensor, const std::string &fo
     }
     std::string string_to_add(string_element, string_length);
     tensor_ptr = make_shared<GeTensor>(*desc);
-    tensor_ptr->SetData(string_to_add);
+    (void)tensor_ptr->SetData(string_to_add);
+    delete[] string_element;
+    string_element = nullptr;
   }
   return tensor_ptr;
 }
@@ -286,7 +291,7 @@ std::vector<MeTensorPtr> TransformUtil::ConvertGeTensors(const std::vector<GeTen
     }
 
     if (me_tensor_ptr != nullptr) {
-      outputs.emplace_back(me_tensor_ptr);
+      (void)outputs.emplace_back(me_tensor_ptr);
     } else {
       MS_LOG(ERROR) << "Convert Ge Tensor " << index << " to Me Tensor failed!";
       return outputs;
@@ -301,7 +306,7 @@ std::vector<MeTensorPtr> TransformUtil::ConvertGeTensors(const std::vector<GeTen
   for (size_t index = 0; index < ge_tensors.size(); index++) {
     MeTensorPtr me_tensor_ptr = ConvertGeTensor(ge_tensors[index]);
     if (me_tensor_ptr != nullptr) {
-      outputs.emplace_back(me_tensor_ptr);
+      (void)outputs.emplace_back(me_tensor_ptr);
     } else {
       MS_LOG(ERROR) << "Convert Ge Tensor " << index << " to Me Tensor failed!";
       return outputs;

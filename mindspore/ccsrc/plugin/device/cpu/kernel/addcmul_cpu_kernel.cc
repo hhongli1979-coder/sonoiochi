@@ -167,11 +167,10 @@ bool AddcmulCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
                          "but got "
                       << TypeIdLabel(dtype_);
   }
-  return true;
 }
 
 std::vector<KernelAttr> AddcmulCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> kernel_attr_list = {
+  static const std::vector<KernelAttr> kernel_attr_list = {
     KernelAttr().AddInputAttr(F32).AddInputAttr(F32).AddInputAttr(F32).AddInputAttr(F16).AddOutputAttr(F32),
     KernelAttr().AddInputAttr(F32).AddInputAttr(F32).AddInputAttr(F32).AddInputAttr(F32).AddOutputAttr(F32),
     KernelAttr().AddInputAttr(F32).AddInputAttr(F32).AddInputAttr(F32).AddInputAttr(I8).AddOutputAttr(F32),
@@ -223,5 +222,7 @@ std::vector<KernelAttr> AddcmulCpuKernelMod::GetOpSupport() {
     KernelAttr().AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(F32).AddOutputAttr(I8)};
   return kernel_attr_list;
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Addcmul, AddcmulCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

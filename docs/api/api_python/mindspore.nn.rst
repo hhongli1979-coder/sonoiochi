@@ -169,7 +169,9 @@ Dropout层
     mindspore.nn.BatchNorm3d
     mindspore.nn.GlobalBatchNorm
     mindspore.nn.GroupNorm
+    mindspore.nn.InstanceNorm1d
     mindspore.nn.InstanceNorm2d
+    mindspore.nn.InstanceNorm3d
     mindspore.nn.LayerNorm
     mindspore.nn.SyncBatchNorm
 
@@ -217,6 +219,7 @@ Dropout层
     mindspore.nn.BCELoss
     mindspore.nn.BCEWithLogitsLoss
     mindspore.nn.CosineEmbeddingLoss
+    mindspore.nn.CrossEntropyLoss
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
     mindspore.nn.HuberLoss

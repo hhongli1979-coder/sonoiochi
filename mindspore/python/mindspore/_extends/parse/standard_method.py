@@ -16,6 +16,7 @@
 # ============================================================================
 """standard_method"""
 
+from __future__ import absolute_import
 from mindspore import Tensor, CSRTensor, COOTensor, ms_class
 from mindspore import dtype as mstype
 
@@ -332,6 +333,65 @@ def reshape(x, *shape):
     return F.reshape(x, new_shape)
 
 
+def reverse_sequence(x, seq_lengths, seq_dim, batch_dim=0):
+    """
+    Reverses variable length slices.
+
+    Args:
+        x (Tensor): The input to reverse, supporting all number types including bool.
+        seq_lengths (Tensor): Must be a 1-D vector with int32 or int64 types.
+        seq_dim (int): The dimension where reversal is performed. Required.
+        batch_dim (int): The input is sliced in this dimension. Default: 0.
+
+    Returns:
+        Reversed tensor with the same shape and data type as input.
+
+    Raises:
+        TypeError: If `seq_dim` or `batch_dim` is not an int.
+        ValueError: If value of `batch_dim` is equal to or greater than length of shape of input.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[1. 2. 3.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=0, batch_dim=1)
+        >>> print(output)
+        [[1. 5. 9.]
+         [4. 2. 6.]
+         [7. 8. 3.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([2, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[2. 1. 3.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([3, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[3. 2. 1.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([4, 4]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[4. 3. 2. 1.]
+         [8. 7. 6. 5.]]
+    """
+    return F.reverse_sequence(x, seq_lengths, seq_dim, batch_dim)
+
+
 def ravel(x):
     """
     Return a contiguous flattened tensor.
@@ -426,10 +486,10 @@ def swapaxes(x, axis1, axis2):
     new_perm = None
     if axis2 + 1 < x.ndim:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
     else:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
     return F.transpose(x, new_perm)
 
@@ -501,6 +561,59 @@ def argmax(x, axis=None):
     else:
         axis = check_axis_in_range_const(axis, F.rank(x))
     return P.Argmax(axis)(x)
+
+
+def argmin_with_value(x, axis=0, keep_dims=False):
+    """
+    Calculates the minimum value with corresponding index, and returns indices and values.
+
+    Calculates the minimum value along with the given axis for the input tensor. It returns the minimum values and
+    indices.
+
+    Note:
+        In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
+
+    .. warning::
+        - If there are multiple minimum values, the index of the first minimum value is used.
+        - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "x".
+
+    Also see: class: `mindspore.ops.ArgMinWithValue`.
+
+    Args:
+        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)` . And the data type only support
+          mindspore.uint16, mindspore.uint32, mindspore.int16, mindspore.int32, mindspore.float16, mindspore.float32.
+        axis (int): The dimension to reduce. Default: 0.
+        keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
+                          the output will reduce dimension if false. Default: False.
+
+    Returns:
+        tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
+        tensor.
+
+        - **index** (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
+          output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
+          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
+        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index.
+
+    Raises:
+        TypeError: If data type `x` is not uint16, uint32, int16, int32, float16, float32.
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `axis` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
+        >>> output = ops.min(x)
+        >>> print(output)
+        0 0.0
+        >>> output = ops.min(x, keep_dims=True)
+        >>> print(output)
+        [0] [0.0]
+    """
+    return F.min(x, axis, keep_dims)
 
 
 def argmin(x, axis=None):
@@ -587,6 +700,28 @@ def cumsum(x, axis=None, dtype=None):
         if original_dtype != dtype:
             return cumsum_(x, axis).astype(dtype, copy=False)
     return cumsum_(x, axis)
+
+
+def cummin(x, axis):
+    """
+    Returns the cumulative minimum of elements and the index.
+    """
+    return F.cummin(x, axis)
+
+
+def cummax(x, axis):
+    """
+    Returns the cumulative maximum of elements and the index.
+    """
+    return F.cummax(x, axis)
+
+
+def index_fill(x, dim, index, value):
+    """
+    Fills the elements under the dim dimension of the input Tensor with the input value
+    by selecting the indices in the order given in index.
+    """
+    return F.index_fill(x, dim, index, value)
 
 
 def copy(x):
@@ -1164,6 +1299,13 @@ def fill(x, value):
     return F.fill(x.dtype, x.shape, value)
 
 
+def fills(x, value):
+    """
+    Create a tensor of the same shape and type as the input tensor and fill it with specified value.
+    """
+    return F.fills(x, value)
+
+
 def ptp(x, axis=None, keepdims=False):
     """
     The name of the function comes from the acronym for "peak to peak".
@@ -1358,15 +1500,6 @@ def std(x, axis=None, ddof=0, keepdims=False):
     """
     x_var = var(x, axis, ddof, keepdims)
     return F.tensor_pow(x_var, 0.5)
-
-
-def one_hot(self, depth, on_value, off_value, axis=-1):
-    r"""
-    Computes an one-hot tensor.
-    Refer to :func:`mindspore.ops.one_hot` for more detail.
-    """
-    check_is_int(axis, 'axis')
-    return P.OneHot(axis)(self, depth, on_value, off_value)
 
 
 def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disable=redefined-builtin
@@ -1665,11 +1798,12 @@ def masked_fill(x, mask, value):
     return F.masked_fill(x, mask, value)
 
 
-def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
+def col2im(*inputs):
     """
+    inputs: input_x, output_size, kernel_size, dilation, padding_value, stride
     Combines an array of sliding local blocks into a large containing tensor.
     """
-    return F.col2im(input_x, output_size, kernel_size, dilation, padding_value, stride)
+    return F.col2im(*inputs)
 
 
 def narrow(x, axis, start, length):
@@ -1858,6 +1992,13 @@ def nonzero(x):
     return F.nonzero(x)
 
 
+def diag(x):
+    """
+    Constructs a diagonal tensor with a given diagonal values.
+    """
+    return F.diag(x)
+
+
 def masked_select(x, mask):
     """
     Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
@@ -2001,6 +2142,7 @@ check_is_int = constexpr(validator.check_is_int)
 check_type_name = constexpr(validator.check_type_name)
 check_value_type = constexpr(validator.check_value_type)
 check_int = constexpr(validator.check_int)
+check_bool = constexpr(validator.check_bool)
 
 
 def tensor_bool(x):
@@ -2115,6 +2257,15 @@ def ceil(x):
     return F.ceil(x)
 
 
+def top_k(input_x, k, sorted=True):
+    """
+    Finds values and indices of the `k` largest entries along the last dimension.
+    """
+    check_is_int(k, 'k')
+    check_bool(sorted, 'sorted')
+    return F.top_k(input_x, k, sorted)
+
+
 #############
 # Iteration #
 #############
@@ -2173,9 +2324,8 @@ def list_hasnext(xs):
     return len(xs) > 0
 
 
-# pylint: disable=redefined-outer-name
-def list_append(self_, item):
-    return _append(self_, item)
+def list_append(self_, list_item):
+    return _append(self_, list_item)
 
 
 def list_insert(self_, index, obj):
@@ -2330,3 +2480,11 @@ def erfc(x):
     Refer to :func:`mindspore.ops.erfc` for more details.
     """
     return F.erfc(x)
+
+
+def isfinite(x):
+    r"""
+    Determines which elements are finite for each position.
+    Refer to :func:`mindspore.ops.isfinite` for more details.
+    """
+    return F.isfinite(x)

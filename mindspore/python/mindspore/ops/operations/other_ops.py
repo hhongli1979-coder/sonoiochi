@@ -802,38 +802,6 @@ class ConfusionMatrix(PrimitiveWithInfer):
         return labels
 
 
-class PopulationCount(Primitive):
-    r"""
-    Computes element-wise population count(a.k.a bitsum, bitcount).
-    For each entry in `input`, calculates the number of 1 bits in the binary representation of that entry.
-
-    Inputs:
-        - **input** (Tensor) - Tensor of any dimension. The data type must be int16 or uint16.
-
-    Outputs:
-        Tensor, with the same shape as the input, and the data type is uint8.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not int16, uint16.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> population_count = ops.PopulationCount()
-        >>> x_input = Tensor([0, 1, 3], mindspore.int16)
-        >>> output = population_count(x_input)
-        >>> print(output)
-        [0 1 2]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize PopulationCount"""
-        self.init_prim_io_names(inputs=['input'], outputs=['output'])
-
-
 class Push(PrimitiveWithInfer):
     """
     Pushes the inputs of the corresponding optimizer to parameter server.
@@ -1117,10 +1085,10 @@ class PyFunc(PrimitiveWithInfer):
 
     Examples:
         >>> def func(x1, x2):
-        >>>     return x1 + x2
+        ...     return x1 + x2
         >>> x1 = Tensor(np.array([1, 2, 3]).astype(np.float32))
         >>> x2 = Tensor(np.array([1, 2, 3]).astype(np.float32))
-        >>> op = P.PyFunc(func, [x1.dtype, x2.dtype], [x1.shape, x2.shape], [x1.dtype], [x1.dtype])
+        >>> op = P.PyFunc(func, [x1.dtype, x2.dtype], [x1.shape, x2.shape], [x1.dtype], [x1.shape])
         >>> output = op((x1, x2))
         >>> print(output[0].asnumpy())
         [2. 4. 6.]

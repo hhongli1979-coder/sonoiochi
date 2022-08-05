@@ -288,6 +288,7 @@ from .minimum_grad_ds import _minimum_grad_ds_tbe
 from .concat import _concat_tbe
 from .concat_ds import _concat_ds_tbe
 from .slice import _slice_tbe
+from .slice_ds import _slice_ds_tbe
 from .sign import _sign_tbe
 from .sign_ds import _sign_ds_tbe
 from .greater import _greater_tbe
@@ -379,6 +380,7 @@ from .floor_ds import _floor_ds_tbe
 from .ceil import _ceil_tbe
 from .ceil_ds import _ceil_ds_tbe
 from .log1p import _log1p_tbe
+from .log1p_ds import _log1p_ds_tbe
 from .resize_bilinear import _resize_bilinear_tbe
 from .resize_bilinear_v2 import _resize_bilinear_v2_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
@@ -434,6 +436,7 @@ from .rsqrt_grad_ds import _rsqrt_grad_ds_tbe
 from .scatter_add import _scatter_add_tbe
 from .scatter_add_ds import _scatter_add_ds_tbe
 from .atan2 import _atan2_tbe
+from .atan2_ds import _atan2_ds_tbe
 from .bessel_i0e import _bessel_i0e_tbe
 from .bessel_i0e_ds import _bessel_i0e_ds_tbe
 from .bessel_i1e import _bessel_i1e_tbe
@@ -451,6 +454,7 @@ from .reduce_all import _reduce_all_tbe
 from .reduce_any import _reduce_any_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
 from .sparse_apply_adagrad_ds import _sparse_apply_adagrad_ds
+from .sparse_apply_adagrad_v2_ds import _sparse_apply_adagrad_v2_ds
 from .unsorted_segment_min import _unsorted_segment_min_tbe
 from .unsorted_segment_min_ds import _unsorted_segment_min_ds_tbe
 from .unsorted_segment_max import _unsorted_segment_max_tbe
@@ -604,3 +608,4 @@ from .hard_swish import _hard_swish_tbe
 from .hard_swish_grad import _hard_swish_grad_tbe
 from .hard_swish_ds import _hard_swish_ds_tbe
 from .hard_swish_grad_ds import _hard_swish_grad_ds_tbe
+from .arg_min_with_value_ds import _arg_min_with_value_ds_tbe

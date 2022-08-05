@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_RANDOM_UNIFORM_REAL_H_
-#define MINDSPORE_CORE_OPS_RANDOM_UNIFORM_REAL_H_
+#ifndef MINDSPORE_CORE_OPS_UNIFORM_REAL_H_
+#define MINDSPORE_CORE_OPS_UNIFORM_REAL_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -34,7 +34,7 @@ class MIND_API UniformReal : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(UniformReal);
   /// \brief Constructor.
-  UniformReal() : BaseOperator(kNameUniformReal) {}
+  UniformReal() : BaseOperator(kNameUniformReal) { InitIOName({"shape"}, {"output"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.UniformReal for the inputs.
   void Init(int64_t seed, int64_t seed2);
   /// \brief Set seed.
@@ -50,7 +50,9 @@ class MIND_API UniformReal : public BaseOperator {
   /// \return seed2.
   int64_t get_seed2() const;
 };
+abstract::AbstractBasePtr UniformRealInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_RANDOM_UNIFORM_REAL_H_
+#endif  // MINDSPORE_CORE_OPS_UNIFORM_REAL_H_

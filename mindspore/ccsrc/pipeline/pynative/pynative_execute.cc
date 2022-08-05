@@ -72,7 +72,6 @@ std::mutex PynativeExecutor::instance_lock_;
 namespace {
 const size_t ARG_SIZE = 2;
 const size_t MAX_TOP_CELL_COUNTS = 20;
-const size_t kThreshold = 3;
 
 // primitive unable to infer value for constant input in PyNative mode
 const std::set<std::string> kVmOperators = {"InsertGradientOf", "stop_gradient", "mixed_precision_cast", "HookBackward",
@@ -202,6 +201,16 @@ bool IsFunctionType(const py::object &cell) { return !py::isinstance<Cell>(cell)
 inline bool IsDynamicShape(const OpExecInfoPtr &op_exec_info) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   return op_exec_info->has_dynamic_input || op_exec_info->has_dynamic_output;
+}
+
+bool IsParameter(const py::object &inp_obj) {
+  bool ret = false;
+  if (py::isinstance<tensor::MetaTensor>(inp_obj)) {
+    auto meta_tensor = inp_obj.cast<tensor::MetaTensorPtr>();
+    MS_EXCEPTION_IF_NULL(meta_tensor);
+    ret = meta_tensor->is_parameter();
+  }
+  return ret;
 }
 
 void GetTypeIndex(const std::vector<SignatureEnumDType> &dtypes,
@@ -359,36 +368,6 @@ void PynativeInfer(const PrimitivePyPtr &prim, OpExecInfo *const op_exec_info,
   MS_LOG(DEBUG) << "Prim " << prim->name() << " infer result: " << op_exec_info->abstract->ToString();
 }
 
-void GetValueNodeString(std::ostringstream &buf, const tensor::TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  auto dtype = tensor->Dtype();
-  MS_EXCEPTION_IF_NULL(dtype);
-  size_t data_size = std::min(tensor->DataSize(), kThreshold);
-  auto fn = [&buf, data_size](auto addr) {
-    for (size_t i = 0; i < data_size; ++i) {
-      buf << *(addr + i);
-    }
-  };
-
-  if (dtype->type_id() == kNumberTypeBool) {
-    fn(reinterpret_cast<bool *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt16) {
-    fn(reinterpret_cast<int16_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt32) {
-    fn(reinterpret_cast<int32_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt64) {
-    fn(reinterpret_cast<int64_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeFloat16) {
-    buf << *reinterpret_cast<float16 *>(tensor->data_c());
-  } else if (dtype->type_id() == kNumberTypeFloat32) {
-    buf << *reinterpret_cast<float *>(tensor->data_c());
-  } else if (dtype->type_id() == kNumberTypeFloat64) {
-    buf << *reinterpret_cast<double *>(tensor->data_c());
-  } else {
-    MS_LOG(EXCEPTION) << "The dtype of the constant input is " << dtype->ToString();
-  }
-}
-
 bool ValueHasDynamicShape(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::Tensor>()) {
@@ -437,7 +416,7 @@ void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<t
     // For constant input
     if (tensors_mask[index] == kValueNodeTensorMask) {
       has_const_input = true;
-      GetValueNodeString(buf, input_tensor);
+      buf << common::AnfAlgo::GetTensorValueString(input_tensor);
     }
     buf << "_";
   }
@@ -643,7 +622,6 @@ bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, mindspore::Ha
   MS_EXCEPTION_IF_NULL(input_to_attr_ptr);
   if (op_run_info->op_name == prim::kPrimCustom->name()) {
     // Custom op needs to set reg dynamically
-    mindspore::HashSet<size_t> attr_indexes;
     const PrimitivePtr &op_prim = op_run_info->py_primitive;
     MS_EXCEPTION_IF_NULL(op_prim);
     opt::GetCustomOpAttrIndex(op_prim, input_to_attr_ptr);
@@ -869,9 +847,9 @@ void SaveOpInfo(const TopCellInfoPtr &top_cell, const std::string &op_info,
                       << op_info << " in op_info_with_tensor_id map";
   }
   // Record the relationship between the forward op and its output tensor id
-  std::for_each(op_out_tensors.begin(), op_out_tensors.end(), [&top_cell, &op_info](const tensor::TensorPtr &tensor) {
-    top_cell->SetOpInfoWithTensorId(op_info, tensor->id());
-  });
+  (void)std::for_each(
+    op_out_tensors.begin(), op_out_tensors.end(),
+    [&top_cell, &op_info](const tensor::TensorPtr &tensor) { top_cell->SetOpInfoWithTensorId(op_info, tensor->id()); });
 }
 
 void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<tensor::TensorPtr> &pre_tensors) {
@@ -1140,24 +1118,20 @@ void UpdateValueToDynamicShape(const ValuePtr &value,
   }
 }
 
-ValuePtr SetSensValue(const ValuePtr &value, TensorIdWithTensorObject *tensor_id_with_tensor_object) {
+ValuePtr SetSensValue(const ValuePtr &value, const TopCellInfoPtr &top_cell) {
   MS_EXCEPTION_IF_NULL(value);
-  MS_EXCEPTION_IF_NULL(tensor_id_with_tensor_object);
+  MS_EXCEPTION_IF_NULL(top_cell);
   if (value->isa<ValueTuple>()) {
     ValuePtrList values;
     auto value_tuple = value->cast<ValueTuplePtr>();
     (void)std::transform(value_tuple->value().begin(), value_tuple->value().end(), std::back_inserter(values),
-                         [tensor_id_with_tensor_object](const ValuePtr &elem) {
-                           return SetSensValue(elem, tensor_id_with_tensor_object);
-                         });
+                         [&top_cell](const ValuePtr &elem) { return SetSensValue(elem, top_cell); });
     return std::make_shared<ValueTuple>(values);
   } else if (value->isa<ValueList>()) {
     ValuePtrList values;
     auto value_list = value->cast<ValueTuplePtr>();
     (void)std::transform(value_list->value().begin(), value_list->value().end(), std::back_inserter(values),
-                         [tensor_id_with_tensor_object](const ValuePtr &elem) {
-                           return SetSensValue(elem, tensor_id_with_tensor_object);
-                         });
+                         [&top_cell](const ValuePtr &elem) { return SetSensValue(elem, top_cell); });
     return std::make_shared<ValueList>(values);
   } else if (value->isa<tensor::Tensor>()) {
     auto tensor_value = value->cast<tensor::TensorPtr>();
@@ -1166,7 +1140,7 @@ ValuePtr SetSensValue(const ValuePtr &value, TensorIdWithTensorObject *tensor_id
     sens_tensor->set_base_shape(tensor_value->base_shape_ptr());
     MS_LOG(DEBUG) << "Make new tensor for sens id " << sens_tensor->id() << ", abstract "
                   << sens_tensor->ToAbstract()->ToString();
-    (*tensor_id_with_tensor_object)[sens_tensor->id()].emplace_back(sens_tensor);
+    top_cell->SetTensorIdWithTensorObject(sens_tensor->id(), sens_tensor);
     return sens_tensor;
   } else {
     return value;
@@ -1379,6 +1353,7 @@ OpExecInfoPtr ForwardExecutor::GenerateOpExecInfo(const py::args &args) const {
   if (args.size() != PY_ARGS_NUM) {
     MS_LOG(EXCEPTION) << "Three args are needed by RunOp";
   }
+  python_adapter::set_python_env_flag(true);
   const auto &op_exec_info = std::make_shared<OpExecInfo>();
   const auto &op_name = py::cast<std::string>(args[PY_NAME]);
   op_exec_info->op_name = op_name;
@@ -1571,7 +1546,7 @@ AnfNodePtr ForwardExecutor::GetRealInputNodeBySkipHook(const AnfNodePtr &input_n
         auto out_idx = GetValue<int64_t>(value_node->value());
         auto backward_hook_op = inp_in_tuple->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(backward_hook_op);
-        return backward_hook_op->input(1 + out_idx);
+        return backward_hook_op->input(1 + LongToSize(out_idx));
       }
     }
   }
@@ -1586,14 +1561,7 @@ CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_inf
   inputs.emplace_back(NewValueNode(prim));
   for (size_t i = 0; i < op_exec_info->op_inputs.size(); i++) {
     const auto &obj = op_exec_info->op_inputs[i];
-    bool op_mask = false;
-    tensor::MetaTensorPtr meta_tensor = nullptr;
-    if (py::isinstance<tensor::MetaTensor>(obj)) {
-      meta_tensor = obj.cast<tensor::MetaTensorPtr>();
-      if (meta_tensor) {
-        op_mask = meta_tensor->is_parameter();
-      }
-    }
+    bool op_mask = IsParameter(obj);
     MS_LOG(DEBUG) << "Args i " << i << ", op mask " << op_mask;
     op_masks.emplace_back(static_cast<int64_t>(op_mask));
 
@@ -2012,7 +1980,8 @@ AnfNodePtr GradExecutor::GetInput(const py::object &obj, bool op_mask) const {
     args.emplace_back(NewValueNode(prim::kPrimMakeTuple));
     auto tuple_size = tuple.size();
     for (size_t i = 0; i < tuple_size; i++) {
-      args.emplace_back(GetInput(tuple[i], false));
+      bool is_parameter = IsParameter(tuple[i]);
+      args.emplace_back(GetInput(tuple[i], is_parameter));
     }
     auto cnode = curr_g()->NewCNode(args);
     SetNodeMapInGraphInfoMap(curr_g(), obj_id, cnode);
@@ -2412,7 +2381,7 @@ void GradExecutor::MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, con
 // Make adjoint for ms_function fprop graph and connect it with previous op
 CNodePtr GradExecutor::MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph,
                                                 const py::object &actual_out, const py::args &args,
-                                                const ValuePtr &actual_out_v) {
+                                                const ValuePtr &actual_out_v) const {
   ValuePtrList input_values;
   CNodePtr ms_function_cnode = nullptr;
   MakeCNodeForMsFunction(ms_func_graph, args, &input_values, &ms_function_cnode);
@@ -2502,7 +2471,7 @@ void GradExecutor::SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr
     TensorValueToTensor(value_node->value(), &tensors_in_bprop_graph);
   }
   // Check exception case.
-  auto &tensor_id_with_tensor_object = top_cell()->tensor_id_with_tensor_object();
+  const auto &tensor_id_with_tensor_object = top_cell()->tensor_id_with_tensor_object();
   MS_LOG(DEBUG) << "Current tensor_id_with_tensor_object size " << tensor_id_with_tensor_object.size();
   // Save tensor in value node of bprop graph
   for (const auto &tensor : tensors_in_bprop_graph) {
@@ -2511,7 +2480,7 @@ void GradExecutor::SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr
       continue;
     }
     tensor->set_is_forward_output(true);
-    (void)tensor_id_with_tensor_object[tensor->id()].emplace_back(tensor);
+    top_cell()->SetTensorIdWithTensorObject(tensor->id(), tensor);
     MS_LOG(DEBUG) << "Save forward tensor " << tensor.get() << " id " << tensor->id()
                   << " device address: " << tensor->device_address() << " shape and dtype "
                   << tensor->GetShapeAndDataTypeInfo();
@@ -2530,7 +2499,6 @@ py::tuple ForwardExecutor::RunOpWithInitBackendPolicy(const OpExecInfoPtr &op_ex
 MsBackendPolicy ForwardExecutor::GetBackendPolicy(const OpExecInfoPtr &op_exec_info) const {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   MS_LOG(DEBUG) << "RunOp start, op name is: " << op_exec_info->op_name;
-  python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
@@ -2628,6 +2596,13 @@ void ForwardExecutor::SetDynamicInput(const py::object &cell, const py::args &ar
     auto abstract = value->ToAbstract()->Broaden();
     MS_EXCEPTION_IF_NULL(abstract);
     dynamic_index[i] = abstract;
+  }
+}
+
+void ForwardExecutor::ResetDynamicAbsMap() {
+  if (IsFirstCell()) {
+    // Clean up some resources for dynamic shape
+    dynamic_shape_info_ptr()->reset();
   }
 }
 
@@ -2801,7 +2776,7 @@ ForwardExecutorPtr GradExecutor::forward() const {
   return forward_executor;
 }
 
-TopCellInfoPtr GradExecutor::top_cell() const {
+const TopCellInfoPtr &GradExecutor::top_cell() const {
   MS_EXCEPTION_IF_NULL(top_cell_);
   return top_cell_;
 }
@@ -2884,7 +2859,7 @@ std::string GradExecutor::GetCellId(const py::object &cell, const py::args &args
   return cell_id;
 }
 
-void GradExecutor::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph) {
+void GradExecutor::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph) const {
 #ifdef ENABLE_DUMP_IR
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -3175,7 +3150,7 @@ void GradExecutor::UpdateTopCellId(const py::args &args) {
   if (need_change) {
     // Change args shape
     for (size_t i = 0; i < id_with_shape.size(); ++i) {
-      const auto it = std::next(id_with_shape.begin(), i);
+      const auto it = std::next(id_with_shape.begin(), static_cast<int64_t>(i));
       if (!it->second.empty() && top_cell()->cell_self_info()->args_id[i] == it->first) {
         top_cell()->cell_self_info()->args_shape[i] = std::make_shared<abstract::Shape>(it->second);
       }
@@ -3247,7 +3222,7 @@ void GradExecutor::MakeNewTopGraph(const string &cell_id, const py::object &cell
     MS_EXCEPTION_IF_NULL(delete_first_top_cell);
     delete_first_top_cell->Clear();
     (void)already_run_top_cell_.erase(delete_first_top_cell->already_run_cell_id());
-    top_cell_list_.erase(top_cell_list_.begin());
+    (void)top_cell_list_.erase(top_cell_list_.begin());
     MS_LOG(WARNING) << "Too many top cell has been built, please check if the cell " << cell.cast<CellPtr>()->ToString()
                     << " is repeatedly defined in each epoch";
   }
@@ -3270,7 +3245,7 @@ void GradExecutor::MakeNewTopGraph(const string &cell_id, const py::object &cell
   } else {
     top_cell->SetCellSelfInfoForTopCell(cell, args);
   }
-  top_cell_list_.emplace_back(top_cell);
+  (void)top_cell_list_.emplace_back(top_cell);
   PushHighOrderGraphStack(top_cell);
   set_top_cell(top_cell);
   MS_LOG(DEBUG) << "New top graph, fg ptr " << fg.get() << " resource ptr " << resource.get();
@@ -3327,7 +3302,7 @@ ValuePtr GradExecutor::GetSensValueForDynamicShapeOutput(const py::object &out, 
   }
   MS_LOG(DEBUG) << "Set sens value with op info: " << kSensInfo;
   // Create sens value
-  auto sens_value = SetSensValue(out_value, &(top_cell()->tensor_id_with_tensor_object()));
+  auto sens_value = SetSensValue(out_value, top_cell());
   // Ready for replace
   std::vector<tensor::TensorPtr> all_op_tensors;
   // Get output tensors
@@ -3531,7 +3506,7 @@ std::string GradExecutor::GetAlreadyRunCellId(const std::string &cell_id) {
   return already_run_cell_id;
 }
 
-std::string GradExecutor::GetGradCellId(bool has_sens, const py::object &cell, const py::args &args) {
+std::string GradExecutor::GetGradCellId(bool has_sens, const py::object &cell, const py::args &args) const {
   size_t forward_args_size = args.size();
   py::args tmp = args;
   if (has_sens) {
@@ -3599,10 +3574,10 @@ void GradExecutor::GradNetInner(const py::object *ret, const prim::GradOperation
 
   // Get params(weights) require derivative
   auto w_args = GetWeightsArgs(weights, df_builder);
-  auto p_args = GetGradPositionArgs(grad_position);
+  auto p_args = GetGradPositionArgs(grad_position, grad->get_by_position_);
   if (w_args.empty() && !df_builder->parameters().empty()) {
     MS_LOG(DEBUG) << "Add weights params to w_args";
-    w_args.insert(w_args.end(), df_builder->parameters().cbegin(), df_builder->parameters().cend());
+    (void)w_args.insert(w_args.end(), df_builder->parameters().cbegin(), df_builder->parameters().cend());
   }
   // Get bprop graph of top cell
   auto bprop_graph = GetBpropGraph(grad, cell, w_args, p_args, size, args);
@@ -3684,15 +3659,19 @@ std::vector<AnfNodePtr> GradExecutor::GetWeightsArgs(const py::object &weights, 
   return w_args;
 }
 
-std::vector<size_t> GradExecutor::GetGradPositionArgs(const py::object &grad_position) {
+std::vector<size_t> GradExecutor::GetGradPositionArgs(const py::object &grad_position, bool get_by_position) const {
   std::vector<size_t> pos_args;
+  if (!get_by_position) {
+    return pos_args;
+  }
+
   if (py::isinstance<py::tuple>(grad_position)) {
     const auto &tuple = grad_position.cast<py::tuple>();
     (void)std::transform(tuple.begin(), tuple.end(), std::back_inserter(pos_args),
                          [](const py::handle &elem) { return py::cast<int64_t>(elem); });
     return pos_args;
   }
-  MS_LOG(EXCEPTION) << "Grad position only support tuple.";
+  MS_LOG(EXCEPTION) << "Grad position only support tuple when grad by position.";
 }
 
 void GradExecutor::ShallowCopySensValue(const py::tuple &input_args, bool has_sens, VectorRef *run_args) const {
@@ -3812,8 +3791,9 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const prim::GradOperationPtr &grad, con
   auto k_pynative_cell_ptr = top_cell()->k_pynative_cell_ptr();
   MS_EXCEPTION_IF_NULL(k_pynative_cell_ptr);
   MS_EXCEPTION_IF_NULL(grad);
-  FuncGraphPtr bprop_graph = ad::GradPynativeCellEnd(k_pynative_cell_ptr, weights, grad_position, grad->get_all_,
-                                                     grad->get_by_list_, grad->sens_param_, build_formal_param);
+  ad::GradAttr grad_attr(grad->get_all_, grad->get_by_list_, grad->sens_param_, grad->get_by_position_);
+  FuncGraphPtr bprop_graph =
+    ad::GradPynativeCellEnd(k_pynative_cell_ptr, weights, grad_position, grad_attr, build_formal_param);
   MS_EXCEPTION_IF_NULL(bprop_graph);
 
   MS_LOG(DEBUG) << "Top graph input params size " << arg_size;
@@ -3887,7 +3867,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   // Get cell id and input args info
   const auto &cell_id = GetCellId(cell, args);
   grad_operation_ = std::to_string(static_cast<int>(grad->get_all_)) +
-                    std::to_string(static_cast<int>(grad->get_by_list_)) + grad->grad_position_;
+                    std::to_string(static_cast<int>(grad->get_by_list_)) + grad->grad_position_ + grad->weights_id_;
 
   std::string input_args_id;
   for (size_t i = 0; i < args.size(); ++i) {
@@ -3901,7 +3881,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
     if (find_top_cell != nullptr) {
       MS_LOG(DEBUG) << "Find already run top cell";
       forward_run = find_top_cell->forward_already_run();
-      auto curr_top_cell = top_cell();
+      const auto &curr_top_cell = top_cell();
       set_top_cell(find_top_cell);
       bool input_args_changed =
         !find_top_cell->input_args_id().empty() && find_top_cell->input_args_id() != input_args_id;
@@ -3920,7 +3900,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
 }
 
 void GradExecutor::CheckNeedCompileGraph() {
-  auto new_top_cell = top_cell();
+  const auto &new_top_cell = top_cell();
   const auto &already_top_cell_id = new_top_cell->already_run_cell_id();
   // Update top cell by current cell op info
   if (already_run_top_cell_.find(already_top_cell_id) == already_run_top_cell_.end()) {
@@ -4073,7 +4053,7 @@ void GradExecutor::DoParameterReplace(const FuncGraphPtr &first_grad_fg, const p
       continue;
     }
     // Second graph no this weight param, need add to second graph
-    if (!params_weights_set.count(fir.first)) {
+    if (params_weights_set.count(fir.first) == 0) {
       MS_LOG(DEBUG) << "Can't find " << fir.first << " in outer graph, add it";
       second_df_builder->add_parameter(fir.second);
       SetParamNodeMapInGraphInfoMap(second_df_builder, fir.first, fir.second);
@@ -4137,7 +4117,7 @@ void GradExecutor::MakeNestedCnode(const py::object &cell, const py::tuple &forw
     const auto &arg = PyObjToValue(forward_args[i]);
     input_args.emplace_back(arg);
   }
-  input_args.insert(input_args.end(), weights_args.cbegin(), weights_args.cend());
+  (void)input_args.insert(input_args.end(), weights_args.cbegin(), weights_args.cend());
   // Get output values
   py::object new_out;
   if (py::hasattr(cell, parse::CUSTOM_BPROP_NAME) && !py::isinstance<py::tuple>(out)) {
@@ -4306,20 +4286,20 @@ ForwardExecutorPtr PynativeExecutor::forward_executor() const {
 
 bool PynativeExecutor::grad_flag() const { return grad_executor()->grad_flag(); }
 
-void PynativeExecutor::set_grad_flag(bool flag) { grad_executor()->set_grad_flag(flag); }
+void PynativeExecutor::set_grad_flag(bool flag) const { grad_executor()->set_grad_flag(flag); }
 
-void PynativeExecutor::SetHookChanged(const py::object &cell) {
+void PynativeExecutor::SetHookChanged(const py::object &cell) const {
   if (!py::isinstance<Cell>(cell)) {
     MS_LOG(EXCEPTION) << "The 'set_hook_changed' function is only supported on Cell object!";
   }
   grad_executor()->SetHookChanged(cell);
 }
 
-void PynativeExecutor::set_graph_phase(const std::string &graph_phase) {
+void PynativeExecutor::set_graph_phase(const std::string &graph_phase) const {
   grad_executor()->set_graph_phase(graph_phase);
 }
 
-void PynativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) {
+void PynativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) const {
   MS_LOG(DEBUG) << "Set dynamic input for feed mode from cell id " << GetId(cell);
   forward_executor()->SetDynamicInput(cell, args);
   // After set input, check previous top cell can be make to dynamic shape
@@ -4330,7 +4310,7 @@ py::object PynativeExecutor::GetDynamicInput(const py::object &actual_input) con
   return forward_executor()->GetDynamicInput(actual_input);
 }
 
-void PynativeExecutor::set_py_exe_path(const py::object &py_exe_path) {
+void PynativeExecutor::set_py_exe_path(const py::object &py_exe_path) const {
   if (!py::isinstance<py::str>(py_exe_path)) {
     MS_LOG(EXCEPTION) << "Failed, py_exe_path input is not a str";
   }
@@ -4352,28 +4332,36 @@ py::object PynativeExecutor::CheckGraph(const py::object &cell, const py::args &
   return grad_executor()->CheckGraph(cell, args);
 }
 
-void PynativeExecutor::set_grad_position(const prim::GradOperationPtr &grad, const py::object &grad_position) {
+void PynativeExecutor::set_grad_position(const prim::GradOperationPtr &grad, const py::object &grad_position) const {
   grad->set_grad_position(std::string(py::str(grad_position)));
 }
 
+void PynativeExecutor::set_weights_id(const prim::GradOperationPtr &grad, const py::object &weights_id) {
+  if (!py::isinstance<py::str>(weights_id)) {
+    MS_LOG(EXCEPTION) << "Failed, weights_id is not a str";
+  }
+  std::string weights_id_s = py::cast<std::string>(weights_id);
+  grad->set_weights_id(weights_id_s);
+}
+
 py::object PynativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell,
-                                             const py::args &args) {
+                                             const py::args &args) const {
   return grad_executor()->CheckAlreadyRun(grad, cell, args);
 }
 
-py::object PynativeExecutor::Run(const py::object &cell, const py::object &sens_param, const py::tuple &args) {
+py::object PynativeExecutor::Run(const py::object &cell, const py::object &sens_param, const py::tuple &args) const {
   py::object ret;
   PynativeExecutorTry(grad_executor()->RunGraph, &ret, cell, sens_param, args);
   return ret;
 }
 
-void PynativeExecutor::ClearCell(const py::object &cell) {
+void PynativeExecutor::ClearCell(const py::object &cell) const {
   const auto &cell_id = GetId(cell);
   MS_LOG(DEBUG) << "Clear cell res, cell id " << cell_id;
   grad_executor()->ClearCellRes(cell_id);
 }
 
-void PynativeExecutor::ClearGrad(const py::object &cell, const py::args &args) {
+void PynativeExecutor::ClearGrad(const py::object &cell, const py::args &args) const {
   MS_LOG(DEBUG) << "Clear grad";
   return grad_executor()->ClearGrad(cell, args);
 }
@@ -4406,7 +4394,7 @@ void PynativeExecutor::ClearRes() {
   g_pyobj_id_cache.clear();
 }
 
-void PynativeExecutor::NewGraph(const py::object &cell, const py::args &args) {
+void PynativeExecutor::NewGraph(const py::object &cell, const py::args &args) const {
   if (py::isinstance<Cell>(cell)) {
     forward_executor()->IncreaseCellDepth();
   }
@@ -4429,8 +4417,6 @@ void PynativeExecutor::EndGraph(const py::object &cell, const py::object &out, c
 
   // Do some finishing work before end graph
   if (forward_executor()->IsFirstCell()) {
-    // Clean up some resources for dynamic shape
-    forward_executor()->dynamic_shape_info_ptr()->reset();
     // Reset lazy build
     SetLazyBuild(false);
     // Finish lazy task
@@ -4438,14 +4424,16 @@ void PynativeExecutor::EndGraph(const py::object &cell, const py::object &out, c
   }
 
   if (!grad_flag()) {
+    forward_executor()->ResetDynamicAbsMap();
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
   }
   const py::object ret;
   PynativeExecutorTry(grad_executor()->LinkGraph, &ret, cell, out, args);
+  forward_executor()->ResetDynamicAbsMap();
 }
 
-py::object PynativeExecutor::GradMsFunction(const py::object &out, const py::args &args) {
+py::object PynativeExecutor::GradMsFunction(const py::object &out, const py::args &args) const {
   return grad_executor()->GradMsFunction(out, args);
 }
 
@@ -4455,7 +4443,7 @@ void PynativeExecutor::GradNet(const prim::GradOperationPtr &grad, const py::obj
   PynativeExecutorTry(grad_executor()->GradGraph, &ret, grad, cell, weights, grad_position, args);
 }
 
-void PynativeExecutor::Sync() {
+void PynativeExecutor::Sync() const {
   ExecuteLazyTask();
 
   mindspore::ScopedLongRunning long_running;
@@ -4478,11 +4466,11 @@ void PynativeExecutor::Sync() {
   }
 }
 
-void PynativeExecutor::SetLazyBuild(bool enable) { forward_executor()->set_lazy_build(enable); }
+void PynativeExecutor::SetLazyBuild(bool enable) const { forward_executor()->set_lazy_build(enable); }
 
 bool PynativeExecutor::IsFirstCell() const { return forward_executor()->IsFirstCell(); }
 
-void PynativeExecutor::ExecuteLazyTask() {
+void PynativeExecutor::ExecuteLazyTask() const {
   mindspore::ScopedLongRunning long_running;
   for (auto &item : kMindRtBackends) {
     MS_EXCEPTION_IF_NULL(item.second);
@@ -4510,6 +4498,7 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("grad_flag", &PynativeExecutor::grad_flag, "pynative grad flag")
                            .def("set_hook_changed", &PynativeExecutor::SetHookChanged, "set pynative hook changed")
                            .def("set_grad_position", &PynativeExecutor::set_grad_position, "set pynative grad position")
+                           .def("set_weights_id", &PynativeExecutor::set_weights_id, "set pynative grad weights id")
                            .def("set_grad_flag", &PynativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
                                 "Executor set grad flag.")
                            .def("set_dynamic_input", &PynativeExecutor::SetDynamicInput, "set dynamic input")

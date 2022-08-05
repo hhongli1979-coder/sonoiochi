@@ -19,7 +19,6 @@
 #include <map>
 #include <functional>
 #include "kernel/common_utils.h"
-#include "plugin/device/cpu/kernel/nnacl/errorcode.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/adam_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
@@ -38,7 +37,7 @@ constexpr size_t kIndexBeta = 5;
 constexpr size_t kIndexGrad = 6;
 
 template <typename T>
-int Sgn(T x) {
+int Sgn(const T &x) {
   if (x > T(0)) {
     return 1;
   }
@@ -71,7 +70,7 @@ void ApplyPowerSignCpuKernelMod::LaunchPowerSign(const std::vector<kernel::Addre
         var[i] = var[i] - lr[0] * update;
       }
     };
-    ParallelLaunchAutoSearch(task, input_elements_, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(task, LongToSize(input_elements_), this, &parallel_search_info_);
     var = var + input_elements_;
     m = m + input_elements_;
     gradient = gradient + input_elements_;
@@ -198,5 +197,7 @@ std::vector<KernelAttr> ApplyPowerSignCpuKernelMod::GetOpSupport() {
                                                        .AddOutInRef(1, 1)};
   return kernel_attr_list;
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ApplyPowerSign, ApplyPowerSignCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

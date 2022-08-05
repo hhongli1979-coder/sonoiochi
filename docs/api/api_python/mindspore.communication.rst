@@ -21,7 +21,9 @@ mindspore.communication
     初始化通信服务需要的分布式后端，例如 `HCCL` 或 `NCCL` 服务。
 
     .. note::
-        HCCL的全称是华为集合通信库（Huawei Collective Communication Library），NCCL的全称是英伟达集合通信库（NVIDIA Collective Communication Library）。 `init` 方法应该在 `set_context` 方法之后使用。
+        - HCCL的全称是华为集合通信库（Huawei Collective Communication Library），NCCL的全称是英伟达集合通信库（NVIDIA Collective Communication Library）。
+        - `init` 方法应该在 `set_context` 方法之后使用。
+        - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     **参数：**
 
@@ -30,14 +32,15 @@ mindspore.communication
     **异常：**
 
     - **TypeError** – 参数 `backend_name` 不是字符串。
-    - **RuntimeError** – 1）硬件设备类型无效；2）后台服务无效；3）分布式计算初始化失败；4）未设置环境变量 `RANK_ID` 或 `MINDSPORE_HCCL_CONFIG_PATH` 的情况下初始化HCCL服务。
+    - **RuntimeError** – 1）硬件设备类型无效；2）后台服务无效；3）分布式计算初始化失败；4）后端是HCCL的情况下，未设置环境变量 `RANK_ID` 或 `MINDSPORE_HCCL_CONFIG_PATH` 的情况下初始化HCCL服务。
 
 .. py:function:: mindspore.communication.release()
 
     释放分布式资源，例如 `HCCL` 或 `NCCL` 服务。
 
     .. note::
-        `release` 方法应该在 `init` 方法之后使用。在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
+        - `release` 方法应该在 `init` 方法之后使用。
+        - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     **异常：**
 
@@ -48,7 +51,8 @@ mindspore.communication
     在指定通信组中获取当前的设备序号。
 
     .. note::
-        `get_rank` 方法应该在 `init` 方法之后使用。在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
+        - `get_rank` 方法应该在 `init` 方法之后使用。
+        - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     **参数：**
 
@@ -68,7 +72,9 @@ mindspore.communication
 
     获取指定通信组实例的rank_size。
 
-    .. note:: `get_group_size` 方法应该在 `init` 方法之后使用。在跑用例之前用户需要预先配置通信相关的环境变量。
+    .. note::
+        - `get_group_size` 方法应该在 `init` 方法之后使用。
+        - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     **参数：**
 
@@ -89,9 +95,10 @@ mindspore.communication
     由指定通信组中的设备序号获取通信集群中的全局设备序号。
 
     .. note::
-        - GPU 版本的MindSpore不支持此方法；
-        - 参数 `group` 不能是 `hccl_world_group`；
-        - `get_world_rank_from_group_rank` 方法应该在 `init` 方法之后使用。在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
+        - GPU 版本的MindSpore不支持此方法。
+        - 参数 `group` 不能是 `hccl_world_group`。
+        - `get_world_rank_from_group_rank` 方法应该在 `init` 方法之后使用。
+        - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     **参数：**
 
@@ -106,16 +113,17 @@ mindspore.communication
 
     - **TypeError** – 参数 `group` 不是字符串或参数 `group_rank_id` 不是数字。
     - **ValueError** – 参数 `group` 是 `hccl_world_group` 或后台不可用。
-    - **RuntimeError** – `HCCL` 或 `NCCL` 服务不可用，以及使用CPU版本的MindSpore。
+    - **RuntimeError** – `HCCL` 服务不可用时，或者使用了GPU版本的MindSpore。
 
 .. py:function:: mindspore.communication.get_group_rank_from_world_rank(world_rank_id, group)
 
     由通信集群中的全局设备序号获取指定用户通信组中的rank ID。
 
     .. note::
-        - GPU 版本的MindSpore不支持此方法；
-        - 参数 `group` 不能是 `hccl_world_group`；
+        - GPU 版本的MindSpore不支持此方法。
+        - 参数 `group` 不能是 `hccl_world_group`。
         - `get_group_rank_from_world_rank` 方法应该在 `init` 方法之后使用。
+        - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     **参数：**
 
@@ -130,17 +138,19 @@ mindspore.communication
 
     - **TypeError** – 在参数 `group_rank_id` 不是数字或参数 `group` 不是字符串时抛出。
     - **ValueError** – 在参数 `group` 是 `hccl_world_group` 或后台不可用时抛出。
-    - **RuntimeError** – 在 `HCCL` 或 `NCCL` 服务不可用，以及使用GPU版本的MindSpore时抛出。
+    - **RuntimeError** – `HCCL` 服务不可用时，或者使用了GPU版本的MindSpore。
 
 .. py:function:: mindspore.communication.create_group(group, rank_ids)
 
     创建用户自定义的通信组实例。
 
     .. note::
-        - GPU 版本的MindSpore不支持此方法；
-        - 列表rank_ids的长度应大于1；
-        - 列表rank_ids内不能有重复数据；
+        - GPU 版本的MindSpore不支持此方法。
+        - 列表rank_ids的长度应大于1。
+        - 列表rank_ids内不能有重复数据。
         - `create_group` 方法应该在 `init` 方法之后使用。
+        - PyNative模式下仅支持全局单通信组。
+        - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     **参数：**
 
@@ -151,15 +161,16 @@ mindspore.communication
 
     - **TypeError** – 参数 `group_rank_id` 不是数字或参数 `group` 不是字符串。
     - **ValueError** – 列表rank_ids的长度小于1，或列表rank_ids内有重复数据，以及后台无效。
-    - **RuntimeError** – 在 `HCCL` 或 `NCCL` 服务不可用，以及使用CPU版本的MindSpore。
+    - **RuntimeError** – `HCCL` 服务不可用时，或者使用了GPU版本的MindSpore。
 
 .. py:function:: mindspore.communication.get_local_rank(group=GlobalComm.WORLD_COMM_GROUP)
 
     获取指定通信组中当前设备的本地设备序号。
 
     .. note::
-        - GPU 版本的MindSpore不支持此方法；
-        - `get_local_rank` 方法应该在 `init` 方法之后使用。在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
+        - GPU 版本的MindSpore不支持此方法。
+        - `get_local_rank` 方法应该在 `init` 方法之后使用。
+        - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     **参数：**
 
@@ -173,15 +184,16 @@ mindspore.communication
 
     - **TypeError** – 在参数 `group` 不是字符串时抛出。
     - **ValueError** – 在后台不可用时抛出。
-    - **RuntimeError** – 在 `HCCL` 或 `NCCL` 服务不可用时抛出。
+    - **RuntimeError** – `HCCL` 服务不可用时，或者使用了GPU版本的MindSpore。
 
 .. py:function:: mindspore.communication.get_local_rank_size(group=GlobalComm.WORLD_COMM_GROUP)
 
     获取指定通信组的本地设备总数。
 
     .. note::
-        - GPU 版本的MindSpore不支持此方法；
+        - GPU 版本的MindSpore不支持此方法。
         - `get_local_rank_size` 方法应该在 `init` 方法之后使用。
+        - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     **参数：**
 
@@ -195,15 +207,15 @@ mindspore.communication
 
     - **TypeError** – 在参数 `group` 不是字符串时抛出。
     - **ValueError** – 在后台不可用时抛出。
-    - **RuntimeError** – 在 `HCCL` 或 `NCCL` 服务不可用时抛出。
+    - **RuntimeError** – `HCCL` 服务不可用时，或者使用了GPU版本的MindSpore。
 
 .. py:function:: mindspore.communication.destroy_group(group)
 
     注销用户通信组。
 
     .. note::
-        - GPU 版本的MindSpore不支持此方法；
-        - 参数 `group` 不能是 `hccl_world_group`；
+        - GPU 版本的MindSpore不支持此方法。
+        - 参数 `group` 不能是 `hccl_world_group`。
         - `destroy_group` 方法应该在 `init` 方法之后使用。
 
     **参数：**
@@ -214,7 +226,7 @@ mindspore.communication
 
     - **TypeError** – 在参数 `group` 不是字符串时抛出。
     - **ValueError** – 在参数 `group` 是 `hccl_world_group` 或后台不可用时抛出。
-    - **RuntimeError** – 在 `HCCL` 或 `NCCL` 服务不可用时抛出。
+    - **RuntimeError** – `HCCL` 服务不可用时，或者使用了GPU版本的MindSpore。
 
 .. py:data:: mindspore.communication.HCCL_WORLD_COMM_GROUP
 

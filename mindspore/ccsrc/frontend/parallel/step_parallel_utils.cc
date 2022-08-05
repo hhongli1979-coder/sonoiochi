@@ -16,8 +16,7 @@
 
 #include "frontend/parallel/step_parallel_utils.h"
 
-#include <inttypes.h>
-#include <sys/time.h>
+#include <cinttypes>
 #include <algorithm>
 
 #include <map>
@@ -57,11 +56,17 @@ size_t TOTAL_OPS = 0;
 std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
 
 bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
-  if (!cnode) return false;
+  if (!cnode) {
+    return false;
+  }
   ValueNodePtr anf_node = cnode->input(0)->cast<ValueNodePtr>();
-  if (!anf_node) return false;
+  if (!anf_node) {
+    return false;
+  }
   PrimitivePtr prim = anf_node->value()->cast<PrimitivePtr>();
-  if (!prim) return false;
+  if (!prim) {
+    return false;
+  }
   return (prim->name() == name);
 }
 
@@ -255,7 +260,7 @@ void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &m
       auto fg = GetValueNode<FuncGraphPtr>(use_cnode->input(0));
       MS_EXCEPTION_IF_NULL(fg);
       auto fg_parameters = fg->parameters();
-      auto param = fg_parameters[node_pair.second - 1];
+      auto param = fg_parameters[IntToSize(node_pair.second - 1)];
       MS_EXCEPTION_IF_NULL(param);
       RedistributionNextNode(param, manager, node_users_map, get_item_index, next_nodes);
       continue;
@@ -475,7 +480,7 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
         MS_LOG(EXCEPTION) << "Failure:val is nullptr";
       }
       int64_t position = param.second;
-      (void)replace_input.insert(replace_input.begin() + position, val);
+      (void)replace_input.insert(replace_input.cbegin() + position, val);
     }
   } else if (replace_op.first == SYNC_BATCH_NORM) {
     for (size_t i = 2; i < node->inputs().size(); ++i) {
@@ -653,7 +658,9 @@ void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes) {
 }
 
 std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node, const string &key) {
-  if (!node) return nullptr;
+  if (!node) {
+    return nullptr;
+  }
   auto cnode = node->cast<CNodePtr>();
   auto prim = GetCNodePrimitive(cnode);
   if (prim && prim->HasAttr(key)) {
@@ -685,7 +692,7 @@ static bool IsSplittableOperator(const std::string &op_name) {
      ROI_ALIGN, IS_FINITE, RINT, HSHRINK, HSIGMOID, MISH, SELU, SOFT_SHRINK, XLOGY, XDIVY, CUM_PROD, BITWISE_AND,
      BITWISE_OR, BITWISE_XOR, MUL_NO_NAN, TRUNCATE_DIV, TRUNCATE_MOD, INPLACE_ADD, INPLACE_SUB, L2_LOSS, LERP, ADDN,
      CDIST, SQUARED_DIFFERENCE, ERFINV, MASKED_FILL, SPLITV, GAMMA, KLDIV_LOSS, LIN_SPACE, CHECK_VALID, INVERT,
-     POPULATION_COUNT};
+     UNIQUE_WITH_PAD, POPULATION_COUNT};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -788,6 +795,7 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
   std::vector<Shapes> shape_all;
   std::vector<AnfNodePtr> all_inputs = node->inputs();
 
+  const int concat_size = 2;
   size_t inputs_size = all_inputs.size();
   for (size_t i = 1; i < inputs_size; ++i) {
     Shapes input_shapes;
@@ -806,13 +814,13 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
       g_RefMap[parameters[0]] = node_pair;
       input_shapes = GetRefKeyNodeShape(input, func_graph);
     } else if (input->isa<CNode>() || IsValueNode<Tensor>(input) || input->isa<Parameter>() ||
-               ((IsValueNode<ValueList>(input) || IsValueNode<ValueTuple>(input)) && (inputs_size == 2))) {
+               ((IsValueNode<ValueList>(input) || IsValueNode<ValueTuple>(input)) && (inputs_size == concat_size))) {
       input_shapes = GetNodeShape(input);
     } else {
       continue;
     }
     if (input_shapes.size() != 1) {
-      if (inputs_size == 2) {  // like concat
+      if (inputs_size == concat_size) {  // like concat
         shape_inputs = input_shapes;
         break;
       } else {

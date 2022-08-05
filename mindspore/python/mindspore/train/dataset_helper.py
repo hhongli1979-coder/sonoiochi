@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """Dataset help for minddata dataset"""
+from __future__ import absolute_import
+
 import math
 
 from mindspore._checkparam import Validator
@@ -52,7 +54,8 @@ def _dynamic_sink_data(dataset, dataset_iter):
        hasattr(dataset_iter, "sink_count") and \
        dataset_iter.sink_count == 1 and \
        context.get_context("device_target") == "Ascend" and \
-       not _has_dynamic_shape(dataset_shapes):
+       not _has_dynamic_shape(dataset_shapes) and \
+       not ds.config.get_dynamic_shape():
         return True
     return False
 
@@ -165,7 +168,7 @@ def _check_inputs(network, dataset_shapes):
 class _DatasetAux:
     @staticmethod
     def __deepcopy__(memodict):
-        return None
+        return
 
 
 def _get_dataset_aux(dataset):

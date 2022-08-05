@@ -448,6 +448,7 @@ ModelPoolConfig ModelPool::CreateGpuModelPoolConfig(const std::shared_ptr<Runner
   if (runner_config != nullptr) {
     worker_config->config_info = runner_config->GetConfigInfo();
   }
+  init_context->SetInterOpParallelNum(1);
   worker_config->worker_id = 0;
   worker_config->context = init_context;
   worker_config->numa_id = -1;
@@ -622,6 +623,7 @@ std::vector<MSTensor> ModelPool::GetOutputs() {
       MS_LOG(ERROR) << "create tensor failed.";
       return {};
     }
+    tensor->SetShape(model_pool_outputs_.at(i).Shape());
     outputs.push_back(*tensor);
     delete tensor;
   }
@@ -630,8 +632,7 @@ std::vector<MSTensor> ModelPool::GetOutputs() {
 
 Status ModelPool::InitNumaParameter(const std::shared_ptr<RunnerConfig> &runner_config) {
   numa_available_ = numa::NUMAAdapter::GetInstance()->Available();
-  if (!numa_available_ && runner_config->GetWorkersNum() != 0 &&
-      runner_config->GetContext()->GetThreadAffinityCoreList().size() != 0) {
+  if (!numa_available_) {
     MS_LOG(DEBUG) << "numa node is unavailable.";
     return kSuccess;
   }

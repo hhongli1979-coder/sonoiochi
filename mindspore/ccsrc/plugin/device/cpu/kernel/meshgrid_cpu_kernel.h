@@ -36,22 +36,17 @@ class MeshgridCpuKernelMod : public NativeCpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs);
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  template <typename T>
   bool LaunchKernel(const kernel::AddressPtr input, const kernel::AddressPtr output);
-  using MeshgridFunc = std::function<bool(MeshgridCpuKernelMod *, const kernel::AddressPtr input_addr,
-                                          const kernel::AddressPtr output_addr)>;
-  static std::vector<std::pair<KernelAttr, MeshgridFunc>> func_list_;
-  MeshgridFunc kernel_func_;
   bool swap_indexing_{true};
   BroadcastShapeInfo shape_info_{};
   std::vector<int64_t> input_shape_lists_{};
+  size_t data_size_ = 0;
 };
 }  // namespace kernel
 }  // namespace mindspore

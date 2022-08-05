@@ -49,11 +49,10 @@ class ResizeLinear1DCpuKernelMod : public NativeCpuKernelMod, public MatchKernel
 
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
-  void MallocWorkSpace(const std::vector<KernelTensorPtr> &inputs);
+  void SetWorkSpaceSize(const std::vector<KernelTensorPtr> &inputs);
 
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -65,7 +64,7 @@ class ResizeLinear1DCpuKernelMod : public NativeCpuKernelMod, public MatchKernel
 
   template <typename T>
   CoordinateTransformationFunc<T> ChooseCoordinateTransformationFunc(
-    CoordinateTransformationMode coordinate_transformation_mode);
+    CoordinateTransformationMode coordinate_transformation_mode) const;
 
   template <typename T>
   void ComputeInterpolationCaches(const size_t out_size, const size_t in_size,

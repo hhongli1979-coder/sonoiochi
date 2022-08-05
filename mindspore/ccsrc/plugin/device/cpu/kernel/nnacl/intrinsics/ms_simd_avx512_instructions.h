@@ -62,6 +62,8 @@
 #define MS_SIN512_F32 _mm512_sin_ps
 #define MS_ERF512_F32 _mm512_erf_ps
 #define MS_ABS512_F32 _mm512_abs_ps
+#define MS_ABS512_EPI32 _mm512_abs_epi32
+
 #define MS_ROUND512_F32(src) \
   _mm512_add_round_ps(src, _mm512_set1_ps(0.0f), _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC)
 #define MS_FLOOR512_F32 _mm512_floor_ps
@@ -90,12 +92,12 @@
 #define MS_GET_MIN512_F32(src) _mm512_reduce_min_ps(src)
 #define MS_GET_SUM512_F32(src) _mm512_reduce_add_ps(src)
 #define MS_AND512_MASK(src1, src2) _mm512_kand(src1, src2)
-#define MS_OR512_MASK(src1, src2) _mm512_kor(src1, src2)
+
 static inline MS_FLOAT512_F32 MS_OR512_F32(MS_FLOAT512_F32 src1, MS_FLOAT512_F32 src2) {
   /* _mm512_or_ps valid in avx512dq */
   MS_FLOAT512_F32 result;
   for (int i = 0; i < 16; i++) {
-    result[i] = (int32_t)(MS512_F32_GETI(src1, i)) | (int32_t)(MS512_F32_GETI(src2, i));
+    result[i] = (MS512_F32_GETI(src1, i) == 0) ? MS512_F32_GETI(src2, i) : MS512_F32_GETI(src1, i);
   }
   return result;
 }
@@ -124,6 +126,27 @@ static inline MS_FLOAT32X16 MS_POW512_F32(MS_FLOAT32X16 src1, MS_FLOAT32X16 src2
   MS512_F32_GETI(dst, 13) = powf(MS512_F32_GETI(src1, 13), MS512_F32_GETI(src2, 13));
   MS512_F32_GETI(dst, 14) = powf(MS512_F32_GETI(src1, 14), MS512_F32_GETI(src2, 14));
   MS512_F32_GETI(dst, 15) = powf(MS512_F32_GETI(src1, 15), MS512_F32_GETI(src2, 15));
+  return dst;
+}
+
+static inline MS_FLOAT32X16 MS512_LOG_F32(MS_FLOAT32X16 src) {
+  MS_FLOAT32X16 dst;
+  MS512_F32_GETI(dst, 0) = logf(MS512_F32_GETI(src, 0));
+  MS512_F32_GETI(dst, 1) = logf(MS512_F32_GETI(src, 1));
+  MS512_F32_GETI(dst, 2) = logf(MS512_F32_GETI(src, 2));
+  MS512_F32_GETI(dst, 3) = logf(MS512_F32_GETI(src, 3));
+  MS512_F32_GETI(dst, 4) = logf(MS512_F32_GETI(src, 4));
+  MS512_F32_GETI(dst, 5) = logf(MS512_F32_GETI(src, 5));
+  MS512_F32_GETI(dst, 6) = logf(MS512_F32_GETI(src, 6));
+  MS512_F32_GETI(dst, 7) = logf(MS512_F32_GETI(src, 7));
+  MS512_F32_GETI(dst, 8) = logf(MS512_F32_GETI(src, 8));
+  MS512_F32_GETI(dst, 9) = logf(MS512_F32_GETI(src, 9));
+  MS512_F32_GETI(dst, 10) = logf(MS512_F32_GETI(src, 10));
+  MS512_F32_GETI(dst, 11) = logf(MS512_F32_GETI(src, 11));
+  MS512_F32_GETI(dst, 12) = logf(MS512_F32_GETI(src, 12));
+  MS512_F32_GETI(dst, 13) = logf(MS512_F32_GETI(src, 13));
+  MS512_F32_GETI(dst, 14) = logf(MS512_F32_GETI(src, 14));
+  MS512_F32_GETI(dst, 15) = logf(MS512_F32_GETI(src, 15));
   return dst;
 }
 
@@ -184,6 +207,27 @@ static inline MS_FLOAT32X16 simd_exp512_f32(MS_FLOAT32X16 input) {
   tmp = MS_FMADD512_F32(decimal, MS_FMADD512_F32(decimal, tmp, param[4]), param[5]);
   MS_FLOAT32X16 decimal_exp = MS_FMADD512_F32(decimal, tmp, param[5]);
   return MS_MUL512_F32(decimal_exp, MS_CAST512_F32_S32(int_exp));
+}
+
+static inline MS_FLOAT32X16 simd_hexp512_f32(MS_FLOAT32X16 src) {
+  MS_FLOAT32X16 dst;
+  MS512_F32_GETI(dst, 0) = exp(MS512_F32_GETI(src, 0));
+  MS512_F32_GETI(dst, 1) = exp(MS512_F32_GETI(src, 1));
+  MS512_F32_GETI(dst, 2) = exp(MS512_F32_GETI(src, 2));
+  MS512_F32_GETI(dst, 3) = exp(MS512_F32_GETI(src, 3));
+  MS512_F32_GETI(dst, 4) = exp(MS512_F32_GETI(src, 4));
+  MS512_F32_GETI(dst, 5) = exp(MS512_F32_GETI(src, 5));
+  MS512_F32_GETI(dst, 6) = exp(MS512_F32_GETI(src, 6));
+  MS512_F32_GETI(dst, 7) = exp(MS512_F32_GETI(src, 7));
+  MS512_F32_GETI(dst, 8) = exp(MS512_F32_GETI(src, 8));
+  MS512_F32_GETI(dst, 9) = exp(MS512_F32_GETI(src, 9));
+  MS512_F32_GETI(dst, 10) = exp(MS512_F32_GETI(src, 10));
+  MS512_F32_GETI(dst, 11) = exp(MS512_F32_GETI(src, 11));
+  MS512_F32_GETI(dst, 12) = exp(MS512_F32_GETI(src, 12));
+  MS512_F32_GETI(dst, 13) = exp(MS512_F32_GETI(src, 13));
+  MS512_F32_GETI(dst, 14) = exp(MS512_F32_GETI(src, 14));
+  MS512_F32_GETI(dst, 15) = exp(MS512_F32_GETI(src, 15));
+  return dst;
 }
 
 static inline void simd_exp512(MS_FLOAT32X16 input, float *dst) {

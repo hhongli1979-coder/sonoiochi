@@ -166,9 +166,9 @@ bool CheckArgValid(const py::handle &arg) {
   if (py::isinstance<Tensor>(arg)) {
     auto tensor = py::cast<TensorPtr>(arg);
     if (tensor->data_type() == kNumberTypeBool) {
-      MS_LOG(WARNING) << "The data types of Tensor:" << py::str(arg)
-                      << " is bool, which may cause SelectKernelInfo failure for operator [AddN]. "
-                         "For more details, please refer to the FAQ at https://www.mindspore.cn.";
+      MS_LOG(INFO) << "It is not recommended to use a tensor of bool data type as network input, which may cause "
+                   << "operator compilation failure. For more details, please refer to the FAQ at "
+                   << "https://mindspore.cn/search?[AddN]%20input(kNumberTypeBool.";
     }
   }
 
@@ -541,14 +541,8 @@ void GraphExecutorPy::DelNetRes(const py::set &id) {
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   std::string backend = ms_context->backend_policy();
-  if (device_target == kAscendDevice) {
-    if (backend == "ge") {
-      FinalizeBackend();
-    } else {
-      ConfigManager::GetInstance().ResetIterNum();
-    }
-  } else {
-    ConfigManager::GetInstance().ResetIterNum();
+  if (device_target == kAscendDevice && backend == "ge") {
+    FinalizeBackend();
   }
   for (auto item : id) {
     DelOneNetRes(item);
@@ -1391,6 +1385,11 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   if ((ps::PSContext::instance()->is_ps_mode()) && (!ps::PSContext::instance()->is_worker())) {
     return true;
   }
+  const auto &cluster_ctx = distributed::cluster::ClusterContext::instance();
+  MS_EXCEPTION_IF_NULL(cluster_ctx);
+  if (cluster_ctx->initialized() && cluster_ctx->node_role() == distributed::kEnvRoleOfScheduler) {
+    return true;
+  }
 #endif
   MS_LOG(INFO) << "Start InitDataSet Entry";
   mindspore::python_adapter::set_python_env_flag(true);
@@ -1815,12 +1814,14 @@ py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_
 bool PyIsCipherFile(const std::string &file_path) { return mindspore::IsCipherFile(file_path); }
 
 void FinalizeCluster() {
+  MS_LOG(INFO) << "Start finalize the cluster instance.";
 #ifdef WITH_BACKEND
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     runtime::EmbeddingCacheScheduler::GetInstance().Finalize();
     (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
   }
 #endif
+  MS_LOG(INFO) << "End finalize the cluster instance.";
 }
 }  // namespace pipeline
 }  // namespace mindspore

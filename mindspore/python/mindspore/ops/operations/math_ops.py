@@ -116,6 +116,14 @@ class _MathBinaryOp(_BinaryOp):
     def infer_dtype(self, x_dtype, y_dtype):
         return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type, self.name)
 
+    def _convert_back_shape(self, shape_value, cmp_shape):
+        if isinstance(cmp_shape, (Tensor, Tensor_)):
+            cmp_shape = cmp_shape.asnumpy()
+        if not isinstance(cmp_shape, tuple):
+            return shape_value
+        real_shape = [dim if cmp_dim > 0 else cmp_dim for dim, cmp_dim in zip(shape_value, cmp_shape)]
+        return tuple(real_shape)
+
 
 class _BitwiseBinaryOp(_MathBinaryOp):
     """
@@ -228,6 +236,11 @@ class Add(_MathBinaryOp):
             out = np.array(out, x.dtype)
             return Tensor(out)
         return None
+
+    def _infer_shape_value(self, x, y):
+        shape_value = self._infer_specified_add_value(x, y)
+        shape_value = self._convert_back_shape(shape_value, x)
+        return self._convert_back_shape(shape_value, y)
 
 
 class Addcdiv(Primitive):
@@ -440,7 +453,7 @@ class AssignSub(Primitive):
     Refer to :func:`mindspore.ops.assign_sub` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -543,6 +556,8 @@ class _Reduce(PrimitiveWithInfer):
         # when axis value is none, the output shape is computed by axis shape
         elif axis_v is None:
             axis_shape_list = axis['shape']
+            if len(axis_shape_list) != 1:
+                validator.check_value_type('axis', axis, [int, tuple, list], self.name)
             validator.check_int(len(axis_shape_list), 1, Rel.EQ, 'the shape of axis', self.name)
             axis_shape = axis_shape_list[0]
             out_shape, output_min_shape, output_max_shape = _Reduce._infer_shape_with_axis_shape(
@@ -554,8 +569,6 @@ class _Reduce(PrimitiveWithInfer):
             out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
         else:
             out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
-            output_max_shape = out_shape
-            output_min_shape = out_shape
 
         value = None
         if input_x['value'] is not None:
@@ -1287,29 +1300,10 @@ class Cdist(Primitive):
     """
     Computes batched the p-norm distance between each pair of the two collections of row vectors.
 
-    Args:
-        p (float): P value for the p-norm distance to calculate between each vector pair, P ∈ [0,∞]. Default: 2.0.
-
-    Inputs:
-        - **input_x** (Tensor) - Input tensor of shape :math:`(B, P, M)`.
-          Letter :math:`B` represents 0 or positive int number.
-          When :math:`B` is equal to 0, it means this dimension can be ignored,
-          i.e. shape of the tensor is :math:`(P, M)`.
-        - **input_y** (Tensor) - Input tensor of shape :math:`(B, R, M)`.
-
-    Outputs:
-        Tensor, has the same dtype as `input_x`, which shape is :math:`(B, P, R)`.
-
-    Raises:
-        TypeError: If `input_x` or `input_y` is not a Tensor.
-        TypeError: If dtype of `input_x` or `input_y` is neither float16 nor float32.
-        TypeError: If `p` is not a float.
-        ValueError: If `p` is a negative float.
-        ValueError: If dimension of `input_x` is not the same as `input_y`.
-        ValueError: If dimension of `input_x` or `input_y` is neither 2 nor 3.
+    Refer to :func:`mindspore.ops.cdist` for more detail.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
@@ -1446,7 +1440,9 @@ class MatMul(PrimitiveWithCheck):
 
     def check_dtype(self, x1, x2):
         args = {"x1": x1, "x2": x2}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.float_type + mstype.int_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(args,
+                                                      mstype.float_type + mstype.int_type + (mstype.complex64,),
+                                                      self.name)
 
 
 class BatchMatMul(MatMul):
@@ -1597,18 +1593,6 @@ class CumSum(PrimitiveWithInfer):
         validator.check_value_type('exclusive', exclusive, [bool], cls_name)
         validator.check_value_type('reverse', reverse, [bool], cls_name)
         self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
-
-    def __infer__(self, x, axis):
-        cls_name = self.name
-        x_shp = x['shape']
-        if axis['value'] is None:
-            raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
-        validator.check_value_type('axis', axis['value'], [int], cls_name)
-        valid_dtypes = [mstype.uint8, mstype.int8, mstype.int32, mstype.float16, mstype.float32, mstype.float64]
-        validator.check_tensor_dtype_valid('x', x['dtype'], valid_dtypes, cls_name)
-        return {'shape': x_shp,
-                'dtype': x['dtype'],
-                'value': None}
 
 
 class AddN(Primitive):
@@ -2034,6 +2018,11 @@ class Mul(_MathBinaryOp):
             return Tensor(out)
         return None
 
+    def _infer_shape_value(self, x, y):
+        shape_value = self._infer_specified_mul_value(x, y)
+        shape_value = self._convert_back_shape(shape_value, x)
+        return self._convert_back_shape(shape_value, y)
+
 
 class SquaredDifference(Primitive):
     """
@@ -2415,7 +2404,7 @@ class Einsum(Primitive):
         >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
         >>> equation = "i->"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum(*[x])
+        >>> output = einsum([x])
         >>> print(output)
         [7.]
         >>>
@@ -2433,26 +2422,29 @@ class Einsum(Primitive):
         >>> einsum = ops.Einsum(equation)
         >>> output = einsum((x, y))
         >>> print(output)
-        [[16., 22.], [37., 52.]]
+        [[16. 22.]
+        [37. 52.]]
         >>>
         >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
         >>> equation = "ij->ji"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum((x))
+        >>> output = einsum((x,))
         >>> print(output)
-        [[1., 4.], [2., 5.], [3., 6.]]
+        [[1. 4.]
+        [2. 5.]
+        [3. 6.]]
         >>>
         >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
         >>> equation = "ij->j"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum((x))
+        >>> output = einsum((x,))
         >>> print(output)
-        [[5., 7., 9.]]
+        [5. 7. 9.]
         >>>
         >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
         >>> equation = "...->"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum((x))
+        >>> output = einsum((x,))
         >>> print(output)
         [21.]
         >>>
@@ -2462,7 +2454,9 @@ class Einsum(Primitive):
         >>> einsum = ops.Einsum(equation)
         >>> output = einsum((x, y))
         >>> print(output)
-        [[2., 4., 1.], [4., 8., 2.], [6., 12., 3.]]
+        [[ 2. 4. 1.]
+        [ 4. 8. 2.]
+        [ 6. 12. 3.]]
     """
 
     @prim_attr_register
@@ -2844,8 +2838,8 @@ class Div(_MathBinaryOp):
     Inputs:
         - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+          `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ or
+          `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_.
         - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
           the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
           When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -2910,6 +2904,11 @@ class Div(_MathBinaryOp):
             return Tensor(out)
         return None
 
+    def _infer_shape_value(self, x, y):
+        shape_value = self._infer_specified_div_value(x, y)
+        shape_value = self._convert_back_shape(shape_value, x)
+        return self._convert_back_shape(shape_value, y)
+
 
 class DivNoNan(Primitive):
     r"""
@@ -2931,8 +2930,8 @@ class DivNoNan(Primitive):
     Inputs:
         - **x1** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+          `number <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_ or
+          `bool_ <https://www.mindspore.cn/docs/en/r1.8/api_python/mindspore.html#mindspore.dtype>`_.
         - **x2** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
           a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
           When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -3089,7 +3088,7 @@ class TruncateDiv(Primitive):
         TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend``  ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -3142,7 +3141,7 @@ class TruncateMod(Primitive):
         ValueError: If the shape `x` and `y` cannot be broadcasted to each other.
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend``  ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -3595,7 +3594,7 @@ class ApproximateEqual(_LogicBinaryOp):
                       but data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
@@ -4040,7 +4039,7 @@ class IsInf(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class IsFinite(PrimitiveWithInfer):
+class IsFinite(Primitive):
     r"""
     Determines which elements are finite for each position.
 
@@ -4061,13 +4060,6 @@ class IsFinite(PrimitiveWithInfer):
     def __init__(self):
         """Initialize IsFinite"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
-        return mstype.tensor_type(mstype.bool_)
 
 
 class FloatStatus(PrimitiveWithInfer):
@@ -5357,8 +5349,8 @@ class LogMatrixDeterminant(Primitive):
         >>> op = LogMatrixDeterminant()
         >>> sign, output = op(input_x)
         >>> print(sign)
-        >>> print(output)
         [-1.   1.]
+        >>> print(output)
         [2.80336046e+00    3.04452229e+00]
     """
 
@@ -5640,23 +5632,7 @@ class Trunc(Primitive):
     """
     Returns a new tensor with the truncated integer values of the elements of input.
 
-    Inputs:
-        - **input_x** (Tensor) - Input_x is a tensor.
-
-    Outputs:
-        Tensor, the same shape and data type as the input.
-
-    Raises:
-        TypeError: If `input_x` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> trunc = ops.Trunc()
-        >>> output = trunc(Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32))
-        >>> print(output)
-        [ 3. 0. 0. -3.]
+    Refer to :func:`mindspore.ops.trunc` for more detail.
     """
 
     @prim_attr_register
@@ -6058,35 +6034,20 @@ class Trace(Primitive):
 
 class SparseSegmentMean(Primitive):
     """
-    Computes the mean along sparse segments of a tensor.
+    Computes the mean along sparse segments of a Tensor.
 
-    Inputs:
-        - **x** (Tensor) - A Tensor, and its rank must be greater equal than 1.
-        - **indices** (Tensor) - A 1-D Tensor, has same rank as `segment_ids`.
-        - **segment_ids** (Tensor) - A 1-D Tensor, must have the same type as `indices`.
-          Values should be sorted and can be repeated.
-
-    Outputs:
-        Tensor, with the same data type and shape as input 'x', except for dimension 0
-        which is the number of segments.
-
-    Raises:
-        TypeError: If the dtype of `x` is not one of the following dtype: float32, float64.
-        TypeError: If the dtype of `indices` and `segment_ids` are not one of the following dtype: int32, int64.
-        TypeError: If the dtype of `indices` and `segment_ids` are not the same.
-        ValueError: If the shape of `x`, 'indices' or `segment_ids` don't meet the parameter description.
-        ValueError: If the size of 'indices' and `segment_ids` are not the same.
-        RuntimeError: If the value of `indices` are out of range[0, x.shape[0]).
-        RuntimeError: If the value of `segment_ids` are not sorted or negative.
+    Refer to :func:`mindspore.ops.sparse_segment_mean` for more detail.
 
     Supported Platforms:
-        ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations.math_ops import SparseSegmentMean
         >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=mindspore.float32)
         >>> indices = Tensor([0, 1, 2], dtype=mindspore.int32)
         >>> segment_ids = Tensor([1,2,2], dtype=mindspore.int32)
-        >>> sparse_segment_mean = ops.SparseSegmentMean()
+        >>> sparse_segment_mean = SparseSegmentMean()
         >>> out = sparse_segment_mean(x, indices, segment_ids)
         >>> print(out)
         [[0. 0. 0.]
@@ -6181,11 +6142,11 @@ class Renorm(Primitive):
     Refer to :func::`mindspore.ops.renorm` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]]), mindspore.float32)
-        >>> y = Renorm(x, p=1, dim=0, maxnorm=5.)
+        >>> y = Renorm(p=1, dim=0, maxnorm=5.)(x)
         >>> print(y)
         [[1.       1.        1.        ]
         [1.6666666 1.6666666 1.6666666 ]

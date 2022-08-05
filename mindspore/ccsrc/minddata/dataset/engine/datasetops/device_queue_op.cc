@@ -79,7 +79,7 @@ DeviceQueueOp::~DeviceQueueOp() {
 
 #ifdef ENABLE_GPUQUE
 void DeviceQueueOp::ReleaseData(void *addr, int32_t worker_id) {
-  if (addr != nullptr) {
+  if (addr != nullptr && worker_id >= 0 && worker_id < pool_.size()) {
     pool_[worker_id]->Deallocate(addr);
   }
 }
@@ -267,7 +267,7 @@ Status DeviceQueueOp::SendDataToAscend() {
 #endif
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
     }
-    if (curr_row.eoe() && send_epoch_end_) {
+    if (curr_row.eoe() && send_epoch_end_ && tdtInstancePtr->acl_handle_ != nullptr) {
       TensorRow dummy_row;
       auto status = tdtInstancePtr->hostPush(dummy_row, true, channel_name_, is_profiling_enable, tdt_cost,
                                              ACL_TENSOR_DATA_END_OF_SEQUENCE);
@@ -677,7 +677,9 @@ Status DeviceQueueOp::SendDataToCPU() {
         MS_LOG(DEBUG) << "Feature size is " << tensor->SizeInBytes() << ".";
       }
       total_batch++;
-      if (stop_send_) break;
+      if (stop_send_) {
+        break;
+      }
     }
   }
 
@@ -817,7 +819,6 @@ Status DeviceQueueOp::SendDataToAscendDynamic() {
 
   bool is_break_loop = false;
 
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   std::function<void(void *, int32_t)> release_function([](void *, int32_t) { return; });
   auto ret = mindspore::DataQueueHandler::OpenDynamicBufQueue(channel_name_, release_function);
   if (ret != BlockQueueStatus_T::SUCCESS) {
@@ -838,7 +839,7 @@ Status DeviceQueueOp::SendDataToAscendDynamic() {
         device::DataQueueItem data_item;
         data_item.data_len_ = static_cast<size_t>(i->SizeInBytes());
         data_item.shapes_ = i->shape().AsVector();
-        data_item.data_ptr_ = const_cast<void *>((const void *)(i->GetBuffer()));
+        data_item.data_ptr_ = const_cast<void *>(static_cast<const void *>(i->GetBuffer()));
         data_item.data_type_ = i->type().ToString();
         items.push_back(data_item);
       }

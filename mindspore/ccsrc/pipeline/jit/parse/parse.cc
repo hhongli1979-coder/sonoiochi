@@ -977,11 +977,11 @@ AnfNodePtr Parser::ParseNum(const FunctionBlockPtr &, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Num";
   py::object obj = python_adapter::GetPyObjAttr(node, "n");
   if (py::isinstance<py::int_>(obj)) {
-    MS_LOG(INFO) << "The Num is int64_t:" << py::cast<std::string>(obj);
+    MS_LOG(INFO) << "The Num is int64_t:" << (std::string)py::str(obj);
     auto data = py::cast<int64_t>(obj);
     return NewValueNode(data);
   } else if (py::isinstance<py::float_>(obj)) {
-    MS_LOG(INFO) << "The Num is float:" << py::cast<std::string>(obj);
+    MS_LOG(INFO) << "The Num is float:" << (std::string)py::str(obj);
     auto data = py::cast<float>(obj);
     return NewValueNode(data);
   } else {
@@ -1002,26 +1002,26 @@ AnfNodePtr Parser::ParseConstant(const FunctionBlockPtr &, const py::object &nod
   MS_LOG(DEBUG) << "Process ast Constant";
   py::object obj = python_adapter::GetPyObjAttr(node, "value");
   if (py::isinstance<py::bool_>(obj)) {
-    MS_LOG(INFO) << "The Constant is bool:" << py::cast<std::string>(obj);
+    MS_LOG(INFO) << "The Constant is bool:" << (std::string)py::str(obj);
     return NewValueNode(py::cast<bool>(obj));
   } else if (py::isinstance<py::int_>(obj)) {
-    MS_LOG(INFO) << "The Constant is int64_t:" << py::cast<std::string>(obj);
+    MS_LOG(INFO) << "The Constant is int64_t:" << (std::string)py::str(obj);
     return NewValueNode(py::cast<int64_t>(obj));
   } else if (py::isinstance<py::float_>(obj)) {
-    MS_LOG(INFO) << "The Constant is float:" << py::cast<std::string>(obj);
+    MS_LOG(INFO) << "The Constant is float:" << (std::string)py::str(obj);
     return NewValueNode(py::cast<float>(obj));
   } else if (py::isinstance<py::str>(obj)) {
-    MS_LOG(INFO) << "The Constant is string:" << py::cast<std::string>(obj);
+    MS_LOG(INFO) << "The Constant is string:" << (std::string)py::str(obj);
     return NewValueNode(py::cast<std::string>(obj));
   } else if (py::isinstance<py::none>(obj)) {
-    MS_LOG(INFO) << "The Constant is none:" << py::cast<std::string>(obj);
+    MS_LOG(INFO) << "The Constant is none:" << (std::string)py::str(obj);
     return NewValueNode(kNone);
   } else if (py::isinstance<py::ellipsis>(obj)) {
-    MS_LOG(INFO) << "The Constance is ellipsis:" << py::cast<std::string>(obj);
+    MS_LOG(INFO) << "The Constance is ellipsis:" << (std::string)py::str(obj);
     return NewValueNode(kEllipsis);
   } else {
     // no else actually
-    MS_EXCEPTION(TypeError) << "Unsupported Constant type : " << py::cast<std::string>(obj);
+    MS_EXCEPTION(TypeError) << "Unsupported Constant type : " << (std::string)py::str(obj);
   }
 }
 
@@ -1029,16 +1029,16 @@ AnfNodePtr Parser::ParseNameConstant(const FunctionBlockPtr &, const py::object 
   MS_LOG(DEBUG) << "Process ast NameConstant";
   py::object obj = python_adapter::GetPyObjAttr(node, "value");
   if (py::isinstance<py::bool_>(obj)) {
-    MS_LOG(INFO) << "The NameConstant is bool:" << py::cast<std::string>(obj);
+    MS_LOG(INFO) << "The NameConstant is bool:" << (std::string)py::str(obj);
     auto data = py::cast<bool>(obj);
     return NewValueNode(data);
   } else if (py::isinstance<py::none>(obj)) {
-    MS_LOG(INFO) << "The NameConstant is none:" << py::cast<std::string>(obj);
+    MS_LOG(INFO) << "The NameConstant is none:" << (std::string)py::str(obj);
     return NewValueNode(kNone);
   }
   // no else actually
   errcode_ = PARSE_NODE_TYPE_UNKNOWN;
-  MS_LOG(EXCEPTION) << "Unsupported NameConstant type: " << py::cast<std::string>(obj);
+  MS_LOG(EXCEPTION) << "Unsupported NameConstant type: " << (std::string)py::str(obj);
 }
 
 AnfNodePtr Parser::GenerateMakeTuple(const FunctionBlockPtr &block, const std::vector<AnfNodePtr> &element_nodes) {

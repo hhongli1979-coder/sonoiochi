@@ -356,6 +356,23 @@ std::vector<int64_t> CheckAndConvertUtils::CheckPositiveVector(const std::string
   return arg_value;
 }
 
+std::vector<float> CheckAndConvertUtils::CheckPositiveVector(const std::string &arg_name,
+                                                             const std::vector<float> &arg_value,
+                                                             const std::string &prim_name) {
+  std::ostringstream buffer;
+  buffer << "For primitive[" << prim_name << "], the attribute[" << arg_name
+         << "] should be a vector with all positive item. but got [";
+  if (std::any_of(arg_value.begin(), arg_value.end(), [](float item) { return item < 0.0f; })) {
+    for (auto item : arg_value) {
+      buffer << item << ", ";
+    }
+    buffer << "].";
+    MS_EXCEPTION(ValueError) << buffer.str();
+  }
+
+  return arg_value;
+}
+
 std::string CheckAndConvertUtils::CheckString(const std::string &arg_name, const std::string &arg_value,
                                               const std::set<std::string> &check_list, const std::string &prim_name) {
   if (check_list.find(arg_value) != check_list.end()) {
@@ -518,10 +535,10 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Ty
         std::set<string> order_set;
         for (auto const &valid_type : check_list) {
           if (valid_type->isa<TensorType>()) {
-            order_set.emplace(valid_type->ToString());
+            (void)order_set.emplace(valid_type->ToString());
             break;
           } else {
-            order_set.emplace("Tensor[" + valid_type->ToString() + "]");
+            (void)order_set.emplace("Tensor[" + valid_type->ToString() + "]");
           }
         }
         for (auto const &error_item : order_set) {
@@ -575,7 +592,6 @@ TypePtr CheckAndConvertUtils::CheckSparseTensorTypeValid(const std::string &type
     MS_EXCEPTION(TypeError) << "For Primitive[" << prim_name << "], the input argument[" << type_name
                             << "] cast to SparseTensorTypePtr failed! Get type : " << type->ToString() << ".";
   }
-  return nullptr;
 }
 
 ShapeVector CheckAndConvertUtils::CheckTensorIntValue(const std::string &type_name, const ValuePtr &value,
@@ -628,16 +644,16 @@ TypePtr CheckAndConvertUtils::CheckTensorSubClass(const string &type_name, const
 
   if (is_mix) {
     for (const auto &item : template_types) {
-      order_set.emplace(item->ToString());
+      (void)order_set.emplace(item->ToString());
     }
   }
 
   for (const auto &item : template_types) {
     if (item->isa<TensorType>()) {
-      order_set.emplace(item->ToString());
+      (void)order_set.emplace(item->ToString());
       continue;
     }
-    order_set.emplace("Tensor[" + item->ToString() + "]");
+    (void)order_set.emplace("Tensor[" + item->ToString() + "]");
   }
 
   for (const auto &item : order_set) {
@@ -660,7 +676,7 @@ TypePtr CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const 
   buffer << "For primitive[" << prim_name << "], the input argument[" << type_name << "] must be a type of {";
   std::set<string> order_set;
   for (const auto &item : template_types) {
-    order_set.emplace(item->ToString());
+    (void)order_set.emplace(item->ToString());
   }
   for (const auto &item : order_set) {
     buffer << item;
@@ -675,7 +691,7 @@ TypePtr CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const 
 
 TypePtr CheckAndConvertUtils::CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
                                                            const std::set<TypePtr> &valid_values,
-                                                           const std::string &prim_name, const bool allow_mix) {
+                                                           const std::string &prim_name, bool allow_mix) {
   (void)_CheckTypeSame(args, prim_name, allow_mix);
   return CheckTensorSubClass(args.begin()->first, args.begin()->second, valid_values, prim_name, true);
 }

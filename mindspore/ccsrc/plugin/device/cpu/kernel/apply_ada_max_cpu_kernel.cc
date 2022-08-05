@@ -18,7 +18,6 @@
 #include <map>
 #include <functional>
 #include "plugin/device/cpu/kernel/apply_ada_max_cpu_kernel.h"
-#include "plugin/device/cpu/kernel/nnacl/errorcode.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/adam_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
@@ -64,12 +63,20 @@ int ApplyAdaMaxCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   std::vector<int64_t> var_shape = inputs[kIndexVar]->GetShapeVector();
   std::vector<int64_t> lr_shape = inputs[kIndexLr]->GetShapeVector();
 
-  if (batch_rank_ < 0 || lr_shape.size() != static_cast<size_t>(batch_rank_)) {
-    MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', the shape size of 'lr' must be equal to 'batch_rank', "
-                     "but got the shape of 'lr': "
-                  << Vector2Str(lr_shape) << " and 'batch_rank': " << batch_rank_;
-    return KRET_RESIZE_FAILED;
+  if (batch_rank_ == 0) {
+    if (lr_shape.size() != 0 && lr_shape.size() != 1) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', the shape size of 'lr' must be 0 or 1, but got the shape of 'lr': " << Vector2Str(lr_shape)
+                    << " and 'batch_rank': " << batch_rank_;
+    }
+  } else {
+    if (batch_rank_ < 0 || lr_shape.size() != static_cast<size_t>(batch_rank_)) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', the shape size of 'lr' must be equal to 'batch_rank', "
+                       "but got the shape of 'lr': "
+                    << Vector2Str(lr_shape) << " and 'batch_rank': " << batch_rank_;
+      return KRET_RESIZE_FAILED;
+    }
   }
 
   if (var_shape.empty()) {

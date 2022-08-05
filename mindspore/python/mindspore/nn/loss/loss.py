@@ -468,7 +468,17 @@ class SmoothL1Loss(LossBase):
 
     Where :math:`{\beta}` represents the threshold `beta`.
 
+    If `reduction` is not `none`, then:
+
+    .. math::
+        L =
+        \begin{cases}
+            \operatorname{mean}(L_{i}), &  \text{if reduction} = \text{'mean';}\\
+            \operatorname{sum}(L_{i}),  &  \text{if reduction} = \text{'sum'.}
+        \end{cases}
+
     .. note::
+        For Ascend platform, the 'reduction' is not support set to 'sum' or 'mean'.
         SmoothL1Loss can be regarded as modified version of L1Loss or a combination of L1Loss and L2Loss.
         L1Loss computes the element-wise absolute difference between two input tensors while L2Loss computes the
         squared difference between two input tensors. L2Loss often leads to faster convergence but it is less
@@ -477,16 +487,21 @@ class SmoothL1Loss(LossBase):
     Args:
         beta (float): The loss function calculates the threshold of the transformation between L1Loss and L2Loss.
             Default: 1.0.
+        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
+                         Default: "none".
 
     Inputs:
-        - **logits** (Tensor) - Predictive value. Tensor of any dimension. Data type must be float16 or float32.
+        - **logits** (Tensor) - Predictive value. Tensor of any dimension. Data type must be one of float16,
+          float32 and float64.
         - **labels** (Tensor) - Ground truth data, same shape and dtype as the `logits`.
 
     Outputs:
-        Tensor. Same shape and data type as `logits`.
+        Tensor, if `reduction` is 'none', then output is a tensor with the same shape as `logits`.
+        Otherwise the shape of output tensor is `(1,)`.
 
     Raises:
         TypeError: If `beta` is not a float.
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
         TypeError: If `logits` or `labels` are not Tensor.
         TypeError: If dtype of `logits` or `labels` is neither float16 not float32.
         TypeError: If dtype of `logits` is not the same as `labels`.
@@ -1253,7 +1268,7 @@ class BCEWithLogitsLoss(LossBase):
 
     Args:
         reduction (str): Type of reduction to be applied to loss. The optional values are 'mean', 'sum', and 'none'.
-            If 'none', do not perform reduction. Default:'mean'.
+            If 'none', do not perform reduction. Default: 'mean'.
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
             If not None, it can be broadcast to a tensor with shape of `logits`,
             data type must be float16 or float32. Default: None.
@@ -1267,15 +1282,17 @@ class BCEWithLogitsLoss(LossBase):
         - **labels** (Tensor) - Ground truth label with shape :math:`(N, *)`, same shape and dtype as `logits`.
 
     Outputs:
-        Tensor or Scalar, if `reduction` is "none", its shape is the same as `logits`.
+        Tensor or Scalar, if `reduction` is 'none', its shape is the same as `logits`.
         Otherwise, a scalar value will be returned.
 
     Raises:
+        TypeError: If input `logits` or `labels` is not Tensor.
         TypeError: If data type of `logits` or `labels` is neither float16 nor float32.
         TypeError: If `weight` or `pos_weight` is a parameter.
         TypeError: If data type of `weight` or `pos_weight` is neither float16 nor float32.
+        TypeError: If data type of `reduction` is not string.
         ValueError: If `weight` or `pos_weight` can not be broadcast to a tensor with shape of `logits`.
-        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+        ValueError: If `reduction` is not one of `none`, `mean`, `sum`.
 
     Supported Platforms:
         ``Ascend``  ``GPU``  ``CPU``
@@ -1301,42 +1318,10 @@ class BCEWithLogitsLoss(LossBase):
         self.weight = weight
         self.pos_weight = pos_weight
         self.ones = P.OnesLike()
-        self.is_cpu = context.get_context("device_target") == "CPU"
-
-    def _construct_cpu(self, logits, labels):
-        """Use native implementation for CPU."""
-        max_val = F.maximum(-logits, 0)
-
-        if self.pos_weight is not None:
-            log_weight = ((self.pos_weight - 1) * labels) + 1
-            loss = (1 - labels) * logits
-            loss_1 = F.log(F.exp(F.neg_tensor(max_val)) + F.exp(F.neg_tensor(logits) - max_val)) + max_val
-            loss += log_weight * loss_1
-        else:
-            loss = (1 - labels) * logits
-            loss += max_val
-            loss += F.log(F.exp(F.neg_tensor(max_val)) + F.exp(F.neg_tensor(logits) - max_val))
-
-        if self.weight is not None:
-            output = loss * self.weight
-        else:
-            output = loss
-
-        if self.reduction == "mean":
-            return F.reduce_mean(output)
-        if self.reduction == "sum":
-            return F.reduce_sum(output)
-        return output
 
     def construct(self, logits, labels):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
-        if self.is_cpu:
-            return self._construct_cpu(logits, labels)
-        return self._construct_gpu_ascend(logits, labels)
-
-    def _construct_gpu_ascend(self, logits, labels):
-        """Use P.BCEWithLogitsLoss for Ascend and GPU."""
         ones_input = self.ones(logits)
         if self.weight is not None:
             weight = self.weight
@@ -1612,6 +1597,17 @@ class HuberLoss(LossBase):
         return self.get_loss(loss)
 
 
+@constexpr
+def _check_nll_loss_shape(logits_shape, label_shape, prim_name=None):
+    """Internal function, used to check whether the shape of logits and labels meets the requirements."""
+    logits_shape_new = (logits_shape[0], *logits_shape[2:])
+    msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
+    if logits_shape_new != label_shape:
+        raise ValueError(f"{msg_prefix} shape of 'logits' should be (N, C, d_0, d_1, ...), "
+                         f"and the shape of 'labels' should be (N, d_0, d_1, ...), "
+                         f"but get 'logits' shape: {logits_shape} and 'labels' shape: {label_shape}")
+
+
 class NLLLoss(LossBase):
     r"""
     Gets the negative log likelihood loss between logits and labels.
@@ -1625,9 +1621,10 @@ class NLLLoss(LossBase):
         \quad w_{c}=\text { weight }[c] \cdot \mathbb{1}\{c \not= \text{ignore_index}\}
 
     where :math:`x` is the logits, :math:`t` is the labels, :math:`w` is the weight,
-    N is the batch size, :math:`c` belonging to [0, C-1] is class index, where :math:`C` is the number of classes.
+    :math:`N` is the batch size, :math:`c` belonging to :math:`[0, C-1]` is class index,
+    where :math:`C` is the number of classes.
 
-    If reduction is not 'none' (default 'mean'), then
+    If `reduction` is not 'none' (default 'mean'), then
 
     .. math::
 
@@ -1637,7 +1634,7 @@ class NLLLoss(LossBase):
         \end{array}\right.
 
     Args:
-        weight (Tensor): The rescaling weight to each class. If the value is not None, the shape is (C,).
+        weight (Tensor): The rescaling weight to each class. If the value is not None, the shape is :math:`(C,)`.
             The data type only supports float32 or float16. Default: None.
         ignore_index (int): Specifies a target value that is ignored (typically for padding value)
             and does not contribute to the gradient. Default: -100.
@@ -1645,10 +1642,10 @@ class NLLLoss(LossBase):
             Default: 'mean'.
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape :math:`(N, C)` where `C = number of classes` or :math:`(N, C, H, W)`
-          in case of 2D Loss, or :math:`(N, C, d_1, d_2, ..., d_K)`(for high-dimensional data).
+        - **logits** (Tensor) - Tensor of shape :math:`(N, C)`
+          or :math:`(N, C, d_1, d_2, ..., d_K)` for :math:`K`-dimensional data, where `C = number of classes`.
           Data type must be float16 or float32. `inputs` needs to be logarithmic probability.
-        - **labels** (Tensor) -:math:`(N)` or :math:`(N, d_1, d_2, ..., d_K)` for high-dimensional data.
+        - **labels** (Tensor) -:math:`(N)` or :math:`(N, d_1, d_2, ..., d_K)` for :math:`K`-dimensional data.
           Data type must be int32.
 
     Returns:
@@ -1687,6 +1684,7 @@ class NLLLoss(LossBase):
     def construct(self, logits, labels):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
+        _check_nll_loss_shape(logits.shape, labels.shape, self.cls_name)
         return F.nll_loss(logits, labels, self.weight, self.ignore_index, self.reduction)
 
 
