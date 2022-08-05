@@ -126,7 +126,6 @@ bool CollectiveNode::SynchronizeAddresses() {
       }
     }
   }
-  return true;
 }
 }  // namespace core
 }  // namespace ps
