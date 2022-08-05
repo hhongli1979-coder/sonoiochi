@@ -45,7 +45,7 @@ OpParameter *PopulateUnsqueezeParameter(const void *prim) {
     free(param);
     return nullptr;
   }
-  param->num_dim_ = flat_axis.size();
+  param->num_dim_ = static_cast<int>(flat_axis.size());
   int i = 0;
   for (int &flat_axi : flat_axis) {
     param->dims_[i++] = flat_axi;
