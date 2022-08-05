@@ -33,6 +33,7 @@ from ..operations.array_ops import IdentityN
 from ..operations.array_ops import IndexFill
 from ..operations.array_ops import CheckNumerics
 from ..operations.array_ops import ConjugateTranspose
+from ..operations.array_ops import FillsV2
 from ..operations.array_ops import SegmentMax
 from ..operations.array_ops import SegmentMin
 from ..operations.array_ops import SegmentSum
@@ -89,6 +90,17 @@ def get_bprop_masked_select(self):
         else:
             dvalue = F.cast(dvalue, F.dtype(value))
         return dinput, zeros_like(mask), dvalue
+
+    return bprop
+
+
+@bprop_getters.register(FillsV2)
+def get_bprop_fillsv2(self):
+    """Generate bprop for FillsV2"""
+
+    def bprop(x, value, out, dout):
+        dx = dout
+        return dx, zeros_like(value)
 
     return bprop
 

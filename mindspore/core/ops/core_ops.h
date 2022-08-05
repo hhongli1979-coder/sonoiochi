@@ -565,6 +565,7 @@ GVAR_DEF(PrimitivePtr, kPrimImag, std::make_shared<Primitive>(kImag));
 GVAR_DEF(PrimitivePtr, kPrimConj, std::make_shared<Primitive>(kConj));
 GVAR_DEF(PrimitivePtr, kPrimFillV2, std::make_shared<Primitive>(kFillV2));
 GVAR_DEF(PrimitivePtr, kPrimFills, std::make_shared<Primitive>(kFills));
+GVAR_DEF(PrimitivePtr, kPrimFillsV2, std::make_shared<Primitive>("FillsV2"));
 GVAR_DEF(PrimitivePtr, kPrimExtractVolumePatches, std::make_shared<Primitive>("ExtractVolumePatches"));
 GVAR_DEF(PrimitivePtr, kPrimLstsq, std::make_shared<Primitive>(kLstsq));
 GVAR_DEF(PrimitivePtr, kPrimLowerBound, std::make_shared<Primitive>(kLowerBound));

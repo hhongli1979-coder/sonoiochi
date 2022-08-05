@@ -79,6 +79,7 @@ from .igammac import _igammac_aicpu
 from .igammagrada import _igammagrada_aicpu
 from .reshape import _reshape_aicpu
 from .fill_v2 import _fill_v2_aicpu
+from .fills_v2 import _fillsv2_aicpu
 from .flatten import _flatten_aicpu
 from .sin import _sin_aicpu
 from .cos import _cos_aicpu

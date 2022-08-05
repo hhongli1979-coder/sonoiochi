@@ -1614,6 +1614,43 @@ class Fills(Primitive):
         self.init_prim_io_names(inputs=['x', 'value'], outputs=['y'])
 
 
+class FillsV2(Primitive):
+    """
+    Fills a tensor with the given value, with the type and shape of the input tensor.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor to be filled, which is used to specify
+            the shape and type of the output tensor.
+        - **value** (float) - The value to be filled with, all elements of the output tensor will be assigned
+            this value. Only float is allowed.
+
+    Outputs:
+        Tensor, has the same type and shape as x.
+
+    Raises:
+        TypeError: If `x` is not Tensor.
+        TypeError: If `x` is not one of: int16, int32, float16, float32.
+        TypeError: If `value` is not a float.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> a = Tensor(np.arange(4).reshape((2,2)).astype('float32'))
+        >>> fills = ops.FillsV2()
+        >>> output = fills(a, 2.)
+        >>> print(output)
+        [[2. 2.]
+         [2. 2.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FillsV2."""
+        self.init_prim_io_names(inputs=['x', 'value'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", "Fills")
+
+
 class Ones(Primitive):
     r"""
     Creates a tensor filled with value ones.

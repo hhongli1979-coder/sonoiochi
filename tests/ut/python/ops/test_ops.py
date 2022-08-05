@@ -54,6 +54,7 @@ from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import FillDiagonal
 from mindspore.ops.operations.array_ops import Tril
 from mindspore.ops.operations.array_ops import CheckNumerics
+from mindspore.ops.operations.array_ops import FillsV2
 from mindspore.ops.operations.array_ops import SegmentMax
 from mindspore.ops.operations.array_ops import SegmentMin
 from mindspore.ops.operations.array_ops import SegmentSum
@@ -490,6 +491,17 @@ class CountNonZero(nn.Cell):
     def construct(self, input_x):
         nonzero_num = C.count_nonzero(input_x, self.axis, self.keep_dims, self.dtype)
         return nonzero_num
+
+
+class FillsV2Net(nn.Cell):
+    """FillsV2 net definition"""
+
+    def __init__(self):
+        super(FillsV2Net, self).__init__()
+        self.fills_v2 = FillsV2()
+
+    def construct(self, x):
+        return self.fills_v2(x, 2.)
 
 
 class Mish(nn.Cell):
@@ -2769,6 +2781,9 @@ test_case_nn_ops = [
         'desc_bprop': [[2, 3]],
         'skip': ['backward'],
         'add_fake_input': True}),
+    ('FillsV2', {
+        'block': FillsV2Net(),
+        'desc_inputs': [Tensor(np.array([0, 0, 0]).astype(np.float32))]}),
     ('OnesLike', {
         'block': P.OnesLike(),
         'desc_inputs': [Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))],
