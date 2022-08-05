@@ -88,7 +88,7 @@ std::map<std::string, std::shared_ptr<compile::MindRTBackend>> kMindRtBackends;
 PyObjectIdCache g_pyobj_id_cache;
 
 template <typename T, typename... Args>
-void PynativeExecutorTry(const std::function<void(T *ret, const Args &...)> &method, T *ret, const Args &... args) {
+void PynativeExecutorTry(const std::function<void(T *ret, const Args &...)> &method, T *ret, const Args &...args) {
   const auto inst = PynativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);
@@ -638,8 +638,15 @@ bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, mindspore::Ha
                   << ", primitive_target: " << cur_target;
     device_target = cur_target;
   }
-  *input_to_attr_ptr = opt::ConstInputToAttrRegister::GetInstance().GetConstToAttr(op_run_info->op_name, device_target,
-                                                                                   IsDynamicShape(op_run_info));
+  auto reg_info = opt::ConstInputToAttrRegister::GetInstance().GetConstToAttrInfo(op_run_info->op_name, device_target,
+                                                                                  IsDynamicShape(op_run_info));
+  if (!reg_info) {
+    return false;
+  } else {
+    for (auto &iter : reg_info->GetInputAttrInfoMap()) {
+      input_to_attr_ptr->insert(iter.second.input_index_);
+    }
+  }
   return !input_to_attr_ptr->empty();
 }
 
