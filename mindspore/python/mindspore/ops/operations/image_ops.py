@@ -403,6 +403,7 @@ class NonMaxSuppressionV3(Primitive):
 
     @prim_attr_register
     def __init__(self):
+        self.init_prim_io_names(inputs=['boxes','scores', 'max_output_size', 'iou_threshold', 'score_threshold'], outputs=['selected indices'])
         """Initialize NonMaxSuppressionV3"""
 
 
