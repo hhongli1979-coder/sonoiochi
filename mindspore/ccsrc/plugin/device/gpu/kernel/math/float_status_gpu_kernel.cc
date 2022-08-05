@@ -83,7 +83,6 @@ bool FloatStatusGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   return true;
 }
 
-template <typename T>
 int FloatStatusGpuKernelMod::Resize(
   const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
   const std::vector<KernelTensorPtr> &outputs,
@@ -92,14 +91,14 @@ int FloatStatusGpuKernelMod::Resize(
     return ret;
   }
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
-  input_size_ = SizeOf(input_shape) * sizeof(T);
+  input_size_ = SizeOf(input_shape) * sizeof(float);
   size_t input_element_num =
     std::accumulate(input_shape.begin(), input_shape.end(), size_t(1), std::multiplies<size_t>());
   is_null_input_ = (input_element_num == 0);
   if (is_null_input_) {
     return KRET_OK;
   }
-  if (kernel_name_ == OP_STATUS) {
+  if (kernel_optype_ == OP_STATUS) {
     output_size_ = sizeof(float);
   } else {
     output_size_ = SizeOf(input_shape) * sizeof(bool);
