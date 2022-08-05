@@ -142,7 +142,7 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
   if (common::UseMPI()) {
     auto comm = HcclCollectiveGroup::instance().GetGroupComm(group_);
     MS_EXCEPTION_IF_NULL(comm);
-    common::AnfAlgo::SetNodeAttr(kAttrComm, MakeValue<int64_t>(static_cast<int64_t>(comm)), anf_node);
+    common::AnfAlgo::SetNodeAttr(kAttrComm, MakeValue<int64_t>((int64_t)comm), anf_node);
   }
   anf_node_ = anf_node;
   CalLoopSize();
