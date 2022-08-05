@@ -397,9 +397,7 @@ void ClearInputDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *d
   }
 }
 
-bool OpInBlackList(const OpRunInfo &op_run_info) {
-  return kOpCacheBlackList.find(op_run_info.op_name) != kOpCacheBlackList.end();
-}
+bool OpInBlackList(const OpRunInfo &op_run_info) { return IsOneOfCacheBlackList(op_run_info.op_name); }
 
 int GetExecutionMode() {
   auto ms_context = MsContext::GetInstance();
