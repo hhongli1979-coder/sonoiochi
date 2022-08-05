@@ -836,8 +836,6 @@ void DfGraphConvertor::BuildWhileSubGraph() {
       GetCaseNodeInput(node, cinput);
     }
   }
-  // update tuple_out_handle_cache_
-  UpdateTupleOutCache();
 
   for (auto &it : nodes) {
     if (it == real_ret || HasAbstractMonad(it)) {
@@ -877,8 +875,6 @@ void DfGraphConvertor::BuildWhileSubGraph() {
 }
 
 void DfGraphConvertor::BuildWhileAfterSubGraph() {
-  // update tuple_out_handle_cache_
-  UpdateTupleOutCache();
   size_t i = 0;
   prev_cond_to_while_out_index_.clear();
   for (auto n : prev_while_used_input_index_) {
@@ -1394,24 +1390,6 @@ void DfGraphConvertor::GetCallNodeInputs(const CNodePtr &node) {
   return;
 }
 
-// TODO(jiaorui): delete
-void DfGraphConvertor::UpdateTupleOutCache() {
-  for (auto &it : tuple_out_handle_cache_) {
-    std::size_t len = it.second->size();
-    for (std::size_t i = 0; i < len; i++) {
-      OutHandler handle = (*it.second)[i];
-      if (handle.op == nullptr) {
-        continue;
-      }
-      string name = handle.op->GetName();
-      if ((vars_.count(name) != 0) && (vars_[name] != nullptr)) {
-        (*it.second)[i] = OutHandler(vars_[name], handle.out, handle.node);
-        MS_LOG(INFO) << "update tuple_out_handle_cache_ " << name;
-      }
-    }
-  }
-}
-
 void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs) {
   if (ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
     auto ms_context = MsContext::GetInstance();
@@ -1486,8 +1464,6 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
     }
   }
 
-  // update tuple_out_handle_cache_
-  UpdateTupleOutCache();
   // set up dependencies
   MS_LOG(DEBUG) << "set up dependencies";
   nodes = GetOrderedCNodes(anf_graph_);
@@ -1539,8 +1515,6 @@ void DfGraphConvertor::SetGraphOutputs() {
     }
   }
 
-  // set graph output
-  // set the value of finale return apply node as the output of dataflow graph
   MS_LOG(INFO) << "set graph output num: " << graph_outputs_.size();
   for (size_t i = 0; i < graph_outputs_.size(); i++) {
     MS_LOG(INFO) << "graph output " << i << ": node: " << graph_outputs_[i].first.GetName()
@@ -1670,7 +1644,6 @@ void DfGraphConvertor::TransformConstOp(const CNodePtr &node, const AnfNodePtr &
   }
 }
 
-// TODO(delete)
 AnfNodePtr DfGraphConvertor::GetRealInputNode(const CNodePtr &node, const AnfNodePtr &input) {
   if (input == nullptr || node == nullptr) {
     return nullptr;
@@ -1818,7 +1791,6 @@ std::vector<OutHandler> DfGraphConvertor::GetAllInputHandle(const CNodePtr &node
     TransformConstOp(node, input);
     auto handler = GetNormalOpInput(node, input);
     handles.emplace_back(handler);
-    // TODO(jiaorui): is_pred_handler?
     // TODO(jiaorui): Draw
     AddGraphConstInput(handler.op);
   }
@@ -1917,7 +1889,6 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
   }
 
   for (size_t i = 1; i < input_size; i++) {
-    // TODO(jiaorui): case_input_handle_cache_
     AnfNodePtr pred = (case_flag != 0) ? case_input_handle_cache_[node.get()]->at(i - 1) : inputs[i];
     MS_EXCEPTION_IF_NULL(pred);
     if (!IsDataInput(node, pred, i)) {
