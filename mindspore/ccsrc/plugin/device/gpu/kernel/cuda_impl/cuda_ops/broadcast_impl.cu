@@ -381,7 +381,6 @@ struct XDivyFunc<half2> {
   }
 };
 
-
 // complex64
 template <>
 struct XDivyFunc<Complex<float>> {
@@ -389,7 +388,7 @@ struct XDivyFunc<Complex<float>> {
     Complex<float> res(0.0, 0.0);
     Complex<float> x(lhs.real(), lhs.imag());
     Complex<float> y(rhs.real(), rhs.imag());
-    res = x/y;
+    res = x / y;
     return res;
   }
 };
@@ -401,7 +400,7 @@ struct XDivyFunc<Complex<double>> {
     Complex<double> res(0.0, 0.0);
     Complex<double> x(lhs.real(), lhs.imag());
     Complex<double> y(rhs.real(), rhs.imag());
-    res = x/y;
+    res = x / y;
     return res;
   }
 };
@@ -459,15 +458,13 @@ struct XLogyFunc<Complex<double>> {
   }
 };
 
-
-
 // convert to float to fix accuracy issue
 // MulNoNan
 template <typename T>
 struct MulNoNanFunc {
   __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
     return rhs < kFloatEplison && rhs > -kFloatEplison ? 0.0 : (lhs * rhs);
-    }
+  }
 };
 
 template <>
@@ -502,12 +499,12 @@ struct MulNoNanFunc<Complex<float>> {
   __device__ __host__ __forceinline__ Complex<float> operator()(const Complex<float> &lhs, const Complex<float> &rhs) {
     Complex<float> res(0.0, 0.0);
     if ((rhs.real() < kFloatEplison && rhs.real() > -kFloatEplison) ||
-          (rhs.imag() < kFloatEplison && rhs.imag() > -kFloatEplison)) {
+        (rhs.imag() < kFloatEplison && rhs.imag() > -kFloatEplison)) {
       return res;
     } else {
       Complex<float> x(lhs.real(), lhs.imag());
       Complex<float> y(rhs.real(), rhs.imag());
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -523,7 +520,7 @@ struct MulNoNanFunc<Complex<double>> {
     } else {
       Complex<double> x(lhs.real(), lhs.imag());
       Complex<double> y(rhs.real(), rhs.imag());
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -954,17 +951,17 @@ void ElewiseArithKernel(const int &nums, enum BroadcastOpType op, const T *x0, c
 
 template <typename T>
 void ElewiseArithComplexKernel(const int &nums, enum BroadcastOpType op, const Complex<T> *x0, const Complex<T> *x1,
-                               Complex<T> *y,   cudaStream_t stream) {
+                               Complex<T> *y, cudaStream_t stream) {
   switch (op) {
     case BROADCAST_TYPE_MULNONAN:
       return ElewiseArithComplexKernel<T, MulNoNanFunc<Complex<T>>>
-            <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+        <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     case BROADCAST_TYPE_XDIVY:
       return ElewiseArithComplexKernel<T, XDivyFunc<Complex<T>>>
-            <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+        <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     case BROADCAST_TYPE_XLOGY:
       return ElewiseArithComplexKernel<T, XLogyFunc<Complex<T>>>
-            <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+        <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     default:
       break;
   }
@@ -1025,9 +1022,9 @@ void ElewiseArithAdd(const int &nums, const T *x0, const T *x1, T *y, cudaStream
 }
 
 template <typename T>
-void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const Complex<T> *x0,
-                         const Complex<T> *x1, Complex<T> *y, cudaStream_t stream) {
-    return ElewiseArithComplexKernel(nums, op, x0, x1, y, stream);
+void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const Complex<T> *x0, const Complex<T> *x1,
+                         Complex<T> *y, cudaStream_t stream) {
+  return ElewiseArithComplexKernel(nums, op, x0, x1, y, stream);
 }
 
 template <typename T1, typename T2, typename T3>
@@ -1060,32 +1057,32 @@ template CUDA_LIB_EXPORT void ElewiseArith(const int &nums, enum BroadcastOpType
                                            const uint64_t *x1, uint64_t *y, cudaStream_t stream);
 template CUDA_LIB_EXPORT void ElewiseArith(const int &nums, enum BroadcastOpType op, const bool *x0, const bool *x1,
                                            bool *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const double *x0, const double *x1,
-                                              double *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const float *x0, const float *x1,
-                                              float *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const half *x0, const half *x1,
-                                              half *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int *x0, const int *x1,
-                                              int *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int8_t *x0, const int8_t *x1,
-                                              int8_t *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint8_t *x0,
-                                              const uint8_t *x1, uint8_t *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int64_t *x0,
-                                              const int64_t *x1, int64_t *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int16_t *x0,
-                                              const int16_t *x1, int16_t *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint16_t *x0,
-                                              const uint16_t *x1, uint16_t *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint32_t *x0,
-                                              const uint32_t *x1, uint32_t *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint64_t *x0,
-                                              const uint64_t *x1, uint64_t *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const bool *x0, const bool *x1,
-                                              bool *y, cudaStream_t stream);
-template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const Complex<floatT> *x0, const Complex<floatT> *x1,
-                                              Complex<floatT> *y, cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const double *x0, const double *x1, double *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const float *x0, const float *x1, float *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const half *x0, const half *x1, half *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int *x0, const int *x1, int *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int8_t *x0, const int8_t *x1, int8_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint8_t *x0, const uint8_t *x1, uint8_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int64_t *x0, const int64_t *x1, int64_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int16_t *x0, const int16_t *x1, int16_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint16_t *x0, const uint16_t *x1, uint16_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint32_t *x0, const uint32_t *x1, uint32_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint64_t *x0, const uint64_t *x1, uint64_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const bool *x0, const bool *x1, bool *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const Complex<float> *x0, const Complex<float> *x1,
+                                              Complex<float> *y, cudaStream_t stream);
 template CUDA_LIB_EXPORT void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const Complex<float> *x0,
                                                   const Complex<float> *x1, Complex<float> *y, cudaStream_t stream);
 template CUDA_LIB_EXPORT void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const Complex<float> *x0,
@@ -1273,8 +1270,8 @@ __global__ void BroadcastComplexArithKernel(const size_t l0, const size_t l1, co
                                             const size_t r1, const size_t r2, const size_t r3, const size_t r4,
                                             const size_t r5, const size_t r6, const size_t d0, const size_t d1,
                                             const size_t d2, const size_t d3, const size_t d4, const size_t d5,
-                                            const size_t d6,
-                                            const Complex<T> *x0, const Complex<T> *x1, Complex<T> *y) {
+                                            const size_t d6, const Complex<T> *x0, const Complex<T> *x1,
+                                            Complex<T> *y) {
   const size_t size = d0 * d1 * d2 * d3 * d4 * d5 * d6;
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
     size_t i = pos / (d1 * d2 * d3 * d4 * d5 * d6) % d0;
@@ -1647,11 +1644,10 @@ template CUDA_LIB_EXPORT void BroadcastComplexArith(const std::vector<size_t> &x
 
 // BroadcastTo
 template <typename T>
-__global__ void BroadcastToKernel(const size_t i0, const size_t i1, const size_t i2, const size_t i3,
-                                  const size_t i4, const size_t i5, const size_t i6, const size_t i7,
-                                  const size_t o0, const size_t o1, const size_t o2, const size_t o3,
-                                  const size_t o4, const size_t o5, const size_t o6, const size_t o7,
-                                  const T *input_addr, T *output_addr) {
+__global__ void BroadcastToKernel(const size_t i0, const size_t i1, const size_t i2, const size_t i3, const size_t i4,
+                                  const size_t i5, const size_t i6, const size_t i7, const size_t o0, const size_t o1,
+                                  const size_t o2, const size_t o3, const size_t o4, const size_t o5, const size_t o6,
+                                  const size_t o7, const T *input_addr, T *output_addr) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < o0 * o1 * o2 * o3 * o4 * o5 * o6 * o7;
        pos += blockDim.x * gridDim.x) {
     size_t i = pos / (o1 * o2 * o3 * o4 * o5 * o6 * o7) % o0;
@@ -1663,14 +1659,9 @@ __global__ void BroadcastToKernel(const size_t i0, const size_t i1, const size_t
     size_t o = pos / o7 % o6;
     size_t p = pos % o7;
 
-    size_t input_idx = Index(i, i0) * i1 * i2 * i3 * i4 * i5 * i6 * i7
-                     + Index(j, i1) * i2 * i3 * i4 * i5 * i6 * i7
-                     + Index(k, i2) * i3 * i4 * i5 * i6 * i7
-                     + Index(l, i3) * i4 * i5 * i6 * i7
-                     + Index(m, i4) * i5 * i6 * i7
-                     + Index(n, i5) * i6 * i7
-                     + Index(o, i6) * i7
-                     + Index(p, i7);
+    size_t input_idx = Index(i, i0) * i1 * i2 * i3 * i4 * i5 * i6 * i7 + Index(j, i1) * i2 * i3 * i4 * i5 * i6 * i7 +
+                       Index(k, i2) * i3 * i4 * i5 * i6 * i7 + Index(l, i3) * i4 * i5 * i6 * i7 +
+                       Index(m, i4) * i5 * i6 * i7 + Index(n, i5) * i6 * i7 + Index(o, i6) * i7 + Index(p, i7);
     output_addr[pos] = input_addr[input_idx];
   }
 }
@@ -1681,9 +1672,8 @@ void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const siz
                  const size_t &o2, const size_t &o3, const size_t &o4, const size_t &o5, const size_t &o6,
                  const size_t &o7, const T *input_addr, T *output_addr, cudaStream_t stream) {
   size_t nums = o0 * o1 * o2 * o3 * o4 * o5 * o6 * o7;
-  BroadcastToKernel<<<GET_BLOCKS(nums), GET_THREADS, 0, stream>>>(i0, i1, i2, i3, i4, i5, i6, i7,
-                                                                  o0, o1, o2, o3, o4, o5, o6, o7,
-                                                                  input_addr, output_addr);
+  BroadcastToKernel<<<GET_BLOCKS(nums), GET_THREADS, 0, stream>>>(i0, i1, i2, i3, i4, i5, i6, i7, o0, o1, o2, o3, o4,
+                                                                  o5, o6, o7, input_addr, output_addr);
 }
 
 template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
