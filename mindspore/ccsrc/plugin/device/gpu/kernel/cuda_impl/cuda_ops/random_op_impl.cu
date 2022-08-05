@@ -80,11 +80,10 @@ __global__ void TruncatedNormalKernel(curandState *globalState, S *output, size_
     globalState[id] = localState;
     random_data = (S)curand_normal(&localState);
     auto curState = localState;
-
+    
     do {
       random_data = (S)curand_normal(&curState);
     }while(random_data < -(S)0.2 || random_data > (S)0.2);
-    
     output[id] = random_data;
     id += blockDim.x * gridDim.x;
   }
