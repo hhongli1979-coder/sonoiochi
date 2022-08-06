@@ -1794,7 +1794,7 @@ class MaxPoolV1(Primitive):
         self.add_prim_attr("strides", strides_adapted)
 
 
-class MaxPoolWithArgmax(_Pool):
+class MaxPoolWithArgmax(Primitive):
     r"""
     Performs max pooling on the input Tensor and returns both max values and indices.
 
@@ -1862,16 +1862,25 @@ class MaxPoolWithArgmax(_Pool):
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
         """Initialize MaxPoolWithArgmax."""
-        super(MaxPoolWithArgmax, self).__init__(kernel_size, strides, pad_mode, data_format)
+        self.init_prim_io_names(inputs=['x'], outputs=['output', 'mask'])
+        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
+        validator.check_value_type('strides', strides, [int, tuple], self.name)
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        self.add_prim_attr("pad_mode", self.pad_mode)
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
+                             f"but got the 'data_format' is {self.format} and "
+                             f"the platform is {context.get_context('device_target')}.")
+        self.kernel_size = _check_positive_int_or_tuple(
+            "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
+        self.kernel_size = (1, self.kernel_size[-2], self.kernel_size[-1], 1)
+        self.add_prim_attr("kernel_size", self.kernel_size)
 
-    def infer_shape(self, x_shape):
-        out_shape = _Pool.infer_shape(self, x_shape)
-        return out_shape, out_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, (mstype.float16, mstype.float32), self.name)
-        argmax_dtype = mstype.int32
-        return x_dtype, argmax_dtype
+        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, allow_four=False, ret_four=True)
+        self.strides = (1, self.strides[-2], self.strides[-1], 1)
+        self.add_prim_attr("strides", self.strides)
 
 
 class MaxPool3D(PrimitiveWithInfer):
@@ -2267,7 +2276,48 @@ class MaxPool3DWithArgmax(Primitive):
     r"""
     Performs a 3D max pooling on the input Tensor and returns both max values and indices.
 
-    Refer to :func:`mindspore.ops.max_pool3d` for more detail.
+    Typically the input is a Tensor with shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, outputs
+    regional maximum in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given `ksize`
+    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and `strides` :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, d, h, w) =
+        \max_{l=0, \ldots, d_{ker}-1} \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
+
+    Args:
+        ksize (Union[int, tuple[int]]): The size of kernel used to take the maximum value and arg
+            value, is an int number that represents depth, height and width of the kernel, or a tuple of
+            three int numbers that represent depth, height and width respectively.
+        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents the depth,
+            height and width of movement are both strides, or a tuple of three int numbers that
+            represent depth, height and width of movement respectively.
+        pads (Union[int, tuple[int]]): An int number that represents the depth, height and width of movement are both
+            strides, or a tuple of three int numbers that represent depth, height and width of movement respectively.
+        dilation (Union[int, tuple[int]]): Default: '(1, 1, 1)'.
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
+        data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
+        argmax_type (mindspore.dtype) : The dtype for argmax. Default: mstype.int64.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})` with data type of int8,
+          int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32 or float64.
+
+    Outputs:
+        Tuple of 2 Tensors, representing the maxpool result and where the max values are generated.
+
+        - **output** (Tensor) - Maxpooling result, with shape :math:`(N_{out}, C_{out}, D_{out}, H_{out}, W_{out})`.
+          It has the same data type as `x`.
+        - **argmax** (Tensor) - Index corresponding to the maximum value. Data type is int32 or int64.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        ValueError: If length of shape of `x` is not equal to 5.
+        TypeError: If `ksize` , `strides` , `pads` or `dilation` is not int or tuple.
+        ValueError: If `ksize` or `strides` is less than 1.
+        ValueError: If `pads` is less than 0.
+        ValueError: If `data_format` is not 'NCDHW'.
+        ValueError: If `argmax_type` is not mindspore.int64 or mindspore.int32.
 
     Supported Platforms:
         ``GPU``
@@ -3997,18 +4047,8 @@ class Pad(PrimitiveWithInfer):
     r"""
     Pads the input tensor according to the paddings.
 
-    The formula to calculate the shape of the output tensor is as follows,
-
-    .. math::
-        \begin{aligned}
-            &\text{ input_x_shape} = (N_{1},N_{2},...,N_{n}) \\
-            &\begin{aligned}
-                \text{output_shape = }(&N_{1}+paddings[0,0]+paddings[0,1], \\
-                                 & N_{2}+paddings[1,0]+paddings[1,1], \\
-                                 &... , \\
-                                 & N_{n}+paddings[n-1,0]+paddings[n-1,1])
-            \end{aligned}
-        \end{aligned}
+    Refer to :func:`mindspore.ops.pad` for more detail. Use :func:`mindspore.ops.pad` instead if `paddings` has
+    negative values.
 
     Args:
         paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
@@ -6204,17 +6244,21 @@ class ApplyPowerSign(Primitive):
     If inputs are tensors and have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
 
+    Note:
+        On Ascend, input data type of float64 is currently not supported.
+
     Inputs:
-        - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
+        - **var** (Parameter) - Variable tensor to be updated. With float64, float32 or float16 data type.
           If data type of `var` is float16, all inputs must have the same data type as `var`.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         - **m** (Parameter) - Variable tensor to be updated, has the same shape and data type as `var`.
         - **lr** (Union[Number, Tensor]) - The learning rate value, should be a scalar or Tensor
-          with float32 or float16 data type.
-        - **logbase** (Union[Number, Tensor]) - Should be a scalar or Tensor with float32 or float16 data type.
-        - **sign_decay** (Union[Number, Tensor]) - Should be a scalar or Tensor with float32 or float16 data type.
+          with float64, float32 or float16 data type.
+        - **logbase** (Union[Number, Tensor]) - Should be a scalar or Tensor with float64, float32 or float16 data type.
+        - **sign_decay** (Union[Number, Tensor]) - Should be a scalar or Tensor with float64, float32 or
+          float16 data type.
         - **beta** (Union[Number, Tensor]) - The exponential decay rate, should be a scalar or Tensor
-          with float32 or float16 data type.
+          with float64, float32 or float16 data type.
         - **grad** (Tensor) - A tensor of the same shape and data type as `var`, for the gradient.
 
     Outputs:
@@ -6224,14 +6268,15 @@ class ApplyPowerSign(Primitive):
         - **m** (Tensor) - The same shape and data type as `m`.
 
     Raises:
-        TypeError: If dtype of `var`, `lr`, `logbase`, `sign_decay`, `beta` or `grad` is neither float16 nor float32.
+        TypeError: If dtype of `var`, `lr`, `logbase`, `sign_decay`, `beta` or `grad` is not one of float16,
+        float32 or float64.
         TypeError: If `lr`, `logbase`, `sign_decay` or `beta` is neither a Number nor a Tensor.
         TypeError: If `grad` is not a Tensor.
         RuntimeError: If the data type of `lr`, `logbase`, `sign_decay` and `grad` conversion of Parameter
                       is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -7374,7 +7419,7 @@ class DynamicGRUV2(PrimitiveWithInfer):
         return b_dtype, b_dtype, b_dtype, b_dtype, b_dtype, b_dtype
 
 
-class InTopK(PrimitiveWithInfer):
+class InTopK(Primitive):
     r"""
     Determines whether the targets are in the top `k` predictions.
 
@@ -7397,18 +7442,6 @@ class InTopK(PrimitiveWithInfer):
         """Initialize InTopK"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'k'], outputs=['y'])
         validator.check_value_type("k", k, [int], self.name)
-
-    def infer_dtype(self, x1_dtype, x2_dtype):
-        validator.check_tensor_dtype_valid("x1", x1_dtype, (mstype.float16, mstype.float32,), self.name)
-        validator.check_tensor_dtype_valid("x2", x2_dtype, (mstype.int32,), self.name)
-
-        return mstype.tensor_type(mstype.bool_)
-
-    def infer_shape(self, x1_shape, x2_shape):
-        validator.check("x1 shape", len(x1_shape), "", 2, Rel.EQ, self.name)
-        validator.check("x2 shape", len(x2_shape), "", 1, Rel.EQ, self.name)
-        validator.check("size of x2", x2_shape[0], "x1's first dimension", x1_shape[0], Rel.EQ, self.name)
-        return x2_shape
 
 
 class LRN(PrimitiveWithInfer):

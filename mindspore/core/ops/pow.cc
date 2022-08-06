@@ -64,11 +64,6 @@ TypePtr PowInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
     (void)type_infer_dict.emplace(std::make_pair(kComplex64, kComplex128), kComplex128);
     if (!type_infer_dict.count(std::make_pair(x1_type, x2_type))) {
       MS_EXCEPTION(TypeError) << "For '" << prim->name()
-                              << "', Complex math binary op expecting Tensor [complex64, complex64],"
-                              << "[complex64, float32], [float32, complex64], [complex128, complex128],"
-                              << "[complex128, float64], [float64, complex128],"
-                              << "but got : " << x1_type->meta_type() << "," << x2_type->meta_type();
-      MS_EXCEPTION(TypeError) << "For '" << prim->name()
                               << "', complex math binary op expecting Tensor [complex64, complex64],"
                               << "[complex64, float32], [float32, complex64], [complex128, complex128],"
                               << "[complex128, float64], [float64, complex128],"
@@ -89,7 +84,7 @@ AbstractBasePtr PowInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
                          const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   const int64_t kInputNum = 2;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, prim_name);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, prim_name);
   auto infer_type = PowInferType(primitive, input_args);
   auto infer_shape = PowInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
