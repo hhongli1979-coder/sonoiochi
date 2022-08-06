@@ -105,6 +105,11 @@ int FloatStatusGpuKernelMod::Resize(
   }
   input_size_list_.push_back(input_size_);
   output_size_list_.push_back(output_size_);
+  MS_LOG(INFO) << "this is input_size_" << input_size_;
+  MS_LOG(INFO) << "this is output_size_" << output_size_;
+  MS_LOG(INFO) << "this is input_size_list" << input_size_list_;
+  MS_LOG(INFO) << "this is output_size_list_" << output_size_list_;
+  
   return KRET_OK;
 }
 
