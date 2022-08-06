@@ -60,7 +60,7 @@ uint8_t *CommonSomasAllocator::GetNodeOutputPtr(const AnfNodePtr &node, size_t i
   auto somas_offset_aligned_size = kernel_info->somas_output_offset_aligned_size_list()[index];
   auto somas_offset = somas_offset_aligned_size.first;
   if (somas_offset_aligned_size.second == 0) {
-    return nullptr;
+    return mem_base_addr_;
   }
   uint8_t *ptr = mem_base_addr_ + somas_offset;
   return ptr;
@@ -77,7 +77,7 @@ uint8_t *CommonSomasAllocator::GetNodeWorkSpacePtr(const AnfNodePtr &node, size_
   auto somas_offset_aligned_size = kernel_info->somas_workspace_offset_aligned_size_list()[index];
   auto somas_offset = somas_offset_aligned_size.first;
   if (somas_offset_aligned_size.second == 0) {
-    return nullptr;
+    return mem_base_addr_;
   }
   uint8_t *ptr = mem_base_addr_ + somas_offset;
   return ptr;
