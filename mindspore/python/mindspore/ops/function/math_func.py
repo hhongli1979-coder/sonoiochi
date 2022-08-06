@@ -18,17 +18,18 @@
 import math
 from itertools import zip_longest
 from collections import deque
+import operator
 import numpy as np
 import mindspore.ops as ops
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import constexpr
+from mindspore.ops.primitive import Primitive
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops.operations._inner_ops import Cummin
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Logit
-from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from ..operations.math_ops import (
@@ -59,6 +60,8 @@ from ..._c_expression import Tensor as Tensor_
 from ..._checkparam import Validator as validator
 from .._primitive_cache import _get_cache_prim
 
+make_range = Primitive("make_range")
+
 
 @constexpr
 def _make_tensor(val, dtype):
@@ -73,6 +76,128 @@ def get_x_shape(x_shape):
         s = s * i
     return (s,)
 
+
+def _check_is_float(dtype):
+    return dtype in (mstype.float16, mstype.float32)
+
+
+@constexpr
+def _raise_value_error(info, param=None):
+    if param is None:
+        raise ValueError(info)
+    raise ValueError(info + f"{param}")
+
+
+@constexpr
+def _list_comprehensions(obj, item=None, return_tuple=False, make_none=False):
+    return tuple([None for _ in range(obj)] if make_none else [item for i in range(obj)])
+
+
+@constexpr
+def _tuple_setitem(tup, idx, value):
+    tup = list(tup)
+    tup[idx] = value
+    return tuple(tup)
+
+
+@constexpr
+def _get_moved_perm(ndim, source, destination):
+    """
+    Helper function for movedim, returns permutation after moving axes
+    from source to destination.
+    """
+    dest_sorted_idx = [i for i, _ in sorted(enumerate(destination), key=operator.itemgetter(1))]
+    axes_orig = [i for i in range(ndim) if i not in source]
+
+    k = 0
+    m = 0
+    perm = []
+    for i in dest_sorted_idx:
+        n = destination[i]
+        j = k + n - m
+        perm += axes_orig[k:j]
+        perm.append(source[i])
+        k += n - m
+        m = n + 1
+    perm += axes_orig[k:]
+    return tuple(perm)
+
+
+@constexpr
+def _add_unit_axes(shape, ndim, append=False):
+    """
+    Prepends shape with 1s so that it has the number of dimensions ndim.
+    If append is set to True, returns shape appended with 1s instead.
+    """
+    if isinstance(shape, int):
+        shape = (shape,)
+    ndim_diff = ndim - len(shape)
+    if ndim_diff > 0:
+        if append:
+            shape = [i for i in shape] + [1]*ndim_diff
+        else:
+            shape = [1]*ndim_diff + [i for i in shape]
+    return tuple(shape)
+
+
+@constexpr
+def _type_convert(force, obj):
+    return force(obj)
+
+
+@constexpr
+def _raise_type_error(info, param=None):
+    if param is None:
+        raise TypeError(info)
+    raise TypeError(info + f"{type(param)}")
+
+
+@constexpr
+def _check_dim_in_range(dim, ndim):
+    if not isinstance(dim, int):
+        raise TypeError(f'axes should be integers, not {type(dim)}')
+    if not -ndim <= dim < ndim:
+        raise ValueError(f'dim {dim} is out of bounds for array of dimension {ndim}')
+    return dim % ndim
+
+
+@constexpr
+def _check_dim_valid(axes, ndim):
+    """
+    Checks axes are valid given ndim, and returns axes that can be passed
+    to the built-in operator (non-negative, int or tuple)
+    """
+    if axes is None:
+        axes = make_range(ndim)
+        return axes
+    if isinstance(axes, (tuple, list)):
+        axes = tuple(map(lambda x: _check_dim_in_range(x, ndim), axes))
+        if any(axes.count(el) > 1 for el in axes):
+            raise ValueError('duplicate value in "dim"')
+        return axes
+    return (_check_dim_in_range(axes, ndim),)
+
+
+@constexpr
+def _canonicalize_axis(axis, ndim):
+    """
+    Check axes are within the number of dimensions of tensor x and normalize the negative axes.
+    """
+    if isinstance(axis, int):
+        axis = [axis]
+    for ax in axis:
+        _check_dim_in_range(ax, ndim)
+
+    def canonicalizer(ax):
+        return ax + ndim if ax < 0 else ax
+
+    flag = 0
+    for el in axis:
+        if axis.count(el) > 1:
+            flag = 1
+    if flag == 0:
+        return tuple(sorted(axis)) if len(axis) > 1 else axis[0]
+    raise ValueError(f"duplicate axes in {axis}.")
 
 #####################################
 # Public Operation Functions.
@@ -2415,15 +2540,13 @@ def logit(x, eps=None):
     When eps is None, input 'x' is not clamped.
 
     .. math::
-        \begin{align}
-        y_{i} & = \ln(\frac{z_{i}}{1 - z_{i}}) \\
-        z_{i} & = \begin{cases}
-        x_{i} & \text{if eps is None} \\
-        \text{eps} & \text{if } x_{i} \lt \text{eps} \\
-        x_{i} & \text{if } \text{eps} \leq x_{i} \leq 1 - \text{eps} \\
-        1 - \text{eps} & \text{if } x_{i} \gt 1 - \text{eps}
+        y_{i} = \ln(\frac{z_{i}}{1 - z_{i}}) \\
+        z_{i} = \begin{cases}
+        x_{i} &amp; \text{if eps is None} \\
+        \text{eps} &amp; \text{if } x_{i} &lt; \text{eps} \\
+        x_{i} &amp; \text{if } \text{eps} \leq x_{i} \leq 1 - \text{eps} \\
+        1 - \text{eps} &amp; \text{if } x_{i} &gt; 1 - \text{eps}
         \end{cases}
-        \end{align}
 
     Args:
         x (Tensor): The input tensor.
@@ -3455,6 +3578,233 @@ def mv(mat, vec):
     return out
 
 
+def _convert_64_to_32(tensor):
+    if tensor.dtype == mstype.float64:
+        return tensor.astype("float32")
+    if tensor.dtype == mstype.int64:
+        return tensor.astype("int32")
+    return tensor
+
+
+def expand(x, ndim, dim=0):
+    shape_op = P.Shape()
+    reshape_op = P.Reshape()
+    shape = _add_unit_axes(shape_op(x), ndim, dim == -1)
+    return reshape_op(x, shape)
+
+
+def _to_tensor(*args):
+    """Returns each input as Tensor"""
+    res = ()
+    for arg in args:
+        if isinstance(arg, (int, float, bool, list, tuple)):
+            arg = _convert_64_to_32(_type_convert(Tensor, arg))
+        elif not isinstance(arg, Tensor):
+            _raise_type_error("Expect input to be array like.")
+        res += (arg,)
+    if len(res) == 1:
+        return res[0]
+    return res
+
+
+def _convert_list_tensor_to_tuple_tensor(list_of_tensor):
+    if isinstance(list_of_tensor, list):
+        tuple_of_tensor = ()
+        for tensor in list_of_tensor:
+            tuple_of_tensor += (tensor,)
+        return tuple_of_tensor
+    return list_of_tensor
+
+
+def _broadcast_to_shape(x, shape):
+    shape_op = P.Shape()
+    ndim_to = len(shape)
+    x = _expand(x, ndim_to)
+    return _broadcast_to(x, shape_op(x), shape, ndim_to)
+
+
+def concatenate(arrays, dim=0):
+    concat_op = P.Concat()
+    arrays = _convert_list_tensor_to_tuple_tensor(arrays)
+
+    if len(arrays) == 1:
+        return arrays[0]
+
+    return concat_op((dim)(arrays))
+
+
+def movedim(a, source, destination):
+    """
+    Moves axes of an array to new positions.
+
+    Other axes remain in their original order.
+
+    Args:
+        a (Tensor): The array whose axes should be reordered.
+        source (int or sequence of ints): Original positions of the
+            axes to move. These must be unique.
+        destination (int or sequence of ints): Destination positions
+            for each of the original axes. These must also be unique.
+
+    Returns:
+        Tensor, array with moved axes.
+
+    Raises:
+        ValueError: If axes are out of the range of ``[-a.ndim, a.ndim)``, or
+            if the axes contain duplicates.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = np.zeros((3, 4, 5))
+        >>> output = np.movedim(x, 0, -1)
+        >>> print(output.shape)
+        (4, 5, 3)
+        >>> output = np.movedim(x, -1, 0)
+        >>> print(output.shape)
+        (5, 3, 4)
+        >>> output = np.movedim(x, [0, 1, 2], [-1, -2, -3])
+        >>> print(output.shape)
+        (5, 4, 3)
+    """
+
+    rank_op = P.Rank()
+    transpose_op = P.Transpose()
+
+    ndim = rank_op(a)
+    source = _check_dim_valid(source, ndim)
+    destination = _check_dim_valid(destination, ndim)
+    if len(source) != len(destination):
+        _raise_value_error('`source` and `destination` arguments must have the same number of elements')
+    perm = _get_moved_perm(ndim, source, destination)
+    return transpose_op(a, perm)
+
+
+def diff(a, n=1, dim=-1):
+    """
+    Calculates the n-th discrete difference along the given dim.
+
+    The first difference is given by :math:`out[i] = a[i+1] - a[i]` along the given dim,
+    higher differences are calculated by using `diff` iteratively.
+
+    Note:
+        Since zero-shaped Tensor is not supported in MindSpore, a value error is raised if
+        an empty Tensor is encountered.
+
+    Args:
+        a (Tensor): Input tensor.
+        n (int, optional): The number of times values are differenced. If zero,
+            the input is returned as-is. Default: 1.
+        dim (int, optional): The dim along which the difference is taken, default
+            is the last dim. Default: -1.
+
+    Returns:
+        The n-th differences. The shape of the output is the same as a except along
+        `dim` where the dimension is smaller by `n`. The type of the output is the same
+        as the type of the difference between any two elements of `a`. This is the same
+        as the type of `a` in most cases.
+
+    Raises:
+        TypeError: If inputs have types not specified above.
+        ValueError: If ``n < 0``.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> arr = np.array([1, 3, -1, 0, 4])
+        >>> print(np.diff(arr, n=2))
+        [-6  5  3]
+    """
+
+    xdim = _canonicalize_axis(dim, P.Rank()(a))
+    combined = ()
+    combined += (a,)
+    if combined:
+        a = concatenate(combined, xdim)
+    if n >= P.Shape()(a)[xdim]:
+        _raise_value_error("n is bigger then the specified dimension, this will result in an empty tensor.")
+    original_dtype = P.DType()(a)
+    if not _check_is_float(original_dtype):
+        a = P.Cast()(a, mstype.float32)
+    a = movedim(a, xdim, -1)
+    for _ in make_range(n):
+        slice_start = _list_comprehensions(P.Rank()(a) - 1, 0, True)
+        slice_size = P.Shape()(a)[:-1] + (P.Shape()(a)[-1] - 1,)
+        minuend = P.Slice()(a, slice_start + (1,), slice_size)
+        subtrahend = P.Slice()(a, slice_start + (0,), slice_size)
+        a = P.Sub()(minuend, subtrahend)
+    if not _check_is_float(original_dtype):
+        a = P.Cast()(a, original_dtype)
+    return movedim(a, -1, xdim)
+
+
+def trapz(y, x=None, dx=1.0, dim=-1):
+    r"""
+    Computes the trapezoidal rule along dim.
+
+    Integrates `y` (x) along given dim. By default x-dim distances between points will be 1.0,
+    alternatively they can be provided with x array or with dx scalar
+
+    .. math::
+
+        \mathop{ \int }\nolimits_{{}}^{{}}{y}{ \left( {x} \right) } \text{d} x
+
+    Args:
+        y (Tensor): Input tensor to integrate.
+        x (Tensor, optional): The sample points corresponding to the `y` values. If `x` is None,
+            the sample points are assumed to be evenly spaced `dx` apart. The default is None.
+        dx (float, optional): The spacing between sample points when `x` is None. The default is 1.0.
+        dim (int, optional): The dim along which to integrate. Defaults to -1.
+
+    Returns:
+        Tensor of float, definite integral as approximated by trapezoidal rule.
+
+    Raises:
+        ValueError: If dim is out of range of ``[-y.ndim, y.ndim)``.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> y = Tensor(np.array([[1., 1., 1.], [1., 1., 1.], [1., 1., 1.]]).astype(np.float32))
+        >>> x = Tensor(np.array([[1, 2, 3], [1, 3, 5], [1, 4, 7]]).astype(np.float32))
+        >>> output = ops.trapz(y, x)
+        >>> print(output)
+        [2. 4. 6.]
+    """
+
+    if not isinstance(y, (Tensor, Tensor_)):
+        raise TypeError("The input y must be Tensor.")
+    if not isinstance(dx, float):
+        raise TypeError("The input dx must be float.")
+    if not isinstance(dim, int):
+        raise TypeError("The input dim must be int.")
+    _check_dim_in_range(dim, P.Rank()(y))
+    dim = dim + P.Rank()(y) if dim < 0 else dim
+    y_start_dim_left = _list_comprehensions(dim, 0, True)
+    y_start_dim_right = _list_comprehensions(P.Rank()(y) - dim - 1, 0, True)
+    y_slice_size = _tuple_setitem(P.Shape()(y), dim, P.Shape()(y)[dim] - 1)
+    if x is not None:
+        if not isinstance(x, (Tensor, Tensor_)):
+            raise TypeError("The input x must be Tensor.")
+        dx = diff(x)
+    else:
+        dx = _to_tensor(dx)
+    dx = expand(dx, P.Rank()(y) - dim, dim=-1)
+    dx = _broadcast_to_shape(dx, y_slice_size)
+    if not _check_is_float(P.DType()(y)):
+        y = P.Cast()(y, mstype.float32)
+    dx = P.Cast()(dx, P.DType()(y))
+    y_slice_left = P.Slice()(y, y_start_dim_left + (0,) + y_start_dim_right, y_slice_size)
+    prod_left = P.Mul()(y_slice_left, dx)
+    y_slice_right = P.Slice()(y, y_start_dim_left + (1,) + y_start_dim_right, y_slice_size)
+    prod_right = P.Mul()(y_slice_right, dx)
+    prod_sum = P.RealDiv()(P.Add()(prod_left, prod_right), _to_tensor(2.0).astype(P.DType()(y)))
+    return P.ReduceSum()(prod_sum, dim)
+
+
 def lcm(x1, x2):
     """
     Computes least common multiplier of input tensors element-wise.
@@ -4393,85 +4743,6 @@ def norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
     """
     lp_norm_inner = _get_cache_prim(P.LpNorm)(axis, p, keep_dims, epsilon)
     return lp_norm_inner(input_x)
-
-
-def lu_unpack(LU_data, LU_pivots, unpack_data=True, unpack_pivots=True):
-    """
-    Unpack the LU_data and LU_pivots from a LU factorization of a tensor.
-
-    Args:
-        LU_data (Tensor): The packed LU factorization data. A tensor of size [*, M, N], where * is batch
-          dimensions, with data type int8, uint8, int16, int32, int64, float16, float32, float64. The dims of LU_data
-          must be equal to or greater than 2.
-        LU_pivots (Tensor): The packed LU factorization pivots. A tensor of size [*, min(M, N)], where * is
-          batch dimensions, with data type int8, uint8, int16, int32, int64.
-        unpack_data (bool): A flag indicating if the LU_data should be unpacked. If False, then the returned L and U
-            are None. Default: True.
-        unpack_pivots (bool): A flag indicating if the LU_pivots should be unpacked into a permutation matrix P. If
-            False, then the returned P is None. Default: True.
-
-    Returns:
-        pivots (Tensor) - The permutation matrix of LU factorization. The shape is `[*, M, M]`, the dtype is
-        same as `LU_data`.
-        L (Tensor) - The L matrix  of LU factorization. The dtype is same as `LU_data`.
-        U (Tensor) - The U matrix  of LU factorization. The dtype is same as `LU_data`.
-
-    Raises:
-        TypeError: If the dtype of `LU_data` is not one of the following: int8, uint8, int16, int32,
-                   int64, float16, float32, float64.
-        TypeError: If the dtype of `LU_pivots` is not one of the following: int8, uint8, int16, int32, int64.
-        ValueError: If the dimension of `LU_data` is less than 2.
-        ValueError: If the dimension of `LU_pivots` is less than 1.
-        ValueError: If the size of the last dimension of LU_pivots is not equal to the minimum of the sizes of the last
-                    two dimensions of LU_data.
-        ValueError: If the batch dimensions of LU_data's does not match LU_pivots's batch dimensions.
-        ValueError: On the CPU platform, if the value of `LU_pivots` are out of range[1, LU_data.shape[-2]).
-        RuntimeError: On the Ascend platform, if the value of `LU_pivots` are out of range[1, LU_data.shape[-2]).
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> from mindspore.ops import functional as F
-        >>> LU_data = Tensor(np.array([[[-0.3806, -0.4872,  0.5536],
-        ...                             [-0.1287,  0.6508, -0.2396],
-        ...                             [ 0.2583,  0.5239,  0.6902]],
-        ...                            [[ 0.6706, -1.1782,  0.4574],
-        ...                             [-0.6401, -0.4779,  0.6701],
-        ...                             [ 0.1015, -0.5363,  0.6165]]]), mstype.float64)
-        >>> LU_pivots = Tensor(np.array([[1, 3, 3],
-        ...                              [2, 3, 3]]), mstype.int32)
-        >>> pivots, L, U = F.lu_unpack(LU_data, LU_pivots, unpack_data, unpack_pivots)
-        >>> print(pivots)
-        [[[1. 0. 0.]
-          [0. 0. 1.]
-          [0. 1. 0.]]
-         [[0. 0. 1.]
-          [1. 0. 0.]
-          [0. 1. 0.]]]
-        >>> print(L)
-        [[[ 1.       0.       0.]
-          [-0.1287   1.       0.]
-          [ 0.2583   0.5239   1.]]
-         [[ 1.0000   0.       0.]
-          [-0.6401   1.       0.]
-          [ 0.1015  -0.5363   1.]]]
-        >>> print(U)
-        [[[-0.3806  -0.4872   0.5536]
-          [ 0.       0.6508  -0.2396]
-          [ 0.       0.       0.6902]]
-         [[ 0.6706  -1.1782   0.4574]
-          [ 0.      -0.4779   0.6701]
-          [ 0.       0.       0.6165]]]
-    """
-    pivots, l, u = LuUnpack(LU_data, LU_pivots)
-    if unpack_data:
-        if unpack_pivots:
-            return pivots, l, u
-        return None, l, u
-    if unpack_pivots:
-        return pivots, None, None
-    return None, None, None
 
 
 def renorm(input_x, p, dim, maxnorm):
@@ -5441,6 +5712,7 @@ __all__ = [
     'floordiv',
     'xdivy',
     'tensor_pow',
+    'trapz',
     'pow',
     'pows',
     'renorm',

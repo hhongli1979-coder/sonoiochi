@@ -133,6 +133,7 @@ from .math_func import (
     less,
     tensor_le,
     le,
+    trapz,
     lerp,
     norm,
     round,

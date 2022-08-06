@@ -456,6 +456,16 @@ class MvFunc(nn.Cell):
         return self.mv(mat, vec)
 
 
+class TrapzFunc(nn.Cell):
+    def __init__(self):
+        super(TrapzFunc, self).__init__()
+        self.trapz = ops.trapz
+
+    def construct(self, y, x=None, dx=1.0, dim=-1):
+        out = self.trapz(y, x, dx, dim)
+        return out
+
+
 class OuterFunc(nn.Cell):
     def __init__(self):
         super(OuterFunc, self).__init__()
@@ -673,6 +683,11 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.array([1., 2., 3.])),
                        Tensor(np.array([1., 2., 3.]))],
         'skip': ['backward']
+    }),
+    ('Trapz', {
+        'block': TrapzFunc(),
+        'desc_inputs': [Tensor(np.array([[0, 1, 2], [3, 4, 5], [6, 7, 8]], np.float32))],
+        'desc_bprop': [Tensor(np.array([2, 8, 14], np.float32))],
     }),
     ('Exp2', {
         'block': Exp2Func(),
