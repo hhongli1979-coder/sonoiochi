@@ -46,6 +46,7 @@ using OpInfoWithTensorId = mindspore::HashMap<std::string, std::vector<std::stri
 using TensorIdWithTensorObject = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
 using OpInfoWithMsFuncForwardTensors = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
 using CellIdWithBackwardHookOp = mindspore::HashMap<std::string, std::vector<AnfNodePtr>>;
+using OpNumWithInpCastInfo = mindspore::HashMap<size_t, std::vector<std::pair<size_t, TypePtr>>>;
 
 py::object RealRunOp(const py::args &args);
 
@@ -102,6 +103,8 @@ class TopCellInfo {
   bool is_init_kpynative() const { return is_init_kpynative_; }
   void set_init_kpynative(bool init) { is_init_kpynative_ = init; }
   bool is_topest() const { return is_topest_; }
+  bool first_run() const { return first_run_; }
+  void set_first_run(bool first_run) { first_run_ = first_run; }
   size_t grad_order() const { return grad_order_; }
   void set_grad_order(size_t grad_order) { grad_order_ = grad_order; }
   bool dynamic_graph_structure() const { return dynamic_graph_structure_; }
@@ -128,8 +131,9 @@ class TopCellInfo {
   FuncGraphPtr df_builder() const { return df_builder_; }
   FuncGraphPtr fg() const { return fg_; }
   void set_fg(const FuncGraphPtr &fg) { fg_ = fg; }
-  size_t op_num() const { return op_num_; }
-  void set_op_num(size_t op_num) { op_num_ = op_num; }
+  const size_t &op_num() const { return op_num_; }
+  void IncreaseOpNum() { ++op_num_; }
+  void ResetOpNum() { op_num_ = 0; }
   const std::string &cell_id() const { return cell_id_; }
   void set_cell_id(const std::string &cell_id) { cell_id_ = cell_id; }
   const std::string &already_run_cell_id() const { return already_run_cell_id_; }
@@ -160,6 +164,10 @@ class TopCellInfo {
   void SetTensorIdWithTensorObject(const std::string &tensor_id, const tensor::TensorPtr &out_tensor) {
     (void)tensor_id_with_tensor_object_[tensor_id].emplace_back(out_tensor);
   }
+  const OpNumWithInpCastInfo &op_num_with_inp_cast_info() const { return op_num_with_inp_cast_info_; }
+  void SetOpNumWithInpCastInfo(const size_t &op_num, const size_t &inp_index, const TypePtr &dst_type) {
+    (void)op_num_with_inp_cast_info_[op_num].emplace_back(std::make_pair(inp_index, dst_type));
+  }
   ad::KPynativeCellPtr k_pynative_cell_ptr() const { return k_pynative_cell_ptr_; }
   void set_k_pynative_cell_ptr(const ad::KPynativeCellPtr &k_pynative_cell_ptr) {
     k_pynative_cell_ptr_ = k_pynative_cell_ptr;
@@ -176,6 +184,7 @@ class TopCellInfo {
 
  private:
   bool is_topest_{false};
+  bool first_run_{true};
   bool dynamic_graph_structure_{false};
   bool dynamic_shape_{false};
   bool vm_compiled_{false};
@@ -207,6 +216,7 @@ class TopCellInfo {
   // Each cell object has two backward hook ops.
   CellIdWithBackwardHookOp cell_backward_hook_op_;
   OpInfoWithTensorId op_info_with_tensor_id_;
+  OpNumWithInpCastInfo op_num_with_inp_cast_info_;
   TensorIdWithTensorObject tensor_id_with_tensor_object_;
   OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;
 };
@@ -250,28 +260,42 @@ class GradExecutor {
                    std::forward<decltype(PH4)>(PH4));
     };
 
+  // Manage cell resource.
   FuncGraphPtr curr_g() const;
   const TopCellInfoPtr &top_cell() const;
-  void CheckNeedCompileGraph();
+  void set_top_cell(TopCellInfoPtr top_cell) { top_cell_ = std::move(top_cell); }
+  std::string GetCellId(const py::object &cell, const py::args &args) const;
+  TopCellInfoPtr GetTopCell(const string &already_run_cell_id);
+  void ChangeTopCellInfo(const TopCellInfoPtr &top_cell, size_t args_size);
+  void EraseTopCellFromTopCellList(const TopCellInfoPtr &top_cell);
+  std::string GetCurCellOrder() const;
   void PushHighOrderGraphStack(const TopCellInfoPtr &top_cell);
   size_t GetHighOrderStackSize() const { return high_order_stack_.size(); }
-  TopCellInfoPtr GetTopCell(const string &already_run_cell_id);
-  std::string GetCurCellOrder() const;
+  void CheckNeedCompileGraph();
+  // Manage op resource.
+  AnfNodePtr GetInput(const py::object &obj, bool op_mask) const;
+  void IncreaseOpNum(const OpExecInfoPtr &op_exec_info) const;
   void EnableOpGraphCache(bool is_enable);
-  void SetHookChanged(const py::object &cell);
-  bool need_renormalize() const { return need_renormalize_; }
   bool enable_op_cache() const { return enable_op_cache_; }
-  bool grad_is_running() const { return grad_is_running_; }
-  void set_top_cell(TopCellInfoPtr top_cell) { top_cell_ = std::move(top_cell); }
+  void RecordGradOpInfo(const OpExecInfoPtr &op_exec_info) const;
+  void CacheOpInpCastInfo(size_t op_num, size_t inp_index, const TypePtr &dst_type) const;
+  bool InsertInpCastFromCache(const OpExecInfoPtr &op_exec_info) const;
+  py::object InsertTupleInpCastFromCache(const std::string &op_name, const py::tuple &tuple_inp,
+                                         const size_t &inp_index, const TypePtr &dst_type) const;
+  void DoOpGrad(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const ValuePtr &op_out);
+  // Manage grad graph resource.
+  void SetHookChanged(const py::object &cell);
   bool grad_flag() const { return grad_flag_; }
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
-  void set_graph_phase(const std::string &graph_phase) { graph_phase_ = graph_phase; }
+  bool grad_is_running() const { return grad_is_running_; }
+  bool need_renormalize() const { return need_renormalize_; }
+  py::object CheckGraph(const py::object &cell, const py::args &args);
   bool in_cell_with_custom_bprop_() const { return custom_bprop_cell_count_ > 0; }
-  AnfNodePtr GetInput(const py::object &obj, bool op_mask) const;
-  std::string GetCellId(const py::object &cell, const py::args &args) const;
-  void RecordGradOpInfo(const OpExecInfoPtr &op_exec_info) const;
   bool need_construct_graph() const { return !cell_stack_.empty() && grad_flag_; }
+  py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args);
+  void RunGradGraph(py::object *ret, const py::object &cell, const py::object &sens_param, const py::tuple &args);
   // Construct grad graph for ms_function
+  void set_graph_phase(const std::string &graph_phase) { graph_phase_ = graph_phase; }
   bool eliminate_forward() const { return eliminate_forward_; }
   void set_eliminate_forward(bool eliminate_forward) { eliminate_forward_ = eliminate_forward; }
   py::object GradMsFunction(const py::object &out, const py::args &args);
@@ -286,24 +310,19 @@ class GradExecutor {
   void MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, const py::args &args, ValuePtrList *input_values,
                               CNodePtr *ms_function_cnode) const;
   void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const CNodePtr &cnode);
-  void DoOpGrad(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const ValuePtr &op_out);
-  // Update forward tensors info
+  // Update forward tensors info.
   void UpdateForwardTensorInfoInBpropGraph(const string &op_info, const ValuePtr &op_out);
   void SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const;
-  py::object CheckGraph(const py::object &cell, const py::args &args);
-  void ChangeTopCellInfo(const TopCellInfoPtr &top_cell, size_t args_size);
+  // Dynamic shape info.
+  void UpdateTopCellId(const py::args &args);
   TopCellInfoPtr ChangeTopCellToDynamicShapeByAuto(const TopCellInfoPtr &top_cell,
                                                    const std::vector<ShapeVector> &new_args_shape,
                                                    const py::object &cell, const py::args &args);
   TopCellInfoPtr ChangeTopCellToDynamicShapeBySetInputs(const TopCellInfoPtr &top_cell,
                                                         const std::vector<ShapeVector> &new_args_shape,
                                                         const py::object &cell);
-  void UpdateTopCellId(const py::args &args);
   TopCellInfoPtr GetTopCellWithDynamicShape(const py::object &cell, const py::args &args, bool is_auto);
   void CheckPreviousTopCellCanBeDynamicShape(const py::object &cell, const py::args &args);
-  void RunGradGraph(py::object *ret, const py::object &cell, const py::object &sens_param, const py::tuple &args);
-  py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args);
-  void EraseTopCellFromTopCellList(const TopCellInfoPtr &top_cell);
   void ClearGrad(const py::object &cell, const py::args &args);
   void ClearRes();
   void ClearCellRes(const std::string &cell_id = "");
@@ -325,7 +344,7 @@ class GradExecutor {
   void MakeNewTopGraph(const string &cell_id, const py::object &cell, const py::args &args, bool is_topest);
   void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled) const;
   // Manage resource when run grad process.
-  bool IsBpropGraph(const std::string &cell_id);
+  bool IsBpropGraph(const std::string &cell_id) const;
   bool IsCellObjIdEq(const std::string &l_cell_id, const std::string &r_cell_id) const;
   void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
   void NewGraphInner(const py::object *ret, const py::object &cell, const py::args &args);
@@ -378,6 +397,7 @@ class GradExecutor {
   void MarkMsFunctionNodes(const pipeline::ResourcePtr &resource);
 
   bool grad_flag_{false};
+  bool unique_topcell_{true};
   bool enable_op_cache_{true};
   bool grad_is_running_{false};
   bool need_renormalize_{false};
@@ -439,6 +459,7 @@ class ForwardExecutor {
   bool IsFirstCell() const { return forward_cell_stack_.empty(); }
   void PushForwardCell(const py::object &cell) { forward_cell_stack_.push(cell); }
   void PopForwardCell() { forward_cell_stack_.pop(); }
+  py::object DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name, size_t index);
 
  private:
   GradExecutorPtr grad() const;
@@ -460,14 +481,14 @@ class ForwardExecutor {
   void DoNopOutput(const OpExecInfoPtr &op_exec_info, ValuePtr *out_real_value) const;
   // Mix precision and Implicit transform
   void SetCastForInputs(const OpExecInfoPtr &op_exec_info);
-  void SetTensorMixPrecisionCast(const OpExecInfoPtr &op_exec_info);
-  void SetImplicitCast(const OpExecInfoPtr &op_exec_info);
-  py::object DoParamMixPrecisionCast(bool *is_cast, const py::object &obj, const std::string &op_name, size_t index);
-  py::object DoParamMixPrecisionCastTuple(bool *is_cast, const py::tuple &tuple, const std::string &op_name,
-                                          size_t index);
-  py::object DoAutoCastTuple(const py::tuple &tuple, const TypeId &type_id, const std::string &op_name, size_t index);
-  py::object DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name, size_t index);
-  void DoSignatureCast(const PrimitivePyPtr &prim, const mindspore::HashMap<SignatureEnumDType, TypeId> &dst_type,
+  void SetTensorMixPrecisionCast(const OpExecInfoPtr &op_exec_info, const std::vector<Signature> &signature);
+  void SetImplicitCast(const OpExecInfoPtr &op_exec_info, const std::vector<Signature> &signature);
+  py::object DoParamMixPrecisionCast(bool *is_cast, const py::object &obj, size_t index,
+                                     const OpExecInfoPtr &op_exec_info);
+  py::object DoParamMixPrecisionCastTuple(bool *is_cast, const py::tuple &tuple, size_t index,
+                                          const OpExecInfoPtr &op_exec_info);
+  void DoSignatureCast(const std::vector<Signature> &signature,
+                       const mindspore::HashMap<SignatureEnumDType, TypeId> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, const OpExecInfoPtr &op_exec_info);
   void CheckIfNeedSyncForHeterogeneous(const std::string &cur_target);
   void SaveOutputDynamicShape(const OpExecInfoPtr &op_exec_info, const AbstractBasePtr &real_abs,

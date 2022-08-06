@@ -36,30 +36,44 @@ namespace pynative {
 namespace py = pybind11;
 
 enum RunOpArgsEnum { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
+
 struct OpExecInfo {
   bool is_nop_prim = false;
+  bool lazy_build = false;
+  // op dynamic shape info.
   bool is_dynamic_shape = false;
+  bool has_dynamic_input = false;
+  bool has_dynamic_output = false;
+  // input cast info.
   bool is_mixed_precision_cast = false;
   size_t next_input_index = 0;
+  std::string next_op_name;
+  // op info.
+  size_t op_num = 0;
   std::string op_name;
   std::string op_info;
-  std::string next_op_name;
   PrimitivePyPtr py_primitive;
   AbstractBasePtr abstract;
   py::list op_inputs;
-  // dynamic shape
-  bool has_dynamic_input = false;
-  bool has_dynamic_output = false;
-  // Tensor id with Shape info
-  mindspore::HashMap<std::string, abstract::ShapePtr> id_with_dynamic_shape;
-  // Tensor input and with its value
-  std::vector<std::pair<size_t, ValuePtr>> index_with_value;
-  std::vector<tensor::TensorPtr> input_tensors;
   py::dict op_attrs;
+  // input obj info.
   std::vector<int64_t> inputs_mask;
-  bool lazy_build = false;
+  std::vector<tensor::TensorPtr> input_tensors;
+  mindspore::HashMap<std::string, abstract::ShapePtr> tensor_id_with_dynamic_shape;
+  std::vector<std::pair<size_t, ValuePtr>> input_index_with_value;
 };
 using OpExecInfoPtr = std::shared_ptr<OpExecInfo>;
+
+const mindspore::HashMap<TypeId, ValuePtr> TypeIdToValue = {
+  {kNumberTypeFloat16, std::make_shared<Float>(static_cast<int>(BitsNum::eBits16))},
+  {kNumberTypeFloat32, std::make_shared<Float>(static_cast<int>(BitsNum::eBits32))},
+  {kNumberTypeFloat64, std::make_shared<Float>(static_cast<int>(BitsNum::eBits64))},
+  {kNumberTypeInt16, std::make_shared<Int>(static_cast<int>(BitsNum::eBits16))},
+  {kNumberTypeInt32, std::make_shared<Int>(static_cast<int>(BitsNum::eBits32))},
+  {kNumberTypeInt64, std::make_shared<Int>(static_cast<int>(BitsNum::eBits64))},
+  {kNumberTypeBool, std::make_shared<Bool>()},
+  {kNumberTypeInt8, std::make_shared<Int>(static_cast<int>(BitsNum::eBits8))},
+  {kNumberTypeUInt8, std::make_shared<UInt>(static_cast<int>(BitsNum::eBits8))}};
 }  // namespace pynative
 }  // namespace mindspore
 
