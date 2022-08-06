@@ -440,11 +440,13 @@ bool Somas::UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json)
   bool ret = true;
   for (auto &tensor_json : tensors_json) {
     const auto &tensor_id = tensor_json[kTensorId];
+    const auto &size = tensor_json[kSize];
     const auto &offset = tensor_json[kOffset];
     auto &tensor = tensors_list_[tensor_id];
     MS_EXCEPTION_IF_NULL(tensor);
     // update memory offset
     tensor->offset_ = offset;
+    tensor->aligned_size_ = size;
   }
   return ret;
 }
