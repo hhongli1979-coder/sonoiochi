@@ -1416,21 +1416,22 @@ OpRunInfo SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInf
                 [cnode](const std::pair<KernelWithIndex, std::vector<std::vector<size_t>>> &output_index) {
                   return output_index.first.first == cnode;
                 });
-  OpRunInfo op_run_info = {.is_infer = false,
-                           .is_gradient_out = is_gradient_out,
-                           .op_name = primitive->name(),
-                           .primitive = primitive.get(),
-                           .abstract = abstract,
-                           .input_is_dynamic_shape = common::AnfAlgo::IsNodeInputDynamicShape(cnode),
-                           .output_is_dynamic_shape = shape->IsDynamic(),
-                           .is_auto_mixed_precision = false,
-                           .lazy_build = !shape->IsDynamic(),
-                           .next_op_name = std::string(),
-                           .next_input_index = 0,
-                           .graph_info = graph_info,
-                           .tensor_mask = tensor_info.input_tensors_mask,
-                           .input_tensors = tensor_info.input_tensors,
-                           .device_target = GetOpRunDeviceTarget(primitive)};
+  OpRunInfo op_run_info;
+  op_run_info.is_infer = false;
+  op_run_info.is_gradient_out = is_gradient_out;
+  op_run_info.op_name = primitive->name();
+  op_run_info.primitive = primitive.get();
+  op_run_info.abstract = abstract;
+  op_run_info.input_is_dynamic_shape = common::AnfAlgo::IsNodeInputDynamicShape(cnode);
+  op_run_info.output_is_dynamic_shape = shape->IsDynamic();
+  op_run_info.is_auto_mixed_precision = false;
+  op_run_info.lazy_build = !shape->IsDynamic();
+  op_run_info.next_op_name = std::string();
+  op_run_info.next_input_index = 0;
+  op_run_info.graph_info = graph_info;
+  op_run_info.tensor_mask = tensor_info.input_tensors_mask;
+  op_run_info.input_tensors = tensor_info.input_tensors;
+  op_run_info.device_target = GetOpRunDeviceTarget(primitive);
   return op_run_info;
 }
 
