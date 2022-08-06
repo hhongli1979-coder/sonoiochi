@@ -28,7 +28,7 @@ bool ContainSparseTensor(const abstract::AbstractBasePtr &abs) {
     return true;
   }
   if (abs->isa<abstract::AbstractTuple>()) {
-    auto vec = abs->cast<abstract::AbstractTuplePtr>()->elements();
+    auto vec = abs->cast_ptr<abstract::AbstractTuple>()->elements();
     return std::any_of(vec.begin(), vec.end(), ContainSparseTensor);
   }
   return false;
@@ -56,7 +56,7 @@ std::vector<AnfNodePtr> TransformTupleArgument(const FuncGraphPtr &fg, const Anf
     elem_node->set_abstract(elements[i]);
     if (elements[i]->isa<abstract::AbstractTuple>()) {
       auto nodes = TransformTupleArgument(fg, elem_node, elements[i]->cast<abstract::AbstractTuplePtr>());
-      tuple_node_expanded.insert(tuple_node_expanded.end(), nodes.begin(), nodes.end());
+      tuple_node_expanded.insert(tuple_node_expanded.cend(), nodes.cbegin(), nodes.cend());
     } else {
       tuple_node_expanded.push_back(elem_node);
     }

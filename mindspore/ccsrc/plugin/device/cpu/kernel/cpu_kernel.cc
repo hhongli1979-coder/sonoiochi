@@ -48,7 +48,7 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetAllSupportedList(const std::strin
   return support_map_[kernel_name];
 }
 
-std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::string &kernel_name) {
+std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::string &kernel_name) const {
   static std::set<std::string> same_op_name = {"Concat", "Pack", "Stack",        "Split",        "Transpose",
                                                "Unpack", "AddN", "ConcatOffset", "DynamicStitch"};
   std::vector<KernelAttr> support_kernel_attrs;
@@ -134,7 +134,7 @@ void DeprecatedNativeCpuKernelMod::Init(const CNodePtr &kernel_node) {
   InitInputOutputSize(kernel_node);
 }
 
-std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetInputDtypes(const CNodePtr &kernel_node) {
+std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetInputDtypes(const CNodePtr &kernel_node) const {
   std::vector<TypeId> input_types;
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
@@ -144,7 +144,7 @@ std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetInputDtypes(const CNodePtr 
   return input_types;
 }
 
-std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetOutputDtypes(const CNodePtr &kernel_node) {
+std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetOutputDtypes(const CNodePtr &kernel_node) const {
   std::vector<TypeId> output_types;
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
@@ -275,11 +275,6 @@ void CPUKernelUtils::ParallelForAutoSearch(const CTask &task, size_t count, Para
   }
 }
 
-size_t CPUKernelUtils::CalcElementNum(const std::vector<size_t> &shape) {
-  size_t total = std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<size_t>());
-  return total;
-}
-
 ActorThreadPool *GetActorMgrInnerThreadPool() {
   auto actor_manager = ActorMgr::GetActorMgrRef();
   MS_EXCEPTION_IF_NULL(actor_manager);
@@ -289,7 +284,8 @@ ActorThreadPool *GetActorMgrInnerThreadPool() {
     size_t actor_thread_num = 0;
     size_t actor_and_kernel_thread_num = 0;
     runtime::ComputeThreadNums(&actor_thread_num, &actor_and_kernel_thread_num);
-    (void)actor_manager->Initialize(true, actor_thread_num, actor_and_kernel_thread_num);
+    size_t actor_queue_size = 81920;
+    (void)actor_manager->Initialize(true, actor_thread_num, actor_and_kernel_thread_num, actor_queue_size);
     thread_pool = actor_manager->GetActorThreadPool();
     MS_EXCEPTION_IF_NULL(thread_pool);
   }
@@ -353,14 +349,14 @@ void ParallelLaunch(const std::vector<common::Task> &tasks, Content content, Thr
 
 void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
                               ParallelSearchInfo *parallel_search_info, ThreadPool *pool) {
-  if (parallel_search_info->kernel_thread_num_set == false) {
+  if (!parallel_search_info->kernel_thread_num_set) {
     auto thread_pool = pool == nullptr ? GetActorMgrInnerThreadPool() : pool;
-    float kernel_thread_float_num = static_cast<float>(thread_pool->GetKernelThreadNum());
-    if (kernel_thread_float_num == 0) {
+    size_t kernel_thread_num = thread_pool->GetKernelThreadNum();
+    if (kernel_thread_num == 0) {
       MS_LOG(EXCEPTION) << "Actor inner pool has been init, but kernel thread is 0!";
     }
     size_t max_pow_current = parallel_search_info->max_pow - 1;
-    while (std::pow(2.0f, max_pow_current) <= kernel_thread_float_num) {
+    while (std::pow(2.0f, max_pow_current) <= static_cast<float>(kernel_thread_num)) {
       max_pow_current++;
     }
     parallel_search_info->max_pow = max_pow_current + 1;

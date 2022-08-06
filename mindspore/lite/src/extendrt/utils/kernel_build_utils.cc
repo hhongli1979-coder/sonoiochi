@@ -35,8 +35,9 @@ using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 using mindspore::kernel::KernelBuildInfo;
 namespace {
 constexpr auto kParamDynamic = "dynamic";
-constexpr auto kCustomAscendInputNum = 3;
+constexpr auto kInputNum = 3;
 constexpr auto kNameCustomAscend = "CustomAscend";
+constexpr auto kNameTranspose = "Transpose";
 constexpr auto kCustomTypeAscend = "acl_build";
 
 bool IsInputNotCNode(const CNodePtr &kernel_node, size_t input_index) {
@@ -71,8 +72,8 @@ void GetInputDtypes(const CNodePtr &kernel_node, std::vector<TypeId> *input_type
     if (IsInputNotCNode(kernel_node, input_index)) {
       input_no_cnode_indexes->emplace_back(input_index);
       dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index);
-      // } else {
-      //   dtype = AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, input_index);
+    } else {
+      dtype = AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, input_index);
     }
     input_types->emplace_back(dtype);
   }
@@ -84,19 +85,6 @@ void GetInputFormat(const CNodePtr &kernel_node, std::vector<std::string> *input
     input_formats->emplace_back(kOpFormat_DEFAULT);
   }
 }
-
-// void GetOutputFormatsAndDtypes(const CNodePtr &kernel_node, const kernel::KernelAttr &kernel_attr,
-//                                std::vector<std::string> *output_formats, std::vector<TypeId> *output_types) {
-//   size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-//   for (size_t output_index = 0; output_index < output_num; ++output_index) {
-//     output_formats->emplace_back(kernel_attr.GetOutputAttr(output_index).second);
-//     auto dtype = kernel_attr.GetOutputAttr(output_index).first;
-//     if (dtype == TypeId::kObjectTypeUMonad) {
-//       dtype = TypeId::kNumberTypeInt32;
-//     }
-//     output_types->emplace_back(dtype);
-//   }
-// }
 
 bool InputDtypeMatch(TypeId InputAttr, TypeId input_type, bool strict) {
   if (InputAttr == input_type) {
@@ -188,55 +176,7 @@ void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std
   builder->SetOutputsFormat(output_formats);
   builder->SetOutputsDeviceType(output_types);
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node);
-  //   auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel_node->kernel_info());
-  //   MS_EXCEPTION_IF_NULL(kernel_info);
-  //   return kernel_info->set_select_kernel_build_info(builder->Build());
 }
-
-// std::pair<std::string, ExceptionType> KernelNotSupportWarning(const AnfNodePtr &kernel_node,
-//                                                               const std::vector<TypeId> &input_types,
-//                                                               const std::vector<TypeId> &infer_output_types,
-//                                                               bool is_kernel_exist) {
-//   std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-//   if (!is_kernel_exist) {
-//     std::stringstream ss;
-//     ss << "Unsupported op [" << kernel_name << "] on CPU, Please confirm whether the device target setting is
-//     correct, "
-//        << "or refer to 'mindspore.ops' at https://www.mindspore.cn to query the operator support list."
-//        << trace::DumpSourceLines(kernel_node);
-//     return {ss.str(), NotSupportError};
-//   }
-
-//   std::stringstream operator_info;
-//   operator_info << "Operator[" << kernel_name << "] ";
-//   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-//   if (input_num > 0) {
-//     operator_info << " input(";
-//     for (size_t i = 0; i < input_num; ++i) {
-//       operator_info << TypeIdLabel(input_types[i]);
-//       if (i != input_num - 1) {
-//         operator_info << ",";
-//       }
-//     }
-//     operator_info << ") ";
-//   }
-//   size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-//   if (output_num > 0) {
-//     operator_info << "output(";
-//     for (size_t i = 0; i < output_num; ++i) {
-//       operator_info << TypeIdLabel(infer_output_types[i]);
-//       if (i != output_num - 1) {
-//         operator_info << ",";
-//       }
-//     }
-//     operator_info << ") ";
-//   }
-//   operator_info
-//     << "is not supported. This error means the current input type is not supported, please refer to the MindSpore "
-//        "doc for supported types.";
-//   operator_info << trace::DumpSourceLines(kernel_node);
-//   return {operator_info.str(), TypeError};
-// }
 
 void UpdateDynamicKernelBuildInfo(const CNodePtr &kernel_node) {
   const std::string &op_name = common::AnfAlgo::GetCNodeName(kernel_node);
@@ -494,7 +434,6 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   std::vector<TypeId> input_types;
   std::vector<size_t> input_not_cnode_indexes;
   std::vector<std::string> selected_output_formats;
-  //   std::vector<TypeId> output_types;
   std::vector<TypeId> selected_output_types;
   MS_LOG(INFO) << "SetKernelInfo, CNode Name: " << op_name;
   GetInputDtypes(kernel_node, &input_types, &input_not_cnode_indexes);
@@ -502,37 +441,6 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   GetOutputDtypes(kernel_node, &selected_output_types);
   GetOutputFormat(kernel_node, &selected_output_formats);
 
-  //   kernel::KernelAttr selected_kernel_attr;
-  //   std::pair<bool, bool> matched = std::make_pair(false, false);
-  //   auto kernel_attrs = kernel::NativeCpuKernelMod::GetCpuSupportedList(op_name);
-  //   std::vector<kernel::KernelAttr> kernel_attrs;
-  // If GetSkipCheck is true, that means we do not check the build info between input and registered.
-  // Take the input attrs to build the kernel.
-  //   if (!kernel_attrs.empty() && kernel_attrs[0].GetSkipCheck()) {
-  //     kernel_attrs[0] = BuildKernelFromInput(input_types, output_types, kernel_attrs[0]);
-  //     MS_LOG(DEBUG) << "Build kernel form input for " << op_name;
-  //   }
-  //   if (!SelectKernel(kernel_node, &selected_kernel_attr, kernel_attrs, input_types, input_not_cnode_indexes,
-  //                     output_types, &matched, true)) {
-  //     if (op_name == "Cast") {
-  //       return KernelNotSupportWarning(kernel_node, input_types, output_types, !kernel_attrs.empty());
-  //     }
-  //     matched = std::make_pair(false, false);
-  //     (void)SelectKernel(kernel_node, &selected_kernel_attr, kernel_attrs, input_types, input_not_cnode_indexes,
-  //                        output_types, &matched, false);
-  //     if (!matched.first) {
-  //       return KernelNotSupportWarning(kernel_node, input_types, output_types, !kernel_attrs.empty());
-  //     }
-  //   }
-
-  //   if (matched.first || input_types.size() == input_not_cnode_indexes.size()) {
-  //     MS_LOG(INFO) << "Input format and dtype is matched";
-  //     GetOutputFormatsAndDtypes(kernel_node, selected_kernel_attr, &selected_output_formats, &selected_output_types);
-  //     for (size_t index = 0; index < selected_kernel_attr.GetInputSize(); index++) {
-  //       input_types[index] = selected_kernel_attr.GetInputAttr(index).first;
-  //       input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).second);
-  //     }
-  //   }
   SetKernelBuildInfo(input_formats, input_types, selected_output_formats, selected_output_types, kernel_node.get());
   return {};
 }
@@ -546,11 +454,11 @@ void SetKernelInfo(const CNodePtr &kernel_node) {
 
 void CopyInputWeights(const CNodePtr &kernel_node, const std::vector<kernel::KernelTensorPtr> &inputs) {
   std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-  if (kernel_name == kNameCustomAscend) {
+  if (kernel_name == kNameCustomAscend || kernel_name == kNameTranspose) {
     auto node_input_size = kernel_node->inputs().size();
-    if (node_input_size < kCustomAscendInputNum) {
-      MS_LOG(ERROR) << "Input num of custom ascend kernel should larger than " << (kCustomAscendInputNum - 1)
-                    << ", real num is " << node_input_size;
+    if (node_input_size < kInputNum) {
+      MS_LOG(ERROR) << "Input num of custom ascend kernel should larger than " << (kInputNum - 1) << ", real num is "
+                    << node_input_size;
       return;
     }
     if (node_input_size != inputs.size() + 1) {
@@ -558,17 +466,17 @@ void CopyInputWeights(const CNodePtr &kernel_node, const std::vector<kernel::Ker
                     << " is not equal to kernel tensor size[" << (inputs.size() + 1) << "].";
       return;
     }
-    auto om_input = kernel_node->input(node_input_size - 1);
-    if (!om_input->isa<Parameter>()) {
+    auto weight_input = kernel_node->input(node_input_size - 1);
+    if (!weight_input->isa<Parameter>()) {
       MS_LOG(ERROR) << "Om input is not parameter.";
       return;
     }
-    ParameterPtr om_param = om_input->cast<ParameterPtr>();
-    if (om_param == nullptr || !om_param->has_default()) {
-      MS_LOG(ERROR) << "Om param is invalid, val= " << om_param;
+    ParameterPtr weight_param = weight_input->cast<ParameterPtr>();
+    if (weight_param == nullptr || !weight_param->has_default()) {
+      MS_LOG(ERROR) << "Om param is invalid, val= " << weight_param;
       return;
     }
-    auto tensor = std::static_pointer_cast<tensor::Tensor>(om_param->default_param());
+    auto tensor = std::static_pointer_cast<tensor::Tensor>(weight_param->default_param());
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "Tensor is nullptr.";
       return;

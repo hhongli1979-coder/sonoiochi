@@ -58,10 +58,9 @@ bool Backend::GetCond(const BaseRef &c, bool *value) {
 }
 bool Backend::GetIndex(const BaseRef &c, int64_t *value) { return BaseRefToInt(utils::cast<ValuePtr>(c), value); }
 
-Backend::Backend(const std::string &name) : name_(name) {
+Backend::Backend(const std::string &name) : name_(name), is_multi_graph_sink_(false) {
   MS_LOG(DEBUG) << "Select backend:" << name;
   convert_fn_ = MsVmConvert;
-  is_multi_graph_sink_ = false;
 }
 
 LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std::string &target) {
@@ -86,7 +85,7 @@ LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std:
   segment->graph_id_ = graph_id;
   auto graph = current_session->GetGraph(graph_id);
   MS_EXCEPTION_IF_NULL(graph);
-  for (auto &pre_segment : segment->pre_segments_) {
+  for (const auto &pre_segment : segment->pre_segments_) {
     MS_EXCEPTION_IF_NULL(pre_segment);
     MS_EXCEPTION_IF_NULL(target_sess_);
     auto pre_graph = target_sess_->GetGraph(pre_segment->graph_id_);
@@ -562,7 +561,7 @@ MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string 
 
 void MindRTBackend::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
                                            const mindspore::device::DeviceType &old_target,
-                                           const mindspore::device::DeviceType &new_target) {
+                                           const mindspore::device::DeviceType &new_target) const {
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
   for (const auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
@@ -651,7 +650,7 @@ void MindRTBackend::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunM
 
   MS_EXCEPTION_IF_NULL(root_graph->manager());
   FuncGraphSet sub_graphs = root_graph->manager()->func_graphs();
-  for (auto sub_graph : sub_graphs) {
+  for (const auto &sub_graph : sub_graphs) {
     if (sub_graph != func_graph && sub_graph != nullptr) {
       CompileGraph(sub_graph, run_mode);
     }
@@ -745,7 +744,7 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, con
   auto back_size = backend_cnode->inputs().size();
   while (front_index + 1 < front_size && back_index + 1 < back_size) {
     AnfNodePtr input_node = nullptr;
-    if (args_tuple_num) {
+    if (args_tuple_num != 0) {
       input_node = backend_cnode->input(back_index + 1);
     } else {
       input_node = front_cnode->input(front_index + 1);
@@ -763,8 +762,12 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, con
     MS_EXCEPTION_IF_NULL(real_input);
     ValuePtr value = nullptr;
     if (!real_input->isa<ValueNode>()) {
-      value = graph_compiler->GetSingleOpInputTensorByIndex(backend_cnode, op_output_map, parameter_index, graph_inputs,
-                                                            input_tensor_info, back_index);
+      if (real_input->abstract() != nullptr && real_input->abstract()->isa<abstract::AbstractSparseTensor>()) {
+        value = TensorListToSparseTensor(real_input->abstract(), graph_inputs);
+      } else {
+        value = graph_compiler->GetSingleOpInputTensorByIndex(backend_cnode, op_output_map, parameter_index,
+                                                              graph_inputs, input_tensor_info, back_index);
+      }
       MS_EXCEPTION_IF_NULL(value);
       ++back_index;
     } else {
@@ -788,16 +791,16 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, con
         args_tuple.clear();
       }
     }
-    if (!args_tuple_num) {
-      args->emplace_back(value);
+    if (args_tuple_num == 0) {
+      (void)args->emplace_back(value);
       front_index++;
     }
   }
 }
 
-void ConvertPyObjectToTensor(const py::object &input_object, std::vector<tensor::TensorPtr> *tensors) {
+void ConvertPyObjectToTensor(const py::object &input_object, std::vector<ValuePtr> *tensors) {
   MS_EXCEPTION_IF_NULL(tensors);
-  tensor::TensorPtr tensor_ptr = nullptr;
+  ValuePtr tensor_ptr = nullptr;
   if (py::isinstance<tensor::Tensor>(input_object)) {
     tensor_ptr = py::cast<tensor::TensorPtr>(input_object);
   } else if (py::isinstance<py::float_>(input_object)) {
@@ -817,6 +820,10 @@ void ConvertPyObjectToTensor(const py::object &input_object, std::vector<tensor:
       ConvertPyObjectToTensor(tuple_inputs[i], tensors);
     }
     return;
+  } else if (py::isinstance<tensor::CSRTensor>(input_object)) {
+    tensor_ptr = py::cast<tensor::CSRTensorPtr>(input_object);
+  } else if (py::isinstance<tensor::COOTensor>(input_object)) {
+    tensor_ptr = py::cast<tensor::COOTensorPtr>(input_object);
   } else {
     MS_EXCEPTION(TypeError) << "Unreasonable data type: " << input_object.get_type() << ".";
   }
@@ -861,10 +868,10 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler, co
     if (utils::isa<PyObjectRef>(out)) {
       PyObjectRef py_ref = utils::cast<PyObjectRef>(out);
       auto out_py_tuple = py_ref.object_;
-      std::vector<tensor::TensorPtr> output_tensors;
+      std::vector<ValuePtr> output_tensors;
       ConvertPyObjectToTensor(out_py_tuple, &output_tensors);
       (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(op_outputs->elements_),
-                           [](tensor::TensorPtr &tensor) { return std::move(tensor); });
+                           [](ValuePtr &tensor) { return std::move(tensor); });
     }
   }
 }
@@ -987,6 +994,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
       const auto &graph = graphs[i];
       MS_EXCEPTION_IF_NULL(graph);
       graph->set_flag(kFlagPyNativeRunInGraph, true);
+      graph->set_flag(kFlagIsPynativeBpropGraph, root_graph_->has_flag(kFlagIsPynativeBpropGraph));
 
       // The size of control_nodes is at least 1 since there is return node in the graph.
       if (control_nodes_.size() == 1 && graphs.size() == 1) {
@@ -995,7 +1003,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
         // Need to get tensor after ParseControlNodes.
         pynative::GraphAdapter::ReplaceGraphParameterProperties(graph, inputs.at(i), device_contexts[i]);
       }
-      graph_compiler_->CompileGraphImpl(graph, device_contexts[i]);
+      (void)graph_compiler_->CompileGraphImpl(graph, device_contexts[i]);
       pynative::GraphAdapter::RemoveUnusedValueNodes(graph);
       graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
       // Clear front outputs after the outputs is cached.
@@ -1143,7 +1151,6 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
     auto parallel_mode = parallel_context->parallel_mode();
     bool is_parallel = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
 
-    // TODO(caifubi): Need to support condition: 1. Dynamic shape. 2. AutoParallel.
     MS_EXCEPTION_IF_NULL(root_graph_);
     if (root_graph_->has_flag(kFlagIsDynamicStructure) ||
         // `ms_function + dynamic_shape` is already supported, so there is no need to execute RunGraphBySingleOp.
@@ -1422,7 +1429,7 @@ void MindRTBackend::EraseSingleOpCache(const ActorInfo &actor_info, const std::s
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->EraseSingleOpCache(graph_info, graph->graph_id());
   actor_to_graph_compiler_info_.erase(actor_info);
-  graph_info_to_device_context_.erase(graph_info);
+  (void)graph_info_to_device_context_.erase(graph_info);
 }
 
 void MindRTBackend::ReleaseForwardOutput(const std::vector<TensorPtr> &input_tensors) {
@@ -1665,7 +1672,7 @@ void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const Devi
   graph_compiler_info->input_tensors_.clear();
 }
 
-void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *outputs) {
+void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) {
   MS_EXCEPTION_IF_NULL(outputs);
   for (auto &item_with_index : output_nodes) {
     MS_EXCEPTION_IF_NULL(item_with_index.first);

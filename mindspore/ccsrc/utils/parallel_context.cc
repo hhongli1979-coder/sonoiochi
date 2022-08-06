@@ -234,7 +234,7 @@ bool ParallelContext::set_communi_parallel_mode(const std::string &communi_paral
 // Clear param_shapes before training in auto-parallel or semi-auto-parallel mode
 void ParallelContext::ParallelParameterContextInitShape(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  if (!func_graph->has_flag(kAutoParallel)) {
+  if (!IsAutoParallelCareGraph(func_graph)) {
     return;
   }
   if (func_graph->has_flag(kIsFirstIteration)) {
@@ -261,11 +261,12 @@ void ParallelContext::ParallelParameterContextInitShape(const FuncGraphPtr &func
 
 // Restore the parameters' shape for evaluation/prediction in auto-parallel or semi-auto-parallel mode
 void ParallelContext::ParallelParameterContextRestoreShape(const FuncGraphPtr &func_graph,
-                                                           const ParameterPtr &param_node, const AbstractBasePtr &ptr) {
+                                                           const ParameterPtr &param_node,
+                                                           const AbstractBasePtr &ptr) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(param_node);
   MS_EXCEPTION_IF_NULL(ptr);
-  if (!func_graph->has_flag(kAutoParallel)) {
+  if (!IsAutoParallelCareGraph(func_graph)) {
     return;
   }
 
@@ -273,7 +274,9 @@ void ParallelContext::ParallelParameterContextRestoreShape(const FuncGraphPtr &f
     return;
   }
   auto param_info = param_node->param_info();
-  if (!param_info) return;
+  if (!param_info) {
+    return;
+  }
   auto shape = param_info->parameter_shape();
   if (shape.empty()) {
     MS_LOG(WARNING) << "The parameter " << param_node->name() << "'s parameter_shape in param_info is empty";
@@ -287,11 +290,11 @@ void ParallelContext::ParallelParameterContextRestoreShape(const FuncGraphPtr &f
 // Clear param_shapes before training in auto-parallel or semi-auto-parallel mode
 // Checkpoint the parameters' shape for training in auto-parallel or semi-auto-parallel mode
 void ParallelContext::ParallelParameterContextCkptShape(const FuncGraphPtr &func_graph, const ParameterPtr &param_node,
-                                                        const AbstractBasePtr &ptr) {
+                                                        const AbstractBasePtr &ptr) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(param_node);
   MS_EXCEPTION_IF_NULL(ptr);
-  if (!func_graph->has_flag(kAutoParallel)) {
+  if (!IsAutoParallelCareGraph(func_graph)) {
     return;
   }
 
@@ -307,7 +310,25 @@ void ParallelContext::ParallelParameterContextCkptShape(const FuncGraphPtr &func
   MS_LOG(DEBUG) << "The parameter name is " << param_node->name() << ", the shape is " << shape;
 }
 
+bool ParallelContext::IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) const {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (func_graph->has_flag(kStandalone)) {
+    return false;
+  }
+
+  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  if (parallel_mode != kAutoParallel && parallel_mode != kSemiAutoParallel) {
+    return false;
+  }
+
+  return true;
+}
+
 void ParallelContext::set_enable_all2all(const bool enable) { enable_all2all_ = enable; }
+
+void ParallelContext::set_enable_micro_interleaved(const bool enable_micro_interleaved) {
+  enable_micro_interleaved_ = enable_micro_interleaved;
+}
 
 void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_propagation_ = stra_pto; }
 }  // namespace mindspore::parallel

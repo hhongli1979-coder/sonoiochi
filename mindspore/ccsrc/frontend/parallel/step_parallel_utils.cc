@@ -16,8 +16,7 @@
 
 #include "frontend/parallel/step_parallel_utils.h"
 
-#include <inttypes.h>
-#include <sys/time.h>
+#include <cinttypes>
 #include <algorithm>
 
 #include <map>
@@ -57,11 +56,17 @@ size_t TOTAL_OPS = 0;
 std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
 
 bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
-  if (!cnode) return false;
+  if (!cnode) {
+    return false;
+  }
   ValueNodePtr anf_node = cnode->input(0)->cast<ValueNodePtr>();
-  if (!anf_node) return false;
+  if (!anf_node) {
+    return false;
+  }
   PrimitivePtr prim = anf_node->value()->cast<PrimitivePtr>();
-  if (!prim) return false;
+  if (!prim) {
+    return false;
+  }
   return (prim->name() == name);
 }
 
@@ -255,7 +260,7 @@ void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &m
       auto fg = GetValueNode<FuncGraphPtr>(use_cnode->input(0));
       MS_EXCEPTION_IF_NULL(fg);
       auto fg_parameters = fg->parameters();
-      auto param = fg_parameters[node_pair.second - 1];
+      auto param = fg_parameters[IntToSize(node_pair.second - 1)];
       MS_EXCEPTION_IF_NULL(param);
       RedistributionNextNode(param, manager, node_users_map, get_item_index, next_nodes);
       continue;
@@ -475,7 +480,7 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
         MS_LOG(EXCEPTION) << "Failure:val is nullptr";
       }
       int64_t position = param.second;
-      (void)replace_input.insert(replace_input.begin() + position, val);
+      (void)replace_input.insert(replace_input.cbegin() + position, val);
     }
   } else if (replace_op.first == SYNC_BATCH_NORM) {
     for (size_t i = 2; i < node->inputs().size(); ++i) {
@@ -499,6 +504,10 @@ void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
     auto slice_prim = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(slice_prim);
     if (slice_prim->HasAttr(FUNC_GRAPH_FLAG_STRIDED_SLICE)) {
+      if (slice_prim->HasAttr(INTERLEAVED_NUM) &&
+          GetValue<int64_t>(slice_prim->GetAttr(INTERLEAVED_NUM)) == MICRO_INTERLEAVED_SIZE) {
+        ParallelContext::GetInstance()->set_enable_micro_interleaved(true);
+      }
       SetStridedSliceStrategy(cnode);
     }
   }
@@ -828,6 +837,35 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
   return shape_all;
 }
 
+void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const std::string &backward_comm_name,
+                       int32_t fusion_id) {
+  if (fusion_id <= 0) {
+    return;
+  }
+  if (GetValueNode<PrimitivePtr>(comm_node->input(0))->HasAttr(GROUP)) {
+    auto comm_group = GetValue<std::string>(GetValueNode<PrimitivePtr>(comm_node->input(0))->GetAttr(GROUP));
+    std::string fusion_key = backward_comm_name + "_" + comm_group + "_" + std::to_string(fusion_id);
+    if (!IsPrimitiveCNode(node, prim::kPrimLoad)) {
+      node->AddPrimalAttr(kRelatedFusionKey, MakeValue<std::string>(fusion_key));
+      node->AddPrimalAttr(kRelatedNodeId, MakeValue<std::string>(node->UniqueId()));
+      return;
+    }
+    auto func_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto manager = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    auto user_set = manager->node_users()[node];
+    for (auto &pair : user_set) {
+      if (!IsPrimitiveCNode(pair.first)) {
+        continue;
+      }
+      auto next_cnode = pair.first->cast<CNodePtr>();
+      next_cnode->AddPrimalAttr(kRelatedFusionKey, MakeValue<std::string>(fusion_key));
+      next_cnode->AddPrimalAttr(kRelatedNodeId, MakeValue<std::string>(node->UniqueId()));
+    }
+  }
+}
+
 OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(prim);
@@ -844,6 +882,37 @@ OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
 
   auto attrs = prim->attrs();
   return OperatorInstanceByName(prim_name, attrs, shape_list);
+}
+
+bool IsPynativeParallel() {
+  auto parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  auto execution_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
+  return (execution_mode == kPynativeMode) && (parallel_mode == kSemiAutoParallel || parallel_mode == kAutoParallel);
+}
+
+// compile graph order:
+// 1, ParallelParameterContextInitShape/Ckpt/Restore
+// 2, PynativeShard: find 'shard' node and set 'pynative_shard' flag for root graph
+// 3, PipelineSplit: insert virtual dataset
+// 4, StepAutoParallel
+// 5, StepParallel
+// if IsPynativeParallel() is true, it maybe has some graphs that we no care, so need to check 'pynative_shard' flag
+bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (func_graph->has_flag(kStandalone)) {
+    return false;
+  }
+
+  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  if (parallel_mode != kAutoParallel && parallel_mode != kSemiAutoParallel) {
+    return false;
+  }
+
+  if (IsPynativeParallel() && !func_graph->has_flag(kPynativeShard)) {
+    return false;
+  }
+  return true;
 }
 }  // namespace parallel
 }  // namespace mindspore

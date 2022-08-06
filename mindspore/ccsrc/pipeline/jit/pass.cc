@@ -43,6 +43,7 @@
 #include "frontend/parallel/pynative_shard/pynative_shard.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
+#include "frontend/optimizer/micro_interleaved_order_control.h"
 #include "frontend/optimizer/comm_op_attrs.h"
 #include "frontend/optimizer/environ_conversion.h"
 #include "frontend/optimizer/comm_op_reuse_tag.h"
@@ -584,10 +585,10 @@ OptPassGroupMap GetOptPynativeGradEpiloguePhases(const opt::irpass::OptimizeIRPa
   return map;
 }
 
-OptPassGroupMap GetInferenceOptPreparePhases() {
-  opt::irpass::InferenceOptPrepareLib irpass;
-  auto meta_fg_var_prepare = opt::OptPassConfig({irpass.meta_fg_var_prepare_});
-  opt::OptPassGroupMap prepare_map({{"inference_opt_prep", meta_fg_var_prepare}});
+OptPassGroupMap GetMetaUnpackPreparePhases() {
+  opt::irpass::MetaUnpackPrepareLib irpass;
+  auto meta_unpack_prepare = opt::OptPassConfig({irpass.meta_unpack_prepare_});
+  opt::OptPassGroupMap prepare_map({{"meta_unpack_prepare", meta_unpack_prepare}});
   return prepare_map;
 }
 
@@ -696,6 +697,12 @@ bool SliceRecomputeActivationPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool MicroInterLeavedOrderControlPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  opt::MicroInterleavedOrderControl(resource->func_graph());
+  return true;
+}
+
 bool CommOpAddAttrs(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   opt::CommOpAttrs(resource->func_graph());
@@ -797,11 +804,11 @@ bool ValidatePass(const ResourcePtr &resource) {
   return true;
 }
 
-bool InferenceOptPreparePass(const ResourcePtr &resource) {
+bool MetaUnpackPreparePass(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  auto prepare_map = GetInferenceOptPreparePhases();
-  auto infer_opt_prepare = opt::Optimizer::MakeOptimizer("inference_prepare", resource, prepare_map);
+  auto prepare_map = GetMetaUnpackPreparePhases();
+  auto infer_opt_prepare = opt::Optimizer::MakeOptimizer("meta_unpack_prepare", resource, prepare_map);
   (void)infer_opt_prepare->step(func_graph, false);
   return true;
 }
@@ -928,6 +935,7 @@ std::vector<PassItem> kVmPasses = {
   {"cse_after_recomputation", OptAfterRecomputeGroup},
   {"environ_conv", EnvironConversionPass},
   {"slice_recompute_activation", SliceRecomputeActivationPass},
+  {"micro_interleaved_order_control", MicroInterLeavedOrderControlPass},
   {"comm_op_add_attrs", CommOpAddAttrs},
   {"add_comm_op_reuse_tag", AddCommOpReusePass},
 };

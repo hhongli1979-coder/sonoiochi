@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace trans {
-static auto SHP_ANY = abstract::Shape::SHP_ANY;
+static const ShapeValueDType SHP_ANY = abstract::Shape::SHP_ANY;
 
 const int b1 = 1;
 const int b2 = 2;
@@ -418,7 +418,7 @@ bool DataTypeTransfer::TransDataType(const TypeIdArgs &args, void *result) const
 /**###################### DATA SHAPE TRANS ################################*/
 ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape, const std::string &format,
                                                         const AnfNodePtr &node, size_t index, const TypeId &type,
-                                                        bool is_output) {
+                                                        bool is_output) const {
   auto dev_shape = GetFixedDeviceShape(shape, node, index, is_output);
   if (dev_shape.has_value()) {
     return dev_shape.value();
@@ -440,7 +440,7 @@ ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape
 
 ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape, const std::string &format,
                                                         const TypeId &type, int64_t groups,
-                                                        const ShapeVector &input_hidden_size) {
+                                                        const ShapeVector &input_hidden_size) const {
   return TransCore(shape, format, type, groups, input_hidden_size);
 }
 
@@ -1901,10 +1901,10 @@ RangePair ShapeRangeTransfer::FRAC_NZRange(const RangePair &ori_range, const Typ
     (void)std::copy(ori_range.begin(), ori_range.end() - kDims2, std::back_inserter(dst_range));
   }
   const std::pair<int64_t, int64_t> c0 = {cube, cube};
-  const std::pair<int64_t, int64_t> w1 = {(ori_range[ori_size - 1].first - 1) / cube + 1,
-                                          (ori_range[ori_size - 1].second - 1) / cube + 1};
-  const std::pair<int64_t, int64_t> h1 = {(ori_range[ori_size - kDims2].first - 1) / kNiSize + 1,
-                                          (ori_range[ori_size - kDims2].second - 1) / kNiSize + 1};
+  auto tmp_max = CalMaxShape(ori_range[ori_size - 1].second, (ori_range[ori_size - 1].second - 1) / cube + 1);
+  const std::pair<int64_t, int64_t> w1 = {(ori_range[ori_size - 1].first - 1) / cube + 1, tmp_max};
+  tmp_max = CalMaxShape(ori_range[ori_size - kDims2].second, (ori_range[ori_size - kDims2].second - 1) / kNiSize + 1);
+  const std::pair<int64_t, int64_t> h1 = {(ori_range[ori_size - kDims2].first - 1) / kNiSize + 1, tmp_max};
   const std::pair<int64_t, int64_t> co = {kNiSize, kNiSize};
   dst_range.push_back(w1);
   dst_range.push_back(h1);

@@ -1195,7 +1195,7 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
         self._timeline_meta = self._format_meta_data_list
 
         # Update timeline summary info
-        self._timeline_summary['num_of_streams'] += len(stream_count_dict.keys())
+        self._timeline_summary['num_of_streams'] += len(stream_count_dict)
 
     def check_op_name(self, op_name):
         """
@@ -1261,6 +1261,9 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
         except (IOError, OSError) as err:
             logger.critical(f'Error occurred when read {step_trace_profiling_path}: {err}')
             raise ProfilerIOException()
+        except StopIteration:
+            logger.warning('No step trace data exists.')
+            return False
 
     def _get_cluster_timeline(self, timeline, activity_info, comm_info, step_info):
         """

@@ -26,8 +26,39 @@ namespace {
 constexpr size_t kIsNanInputsNum = 1;
 constexpr size_t kIsNanOutputsNum = 1;
 
+<<<<<<< HEAD
 inline void LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
                                             const std::vector<kernel::AddressPtr> &outputs) {
+=======
+void IsNanCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  input_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+  if (dtype_map_.find(input_dtype_) == dtype_map_.end()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dtype of 'x' must be bool, int, float, or uint, but got: " << input_dtype_;
+  }
+}
+
+bool IsNanCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+                               const std::vector<kernel::AddressPtr> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsNanInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsNanOutputsNum, kernel_name_);
+  if (input_dtype_ == kNumberTypeFloat16) {
+    LaunchKernelFloat16(inputs, outputs);
+  } else if (input_dtype_ == kNumberTypeFloat32) {
+    LaunchKernelFloat<float>(inputs, outputs);
+  } else if (input_dtype_ == kNumberTypeFloat64) {
+    LaunchKernelFloat<double>(inputs, outputs);
+  } else {
+    LaunchKernelOther(inputs, outputs);
+  }
+  return true;
+}
+
+void IsNanCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
+                                            const std::vector<kernel::AddressPtr> &outputs) const {
+>>>>>>> master
   const auto *input = reinterpret_cast<float16 *>(inputs[0]->addr);
   auto *output = reinterpret_cast<bool *>(outputs[0]->addr);
 
@@ -40,8 +71,13 @@ inline void LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
 }
 
 template <typename T>
+<<<<<<< HEAD
 inline void LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
                                           const std::vector<kernel::AddressPtr> &outputs) {
+=======
+void IsNanCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
+                                          const std::vector<kernel::AddressPtr> &outputs) const {
+>>>>>>> master
   T *input = reinterpret_cast<T *>(inputs[0]->addr);
   bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
 
@@ -52,10 +88,15 @@ inline void LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
   }
 }
 
+<<<<<<< HEAD
 inline void LaunchKernelOther(const std::vector<AddressPtr> &inputs,
                               const std::vector<kernel::AddressPtr> &outputs,
                               const std::map<TypeId, size_t> &dtype_map_,
                               const TypeId &input_dtype_) {
+=======
+void IsNanCpuKernelMod::LaunchKernelOther(const std::vector<AddressPtr> &inputs,
+                                          const std::vector<kernel::AddressPtr> &outputs) const {
+>>>>>>> master
   bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
   auto type_iter = dtype_map_.find(input_dtype_);
   size_t elem_num = inputs[0]->size / (type_iter->second);

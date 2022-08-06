@@ -14,6 +14,7 @@
 # ============================================================================
 """Operators for random."""
 
+from mindspore.common._decorator import deprecated
 from ..._checkparam import Validator, Rel
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
@@ -98,13 +99,13 @@ class TruncatedNormal(Primitive):
     Raises:
         TypeError: If `shape` is not a Tensor.
         TypeError: If `dtype` and input tensor type are not allowed.
+        TypeError: If `Seed` is not an integer.
         ValueError: If `shape` elements are not positive.
-        ValueError: If `shape` has less than 2 elements.
         ValueError: If `shape` is not a 1-D tensor.
         ValueError: If the number of elements of output is more than 1000000.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = Tensor(np.array([2, 2]), mstype.int32)
@@ -139,6 +140,7 @@ class StandardNormal(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import ops
         >>> shape = (3, 4)
         >>> stdnormal = ops.StandardNormal(seed=2)
         >>> output = stdnormal(shape)
@@ -176,25 +178,27 @@ class StandardLaplace(PrimitiveWithInfer):
     It is defined as:
 
     .. math::
-        \text{f}(x;0,1) = \frac{1}{2}\exp(-|x|),
+        \text{f}(x) = \frac{1}{2}\exp(-|x|),
 
     Args:
         seed (int): Random seed. Default: 0.
         seed2 (int): Random seed2. Default: 0.
 
     Inputs:
-        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
+        - **shape** (Union[tuple, Tensor]) - The shape of random tensor to be generated. Only constant value is allowed
+          when the input type is tuple. And the operator supports dynamic shape only when the input type is Tensor.
 
     Outputs:
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.
 
     Raises:
-        TypeError: If neither `seed` nor `seed2` is an int.
-        TypeError: If `shape` is not a tuple.
-        ValueError: If `shape` is not a constant value.
+        TypeError: If seed or seed2 is not an int.
+        TypeError: If shape is neither a tuple nor a Tensor.
+        ValueError: If seed or seed2 is not a non-negative int.
+        ValueError: If shape is a tuple containing non-positive items.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> shape = (4, 16)
@@ -448,7 +452,7 @@ class Poisson(PrimitiveWithInfer):
         TypeError: If `mean` is not a Tensor whose dtype is not float32.
 
     Supported Platforms:
-        ``Ascend``
+        deprecated
 
     Examples:
         >>> shape = (4, 1)
@@ -460,6 +464,7 @@ class Poisson(PrimitiveWithInfer):
         (4, 2)
     """
 
+    @deprecated("2.0", "mindspore.ops.operations.Poisson", False)
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize Poisson"""
@@ -498,41 +503,36 @@ class RandomPoisson(Primitive):
          dtype (mindspore.dtype): The type of output. Default: mindspore.int64.
 
     Inputs:
-        - **shape** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
-          mindspore.int32 and mindspore.int64.
+        - **shape** (Tensor) - The shape of random tensor to be generated, 1-D Tensor, whose dtype is int32 or int64.
         - **rate** (Tensor) - μ parameter the distribution was constructed with. The parameter defines mean number
-          of occurrences of the event. Its type must be one of the following types:
-          mindspore.float16, mindspore.float32 mindspore.float64,mindspore.int32 and mindspore.int64.
+          of occurrences of the event.
 
     Outputs:
-        Tensor. Its shape is spcified by the input `shape`. Its type is spcified by `rate`.
+        Tensor. Its shape is (*shape, *rate.shape). Its type is spcified by `dtype`.
 
     Raises:
-        TypeError: If `shape` is not a Tensor.
-        TypeError: If `dtype` and input tensor type are not allowed.
-        ValueError: If `shape` elements are not positive.
-        ValueError: If `shape` has less than 2 elements.
+        TypeError: If `shape` is not a Tensor or its dtype is not int32 or int64.
+        TypeError: If `dtype` is not int32 or int64.
         ValueError: If `shape` is not a 1-D tensor.
-        ValueError: If the number of elements of output is more than 1000000.
+        ValueError: If `shape` elements are negative.
 
     Supported Platforms:
         ``Ascend````CPU``
 
     Examples:
         >>> shape = Tensor(np.array([2, 3]), mstype.int32)
-        >>> rate = Tensor(np.array([2]), mstype.int32)
+        >>> rate = Tensor(np.array([2, 2]), mstype.int32)
         >>> seed = 0
         >>> seed2 = 0
         >>> random_poisson = ops.RandomPoisson(seed=seed, seed2=seed2)
         >>> output = random_poisson(shape,rate)
         >>> print(output.shape)
-        (2, 3)
+        (2, 3, 2)
     """
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0, dtype=mstype.int64):
         """Initialize Poisson"""
-        self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['shape', 'rate'], outputs=['output'])
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)

@@ -64,6 +64,7 @@
 #include "tools/optimizer/fusion/add_concat_activation_fusion.h"
 #include "tools/optimizer/fusion/matmul_activation_fusion.h"
 #include "tools/optimizer/fusion/activation_fusion.h"
+#include "tools/optimizer/fusion/reshape_reduce_fusion.h"
 #include "tools/optimizer/graph/add_tensor_array.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
@@ -89,12 +90,15 @@
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/format/to_nchw_format.h"
 #include "tools/optimizer/format/to_nhwc_format.h"
+#ifndef ENABLE_CLOUD_FUSION_INFERENCE
 #include "tools/converter/adapter/acl/acl_pass.h"
+#endif
 #include "src/common/log_util.h"
 #include "tools/optimizer/fusion/groupnorm_fusion.h"
 #include "tools/optimizer/fusion/mul_reduce_fusion.h"
 #include "tools/converter/import/cast_op_adjust.h"
 #include "tools/converter/quantizer/quant_helper/remove_unused_quant_param.h"
+#include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -241,11 +245,19 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
     MS_LOG(ERROR) << "run op fusion failed.";
     return RET_ERROR;
   }
-  auto mul_reduce_fusion = std::make_shared<opt::MulReduceFusion>();  // the pass needs to check the return value.
-  MS_CHECK_TRUE_MSG(mul_reduce_fusion != nullptr, RET_ERROR, "mul-reduce-fusion create failed.");
-  if (!mul_reduce_fusion->Run(old_graph)) {
-    MS_LOG(ERROR) << "mul-reduce-fusion running failed.";
-    return RET_ERROR;
+
+  // the following pass needs to check the return value.
+  fusions = {std::make_shared<opt::MulReduceFusion>(), std::make_shared<opt::ReshapeReduceFusion>()};
+  for (auto &pass : fusions) {
+    MS_CHECK_TRUE_MSG(pass != nullptr, RET_ERROR, "pass is a nullptr.");
+    if (param->fusion_blacklists.find(pass->name()) != param->fusion_blacklists.end()) {
+      MS_LOG(INFO) << "Disable fusion: " << pass->name();
+      continue;
+    }
+    if (!pass->Run(old_graph)) {
+      MS_LOG(ERROR) << pass->name() << " running failed.";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
@@ -329,13 +341,29 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const std::shared_
 }
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+#ifndef ENABLE_CLOUD_FUSION_INFERENCE
   auto acl_pass = std::make_shared<opt::AclPass>(param);
   CHECK_NULL_RETURN(acl_pass);
   if (!acl_pass->Run(old_graph)) {
     MS_LOG(ERROR) << "Acl pass failed.";
     return RET_ERROR;
   }
-
+#endif
+  if (param->device.find("Ascend") != std::string::npos) {
+    if (opt::AclPassPlugin::GetInstance().HasPluginSo()) {
+      auto acl_pass_ptr = opt::AclPassPlugin::GetInstance().CreateAclPass(param);
+      if (acl_pass_ptr == nullptr) {
+        MS_LOG(ERROR) << "Acl pass ptr is nullptr.";
+        return RET_ERROR;
+      }
+      if (!acl_pass_ptr->Run(old_graph)) {
+        MS_LOG(ERROR) << "Acl pass failed.";
+        opt::AclPassPlugin::GetInstance().DestroyAclPass(acl_pass_ptr);
+        return RET_ERROR;
+      }
+      opt::AclPassPlugin::GetInstance().DestroyAclPass(acl_pass_ptr);
+    }
+  }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
   auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
@@ -371,10 +399,10 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const std::sha
   return RET_OK;
 }
 
-STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
+STATUS AnfTransform::QATTransform(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   if (param->fullQuantParam.target_device == quant::TargetDevice::DSP &&
       param->commonQuantParam.quant_type != schema::QuantType_QUANT_ALL) {
-    auto remove_pass = quant::RemoveUnusedQuantParam(func_graph);
+    auto remove_pass = quant::RemoveUnusedQuantParam(old_graph);
     auto ret = remove_pass.Remove();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "remove unused quant param failed.";
@@ -494,6 +522,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
 
   if (!param->plugins_path.empty() && param->commonQuantParam.quant_type != schema::QuantType_QUANT_NONE) {
     MS_LOG(ERROR) << "Unsupported external extension with quantization.";
+    return nullptr;
+  }
+
+  status = QATTransform(old_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "QAT model transform failed.";
     return nullptr;
   }
 

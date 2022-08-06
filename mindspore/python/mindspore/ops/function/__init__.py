@@ -79,6 +79,7 @@ from .array_func import (
     tensor_scatter_min,
     tensor_scatter_elements,
     scatter_add,
+    scatter_mul,
     scatter_max,
     scatter_min,
     scatter_div,
@@ -108,6 +109,8 @@ from .array_func import (
     index_fill,
     max,
     min,
+    population_count,
+    top_k,
 )
 from .parameter_func import (
     assign,
@@ -175,6 +178,7 @@ from .math_func import (
     maximum,
     logaddexp,
     logaddexp2,
+    logit,
     std,
     ldexp,
     mv,
@@ -231,6 +235,7 @@ from .math_func import (
     rad2deg,
     truncate_div,
     truncate_mod,
+    trunc,
     gumbel_softmax,
     matmul,
     baddbmm,
@@ -249,7 +254,9 @@ from .math_func import (
     log1p,
     approximate_equal,
     frac,
-    kron
+    kron,
+    rot90,
+    remainder
 )
 from .nn_func import (
     adaptive_avg_pool2d,
@@ -275,12 +282,14 @@ from .nn_func import (
     selu,
     pdist,
     pad,
+    mirror_pad,
     nll_loss,
     smooth_l1_loss,
     cross_entropy,
     grid_sample,
     ctc_greedy_decoder,
-    ctc_loss
+    ctc_loss,
+    dropout
 )
 from .linalg_func import (
     svd,
@@ -314,6 +323,8 @@ from .sparse_func import (
     row_tensor_add,
     sparse_add,
     sparse_concat,
+    csr_add,
+    csr_softmax,
 )
 from .random_func import (
     standard_laplace,
@@ -322,6 +333,15 @@ from .random_func import (
     standard_normal,
     random_gamma,
     uniform_candidate_sampler,
+)
+from .grad import (
+    grad_func,
+    grad,
+    jet,
+    derivative,
+    jvp,
+    vjp,
+    linearize
 )
 
 __all__ = []
@@ -332,4 +352,5 @@ __all__.extend(nn_func.__all__)
 __all__.extend(linalg_func.__all__)
 __all__.extend(sparse_func.__all__)
 __all__.extend(random_func.__all__)
+__all__.extend(grad_func.__all__)
 __all__.sort()

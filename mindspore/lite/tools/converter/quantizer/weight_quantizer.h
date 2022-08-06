@@ -35,7 +35,7 @@
 #include "include/model.h"
 #include "base/base.h"
 #include "abstract/dshape.h"
-#include "src/runtime/lite_session.h"
+#include "src/litert/lite_session.h"
 #include "src/common/quant_utils.h"
 
 namespace mindspore::lite::quant {
@@ -47,6 +47,7 @@ class WeightQuantizer : public Quantizer {
       type_id_ = kNumberTypeInt16;
       is_mixed_bit_ = true;
       mixed_bit_init_scale_ = param_->mixedBitWeightQuantParam.init_scale;
+      is_auto_tune_ = param_->mixedBitWeightQuantParam.auto_tune;
     }
     // parse param for fixed bit quant.
     if (!is_mixed_bit_) {
@@ -72,7 +73,12 @@ class WeightQuantizer : public Quantizer {
                   const std::set<PrimitivePtr> &per_layer_types, const std::set<PrimitivePtr> &symmetric_types,
                   bool compression = true);
 
+  float GetMinScale() const;
+
  private:
+  int LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::set<PrimitivePtr> &per_layer_types,
+                  const std::set<PrimitivePtr> &symmetric_types, const std::vector<int> &weight_indices,
+                  bool compression);
   int MarkWeightQuantizationInNodes(const FuncGraphPtr &);
   int DoMarkWeightQuantizeIfQuantized(const CNodePtr &);
   int DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &weight_indices,
@@ -82,9 +88,11 @@ class WeightQuantizer : public Quantizer {
                     int preferred_dim, WeightQuantType weight_quant_type, bool symmetric);
 
  private:
+  bool linear_quant{true};
   size_t bit_num_{8};
   // delete it in the future.
   std::set<tensor::TensorPtr> weight_quantized_tensors_;
+  bool is_auto_tune_ = false;
   bool is_mixed_bit_ = false;
   double mixed_bit_init_scale_ = 0.02;
   int quant_min_{-128};

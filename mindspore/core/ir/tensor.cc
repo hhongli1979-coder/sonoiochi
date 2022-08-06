@@ -197,7 +197,7 @@ class TensorStringifier {
   TensorStringifier(const T *data, size_t data_size, size_t ndim) : data_(data), data_size_(data_size), ndim_(ndim) {}
   ~TensorStringifier() = default;
 
-  std::string ToString(TypeId type, const ShapeVector &shape, bool use_comma) const {
+  std::string ToString(TypeId, const ShapeVector &shape, bool use_comma) const {
     constexpr auto valid =
       std::is_same<T, bool>::value || std::is_same<T, uint8_t>::value || std::is_same<T, int8_t>::value ||
       std::is_same<T, int16_t>::value || std::is_same<T, int32_t>::value || std::is_same<T, int64_t>::value ||
@@ -214,7 +214,8 @@ class TensorStringifier {
 
     std::ostringstream ss;
     if (data_size_ == 1 && ndim_ == 0) {  // Scalar
-      OutputDataString(ss, 0, 0, 1, false, 0);
+      int max = 0;
+      OutputDataString(ss, 0, 0, 1, false, &max);
       return ss.str();
     }
 
@@ -597,8 +598,7 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
 }
 
 TensorDataPtr MakeTensorSubData(const TensorPtr &owner, size_t offset, const TensorDataPtr &data) {
-  const size_t data_bytes = data->nbytes();
-  if (data_bytes == 0) {
+  if (data->nbytes() == 0) {
     MS_LOG(EXCEPTION) << "Tensor data size is 0.";
   }
   auto sub_data = MakeTensorData<TensorSubDataImpl>(owner->data_type(), owner, offset, data->size(), data->ndim());
@@ -919,7 +919,7 @@ static std::map<TypeId, std::vector<TensorChunk>> GroupingTensors(const TensorPt
     auto &chunk = chunks.back();
     chunk.size += tensor->DataSize();
     chunk.bytes += tensor_bytes;
-    chunk.tensors.emplace_back(tensor);
+    (void)chunk.tensors.emplace_back(tensor);
   }
   return group_info;
 }
@@ -940,7 +940,7 @@ TensorPtrList Tensor::FlattenTensors(const TensorPtrList &tensors, size_t fusion
       size_t offset = 0;
       for (auto &tensor : chunk.tensors) {
         auto sub_data = MakeTensorSubData(chunk_tensor, offset, tensor->data_ptr());
-        offset += sub_data->nbytes();
+        offset += static_cast<size_t>(sub_data->nbytes());
         tensor->data_ = sub_data;
       }
       // Save chunk tensor to result list.
@@ -980,7 +980,7 @@ TensorPtrList Tensor::GetFlattenedTensors(const TensorPtrList &tensors) {
   TensorPtrList result_tensors;
   for (auto &entry : chunk_map) {
     auto &chunk_tensors = entry.second;
-    result_tensors.insert(result_tensors.end(), chunk_tensors.begin(), chunk_tensors.end());
+    (void)result_tensors.insert(result_tensors.end(), chunk_tensors.begin(), chunk_tensors.end());
   }
   return result_tensors;
 }
@@ -1052,7 +1052,6 @@ const size_t CSRTensor::GetSizeAt(size_t index) const {
     return sizeof(int64_t);
   }
   MS_LOG(EXCEPTION) << "Invalid index: " << index << " for CSRTensor: " << ToString();
-  return kTypeUnknown;
 }
 
 TensorPtr CSRTensor::GetTensorAt(size_t index) const {
@@ -1069,7 +1068,6 @@ TensorPtr CSRTensor::GetTensorAt(size_t index) const {
     return std::make_shared<tensor::Tensor>(shape_[index - kShapeIdx], TypeIdToType(kNumberTypeInt64));
   }
   MS_LOG(EXCEPTION) << "Invalid index: " << index << " for CSRTensor: " << ToString();
-  return nullptr;
 }
 
 TensorPtr COOTensor::GetTensorAt(size_t index) const {
@@ -1083,7 +1081,6 @@ TensorPtr COOTensor::GetTensorAt(size_t index) const {
     return std::make_shared<tensor::Tensor>(shape_[index - kShapeIdx], TypeIdToType(kNumberTypeInt64));
   }
   MS_LOG(EXCEPTION) << "Invalid index: " << index << " for COOTensor: " << ToString();
-  return nullptr;
 }
 
 std::string COOTensor::ToString() const {

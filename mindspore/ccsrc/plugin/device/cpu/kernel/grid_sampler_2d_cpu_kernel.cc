@@ -40,7 +40,7 @@ void GridSampler2DCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   auto stride_compute = [this, &stride_tmp](std::vector<size_t> &stride, ShapeVector shape) {
     for (int32_t i = 3; i > -1; i--) {
       stride.insert(stride.begin(), stride_tmp);
-      stride_tmp *= LongToSize(shape[i]);
+      stride_tmp *= LongToSize(shape[IntToSize(i)]);
     }
     stride_tmp = 1;
   };
@@ -143,7 +143,10 @@ void GridSampler2DCpuKernelMod::ComputeTask(float16 *x_addr, float16 *grid_addr,
       count--;
     }
     out_iter[count] = out_iter[kOne] % LongToSize(output_shape_[count]);
-    out_iter[1] /= LongToSize(output_shape_[count--]);
+    out_iter[1] /= LongToSize(output_shape_[count]);
+    if (count > 0) {
+      count--;
+    }
   }
   const size_t out_c = LongToSize(output_shape_[kOne]);
   int64_t grid_offset =

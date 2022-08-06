@@ -89,6 +89,8 @@ void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index, std::
 }
 
 std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(DEBUG) << "Output node: " << node->fullname_with_scope();
   std::vector<KernelWithIndex> ret;
   std::vector<KernelWithIndex> ret_empty;
   // The MakeTuple/MakeSparse node need expand and recurse.
@@ -126,6 +128,7 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
     } else {
       (void)ret.emplace_back(node, 0);
     }
+    MS_LOG(DEBUG) << "Output value node: " << node->fullname_with_scope() << ", value num: " << ret.size();
     return ret;
   }
 
@@ -340,6 +343,7 @@ std::vector<KernelWithIndex> AnfAlgo::GetAllOutputWithIndex(const AnfNodePtr &no
   // Unify the output of the front and back end to the ValueTuple
   for (auto &output_with_index : ret) {
     auto value_node = output_with_index.first;
+    MS_EXCEPTION_IF_NULL(value_node);
     if (!value_node->isa<ValueNode>()) {
       continue;
     }
@@ -887,7 +891,7 @@ void AnfAlgo::SetNodeInput(const CNodePtr &node, const AnfNodePtr &input_node, s
   if (node->func_graph() != nullptr) {
     auto manager = node->func_graph()->manager();
     if (manager != nullptr) {
-      manager->SetEdge(node, index + IntToSize(1), input_node);
+      manager->SetEdge(node, SizeToInt(index + 1), input_node);
       return;
     }
   }
@@ -1373,7 +1377,7 @@ void AnfAlgo::GetAllVisitedCNode(const CNodePtr &node, std::vector<AnfNodePtr> *
     MS_LOG(INFO) << "Node:" << node->fullname_with_scope() << " has already been visited";
     return;
   }
-  visited->insert(node);
+  (void)visited->insert(node);
   auto input_size = node->inputs().size() - 1;
   for (size_t i = 0; i < input_size; ++i) {
     auto input = AnfAlgo::GetInputNode(node, i);
@@ -1659,6 +1663,42 @@ TypeId AnfAlgo::GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx) {
   }
   MS_LOG(EXCEPTION) << "Expect AbstractCSRTensor or AbstractCOOTensor, but got " << node->abstract()->ToString();
   return kTypeUnknown;
+}
+
+std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto dtype = tensor->Dtype();
+  MS_EXCEPTION_IF_NULL(dtype);
+  size_t data_size = tensor->DataSize();
+  std::ostringstream buf;
+  auto fn = [&buf, data_size](auto addr) {
+    for (size_t i = 0; i < data_size; ++i) {
+      buf << *(addr + i);
+    }
+  };
+
+  if (dtype->type_id() == kNumberTypeBool) {
+    fn(reinterpret_cast<bool *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeInt) {
+    fn(reinterpret_cast<int *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeInt8) {
+    fn(reinterpret_cast<int8_t *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeInt16) {
+    fn(reinterpret_cast<int16_t *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeInt32) {
+    fn(reinterpret_cast<int32_t *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeInt64) {
+    fn(reinterpret_cast<int64_t *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeFloat16) {
+    fn(reinterpret_cast<float16 *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeFloat64) {
+    fn(reinterpret_cast<double *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeFloat || dtype->type_id() == kNumberTypeFloat32) {
+    fn(reinterpret_cast<float *>(tensor->data_c()));
+  } else {
+    MS_LOG(EXCEPTION) << "The dtype of the constant input is " << dtype->ToString();
+  }
+  return buf.str();
 }
 }  // namespace common
 }  // namespace mindspore

@@ -266,6 +266,15 @@ class Parser {
 
   void MakeConditionBlocks(const FunctionBlockPtr &pre_block, const FunctionBlockPtr &true_block,
                            const FunctionBlockPtr &false_block) const;
+  std::shared_ptr<std::map<ParameterPtr, AnfNodePtr>> CalRemovablePhis();
+  void CreatePhiArgMaps(std::map<ParameterPtr, std::set<AnfNodePtr>> *phi_to_args,
+                        std::map<AnfNodePtr, std::set<ParameterPtr>> *arg_to_phis);
+  static void PrintPhiArgMaps(const std::map<ParameterPtr, std::set<AnfNodePtr>> &phi_to_args,
+                              const std::map<AnfNodePtr, std::set<ParameterPtr>> &arg_to_phis);
+  static void UpdatePhiArgMapsRepeatedly(std::map<ParameterPtr, std::set<AnfNodePtr>> *phi_to_args,
+                                         std::map<AnfNodePtr, std::set<ParameterPtr>> *arg_to_phis);
+  static std::shared_ptr<std::map<ParameterPtr, AnfNodePtr>> CollectRemovablePhiArgs(
+    const std::map<ParameterPtr, std::set<AnfNodePtr>> &phi_to_args);
   void RemoveUnnecessaryPhis();
   // Write a new var
   void WriteAssignVars(const FunctionBlockPtr &block, const py::object &target_object, const AnfNodePtr &value_node);
@@ -317,6 +326,8 @@ class Parser {
   }
   // Return a make tuple for input elements list
   AnfNodePtr GenerateMakeTuple(const FunctionBlockPtr &block, const std::vector<AnfNodePtr> &element_nodes);
+  // Check if the node is pop operation.
+  bool IsPopOperation(const AnfNodePtr &node);
 
   // The shared_ptr will be hold by GraphManager, so just hold a weak ref here.
   static FuncGraphWeakPtr top_func_graph_;
@@ -325,6 +336,7 @@ class Parser {
   FuncGraphPtr func_graph_;
   // Error code setwhen parsing ast tree
   ParseStatusCode errcode_;
+  py::object list_pop_target_obj_;
 
   // Hold all reference for FunctionBlock in this round of parsing,
   // so in FunctionBlock class we can use FunctionBlock* in member

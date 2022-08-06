@@ -14,6 +14,7 @@
 # ============================================================================
 
 """Defines nn operators with functional form."""
+from __future__ import absolute_import
 
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
@@ -297,13 +298,15 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
           number of classes. It can be broadcast to a tensor with shape of `logits`.
           Data type must be float16 or float32.
         reduction (str): Type of reduction to be applied to loss. The optional values are 'mean', 'sum', and 'none',
-             not case sensitive. If 'none', do not perform reduction. Default:'mean'.
+             not case sensitive. If 'none', do not perform reduction. Default: 'mean'.
     Returns:
         Tensor or Scalar, if `reduction` is 'none', it's a tensor with the same shape and type as input `logits`.
         Otherwise, the output is a scalar.
 
     Raises:
-        TypeError: If data type of any input is neither float16 nor float32.
+        TypeError: If input `logits`, `label`, `weight`, `pos_weight` is not Tensor.
+        TypeError: If data type of input `logits`, `label`, `weight`, `pos_weight` is neither float16 nor float32.
+        TypeError: If data type of input `reduction` is not string.
         ValueError: If `weight` or `pos_weight` can not be broadcast to a tensor with shape of `logits`.
         ValueError: If `reduction` is not one of 'none', 'mean' or 'sum'.
 
@@ -315,13 +318,50 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
         >>> label = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mindspore.float32)
         >>> weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
         >>> pos_weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
-        >>> output = ops.bce_with_logits_loss(logits, label, weight, pos_weight, reduction)
+        >>> output = ops.binary_cross_entropy_with_logits(logits, label, weight, pos_weight)
         >>> print(output)
         0.3463612
     """
 
     bce_with_logits_loss_op = _get_cache_prim(NN_OPS.BCEWithLogitsLoss)(reduction)
     return bce_with_logits_loss_op(logits, label, weight, pos_weight)
+
+
+def dropout(x, p=0.5, seed0=0, seed1=0):
+    """
+    During training, randomly zeroes some of the elements of the input tensor
+    with probability 1-`keep_prob` from a Bernoulli distribution.
+
+    Args:
+        x (Tensor): The input of Dropout, a Tensor of any shape with data type of float16 or float32.
+        p (float): The keep rate, between 0 and 1, e.g. p = 0.1,
+            means dropping out 10% of input units. Default: 0.5.
+        seed0 (int): Seed0 value for random generating. Default: 0.
+        seed1 (int): Seed1 value for random generating. Default: 0.
+
+    Returns:
+        - **output** (Tensor) - With the same shape and data type as `x`.
+        - **mask** (Tensor) - With the same shape as `x`.
+
+    Raises:
+        TypeError: If `keep_prob` is not a float.
+        TypeError: If `Seed0` or `Seed1` is not an int.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops import dropout
+        >>> x = Tensor(((20, 16), (50, 50)), mindspore.float32)
+        >>> output, mask = dropout(x, keep_prob=0.5)
+        >>> print(output.shape)
+        (2, 2)
+    """
+    keep_prob = 1 - p
+    dropout_ = P.Dropout(keep_prob=keep_prob, Seed0=seed0, Seed1=seed1)
+    return dropout_(x)
 
 
 def celu(x, alpha=1.0):
@@ -649,7 +689,7 @@ def _check_interpolate_inputs(input_dims, roi, scales, sizes, coordinate_transfo
     elif mode == "bilinear":
         validator.check_int(input_dims, 4, Rel.EQ, "input dims", prim_name)
     else:
-        raise TypeError(f"{msg_prefix} mode must be 'linear' or 'bilinear', but got {mode}")
+        raise ValueError(f"{msg_prefix} mode must be 'linear' or 'bilinear', but got {mode}")
 
     if sizes is None and scales is None:
         raise ValueError(f"{msg_prefix} 'sizes' and 'scale' both none.")
@@ -1050,6 +1090,17 @@ def pdist(x, p=2.0):
     return pdist_(x)
 
 
+@constexpr
+def _check_pad_inputs(x_shape, paddings):
+    """check the input of pad"""
+    for _, pd in enumerate(paddings):
+        if not isinstance(pd, (list, tuple)) or len(pd) != 2 or not isinstance(pd[0], int) or \
+                not isinstance(pd[1], int):
+            raise TypeError(f"For 'pad', each element in 'paddings' must be a list or tuple of 2 int, but got {pd}.")
+    if len(x_shape) != len(paddings):
+        raise ValueError(f"For 'pad', the size of paddings must be 2 * {len(x_shape)}, but got {2 * len(paddings)}")
+
+
 def pad(input_x, paddings):
     r"""
     Pads the input tensor according to the paddings.
@@ -1103,13 +1154,8 @@ def pad(input_x, paddings):
         raise TypeError(f"For 'pad', the type of 'input_x' must be Tensor, but got {type(input_x)}.")
     if not isinstance(paddings, tuple):
         raise TypeError(f"For 'pad', the type of 'paddings' must be tuple, but got {type(paddings)}.")
-    for _, pd in enumerate(paddings):
-        if not isinstance(pd, (list, tuple)) or len(pd) != 2 or not isinstance(pd[0], int) or \
-                not isinstance(pd[1], int):
-            raise TypeError(f"For 'pad', each element in 'paddings' must be a list or tuple of 2 int, but got {pd}.")
     x_shape = input_x.shape
-    if len(x_shape) != len(paddings):
-        raise ValueError(f"For 'pad', the size of paddings must be 2 * {len(x_shape)}, but got {2 * len(paddings)}")
+    _check_pad_inputs(x_shape, paddings)
     pad_all_non_negative = True
     pad_all_non_positive = True
     slice_begin = []
@@ -1142,6 +1188,62 @@ def pad(input_x, paddings):
     _pad = _get_cache_prim(P.Pad)(tuple(non_negative_padding))
     out = _pad(input_x)
     return slice_(out, slice_begin, slice_size)
+
+
+def mirror_pad(input_x, paddings, mode):
+    """
+    Pads the input tensor according to the paddings and mode.
+
+    Args:
+        **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions.
+        **paddings** (Tensor) - Paddings requires constant tensor. The value of `paddings` is a
+          matrix(list), and its shape is (N, 2). N is the rank of input data. All elements of paddings
+          are int type. For the input in the `D` th dimension, paddings[D, 0] indicates how many sizes
+          to be extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1]
+          indicates how many sizes to be extended behind the input tensor in the `D` th dimension. Both
+          paddings[D, 0] and paddings[D, 1] must be no greater than input_x.dim_size(D)
+          (or input_x.dim_size(D) - 1) if mode is SYMMETRIC (if REFLECT, respectively).
+        mode (str): Specifies the padding mode. The optional values are "REFLECT" and "SYMMETRIC".
+            Default: "REFLECT".
+
+
+    Outputs:
+        Tensor, the tensor after padding.
+
+        - If `mode` is "REFLECT", it uses a way of symmetrical copying through the axis of symmetry to fill in.
+          If the `input_x` is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the
+          `Outputs` is [[6,5,4,5,6,5,4], [3,2,1,2,3,2,1], [6,5,4,5,6,5,4], [9,8,7,8,9,8,7], [6,5,4,5,6,5,4]].
+          For a more intuitive understanding, please see the example below.
+        - If `mode` is "SYMMETRIC", the filling method is similar to the "REFLECT". It is also copied
+          according to the symmetry axis, except that it includes the symmetry axis. If the `input_x`
+          is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the `Outputs` is
+          [[2,1,1,2,3,3,2], [2,1,1,2,3,3,2], [5,4,4,5,6,6,5], [8,7,7,8,9,9,8], [8,7,7,8,9,9,8]].
+          For a more intuitive understanding, please see the example below.
+
+    Raises:
+        TypeError: If `input_x` or `paddings` is not a Tensor.
+        TypeError: If `mode` is not a str.
+        ValueError: If paddings.size is not equal to 2 * rank of input_x.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor([[1,2,3], [4,5,6], [7,8,9]])
+        >>> mode = "REFLECT"
+        >>> paddings = Tensor([[1, 1], [2, 2]])
+        >>> output = ops.mirror_pad(input_x, paddings, mode)
+        >>> print(output)
+        [[6 5 4 5 6 5 4]
+         [3 2 1 2 3 2 1]
+         [6 5 4 5 6 5 4]
+         [9 8 7 8 9 8 7]
+         [6 5 4 5 6 5 4]]
+    """
+
+    _mirror_pad = _get_cache_prim(P.MirrorPad)(mode)
+    return _mirror_pad(input_x, paddings)
 
 
 def _innner_log_softmax(inputs, axis):
@@ -1411,8 +1513,8 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
         reduction (str): Apply specific reduction method to the output: 'none', 'mean' or 'sum'. Default: 'none'.
 
     Returns:
-        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
-        Otherwise it is a scalar.
+        Tensor, if `reduction` is 'none', then output is a tensor with the same shape as `logits`.
+        Otherwise the shape of output tensor is `(1,)`.
 
     Raises:
         TypeError: If `beta` is not a float.
@@ -1425,10 +1527,10 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> loss = ops.SmoothL1Loss()
+        >>> from mindspore.ops import functional as F
         >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> labels = Tensor(np.array([1, 2, 2]), mindspore.float32)
-        >>> output = loss(logits, labels)
+        >>> output = F.smooth_l1_loss(logits, labels)
         >>> print(output)
         [0.  0.  0.5]
     """
@@ -1587,8 +1689,8 @@ def mish(x):
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> output = ops.mish(input_x)
         >>> print(output)
-        [[-0.3034014  3.9974129 -0.00026832]
-         [ 1.9439590  -0.0033576 9.0000000]]
+        [[-3.0340147e-01  3.9974129e+00 -2.68311895e-03]
+         [ 1.9439590e+00  -3.3576239e-02 8.99999990e+00]]
     """
     return mish_(x)
 
@@ -1681,13 +1783,13 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
     far away from the border, it will keep being reflected until becoming in bound.
 
     Args:
-        input_x (Tensor): input with shape of :math:`(N, C, H_{in}, W_{in})`(4-D case) or :math:`(N, C, D_{in},
-            H_{in}, W_{in})`(5-D case) and dtype of float32 or float64.
-        grid (Tensor): flow-field with shape of :math:`(N, H_{out}, W_{out}, 2)`(4-D case) or :math:`(N, D_{out},
-            H_{out}, W_{out}, 3)`(5-D case) and same dtype as `input_x`.
+        input_x (Tensor): input with shape of :math:`(N, C, H_{in}, W_{in})` (4-D case) or :math:`(N, C, D_{in},
+            H_{in}, W_{in})` (5-D case) and dtype of float32 or float64.
+        grid (Tensor): flow-field with shape of :math:`(N, H_{out}, W_{out}, 2)` (4-D case) or :math:`(N, D_{out},
+            H_{out}, W_{out}, 3)` (5-D case) and same dtype as `input_x`.
         interpolation_mode (str): An optional string specifying the interpolation method. The optional values are
             "bilinear", "nearest" or "bicubic". Default: "bilinear". Note: `bicubic` supports only 4-D input. When
-            `interpolation_mode`="bilinear"` and the input is 5-D, the interpolation mode used internally will actually
+            `interpolation_mode="bilinear"` and the input is 5-D, the interpolation mode used internally will actually
             be trilinear. However, when the input is 4-D, the interpolation mode will legistimately be bilinear.
         padding_mode (str): An optional string specifying the pad method. The optional values are "zeros", "border" or
             "reflection". Default: "zeros".
@@ -1697,8 +1799,8 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
             `False`.
 
     Outputs:
-        Tensor, dtype is the same as `input_x` and whose shape is: math:`(N, C, H_{out}, W_{out})`(4-D) and
-            :math:`(N, C, D_{out}, H_{out}, W_{out})`(5-D).
+        Tensor, dtype is the same as `input_x` and whose shape is :math:`(N, C, H_{out}, W_{out})` (4-D) and
+        :math:`(N, C, D_{out}, H_{out}, W_{out})` (5-D).
 
     Raises:
         TypeError: If `input_x` or `grid` is not a Tensor.
@@ -1712,7 +1814,7 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
         ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
 
     Supported Platforms:
-        ``GPU``
+        ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32))
@@ -1882,11 +1984,13 @@ __all__ = [
     'selu',
     'pdist',
     'pad',
+    'mirror_pad',
     'cross_entropy',
     'grid_sample',
     'smooth_l1_loss',
     'nll_loss',
     'ctc_loss',
-    'ctc_greedy_decoder'
+    'ctc_greedy_decoder',
+    'dropout'
 ]
 __all__.sort()

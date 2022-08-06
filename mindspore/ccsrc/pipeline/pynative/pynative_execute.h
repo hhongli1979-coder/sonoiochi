@@ -29,6 +29,7 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "pybind11/pybind11.h"
+#include "pybind11/pytypes.h"
 #include "pybind11/numpy.h"
 #include "pybind_api/ir/base_ref_py.h"
 #include "ir/anf.h"
@@ -155,7 +156,10 @@ class TopCellInfo {
     (void)op_info_with_tensor_id_[op_info].emplace_back(tensor_id);
   }
   const OpInfoWithTensorId &op_info_with_tensor_id() const { return op_info_with_tensor_id_; }
-  TensorIdWithTensorObject &tensor_id_with_tensor_object() { return tensor_id_with_tensor_object_; }
+  const TensorIdWithTensorObject &tensor_id_with_tensor_object() const { return tensor_id_with_tensor_object_; }
+  void SetTensorIdWithTensorObject(const std::string &tensor_id, const tensor::TensorPtr &out_tensor) {
+    (void)tensor_id_with_tensor_object_[tensor_id].emplace_back(out_tensor);
+  }
   ad::KPynativeCellPtr k_pynative_cell_ptr() const { return k_pynative_cell_ptr_; }
   void set_k_pynative_cell_ptr(const ad::KPynativeCellPtr &k_pynative_cell_ptr) {
     k_pynative_cell_ptr_ = k_pynative_cell_ptr;
@@ -247,7 +251,7 @@ class GradExecutor {
     };
 
   FuncGraphPtr curr_g() const;
-  TopCellInfoPtr top_cell() const;
+  const TopCellInfoPtr &top_cell() const;
   void CheckNeedCompileGraph();
   void PushHighOrderGraphStack(const TopCellInfoPtr &top_cell);
   size_t GetHighOrderStackSize() const { return high_order_stack_.size(); }
@@ -277,7 +281,8 @@ class GradExecutor {
                                     const FuncGraphPtr &ms_func_graph) const;
   void UpdateMsFunctionForwardTensors(const OpExecInfoPtr &op_exec_info, const ValuePtr &new_forward_value) const;
   CNodePtr MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph,
-                                    const py::object &actual_out, const py::args &args, const ValuePtr &actual_out_v);
+                                    const py::object &actual_out, const py::args &args,
+                                    const ValuePtr &actual_out_v) const;
   void MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, const py::args &args, ValuePtrList *input_values,
                               CNodePtr *ms_function_cnode) const;
   void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const CNodePtr &cnode);
@@ -341,7 +346,7 @@ class GradExecutor {
                               const abstract::AbstractBasePtr &input_abs,
                               const abstract::AbstractBasePtr &param_tensor_abs, const std::string &input_shape);
   void UpdateParamAbsByArgs(const py::list &args, const FuncGraphPtr &bprop_graph);
-  std::vector<size_t> GetGradPositionArgs(const py::object &grad_position);
+  std::vector<size_t> GetGradPositionArgs(const py::object &grad_position) const;
   void ShallowCopySensValue(const py::tuple &input_args, bool has_sens, VectorRef *run_args) const;
   // Manage resource for construct forward graph.
   const std::string &graph_phase() const { return graph_phase_; }
@@ -429,6 +434,7 @@ class ForwardExecutor {
   DynamicShapeInfoPtr dynamic_shape_info_ptr();
   void SetDynamicInput(const py::object &cell, const py::args &args);
   void SetFeedDynamicInputAbs(const py::object &cell, const py::args &args);
+  void ResetDynamicAbsMap();
   py::object GetDynamicInput(const py::object &actual_input);
   bool IsFirstCell() const { return forward_cell_stack_.empty(); }
   void PushForwardCell(const py::object &cell) { forward_cell_stack_.push(cell); }
@@ -497,13 +503,13 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   ForwardExecutorPtr forward_executor() const;
 
   bool grad_flag() const;
-  void set_grad_flag(bool flag);
+  void set_grad_flag(bool flag) const;
   void SetDynamicInput(const py::object &cell, const py::args &args);
   py::object GetDynamicInput(const py::object &actual_input) const;
   void set_graph_phase(const std::string &graph_phase);
   void set_py_exe_path(const py::object &py_exe_path);
   void set_kernel_build_server_dir(const py::object &kernel_build_server_dir);
-  void SetHookChanged(const py::object &cell);
+  void SetHookChanged(const py::object &cell) const;
   void NewGraph(const py::object &cell, const py::args &args);
   void EndGraph(const py::object &cell, const py::object &out, const py::args &args);
   void GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,

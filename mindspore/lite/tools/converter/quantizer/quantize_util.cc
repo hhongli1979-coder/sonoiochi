@@ -37,6 +37,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
+#include "tools/converter/graphdef_transform.h"
 
 using std::string;
 using std::vector;
@@ -174,79 +175,6 @@ bool TensorQuantParamsInited(const schema::TensorT &tensor) {
     }
   }
   return true;
-}
-
-static std::vector<float> InitClusters(float *data, size_t elem_count, size_t k) {
-  MS_ASSERT(data != nullptr);
-  std::set<float> set_unique{};
-  for (size_t i = 0; i < elem_count; i++) {
-    set_unique.emplace(data[i]);
-  }
-  std::vector<float> data_unique;
-  data_unique.assign(set_unique.begin(), set_unique.end());
-  std::vector<float> clusters{};
-  if (set_unique.size() < k) {
-    return clusters;
-  }
-  // init cluster
-  MS_ASSERT(k != 1);
-  float cluster_ratio = static_cast<float>(data_unique.size()) / (k - 1);
-  std::sort(data_unique.begin(), data_unique.end());
-  for (size_t i = 0; i < k; i++) {
-    size_t index = std::floor(i * cluster_ratio);
-    if (i * cluster_ratio - index > 0) {
-      clusters.emplace_back((data_unique[index] + data_unique[index + 1]) / 2);
-    } else {
-      clusters.emplace_back(data_unique[index]);
-    }
-  }
-  return clusters;
-}
-
-std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam) {
-  MS_ASSERT(data != nullptr);
-  MS_CHECK_TRUE_MSG(elem_count != 0, std::vector<int8_t>{}, "elem_count is zero.");
-  std::vector<float> clusters = InitClusters(data, elem_count, k);
-  std::vector<int8_t> clusters_index{};
-  double error{0};
-  if (clusters.size() < k) {
-    MS_LOG(WARNING) << "K is less than the size of data so KMeans function is not executed.";
-    return clusters_index;
-  }
-  for (size_t epoch = 0; epoch < epochs; epoch++) {
-    double error_cur{0};
-    clusters_index.clear();
-    std::vector<std::vector<float>> clusters_data(clusters.size());
-    for (size_t i = 0; i < elem_count; i++) {
-      size_t index = 0;
-      const int pow_index = 2;
-      float min_distance = pow(data[i] - clusters[0], pow_index);
-      for (size_t j = 1; j < clusters.size(); j++) {
-        if (pow(data[i] - clusters[j], pow_index) < min_distance) {
-          min_distance = pow(data[i] - clusters[j], pow_index);
-          index = j;
-        }
-      }
-      clusters_index.emplace_back(index + INT8_MIN);
-      clusters_data[index].emplace_back(data[i]);
-    }
-    for (size_t j = 0; j < clusters.size(); j++) {
-      if (!clusters_data[j].empty()) {
-        clusters[j] = std::accumulate(clusters_data[j].begin(), clusters_data[j].end(), 0.0) / clusters_data[j].size();
-      }
-    }
-    // compare error
-    for (size_t j = 0; j < elem_count; j++) {
-      error_cur += pow(data[j] - clusters[clusters_index[j]], 2);
-    }
-    error_cur = pow(error_cur / elem_count, 0.5);
-    if (std::abs((error_cur - error) / error_cur) <= 0.0f) {
-      break;
-    }
-    error = error_cur;
-  }
-  // update data
-  return clusters_index;
 }
 
 std::string NodePrimitiveType(const CNodePtr &cnode) {
@@ -537,8 +465,9 @@ void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<in
 }
 
 int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
-                        const PrimitivePtr &primitive, QuantType quant_type, WeightQuantType weight_quant_type,
-                        TypeId quant_data_type, double init_scale, int index, int preferred_dim, bool symmetric) {
+                        const PrimitivePtr &primitive, schema::QuantType quant_type, WeightQuantType weight_quant_type,
+                        TypeId quant_data_type, double init_scale, int index, int preferred_dim, bool symmetric,
+                        bool use_auto_tune_alg) {
   MS_CHECK_TRUE_RET(primitive != nullptr, RET_NULL_PTR);
   MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
   auto dims = weight->shape();
@@ -562,8 +491,8 @@ int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
     return RET_ERROR;
   }
   MixedBitWeightQuantizer quantizer(init_scale);
-  auto ret =
-    quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params, &quant_data);
+  auto ret = quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params,
+                                      &quant_data, parameter_node->fullname_with_scope(), use_auto_tune_alg);
   if (ret != RET_OK) {
     return ret;
   }

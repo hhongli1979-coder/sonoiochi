@@ -80,7 +80,9 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
 std::map<std::string, std::string> OpTilingCalculateAdapter::GetConvertAttr(const std::string &op_type) const {
   std::map<std::string, std::string> attrs;
   static const std::map<std::string, std::map<std::string, std::string>> op_type_map = {
-    {"ArgMaxWithValue", {{"axis", "dimension"}}}, {"ArgMinWithValue", {{"axis", "dimension"}}}};
+    {"ArgMaxWithValue", {{"axis", "dimension"}}},
+    {"ArgMinWithValue", {{"axis", "dimension"}}},
+    {"DepthToSpace", {{"block_size", "block_size"}}}};
   auto iter = op_type_map.find(op_type);
   return iter == op_type_map.end() ? attrs : iter->second;
 }
@@ -155,7 +157,7 @@ void OpTilingCalculateAdapter::ConvertOutputShapeAndType(const CNodePtr &node, :
   }
 }
 
-void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPtr *op_desc) {
+void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPtr *op_desc) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(*op_desc);
   auto primitive = GetCNodePrimitive(node);
@@ -224,8 +226,8 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
     ::ge::AttrUtils::SetListInt(*(*op_desc), ::ge::ATOMIC_ATTR_OUTPUT_INDEX, output_indexs);
     auto output_mem_size = kernel_mod->GetOutputSizeList();
     for (auto index : output_indexs) {
-      auto output_size =
-        static_cast<int64_t>((output_mem_size.at(index) + kAlignBtyes - 1) / kAlignBtyes * kAlignBtyes);
+      auto output_size = static_cast<int64_t>((output_mem_size.at(index) + kMemAlignSize + kAlignBtyes - 1) /
+                                              kMemAlignSize * kMemAlignSize);
       auto output = (*op_desc)->MutableOutputDesc(index);
       MS_EXCEPTION_IF_NULL(output);
       ::ge::TensorUtils::SetSize(*output, output_size);
@@ -243,7 +245,8 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
     std::map<int64_t, int64_t> clean_size_list;
     auto workspace_indexes = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicWorkspaceIndexs);
     for (const auto &index : workspace_indexes) {
-      auto clean_item = static_cast<int64_t>((workspace_list.at(index) + kAlignBtyes - 1) / kAlignBtyes * kAlignBtyes);
+      auto clean_item = static_cast<int64_t>((workspace_list.at(index) + kMemAlignSize + kAlignBtyes - 1) /
+                                             kMemAlignSize * kMemAlignSize);
       clean_size_list.insert(std::make_pair(static_cast<int64_t>(index), clean_item));
     }
     workspace_info.insert(std::make_pair((*op_desc)->GetName(), clean_size_list));
@@ -285,7 +288,7 @@ std::vector<std::tuple<std::size_t, ::ge::NodePtr>> OpTilingCalculateAdapter::Co
   ::ge::ComputeGraphPtr *ge_graph) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(*op_desc);
-  auto depends_list_me = abstract::GetDependsFormMap(node);
+  auto depends_list_me = abstract::GetValueDependArgIndices(node);
   if (depends_list_me.empty() || AnfAlgo::IsDynamicShapeSkipExecute(node)) {
     MS_LOG(INFO) << "The node " << op_name_ << " has no infer depend.";
     return {};

@@ -107,9 +107,10 @@ def standard_laplace(shape, seed=0, seed2=0):
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.
 
     Raises:
-        TypeError: If neither seed nor seed2 is an int.
-        TypeError: If shape is not a tuple.
-        ValueError: If shape is not a constant value.
+        TypeError: If seed or seed2 is not an int.
+        TypeError: If shape is neither a tuple nor a Tensor.
+        ValueError: If seed or seed2 is not a non-negative int.
+        ValueError: If shape is a tuple containing non-positive items.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -151,12 +152,13 @@ def random_categorical(logits, num_sample, seed=0, dtype=mstype.int64):
 
     Examples:
         >>> from mindspore.ops import functional as F
+        >>> from mindspore import Tensor
+        >>> import mindspore.common.dtype as mstype
         >>> import numpy as np
-        >>> logits = np.random.random((10, 5)).astype(np.float32)
+        >>> logits = Tensor(np.random.random((10, 5)).astype(np.float32), mstype.float32)
         >>> net = F.random_categorical(logits, 8)
-        >>> output = net(Tensor(logits))
-        >>> result = output.shape
-        >>> print(result)F
+        >>> result = net.shape
+        >>> print(result)
         (10, 8)
     """
     random_categorical_ = P.RandomCategorical(dtype)
@@ -255,7 +257,7 @@ def standard_normal(shape, seed=0, seed2=0):
         Tensor. The shape is the same as the input `shape`. The dtype is float32.
 
     Raises:
-        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `seed` or `seed2` is not an int.
         TypeError: If `shape` is not a tuple.
         ValueError: If `shape` is not a constant value.
 
@@ -263,9 +265,9 @@ def standard_normal(shape, seed=0, seed2=0):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore import ops
         >>> shape = (4, 4)
-        >>> output = F.standard_normal(shape)
+        >>> output = ops.standard_normal(shape)
         >>> result = output.shape
         >>> print(result)
         (4, 4)
@@ -325,12 +327,70 @@ def uniform_candidate_sampler(true_classes, num_true, num_sampled, unique, range
     sampled_candidates, true_expected_count, sampled_expected_count = sampler_op(true_classes)
     return sampled_candidates, true_expected_count, sampled_expected_count
 
+
+def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
+    r"""
+    Generates random numbers according to the Poisson random number distribution.
+
+    .. math::
+
+        \text{P}(i|μ) = \frac{\exp(-μ)μ^{i}}{i!}
+
+    Args:
+        shape (Tensor): The shape of random tensor to be generated, 1-D `Tensor` whose dtype is mindspore.dtype.int32 or
+          mindspore.dtype.int64.
+        rate (Tensor): The μ parameter the distribution was constructed with. The parameter defines mean number of
+          occurrences of the event. It should be a `Tensor` whose dtype is mindspore.dtype.int64, mindspore.dtype.int32,
+          mindspore.dtype.float64, mindspore.dtype.float32 or mindspore.dtype.float16.
+        seed (int): Seed is used as entropy source for the random number engines to generate pseudo-random numbers
+          and must be non-negative. Default: None, which will be treated as 0.
+        dtype (mindspore.dtype): The data type of output: mindspore.dtype.int64, mindspore.dtype.int32,
+          mindspore.dtype.float64, mindspore.dtype.float32 or mindspore.dtype.float16. Default: mindspore.dtype.float32.
+
+    Returns:
+        Tensor. The shape should be `mindspore.concat([shape, mindspore.shape(mean)], axis=0)`. The data type should be
+        equal to argument `dtype`.
+
+    Raises:
+        TypeError: If `shape` is not a Tensor[mindspore.dtype.int64] nor a Tensor[mindspore.dtype.int32].
+        TypeError: If `rate` is not a Tensor or `rate` is a Tensor whose dtype is not in [mindspore.dtype.int64,
+          mindspore.dtype.int32, mindspore.dtype.float64, mindspore.dtype.float32 or mindspore.dtype.float16].
+        TypeError: If `seed` is not an int.
+        TypeError: If `dtype` is not mindspore.dtype.int64, mindspore.dtype.int32, mindspore.dtype.float64,
+          mindspore.dtype.float32 nor mindspore.dtype.float16.
+        ValueError: If elements of input `shape` tensor is not positive.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> from mindspore import Tensor, ops
+        >>> import mindspore
+        >>> # case 1: It can be broadcast.
+        >>> shape = Tensor(np.array([4, 1]), mindspore.int32)
+        >>> rate = Tensor(np.array([5.0, 10.0]), mindspore.float32)
+        >>> output = ops.random_poisson(shape, rate, seed=5, dtype=mindspore.float64)
+        >>> print(output.shape, output.dtype)
+        (4, 1, 2) Float64
+        >>> # case 2: It can not be broadcast. It is recommended to use the same shape.
+        >>> shape = Tensor(np.array([2, 2]), mindspore.int32)
+        >>> rate = Tensor(np.array([[5.0, 10.0], [5.0, 1.0]]), mindspore.float32)
+        >>> output = ops.random_poisson(shape, rate, seed=5, dtype=mindspore.int64)
+        >>> print(output.shape, output.dtype)
+        (2, 2, 2, 2) Int64
+    """
+    seed1, seed2 = _get_seed(seed, "poisson")
+    prim_random_poisson = P.random_ops.RandomPoisson(seed1, seed2, dtype)
+    value = prim_random_poisson(shape, rate)
+    return value
+
+
 __all__ = [
     'standard_laplace',
     'random_categorical',
     'uniform',
     'standard_normal',
     'random_gamma',
-    'uniform_candidate_sampler'
+    'uniform_candidate_sampler',
 ]
 __all__.sort()

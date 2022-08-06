@@ -37,8 +37,19 @@ class IsInfCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<Is
              const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
   
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+<<<<<<< HEAD
               const std::vector<AddressPtr> &outputs) override {
     return kernel_func_(this, inputs, workspace, outputs);
+=======
+              const std::vector<AddressPtr> &outputs) override;
+
+  std::vector<KernelAttr> GetOpSupport() override {
+    static std::vector<KernelAttr> support_list = {
+      KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeBool),
+      KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
+      KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool)};
+    return support_list;
+>>>>>>> master
   }
 
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
@@ -48,6 +59,7 @@ class IsInfCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<Is
 
  private:
   template <typename T>
+<<<<<<< HEAD
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
   
@@ -60,6 +72,16 @@ class IsInfCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<Is
   TypeId input_dtype_;
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> output_shape_;
+=======
+  void LaunchKernelFloat(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) const;
+
+  void LaunchKernelFloat16(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) const;
+
+  std::map<TypeId, size_t> dtype_map_ = {
+    {kNumberTypeFloat16, sizeof(float16)}, {kNumberTypeFloat32, sizeof(float)}, {kNumberTypeFloat64, sizeof(double)}};
+
+  TypeId input_dtype_{kTypeUnknown};
+>>>>>>> master
 };
 }  // namespace kernel
 }  // namespace mindspore

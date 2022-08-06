@@ -415,7 +415,7 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \brief Check whether this cnode has the same primitive value as the first input.
   ///
   /// \return True if they have the same primitive value, otherwise false.
-  bool IsApply(const PrimitivePtr &) const;
+  bool IsApply(const PrimitivePtr &value) const;
 
   /// \brief Obtain the size of input nodes of this CNode.
   ///
@@ -442,7 +442,7 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   ///
   /// \param[in] i The given index.
   /// \param[in] input Node.
-  void set_input(size_t i, const AnfNodePtr &input);
+  void set_input(size_t i, const AnfNodePtr &new_input);
 
   /// \brief Set the input nodes for this CNode.
   ///
@@ -657,12 +657,12 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
 
   /// \brief Add a node debug info.
   ///
-  /// \param node A node debug info of an anf node.
+  /// \param debug_info A node debug info of an anf node.
   void AddFusedDebugInfo(const NodeDebugInfoPtr &debug_info);
 
   /// \brief Add a list of node debug infos.
   ///
-  /// \param node A node debug info of an anf node.
+  /// \param debug_infos A node debug info of an anf node.
   void AddFusedDebugInfoList(const std::vector<NodeDebugInfoPtr> &debug_infos);
 
   /// \brief Check whether this node is in ms_function or not in PyNative Mode.
@@ -672,8 +672,20 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
 
   /// \brief Set is_parallel_ for CNode.
   ///
-  /// \param[in] is_parallel_ Boolean.
+  /// \param[in] parallel Boolean.
   void set_parallel(bool parallel) { flags_[kIsParallel] = parallel; }
+
+  /// \brief Check whether contains a input or indirect input, which is Depend CNode with isolated side-effect node.
+  ///
+  /// \return True if contains, otherwise false.
+  bool has_isolated_side_effect_node() const { return has_isolated_side_effect_node_; }
+
+  /// \brief Set whether contains a input or indirect input, which is Depend CNode with isolated side-effect node.
+  ///
+  /// \param[in] has_isolated_side_effect_node Boolean.
+  void set_has_isolated_side_effect_node(bool has_isolated_side_effect_node) {
+    has_isolated_side_effect_node_ = has_isolated_side_effect_node;
+  }
 
  private:
   static constexpr size_t kStopGradient = 0;
@@ -693,6 +705,9 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   mindspore::HashMap<std::string, ValuePtr> primal_attrs_;
   NodeDebugInfoSet primal_debug_infos_;
   NodeDebugInfoSet fused_debug_infos_;
+
+  // If the inputs or their inputs contain Depend CNode with isolated side-effect node.
+  bool has_isolated_side_effect_node_{false};
 };
 
 // ANode represents the atomic node. It's derived Parameter and ValueNode.
@@ -1037,7 +1052,7 @@ inline ValuePtr MakeValue(S v) {
 template <typename S, typename U = typename ImmTraits<S>::type>
 static S GetValue(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
-  U imm = value->cast<U>();
+  auto imm = value->cast_ptr<typename U::element_type>();
   if (imm == nullptr) {
     MS_LOG(EXCEPTION) << "Cast failed, original value: " << value->ToString() << ", type: " << value->type_name();
   }
@@ -1056,12 +1071,12 @@ static S GetValue(const ValuePtr &value) {
   return v;
 }
 
-MS_CORE_API std::string GetCNodeFuncName(CNodePtr cnode);
+MS_CORE_API std::string GetCNodeFuncName(const CNodePtr &cnode);
 
 // Used to get FuncGraphPtr from a cnode first input
 MS_CORE_API FuncGraphPtr GetCNodeFuncGraph(const AnfNodePtr &node);
 
-// Used to check whether an AnfNode is a cnode with a kind of Primitive as first input
+// Used to check whether an AnfNode is a cnode with a kind of Primitive as first input.
 MS_CORE_API bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value = nullptr);
 
 // Used to get PrimitivePtr from a cnode first input
@@ -1127,39 +1142,43 @@ MS_CORE_API EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim);
 // Check if monad state is equivalent for the connected two nodes, not strict but more faster.
 MS_CORE_API bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner);
 
-// used to check whether a ValueNode has some kind of value
+// Used to check whether a ValueNode has some kind of value.
 template <typename T>
-static bool IsValueNode(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto anode = node->cast<ValueNodePtr>();
-  if (anode != nullptr) {
-    auto value = anode->value();
-    if (value == nullptr) {
-      MS_LOG(EXCEPTION) << "Const value is nullptr.";
-    }
-    return value->isa<T>();
+inline bool IsValueNode(const AnfNodePtr &node) {
+  auto value_node = dyn_cast_ptr<ValueNode>(node);
+  if (value_node == nullptr) {
+    return false;
   }
-  return false;
+  const auto &value = value_node->value();
+  return (value != nullptr) && (value->isa<T>());
 }
 
 inline ValuePtr GetValueNode(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<ValueNode>()) {
-    return nullptr;
-  }
-  return node->cast<ValueNodePtr>()->value();
+  auto value_node = dyn_cast_ptr<ValueNode>(node);
+  return (value_node == nullptr) ? nullptr : value_node->value();
+}
+
+inline Value *GetValuePtr(const AnfNodePtr &node) {
+  auto value_node = dyn_cast_ptr<ValueNode>(node);
+  return (value_node == nullptr) ? nullptr : value_node->value().get();
 }
 
 template <typename S,
           typename std::enable_if<is_shared_ptr<S>::value && std::is_base_of<Value, typename S::element_type>::value,
                                   S>::type * = nullptr>
 inline S GetValueNode(const AnfNodePtr &node) {
-  auto value = GetValueNode(node);
-  if (value == nullptr) {
+  auto value = GetValuePtr(node);
+  return (value == nullptr) ? nullptr : value->cast<S>();
+}
+
+template <typename S, typename std::enable_if<std::is_base_of<Value, S>::value, S>::type * = nullptr>
+inline S *GetValuePtr(const AnfNodePtr &node) {
+  auto value_node = dyn_cast_ptr<ValueNode>(node);
+  if (value_node == nullptr) {
     return nullptr;
   }
-  auto s = value->cast<S>();
-  return s;
+  const auto &value = value_node->value();
+  return (value == nullptr) ? nullptr : value->cast_ptr<S>();
 }
 
 MS_CORE_API SeenNum NewSeenGeneration();

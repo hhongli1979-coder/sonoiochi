@@ -22,72 +22,15 @@
 #include <string>
 #include <iostream>
 #include "mindspore/core/utils/log_adapter.h"
+#include "mindspore/core/mindapi/base/type_id.h"
 #ifdef ONLINE_DBG_MODE
 #include "ir/tensor.h"
 #endif
 
-namespace mindspore {
-namespace MsTypeId {
-typedef enum MsTypeId : unsigned int {
-  kTypeUnknown = 0,
-  kMetaTypeBegin = kTypeUnknown,
-  kMetaTypeType,  // Type
-  kMetaTypeAnything,
-  kMetaTypeObject,
-  kMetaTypeTypeType,  // TypeType
-  kMetaTypeProblem,
-  kMetaTypeExternal,
-  kMetaTypeNone,
-  kMetaTypeNull,
-  kMetaTypeEllipsis,
-  kMetaTypeEnd,
-  //
-  // Object types
-  //
-  kObjectTypeBegin = kMetaTypeEnd,
-  kObjectTypeNumber,
-  kObjectTypeString,
-  kObjectTypeList,
-  kObjectTypeTuple,
-  kObjectTypeSlice,
-  kObjectTypeKeyword,
-  kObjectTypeTensorType,
-  kObjectTypeRowTensorType,
-  kObjectTypeCOOTensorType,
-  kObjectTypeUndeterminedType,
-  kObjectTypeClass,
-  kObjectTypeDictionary,
-  kObjectTypeFunction,
-  kObjectTypeJTagged,
-  kObjectTypeSymbolicKeyType,
-  kObjectTypeEnvType,
-  kObjectTypeRefKey,
-  kObjectTypeRef,
-  kObjectTypeEnd,
-  //
-  // Number Types
-  //
-  kNumberTypeBegin = kObjectTypeEnd,
-  kNumberTypeBool,
-  kNumberTypeInt,
-  kNumberTypeInt8,
-  kNumberTypeInt16,
-  kNumberTypeInt32,
-  kNumberTypeInt64,
-  kNumberTypeUInt,
-  kNumberTypeUInt8,
-  kNumberTypeUInt16,
-  kNumberTypeUInt32,
-  kNumberTypeUInt64,
-  kNumberTypeFloat,
-  kNumberTypeFloat16,
-  kNumberTypeFloat32,
-  kNumberTypeFloat64,
-  kNumberTypeComplex64,
-  kNumberTypeEnd
-} MsTypeId;
-}  // namespace MsTypeId
+constexpr size_t kFloat32Size = 4;
+constexpr size_t kFloat64Size = 8;
 
+namespace mindspore {
 typedef enum DbgDataType : unsigned int {
   DT_UNDEFINED = 0,
   // Basic types.
@@ -164,13 +107,41 @@ class TensorData {
     this->data_type_size_ = obj.data_type_size_;
     this->shape_ = obj.shape_;
     this->iteration_ = obj.iteration_;
+    this->prev_iteration_ = obj.prev_iteration_;
     this->device_id_ = obj.device_id_;
     this->data_ptr_ = obj.data_ptr_;
     this->root_graph_id_ = obj.root_graph_id_;
     this->is_output_ = obj.is_output_;
+    this->time_stamp_ = obj.time_stamp_;
 #ifdef ONLINE_DBG_MODE
+    this->format_ = obj.format_;
     this->tensor_ptr_ = obj.tensor_ptr_;
 #endif
+  }
+
+  TensorData &operator=(const TensorData &other) {
+    if (this != &other) {
+      MS_LOG(INFO) << "Copy Constructor";
+      this->name_ = other.name_;
+      this->execution_order_ = other.execution_order_;
+      this->slot_ = other.slot_;
+      this->size_ = other.size_;
+      this->data_type_ = other.data_type_;
+      this->data_type_size_ = other.data_type_size_;
+      this->shape_ = other.shape_;
+      this->iteration_ = other.iteration_;
+      this->prev_iteration_ = other.prev_iteration_;
+      this->device_id_ = other.device_id_;
+      this->data_ptr_ = other.data_ptr_;
+      this->root_graph_id_ = other.root_graph_id_;
+      this->is_output_ = other.is_output_;
+      this->time_stamp_ = other.time_stamp_;
+#ifdef ONLINE_DBG_MODE
+      this->format_ = other.format_;
+      this->tensor_ptr_ = other.tensor_ptr_;
+#endif
+    }
+    return *this;
   }
 
   ~TensorData() { DeleteDataPtr(); }
@@ -257,7 +228,7 @@ class TensorData {
     }
   }
 
-  void SetType(unsigned int type) { ConvertMsToDbgType(type); }
+  void SetType(TypeId type) { ConvertMsToDbgType(type); }
 
   void SetType(const std::string &type_name) { ConvertStringToDbgType(type_name); }
 
@@ -265,67 +236,67 @@ class TensorData {
 
   void SetIsOutput(bool is_output) { this->is_output_ = is_output; }
 
-  void ConvertMsToDbgType(uint32_t type) {
+  void ConvertMsToDbgType(TypeId type) {
     switch (type) {
-      case MsTypeId::kNumberTypeBool:
+      case TypeId::kNumberTypeBool:
         this->data_type_ = DbgDataType::DT_BOOL;
-        this->data_type_size_ = 1;
+        this->data_type_size_ = sizeof(bool);
         break;
-      case MsTypeId::kNumberTypeInt8:
+      case TypeId::kNumberTypeInt8:
         this->data_type_ = DbgDataType::DT_INT8;
-        this->data_type_size_ = 1;
+        this->data_type_size_ = sizeof(int8_t);
         break;
-      case MsTypeId::kNumberTypeInt16:
+      case TypeId::kNumberTypeInt16:
         this->data_type_ = DbgDataType::DT_INT16;
-        this->data_type_size_ = 2;
+        this->data_type_size_ = sizeof(int16_t);
         break;
-      case MsTypeId::kNumberTypeInt32:
+      case TypeId::kNumberTypeInt32:
         this->data_type_ = DbgDataType::DT_INT32;
-        this->data_type_size_ = 4;
+        this->data_type_size_ = sizeof(int32_t);
         break;
-      case MsTypeId::kNumberTypeInt64:
+      case TypeId::kNumberTypeInt64:
         this->data_type_ = DbgDataType::DT_INT64;
-        this->data_type_size_ = 8;
+        this->data_type_size_ = sizeof(int64_t);
         break;
-      case MsTypeId::kNumberTypeUInt8:
+      case TypeId::kNumberTypeUInt8:
         this->data_type_ = DbgDataType::DT_UINT8;
-        this->data_type_size_ = 1;
+        this->data_type_size_ = sizeof(uint8_t);
         break;
-      case MsTypeId::kNumberTypeUInt16:
+      case TypeId::kNumberTypeUInt16:
         this->data_type_ = DbgDataType::DT_UINT16;
-        this->data_type_size_ = 2;
+        this->data_type_size_ = sizeof(uint16_t);
         break;
-      case MsTypeId::kNumberTypeUInt32:
+      case TypeId::kNumberTypeUInt32:
         this->data_type_ = DbgDataType::DT_UINT32;
-        this->data_type_size_ = 4;
+        this->data_type_size_ = sizeof(uint32_t);
         break;
-      case MsTypeId::kNumberTypeUInt64:
+      case TypeId::kNumberTypeUInt64:
         this->data_type_ = DbgDataType::DT_UINT64;
-        this->data_type_size_ = 8;
+        this->data_type_size_ = sizeof(uint64_t);
         break;
-      case MsTypeId::kNumberTypeFloat16:
+      case TypeId::kNumberTypeFloat16:
         this->data_type_ = DbgDataType::DT_FLOAT16;
-        this->data_type_size_ = 2;
+        this->data_type_size_ = sizeof(float16);
         break;
-      case MsTypeId::kNumberTypeFloat32:
+      case TypeId::kNumberTypeFloat32:
         this->data_type_ = DbgDataType::DT_FLOAT32;
-        this->data_type_size_ = 4;
+        this->data_type_size_ = kFloat32Size;
         break;
-      case MsTypeId::kNumberTypeFloat64:
+      case TypeId::kNumberTypeFloat64:
         this->data_type_ = DbgDataType::DT_FLOAT64;
-        this->data_type_size_ = 8;
+        this->data_type_size_ = kFloat64Size;
         break;
-      case MsTypeId::kNumberTypeInt:
+      case TypeId::kNumberTypeInt:
         this->data_type_ = DbgDataType::DT_BASE_INT;
-        this->data_type_size_ = 4;
+        this->data_type_size_ = sizeof(int);
         break;
-      case MsTypeId::kNumberTypeUInt:
+      case TypeId::kNumberTypeUInt:
         this->data_type_ = DbgDataType::DT_BASE_UINT;
-        this->data_type_size_ = 4;
+        this->data_type_size_ = sizeof(uint);
         break;
-      case MsTypeId::kNumberTypeFloat:
+      case TypeId::kNumberTypeFloat:
         this->data_type_ = DbgDataType::DT_BASE_FLOAT;
-        this->data_type_size_ = 4;
+        this->data_type_size_ = sizeof(uint);
         break;
       default:
         MS_LOG(EXCEPTION) << "Unexpected type id: " << type;
@@ -335,51 +306,51 @@ class TensorData {
   bool ConvertNpyStringToDbgType(const std::string &type_name) {
     if (type_name == "b1") {
       this->data_type_ = DbgDataType::DT_BOOL;
-      this->data_type_size_ = 1;
+      this->data_type_size_ = sizeof(bool);
       return true;
     } else if (type_name == "i1") {
       this->data_type_ = DbgDataType::DT_INT8;
-      this->data_type_size_ = 1;
+      this->data_type_size_ = sizeof(int8_t);
       return true;
     } else if (type_name == "i2") {
       this->data_type_ = DbgDataType::DT_INT16;
-      this->data_type_size_ = 2;
+      this->data_type_size_ = sizeof(int16_t);
       return true;
     } else if (type_name == "i4") {
       this->data_type_ = DbgDataType::DT_INT32;
-      this->data_type_size_ = 4;
+      this->data_type_size_ = sizeof(int32_t);
       return true;
     } else if (type_name == "i8") {
       this->data_type_ = DbgDataType::DT_INT64;
-      this->data_type_size_ = 8;
+      this->data_type_size_ = sizeof(int64_t);
       return true;
     } else if (type_name == "u1") {
       this->data_type_ = DbgDataType::DT_UINT8;
-      this->data_type_size_ = 1;
+      this->data_type_size_ = sizeof(uint8_t);
       return true;
     } else if (type_name == "u2") {
       this->data_type_ = DbgDataType::DT_UINT16;
-      this->data_type_size_ = 2;
+      this->data_type_size_ = sizeof(uint16_t);
       return true;
     } else if (type_name == "u4") {
       this->data_type_ = DbgDataType::DT_UINT32;
-      this->data_type_size_ = 4;
+      this->data_type_size_ = sizeof(uint32_t);
       return true;
     } else if (type_name == "u8") {
       this->data_type_ = DbgDataType::DT_UINT64;
-      this->data_type_size_ = 8;
+      this->data_type_size_ = sizeof(uint64_t);
       return true;
     } else if (type_name == "f2") {
       this->data_type_ = DbgDataType::DT_FLOAT16;
-      this->data_type_size_ = 2;
+      this->data_type_size_ = sizeof(float16);
       return true;
     } else if (type_name == "f4") {
       this->data_type_ = DbgDataType::DT_FLOAT32;
-      this->data_type_size_ = 4;
+      this->data_type_size_ = kFloat32Size;
       return true;
     } else if (type_name == "f8") {
       this->data_type_ = DbgDataType::DT_FLOAT64;
-      this->data_type_size_ = 8;
+      this->data_type_size_ = kFloat64Size;
       return true;
     } else {
       return false;
@@ -395,40 +366,40 @@ class TensorData {
     (void)std::transform(type_name_lower.begin(), type_name_lower.end(), type_name_lower.begin(), ::tolower);
     if (type_name_lower == "bool") {
       this->data_type_ = DbgDataType::DT_BOOL;
-      this->data_type_size_ = 1;
+      this->data_type_size_ = sizeof(bool);
     } else if (type_name_lower == "int8") {
       this->data_type_ = DbgDataType::DT_INT8;
-      this->data_type_size_ = 1;
+      this->data_type_size_ = sizeof(int8_t);
     } else if (type_name_lower == "int16") {
       this->data_type_ = DbgDataType::DT_INT16;
-      this->data_type_size_ = 2;
+      this->data_type_size_ = sizeof(int16_t);
     } else if (type_name_lower == "int32") {
       this->data_type_ = DbgDataType::DT_INT32;
-      this->data_type_size_ = 4;
+      this->data_type_size_ = sizeof(int32_t);
     } else if (type_name_lower == "int64") {
       this->data_type_ = DbgDataType::DT_INT64;
-      this->data_type_size_ = 8;
+      this->data_type_size_ = sizeof(int64_t);
     } else if (type_name_lower == "uint8") {
       this->data_type_ = DbgDataType::DT_UINT8;
-      this->data_type_size_ = 1;
+      this->data_type_size_ = sizeof(uint8_t);
     } else if (type_name_lower == "uint16") {
       this->data_type_ = DbgDataType::DT_UINT16;
-      this->data_type_size_ = 2;
+      this->data_type_size_ = sizeof(uint16_t);
     } else if (type_name_lower == "uint32") {
       this->data_type_ = DbgDataType::DT_UINT32;
-      this->data_type_size_ = 4;
+      this->data_type_size_ = sizeof(uint32_t);
     } else if (type_name_lower == "uint64") {
       this->data_type_ = DbgDataType::DT_UINT64;
-      this->data_type_size_ = 8;
+      this->data_type_size_ = sizeof(uint64_t);
     } else if (type_name_lower == "float16") {
       this->data_type_ = DbgDataType::DT_FLOAT16;
-      this->data_type_size_ = 2;
+      this->data_type_size_ = sizeof(float16);
     } else if (type_name_lower == "float32") {
       this->data_type_ = DbgDataType::DT_FLOAT32;
-      this->data_type_size_ = 4;
+      this->data_type_size_ = kFloat32Size;
     } else if (type_name_lower == "float64") {
       this->data_type_ = DbgDataType::DT_FLOAT64;
-      this->data_type_size_ = 8;
+      this->data_type_size_ = kFloat64Size;
     } else if (type_name_lower == "") {
       this->data_type_ = DbgDataType::DT_UNDEFINED;
       this->data_type_size_ = 0;
@@ -443,7 +414,7 @@ class TensorData {
   char *data_ptr_{nullptr};                           // pointer to the pre-allocated memory
   uint64_t size_{0};                                  // size_ in bytes
   DbgDataType data_type_{DbgDataType::DT_UNDEFINED};  // internal debugger type
-  unsigned int data_type_size_{0};
+  size_t data_type_size_{0};
   std::vector<int64_t> shape_;
   std::string name_;
   uint64_t slot_;
