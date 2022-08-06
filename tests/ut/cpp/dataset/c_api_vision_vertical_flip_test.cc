@@ -71,6 +71,7 @@ TEST_F(MindDataTestVerticalFlip, TestVerticalFlipPipeline) {
   iter->Stop();
 }
 
+
 /// Feature: VerticalFlip op
 /// Description: Test VerticalFlip op in eager mode
 /// Expectation: Output is equal to the expected output
@@ -88,4 +89,74 @@ TEST_F(MindDataTestVerticalFlip, TestVerticalFlipEager) {
   Status rc = transform(image, &image);
 
   EXPECT_EQ(rc, Status::OK());
+}
+
+
+
+// /// Feature: VerticalFlip op
+// /// Description: Test basic usage of VerticalFlip op
+// /// Expectation: Output is equal to the expected output
+// TEST_F(MindDataTestVerticalFlip, TestOp1) {
+//   MS_LOG(INFO) << "Doing MindDataTestVerticalFlipOp::TestOp1.";
+//   std::shared_ptr<Tensor> output_tensor;
+//   int het = 256;
+//   int wid = 128;
+//   auto op = std::make_unique<VerticalFlipOp>(het, wid);
+//   EXPECT_TRUE(op->OneToOne());
+//   Status s = op->Compute(input_tensor_, &output_tensor);
+//   EXPECT_TRUE(s.IsOk());
+//   EXPECT_EQ(het, output_tensor->shape()[0]);
+//   EXPECT_EQ(wid, output_tensor->shape()[1]);
+//   std::shared_ptr<MSTensor> p = MSTensor::AsMSTensor(output_tensor);
+// }
+
+/// Feature: VerticalFlip op
+/// Description: Test VerticalFlip op in pipeline mode
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestVerticalFlip, TestVerticalFlip4D) {
+  MS_LOG(INFO) << "Doing MindDataTestVerticalFlip-TestVerticalFlip4D.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 3;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto vertical_flip = std::make_shared<vision::VerticalFlip>();
+
+  // Create a Map operation on ds
+  ds = ds->Map({vertical_flip});
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 3;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
 }

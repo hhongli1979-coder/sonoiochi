@@ -792,3 +792,4 @@ TEST_F(MindDataTestPipeline, TestToTensorOpInvalidInput) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_ERROR(iter->GetNextRow(&row));
 }
+

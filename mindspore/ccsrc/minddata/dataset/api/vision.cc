@@ -1178,6 +1178,7 @@ std::shared_ptr<TensorOperation> UniformAugment::Parse() {
   return std::make_shared<UniformAugOperation>(data_->transforms_, data_->num_ops_);
 }
 
+
 // VerticalFlip Transform Operation.
 VerticalFlip::VerticalFlip() = default;
 
