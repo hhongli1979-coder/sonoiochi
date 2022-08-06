@@ -94,8 +94,9 @@ void FFTSPlusGraphOptimizer::FilterAndGenerateCutPlan(const KernelGraphPtr &grap
 
     graph_cut_plan[cnode->fullname_with_scope()] = node_cut_plan_info;
   }
-
   std::lock_guard<std::mutex> lock(mutex_);
+  ffts_valid_cut_plans_[graph->graph_id()] = std::move(graph_cut_plan);
+
   if (ffts_knowledge_libs_.count(graph->graph_id()) == 0) {
     MS_LOG(INFO) << "Current graph lack knowledge lib, graph id is" << graph->graph_id();
     return;
@@ -112,7 +113,6 @@ void FFTSPlusGraphOptimizer::FilterAndGenerateCutPlan(const KernelGraphPtr &grap
     knowledge_libs->SetNodeInfo(node_cut_plan.first, node_info);
     CheckAndUpdateCutPlan(node_info, node_cut_plan.second);
   }
-  ffts_valid_cut_plans_[graph->graph_id()] = std::move(graph_cut_plan);
   MS_LOG(INFO) << "[FFTSPlus] End get valid cut plan for graph" << graph->graph_id() << ".";
 }
 
