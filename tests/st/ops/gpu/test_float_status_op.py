@@ -88,73 +88,73 @@ def test_status(dtype):
     assert output3.asnumpy()[0] == expect3
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
-def test_nan(dtype):
-    """
-    Feature: ALL To ALL
-    Description: test cases for IsNan
-    Expectation: the result match to expectation
-    """
-    ms_isnan = Netnan()
-    output1 = ms_isnan(Tensor(x1.astype(dtype)))
-    expect1 = [[False, False, True, False]]
-    assert (output1.asnumpy() == expect1).all()
+# @pytest.mark.level1
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.env_onecard
+# @pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
+# def test_nan(dtype):
+#     """
+#     Feature: ALL To ALL
+#     Description: test cases for IsNan
+#     Expectation: the result match to expectation
+#     """
+#     ms_isnan = Netnan()
+#     output1 = ms_isnan(Tensor(x1.astype(dtype)))
+#     expect1 = [[False, False, True, False]]
+#     assert (output1.asnumpy() == expect1).all()
 
-    output2 = ms_isnan(Tensor(x2.astype(dtype)))
-    expect2 = [[False, False, False, False]]
-    assert (output2.asnumpy() == expect2).all()
+#     output2 = ms_isnan(Tensor(x2.astype(dtype)))
+#     expect2 = [[False, False, False, False]]
+#     assert (output2.asnumpy() == expect2).all()
 
-    output3 = ms_isnan(Tensor(x3.astype(dtype)))
-    expect3 = [[False, False], [False, False], [False, False]]
-    assert (output3.asnumpy() == expect3).all()
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
-def test_inf(dtype):
-    """
-    Feature: ALL To ALL
-    Description: test cases for IsInf
-    Expectation: the result match to expectation
-    """
-    ms_isinf = Netinf()
-    output1 = ms_isinf(Tensor(x1.astype(dtype)))
-    expect1 = [[False, False, False, False]]
-    assert (output1.asnumpy() == expect1).all()
-
-    output2 = ms_isinf(Tensor(x2.astype(dtype)))
-    expect2 = [[True, False, False, False]]
-    assert (output2.asnumpy() == expect2).all()
-
-    output3 = ms_isinf(Tensor(x3.astype(dtype)))
-    expect3 = [[False, False], [False, False], [False, False]]
-    assert (output3.asnumpy() == expect3).all()
+#     output3 = ms_isnan(Tensor(x3.astype(dtype)))
+#     expect3 = [[False, False], [False, False], [False, False]]
+#     assert (output3.asnumpy() == expect3).all()
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
-def test_finite(dtype):
-    """
-    Feature: ALL To ALL
-    Description: test cases for Netfinite
-    Expectation: the result match to expectation
-    """
-    ms_isfinite = Netfinite()
-    output1 = ms_isfinite(Tensor(x1.astype(dtype)))
-    expect1 = [[True, True, False, True]]
-    assert (output1.asnumpy() == expect1).all()
+# @pytest.mark.level1
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.env_onecard
+# @pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
+# def test_inf(dtype):
+#     """
+#     Feature: ALL To ALL
+#     Description: test cases for IsInf
+#     Expectation: the result match to expectation
+#     """
+#     ms_isinf = Netinf()
+#     output1 = ms_isinf(Tensor(x1.astype(dtype)))
+#     expect1 = [[False, False, False, False]]
+#     assert (output1.asnumpy() == expect1).all()
 
-    output2 = ms_isfinite(Tensor(x2.astype(dtype)))
-    expect2 = [[False, True, True, True]]
-    assert (output2.asnumpy() == expect2).all()
+#     output2 = ms_isinf(Tensor(x2.astype(dtype)))
+#     expect2 = [[True, False, False, False]]
+#     assert (output2.asnumpy() == expect2).all()
 
-    output3 = ms_isfinite(Tensor(x3.astype(dtype)))
-    expect3 = [[True, True], [True, True], [True, True]]
-    assert (output3.asnumpy() == expect3).all()
+#     output3 = ms_isinf(Tensor(x3.astype(dtype)))
+#     expect3 = [[False, False], [False, False], [False, False]]
+#     assert (output3.asnumpy() == expect3).all()
+
+
+# @pytest.mark.level1
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.env_onecard
+# @pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
+# def test_finite(dtype):
+#     """
+#     Feature: ALL To ALL
+#     Description: test cases for Netfinite
+#     Expectation: the result match to expectation
+#     """
+#     ms_isfinite = Netfinite()
+#     output1 = ms_isfinite(Tensor(x1.astype(dtype)))
+#     expect1 = [[True, True, False, True]]
+#     assert (output1.asnumpy() == expect1).all()
+
+#     output2 = ms_isfinite(Tensor(x2.astype(dtype)))
+#     expect2 = [[False, True, True, True]]
+#     assert (output2.asnumpy() == expect2).all()
+
+#     output3 = ms_isfinite(Tensor(x3.astype(dtype)))
+#     expect3 = [[True, True], [True, True], [True, True]]
+#     assert (output3.asnumpy() == expect3).all()
