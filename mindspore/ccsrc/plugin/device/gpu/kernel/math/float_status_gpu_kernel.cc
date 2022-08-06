@@ -100,11 +100,12 @@ int FloatStatusGpuKernelMod::Resize(
   }
   if (kernel_optype_ == OP_STATUS) {
     output_size_ = sizeof(float);
-  } else {
-    output_size_ = SizeOf(input_shape) * sizeof(bool);
+    output_size_list_.clear();
+    output_size_list_.push_back(output_size_);
   }
-  input_size_list_.push_back(input_size_);
-  output_size_list_.push_back(output_size_);
+
+  // input_size_list_.push_back(input_size_);
+  // output_size_list_.push_back(output_size_);
   MS_LOG(INFO) << "this is input_size_" << input_size_;
   MS_LOG(INFO) << "this is output_size_" << output_size_;
   MS_LOG(INFO) << "this is input_size_list" << input_size_list_;
