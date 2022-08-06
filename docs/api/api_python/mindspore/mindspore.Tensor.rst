@@ -374,6 +374,50 @@ mindspore.Tensor
 
         Tensor，数据类型和shape与 `x` 相同。
 
+    .. py:method:: cummax(axis)
+
+        返回一个元组（最值、索引），其中最值是输入张量 `x` 沿维度 `axis` 的累积最大值，索引是每个最大值的索引位置。
+
+        .. math::
+            \begin{array}{ll} \\
+                y{i} = max(x{1}, x{2}, ... , x{i})
+            \end{array}
+
+        **参数：**
+
+        - **axis** (int) - 算子操作的维度，维度的大小范围是[-x.ndim, x.ndim - 1]。
+
+        **返回：**
+
+        一个包含两个Tensor的元组，分别表示累积最大值和对应索引。
+
+        **异常：**
+
+        - **TypeError** - 如果 `axis` 不是int。
+        - **ValueError** - 如果 `axis` 不在范围[-x.ndim, x.ndim - 1]内。
+
+    .. py:method:: cummin(axis)
+
+        返回一个元组（最值、索引），其中最值是输入张量 `x` 沿维度 `axis` 的累积最小值，索引是每个最小值的索引位置。
+
+        .. math::
+            \begin{array}{ll} \\
+                y{i} = min(x{1}, x{2}, ... , x{i})
+            \end{array}
+
+        **参数：**
+
+        - **axis** (int) - 算子操作的维度，维度的大小范围是[-x.ndim, x.ndim - 1]。
+
+        **返回：**
+
+        一个包含两个Tensor的元组，分别表示累积最小值和对应索引。
+
+        **异常：**
+
+        - **TypeError** - 如果 `axis` 不是int。
+        - **ValueError** - 如果 `axis` 不在范围[-x.ndim, x.ndim - 1]内。
+
     .. py:method:: cumsum(axis=None, dtype=None)
 
         返回指定轴方向上元素的累加值。
@@ -655,6 +699,34 @@ mindspore.Tensor
         :property:
 
         Tensor是否已经初始化。
+
+    .. py:method:: index_fill(dim, index, value)
+
+        按 `index` 中给定的顺序选择索引，将输入 `value` 值填充到当前Tensor的所有 `dim` 维元素。
+
+        **参数：**
+
+        - **dim** (Union[int, Tensor]) - 填充输入Tensor的维度，要求是一个int或者数据类型为int32或int64的0维Tensor。
+        - **index** (Tensor) - 填充输入Tensor的索引，数据类型为int32。
+        - **value** (Union[bool, int, float, Tensor]) - 填充输入Tensor的值。如果 `value` 是Tensor，那么 `value` 要求是数据类型与当前Tensor相同的0维Tensor。否则，该值会自动转化为一个数据类型与当前Tensor相同的0维Tensor。
+
+        **返回：**
+
+        填充后的Tensor。shape和数据类型与当前Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `dim` 的类型不是int或者Tensor。
+        - **TypeError** - 当 `dim` 是Tensor时， `dim` 的数据类型不是int32或者int64。
+        - **TypeError** - `index` 的类型不是Tensor。
+        - **TypeError** - `index` 的数据类型不是int32。
+        - **TypeError** - `value` 的类型不是bool、int、float或者Tensor。
+        - **TypeError** - 当 `value` 是Tensor时， `value` 的数据类型和当前Tensor的数据类型不相同。
+        - **ValueError** - 当 `dim` 是Tensor时， `dim` 的维度不等于0。
+        - **ValueError** - `index` 的维度大于1。
+        - **ValueError** - 当 `value` 是Tensor时， `value` 的维度不等于0。
+        - **RuntimeError** - `dim` 值超出范围[-self.ndim, self.ndim - 1]。
+        - **RuntimeError** - `index` 存在值超出范围[-self.shape[dim], self.shape[dim]-1]。
 
     .. py:method:: init_data(slice_index=None, shape=None, opt_shard_group=None)
 
@@ -1056,32 +1128,6 @@ mindspore.Tensor
 
         Tensor，维度为2，类型为int64，表示输入中所有非零元素的下标。
 
-    .. py:method:: one_hot(depth, on_value, off_value, axis=-1)
-
-        生成一个新的one-hot类型的Tensor。 输入Tensor中的值代表位置索引，对应位置取值为 `on_value` ，而在其他所有位置取值为 `off_value` 。
-
-        .. note::
-            如果输入索引为秩 `N` ，则输出为秩 `N+1` 。新轴在 `axis` 处创建。
-
-        **参数：**
-
-        - **depth** (int) - 输入的Scalar，定义one-hot的深度。
-        - **on_value** (Tensor) - 在输入Tensor的值表示的位置索引处，用来填充输出的值。数据类型为float16或float32。
-        - **off_value** (Tensor) - 在除了输入Tensor的值表示的位置索引处之外的位置，用来填充输出的值。数据类型与 `on_value` 的相同。
-        - **axis** (int) - 指定one-hot的计算维度。例如，如果 输入索引Tensor的shape为 :math:`(N, C)` ，`axis` 为-1，则输出shape为 :math:`(N, C, D)` ，如果 `axis` 为0，则输出shape为 :math:`(D, N, C)` 。默认值：-1。
-
-        **返回：**
-
-        Tensor，one-hot类型的Tensor。shape为 :math:`(X_0, \ldots, X_{axis}, \text{depth} ,X_{axis+1}, \ldots, X_n)` 。
-
-        **异常：**
-
-        - **TypeError** - `axis` 或 `depth` 不是int。
-        - **TypeError** - `self` 的数据类型既不是uint8，也不是int32或者int64。
-        - **TypeError** - `self`、`on_value` 或 `off_value` 不是Tensor。
-        - **ValueError** - `axis` 不在[-1, ndim]范围内。
-        - **ValueError** - `depth` 小于0。
-
     .. py:method:: pow(power)
 
         计算Tensor中每个元素的 `power` 次幂。
@@ -1333,27 +1379,6 @@ mindspore.Tensor
 
         - **TypeError** - input不是Tensor，`axis` 不是整数或整数元组，`keepdims` 不是整数，或者 `initial` 不是标量。
         - **ValueError** - 任意轴超出范围或存在重复的轴。
-
-    .. py:method:: svd(full_matrices=False, compute_uv=True)
-
-        更多参考详见 :func:`mindspore.ops.svd`。
-
-        **参数：**
-
-        - **full_matrices** (bool, optional) - 如果这个参数为True，则计算完整的 :math:`U` 和 :math:`V` 。否则 :math:`U` 和 :math:`V` 的shape和P有关，P是M和N的较小值, M和N是输入矩阵的行和列。默认值：False。
-        - **compute_uv** (bool, optional) - 如果这个参数为True，则计算 :math:`U` 和 :math:`V` , 否则只计算 :math:`S` 。默认值：True。
-
-        **返回：**
-
-        - **s** (Tensor) - 奇异值。shape为 :math:`(*, P)`。
-        - **u** (Tensor) - 左奇异向量。如果compute_uv为False，该值不会返回。shape为 :math:`(*, M, P)` 。如果full_matrices为true，则shape为 :math:`(*, M, M)` 。
-        - **v** (Tensor) - 右奇异向量。如果compute_uv为False，该值不会返回。shape为 :math:`(*, P, N)` 。如果full_matrices为true，则shape为 :math:`(*, N, N)` 。
-
-        **异常：**
-
-        - **TypeError** - `full_matrices` 或 `compute_uv` 不是bool类型。
-        - **TypeError** - 输入的rank小于2。
-        - **TypeError** - 输入的数据类型不为float32或float64。
 
     .. py:method:: swapaxes(axis1, axis2)
 
@@ -1862,6 +1887,9 @@ mindspore.Tensor
 
         `x` 和 `y` 的输入遵循隐式类型转换规则，使数据类型一致。输入必须是两个Tensor或一个Tensor和一个Scalar。当输入是两个Tensor时，它们的数据类型不能同时是bool的，它们的shape可以广播。当输入是一个Tensor和一个Scalar时，Scalar只能是一个常量。
 
+        .. warning::
+            - 在Ascend上， `x` 和 `y` 必须为float16或float32。
+
         **参数：**
 
         - **y** (Union[Tensor, number.Number, bool]) - 第二个输入为数值型。当第一个输入是Tensor或数据类型为数值型或bool的Tensor时，则第二个输入是数值型或bool。当第一个输入是Scalar时，则第二个输入必须是数据类型为数值型或bool的Tensor。
@@ -1873,5 +1901,5 @@ mindspore.Tensor
         **异常：**
 
         - **TypeError** - 如果 `x` 和 `y` 不是数值型、bool或Tensor。
-        - **TypeError** - 如果 `x` 和 `y` 的数据类型不是float16、float32或float64。
+        - **TypeError** - 如果 `x` 和 `y` 的数据类型不是float16、float32、float64、complex64或complex128。
         - **ValueError** - 如果 `x` 不能广播到与 `y` 的shape一致。

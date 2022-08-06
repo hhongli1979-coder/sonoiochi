@@ -42,7 +42,7 @@ class L2NormalizeGradCpuFunc : public DeprecatedCpuKernelFunc {
   std::vector<T> GetVector(const std::vector<size_t> &high_dim_index, const T *x);
   void GetSumOfProduct(const std::vector<T> &x_vector, const std::vector<T> &y_vector, T *ss) const;
   void GetOutput(const std::vector<T> &input_x_vector, const std::vector<T> &y_vector,
-                 const std::vector<T> &dout_vector, const std::vector<size_t> &high_dim_index, T *output);
+                 const std::vector<T> &dout_vector, const std::vector<size_t> &high_dim_index, T *output) const;
   std::vector<ShapeVector> input_shape_list_;
   std::vector<size_t> dim_elem_num_list_;
   int axis_{0};
@@ -107,7 +107,7 @@ void L2NormalizeGradCpuFunc<T>::CheckInputShape(const ShapeVector &output_shape)
   }
   auto input_x_shape = input_shape_list_[0];
   if (input_x_shape.size() != 0) {
-    if (std::any_of(input_x_shape.begin(), input_x_shape.end(), [](int64_t i) { return i == 0; })) {
+    if (std::any_of(input_x_shape.begin(), input_x_shape.end(), [](int64_t i) -> bool { return i == 0; })) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input 'x' can not be null.";
     }
   }
@@ -141,7 +141,7 @@ std::vector<T> L2NormalizeGradCpuFunc<T>::GetVector(const std::vector<size_t> &h
   auto x_shape = input_shape_list_[0];
   std::vector<T> x_vector;
   auto idx = IntToSize(axis_);
-  x_vector.reserve(x_shape[idx]);
+  x_vector.reserve(LongToSize(x_shape[idx]));
   for (size_t i = 0; i < LongToSize(x_shape[idx]); i++) {
     size_t oneDimIndex = 0;
     std::vector<size_t> tmp_high_dim_index = high_dim_index;
@@ -180,7 +180,7 @@ void L2NormalizeGradCpuFunc<T>::GetSumOfProduct(const std::vector<T> &x_vector, 
 template <typename T>
 void L2NormalizeGradCpuFunc<T>::GetOutput(const std::vector<T> &input_x_vector, const std::vector<T> &y_vector,
                                           const std::vector<T> &dout_vector, const std::vector<size_t> &high_dim_index,
-                                          T *output) {
+                                          T *output) const {
   size_t axis_index = high_dim_index[axis_];
   T dout = dout_vector[axis_index];
   T y = y_vector[axis_index];

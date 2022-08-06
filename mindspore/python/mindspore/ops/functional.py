@@ -30,12 +30,12 @@ from mindspore.nn.grad.cell_grad import _VjpInner
 from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.primitive import constexpr, Primitive
+from mindspore.ops.composite import _Grad, Shard, _Vmap, _TaylorOperation
 from . import operations as P
 from .operations import _grad_ops
 from .operations import _csr_ops
 from .operations.array_ops import UniqueConsecutive
 from .operations.nn_ops import AdaptiveMaxPool2D
-from .composite import _Grad, Shard, _Vmap, _TaylorOperation
 from .._c_expression import security
 
 typeof = Primitive('typeof')
@@ -1115,6 +1115,8 @@ tensor_operator_registry.register('abs', P.Abs)
 tensor_operator_registry.register('tan', P.Tan)
 tensor_operator_registry.register('cosh', P.Cosh)
 tensor_operator_registry.register('pow', P.Pow)
+tensor_operator_registry.register('amin', amin)
+tensor_operator_registry.register('amax', amax)
 tensor_operator_registry.register('mean', P.ReduceMean)
 tensor_operator_registry.register('prod', prod)
 tensor_operator_registry.register('round', P.Round)
@@ -1148,7 +1150,6 @@ tensor_operator_registry.register('sum', P.ReduceSum)
 tensor_operator_registry.register('split', P.Split)
 tensor_operator_registry.register('select', P.Select)
 tensor_operator_registry.register('zeros_like', P.ZerosLike)
-tensor_operator_registry.register('one_hot', P.OneHot)
 tensor_operator_registry.register('scalar_to_tensor', scalar_to_tensor)
 tensor_operator_registry.register('masked_fill', masked_fill)
 tensor_operator_registry.register('masked_select', masked_select)
