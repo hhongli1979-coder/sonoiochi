@@ -6197,6 +6197,42 @@ class MaskedFill(Primitive):
         self.init_prim_io_names(inputs=['input', 'mask', 'value'], outputs=['output'])
 
 
+class MaskedScatter(Primitive):
+    """
+    Updates the value in the input with the updates value based on the index position that is true in the mask.
+    The shapes of the `mask` tensor and the `x` tensor don't need to match, but they must be broadcastable.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+          Must have type: uint8, int8, int16, int32, int64, float16, float32 or float64.
+        - **mask** (Tensor[bool]) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **updates** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+          Must have type as the same with x.
+
+    Outputs:
+        y (Tensor), with the same type and shape as x.
+
+    Refer to :func:`mindspore.ops.masked_scatter` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x= Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> mask = Tensor(np.array([True, True, False, True]), mindspore.bool_)
+        >>> updates = Tensor(np.array([5., 6., 7.]), mindspore.float32)
+        >>> output = ops.MaskedScatter()(input_X, mask, updates)
+        >>> print(output)
+        [5. 6. 3. 7.]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize MaskedScatter"""
+        self.init_prim_io_names(inputs=['x', 'mask', 'updates'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", "MaskedScatter")
+
+
 class MaskedSelect(PrimitiveWithCheck):
     """
     Returns a new 1-D Tensor which indexes the `x` tensor according to the boolean `mask`.

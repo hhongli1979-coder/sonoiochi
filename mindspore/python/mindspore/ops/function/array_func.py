@@ -22,6 +22,7 @@ from mindspore.ops.primitive import constexpr
 from ..operations.array_ops import (
     UniqueConsecutive,
     NonZero,
+    MaskedScatter,
     MatrixDiagV3,
     MatrixDiagPartV3,
     MatrixSetDiagV3,
@@ -3823,6 +3824,35 @@ def tuple_to_array(input_x):
     return tuple_to_array_(input_x)
 
 
+def masked_scatter(x, mask, updates):
+    """
+    Updates the value in the input with the updates value based on the index position that is true in the mask.
+    The shapes of the `mask` tensor and the `x` tensor don't need to match, but they must be broadcastable.
+
+    Args:
+        x (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        Must have type: uint8, int8, int16, int32, int64, float16, float32 or float64.
+        mask (Tensor[bool]) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        updates (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Returns:
+        Tensor, with the same type as `x`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x= Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> mask = Tensor(np.array([True, True, False, True]), mindspore.bool_)
+        >>> updates = Tensor(np.array([5., 6., 7.]), mindspore.float32)
+        >>> output = ops.masked_scatter()(input_X, mask, updates)
+        >>> print(output)
+        [5. 6. 3. 7.]
+    """
+    masked_scatter_ = MaskedScatter()
+    return masked_scatter_(x, mask, updates)
+
+
 def masked_select(x, mask):
     """
     Returns a new 1-D Tensor which indexes the `x` tensor according to the boolean `mask`.
@@ -4339,6 +4369,7 @@ __all__ = [
     'gather_nd',
     'one_hot',
     'masked_fill',
+    'masked_scatter',
     'masked_select',
     'scatter_add',
     'scatter_mul',
