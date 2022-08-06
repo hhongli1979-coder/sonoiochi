@@ -29,7 +29,7 @@ from .loss import *
 from .optim import *
 from .metrics import *
 from .wrap import *
-from .grad import Jvp, Vjp
+from .grad import Jvp, Vjp, custom_vjp
 from .sparse import *
 from .reinforcement import *
 from .transformer import AttentionMask, VocabEmbedding, MultiHeadAttention, FeedForward, TransformerEncoder, \
