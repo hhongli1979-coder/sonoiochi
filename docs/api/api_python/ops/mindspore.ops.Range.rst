@@ -3,6 +3,6 @@ mindspore.ops.Range
 
 .. py:class:: mindspore.ops.Range(maxlen=1000000)
 
-    返回从 `start` 开始，步长为 `delta` ，且不超过 `limit` （不包括 `limit` ）的序列。
+    根据给定区间和步长生成均匀间隔的数列, 生成数列的长度不可以超过1000000。
 
     更多参考详见 :func:`mindspore.ops.range`。
