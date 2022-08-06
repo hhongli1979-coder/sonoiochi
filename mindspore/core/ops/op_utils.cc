@@ -142,7 +142,7 @@ void ReduceFuncCalShapeInferImpl(const PrimitivePtr &primitive, ShapeVector *sha
     int64_t axis_value = GetValue<int64_t>(axis);
     axis_value = ReduceFuncCheckAxisInferImpl(primitive, axis_value, x_shape.size());
     if (keep_dims_value) {
-      shape->at(axis_value) = 1;
+      shape->at(LongToSize(axis_value)) = 1;
     } else {
       (void)shape->erase(shape->begin() + axis_value);
     }
@@ -262,7 +262,7 @@ TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto x_type = input_args[0]->BuildType();
   std::set<TypePtr> valid_types = common_valid_types;
-  valid_types.insert(kBool);
+  (void)valid_types.insert(kBool);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x dtype", x_type, valid_types, prim->name());
   return x_type;
 }
@@ -351,7 +351,7 @@ ShapeVector MakeFakeShape(const ShapeVector &shape) {
   return new_shape;
 }
 
-ShapeVector MakeFakeShapeBack(const PrimitivePtr &prim, const ShapeVector &shape, const ShapeVector &unknown_shape) {
+ShapeVector MakeFakeShapeBack(const ShapeVector &shape, const ShapeVector &unknown_shape) {
   ShapeVector new_shape = shape;
   MS_EXCEPTION_IF_CHECK_FAIL(shape.size() == unknown_shape.size(),
                              "Input and output shape size must be consistent for element-wise op");
@@ -398,7 +398,7 @@ ValuePtr EvalShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrLis
     return nullptr;
   }
   if (convert_shape) {
-    shape_value = MakeFakeShapeBack(prim, shape_value, arg_shapes[0]);
+    shape_value = MakeFakeShapeBack(shape_value, arg_shapes[0]);
     MS_LOG(DEBUG) << "Convert back shape: " << shape_value;
   }
   return MakeValue(shape_value);

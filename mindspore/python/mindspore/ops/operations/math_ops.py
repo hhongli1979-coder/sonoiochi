@@ -557,7 +557,9 @@ class _Reduce(PrimitiveWithInfer):
         elif axis_v is None:
             axis_shape_list = axis['shape']
             if len(axis_shape_list) != 1:
-                validator.check_value_type('axis', axis, [int, tuple, list], self.name)
+                axis_type = axis['dtype']
+                raise TypeError(f"For \'{self.name}\', the axis type of {axis_type}\'s shape length should be 1,"
+                                f"but got \'{len(axis_shape_list)}\'")
             validator.check_int(len(axis_shape_list), 1, Rel.EQ, 'the shape of axis', self.name)
             axis_shape = axis_shape_list[0]
             out_shape, output_min_shape, output_max_shape = _Reduce._infer_shape_with_axis_shape(
@@ -2404,7 +2406,7 @@ class Einsum(Primitive):
         >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
         >>> equation = "i->"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum(*[x])
+        >>> output = einsum([x])
         >>> print(output)
         [7.]
         >>>
@@ -2422,26 +2424,29 @@ class Einsum(Primitive):
         >>> einsum = ops.Einsum(equation)
         >>> output = einsum((x, y))
         >>> print(output)
-        [[16., 22.], [37., 52.]]
+        [[16. 22.]
+        [37. 52.]]
         >>>
         >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
         >>> equation = "ij->ji"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum((x))
+        >>> output = einsum((x,))
         >>> print(output)
-        [[1., 4.], [2., 5.], [3., 6.]]
+        [[1. 4.]
+        [2. 5.]
+        [3. 6.]]
         >>>
         >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
         >>> equation = "ij->j"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum((x))
+        >>> output = einsum((x,))
         >>> print(output)
-        [[5., 7., 9.]]
+        [5. 7. 9.]
         >>>
         >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
         >>> equation = "...->"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum((x))
+        >>> output = einsum((x,))
         >>> print(output)
         [21.]
         >>>
@@ -2451,7 +2456,9 @@ class Einsum(Primitive):
         >>> einsum = ops.Einsum(equation)
         >>> output = einsum((x, y))
         >>> print(output)
-        [[2., 4., 1.], [4., 8., 2.], [6., 12., 3.]]
+        [[ 2. 4. 1.]
+        [ 4. 8. 2.]
+        [ 6. 12. 3.]]
     """
 
     @prim_attr_register

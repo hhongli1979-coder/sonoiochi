@@ -96,12 +96,12 @@ class StartFLJobKernelMod : public DeprecatedNativeCpuKernelMod {
   void InitKernel(const CNodePtr &kernel_node) { return; }
 
   std::vector<KernelAttr> GetOpSupport() override {
-    const std::vector<KernelAttr> support_list = {KernelAttr().AddOutputAttr(kNumberTypeFloat32)};
+    static const std::vector<KernelAttr> support_list = {KernelAttr().AddOutputAttr(kNumberTypeFloat32)};
     return support_list;
   }
 
  protected:
-  void InitSizeLists() { return; }
+  void InitSizeLists() const { return; }
 
  private:
   bool BuildStartFLJobReq(const std::shared_ptr<fl::FBBuilder> &fbb) {

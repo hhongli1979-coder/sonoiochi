@@ -199,7 +199,7 @@ class Expand(Primitive):
     Examples:
         >>> x = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
         >>> shape = Tensor(np.array([3,4]), mindspore.int32)
-        >>> expand = ops.Expand()
+        >>> expand = Expand()
         >>> y = expand(x, shape)
         >>> print(y)
         [[1. 1. 1. 1.]
@@ -706,8 +706,8 @@ class Reshape(PrimitiveWithInfer):
             max_shape = list(shape_v)
             min_shape = list(shape_v)
             if neg_index != -1:
-                max_shape[neg_index] = max_arr_prod // dim_prod
-                min_shape[neg_index] = min_arr_prod // dim_prod
+                max_shape[neg_index] = int(max_arr_prod // dim_prod)
+                min_shape[neg_index] = int(min_arr_prod // dim_prod)
             out['max_shape'] = tuple(max_shape)
             out['min_shape'] = tuple(min_shape)
         return out
@@ -721,7 +721,7 @@ class Reshape(PrimitiveWithInfer):
                              f"The product of 'input_shape' should > 0, but got {dim_prod}.")
         arr_prod = np.prod(x_shp)
         if neg_index != -1:
-            shape_v[neg_index] = arr_prod // dim_prod
+            shape_v[neg_index] = int(arr_prod // dim_prod)
             dim_prod *= shape_v[neg_index]
         if dim_prod != arr_prod:
             raise ValueError(f"For '{self.name}', the product of the 'input_x' shape "
@@ -810,8 +810,6 @@ class Shape(Primitive):
 class TensorShape(Primitive):
     """
     Returns the shape of the input tensor.
-
-    Refer to :func:`mindspore.ops.dyn_shape` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1189,6 +1187,8 @@ class UniqueWithPad(PrimitiveWithCheck):
         """init UniqueWithPad"""
 
     def __check__(self, x, pad_num):
+        validator.check_tensor_dtype_valid("x", x['dtype'], [mstype.int32, mstype.int64, mstype.float32], self.name)
+        validator.check_subclass("pad_num", pad_num['dtype'], [mstype.int32, mstype.int64, mstype.float32], self.name)
         x_shape = list(x['shape'])
         validator.check("rank of x", len(x_shape), '', 1, Rel.EQ, self.name)
 
@@ -2332,7 +2332,35 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
     r"""
     Computes the sum of a tensor along segments.
 
-    Refer to :func:`mindspore.ops.unsorted_segment_sum` for more detail.
+    Calculates a tensor such that :math:`\text{output}[i] = \sum_{segment\_ids[j] == i} \text{data}[j, \ldots]`, where
+    :math:`j` is a tuple describing the index of element in data.  `segment_ids` selects which elements in data to sum
+    up. Segment_ids does not need to be sorted, and it does not need to cover all values in the entire valid value
+    range.
+
+    The following figure shows the calculation process of UnsortedSegmentSum:
+
+    .. image:: UnsortedSegmentSum.png
+
+    Note:
+        - If the segment_id i is absent in the segment_ids, then output[i] will be filled with 0.
+        - On Ascend, if the value of segment_id is less than 0 or greater than the length of the input data shape, an
+          execution error will occur.
+
+    If the sum of the given segment_ids :math:`i` is empty, then :math:`\text{output}[i] = 0`. If the given segment_ids
+    is negative, the value will be ignored. 'num_segments' must be equal to the number of different segment_ids.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
+        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)` ,
+          the value must be non-negative tensor. The data type must be int32.
+        - **num_segments** (int) - Set :math:`z` as num_segments.
+
+    Outputs:
+        Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
+
+    Raises:
+        TypeError: If `num_segments` is not an int.
+        ValueError: If length of shape of `segment_ids` is less than 1.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3719,13 +3747,13 @@ class Diag(PrimitiveWithCheck):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> input_x = Tensor([1, 2, 3, 4])
+        >>> input_x = Tensor([1, 2, 3, 4]).astype('int32')
         >>> diag = ops.Diag()
         >>> output = diag(input_x)
         >>> print(output)
-        [[1, 0, 0, 0],
-         [0, 2, 0, 0],
-         [0, 0, 3, 0],
+        [[1, 0, 0, 0]
+         [0, 2, 0, 0]
+         [0, 0, 3, 0]
          [0, 0, 0, 4]]
     """
 
@@ -4669,9 +4697,9 @@ class ScatterDiv(_ScatterOpDynamic):
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32 or
+        - **indices** (Tensor) - The index to do divide operation whose data type must be mindspore.int32 or
           mindspore.int64.
-        - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
+        - **updates** (Tensor) - The tensor doing the divide operation with `input_x`,
           the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
 
     Outputs:
@@ -5450,7 +5478,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
         TypeError: If `paddings` is neither list nor tuple.
         ValueError: If `block_shape` is not one dimensional when `block_shape` is a list or tuple.
         ValueError: If the length of `block_shape` is not 2 on Ascend.
-        ValueError: If shape of `paddings` is not (2, M), where M is the length of `block_shape`.
+        ValueError: If shape of `paddings` is not (M, 2), where M is the length of `block_shape`.
         ValueError: If the element of `block_shape` is not an integer larger than 1.
         ValueError: If the element of `paddings` is not an integer larger than 0.
 
@@ -5474,7 +5502,6 @@ class SpaceToBatchND(PrimitiveWithInfer):
     def __init__(self, block_shape, paddings):
         """Initialize SpaceToBatchND"""
         validator.check_value_type('paddings type', paddings, [list, tuple], self.name)
-        validator.check('paddings length', len(paddings), 'default value', 2, Rel.EQ, self.name)
 
         if isinstance(block_shape, int):
             block_shape = (block_shape,) * np.array(paddings).shape[0]

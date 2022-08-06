@@ -52,6 +52,8 @@ Neural Network
     mindspore.ops.dropout2d
     mindspore.ops.dropout3d
     mindspore.ops.flatten
+    mindspore.ops.max_pool3d
+    mindspore.ops.pad
     mindspore.ops.padding
     mindspore.ops.interpolate
     mindspore.ops.lrn
@@ -219,6 +221,8 @@ Reduction Functions
     mindspore.ops.amax
     mindspore.ops.amin
     mindspore.ops.argmin
+    mindspore.ops.cummax
+    mindspore.ops.cummin
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
@@ -356,6 +360,7 @@ Array Functions
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
     mindspore.ops.index_add
+    mindspore.ops.index_fill
     mindspore.ops.inplace_add
     mindspore.ops.inplace_sub
     mindspore.ops.gumbel_softmax
@@ -363,6 +368,7 @@ Array Functions
     mindspore.ops.masked_fill
     mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
+    mindspore.ops.matrix_diag
     mindspore.ops.matrix_diag_part
     mindspore.ops.matrix_set_diag
     mindspore.ops.meshgrid
@@ -376,13 +382,13 @@ Array Functions
     mindspore.ops.repeat_elements
     mindspore.ops.sequence_mask
     mindspore.ops.reshape
-    mindspore.ops.reverse_sequence
     mindspore.ops.scatter_nd
     mindspore.ops.select
     mindspore.ops.shape
     mindspore.ops.size
     mindspore.ops.slice
     mindspore.ops.space_to_batch_nd
+    mindspore.ops.sparse_segment_mean
     mindspore.ops.split
     mindspore.ops.squeeze
     mindspore.ops.stack
@@ -401,7 +407,6 @@ Array Functions
     mindspore.ops.unsorted_segment_max
     mindspore.ops.unsorted_segment_min
     mindspore.ops.unsorted_segment_prod
-    mindspore.ops.unsorted_segment_sum
     mindspore.ops.unique_with_pad
 
 .. list-table::
@@ -464,7 +469,7 @@ Gradient Clipping
     mindspore.ops.clip_by_value
 
 Parameter Operation Functions
-----------------------------
+-----------------------------
 
 .. msplatformautosummary::
     :toctree: ops
@@ -480,6 +485,7 @@ Parameter Operation Functions
     mindspore.ops.scatter_max
     mindspore.ops.scatter_nd_add
     mindspore.ops.scatter_nd_div
+    mindspore.ops.scatter_nd_max
     mindspore.ops.scatter_nd_min
     mindspore.ops.scatter_nd_mul
     mindspore.ops.scatter_nd_sub
