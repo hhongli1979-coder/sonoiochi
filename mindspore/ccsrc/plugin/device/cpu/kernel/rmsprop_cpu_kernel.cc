@@ -19,7 +19,6 @@
 #include <utility>
 #include <memory>
 #include <functional>
-#include "nnacl/errorcode.h"
 #include "nnacl/fp32/rmsprop_fp32.h"
 #include "utils/ms_utils.h"
 #include "mindspore/core/ops/apply_rms_prop.h"
@@ -62,7 +61,7 @@ void RMSPropCpuKernelMod::LaunchRMSPropUnuseCenter(T *variable, T *mean_square, 
         }
       };
     }
-    ParallelLaunchAutoSearch(task, input_elements_, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(task, LongToSize(input_elements_), this, &parallel_search_info_);
     variable = variable + input_elements_;
     mean_square = mean_square + input_elements_;
     moment = moment + input_elements_;
