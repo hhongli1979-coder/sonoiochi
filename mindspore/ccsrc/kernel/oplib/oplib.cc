@@ -21,6 +21,7 @@
 #include "utils/log_adapter.h"
 #include "utils/overload.h"
 #include "utils/ms_context.h"
+#include "backend/common/optimizer/const_input_to_attr_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -31,6 +32,7 @@ constexpr auto kAsyncFlag = "async_flag";
 constexpr auto kBinfileName = "binfile_name";
 constexpr auto kComputeCost = "compute_cost";
 constexpr auto kKernelName = "kernel_name";
+constexpr auto kConvertTargetKernelName = "convert_target_kernel_name";
 constexpr auto kPartialFlag = "partial_flag";
 constexpr auto kReshapeType = "reshape_type";
 constexpr auto kValueDepend = "value_depend";
@@ -43,6 +45,7 @@ constexpr auto kBroadcast = "broadcast";
 constexpr auto kReduce = "reduce";
 constexpr auto kDynamicShape = "dynamic_shape";
 constexpr auto kDynamicCompileStatic = "dynamic_compile_static";
+constexpr auto kDynamicRank = "dynamic_rank";
 constexpr auto kDtypeFormat = "dtype_format";
 constexpr auto kInputToAttrIndex = "input_to_attr_index";
 constexpr auto kRealInputIndex = "real_input_index";
@@ -129,12 +132,20 @@ void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_p
   op_info->set_partial_flag(obj.at(kPartialFlag));
   op_info->set_need_check_supported(obj.at(kNeedCheckSupported));
 
+  if (obj.find(kConvertTargetKernelName) != obj.end()) {
+    op_info->set_convert_target_kernel_name(obj.at(kConvertTargetKernelName));
+  }
+
   if (obj.find(kDynamicShape) != obj.end()) {
     op_info->set_dynamic_shape(obj.at(kDynamicShape));
   }
 
   if (obj.find(kDynamicCompileStatic) != obj.end()) {
-    op_info->set_dynamic_compile_static_(obj.at(kDynamicCompileStatic));
+    op_info->set_dynamic_compile_static(obj.at(kDynamicCompileStatic));
+  }
+
+  if (obj.find(kDynamicRank) != obj.end()) {
+    op_info->set_dynamic_rank(obj.at(kDynamicRank));
   }
 
   if (obj.find(kIsDynamicFormat) != obj.end()) {
@@ -167,6 +178,38 @@ void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_p
     } else {
       op_info->set_op_pattern(find_iter->second);
     }
+  }
+}
+
+void OpLib::RegConvertTargetKernelInfo(const std::shared_ptr<OpInfo> &op_info) {
+  if (op_info->convert_target_kernel_name().empty()) {
+    return;
+  }
+  auto op_name = op_info->kernel_name();
+  auto target_op_name = op_info->convert_target_kernel_name();
+  auto is_dynamic_shape = op_info->dynamic_shape();
+  auto input_to_attr_index = op_info->input_to_attr_index();
+  if (is_dynamic_shape) {
+    REG_CONST_TO_ATTR(op_name, kAscendDevice, true).SetTargetOpName(target_op_name);
+  } else {
+    REG_CONST_TO_ATTR(op_name, kAscendDevice, false).SetTargetOpName(target_op_name);
+  }
+
+  auto reg_info =
+    opt::ConstInputToAttrRegister::GetInstance().GetConstToAttrInfo(op_name, kAscendDevice, is_dynamic_shape);
+  if (!reg_info) {
+    MS_LOG(EXCEPTION) << "Can't get const input attr info in ascend device for op " << op_name
+                      << " when dynamic shape is " << is_dynamic_shape;
+  }
+  for (auto &index : input_to_attr_index) {
+    if (index > op_info->inputs_ptr().size()) {
+      MS_LOG(EXCEPTION) << "Const input index is larger than input number: " << index << " vs "
+                        << op_info->inputs_ptr().size();
+    }
+    auto input_info = op_info->inputs_ptr()[index];
+    MS_EXCEPTION_IF_NULL(input_info);
+    auto input_name = input_info->name();
+    reg_info->SetInputAttrInfo(index, input_name);
   }
 }
 
@@ -238,6 +281,7 @@ bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpI
   op_info->set_fusion_type(obj.at(kFusionType));
   if (imply_type == kTBE) {
     DecodeTBESpecificInfo(obj, op_info);
+    RegConvertTargetKernelInfo(op_info);
   } else if (imply_type == kAKG) {
     DecodeAKGSpecificInfo(obj, op_info);
   }

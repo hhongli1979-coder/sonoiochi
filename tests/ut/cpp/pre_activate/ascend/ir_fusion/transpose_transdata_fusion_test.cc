@@ -118,7 +118,6 @@ TEST_F(TestHWTransposeTransdataFusion, test_transpose_transdata_fusion) {
   insert_trans_op_pass->kernel_select_ = std::make_shared<MockInsertTransOpKernelSelectTrans4Dto5D>();
   pm->AddPass(insert_trans_op_pass);
   auto transpose_transdata_pass = std::make_shared<opt::TransposeTransDataFusion>();
-  transpose_transdata_pass->supported_checker_ = std::make_shared<MockSupportedChecker>();
   pm->AddPass(transpose_transdata_pass);
   optimizer->AddPassManager(pm);
   FuncGraphPtr new_graph = optimizer->Optimize(kg);

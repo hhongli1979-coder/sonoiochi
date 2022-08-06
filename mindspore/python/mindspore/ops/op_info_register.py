@@ -500,10 +500,12 @@ class TBERegOp(RegOp):
         self.binfile_name_ = ''
         self.compute_cost_ = 10
         self.kernel_name_ = ''
+        self.convert_target_kernel_name_ = ''
         self.partial_flag_ = False
         self.reshape_type_ = ''
         self.dynamic_shape_ = False
         self.dynamic_compile_static_ = False
+        self.dynamic_rank_ = False
         self.need_check_supported_ = False
         self.is_dynamic_format_ = False
         self.op_pattern_ = ""
@@ -577,6 +579,17 @@ class TBERegOp(RegOp):
         self.kernel_name_ = kernel_name
         return self
 
+    def convert_target_kernel_name(self, target_kernel_name):
+        """
+        This kernel can convert to other kernel in some scenario.eg onehot to onehotD
+
+        Args:
+            target_kernel_name (str): Name of target kernel.
+        """
+        self._is_string(target_kernel_name)
+        self.convert_target_kernel_name_ = target_kernel_name
+        return self
+    
     def partial_flag(self, partial_flag=True):
         """
         Define the calculation efficiency of operator, whether the partial calculation is supported.
@@ -621,6 +634,17 @@ class TBERegOp(RegOp):
         """
         self._is_bool(dynamic_compile_static)
         self.dynamic_compile_static_ = dynamic_compile_static
+        return self
+
+    def dynamic_rank(self, dynamic_rank=False):
+        """
+        Whether the operator supports dynamic rank.
+
+        Args:
+            dynamic_rank (bool): whether this kernel support dynamic rank. Default: false.
+        """
+        self._is_bool(dynamic_rank)
+        self.dynamic_rank_ = dynamic_rank
         return self
 
     def need_check_supported(self, need_check_supported=False):
