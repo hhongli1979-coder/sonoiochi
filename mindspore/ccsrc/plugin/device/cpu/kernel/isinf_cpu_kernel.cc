@@ -98,7 +98,6 @@ bool IsInfCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inpu
   return true;
 }
 
-<<<<<<< HEAD
 const std::vector<std::pair<KernelAttr, IsInfCpuKernelMod::KernelRunFunc>> &IsInfCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, IsInfCpuKernelMod::KernelRunFunc>> func_list_ = {
     {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), &IsInfCpuKernelMod::LaunchKernel<bool>},
@@ -123,32 +122,6 @@ std::vector<KernelAttr> IsInfCpuKernelMod::GetOpSupport() {
   (void)std::transform(func_list.begin(), func_list.end(), std::back_inserter(support_list),
                        [](const std::pair<KernelAttr, KernelRunFunc> &item) { return item.first; });
   return support_list;
-=======
-void IsInfCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
-                                            const std::vector<kernel::AddressPtr> &outputs) const {
-  float16 *input = reinterpret_cast<float16 *>(inputs[0]->addr);
-  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
-
-  size_t elem_num = inputs[0]->size / sizeof(float16);
-
-  for (size_t i = 0; i < elem_num; i++) {
-    float temp_num = static_cast<float>(input[i]);
-    output[i] = std::isinf(temp_num);
-  }
-}
-
-template <typename T>
-void IsInfCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<kernel::AddressPtr> &outputs) const {
-  T *input = reinterpret_cast<T *>(inputs[0]->addr);
-  bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
-
-  size_t elem_num = inputs[0]->size / sizeof(T);
-
-  for (size_t i = 0; i < elem_num; i++) {
-    output[i] = std::isinf(input[i]);
-  }
->>>>>>> master
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, IsInf, IsInfCpuKernelMod);
