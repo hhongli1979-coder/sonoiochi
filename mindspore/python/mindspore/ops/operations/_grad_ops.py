@@ -75,6 +75,15 @@ class AcoshGrad(Primitive):
         self.init_prim_io_names(inputs=['y', 'dy'], outputs=['z'])
 
 
+class AddV2Grad(Primitive):
+    """Performs grad of AddV2 operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AddV2Grad"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
+
 class AsinGrad(Primitive):
     """
     Computes AsinGrad of input element-wise.
