@@ -281,3 +281,18 @@ class _VjpInner(Cell):
         else:
             gradient_output = self.grad(fn)(*input_with_v)
         return output, gradient_output
+
+class custom_vjp(Cell):
+    def __init__(self,fwd):
+        super(custom_vjp,self).__init__()
+        self.fwd = fwd
+        self.bwd = None
+        self.add_flags(custom_vjp = True)
+    def construct(self,*args):
+        return self.fwd(*args)
+
+    def defbwd(self,bwd):
+        self.bwd = bwd
+
+    def bprop(self , *args):
+        return self.bwd(*args)

@@ -15,7 +15,7 @@
 """Cells of grad function. Calculate the gradient of input network or function."""
 from __future__ import absolute_import
 
-from .cell_grad import Jvp, Vjp
+from .cell_grad import Jvp, Vjp, custom_vjp
 
 
 __all__ = ['Jvp', 'Vjp']

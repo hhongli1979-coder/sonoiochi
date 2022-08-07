@@ -145,7 +145,10 @@ class KPrim {
   // bprop_fg and primal_fg in bprop_fg's transforms are FuncGraph just after convert.
   // current_primal_fg is the specialized and AutoMonaded primal_fg.
   FuncGraphPtr KUserDefinedCellBprop(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &current_primal_fg);
-
+  
+  bool CheckCustomVjp(const FuncGraphPtr &bprop_fg);
+  FuncGraphPtr GetCustomVjpBprop(const FuncGraphPtr &bprop_fg);
+ 
   void clear() {
     bprop_registry_meta_.clear();
     bprop_registry_.clear();
@@ -191,7 +194,7 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   MS_EXCEPTION_IF_NULL(primal);
   MS_EXCEPTION_IF_NULL(bprop_fg);
   CheckBprop(bprop_fg, primal->ToString());
-
+  
   FuncGraphPtr cloned_bprop_fg;
   {
     PrimalAttrGuard primal_attr_guard(primal_attrs);
@@ -210,7 +213,7 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   }
   cloned_bprop_fg->debug_info()->set_name("");
   cloned_bprop_fg->debug_info()->set_trace_info(std::make_shared<TraceGradBprop>(debug_info));
-
+  
   // Make sure (out, dout) provided.
   if (cloned_bprop_fg->parameters().size() < 2) {
     MS_LOG(EXCEPTION)
