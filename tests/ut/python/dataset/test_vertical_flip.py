@@ -18,16 +18,15 @@ Testing VerticalFlip Python API
 import cv2
 
 import numpy as np
-
 import mindspore.dataset as ds
 import mindspore.dataset.vision as vision
-
 from mindspore import log as logger
 from util import visualize_image, diff_mse
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 IMAGE_FILE = "../data/dataset/apple.jpg"
+
 FOUR_DIM_DATA = [[[[1, 2, 3], [3, 4, 3]], [[5, 6, 3], [7, 8, 3]]],
                  [[[9, 10, 3], [11, 12, 3]], [[13, 14, 3], [15, 16, 3]]]]
 FIVE_DIM_DATA = [[[[[1, 2, 3], [3, 4, 3]], 

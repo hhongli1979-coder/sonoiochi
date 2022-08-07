@@ -71,7 +71,6 @@ TEST_F(MindDataTestVerticalFlip, TestVerticalFlipPipeline) {
   iter->Stop();
 }
 
-
 /// Feature: VerticalFlip op
 /// Description: Test VerticalFlip op in eager mode
 /// Expectation: Output is equal to the expected output
@@ -90,25 +89,6 @@ TEST_F(MindDataTestVerticalFlip, TestVerticalFlipEager) {
 
   EXPECT_EQ(rc, Status::OK());
 }
-
-
-
-// /// Feature: VerticalFlip op
-// /// Description: Test basic usage of VerticalFlip op
-// /// Expectation: Output is equal to the expected output
-// TEST_F(MindDataTestVerticalFlip, TestOp1) {
-//   MS_LOG(INFO) << "Doing MindDataTestVerticalFlipOp::TestOp1.";
-//   std::shared_ptr<Tensor> output_tensor;
-//   int het = 256;
-//   int wid = 128;
-//   auto op = std::make_unique<VerticalFlipOp>(het, wid);
-//   EXPECT_TRUE(op->OneToOne());
-//   Status s = op->Compute(input_tensor_, &output_tensor);
-//   EXPECT_TRUE(s.IsOk());
-//   EXPECT_EQ(het, output_tensor->shape()[0]);
-//   EXPECT_EQ(wid, output_tensor->shape()[1]);
-//   std::shared_ptr<MSTensor> p = MSTensor::AsMSTensor(output_tensor);
-// }
 
 /// Feature: VerticalFlip op
 /// Description: Test VerticalFlip op in pipeline mode
