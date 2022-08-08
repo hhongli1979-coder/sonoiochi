@@ -35,6 +35,8 @@ class InsertQuantNodeManager {
 
   int InsertQuantDtypeCastNode(const FuncGraphPtr &graph, TypeId src_dtype = kNumberTypeFloat32);
 
+  int InsertUint8DtypeCastNode(const FuncGraphPtr &graph);
+
   int InsertDynamicQuantNode(const FuncGraphPtr &graph, const std::set<PrimitivePtr> &support_dynamic_quant_ops,
                              const std::set<std::string> &skip_quant_node);
 

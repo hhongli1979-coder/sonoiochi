@@ -215,6 +215,32 @@ int InsertQuantNodeManager::InsertQuantDtypeCastNode(const FuncGraphPtr &graph, 
   return RET_OK;
 }
 
+int InsertQuantNodeManager::InsertUint8DtypeCastNode(const FuncGraphPtr &graph) {
+  MS_ASSERT(graph != nullptr);
+  auto cnodes = graph->GetOrderedCnodes();
+  for (auto &cnode : cnodes) {
+    for (size_t i = 1; i < cnode->inputs().size(); i++) {
+      auto input_node = cnode->input(i);
+      auto ret = CheckDataType(input_node, kNumberTypeUInt8);
+      if (ret == RET_NO_CHANGE) {
+        continue;
+      } else if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Check data type failed.";
+        return ret;
+      }
+      bool is_graph_input = IsGraphInput(input_node);
+      ret = InsertCastNode(graph, cnode, i, is_graph_input);
+      if (ret == RET_NO_CHANGE) {
+        continue;
+      } else if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Insert cast node failed.";
+        return ret;
+      }
+    }
+  }
+  return RET_OK;
+}
+
 int InsertQuantNodeManager::InsertDynamicQuantWithIndex(const FuncGraphPtr &graph, const CNodePtr &cnode,
                                                         size_t index) {
   auto primitive = std::make_shared<ops::DynamicQuant>();

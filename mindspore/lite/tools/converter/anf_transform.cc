@@ -101,7 +101,11 @@
 #include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
 #include "tools/converter/quantizer/quant_helper/quant_type_determiner.h"
 #include "tools/converter/quantizer/quant_helper/propagete_quant_param_pass.h"
+<<<<<<< HEAD
 #include "tools/converter/quantizer/quant_helper/dtype_transform_pass.h"
+=======
+#include "tools/converter/quantizer/quant_helper/dtype_trans_pass.h"
+>>>>>>> transform uint8
 #include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 
@@ -576,6 +580,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
 
   if (CheckExternalExtension(param)) {
     MS_LOG(ERROR) << "Unsupported external extension with quantization.";
+    return nullptr;
+  }
+
+  status = QATTransform(old_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "QAT model transform failed.";
     return nullptr;
   }
 
