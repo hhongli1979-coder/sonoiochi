@@ -56,7 +56,6 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
   }
   auto input_node = cnode->input(input_index);
   auto input_cnode_quant_type = schema::QuantType_QUANT_NONE;
-  TypeId data_type = kNumberTypeFloat32;
   std::shared_ptr<mindspore::Primitive> input_cnode_primitive_c = nullptr;
   if (!is_graph_input) {
     auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
@@ -70,11 +69,6 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
     MS_CHECK_TRUE_MSG(input_primitive_quant_holder != nullptr, RET_NULL_PTR,
                       "input_primitive_quant_holder is nullptr.");
     input_cnode_quant_type = input_primitive_quant_holder->quant_type();
-  }
-  if (opt::GetDataTypeFromAnfNode(input_node, &data_type) != RET_OK) {
-    MS_LOG(INFO) << cnode->fullname_with_scope() << " input op name: " << input_node->fullname_with_scope()
-                 << " input data type: " << data_type << " index " << input_index;
-    return RET_ERROR;
   }
   auto primitive_quant_param_holder = GetCNodeQuantHolder(primitive);
   MS_CHECK_TRUE_MSG(primitive_quant_param_holder != nullptr, RET_NULL_PTR, "primitive_quant_param_holder is nullptr.");
@@ -93,6 +87,13 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
                     << " input_" << input_index << ": "
                     << " quant_type:" << input_cnode_quant_type;
     return RET_NO_CHANGE;
+  }
+
+  TypeId data_type = kNumberTypeFloat32;
+  if (opt::GetDataTypeFromAnfNode(input_node, &data_type) != RET_OK) {
+    MS_LOG(INFO) << cnode->fullname_with_scope() << " input op name: " << input_node->fullname_with_scope()
+                 << " input data type: " << data_type << " index " << input_index;
+    return RET_ERROR;
   }
   ValueNodePtr value_node;
   // quant node, uint8toint8: update input_quant_param of cnode
