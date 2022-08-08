@@ -55,11 +55,14 @@ class ConverterImpl {
   int Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph);
   int Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph, const void *buf,
               const size_t &size);
+  int Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph, FuncGraphPtr func_graph);
+
+  schema::MetaGraphT *TransferFuncGraph(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr func_graph);
 
  private:
   FuncGraphPtr BuildFuncGraph(const std::shared_ptr<ConverterPara> &param);
   FuncGraphPtr BuildFuncGraph(const std::shared_ptr<ConverterPara> &param, const void *buf, const size_t &size);
-  schema::MetaGraphT *TransferFuncGraph(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr func_graph);
+  // schema::MetaGraphT *TransferFuncGraph(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr func_graph);
 
   int InitConfigParam(const std::shared_ptr<ConverterPara> &param);
   int InitExtendedIntegrationInfo(const std::shared_ptr<ConverterPara> &param,

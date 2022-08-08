@@ -224,6 +224,51 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
   return RET_OK;
 }
 
+int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph,
+                           FuncGraphPtr func_graph) {
+  MindsporeImporter ms_import;
+  auto func_graph_base = api::MakeShared<api::FuncGraph>(ms_import.CheckAndUpdateFuncGraph(param, func_graph));
+  if (func_graph_base == nullptr) {
+    MS_LOG(ERROR) << "Get funcGraph failed for fmk: " << param->fmk_type;
+    return RET_ERROR;
+  }
+  auto func_graph_ptr = ConvertGraph(func_graph_base);
+  if (func_graph_ptr == nullptr) {
+    MS_LOG(ERROR) << "func graph is invalid.";
+    return RET_ERROR;
+  }
+  if (UpdateFuncGraphInputsAndOutputsDtype(func_graph_ptr) != RET_OK) {
+    MS_LOG(ERROR) << "Update graph inputs and outputs dtype failed.";
+    return RET_ERROR;
+  }
+  if (func_graph_ptr == nullptr) {
+    MS_LOG(ERROR) << "Parser/Import model return nullptr";
+    return RET_ERROR;
+  }
+
+  MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, RET_ERROR, "funcgraph_transform init failed");
+  // funcgraph transform
+  // func_graph_ptr = funcgraph_transform_->Transform(func_graph_ptr, param);
+  // if (func_graph_ptr == nullptr) {
+  //   MS_LOG(ERROR) << "Transform anf graph return nullptr";
+  //   return RET_ERROR;
+  // }
+
+  // export protobuf
+  if (param->export_mindir == kMindIR) {
+    auto status = MindIRSerialize(param, func_graph_ptr);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Export to mindir failed";
+      return RET_ERROR;
+    } else {
+      MS_LOG(DEBUG) << "Export to mindir success";
+      return RET_OK;
+    }
+  }
+  *meta_graph = TransferFuncGraph(param, func_graph_ptr);
+  return RET_OK; 
+}
+
 schema::MetaGraphT *ConverterImpl::TransferFuncGraph(const std::shared_ptr<ConverterPara> &param,
                                                      FuncGraphPtr func_graph) {
   MS_CHECK_TRUE_MSG(metagraph_transform_ != nullptr, nullptr, "metagraph_transform_ init failed");
