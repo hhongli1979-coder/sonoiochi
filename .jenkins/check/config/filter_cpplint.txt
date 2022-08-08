@@ -7,6 +7,8 @@
 "mindspore/mindspore/core/abstract/utils.cc"                                                       "build/include_what_you_use"
 "mindspore/mindspore/ccsrc/plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"           "runtime/references"
 "mindspore/mindspore/ccsrc/plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.cc"          "runtime/references"
+"mindspore/mindspore/ccsrc/plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib.h"      "runtime/references"
+"mindspore/mindspore/ccsrc/plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib.cc"     "runtime/references"
 "mindspore/mindspore/ccsrc/plugin/device/ascend/optimizer/buffer_fusion/ub_pattern_fusion.cc"      "build/include_what_you_use"
 "mindspore/mindspore/ccsrc/plugin/device/ascend/hal/device/profiling/profiling_callback_register.cc"      "runtime/references"
 "mindspore/mindspore/ccsrc/plugin/device/ascend/hal/device/profiling/profiling_manager.h"                 "runtime/references"

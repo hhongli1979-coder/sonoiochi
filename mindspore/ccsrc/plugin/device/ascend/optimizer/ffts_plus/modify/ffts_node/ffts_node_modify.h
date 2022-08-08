@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_FFTS_NODE_MODIFY_H_
 
 #include <tuple>
+#include <utility>
 #include "base/base.h"
 #include "ir/anf.h"
 #include "utils/hash_map.h"
@@ -45,7 +46,7 @@ class FFTSNodeModify {
   AnfNodePtr RefSubGraphNodeInput(const AnfNodePtr &input_node, const KernelGraphPtr &sub_graph,
                                   AnfNodePtrList *orig_inputs);
 
-  AnfNodePtrList GetSubGraphOutputList(const KernelGraphPtr &graph);
+  AnfNodePtrList GetSubGraphOutputList(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph);
 
   AnfNodePtrList CreateSubGraphInputListAndNodeList(const KernelGraphPtr &sub_graph);
 

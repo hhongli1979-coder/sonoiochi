@@ -15,11 +15,12 @@
  */
 
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib.h"
+#include <sys/stat.h>
 #include <vector>
 #include <string>
+#include <algorithm>
 #include <fstream>
 #include <limits>
-#include <sys/stat.h>
 #include "include/common/debug/common.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_utils.h"
@@ -73,6 +74,7 @@ nlohmann::json FFTSKnowledgeLib::ToJson() {
   auto json = nlohmann::json{{"graph_name", graph_name_}, {"graph_id", graph_id_}};
   std::vector<FFTSNodeInfo> nodes_lib_vec;
   for (const auto &node_lib : nodes_lib_map_) {
+    // cppcheck-suppress useStlAlgorithm
     nodes_lib_vec.push_back(node_lib.second);
   }
   json["strategy"]["nodes"] = nodes_lib_vec;

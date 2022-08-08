@@ -109,8 +109,11 @@ void SetAbstractAndScopeForPhonySplit(const AnfNodePtr &orig_node, const AnfNode
   auto format = AnfAlgo::GetOutputFormat(orig_node, output_idx);
   for (size_t slice_idx = 0; slice_idx < slice_num; ++slice_idx) {
     auto device_shape = tensor_slice_info->GetShapeBySliceIdx(slice_idx);
-    auto shape_transform = ShapeTransform{format, kOpFormat_NCHW, device_shape, ori_outshape};
-    TuneShapeTransform::GetInstance().Progress(&shape_transform);
+    auto shape_transform = ShapeTransform{format, kOpFormat_DEFAULT, device_shape, ori_outshape};
+    if (!TuneShapeTransform::GetInstance().Progress(&shape_transform)) {
+      MS_LOG(EXCEPTION) << "Call TuneShapeTransform Progress failed for node " << orig_node->fullname_with_scope()
+                        << ", output index: " << output_idx;
+    }
     output_shapes.push_back(std::move(shape_transform.dst_shape));
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(output_types, output_shapes, phony_split.get());

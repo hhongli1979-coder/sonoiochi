@@ -55,14 +55,7 @@ struct FormatAxisMap {
 class TuneShapeTransform {
  public:
   static TuneShapeTransform &GetInstance();
-  bool CheckSupportFormatMap(const QueryParam &src_param, const QueryParam &dst_param);
-
-  bool Trans5hdTo4d(ShapeTransform *transform_params);
-  bool Trans4dTo5hd(ShapeTransform *transform_params);
-  bool Trans4dTo4d(ShapeTransform *transform_params);
-  bool Trans5hdToSpecial4d(ShapeTransform *transform_params);
-  bool TransNzToNchw(ShapeTransform *transform_params);
-
+  bool CheckSupportFormatMap(QueryParam src_param, QueryParam dst_param);
   bool Progress(ShapeTransform *transform_params);
 
  private:
@@ -70,6 +63,12 @@ class TuneShapeTransform {
   ~TuneShapeTransform();
   void Init();
   void Delete();
+
+  bool Trans5hdTo4d(ShapeTransform *transform_params);
+  bool Trans4dTo5hd(ShapeTransform *transform_params);
+  bool Trans4dTo4d(ShapeTransform *transform_params);
+  bool Trans5hdToSpecial4d(ShapeTransform *transform_params);
+  bool TransNzToNchw(ShapeTransform *transform_params);
 
   void RegistMapping();
   void RegistMapTabel(const std::vector<QueryParam> &src_param, const std::vector<QueryParam> &dst_param,

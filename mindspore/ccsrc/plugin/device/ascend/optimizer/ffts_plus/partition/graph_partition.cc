@@ -41,9 +41,14 @@ std::vector<KernelGraphPtr> GraphPartition::Partition(const KernelGraphPtr &root
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_LOG(INFO) << "Start Partition, graph id: " << root_graph->graph_id();
 #ifdef ENABLE_DUMP_IR
-  std::ostringstream oss;
-  oss << "debug_ffts_partition/hwopt_d_ffts_before_graph_partition_" + std::to_string(root_graph->graph_id()) + ".ir";
-  DumpIR(oss.str(), root_graph, true);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    std::ostringstream oss;
+    oss << "ffts_optimization/hwopt_d_ffts_before_graph_partition_" + std::to_string(root_graph->graph_id()) + ".ir";
+    DumpIR(oss.str(), root_graph, true);
+  }
 #endif
   Initialize(root_graph);
   MarkCluster(root_graph);
@@ -429,9 +434,14 @@ bool GraphPartition::MergeSubGraph(const KernelGraphPtr &root_graph) {
   RemoveEndPld(root_graph);
 
 #ifdef ENABLE_DUMP_IR
-  std::ostringstream oss;
-  oss << "debug_ffts_partition/hwopt_d_ffts_after_graph_merge_" + std::to_string(root_graph->graph_id()) + ".ir";
-  DumpIR(oss.str(), root_graph, true);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    std::ostringstream oss;
+    oss << "ffts_optimization/hwopt_d_ffts_after_graph_merge_" + std::to_string(root_graph->graph_id()) + ".ir";
+    DumpIR(oss.str(), root_graph, true);
+  }
 #endif
   MS_LOG(INFO) << "End MergeSubGraph.";
   return true;
@@ -534,9 +544,14 @@ void GraphPartition::DumpAllGraph(const KernelGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
   for (const auto &graph : graph_info_.sub_graphs_) {
 #ifdef ENABLE_DUMP_IR
-    std::ostringstream oss;
-    oss << "debug_ffts_partition/hwopt_d_ffts_after_graph_partition_" + std::to_string(graph->graph_id()) + ".ir";
-    DumpIR(oss.str(), root_graph, true);
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+    if (save_graphs) {
+      std::ostringstream oss;
+      oss << "ffts_optimization/hwopt_d_ffts_after_graph_partition_" + std::to_string(graph->graph_id()) + ".ir";
+      DumpIR(oss.str(), root_graph, true);
+    }
 #endif
   }
 }

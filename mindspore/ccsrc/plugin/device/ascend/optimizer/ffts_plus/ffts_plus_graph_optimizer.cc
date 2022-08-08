@@ -48,6 +48,16 @@ HashMap<int64_t, AnfNodePtrList> FFTSPlusGraphOptimizer::GetScopeNodes(const Ker
 bool FFTSPlusGraphOptimizer::QueryKnowledgeLib(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "[FFTSPlus] Start query knowledge lib for graph " << graph->graph_id() << ".";
 
+#ifdef ENABLE_DUMP_IR
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    DumpIR("ffts_optimization/hwopt_d_ffts_knowledge_lib_query_" + std::to_string(graph->graph_id()) + ".ir", graph,
+           true);
+  }
+#endif
+
   MS_EXCEPTION_IF_NULL(graph);
   FFTSKnowledgeLibPtr knowledge_lib;
   auto ret = FFTSKnowledgeLibManager::GetInstance().Query(graph, &knowledge_lib);
@@ -62,7 +72,7 @@ bool FFTSPlusGraphOptimizer::QueryKnowledgeLib(const KernelGraphPtr &graph) {
 }
 
 void FFTSPlusGraphOptimizer::UpdateKonwledgeLibByCutPlan(const KernelGraphPtr &graph) {
-  MS_LOG(INFO) << "[FFTSPlus] Start update cut_plan for graph" << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] Start update cut_plan for graph " << graph->graph_id() << ".";
   if (!CheckCutInfoValid(graph)) {
     return;
   }
@@ -79,11 +89,11 @@ void FFTSPlusGraphOptimizer::UpdateKonwledgeLibByCutPlan(const KernelGraphPtr &g
     knowledge_lib->SetNodeInfo(node_cut_plan.first, node_info);
     CheckAndUpdateCutPlan(node_info, node_cut_plan.second);
   }
-  MS_LOG(INFO) << "[FFTSPlus] End update cut_plan for graph" << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] End update cut_plan for graph " << graph->graph_id() << ".";
 }
 
 void FFTSPlusGraphOptimizer::FilterAndGenerateCutPlan(const KernelGraphPtr &graph) {
-  MS_LOG(INFO) << "[FFTSPlus] Start get valid cut plan for graph" << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] Start get valid cut plan for graph " << graph->graph_id() << ".";
 
   // set cut id
   auto cut_id_processer = std::make_unique<OpCutId>(graph);
@@ -123,7 +133,7 @@ void FFTSPlusGraphOptimizer::FilterAndGenerateCutPlan(const KernelGraphPtr &grap
   // update cut plan with ffts knowledge lib
   std::lock_guard<std::mutex> lock(mutex_);
   ffts_valid_cut_plans_[graph->graph_id()] = std::move(graph_cut_plan);
-  MS_LOG(INFO) << "[FFTSPlus] End get valid cut plan for graph" << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] End get valid cut plan for graph " << graph->graph_id() << ".";
 }
 
 void FFTSPlusGraphOptimizer::OnlineTuning(const KernelGraphPtr &graph) {
@@ -139,11 +149,11 @@ void FFTSPlusGraphOptimizer::OnlineTuning(const KernelGraphPtr &graph) {
 bool FFTSPlusGraphOptimizer::CheckCutInfoValid(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (ffts_knowledge_libs_.count(graph->graph_id()) == 0) {
-    MS_LOG(INFO) << "Current graph lack knowledge lib, graph id is" << graph->graph_id();
+    MS_LOG(INFO) << "Current graph lack knowledge lib, graph id is " << graph->graph_id();
     return false;
   }
   if (ffts_valid_cut_plans_.count(graph->graph_id()) == 0) {
-    MS_LOG(INFO) << "Current graph lack valid cutplan, graph id is" << graph->graph_id();
+    MS_LOG(INFO) << "Current graph lack valid cutplan, graph id is " << graph->graph_id();
     return false;
   }
   return true;
@@ -152,11 +162,11 @@ bool FFTSPlusGraphOptimizer::CheckCutInfoValid(const KernelGraphPtr &graph) {
 void FFTSPlusGraphOptimizer::ModifyGraph(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (!CheckCutInfoValid(graph)) {
-    MS_LOG(INFO) << "Skip modify graph, graph id is" << graph->graph_id();
+    MS_LOG(INFO) << "[FFTSPlus] Skip slice node for graph " << graph->graph_id() << ".";
     return;
   }
 
-  MS_LOG(INFO) << "[FFTSPlus] Start split node for graph " << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] Start slice node for graph " << graph->graph_id() << ".";
 
   FFTSPlusGraphModify(graph, ffts_knowledge_libs_[graph->graph_id()], ffts_valid_cut_plans_[graph->graph_id()]);
 
@@ -165,17 +175,17 @@ void FFTSPlusGraphOptimizer::ModifyGraph(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
-    DumpIR("hwopt_d_ffts_after_modify_graph_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
+    DumpIR("ffts_optimization/hwopt_d_ffts_after_slice_node_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
   }
 #endif
 
-  MS_LOG(INFO) << "[FFTSPlus] End split node for graph " << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] End slice node for graph " << graph->graph_id() << ".";
 }
 
 void FFTSPlusGraphOptimizer::GenerateFFTSNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (!CheckCutInfoValid(graph)) {
-    MS_LOG(INFO) << "Skip generate ffts node, graph id is" << graph->graph_id();
+    MS_LOG(INFO) << "[FFTSPlus] Skip create ffts node for graph " << graph->graph_id() << ".";
     return;
   }
 
@@ -192,7 +202,8 @@ void FFTSPlusGraphOptimizer::GenerateFFTSNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
-    DumpIR("hwopt_d_ffts_after_genarate_fftsop_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
+    DumpIR("ffts_optimization/hwopt_d_ffts_after_genarate_fftsop_" + std::to_string(graph->graph_id()) + ".ir", graph,
+           true);
   }
 #endif
 

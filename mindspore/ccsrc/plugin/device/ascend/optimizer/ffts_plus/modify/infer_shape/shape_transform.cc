@@ -52,6 +52,14 @@ const std::map<QueryParam, std::vector<std::string>> kFormatToIndexMap = {{NCHW_
                                                                           {FRAC_NZ_4D, {"N1", "M1", "M0", "N0"}},
                                                                           {FRAC_NZ_6D, {"a", "b", "c", "d", "e", "f"}},
                                                                           {FRACTAL_Z_4D, {"C1HW", "N1", "N0", "C0"}}};
+
+std::string TransDefaultFormat(const std::string &orig_format, size_t shape_size) {
+  if (orig_format != kOpFormat_DEFAULT) {
+    return orig_format;
+  }
+  std::string ret_format = shape_size == kNCHWShapeSize ? kOpFormat_NCHW : kOpFormat_ND;
+  return ret_format;
+}
 }  // namespace
 
 TuneShapeTransform &TuneShapeTransform::GetInstance() {
@@ -330,13 +338,15 @@ bool TuneShapeTransform::Progress(ShapeTransform *transform_params) {
     return true;
   }
 
+  transform_params->src_format = TransDefaultFormat(transform_params->src_format, transform_params->src_shape.size());
+  transform_params->dst_format = TransDefaultFormat(transform_params->dst_format, transform_params->dst_shape.size());
   const auto &search_key = GenSearchKey(transform_params->src_format, transform_params->src_shape.size(),
                                         transform_params->dst_format, transform_params->dst_shape.size());
 
   std::lock_guard<std::mutex> _(mutex_);
   auto iter_function = shape_conversion_map_.find(search_key);
   if (iter_function == shape_conversion_map_.end()) {
-    MS_LOG(ERROR) << "Unsupported shape and format transform!";
+    MS_LOG(ERROR) << "Unsupported shape and format transform! Search key: " << search_key;
     return false;
   }
   bool ret = (iter_function->second)(transform_params);
@@ -355,8 +365,10 @@ bool TuneShapeTransform::CheckParamValid(const QueryParam &param) {
   return true;
 }
 
-bool TuneShapeTransform::CheckSupportFormatMap(const QueryParam &src_param, const QueryParam &dst_param) {
+bool TuneShapeTransform::CheckSupportFormatMap(QueryParam src_param, QueryParam dst_param) {
   std::lock_guard<std::mutex> _(mutex_);
+  src_param.format = TransDefaultFormat(src_param.format, src_param.dimension);
+  dst_param.format = TransDefaultFormat(dst_param.format, dst_param.dimension);
   if (!CheckParamValid(src_param) || !CheckParamValid(dst_param)) {
     return false;
   }
