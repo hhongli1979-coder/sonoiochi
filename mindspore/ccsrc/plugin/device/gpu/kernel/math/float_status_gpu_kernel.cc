@@ -61,7 +61,11 @@ std::map<std::string, std::vector<std::pair<KernelAttr, FloatStatusGpuKernelMod:
 
 bool FloatStatusGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                        const std::vector<KernelTensorPtr> &outputs) {
-  kernel_name_ = base_operator->name();
+  kernel_name_ = base_operator->GetPrim()->name();
+  
+  MS_LOG(INFO) << "this is kernel_name_" << kernel_name_;
+
+
   auto iter = kOpTypeMap.find(kernel_name_);
   if (iter == kOpTypeMap.end()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", only support these types: FloatStatus, IsInf, IsNan, IsFinite "
@@ -80,6 +84,8 @@ bool FloatStatusGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
     return false;
   }
   kernel_func_ = kernel_attr_map_.at(kernel_name_)[index].second;
+  MS_LOG(INFO) << "this is init funciton" << kernel_attr;
+  Resize(base_operator, inputs, outputs);
   return true;
 }
 
@@ -87,26 +93,18 @@ int FloatStatusGpuKernelMod::Resize(
   const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
   const std::vector<KernelTensorPtr> &outputs,
   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  ResetResource();
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
-  input_size_ = SizeOf(input_shape) * sizeof(float);
   size_t input_element_num =
     std::accumulate(input_shape.begin(), input_shape.end(), size_t(1), std::multiplies<size_t>());
   is_null_input_ = (input_element_num == 0);
   if (is_null_input_) {
     return KRET_OK;
   }
-  if (kernel_optype_ == OP_STATUS) {
-    output_size_ = sizeof(float);
-    output_size_list_.clear();
-    output_size_list_.push_back(output_size_);
-  }
-
-  // input_size_list_.push_back(input_size_);
-  // output_size_list_.push_back(output_size_);
-  MS_LOG(INFO) << "this is input_size_" << input_size_;
+  MS_LOG(INFO) << "this is input_shape" << input_shape;
   MS_LOG(INFO) << "this is output_size_" << output_size_;
   MS_LOG(INFO) << "this is input_size_list" << input_size_list_;
   MS_LOG(INFO) << "this is output_size_list_" << output_size_list_;
@@ -121,7 +119,7 @@ bool FloatStatusGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
     return true;
   }
   T *input = GetDeviceAddress<T>(inputs, 0);
-
+  MS_LOG(INFO) << "@@@@@Start choise" << output_size_list_;
   switch (kernel_optype_) {
     case OP_STATUS: {
       float *output = GetDeviceAddress<float>(outputs, 0);
