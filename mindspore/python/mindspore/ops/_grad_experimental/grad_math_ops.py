@@ -1066,7 +1066,48 @@ def get_bprop_matrix_square_root(self):
         
     def bprop(input, out, dout):
         print("\n\n\n\n\n\n\n ==== In bprop ====")
-        return 1
+        print("Before getting shape")
+        shape = shape_op(out)
+        print("After getting shape")
+        order = shape[-1]
+        print("After getting order")
+        matrix_count = reduce_prod_op(shape[0:-2])
+        print("After getting matrix_count")
+
+        eye = eye_op(order)
+        print("After getting eye")
+        eye_flat = reshape_op(eye, [-1])
+        print("After getting eye_flat")
+        eye_tiled = tile_op(eye_flat, [matrix_count])
+        print("After getting eye_tiled")
+        eye_batch = reshape_op(eye_tiled, shape)
+        print("After getting eye_batch")
+
+        sqrtm_transpose = transpose_op(out)
+        print("After getting sqrtm_transpose")
+        k1 = _KroneckerProduct(eye_batch, sqrtm_transpose)
+        print("=== Out _KroneckerProduct, After getting k1 ===")
+        k2 = _KroneckerProduct(out, eye_batch)
+        print("=== Out _KroneckerProduct, After getting k2 ===")
+        ksum = add_op(k1, k2)
+        print("After getting ksum")
+
+        shape_slice_size = [sub_op(size_op(shape), 2)]
+        print("After getting shape_slice_size")
+        shape_slice = slice_op(shape, [0], shape_slice_size)
+        print("After getting shape_slice")
+        shape_vec_da = concat_op([shape_slice, [order * order], [1]], 0)
+        print("After getting shape_vec_da")
+        vec_da = reshape_op(transpose_op(dout), shape_vec_da)
+        print("After getting vec_da")
+
+        vec_dsqrtm = matrix_solve_op(ksum, vec_da)
+        print("After getting vec_dsqrtm")
+        dsqrtm_transpose = reshape_op(vec_dsqrtm, shape)
+        print("After getting dsqrtm_transpose")
+
+        return transpose_op(dsqrtm_transpose)
+        
     print("\n\n\n\n\n\n\n ==== Try get in bprop ====")
     return bprop
 
