@@ -27,34 +27,6 @@
 #include "ir/signature.h"
 
 namespace mindspore::pynative {
-struct AbsCacheKey {
-  std::string prim_name_;
-  size_t prim_hash_value_;
-  mindspore::HashMap<std::string, ValuePtr> prim_attrs_;
-};
-
-struct AbsCacheKeyHasher {
-  size_t operator()(const AbsCacheKey &key) const { return key.prim_hash_value_; }
-};
-
-struct AbsCacheKeyEqual {
-  bool operator()(const AbsCacheKey &lk, const AbsCacheKey &rk) const {
-    if (lk.prim_name_ != rk.prim_name_) {
-      return false;
-    }
-    return common::IsAttrsEqual(lk.prim_attrs_, rk.prim_attrs_);
-  }
-};
-
-struct PrimAbsInfo {
-  abstract::AbstractBasePtr abs;
-  bool is_dynamic_shape = false;
-  mindspore::HashMap<std::string, ValuePtr> attrs;
-};
-using AbstractListMap = std::unordered_map<abstract::AbstractBasePtrList, PrimAbsInfo,
-                                           abstract::AbstractBasePtrListHasher, abstract::AbstractBasePtrListEqual>;
-using PrimAbsCache = std::unordered_map<AbsCacheKey, AbstractListMap, AbsCacheKeyHasher, AbsCacheKeyEqual>;
-
 // Used for id
 struct PyObjectHasher {
   size_t operator()(const py::handle &key) const { return py::hash(key); }

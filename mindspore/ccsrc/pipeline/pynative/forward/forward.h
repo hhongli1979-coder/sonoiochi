@@ -84,8 +84,9 @@ class ForwardExecutor {
 
  private:
   GradExecutorPtr grad() const;
+  void GetOpGraphInfoKey(const FrontendOpRunInfoPtr &op_run_info);
   void GetInputAbstract(const FrontendOpRunInfoPtr &op_run_info);
-  bool GetOutputAbstract(const FrontendOpRunInfoPtr &op_run_info);
+  void GetOutputAbstract(const FrontendOpRunInfoPtr &op_run_info);
   AbstractBasePtr GetInputAbs(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index);
   AbstractBasePtr GetTupleInputAbstract(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
                                         const std::string &id, size_t input_index);
@@ -100,7 +101,7 @@ class ForwardExecutor {
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
-  ValuePtr GetOutput(const FrontendOpRunInfoPtr &op_run_info, bool prim_cache_hit);
+  ValuePtr GetOutput(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr DoNopOutput(const FrontendOpRunInfoPtr &op_run_info) const;
   // Mix precision and Implicit transform
   void SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info);
@@ -112,7 +113,8 @@ class ForwardExecutor {
   bool lazy_build_{false};
   bool enable_mind_rt_{false};
   uint32_t device_id_;
-  PrimAbsCache prim_abs_list_;
+  MsBackendPolicy backend_policy_{kMsBackendUnknown};
+  mindspore::HashMap<std::string, abstract::AbstractBasePtr> prim_abs_list_;
   std::string last_target_{"Unknown"};
   std::string device_target_;
   std::stack<CellPtr> forward_cell_stack_;
