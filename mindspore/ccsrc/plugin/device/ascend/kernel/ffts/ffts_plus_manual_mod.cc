@@ -41,7 +41,8 @@ using AddressPtrList = std::vector<mindspore::kernel::AddressPtr>;
 using AicAivCtxPtr = std::shared_ptr<FftsPlusTaskInfo::AicAivCtx>;
 using DataCtxPtr = std::shared_ptr<FftsPlusTaskInfo::DataCtx>;
 
-std::vector<int64_t> GetParamsFromShape(const std::vector<int64_t> &orig_shape, const std::vector<int64_t> &slice_shape) {
+std::vector<int64_t> GetParamsFromShape(const std::vector<int64_t> &orig_shape,
+                                        const std::vector<int64_t> &slice_shape) {
   std::vector<int64_t> dma_params(5, 1);
   size_t dim = orig_shape.size();
   if (dim == 0) {
@@ -348,12 +349,19 @@ void FftsPlusManualMod::GenDataCtxsForNode(const AnfNodePtr &node, bool is_outpu
     auto input_node = kernel_with_index.first;
     MS_EXCEPTION_IF_NULL(input_node);
     if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimPhonySplit)) {
+      auto slice_idx = kernel_with_index.second;
       auto phony_split = input_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(phony_split);
       const size_t kRealInputIndex = 1;
       kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(phony_split->input(kRealInputIndex), 0);
       input_node = kernel_with_index.first;
-      MS_EXCEPTION_IF_NULL(input_node);
+      if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimPhonyConcat)) {
+        // TODO(ycj): delete after pass refactor
+        auto phony_concat = input_node->cast<CNodePtr>();
+        if (phony_concat->size() > slice_idx + 1) {
+          kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(phony_concat->input(slice_idx + 1), 0);
+          input_node = kernel_with_index.first;
+        }
+      }
     }
     auto input_addr = AnfAlgo::GetOutputAddr(input_node, kernel_with_index.second);
     MS_EXCEPTION_IF_NULL(input_addr);

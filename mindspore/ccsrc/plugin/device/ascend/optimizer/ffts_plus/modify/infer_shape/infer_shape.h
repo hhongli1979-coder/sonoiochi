@@ -39,10 +39,6 @@ class InferNodeShape {
   ~InferNodeShape() = default;
   NodeSliceInfoPtr Process();
 
-  std::vector<ShapeSliceInfo> InferNodeInputShapeStub(const CNodePtr &node, size_t axis, size_t cut_value);
-
-  std::vector<ShapeSliceInfo> InferNodeOutputShapeStub(const CNodePtr &node, size_t axis, size_t cut_value);
-
  private:
   void MergeAllCutPlans();
   void FillOutputShapeRange(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices);
@@ -51,6 +47,7 @@ class InferNodeShape {
                               std::map<size_t, std::vector<std::vector<std::vector<int64_t>>>> *node_output_slices);
   bool GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut, size_t cut_idx,
                          SliceTensorMap *output_cut_slice);
+  bool CallInferDataSliceFromCANN(const SliceTensorMap &output_slices, SliceTensorMap *input_slices);
   bool CallInferDataSlice(const SliceTensorMap &output_slices, SliceTensorMap *input_slices);
   bool UpdateInputShapeSlice(const SliceTensorMap &input_cut_slice, const CutPlan &cut_plan,
                              std::vector<ShapeSliceInfo> *input_shape_slices);
@@ -58,8 +55,6 @@ class InferNodeShape {
                         std::vector<ShapeSliceInfo> *input_shape_slices);
   void InferInputTensorShape(size_t cut_plan_idx, const std::vector<ShapeSliceInfo> &output_shape_slices);
   void InferSingleNode();
-
-  void GetShapeSlice(const std::vector<int64_t> &shape, size_t axis, size_t cut_value, ShapeSliceInfo *shape_slice);
 
   CNodePtr node_;
   NodeCutPlanInfoPtr node_cut_plan_info_;
@@ -78,9 +73,6 @@ class InferShape {
   bool InferShapeForFFTS(const KernelGraphPtr &graph, const std::vector<CNodePtr> &nodes,
                          const FFTSKnowledgeLibPtr &knowledge_lib, const FFTSCutPlanInfo &node_cut_plan_info_map,
                          HashMap<AnfNodePtr, NodeSliceInfoPtr> *node_slice_info_map);
-
-  void InferShapeForFFTSStub(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib,
-                             HashMap<AnfNodePtr, NodeSliceInfoPtr> *node_slice_info_map);
 };
 }  // namespace opt
 }  // namespace mindspore

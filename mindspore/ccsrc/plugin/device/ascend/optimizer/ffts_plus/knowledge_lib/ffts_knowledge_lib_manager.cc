@@ -48,7 +48,8 @@ void FFTSKnowledgeLibManager::LoadWithPath(const std::string &dir_path) {
       auto knowledge_lib = std::make_shared<FFTSKnowledgeLib>();
       if (knowledge_lib->LoadFromFile(dir_path + "/" + filename_str)) {
         knowledge_lib_map_.emplace(knowledge_lib->graph_id(), knowledge_lib);
-        MS_LOG(INFO) << "Load lib file [" << filename_str << "] succeed with graph id " << knowledge_lib->graph_id();
+        MS_LOG(INFO) << "Load lib file [" << filename_str << "] succeed with graph hash id "
+                     << knowledge_lib->graph_id();
       } else {
         MS_LOG(INFO) << "Load lib file [" << filename_str << "] failed.";
       }

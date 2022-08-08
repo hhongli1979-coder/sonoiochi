@@ -26,8 +26,10 @@ namespace opt {
 namespace {
 constexpr size_t kAxisMaxCut = 50;
 
-bool FillSplitInputCutInfo(TensorCut *input_tensor_cut, const kernel::InputSplitInfo &input_split_info) {
-  input_tensor_cut->tensor_idx = SizeToInt(input_split_info.GetIndex());
+bool FillSplitInputCutInfo(const AnfNodePtr &node, const kernel::InputSplitInfo &input_split_info,
+                           TensorCut *input_tensor_cut) {
+  size_t input_idx = AnfAlgo::GetRealInputIndex(node, input_split_info.GetIndex());
+  input_tensor_cut->tensor_idx = SizeToInt(input_idx);
   int64_t head_overlap = -1;
   int64_t tail_overlap = -1;
   if (!input_split_info.GetHeadOverLap().empty() && !input_split_info.GetTailOverLap().empty()) {
@@ -55,7 +57,8 @@ bool FillReduceOutputCutInfo(TensorCut *output_tensor_cut, const kernel::OutputR
   return true;
 }
 
-bool ParseSplitOpCutInfo(const kernel::OpCalcInfo &op_calc_info, size_t cut_index, int32_t cut_id, CutPlan *cut_plan) {
+bool ParseSplitOpCutInfo(const AnfNodePtr &node, const kernel::OpCalcInfo &op_calc_info, size_t cut_index,
+                         int32_t cut_id, CutPlan *cut_plan) {
   if (op_calc_info.GetAxisSplitMapVec().size() <= cut_index) {
     MS_LOG(ERROR) << "Op cut_index out of range, axis_split_map size is " << op_calc_info.GetAxisSplitMapVec().size()
                   << ", but got cut_index " << cut_index;
@@ -74,7 +77,7 @@ bool ParseSplitOpCutInfo(const kernel::OpCalcInfo &op_calc_info, size_t cut_inde
   }
   for (size_t tensor_idx = 0; tensor_idx < input_split_list.size(); ++tensor_idx) {
     TensorCut input_tensor_cut;
-    if (!FillSplitInputCutInfo(&input_tensor_cut, input_split_list[tensor_idx])) {
+    if (!FillSplitInputCutInfo(node, input_split_list[tensor_idx], &input_tensor_cut)) {
       MS_LOG(ERROR) << "Fill input tensor cut info failed!";
       return false;
     }
@@ -98,7 +101,8 @@ bool ParseSplitOpCutInfo(const kernel::OpCalcInfo &op_calc_info, size_t cut_inde
   return true;
 }
 
-bool ParseReduceOpCutInfo(const kernel::OpCalcInfo &op_calc_info, size_t cut_index, int32_t cut_id, CutPlan *cut_plan) {
+bool ParseReduceOpCutInfo(const AnfNodePtr &node, const kernel::OpCalcInfo &op_calc_info, size_t cut_index,
+                          int32_t cut_id, CutPlan *cut_plan) {
   if (op_calc_info.GetAxisReduceMapVec().size() <= cut_index) {
     MS_LOG(ERROR) << "Op cut_index out of range, axis_reduce_map size is " << op_calc_info.GetAxisReduceMapVec().size()
                   << ", but got cut_index " << cut_index;
@@ -117,7 +121,8 @@ bool ParseReduceOpCutInfo(const kernel::OpCalcInfo &op_calc_info, size_t cut_ind
   }
   for (size_t tensor_idx = 0; tensor_idx < input_reduce_list.size(); ++tensor_idx) {
     TensorCut input_tensor_cut;
-    input_tensor_cut.tensor_idx = input_reduce_list[tensor_idx].GetIndex();
+    size_t input_idx = AnfAlgo::GetRealInputIndex(node, input_reduce_list[tensor_idx].GetIndex());
+    input_tensor_cut.tensor_idx = SizeToInt(input_idx);
     input_tensor_cut.axes = input_reduce_list[tensor_idx].GetAxis();
     cut_plan->in_tensor_cuts.push_back(input_tensor_cut);
   }
@@ -419,12 +424,12 @@ void NodeCutPlanInfo::UpdateCutPlansAndCuts(const std::vector<CutPlan> &cut_plan
   }
 }
 
-bool ParseOpCutInfo(const kernel::OpCalcInfo &op_calc_info, const std::vector<OpCut> &op_cuts,
+bool ParseOpCutInfo(const AnfNodePtr &node, const kernel::OpCalcInfo &op_calc_info, const std::vector<OpCut> &op_cuts,
                     const NodeCutPlanInfoPtr &node_cut_plan_info) {
   for (const auto &op_cut : op_cuts) {
     if (op_cut.split_cut_index >= 0) {
       CutPlan split_cut_plan;
-      if (!ParseSplitOpCutInfo(op_calc_info, IntToSize(op_cut.split_cut_index), op_cut.cut_id, &split_cut_plan)) {
+      if (!ParseSplitOpCutInfo(node, op_calc_info, IntToSize(op_cut.split_cut_index), op_cut.cut_id, &split_cut_plan)) {
         MS_LOG(ERROR) << "ParseSplitOpCutInfo failed with cut_index " << op_cut.split_cut_index << " and cut_id "
                       << op_cut.cut_id;
         return false;
@@ -433,7 +438,8 @@ bool ParseOpCutInfo(const kernel::OpCalcInfo &op_calc_info, const std::vector<Op
     }
     if (op_cut.reduce_cut_index >= 0) {
       CutPlan reduce_cut_plan;
-      if (!ParseReduceOpCutInfo(op_calc_info, IntToSize(op_cut.reduce_cut_index), op_cut.cut_id, &reduce_cut_plan)) {
+      if (!ParseReduceOpCutInfo(node, op_calc_info, IntToSize(op_cut.reduce_cut_index), op_cut.cut_id,
+                                &reduce_cut_plan)) {
         MS_LOG(ERROR) << "ParseReduceOpCutInfo failed with cut_index " << op_cut.reduce_cut_index << " and cut_id "
                       << op_cut.cut_id;
         return false;

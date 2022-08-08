@@ -52,10 +52,6 @@ void GraphModify::ModifyGraph() {
   infer_shape->InferShapeForFFTS(graph_, manual_nodes, knowledge_lib_, cut_plan_info_map_, &node_slice_info_map_);
   // slice nodes
   SliceGraphNodes(graph_, knowledge_lib_);
-
-  // auto infer_shape = std::make_shared<InferShape>();
-  // infer_shape->InferShapeForFFTSStub(graph_, knowledge_lib_, &node_slice_info_map_);
-  // SliceGraphNodes(graph_, knowledge_lib_);
 }
 
 void GraphModify::GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::vector<CNodePtr> *manual_nodes) {
