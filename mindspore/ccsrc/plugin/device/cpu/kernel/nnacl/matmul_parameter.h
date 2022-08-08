@@ -63,6 +63,8 @@ typedef struct MatMulParameter {
   ActType act_type_;
   bool use_axis_;
   int axis_;
+  float *conv1x1_origin_weight;
+  float *conv1x1_origin_bias;
 } MatMulParameter;
 
 typedef struct MatmulQuantParameter {
