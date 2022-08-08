@@ -31,6 +31,7 @@ Status GraphExecutorSession::Init(const std::shared_ptr<Context> context) {
 
 Status GraphExecutorSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size) {
   MS_LOG(INFO) << "GraphExecutorSession::CompileGraph";
+  func_graph_ = graph;
   std::vector<KernelGraphPtr> all_out_graph;
   kernel_graph_ = kernel_graph_utils_->ConstructKernelGraph(graph, &all_out_graph, mindspore::device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(kernel_graph_);
@@ -38,12 +39,22 @@ Status GraphExecutorSession::CompileGraph(FuncGraphPtr graph, const void *data, 
   for (const auto &kernel_node : kernel_nodes) {
     mindspore::infer::SetKernelInfo(kernel_node);
   }
-  if (graph_executor_->CompileGraph(kernel_graph_, options_)) {
-    kernel_graph_utils_->GetModelInputsInfo(kernel_graph_->graph_id(), &inputs_, &input_names_);
-    kernel_graph_utils_->GetModelOutputsInfo(kernel_graph_->graph_id(), &outputs_, &output_names_);
-    return kSuccess;
+  bool ret = true;
+  if (is_use_kernel_graph_) {
+    if (!graph_executor_->CompileGraph(kernel_graph_, options_)) {
+      is_use_kernel_graph_ = false;
+      ret = graph_executor_->CompileGraph(func_graph_, options_);
+    }
+  } else {
+    ret = graph_executor_->CompileGraph(func_graph_, options_);
   }
-  return kCoreFailed;
+  if (!ret) {
+    MS_LOG(ERROR) << "GraphExecutorSession::CompileGraph compile graph failed";
+    return kCoreFailed;
+  }
+  kernel_graph_utils_->GetModelInputsInfo(kernel_graph_->graph_id(), &inputs_, &input_names_);
+  kernel_graph_utils_->GetModelOutputsInfo(kernel_graph_->graph_id(), &outputs_, &output_names_);
+  return kSuccess;
 }
 
 Status GraphExecutorSession::RunGraph() { return kSuccess; }
@@ -53,8 +64,14 @@ Status GraphExecutorSession::RunGraph(const std::vector<tensor::TensorPtr> &inpu
   MS_EXCEPTION_IF_NULL(outputs);
   std::vector<tensor::Tensor> executor_inputs, executor_outputs;
   executor_inputs = TensorUtils::TensorPtrToTensor(inputs);
-  auto ret = graph_executor_->RunGraph(kernel_graph_, executor_inputs, &executor_outputs, options_);
+  bool ret = true;
+  if (is_use_kernel_graph_) {
+    ret = graph_executor_->RunGraph(kernel_graph_, executor_inputs, &executor_outputs, options_);
+  } else {
+    ret = graph_executor_->RunGraph(func_graph_, executor_inputs, &executor_outputs, options_);
+  }
   if (!ret) {
+    MS_LOG(ERROR) << "GraphExecutorSession::RunGraph run graph failed";
     return kCoreFailed;
   }
   *outputs = TensorUtils::TensorToTensorPtr(executor_outputs);

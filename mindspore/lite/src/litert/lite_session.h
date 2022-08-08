@@ -48,6 +48,7 @@ class LiteSession {
   static LiteSession *CreateSession(const std::string &model_path, const lite::Context *context);
   int LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type, const size_t &buf_size);
   int LoadModelAndCompileByPath(const std::string &model_path, mindspore::ModelType model_type);
+  int LoadModelAndCompileByMetaGraph(const schema::MetaGraph* meta_graph, mindspore::ModelType model_type, const size_t &buf_size);
   mindspore::ModelType LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf, size_t *size,
                                        mindspore::ModelType model_type);
   const char *LoadModelByPath(const std::string &file, mindspore::ModelType model_type, size_t *size);
