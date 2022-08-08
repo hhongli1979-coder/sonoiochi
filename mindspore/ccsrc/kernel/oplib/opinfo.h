@@ -109,9 +109,11 @@ class OpInfo {
     binfile_name_ = opinfo.binfile_name_;
     compute_cost_ = opinfo.compute_cost_;
     kernel_name_ = opinfo.kernel_name();
+    convert_target_kernel_name_ = opinfo.convert_target_kernel_name();
     partial_flag_ = opinfo.partial_flag_;
     dynamic_shape_ = opinfo.dynamic_shape_;
     dynamic_compile_static_ = opinfo.dynamic_compile_static_;
+    dynamic_rank_ = opinfo.dynamic_rank();
     op_pattern_ = opinfo.op_pattern();
     processor_ = opinfo.processor_;
     input_to_attr_index_ = opinfo.input_to_attr_index_;
@@ -136,9 +138,11 @@ class OpInfo {
   std::string impl_path() const { return impl_path_; }
   std::string fusion_type() const { return fusion_type_; }
   std::string kernel_name() const { return kernel_name_; }
+  std::string convert_target_kernel_name() const { return convert_target_kernel_name_; }
   OpPattern op_pattern() const { return op_pattern_; }
   bool dynamic_shape() const { return dynamic_shape_; }
   bool dynamic_compile_static() const { return dynamic_compile_static_; }
+  bool dynamic_rank() const { return dynamic_rank_; }
   std::string processor() const { return processor_; }
   bool need_check_supported() const { return need_check_supported_; }
   bool is_dynamic_format() const { return is_dynamic_format_; }
@@ -149,7 +153,8 @@ class OpInfo {
   const std::vector<size_t> &input_to_attr_index() const { return input_to_attr_index_; }
   std::pair<std::map<size_t, size_t>, std::map<size_t, size_t>> &real_input_index() { return real_input_index_; }
   void set_dynamic_shape(bool dynamic_shape) { dynamic_shape_ = dynamic_shape; }
-  void set_dynamic_compile_static_(bool dynamic_compile_static) { dynamic_compile_static_ = dynamic_compile_static; }
+  void set_dynamic_compile_static(bool dynamic_compile_static) { dynamic_compile_static_ = dynamic_compile_static; }
+  void set_dynamic_rank(bool dyanmic_rank) { dynamic_rank_ = dyanmic_rank; }
   void set_op_name(const std::string &op_name) { op_name_ = op_name; }
   void set_imply_type(const OpImplyType imply_type) { imply_type_ = imply_type; }
   void set_impl_path(const std::string &impl_path) { impl_path_ = impl_path; }
@@ -158,6 +163,7 @@ class OpInfo {
   void set_binfile_name(const std::string &binfile_name) { binfile_name_ = binfile_name; }
   void set_compute_cost(const int compute_cost) { compute_cost_ = compute_cost; }
   void set_kernel_name(const std::string &kernel_name) { kernel_name_ = kernel_name; }
+  void set_convert_target_kernel_name(std::string target_op_name) { convert_target_kernel_name_ = target_op_name; }
   void set_partial_flag(const bool partial_flag) { partial_flag_ = partial_flag; }
   void set_op_pattern(const OpPattern op_pattern) { op_pattern_ = op_pattern; }
   void set_processor(const std::string &processor) { processor_ = processor; }
@@ -186,6 +192,7 @@ class OpInfo {
 
  private:
   std::string op_name_;
+  std::string convert_target_kernel_name_ = "";
   OpImplyType imply_type_ = kTBE;
   std::string impl_path_;
   std::string fusion_type_;
@@ -196,6 +203,7 @@ class OpInfo {
   bool partial_flag_ = false;
   bool dynamic_shape_ = false;
   bool dynamic_compile_static_ = false;
+  bool dynamic_rank_ = false;
   bool need_check_supported_ = false;
   bool is_dynamic_format_ = false;
   OpPattern op_pattern_ = kCommonPattern;
