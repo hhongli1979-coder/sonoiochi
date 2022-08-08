@@ -169,6 +169,27 @@ int InsertQuantNodeManager::InsertQuantDtypeCastNode(const FuncGraphPtr &graph) 
   for (auto &cnode : cnodes) {
     for (size_t i = 1; i < cnode->inputs().size(); i++) {
       auto input_node = cnode->input(i);
+      bool is_graph_input = IsGraphInput(input_node);
+      // check Fp32
+      if (!is_graph_input) {
+        auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
+        if (input_cnode == nullptr || input_cnode->inputs().empty()) {
+          MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
+                        << " PrimitiveC is null";
+          continue;
+        }
+        auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<mindspore::Primitive>>(input_cnode->input(0));
+        if (input_cnode_primitive_c == nullptr) {
+          MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
+                        << " PrimitiveC is null";
+          continue;
+        }
+        auto input_primitive_quant_holder = GetCNodeQuantHolder(input_cnode_primitive_c);
+        if (!input_primitive_quant_holder->IsInputQuantParamsInited() &&
+            !input_primitive_quant_holder->IsOutputQuantParamsInited()) {
+          continue;
+        }
+      }
       auto ret = CheckDataType(input_node, kNumberTypeFloat32);
       if (ret == RET_NO_CHANGE) {
         continue;
@@ -176,7 +197,6 @@ int InsertQuantNodeManager::InsertQuantDtypeCastNode(const FuncGraphPtr &graph) 
         MS_LOG(ERROR) << "Check data type failed.";
         return ret;
       }
-      bool is_graph_input = IsGraphInput(input_node);
       ret = InsertCastNode(graph, cnode, i, is_graph_input);
       if (ret == RET_NO_CHANGE) {
         continue;
@@ -195,6 +215,27 @@ int InsertQuantNodeManager::InsertUint8DtypeCastNode(const FuncGraphPtr &graph) 
   for (auto &cnode : cnodes) {
     for (size_t i = 1; i < cnode->inputs().size(); i++) {
       auto input_node = cnode->input(i);
+      bool is_graph_input = IsGraphInput(input_node);
+      // check Fp32
+      if (!is_graph_input) {
+        auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
+        if (input_cnode == nullptr || input_cnode->inputs().empty()) {
+          MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
+                        << " PrimitiveC is null";
+          continue;
+        }
+        auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<mindspore::Primitive>>(input_cnode->input(0));
+        if (input_cnode_primitive_c == nullptr) {
+          MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
+                        << " PrimitiveC is null";
+          continue;
+        }
+        auto input_primitive_quant_holder = GetCNodeQuantHolder(input_cnode_primitive_c);
+        if (!input_primitive_quant_holder->IsInputQuantParamsInited() &&
+            !input_primitive_quant_holder->IsOutputQuantParamsInited()) {
+          continue;
+        }
+      }
       auto ret = CheckDataType(input_node, kNumberTypeUInt8);
       if (ret == RET_NO_CHANGE) {
         continue;
@@ -202,7 +243,6 @@ int InsertQuantNodeManager::InsertUint8DtypeCastNode(const FuncGraphPtr &graph) 
         MS_LOG(ERROR) << "Check data type failed.";
         return ret;
       }
-      bool is_graph_input = IsGraphInput(input_node);
       ret = InsertCastNode(graph, cnode, i, is_graph_input);
       if (ret == RET_NO_CHANGE) {
         continue;
