@@ -41,7 +41,7 @@ set(LITE_SRC
         ${LITE_DIR}/src/litert/kernel_registry.cc
         ${LITE_DIR}/src/litert/lite_kernel.cc
         ${LITE_DIR}/src/litert/kernel_exec.cc
-        ${LITE_DIR}/src/litert/kernel_exec_util.cc
+        ${LITE_DIR}/src/litert/kernel_exec_util.cch
         ${LITE_DIR}/src/litert/sub_graph_kernel.cc
         ${LITE_DIR}/src/litert/scheduler.cc
         ${LITE_DIR}/src/litert/lite_session.cc
@@ -334,8 +334,6 @@ endif()
 
 if(SUPPORT_TENSORRT)
     target_link_libraries(msplugin-ge-litert tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
-else()
-    target_link_libraries(msplugin-ge-litert tensorrt_stub)
 endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)

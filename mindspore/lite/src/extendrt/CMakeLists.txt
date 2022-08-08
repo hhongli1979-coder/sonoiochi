@@ -143,7 +143,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
 
     add_subdirectory(cxx_api)
 
-    add_subdirectory(delegate/graph_executor/litert)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/litert)
 
     # if(NOT MSLITE_ENABLE_ACL)
     #     add_subdirectory(mock/lite_runtime)
