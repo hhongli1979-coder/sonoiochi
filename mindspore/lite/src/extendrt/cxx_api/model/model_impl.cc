@@ -20,6 +20,7 @@
 #include "extendrt/cxx_api/dlutils.h"
 #include "extendrt/cxx_api/file_utils.h"
 #include "extendrt/utils/tensor_utils.h"
+#include "mindspore/core/utils/ms_context.h"
 
 namespace mindspore {
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
@@ -33,7 +34,16 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
   if (session_ == nullptr) {
     return kLiteNullptr;
   }
-  session_->Init(model_context);
+  ret = session_->Init(model_context);
+  if (ret != kSuccess) {
+    return ret;
+  }
+  if (MsContext::GetInstance() == nullptr) {
+    MS_LOG(INFO) << "MsContext::GetInstance() is nullptr.";
+    MsContext::device_type_seter([](std::shared_ptr<MsContext> &device_type_seter) {
+      device_type_seter.reset(new (std::nothrow) MsContext("vm", kCPUDevice));
+    });
+  }
   return session_->CompileGraph(graph_->graph_data_->GetFuncGraph(), model_data, data_size);
 }
 
@@ -86,7 +96,23 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
   return outputs;
 }
 
-MSTensor ModelImpl::GetInputByTensorName(const std::string &name) { return MSTensor(); }
+MSTensor ModelImpl::GetInputByTensorName(const std::string &name) {
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return MSTensor(nullptr);
+  }
+  auto tensor_ptr = session_->GetInputByTensorName(name);
+  if (tensor_ptr == nullptr) {
+    MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
+    return MSTensor(nullptr);
+  }
+  auto ms_inputs = TensorUtils::TensorPtrToMSTensor({tensor_ptr}, {name});
+  if (ms_inputs.empty()) {
+    MS_LOG(ERROR) << "Tensor to ms tensor failed." << name << " .";
+    return MSTensor(nullptr);
+  }
+  return ms_inputs[0];
+}
 
 std::vector<std::string> ModelImpl::GetOutputTensorNames() {
   if (session_ == nullptr) {

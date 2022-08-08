@@ -57,6 +57,7 @@ from ...common import dtype as mstype
 from ...common.tensor import Tensor
 from ..._c_expression import Tensor as Tensor_
 from ..._checkparam import Validator as validator
+from ..._checkparam import Rel
 from .._primitive_cache import _get_cache_prim
 
 
@@ -3086,7 +3087,7 @@ def median(x, global_median=False, axis=0, keep_dims=False):
         ValueError: If `axis` is not in range of [-x.dim, x.dim-1].
 
     Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # case 1 : common median compute
@@ -3452,6 +3453,71 @@ def mv(mat, vec):
     out = matmul_op(mat, vec)
     out = out.T
     out = out[0]
+    return out
+
+
+def addmv(x, mat, vec, beta=1, alpha=1):
+    """
+    Multiplies matrix `mat` and vector `vec`. The vector `x` is added to the final result.
+
+    If mat is a :math:`(N, M)` tensor, vec is a 1-D tensor of size :math:`M`, then `x` must be broadcastable
+    with a 1-D tensor of size :math:`N` and `out` will be 1-D tensor of size :math:`N`.
+
+    The optional values `beta` and `alpha` are the matrix-vector product between `mat` and `vec` and the scale
+    factor for the added tensor `x` respectively. If `beta` is 0, then `x` will be ignored.
+
+    .. math::
+        output = β x + α (mat @ vec)
+
+    Args:
+        x (Tensor): Vector to be added. The shape of the tensor is :math:`(N,)`.
+        mat (Tensor): The first tensor to be multiplied. The shape of the tensor is :math:`(N, M)`.
+        vec (Tensor): The second tensor to be multiplied. The shape of the tensor is :math:`(M,)`.
+        beta (scalar[int, float, bool], optional): Multiplier for `x` (β). The `beta` must be int or
+            float or bool, Default: 1.
+        alpha (scalar[int, float, bool], optional): Multiplier for `mat` @ `vec` (α). The `alpha` must
+            be int or float or bool, Default: 1.
+
+    Outputs:
+        Tensor, the shape of the output tensor is :math:`(N,)`, has the same dtype as `x`.
+
+    Raises:
+        TypeError: If `mat`, `vec`, `x` is not a Tensor.
+        TypeError: If inputs `x`, `mat`, 'vec' are not the same dtype.
+        ValueError: If `mat` is not a 2-D Tensor.
+            If `x`, `vec` is not a 1-D Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([2., 3.]).astype(np.float32))
+        >>> mat = Tensor(np.array([[2., 5., 3.], [4., 2., 2.]]).astype(np.float32))
+        >>> vec = Tensor(np.array([3., 2., 4.]).astype(np.float32))
+        >>> output = addmv(x, mat, vec)
+        >>> print(output)
+        [30. 27.]
+    """
+
+    dtypeop = P.DType()
+    input_dtype = dtypeop(x)
+    if not (isinstance(x, Tensor) and isinstance(mat, Tensor) and isinstance(vec, Tensor)):
+        raise TypeError("For Addmv, inputs must be all tensors.")
+    if not (input_dtype == dtypeop(mat) and input_dtype == dtypeop(vec)):
+        raise TypeError("For Addmv, the inputs should be the same dtype.")
+    _check_input_1d(x.shape, "x", "Addmv")
+    _check_input_1d(vec.shape, "vec", "Addmv")
+    _check_input_2d(mat.shape, "mat", "Addmv")
+    _check_input_dtype("x", input_dtype,
+                       [mstype.float16, mstype.float32, mstype.float64,
+                        mstype.int16, mstype.int32, mstype.int64], "Addmv")
+    _check_attr_dtype("alpha", alpha, [int, float, bool], "Addmv")
+    _check_attr_dtype("beta", beta, [int, float, bool], "Addmv")
+    if input_dtype in (mstype.int16, mstype.int32, mstype.int64):
+        scalar_cast = P.ScalarCast()
+        alpha = scalar_cast(alpha, mstype.int32)
+        beta = scalar_cast(beta, mstype.int32)
+    out = beta * x + alpha * mv(mat, vec)
     return out
 
 
@@ -4521,6 +4587,11 @@ def _check_positive_float(arg_value, arg_name, cls_name):
     validator.check_positive_float(arg_value, arg_name, cls_name)
 
 
+@constexpr
+def _check_int_range(arg_value, lower_limit, upper_limit, rel, arg_name=None, prim_name=None):
+    validator.check_int_range(arg_value, lower_limit, upper_limit, rel, arg_name, prim_name)
+
+
 def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
     r"""
     Returns the samples from the Gumbel-Softmax distribution and optionally discretizes. If `hard = True`, the returned
@@ -4555,6 +4626,8 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
     """
     if not isinstance(logits, (Tensor, Tensor_)):
         raise TypeError("The input logits must be tensor")
+    if logits.shape == ():
+        raise ValueError("For gumbel_softmax, the 0-D input is not supported.")
     dtype_op = _get_cache_prim(P.DType)()
     logits_dtype = dtype_op(logits)
     _check_input_dtype("logits", logits_dtype, [mstype.float16, mstype.float32], "gumbel_softmax")
@@ -4562,6 +4635,10 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
     _check_attr_dtype("hard", hard, [bool], "gumbel_softmax")
     _check_attr_dtype("dim", dim, [int], "gumbel_softmax")
     _check_positive_float(tau, "tau", "gumbel_softmax")
+    if hard:
+        _check_int_range(dim, -1, len(logits), Rel.INC_LEFT, 'dim', "gumbel_softmax")
+    else:
+        _check_int_range(dim, -len(logits), len(logits), Rel.INC_LEFT, 'dim', "gumbel_softmax")
 
     shape_op = _get_cache_prim(P.Shape)()
     cast_op = _get_cache_prim(P.Cast)()
@@ -4735,6 +4812,20 @@ def _tile_size(shape, out_shape, ndim):
 def _check_need_broadcast(shape1, shape2):
     """Returns True if broadcast is necessary for batchmatmul."""
     return shape1[:-2] != shape2[:-2]
+
+
+@constexpr
+def _check_input_1d(input_shape, param_name, func_name):
+    if len(input_shape) != 1:
+        raise ValueError(f"{func_name} {param_name} should be 1d, but got shape {input_shape}")
+    return True
+
+
+@constexpr
+def _check_input_2d(input_shape, param_name, func_name):
+    if len(input_shape) != 2:
+        raise ValueError(f"{func_name} {param_name} should be 2d, but got shape {input_shape}")
+    return True
 
 
 def _expand(x, ndim):
@@ -5426,6 +5517,7 @@ __all__ = [
     'tensor_gt',
     'logaddexp',
     'mv',
+    'addmv',
     'outer',
     'gt',
     'tensor_ge',
