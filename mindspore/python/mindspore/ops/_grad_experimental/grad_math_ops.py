@@ -734,16 +734,30 @@ def get_bprop_matrix_triangular_solve(self):
     matrix_band_part_op = MatrixBandPart()
 
     def bprop(matrix, rhs, out, dout):
+        print("\n\n\n\n======== matrix ========\n\n\n\n")
+        print(matrix)
+        print("\n\n\n\n======== dout ========\n\n\n\n")
+        print(dout)
         grad_rhs = matrix_triangular_solve_op(matrix, dout)
+        print("\n\n\n\n======== grad rhs ========\n\n\n\n")
+        print(grad_rhs)
         if adjoint:
+            print("\n\n\n\n======== Adjoint ========\n\n\n\n")
             grad_matrix = - mat_mul_op(out, grad_rhs)
         else:
+            print("\n\n\n\n======== Not Adjoint ========\n\n\n\n")
             grad_matrix = - mat_mul_op(grad_rhs, out)
+        print("\n\n\n\n======== grad matrix after adjoint ========\n\n\n\n")
+        print(grad_matrix)
         if lower:
+            print("\n\n\n\n======== Lower ========\n\n\n\n")
             grad_matrix = matrix_band_part_op(grad_matrix, -1, 0)
         else:
+            print("\n\n\n\n======== Not Lower ========\n\n\n\n")
             grad_matrix = matrix_band_part_op(grad_matrix, 0, -1)
+        print("\n\n\n\n======== grad matrix after lower ========\n\n\n\n")
+        print(grad_matrix)
 
-        return grad_matrix, grad_rhs
+        return (grad_matrix, grad_rhs)
 
     return bprop
