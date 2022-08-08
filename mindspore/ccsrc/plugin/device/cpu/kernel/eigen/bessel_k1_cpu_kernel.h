@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BESSEL_Y0_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BESSEL_Y0_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_BESSEL_K1_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_BESSEL_K1_CPU_KERNEL_H_
 
 #include <vector>
 #include <memory>
@@ -25,10 +25,10 @@
 
 namespace mindspore {
 namespace kernel {
-class BesselY0CpuKernelMod : public NativeCpuKernelMod {
+class BesselK1CpuKernelMod : public NativeCpuKernelMod {
  public:
-  BesselY0CpuKernelMod() = default;
-  ~BesselY0CpuKernelMod() override = default;
+  BesselK1CpuKernelMod() = default;
+  ~BesselK1CpuKernelMod() override = default;
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
@@ -39,18 +39,13 @@ class BesselY0CpuKernelMod : public NativeCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override {
     return kernel_func_(this, inputs, outputs);
   }
-  static double polevl(double x, const double coef[], int N);
-  static double p1evl(double x, const double coef[], int N);
-  static double y0(double x);
-  template <typename T>
-  static void BesselY0Func(const T *input, T *output, size_t start, size_t end);
 
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
-  using BesselKernel = std::function<bool(BesselY0CpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+  using BesselKernel = std::function<bool(BesselK1CpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                                           const std::vector<kernel::AddressPtr> &)>;
   BesselKernel kernel_func_;
 
@@ -61,4 +56,4 @@ class BesselY0CpuKernelMod : public NativeCpuKernelMod {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BESSEL_Y0_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_BESSEL_K1_CPU_KERNEL_H_
