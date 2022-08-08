@@ -44,6 +44,8 @@ constexpr int kPrimIndex = 0;
 constexpr int kPrimOffset = 1;
 constexpr int kU8ZeroPointOffset = 128;
 constexpr int kQuantRange = 127;
+constexpr int kInt8LeftRange = -128;
+constexpr int kInt8RightRange = 127;
 constexpr int kMinIterations = 40;
 
 const std::set<PrimitivePtr> kHasBiasOperator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,

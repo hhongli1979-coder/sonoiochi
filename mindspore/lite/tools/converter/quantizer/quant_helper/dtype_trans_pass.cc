@@ -31,7 +31,7 @@ int DTypeTransPass::Transform() {
     return RET_ERROR;
   }
 
-  // update data type
+  // update data type and zp
   auto cnodes = func_graph_->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
@@ -49,11 +49,33 @@ int DTypeTransPass::Transform() {
       MS_LOG(ERROR) << "Update data type failed, cnode name: " << cnode->fullname_with_scope();
       return RET_ERROR;
     }
+    auto curr_quant_param_holder = GetCNodeQuantHolder(cnode);
+    CHECK_NULL_RETURN(curr_quant_param_holder);
+    if (curr_quant_param_holder->get_output_quant_params().empty()) {
+      MS_LOG(ERROR) << "output quant params empty.";
+      return RET_ERROR;
+    }
+    auto out_quant_params = curr_quant_param_holder->get_output_quant_params()[0];
+    for (auto &quant_param : out_quant_params) {
+      quant_param.zeroPoint -= kU8ZeroPointOffset;
+    }
+    curr_quant_param_holder->set_output_quant_param(0, out_quant_params);
     for (size_t i = 1; i < cnode->size(); i++) {
       auto input_node = cnode->input(i);
       CHECK_NULL_RETURN(input_node);
-      if (IsGraphInput(input_node) || input_node->isa<mindspore::CNode>()) {
+      if (IsGraphInput(input_node)) {
         continue;
+      } else if (input_node->isa<mindspore::CNode>()) {
+        // updata input_quant_params
+        if (curr_quant_param_holder->get_input_quant_params().size() < i) {
+          MS_LOG(ERROR) << "quant params invalid.";
+          return RET_ERROR;
+        }
+        auto input_quant_params = curr_quant_param_holder->get_input_quant_params()[i - 1];
+        for (auto &quant_param : input_quant_params) {
+          quant_param.zeroPoint -= kU8ZeroPointOffset;
+        }
+        curr_quant_param_holder->set_input_quant_param(i - 1, input_quant_params);
       } else if (input_node->isa<mindspore::Parameter>()) {
         ret = DoParameterNodeTrans(cnode, input_node->cast<ParameterPtr>(), i);
         if (ret != RET_OK) {
@@ -121,10 +143,10 @@ int DTypeTransPass::Uint8toInt8(uint8_t *data, int size) {
 
   for (int i = 0; i < size; i++) {
     int temp = static_cast<int>(data[i]) - kU8ZeroPointOffset;
-    if (temp > 127) {
-      data[i] = 127;
-    } else if (temp < -128) {
-      data[i] = -128;
+    if (temp > kInt8RightRange) {
+      data[i] = kInt8RightRange;
+    } else if (temp < kInt8LeftRange) {
+      data[i] = kInt8LeftRange;
     } else {
       data[i] = (int8_t)temp;
     }
