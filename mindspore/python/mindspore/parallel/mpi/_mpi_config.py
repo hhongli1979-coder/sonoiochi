@@ -56,7 +56,7 @@ class _MpiConfig:
     def enable_mpi(self, enable_mpi):
         self._mpiconfig_handle.set_enable_mpi(enable_mpi)
 
-_k_mpi_config = None
+_K_MPI_CONFIG = None
 
 
 def _mpi_config():
@@ -66,10 +66,10 @@ def _mpi_config():
     Returns:
         _MpiConfig, the global mpi config.
     """
-    global _k_mpi_config
-    if _k_mpi_config is None:
-        _k_mpi_config = _MpiConfig()
-    return _k_mpi_config
+    global _K_MPI_CONFIG
+    if _K_MPI_CONFIG is None:
+        _K_MPI_CONFIG = _MpiConfig()
+    return _K_MPI_CONFIG
 
 
 @args_type_check(enable_mpi=bool)

@@ -448,7 +448,7 @@ def test_transformer_model_head_stand_alone():
 
 
 def test_transformer_model_auto_parallel_no_support():
-    local_config = TransformerOpParallelConfig(data_parallel=8, model_parallel=1)
+    local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=2)
     with pytest.raises(RuntimeError):
         run_total_transformer_model_head(e_layer=2, d_layer=2, arg_parallel_config=local_config,
                                          mode=ParallelMode.AUTO_PARALLEL)
