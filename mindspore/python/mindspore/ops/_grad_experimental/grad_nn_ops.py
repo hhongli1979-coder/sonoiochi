@@ -391,3 +391,15 @@ def get_bprop_fractional_max_pool_with_fixed_ksize(self):
         return (dx, zeros_like(random_samples))
 
     return bprop
+
+
+@bprop_getters.register(P.AdaptiveMaxPool3D)
+def get_bprop_adaptive_max_pool_3d(self):
+    """Grad definition for `AdaptiveMaxPool3D` operation."""
+    grad = G.AdaptiveMaxPool3DGrad()
+
+    def bprop(x, output_size, out, gradients):
+        dx = grad(gradients[0], x, out[1])
+        return (dx, P.ZerosLike()(output_size))
+
+    return bprop
