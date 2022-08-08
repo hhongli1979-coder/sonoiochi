@@ -1187,6 +1187,8 @@ class OnnxExporter {
   void PrimConv2DTransposeExportHelper(const CNodePtr &conv_node, const CNodePtr &bias_add_node,
                                        std::map<AnfNodePtr, std::string> *node_map_ptr,
                                        onnx::GraphProto *const graph_proto);
+  void ExportPrimPad(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                     std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimConv2DTranspose(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                  std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimGreaterEqual(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -1216,6 +1218,7 @@ class OnnxExporter {
 
   void ExportOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &return_arg,
                     std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+
   std::string GetNodeInputName(const AnfNodePtr &node, std::map<AnfNodePtr, std::string> *node_map_ptr,
                                onnx::GraphProto *const);
 
@@ -2795,6 +2798,40 @@ void OnnxExporter::PrimConv2DTransposeExportHelper(const CNodePtr &conv_node, co
                               prim);
 }
 
+// Mindspore OP Pad -> ONNX OP Pad
+void OnnxExporter::ExportPrimPad(const FuncGraphPtr &, const CNodePtr &node,
+                                 std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+  auto x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+
+  auto paddings = GetOpAttributePtr<ValueTuple>(node, "paddings");
+  std::vector<std::vector<int64_t>> paddings_values = GetValue<std::vector<std::vector<int64_t>>>(paddings);
+  std::vector<int64_t> pads_sequence;
+  for (size_t i = 0; i < paddings_values.size(); ++i) {
+    pads_sequence.push_back(paddings_values[i][0]);
+  }
+  for (size_t j = 0; j < paddings_values.size(); ++j) {
+    pads_sequence.push_back(paddings_values[j][1]);
+  }
+  auto pads_ptr = MakeValue<std::vector<int64_t>>(pads_sequence);
+  auto pads = NewValueNode(pads_ptr)->cast<AnfNodePtr>();
+
+  auto pads_name = RegisterNodeWithUniqueName(pads, node_map_ptr);
+  onnx::NodeProto *pads_node = graph_proto->add_node();
+  pads_node->add_output(pads_name);
+  pads_node->set_op_type("Constant");
+  onnx::AttributeProto *pads_attr_proto = pads_node->add_attribute();
+  pads_attr_proto->set_name("value");
+  pads_attr_proto->set_type(onnx::AttributeProto_AttributeType_TENSOR);
+  ConvertTupleToTensor(pads_ptr, pads_attr_proto->mutable_t());
+
+  auto ms_pad_node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  onnx::NodeProto *onnx_pad_node = graph_proto->add_node();
+  onnx_pad_node->set_op_type("Pad");
+  onnx_pad_node->add_output(ms_pad_node_name);
+  onnx_pad_node->add_input(x_name);
+  onnx_pad_node->add_input(pads_name);
+}
+
 void OnnxExporter::ExportPrimConv2DTranspose(const FuncGraphPtr &, const CNodePtr &node,
                                              std::map<AnfNodePtr, std::string> *node_map_ptr,
                                              onnx::GraphProto *graph_proto) {
@@ -3147,6 +3184,7 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimOnesLike, &OnnxExporter::ExportPrimOnesLike},
     {prim::kPrimArgMaxWithValue, &OnnxExporter::ExportPrimArgMaxWithValue},
     {prim::kPrimOneHot, &OnnxExporter::ExportPrimOneHot},
+    {prim::kPrimPad, &OnnxExporter::ExportPrimPad},
     {prim::kPrimConv2DTranspose, &OnnxExporter::ExportPrimConv2DTranspose},
     {prim::kPrimGreaterEqual, &OnnxExporter::ExportPrimGreaterEqual},
     {prim::kPrimSqueeze, &OnnxExporter::ExportPrimSqueeze},
