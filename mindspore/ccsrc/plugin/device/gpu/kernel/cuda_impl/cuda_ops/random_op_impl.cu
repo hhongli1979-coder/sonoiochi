@@ -13,13 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "random_op_impl.cuh"
+
+__global__ void SetupKernel(int seed, curandState *globalState) {
+  auto id = blockIdx.x * blockDim.x + threadIdx.x;
+  curand_init(seed, id, 0, &globalState[id]);
+}
+
 template <typename T>
-__global__ void NormalKernel(int seed, curandState *globalState, T *output, size_t count) {
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
-    curand_init(seed, i, 0, &globalState[i]);
-    output[i] = (T)curand_normal(&globalState[i]);
+__global__ void NormalKernel(curandState *globalState, T *output, size_t count) {
+  auto id = blockIdx.x * blockDim.x + threadIdx.x;
+  auto localState = globalState[id];
+
+  while (id < count) {
+    globalState[id] = localState;
+    output[id] = (T)curand_normal(&localState);
+    id += blockDim.x * gridDim.x;
   }
   return;
 }
@@ -27,39 +36,55 @@ __global__ void NormalKernel(int seed, curandState *globalState, T *output, size
 __device__ bool dev_error_res = false;
 
 template <typename T>
-__global__ void UniformIntKernel(int seed, curandState *globalState, T *input1, size_t input_size_1,
+__global__ void UniformIntKernel(curandState *globalState, T *input1, size_t input_size_1,
                                  T *input2, size_t input_size_2, T *output, size_t count) {
   if (!(input1[0] < input2[0])) {
     dev_error_res = false;
     return;
   }
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
-    curand_init(seed, i, 0, &globalState[i]);
-    output[i] = (T)(curand_uniform(&globalState[i]) * (input2[0] - input1[0])) + input1[0];
+
+  auto id = blockIdx.x * blockDim.x + threadIdx.x;
+  auto localState = globalState[id];
+
+  while (id < count) {
+    globalState[id] = localState;
+    output[id] = (T)(curand_uniform(&localState) * (input2[0] - input1[0])) + input1[0];
+    id += blockDim.x * gridDim.x;
   }
+
   dev_error_res = true;
   return;
 }
 
 template <typename T>
-__global__ void UniformRealKernel(int seed, curandState *globalState, T *output, size_t count) {
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
-    curand_init(seed, i, 0, &globalState[i]);
-    output[i] = (T)curand_uniform(&globalState[i]);
+__global__ void UniformRealKernel(curandState *globalState, T *output, size_t count) {
+  auto id = blockIdx.x * blockDim.x + threadIdx.x;
+  auto localState = globalState[id];
+
+  while (id < count) {
+    globalState[id] = localState;
+    output[id] = (T)curand_uniform(&localState);
+    id += blockDim.x * gridDim.x;
   }
   return;
 }
 
 template<typename S>
-__global__ void TruncatedNormalKernel(int seed, curandState *globalState, S *output, size_t count) {
-  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+__global__ void TruncatedNormalKernel(curandState *globalState, S *output, size_t count) {
+  auto id = blockIdx.x * blockDim.x + threadIdx.x;
+  auto localState = globalState[id];
+
+  while (id < count) {
     S random_data;
-    curand_init(seed, i, 0, &globalState[i]);
-    random_data = (S)curand_normal(&globalState[i]);
+    globalState[id] = localState;
+    random_data = (S)curand_normal(&localState);
+    auto curState = localState;
+    
     do {
-      random_data = (S)curand_normal(&globalState[i]);
+      random_data = (S)curand_normal(&curState);
     }while(random_data < -(S)0.2 || random_data > (S)0.2);
-    output[i] = random_data;
+    output[id] = random_data;
+    id += blockDim.x * gridDim.x;
   }
   return;
 }
@@ -75,7 +100,10 @@ void StandardNormal(int seed, int seed2, curandState *globalState, T *output, si
   } else {
     RNG_seed = static_cast<int>(rd());
   }
-  NormalKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, output, count);
+
+  SetupKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState);
+  NormalKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(globalState, output, count);
+
   return;
 }
 
@@ -92,8 +120,9 @@ bool UniformInt(int seed, int seed2, curandState *globalState, T *input1, size_t
     RNG_seed = static_cast<int>(rd());
   }
   bool host_error_res = false;
+  SetupKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState);
   UniformIntKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>
-               (RNG_seed, globalState, input1, input_size_1, input2, input_size_2, output, count);
+               (globalState, input1, input_size_1, input2, input_size_2, output, count);
   cudaDeviceSynchronize();
   cudaMemcpyFromSymbol(&host_error_res, dev_error_res, sizeof(bool));
   return host_error_res;
@@ -110,7 +139,8 @@ void UniformReal(int seed, int seed2, curandState *globalState, T *output, size_
   } else {
     RNG_seed = static_cast<int>(rd());
   }
-  UniformRealKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, output, count);
+  SetupKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState);
+  UniformRealKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(globalState, output, count);
   return;
 }
 
@@ -125,9 +155,11 @@ void TruncatedNormal(int seed, int seed2, curandState *globalState, S *output, s
   } else {
     RNG_seed = static_cast<int>(rd());
   }
-  TruncatedNormalKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, output, count);
+  SetupKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState);
+  TruncatedNormalKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(globalState, output, count);
   return;
 }
+
 
 template CUDA_LIB_EXPORT void StandardNormal<float>(int seed, int seed2, curandState *globalState,
                                                     float *output, size_t count, cudaStream_t cuda_stream);
