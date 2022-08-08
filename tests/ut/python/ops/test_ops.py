@@ -86,6 +86,7 @@ from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations._grad_ops import MedianGrad
 from mindspore.ops.operations.math_ops import RaggedRange
 from mindspore.ops.operations.math_ops import TridiagonalMatMul
+from mindspore.ops.operations.math_ops import SelfAdjointEig
 from mindspore.ops.operations.image_ops import ResizeBicubic
 from mindspore.ops.operations._grad_ops import ResizeBicubicGrad
 from mindspore.ops.operations.array_ops import RangeV2
@@ -2363,6 +2364,10 @@ test_case_math_ops = [
         'block': STFT(n_fft=64, hop_length=16, win_length=64, normalized=False, onesided=True, return_complex=False),
         'desc_inputs': [Tensor(np.random.rand(2, 7192), mstype.float32),
                         Tensor(np.ones((64,)), mstype.float32)],
+        'skip': ['backward']}),
+    ('SelfAdjointEig', {
+        'block': SelfAdjointEig(),
+        'desc_inputs': [Tensor(np.random.rand(3, 3, 3), mstype.float32)],       
         'skip': ['backward']}),
 ]
 

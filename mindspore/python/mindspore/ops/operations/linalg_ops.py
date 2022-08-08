@@ -75,3 +75,13 @@ class Svd(Primitive):
         self.compute_uv = Validator.check_value_type("compute_uv", compute_uv, [bool], self.name)
         self.add_prim_attr('full_matrices', self.full_matrices)
         self.add_prim_attr('compute_uv', self.compute_uv)
+
+
+
+class SelfAdjointEig(Primitive):
+
+    def __init__(self,  compute_v=True):
+        super().__init__(name="SelfAdjointEig")
+        self.init_prim_io_names(inputs=['x'], outputs=['eigen_value', 'eigen_vector'])
+        self.compute_v = Validator.check_value_type("compute_v",compute_v, [bool],self.name)
+        self.add_prim_attr('compute_v', self.compute_v)

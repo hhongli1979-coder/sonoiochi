@@ -6197,7 +6197,6 @@ class Cross(Primitive):
 
     Args:
         dim (int): The default value is -65530.
-
     Inputs:
         - **x1** (Tensor) - x1 is a tensor.
           x1 and x2 must have the same shape and the same type, and the size of their `dim` dimension should be 3.
@@ -6926,3 +6925,52 @@ class Orgqr(Primitive):
     def __init__(self):
         """Initialize Orgqr"""
         self.init_prim_io_names(inputs=['x', 'tau'], outputs=['y'])
+
+
+class SelfAdjointEig(Primitive):
+    r"""
+    Computes the eigenvalues and (optionally) eigenvectors of each inner matrix in input such that input[..., :, :] = v[..., :, :] * diag(e[..., :]). 
+    The eigenvalues are sorted in non-decreasing order.  
+      
+    Args:
+         compute_v(bool):If True then eigenvectors will be computed and returned in v. Otherwise, only the eigenvalues will be computed.Default.
+         
+    Inputs:
+         - **x** (Tensor) - Must be one of the following types: float64, float32, half, complex64, complex128. Tensor input of shape [N, N].
+         
+    Outputs:
+         - **eigen_value** (Tensor) - Has the same type as input.
+         - **eigen_vector** (Tensor) - Has the same type and shape as input.
+         
+    Raises:
+         ValueError:inner matrix is not a square matrix 
+         
+    Supported Platforms:
+         ``Ascend`` ``CPU``
+         
+    Examples:
+           >>> from mindspore.ops.operations.math_ops import SelfAdjointEig
+           >>> SelfAdjointEig = SelfAdjointEig()
+           >>> x = np.random.randn(3,2,2).astype(np.float32)
+           >>> output = SelfAdjointEig(x)
+           >>> print(output)
+           [ -1.967 73398e+00，-5. 10072336e-02 ]
+           [ -2.16486549e+00，   4.08063918e-01 ]
+           [ -7 .98298717e-01, 1.7 1275198e+00] ] 
+           
+           [[[ 2.34216630e-01,   9.72184420e-01 ]
+             [9.72184420e-01,   -2.34216630e-01 ]]
+            [[ -6.64651275e-01，  7.47153640e-01]
+             [ 7 .47 153640e-01， 6.64651275e-01]]
+            [[ -6. 18976295e-01，7.85409689e-01 ]
+             [7.85409689e-01，6.18976295e- 01]]] 
+    """  
+    @prim_attr_register
+    def __init__(self, compute_v=True):
+        """Initialize SelfAdjointEig."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['eigen_value','eigen_vector'])
+        validator.check_value_type("compute_v", compute_v, [bool], self.name)
+    
+         
+    
