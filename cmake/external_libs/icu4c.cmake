@@ -14,10 +14,10 @@ if(ENABLE_GITEE_EULER)
 else()
 if(ENABLE_GITEE)
     set(REQ_URL "https://gitee.com/mirrors/icu/repository/archive/release-69-1.tar.gz")
-    set(MD5 "9f218f0eee9d49831e7e48fd136e689c")
+    set(SHA256 "cb085ebf0152045a84c84011348bb7e09e38248c02b5a85f69a7d85866774b82")
 else()
     set(REQ_URL "https://github.com/unicode-org/icu/archive/release-69-1.tar.gz")
-    set(MD5 "135125f633864285d637db5c01e0388b")
+    set(SHA256 "39ce83dd5d15c7539dde261733e106a391923f82caf1ce52ecaebb72d93b4579")
 endif()
 endif()
 
@@ -37,7 +37,7 @@ else()
                 VER 69.1
                 LIBS ${LIB_ICU_COMMON} ${LIB_ICU_DATA} ${LIB_ICU_I18N}
                 URL ${REQ_URL}
-                MD5 ${MD5}
+                SHA256 ${SHA256}
                 PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/icu4c/icu4c.patch01
                 CONFIGURE_COMMAND ./icu4c/source/runConfigureICU MacOSX --disable-tests
                                   --disable-samples --disable-icuio --disable-extras
@@ -48,7 +48,7 @@ else()
                 VER 69.1
                 LIBS ${LIB_ICU_COMMON} ${LIB_ICU_DATA} ${LIB_ICU_I18N}
                 URL ${REQ_URL}
-                MD5 ${MD5}
+                SHA256 ${SHA256}
                 PATCHES ${TOP_DIR}/third_party/patch/icu4c/icu4c.patch01
                 CONFIGURE_COMMAND ./icu4c/source/runConfigureICU Linux --enable-rpath --disable-tests --disable-samples
                                   --disable-icuio --disable-extras
