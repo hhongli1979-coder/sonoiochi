@@ -115,6 +115,7 @@ constexpr auto kGer = "Ger";
 constexpr auto kZeta = "Zeta";
 constexpr auto kBernoulli = "Bernoulli";
 constexpr auto kLinearSumAssignment = "LinearSumAssignment";
+constexpr auto kLogicalNotStr = "LogicalNotStr";
 
 // Math
 constexpr auto kCross = "Cross";
@@ -1195,6 +1196,7 @@ GVAR_DEF(PrimitivePtr, kPrimIsNot, std::make_shared<Primitive>("is_not"));
 GVAR_DEF(PrimitivePtr, kPrimInDict, std::make_shared<Primitive>("in_dict"));
 GVAR_DEF(PrimitivePtr, kPrimNotInDict, std::make_shared<Primitive>("not_in_dict"));
 GVAR_DEF(PrimitivePtr, kPrimIsConsant, std::make_shared<Primitive>("is_constant"));
+GVAR_DEF(PrimitivePtr, kPrimLogicalNotStr, std::make_shared<Primitive>(kLogicalNotStr));
 GVAR_DEF(PrimitivePtr, kPrimEquivFormat, std::make_shared<Primitive>("EquivFormat"));
 GVAR_DEF(PrimitivePtr, kPrimLshProjection, std::make_shared<Primitive>("LshProjection"));
 GVAR_DEF(PrimitivePtr, kPrimHashtableLookup, std::make_shared<Primitive>("HashtableLookup"));

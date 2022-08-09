@@ -232,5 +232,20 @@ AbstractBasePtr InferImplIsConstant(const AnalysisEnginePtr &, const PrimitivePt
   ValuePtr v = args_spec_list[0]->BuildValue();
   return std::make_shared<AbstractScalar>(!v->isa<AnyValue>());
 }
+
+AbstractBasePtr InferImplLogicalNotStr(const AnalysisEnginePtr &, const PrimitivePtr &,
+                                       const AbstractBasePtrList &args_spec_list) {
+  // Statement: not x
+  // Inputs: x
+  if (args_spec_list.size() != 1) {
+    MS_LOG(EXCEPTION) << "LogicalNotStr requires args input size = 1";
+  }
+  ValuePtr v = args_spec_list[0]->BuildValue();
+  if (!v->isa<StringImm>()) {
+    MS_LOG(EXCEPTION) << "The input of LogicalNotStr should be string, but got " << v->ToString();
+  }
+  auto str = GetValue<std::string>(v);
+  return std::make_shared<AbstractScalar>(str.empty());
+}
 }  // namespace abstract
 }  // namespace mindspore

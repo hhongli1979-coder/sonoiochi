@@ -242,6 +242,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimInDict, R{InferImplInDict, nullptr, true}},
     {prim::kPrimNotInDict, R{InferImplNotInDict, nullptr, true}},
     {prim::kPrimIsConsant, R{InferImplIsConstant, nullptr, true}},
+    {prim::kPrimLogicalNotStr, R{InferImplLogicalNotStr, nullptr, true}},
     // Maths
     {prim::kPrimMatMul, R{InferImplMatMul, nullptr, true}},
     {prim::kPrimRealInner, R{InferImplReal, nullptr, true}},
