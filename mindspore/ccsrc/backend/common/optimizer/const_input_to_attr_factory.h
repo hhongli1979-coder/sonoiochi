@@ -35,6 +35,11 @@ class InputAttrInfo {
       : input_index_(input_index), attr_name_(attr_name), attr_data_type_(attr_data_type) {}
   virtual ~InputAttrInfo() = default;
 
+  size_t GetInputIndex() const { return input_index_; }
+  std::string GetAttrName() const { return attr_name_; }
+  std::string GetAttrDataType() const { return attr_data_type_; }
+
+ private:
   size_t input_index_;
   std::string attr_name_;
   std::string attr_data_type_;
@@ -42,8 +47,22 @@ class InputAttrInfo {
 
 class ConvertOpInfo {
  public:
-  explicit ConvertOpInfo(const std::string &op_name = "", const std::string &device_name = "",
-                          bool is_dynamic_shape = false);
+  explicit ConvertOpInfo(const std::string &origin_op_name, const std::string &device_name,
+                         bool is_dynamic_shape = false)
+      : origin_op_name_(origin_op_name),
+        target_op_name_(origin_op_name_),
+        device_name_(device_name),
+        is_dynamic_shape_(is_dynamic_shape) {}
+
+  explicit ConvertOpInfo(const ConvertOpInfo &convert_op_info)
+      : origin_op_name_(convert_op_info.origin_op_name_),
+        target_op_name_(convert_op_info.target_op_name_),
+        pre_check_func_(convert_op_info.pre_check_func_),
+        need_check_supported_(convert_op_info.need_check_supported_),
+        input_attr_map_(convert_op_info.input_attr_map_),
+        device_name_(convert_op_info.device_name_),
+        is_dynamic_shape_(convert_op_info.is_dynamic_shape_) {}
+
   virtual ~ConvertOpInfo() = default;
 
   ConvertOpInfo &SetTargetOpName(std::string target_op_name) {
@@ -61,11 +80,6 @@ class ConvertOpInfo {
     return *this;
   }
 
-  ConvertOpInfo &SetCheckFunc(std::function<CNodePtr(const CNodePtr &, const CNodePtr &)> check_func) {
-    check_func_ = check_func;
-    return *this;
-  }
-
   ConvertOpInfo &SetInputAttrInfo(size_t input_index, std::string attr_name = "", std::string attr_dtype = "") {
     auto find = input_attr_map_.find(input_index);
     if (find != input_attr_map_.end()) {
@@ -77,55 +91,60 @@ class ConvertOpInfo {
     return *this;
   }
 
-  std::string GetOpName() const { return op_name_; }
+  std::string GetOriginOpName() const { return origin_op_name_; }
   std::string GetTargetOpName() const { return target_op_name_; }
   std::function<bool(CNodePtr)> GetPreCheckFunc() const { return pre_check_func_; }
   bool GetNeedCheckFlag() const { return need_check_supported_; }
-  std::function<CNodePtr(const CNodePtr &, const CNodePtr &)> GetCheckFunc() const { return check_func_; }
   std::map<size_t, InputAttrInfo> GetInputAttrInfoMap() const { return input_attr_map_; }
+  std::string GetDeviceName() const { return device_name_; }
+  bool IsDynamicShape() const { return is_dynamic_shape_; }
 
  private:
-  std::string op_name_;
+  std::string origin_op_name_;
   std::string target_op_name_;
   std::function<bool(CNodePtr)> pre_check_func_{nullptr};
   bool need_check_supported_{false};
-  std::function<CNodePtr(const CNodePtr &, const CNodePtr &)> check_func_{nullptr};
   std::map<size_t, InputAttrInfo> input_attr_map_;
+  std::string device_name_;
+  bool is_dynamic_shape_{false};
 };
 
-class BACKEND_EXPORT ConstInputToAttrRegister {
+class BACKEND_EXPORT ConvertOpInfoRegister {
  public:
-  static ConstInputToAttrRegister &GetInstance();
-  void RegConstToAttrInfo(const std::string &op_name, const std::string &device_name, bool is_dynamic_shape,
-                          ConvertOpInfo *reg_info);
-  [[nodiscard]] ConvertOpInfo *GetConstToAttrInfo(const std::string &op_name, const std::string &device_name,
-                                                   bool is_dynamic_shape) const;
+  static ConvertOpInfoRegister &GetInstance();
+  void RegConvertOpInfo(ConvertOpInfo *reg_info);
+  [[nodiscard]] ConvertOpInfo *GetConvertOpInfoByOriginOp(const std::string &origin_op_name,
+                                                          const std::string &device_name, bool is_dynamic_shape) const;
+  [[nodiscard]] ConvertOpInfo *GetConvertOpInfoByTargetOp(const std::string &target_op_name,
+                                                          const std::string &device_name, bool is_dynamic_shape) const;
 
  private:
-  ConstInputToAttrRegister() = default;
-  ~ConstInputToAttrRegister() = default;
-  DISABLE_COPY_AND_ASSIGN(ConstInputToAttrRegister)
+  ConvertOpInfoRegister() = default;
+  ~ConvertOpInfoRegister() = default;
+  DISABLE_COPY_AND_ASSIGN(ConvertOpInfoRegister)
 
   static std::string GenerateKey(const std::string &op_name, const std::string &device_name, bool is_dynamic_shape);
-  // key: (op_name + device_name + is_dynamic), value: <RegisterHelper>
-  std::map<std::string, ConvertOpInfo *> reg_info_map_;
+  // key: (op_name + device_name + is_dynamic), value: <ConvertOpInfo *>
+  std::map<std::string, ConvertOpInfo *> origin_info_map_;
+  std::map<std::string, ConvertOpInfo *> target_info_map_;
+};
+
+class RegisterHelper {
+ public:
+  RegisterHelper(const std::string &name, const std::string &device_name, bool is_dynamic_shape, int len, ...);
+  RegisterHelper(const ConvertOpInfo &convert_op_info);
+  ~RegisterHelper() = default;
+
+ private:
+  std::shared_ptr<ConvertOpInfo> convert_op_info_{nullptr};
 };
 
 #define REG_CONST_TO_ATTR(op_name, device_name, dynamic)                                           \
-  static opt::ConvertOpInfo g_reg_##device_name##_##dynamic##_##op_name __attribute__((unused)) = \
+  static opt::RegisterHelper g_reg_##device_name##_##dynamic##_##op_name __attribute__((unused)) = \
     opt::ConvertOpInfo(op_name, device_name, dynamic)
 
-class DeprecatedRegisterHelper {
- public:
-  DeprecatedRegisterHelper(const std::string &name, const std::string &device_name, bool is_dynamic_shape, int len,
-                           ...);
-  ~DeprecatedRegisterHelper() = default;
-
- private:
-  std::shared_ptr<ConvertOpInfo> reg_info_{nullptr};
-};
-#define RER_CONST_TO_ATTR_LIST(op_name, backend, dynamic, ...)                  \
-  static opt::DeprecatedRegisterHelper g_reg_##backend##_##dynamic##_##op_name( \
+#define RER_CONST_TO_ATTR_LIST(op_name, backend, dynamic, ...)        \
+  static opt::RegisterHelper g_reg_##backend##_##dynamic##_##op_name( \
     op_name, backend, dynamic, std::tuple_size<decltype(std::make_tuple(__VA_ARGS__))>::value, __VA_ARGS__)
 }  // namespace mindspore::opt
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_CONST_INPUT_TO_ATTR_FACTORY_H_

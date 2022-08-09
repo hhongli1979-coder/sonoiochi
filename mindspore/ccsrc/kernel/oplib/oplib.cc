@@ -189,14 +189,9 @@ void OpLib::RegConvertTargetKernelInfo(const std::shared_ptr<OpInfo> &op_info) {
   auto target_op_name = op_info->convert_target_kernel_name();
   auto is_dynamic_shape = op_info->dynamic_shape();
   auto input_to_attr_index = op_info->input_to_attr_index();
-  if (is_dynamic_shape) {
-    REG_CONST_TO_ATTR(op_name, kAscendDevice, true).SetTargetOpName(target_op_name);
-  } else {
-    REG_CONST_TO_ATTR(op_name, kAscendDevice, false).SetTargetOpName(target_op_name);
-  }
-
+  REG_CONST_TO_ATTR(op_name, kAscendDevice, is_dynamic_shape).SetTargetOpName(target_op_name);
   auto reg_info =
-    opt::ConstInputToAttrRegister::GetInstance().GetConstToAttrInfo(op_name, kAscendDevice, is_dynamic_shape);
+    opt::ConvertOpInfoRegister::GetInstance().GetConvertOpInfoByOriginOp(op_name, kAscendDevice, is_dynamic_shape);
   if (!reg_info) {
     MS_LOG(EXCEPTION) << "Can't get const input attr info in ascend device for op " << op_name
                       << " when dynamic shape is " << is_dynamic_shape;

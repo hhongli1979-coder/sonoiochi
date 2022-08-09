@@ -21,53 +21,74 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore::opt {
-ConvertOpInfo::ConvertOpInfo(const string &op_name, const string &device_name, bool is_dynamic_shape) {
-  op_name_ = op_name;
-  target_op_name_ = op_name;
-  ConstInputToAttrRegister::GetInstance().RegConstToAttrInfo(op_name, device_name, is_dynamic_shape, this);
-}
-
-ConstInputToAttrRegister &ConstInputToAttrRegister::GetInstance() {
-  static ConstInputToAttrRegister inst;
+ConvertOpInfoRegister &ConvertOpInfoRegister::GetInstance() {
+  static ConvertOpInfoRegister inst;
   return inst;
 }
 
-std::string ConstInputToAttrRegister::GenerateKey(const std::string &op_name, const std::string &device_name,
-                                                  bool is_dynamic_shape) {
+std::string ConvertOpInfoRegister::GenerateKey(const std::string &op_name, const std::string &device_name,
+                                               bool is_dynamic_shape) {
   if (device_name != kCPUDevice && device_name != kGPUDevice && device_name != kAscendDevice) {
     MS_LOG(ERROR) << "Backend type is error, " << device_name;
   }
+
   std::string is_dynamic_shape_str = is_dynamic_shape ? "true" : "false";
+  if (device_name == kAscendDevice) {
+    is_dynamic_shape_str = "ignore";
+  }
   return std::string(op_name + device_name + is_dynamic_shape_str);
 }
 
-void ConstInputToAttrRegister::RegConstToAttrInfo(const std::string &op_name, const std::string &device_name,
-                                                  bool is_dynamic_shape, ConvertOpInfo *reg_info) {
-  auto key = GenerateKey(op_name, device_name, is_dynamic_shape);
-  auto find = reg_info_map_.find(key);
-  if (find != reg_info_map_.end()) {
+void ConvertOpInfoRegister::RegConvertOpInfo(ConvertOpInfo *reg_info) {
+  MS_EXCEPTION_IF_NULL(reg_info);
+  auto key = GenerateKey(reg_info->GetOriginOpName(), reg_info->GetDeviceName(), reg_info->IsDynamicShape());
+  auto find = origin_info_map_.find(key);
+  if (find != origin_info_map_.end()) {
     MS_LOG(ERROR) << "This key (" << key << ")"
-                  << " has been registered.";
+                  << " has been registered in origin op info map.";
     return;
   }
-  MS_LOG(DEBUG) << "Reg Const input to attr info: " << key;
-  reg_info_map_[key] = reg_info;
+  MS_LOG(DEBUG) << "Reg convert op info to origin op info map, key: " << key;
+  origin_info_map_[key] = reg_info;
+
+  key = GenerateKey(reg_info->GetTargetOpName(), reg_info->GetDeviceName(), reg_info->IsDynamicShape());
+  find = target_info_map_.find(key);
+  if (find != target_info_map_.end()) {
+    MS_LOG(ERROR) << "This key (" << key << ")"
+                  << " has been registered in target op info map.";
+    return;
+  }
+  MS_LOG(DEBUG) << "Reg convert op info to target op info map, key: " << key;
+  target_info_map_[key] = reg_info;
 }
 
-ConvertOpInfo *ConstInputToAttrRegister::GetConstToAttrInfo(const std::string &op_name, const std::string &device_name,
-                                                             bool is_dynamic_shape) const {
-  auto key = GenerateKey(op_name, device_name, is_dynamic_shape);
-  auto iter = reg_info_map_.find(key);
-  if (iter == reg_info_map_.end()) {
-    MS_LOG(DEBUG) << "Can't find const input to attr info for op " << op_name << " on " << device_name
+ConvertOpInfo *ConvertOpInfoRegister::GetConvertOpInfoByOriginOp(const std::string &origin_op_name,
+                                                                 const std::string &device_name,
+                                                                 bool is_dynamic_shape) const {
+  auto key = GenerateKey(origin_op_name, device_name, is_dynamic_shape);
+  auto iter = origin_info_map_.find(key);
+  if (iter == origin_info_map_.end()) {
+    MS_LOG(DEBUG) << "Can't find const input to attr info for op " << origin_op_name << " on " << device_name
                   << " when dynamic shape is " << is_dynamic_shape;
     return nullptr;
   }
   return iter->second;
 }
 
-DeprecatedRegisterHelper::DeprecatedRegisterHelper(const string &name, const string &device_name, bool is_dynamic_shape,
-                                                   int len, ...) {
+ConvertOpInfo *ConvertOpInfoRegister::GetConvertOpInfoByTargetOp(const std::string &target_op_name,
+                                                                 const std::string &device_name,
+                                                                 bool is_dynamic_shape) const {
+  auto key = GenerateKey(target_op_name, device_name, is_dynamic_shape);
+  auto iter = target_info_map_.find(key);
+  if (iter == target_info_map_.end()) {
+    MS_LOG(DEBUG) << "Can't find const input to attr info for op " << target_op_name << " on " << device_name
+                  << " when dynamic shape is " << is_dynamic_shape;
+    return nullptr;
+  }
+  return iter->second;
+}
+
+RegisterHelper::RegisterHelper(const string &name, const string &device_name, bool is_dynamic_shape, int len, ...) {
   mindspore::HashSet<size_t> input_to_attr;
   input_to_attr.reserve(static_cast<size_t>(IntToUint(len)));
   va_list var_ptr;
@@ -76,10 +97,17 @@ DeprecatedRegisterHelper::DeprecatedRegisterHelper(const string &name, const str
     (void)input_to_attr.insert(static_cast<size_t>(IntToUint(va_arg(var_ptr, int))));
   }
   va_end(var_ptr);
-  reg_info_ = std::make_shared<ConvertOpInfo>(name, device_name, is_dynamic_shape);
-  MS_EXCEPTION_IF_NULL(reg_info_);
+  convert_op_info_ = std::make_shared<ConvertOpInfo>(name, device_name, is_dynamic_shape);
+  MS_EXCEPTION_IF_NULL(convert_op_info_);
   for (auto &index : input_to_attr) {
-    reg_info_->SetInputAttrInfo(index);
+    convert_op_info_->SetInputAttrInfo(index);
   }
+  opt::ConvertOpInfoRegister::GetInstance().RegConvertOpInfo(convert_op_info_.get());
+}
+
+RegisterHelper::RegisterHelper(const ConvertOpInfo &convert_op_info) {
+  convert_op_info_ = std::make_shared<ConvertOpInfo>(convert_op_info);
+  MS_EXCEPTION_IF_NULL(convert_op_info_);
+  opt::ConvertOpInfoRegister::GetInstance().RegConvertOpInfo(convert_op_info_.get());
 }
 }  // namespace mindspore::opt
