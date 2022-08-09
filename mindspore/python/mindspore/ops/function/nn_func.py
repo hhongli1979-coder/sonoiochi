@@ -1782,7 +1782,7 @@ def ctc_greedy_decoder(inputs, sequence_length, merge_repeated=True):
         ...                           [[0.0, 0.6, 0.0], [0.5, 0.4, 0.5]]]), mindspore.float32)
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
         >>> decoded_indices, decoded_values, decoded_shape, log_probability = ops.ctc_greedy_decoder(inputs,
-                                                                                                     sequence_length)
+        ...                                                                                          sequence_length)
         >>> print(decoded_indices)
         [[0 0]
          [0 1]
