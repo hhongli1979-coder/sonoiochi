@@ -949,24 +949,6 @@ void ElewiseArithKernel(const int &nums, enum BroadcastOpType op, const T *x0, c
   }
 }
 
-template <typename T>
-void ElewiseArithComplexKernel(const int &nums, enum BroadcastOpType op, const Complex<T> *x0, const Complex<T> *x1,
-                               Complex<T> *y, cudaStream_t stream) {
-  switch (op) {
-    case BROADCAST_TYPE_MULNONAN:
-      return ElewiseArithComplexKernel<T, MulNoNanFunc<Complex<T>>>
-        <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
-    case BROADCAST_TYPE_XDIVY:
-      return ElewiseArithComplexKernel<T, XDivyFunc<Complex<T>>>
-        <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
-    case BROADCAST_TYPE_XLOGY:
-      return ElewiseArithComplexKernel<T, XLogyFunc<Complex<T>>>
-        <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
-    default:
-      break;
-  }
-}
-
 template <typename T1, typename T2, typename T3>
 void ElewiseArithComplexKernel(const int &nums, enum BroadcastOpType op, const T1 *x0, const T2 *x1, Complex<T3> *y,
                                cudaStream_t stream) {
@@ -985,6 +967,15 @@ void ElewiseArithComplexKernel(const int &nums, enum BroadcastOpType op, const T
         <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     case BROADCAST_TYPE_REALDIV:
       return ElewiseArithComplexKernel<T1, T2, T3, RealDivFunc<T3>>
+        <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    case BROADCAST_TYPE_MULNONAN:
+      return ElewiseArithComplexKernel<T1, T2, T3, MulNoNanFunc<Complex<T3>>>
+        <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    case BROADCAST_TYPE_XDIVY:
+      return ElewiseArithComplexKernel<T1, T2, T3, XDivyFunc<Complex<T3>>>
+        <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    case BROADCAST_TYPE_XLOGY:
+      return ElewiseArithComplexKernel<T1, T2, T3, XLogyFunc<Complex<T3>>>
         <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     default:
       break;
@@ -1021,16 +1012,10 @@ void ElewiseArithAdd(const int &nums, const T *x0, const T *x1, T *y, cudaStream
   return ElewiseArithAddKernel<T><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
 }
 
-template <typename T>
-void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const Complex<T> *x0, const Complex<T> *x1,
-                         Complex<T> *y, cudaStream_t stream) {
-  return ElewiseArithComplexKernel(nums, op, x0, x1, y, stream);
-}
-
 template <typename T1, typename T2, typename T3>
 void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const T1 *x0, const T2 *x1, Complex<T3> *y,
                          cudaStream_t stream) {
-  return ElewiseArithComplexKernel(nums, op, x0, x1, y, stream);
+  return ElewiseArithComplexKernel<T1, T2, T3>(nums, op, x0, x1, y, stream);
 }
 
 template CUDA_LIB_EXPORT void ElewiseArith(const int &nums, enum BroadcastOpType op, const double *x0, const double *x1,
