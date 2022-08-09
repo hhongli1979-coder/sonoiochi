@@ -28,9 +28,9 @@ import mindspore.dataset as ds
 import mindspore.dataset.transforms as deC
 from mindspore import context
 from easydict import EasyDict as edict
-from tests.models.official.nlp.transformer.src.transformer_model import TransformerConfig
-from tests.models.official.nlp.transformer.src.transformer_for_train import TransformerNetworkWithLoss, TransformerTrainOneStepWithLossScaleCell
-from tests.models.official.nlp.transformer.src.lr_schedule import create_dynamic_lr
+from src.transformer_model import TransformerConfig
+from src.transformer_for_train import TransformerNetworkWithLoss, TransformerTrainOneStepWithLossScaleCell
+from src.lr_schedule import create_dynamic_lr
 from tests.st.model_zoo_tests import utils
 
 
@@ -163,58 +163,64 @@ def test_transformer():
     dataset = load_test_data(batch_size=config.batch_size, data_file=DATA_DIR)
 
     netwithloss = TransformerNetworkWithLoss(config, True)
+    for data in dataset:
+        loss = netwithloss(data[0], data[1], data[2], data[3], data[4], data[5])
+        print("loss is", loss)
+        np.save("prediction_score.npy", loss[1].asnumpy())
+        break
+    assert False
 
-    lr = Tensor(create_dynamic_lr(schedule="constant*rsqrt_hidden*linear_warmup*rsqrt_decay",
-                                  training_steps=dataset.get_dataset_size() * epoch_size,
-                                  learning_rate=cfg.lr_schedule.learning_rate,
-                                  warmup_steps=cfg.lr_schedule.warmup_steps,
-                                  hidden_size=config.hidden_size), mstype.float32)
-    optimizer = Adam(netwithloss.trainable_params(), lr)
+    # lr = Tensor(create_dynamic_lr(schedule="constant*rsqrt_hidden*linear_warmup*rsqrt_decay",
+    #                               training_steps=dataset.get_dataset_size() * epoch_size,
+    #                               learning_rate=cfg.lr_schedule.learning_rate,
+    #                               warmup_steps=cfg.lr_schedule.warmup_steps,
+    #                               hidden_size=config.hidden_size), mstype.float32)
+    # optimizer = Adam(netwithloss.trainable_params(), lr)
 
-    callback = ModelCallback()
+    # callback = ModelCallback()
 
-    scale_manager = DynamicLossScaleManager(init_loss_scale=4194304,
-                                            scale_factor=cfg.scale_factor,
-                                            scale_window=3)
-    update_cell = scale_manager.get_update_cell()
-    netwithgrads = TransformerTrainOneStepWithLossScaleCell(netwithloss, optimizer=optimizer,
-                                                            scale_update_cell=update_cell)
+    # scale_manager = DynamicLossScaleManager(init_loss_scale=4194304,
+    #                                         scale_factor=cfg.scale_factor,
+    #                                         scale_window=3)
+    # update_cell = scale_manager.get_update_cell()
+    # netwithgrads = TransformerTrainOneStepWithLossScaleCell(netwithloss, optimizer=optimizer,
+    #                                                         scale_update_cell=update_cell)
 
-    netwithgrads.set_train(True)
-    time_monitor_callback = TimeMonitor(dataset.get_dataset_size())
-    model = Model(netwithgrads)
-    model.train(epoch_size, dataset, callbacks=[time_monitor_callback, callback], dataset_sink_mode=False)
+    # netwithgrads.set_train(True)
+    # time_monitor_callback = TimeMonitor(dataset.get_dataset_size())
+    # model = Model(netwithgrads)
+    # model.train(epoch_size, dataset, callbacks=[time_monitor_callback, callback], dataset_sink_mode=False)
 
-    # assertion occurs while the loss value, overflow state or loss_scale value is wrong
-    loss_value = np.array(callback.loss_list)
-    assert np.allclose(loss_value[0], 11.241601, 0, 0.000005)
+    # # assertion occurs while the loss value, overflow state or loss_scale value is wrong
+    # loss_value = np.array(callback.loss_list)
+    # assert np.allclose(loss_value[0], 11.241601, 0, 0.000005)
 
-    expect_loss_value = [11.241606, 11.243232, 11.217459, 11.204157, 11.213804,
-                         11.215373, 11.190564, 11.150393, 11.191823, 11.160045]
+    # expect_loss_value = [11.241606, 11.243232, 11.217459, 11.204157, 11.213804,
+    #                      11.215373, 11.190564, 11.150393, 11.191823, 11.160045]
 
-    print("loss value: {}".format(loss_value))
-    assert np.allclose(loss_value[0:10], expect_loss_value, 0, 0.0005)
+    # print("loss value: {}".format(loss_value))
+    # assert np.allclose(loss_value[0:10], expect_loss_value, 0, 0.0005)
 
-    overflow = np.array(callback.overflow_list)
-    expect_overflow = [False, False, False, True, False, False, False, True, False, False]
-    print("overflow: {}".format(overflow))
-    assert (overflow[0:10] == expect_overflow).all()
+    # overflow = np.array(callback.overflow_list)
+    # expect_overflow = [False, False, False, True, False, False, False, True, False, False]
+    # print("overflow: {}".format(overflow))
+    # assert (overflow[0:10] == expect_overflow).all()
 
-    loss_scale = np.array(callback.lossscale_list)
-    expect_loss_scale = [4194304.0, 4194304.0, 8388608.0, 4194304.0, 4194304.0,
-                         4194304.0, 8388608.0, 4194304.0, 4194304.0, 4194304.0]
-    print("loss scale: {}".format(loss_scale))
-    assert np.allclose(loss_scale[0:10], expect_loss_scale, 0, 0)
+    # loss_scale = np.array(callback.lossscale_list)
+    # expect_loss_scale = [4194304.0, 4194304.0, 8388608.0, 4194304.0, 4194304.0,
+    #                      4194304.0, 8388608.0, 4194304.0, 4194304.0, 4194304.0]
+    # print("loss scale: {}".format(loss_scale))
+    # assert np.allclose(loss_scale[0:10], expect_loss_scale, 0, 0)
 
-    epoch_mseconds = np.array(time_monitor_callback.epoch_mseconds_list)[2]
-    expect_epoch_mseconds = 2400
-    print("epoch mseconds: {}".format(epoch_mseconds))
-    assert epoch_mseconds <= expect_epoch_mseconds + 100
+    # epoch_mseconds = np.array(time_monitor_callback.epoch_mseconds_list)[2]
+    # expect_epoch_mseconds = 2400
+    # print("epoch mseconds: {}".format(epoch_mseconds))
+    # assert epoch_mseconds <= expect_epoch_mseconds + 100
 
-    per_step_mseconds = np.array(time_monitor_callback.per_step_mseconds_list)[2]
-    expect_per_step_mseconds = 240
-    print("per step mseconds: {}".format(per_step_mseconds))
-    assert per_step_mseconds <= expect_per_step_mseconds + 10
+    # per_step_mseconds = np.array(time_monitor_callback.per_step_mseconds_list)[2]
+    # expect_per_step_mseconds = 240
+    # print("per step mseconds: {}".format(per_step_mseconds))
+    # assert per_step_mseconds <= expect_per_step_mseconds + 10
 
 
 @pytest.mark.level0
