@@ -52,13 +52,15 @@ class FFTSPlusGraphOptimizer {
 
   void FilterAndGenerateCutPlan(const KernelGraphPtr &graph);
 
+  void UpdateKonwledgeLibByCutPlan(const KernelGraphPtr &graph);
+
   void OnlineTuning(const KernelGraphPtr &graph);
 
   void ModifyGraph(const KernelGraphPtr &graph);
 
   void GenerateFFTSNode(const KernelGraphPtr &graph);
 
-  bool CheckNeedModify(const KernelGraphPtr &graph);
+  bool CheckCutInfoValid(const KernelGraphPtr &graph);
 
   std::mutex mutex_;
   HashMap<size_t, FFTSKnowledgeLibPtr> ffts_knowledge_libs_;
