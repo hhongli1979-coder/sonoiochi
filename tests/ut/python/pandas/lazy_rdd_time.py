@@ -23,11 +23,10 @@ def filter_counts(row):
     else:
         return False
 
-def max_column(row1, row2):
-    if row1[-1] > row2[-1]:
-        return row1
-    else:
-        return row2
+def sum_val(row1, row2):
+    for i in range(len(row1)):
+        row1[i] += row2[i]
+    return row1
 files = ['test.txt',
          'test.txt',
          'test.txt',
@@ -49,10 +48,12 @@ d = d.flat_map(readFile)
 d = d.filter(filterFn)
 d = d.map(add_column_count)
 d = d.filter(filter_counts)
-d = d.reduce(max_column)
+d = d.reduce(sum_val)
+result = mpd.debug(d, pr_details=True, pr_stats=True)
+print(result)
+#print(d.values)
 ## output debug graph stuff
 ## d = mpd.debug(d)
 
 #d.values will trigger d.run() internally
-print(d.values)
 

@@ -39,6 +39,7 @@ class CoordinatorActor:
 ## Coordinator will loop over partitions and execute target function in parallel 
 class BatchCoordinator:
     def __init__(self, plan, debug, pr_stats, pr_details):
+        plan.graph = plan.graph.copy()
         self.plan = plan
         self.graph = plan.graph
         self.root = plan.root
@@ -49,16 +50,13 @@ class BatchCoordinator:
 
     def run_task_chain(self, node_id, **kwargs):
         _graph = kwargs['_graph']
+        _graph.graph = _graph.graph.copy()
         func = self.graph.nodes[node_id]['func']
         node_id = self.graph.nodes[node_id]['id']
         name = self.graph.nodes[node_id]['name']
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
         input_frame = self.plan.result(child_ids[0])
-        #print('input_frame type', type(input_frame))
-        #print('input_frame ', input_frame)
-        #print('backend_frame shape', input_frame.backend_frame.partitions.shape)
-        #print('partition type', type(input_frame.backend_frame.partitions[0,0]))
         fn = ff.task_chain(_graph)
         if fn is None:
             raise error
@@ -66,18 +64,15 @@ class BatchCoordinator:
             output_frame = qc.reduce(input_frame, fn)
         else:
             output_frame = qc.map(input_frame, fn)
-        #print('output_frame type', type(output_frame))
-        #print('output_frame ', output_frame)
-        #print('output_frame shape', output_frame.backend_frame.partitions.shape)
         return output_frame
 
-        def run_reduce_key(self, node_id, **kwargs):
-            child_ids = self.plan.children(node_id)
-            assert len(child_ids) == 1
-            input_frame = self.plan.result(child_ids[0])
-            key_fn = kwargs.pop('keyby_fn')
-            reduce_fn = kwargs.pop('reduce_fn')
-            return qc.reduceByKey(input_frame, key_fn, reduce_fn)
+    def run_reduce_key(self, node_id, **kwargs):
+        child_ids = self.plan.children(node_id)
+        assert len(child_ids) == 1
+        input_frame = self.plan.result(child_ids[0])
+        key_fn = kwargs.pop('keyby_fn')
+        reduce_fn = kwargs.pop('reduce_fn')
+        return qc.reduceByKey(input_frame, key_fn, reduce_fn)
 
     def run(self):
         order_of_exec = self.plan.postorder_nodes(self.root)
@@ -88,7 +83,6 @@ class BatchCoordinator:
             name = self.graph.nodes[node_id]['name']
 
             result = self.plan.result(node_id)
-            #print('check node_id', node_id, ' cached result', type(result))
             
             if result is None:
                 print("in lazy mode, executing", func, node_id, self.graph.nodes[node_id]['name']) 
@@ -100,7 +94,6 @@ class BatchCoordinator:
                 kwargs = copy.deepcopy(args)
 
                 if name == Operator.REGION:
-                    #print('start region node_id', node_id)
                     #TODO: anyway to get rid of the recursive call?
                     temp_exec = BatchCoordinator(func, self.debug, self.pr_stats, self.pr_details)
                     result = temp_exec.run()
@@ -224,8 +217,8 @@ class RegionCoordinator:
                     old_new_map[node_id] = []
                 old_new_map[node_id].append(new_node_id)
                 
-                if node_id == in_root:
-                    self.exec_plan.root = new_node_id
+            if node_id == in_root:
+                self.exec_plan.root = new_node_id
 
         for node_id in dfs_nodes:
             edges = plan.edges(node_id)
@@ -238,7 +231,7 @@ class RegionCoordinator:
                     for j in range(len(new_dest_nodes)):
                         u = new_src_nodes[i]
                         v = new_dest_nodes[j]
-                        print('edge ', u,' --- ', v)
+                        #print('edge ', u,' --- ', v)
                         self.exec_plan.add_edge(new_src_nodes[i], new_dest_nodes[j])
 
         # create executor actors 
@@ -256,6 +249,13 @@ class RegionCoordinator:
                 chain_graph = PhysicalPlan()
                 chain_graph.clone_node(node)
                 self.source_node = node_id
+            elif name == Operator.SOURCE and func != Function.NODE:
+                chain_graph = PhysicalPlan()
+                inner_node = chain_graph.clone_node(node)
+                self.source_node = node_id
+                res = self.exec_plan.result(node_id)
+                if res is not None:
+                    chain_graph.cache(inner_node, res)
             
             executor = strm.StreamExecutor.options(max_concurrency=5).remote(node_id, chain_graph)
             self.executors.append(executor)
@@ -289,7 +289,6 @@ class RegionCoordinator:
                 executor = self.exec_plan.get_executor(node_id)
                 run_fid = executor.run.remote()
                 pending_fids.append(run_fid)
-
         executor = self.exec_plan.get_executor(self.source_node)
         run_fid = executor.run.remote()
         pending_fids.append(run_fid)
