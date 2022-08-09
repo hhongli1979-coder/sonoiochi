@@ -197,6 +197,22 @@ class _Context:
                              f"or context.PYNATIVE_MODE (1), but got {mode}.")
         self.set_param(ms_ctx_param.mode, mode)
 
+    def set_memory_optimize_level(self, memory_optimize_level):
+        """
+        The memory optimize level, support "O0", "O1".
+
+        Args:
+            target (str): "O0", "O1"
+        """
+        memory_optimize_levels = ["O0", "O1"]
+        if memory_optimize_level not in memory_optimize_levels:
+            raise ValueError(f"For 'context.set_context', the argument 'memory_optimize_level' must be one of "
+                             f"{memory_optimize_levels}, but got {memory_optimize_level}.")
+        if memory_optimize_level == "O0":
+            self.set_param(ms_ctx_param.memory_optimize_level, 0)
+        else:
+            self.set_param(ms_ctx_param.memory_optimize_level, 1)
+
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
         if not success:
@@ -353,7 +369,8 @@ class _Context:
         'mempool_block_size': set_mempool_block_size,
         'print_file_path': set_print_file_path,
         'env_config_path': set_env_config_path,
-        'runtime_num_threads': set_runtime_num_threads
+        'runtime_num_threads': set_runtime_num_threads,
+        'memory_optimize_level': set_memory_optimize_level
     }
 
     @property
@@ -730,6 +747,8 @@ def set_context(**kwargs):
     |                         |  disable_format_transform    |  GPU                       |
     |                         +------------------------------+----------------------------+
     |                         |  support_binary              |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  memory_optimize_level       |  CPU/GPU/Ascend            |
     +-------------------------+------------------------------+----------------------------+
 
     Args:
@@ -869,7 +888,10 @@ def set_context(**kwargs):
             in graph mode, coulde set 'support_binary' to be True, and run once .py file. It would save the source
             of the interfaces would be compiled by MindSpore to the interfaces definition .py file that should be
             guaranteed to be writable. Then compile the .py file to the .pyc or .so file, and could run in Graph mode.
-
+        memory_optimize_level(str): The memory optimize level
+            Default: O0.
+            O0: priority performance option, disable somas
+            O1: priority memory option, enable somas
     Raises:
         ValueError: If input key is not an attribute in context.
 
@@ -897,6 +919,7 @@ def set_context(**kwargs):
         >>> ms.set_context(pynative_synchronize=True)
         >>> ms.set_context(runtime_num_threads=10)
         >>> ms.set_context(disable_format_transform=True)
+        >>> ms.set_context(memory_optimize_level='O0')
     """
     ctx = _context()
     # set device target first

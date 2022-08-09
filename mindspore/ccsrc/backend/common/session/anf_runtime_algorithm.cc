@@ -590,6 +590,18 @@ void AnfRuntimeAlgorithm::SetWorkspaceAddr(const DeviceAddressPtr &addr, size_t 
   }
 }
 
+// set somas result
+void AnfRuntimeAlgorithm::SetSomasResult(std::vector<std::pair<size_t, size_t>> &&output_somas_result,
+                                         std::vector<std::pair<size_t, size_t>> &&workspace_somas_result,
+                                         AnfNode *node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  if (!kernel_info->SetSomasResult(std::move(output_somas_result), std::move(workspace_somas_result))) {
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set somas result fail. " << trace::DumpSourceLines(node);
+  }
+}
+
 // get workspace device addr of anf_node
 DeviceAddress *AnfRuntimeAlgorithm::GetWorkspaceAddr(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
