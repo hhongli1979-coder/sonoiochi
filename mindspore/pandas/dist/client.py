@@ -10,7 +10,7 @@ class Client:
         self.pr_details = pr_details
         
         if not ray.is_initialized():
-            #ray.init(num_cpus=1, log_to_driver=True, local_mode=True) # for debug
+            #ray.init(num_cpus=6, local_mode=True) # for debug
             ray.init()
 
 

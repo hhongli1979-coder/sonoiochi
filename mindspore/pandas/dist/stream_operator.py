@@ -6,10 +6,7 @@ class MapOp:
         self.fn = fn
 
     def __call__(self, data):
-        #print('MapOp input', data)
-        #print('MapOp fn', self.fn)
         output = self.fn(data)
-        #print('MapOp output', output)
         return output
 
 
@@ -19,13 +16,17 @@ class ReduceOp:
         self.reduced_data = None
 
     def __call__(self, data):
-        #print('ReduceOp input', data)
-        #print('ReduceOp reduced_data', self.reduced_data)
         if self.reduced_data is None:
             self.reduced_data = data
         else:
-            #print('ReduceOp fn', self.fn)
-            self.reduced_data = self.fn(self.reduced_data, data)
+            if isinstance(self.reduced_data, list):
+                self.reduced_data = [self.reduced_data, data]
+            elif isinstance(self.reduced_data, tuple):
+                self.reduced_data = [self.reduced_data, data]
+            else: ##pandas
+                pd.concat([self.reduced_data, data])
+            self.reduced_data = self.fn(self.reduced_data)
+
         #print('ReduceOp output', self.reduced_data)
         return self.reduced_data
 

@@ -16,6 +16,7 @@ import copy
 
 #from .query_compiler import QueryCompiler as qc
 from ..compiler.query_plan import Function, Operator, fn_op_map
+from ..compiler.function_factory import FunctionFactory as ff
 
 
 class Executor:
@@ -23,6 +24,7 @@ class Executor:
     #def __init__(self, workspace, plan, debug, pr_stats, pr_details):
     #    self.ws = workspace
     #    self.snapshot = workspace.snapshot
+        plan.graph = plan.graph.copy()
         self.plan = plan
         self.graph = plan.graph
         self.root = plan.root
@@ -108,8 +110,9 @@ class Executor:
             numeric_only = kwargs.pop('numeric_only')
             min_count = kwargs.pop('min_count')
             ##result = qc.sum(input_dataframe, axis, skipna, numeric_only, min_count, **kwargs)
-            fn = getattr(input_dataframe, fn)
-            result = fn( axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
+            fn = getattr(ff, fn)
+            init_fn = fn( axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
+            result = init_fn(input_dataframe)
 
         return result
 
@@ -244,9 +247,6 @@ class Executor:
         assert len(child_ids) == 1 
         input_frame = self.plan.result(child_ids[0])
         fn = kwargs.pop('fn')
-        print('map input data', input_frame)
-        print('map input data type', type(input_frame))
-        print('map input fn', fn)
         return fn(input_frame)
         #return qc.map(input_frame, fn) 
 
@@ -255,9 +255,6 @@ class Executor:
         assert len(child_ids) == 1
         input_frame = self.plan.result(child_ids[0])
         fn = kwargs.pop('fn')
-        print('reduce input data', input_frame)
-        print('reduce input data type', type(input_frame))
-        print('reduce input fn', fn)
         if fn is None:
             raise error
         return fn(input_frame)
@@ -298,8 +295,6 @@ class Executor:
     def run_node_reference(self, node_id, **kwargs):
         _id = kwargs['_id']
         _offset = kwargs['_offset']
-        print('_offset', _offset)
-        print('self.input', self.input)
         if self.multi_input:
            return self.input[offset]
         else:
@@ -349,7 +344,6 @@ class Executor:
 
             result = self.plan.result(node_id)
             if result is None:
-                print("in lazy mode, executing", func, node_id, self.graph.nodes[node_id]['name']) 
                 # This node has not yet processed. Process it.
                 args = self.graph.nodes[node_id]['args']
                 # Preserve the original plan
@@ -357,7 +351,6 @@ class Executor:
                 # TODO: Do we need to preserve the internal rewr plan/opt plan?
                 ###kwargs = copy.deepcopy(args)
                 kwargs = args
-                print('>>> args', args)
 
                 try:
                     '''

@@ -68,6 +68,10 @@ class FunctionFactory:
         return cls.ff_.ReduceSum(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
 
     @classmethod
+    def sum_reduce(cls, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
+        return cls.ff_.ReduceSum(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
+
+    @classmethod
     def std(cls, axis=None, skipna=True, level=None, ddof=1, numeric_only=None, **kwargs):
         return cls.ff_.Std(axis=axis, skipna=skipna, level=level, ddof=ddof, numeric_only=numeric_only, **kwargs)
 
