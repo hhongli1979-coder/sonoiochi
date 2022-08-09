@@ -1801,7 +1801,9 @@ void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePt
   MS_EXCEPTION_IF_NULL(adpt);
   MS_EXCEPTION_IF_NULL(node);
   auto manager = anf_graph_->manager();
-  MS_EXCEPTION_IF_NULL(manager);
+  if (manager == nullptr) {
+    MS_LOG(EXCEPTION) << "graph manager is null.";
+  }
   auto node_users = manager->node_users()[node];
   // TODO(jiaorui): delete after v1 is deprecated
   // MakeTuple's node user is merge

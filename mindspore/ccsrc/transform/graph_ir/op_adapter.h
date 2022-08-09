@@ -176,7 +176,12 @@ class OpAdapter : public BaseOpAdapter {
     if ((op != nullptr) && (!dyn_output_map_.empty()) && (anf != nullptr)) {
       TypePtr type = anf->Type();
       if (type == nullptr) {
-        MS_LOG(EXCEPTION) << "Dynamic output node:" << op->GetName() << "'s Type is a nullptr!";
+        type = anf->cast<CNodePtr>()->input(1)->Type();
+        MS_LOG(WARNING) << "set input node type for node: " << anf->fullname_with_scope()
+                        << ", input type:" << anf->cast<CNodePtr>()->input(1)->fullname_with_scope();
+        if (type == nullptr) {
+          MS_LOG(EXCEPTION) << "Dynamic output node:" << op->GetName() << "'s Type is a nullptr!";
+        }
       }
       size_t num = type->isa<Tuple>() ? (type->cast<std::shared_ptr<Tuple>>()->size()) : 1;
       MS_LOG(INFO) << "create_dyn_output for node:" << anf->ToString() << ", type:" << type->ToString()
