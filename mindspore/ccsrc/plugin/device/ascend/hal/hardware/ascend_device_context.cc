@@ -417,6 +417,8 @@ void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) 
     } else {
       PreprocessBeforeRunSingleOpGraph(graph);
       AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
+      mem_manager_->ResetDynamicMemory();
+      runtime_instance_->AssignDynamicMemory(*graph.get());
     }
   } catch (const std::exception &e) {
     ReportErrorMessage();

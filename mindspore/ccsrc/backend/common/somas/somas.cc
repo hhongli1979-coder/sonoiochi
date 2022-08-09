@@ -85,7 +85,7 @@ std::map<LifeLongType, std::string> life_long_name_map = {{kLifeLongNone, "LifeL
                                                           {kLifeLongGraphEnd, "LifeLongGraphEnd"}};
 
 bool Somas::Allocate(const session::KernelGraph *graph) {
-  MS_LOG(DEBUG) << "Somas Allocate start...";
+  MS_LOG(INFO) << "Start Somas Allocate for graph " << graph->graph_id();
   auto ret = InitSomasTensors(graph);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Somas Initialize Failed.";
@@ -350,6 +350,8 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
   GenContiguousList(graph);
   GetNextOutputProcess(graph);
 
+  GraphOutputProcess(graph);
+
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor from graph " << graph->graph_id();
     return true;
@@ -496,18 +498,23 @@ void Somas::InitSomasInputTensors(const session::KernelGraph *graph) {
   MS_LOG(DEBUG) << "Somas InitSomasInputTensors start...";
   MS_EXCEPTION_IF_NULL(graph);
   bool is_all_nop_node = opt::IsAllNopNode(graph);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  bool skip_nop_node = is_task_sink && (!is_all_nop_node);
+
   static const auto enable_fusion_clear = (common::GetEnv("ENV_FUSION_CLEAR") == "1");
   auto kernel_cnodes = graph->execution_order();
   for (const auto &kernel : kernel_cnodes) {
     if (common::AnfAlgo::GetCNodeName(kernel) != kAtomicAddrCleanOpName) {
-      InitCommonNodeInputs(is_all_nop_node, kernel);
+      InitCommonNodeInputs(skip_nop_node, kernel);
     } else {
       InitAtomicCleanInputs(enable_fusion_clear, kernel);
     }
   }
 }
 
-void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
+void Somas::InitCommonNodeInputs(bool skip_nop_node, const CNodePtr &kernel) {
   auto nodes = nodes_map_[kernel.get()];
   auto node = nodes[0];
   MS_EXCEPTION_IF_NULL(node);
@@ -520,12 +527,7 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
   for (size_t i = 0; i < input_tensor_num; i++) {
     auto input_node = kernel->input(i + 1);
     MS_EXCEPTION_IF_NULL(input_node);
-    session::KernelWithIndex prenode_index;
-    if (is_all_nop_node) {
-      prenode_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
-    } else {
-      prenode_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
-    }
+    auto prenode_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, skip_nop_node);
     if (common::AnfAlgo::CheckPrimitiveType(prenode_index.first, prim::kPrimMakeTuple)) {
       MS_LOG(EXCEPTION) << "Input node [" << input_node->DebugString() << "]'s input " << i << " is MakeTuple";
     }
@@ -741,6 +743,46 @@ void Somas::InitBasicInfo(const session::KernelGraph *graph) {
       GetSaveGraphsPathName("/somas_initial_info_" + std::to_string(graph->graph_id()) + ".ir", save_graphs_path_);
     DumpSomasInfoIR(file_path);
   }
+}
+
+void Somas::GraphOutputProcess(const session::KernelGraph *graph) {
+  size_t count = 0;
+  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+  bool is_all_nop_node = opt::IsAllNopNode(graph);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  bool skip_nop_node = is_task_sink && (!is_all_nop_node);
+  for (const auto &output_with_index : outputs) {
+    auto output_kernel = output_with_index.first;
+    MS_EXCEPTION_IF_NULL(output_kernel);
+    if (!AnfUtils::IsRealCNodeKernel(output_kernel)) {
+      continue;
+    }
+
+    if (skip_nop_node && common::AnfAlgo::IsNopNode(output_kernel)) {
+      continue;
+    }
+
+    auto output_index = output_with_index.second;
+    auto iter = nodes_map_.find(output_kernel.get());
+    if (iter != nodes_map_.end()) {
+      auto &node = iter->second.at(0);
+      MS_EXCEPTION_IF_NULL(node);
+      if (output_index <= node->output_tensors_.size()) {
+        auto &tensor = node->output_tensors_[output_index];
+        tensor->aligned_size_ = 0;
+        count++;
+      } else {
+        MS_LOG(EXCEPTION) << "Graph's output node " << output_kernel->fullname_with_scope() << "'s output index"
+                          << output_index << " is larger than its output tensor number "
+                          << node->output_tensors_.size();
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "Can't find somas node for graph output node " << output_kernel->fullname_with_scope();
+    }
+  }
+  MS_LOG(INFO) << "Set " << count << " graph output tensors' aligned size to 0.";
 }
 
 void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {
@@ -1813,7 +1855,9 @@ uint8_t *Somas::GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const {
                         << somas_node->output_tensors_.size() << "]";
     }
     auto output_tensor = somas_node->output_tensors_[index];
-    ptr = mem_base_addr_ + output_tensor->offset_;
+    if (output_tensor->aligned_size_ != 0) {
+      ptr = mem_base_addr_ + output_tensor->offset_;
+    }
   } else {
     MS_LOG(EXCEPTION) << "node [" << common::AnfAlgo::GetCNodeName(node) << "] don't exist in nodes_map";
   }

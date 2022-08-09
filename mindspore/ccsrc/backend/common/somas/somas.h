@@ -143,7 +143,7 @@ class Somas {
   void GenGraphStatisticInfo();
   SomasParameterPtr GetSomasParameter(const AnfNodePtr &node, size_t index);
   SomasParameterPtr CreateSomasParameter(const AnfNodePtr &node, size_t index);
-  void InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel);
+  void InitCommonNodeInputs(bool skip_nop_node, const CNodePtr &kernel);
   void InitAtomicCleanInputs(bool is_all_nop_node, const CNodePtr &kernel);
   void ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_tensor,
                                  const std::vector<SomasTensorPtr> &all_tensors_list,
@@ -170,6 +170,7 @@ class Somas {
   bool CalcSomasModelHash(const session::KernelGraph *graph);
   void UpdateInputTensor(SomasNodePtr node, SomasNodePtr pre_somas_node, SomasTensorPtr input_somas_tensor) const;
   bool LoadSomasCache(const session::KernelGraph *graph);
+  void GraphOutputProcess(const session::KernelGraph *graph);
 };
 
 using SomasPtr = std::shared_ptr<Somas>;

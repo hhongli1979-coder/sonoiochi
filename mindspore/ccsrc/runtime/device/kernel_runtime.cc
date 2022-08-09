@@ -933,7 +933,18 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     auto device_address = CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type, {node, i});
     MS_EXCEPTION_IF_NULL(device_address);
     uint8_t *ptr = mem_manager_->MallocOutputMem(node, i, type, output_sizes[i], device_address, false);
-    MS_EXCEPTION_IF_NULL(ptr);
+    if (type == kSomasReuseDynamicMem && ptr == nullptr) {
+      auto context_ptr = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context_ptr);
+      bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
+      if (is_task_sink) {
+        MS_LOG(EXCEPTION) << "Failed to allocate memory from somas in task sink mode for node "
+                          << node->fullname_with_scope() << " output " << i;
+      }
+    } else {
+      MS_EXCEPTION_IF_NULL(ptr);
+    }
+
     device_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
     AnfAlgo::SetOutputAddr(device_address, i, node.get());
   }
@@ -1132,8 +1143,14 @@ void KernelRuntime::AssignWorkSpaceMem(MemType type, const AnfNodePtr &node) {
       MS_LOG(INFO) << "Op " << node->fullname_with_scope() << " has workspace device address";
       return;
     }
+    auto address = CreateDeviceAddress(nullptr, size, "", kTypeUnknown);
     auto ptr = mem_manager_->MallocWorkSpaceMem(node, index, type, size);
-    AnfAlgo::SetWorkspaceAddr(CreateDeviceAddress(ptr, size, "", kTypeUnknown), index, node.get());
+    address->set_ptr(ptr);
+    if (type == kSomasReuseDynamicMem) {
+      address->set_original_ref_count(SIZE_MAX);
+      address->set_is_ptr_persisted(true);
+    }
+    AnfAlgo::SetWorkspaceAddr(address, index, node.get());
     index++;
   }
 }
