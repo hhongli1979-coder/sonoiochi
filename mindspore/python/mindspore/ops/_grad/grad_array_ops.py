@@ -278,6 +278,9 @@ def get_bprop_tile(self):
         shapex = shape_op(x)
         if is_shape_unknown(shapex):
             shapex = dyn_shape_op(x)
+        rank = len(shapex)
+        if rank >= 5:
+            raise NotImplementedError("For 'tile', the 5-d or above input's grad is not implemented, but got {rank}.")
         # if shapex or multiples not tuple, it should be dynamic shape.
         if isinstance(multiples, tuple) and isinstance(shapex, tuple):
             r_shape = _tile_shape(multiples, shapex)
@@ -286,7 +289,6 @@ def get_bprop_tile(self):
                 multiples = tuple_to_array(multiples)
             multiples = cast(multiples, mstype.int64)
             len_multi = size_op(multiples)
-            rank = len(shapex)
             if isinstance(shapex, tuple):
                 shape_tensor = cast(tuple_to_array(shapex), mstype.int64)
             else:
