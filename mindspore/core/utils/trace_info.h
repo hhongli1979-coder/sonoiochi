@@ -134,8 +134,8 @@ class TraceWhileHeader : public TraceInfo {
  public:
   explicit TraceWhileHeader(const DebugInfoPtr &info) : TraceInfo(info) {}
   ~TraceWhileHeader() override = default;
-  // while_header: ↵
-  MS_DECLARE_TRACE_NAME_SYMBOL("while_header", "\u21B5");
+  // while_header: ↲
+  MS_DECLARE_TRACE_NAME_SYMBOL("while_header", "\u21B2");
   TraceInfoPtr clone() override { return std::make_shared<TraceWhileHeader>(*this); }
 };
 
@@ -143,8 +143,8 @@ class TraceWhileBody : public TraceInfo {
  public:
   explicit TraceWhileBody(const DebugInfoPtr &info) : TraceInfo(info) {}
   ~TraceWhileBody() override = default;
-  // while_body: ↻
-  MS_DECLARE_TRACE_NAME_SYMBOL("while_body", "\u21BB");
+  // while_body: ⇄
+  MS_DECLARE_TRACE_NAME_SYMBOL("while_body", "\u21C4");
   TraceInfoPtr clone() override { return std::make_shared<TraceWhileBody>(*this); }
 };
 
@@ -161,8 +161,8 @@ class TraceForHeader : public TraceInfo {
  public:
   explicit TraceForHeader(const DebugInfoPtr &info) : TraceInfo(info) {}
   ~TraceForHeader() override = default;
-  // for_header: ↵
-  MS_DECLARE_TRACE_NAME_SYMBOL("for_header", "\u21B5");
+  // for_header: ↲
+  MS_DECLARE_TRACE_NAME_SYMBOL("for_header", "\u21B2");
   TraceInfoPtr clone() override { return std::make_shared<TraceForHeader>(*this); }
 };
 
@@ -170,8 +170,8 @@ class TraceForBody : public TraceInfo {
  public:
   explicit TraceForBody(const DebugInfoPtr &info) : TraceInfo(info) {}
   ~TraceForBody() override = default;
-  // for_body: ↻
-  MS_DECLARE_TRACE_NAME_SYMBOL("for_body", "\u21BB");
+  // for_body: ⇄
+  MS_DECLARE_TRACE_NAME_SYMBOL("for_body", "\u21C4");
   TraceInfoPtr clone() override { return std::make_shared<TraceForBody>(*this); }
 };
 
