@@ -866,6 +866,9 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
       session::AnfWithOutIndex out_pair(kernel, out_index);
       if (graph->IsInRefOutputMap(out_pair)) {
         auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
+        if (common::AnfAlgo::IsNopNode(origin_pair.first)) {
+          origin_pair = common::AnfAlgo::VisitKernelWithReturnType(origin_pair.first, origin_pair.second, true);
+        }
         MS_EXCEPTION_IF_NULL(origin_pair.first);
         auto &node = nodes_map_[kernel.get()].at(0);
         MS_EXCEPTION_IF_NULL(node);
