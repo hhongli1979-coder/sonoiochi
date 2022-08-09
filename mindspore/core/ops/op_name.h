@@ -84,6 +84,7 @@ constexpr auto kOriginalFormat = "OriginalFormat";
 constexpr auto kFreqLowerLimit = "freq_lower_limit";
 constexpr auto kFreqUpperLimit = "freq_upper_limit";
 constexpr auto kFreezeBn = "freeze_bn";
+constexpr auto kFull_Matrices = "full_matrices";
 constexpr auto kGateOrder = "gate_order";
 constexpr auto kGlobal = "global";
 constexpr auto kGrad = "grad";
