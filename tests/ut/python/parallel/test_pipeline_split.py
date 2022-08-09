@@ -164,6 +164,11 @@ def test_pipeline_split_no_end():
 
 
 def test_pipeline_split_stage0():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -181,6 +186,11 @@ def test_pipeline_split_stage0():
         assert param.name != "cell.block.1.param1"
 
 def test_pipeline_split_stage1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -199,6 +209,11 @@ def test_pipeline_split_stage1():
 
 
 def test_pipeline_split_shared_parameter_stage0():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -214,6 +229,11 @@ def test_pipeline_split_shared_parameter_stage0():
 
 
 def test_pipeline_split_shared_parameter_stage1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -229,6 +249,11 @@ def test_pipeline_split_shared_parameter_stage1():
 
 
 def test_pipeline_split_shared_parameter_stage0_predict():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2, full_batch=True)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -241,6 +266,11 @@ def test_pipeline_split_shared_parameter_stage0_predict():
 
 
 def test_pipeline_split_shared_parameter_stage1_predict():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2, full_batch=True)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -253,6 +283,11 @@ def test_pipeline_split_shared_parameter_stage1_predict():
 
 
 def test_pipeline_split_stage0_opt_shard():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2, enable_parallel_optimizer=True)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -271,6 +306,11 @@ def test_pipeline_split_stage0_opt_shard():
 
 
 def test_pipeline_split_stage1_opt_shard():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2, enable_parallel_optimizer=True)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -289,6 +329,11 @@ def test_pipeline_split_stage1_opt_shard():
 
 
 def test_pipeline_split_shared_parameter_stage0_opt_shard():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2, enable_parallel_optimizer=True)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -304,6 +349,11 @@ def test_pipeline_split_shared_parameter_stage0_opt_shard():
 
 
 def test_pipeline_split_shared_parameter_stage1_opt_shard():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2, enable_parallel_optimizer=True)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)

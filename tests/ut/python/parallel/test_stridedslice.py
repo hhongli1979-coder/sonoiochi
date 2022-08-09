@@ -97,6 +97,11 @@ def compile_net_utils(net: Cell, *inputs):
 
 
 def test_stridedslice_no_fully_fetch_split_error():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))
     strategy2 = ((2, 2, 2),)

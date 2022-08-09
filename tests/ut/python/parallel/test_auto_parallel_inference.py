@@ -35,6 +35,11 @@ class Net(nn.Cell):
 
 
 def test_inference_phase():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     set_cost_model_context(run_phase=1)

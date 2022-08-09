@@ -114,6 +114,11 @@ def compile_net(net):
 
 
 def test_concat_parameter():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 4, 2), (1, 4, 2))
@@ -123,6 +128,11 @@ def test_concat_parameter():
 
 
 def test_concat_parameter_no_full_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 2, 2), (1, 2, 2))
@@ -132,6 +142,11 @@ def test_concat_parameter_no_full_split():
 
 
 def test_concat_tensor_and_parameter():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 2, 2), (1, 2, 2))
@@ -141,6 +156,11 @@ def test_concat_tensor_and_parameter():
 
 
 def test_concat_output():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))
@@ -150,6 +170,11 @@ def test_concat_output():
 
 
 def test_concat_output_no_full_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))
@@ -159,6 +184,11 @@ def test_concat_output_no_full_split():
 
 
 def test_concat_no_strategy():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))
@@ -168,6 +198,11 @@ def test_concat_no_strategy():
 
 
 def test_concat_auto_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net2(_w2)
@@ -175,6 +210,11 @@ def test_concat_auto_parallel():
 
 
 def test_concat_auto_parallel2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="auto_parallel", device_num=8, global_rank=0)
     strategy1 = None
@@ -184,6 +224,11 @@ def test_concat_auto_parallel2():
 
 
 def test_concat_auto_parallel_3_tensor():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net3(w1, w2, w3)

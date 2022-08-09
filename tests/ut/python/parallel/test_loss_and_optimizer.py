@@ -42,6 +42,11 @@ def compile_net(net, x, b):
 
 
 def test_momentum():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, weight):
             super().__init__()
@@ -76,6 +81,11 @@ def test_momentum():
 
 
 def test_momentum_with_loss_scale():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, weight):
             super().__init__()
@@ -110,6 +120,11 @@ def test_momentum_with_loss_scale():
 
 
 def test_momentum_with_dynamic_lr():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, weight):
             super().__init__()
@@ -145,6 +160,11 @@ def test_momentum_with_dynamic_lr():
 
 
 def test_momentum_with_loss_scale_and_dynamic_lr():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, weight):
             super().__init__()
@@ -181,6 +201,11 @@ def test_momentum_with_loss_scale_and_dynamic_lr():
 
 
 def test_lars():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, weight):
             super().__init__()

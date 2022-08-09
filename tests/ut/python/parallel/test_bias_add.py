@@ -82,6 +82,11 @@ class Net(nn.Cell):
 
 
 def test_bias_add():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_context(mode=context.GRAPH_MODE)
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8)
     input_np = np.ones([16, 3, 32, 32]).astype(np.float32)

@@ -87,11 +87,21 @@ def all_to_all_common(strategy1):
     model.train(epoch_size, dataset, dataset_sink_mode=False)
 
 def test_all_to_all():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy1 = ((8, 1),)
     _reset_op_id()
     all_to_all_common(strategy1)
 
 def test_data_parallel_mode():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     _reset_op_id()
     learning_rate = 0.1
     momentum = 0.9

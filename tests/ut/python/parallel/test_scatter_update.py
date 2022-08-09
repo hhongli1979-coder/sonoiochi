@@ -40,6 +40,11 @@ class Net(nn.Cell):
 
 
 def test_distribute_predict():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_context(mode=context.GRAPH_MODE)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, full_batch=True)
     inputs = Tensor(np.ones([32, 64, 128]).astype(np.float32))
@@ -54,6 +59,11 @@ def test_distribute_predict():
 
 
 def test_scatter_update_wrong_strategy():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_context(mode=context.GRAPH_MODE)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, full_batch=True)
     inputs = Tensor(np.ones([32, 64, 128]).astype(np.float32))
@@ -67,6 +77,11 @@ def test_scatter_update_wrong_strategy():
 
 
 def test_distribute_predict_auto_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_context(mode=context.GRAPH_MODE)
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, full_batch=True)
     inputs = Tensor(np.ones([32, 64, 128]).astype(np.float32))

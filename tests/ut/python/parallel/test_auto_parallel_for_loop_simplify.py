@@ -95,6 +95,11 @@ def compile_net(net):
 
 
 def test_auto_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=16, global_rank=0)
     net = Net(_w1, 3)
     compile_net(net)

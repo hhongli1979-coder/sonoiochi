@@ -48,6 +48,11 @@ class Net(nn.Cell):
 
 
 def test_distribute_predict():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_context(mode=context.GRAPH_MODE)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, full_batch=True,
                                       enable_parallel_optimizer=True)
@@ -61,6 +66,11 @@ def test_distribute_predict():
 
 
 def test_edge_case():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_context(mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones([32, 48]).astype(np.float32))
     net = Net()
@@ -74,6 +84,11 @@ def test_edge_case():
 
 # standalone predict
 def test_infer_rank_list1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     train_map = {'weight': [[4, 8], [-1, 0]]}
     predict_map = None
     rank_list = _infer_rank_list(train_map, predict_map)["weight"]
@@ -83,6 +98,11 @@ def test_infer_rank_list1():
 
 # similar layout: gpt3 prediction mode
 def test_infer_rank_list2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     train_map = {'weight': [[4, 8], [-1, 0]]}
     predict_map = {'weight': [[8], [-1, 0]]}
     rank_list = _infer_rank_list(train_map, predict_map)
@@ -92,6 +112,11 @@ def test_infer_rank_list2():
 
 # same layout
 def test_infer_rank_list3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     train_map = {'weight': [[4, 8], [-1, 0]]}
     predict_map = {'weight': [[4, 8], [-1, 0]]}
     rank_list = _infer_rank_list(train_map, predict_map)
@@ -101,6 +126,11 @@ def test_infer_rank_list3():
 
 # totally different layout
 def test_infer_rank_list4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     train_map = {'weight': [[4, 8], [-1, 0]]}
     predict_map = {'weight': [[2, 2], [1, 0]]}
     rank_list = _infer_rank_list(train_map, predict_map)["weight"]
@@ -110,6 +140,11 @@ def test_infer_rank_list4():
 
 # full shape ckpt
 def test_infer_rank_list5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     train_map = {'weight': [[8], [-1, -1]]}
     predict_map = {'weight': [[2, 2], [1, 0]]}
     rank_list = _infer_rank_list(train_map, predict_map)

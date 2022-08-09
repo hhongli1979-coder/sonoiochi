@@ -82,6 +82,11 @@ def compile_net(net, shape):
 
 
 def test_embeddinglookup_batch_parallel_sum(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, field_size=10, target='DEVICE'))
@@ -89,6 +94,11 @@ def test_embeddinglookup_batch_parallel_sum(test_context):
 
 
 def test_embeddinglookup_row_parallel_sum(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, field_size=9, slice_mode=nn.EmbeddingLookup.TABLE_ROW_SLICE, target='DEVICE'))
@@ -96,6 +106,11 @@ def test_embeddinglookup_row_parallel_sum(test_context):
 
 
 def test_embeddinglookup_column_parallel_sum(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, field_size=10, slice_mode=nn.EmbeddingLookup.TABLE_COLUMN_SLICE, target='DEVICE'))
@@ -103,6 +118,11 @@ def test_embeddinglookup_column_parallel_sum(test_context):
 
 
 def test_embeddinglookup_batch_parallel_mean(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, field_size=1, target='DEVICE', operator='MEAN'))
@@ -110,6 +130,11 @@ def test_embeddinglookup_batch_parallel_mean(test_context):
 
 
 def test_embeddinglookup_column_parallel_mean(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, target='DEVICE', slice_mode=nn.EmbeddingLookup.TABLE_COLUMN_SLICE, operator='MEAN'))
@@ -117,6 +142,11 @@ def test_embeddinglookup_column_parallel_mean(test_context):
 
 
 def test_embeddinglookup_row_parallel_mean(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, target='DEVICE', slice_mode=nn.EmbeddingLookup.TABLE_ROW_SLICE, operator='MEAN'))
@@ -124,6 +154,11 @@ def test_embeddinglookup_row_parallel_mean(test_context):
 
 
 def test_embeddinglookup_batch_parallel_max(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, target='DEVICE', operator='MAX'))
@@ -131,6 +166,11 @@ def test_embeddinglookup_batch_parallel_max(test_context):
 
 
 def test_embeddinglookup_column_parallel_max(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, target='DEVICE', slice_mode=nn.EmbeddingLookup.TABLE_COLUMN_SLICE, operator='MAX'))
@@ -138,6 +178,11 @@ def test_embeddinglookup_column_parallel_max(test_context):
 
 
 def test_embeddinglookup_row_parallel_max(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 64]
     net = NetWithLoss(Net(shape, target='DEVICE', slice_mode=nn.EmbeddingLookup.TABLE_ROW_SLICE, operator='MAX'))

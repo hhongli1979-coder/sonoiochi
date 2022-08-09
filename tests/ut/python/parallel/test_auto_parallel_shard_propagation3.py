@@ -52,6 +52,11 @@ def compile_net(net):
 
 
 def test_auto_parallel_activation1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0,
                                       search_mode="sharding_propagation")
     strategy1 = None
@@ -61,6 +66,11 @@ def test_auto_parallel_activation1():
     compile_net(net)
 
 def test_auto_parallel_activation2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0,
                                       search_mode="sharding_propagation")
     strategy1 = ((1, 8),)

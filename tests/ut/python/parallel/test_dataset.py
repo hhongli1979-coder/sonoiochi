@@ -37,6 +37,11 @@ class VirtualDatasetNet(nn.Cell):
 
 
 def test_virtual_dataset():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     x = Tensor(np.ones([128, 32], dtype=np.float32))
     y = Tensor(np.ones([32, 64], dtype=np.float32))
     z = Tensor(np.ones([64, 64], dtype=np.float32))

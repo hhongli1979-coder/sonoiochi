@@ -95,6 +95,11 @@ def compile_net(net):
 
 
 def test_stridedslice_parameter():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 4, 1), (1, 4, 2))

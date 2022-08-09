@@ -105,6 +105,11 @@ class MultiTransformer(nn.Cell):
 
 
 def test_dmnet_train_step():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
 

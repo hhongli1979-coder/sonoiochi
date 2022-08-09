@@ -68,6 +68,11 @@ def compile_net(net, x, y):
 
 
 def test_reshape_parameter_data_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     strategy = ((8, 1, 1), (8, 1, 1))
     net = GradWrap(NetWithLoss(Net(strategy)))
@@ -77,6 +82,11 @@ def test_reshape_parameter_data_parallel():
 
 
 def test_reshape_parameter_model_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     strategy = ((4, 2, 1), (4, 2, 1))
     net = GradWrap(NetWithLoss(Net(strategy)))

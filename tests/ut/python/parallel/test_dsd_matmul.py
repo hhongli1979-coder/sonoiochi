@@ -127,6 +127,11 @@ def compile_graph(batch_size, num_heads, dp, mp, auto=False, shard=True):
     _cell_graph_executor.compile(net, x)
 
 def test_dsd_matmul_model_parallel_mix():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     batch_size = 128
     num_heads = 32
@@ -135,6 +140,11 @@ def test_dsd_matmul_model_parallel_mix():
     compile_graph(batch_size, num_heads, dp, mp)
 
 def test_dsd_matmul_model_parallel_dp():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     batch_size = 128
     num_heads = 32
@@ -143,6 +153,11 @@ def test_dsd_matmul_model_parallel_dp():
     compile_graph(batch_size, num_heads, dp, mp)
 
 def test_dsd_matmul_model_parallel_mp():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     batch_size = 128
     num_heads = 32
@@ -151,6 +166,11 @@ def test_dsd_matmul_model_parallel_mp():
     compile_graph(batch_size, num_heads, dp, mp)
 
 def test_dsd_matmul_model_parallel_mix_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     set_algo_parameters(fully_use_devices=False)
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     batch_size = 128
@@ -160,6 +180,11 @@ def test_dsd_matmul_model_parallel_mix_auto():
     compile_graph(batch_size, num_heads, dp, mp, auto=True)
 
 def test_dsd_matmul_model_parallel_dp_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     batch_size = 128
     num_heads = 32
@@ -168,6 +193,11 @@ def test_dsd_matmul_model_parallel_dp_auto():
     compile_graph(batch_size, num_heads, dp, mp, auto=True)
 
 def test_dsd_matmul_model_parallel_mp_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     batch_size = 128
     num_heads = 32
@@ -176,6 +206,11 @@ def test_dsd_matmul_model_parallel_mp_auto():
     compile_graph(batch_size, num_heads, dp, mp, auto=True)
 
 def test_dsd_matmul_model_parallel_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     set_algo_parameters(fully_use_devices=False)
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     batch_size = 128

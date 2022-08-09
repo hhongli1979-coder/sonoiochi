@@ -50,6 +50,11 @@ class GradWrap(nn.Cell):
 
 # core dump, step_auto_parallel should SetInputs for transpose axis
 def test_two_matmul_transpose():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()

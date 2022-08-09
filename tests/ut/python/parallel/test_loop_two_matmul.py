@@ -68,6 +68,11 @@ def loop_config(size):
 
 # model_parallel test
 def test_two_matmul():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()

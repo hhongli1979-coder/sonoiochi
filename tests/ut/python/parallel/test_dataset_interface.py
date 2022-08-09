@@ -133,6 +133,11 @@ def loss_scale_manager_sens(strategy1, sens):
 
 
 def test_dataset_interface_sens_shape_not_equal_loss():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy1 = ((8, 1),)
     sens = Tensor(np.ones([256, 1024]), dtype=ms.float32)
     try:
@@ -146,12 +151,22 @@ def test_dataset_interface_sens_shape_not_equal_loss():
 
 
 def test_dataset_interface_sens_shape_equal_loss():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy1 = ((4, 2),)
     sens = Tensor(np.ones([256, 256]), dtype=ms.float32)
     loss_scale_manager_sens(strategy1, sens)
 
 
 def test_input_not_in_parameter_layotu_dict():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1):
             super(Net, self).__init__()

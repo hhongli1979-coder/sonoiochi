@@ -123,6 +123,11 @@ class TrainStepWarp(nn.Cell):
 
 
 def test_double_subgraphs():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     _set_algo_single_loop(True)
     net = TrainStepWarp(NetWithLoss(Net()))

@@ -47,6 +47,11 @@ def compile_net(net):
 
 
 def test_forward_graph_data_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1), (16, 1, 1))
     strategy2 = ((16, 1, 1),)
@@ -55,6 +60,11 @@ def test_forward_graph_data_parallel():
 
 
 def test_forward_graph_model_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 1, 16), (1, 1, 16))
     strategy2 = ((1, 1, 16),)
@@ -63,6 +73,11 @@ def test_forward_graph_model_parallel():
 
 
 def test_forward_graph_hybrid_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4), (2, 2, 4))
     strategy2 = ((2, 2, 4),)
@@ -71,12 +86,22 @@ def test_forward_graph_hybrid_parallel():
 
 
 def test_forward_graph_auto_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=16, global_rank=0)
     net = Net(_w1)
     compile_net(net)
 
 
 def test_forward_graph_repeat_calc():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4), (2, 2, 4))
     strategy2 = ((1, 2, 2),)

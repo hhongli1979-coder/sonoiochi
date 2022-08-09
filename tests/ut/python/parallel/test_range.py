@@ -90,6 +90,11 @@ def compile_net(net):
 
 
 def test_range():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=dev_num, global_rank=2)
     strategy1 = ((2, 2), (2, 2))
     strategy2 = ((2,),)
@@ -99,6 +104,11 @@ def test_range():
 
 
 def test_range2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=dev_num, global_rank=0)
     strategy1 = ((4, 1), (4, 1))
     strategy2 = ((1,),)
@@ -108,6 +118,11 @@ def test_range2():
 
 
 def test_range3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=dev_num, global_rank=2)
     net = Net(_w1, 0.0, 4.0, 0.5)
     compile_net(net)

@@ -49,6 +49,11 @@ class GradWrap(nn.Cell):
 
 # model_parallel test
 def test_batch_parallel_dropout():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()

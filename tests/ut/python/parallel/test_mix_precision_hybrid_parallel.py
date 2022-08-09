@@ -62,6 +62,11 @@ class Net1(nn.Cell):
 
 
 def test_two_matmul():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net2(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3, strategy4):
             super().__init__()

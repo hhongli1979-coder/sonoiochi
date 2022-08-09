@@ -119,6 +119,11 @@ _w1 = Tensor(np.ones([512, 128]), dtype=ms.float32)
 
 
 def test_auto_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=16, global_rank=0)
     _set_algo_single_loop(True)
     net = Full(_w1, 3)

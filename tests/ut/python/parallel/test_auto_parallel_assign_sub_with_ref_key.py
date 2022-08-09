@@ -51,6 +51,11 @@ class GradWrap(nn.Cell):
 
 
 def test_auto_parallel_assign_sub_with_ref_key():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     size = 8
     context.set_auto_parallel_context(dataset_strategy="full_batch")
     context.set_auto_parallel_context(device_num=size, global_rank=0)

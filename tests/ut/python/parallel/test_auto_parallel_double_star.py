@@ -50,6 +50,11 @@ class GradWrap(nn.Cell):
 
 
 def test_double_star_graph():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()

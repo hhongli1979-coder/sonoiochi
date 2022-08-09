@@ -77,25 +77,50 @@ def auto_parallel_compile_net(mode, dev_num, net, strategy1=None, strategy2=None
 
 
 def test_auto_parallel_momentum_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     auto_parallel_compile_net("auto_parallel", 8, Net1)
 
 
 def test_auto_parallel_momentum_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     # data parallel case
     auto_parallel_compile_net("semi_auto_parallel", 8, Net1, ((8, 1), (1, 1)), ((8, 1), (1, 1)))
 
 
 def test_auto_parallel_momentum_3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     # parallel optimizer and mix precision case
     auto_parallel_compile_net("semi_auto_parallel", 8, Net2, ((8, 1), (1, 1)), ((8, 1), (1, 1)))
 
 
 def test_auto_parallel_momentum_4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     # parallel optimizer and mix precision case
     auto_parallel_compile_net("semi_auto_parallel", 8, Net2, ((8, 1), (1, 1)), ((8, 1), (1, 1)), True, False)
 
 
 def test_auto_parallel_momentum_5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     # test not fully use parallel optimizer with mix precision case
     context.set_auto_parallel_context(optimizer_weight_shard_size=2)
     auto_parallel_compile_net("semi_auto_parallel", 8, Net2, ((8, 1), (1, 1)), ((8, 1), (1, 1)), True)

@@ -20,6 +20,11 @@ from mindspore.parallel._utils import _to_full_shapes, _to_full_tensor
 
 
 def test_to_full_shapes():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     device_num = 16
     shapes = [[32, 128], [12], [24, 1, 12]]
     full_shapes = _to_full_shapes(shapes, device_num)
@@ -27,6 +32,11 @@ def test_to_full_shapes():
 
 
 def test_to_full_tensor_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     elem = Tensor([[1, 2, 3], [4, 5, 6]], dtype=ms.float32)
     device_num = 4
     global_rank = 2
@@ -39,6 +49,11 @@ def test_to_full_tensor_1():
 
 
 def test_to_full_tensor_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     elem0 = Tensor([[1, 2, 3], [4, 5, 6]], dtype=ms.float32)
     elem1 = Tensor([[1], [4]], dtype=ms.int32)
     elem = (elem0, elem1,)
@@ -57,6 +72,11 @@ def test_to_full_tensor_2():
 
 
 def test_to_full_tensor_sens_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     elem0 = Tensor([[1, 2, 3], [4, 5, 6]], dtype=ms.float32)
     elem1 = Tensor([[1], [4]], dtype=ms.int32)
     elem = (elem0, elem1,)

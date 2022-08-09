@@ -17,6 +17,11 @@ from mindspore.parallel._tensor import _reshape_param_data
 
 
 def test_reshape_param_data():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     expected_tensor = Tensor([[1, 2, 3, 4], [5, 6, 7, 8]])
     dev_mat = [2, 2]
     tensor_map = [0, 1]

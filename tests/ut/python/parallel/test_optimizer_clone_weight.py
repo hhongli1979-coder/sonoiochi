@@ -41,6 +41,11 @@ def compile_net(net, x, b):
 
 
 def test_optimizer_clone_weight():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, weight):
             super().__init__()
@@ -76,6 +81,11 @@ def test_optimizer_clone_weight():
 
 
 def test_optimizer_clone_weight2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, weight):
             super().__init__()

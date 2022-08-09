@@ -81,6 +81,11 @@ def compile_graph(strategy1, strategy2, strategy3, strategy4, auto=False, onthot
 
 
 def test_onehot_model_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     strategy1 = ((2, 4), (4, 2))
     strategy2 = ((2, 8),)
@@ -90,6 +95,11 @@ def test_onehot_model_parallel():
 
 
 def test_onehot_batch_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     strategy1 = ((2, 4), (4, 2))
     strategy2 = ((2, 8),)
@@ -99,6 +109,11 @@ def test_onehot_batch_parallel():
 
 
 def test_onehot_batch_parallel_invalid_strategy():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     strategy1 = ((2, 4), (4, 2))
     strategy2 = ((2, 8),)
@@ -115,6 +130,11 @@ def test_onehot_batch_parallel_invalid_strategy():
 
 
 def test_onehot_repeated_calculation():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     strategy1 = ((2, 4), (4, 2))
     strategy2 = ((2, 8),)
@@ -124,6 +144,11 @@ def test_onehot_repeated_calculation():
 
 
 def test_onehot_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     strategy1 = None
     strategy2 = None
@@ -133,6 +158,11 @@ def test_onehot_auto():
 
 
 def test_onehot_batch_parallel_axis0():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     strategy1 = ((2, 4), (4, 2))
     strategy2 = ((2, 8),)
@@ -143,6 +173,11 @@ def test_onehot_batch_parallel_axis0():
 
 # auto parallel for onehot axis equal to 0 has not been supported yet
 def test_onehot_batch_parallel_invalid_strategy_axis0():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     strategy1 = ((2, 4), (4, 2))
     strategy2 = ((2, 8),)
@@ -159,6 +194,11 @@ def test_onehot_batch_parallel_invalid_strategy_axis0():
 
 
 def test_onehot_repeated_calculation_axis0():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     strategy1 = ((2, 4), (4, 2))
     strategy2 = ((2, 8),)
@@ -168,6 +208,11 @@ def test_onehot_repeated_calculation_axis0():
 
 
 def test_onehot_auto_axis0():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=16, global_rank=14)
     strategy1 = None
     strategy2 = None
