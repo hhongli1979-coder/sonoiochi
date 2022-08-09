@@ -199,6 +199,17 @@ class DirectedGraph:
         self.graph = plan.graph.subgraph(nodes).copy()
         self.root = nodes[0]
 
+    def create_copy(self):
+        """
+        Use to create deep copy of plan/graph object
+        Recommended for non-dist duplication of subgraphs
+        """
+        new_graph = type(self)()
+        nodes = self.preorder_nodes(self.root)
+        new_graph.graph = self.graph.subgraph(nodes).copy()
+        new_graph.root = self.root
+        return new_graph
+
     def replace_node(self, node_id, new_node_id):
         for parent in self.parents(node_id):
             self.add_edge(parent, new_node_id)

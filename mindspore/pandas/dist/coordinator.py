@@ -39,8 +39,7 @@ class CoordinatorActor:
 ## Coordinator will loop over partitions and execute target function in parallel 
 class BatchCoordinator:
     def __init__(self, plan, debug, pr_stats, pr_details):
-        plan.graph = plan.graph.copy()
-        self.plan = plan
+        self.plan = plan.create_copy()
         self.graph = plan.graph
         self.root = plan.root
         self.debug = debug
