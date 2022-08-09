@@ -44,7 +44,7 @@ from ..context import ParallelMode
 from ..parallel._cost_model_context import _set_multi_subgraphs
 from ..parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from .dataset_helper import DatasetHelper, connect_network_with_dataset
-from . import amp
+from .. import amp
 from ..common.api import _pynative_executor
 from ..dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 

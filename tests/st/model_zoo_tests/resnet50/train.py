@@ -25,7 +25,7 @@ from mindspore import Tensor
 from mindspore.nn.optim import Momentum, LARS
 from mindspore.context import ParallelMode
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
-from mindspore.train.amp import build_train_network
+from mindspore.amp import build_train_network
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.communication.management import init
