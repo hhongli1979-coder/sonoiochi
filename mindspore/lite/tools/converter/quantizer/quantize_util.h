@@ -53,8 +53,13 @@
 #include "include/api/model.h"
 #include "tools/converter/cxx_api/converter_para.h"
 #include "tools/common/string_util.h"
+#include "ops/core_ops.h"
 
 namespace mindspore::lite::quant {
+static const std::set<PrimitivePtr> has_bias_operator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
+                                                         prim::kPrimMatMulFusion, prim::kPrimFullConnection,
+                                                         prim::kPrimLayerNormFusion};
+
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
 
 QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode);
@@ -80,6 +85,8 @@ int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_
 int GetQuantType(const CNodePtr &cnode);
 
 void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs);
+
+int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type);
 
 template <typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,

@@ -127,6 +127,11 @@ int QuantTypeDeterminer::Determine() {
     } else if (DetermineQuantAll(cnode)) {
       MS_LOG(INFO) << cnode->fullname_with_scope() << " set QuantType_QUANT_ALL";
       quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
+    } else if (opt::CheckPrimitiveType(cnode, prim::kPrimDetectionPostProcess)) {
+      MS_LOG(INFO) << cnode->fullname_with_scope() << " set QuantType_QUANT_ALL";
+      quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
+    } else {
+      MS_LOG(INFO) << cnode->fullname_with_scope() << " default quant type: QuantType_QUANT_NONE";
     }
   }
   return RET_OK;
