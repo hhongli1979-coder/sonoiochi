@@ -30,6 +30,7 @@ foreach(a_comp ${ASCEND_SUB_COMP})
         add_dependencies(_mindspore_plugin_device_ascend_${sub}_obj proto_input)
     endif()
 endforeach()
+list(APPEND ASCEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
 
 add_library(mindspore_ascend SHARED ${ASCEND_SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_ascend PUBLIC mindspore_backend_common)
