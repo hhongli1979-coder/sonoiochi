@@ -42,7 +42,7 @@
 
 namespace mindspore {
 namespace trans {
-constexpr int64_t kAlign1 = 1;
+constexpr int64_t kAlign16 = 16;
 enum kAxis4D : int { kN = 0, kC, kH, kW, kNchwDims };
 enum Axis5D : int {
   N_ncdhw = 0,
@@ -190,7 +190,7 @@ class DeviceShapeTransfer {
   static ShapeVector NDRNNBiasDeviceShape(const ShapeVector &shape, const TypeId &type, int64_t hidden_size = 16);
   static ShapeVector FRAC_ZDeviceShapeWithGroups(const ShapeVector &shape, const TypeId &type, int64_t groups = 1);
   static ShapeVector FRAC_ZN_RNNDeviceShape(const ShapeVector &shape, const TypeId &type,
-                                            const ShapeVector &input_hidden_size = {kAlign1, kAlign1});
+                                            const ShapeVector &input_hidden_size = {kAlign16, kAlign16});
 };
 
 /**
@@ -517,7 +517,7 @@ std::vector<T> TransShapeToDevice(const std::vector<T> &shape, const std::string
 
 template <typename T>
 std::vector<T> TransShapeToDevice(const std::vector<T> &shape, const std::string &format, TypeId type,
-                                  int64_t groups = 1, const ShapeVector &input_hidden_size = {kAlign1, kAlign1}) {
+                                  int64_t groups = 1, const ShapeVector &input_hidden_size = {kAlign16, kAlign16}) {
   ShapeVector shape_before;
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_before),
                        [](T num) { return static_cast<int64_t>(num); });

@@ -280,7 +280,7 @@ bool OpLib::DecodeDtypeFormat(const nlohmann::json &dtype_format, const std::sha
   return ret;
 }
 
-bool OpLib::DecodeInputOutput(const nlohmann::json &obj, const OpImplyType &imply_type, const OpIOType &io_type,
+bool OpLib::DecodeInputOutput(const nlohmann::json &obj, const OpImplyType &imply_type, const bool is_input,
                               const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &dtype_format) {
   MS_EXCEPTION_IF_NULL(op_info);
   bool ret = true;

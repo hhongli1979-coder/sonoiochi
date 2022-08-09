@@ -427,7 +427,7 @@ ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape
   if (format == kOpFormat_FRAC_Z) {
     groups = common::AnfAlgo::GetAttrGroups(node, index);
   }
-  ShapeVector input_hidden_size = {kAlign1, kAlign1};
+  ShapeVector input_hidden_size = {kAlign16, kAlign16};
   if (format == kOpFormat_FRACTAL_ZN_RNN || format == kOpFormat_ND_RNN_BIAS) {
     input_hidden_size = GetAttrInputAndHiddenSize(node);
   }
@@ -824,7 +824,7 @@ ShapeVector DeviceShapeTransfer::NDRNNBiasDeviceShape(const ShapeVector &shape, 
 
 ShapeVector DeviceShapeTransfer::GetAttrInputAndHiddenSize(const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
-  std::vector<int64_t> input_hidden_size = {kAlign1, kAlign1};
+  std::vector<int64_t> input_hidden_size = {kAlign16, kAlign16};
   if (!node->isa<CNode>() && !node->isa<Parameter>()) {
     return input_hidden_size;
   }

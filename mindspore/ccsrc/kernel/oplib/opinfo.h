@@ -116,9 +116,6 @@ class OpInfo {
     imply_type_ = opinfo.imply_type();
 
     impl_path_ = opinfo.impl_path();
-    fusion_type_ = opinfo.fusion_type();
-    async_flag_ = opinfo.async_flag_;
-    binfile_name_ = opinfo.binfile_name_;
     compute_cost_ = opinfo.compute_cost_;
     kernel_name_ = opinfo.kernel_name();
     partial_flag_ = opinfo.partial_flag_;
@@ -129,7 +126,6 @@ class OpInfo {
     input_to_attr_index_ = opinfo.input_to_attr_index_;
     real_input_index_ = opinfo.real_input_index_;
     need_check_supported_ = opinfo.need_check_supported();
-    is_dynamic_format_ = opinfo.is_dynamic_format();
     for (const auto &attr : opinfo.attrs_ptr()) {
       attrs_ptr_.push_back(std::make_shared<OpAttr>(*attr));
     }

@@ -170,6 +170,7 @@
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/ffts_plus_graph_optimizer.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include "backend/common/pass/gradients_allreduce_depend_last_send.h"
 #include "backend/common/pass/optimize_gradients_allreduce_overlap.h"
@@ -350,7 +351,7 @@ void AscendMixPrecision(const std::shared_ptr<session::KernelGraph> &kernel_grap
 void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_LOG(INFO) << "Status record: start ascend ir fusion pass. graph id: " << kernel_graph->graph_id();
   PROF_START(ir_fusion);
-  auto soc_version = mindspore::kernel::tbe::TbeUtils::GetSocVersion();
+  auto soc_version = device::ascend::GetSocVersion();
   MS_PLAMFORM_INIT(soc_version);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);

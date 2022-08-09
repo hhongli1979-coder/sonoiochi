@@ -234,7 +234,7 @@ bool InferNodeShape::CallInferDataSliceFromCANN(const SliceTensorMap &output_sli
 
   // set output tensor data slice
   for (const auto &index_with_slice_shape : output_slices) {
-    size_t real_index = AnfAlgo::GetOriginalInputIndex(node_, index_with_slice_shape.first);
+    size_t real_index = AnfAlgo::GetInputIndexInKernel(node_, index_with_slice_shape.first);
     auto output_tensor_desc = op_desc->MutableOutputDesc(real_index);
     if (!::ge::AttrUtils::SetListListInt(output_tensor_desc, ::ge::ATTR_NAME_DATA_SLICE,
                                          index_with_slice_shape.second)) {
@@ -261,7 +261,7 @@ bool InferNodeShape::CallInferDataSliceFromCANN(const SliceTensorMap &output_sli
     auto input_tensor_desc = op_desc->MutableInputDesc(i);
     std::vector<std::vector<int64_t>> input_shape_slice;
     if (::ge::AttrUtils::GetListListInt(input_tensor_desc, ::ge::ATTR_NAME_DATA_SLICE, input_shape_slice)) {
-      size_t graph_index = AnfAlgo::GetRealInputIndex(node_, i);
+      size_t graph_index = AnfAlgo::GetInputIndexInGraph(node_, i);
       (*input_slices)[graph_index] = input_shape_slice;
     }
   }

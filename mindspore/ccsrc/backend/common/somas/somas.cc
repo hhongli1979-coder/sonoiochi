@@ -750,13 +750,8 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
       MS_LOG(EXCEPTION) << "Kernel[" << kernel->fullname_with_scope() << "]'s input " << i << " ["
                         << prenode_index.first->fullname_with_scope() << "] is not init.";
     }
-<<<<<<< HEAD
-    auto pre_somas_node = iter->second.at(0);
-    if (prenode_index.second >= pre_somas_node->output_tensors_.size()) {
-=======
     SomasNodePtr pre_somas_node = iter->second.at(0);
     if (prenode_index.second > pre_somas_node->output_tensors_.size()) {
->>>>>>> pikaqiu/master
       MS_LOG(EXCEPTION) << "Output index " << prenode_index.second << " exceed input node ["
                         << prenode_index.first->fullname_with_scope() << "]'s outputs size "
                         << pre_somas_node->output_tensors_.size();

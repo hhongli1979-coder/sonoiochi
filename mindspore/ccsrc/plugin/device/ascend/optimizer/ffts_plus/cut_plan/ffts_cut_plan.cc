@@ -28,7 +28,7 @@ constexpr size_t kAxisMaxCut = 50;
 
 bool FillSplitInputCutInfo(const AnfNodePtr &node, const kernel::InputSplitInfo &input_split_info,
                            TensorCut *input_tensor_cut) {
-  size_t input_idx = AnfAlgo::GetRealInputIndex(node, input_split_info.GetIndex());
+  size_t input_idx = AnfAlgo::GetInputIndexInGraph(node, input_split_info.GetIndex());
   input_tensor_cut->tensor_idx = SizeToInt(input_idx);
   int64_t head_overlap = -1;
   int64_t tail_overlap = -1;
@@ -121,7 +121,7 @@ bool ParseReduceOpCutInfo(const AnfNodePtr &node, const kernel::OpCalcInfo &op_c
   }
   for (size_t tensor_idx = 0; tensor_idx < input_reduce_list.size(); ++tensor_idx) {
     TensorCut input_tensor_cut;
-    size_t input_idx = AnfAlgo::GetRealInputIndex(node, input_reduce_list[tensor_idx].GetIndex());
+    size_t input_idx = AnfAlgo::GetInputIndexInGraph(node, input_reduce_list[tensor_idx].GetIndex());
     input_tensor_cut.tensor_idx = SizeToInt(input_idx);
     input_tensor_cut.axes = input_reduce_list[tensor_idx].GetAxis();
     cut_plan->in_tensor_cuts.push_back(input_tensor_cut);
