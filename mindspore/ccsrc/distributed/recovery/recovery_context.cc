@@ -19,6 +19,7 @@
 #include <dirent.h>
 #include <algorithm>
 #include <utility>
+#include <map>
 
 #include "nlohmann/json.hpp"
 #include "ps/ps_context.h"
@@ -73,6 +74,10 @@ void RemoveAllCkptFiles(const std::string &directory, const std::vector<std::str
   }
 }
 }  // namespace
+
+bool IsEnableRecovery() { return common::GetEnv(kEnvEnableRecovery) == std::string("1"); }
+
+std::string RecoveryPath() { return common::GetEnv(kEnvRecoveryPath); }
 
 void RecoveryContext::Initialize() {
   if (initialized_) {
@@ -148,10 +153,9 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
                       << global_rank_size_;
   }
 
-  const uint32_t kRecvBufferLen = kSendBufferLen * global_rank_size_;
+  const std::size_t kRecvBufferLen = kSendBufferLen * global_rank_size_;
 
-  int recv_buffer[kRecvBufferLen];
-  (void)std::fill_n(recv_buffer, kRecvBufferLen, 0);
+  std::vector<int> recv_buffer(kRecvBufferLen, 0);
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   // Synchronize the checkpoint information between all the other nodes to ensure the accuracy of training.
@@ -160,44 +164,33 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
   auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node);
   MS_EXCEPTION_IF_NULL(cgn);
 
-  auto ckpt_epoch_key = kCkptEpochInfoPrefix + std::to_string(cgn->rank_id());
-  auto ckpt_step_key = kCkptStepInfoPrefix + std::to_string(cgn->rank_id());
+  // Start the ckpt file info exchange process.
+  std::map<std::string, std::string> results;
+  const std::string biz = "sync_ckpt";
 
-  const size_t interval = 3;
-  bool success = false;
-  while (!success) {
-    success = (cgn->PutMetadata(ckpt_epoch_key, std::to_string(latest_ckpt_epoch_)) &&
-               cgn->PutMetadata(ckpt_step_key, std::to_string(latest_ckpt_step_)));
-    if (success) {
-      break;
-    } else {
-      MS_LOG(WARNING) << "Retry to register the checkpoint information to the meta server.";
-      sleep(interval);
-    }
-  }
-  MS_LOG(INFO) << "The checkpoint information for rank " << cgn->rank_id()
-               << " has been reported. (epoch: " << latest_ckpt_epoch_ << ", step: " << latest_ckpt_step_ << ")";
-  for (uint32_t i = 0; i < global_rank_size_; ++i) {
-    success = false;
-    auto epoch_key = kCkptEpochInfoPrefix + std::to_string(i);
-    auto step_key = kCkptStepInfoPrefix + std::to_string(i);
+  std::vector<std::string> names_prefix;
+  (void)names_prefix.emplace_back(kCkptEpochInfoPrefix);
+  (void)names_prefix.emplace_back(kCkptStepInfoPrefix);
 
-    while (!success) {
-      auto ckpt_epoch = cgn->GetMetadata(epoch_key);
-      auto ckpt_step = cgn->GetMetadata(step_key);
-      if (ckpt_epoch.length() == 0 || ckpt_step.length() == 0) {
-        sleep(interval);
-        continue;
-      } else {
+  std::vector<std::string> values;
+  values.push_back(std::to_string(latest_ckpt_epoch_));
+  values.push_back(std::to_string(latest_ckpt_step_));
+
+  if (cgn->ExchangeMetadata(biz, global_rank_size_, names_prefix, values, &results, INT_MAX)) {
+    for (uint32_t i = 0; i < global_rank_size_; ++i) {
+      auto epoch_key = kCkptEpochInfoPrefix + std::to_string(i);
+      auto step_key = kCkptStepInfoPrefix + std::to_string(i);
+      auto ckpt_epoch = results[epoch_key];
+      auto ckpt_step = results[step_key];
+      if (ckpt_epoch.length() > 0 && ckpt_step.length() > 0) {
         recv_buffer[kSendBufferLen * i] = std::stoi(ckpt_epoch);
         recv_buffer[kSendBufferLen * i + 1] = std::stoi(ckpt_step);
-        success = true;
         MS_LOG(INFO) << "The latest checkpoint for rank " << i << "is that epoch: " << ckpt_epoch
                      << ", step: " << ckpt_step;
       }
     }
+    MS_LOG(INFO) << "The checkpoint information of all the ranks have been synchronized.";
   }
-  MS_LOG(INFO) << "The checkpoint information of all the ranks have been synchronized.";
 #endif
 
   // 3. Check whether save checkpoint successfully on every workers.
@@ -220,11 +213,11 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
   }
 
   // 4. Parse latest epoch and step info.
-  ParseLatestCkptInfo(recv_buffer, kRecvBufferLen);
+  ParseLatestCkptInfo(recv_buffer);
 
   // 5. Remove useless ckpt
   for (int i = SizeToInt(ckpt_files_.size()) - 1; i >= 0; i--) {
-    const auto &last_ckpt_name = ckpt_files_[i];
+    const auto &last_ckpt_name = ckpt_files_[IntToSize(i)];
     const auto &last_ckpt_file = GetCkptPath() + "/" + last_ckpt_name;
     if (last_ckpt_file != latest_ckpt_file_) {
       (void)remove(last_ckpt_file.c_str());
@@ -244,7 +237,6 @@ void RecoveryContext::ObtainLocalLatestCkptInfo() {
   DIR *dir = opendir(ckpt_save_dir.c_str());
   if (dir == nullptr) {
     MS_LOG(EXCEPTION) << "The file path [" << ckpt_save_dir << "] is not exist";
-    return;
   }
 
   if (!ckpt_files_.empty()) {
@@ -288,10 +280,10 @@ void RecoveryContext::ObtainLocalLatestCkptInfo() {
   latest_ckpt_step_ = ckpt_epoch_step.second;
 }
 
-void RecoveryContext::ParseLatestCkptInfo(const int *recv_buffer, const uint32_t buffer_len) {
+void RecoveryContext::ParseLatestCkptInfo(const std::vector<int> &recv_buffer) {
   std::vector<std::pair<int, int>> ckpts_epoch_step;
-  for (uint32_t i = 0; i < buffer_len; i += kSendBufferLen) {
-    ckpts_epoch_step.emplace_back(recv_buffer[i], recv_buffer[i + 1]);
+  for (std::size_t i = 0; i < recv_buffer.size(); i += kSendBufferLen) {
+    (void)ckpts_epoch_step.emplace_back(recv_buffer[i], recv_buffer[i + 1]);
   }
   sort(ckpts_epoch_step.begin(), ckpts_epoch_step.end(),
        [](const std::pair<int, int> &a, const std::pair<int, int> &b) {
@@ -351,12 +343,12 @@ void RecoveryContext::CreateConfigFile(const std::string &config_file_path) {
     std::string config_content = recovery_js.dump();
     auto ret_size = write(fd, config_content.c_str(), config_content.size());
     if (ret_size != SizeToLong(config_content.size())) {
-      close(fd);
+      (void)close(fd);
       errno_t err = (ret_size == 0) ? EOF : errno;
       MS_LOG(EXCEPTION) << "Write config file: [" << config_file_path << "] failed, errno: " << err << ", "
                         << strerror(err);
     }
-    close(fd);
+    (void)close(fd);
   }
 }
 

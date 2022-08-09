@@ -23,6 +23,7 @@
 #include <memory>
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/base/shared_ptr.h"
+#include "mindapi/base/shape_vector.h"
 #include "./op_name.h"
 
 namespace mindspore::ops {
@@ -49,7 +50,7 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
                                        const std::string &op_y_name = "input2");
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name,
                                        const std::vector<abstract::AbstractBasePtr> &input_args);
-
+int64_t ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, const int64_t &axis, const size_t dim);
 abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
                                         const std::vector<abstract::AbstractBasePtr> &input_args,
                                         const std::string &prim_name);
@@ -63,5 +64,39 @@ api::SharedPtr<T> GetOperator(const AnfNodePtr &node) {
   }
   return api::MakeShared<T>(prim);
 }
+
+bool ObscureShapeEqual(const ShapeVector &lhs, const ShapeVector &rhs);
+
+// Get the shape value from abstract input arg
+// Ops like DynamicBroadcastTo or Reshape can directly get the shape value
+// from input which represents shape by invoking this function
+// Do not support input with type of AbstractTuple of AbstractTensor
+ShapeVector GetShapeValue(const PrimitivePtr &primitive, const AbstractBasePtr &input_arg);
+
+// Infer shape value of make-shape op that only transform shapes, e.g. Concat, Stack, StridedSlice
+// Do not support op with multiple outputs for now
+ValuePtr InferMakeShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrList &args);
+
+// Infer shape value of compute-shape op that could change the dim value, e.g. Mul, Add, Sub
+// Do not support op with multiple outputs for now
+ValuePtr InferComputeShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrList &args);
+
+void CheckSparseShape(ShapeVector sparse_shp, ShapeVector dense_shp);
+
+void CheckSparseShape(const size_t shape_size, const size_t expected_dim, const std::string &arg_name);
+
+void CheckSparseIndicesDtype(const TypePtr data_type, const std::string &arg_name);
+
+void CheckSparseIndicesDtypeInt32(const TypePtr data_type, const std::string &arg_name);
+
+ShapeVector ConvertToShapeVector(const abstract::AbstractTuplePtr &shape);
+
+template <typename T>
+std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list);
+
+constexpr auto kCSRAvgRows = "csr_avg_rows";
+constexpr auto kIsCSR = "is_csr";
+constexpr auto kCSRDenseShape = "dense_shape";
+constexpr auto kCSRAxis = "axis";
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_UTILS_H

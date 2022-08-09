@@ -5,6 +5,7 @@ if(ENABLE_ACL)
     add_subdirectory(dvpp)
 endif()
 add_library(kernels-image OBJECT
+    adjust_brightness_op.cc
     adjust_gamma_op.cc
     affine_op.cc
     auto_augment_op.cc
@@ -17,6 +18,7 @@ add_library(kernels-image OBJECT
     cutmix_batch_op.cc
     decode_op.cc
     equalize_op.cc
+    erase_op.cc
     gaussian_blur_op.cc
     horizontal_flip_op.cc
     hwc_to_chw_op.cc
@@ -69,6 +71,7 @@ add_library(kernels-image OBJECT
     random_color_op.cc
     rotate_op.cc
     resize_cubic_op.cc
+    trivial_augment_wide_op.cc
     vertical_flip_op.cc
     to_tensor_op.cc
     )

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,15 +17,13 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_SELECTION_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_SELECTION_OPS_DECLARE_H_
 
-#include <string>
 #include "utils/hash_map.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "ops/selection_ops.h"
 
 namespace mindspore::transform {
-DECLARE_OP_ADAPTER(SliceD)
-DECLARE_OP_USE_INPUT_ATTR(SliceD)
-DECLARE_OP_USE_OUTPUT(SliceD)
+DECLARE_OP_ADAPTER(Slice)
+DECLARE_OP_USE_OUTPUT(Slice)
 
 DECLARE_OP_ADAPTER(ScatterNd)
 DECLARE_OP_USE_OUTPUT(ScatterNd)
@@ -57,9 +55,8 @@ DECLARE_OP_USE_OUTPUT(StridedSlice)
 DECLARE_OP_ADAPTER(StridedSliceV2)
 DECLARE_OP_USE_OUTPUT(StridedSliceV2)
 
-DECLARE_OP_ADAPTER(UnsortedSegmentSumD)
-DECLARE_OP_USE_INPUT_ATTR(UnsortedSegmentSumD)
-DECLARE_OP_USE_OUTPUT(UnsortedSegmentSumD)
+DECLARE_OP_ADAPTER(UnsortedSegmentSum)
+DECLARE_OP_USE_OUTPUT(UnsortedSegmentSum)
 
 DECLARE_OP_ADAPTER(UnsortedSegmentProdD)
 DECLARE_OP_USE_INPUT_ATTR(UnsortedSegmentProdD)
@@ -108,5 +105,8 @@ DECLARE_OP_USE_OUTPUT(GatherV2)
 
 DECLARE_OP_ADAPTER(ReverseV2D)
 DECLARE_OP_USE_OUTPUT(ReverseV2D)
+
+DECLARE_OP_ADAPTER(MaskedSelect)
+DECLARE_OP_USE_OUTPUT(MaskedSelect)
 }  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_SELECTION_OPS_DECLARE_H_

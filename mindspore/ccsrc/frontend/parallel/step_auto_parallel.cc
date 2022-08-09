@@ -78,12 +78,16 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
 #endif
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
-  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   // assume no change to graph
   bool changes = false;
   // control whether use model_parallel mode
-  if (!root->has_flag(kAutoParallel) || (parallel_mode != kAutoParallel) ||
+  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  if (root->has_flag(kSkipAutoParallelCompile) || parallel_mode != kAutoParallel ||
       root->has_flag(AUTO_PARALLEL_RUN_ONCE_ONLY)) {
+    return changes;
+  }
+
+  if (IsPynativeParallel() && !root->has_flag(kPynativeShard)) {
     return changes;
   }
 
@@ -113,14 +117,14 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   }
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
+
+  ExceptionIfHasCommunicationOp(all_nodes);
+
   if (IsInsertVirtualOutput(root)) {
     InsertVirtualOutput(root, all_nodes);
     AnfNodePtr ret_after = root->get_return();
     MS_EXCEPTION_IF_NULL(ret_after);
     all_nodes = DeepScopedGraphSearch(ret_after);
-  }
-  if (FindCommunicationOp(all_nodes)) {
-    MS_LOG(EXCEPTION) << "The graph contain communication op";
   }
 
   // search parallelization strategy
@@ -158,7 +162,7 @@ bool IsElementWiseOperator(const std::string &op_name) {
                                                        REPEAT_ELEMENTS};
   // clang-format on
   auto iter = elementwise_op.find(op_name);
-  return (iter != elementwise_op.end());
+  return (iter != elementwise_op.cend());
 }
 
 // Recording the operators appearing in a for-loop.
@@ -225,13 +229,11 @@ void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const Primitive
 
   if (prim->name() == RESHAPE) {
     MS_LOG(EXCEPTION) << "Setting strategy for Reshape goes for nothing!";
-    return;
   }
 
   // Set cost for this configured strategy
   if (operator_info->SetCostUnderStrategy(strategyPtr) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Failure: operator " << prim->name() << " SetCostUnderStrategy failed";
-    return;
   }
 
   const auto fully_use_devices = CostModelContext::GetInstance()->fully_use_device();
@@ -273,13 +275,8 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
                                       StrategyMap *stra_map) {
   MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(cnode);
-  auto attrs = prim->attrs();
-  std::vector<Shapes> shape_list = ExtractShape(cnode);
-  if (shape_list.empty()) {
-    MS_LOG(EXCEPTION) << "Failure: node " << cnode->UniqueId() << " failed to extract shape";
-  }
   // Create an OperatorInfo instance
-  OperatorInfoPtr operator_info = NewOperatorInstance(prim, attrs, shape_list);
+  OperatorInfoPtr operator_info = CreateOperatorInfo(cnode);
   MS_EXCEPTION_IF_NULL(operator_info);
   // Set the parameter information for this OperatorInfo (whether the inputs are parameters or not)
   std::vector<bool> parameter_info = ExtractInputParameterByNode(cnode);
@@ -292,8 +289,8 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   auto outputs_type = ExtractOutputTypeByNode(cnode);
   std::vector<size_t> outputs_type_length;
   outputs_type_length.reserve(outputs_type.size());
-  std::transform(outputs_type.begin(), outputs_type.end(), std::back_inserter(outputs_type_length),
-                 GetLengthOfDataType);
+  (void)std::transform(outputs_type.begin(), outputs_type.end(), std::back_inserter(outputs_type_length),
+                       GetLengthOfDataType);
   if (operator_info->SetInputAndOutputTypeLength(inputs_type_length, outputs_type_length) != SUCCESS) {
     MS_LOG(ERROR) << "Setting the lengths of inputs and outputs failed for operator: " << operator_info->name();
     return nullptr;
@@ -302,20 +299,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
     MS_LOG(ERROR) << "Setting the types of outputs failed for operator: " << operator_info->name();
     return nullptr;
   }
-  // When the 'inputs' contains numerical values for some operators, these values should be extracted from
-  // ANF graph
-  auto &inputs = cnode->inputs();
-  std::vector<ValuePtr> input_value;
-  for (size_t index = 1; index < inputs.size(); ++index) {
-    if (inputs[index]->isa<ValueNode>()) {
-      input_value.push_back(GetValueNode(inputs[index]));
-    } else {
-      input_value.emplace_back(nullptr);
-    }
-  }
-  operator_info->set_input_value(input_value);
-  operator_info->set_outputs_dtype(cnode->Type());
-  operator_info->set_cnode(cnode);
+
   operator_info->set_auto_parallel(true);
 
   AddOperatorToIgnoreCandidates(prim, operator_info);
@@ -330,6 +314,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   // If no strategy has been configured for this operator, then candidate strategies are generated for
   // auto-strategy searching; if this primitive is CAST, we ignore the user-specified strategy.
   // if strategy is set to load from checkpoint, it is prefer to load strategy from checkpoint .
+  auto attrs = prim->attrs();
   if ((StrategyFound(attrs) && prim->name() != CAST) || load_strategy_from_ckpt) {
     SetStrategyToOperator(operator_info, prim, attrs, is_last_nodes, stra_map, strategy_key_name);
     return operator_info;
@@ -434,7 +419,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
     MS_EXCEPTION_IF_NULL(prim);
 
     auto search_cnode = from_cnode_to_info.find(cnode->UniqueId());
-    if (search_cnode == from_cnode_to_info.end()) {
+    if (search_cnode == from_cnode_to_info.cend()) {
       size_t loop_index = 0;
       bool is_in_loop = GetLoopIndexFromCNode(cnode, &loop_index);
       const auto single_loop = CostModelContext::GetInstance()->dp_algo_single_loop();
@@ -473,7 +458,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
       (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueId(), operator_info));
       if (single_loop && is_in_loop) {
         operators_in_forloop.push_back(operator_info);
-        ops_in_a_loop_.insert(operator_info->name());
+        (void)ops_in_a_loop_.insert(operator_info->name());
         loop_to_ops[loop_index]++;
       }
       // Needed by rec_parser
@@ -556,7 +541,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
 
     // Find the operatorInfo if it exists
     auto search_cnode = from_cnode_to_info.find(cnode->UniqueIdThroughCopy());
-    if (search_cnode == from_cnode_to_info.end()) {
+    if (search_cnode == from_cnode_to_info.cend()) {
       size_t loop_index = 0;
       bool is_in_loop = GetLoopIndexFromCNode(cnode, &loop_index);
       const auto single_loop = CostModelContext::GetInstance()->dp_algo_single_loop();
@@ -596,7 +581,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
       (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueIdThroughCopy(), operator_info));
       if (single_loop && is_in_loop) {
         operators_in_forloop.push_back(operator_info);
-        ops_in_a_loop_.insert(operator_info->name());
+        (void)ops_in_a_loop_.insert(operator_info->name());
         loop_to_ops[loop_index]++;
       }
       // Needed by rec_parser
@@ -803,13 +788,11 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
     // Here, it is sure that this Parameter (RefKey) is being used by multiple Operators.
     OperatorInfoPtr tmp_identity_ptr;
     bool new_identity = false;
-    std::string tmp_identity_name;
     auto returned_identity = entire_costgraph->FindTmpIdentityByParameterName(parameter_name);
     if (returned_identity != nullptr) {
       // In this case, the TmpIdentityInfo instance has already been created
       new_identity = false;
       tmp_identity_ptr = returned_identity;
-      tmp_identity_name = tmp_identity_ptr->name();
     } else {
       // In the case, the TmpIdentityInfo instance has NOT been created. Thus, a new one is created.
       new_identity = true;
@@ -949,8 +932,8 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
 }
 
 Status IgnoreOperatorsInCostGraph() {
-  for (const auto &op : ignore_candidate_) {
-    auto cnodes = op->cnodes();
+  for (auto op = ignore_candidate_.cbegin(); op != ignore_candidate_.cend(); ++op) {
+    auto cnodes = (*op)->cnodes();
     for (auto &cnode : cnodes) {
       MS_EXCEPTION_IF_NULL(cnode);
       cnode->set_user_data<OperatorInfo>(nullptr);

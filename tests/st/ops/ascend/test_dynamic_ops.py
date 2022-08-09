@@ -15,8 +15,10 @@
 
 import numpy as np
 import pytest
+import mindspore as ms
+from mindspore import ops, nn, ParameterTuple, context, set_seed, Tensor
+from mindspore.ops.operations import _inner_ops as inner
 
-from mindspore import ops, nn, ParameterTuple, context, set_seed
 from mindspore.train import DatasetHelper, connect_network_with_dataset
 import mindspore.dataset as ds
 
@@ -36,10 +38,9 @@ def _exec_preprocess(network, is_train, dataset, dataset_sink_mode, epoch_num, s
     return dataset_helper, network
 
 
-def dynamic_shape_sink_process(network, dataset, is_train=True):
+def dynamic_shape_sink_process(network, dataset, is_train=True, sink_size=1):
     # epoch_num=1 sink_size=1: exec one step
     dataset_sink_mode = True
-    sink_size = 1
     epoch_num = 1
     dataset_helper, network = _exec_preprocess(network, is_train, dataset, dataset_sink_mode, epoch_num, sink_size)
     network.set_train(is_train)
@@ -148,6 +149,30 @@ class ReduceSumNet(nn.Cell):
 class AddNet(nn.Cell):
     def construct(self, x, y):
         return ops.add(x, y)
+
+
+class ShapeTensorNet(nn.Cell):
+    def __init__(self):
+        super(ShapeTensorNet, self).__init__()
+        self.reshape = ops.Reshape()
+        self.tensor_shape = ops.TensorShape()
+        self.shape = ops.Shape()
+        self.strided_slice = ops.StridedSlice()
+        self.mul = ops.Mul()
+        self.broadcast_to = inner.DynamicBroadcastTo()
+        self.tensor_scatter_update = ops.TensorScatterUpdate()
+    def construct(self, x, y):
+        res = self.tensor_shape(x)
+        res = self.strided_slice(res, (1,), (4,), (1,))
+        res = self.mul(res, 4)
+        y = self.reshape(x, res)
+        y_shape = self.shape(y)
+        indice = Tensor(np.array([[0], [1]]).astype(np.int32))
+        update = Tensor(np.array([32, 32]).astype(np.int64))
+        res = self.tensor_scatter_update(res, indice, update)
+        z = self.reshape(y, res)
+        res_shape = self.shape(z)
+        return (y_shape, res_shape)
 
 
 class SoftmaxNet(nn.Cell):
@@ -350,6 +375,30 @@ def test_dynamic_add2():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
+def test_tensor_shape_value_infer():
+    """
+    Feature: Test shape tensor infer mechanism.
+    Description: Shape value of tensor should be inferred precisely.
+    Expectation: Assert that results are consistent with fixed shape.
+    """
+    data_list = []
+    for i in range(42, 50):
+        data_list.append((np.random.rand(64, 16, 4, i).astype(np.float32),
+                          np.random.rand(64, 16, 4, i).astype(np.float32)))
+
+    dataset = ds.GeneratorDataset(data_list, ["data1", "data2"])
+    net = ShapeTensorNet()
+    input_0 = Tensor(shape=[64, 16, 4, None], dtype=ms.float32)
+    input_1 = Tensor(shape=[64, 16, 4, None], dtype=ms.float32)
+    net.set_inputs(input_0, input_1)
+    res = dynamic_shape_sink_process(net, dataset, True, 3)
+    assert res == ((64, 16, -1), (32, 32, -1))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_dynamic_softmax():
     """
     Feature: Test Softmax and its backward. The input shape is dynamic.
@@ -423,3 +472,51 @@ def test_dynamic_hswish(dtype):
     input_shape = [(batch_size, 2, None), (batch_size, 2, None)]
     net = HSwishNet()
     common_func(dynamic_range, input_shape, dtype, net)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_reshape():
+    """
+    Feature: dynamic shape for reshape
+    Description: This case tests the dynamic shape for op reshape on ascend and gpu.
+    Expectation: success
+    """
+    class MyReLU(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.relu = ops.ReLU()
+
+        def construct(self, x):
+            return self.relu(x)
+
+    class ReshapeNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.reshape = ops.Reshape()
+            self.sin = ops.Sin()
+            self.relu = MyReLU()
+
+        def construct(self, x):
+            res = self.relu(x)
+            res = self.reshape(res, (128, -1))
+            res = self.sin(res)
+            res = self.reshape(res, (32, 16, 4, -1))
+            res = self.relu(res)
+            return res
+
+    data_list = []
+    for i in range(48, 50):
+        data_list.append((np.random.rand(32, 16, 4, i).astype(np.float32),
+                          np.random.rand(32, 16, 4, i).astype(np.float32)))
+
+    dataset = ds.GeneratorDataset(data_list, ["data1", "data2"])
+    dataset.set_dynamic_columns(columns=
+                                {"data1": [32, 16, 4, None], "data2": [32, 16, 4, None]})
+    net = ReshapeNet()
+    net.add_flags_recursive(defer_inline=True)
+    grad_net = GradNetWrtX(net)
+    gradients = dynamic_shape_sink_process(grad_net, dataset)
+    print(gradients)

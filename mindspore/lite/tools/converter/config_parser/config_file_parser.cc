@@ -157,6 +157,8 @@ int ConfigFileParser::ParseMixedBitQuantString(const std::map<std::string, std::
     std::map<std::string, std::string &> parse_map{
       {"init_scale", mixed_bit_quant_string_.init_scale},
       {"auto_tune", mixed_bit_quant_string_.auto_tune},
+      {"use_cv_data", mixed_bit_quant_string_.use_cv_data},
+      {"max_iterations", mixed_bit_quant_string_.max_iterations},
     };
     return SetMapData(map, parse_map, kMixedBitWeightQuantParam);
   }
@@ -183,6 +185,7 @@ int ConfigFileParser::ParseRegistryInfoString(const std::map<std::string, std::m
     std::map<std::string, std::string &> parse_map{
       {"plugin_path", registry_info_string_.plugin_path},
       {"disable_fusion", registry_info_string_.disable_fusion},
+      {"fusion_blacklists", registry_info_string_.fusion_blacklists},
     };
     return SetMapData(map, parse_map, kRegistry);
   }

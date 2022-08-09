@@ -21,11 +21,11 @@
 #include <set>
 #include <vector>
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
-#include "kernel/kernel_query.h"
+#include "plugin/device/ascend/kernel/kernel_query.h"
 #include "kernel/oplib/oplib.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_select.h"
 
 namespace mindspore {
@@ -128,7 +128,8 @@ AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePt
 AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
                                            const AnfNodePtr &node, const KernelSelectPtr &kernel_select,
                                            const std::string &input_format, const std::string &dst_format,
-                                           const std::string &reshape_type, const TypeId &type_id = kTypeUnknown);
+                                           const std::string &reshape_type, const TypeId &type_id = kTypeUnknown,
+                                           int64_t groups = 1);
 
 std::vector<KernelGraphPtr> GetFftsSubgraphs(const FuncGraphPtr &graph);
 

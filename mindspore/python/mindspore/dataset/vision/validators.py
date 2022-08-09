@@ -22,7 +22,7 @@ from mindspore._c_dataengine import TensorOp, TensorOperation
 from mindspore._c_expression import typing
 from mindspore.dataset.core.validator_helpers import check_value, check_uint8, FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER, \
     check_pos_float32, check_float32, check_2tuple, check_range, check_positive, INT32_MAX, INT32_MIN, \
-    parse_user_args, type_check, type_check_list, check_c_tensor_op, UINT8_MAX, check_value_normalize_std, \
+    parse_user_args, type_check, type_check_list, check_c_tensor_op, UINT8_MAX, UINT8_MIN, check_value_normalize_std, \
     check_value_cutoff, check_value_ratio, check_odd, check_non_negative_float32, check_non_negative_int32, \
     check_pos_int32, check_tensor_op, deprecator_factory
 from mindspore.dataset.transforms.validators import check_transform_op_type
@@ -98,14 +98,17 @@ def check_mix_up_batch_c(method):
 
 
 def check_normalize_param(mean, std):
+    """Check the parameters of Normalize and NormalizePad operations."""
     type_check(mean, (list, tuple), "mean")
     type_check(std, (list, tuple), "std")
     if len(mean) != len(std):
         raise ValueError("Length of mean and std must be equal.")
-    for mean_value in mean:
-        check_value(mean_value, [0, 255], "mean_value")
-    for std_value in std:
-        check_value_normalize_std(std_value, [0, 255], "std_value")
+    for i, mean_value in enumerate(mean):
+        type_check(mean_value, (int, float), "mean[{}]".format(i))
+        check_value(mean_value, [0, 255], "mean[{}]".format(i))
+    for j, std_value in enumerate(std):
+        type_check(std_value, (int, float), "std[{}]".format(j))
+        check_value_normalize_std(std_value, [0, 255], "std[{}]".format(j))
 
 
 def check_normalize_c_param(mean, std):
@@ -226,6 +229,25 @@ def check_five_crop(method):
     def new_method(self, *args, **kwargs):
         [size], _ = parse_user_args(method, *args, **kwargs)
         check_crop_size(size)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_erase(method):
+    """Wrapper method to check the parameters of erase operation."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [top, left, height, width, value, inplace], _ = parse_user_args(
+            method, *args, **kwargs)
+        check_non_negative_int32(top, "top")
+        check_non_negative_int32(left, "left")
+        check_pos_int32(height, "height")
+        check_pos_int32(width, "width")
+        type_check(inplace, (bool,), "inplace")
+        check_fill_value(value)
 
         return method(self, *args, **kwargs)
 
@@ -973,6 +995,19 @@ def check_bounding_box_augment_cpp(method):
     return new_method
 
 
+def check_adjust_brightness(method):
+    """Wrapper method to check the parameters of AdjustBrightness ops (Python and C++)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [brightness_factor], _ = parse_user_args(method, *args, **kwargs)
+        type_check(brightness_factor, (float, int), "brightness_factor")
+        check_value(brightness_factor, (0, FLOAT_MAX_INTEGER), "brightness_factor")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_adjust_gamma(method):
     """Wrapper method to check the parameters of AdjustGamma ops (Python and C++)."""
 
@@ -984,6 +1019,19 @@ def check_adjust_gamma(method):
         if gain is not None:
             type_check(gain, (float, int), "gain")
             check_value(gain, (FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER))
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_adjust_sharpness(method):
+    """Wrapper method to check the parameters of AdjustSharpness ops (Python and C++)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [sharpness_factor], _ = parse_user_args(method, *args, **kwargs)
+        type_check(sharpness_factor, (float, int), "sharpness_factor")
+        check_value(sharpness_factor, (0, FLOAT_MAX_INTEGER))
         return method(self, *args, **kwargs)
 
     return new_method
@@ -1213,3 +1261,41 @@ def deprecated_py_vision(substitute_name=None, substitute_module=None):
     """
     return deprecator_factory("1.8", "mindspore.dataset.vision.py_transforms", "mindspore.dataset.vision",
                               substitute_name, substitute_module)
+
+
+def check_solarize(method):
+    """Wrapper method to check the parameters of SolarizeOp."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+
+        [threshold], _ = parse_user_args(method, *args, **kwargs)
+        type_check(threshold, (float, int, list, tuple), "threshold")
+        if isinstance(threshold, (float, int)):
+            threshold = (threshold, threshold)
+        type_check_list(threshold, (float, int), "threshold")
+        if len(threshold) != 2:
+            raise TypeError("threshold must be a single number or sequence of two numbers.")
+        for i, value in enumerate(threshold):
+            check_value(value, (UINT8_MIN, UINT8_MAX), "threshold[{}]".format(i))
+        if threshold[1] < threshold[0]:
+            raise ValueError("threshold must be in order of (min, max).")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_trivial_augment_wide(method):
+    """Wrapper method to check the parameters of TrivialAugmentWide."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [num_magnitude_bins, interpolation, fill_value], _ = parse_user_args(method, *args, **kwargs)
+        type_check(num_magnitude_bins, (int,), "num_magnitude_bins")
+        check_value(num_magnitude_bins, (2, FLOAT_MAX_INTEGER), "num_magnitude_bins")
+        type_check(interpolation, (Inter,), "interpolation")
+        check_fill_value(fill_value)
+        return method(self, *args, **kwargs)
+
+    return new_method

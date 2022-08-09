@@ -48,6 +48,7 @@ __all__ = ['Softmin',
            'HSwish',
            'ELU',
            'LogSigmoid',
+           'LRN',
            'SoftShrink',
            'HShrink',
            'CELU',
@@ -470,7 +471,7 @@ class RReLU(Cell):
             \text{RReLU}(x_{ji}) = \begin{cases}x_{ji}, &\text{if } x_{ji} \geq 0; \cr
             {\alpha_{ji}} * x_{ji}, &\text{otherwise.}\end{cases}
 
-    where :math:`\alpha_{ji}` ~ :math:`U(l, u)`, :math: `l \le u`.
+    where :math:`\alpha_{ji}` ~ :math:`U(l, u)`, :math:`l \le u`.
 
     Args:
         lower (Union[int, float]): Slope of the activation function at x < 0. Default: 1/8.
@@ -505,7 +506,7 @@ class RReLU(Cell):
          [ 2.          0.        ]]
     """
 
-    def __init__(self, lower=1/8, upper=1/3):
+    def __init__(self, lower=1 / 8, upper=1 / 3):
         super(RReLU, self).__init__()
         validator.check_value_type('upper', upper, [float, int], self.cls_name)
         validator.check_value_type('lower', lower, [float, int], self.cls_name)
@@ -538,9 +539,6 @@ class SeLU(Cell):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
-    Raises:
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
-
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> selu = nn.SeLU()
@@ -552,8 +550,8 @@ class SeLU(Cell):
 
     def __init__(self):
         """Initialize SeLU"""
-        super(SeLU).__init__()
-        self.selu = P.Selu()
+        super(SeLU, self).__init__()
+        self.selu = P.SeLU()
 
     def construct(self, input_x):
         return self.selu(input_x)
@@ -594,6 +592,8 @@ class SiLU(Cell):
         >>> x = Tensor(np.array([-1, 2, -3, 2, -1]), mindspore.float16)
         >>> silu = nn.SiLU()
         >>> output = silu(x)
+        >>> print(output)
+        [-0.269  1.762  -0.1423  1.762  -0.269]
     """
 
     def __init__(self):
@@ -1213,6 +1213,35 @@ class LogSigmoid(Cell):
         return ret
 
 
+class LRN(Cell):
+    r"""
+    Local Response Normalization.
+
+    Refer to :func:`mindspore.ops.lrn` for more details.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[[0.1], [0.2]],
+        ...                       [[0.3], [0.4]]]]), mindspore.float32)
+        >>> output = nn.LRN()(input_x)
+        >>> print(output)
+        [[[[0.09534626]
+           [0.1825742 ]]
+          [[0.2860388 ]
+           [0.3651484 ]]]]
+    """
+
+    def __init__(self, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5, norm_region="ACROSS_CHANNELS"):
+        """Initialize LRN."""
+        super(LRN, self).__init__()
+        self.lrn_op = NN_OPS.LRN(depth_radius, bias, alpha, beta, norm_region)
+
+    def construct(self, input_x):
+        return self.lrn_op(input_x)
+
+
 class SoftShrink(Cell):
     r"""
     Applies the SoftShrink function element-wise.
@@ -1242,7 +1271,7 @@ class SoftShrink(Cell):
         ValueError: If lambd is less than 0.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mstype.float16)
@@ -1347,6 +1376,7 @@ class Threshold(Cell):
         >>> m = nn.Threshold(0.1, 20)
         >>> inputs = mindspore.Tensor([0.1, 0.2, 0.3], mindspore.float32)
         >>> outputs = m(inputs)
+        >>> print(outputs)
         [ 20.0     0.2      0.3]
     """
 
@@ -1362,7 +1392,6 @@ class Threshold(Cell):
         self.select = P.Select()
 
     def construct(self, input_x):
-        _dtype_check(input_x.dtype, self.cls_name)
         cond = self.greater(input_x, self.threshold)
         value = self.fill(input_x.dtype, input_x.shape, self.value)
         return self.select(cond, input_x, value)
@@ -1376,9 +1405,6 @@ class Mish(Cell):
 
     Supported Platforms:
         ``Ascend`` ``CPU``
-
-    Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Examples:
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)

@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 
@@ -29,7 +30,7 @@ namespace parallel {
 Shape ExpandShape(const Shape &bigger_size_shape, Shape smaller_size_shape) {
   size_t insert_num = bigger_size_shape.size() - smaller_size_shape.size();
   for (size_t num = 0; num < insert_num; ++num) {
-    (void)smaller_size_shape.insert(smaller_size_shape.begin(), 1);
+    (void)smaller_size_shape.insert(smaller_size_shape.cbegin(), 1);
   }
   return smaller_size_shape;
 }
@@ -53,9 +54,9 @@ Shapes ArithmeticBase::InferExpandShape() {
   return input_shapes;
 }
 
-Strategys ExpandStrategy(const StrategyPtr &strategy) {
-  Strategys expand_strategy;
-  Strategys stra = strategy->GetInputDim();
+Strategies ExpandStrategy(const StrategyPtr &strategy) {
+  Strategies expand_strategy;
+  Strategies stra = strategy->GetInputDim();
   Dimensions sub_a_strategy = stra.at(0);
   Dimensions sub_b_strategy = stra.at(1);
   size_t input_a_size = sub_a_strategy.size();
@@ -77,7 +78,7 @@ Status ArithmeticBase::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
   Shapes input_shapes = InferExpandShape();
-  Strategys expand_strategy = ExpandStrategy(strategy);
+  Strategies expand_strategy = ExpandStrategy(strategy);
   Dimensions sub_a_strategy = expand_strategy.at(0);
   Dimensions sub_b_strategy = expand_strategy.at(1);
   Shape input_a_shape = input_shapes.at(0);
@@ -93,7 +94,7 @@ Status ArithmeticBase::CheckStrategy(const StrategyPtr &strategy) {
 }
 
 Status ArithmeticBase::InferDevMatrixShape() {
-  Strategys expand_strategy = ExpandStrategy(strategy_);
+  Strategies expand_strategy = ExpandStrategy(strategy_);
   Dimensions sub_a_strategy = expand_strategy.at(0);
   Dimensions sub_b_strategy = expand_strategy.at(1);
   Shape dev_shape;
@@ -113,7 +114,7 @@ TensorMap SetExpandTensorMap(const Shape &strategy, const Shape &dev_matrix_shap
   TensorMap tensor_map_index;
   for (size_t i = 0; i < strategy.size(); ++i) {
     if (strategy[i] == dev_matrix_shape[i]) {
-      tensor_map_index.push_back((int64_t)(LAST_INDEX(strategy.size()) - i));
+      tensor_map_index.push_back(static_cast<int64_t>(LAST_INDEX(strategy.size()) - i));
     } else {
       tensor_map_index.push_back(-1);
     }
@@ -126,8 +127,8 @@ TensorMap SetTensorMap(const Shape &strategy_expand, const Shape &dev_matrix_sha
   size_t dev_matrix_size = dev_matrix_shape.size();
   size_t strategy_size = strategy.size();
   if (dev_matrix_size != strategy_size) {
-    (void)expand_map.erase(expand_map.begin(),
-                           expand_map.begin() + static_cast<different_type>(dev_matrix_size - strategy_size));
+    (void)expand_map.erase(expand_map.cbegin(),
+                           expand_map.cbegin() + static_cast<different_type>(dev_matrix_size - strategy_size));
   }
   return expand_map;
 }
@@ -150,14 +151,14 @@ void ArithmeticBase::ReComputeBatchSplitFlagList() {
 
 Status ArithmeticBase::InferTensorMap() {
   Shape tensor_map_index;
-  Strategys expand_strategy = ExpandStrategy(strategy_);
+  Strategies expand_strategy = ExpandStrategy(strategy_);
   Dimensions sub_a_expand_strategy = expand_strategy.at(0);
   Dimensions sub_b_expand_strategy = expand_strategy.at(1);
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   Dimensions sub_a_strategy = stra.at(0);
   Dimensions sub_b_strategy = stra.at(1);
   for (size_t i = 0; i < sub_a_expand_strategy.size(); ++i) {
-    tensor_map_index.push_back((int64_t)(LAST_INDEX(sub_a_expand_strategy.size()) - i));
+    tensor_map_index.push_back(static_cast<int64_t>(LAST_INDEX(sub_a_expand_strategy.size()) - i));
   }
 
   // Get dev matrix without repeated calculation
@@ -166,7 +167,7 @@ Status ArithmeticBase::InferTensorMap() {
     if (repeated_num_in_dev_matrix_right_) {
       dev_shape.pop_back();
     } else {
-      (void)dev_shape.erase(dev_shape.begin());
+      (void)dev_shape.erase(dev_shape.cbegin());
     }
   }
 
@@ -184,7 +185,7 @@ Shapes ArithmeticBase::InferParamStrategy(const Shapes &default_strategy) {
     return default_strategy;
   }
   int64_t strategy_mul = 1;
-  std::for_each(left_strategy.begin(), left_strategy.end(), [&](int64_t const &data) { strategy_mul *= data; });
+  (void)std::for_each(left_strategy.cbegin(), left_strategy.cend(), [&](int64_t const &data) { strategy_mul *= data; });
   auto left_shape = inputs_shape_[0];
   auto left_batch = left_shape[0];
   auto right_shape = inputs_shape_[1];
@@ -219,7 +220,7 @@ std::vector<StrategyPtr> ArithmeticBase::GenerateOpStrategies(int64_t stage_id) 
     MS_LOG(EXCEPTION) << name_ << ": Size of inputs must be greater than or equal to 2, but got size "
                       << inputs_shape_.size();
   }
-  Shapes inputs_shape(inputs_shape_.begin(), inputs_shape_.begin() + 2);
+  Shapes inputs_shape(inputs_shape_.cbegin(), inputs_shape_.cbegin() + 2);
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesWithBroadcast(stage_id, inputs_shape, splittable_inputs, &sp_vector) != SUCCESS) {
@@ -251,7 +252,7 @@ Status LerpInfo::CheckStrategy(const StrategyPtr &strategy) {
   }
 
   // validate strategy of weight
-  Strategys expand_strategy = ExpandStrategy(strategy);
+  Strategies expand_strategy = ExpandStrategy(strategy);
   Dimensions expand_begin_strategy = expand_strategy.at(0);
   Dimensions expand_end_strategy = expand_strategy.at(1);
   Dimensions expand_cmp_strategy;
@@ -286,7 +287,7 @@ Status LerpInfo::InferDevMatrixShape() {
   }
 
   dev_matrix_shape_.clear();
-  Strategys expand_strategy = ExpandStrategy(strategy_);
+  Strategies expand_strategy = ExpandStrategy(strategy_);
   Dimensions expand_start_strategy = expand_strategy.at(0);
   Dimensions expand_end_strategy = expand_strategy.at(1);
   auto strategies = strategy_->GetInputDim();
@@ -316,9 +317,9 @@ Status LerpInfo::InferTensorMap() {
     return FAILED;
   }
   // Generate tensor map for 'weight'
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   Dimensions weight_strategy = stra.at(2);
-  Strategys expand_strategy = ExpandStrategy(strategy_);
+  Strategies expand_strategy = ExpandStrategy(strategy_);
   Dimensions expand_start_strategy = expand_strategy.at(0);
   Dimensions expand_weight_strategy = ExpandShape(expand_start_strategy, weight_strategy);
   Shape dev_shape = dev_matrix_shape_;
@@ -326,7 +327,7 @@ Status LerpInfo::InferTensorMap() {
     if (repeated_num_in_dev_matrix_right_) {
       dev_shape.pop_back();
     } else {
-      (void)dev_shape.erase(dev_shape.begin());
+      (void)dev_shape.erase(dev_shape.cbegin());
     }
   }
   inputs_tensor_map_.push_back(SetTensorMap(expand_weight_strategy, dev_shape, weight_strategy));
@@ -418,5 +419,34 @@ std::vector<StrategyPtr> MaskedFillInfo::GenerateOpStrategies(int64_t stage_id) 
   }
   return sp_vector;
 }
+
+REGISTER(SubInfo);
+REGISTER(AddInfo);
+REGISTER(MulInfo);
+REGISTER(DivInfo);
+REGISTER(ModInfo);
+REGISTER(RealDivInfo);
+REGISTER(FloorDivInfo);
+REGISTER(FloorModInfo);
+REGISTER(PowInfo);
+REGISTER(AssignSubInfo);
+REGISTER(AssignInfo);
+REGISTER(AssignAddInfo);
+REGISTER(SigmoidCrossEntropyWithLogitsInfo);
+REGISTER(Atan2Info);
+REGISTER(DivNoNanInfo);
+REGISTER(LogicalAndInfo);
+REGISTER(LogicalOrInfo);
+REGISTER(BitwiseAndInfo);
+REGISTER(BitwiseOrInfo);
+REGISTER(BitwiseXorInfo);
+REGISTER(MulNoNanInfo);
+REGISTER(TruncateDivInfo);
+REGISTER(TruncateModInfo);
+REGISTER(XdivyInfo);
+REGISTER(XlogyInfo);
+REGISTER(LerpInfo);
+REGISTER(SquaredDifferenceInfo);
+REGISTER(MaskedFillInfo);
 }  // namespace parallel
 }  // namespace mindspore

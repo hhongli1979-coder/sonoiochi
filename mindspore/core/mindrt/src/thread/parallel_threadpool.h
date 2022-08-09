@@ -28,7 +28,7 @@ namespace mindspore {
 typedef struct ParallelTask : public Task {
   ParallelTask() : Task(nullptr, nullptr) {}
   std::atomic_int started{0};
-  int task_num;
+  volatile int task_num = 0;
   std::atomic_bool valid = false;
   std::atomic_bool occupied = false;
 } ParallelTask;
@@ -127,7 +127,6 @@ class ParallelThreadPool : public ActorThreadPool {
   std::atomic_int tasks_end_ = 0;
   ParallelTask *tasks_;
   size_t tasks_size_ = 0;
-  static std::mutex create_thread_pool_muntex_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_PARALLEL_THREADPOOL_H_

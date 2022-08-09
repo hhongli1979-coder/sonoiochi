@@ -79,26 +79,27 @@ PYBIND11_MODULE(_c_expression, m) {
     std::vector<string> parent_names;
     for (auto parent_name = inheritance_map.find(class_name); parent_name != inheritance_map.end();
          parent_name = inheritance_map.find(parent_name->second)) {
-      parent_names.emplace_back(parent_name->second);
+      (void)parent_names.emplace_back(parent_name->second);
     }
     return parent_names;
   };
 
-  for (auto &item : fns) {
+  for (const auto &item : fns) {
     if (has_inited.find(item.first) != has_inited.end()) {
       continue;
     }
     auto parent_names = get_inherit_stack(item.first);
     // Init parent class
-    std::for_each(parent_names.rbegin(), parent_names.rend(), [&fns, &has_inited, &m](const std::string &parent_name) {
-      if (has_inited.find(parent_name) == has_inited.end()) {
-        fns[parent_name](&m);
-        has_inited.emplace(parent_name);
-      }
-    });
+    (void)std::for_each(parent_names.rbegin(), parent_names.rend(),
+                        [&fns, &has_inited, &m](const std::string &parent_name) {
+                          if (has_inited.find(parent_name) == has_inited.end()) {
+                            fns[parent_name](&m);
+                            (void)has_inited.emplace(parent_name);
+                          }
+                        });
     // Init current class
     item.second(&m);
-    has_inited.emplace(item.first);
+    (void)has_inited.emplace(item.first);
   }
 
   mindspore::ScopedLongRunning::SetHook(std::make_unique<mindspore::GilScopedLongRunningHook>());
@@ -131,6 +132,8 @@ PYBIND11_MODULE(_c_expression, m) {
          "Fetch the inputs of Conv or Matmul for quant export.")
     .def("build_data_graph", &GraphExecutorPy::BuildGraph, py::arg("build_params"), py::arg("phase") = py::str("train"),
          py::arg("broadcast_params") = py::dict(), "Build data graph.")
+    .def("export_graph", &GraphExecutorPy::ExportGraph, py::arg("file_name"), py::arg("model_type"), py::arg("phase"),
+         py::arg("encrypt") = py::none(), py::arg("key") = nullptr, "Export Graph.")
     .def("has_compiled", &GraphExecutorPy::HasCompiled, py::arg("phase") = py::str(""), "Get if cell compiled.")
     .def("set_py_exe_path", &GraphExecutorPy::PyExePath, py::arg("py_exe_path") = py::str(""),
          "Set python executable path.")
@@ -163,13 +166,12 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("_set_dataset_mode_config", &mindspore::ConfigManager::SetDatasetModeConfig, "API for set dataset mode.");
   (void)m.def("init_pipeline", &mindspore::pipeline::InitPipeline, "Init Pipeline.");
 
-  (void)m.def("export_graph", &mindspore::pipeline::ExportGraph, py::arg("file_name"), py::arg("model_type"),
-              py::arg("phase"), py::arg("encrypt") = py::none(), py::arg("key") = nullptr, "Export Graph.");
   (void)m.def("load_mindir", &mindspore::pipeline::LoadMindIR, py::arg("file_name"), py::arg("dec_key") = nullptr,
               py::arg("key_len") = py::int_(0), py::arg("dec_mode") = py::str("AES-GCM"),
               py::arg("decrypt") = py::none(), "Load model as Graph.");
 
   (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
+  (void)m.def("get_dyn_shape", &mindspore::pynative::GetDynShape, "Get Dynamic Shape of Tensor");
 
   (void)py::class_<mindspore::MpiConfig, std::shared_ptr<mindspore::MpiConfig>>(m, "MpiConfig")
     .def_static("get_instance", &mindspore::MpiConfig::GetInstance, "Get mpi config instance.")

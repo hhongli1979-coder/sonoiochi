@@ -58,7 +58,6 @@ class GridSampler2DGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   template <typename T>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override {
     static std::vector<KernelAttr> support_list = {KernelAttr()
                                                      .AddInputAttr(kNumberTypeFloat32)
@@ -128,7 +127,7 @@ struct Vec256 {
     }
   }
 
-  template <typename... Args, typename std::enable_if<(sizeof...(Args) == size()), void>::type>
+  template <typename... Args, typename = typename std::enable_if<(sizeof...(Args) == size()), void>::type>
   explicit Vec256(Args... vals) {
     values = {vals...};
   }

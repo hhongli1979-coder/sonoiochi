@@ -56,7 +56,8 @@
 #include "frontend/optimizer/irpass/ge/sparse_softmax_cross_entropy_with_logits_split.h"
 #include "frontend/optimizer/irpass/ge/avg_pool_grad_for_ge.h"
 #include "frontend/optimizer/irpass/ge/dropout_for_ge.h"
-
+#include "frontend/optimizer/irpass/ge/lamb_split.h"
+#include "frontend/optimizer/irpass/ge/clip_by_norm_split.h"
 namespace mindspore {
 namespace opt {
 namespace irpass {
@@ -181,6 +182,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   addn_zero_filter_ = MakeSubstitution(std::make_shared<AddNZeroFilter>(), "addn_zero_filter", prim::kPrimAddN);
   addn_check_dump_ = MakeSubstitution(std::make_shared<AddNCheckDump>(), "addn_check_dump", prim::kPrimAddN);
 
+  // linspace
+  lin_space_val_ = MakeSubstitution(std::make_shared<LinSpaceValue>(), "lin_space_val", prim::kPrimLinSpace);
+
   // AccumulateNV2
   accumulaten_eliminater_ =
     MakeSubstitution(std::make_shared<AccumulateNV2Eliminater>(), "accumulaten_eliminater", prim::kPrimAccumulateNV2);
@@ -301,6 +305,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   dropout_for_ge_ = MakeSubstitution(std::make_shared<DropoutForGE>(), "dropout_for_ge", prim::kPrimDropout);
   dropout_grad_for_ge_ =
     MakeSubstitution(std::make_shared<DropoutGradForGE>(), "dropout_grad_for_ge", prim::kPrimDropoutGrad);
+  lamb_for_ge_ = MakeSubstitution(std::make_shared<LambForGE>(), "lamb_for_ge", prim::kPrimLamb);
+  clip_by_norm_for_ge_ =
+    MakeSubstitution(std::make_shared<ClipByNormForGE>(), "clip_by_norm_for_ge", prim::kPrimClipByNorm);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {
@@ -309,8 +316,8 @@ ResolveIRPassLib::ResolveIRPassLib() {
                                {prim::kPrimGetAttr, prim::kPrimResolve}, opt::CHECK_RENORM, true);
 }
 
-InferenceOptPrepareLib::InferenceOptPrepareLib() {
-  meta_fg_var_prepare_ = MakeSubstitution(std::make_shared<MetaFgVarPrepare>(), "meta_fg_var_prepare", IsCNode);
+MetaUnpackPrepareLib::MetaUnpackPrepareLib() {
+  meta_unpack_prepare_ = MakeSubstitution(std::make_shared<MetaFgVarPrepare>(), "meta_unpack_prepare", IsCNode);
 }
 }  // namespace irpass
 }  // namespace opt

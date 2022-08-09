@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """tbe helper to parse json content"""
+from __future__ import absolute_import
 import os
 import stat
 import fcntl
@@ -96,15 +97,13 @@ class BuildType(Enum):
     ACCURATELY = "accurately"
 
 
-job_type_list = [job_type.value for _, job_type in JobType.__members__.items()]
-
-
 def check_job_json(job_info):
     """
     Check tne compilation job json's required element
     :param job_info:tne compilation job json
     :return: raise value error if wrong
     """
+    job_type_list = [job_type.value for _, job_type in JobType.__members__.items()]
     if 'source_id' not in job_info:
         raise ValueError("Json string Errors, key:source_id not found.")
     if 'job_id' not in job_info:
@@ -204,6 +203,17 @@ def get_input_output_args(io_info):
     return args
 
 
+def __dynamic_range_process(info):
+    """
+    Current process need move to tbe json creator.
+    """
+    if 'range' in info:
+        for i in range(len(info['range'])):
+            if info['range'][i][1] == -1:
+                info['range'][i][1] = None
+    return info
+
+
 def get_single_io_arg(info):
     """
     Get single input/output arg from io info
@@ -212,18 +222,15 @@ def get_single_io_arg(info):
     """
     if 'valid' not in info:
         raise ValueError("Json string Errors, key:valid not found.")
+    res = None
     if info['valid']:
         check_arg_info(info)
         del info['valid']
         del info['name']
-        if 'range' in info:
-            for i in range(len(info['range'])):
-                if info['range'][i][1] == -1:
-                    info['range'][i][1] = None
         res = info
-    else:
-        res = None
-    return res
+    if not res:
+        return res
+    return __dynamic_range_process(res)
 
 
 def assemble_op_args(compute_op_info, is_single_op_build=False):
@@ -296,13 +303,15 @@ def get_fuzz_build_info(job_content):
     """
     op_compute_info = get_compute_op_list(job_content)[0]
     fuzz_build_info = dict()
-    fuzz_build_info["compile_type"] = "fuzzily_build" if op_compute_info["build_type"] == BuildType.FUZZILY.value \
-        else "accurately_build"
+    fuzz_build_info["compile_type"] = "accurately_build"
+    if op_compute_info["build_type"] == BuildType.FUZZILY.value:
+        fuzz_build_info["compile_type"] = "fuzzily_build"
     fuzz_build_info["miss_support_info"] = op_compute_info["miss_support_info"]
     fuzz_build_info["max_kernel_id"] = op_compute_info["max_kernel_id"]
-    fuzz_build_info["incremental_link"] = os.path.realpath(
-        job_content["SocInfo"]["op_debug_dir"] + "/kernel_meta/" + op_compute_info["name"] + ".json") if \
-        op_compute_info["build_type"] == BuildType.FUZZILY.value else ""
+    json_path = os.path.join(job_content["SocInfo"]["op_debug_dir"], "kernel_meta", op_compute_info["name"] + ".json")
+    fuzz_build_info["incremental_link"] = ""
+    if op_compute_info["build_type"] == BuildType.FUZZILY.value:
+        fuzz_build_info["incremental_link"] = os.path.realpath(json_path)
     return fuzz_build_info
 
 

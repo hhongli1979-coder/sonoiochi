@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """lazy adam"""
+from __future__ import absolute_import
+
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
 from mindspore.common.api import ms_function
@@ -415,11 +417,11 @@ class LazyAdam(Optimizer):
         self._set_base_target(value)
 
     def _init_distributed_opts(self, use_locking, use_nesterov):
-        self.use_dist_optimizer = self.use_distibuted_optimizer()
+        self.use_dist_optimizer = self._use_distibuted_optimizer()
         self.dense_lazyadam_opts, self.use_dense_opt_flags =\
-        self.get_distributed_optimizer_list("adam", use_locking, use_nesterov)
+        self._get_distributed_optimizer_list("adam", use_locking, use_nesterov)
         self.sparse_lazyadam_opts, self.use_sparse_opt_flags =\
-        self.get_distributed_optimizer_list("fused_sparse_lazy_adam", use_locking, use_nesterov)
+        self._get_distributed_optimizer_list("fused_sparse_lazy_adam", use_locking, use_nesterov)
 
 
 def create_distributed_adam(*args, **kwargs):

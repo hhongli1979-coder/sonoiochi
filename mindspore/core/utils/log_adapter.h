@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_CORE_UTILS_LOG_ADAPTER_H_
 #define MINDSPORE_CORE_UTILS_LOG_ADAPTER_H_
 
-#include <stdarg.h>
-#include <stdint.h>
+#include <cstdarg>
+#include <cstdint>
 #include <string>
 #include <sstream>
 #include <memory>
@@ -26,7 +26,7 @@
 #include <vector>
 #include <thread>
 #include <functional>
-#include "utils/visible.h"
+#include "utils/macros.h"
 #include "utils/overload.h"
 #include "./securec.h"
 #ifdef USE_GLOG
@@ -45,7 +45,6 @@
 static constexpr size_t GetRelPathPos() noexcept {
   return sizeof(__FILE__) > sizeof(LOG_HDR_FILE_REL_PATH) ? sizeof(__FILE__) - sizeof(LOG_HDR_FILE_REL_PATH) : 0;
 }
-
 namespace mindspore {
 /// \brief The handler map for ACL.
 MS_CORE_API extern std::map<void **, std::thread *> acl_handle_map;
@@ -85,33 +84,34 @@ enum ExceptionType {
   RuntimeWarning,
 };
 
-static inline std::map<std::string, ExceptionType> exception_types_map = {{"IndexError", IndexError},
-                                                                          {"ValueError", ValueError},
-                                                                          {"TypeError", TypeError},
-                                                                          {"KeyError", KeyError},
-                                                                          {"AttributeError", AttributeError},
-                                                                          {"NameError", NameError},
-                                                                          {"AssertionError", AssertionError},
-                                                                          {"BaseException", BaseException},
-                                                                          {"KeyboardInterrupt", KeyboardInterrupt},
-                                                                          {"Exception", Exception},
-                                                                          {"StopIteration", StopIteration},
-                                                                          {"OverflowError", OverflowError},
-                                                                          {"ZeroDivisionError", ZeroDivisionError},
-                                                                          {"EnvironmentError", EnvironmentError},
-                                                                          {"IOError", IOError},
-                                                                          {"OSError", OSError},
-                                                                          {"MemoryError", MemoryError},
-                                                                          {"UnboundLocalError", UnboundLocalError},
-                                                                          {"RuntimeError", RuntimeError},
-                                                                          {"NotImplementedError", NotImplementedError},
-                                                                          {"IndentationError", IndentationError},
-                                                                          {"RuntimeWarning", RuntimeWarning}};
+static const inline std::map<std::string, ExceptionType> exception_types_map = {
+  {"IndexError", IndexError},
+  {"ValueError", ValueError},
+  {"TypeError", TypeError},
+  {"KeyError", KeyError},
+  {"AttributeError", AttributeError},
+  {"NameError", NameError},
+  {"AssertionError", AssertionError},
+  {"BaseException", BaseException},
+  {"KeyboardInterrupt", KeyboardInterrupt},
+  {"Exception", Exception},
+  {"StopIteration", StopIteration},
+  {"OverflowError", OverflowError},
+  {"ZeroDivisionError", ZeroDivisionError},
+  {"EnvironmentError", EnvironmentError},
+  {"IOError", IOError},
+  {"OSError", OSError},
+  {"MemoryError", MemoryError},
+  {"UnboundLocalError", UnboundLocalError},
+  {"RuntimeError", RuntimeError},
+  {"NotImplementedError", NotImplementedError},
+  {"IndentationError", IndentationError},
+  {"RuntimeWarning", RuntimeWarning}};
 
 static inline std::string SupportedExceptionsToString() {
   std::ostringstream oss;
   size_t index = 0;
-  for (auto iter = exception_types_map.begin(); iter != exception_types_map.end(); ++iter) {
+  for (auto iter = exception_types_map.cbegin(); iter != exception_types_map.cend(); ++iter) {
     oss << iter->first;
     if (index != exception_types_map.size() - 1) {
       oss << ", ";
@@ -230,11 +230,7 @@ MS_EXPORT extern enum MsLogLevel this_thread_max_log_level;
 MS_EXPORT extern thread_local enum MsLogLevel this_thread_max_log_level;
 class TryCatchGuard {
  public:
-  TryCatchGuard() {
-    origin_log_level_ = this_thread_max_log_level;
-    this_thread_max_log_level = MsLogLevel::WARNING;
-  }
-
+  TryCatchGuard() : origin_log_level_(this_thread_max_log_level) { this_thread_max_log_level = MsLogLevel::WARNING; }
   ~TryCatchGuard() { this_thread_max_log_level = origin_log_level_; }
 
  private:
@@ -263,7 +259,7 @@ class MS_CORE_API LogWriter {
   /// \brief Output log message from the input log stream and then throw exception.
   ///
   /// \param[in] stream The input log stream.
-  void operator^(const LogStream &stream) const __attribute__((noreturn));
+  void operator^(const LogStream &stream) const NO_RETURN;
 #endif
 
   static void set_exception_handler(const ExceptionHandler &exception_handler);
@@ -315,24 +311,24 @@ inline bool IS_OUTPUT_ON(enum MsLogLevel level) noexcept(true) {
 #define MS_EXCEPTION(type) MSLOG_THROW(type)
 }  // namespace mindspore
 
-#define MS_EXCEPTION_IF_NULL(ptr)                                    \
-  do {                                                               \
-    if ((ptr) == nullptr) {                                          \
-      MS_LOG(EXCEPTION) << ": The pointer[" << #ptr << "] is null."; \
-    }                                                                \
+#define MS_EXCEPTION_IF_NULL(ptr)                                  \
+  do {                                                             \
+    if ((ptr) == nullptr) {                                        \
+      MS_LOG(EXCEPTION) << "The pointer[" << #ptr << "] is null."; \
+    }                                                              \
   } while (0)
 
-#define MS_EXCEPTION_IF_CHECK_FAIL(condition, error_info)              \
-  do {                                                                 \
-    if (!(condition)) {                                                \
-      MS_LOG(EXCEPTION) << ": Failure info [" << (error_info) << "]."; \
-    }                                                                  \
+#define MS_EXCEPTION_IF_CHECK_FAIL(condition, error_info)            \
+  do {                                                               \
+    if (!(condition)) {                                              \
+      MS_LOG(EXCEPTION) << "Failure info [" << (error_info) << "]."; \
+    }                                                                \
   } while (0)
 
 #define MS_EXCEPTION_IF_ZERO(name, value)                   \
   do {                                                      \
-    if (value == 0) {                                       \
-      MS_LOG(EXCEPTION) << ": The " << name << " is zero."; \
+    if ((value) == 0) {                                     \
+      MS_LOG(EXCEPTION) << "The " << (name) << " is zero."; \
     }                                                       \
   } while (0)
 

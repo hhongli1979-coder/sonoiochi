@@ -677,10 +677,10 @@ TEST_F(MindDataTestPipeline, TestCutMixBatchFail4) {
 }
 
 /// Feature: CutOut op
-/// Description: Test CutOut op basic usage
+/// Description: Test CutOut op basic usage with default HWC parameter
 /// Expectation: Output is equal to the expected output
-TEST_F(MindDataTestPipeline, TestCutOut) {
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCutOut.";
+TEST_F(MindDataTestPipeline, TestCutOutDefaultHWC) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCutOutDefaultHWC.";
 
   // Create an ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
@@ -724,6 +724,152 @@ TEST_F(MindDataTestPipeline, TestCutOut) {
   }
 
   EXPECT_EQ(i, 20);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: CutOut op
+/// Description: Test CutOut op with HWC true and HWC input
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestCutOutHWCTrueValid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCutOutHWCTrueValid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorTransform> cut_out = std::make_shared<vision::CutOut>(30, 5, true);
+
+  // Create a Map operation on ds
+  ds = ds->Map({cut_out});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 2);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: CutOut op
+/// Description: Test CutOut op with HWC false and HWC input
+/// Expectation: Error is caught for mismatched input image format (HWC)
+TEST_F(MindDataTestPipeline, TestCutOutHWCFalseInvalid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCutOutHWCFalseInvalid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorTransform> cut_out = std::make_shared<vision::CutOut>(30, 5, false);
+
+  // Create a Map operation on ds
+  ds = ds->Map({cut_out});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_ERROR(iter->GetNextRow(&row));
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: CutOut op
+/// Description: Test CutOut op with HWC true and CHW input
+/// Expectation: Error is caught for mismatched input image format (CHW)
+TEST_F(MindDataTestPipeline, TestCutOutHWCTrueInvalid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCutOutHWCTrueInvalid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto cut_out = std::make_shared<vision::CutOut>(30, 5, true);
+  // Op to convert input image format to CHW
+  auto HWC2CHW = std::make_shared<vision::HWC2CHW>();
+
+  // Create a Map operation on ds
+  ds = ds->Map({HWC2CHW, cut_out});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_ERROR(iter->GetNextRow(&row));
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: CutOut op
+/// Description: Test CutOut op with HWC false and CHW input
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestCutOutHWCFalseValid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCutOutHWCFalseValid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto cut_out = std::make_shared<vision::CutOut>(30, 5, false);
+  // Op to convert input image format to CHW
+  auto HWC2CHW = std::make_shared<vision::HWC2CHW>();
+
+  // Create a Map operation on ds
+  ds = ds->Map({HWC2CHW, cut_out});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 2);
 
   // Manually terminate the pipeline
   iter->Stop();
@@ -1059,10 +1205,10 @@ TEST_F(MindDataTestPipeline, TestMixUpBatchSuccess2) {
 }
 
 /// Feature: Normalize op
-/// Description: Test Normalize op basic usage
+/// Description: Test Normalize op basic usage with default HWC parameter
 /// Expectation: Output is equal to the expected output
-TEST_F(MindDataTestPipeline, TestNormalize) {
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalize.";
+TEST_F(MindDataTestPipeline, TestNormalizeDefaultHWC) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizeDefaultHWC.";
 
   // Create an ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
@@ -1075,8 +1221,8 @@ TEST_F(MindDataTestPipeline, TestNormalize) {
   EXPECT_NE(ds, nullptr);
 
   // Create objects for the tensor ops
-  auto normalize = std::make_shared<vision::Normalize>(
-    std::vector<float>{121.0, 115.0, 0.0}, std::vector<float>{70.0, 68.0, 71.0});
+  auto normalize =
+    std::make_shared<vision::Normalize>(std::vector<float>{121.0, 115.0, 0.0}, std::vector<float>{70.0, 68.0, 71.0});
   // Note: No need to check for output after calling API class constructor
 
   // Create a Map operation on ds
@@ -1111,11 +1257,157 @@ TEST_F(MindDataTestPipeline, TestNormalize) {
   iter->Stop();
 }
 
-/// Feature: NormalizePad op
-/// Description: Test NormalizePad op basic usage
+/// Feature: Normalize op
+/// Description: Test Normalize HWC true and HWC input
 /// Expectation: Output is equal to the expected output
-TEST_F(MindDataTestPipeline, TestNormalizePad) {
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizePad.";
+TEST_F(MindDataTestPipeline, TestNormalizeHWCTrueValid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizeHWCTrueValid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto normalize = std::make_shared<vision::Normalize>(std::vector<float>{121.0, 115.0, 0.0},
+                                                       std::vector<float>{70.0, 68.0, 71.0}, true);
+
+  // Create a Map operation on ds
+  ds = ds->Map({normalize});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 2);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Normalize op
+/// Description: Test Normalize op with HWC false and HWC input
+/// Expectation: Error is caught for mismatched input image format (HWC)
+TEST_F(MindDataTestPipeline, TestNormalizeHWCFalseInvalid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalize.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto normalize = std::make_shared<vision::Normalize>(std::vector<float>{121.0, 115.0, 0.0},
+                                                       std::vector<float>{70.0, 68.0, 71.0}, false);
+
+  // Create a Map operation on ds
+  ds = ds->Map({normalize});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_ERROR(iter->GetNextRow(&row));
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Normalize op
+/// Description: Test Normalize op with HWC true and CHW input
+/// Expectation: Error is caught for mismatched input image format (CHW)
+TEST_F(MindDataTestPipeline, TestNormalizeHWCTrueInvalid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizeHWCTrueInvalid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto normalize = std::make_shared<vision::Normalize>(std::vector<float>{121.0, 115.0, 0.0},
+                                                       std::vector<float>{70.0, 68.0, 71.0}, true);
+
+  auto HWC2CHW = std::make_shared<vision::HWC2CHW>();
+
+  // Create a Map operation on ds
+  ds = ds->Map({HWC2CHW, normalize});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_ERROR(iter->GetNextRow(&row));
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Normalize op
+/// Description: Test Normalize op with CHW true and CHW input
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestNormalizeHWCFalseValid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizeHWCFalseValid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto normalize = std::make_shared<vision::Normalize>(std::vector<float>{121.0, 115.0, 0.0},
+                                                       std::vector<float>{70.0, 68.0, 71.0}, false);
+
+  auto HWC2CHW = std::make_shared<vision::HWC2CHW>();
+
+  // Create a Map operation on ds
+  ds = ds->Map({HWC2CHW, normalize});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 2);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: NormalizePad op
+/// Description: Test NormalizePad op basic usage with default HWC parameter
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestNormalizePadDefault) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizePadDefault.";
 
   // Create an ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
@@ -1128,8 +1420,8 @@ TEST_F(MindDataTestPipeline, TestNormalizePad) {
   EXPECT_NE(ds, nullptr);
 
   // Create objects for the tensor ops
-  auto normalizepad = std::make_shared<vision::NormalizePad>(
-    std::vector<float>{121.0, 115.0, 100.0}, std::vector<float>{70.0, 68.0, 71.0}, "float32");
+  auto normalizepad = std::make_shared<vision::NormalizePad>(std::vector<float>{121.0, 115.0, 100.0},
+                                                             std::vector<float>{70.0, 68.0, 71.0});
   // Note: No need to check for output after calling API class constructor
 
   // Create a Map operation on ds
@@ -1161,6 +1453,270 @@ TEST_F(MindDataTestPipeline, TestNormalizePad) {
   iter->Stop();
 }
 
+/// Feature: NormalizePad op
+/// Description: Test NormalizePad op basic usage with default HWC parameter and float16 type
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestNormalizePadDefaultFloat16AndHWCDefault) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizePadDefaultFloat16AndHWCDefault.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto normalizepad = std::make_shared<vision::NormalizePad>(std::vector<float>{121.0, 115.0, 100.0},
+                                                             std::vector<float>{70.0, 68.0, 71.0}, "float16");
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({normalizepad});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    EXPECT_EQ(image.Shape()[2], 4);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 20);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: NormalizePad op
+/// Description: Test NormalizePad op with HWC true and HWC input
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestNormalizePadHWCTrueValid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizePadHWCTrueValid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto normalizepad = std::make_shared<vision::NormalizePad>(std::vector<float>{121.0, 115.0, 100.0},
+                                                             std::vector<float>{70.0, 68.0, 71.0}, "float32", true);
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({normalizepad});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    EXPECT_EQ(image.Shape()[2], 4);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 2);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: NormalizePad op
+/// Description: Test NormalizePad op with HWC false and HWC input
+/// Expectation: Error is caught for mismatched input image format (HWC)
+TEST_F(MindDataTestPipeline, TestNormalizePadHWCFalseInvalid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizePadHWCFalseInvalid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto normalizepad = std::make_shared<vision::NormalizePad>(std::vector<float>{121.0, 115.0, 100.0},
+                                                             std::vector<float>{70.0, 68.0, 71.0}, "float16", false);
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({normalizepad});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_ERROR(iter->GetNextRow(&row));
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: NormalizePad op
+/// Description: Test NormalizePad op with HWC true and CHW input
+/// Expectation: Error is caught for mismatched input image format (CHW)
+TEST_F(MindDataTestPipeline, TestNormalizePadHWCTrueInvalid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizePadHWCTrueInvalid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto normalizepad = std::make_shared<vision::NormalizePad>(std::vector<float>{121.0, 115.0, 100.0},
+                                                             std::vector<float>{70.0, 68.0, 71.0}, "float32", true);
+  // Note: No need to check for output after calling API class constructor
+
+  auto HWC2CHW = std::make_shared<vision::HWC2CHW>();
+
+  // Create a Map operation on ds
+  ds = ds->Map({HWC2CHW, normalizepad});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_ERROR(iter->GetNextRow(&row));
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: NormalizePad op
+/// Description: Test NormalizePad op with HWC false and CHW input
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestNormalizePadHWCFalseValid) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizePadHWCFalseValid.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto normalizepad = std::make_shared<vision::NormalizePad>(std::vector<float>{121.0, 115.0, 100.0},
+                                                             std::vector<float>{70.0, 68.0, 71.0}, "float32", false);
+  // Note: No need to check for output after calling API class constructor
+
+  auto HWC2CHW = std::make_shared<vision::HWC2CHW>();
+
+  // Create a Map operation on ds
+  ds = ds->Map({HWC2CHW, normalizepad});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    EXPECT_EQ(image.Shape()[2], 4032);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 2);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: NormalizePad op
+/// Description: Test NormalizePad op with invalid float64 dtype
+/// Expectation: Error is caught for invalid dtype provided
+TEST_F(MindDataTestPipeline, TestNormalizePadInvalidDTypeFloat64) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizePadInvalidDTypeFloat64.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  // Pass invalid dtype ("float64") to NormalizePad.
+  auto normalizepad = std::make_shared<vision::NormalizePad>(std::vector<float>{121.0, 115.0, 100.0},
+                                                             std::vector<float>{70.0, 68.0, 71.0}, "float64", false);
+  EXPECT_NE(normalizepad, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({normalizepad});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset.
+  // Catch a nullptr from the iterator object.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: NormalizePad op
+/// Description: Test NormalizePad op with invalid int32 dtype
+/// Expectation: Error is caught for invalid dtype provided
+TEST_F(MindDataTestPipeline, TestNormalizePadInvalidDTypeInt32) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestNormalizePadInvalidDTypeInt32.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  // Pass invalid dtype ("int32") to NormalizePad.
+  auto normalizepad = std::make_shared<vision::NormalizePad>(std::vector<float>{121.0, 115.0, 100.0},
+                                                             std::vector<float>{70.0, 68.0, 71.0}, "int32", false);
+  EXPECT_NE(normalizepad, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({normalizepad});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset.
+  // Catch a nullptr from the iterator object.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
 /// Feature: Pad op
 /// Description: Test Pad op basic usage
 /// Expectation: Output is equal to the expected output
@@ -1178,12 +1734,11 @@ TEST_F(MindDataTestPipeline, TestPad) {
   EXPECT_NE(ds, nullptr);
 
   // Create objects for the tensor ops
-  auto pad_op1 = std::make_shared<vision::Pad>(
-    std::vector<int32_t>{1, 2, 3, 4}, std::vector<uint8_t>{0}, BorderType::kSymmetric);
-  auto pad_op2 = std::make_shared<vision::Pad>(
-    std::vector<int32_t>{1}, std::vector<uint8_t>{1, 1, 1}, BorderType::kEdge);
-  auto pad_op3 = std::make_shared<vision::Pad>(
-    std::vector<int32_t>{1, 4});
+  auto pad_op1 =
+    std::make_shared<vision::Pad>(std::vector<int32_t>{1, 2, 3, 4}, std::vector<uint8_t>{0}, BorderType::kSymmetric);
+  auto pad_op2 =
+    std::make_shared<vision::Pad>(std::vector<int32_t>{1}, std::vector<uint8_t>{1, 1, 1}, BorderType::kEdge);
+  auto pad_op3 = std::make_shared<vision::Pad>(std::vector<int32_t>{1, 4});
   // Note: No need to check for output after calling API class constructor
 
   // Create a Map operation on ds
@@ -1427,7 +1982,7 @@ TEST_F(MindDataTestPipeline, TestGetImageNumChannelsPipeline) {
   std::vector<int> input_vector = {3, 4, 2, 5, 1, 3, 4, 5, 2, 5, 7, 3};
   ASSERT_OK(Tensor::CreateFromVector(input_vector, TensorShape({2, 2, 3}), &input_tensor));
   auto input_tensor_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_tensor));
-  int channels = 0;
+  dsize_t channels = 0;
   ASSERT_OK(vision::GetImageNumChannels(input_tensor_ms, &channels));
   int expected = 3;
 
@@ -1444,7 +1999,7 @@ TEST_F(MindDataTestPipeline, TestGetImageNumChannelsInValidInput) {
   std::vector<int> input_vector = {3, 4, 2, 5, 1, 3, 4, 5, 2, 5, 7, 3};
   ASSERT_OK(Tensor::CreateFromVector(input_vector, TensorShape({12}), &input_tensor));
   auto input_tensor_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input_tensor));
-  int channels = 0;
+  dsize_t channels = 0;
   ASSERT_FALSE(vision::GetImageNumChannels(input_tensor_ms, &channels));
 }
 
@@ -1583,4 +2138,289 @@ TEST_F(MindDataTestPipeline, TestPadToSizeInvalid) {
   iter = ds->CreateIterator();
   // Expect failure: Invalid offset value
   EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: Solarize
+/// Description: Test default usage
+/// Expectation: The returned result is as expected
+TEST_F(MindDataTestPipeline, TestSolarize) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSolarize.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+
+  EXPECT_NE(ds, nullptr);
+
+  std::vector<float> threshold = {1.0, 255.0};
+  auto solarize_op = vision::Solarize(threshold);
+
+  ds = ds->Map({solarize_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: Solarize
+/// Description: Test parameter check
+/// Expectation: Error logs are as expected
+TEST_F(MindDataTestPipeline, TestSolarizeInvalidFillValue) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSolarizeInvalidFillValue.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  std::vector<float> threshold = {150, 100};
+  auto solarize_op = vision::Solarize(threshold);
+
+  ds = ds->Map({solarize_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: Erase op
+/// Description: Test Erase pipeline
+/// Expectation: Create an ImageFolder dataset then do erase on it with the policy
+TEST_F(MindDataTestPipeline, TestErase) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestErase.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorTransform> erase = std::make_shared<vision::Erase>(10, 10, 10, 10);
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({erase});
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 20);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Erase op
+/// Description: test Erase with invalid fill_value
+/// Expectation: pipeline iteration failed with wrong fill_value
+TEST_F(MindDataTestPipeline, TestEraseWideInvalidFillValue) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestEraseWideInvalidFillValue.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto erase_wide_op = vision::Erase(10, 10, 10, 10, {20, 20});
+
+  ds = ds->Map({erase_wide_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: AdjustBrightness op
+/// Description: Test AdjustBrightness C implementation Pipeline
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestAdjustBrightness) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustBrightness.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto adjustbrightness_op = vision::AdjustBrightness(2.0);
+
+  ds = ds->Map({adjustbrightness_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: AdjustBrightness op
+/// Description: Test improper parameters for AdjustBrightness C implementation
+/// Expectation: Throw ValueError exception and TypeError exception
+TEST_F(MindDataTestPipeline, TestAdjustBrightnessParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustBrightnessParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Negative brightness_factor
+  // Create objects for the tensor ops
+  auto adjustbrightness_op = vision::AdjustBrightness(-1);
+  auto ds1 = ds->Map({adjustbrightness_op});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid value of AdjustBrightness
+  EXPECT_EQ(iter1, nullptr);
+}
+
+/// Feature: TrivialAugmentWide op
+/// Description: test TrivialAugmentWide pipeline
+/// Expectation: create an ImageFolder dataset then do auto augmentation on it with the policy
+TEST_F(MindDataTestPipeline, TestTrivialAugmentWide) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTrivialAugmentWide.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto trivial_augment_wide_op = vision::TrivialAugmentWide(31, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({trivial_augment_wide_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: TrivialAugmentWide op
+/// Description: test TrivialAugmentWide with invalid fill_value
+/// Expectation: pipeline iteration failed with wrong argument fill_value
+TEST_F(MindDataTestPipeline, TestTrivialAugmentWideInvalidFillValue) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTrivialAugmentWideInvalidFillValue.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto trivial_augment_wide_op = vision::TrivialAugmentWide(31,
+                                             InterpolationMode::kNearestNeighbour, {20, 20});
+
+  ds = ds->Map({trivial_augment_wide_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: AdjustSharpness op
+/// Description: Test AdjustSharpness pipeline
+/// Expectation: Create an ImageFolder dataset then do auto AjustSharpness on it 
+TEST_F(MindDataTestPipeline, TestAdjustSharpness) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustSharpness.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto adjustsharpness_op = vision::AdjustSharpness(2.0);
+
+  ds = ds->Map({adjustsharpness_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: AdjustSharpness op
+/// Description: Test parameter check
+/// Expectation: Error logs are as expected
+TEST_F(MindDataTestPipeline, TestAdjustSharpnessParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustSharpnessParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Negative sharpness_factor
+  // Create objects for the tensor ops
+  auto adjustsharpness_op = vision::AdjustSharpness(-1);
+  auto ds1 = ds->Map({adjustsharpness_op});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid value of AdjustSharpness
+  EXPECT_EQ(iter1, nullptr);
 }

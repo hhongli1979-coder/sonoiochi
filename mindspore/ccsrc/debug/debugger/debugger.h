@@ -42,8 +42,6 @@ using debugger::WatchCondition;
 using debugger::WatchCondition_Parameter;
 using debugger::WatchNode;
 using debugger::WatchpointHit;
-using DeviceTensor = mindspore::device::DeviceAddress;
-using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
 using mindspore::kernel::KernelLaunchInfo;
 
 template <class T>
@@ -106,7 +104,7 @@ class BACKEND_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
 
   void DumpConstantDataAscend(const KernelGraphPtr &graph);
 
-  void DumpSingleNode(const CNodePtr &node, uint32_t graph_id);
+  void DumpSingleNode(const CNodePtr &node, uint32_t graph_id) const;
 
   void DumpInGraphCompiler(const KernelGraphPtr &kernel_graph);
 
@@ -173,7 +171,7 @@ class BACKEND_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
 
   std::vector<KernelGraphPtr> GetStepGraphPtrList() const { return graph_ptr_step_vec_; }
 
-  void InsertExecutedGraph(const KernelGraphPtr &graph_ptr) { executed_graph_ptr_set_.insert(graph_ptr); }
+  void InsertExecutedGraph(const KernelGraphPtr &graph_ptr) { (void)executed_graph_ptr_set_.insert(graph_ptr); }
 
   void SetGraphPtr(const KernelGraphPtr &graph_ptr) { graph_ptr_ = graph_ptr; }
 
@@ -199,7 +197,7 @@ class BACKEND_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
 
   void ClearDumpDataBuilder(const std::string &node_name);
 
-  void WaitForWriteFileFinished();
+  void WaitForWriteFileFinished() const;
 
  private:
   // private constructor for singleton

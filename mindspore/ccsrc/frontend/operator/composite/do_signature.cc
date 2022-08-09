@@ -159,7 +159,7 @@ MaxTypeMap GetMaxDtype(const std::vector<SignatureEnumDType> &dtypes, const std:
   // eg. [T, T1, T, T2, T, T1, T3] -> {{T:(0,2,4)}, {T1:(1,5)}, {T2:(3)}, {T3:(6)}}
   std::map<SignatureEnumDType, std::vector<size_t>> type_indices;
   for (size_t i = 0; i < dtypes.size(); ++i) {
-    auto it = type_indices.find(dtypes[i]);
+    const auto &it = type_indices.find(dtypes[i]);
     if (it == type_indices.end()) {
       (void)type_indices.insert(std::make_pair(dtypes[i], std::vector<size_t>{i}));
     } else {
@@ -167,7 +167,7 @@ MaxTypeMap GetMaxDtype(const std::vector<SignatureEnumDType> &dtypes, const std:
     }
   }
   std::map<SignatureEnumDType, TypeId> dst_type;
-  for (auto it = type_indices.begin(); it != type_indices.end(); (void)++it) {
+  for (auto it = type_indices.cbegin(); it != type_indices.cend(); (void)++it) {
     auto type = it->first;
     auto indices = it->second;
     // If the number of arguments belonging to the same SignatureEnumDType is less than 2, skip it.
@@ -200,9 +200,8 @@ AnfNodePtr DoCast(const AnfNodePtr &param, const TypeId &type_id, const FuncGrap
   return graph->NewCNodeAfter(param, {cast_node, param, dtype_node});
 }
 
-void DoAutoCast(const std::string &func_name, const std::vector<Signature> &signature,
-                const std::vector<TypePtr> &input_types, const FuncGraphPtr &graph,
-                const std::set<size_t> &write_indices, std::vector<AnfNodePtr> *op_inputs) {
+void DoAutoCast(const ValuePtr &func, const std::vector<Signature> &signature, const std::vector<TypePtr> &input_types,
+                const FuncGraphPtr &graph, const std::set<size_t> &write_indices, std::vector<AnfNodePtr> *op_inputs) {
   std::vector<SignatureEnumDType> dtypes;
   (void)std::transform(signature.begin(), signature.end(), std::back_inserter(dtypes),
                        [](const Signature &sig) { return sig.dtype; });
@@ -219,22 +218,22 @@ void DoAutoCast(const std::string &func_name, const std::vector<Signature> &sign
       continue;
     }
     auto rw_it = write_indices.find(i);
-    auto is_write = (rw_it != write_indices.end());
+    const auto &is_write = (rw_it != write_indices.cend());
 
     TypeId arg_type_id = kTypeUnknown;
     auto arg_value = input_types[i];
     (void)GetTensorOrScalarTypeInfo(arg_value, &arg_type_id);
-    auto it_map = type_name_map.find(arg_type_id);
-    if (it_map == type_name_map.end()) {
+    auto it_map = type_name_map().find(arg_type_id);
+    if (it_map == type_name_map().cend()) {
       continue;
     }
     if (is_write) {
       if (arg_type_id != it->second) {
-        auto it_name_map = type_name_map.find(it->second);
-        if (it_name_map == type_name_map.end()) {
+        auto it_name_map = type_name_map().find(it->second);
+        if (it_name_map == type_name_map().cend()) {
           continue;
         }
-        RaiseExceptionForConvertRefDtype(func_name, it_map->second, it_name_map->second);
+        RaiseExceptionForConvertRefDtype(func, it_map->second, it_name_map->second, i);
       }
       continue;
     }
@@ -345,7 +344,7 @@ AnfNodePtr BuildNewCNode(const FuncGraphPtr &func_graph, const std::string &func
   }
   // process default
   ProcessDefault(func_name, args_spec_list.size(), signature, has_var, &op_inputs);
-  DoAutoCast(func_name, signature, input_types, func_graph, write_indices, &op_inputs);
+  DoAutoCast(function, signature, input_types, func_graph, write_indices, &op_inputs);
   return func_graph->NewCNodeInOrder(op_inputs);
 }
 }  // namespace
@@ -368,10 +367,24 @@ FuncGraphPtr DoSignatureMetaFuncGraph::GenerateFuncGraph(const AbstractBasePtrLi
   return func_graph;
 }
 
-void RaiseExceptionForConvertRefDtype(const std::string &, const std::string &ref_type,
-                                      const std::string &target_type) {
-  MS_LOG(EXCEPTION) << "Data type conversion of 'Parameter' is not supported, so data type " << ref_type
-                    << " cannot be converted to data type " << target_type << " automatically.\n"
+void RaiseExceptionForConvertRefDtype(const ValuePtr &func, const std::string &ref_type, const std::string &target_type,
+                                      size_t index) {
+  std::ostringstream buffer;
+  if (func->isa<Primitive>()) {
+    auto prim = func->cast<PrimitivePtr>();
+    auto args_names_value = prim->GetAttr("input_names");
+    if (args_names_value != nullptr) {
+      auto args_names = GetValue<std::vector<std::string>>(args_names_value);
+      if (index < args_names.size()) {
+        buffer << " the argument[" << args_names[index] << "]'s data type of primitive[" << prim->name() << "] is ";
+      }
+    }
+  }
+  if (buffer.str().empty()) {
+    buffer << " so data type ";
+  }
+  MS_LOG(EXCEPTION) << "Data type conversion of 'Parameter' is not supported," << buffer.str() << ref_type
+                    << ", which cannot be converted to data type " << target_type << " automatically.\n"
                     << "For more details, please refer at "
                     << "https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_implicit.html.";
 }

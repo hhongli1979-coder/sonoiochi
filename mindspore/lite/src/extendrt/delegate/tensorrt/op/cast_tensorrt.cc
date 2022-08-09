@@ -20,10 +20,11 @@
 #include <numeric>
 #include <memory>
 #include <functional>
+#include "ops/cast.h"
 
 namespace mindspore::lite {
-int CastTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
-                            const std::vector<mindspore::MSTensor> &out_tensors) {
+int CastTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
+                            const std::vector<TensorInfo> &out_tensors) {
   if (!IsShapeKnown()) {
     MS_LOG(ERROR) << "Unsupported input tensor unknown shape: " << op_name_;
     return RET_ERROR;
@@ -42,15 +43,15 @@ int CastTensorRT::IsSupport(const schema::Primitive *primitive, const std::vecto
 int CastTensorRT::AddInnerOp(TensorRTContext *ctx) {
   // cast to type tensor
   auto type_tensor = in_tensors_[1];
-  if (type_tensor.Data() == nullptr) {
+  if (!type_tensor.IsConst()) {
     MS_LOG(ERROR) << "unknown cast type of " << op_name_;
     return RET_ERROR;
   }
-  auto type_data = static_cast<const int *>(type_tensor.Data().get());
+  auto type_data = static_cast<const int *>(type_tensor.Data());
   DataType data_type = static_cast<DataType>(type_data[0]);
   MS_LOG(DEBUG) << op_name_ << " cast to data type(43 float): " << type_data[0];
   nvinfer1::DataType dest_datatype = ConvertDataType(data_type);
-  auto trt_tensor = tensorrt_in_tensors_[0].trt_tensor_;
+  auto trt_tensor = input(ctx, 0).trt_tensor_;
 
 #if TRT_VERSION_GE(7, 2)
   dest_datatype = (dest_datatype == nvinfer1::DataType::kBOOL ? nvinfer1::DataType::kINT32 : dest_datatype);
@@ -69,11 +70,10 @@ int CastTensorRT::AddInnerOp(TensorRTContext *ctx) {
 #endif
   cast_layer->setName(op_name_.c_str());
   nvinfer1::ITensor *cast_out = cast_layer->getOutput(0);
-  cast_out->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(
-    ITensorHelper{cast_out, tensorrt_in_tensors_[0].format_, tensorrt_in_tensors_[0].same_format_});
+  ctx->RegisterTensor(ITensorHelper{cast_out, input(ctx, 0).format_, input(ctx, 0).same_format_},
+                      out_tensors_[0].Name());
   this->layer_ = cast_layer;
   return RET_OK;
 }
-REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Cast, CastTensorRT)
+REGISTER_TENSORRT_CREATOR(ops::kNameCast, CastTensorRT)
 }  // namespace mindspore::lite

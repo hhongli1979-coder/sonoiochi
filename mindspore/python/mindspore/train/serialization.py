@@ -14,6 +14,8 @@
 # ============================================================================
 
 """Model and parameters serialization."""
+from __future__ import absolute_import
+from __future__ import division
 
 import copy
 import json
@@ -23,6 +25,7 @@ import stat
 import threading
 from threading import Thread, Lock
 from collections import defaultdict, OrderedDict
+from io import BytesIO
 
 import math
 import sys
@@ -41,16 +44,15 @@ from mindspore import log as logger
 from mindspore._checkparam import check_input_data, check_input_dataset, Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor as _executor
-from mindspore.common.initializer import initializer
+from mindspore.common.initializer import initializer, One
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
-from mindspore.common.initializer import One
+from mindspore.common._utils import is_shape_unknown
 from mindspore.communication.management import get_rank, get_group_size
 from mindspore.compression.export import quant_export
 from mindspore.parallel._cell_wrapper import get_allgather_cell
 from mindspore.parallel._tensor import _load_tensor, _get_tensor_strategy, _get_tensor_slice_index
-from mindspore.parallel._tensor import _reshape_param_data
-from mindspore.parallel._tensor import _reshape_param_data_with_weight
+from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
 from mindspore.train._utils import read_proto
 from .._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
@@ -206,8 +208,8 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                 os.remove(ckpt_file_name)
             with open(ckpt_file_name, "ab") as f:
                 if enc_key is not None:
-                    plain_data = bytes(0)
-                    cipher_data = bytes(0)
+                    plain_data = BytesIO()
+                    cipher_data = BytesIO()
 
                 for name, value in data_list.items():
                     data_size = value[2].nbytes / 1024
@@ -229,18 +231,23 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                         if enc_key is None:
                             f.write(checkpoint_list.SerializeToString())
                         else:
-                            plain_data += checkpoint_list.SerializeToString()
-
+                            plain_data.write(checkpoint_list.SerializeToString())
+                            plain_data.seek(0)
                             max_block_size = ENCRYPT_BLOCK_SIZE * 1024
-                            while len(plain_data) >= max_block_size:
-                                cipher_data += _encrypt(plain_data[0: max_block_size], max_block_size, enc_key,
-                                                        len(enc_key), enc_mode)
-                                plain_data = plain_data[max_block_size:]
+                            block_data = plain_data.read(max_block_size)
+
+                            while len(block_data) == max_block_size:
+                                cipher_data.write(_encrypt(block_data, max_block_size, enc_key,
+                                                           len(enc_key), enc_mode))
+                                block_data = plain_data.read(max_block_size)
+                            if block_data:
+                                plain_data = BytesIO()
+                                plain_data.write(block_data)
 
                 if enc_key is not None:
-                    if plain_data:
-                        cipher_data += _encrypt(plain_data, len(plain_data), enc_key, len(enc_key), enc_mode)
-                    f.write(cipher_data)
+                    if block_data:
+                        cipher_data.write(_encrypt(block_data, len(block_data), enc_key, len(enc_key), enc_mode))
+                    f.write(cipher_data.getvalue())
 
                 os.chmod(ckpt_file_name, stat.S_IRUSR)
 
@@ -487,9 +494,9 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
 
     Returns:
         Dict, key is parameter name, value is a Parameter or string. When the `append_dict` parameter of
-            :func:`mindspore.save_checkpoint` and the `append_info` parameter of :class:`CheckpointConfig` are used to
-            save the checkpoint, `append_dict` and `append_info` are dict types, and their value are string, then the
-            return value obtained by loading checkpoint is string, and in other cases the return value is Parameter.
+        :func:`mindspore.save_checkpoint` and the `append_info` parameter of :class:`CheckpointConfig` are used to
+        save the checkpoint, `append_dict` and `append_info` are dict types, and their value are string, then the
+        return value obtained by loading checkpoint is string, and in other cases the return value is Parameter.
 
     Raises:
         ValueError: Checkpoint file's format is incorrect.
@@ -1936,7 +1943,7 @@ def _get_mindir_inputs(file_name):
 
         for ele_shape in ele_input.tensor[0].dims:
             input_shape.append(ele_shape)
-        if -1 in input_shape:
+        if is_shape_unknown(input_shape):
             raise RuntimeError(f"MindIR input's shape is: {input_shape}, dynamic shape is not supported.")
 
         mindir_type = ele_input.tensor[0].data_type

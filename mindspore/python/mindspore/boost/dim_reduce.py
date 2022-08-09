@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """dim_reduce"""
+from __future__ import absolute_import
+
 import math
 import numpy as np
 from mindspore.nn.cell import Cell
@@ -162,6 +164,38 @@ class DimReduce(Cell):
         self.mul = P.Mul()
         self.add = P.Add()
 
+    def construct(self, loss, old_grad, loss_scale, weight, weight_clone, *inputs):
+        gk, old_loss, gk_local = self._generate_gk(weight, loss, old_grad, loss_scale)
+
+        _save_weight(self.gk_last_back, self.gk_last)
+        _save_weight(self.bk_back, self.bk)
+
+        dk = self._apply_quasi_newton_update(gk)
+        if self.dk_pad_flag:
+            dk_pad = self.concat((dk, self.dk_pad_part))
+        else:
+            dk_pad = dk
+        dk_local = dk_pad[self.start_index: self.end_index, :]
+
+        dn_local = self.hyper_map(F.partial(_pca_back_projection, dk_local), self.pca_list_local, old_grad)
+        grad_proj_local = self.hyper_map(F.partial(_pca_back_projection, gk_local), self.pca_list_local, old_grad)
+        dn = self.dn_init if self.rank_size > 1 else dn_local
+        grad_proj = self.grad_proj_init if self.rank_size > 1 else grad_proj_local
+        if self.rank_size > 1:
+            for broadcast in self.broadcast_list:
+                dn_part = broadcast(dn_local)
+                dn = self.hyper_map(self.add, dn, dn_part)
+                grad_proj_part = broadcast(grad_proj_local)
+                grad_proj = self.hyper_map(self.add, grad_proj, grad_proj_part)
+
+        rho, find = self._line_search(gk, dk, dn, old_loss, weight, weight_clone, *inputs)
+        if not find:
+            _save_weight(self.gk_last, self.gk_last_back)
+            _save_weight(self.bk, self.bk_back)
+
+        clone = self._res_loss(old_grad, grad_proj, weight, weight_clone, rho, dn)
+        return F.depend(loss, clone)
+
     def _set_rho_list(self, rho):
         """set rho list info."""
         self.max_search_time = 2
@@ -173,7 +207,7 @@ class DimReduce(Cell):
     def _set_local_pca_mat(self, pca_mat_local, n_components, parameter_tuple):
         """set pca info."""
         self.n_components = n_components
-        local_dim = math.ceil(self.n_components / self.rank_size)
+        local_dim = math.ceil(self.n_components // self.rank_size)
 
         self.start_index = self.rank * local_dim
         self.end_index = (self.rank + 1) * local_dim
@@ -216,52 +250,29 @@ class DimReduce(Cell):
         self.grad_proj_init = ParameterTuple(parameter_tuple).clone(prefix="grad_proj_init", init="zeros")
         self.dn_init = ParameterTuple(parameter_tuple).clone(prefix="dn_init", init="zeros")
 
-    def construct(self, loss, old_grad, loss_scale, weight, weight_clone, *inputs):
-        weight = F.depend(weight, loss)
-        old_grad = F.depend(old_grad, weight)
-        old_grad = self.hyper_map(F.partial(_scale_grad, loss_scale), old_grad)
-        old_loss = self.allreduce(loss) / self.rank_size if self.rank_size > 1 else loss
-
-        gk_local = self.hyper_map(_pca_projection, self.pca_list_local, old_grad)
-        gk_local = F.addn(gk_local)
-        gk_pad = self.allgather(gk_local) if self.rank_size > 1 else gk_local
-        gk_pad = F.reshape(gk_pad, (-1, 1))
-        gk = gk_pad[0:self.n_components, :]
-
-        _save_weight(self.gk_last_back, self.gk_last)
-        _save_weight(self.bk_back, self.bk)
-
-        dk = self._apply_quasi_newton_update(gk)
-        if self.dk_pad_flag:
-            dk_pad = self.concat((dk, self.dk_pad_part))
-        else:
-            dk_pad = dk
-        dk_local = dk_pad[self.start_index: self.end_index, :]
-
-        dn_local = self.hyper_map(F.partial(_pca_back_projection, dk_local), self.pca_list_local, old_grad)
-        grad_proj_local = self.hyper_map(F.partial(_pca_back_projection, gk_local), self.pca_list_local, old_grad)
-        dn = self.dn_init if self.rank_size > 1 else dn_local
-        grad_proj = self.grad_proj_init if self.rank_size > 1 else grad_proj_local
-        if self.rank_size > 1:
-            for broadcast in self.broadcast_list:
-                dn_part = broadcast(dn_local)
-                dn = self.hyper_map(self.add, dn, dn_part)
-                grad_proj_part = broadcast(grad_proj_local)
-                grad_proj = self.hyper_map(self.add, grad_proj, grad_proj_part)
-
-        rho, find = self._line_search(gk, dk, dn, old_loss, weight, weight_clone, *inputs)
-        if not find:
-            _save_weight(self.gk_last, self.gk_last_back)
-            _save_weight(self.bk, self.bk_back)
-
+    def _res_loss(self, old_grad, grad_proj, weight, weight_clone, rho, dn):
+        """update loss"""
         update_grad = self.hyper_map(F.partial(_update_grad_res_momentum, self.gamma, self.alpha),
                                      self.grad_res_momentum, old_grad, grad_proj)
         delta_weight = self.hyper_map(F.partial(_get_delta_weight, rho), dn, update_grad)
         update = self.optimizer(delta_weight)
         weight = F.depend(weight, update)
         clone = self.hyper_map(_save_weight, weight_clone, weight)
-        loss = F.depend(loss, clone)
-        return loss
+        return clone
+
+    def _generate_gk(self, weight, loss, old_grad, loss_scale):
+        """generate gk"""
+        weight = F.depend(weight, loss)
+        old_grad = F.depend(old_grad, weight)
+        old_grad = self.hyper_map(F.partial(_scale_grad, loss_scale), old_grad)
+        old_loss = self.allreduce(loss) // self.rank_size if self.rank_size > 1 else loss
+
+        gk_local = self.hyper_map(_pca_projection, self.pca_list_local, old_grad)
+        gk_local = F.addn(gk_local)
+        gk_pad = self.allgather(gk_local) if self.rank_size > 1 else gk_local
+        gk_pad = F.reshape(gk_pad, (-1, 1))
+        gk = gk_pad[0:self.n_components, :]
+        return gk, old_loss, gk_local
 
     def _line_search(self, gk, dk, dn, old_loss, weight, weight_clone, *inputs):
         """line search rho."""
@@ -282,7 +293,7 @@ class DimReduce(Cell):
         update = self.optimizer(sn)
         new_loss = F.depend(self.network(*inputs), update)
         if self.rank_size > 1:
-            new_loss = self.allreduce(new_loss) / self.rank_size
+            new_loss = self.allreduce(new_loss) // self.rank_size
         old_loss_delta = old_loss + self.sigma * rho * F.squeeze(self.matmul(F.transpose(gk, (1, 0)), dk))
         if old_loss_delta > new_loss:
             _save_weight(self.sk, rho * dk)

@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Top-level reference to dtype of common module."""
+from __future__ import absolute_import
 from . import dtype
 from .api import ms_function, ms_memory_recycle, ms_class, _convert_python_data
 from .dtype import Type, int8, byte, int16, short, int32, intc, int64, intp, \
@@ -26,6 +27,7 @@ from .parameter import Parameter, ParameterTuple
 from .seed import set_seed, get_seed
 from .tensor import Tensor, RowTensor, SparseTensor, COOTensor, CSRTensor
 from .mutable import mutable
+from .jit_config import JitConfig
 
 # symbols from dtype
 __all__ = [
@@ -61,5 +63,5 @@ __all__.extend([
     "set_seed", "get_seed",  # random seed
     "set_dump",
     "ms_memory_recycle",
-    "mutable"
+    "mutable", "JitConfig",
 ])

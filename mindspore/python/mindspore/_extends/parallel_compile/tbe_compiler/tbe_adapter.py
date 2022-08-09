@@ -13,12 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """tbe adapter to adapt te/topi/auto-tune python api """
+from __future__ import absolute_import
 import json
 import os
 import shutil
 import sys
 import traceback
-from datetime import datetime
+from datetime import datetime, timezone
 
 from tbe.common.rl_bank.bank_manager import set_current_op_name
 from tbe.common.repository_manager.interface import cann_kb_finalize, cann_kb_init
@@ -36,8 +37,6 @@ from te_fusion.parallel_compilation import init_multi_process_env, start_ga_mult
 from .tbe_helper import get_soc_info, assemble_op_args, get_compute_op_list, get_options_info, get_fuzz_build_info, \
     adjust_custom_op_info, pack_op_args, get_module_name, get_real_op_debug_level, LocalLock
 from .tbe_job import TbeJob, JobStatus
-
-PLATFORM_FLAG = ["Ascend310", "Ascend910", "Hi3796CV300ES", "Ascend710", "Ascend610", "Hi3796CV300CS", "SD3403"]
 
 
 def _tune_init(job: TbeJob):
@@ -128,13 +127,6 @@ def __init_tune_env(job, need_ga):
     try:
         import auto_tune.auto_tune_main as at_atm
         from schedule_search.rl_online_tune import rl_tune_init  # pylint: disable=unused-import
-        if need_ga:
-            res = at_atm.ga_tune_init()
-            if not res:
-                job.error("check soc version failed in tune init")
-                job.error("GATune run Failed. Run .o Failed, because soc_version doesn't match the device")
-                return False
-        return True
     except ImportError:
         msg = "TBEException", \
               "No module named `auto_tune` or `schedule_search`. If you want tune your op's performance," \
@@ -149,11 +141,20 @@ def __init_tune_env(job, need_ga):
     finally:
         pass
 
+    if need_ga:
+        res = at_atm.ga_tune_init()
+        if not res:
+            job.error("check soc version failed in tune init")
+            job.error("GATune run Failed. Run .o Failed, because soc_version doesn't match the device")
+            return False
+    return True
+
 
 def __creating_default_custom_path(auto_tiling_mode, base_custom_path):
     """
     Create default custom path
     """
+    platform_flag = ["Ascend310", "Ascend910", "Hi3796CV300ES", "Ascend710", "Ascend610", "Hi3796CV300CS", "SD3403"]
     base_custom_path = __directory_creation(base_custom_path, "data")
     tune_flag = []
     if "RL" in auto_tiling_mode:
@@ -163,7 +164,7 @@ def __creating_default_custom_path(auto_tiling_mode, base_custom_path):
 
     for tune_path in tune_flag:
         real_path = __directory_creation(base_custom_path, tune_path)
-        for soc_version in PLATFORM_FLAG:
+        for soc_version in platform_flag:
             final_path = __directory_creation(real_path, soc_version)
             final_path = __directory_creation(final_path, "custom")
     return True
@@ -208,7 +209,7 @@ def _parallel_compilation_init(initialize: TbeJob):
     real_debug_level = get_real_op_debug_level(initialize.content)
     auto_tiling_mode = initialize.content["SocInfo"]["autoTilingMode"]
     offline_tune = initialize.content["SocInfo"]["offlineTune"]
-    pid_ts = "{}_pid{}".format(datetime.now().strftime('%Y%m%d_%H%M%S%f')[:-3], os.getpid())
+    pid_ts = "{}_pid{}".format(datetime.now(tz=timezone.utc).strftime('%Y%m%d_%H%M%S%f')[:-3], os.getpid())
     ret = init_multi_process_env(False, soc_info, auto_tiling_mode, real_debug_level,
                                  None, 1, pid_ts)
     if ret is None:
@@ -284,7 +285,7 @@ def _normalize_module_name(module_name, py_module_path):
     :return:
     """
     if py_module_path not in sys.path:
-        sys.path.insert(0, py_module_path)
+        sys.path.append(py_module_path)
         sync_syspath(py_module_path)
 
 
@@ -612,7 +613,7 @@ def rl_tune_single_op(job: TbeJob):
     finally:
         pass
     tune_op_module_name = op_module_name + "@" + py_module_path
-    base_kernel = job.content["SocInfo"]["op_debug_dir"] + "/kernel_meta/" + op_kernel_name + ".o"
+    base_kernel = os.path.join(job.content["SocInfo"]["op_debug_dir"], "kernel_meta", op_kernel_name + ".o")
     from schedule_search.rl_online_tune import dispatch_single_tune_task
     pack_args = pack_op_args(inputs, outputs, attrs)
     res = dispatch_single_tune_task(job.source_id, job.id, l1_size, base_kernel, op_kernel_name, full_name,
@@ -643,7 +644,7 @@ def rl_tune_fusion_op(job: TbeJob):
     finally:
         pass
     l1_size = job.content["l1_size"]
-    base_kernel = job.content["SocInfo"]["op_debug_dir"] + "/kernel_meta/" + op_kernel_name + ".o"
+    base_kernel = os.path.join(job.content["SocInfo"]["op_debug_dir"], "kernel_meta", op_kernel_name + ".o")
     compute_op_list = get_compute_op_list(job.content)
     op_module_names_str = ""
     op_type_set = set()

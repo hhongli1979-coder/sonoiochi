@@ -13,7 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """Error."""
+from __future__ import absolute_import
+
 import numpy as np
+
 from .metric import Metric, rearrange_inputs
 
 
@@ -25,7 +28,7 @@ class MAE(Metric):
     in the input: :math:`x` and the target: :math:`y`.
 
     .. math::
-        \text{MAE} = \frac{\sum_{i=1}^n \|y_{pred}_i - y_i\|}{n}
+        \text{MAE} = \frac{\sum_{i=1}^n \|{y\_pred}_i - y_i\|}{n}
 
     where :math:`n` is batch size.
 
@@ -101,7 +104,7 @@ class MSE(Metric):
     each element in the prediction and the ground truth: :math:`x` and: :math:`y`.
 
     .. math::
-        \text{MSE}(x,\ y) = \frac{\sum_{i=1}^n(y_{pred}_i - y_i)^2}{n}
+        \text{MSE}(x,\ y) = \frac{\sum_{i=1}^n({y\_pred}_i - y_i)^2}{n}
 
     where :math:`n` is batch size.
 

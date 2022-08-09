@@ -133,8 +133,16 @@ void EltWiseGradCpuTypeFunc<T>::SigmoidGrad(const T *input1, const T *input2, T 
 
 template <typename T>
 void EltWiseGradCpuTypeFunc<T>::SqrtGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const {
-  for (size_t i = start; i < end; i++) {
-    out[i] = input2[i] / (input1[i] * 2);
+  if constexpr ((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>)) {
+    for (size_t i = start; i < end; i++) {
+      constexpr T coff = static_cast<T>(2);
+      out[i] = (input2[i] / std::conj(input1[i] * coff));
+    }
+  } else {
+    for (size_t i = start; i < end; i++) {
+      constexpr T coff = static_cast<T>(2);
+      out[i] = input2[i] / (input1[i] * coff);
+    }
   }
 }
 
@@ -187,8 +195,8 @@ void EltWiseGradCpuTypeFunc<T>::AsinGrad(const T *input1, const T *input2, T *ou
   for (size_t i = start; i < end; i++) {
     T dividend = input2[i];
     T divisor = sqrt(1 - input1[i] * input1[i]);
-    if (divisor == 0) {
-      if (dividend == 0) {
+    if (divisor == static_cast<T>(0)) {
+      if (dividend == static_cast<T>(0)) {
         out[i] = std::numeric_limits<T>::quiet_NaN();
         continue;
       }
@@ -208,8 +216,8 @@ void EltWiseGradCpuTypeFunc<T>::ACosGrad(const T *input1, const T *input2, T *ou
   for (size_t i = start; i < end; i++) {
     T dividend = -input2[i];
     T divisor = sqrt(1 - input1[i] * input1[i]);
-    if (divisor == 0) {
-      if (dividend == 0) {
+    if (divisor == static_cast<T>(0)) {
+      if (dividend == static_cast<T>(0)) {
         out[i] = std::numeric_limits<T>::quiet_NaN();
         continue;
       }
@@ -229,8 +237,8 @@ void EltWiseGradCpuTypeFunc<T>::AtanGrad(const T *input1, const T *input2, T *ou
   for (size_t i = start; i < end; i++) {
     T dividend = input2[i];
     T divisor = 1 + input1[i] * input1[i];
-    if (divisor == 0) {
-      if (dividend == 0) {
+    if (divisor == static_cast<T>(0)) {
+      if (dividend == static_cast<T>(0)) {
         out[i] = std::numeric_limits<T>::quiet_NaN();
         continue;
       }
@@ -250,8 +258,8 @@ void EltWiseGradCpuTypeFunc<T>::AsinhGrad(const T *input1, const T *input2, T *o
   for (size_t i = start; i < end; i++) {
     T dividend = input2[i];
     T divisor = cosh(input1[i]);
-    if (divisor == 0) {
-      if (dividend == 0) {
+    if (divisor == static_cast<T>(0)) {
+      if (dividend == static_cast<T>(0)) {
         out[i] = std::numeric_limits<T>::quiet_NaN();
         continue;
       }
@@ -299,8 +307,8 @@ void EltWiseGradCpuTypeFunc<T>::AcoshGrad(const T *input1, const T *input2, T *o
   for (size_t i = start; i < end; i++) {
     T dividend = input2[i];
     T divisor = sinh(input1[i]);
-    if (divisor == 0) {
-      if (dividend == 0) {
+    if (divisor == static_cast<T>(0)) {
+      if (dividend == static_cast<T>(0)) {
         out[i] = std::numeric_limits<T>::quiet_NaN();
         continue;
       }
@@ -430,6 +438,7 @@ void EltWiseGradCpuTypeFunc<T>::InitFunc(const BaseOperatorPtr &base_operator, c
       elt_map{{prim::kPrimAcoshGrad->name(), &EltWiseGradCpuTypeFunc<T>::ComplexAcoshGrad},
               {prim::kPrimAsinhGrad->name(), &EltWiseGradCpuTypeFunc<T>::ComplexAsinhGrad},
               {prim::kPrimTanhGrad->name(), &EltWiseGradCpuTypeFunc<T>::TanhGrad},
+              {prim::kPrimSqrtGrad->name(), &EltWiseGradCpuTypeFunc<T>::SqrtGrad},
               {prim::kPrimRsqrtGrad->name(), &EltWiseGradCpuTypeFunc<T>::RsqrtGrad}};
     if (elt_map.find(kernel_name_) == elt_map.end()) {
       MS_LOG(EXCEPTION) << "For 'EltWiseGrad', it does not support " << kernel_name_;
@@ -496,7 +505,17 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, FuncCreator>>> ke
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &SpecializeEltWiseGradFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-     &SpecializeEltWiseGradFunc<double>}}},
+     &SpecializeEltWiseGradFunc<double>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddOutputAttr(kNumberTypeComplex64),
+     &SpecializeEltWiseGradFunc<complex64>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddOutputAttr(kNumberTypeComplex128),
+     &SpecializeEltWiseGradFunc<complex128>}}},
   {kTanhGrad,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &SpecializeEltWiseGradFunc<float>},

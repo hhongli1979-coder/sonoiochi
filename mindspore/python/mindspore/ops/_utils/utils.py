@@ -51,6 +51,8 @@ def get_broadcast_shape(x_shape, y_shape, prim_name, shape_type="", arg_name1="x
     y_len = len(y_shape)
     length = x_len if x_len < y_len else y_len
     broadcast_shape_back = []
+    if is_dim_unknown(x_shape) or is_dim_unknown(y_shape):
+        return [-2]
 
     for i in range(-length, 0):
         if x_shape[i] == 1:
@@ -59,6 +61,9 @@ def get_broadcast_shape(x_shape, y_shape, prim_name, shape_type="", arg_name1="x
             broadcast_shape_back.append(x_shape[i])
         elif x_shape[i] == y_shape[i]:
             broadcast_shape_back.append(x_shape[i])
+        elif (x_shape[i] == -1 and y_shape[i] != -1 and y_shape[i] != 1) or \
+             (y_shape[i] == -1 and x_shape[i] != -1 and x_shape[i] != 1):
+            broadcast_shape_back.append(max(x_shape[i], y_shape[i]))
         elif x_shape[i] == -1 or y_shape[i] == -1:
             broadcast_shape_back.append(-1)
         else:

@@ -13,11 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """Cell_wrapper."""
+from __future__ import absolute_import
+from __future__ import division
+
 from types import FunctionType, MethodType
 
 from mindspore import log as logger
-from mindspore.parallel._utils import (_get_device_num, _get_gradients_mean,
-                                       _get_parallel_mode, _get_enable_parallel_optimizer)
+from mindspore.parallel._utils import _get_device_num, _get_gradients_mean,\
+    _get_parallel_mode, _get_enable_parallel_optimizer
 from mindspore.context import ParallelMode
 from mindspore._checkparam import Validator as validator
 from mindspore import ops, nn
@@ -242,14 +245,14 @@ class ForwardValueAndGrad(Cell):
         >>> weight = ParameterTuple(net.trainable_params())
         >>> train_network = nn.ForwardValueAndGrad(net_with_criterion, weights=weight, get_all=True, get_by_list=True)
         >>> inputs = Tensor(np.ones([1, 2]).astype(np.float32))
-        >>> labels = Tensor(np.zeros([1, 2]).astype(np.float32))
+        >>> labels = Tensor(np.ones([1, 2]).astype(np.float32))
         >>> result = train_network(inputs, labels)
         >>> print(result)
-         (Tensor(shape=[1], dtype=Float32, value= [ 0.00000000e+00]), ((Tensor(shape=[1, 2], dtype=Float32, value=
-        [[ 1.00000000e+00,  1.00000000e+00]]), Tensor(shape=[1, 2], dtype=Float32, value=
+         (Tensor(shape=[1], dtype=Float32, value= [ 1.38629436e+00]), ((Tensor(shape=[1, 2], dtype=Float32, value=
+        [[ -1.00000000e+00,  -1.00000000e+00]]), Tensor(shape=[1, 2], dtype=Float32, value=
         [[ 0.00000000e+00,  0.00000000e+00]])), (Tensor(shape=[2, 2], dtype=Float32, value=
-        [[ 5.00000000e-01,  5.00000000e-01],
-         [ 5.00000000e-01,  5.00000000e-01]]),)))
+        [[ -5.00000000e-01,  -5.00000000e-01],
+         [ -5.00000000e-01,  -5.00000000e-01]]),)))
     """
 
     def __init__(self, network, weights=None, get_all=False, get_by_list=False, sens_param=False):
@@ -515,21 +518,23 @@ class MicroBatchInterleaved(Cell):
             raise TypeError("For 'MicroBatchInterleaved', the argument 'interleave_num' must be integer, "
                             "but got the type : {}.".format(type(interleave_num)))
         if interleave_num <= 0:
-            raise ValueError("For 'MicroBatchInterleaved', the argument 'interleave_num' must be greater than 0, "
+            raise ValueError("For 'MicroBatchInterleaved', the argument 'interleave_num' must be large than 0, "
                              "but got {}.".format(interleave_num))
         self.network = network
         self.interleave_num = interleave_num
         self.interleave_inputs = nn.CellList()
+        self.add = P.Add().add_prim_attr("micro_interleaved_add_flag", True)
         for _ in range(interleave_num):
             interleave_data = _MicroBatch(interleave_num)
             interleave_data.strided_slice.add_prim_attr("strided_slice_flag", True)
+            interleave_data.strided_slice.add_prim_attr("interleave_num", interleave_num)
             self.interleave_inputs.append(interleave_data)
 
     def construct(self, *inputs):
         output = 0.0
         for i in range(self.interleave_num):
             interleave_input = self.interleave_inputs[i](i, *inputs)
-            output += self.network(*interleave_input)
+            output = self.add(output, self.network(*interleave_input))
         return output
 
 
@@ -752,6 +757,7 @@ class _BroadCastCell(Cell):
             self.broadcast = P.Broadcast(0, group="BroadcastWorldGroup")
         else:
             self.broadcast = P.Broadcast(0)
+        self.add_flags(skip_auto_parallel_compile=True)
 
     def construct(self):
         datatypes = self.map_(F.partial(_get_datatype), self.params)

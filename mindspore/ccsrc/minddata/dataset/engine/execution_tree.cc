@@ -28,18 +28,27 @@
 namespace mindspore {
 namespace dataset {
 // Constructor
-ExecutionTree::ExecutionTree() : id_count_(0), tree_state_(kDeTStateInit) {
+#if defined(ENABLE_GPUQUE) || defined(ENABLE_TDTQUE)
+ExecutionTree::ExecutionTree() : ExecutionTree(GlobalContext::config_manager()) {}
+
+ExecutionTree::ExecutionTree(std::shared_ptr<ConfigManager> cfg)
+    : rank_id_(cfg->rank_id()),
+      numa_enable_(cfg->numa_enable()),
+      handle_(nullptr),
+      id_count_(0),
+      tree_state_(kDeTStateInit),
+      prepare_flags_(0) {
   tg_ = std::make_unique<TaskGroup>();
   root_ = nullptr;
-  prepare_flags_ = 0;
   unique_id_ = Services::GetUniqueID();
-#if defined(ENABLE_GPUQUE) || defined(ENABLE_TDTQUE)
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-  rank_id_ = cfg->rank_id();
-  numa_enable_ = cfg->numa_enable();
-  handle_ = nullptr;
-#endif
 }
+#else
+ExecutionTree::ExecutionTree() : id_count_(0), tree_state_(kDeTStateInit), prepare_flags_(0) {
+  tg_ = std::make_unique<TaskGroup>();
+  root_ = nullptr;
+  unique_id_ = Services::GetUniqueID();
+}
+#endif
 
 // Destructor
 ExecutionTree::~ExecutionTree() {
@@ -234,7 +243,7 @@ Status ExecutionTree::LaunchWorkers(int32_t num_workers, std::function<Status(ui
                     << std::to_string(num_cpu_threads) << ", the maximum number of threads on this CPU.";
   }
   worker_tasks->resize(num_workers);
-  for (int32_t i = 0; i < num_workers; ++i) {
+  for (size_t i = 0; i < num_workers; ++i) {
     Task *task = nullptr;
     RETURN_IF_NOT_OK(tg_->CreateAsyncTask(name, std::bind(func, i), &task, operator_id));
     CHECK_FAIL_RETURN_UNEXPECTED(task != nullptr, "Failed to create a new worker");
