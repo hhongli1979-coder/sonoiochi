@@ -28,6 +28,7 @@
 #include "utils/ms_context.h"
 #include "ps/ps_context.h"
 #include "utils/anf_utils.h"
+#include "runtime/device/kernel_info.h"
 #ifdef ENABLE_D
 #include "include/transform/graph_ir/utils.h"
 #endif
@@ -501,10 +502,12 @@ bool IsSubGraph(const AnfNodePtr &node) {
 }
 
 void AddSegment(const std::vector<AnfNodePtr> &nodes, std::vector<GraphSegmentPtr> *segments,
-                std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment) {
+                std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment,
+                device::RunMode run_mode = device::RunMode::kUnknown) {
   MS_EXCEPTION_IF_NULL(segments);
   MS_EXCEPTION_IF_NULL(node_to_segment);
   auto segment = std::make_shared<GraphSegment>(nodes, false);
+  segment->run_mode_ = static_cast<uint32_t>(run_mode);
   segments->emplace_back(segment);
   for (auto &node : nodes) {
     (*node_to_segment)[node] = segment;
@@ -523,31 +526,53 @@ struct SplitDynamicNodesHelper {
     pre_nodes.emplace_back(node);
   }
 
-  void AddSegments(std::vector<GraphSegmentPtr> *segments, std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment) {
+  void AddSegments(std::vector<GraphSegmentPtr> *segments, std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment,
+                   bool is_std, bool is_force = false) {
     MS_EXCEPTION_IF_NULL(segments);
     MS_EXCEPTION_IF_NULL(node_to_segment);
-    if (pre_nodes.size() < merge_node_threshold) {
-      AddSegment(pre_nodes, segments, node_to_segment);
-    } else {
-      if (!pre_common_nodes.empty()) {
-        AddSegment(pre_common_nodes, segments, node_to_segment);
+    if (is_force) {
+      if (pre_nodes.size() < merge_node_threshold) {
+        AddSegment(pre_nodes, segments, node_to_segment, device::RunMode::kKernelMode);
+      } else {
+        if (!pre_common_nodes.empty()) {
+          AddSegment(pre_common_nodes, segments, node_to_segment, device::RunMode::kGraphMode);
+        }
+        if (!pre_dynamic_nodes.empty()) {
+          AddSegment(pre_dynamic_nodes, segments, node_to_segment, device::RunMode::kKernelMode);
+        }
       }
-      if (!pre_dynamic_nodes.empty()) {
-        AddSegment(pre_dynamic_nodes, segments, node_to_segment);
+
+      pre_common_nodes.clear();
+      pre_common_nodes_set.clear();
+      pre_dynamic_nodes.clear();
+      pre_dynamic_nodes_set.clear();
+      pre_nodes.clear();
+    }
+    if (is_std) {
+      if (pre_common_nodes.size() > merge_node_threshold) {
+        if (!pre_common_nodes.empty()) {
+          AddSegment(pre_common_nodes, segments, node_to_segment, device::RunMode::kGraphMode);
+        }
+        if (!pre_dynamic_nodes.empty()) {
+          AddSegment(pre_dynamic_nodes, segments, node_to_segment, device::RunMode::kKernelMode);
+        }
+        pre_common_nodes.clear();
+        pre_common_nodes_set.clear();
+        pre_dynamic_nodes.clear();
+        pre_dynamic_nodes_set.clear();
+        pre_nodes.clear();
+      } else {
+        pre_dynamic_nodes = pre_nodes;
+        pre_common_nodes.clear();
       }
     }
-    pre_common_nodes.clear();
-    pre_common_nodes_set.clear();
-    pre_dynamic_nodes.clear();
-    pre_dynamic_nodes_set.clear();
-    pre_nodes.clear();
   }
   std::vector<AnfNodePtr> pre_nodes;
   std::vector<AnfNodePtr> pre_dynamic_nodes;
   std::vector<AnfNodePtr> pre_common_nodes;
   std::set<AnfNodePtr> pre_common_nodes_set;
   std::set<AnfNodePtr> pre_dynamic_nodes_set;
-  size_t merge_node_threshold = 6;
+  size_t merge_node_threshold = 30;
 };
 
 void SplitDynamicNodeSegment(const std::vector<AnfNodePtr> &segment_nodes, std::vector<GraphSegmentPtr> *segments,
@@ -576,18 +601,18 @@ void SplitDynamicNodeSegment(const std::vector<AnfNodePtr> &segment_nodes, std::
     }
     if (has_dynamic_shape) {
       if (depend_common_node) {
-        helper.AddSegments(segments, node_to_segment);
+        helper.AddSegments(segments, node_to_segment, true);
       }
       is_last_node_dynamic = true;
     } else {
       if (depend_dynamic_node) {
-        helper.AddSegments(segments, node_to_segment);
+        helper.AddSegments(segments, node_to_segment, false);
       }
       is_last_node_dynamic = false;
     }
     helper.AddNode(node, is_last_node_dynamic);
   }
-  helper.AddSegments(segments, node_to_segment);
+  helper.AddSegments(segments, node_to_segment, true, true);
 }
 
 void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<GraphSegmentPtr> *segments,
@@ -599,7 +624,8 @@ void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<G
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool enable_mindrt = context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
-  if (segment_target != kAscendDevice || enable_mindrt) {
+  bool is_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  if (segment_target != kAscendDevice || (enable_mindrt && !is_sink)) {
     AddSegment(segment_nodes, segments, node_to_segment);
     return;
   }
@@ -618,6 +644,7 @@ void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<G
     return;
   }
   SplitDynamicNodeSegment(segment_nodes, segments, node_to_segment, dynamic_nodes_set);
+  MS_LOG(ERROR) << "------dsj segments size: " << segments->size();
 }
 }  // namespace
 

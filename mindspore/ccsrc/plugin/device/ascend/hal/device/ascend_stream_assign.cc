@@ -486,14 +486,16 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
     return;
   }
   if (graph_ptr->is_dynamic_shape()) {
-    MS_LOG(INFO) << "Dynamic shape do not need to assign stream.";
+    MS_LOG(ERROR) << "Dynamic shape do not need to assign stream. graph id: " << graph_ptr->graph_id()
+                  << ", sink node: " << IsTaskSink(graph_ptr);
     return;
   }
 
   MS_LOG(INFO) << "Status record: start assign stream. graph id: " << graph_ptr->graph_id()
-               << ", sink node: " << IsTaskSink();
+               << ", sink node: " << IsTaskSink(graph_ptr);
   PROF_START(assign_stream);
-  if (!IsTaskSink()) {
+  if (!IsTaskSink(graph_ptr)) {
+    MS_LOG(ERROR) << "Assign stream for static graph not sink, graph id: " << graph_ptr->graph_id();
     auto kernels = graph_ptr->execution_order();
     AssignStreamForNonTaskSink(kernels);
     InsertEventForNonTaskSink(graph_ptr);
@@ -506,6 +508,7 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   MS_LOG(INFO) << "Communication parallel mode: " << parallel::ParallelContext::GetInstance()->communi_parallel_mode()
                << ".";
 
+  MS_LOG(ERROR) << "Assign stream for static graph sink, graph id: " << graph_ptr->graph_id();
   Reset();
   SetLoopSink();
   GetMaxStreamTaskNum();
@@ -2475,10 +2478,13 @@ vector<CNodePtr>::iterator AscendStreamAssign::FindFirstUserInExecutionOrder(vec
   return end;
 }
 
-bool AscendStreamAssign::IsTaskSink() const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+bool AscendStreamAssign::IsTaskSink(const NotNull<KernelGraphPtr> &graph_ptr) const {
+  if (graph_ptr->is_unknown_run_mode()) {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  }
+  return graph_ptr->is_graph_run_mode();
 }
 
 void AscendStreamAssign::GetWaitStreams(vector<uint32_t> *wait_active_stream_list) {

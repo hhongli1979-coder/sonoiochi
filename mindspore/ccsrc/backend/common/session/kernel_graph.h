@@ -443,6 +443,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void set_is_from_single_op(bool is_from_single_op) { is_from_single_op_ = is_from_single_op; }
   bool is_from_single_op() const { return is_from_single_op_; }
   void set_run_mode(device::RunMode run_mode) { run_mode_ = run_mode; }
+  bool is_unknown_run_mode() const { return run_mode_ == device::RunMode::kUnknown; }
   bool is_graph_run_mode() const { return run_mode_ == device::RunMode::kGraphMode; }
   bool is_loop_count_sink() const { return is_loop_count_sink_; }
   void set_is_loop_count_sink(bool is_loop_count_sink) { is_loop_count_sink_ = is_loop_count_sink; }

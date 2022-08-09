@@ -129,7 +129,18 @@ bool LinkCustomOp::LinkDependSync(const FuncGraphPtr &g, const CNodePtr &cnode, 
   for (auto depend_index : dynamic_shape_depends) {
     auto prev = common::AnfAlgo::GetPrevNodeOutput(cnode, LongToSize(depend_index));
     const auto &prev_node = prev.first;
-    if (prev_node == nullptr || !CustomActorNodeManager::Instance().IsRegistered(prev_node)) {
+    if (prev_node == nullptr) {
+      continue;
+    }
+
+    if (!CustomActorNodeManager::Instance().IsRegistered(prev_node)) {
+      // when its subgraph and its input is a parameter, link prev_parameter => curr.infer
+      if (prev_node->isa<Parameter>()) {
+        auto prev_parameter = prev_node->cast<ParameterPtr>();
+        MS_EXCEPTION_IF_NULL(prev_parameter);
+        InsertDepend(g, prev_node, custom_nodes.infer_node, depend_nodes);
+        changed = true;
+      }
       continue;
     }
 

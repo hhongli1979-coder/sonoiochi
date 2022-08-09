@@ -1200,6 +1200,7 @@ struct GraphSegment {
   std::set<std::shared_ptr<GraphSegment>> pre_segments_;
   bool is_cut_{false};
   uint32_t graph_id_{0};
+  uint32_t run_mode_{0};  // 0:kUnknown, 1:kKernelMode, 2: kGraphMode
 };
 using GraphSegmentPtr = std::shared_ptr<GraphSegment>;
 

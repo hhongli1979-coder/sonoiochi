@@ -1359,7 +1359,8 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
   if (common::AnfAlgo::IsDynamicShape(real_from_kernel_with_output_idx.first)) {
     AbstractActor *dynamic_shape_actor = nullptr;
     auto from_infer_node = AnfUtils::GetCustomInferopNode(real_from_kernel_with_output_idx.first);
-    if (AnfAlgo::IsNeedUpdateShapeAndTypeAfterLaunch(real_from_kernel_with_output_idx.first)) {
+    if (AnfAlgo::IsNeedUpdateShapeAndTypeAfterLaunch(real_from_kernel_with_output_idx.first) ||
+        from_infer_node == nullptr) {
       dynamic_shape_actor = real_from_actor;
     } else {
       dynamic_shape_actor = FetchActor(AnfUtils::GetCustomActorName(from_infer_node));
@@ -1795,7 +1796,7 @@ void GraphScheduler::LinkControlArrowForCustomActor(const ActorSet *actor_set,
         }
         auto real_from_node = graph_output_to_actor_[front_output_with_index].second.first;
         auto from_infer_node = AnfUtils::GetCustomInferopNode(real_from_node);
-        if (AnfAlgo::IsNeedUpdateShapeAndTypeAfterLaunch(real_from_node)) {
+        if (AnfAlgo::IsNeedUpdateShapeAndTypeAfterLaunch(real_from_node) || from_infer_node == nullptr) {
           from_actor = graph_output_to_actor_[front_output_with_index].first;
         } else {
           from_actor = FetchActor(AnfUtils::GetCustomActorName(from_infer_node));
