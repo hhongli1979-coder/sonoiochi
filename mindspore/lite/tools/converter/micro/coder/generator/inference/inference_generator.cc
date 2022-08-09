@@ -15,29 +15,40 @@
  */
 
 #include "coder/generator/inference/inference_generator.h"
-#include <vector>
 #include <string>
 #include "coder/generator/component/common_component.h"
-#include "coder/generator/component/weight_component.h"
-#include "coder/generator/component/const_blocks/license.h"
 #include "coder/generator/component/component.h"
+#include "coder/opcoders/parallel.h"
 
 namespace mindspore::lite::micro {
+void InferenceGenerator::CodeNetExecuteFunc(std::ofstream &ofs) {
+  ofs << "void Execute(bool train_mode) {\n";
+  if (config_->support_parallel()) {
+    ofs << "  " << gThreadNum << " = GetCurrentThreadNum();\n";
+    ofs << "  SetSpinCountMaxValue();\n";
+  }
+  for (const auto &block : ctx_->code_blocks()) {
+    ofs << "  {\n" << block << "  }\n";
+  }
+
+  for (const auto &block : ctx_->after_inference_code_blocks()) {
+    ofs << block << "\n";
+  }
+  if (config_->support_parallel()) {
+    ofs << "  SetSpinCountMinValue();\n";
+  }
+  ofs << "}\n";
+}
+
 int InferenceGenerator::CodeNetHFile() {
   std::string net_include_file = net_src_file_path_ + net_inc_hfile_;
   std::ofstream ofs(net_include_file);
   MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << net_include_file;
-  ofs << g_hwLicense;
-  ofs << kExternCpp;
-  CodeInputState(ofs);
+  CodeCommonNetH(ofs);
   CodeCopyOutputsState(ofs);
-  if (is_get_quant_args_) {
-    CodeGraphQuantArgsState(ofs);
-  }
-  CodeManageResourceState(ofs);
-  CodeInferenceState(ofs);
   ofs << kEndExternCpp;
+  ofs.close();
   return RET_OK;
 }
 
@@ -46,24 +57,9 @@ int InferenceGenerator::CodeNetCFile() {
   std::ofstream ofs(net_impl_file);
   MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << net_impl_file;
-  ofs << g_hwLicense << "\n"
-      << "#include \"" << net_weight_hfile_ << "\"\n"
-      << "#include \"" << net_inc_hfile_ << "\"\n\n";
-  if (config_->support_parallel()) {
-    ofs << "#include \"" << kThreadWrapper << "\"\n\n";
-  }
-  if (config_->debug_mode()) {
-    ofs << "#include \"" << kDebugUtils << "\"\n";
-  }
-  CodeGlobalCodeBlocks(ofs, ctx_);
-  CodeInputImplement(ofs, ctx_);
+  CodeCommonNetC(ofs);
   CodeCopyOutputsImplement(ofs, ctx_);
-  CodeInitResourceImplement(ofs, ctx_);
-  CodeFreeResourceImplement(ofs, ctx_, *config_);
-  if (is_get_quant_args_) {
-    CodeGraphQuantArgsImplement(ofs, ctx_);
-  }
-  CodeNetRunFunc(ofs);
+  CodeNetExecuteFunc(ofs);
   ofs.close();
   return RET_OK;
 }
