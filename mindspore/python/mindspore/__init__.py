@@ -21,6 +21,7 @@ from .common import *
 from .mindrecord import *
 from .ops import _op_impl
 from .train import *
+from .amp import *
 from .log import *
 from .context import GRAPH_MODE, PYNATIVE_MODE, set_context, get_context, set_auto_parallel_context, \
                      get_auto_parallel_context, reset_auto_parallel_context, ParallelMode, set_ps_context, \
@@ -38,3 +39,4 @@ __all__.extend(log.__all__)
 __all__.extend(context.__all__)
 __all__.extend(parallel.__all__)
 __all__.append("Profiler")
+__all__.extend(amp.__all__)
