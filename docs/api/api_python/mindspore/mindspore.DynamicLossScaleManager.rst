@@ -3,42 +3,42 @@ mindspore.DynamicLossScaleManager
 
 .. py:class:: mindspore.DynamicLossScaleManager(init_loss_scale=2 ** 24, scale_factor=2, scale_window=2000)
 
-    动态调整损失缩放系数的管理器，继承自 :class:`mindspore.LossScaleManager` 。
+    锟斤拷态锟斤拷锟斤拷锟斤拷失锟斤拷锟斤拷系锟斤拷锟侥癸拷锟斤拷锟斤拷锟斤拷锟教筹拷锟斤拷 :class:`mindspore.LossScaleManager` 锟斤拷
 
-    **参数：**
+    **锟斤拷锟斤拷锟斤拷**
 
-    - **init_loss_scale** (float) - 初始梯度放大系数。默认值：2**24。
-    - **scale_factor** (int) - 放大/缩小倍数。默认值：2。
-    - **scale_window** (int) - 无溢出时的连续正常step的最大数量。默认值：2000。
+    - **init_loss_scale** (float) - 锟斤拷始锟捷度放达拷系锟斤拷锟斤拷默锟斤拷值锟斤拷2**24锟斤拷
+    - **scale_factor** (int) - 锟脚达拷/锟斤拷小锟斤拷锟斤拷锟斤拷默锟斤拷值锟斤拷2锟斤拷
+    - **scale_window** (int) - 锟斤拷锟斤拷锟斤拷时锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷step锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷默锟斤拷值锟斤拷2000锟斤拷
 
     .. py:method:: get_drop_overflow_update()
 
-        该值表示是否在发生溢出时放弃本轮参数更新。
+        锟斤拷值锟斤拷示锟角凤拷锟节凤拷锟斤拷锟斤拷锟斤拷时锟斤拷锟斤拷锟斤拷锟街诧拷锟斤拷锟斤拷锟铰★拷
 
-        **返回：**
+        **锟斤拷锟截ｏ拷**
 
-        bool，始终为True。
+        bool锟斤拷始锟斤拷为True锟斤拷
 
     .. py:method:: get_loss_scale()
 
-        返回当前梯度放大系数。
+        锟斤拷锟截碉拷前锟捷度放达拷系锟斤拷锟斤拷
 
-        **返回：**
+        **锟斤拷锟截ｏ拷**
 
-        float，梯度放大系数。
+        float锟斤拷锟捷度放达拷系锟斤拷锟斤拷
 
     .. py:method:: get_update_cell()
 
-        返回用于更新梯度放大系数的 `Cell` 实例，:class:`mindspore.nn.TrainOneStepWithLossScaleCell` 会调用该实例。
+        锟斤拷锟斤拷锟斤拷锟节革拷锟斤拷锟捷度放达拷系锟斤拷锟斤拷 `Cell` 实锟斤拷锟斤拷:class:`mindspore.nn.TrainOneStepWithLossScaleCell` 锟斤拷锟斤拷锟矫革拷实锟斤拷锟斤拷
 
-        **返回：**
+        **锟斤拷锟截ｏ拷**
 
-        :class:`mindspore.nn.DynamicLossScaleUpdateCell` 实例，用于更新梯度放大系数。
+        :class:`mindspore.nn.DynamicLossScaleUpdateCell` 实锟斤拷锟斤拷锟斤拷锟节革拷锟斤拷锟捷度放达拷系锟斤拷锟斤拷
 
     .. py:method:: update_loss_scale(overflow)
 
-        根据溢出状态更新梯度放大系数。如果发生溢出，减小梯度放大系数，否则增大梯度放大系数。
+        锟斤拷锟斤拷锟斤拷锟斤拷状态锟斤拷锟斤拷锟捷度放达拷系锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷小锟捷度放达拷系锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟捷度放达拷系锟斤拷锟斤拷
 
-        **参数：**
+        **锟斤拷锟斤拷锟斤拷**
 
-        **overflow** (bool) - 表示是否溢出。
+        **overflow** (bool) - 锟斤拷示锟角凤拷锟斤拷锟斤拷锟斤拷

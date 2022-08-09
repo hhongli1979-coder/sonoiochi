@@ -3,41 +3,41 @@ mindspore.FixedLossScaleManager
 
 .. py:class:: mindspore.FixedLossScaleManager(loss_scale=128.0, drop_overflow_update=True)
 
-    损失缩放系数不变的管理器，继承自 :class:`mindspore.LossScaleManager` 。
+    锟斤拷失锟斤拷锟斤拷系锟斤拷锟斤拷锟斤拷锟侥癸拷锟斤拷锟斤拷锟斤拷锟教筹拷锟斤拷 :class:`mindspore.LossScaleManager` 锟斤拷
 
-    **参数：**
+    **锟斤拷锟斤拷锟斤拷**
 
-    - **loss_scale** (float) - 梯度放大系数。注：如果将 `drop_overflow_update` 设为False，则定义优化器时需要将优化器的 `loss_scale` 设为相同的值。默认值：128.0。
-    - **drop_overflow_update** (bool) - 出现溢出时，是否执行优化器。如果值为True，则出现溢出时不会执行优化器。默认值：True。
+    - **loss_scale** (float) - 锟捷度放达拷系锟斤拷锟斤拷注锟斤拷锟斤拷锟斤拷锟斤拷 `drop_overflow_update` 锟斤拷为False锟斤拷锟斤拷锟斤拷锟斤拷锟脚伙拷锟斤拷时锟斤拷要锟斤拷锟脚伙拷锟斤拷锟斤拷 `loss_scale` 锟斤拷为锟斤拷同锟斤拷值锟斤拷默锟斤拷值锟斤拷128.0锟斤拷
+    - **drop_overflow_update** (bool) - 锟斤拷锟斤拷锟斤拷锟斤拷时锟斤拷锟角凤拷执锟斤拷锟脚伙拷锟斤拷锟斤拷锟斤拷锟斤拷值为True锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷时锟斤拷锟斤拷执锟斤拷锟脚伙拷锟斤拷锟斤拷默锟斤拷值锟斤拷True锟斤拷
 
     .. py:method:: get_drop_overflow_update()
 
-        返回 `drop_overflow_update` ，该值表示是否在发生溢出时放弃本轮参数更新。
+        锟斤拷锟斤拷 `drop_overflow_update` 锟斤拷锟斤拷值锟斤拷示锟角凤拷锟节凤拷锟斤拷锟斤拷锟斤拷时锟斤拷锟斤拷锟斤拷锟街诧拷锟斤拷锟斤拷锟铰★拷
 
-        **返回：**
+        **锟斤拷锟截ｏ拷**
 
-        bool, `drop_overflow_update` 的值。
+        bool, `drop_overflow_update` 锟斤拷值锟斤拷
 
     .. py:method:: get_loss_scale()
 
-        获取loss scale值。
+        锟斤拷取loss scale值锟斤拷
 
-        **返回：**
+        **锟斤拷锟截ｏ拷**
 
-        bool，`loss_scale` 的值。
+        bool锟斤拷`loss_scale` 锟斤拷值锟斤拷
 
     .. py:method:: get_update_cell()
 
-        返回用于更新 `loss_scale` 值的 `Cell` 实例， :class:`mindspore.nn.TrainOneStepWithLossScaleCell` 会调用该实例。该类使用固定的梯度放大系数，因此该实例不执行任何操作。
+        锟斤拷锟斤拷锟斤拷锟节革拷锟斤拷 `loss_scale` 值锟斤拷 `Cell` 实锟斤拷锟斤拷 :class:`mindspore.nn.TrainOneStepWithLossScaleCell` 锟斤拷锟斤拷锟矫革拷实锟斤拷锟斤拷锟斤拷锟斤拷使锟矫固讹拷锟斤拷锟捷度放达拷系锟斤拷锟斤拷锟斤拷锟剿革拷实锟斤拷锟斤拷执锟斤拷锟轿何诧拷锟斤拷锟斤拷
 
-        **返回：**
+        **锟斤拷锟截ｏ拷**
 
-        None或 `Cell` 。当 `drop_overflow_update` 为True时，返回 :class:`mindspore.nn.FixedLossScaleUpdateCell` 实例，当 `drop_overflow_update` 为False时，返回None。
+        None锟斤拷 `Cell` 锟斤拷锟斤拷 `drop_overflow_update` 为True时锟斤拷锟斤拷锟斤拷 :class:`mindspore.nn.FixedLossScaleUpdateCell` 实锟斤拷锟斤拷锟斤拷 `drop_overflow_update` 为False时锟斤拷锟斤拷锟斤拷None锟斤拷
 
     .. py:method:: update_loss_scale(overflow)
 
-        更新loss scale值。类 :class:`mindspore.FixedLossScaleManager` 中，该方法不执行任何操作。
+        锟斤拷锟斤拷loss scale值锟斤拷锟斤拷 :class:`mindspore.FixedLossScaleManager` 锟叫ｏ拷锟矫凤拷锟斤拷锟斤拷执锟斤拷锟轿何诧拷锟斤拷锟斤拷
 
-        **参数：**
+        **锟斤拷锟斤拷锟斤拷**
 
-        - **overflow** (bool) - 表示是否溢出。
+        - **overflow** (bool) - 锟斤拷示锟角凤拷锟斤拷锟斤拷锟斤拷
