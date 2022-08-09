@@ -1,0 +1,55 @@
+/**
+ * Copyright 2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TASKSINK_ZERO_COPY_INFO_H_
+#define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TASKSINK_ZERO_COPY_INFO_H_
+
+#include <memory>
+#include <utility>
+#include <string>
+#include "ir/anf.h"
+#include "runtime/device/device_address.h"
+
+namespace mindspore {
+namespace device {
+namespace ascend {
+namespace tasksink {
+// Update the device address in task without copy data.
+class ZeroCopyInfo {
+ public:
+  ZeroCopyInfo(AnfNodeWeakPtr anf_node, void *args_base, size_t args_offset, std::string task_name)
+      : anf_node_(std::move(anf_node)),
+        args_base_(args_base),
+        args_offset_(args_offset),
+        task_name_(std::move(task_name)) {}
+  ~ZeroCopyInfo() {}
+
+  bool UpdateArgs(void *stream);
+
+ private:
+  // Parameter or ValueNode
+  AnfNodeWeakPtr anf_node_;
+  void *args_base_;
+  size_t args_offset_;
+  std::string task_name_;
+  void *device_ptr_{nullptr};
+  void *previous_ptr_{nullptr};
+};
+}  // namespace tasksink
+}  // namespace ascend
+}  // namespace device
+}  // namespace mindspore
+#endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TASKSINK_ZERO_COPY_INFO_H_

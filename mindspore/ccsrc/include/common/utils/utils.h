@@ -642,6 +642,7 @@ constexpr auto kAttrZeroInfinity = "zero_infinity";
 constexpr auto kAttrBlank = "blank";
 constexpr auto kAttrUpdateSlots = "update_slots";
 constexpr auto kAttrLr = "lr";
+constexpr auto kAttrNeedUpdateTask = "need_update_task";
 
 // FuncGraph Flags
 constexpr auto kFlagsIsCutGraph = "is_cut_graph";

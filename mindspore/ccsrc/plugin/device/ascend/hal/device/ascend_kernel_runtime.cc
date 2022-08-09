@@ -538,6 +538,83 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
   return true;
 }
 
+bool AscendKernelRuntime::UpdateTaskArgs(const session::KernelGraph &graph) {
+  auto iter = graph_zero_copy_map_.find(graph.graph_id());
+  if (iter == graph_zero_copy_map_.end()) {
+    MS_LOG(ERROR) << "ZeroCopyInfo not found, graph_id " << graph.graph_id();
+    return false;
+  }
+  auto zero_copy_list = iter->second;
+  for (auto &zero_copy : zero_copy_list) {
+    if (!zero_copy->UpdateArgs(compute_stream())) {
+      MS_LOG(ERROR) << "UpdateArgs failed";
+      return false;
+    }
+  }
+  return true;
+}
+
+bool AscendKernelRuntime::GenerateZeroCopyInfo(const session::KernelGraph &graph) {
+  auto task_lists = ModelRunner::Instance().GetTaskList(graph.graph_id());
+  auto nodes = graph.execution_order();
+
+  std::vector<std::shared_ptr<tasksink::ZeroCopyInfo>> zero_copy_infos;
+
+  size_t task_index = 0;
+  for (auto &node : nodes) {
+    if (common::AnfAlgo::IsNonTaskOp(node)) {
+      continue;
+    }
+    if (!common::AnfAlgo::GetBooleanAttr(node, kAttrNeedUpdateTask)) {
+      ++task_index;
+      continue;
+    }
+    auto task = task_lists.at(task_index);
+    MS_EXCEPTION_IF_NULL(task);
+    if (task->task_name() != node->UniqueName()) {
+      MS_LOG(ERROR) << "task_name " << task->task_name() << " task_index " << task_index << " node "
+                    << node->UniqueName();
+      return false;
+    }
+    ++task_index;
+    auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+    for (size_t i = 0; i < input_num; ++i) {
+      auto input_index_in_graph = AnfAlgo::GetInputIndexInGraph(node, i);
+      auto input = common::AnfAlgo::GetPrevNodeOutput(node, input_index_in_graph, true).first;
+      MS_LOG(INFO) << "Node " << node->fullname_with_scope() << " input is " << input->DebugString();
+      if (input->isa<Parameter>()) {
+        zero_copy_infos.emplace_back(
+          std::make_shared<tasksink::ZeroCopyInfo>(input, task->Args(), i * sizeof(void *), task->task_name()));
+        MS_LOG(INFO) << "Generate ZeroCopyInfo for " << node->fullname_with_scope() << " input " << i << " args "
+                     << task->Args() << " task_name " << task->task_name();
+      }
+      if (input->isa<ValueNode>()) {
+        auto value_node = input->cast<ValueNodePtr>();
+        MS_EXCEPTION_IF_NULL(value_node);
+        auto value = value_node->value();
+        MS_EXCEPTION_IF_NULL(value);
+        if (value->isa<Tensor>()) {
+          auto tensor = value->cast<TensorPtr>();
+          MS_EXCEPTION_IF_NULL(tensor);
+          if (tensor->is_forward_output()) {
+            zero_copy_infos.emplace_back(
+              std::make_shared<tasksink::ZeroCopyInfo>(input, task->Args(), i * sizeof(void *), task->task_name()));
+            MS_LOG(INFO) << "Generate ZeroCopyInfo for " << node->fullname_with_scope() << " input " << i << " args "
+                         << task->Args() << " task_name " << task->task_name();
+          }
+        }
+      }
+    }
+  }
+
+  auto ret = graph_zero_copy_map_.try_emplace(graph.graph_id(), zero_copy_infos);
+  if (!ret.second) {
+    MS_LOG(ERROR) << "Generate ZeroCopyInfo failed, graph " << graph.graph_id() << " already exist";
+    return false;
+  }
+  return true;
+}
+
 bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
   SetCurrentContext();
   if (graph.is_dynamic_shape()) {
@@ -568,6 +645,11 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
 
   try {
     ModelRunner::Instance().DistributeTask(model_iter->first);
+
+    if (graph.has_flag(kFlagPyNativeRunInGraph) && !GenerateZeroCopyInfo(graph)) {
+      MS_LOG(ERROR) << "Generate ZeroCopyInfo failed";
+      return false;
+    }
   } catch (const std::exception &e) {
 #ifdef ENABLE_DUMP_IR
     mindspore::RDR::TriggerAll();
@@ -1041,6 +1123,98 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
   return true;
 }
 
+bool AscendKernelRuntime::CheckRtModelValid(const session::KernelGraph &graph) {
+  auto graph_id = graph.graph_id();
+  auto tasks = ModelRunner::Instance().GetTaskList(graph_id);
+
+  // memory copy async in UpdateTask
+  if (!SyncStream()) {
+    MS_LOG(ERROR) << "SyncStream failed before check rtModel";
+    return false;
+  }
+
+  auto nodes = graph.execution_order();
+  size_t task_index = 0;
+  bool task_valid = true;
+  for (const auto &node : nodes) {
+    if (common::AnfAlgo::IsNonTaskOp(node)) {
+      continue;
+    }
+
+    auto unique_name = node->UniqueName();
+    if (AnfAlgo::GetKernelType(node) != KernelType::AICPU_KERNEL &&
+        AnfAlgo::GetKernelType(node) != KernelType::TBE_KERNEL) {
+      MS_LOG(DEBUG) << "Not aicpu or tbe task " << unique_name << ", skip check";
+      ++task_index;
+      continue;
+    }
+
+    if (task_index >= tasks.size()) {
+      MS_LOG(ERROR) << "task_index is " << task_index << " out of range " << tasks.size();
+      return false;
+    }
+    auto task = tasks.at(task_index);
+    if (task->task_name() != unique_name) {
+      MS_LOG(ERROR) << "task name " << task->task_name() << " not equal to cnode " << unique_name;
+      return false;
+    }
+
+    auto task_args = task->Args();
+    auto task_size = task->ArgsSize();
+    if (task_size == 0) {
+      MS_LOG(INFO) << "task name " << task->task_name() << " task_size is 0";
+      continue;
+    }
+    std::vector<void *> host_args(task_size / sizeof(void *), nullptr);
+    if (aclrtMemcpy(host_args.data(), task_size, task_args, task_size, ACL_MEMCPY_DEVICE_TO_HOST) != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "aclrtMemcpy failed, task " << task->task_name() << " task_size " << task_size;
+      return false;
+    }
+
+    // Check input/output/workspace
+    auto input_addrs = TaskGenerator::GetTaskInput(node);
+    auto output_addrs = TaskGenerator::GetTaskOutput(node);
+    auto workspace_addrs = TaskGenerator::GetTaskWorkspace(node);
+    auto node_addrs_size = input_addrs.size() + output_addrs.size() + workspace_addrs.size();
+    if (node_addrs_size != host_args.size()) {
+      MS_LOG(ERROR) << "Node " << unique_name << " total addr size " << node_addrs_size << " is not equal to "
+                    << host_args.size();
+      return false;
+    }
+
+    size_t host_args_index = 0;
+    for (const auto &input_addr : input_addrs) {
+      if (host_args.at(host_args_index) != input_addr->addr) {
+        MS_LOG(ERROR) << "Node " << unique_name << " input addr " << input_addr->addr << " rtModel task addr "
+                      << host_args.at(host_args_index) << " args index " << host_args_index;
+        task_valid = false;
+      }
+      ++host_args_index;
+    }
+
+    for (const auto &output_addr : output_addrs) {
+      if (host_args.at(host_args_index) != output_addr->addr) {
+        MS_LOG(ERROR) << "Node " << unique_name << " output addr " << output_addr->addr << " rtModel task addr "
+                      << host_args.at(host_args_index) << " args index " << host_args_index;
+        task_valid = false;
+      }
+      ++host_args_index;
+    }
+
+    for (const auto &workspace_addr : workspace_addrs) {
+      if (host_args.at(host_args_index) != workspace_addr->addr) {
+        MS_LOG(ERROR) << "Node " << unique_name << " output addr " << workspace_addr->addr << " rtModel task addr "
+                      << host_args.at(host_args_index) << " args index " << host_args_index;
+        task_valid = false;
+      }
+      ++host_args_index;
+    }
+
+    ++task_index;
+  }
+  return task_valid;
+}
+
 bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
   current_graph_ = &graph;
   SetCurrentContext();
@@ -1061,6 +1235,14 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
   if (!CheckGraphIdValid(graph.graph_id())) {
     MS_LOG(ERROR) << "GraphId:" << graph.graph_id() << " Invalid! Graph RunTask without GenTask.";
     return false;
+  }
+
+  if (graph.has_flag(kFlagPyNativeRunInGraph)) {
+    if (!UpdateTaskArgs(graph)) {
+      MS_LOG(ERROR) << "Update task args failed, graph:" << graph.graph_id();
+      return false;
+    }
+    MS_LOG(INFO) << "Check rtModel tasks valid " << CheckRtModelValid(graph);
   }
 
   try {
