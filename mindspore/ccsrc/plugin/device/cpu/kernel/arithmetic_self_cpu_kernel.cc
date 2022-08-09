@@ -67,6 +67,7 @@ constexpr auto kSqrt = "Sqrt";
 constexpr auto kRsqrt = "Rsqrt";
 constexpr auto kErf = "Erf";
 constexpr auto kErfc = "Erfc";
+constexpr auto kErfinv = "Erfinv";
 constexpr auto kSoftsign = "Softsign";
 constexpr auto kReLU = "ReLU";
 
@@ -273,6 +274,16 @@ void Erfc(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(erfc(static_cast<double>(in[i])));
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
+void Erfinv(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<T>(erfinv(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
@@ -665,6 +676,7 @@ void ArithmeticSelfCpuKernelFunc::LaunchKernel(const std::vector<AddressPtr> &in
                           {prim::kPrimRsqrt->name(), Rsqrt<T>},
                           {prim::kPrimErf->name(), Erf<T>},
                           {prim::kPrimErfc->name(), Erfc<T>},
+                          {prim::kPrimErfinv->name(), Erfinv<T>},
                           {prim::kPrimSoftsign->name(), Softsign<T>},
                           {prim::kPrimRelu->name(), Relu<T>},
                           {prim::kPrimExp->name(), Exp<T>}};
@@ -947,6 +959,9 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
   {kErfc,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
+  {kErfinv,
+   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
   {kSoftsign,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc}}},
@@ -1120,6 +1135,8 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Erf,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kErf); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Erfc,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kErfc); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Erfinv,
+                                 []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kErfinv); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Softsign,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kSoftsign); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReLU,
