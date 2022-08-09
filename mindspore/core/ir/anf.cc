@@ -178,6 +178,9 @@ std::string Parameter::DebugString(int recursive_level) const {
       buffer << func_graph()->ToString() << ":";
     }
   }
+  buffer << "ptr_" << this << "_";
+  auto func_str = func_graph_.expired() ? "NUll" : func_graph_.lock()->ToString();
+  buffer << func_str << ":";
   buffer << ToString();
   return buffer.str();
 }

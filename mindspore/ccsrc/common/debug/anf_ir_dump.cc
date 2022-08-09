@@ -202,7 +202,7 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
     if (parameter_ptr == nullptr) {
       MS_LOG(EXCEPTION) << "param cannot cast to ParameterPtr";
     }
-    buffer << "%para" << para_num << "_" << parameter_ptr->name() << " : ";
+    buffer << "%para" << para_num << "_" << parameter_ptr->DebugString() << " : ";
     // Print parameters' type and shape
     PrintNodeOutputType(buffer, param);
     if (parameter_ptr->has_default()) {
@@ -238,7 +238,7 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
   if (IsValueNode<FuncGraph>(op)) {
     FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(op);
     if (fg != nullptr) {
-      gsub->buffer << "call @" << fg->ToString();
+      gsub->buffer << "call @" << fg->ToString() << "," << op.get();
     }
   } else if (op->isa<CNode>()) {
     std::string func_str = GetNodeFuncStr(op);
@@ -332,7 +332,7 @@ void DumpOperands(const AnfNodePtr &node, OrderedMap<AnfNodePtr, int32_t> *para_
         gsub->buffer << GetValueNode(in)->ToString();
       } else if (IsValueNode<FuncGraph>(in)) {
         FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(in);
-        gsub->buffer << "@" << fg->ToString();
+        gsub->buffer << "@" << fg->ToString() << ", ptr" << in.get();
       } else if (AnfUtils::IsCustomActorNode(in)) {
         gsub->buffer << "%" << AnfUtils::GetCustomActorName(in);
       } else {
@@ -599,6 +599,19 @@ void DumpIRInSubgraph(const std::vector<AnfNodePtr> &nodes, OrderedMap<AnfNodePt
   }
 }
 
+std::string GetNodeType(const AnfNodePtr &node) {
+  if (node->isa<ValueNode>()) {
+    return " ValueNode ";
+  }
+  if (node->isa<Parameter>()) {
+    return " Parameter ";
+  }
+  if (node->isa<CNode>()) {
+    return " CNode ";
+  }
+  return " Unknown ";
+}
+
 void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> *sub_graphs,
                   const FuncGraphPtr &graph, OrderedMap<AnfNodePtr, int32_t> *para_map, std::ostringstream &oss) {
   if (sub_graphs == nullptr || graph == nullptr) {
@@ -611,6 +624,19 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
   for (const auto &sg : *sub_graphs) {
     oss << "subgraph attr:" << std::endl;
     MS_EXCEPTION_IF_NULL(sg.first);
+    oss << "act as fv size:" << sg.first->free_variables_nodes().size() << std::endl;
+    for (size_t i = 0; i < sg.first->free_variables_nodes().size(); i++) {
+      auto node = sg.first->free_variables_nodes()[i];
+      oss << "act as fv[" << i << "]:" << node->DebugString() << GetNodeType(node)
+          << ", belong fg:" << (node->func_graph() ? node->func_graph()->ToString() : "NULL") << std::endl;
+    }
+    oss << "fv size:" << sg.first->free_variables().size() << std::endl;
+    size_t i = 0;
+    for (const auto &it : sg.first->free_variables()) {
+      auto node = it.first;
+      oss << "fv[" << i++ << "]:" << node->ToString() << GetNodeType(node)
+          << ", belong fg:" << (node->func_graph() ? node->func_graph()->ToString() : "NULL") << std::endl;
+    }
     for (const auto &attr : sg.first->attrs()) {
       oss << attr.first << " : ";
       if (attr.second->isa<BoolImm>()) {
@@ -626,16 +652,16 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
       std::vector<AnfNodePtr> parameters = sg.first->parameters();
       if (parameters.size() == 1) {
         MS_EXCEPTION_IF_NULL(parameters[0]);
-        oss << "%para" << (*para_map)[parameters[0]] << "_" << parameters[0]->ToString();
+        oss << "%para" << (*para_map)[parameters[0]] << "_" << parameters[0]->DebugString();
       } else if (parameters.size() > 1) {
         for (size_t idx = 0; idx < parameters.size() - 1; idx++) {
           MS_EXCEPTION_IF_NULL(parameters[idx]);
-          oss << "%para" << (*para_map)[parameters[idx]] << "_" << parameters[idx]->ToString();
+          oss << "%para" << (*para_map)[parameters[idx]] << "_" << parameters[idx]->DebugString();
           oss << ", ";
         }
         MS_EXCEPTION_IF_NULL(parameters[parameters.size() - 1]);
         oss << "%para" << (*para_map)[parameters[parameters.size() - 1]] << "_"
-            << parameters[parameters.size() - 1]->ToString();
+            << parameters[parameters.size() - 1]->DebugString();
       }
     }
     oss << ") {" << std::endl;

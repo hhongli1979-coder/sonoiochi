@@ -138,7 +138,12 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Set the FuncGraph to which this AnfNode belongs.
   ///
   /// \param[in] func_graph The input FuncGraph.
-  virtual void set_func_graph(const FuncGraphPtr &func_graph) { func_graph_ = FuncGraphWeakPtr(func_graph); }
+  virtual void set_func_graph(const FuncGraphPtr &func_graph) {
+    if (func_graph == nullptr) {
+      MS_LOG(EXCEPTION) << "Can't set func_graph, node:" << DebugString();
+    }
+    func_graph_ = FuncGraphWeakPtr(func_graph);
+  }
 
   /// \brief Obtain the scope namespace of this AnfNode.
   ///
@@ -740,13 +745,21 @@ class MS_CORE_API Parameter final : public ANode {
   /// \brief Constructor.
   ///
   /// \param[in] func_graph The FuncGraph to which this Parameter belongs.
-  explicit Parameter(const FuncGraphPtr &func_graph) : ANode(func_graph) {}
+  explicit Parameter(const FuncGraphPtr &func_graph) : ANode(func_graph) {
+    if (func_graph == nullptr) {
+      MS_LOG(EXCEPTION) << "Can't set nullptr func graph of parameter";
+    }
+  }
 
   /// \brief Constructor.
   ///
   /// \param[in] func_graph The FuncGraph to which this Parameter belongs.
   /// \param[in] debug_info The debug info to be used for this Parameter.
-  Parameter(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info) : ANode(func_graph, std::move(debug_info)) {}
+  Parameter(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info) : ANode(func_graph, std::move(debug_info)) {
+    if (func_graph == nullptr) {
+      MS_LOG(EXCEPTION) << "Can't set nullptr func graph of parameter";
+    }
+  }
 
   /// \brief Destructor.
   ~Parameter() override = default;

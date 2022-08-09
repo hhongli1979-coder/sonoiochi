@@ -412,7 +412,7 @@ std::string AnfExporter::GetAnfNodeText(const FuncGraphPtr &func_graph, const An
     oss << "%para" << GetParamIndex(node->func_graph(), node, check_integrity_);
   } else if (IsValueNode<FuncGraph>(node)) {
     FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node);
-    oss << fg->type_name() << "::fg_" << fg->debug_info()->get_id();
+    oss << fg->type_name() << "::fg_" << fg->debug_info()->get_id() << "_" << node.get();
 
     if (!func_graph_set.contains(fg) && exported.find(fg) == exported.end() && export_used_) {
       func_graph_set.add(fg);

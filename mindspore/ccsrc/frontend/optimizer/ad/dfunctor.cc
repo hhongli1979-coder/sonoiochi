@@ -437,6 +437,10 @@ AnfNodePtr DFunctor::AttachFvDoutToTape(const AnfNodePtr &grad_fv) {
   const auto &free_variables_nodes = primal_graph_->free_variables_nodes();
   if (!is_top_ && free_variables_nodes.size() != 0) {
     if (lift_fv_before_grad) {
+      size_t i = 0;
+      for (const auto &fv_i : free_variables_nodes) {
+        MS_LOG(ERROR) << "fv[" << i++ << "]:" << fv_i->DebugString();
+      }
       MS_LOG(EXCEPTION) << "direct fv size is: " << free_variables_nodes.size() << " in " << primal_graph_->ToString()
                         << ".";
     }

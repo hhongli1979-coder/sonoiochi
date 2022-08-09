@@ -155,10 +155,18 @@ void Cloner::CloneFuncGraphValueNode(const AnfNodePtr &node, const FuncGraphPtr 
 void Cloner::CloneValueNodes(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(manager_);
+  auto &value_nodes = func_graph->value_nodes();
+  // Clone all value nodes which are ValueNode<FuncGraph>
+  for (const auto &value_node : value_nodes) {
+    auto &old_node = value_node.first;
+    if (IsValueNode<FuncGraph>(old_node) && repl_node_.find(old_node) == repl_node_.end()) {
+      CloneValueNode(old_node);
+    }
+  }
   if (!clone_all_valuenodes_) {
     return;
   }
-  auto &value_nodes = func_graph->value_nodes();
+
   for (auto &value_node : value_nodes) {
     auto &old_node = value_node.first;
     if (repl_node_.find(old_node) == repl_node_.end()) {
@@ -872,7 +880,7 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
     new_func_graph->add_parameter(std::move(param_debug_info))->set_abstract(param->abstract());
   }
 
-  Cloner cloner{};
+  Cloner cloner({func_graph}, false, true, false);
   cloner.AddClone(func_graph, new_func_graph, new_func_graph->parameters());
   AnfNodePtr output = cloner[func_graph->output()];
   new_func_graph->set_output(output);
