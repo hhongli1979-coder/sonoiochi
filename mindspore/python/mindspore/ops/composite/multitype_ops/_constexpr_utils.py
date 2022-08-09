@@ -309,19 +309,19 @@ def get_pos_of_indexes_types(indexes_types, op_name):
     slice_positions, ellipsis_positions, none_positions, int_positions, bool_positions, tensor_positions, \
         sequence_positions = (), (), (), (), (), (), ()
     for i, index_type in enumerate(indexes_types):
-        if isinstance(index_type, mstype.Slice):
+        if index_type.__name__ == 'slice':
             slice_positions += (i,)
-        elif isinstance(index_type, mstype.Ellipsis_):
+        elif index_type.__name__ == 'ellipsis':
             ellipsis_positions += (i,)
-        elif isinstance(index_type, mstype.none_type):
+        elif index_type.__name__ == 'NoneType':
             none_positions += (i,)
-        elif isinstance(index_type, mstype.Int):
+        elif index_type.__name__ == 'int':
             int_positions += (i,)
-        elif isinstance(index_type, mstype.Bool):
+        elif index_type.__name__ == 'bool':
             bool_positions += (i,)
-        elif isinstance(index_type, mstype.tensor_type):
+        elif 'Tensor' in index_type.__name__:
             tensor_positions += (i,)
-        elif isinstance(index_type, (list, tuple)):
+        elif index_type.__name__ in ('list', 'tuple'):
             sequence_positions += (i,)
         else:
             raise TypeError(f"For '{op_name}', the types only support 'Slice', 'Ellipsis', 'None', 'Tensor', 'int', "
@@ -400,9 +400,9 @@ def check_indices_value_size(indices_size, value_size):
 @constexpr
 def tuple_index_type_cnt(types, op_name):
     """count the tensor type of types which contains the tuple elements' type."""
-    if all(isinstance(ele, mstype.tensor_type) for ele in types):
+    if all('Tensor' in ele.__name__ for ele in types):
         return ALL_TENSOR
-    if all(isinstance(ele, (mstype.Int, mstype.Ellipsis_, mstype.Slice)) for ele in types):
+    if all(ele.__name__ in ('int', 'ellipsis', 'slice') for ele in types):
         return ALL_BASIC
     return MIXED
 

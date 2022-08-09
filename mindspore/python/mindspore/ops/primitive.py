@@ -741,9 +741,12 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
         return deco(fn)
     return deco
 
+run_op_cnt = 0
 
 @_wrap_func
 def _run_op(obj, op_name, args):
     """Single op execution function supported by ge in PyNative mode."""
+    global run_op_cnt
+    run_op_cnt = run_op_cnt + 1
     output = real_run_op(obj, op_name, args)
     return output
