@@ -42,6 +42,8 @@ class LiteModel : public Model {
 
   int ConstructModel(const char *model_buf, size_t size, bool take_buf);
 
+  int ConstructModelByMetaGraph(const schema::MetaGraph* meta_graph, size_t size, bool take_buf);
+
   bool ModelVerify() const;
 
   void Free() override;
@@ -59,6 +61,65 @@ class LiteModel : public Model {
   SchemaTensorWrapper *GetSchemaTensor(const size_t &tensor_index) const;
 
   static int VersionVerify(flatbuffers::Verifier *verify);
+
+  void SetIsMetaGraohBuf(bool is_meta_graph_buf) {is_meta_graph_buf_ = is_meta_graph_buf;}
+
+  bool IsMetaGraphBuf() const {return is_meta_graph_buf_;}
+
+  template <typename T = schema::MetaGraph, typename U = schema::CNode>
+  int GenerateModel(const T &meta_graph) {
+    if (meta_graph.name() != nullptr) {
+      this->graph_.name_ = meta_graph.name()->c_str();
+    }
+    if (meta_graph.version() != nullptr) {
+      this->graph_.version_ = meta_graph.version()->c_str();
+    }
+    if (!ConvertNodes<T, U>(meta_graph)) {
+      MS_LOG(ERROR) << "convert node failed";
+      return RET_ERROR;
+    }
+    if (!ConvertTensors<T>(meta_graph)) {
+      MS_LOG(ERROR) << "convert tensor failed";
+      return RET_ERROR;
+    }
+
+    if (meta_graph.inputIndex() == nullptr || meta_graph.outputIndex() == nullptr ||
+        meta_graph.allTensors() == nullptr) {
+      MS_LOG(ERROR) << "meta_graph is invalid, please check your model file.";
+      return RET_ERROR;
+    }
+
+    // converterInputOutput
+    auto in_count = meta_graph.inputIndex()->size();
+    for (uint32_t i = 0; i < in_count; ++i) {
+      this->graph_.input_indices_.push_back(meta_graph.inputIndex()->Get(i));
+    }
+    auto out_count = meta_graph.outputIndex()->size();
+    for (uint32_t i = 0; i < out_count; ++i) {
+      this->graph_.output_indices_.push_back(meta_graph.outputIndex()->Get(i));
+    }
+
+    if (meta_graph.subGraph() == nullptr) {
+      int ret = MetaGraphMappingSubGraph<T>(meta_graph);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "converter old version model wrong.";
+        return ret;
+      }
+    } else {
+      auto sub_graphs = meta_graph.subGraph();
+      MS_ASSERT(sub_graphs != nullptr);
+      auto sub_graph_size = sub_graphs->size();
+      for (size_t i = 0; i < sub_graph_size; i++) {
+        auto sub_graph = sub_graphs->template GetAs<schema::SubGraph>(i);
+        int ret = ConvertSubGraph(*sub_graph);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "converter subgraph wrong.";
+          return ret;
+        }
+      }
+    }
+    return RET_OK;
+  }
 
  private:
   bool PrepareInnerTensors();
@@ -239,60 +300,6 @@ class LiteModel : public Model {
     return RET_OK;
   }
 
-  template <typename T = schema::MetaGraph, typename U = schema::CNode>
-  int GenerateModel(const T &meta_graph) {
-    if (meta_graph.name() != nullptr) {
-      this->graph_.name_ = meta_graph.name()->c_str();
-    }
-    if (meta_graph.version() != nullptr) {
-      this->graph_.version_ = meta_graph.version()->c_str();
-    }
-    if (!ConvertNodes<T, U>(meta_graph)) {
-      MS_LOG(ERROR) << "convert node failed";
-      return RET_ERROR;
-    }
-    if (!ConvertTensors<T>(meta_graph)) {
-      MS_LOG(ERROR) << "convert tensor failed";
-      return RET_ERROR;
-    }
-
-    if (meta_graph.inputIndex() == nullptr || meta_graph.outputIndex() == nullptr ||
-        meta_graph.allTensors() == nullptr) {
-      MS_LOG(ERROR) << "meta_graph is invalid, please check your model file.";
-      return RET_ERROR;
-    }
-
-    // converterInputOutput
-    auto in_count = meta_graph.inputIndex()->size();
-    for (uint32_t i = 0; i < in_count; ++i) {
-      this->graph_.input_indices_.push_back(meta_graph.inputIndex()->Get(i));
-    }
-    auto out_count = meta_graph.outputIndex()->size();
-    for (uint32_t i = 0; i < out_count; ++i) {
-      this->graph_.output_indices_.push_back(meta_graph.outputIndex()->Get(i));
-    }
-
-    if (meta_graph.subGraph() == nullptr) {
-      int ret = MetaGraphMappingSubGraph<T>(meta_graph);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "converter old version model wrong.";
-        return ret;
-      }
-    } else {
-      auto sub_graphs = meta_graph.subGraph();
-      MS_ASSERT(sub_graphs != nullptr);
-      auto sub_graph_size = sub_graphs->size();
-      for (size_t i = 0; i < sub_graph_size; i++) {
-        auto sub_graph = sub_graphs->template GetAs<schema::SubGraph>(i);
-        int ret = ConvertSubGraph(*sub_graph);
-        if (ret != RET_OK) {
-          MS_LOG(ERROR) << "converter subgraph wrong.";
-          return ret;
-        }
-      }
-    }
-    return RET_OK;
-  }
 
   void SetNodeDeviceType(LiteGraph::Node *node, const schema::CNode &c_node) {
     node->device_type_ = c_node.deviceType();
@@ -318,11 +325,14 @@ class LiteModel : public Model {
   // tensor_index --- external_data
   std::vector<SchemaTensorWrapper *> inner_all_tensors_;
   const std::string model_path_;
+  bool is_meta_graph_buf_;
 };
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf,
                         mindspore::ModelType model_type = mindspore::ModelType::kMindIR_Lite,
                         const std::string &path = "");
+Model *ImportFromMetaGraphBuf(const schema::MetaGraph* meta_graph, size_t size, bool take_buf, mindspore::ModelType model_type,
+                              const std::string &path);                        
 LiteModel *LiteImportFromPath(const char *model_path);
 Model *ImportFromPath(const char *model_path);
 }  // namespace lite
