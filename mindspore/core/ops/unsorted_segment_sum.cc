@@ -44,12 +44,14 @@ void GetNumSegmentsValue(const PrimitivePtr &primitive, const std::vector<Abstra
       num_segments_v = n_tensor_ptr->data_type() == kNumberTypeInt32 ? *static_cast<int32_t *>(n_tensor_ptr->data_c())
                                                                      : *static_cast<int64_t *>(n_tensor_ptr->data_c());
       (void)CheckAndConvertUtils::CheckInteger("num_segments's value", num_segments_v, kGreaterThan, 0, op_name);
+      MS_LOG(ERROR) << " num_seg is tensor and type is " << n_tensor_ptr->data_type() << " value = " << num_segments_v;
       num_vec->push_back(num_segments_v);
       num_min_vec->push_back(num_segments_v);
       num_max_vec->push_back(num_segments_v);
     } else {
       auto n_abstract_tensor = input_args[kInputIndex2]->cast<abstract::AbstractTensorPtr>();
       MS_EXCEPTION_IF_NULL(n_abstract_tensor);
+      MS_LOG(ERROR) << " num_seg is -1";
       num_vec->push_back(-1);
       auto num_min_value = n_abstract_tensor->get_min_value();
       auto num_max_value = n_abstract_tensor->get_max_value();
@@ -73,6 +75,7 @@ void GetNumSegmentsValue(const PrimitivePtr &primitive, const std::vector<Abstra
                               << TypeIdToString(num_segments_input_type->type_id()) << ".";
     }
     (void)CheckAndConvertUtils::CheckInteger("num_segments's value", num_segments_v, kGreaterThan, 0, op_name);
+    MS_LOG(ERROR) << " num_seg is scalar and type is " << num_segments_input_type->type_id() << " value = " << num_segments_v;
     num_vec->push_back(num_segments_v);
     num_min_vec->push_back(num_segments_v);
     num_max_vec->push_back(num_segments_v);
@@ -126,30 +129,38 @@ abstract::ShapePtr UnsortedSegmentSumInferShape(const PrimitivePtr &primitive,
   ShapeVector num_min_vec;
   ShapeVector num_max_vec;
   GetNumSegmentsValue(primitive, input_args, &num_vec, &num_min_vec, &num_max_vec);
+  MS_LOG(ERROR) << "test1";
   int64_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
     auto batch_rank_ptr = primitive->GetAttr(kBatchRank);
     batch_rank = GetValue<int64_t>(batch_rank_ptr);
   }
+  MS_LOG(ERROR) << "test2";
   if (batch_rank != 0) {
     (void)copy(x_shape.begin(), x_shape.begin() + batch_rank, std::back_inserter(output_shape));
   }
   auto calc_shape = [segment_ids_shape_rank](const ShapeVector &num_vec, const ShapeVector &x_shape) -> ShapeVector {
     ShapeVector out_vec;
     (void)copy(num_vec.begin(), num_vec.end(), std::back_inserter(out_vec));
+    MS_LOG(ERROR) << "cal num vec end";
     (void)copy(x_shape.begin() + segment_ids_shape_rank, x_shape.end(), std::back_inserter(out_vec));
+    MS_LOG(ERROR) << "cal shape vec end";
     return out_vec;
   };
   ShapeVector out_min_shape;
   ShapeVector out_max_shape;
+  MS_LOG(ERROR) << "test3 num_vec = " << num_vec << " num max = " << num_max_vec << " x_shape = " << x_shape << " x max = " << x_max_shape;
   auto out_vec = calc_shape(num_vec, x_shape);
+  MS_LOG(ERROR) << "test5 out_vec = " << out_vec;
   (void)copy(out_vec.begin(), out_vec.end(), std::back_inserter(output_shape));
   auto output_shape_rank = SizeToLong(output_shape.size());
+  MS_LOG(ERROR) << "cal max rank = ";
   auto out_max_shape_rank = SizeToLong(calc_shape(num_max_vec, x_max_shape).size());
   bool x_min_any_shape =
     std::any_of(x_min_shape.begin(), x_min_shape.end(), [](int64_t dim) { return dim == abstract::Shape::SHP_ANY; });
   bool x_max_any_shape =
     std::any_of(x_max_shape.begin(), x_max_shape.end(), [](int64_t dim) { return dim == abstract::Shape::SHP_ANY; });
+  MS_LOG(ERROR) << "test4 out = " << output_shape;
   if ((out_max_shape_rank == output_shape_rank) && (!x_min_any_shape && !x_max_any_shape)) {
     out_min_shape = calc_shape(num_min_vec, x_min_shape);
     out_max_shape = calc_shape(num_max_vec, x_max_shape);
