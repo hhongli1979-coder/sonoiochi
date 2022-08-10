@@ -24,8 +24,7 @@ class Executor:
     #def __init__(self, workspace, plan, debug, pr_stats, pr_details):
     #    self.ws = workspace
     #    self.snapshot = workspace.snapshot
-        plan.graph = plan.graph.copy()
-        self.plan = plan
+        self.plan = plan.create_copy()
         self.graph = plan.graph
         self.root = plan.root
         ##variable to say whether input is a single partition or a list of segeral arguments
