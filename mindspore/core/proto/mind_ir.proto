@@ -4,6 +4,7 @@ package mind_ir;
 enum Version {
   IR_VERSION_START = 0;
   IR_VERSION = 1;
+  IR_VERSION2 = 2;
 }
 
 message AttributeProto {
@@ -79,6 +80,7 @@ message NodeProto {
   repeated AttributeProto attribute = 5;
   optional string doc_string = 6;
   optional string domain = 7;
+  repeated AttributeProto cnode_attr = 8;
 }
 
 

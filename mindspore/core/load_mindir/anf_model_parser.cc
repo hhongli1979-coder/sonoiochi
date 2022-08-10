@@ -22,6 +22,7 @@
 #include <stack>
 #include <string>
 #include <vector>
+#include <set>
 #include <utility>
 #include <fstream>
 #include <algorithm>
@@ -373,6 +374,55 @@ bool MSANFModelParser::SetNodeAbstractFromAttrProto(const mind_ir::AttributeProt
   return true;
 }
 
+ValuePtr MSANFModelParser::GetValueFromProto(const mind_ir::AttributeProto &attr_proto) {
+  const std::string &attr_name = attr_proto.name();
+  switch (attr_proto.type()) {
+    case mind_ir::AttributeProto_AttributeType_TENSORS: {
+      mind_ir::TensorProto tensor_proto = attr_proto.tensors(0);
+      if (tensor_proto.has_raw_data()) {
+        // For real tensor.
+        tensor::TensorPtr tensor_info = GenerateTensorPtrFromTensorProto(tensor_proto);
+        if (tensor_info == nullptr) {
+          MS_LOG(ERROR) << "Failed to get the tensor for " << attr_name;
+        }
+        return tensor_info;
+      }
+      // For data type.
+      const int attr_tensor_type = tensor_proto.data_type();
+      auto iter = kDefaultValueSwitchMap.find(attr_tensor_type);
+      if (iter == kDefaultValueSwitchMap.end()) {
+        MS_LOG(ERROR) << "Obtain attr in type-form has not support input type: " << attr_tensor_type;
+        return nullptr;
+      }
+      return TypeIdToType(iter->second);
+    }
+    case mind_ir::AttributeProto_AttributeType_NONE: {
+      return kNone;
+    }
+    case mind_ir::AttributeProto_AttributeType_UMONAD: {
+      return kUMonad;
+    }
+    case mind_ir::AttributeProto_AttributeType_IOMONAD: {
+      return kIOMonad;
+    }
+    case mind_ir::AttributeProto_AttributeType_TUPLE:
+    case mind_ir::AttributeProto_AttributeType_LIST: {
+      auto sequence_value = ObtainValueInSequenceForm(attr_proto);
+      if (sequence_value == nullptr) {
+        MS_LOG(ERROR) << "Failed to get sequence value for " << attr_name;
+      }
+      return sequence_value;
+    }
+    default: {
+      ValuePtr value = ObtainCNodeAttrInSingleScalarForm(attr_proto);
+      if (value == nullptr) {
+        MS_LOG(ERROR) << "Can not get the value for attr: " << attr_name;
+      }
+      return value;
+    }
+  }
+}
+
 void MSANFModelParser::SetCNodePrimAttrAndAbstract(const mind_ir::NodeProto &node_proto, const CNodePtr &cnode_ptr) {
   auto prim_to_add_attr = GetCNodePrimitiveWithoutDoSignature(cnode_ptr);
   if (prim_to_add_attr != nullptr) {
@@ -401,6 +451,16 @@ void MSANFModelParser::SetCNodePrimAttrAndAbstract(const mind_ir::NodeProto &nod
                       << ", attributes error: " << attr_proto.DebugString();
       }
     }
+  }
+
+  for (int i = 0; i < node_proto.cnode_attr_size(); ++i) {
+    const mind_ir::AttributeProto &attr_proto = node_proto.cnode_attr(i);
+    const std::string &attr_name = attr_proto.name();
+    auto attr_val = GetValueFromProto(attr_proto);
+    if (attr_val == nullptr) {
+      MS_LOG(ERROR) << "Parse cnode: " << cnode_ptr->ToString() << ", attributes error: " << attr_proto.DebugString();
+    }
+    (void)cnode_ptr->AddAttr(attr_name, attr_val);
   }
 }
 
@@ -782,65 +842,30 @@ bool MSANFModelParser::ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim,
 bool MSANFModelParser::SetPrimitiveAttrWithType(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto) {
   MS_EXCEPTION_IF_NULL(prim);
   const std::string &attr_name = attr_proto.name();
-  switch (attr_proto.type()) {
-    case mind_ir::AttributeProto_AttributeType_TENSORS: {
-      mind_ir::TensorProto tensor_proto = attr_proto.tensors(0);
-      if (tensor_proto.has_raw_data()) {
-        // For real tensor.
-        tensor::TensorPtr tensor_info = GenerateTensorPtrFromTensorProto(tensor_proto);
-        if (tensor_info == nullptr) {
-          MS_LOG(ERROR) << "Failed to get the tensor for ValueNode.";
-          return false;
-        }
-        (void)prim->AddAttr(attr_name, tensor_info);
-      } else {
-        // For data type.
-        const int attr_tensor_type = tensor_proto.data_type();
-        auto iter = kDefaultValueSwitchMap.find(attr_tensor_type);
-        if (iter == kDefaultValueSwitchMap.end()) {
-          MS_LOG(ERROR) << "Obtain ValueNode attr in type-form has not support input type: " << attr_tensor_type;
-          return false;
-        }
-        (void)prim->AddAttr(attr_name, TypeIdToType(iter->second));
+  auto attr_val = GetValueFromProto(attr_proto);
+  if (attr_val == nullptr) {
+    MS_LOG(ERROR) << "Failed to get value from AttributeProto.";
+    return false;
+  }
+  static const std::set<int> attr_types = {
+    mind_ir::AttributeProto_AttributeType_TENSORS, mind_ir::AttributeProto_AttributeType_NONE,
+    mind_ir::AttributeProto_AttributeType_TUPLE, mind_ir::AttributeProto_AttributeType_LIST};
+  if (attr_types.find(attr_proto.type()) == attr_types.end()) {
+    const std::string &op_type = prim->name();
+    CheckAndConvertUtils::ConvertAttrValueInLoad(op_type, attr_name, &attr_val);
+    if (op_type == "HistogramFixedWidth" && attr_name == "dtype" && attr_val->isa<StringImm>()) {
+      auto str_dtype = GetValue<std::string>(attr_val);
+      if (str_dtype == "int32") {
+        int64_t index = 3;
+        (void)prim->AddAttr(attr_name, MakeValue<int64_t>(index));
+        return true;
       }
-      break;
-    }
-    case mind_ir::AttributeProto_AttributeType_NONE: {
-      (void)prim->AddAttr(attr_name, kNone);
-      break;
-    }
-    case mind_ir::AttributeProto_AttributeType_TUPLE:
-    case mind_ir::AttributeProto_AttributeType_LIST: {
-      auto sequence_value = ObtainValueInSequenceForm(attr_proto);
-      if (sequence_value == nullptr) {
-        MS_LOG(ERROR) << "Failed to get sequence value for " << attr_name;
-        return false;
-      }
-      (void)prim->AddAttr(attr_name, sequence_value);
-      break;
-    }
-    default: {
-      ValuePtr value = ObtainCNodeAttrInSingleScalarForm(attr_proto);
-      if (value == nullptr) {
-        MS_LOG(ERROR) << "Can not get the value for attr: " << attr_name;
-        return false;
-      }
-      const std::string &op_type = prim->name();
-      CheckAndConvertUtils::ConvertAttrValueInLoad(op_type, attr_name, &value);
-      if (op_type == "HistogramFixedWidth" && attr_name == "dtype" && value->isa<StringImm>()) {
-        auto str_dtype = GetValue<std::string>(value);
-        if (str_dtype == "int32") {
-          int64_t index = 3;
-          (void)prim->AddAttr(attr_name, MakeValue<int64_t>(index));
-          break;
-        }
-        MS_EXCEPTION(NotSupportError)
-          << "The primtive[HistogramFixedWidth] not supported only support attribute[dtype] is 'int32',but got"
-          << value->ToString();
-      }
-      (void)prim->AddAttr(attr_name, value);
+      MS_EXCEPTION(NotSupportError)
+        << "The primtive[HistogramFixedWidth] not supported only support attribute[dtype] is 'int32',but got"
+        << attr_val->ToString();
     }
   }
+  (void)prim->AddAttr(attr_name, attr_val);
   return true;
 }
 
@@ -1003,36 +1028,15 @@ ValuePtr MSANFModelParser::ObtainValueInSequenceForm(const mind_ir::AttributePro
   for (int i = 0; i < attr_proto.values_size(); ++i) {
     mind_ir::AttributeProto elem_attr_proto = attr_proto.values(i);
     switch (elem_attr_proto.type()) {
-      case mind_ir::AttributeProto_AttributeType_TENSORS: {
-        mind_ir::TensorProto tensor_proto = elem_attr_proto.tensors(0);
-        if (tensor_proto.has_raw_data()) {
-          // For real tensor.
-          tensor::TensorPtr tensor_info = GenerateTensorPtrFromTensorProto(tensor_proto);
-          if (tensor_info == nullptr) {
-            MS_LOG(ERROR) << "Failed to get the tensor for ValueNode.";
-            return nullptr;
-          }
-          (void)vec.emplace_back(tensor_info);
-        } else {
-          // For data type.
-          const int attr_tensor_type = tensor_proto.data_type();
-          auto iter = kDefaultValueSwitchMap.find(attr_tensor_type);
-          if (iter == kDefaultValueSwitchMap.end()) {
-            MS_LOG(ERROR) << "Obtain ValueNode attr in type-form has not support input type: " << attr_tensor_type;
-            return nullptr;
-          }
-          (void)vec.emplace_back(TypeIdToType(iter->second));
-        }
-        break;
-      }
+      case mind_ir::AttributeProto_AttributeType_TENSORS:
       case mind_ir::AttributeProto_AttributeType_TUPLE:
       case mind_ir::AttributeProto_AttributeType_LIST: {
-        auto sequence_value = ObtainValueInSequenceForm(elem_attr_proto);
-        if (sequence_value == nullptr) {
-          MS_LOG(ERROR) << "Failed to get the sequence value";
+        auto attr_val = GetValueFromProto(elem_attr_proto);
+        if (attr_val == nullptr) {
+          MS_LOG(ERROR) << "Failed to get value from AttributeProto.";
           return nullptr;
         }
-        (void)vec.emplace_back(sequence_value);
+        (void)vec.emplace_back(attr_val);
         break;
       }
       default: {
@@ -1062,57 +1066,14 @@ ValuePtr MSANFModelParser::ObtainValueInSequenceForm(const mind_ir::AttributePro
 bool MSANFModelParser::GetAttrValueForValueNodeWithType(const std::string &value_node_name,
                                                         const mind_ir::AttributeProto &attr_proto) {
   ValueNodePtr new_value_node;
-  switch (attr_proto.type()) {
-    case mind_ir::AttributeProto_AttributeType_TENSORS: {
-      mind_ir::TensorProto tensor_proto = attr_proto.tensors(0);
-      if (tensor_proto.has_raw_data()) {
-        // For real tensor.
-        (void)ObtainValueNodeInTensorForm(value_node_name, tensor_proto);
-      } else {
-        // For data type.
-        (void)ObtainValueNodeInTypeForm(value_node_name, tensor_proto);
-      }
-      break;
-    }
-    case mind_ir::AttributeProto_AttributeType_NONE: {
-      (void)ObtainValueNodeInNoneForm(value_node_name);
-      break;
-    }
-    case mind_ir::AttributeProto_AttributeType_UMONAD: {
-      new_value_node = NewValueNode(kUMonad);
-      new_value_node->set_abstract(kUMonad->ToAbstract());
-      anfnode_build_map_[value_node_name] = new_value_node;
-      break;
-    }
-    case mind_ir::AttributeProto_AttributeType_IOMONAD: {
-      new_value_node = NewValueNode(kIOMonad);
-      new_value_node->set_abstract(kIOMonad->ToAbstract());
-      anfnode_build_map_[value_node_name] = new_value_node;
-      break;
-    }
-    case mind_ir::AttributeProto_AttributeType_TUPLE:
-    case mind_ir::AttributeProto_AttributeType_LIST: {
-      auto sequence_value = ObtainValueInSequenceForm(attr_proto);
-      if (sequence_value == nullptr) {
-        MS_LOG(ERROR) << "Failed to get sequence value for " << value_node_name;
-        return false;
-      }
-      new_value_node = NewValueNode(sequence_value);
-      new_value_node->set_abstract(sequence_value->ToAbstract());
-      anfnode_build_map_[value_node_name] = new_value_node;
-      break;
-    }
-    default: {
-      ValuePtr value = ObtainCNodeAttrInSingleScalarForm(attr_proto);
-      if (value == nullptr) {
-        MS_LOG(ERROR) << "Can not get the value for attr: " << value_node_name;
-        return false;
-      }
-      new_value_node = NewValueNode(value);
-      new_value_node->set_abstract(value->ToAbstract());
-      anfnode_build_map_[value_node_name] = new_value_node;
-    }
+  auto attr_val = GetValueFromProto(attr_proto);
+  if (attr_val == nullptr) {
+    return false;
   }
+  new_value_node = NewValueNode(attr_val);
+  MS_EXCEPTION_IF_NULL(new_value_node);
+  new_value_node->set_abstract(attr_val->ToAbstract());
+  anfnode_build_map_[value_node_name] = new_value_node;
   return true;
 }
 
