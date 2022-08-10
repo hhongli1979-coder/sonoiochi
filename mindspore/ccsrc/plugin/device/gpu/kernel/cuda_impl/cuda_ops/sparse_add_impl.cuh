@@ -20,13 +20,9 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 template <typename T, typename S, typename K>
-CUDA_LIB_EXPORT void SparseAdd(const T *a_indices, const S *a_value, const T *b_indices, const S *b_values,
-                               T *sum_indices, S *sum_values,
-                               size_t *a_value_index, size_t *b_value_index, bool *is_from_a, S* whole_values,
-                               size_t *place_holder_index, int64_t *indices, bool *threshold_valid,
-                               const size_t a_indices_num, const size_t b_indices_num,
-                               S *res_store_mem, int64_t *sum_count,
-                               const K *threshold,  const uint32_t &device_id,
-                               cudaStream_t cuda_stream);
+CUDA_LIB_EXPORT void SparseAdd(const T *x1_indices, const S *x1_values, const T *x2_indices, const S *x2_values,
+                               const T *dense_shape, const K *threshold, T *sum_indices, S *sum_values,
+                               const size_t x1_num, const size_t x2_num, bool *valid_indices,
+                               const T *whole_index_to_coor, const uint32_t &device_id, cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_SPARSE_ADD_IMPL_CUH_
