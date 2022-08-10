@@ -18,6 +18,7 @@
 #include "tools/common/node_util.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/optimizer/common/format_utils.h"
 
 namespace mindspore::lite::quant {
 // only enable for uint8
@@ -34,32 +35,34 @@ int DTypeTransPass::Transform() {
   // update data type and zp
   auto cnodes = func_graph_->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
-    if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast) || opt::IsSpecialType(cnode)) {
       continue;
     }
-    TypeId cnode_dtype;
+    TypeId cnode_dtype = kNumberTypeFloat32;
     if (opt::GetDataTypeFromAnfNode(cnode, &cnode_dtype) != RET_OK) {
-      MS_LOG(ERROR) << "Get data type failed, cnode type: " << cnode->type_name();
+      MS_LOG(WARNING) << "Get data type failed, cnode type: " << cnode->type_name();
       continue;
     }
-    if (cnode_dtype != kNumberTypeUInt8) {
+    if (cnode_dtype != kNumberTypeUInt8 && !CheckNodeInSet(cnode, kFP32OutputOperator)) {
       continue;
-    }
-    if (UpdateDataType(cnode, kNumberTypeInt8) != RET_OK) {
-      MS_LOG(ERROR) << "Update data type failed, cnode name: " << cnode->fullname_with_scope();
-      return RET_ERROR;
     }
     auto curr_quant_param_holder = GetCNodeQuantHolder(cnode);
     CHECK_NULL_RETURN(curr_quant_param_holder);
-    if (curr_quant_param_holder->get_output_quant_params().empty()) {
-      MS_LOG(ERROR) << "output quant params empty.";
-      return RET_ERROR;
+    if (cnode_dtype == kNumberTypeUInt8) {
+      if (UpdateDataType(cnode, kNumberTypeInt8) != RET_OK) {
+        MS_LOG(ERROR) << "Update data type failed, cnode name: " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      if (curr_quant_param_holder->get_output_quant_params().empty()) {
+        MS_LOG(ERROR) << "output quant params empty.";
+        return RET_ERROR;
+      }
+      auto out_quant_params = curr_quant_param_holder->get_output_quant_params()[0];
+      for (auto &quant_param : out_quant_params) {
+        quant_param.zeroPoint -= kU8ZeroPointOffset;
+      }
+      curr_quant_param_holder->set_output_quant_param(0, out_quant_params);
     }
-    auto out_quant_params = curr_quant_param_holder->get_output_quant_params()[0];
-    for (auto &quant_param : out_quant_params) {
-      quant_param.zeroPoint -= kU8ZeroPointOffset;
-    }
-    curr_quant_param_holder->set_output_quant_param(0, out_quant_params);
     for (size_t i = 1; i < cnode->size(); i++) {
       auto input_node = cnode->input(i);
       CHECK_NULL_RETURN(input_node);
