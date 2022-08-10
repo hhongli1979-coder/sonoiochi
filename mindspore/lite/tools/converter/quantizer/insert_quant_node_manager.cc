@@ -129,8 +129,8 @@ int InsertQuantNodeManager::CheckDataType(const AnfNodePtr &input_node, TypeId c
     TypeId type_id;
     auto ret = opt::GetDataTypeFromAnfNode(input_node, &type_id);
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
-      return ret;
+      MS_LOG(WARNING) << "Fetch DataType from cnode failed.";
+      return RET_OK;
     }
     if (type_id != check_type_id) {
       return RET_NO_CHANGE;
