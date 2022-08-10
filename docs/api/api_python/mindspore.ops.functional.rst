@@ -91,6 +91,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.mish
     mindspore.ops.selu
     mindspore.ops.soft_shrink
+    mindspore.ops.softmax
     mindspore.ops.softsign
     mindspore.ops.tanh
 
@@ -241,6 +242,7 @@ Reduction函数
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
+    mindspore.ops.median
     mindspore.ops.min
     mindspore.ops.norm
     mindspore.ops.prod
@@ -473,6 +475,7 @@ Array操作
 
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
+    mindspore.ops.csr_softmax
     mindspore.ops.csr_to_coo
     mindspore.ops.sparse_add
 

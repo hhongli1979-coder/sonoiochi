@@ -60,7 +60,8 @@ using mindspore::tensor::Tensor;
 
 namespace mindspore {
 namespace parallel {
-static const std::set<std::string> COMMUNICATION_OPS = {ALL_REDUCE, ALL_GATHER, ALL_TO_ALL, REDUCE_SCATTER};
+static const std::set<std::string> COMMUNICATION_OPS = {
+  ALL_REDUCE, ALL_GATHER, ALL_TO_ALL, REDUCE_SCATTER, BROADCAST, NEIGHBOREXCHANGE, NEIGHBOREXCHANGEV2, SYNC_BATCH_NORM};
 static const std::set<std::string> INVALID_LOSS_OPS = {GET_NEXT, VIRTUALLOSS, LOAD, UPDATESTATE};
 static const std::set<std::string> NO_INPUT_TENSOR_OPS = {UNIFORM_REAL};
 const uint32_t MAX_BFS_DEPTH = 7;
@@ -514,7 +515,7 @@ bool IsCommunicationOp(const PrimitivePtr &prim) {
   return (COMMUNICATION_OPS.find(prim->name()) != COMMUNICATION_OPS.end());
 }
 
-bool FindCommunicationOp(const std::vector<AnfNodePtr> &all_nodes) {
+void ExceptionIfHasCommunicationOp(const std::vector<AnfNodePtr> &all_nodes) {
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {
@@ -531,15 +532,18 @@ bool FindCommunicationOp(const std::vector<AnfNodePtr> &all_nodes) {
 
     if (IsCommunicationOp(prim) && cnode->in_forward_flag()) {
       MS_EXCEPTION_IF_NULL(prim_value_node->scope());
-      MS_LOG(INFO) << "The graph contain communication op: " << prim->name() << ", scope name is "
-                   << prim_value_node->scope()->name();
-      return true;
+      MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+      std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+      MS_LOG(EXCEPTION) << "If the parallel mode is semi_auto_parallel or auto_parallel, the graph can not contain "
+                           "communication op, the parallel mode is "
+                        << parallel_mode << ", and the graph has communication op : " << prim->name()
+                        << ", scope name is " << prim_value_node->scope()->name();
     }
   }
-  return false;
 }
 
-void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tensor_redistribution) {
+void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tensor_redistribution,
+                        const NodeUsersMap &node_users_map) {
   MS_EXCEPTION_IF_NULL(cnode->func_graph());
   FuncGraphManagerPtr manager = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -556,9 +560,8 @@ void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tenso
   }
 
   // Find Redistribution next_nodes
-  auto node_users_map = manager->node_users();
   std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> next_nodes;
-  RedistributionNextNode(cnode, manager, &node_users_map, -1, &next_nodes);
+  RedistributionNextNode(cnode, manager, node_users_map, -1, &next_nodes);
 
   // Insert Redistribution nodes between pre_nodes and next_nodes
   for (auto &pre_node : pre_nodes) {
@@ -1232,15 +1235,6 @@ void BackwardCommunication(const FuncGraphPtr &root, const OperatorInfoPtr &dist
   }
 }
 
-OperatorInfoPtr NewOperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs &attrs,
-                                    std::vector<Shapes> shape_list) {
-  OperatorInfoPtr operator_ = OperatorInstance(prim, attrs, shape_list);
-  for (size_t i = 0; i < shape_list[0].size(); ++i) {
-    MS_LOG(INFO) << "No:  " << i << "  input's shape: " << ShapeToString(shape_list[0][i]);
-  }
-  return operator_;
-}
-
 StrategyPtr ExtractStrategy(const ValuePtr &stra) {
   if (stra == nullptr) {
     return nullptr;
@@ -1818,29 +1812,9 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
     ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
 
-    auto attrs = prim->attrs();
-    MS_LOG(INFO) << "extract information: node: " << node->ToString() << " prim " << prim->name();
-
-    std::vector<Shapes> shape_list = ExtractShape(cnode);
-    if (shape_list.empty()) {
-      MS_LOG(EXCEPTION) << "Failure:node " << node->ToString() << " failed to extract shape";
-    }
-    OperatorInfoPtr operator_ = OperatorInstance(prim, attrs, shape_list);
+    OperatorInfoPtr operator_ = CreateOperatorInfo(cnode);
     MS_EXCEPTION_IF_NULL(operator_);
 
-    auto &inputs = cnode->inputs();
-    std::vector<ValuePtr> input_value;
-    for (size_t index = 1; index < inputs.size(); ++index) {
-      if (inputs[index]->isa<ValueNode>()) {
-        input_value.push_back(GetValueNode(inputs[index]));
-        continue;
-      }
-      (void)input_value.emplace_back(nullptr);
-    }
-
-    (*operator_).set_input_value(input_value);
-    (*operator_).set_outputs_dtype(cnode->Type());
-    (*operator_).set_cnode(cnode);
     if (prim->name() == RESHAPE) {
       cnode->set_user_data<OperatorInfo>(operator_);
       continue;
@@ -2473,12 +2447,13 @@ void ParallelCommunication(const FuncGraphPtr &root, const std::vector<AnfNodePt
     }
   }
 
+  auto node_users_map = manager->node_users();
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
       if (IsValueNode<FuncGraph>(cnode->input(0))) {
-        StepRedistribution(cnode, tensor_redistribution);
+        StepRedistribution(cnode, tensor_redistribution, node_users_map);
         continue;
       }
       // the make_tuple is parallel care node, but it may have not operator info
@@ -2499,7 +2474,7 @@ void ParallelCommunication(const FuncGraphPtr &root, const std::vector<AnfNodePt
         }
 
         // insert redistribution ops
-        StepRedistribution(cnode, tensor_redistribution);
+        StepRedistribution(cnode, tensor_redistribution, node_users_map);
       }
       // insert backward ops
       if (!IsControlFlowNode(cnode) && (has_backward || IsPynativeParallel())) {
@@ -3233,9 +3208,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     // mark the forward cnodes, parallel only care these nodes
     MarkForwardCNode(root);
 
-    if (FindCommunicationOp(all_nodes)) {
-      MS_LOG(EXCEPTION) << "The graph contain communication op";
-    }
+    ExceptionIfHasCommunicationOp(all_nodes);
 
     if (IsInsertVirtualOutput(root)) {
       InsertVirtualOutput(root, all_nodes);

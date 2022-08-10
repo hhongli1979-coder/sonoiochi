@@ -36,6 +36,36 @@ class TensorOperation;
 
 // Transform operations for performing computer vision.
 namespace vision {
+/// \brief Apply brightness adjustment on input image.
+class MS_API AdjustBrightness final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] brightness_factor Adjusts image brightness, non negative real number.
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto decode_op = vision::Decode();
+  ///     auto adjust_brightness_op = vision::AdjustBrightness(2.0);
+  ///
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({decode_op, adjust_brightness_op},  // operations
+  ///                            {"image"});                         // input columns
+  /// \endcode
+  explicit AdjustBrightness(float brightness_factor);
+
+  /// \brief Destructor.
+  ~AdjustBrightness() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief AdjustGamma TensorTransform.
 /// \note Apply gamma correction on input image.
 class MS_API AdjustGamma final : public TensorTransform {
@@ -58,6 +88,67 @@ class MS_API AdjustGamma final : public TensorTransform {
 
   /// \brief Destructor.
   ~AdjustGamma() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Adjust the color saturation of the input image.
+class MS_API AdjustSaturation final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] saturation_factor Adjust image saturation, non negative real number.
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto decode_op = vision::Decode();
+  ///     auto adjust_saturation_op = vision::AdjustSaturation(2.0);
+  ///
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({decode_op, adjust_saturation_op},  // operations
+  ///                            {"image"});                         // input columns
+  /// \endcode
+  explicit AdjustSaturation(float saturation_factor);
+
+  /// \brief Destructor.
+  ~AdjustSaturation() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Apply adjust sharpness on input image. Input image is expected to be in [H, W, C] or [H, W] format.
+class MS_API AdjustSharpness final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] sharpness_factor How much to adjust the sharpness. Can be any Non negative real number.
+  ///     0 gives a blurred image, 1 gives the original image while 2 increases the Sharpness by a factor of 2.
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto decode_op = vision::Decode();
+  ///     auto adjust_sharpness_op = vision::AdjustSharpness(2.0);
+  ///
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({decode_op, adjust_sharpness_op},   // operations
+  ///                            {"image"});                         // input columns
+  /// \endcode
+  explicit AdjustSharpness(float sharpness_factor);
+
+  /// \brief Destructor.
+  ~AdjustSharpness() = default;
 
  protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
@@ -310,6 +401,41 @@ class MS_API Equalize final : public TensorTransform {
   /// \brief The function to convert a TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
+};
+
+/// \brief Erase the input image with given value.
+class MS_API Erase final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] top Vertical ordinate of the upper left corner of erased region.
+  /// \param[in] left Horizontal ordinate of the upper left corner of erased region.
+  /// \param[in] height Height of erased region.
+  /// \param[in] width Width of erased region.
+  /// \param[in] value Pixel value used to pad the erased area.
+  ///     If a single integer is provided, it will be used for all RGB channels.
+  ///     If a sequence of length 3 is provided, it will be used for R, G, B channels respectively. Default: 0.
+  /// \param[in] inplace Whether to erase inplace. Default: False.
+  /// \par Example
+  /// \code
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({std::make_shared<vision::Decode>(),
+  ///                             std::make_shared<vision::Erase>(10, 10, 10, 10)}, // operations
+  ///                            {"image"});                                        // input columns
+  /// \endcode
+  Erase(int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<uint8_t> &value = {0, 0, 0},
+        bool inplace = false);
+
+  /// \brief Destructor.
+  ~Erase() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Get the number of input image channels.
@@ -1650,6 +1776,43 @@ class MS_API ToTensor final : public TensorTransform {
 
   /// \brief Destructor.
   ~ToTensor() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Dataset-independent data-augmentation with TrivialAugment Wide.
+class MS_API TrivialAugmentWide final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] num_magnitude_bins The number of different magnitude values. Default: 31.
+  /// \param[in] interpolation An enum for the mode of interpolation. Default: InterpolationMode::kNearestNeighbour.
+  ///     - InterpolationMode::kNearestNeighbour, Interpolation method is nearest-neighbor interpolation.
+  ///     - InterpolationMode::kLinear, Interpolation method is blinear interpolation.
+  ///     - InterpolationMode::kCubic, Interpolation method is bicubic interpolation.
+  ///     - InterpolationMode::kArea, Interpolation method is pixel area interpolation.
+  /// \param[in] fill_value A vector representing the pixel intensity of the borders. Default: {0, 0, 0}.
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto decode_op = vision::Decode();
+  ///     auto trivial_augment_wide_op = vision::TrivialAugmentWide();
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({decode_op, trivial_augment_wide_op}, // operations
+  ///                            {"image"});                           // input columns
+  /// \endcode
+  explicit TrivialAugmentWide(int32_t num_magnitude_bins = 31,
+                              InterpolationMode interpolation = InterpolationMode::kNearestNeighbour,
+                              const std::vector<uint8_t> &fill_value = {0, 0, 0});
+
+  /// \brief Destructor.
+  ~TrivialAugmentWide() = default;
 
  protected:
   /// \brief The function to convert a TensorTransform object into a TensorOperation object.

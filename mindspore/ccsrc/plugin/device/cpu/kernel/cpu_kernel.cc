@@ -25,6 +25,7 @@
 #include "kernel/oplib/oplib.h"
 #include "utils/profile.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -155,34 +156,7 @@ std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetOutputDtypes(const CNodePtr
 }
 
 void DeprecatedNativeCpuKernelMod::SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel) {
-  auto kernel_attrs = GetOpSupport();
-  if (kernel_attrs.empty()) {
-    return;
-  }
-
-  auto kernel_attr = GetKernelAttrFromNode(apply_kernel);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, kernel_attrs);
-  if (kernel_attrs[0].GetSkipCheck()) {
-    // If kernel skips attr check, we need to synchronize the ref map in case it's discarded.
-    SyncOutInRef(kernel_attrs[0], &kernel_attr);
-    kernel_attrs[0] = kernel_attr;
-    is_match = true;
-    index = 0;
-  }
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << common::AnfAlgo::GetCNodeName(apply_kernel)
-                      << " does not support this kernel data type: " << kernel_attr;
-  }
-
-  MS_EXCEPTION_IF_NULL(apply_kernel);
-  auto kernel_info = dynamic_cast<device::KernelInfo *>(apply_kernel->kernel_info());
-  MS_EXCEPTION_IF_NULL(kernel_info);
-  const KernelBuildInfo *kernel_build_Info = kernel_info->select_kernel_build_info();
-  MS_EXCEPTION_IF_NULL(kernel_build_Info);
-  const auto &matched_kernel_attr = kernel_attrs[index];
-  if (!matched_kernel_attr.GetOutInRefMap().empty() || matched_kernel_attr.GetAllOutInRef()) {
-    kernel_info->set_ref_map(matched_kernel_attr.GetAllOutInRef(), matched_kernel_attr.GetOutInRefMap());
-  }
+  kernel::SetCpuRefMapToKernelInfo(apply_kernel, GetOpSupport());
 }
 
 void CPUKernelUtils::ExpandDimsTo4(ShapeVector *shape) {
@@ -450,12 +424,12 @@ void BroadcastIterator::GenNextPos() {
 void BroadcastIterator::BroadcastShape() {
   int input_dimension_a = input_shape_a_.size();
   if (input_dimension_a < output_dimension_) {
-    (void)input_shape_a_.insert(input_shape_a_.begin(), IntToLong(output_dimension_ - input_dimension_a), 1);
+    (void)input_shape_a_.insert(input_shape_a_.begin(), IntToSize(output_dimension_ - input_dimension_a), 1);
   }
 
   int input_dimension_b = input_shape_b_.size();
   if (input_dimension_b < output_dimension_) {
-    (void)input_shape_b_.insert(input_shape_b_.begin(), IntToLong(output_dimension_ - input_dimension_b), 1);
+    (void)input_shape_b_.insert(input_shape_b_.begin(), IntToSize(output_dimension_ - input_dimension_b), 1);
   }
 }
 
@@ -525,7 +499,7 @@ void MultipleBroadcastIterator::BroadcastShape() {
   for (auto &multi_input : multi_inputs_) {
     int input_dimension = SizeToInt(multi_input.size());
     if (input_dimension < output_dimension_) {
-      (void)multi_input.insert(multi_input.begin(), IntToLong(output_dimension_ - input_dimension), 1);
+      (void)multi_input.insert(multi_input.begin(), IntToSize(output_dimension_ - input_dimension), 1);
     }
   }
 }
@@ -622,7 +596,7 @@ void AxisIterator::Init(const ShapeVector &input_shape, size_t axis) {
     outer_size_ *= LongToSize(input_shape[i]);
   }
 
-  axis_size_ = input_shape[axis];
+  axis_size_ = LongToSize(input_shape[axis]);
 
   inner_size_ = 1;
   for (size_t i = axis + 1; i < input_shape.size(); ++i) {

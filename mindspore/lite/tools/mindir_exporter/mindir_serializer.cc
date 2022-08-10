@@ -105,7 +105,6 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
     MS_LOG(ERROR) << "parse path failed.";
     return ret;
   }
-
   ret = RemoveQuantParameterHolder(func_graph);
   if (ret != RET_OK && ret != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "remove quant parameter holder failed.";
@@ -384,6 +383,8 @@ int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const st
   mind_ir::AttributeProto *attr_proto = graph_proto->add_attribute();
   if (attr_proto != nullptr) {
     attr_proto->set_name(kIsOptimized);
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_BOOL);
+    attr_proto->set_i(1);
   }
 
   auto realpath = Common::CreatePrefixPath(output_file, true);

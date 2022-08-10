@@ -30,7 +30,7 @@ from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_a
     get_unop_vmap_rule, _raise_value_error, _bdim_at_front, _broadcast_by_axis, _handle_broadcasting, \
     get_unary_grad_vmap_rule, _vmap_clone_prim, _bdim_at_any
 from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
-                                   BesselK1e)
+                                   BesselK1e, Median)
 
 
 @constexpr
@@ -63,6 +63,9 @@ def _broadcast_shape(nd, x_ndim, x_shape):
 @vmap_rules_getters.register(P.BitwiseXor)
 @vmap_rules_getters.register(P.IsClose)
 @vmap_rules_getters.register(P.Xlogy)
+@vmap_rules_getters.register(P.ApproximateEqual)
+@vmap_rules_getters.register(P.TruncateDiv)
+@vmap_rules_getters.register(P.TruncateMod)
 def get_broadcast_binary_op_vmap_rule(prim, axis_size):
     """VmapRule for binary operations with broadcasting, such as `Add` and `Sub`."""
 
@@ -469,6 +472,34 @@ def get_reducer_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(Median)
+def get_median_vmap_rule(prim, axis_size):
+    """VmapRule for median operations."""
+    global_median = prim.global_median
+    axis = prim.axis
+    keep_dims = prim.keep_dims
+
+    @constexpr
+    def trans_axis(axis, rank, dim, keep_dims):
+        if axis < 0:
+            axis += rank - 1
+        axis_new = axis + 1 if dim <= axis else axis
+        if keep_dims:
+            dim_new = dim
+        else:
+            dim_new = dim - 1 if dim > axis_new else dim
+        return axis_new, dim_new
+
+    def vmap_rule(x_bdim):
+        x, x_dim = x_bdim
+        rank = len(x.shape)
+        axis_new, dim_new = trans_axis(axis, rank, x_dim, keep_dims)
+        y, indices = Median(global_median, axis_new, keep_dims)(x)
+        return (y, dim_new), (indices, dim_new)
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.IndexAdd)
 def get_index_add_vmap_rule(prim, axis_size):
     """VmapRule for IndexAdd."""
@@ -522,6 +553,36 @@ def get_index_add_vmap_rule(prim, axis_size):
         out = op(x, indices, y, u_monad)
         return (out, x_dim)
 
+    return vmap_rule
+
+
+@vmap_rules_getters.register(G.MedianGrad)
+def get_median_grad_vmap_rule(prim, axis_size):
+    """VmapRule for MedianGrad."""
+    global_median = prim.global_median
+    axis = prim.axis
+    keep_dims = prim.keep_dims
+
+    @constexpr
+    def trans_grad_axis(axis, rank, dim, keep_dims):
+        if axis < 0:
+            axis += rank - 1
+        axis_new = axis + 1 if dim <= axis else axis
+        if keep_dims:
+            dim_new = dim
+        else:
+            dim_new = dim - 1 if dim > axis_new else dim
+        return axis_new, dim_new
+
+    def vmap_rule(dy_bdim, x_bdim, y_bdim, indices_bdim):
+        dy, _ = dy_bdim
+        x, x_dim = x_bdim
+        y, _ = y_bdim
+        indices, _ = indices_bdim
+        rank = len(x.shape)
+        axis_new, dim_new = trans_grad_axis(axis, rank, x_dim, keep_dims)
+        x_grad = G.MedianGrad(global_median, axis_new, keep_dims)(dy, x, y, indices)
+        return (x_grad, dim_new)
     return vmap_rule
 
 
@@ -761,6 +822,35 @@ def get_sparse_segment_mean_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(math_ops.SquareSumAll)
+def get_square_sum_all_vmap_rule(prim, axis_size):
+    """VmapRule for `SquareSumAll` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_prim = math_ops.SquareSumAll()
+    batch_prim.add_prim_attr("batch_rank", batch_rank)
+
+    def vmap_rule(x_bdim, y_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, y_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        y, y_dim = y_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+        y = _bdim_at_front(y, y_dim, axis_size)
+
+        out_x, out_y = batch_prim(x, y)
+        return ((out_x, 0), (out_y, 0))
+
+    return vmap_rule
+
+
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignAdd)(get_assign_vmap_rule)
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignSub)(get_assign_vmap_rule)
 # Unary vmap
@@ -816,6 +906,8 @@ get_unop_vmap_rule = vmap_rules_getters.register(P.BesselI1)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.BesselI1e)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(BesselK1)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(BesselK1e)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.Trunc)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.PopulationCount)(get_unop_vmap_rule)
 # UnaryGrad vmap
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.InvGrad)(get_unary_grad_vmap_rule)
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.LogitGrad)(get_unary_grad_vmap_rule)

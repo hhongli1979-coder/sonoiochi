@@ -395,6 +395,7 @@ from .bounding_box_decode import _bounding_box_decode_tbe
 from .bounding_box_decode_ds import _bounding_box_decode_ds_tbe
 from .bounding_box_encode import _bounding_box_encode_tbe
 from .check_valid import _check_valid_tbe
+from .check_valid_ds import _check_valid_ds_tbe
 from .iou import _iou_tbe
 from .iou_ds import _iou_ds_tbe
 from .arg_max import _arg_max_tbe
@@ -427,6 +428,7 @@ from .cos import _cos_tbe
 from .tan import _tan_tbe
 from .tan_ds import _tan_ds_tbe
 from .cum_sum import _cum_sum_tbe
+from .cum_sum_ds import _cum_sum_ds_tbe
 from .apply_rms_prop import _apply_rms_prop_tbe
 from .cumprod import _cumprop_tbe
 from .reduce_prod import _reduce_prod_tbe

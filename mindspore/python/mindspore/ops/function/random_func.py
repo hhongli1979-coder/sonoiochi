@@ -27,21 +27,20 @@ from .._primitive_cache import _get_cache_prim
 from .._utils import get_broadcast_shape
 
 
-def random_gamma(shape, alpha, beta=None, seed=0, seed2=0):
+def random_gamma(shape, alpha, seed=0, seed2=0):
     r"""
     Outputs random values from the Gamma distribution(s) described by alpha.
-    It is defined as:
 
-    .. math::
-        \text{P}(x|α,β) = \frac{\exp(-x/β)}{{β^α}\cdot{\Gamma(α)}}\cdot{x^{α-1}}
 
     Args:
         shape (Tensor): The shape of random tensor to be generated.
-        Must be one of the following types: int32, int64. 1-D integer tensor.
+            Must be one of the following types: int32, int64. 1-D integer tensor.
         alpha (Tensor): The alpha α distribution parameter.
-        A Tensor. Must be one of the following types: half, float32, float64.
+            A Tensor. Must be one of the following types: half, float32, float64.
         seed (int): Seed is used as entropy source for the random number engines to generate
-          pseudo-random numbers, must be non-negative. Default: None, which will be treated as 0.
+            pseudo-random numbers, must be non-negative. Default: None, which will be treated as 0.
+        seed2 (int): Seed2 is used as entropy source for the random number engines to generate
+            pseudo-random numbers, must be non-negative. Default: None, which will be treated as 0.
 
     Returns:
         Tensor. The shape should be equal to the concat shape between the input `shape` and the broadcast
@@ -55,9 +54,10 @@ def random_gamma(shape, alpha, beta=None, seed=0, seed2=0):
         TypeError: If dtype of `alpha` is not half, float32 or float64.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Examples:
+        >>> import numpy as np
         >>> from mindspore.ops import functional as F
         >>> shape = Tensor(np.array([7, 5]), mindspore.int32)
         >>> alpha = Tensor(np.array([0.5, 1.5]), mindspore.float32)
@@ -68,8 +68,7 @@ def random_gamma(shape, alpha, beta=None, seed=0, seed2=0):
     """
 
     alpha_type = P.DType()(alpha)
-    if beta is None:
-        beta = Tensor(np.array([1.0]), alpha_type)
+    beta = Tensor(np.array([1.0]), alpha_type)
     alpha_shape = P.Shape()(alpha)
     beta_shape = P.Shape()(beta)
     broadcast_shape = get_broadcast_shape(alpha_shape, beta_shape, "random_gamma",
@@ -285,12 +284,12 @@ def uniform_candidate_sampler(true_classes, num_true, num_sampled, unique, range
     If unique=True, candidates are drawn without replacement, else unique=False with replacement.
 
     Args:
-        true_classes (Tensor) - A Tensor. The target classes with a Tensor shape of (batch_size, num_true).
+        true_classes (Tensor): A Tensor. The target classes with a Tensor shape of (batch_size, num_true).
         num_true (int): The number of target classes in each training example.
         num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape
             of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
         unique (bool): Whether all sampled classes in a batch are unique.
-        range_max (int): The number of possible classes, must be non-negative.
+        range_max (int): The number of possible classes, must be positive.
         seed (int): Used for random number generation, must be non-negative. If seed has a value of 0,
             the seed will be replaced with a randomly generated value. Default: 0.
         remove_accidental_hits (bool): Whether accidental hit is removed. Default: False.
@@ -316,11 +315,11 @@ def uniform_candidate_sampler(true_classes, num_true, num_sampled, unique, range
         >>> data = Tensor(np.array([[1], [3], [4], [6], [3]], dtype=np.int32))
         >>> output1, output2, output3 = ops.uniform_candidate_sampler(data, 1, 3, False, 4, 1)
         >>> print(output1)
+        [0 0 3]
         >>> print(output2)
+        [[0.75] [0.75] [0.75] [0.75] [0.75]]
         >>> print(output3)
-        [0, 0, 3]
-        [[0.75], [0.75], [0.75], [0.75], [0.75]]
-        [0.75, 0.75, 0.75]
+        [0.75 0.75 0.75]
     """
     sampler_op = _get_cache_prim(P.UniformCandidateSampler)(num_true, num_sampled, unique, range_max, seed=seed,
                                                             remove_accidental_hits=remove_accidental_hits)

@@ -494,9 +494,9 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
 
     Returns:
         Dict, key is parameter name, value is a Parameter or string. When the `append_dict` parameter of
-            :func:`mindspore.save_checkpoint` and the `append_info` parameter of :class:`CheckpointConfig` are used to
-            save the checkpoint, `append_dict` and `append_info` are dict types, and their value are string, then the
-            return value obtained by loading checkpoint is string, and in other cases the return value is Parameter.
+        :func:`mindspore.save_checkpoint` and the `append_info` parameter of :class:`CheckpointConfig` are used to
+        save the checkpoint, `append_dict` and `append_info` are dict types, and their value are string, then the
+        return value obtained by loading checkpoint is string, and in other cases the return value is Parameter.
 
     Raises:
         ValueError: Checkpoint file's format is incorrect.
@@ -818,7 +818,6 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
             allgather_net = get_allgather_cell(opt_shard_group, False)
         net.parallel_parameter_merge_net_dict[param_name] = allgather_net
     if allgather_net:
-        allgather_net.add_flags(stand_alone=True)
         param_data = allgather_net(param_data)
     if mp_weight and integrated_save:
         param_data = _reshape_param_data(param_data, dev_mat, tensor_map)

@@ -98,6 +98,7 @@ from .random_poisson import _random_poisson_aicpu
 from .random_choice_with_mask import _random_choice_with_mask_aicpu
 from .rsqrt import _rsqrt_aicpu
 from .rsqrt_grad import _rsqrt_grad_aicpu
+from .sparseaddmm import _sparse_addmm_aicpu
 from .search_sorted import _search_sorted_aicpu
 from .stack import _stack_aicpu
 from .unstack import _unstack_aicpu
@@ -164,6 +165,7 @@ from .fused_sparse_ftrl import _fused_sparse_ftrl_aicpu
 from .fused_sparse_proximal_adagrad import _fused_sparse_proximal_adagrad_aicpu
 from .meshgrid import _meshgrid_aicpu
 from .hypot import _hypot_aicpu
+from .heaviside import _heaviside_aicpu
 from .div import _div_aicpu
 from .xdivy import _xdivy_aicpu
 from .xlogy import _xlogy_aicpu
@@ -218,6 +220,8 @@ from .check_numerics import _check_numerics_aicpu
 from .affine_grid import _affine_grid_aicpu
 from .cummax import _cummax_aicpu
 from .lcm import _lcm_aicpu
+from .cumsum import _cumsum_aicpu
+from .cumprod import _cumprod_aicpu
 from .round import _round_aicpu
 from .gcd import _gcd_aicpu
 from .truncated_normal import _truncated_normal_aicpu
@@ -282,6 +286,7 @@ from .cholesky import _cholesky_aicpu
 from .sspaddmm import _sspaddmm_aicpu
 from .cholesky_solve import _cholesky_solve_aicpu
 from .resize_area import _resize_area_aicpu
+from .compare_and_bitpack import _compare_and_bitpack_aicpu
 from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
 from .addcdiv import _addcdiv_aicpu
 from . left_shift import _left_shift_aicpu
@@ -301,4 +306,12 @@ from .sparse_apply_proximal_gradient_descent import _sparse_apply_proximal_gradi
 from .sparse_apply_momentum import _sparse_apply_momentum_aicpu
 from .linear_sum_assignment import _linear_sum_assignment_aicpu
 from .orgqr import _orgqr_aicpu
+from .sparse_to_dense_v2 import _sparse_to_dense_v2_aicpu
 from .sparse_sparse_minimum import _sparse_sparse_minimum_aicpu
+from .broadcast_to import _broadcast_to_aicpu
+from .random_shuffle import _random_shuffle_aicpu
+from .reservoir_replay_buffer import _rrb_create_op_cpu
+from .reservoir_replay_buffer import _rrb_push_op_cpu
+from .reservoir_replay_buffer import _rrb_sample_op_cpu
+from .reservoir_replay_buffer import _rrb_destroy_op_cpu
+from .sparse_reshape import _sparse_reshape_aicpu

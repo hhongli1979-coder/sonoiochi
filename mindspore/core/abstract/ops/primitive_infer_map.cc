@@ -63,10 +63,13 @@ PrimShapeDependMap &GetHostDependsMap() {
   // Registration directly by the host_depends map will be deprecated and
   // should be registered by the REGISTER_HOST_DEPENDS
   using ShapeSet = std::set<int64_t>;
+  using PrimShapeDependMap = mindspore::HashMap<std::string, ShapeSet>;
+  static const auto &kAdaptiveMaxPool3DGrad = prim::kPrimAdaptiveMaxPool3DGrad->name();
   static const auto &kOneHot = prim::kPrimOneHot->name();
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
+  static const auto &kSparseToDenseV2 = prim::kPrimSparseToDenseV2->name();
   static const auto &kResizeBicubic = prim::kPrimResizeBicubic->name();
   static const auto &kRandomCategorical = prim::kPrimRandomCategorical->name();
   static const auto &kMatrixDiagV3 = prim::kPrimMatrixDiagV3->name();
@@ -156,6 +159,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kResizeNearestNeighborV2, ShapeSet{1}},
                                          {kResizeNearestNeighborV2Grad, ShapeSet{1}},
                                          {kScatterNd, ShapeSet{2}},
+                                         {kSparseToDenseV2, ShapeSet{1}},
                                          {kSliceGrad, ShapeSet{2, 3}},
                                          {kFillV2, ShapeSet{0}},
                                          {kRandomCategorical, ShapeSet{1}},
@@ -182,7 +186,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kResizeNearestNeighborGrad, ShapeSet{1}},
                                          {kStandardNormal, ShapeSet{0}},
                                          {kStandardLaplace, ShapeSet{0}},
-                                         {kCropAndResizeGradImage, ShapeSet{3}}};
+                                         {kCropAndResizeGradImage, ShapeSet{3}},
+                                         {kAdaptiveMaxPool3DGrad, ShapeSet{1}}};
   return host_depends;
 }
 
@@ -316,31 +321,12 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimDebug, R{InferImplDebug, nullptr, true}},
     // Dynamic shape testing
     {prim::kPrimGpuConvertToDynamicShape, R{InferImplGpuConvertToDynamicShape, nullptr, true}},
-    // COOTensor
-    {prim::kPrimMakeCOOTensor, R{InferImplMakeCOOTensor, nullptr, true}},
-    {prim::kPrimCOOTensorGetValues, R{InferImplCOOTensorGetValues, nullptr, true}},
-    {prim::kPrimCOOTensorGetIndices, R{InferImplCOOTensorGetIndices, nullptr, true}},
-    {prim::kPrimCOOTensorGetDenseShape, R{InferImplCOOTensorGetDenseShape, nullptr, true}},
     // RowTensor
     {prim::kPrimMakeRowTensor, R{InferImplMakeRowTensor, nullptr, true}},
     {prim::kPrimRowTensorGetValues, R{InferImplRowTensorGetValues, nullptr, true}},
     {prim::kPrimRowTensorGetIndices, R{InferImplRowTensorGetIndices, nullptr, true}},
     {prim::kPrimRowTensorGetDenseShape, R{InferImplRowTensorGetDenseShape, nullptr, true}},
     {prim::kPrimRowTensorAdd, R{InferImplRowTensorAdd, nullptr, false}},
-    // CSRTensor
-    {prim::kPrimMakeCSRTensor, R{InferImplMakeCSRTensor, nullptr, true}},
-    {prim::kPrimCSRTensorGetValues, R{InferImplCSRTensorGetValues, nullptr, true}},
-    {prim::kPrimCSRTensorGetIndptr, R{InferImplCSRTensorGetIndptr, nullptr, true}},
-    {prim::kPrimCSRTensorGetIndices, R{InferImplCSRTensorGetIndices, nullptr, true}},
-    {prim::kPrimCSRTensorGetDenseShape, R{InferImplCSRTensorGetDenseShape, nullptr, true}},
-    {prim::kPrimCSRMul, R{InferImplCSRElementWise, nullptr, true}},
-    {prim::kPrimCSRDiv, R{InferImplCSRElementWise, nullptr, true}},
-    {prim::kPrimCSRMV, R{InferImplCSRMV, nullptr, true}},
-    {prim::kPrimCSRMM, R{InferImplCSRMM, nullptr, true}},
-    {prim::kPrimCSRReduceSum, R{InferImplCSRReduceSum, nullptr, true}},
-    {prim::kPrimCSRGather, R{InferImplCSRGather, nullptr, true}},
-    {prim::kPrimCSR2COO, R{InferImplCSR2COO, nullptr, true}},
-    {prim::kPrimCOO2CSR, R{InferImplCOO2CSR, nullptr, true}},
     // Comm Ops
     {prim::kPrimAllSwap, R{InferImplAllSwap, nullptr, true}},
     {prim::kPrimMemCpyAsync, R{InferImplMemCpyAsync, nullptr, true}},

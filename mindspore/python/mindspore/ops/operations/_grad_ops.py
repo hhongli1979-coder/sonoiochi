@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -3161,6 +3161,15 @@ class PSROIPoolingGrad(Primitive):
         self.add_prim_attr('output_dim', self.output_dim)
 
 
+class AdaptiveMaxPool3DGrad(Primitive):
+    """Computes gradients for AdaptiveMaxPool3D operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdaptiveMaxPool3DGrad"""
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
 class TraceGrad(Primitive):
     """
     Computes grad for Trace operation.
@@ -3472,10 +3481,10 @@ class UpsampleTrilinear3DGrad(Primitive):
         validator.check_value_type('input_size', input_size, [list, tuple], self.name)
         for item in input_size:
             validator.check_value_type('input_size_item', item, int, self.name)
-        validator.check_value_type('output_size', output_size, [list], self.name)
+        validator.check_value_type("output_size", output_size, [list, tuple], self.name)
         for item in output_size:
             validator.check_value_type('output_size_item', item, int, self.name)
-        validator.check_value_type('scales', scales, [list], self.name)
+        validator.check_value_type("scales", scales, [list, tuple], self.name)
         for item in scales:
             validator.check_value_type('scales_item', item, float, self.name)
         validator.check_value_type('align_corners', align_corners, bool, self.name)
