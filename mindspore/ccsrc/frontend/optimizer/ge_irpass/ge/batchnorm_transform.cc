@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "frontend/optimizer/irpass/ge/batchnorm_transform.h"
+#include "frontend/optimizer/ge_irpass/ge/batchnorm_transform.h"
 
 #include <vector>
 #include <memory>

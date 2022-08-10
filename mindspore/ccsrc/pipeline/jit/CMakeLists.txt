@@ -7,6 +7,7 @@ file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "remove_value_node_dup.cc"
     "pipeline_split.cc"
     "compile_cache_manager.cc"
+    "ge/*.cc"
     "parse/*.cc"
     "static_analysis/*.cc"
     "debug/*.cc"
@@ -15,6 +16,9 @@ file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 
 file(GLOB PIPELINE_SRC_FILES "*.cc")
 set_property(SOURCE ${PIPELINE_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PIPELINE)
+
+file(GLOB_RECURSE GE_SRC_FILES "ge/*.cc")
+set_property(SOURCE ${GE_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_GE)
 
 file(GLOB_RECURSE PARSER_SRC_FILES "parse/*.cc")
 set_property(SOURCE ${PARSER_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PARSER)
