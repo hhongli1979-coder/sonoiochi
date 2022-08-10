@@ -1714,7 +1714,6 @@ OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &node, const AnfN
     auto idx = std::find(inputs_.begin(), inputs_.end(), pred) - inputs_.begin();
     OperatorPtr op = subgraph_input_cache_[idx];
     out_handler.op = op;
-    return out_handler;
   } else if (IsAfterGraph() && pred->isa<Parameter>()) {
     auto idx = std::find(inputs_.begin(), inputs_.end(), pred) - inputs_.begin();
     auto idx_cond = prev_after_cond_map_[idx];
@@ -1724,20 +1723,17 @@ OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &node, const AnfN
       auto idx_out = prev_cond_to_while_out_index_[idx_cond];
       out_handler = while_output_handle_cache_[prev_while_node_]->at(idx_out);
     }
-    return out_handler;
-  }
-
-  if (!pred->isa<CNode>()) {
-    return OutHandler(Convert(pred), "");
-  }
-  uint64_t output_index = 0;
-  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+  } else if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+    uint64_t output_index = 0;
     TraceTupleGetItem(node->cast<CNodePtr>(), &output_index);
+    auto adpt = FindAdapter(pred, training_);
+    MS_EXCEPTION_IF_NULL(adpt);
+    out_handler = adpt->getOutput(Convert(pred), static_cast<int32_t>(output_index));
+  } else {
+    out_handler.op = Convert(pred);
   }
 
-  auto adpt = FindAdapter(pred, training_);
-  MS_EXCEPTION_IF_NULL(adpt);
-  return adpt->getOutput(Convert(pred), static_cast<int32_t>(output_index));
+  return out_handler;
 }
 
 void DfGraphConvertor::DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pred, size_t i) {
