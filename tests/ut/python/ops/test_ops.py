@@ -123,6 +123,7 @@ from mindspore.ops.operations.nn_ops import ReLUV3
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToDense
 from mindspore.ops.operations.sparse_ops import DenseToCSRSparseMatrix, Sspaddmm
 from mindspore.ops.operations.sparse_ops import SparseTensorDenseMatmul
+from mindspore.ops.operations.sparse_ops import SparseToDenseV2
 from mindspore.ops.operations.sparse_ops import SparseMatrixNNZ
 from mindspore.ops.operations.sparse_ops import SparseTensorDenseAdd
 from mindspore.ops.operations.sparse_ops import SparseMatrixTranspose
@@ -135,6 +136,7 @@ from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegment
 from mindspore.ops.operations.other_ops import BlackmanWindow
 from mindspore.ops.operations.nn_ops import SparseApplyCenteredRMSProp
 from mindspore.ops.operations.nn_ops import SparseApplyProximalGradientDescent
+from mindspore.ops.operations.sparse_ops import SparseReshape
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
 from mindspore.ops.operations.array_ops import LeftShift
@@ -3254,6 +3256,13 @@ test_case_array_ops = [
         'block': P.SpaceToDepth(2),
         'desc_inputs': [[1, 3, 2, 2]],
         'desc_bprop': [[1, 12, 1, 1]]}),
+    ('SparseToDenseV2', {
+        'block': SparseToDenseV2(),
+        'desc_inputs': [Tensor(np.array([[0, 1]]).astype(np.int32)),
+                        Tensor(np.array([2, 2]).astype(np.int32)),
+                        Tensor(np.array([1.0]).astype(np.float32)),
+                        Tensor(0.0, dtype=mstype.float32)],
+        'desc_bprop': [Tensor(np.array([[0.0, 1.0], [0.0, 0.0]]).astype(np.float32))]}),
     ('DepthToSpace', {
         'block': P.DepthToSpace(2),
         'desc_inputs': [[1, 12, 1, 1]],
@@ -4228,6 +4237,16 @@ test_case_other_ops = [
                         Tensor(np.array([0, 2, 2]).astype(np.int32)),
                         Tensor(np.array([0, 2]).astype(np.int32)),
                         Tensor(np.array([5.3, 2.4]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('SparseReshape', {
+        'block': SparseReshape(),
+        'desc_inputs': [Tensor(np.array([[0, 0, 0],
+                                         [0, 0, 1],
+                                         [0, 1, 0],
+                                         [1, 0, 0],
+                                         [1, 2, 3]], np.int64)),
+                        Tensor(np.array([2, 3, 6], np.int64)),
+                        Tensor(np.array([9, -1], np.int64))],
         'skip': ['backward']}),
 ]
 

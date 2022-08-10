@@ -35,6 +35,7 @@ from ...common._decorator import deprecated
 from ...common.parameter import Parameter
 from ...common.tensor import Tensor
 from ..._c_expression import Tensor as Tensor_
+from ..._c_expression import get_dyn_shape
 
 
 class _ScatterOp(PrimitiveWithInfer):
@@ -198,7 +199,7 @@ class Expand(Primitive):
     Examples:
         >>> x = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
         >>> shape = Tensor(np.array([3,4]), mindspore.int32)
-        >>> expand = ops.Expand()
+        >>> expand = Expand()
         >>> y = expand(x, shape)
         >>> print(y)
         [[1. 1. 1. 1.]
@@ -269,6 +270,9 @@ class DType(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize DType"""
+
+    def __call__(self, x):
+        return x.dtype
 
 
 class SameTypeShape(PrimitiveWithInfer):
@@ -805,12 +809,13 @@ class Shape(Primitive):
     def __init__(self):
         """Initialize Shape"""
 
+    def __call__(self, x):
+        return get_dyn_shape(x)
+
 
 class TensorShape(Primitive):
     """
     Returns the shape of the input tensor.
-
-    Refer to :func:`mindspore.ops.dyn_shape` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1051,9 +1056,6 @@ class UniqueConsecutive(Primitive):
 class Gather(Primitive):
     r"""
     Returns the slice of the input tensor corresponding to the elements of `input_indices` on the specified `axis`.
-
-    .. warning::
-        This is an experimental prototype that is subject to change and/or deletion.
 
     The following figure shows the calculation process of Gather commonly:
 
@@ -3728,13 +3730,13 @@ class Diag(PrimitiveWithCheck):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> input_x = Tensor([1, 2, 3, 4])
+        >>> input_x = Tensor([1, 2, 3, 4]).astype('int32')
         >>> diag = ops.Diag()
         >>> output = diag(input_x)
         >>> print(output)
-        [[1, 0, 0, 0],
-         [0, 2, 0, 0],
-         [0, 0, 3, 0],
+        [[1, 0, 0, 0]
+         [0, 2, 0, 0]
+         [0, 0, 3, 0]
          [0, 0, 0, 4]]
     """
 
@@ -4785,9 +4787,9 @@ class ScatterDiv(_ScatterOpDynamic):
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32 or
+        - **indices** (Tensor) - The index to do divide operation whose data type must be mindspore.int32 or
           mindspore.int64.
-        - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
+        - **updates** (Tensor) - The tensor doing the divide operation with `input_x`,
           the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
 
     Outputs:
@@ -5547,7 +5549,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
         TypeError: If `paddings` is neither list nor tuple.
         ValueError: If `block_shape` is not one dimensional when `block_shape` is a list or tuple.
         ValueError: If the length of `block_shape` is not 2 on Ascend.
-        ValueError: If shape of `paddings` is not (2, M), where M is the length of `block_shape`.
+        ValueError: If shape of `paddings` is not (M, 2), where M is the length of `block_shape`.
         ValueError: If the element of `block_shape` is not an integer larger than 1.
         ValueError: If the element of `paddings` is not an integer larger than 0.
 
@@ -5571,7 +5573,6 @@ class SpaceToBatchND(PrimitiveWithInfer):
     def __init__(self, block_shape, paddings):
         """Initialize SpaceToBatchND"""
         validator.check_value_type('paddings type', paddings, [list, tuple], self.name)
-        validator.check('paddings length', len(paddings), 'default value', 2, Rel.EQ, self.name)
 
         if isinstance(block_shape, int):
             block_shape = (block_shape,) * np.array(paddings).shape[0]
@@ -6175,9 +6176,9 @@ class IdentityN(Primitive):
 class Range(PrimitiveWithCheck):
     r"""
     Creates a sequence of numbers that begins at `start` and extends by increments of
-    `delta` up to but not including `limit`.
+    `delta` up to but not including `limit`. Length of the created sequence can not exceed 1000000.
 
-    Refer to :func:`mindspore.ops.range` for more detailed.
+    Refer to :func:`mindspore.ops.range` for more details.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -6205,7 +6206,7 @@ class Range(PrimitiveWithCheck):
         validator.check("delta_shape", len(delta_shape), "", 0, Rel.EQ, self.name)
 
     def check_dtype(self, start_dtype, limit_dtype, delta_dtype):
-        valid_dtypes = [mstype.int32, mstype.float32]
+        valid_dtypes = [mstype.int32, mstype.float32, mstype.int64, mstype.float64]
         inputs = {"start": start_dtype, "limit": limit_dtype, "delta": delta_dtype}
         validator.check_tensors_dtypes_same_and_valid(inputs, valid_dtypes, self.name)
 
@@ -6958,7 +6959,6 @@ class ExtractVolumePatches(Primitive):
         x_n, k_d * k_h * k_w * x_c, (x_d + s_d - 1) / s_d, (x_h + s_h - 1) / s_h, (x_w + s_w - 1) / s_w)`.
 
     Raises:
-        TypeError: If dtype of input_x is neither float16 nor float32.
         TypeError: If kernel_size or strides is not a list, a tuple or an int.
         TypeError: If input_x is not a tensor.
         TypeError: If padding is not str.
@@ -6976,9 +6976,13 @@ class ExtractVolumePatches(Primitive):
         ValueError: If x_d * x_h * x_w is greater than 2048.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Example:
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops as P
+        >>> from mindspore import dtype as mstype
+        >>> import numpy as np
         >>> kernel_size = (1, 1, 2, 2, 2)
         >>> strides = (1, 1, 1, 1, 1)
         >>> padding = "VALID"

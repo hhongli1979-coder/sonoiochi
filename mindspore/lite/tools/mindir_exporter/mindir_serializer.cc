@@ -105,7 +105,6 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
     MS_LOG(ERROR) << "parse path failed.";
     return ret;
   }
-
   ret = RemoveQuantParameterHolder(func_graph);
   if (ret != RET_OK && ret != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "remove quant parameter holder failed.";

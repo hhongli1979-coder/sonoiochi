@@ -220,6 +220,8 @@ from .check_numerics import _check_numerics_aicpu
 from .affine_grid import _affine_grid_aicpu
 from .cummax import _cummax_aicpu
 from .lcm import _lcm_aicpu
+from .cumsum import _cumsum_aicpu
+from .cumprod import _cumprod_aicpu
 from .round import _round_aicpu
 from .gcd import _gcd_aicpu
 from .truncated_normal import _truncated_normal_aicpu
@@ -304,4 +306,12 @@ from .sparse_apply_proximal_gradient_descent import _sparse_apply_proximal_gradi
 from .sparse_apply_momentum import _sparse_apply_momentum_aicpu
 from .linear_sum_assignment import _linear_sum_assignment_aicpu
 from .orgqr import _orgqr_aicpu
+from .sparse_to_dense_v2 import _sparse_to_dense_v2_aicpu
 from .sparse_sparse_minimum import _sparse_sparse_minimum_aicpu
+from .broadcast_to import _broadcast_to_aicpu
+from .random_shuffle import _random_shuffle_aicpu
+from .reservoir_replay_buffer import _rrb_create_op_cpu
+from .reservoir_replay_buffer import _rrb_push_op_cpu
+from .reservoir_replay_buffer import _rrb_sample_op_cpu
+from .reservoir_replay_buffer import _rrb_destroy_op_cpu
+from .sparse_reshape import _sparse_reshape_aicpu

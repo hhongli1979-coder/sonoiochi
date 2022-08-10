@@ -136,10 +136,9 @@ void DisableMindRT(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
   bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-  bool enable_old_runtime = (common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "0");
   bool use_old_vm_for_control_parallel =
     func_graph->exist_multi_target() && ExistControlFlow(func_graph) && is_parallel_mode;
-  if (enable_old_runtime || use_old_vm_for_control_parallel) {
+  if (use_old_vm_for_control_parallel) {
     MS_LOG(INFO) << "Disable mindRT in the heterogeneous + control flow + parallel scenario.";
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     // Async update the backend.
@@ -809,7 +808,7 @@ bool EliminateForwardCNode(const ResourcePtr &resource) {
   auto phase = graph_executor->phase();
   MS_LOG(DEBUG) << "The phase of current pipeline graph is: " << phase;
   // Exporting graph in PyNative mode or only running forward process no need to do this action.
-  auto pynative_exec = pynative::PynativeExecutor::GetInstance();
+  auto pynative_exec = pynative::PyNativeExecutor::GetInstance();
   if (phase.find("export") == 0 || !pynative_exec->grad_flag()) {
     MS_LOG(DEBUG) << "When exporting graph or only running forward process, no need to eliminate forward cnode.";
     auto grad_exec = pynative_exec->grad_executor();

@@ -23,14 +23,14 @@ from mindspore.common._utils import is_shape_unknown
 from mindspore import context
 
 from mindspore import log as logger
-from . import dtype as mstype
-from ._register_for_tensor import tensor_operator_registry
-from .._c_expression import COOTensor as COOTensor_
-from .._c_expression import CSRTensor as CSRTensor_
-from .._c_expression import RowTensor as RowTensor_
-from .._c_expression import Tensor as Tensor_
-from .._checkparam import Rel
-from .._checkparam import Validator as validator
+from mindspore.common import dtype as mstype
+from mindspore.common._register_for_tensor import tensor_operator_registry
+from mindspore._c_expression import COOTensor as COOTensor_
+from mindspore._c_expression import CSRTensor as CSRTensor_
+from mindspore._c_expression import RowTensor as RowTensor_
+from mindspore._c_expression import Tensor as Tensor_
+from mindspore._checkparam import Rel
+from mindspore._checkparam import Validator as validator
 
 __all__ = ['Tensor', 'RowTensor', 'SparseTensor', 'COOTensor', 'CSRTensor']
 np_types = (np.int8, np.int16, np.int32, np.int64,
@@ -1589,6 +1589,11 @@ class Tensor(Tensor_):
         Returns:
             Tensor, has the same data type as input tensor.
 
+        Raises:
+            TypeError: If `axis` is not one of the following: int, tuple or list.
+            TypeError: If `keep_dims` is not a bool.
+            ValueError: If `axis` is out of range.
+
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
 
@@ -1610,6 +1615,74 @@ class Tensor(Tensor_):
             axis = ()
         return tensor_operator_registry.get('mean')(keep_dims)(self, axis)
 
+    def amin(self, axis=(), keep_dims=False):
+        """
+        Reduces a dimension of a tensor by the minimum value in the dimension, by default. And also can
+        reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the
+        same by controlling `keep_dims`.
+
+        Args:
+            axis (Union[None, int, tuple(int), list(int)]): Dimensions of reduction.
+                When the axis is None or empty tuple, reduce all dimensions. When the axis is int, tuple(int) or
+                list(int), if the dimension of Tensor is dim, the value range is [-dim, dim). Default: ().
+            keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
+
+        Returns:
+            Tensor, has the same data type as input tensor.
+
+        Raises:
+            TypeError: If `axis` is not one of the following: int, tuple or list.
+            TypeError: If `keep_dims` is not a bool.
+            ValueError: If `axis` is out of range.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
+            >>> output = input_x.amin()
+            >>> print(output)
+            1.0
+        """
+        self._init_check()
+        return tensor_operator_registry.get('amin')(self, axis, keep_dims)
+
+    def amax(self, axis=(), keep_dims=False):
+        """
+        Reduces a dimension of a tensor by the maximum value in the dimension, by default. And also can
+        reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the
+        same by controlling `keep_dims`.
+
+        Args:
+            axis (Union[None, int, tuple(int), list(int)]): Dimensions of reduction.
+                When the axis is None or empty tuple, reduce all dimensions. When the axis is int, tuple(int) or
+                list(int), if the dimension of Tensor is dim, the value range is [-dim, dim). Default: ().
+            keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
+
+        Returns:
+            Tensor, has the same data type as input tensor.
+
+        Raises:
+            TypeError: If `axis` is not one of the following: int, tuple or list.
+            TypeError: If `keep_dims` is not a bool.
+            ValueError: If `axis` is out of range.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.array([1, 2, 3], dtype=np.float32))
+            >>> output = input_x.amax()
+            >>> print(output)
+            3.0
+        """
+        self._init_check()
+        return tensor_operator_registry.get('amax')(self, axis, keep_dims)
+
     def prod(self, axis=(), keep_dims=False):
         """
         Reduce a dimension of a tensor by product all elements in the dimension.
@@ -1626,6 +1699,7 @@ class Tensor(Tensor_):
         Raises:
             TypeError: If `axis` is not one of the following: int, tuple or list.
             TypeError: If `keep_dims` is not a bool.
+            ValueError: If `axis` is out of range.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1991,10 +2065,10 @@ class Tensor(Tensor_):
         perm = tuple(range(0, self.ndim))
         if axis2 + 1 < self.ndim:
             new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+                perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
         else:
             new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+                perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
         return tensor_operator_registry.get('transpose')()(self, new_perm)
 
@@ -2506,7 +2580,7 @@ class Tensor(Tensor_):
         Return the maximum of a tensor or maximum along an axis.
 
         Args:
-            axis (Union[None, int, tuple of ints], optional): Axis or
+            axis (Union[None, int, list, tuple of ints], optional): Axis or
                 axes along which to operate. By default, flattened input is used. If
                 this is a tuple of ints, the maximum is selected over multiple axes,
                 instead of a single axis or all the axes as before. Default: None.
@@ -2558,7 +2632,7 @@ class Tensor(Tensor_):
         Return the minimum of a tensor or minimum along an axis.
 
         Args:
-            axis (Union[None, int, tuple of ints], optional): Axis or
+            axis (Union[None, int, list, tuple of ints], optional): Axis or
                 axes along which to operate. By default, flattened input is used. If
                 this is a tuple of ints, the minimum is selected over multiple axes,
                 instead of a single axis or all the axes as before. Default: None.
@@ -4496,12 +4570,12 @@ class Tensor(Tensor_):
 
         Examples:
             >>> from mindspore import Tensor
-            >>> x = Tensor([1, 2, 3, 4])
+            >>> x = Tensor([1, 2, 3, 4]).astype('int32')
             >>> output = x.diag()
             >>> print(output)
-            [[1, 0, 0, 0],
-             [0, 2, 0, 0],
-             [0, 0, 3, 0],
+            [[1, 0, 0, 0]
+             [0, 2, 0, 0]
+             [0, 0, 3, 0]
              [0, 0, 0, 4]]
         """
         self._init_check()
@@ -4509,7 +4583,12 @@ class Tensor(Tensor_):
 
     def xdivy(self, y):
         """
-        Divides self tensor by the input tensor element-wise. Returns zero when self is zero.
+        Divides self tensor by the input tensor element-wise. Returns zero when self is zero. The dtype of
+        original Tensor must be one of float, complex or bool. For simplicity, use x denotes the original Tensor.
+
+        .. math::
+
+            out_i = x_{i} / {y_{i}}
 
         self and `y` comply with the implicit type conversion rules to make the data types consistent.
         'y' must be tensor or scalar, When y is tensor, dtypes of self and y cannot be bool at the same time,
@@ -4602,6 +4681,9 @@ class Tensor(Tensor_):
         When the inputs are one tensor and one scalar,
         the scalar could only be a constant.
 
+        .. warning::
+            - On Ascend, the data type of `x` and `y` must be float16 or float32.
+
         Args:
             - **y** (Union[Tensor, number.Number, bool]) - The `y` input is a number.Number or
               a bool or a tensor whose data type is number or bool.
@@ -4612,7 +4694,7 @@ class Tensor(Tensor_):
 
         Raises:
             TypeError: If `y` is not a number.Number or a bool or a Tensor.
-            TypeError: If dtype of `x` and 'y' is not in [float16, float32, float64] .
+            TypeError: If dtype of `x` and 'y' is not in [float16, float32, float64, complex64, complex128] .
             ValueError: If `x` could not be broadcast to a tensor with shape of `y`.
 
         Supported Platforms:
@@ -4739,15 +4821,11 @@ class Tensor(Tensor_):
             axis (int): The dimension need to reduce. Default: 0.
             keepdim (bool): Whether the output tensor need to retain `axis` dimension or not. Default: False.
 
-        Outputs:
-              Not exist when global_median is True.
-
         Returns:
-            y (Tensor) - Has the same dtype as the self Tensor.
-                If `keep_dims` is true, the output tensors have the same dimension as the self Tensor except in
-                dimension `axis` which are of size 1. Otherwise, the outputs tensor have 1 fewer dimension than input.
+            y (Tensor) - Has the same dtype as the self Tensor. If `global_median` is true, the `y` has only one
+                element.  If `keep_dims` is true, the `y` has the same shape as the self Tensor except the shape of
+                `y` in dimension `axis` is size 1. Otherwise, the `y` lacks `axis` dimension than input.
             indices (Tensor) - Has the same shape as the `y`, but dtype is int64.
-                Not exist when global_median is True.
 
         Raises:
             TypeError: If dtype of self Tensor is not one of the following: int16, int32, int64, float32, double.
@@ -5373,8 +5451,7 @@ class CSRTensor(CSRTensor_):
         Supported Platforms:
             ``GPU``
         """
-        coo_tensor = self.to_coo()
-        return coo_tensor.to_dense()
+        return tensor_operator_registry.get("csr_to_dense")(self)
 
     def astype(self, dtype):
         """
@@ -5510,7 +5587,6 @@ class CSRTensor(CSRTensor_):
         """
         data = self.values.abs()
         return CSRTensor(self.indptr, self.indices, data, self.shape)
-
 
     def add(self, b, alpha, beta):
         """

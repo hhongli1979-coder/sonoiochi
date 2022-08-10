@@ -91,6 +91,7 @@ Activation Functions
     mindspore.ops.selu
     mindspore.ops.softsign
     mindspore.ops.soft_shrink
+    mindspore.ops.softmax
     mindspore.ops.tanh
 
 Sampling Functions
@@ -240,9 +241,12 @@ Reduction Functions
     mindspore.ops.amax
     mindspore.ops.amin
     mindspore.ops.argmin
+    mindspore.ops.cummax
+    mindspore.ops.cummin
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
+    mindspore.ops.median
     mindspore.ops.min
     mindspore.ops.norm
     mindspore.ops.prod
@@ -265,8 +269,6 @@ Comparison Functions
     :template: classtemplate.rst
 
     mindspore.ops.approximate_equal
-    mindspore.ops.cummax
-    mindspore.ops.cummin
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.gt
@@ -476,6 +478,7 @@ Sparse Functions
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
     mindspore.ops.csr_to_coo
+    mindspore.ops.csr_softmax
     mindspore.ops.sparse_add
 
 Gradient Clipping
@@ -513,7 +516,7 @@ Parameter Operation Functions
     mindspore.ops.scatter_update
 
 Differential Functions
-----------------
+----------------------
 
 .. msplatformautosummary::
     :toctree: ops

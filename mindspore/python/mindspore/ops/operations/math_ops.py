@@ -258,7 +258,7 @@ class Addcdiv(Primitive):
         - **value** (Tensor) - The multiplier for tensor x1/x2.
 
     Outputs:
-        Tensor y, has the same shape and dtype as x1/x2.
+        Tensor, has the same shape and dtype as x1/x2.
 
     Raises:
         TypeError: If dtype of `x1`, `x2`, `value`, `input_data` is not tensor.
@@ -267,7 +267,7 @@ class Addcdiv(Primitive):
         ValueError: If `input_data` could not be broadcast to tensors with shapes of `value*(x1/x2)`.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_data = Tensor(np.array([1, 1, 1, 1]), mindspore.float32)
@@ -313,7 +313,7 @@ class Addcmul(Primitive):
         ValueError: If `input_data` could not be broadcast to tensors with shapes of `value*(x1*x2)`.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_data = Tensor(np.array([1, 1, 1]), mindspore.float32)
@@ -556,6 +556,10 @@ class _Reduce(PrimitiveWithInfer):
         # when axis value is none, the output shape is computed by axis shape
         elif axis_v is None:
             axis_shape_list = axis['shape']
+            if len(axis_shape_list) != 1:
+                axis_type = axis['dtype']
+                raise TypeError(f"For \'{self.name}\', the axis type of {axis_type}\'s shape length should be 1,"
+                                f"but got \'{len(axis_shape_list)}\'")
             validator.check_int(len(axis_shape_list), 1, Rel.EQ, 'the shape of axis', self.name)
             axis_shape = axis_shape_list[0]
             out_shape, output_min_shape, output_max_shape = _Reduce._infer_shape_with_axis_shape(
@@ -1174,7 +1178,7 @@ class ReduceProd(_Reduce):
         super(ReduceProd, self).__init__(keep_dims)
 
 
-class CumProd(PrimitiveWithInfer):
+class CumProd(Primitive):
     """
     Computes the cumulative product of the tensor x along axis.
     For example, if input is a vector of size N, the result will also be a vector of size N, with elements.
@@ -1201,7 +1205,7 @@ class CumProd(PrimitiveWithInfer):
         ValueError: If `axis` is None.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> a, b, c, = 1, 2, 3
@@ -1230,9 +1234,9 @@ class CumProd(PrimitiveWithInfer):
          [ 4. 10. 18.]
          [20. 30. 90.]]
         >>> print(output5)
-        [[1.  2.   6.]
-         [4. 20. 120.]
-         [5. 15.  75.]]
+        [[  1.   2.   6.]
+         [  4.  20. 120.]
+         [  5.  15.  75.]]
     """
 
     @prim_attr_register
@@ -1242,19 +1246,6 @@ class CumProd(PrimitiveWithInfer):
         self.exclusive = validator.check_value_type("exclusive", exclusive, [bool], cls_name)
         self.reverse = validator.check_value_type("reverse", reverse, [bool], cls_name)
         self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
-
-    def infer_shape(self, x_shape, axis_shape):
-        return x_shape
-
-    def infer_dtype(self, x_type, axis_type):
-        cls_name = self.name
-        validator.check_tensor_dtype_valid('x', x_type, mstype.number_type, cls_name)
-        validator.check_subclass("axis", axis_type, mstype.int_, cls_name)
-        return x_type
-
-    def infer_value(self, x, axis):
-        if axis is None:
-            raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
 
 
 class Lcm(Primitive):
@@ -1570,7 +1561,7 @@ class Betainc(Primitive):
         """Initialize Betainc"""
 
 
-class CumSum(PrimitiveWithInfer):
+class CumSum(Primitive):
     """
     Computes the cumulative sum of input tensor along axis.
 
@@ -2457,7 +2448,7 @@ class Einsum(Primitive):
         >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
         >>> equation = "i->"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum(*[x])
+        >>> output = einsum([x])
         >>> print(output)
         [7.]
         >>>
@@ -2475,26 +2466,29 @@ class Einsum(Primitive):
         >>> einsum = ops.Einsum(equation)
         >>> output = einsum((x, y))
         >>> print(output)
-        [[16., 22.], [37., 52.]]
+        [[16. 22.]
+        [37. 52.]]
         >>>
         >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
         >>> equation = "ij->ji"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum((x))
+        >>> output = einsum((x,))
         >>> print(output)
-        [[1., 4.], [2., 5.], [3., 6.]]
+        [[1. 4.]
+        [2. 5.]
+        [3. 6.]]
         >>>
         >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
         >>> equation = "ij->j"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum((x))
+        >>> output = einsum((x,))
         >>> print(output)
-        [[5., 7., 9.]]
+        [5. 7. 9.]
         >>>
         >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
         >>> equation = "...->"
         >>> einsum = ops.Einsum(equation)
-        >>> output = einsum((x))
+        >>> output = einsum((x,))
         >>> print(output)
         [21.]
         >>>
@@ -2504,7 +2498,9 @@ class Einsum(Primitive):
         >>> einsum = ops.Einsum(equation)
         >>> output = einsum((x, y))
         >>> print(output)
-        [[2., 4., 1.], [4., 8., 2.], [6., 12., 3.]]
+        [[ 2. 4. 1.]
+        [ 4. 8. 2.]
+        [ 6. 12. 3.]]
     """
 
     @prim_attr_register
@@ -5556,7 +5552,7 @@ class Erfinv(Primitive):
         TypeError: If dtype of `input_x` is neither float32 nor float16.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([0, 0.5, -0.9]), mindspore.float32)
@@ -6606,7 +6602,6 @@ class STFT(Primitive):
 
     input:
         - **x** (Tensor) - Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor.
-          n_fft (int): The size of Fourier transform.
         - **window** (Tensor) - the optional window function.
 
 

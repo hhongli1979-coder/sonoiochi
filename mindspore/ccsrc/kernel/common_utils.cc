@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <thread>
 #include <tuple>
+#include <cmath>
 #include "nlohmann/json.hpp"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -564,16 +565,12 @@ std::string GetProcessor(const AnfNodePtr &anf_node) {
   return device;
 }
 
-bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b) {
-  if (shape_a.size() != shape_b.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < shape_a.size(); ++i) {
-    if (shape_a[i] != shape_b[i]) {
-      return false;
-    }
-  }
-  return true;
+bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b) { return shape_a == shape_b; }
+
+bool CheckShapesSame(const ShapeArray &shape_array) {
+  auto first_shape = shape_array[0];
+  return std::all_of(shape_array.begin() + 1, shape_array.end(),
+                     [&first_shape](const ShapeVector &shape) { return IsSameShape(shape, first_shape); });
 }
 
 std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfNodePtr> &node_list,
@@ -1391,5 +1388,12 @@ bool AlignedBroadCastShape(size_t align_rank, std::vector<size_t> *broadcast, st
   return true;
 }
 }  // namespace broadcast_utils
+
+namespace math {
+void SinCosf(float x, float *sinv, float *cosv) {
+  *sinv = sinf(x);
+  *cosv = cosf(x);
+}
+}  // namespace math
 }  // namespace kernel
 }  // namespace mindspore

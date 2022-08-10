@@ -32,6 +32,7 @@
 
 namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
+constexpr auto kAdaptiveMaxPool3DGradOpName = "AdaptiveMaxPool3DGrad";
 constexpr auto kFractionalAvgPoolGradOpName = "FractionalAvgPoolGrad";
 constexpr auto kSegmentMaxOpName = "SegmentMax";
 constexpr auto kSegmentMinOpName = "SegmentMin";
@@ -182,6 +183,7 @@ constexpr auto kBiasAddOpName = "BiasAdd";
 constexpr auto kConfusionMulGradOpName = "ConfusionMulGrad";
 constexpr auto kStreamSwitchOpName = "StreamSwitch";
 constexpr auto kStreamActiveOpName = "StreamActive";
+constexpr auto kEndGraph = "EndGraph";
 constexpr auto kAssignAddOpName = "AssignAdd";
 constexpr auto kAssignSubOpName = "AssignSub";
 constexpr auto kSendOpName = "StreamSend";
@@ -380,6 +382,10 @@ constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
+constexpr auto kReservoirReplayBufferCreate = "ReservoirReplayBufferCreate";
+constexpr auto kReservoirReplayBufferPush = "ReservoirReplayBufferPush";
+constexpr auto kReservoirReplayBufferSample = "ReservoirReplayBufferSample";
+constexpr auto kReservoirReplayBufferDestroy = "ReservoirReplayBufferDestroy";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
 constexpr auto kResizeAreaOpName = "ResizeArea";
 constexpr auto kNonZeroOpName = "NonZero";
@@ -404,6 +410,7 @@ constexpr auto kCSRDivOpName = "CSRDiv";
 constexpr auto kCSRGatherOpName = "CSRGather";
 constexpr auto kCSR2COOOpName = "CSR2COO";
 constexpr auto kCOO2CSROpName = "COO2CSR";
+constexpr auto kRandomShuffle = "RandomShuffle";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -901,7 +908,9 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kSegmentMeanOpName,
                                               kSegmentProdOpName,
                                               kNonZeroOpName,
-                                              kSparseSparseMinimumOpName};
+                                              kSparseSparseMinimumOpName,
+                                              kRpcRecvOpName,
+                                              kAdaptiveMaxPool3DGradOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};

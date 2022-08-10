@@ -75,9 +75,10 @@ AnfNodePtr GetAccuGrad(const std::vector<AnfNodePtr> &parameters, const std::str
 
 void MarkForwardCNode(const FuncGraphPtr &root);
 
-bool FindCommunicationOp(const std::vector<AnfNodePtr> &all_nodes);
+void ExceptionIfHasCommunicationOp(const std::vector<AnfNodePtr> &all_nodes);
 
-void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tensor_redistribution);
+void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tensor_redistribution,
+                        const NodeUsersMap &node_users_map);
 
 void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node);
 
@@ -85,10 +86,6 @@ void InsertVirtualDivOp(const VirtualDivOp &virtual_div_op, const CNodePtr &node
 
 std::pair<bool, CNodePtr> FindCNode(const AnfNodePtr &anode, const std::string &name, const FuncGraphPtr &func_graph,
                                     size_t max_depth);
-
-// Generate without initing parallel operator
-OperatorInfoPtr NewOperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs &attrs,
-                                    std::vector<Shapes> shape_list);
 
 // Extract strategy from attr
 StrategyPtr ExtractStrategy(const ValuePtr &stra);

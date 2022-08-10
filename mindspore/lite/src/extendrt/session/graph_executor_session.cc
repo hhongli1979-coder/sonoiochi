@@ -70,6 +70,20 @@ std::vector<tensor::TensorPtr> GraphExecutorSession::GetOutputs() { return outpu
 std::vector<tensor::TensorPtr> GraphExecutorSession::GetInputs() { return inputs_; }
 std::vector<std::string> GraphExecutorSession::GetOutputNames() { return output_names_; }
 std::vector<std::string> GraphExecutorSession::GetInputNames() { return input_names_; }
-tensor::TensorPtr GraphExecutorSession::GetOutputByTensorName(const std::string &tensorName) { return nullptr; }
-tensor::TensorPtr GraphExecutorSession::GetInputByTensorName(const std::string &name) { return nullptr; }
+tensor::TensorPtr GraphExecutorSession::GetOutputByTensorName(const std::string &tensorName) {
+  for (size_t i = 0; i < output_names_.size(); i++) {
+    if (output_names_[i] == tensorName) {
+      return outputs_[i];
+    }
+  }
+  return nullptr;
+}
+tensor::TensorPtr GraphExecutorSession::GetInputByTensorName(const std::string &name) {
+  for (size_t i = 0; i < input_names_.size(); i++) {
+    if (input_names_[i] == name) {
+      return inputs_[i];
+    }
+  }
+  return nullptr;
+}
 }  // namespace mindspore

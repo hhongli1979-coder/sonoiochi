@@ -197,6 +197,22 @@ class _Context:
                              f"or context.PYNATIVE_MODE (1), but got {mode}.")
         self.set_param(ms_ctx_param.mode, mode)
 
+    def set_memory_optimize_level(self, memory_optimize_level):
+        """
+        The memory optimize level, support "O0", "O1".
+
+        Args:
+            target (str): "O0", "O1"
+        """
+        memory_optimize_levels = ["O0", "O1"]
+        if memory_optimize_level not in memory_optimize_levels:
+            raise ValueError(f"For 'context.set_context', the argument 'memory_optimize_level' must be one of "
+                             f"{memory_optimize_levels}, but got {memory_optimize_level}.")
+        if memory_optimize_level == "O0":
+            self.set_param(ms_ctx_param.memory_optimize_level, 0)
+        else:
+            self.set_param(ms_ctx_param.memory_optimize_level, 1)
+
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
         if not success:
@@ -353,7 +369,8 @@ class _Context:
         'mempool_block_size': set_mempool_block_size,
         'print_file_path': set_print_file_path,
         'env_config_path': set_env_config_path,
-        'runtime_num_threads': set_runtime_num_threads
+        'runtime_num_threads': set_runtime_num_threads,
+        'memory_optimize_level': set_memory_optimize_level
     }
 
     @property
@@ -1051,6 +1068,12 @@ def get_ps_context(attr_key):
         attr_key (str): The key of the attribute:
 
             - enable_ps (bool): Whether to enable parameter server training mode.
+            - config_file_path (string): Configuration file path used by recovery, parameter server training mode only
+              supports Server disaster recovery currently. Default: ''.
+            - scheduler_manage_port (int): Scheduler manage port used to scale out/in. Default: 11202.
+            - enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: False.
+            - client_password (str): Password to decrypt the secret key stored in the client certificate. Default: ''.
+            - server_password (str): Password to decrypt the secret key stored in the server certificate. Default: ''.
 
     Returns:
         Returns attribute value according to the key.

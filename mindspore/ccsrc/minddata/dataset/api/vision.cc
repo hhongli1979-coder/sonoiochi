@@ -20,7 +20,10 @@
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
 
+#include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
+#include "minddata/dataset/kernels/ir/vision/adjust_saturation_ir.h"
+#include "minddata/dataset/kernels/ir/vision/adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
@@ -79,6 +82,7 @@
 #include "minddata/dataset/kernels/ir/vision/solarize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
 #include "minddata/dataset/kernels/ir/vision/to_tensor_ir.h"
+#include "minddata/dataset/kernels/ir/vision/trivial_augment_wide_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 #include "minddata/dataset/util/log_adapter.h"
@@ -123,6 +127,18 @@ std::shared_ptr<TensorOperation> Affine::Parse() {
 }
 
 #ifndef ENABLE_ANDROID
+// AdjustBrightness Transform Operation.
+struct AdjustBrightness::Data {
+  explicit Data(float brightness_factor) : brightness_factor_(brightness_factor) {}
+  float brightness_factor_;
+};
+
+AdjustBrightness::AdjustBrightness(float brightness_factor) : data_(std::make_shared<Data>(brightness_factor)) {}
+
+std::shared_ptr<TensorOperation> AdjustBrightness::Parse() {
+  return std::make_shared<AdjustBrightnessOperation>(data_->brightness_factor_);
+}
+
 // AdjustGamma Transform Operation.
 struct AdjustGamma::Data {
   Data(float gamma, float gain) : gamma_(gamma), gain_(gain) {}
@@ -134,6 +150,30 @@ AdjustGamma::AdjustGamma(float gamma, float gain) : data_(std::make_shared<Data>
 
 std::shared_ptr<TensorOperation> AdjustGamma::Parse() {
   return std::make_shared<AdjustGammaOperation>(data_->gamma_, data_->gain_);
+}
+
+// AdjustSaturation Transform Operation.
+struct AdjustSaturation::Data {
+  explicit Data(float saturation_factor) : saturation_factor_(saturation_factor) {}
+  float saturation_factor_;
+};
+
+AdjustSaturation::AdjustSaturation(float saturation_factor) : data_(std::make_shared<Data>(saturation_factor)) {}
+
+std::shared_ptr<TensorOperation> AdjustSaturation::Parse() {
+  return std::make_shared<AdjustSaturationOperation>(data_->saturation_factor_);
+}
+
+// AdjustSharpness Transform Operation.
+struct AdjustSharpness::Data {
+  explicit Data(float sharpness_factor) : sharpness_factor_(sharpness_factor) {}
+  float sharpness_factor_;
+};
+
+AdjustSharpness::AdjustSharpness(float sharpness_factor) : data_(std::make_shared<Data>(sharpness_factor)) {}
+
+std::shared_ptr<TensorOperation> AdjustSharpness::Parse() {
+  return std::make_shared<AdjustSharpnessOperation>(data_->sharpness_factor_);
 }
 
 // AutoAugment Transform Operation.
@@ -1178,6 +1218,24 @@ ToTensor::ToTensor(std::string output_type) : data_(std::make_shared<Data>(outpu
 ToTensor::ToTensor(DataType::Type output_type) : data_(std::make_shared<Data>(output_type)) {}
 
 std::shared_ptr<TensorOperation> ToTensor::Parse() { return std::make_shared<ToTensorOperation>(data_->output_type_); }
+
+// TrivialAugmentWide Transform Operation.
+struct TrivialAugmentWide::Data {
+  Data(int32_t num_magnitude_bins, InterpolationMode interpolation, const std::vector<uint8_t> &fill_value)
+      : num_magnitude_bins_(num_magnitude_bins), interpolation_(interpolation), fill_value_(fill_value) {}
+  int32_t num_magnitude_bins_;
+  InterpolationMode interpolation_;
+  std::vector<uint8_t> fill_value_;
+};
+
+TrivialAugmentWide::TrivialAugmentWide(int32_t num_magnitude_bins, InterpolationMode interpolation,
+                                       const std::vector<uint8_t> &fill_value)
+    : data_(std::make_shared<Data>(num_magnitude_bins, interpolation, fill_value)) {}
+
+std::shared_ptr<TensorOperation> TrivialAugmentWide::Parse() {
+  return std::make_shared<TrivialAugmentWideOperation>(data_->num_magnitude_bins_, data_->interpolation_,
+                                                       data_->fill_value_);
+}
 
 // UniformAug Transform Operation.
 struct UniformAugment::Data {

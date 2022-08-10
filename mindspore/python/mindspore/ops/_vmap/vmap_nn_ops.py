@@ -25,6 +25,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import constexpr
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_unop_vmap_rule, _bdim_at_any, \
     _bdim_at_front, _bdim_at_back, _handle_broadcasting, get_unary_grad_vmap_rule, _raise_value_error, _vmap_clone_prim
+from .._vmap.vmap_array_ops import _get_reduce_batch_axis
 from ..primitive import Primitive
 
 
@@ -591,6 +592,26 @@ def get_matmul_vmap_rule(prim, axis_size):
         out_shape = F.shape(out)
         out = F.reshape(out, batch_origin_shape[:(nchw_size + 1 - chw_size)] + out_shape[chw_reverse_index:])
         return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.Softmax)
+def get_softmax_vmap_rule(prim, axis_size):
+    """VmapRule for `Softmax`"""
+    axis = prim.axis[0]
+    if isinstance(axis, tuple):
+        axis = axis[0]
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+        x, x_dim = x_bdim
+        x_ndim = F.rank(x)
+        batch_axis = _get_reduce_batch_axis(axis, x_dim, x_ndim)
+        out = P.Softmax(batch_axis)(x)
+        return out, x_dim
 
     return vmap_rule
 
@@ -1198,8 +1219,8 @@ def get_apply_adam_with_amsgrad_rule(prim, axis_size):
                 ValueError("The source axis of `var` is None, "
                            "but the source axis of `m/v/vhat/beta1_power/beta2_power/lr/grad` is not None. "
                            "The execution of operator `{}` cannot be guaranteed.".format(prim_name))
-            out_var, out_m, out_v, out_vhat = prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad, u_monad)
-            return ((out_var, None), (out_m, None), (out_v, None), (out_vhat, None))
+            out_var = prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad, u_monad)
+            return (out_var, None)
 
         if any(dim != 0 for dim in [var_dim, m_dim, v_dim, vhat_dim]):
             ValueError("For `{}`, the source axis of `var/m/v/vhat` must be 0, "
@@ -1211,8 +1232,8 @@ def get_apply_adam_with_amsgrad_rule(prim, axis_size):
         lr = _bdim_at_front(lr, lr_dim, axis_size)
         grad = _bdim_at_front(grad, grad_dim, axis_size)
 
-        out_var, out_m, out_v, out_vhat = batch_prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad, u_monad)
-        return ((out_var, 0), (out_m, 0), (out_v, 0), (out_vhat, 0))
+        out_var = batch_prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad, u_monad)
+        return (out_var, 0)
 
     return vmap_rule
 

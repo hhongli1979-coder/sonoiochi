@@ -34,6 +34,7 @@ from ..operations.array_ops import UniqueConsecutive
 from ..operations.array_ops import Col2Im
 from ..operations.array_ops import NonZero
 from ..operations.array_ops import IndexFill
+from ..operations.random_ops import RandomPoisson
 from ..composite import _VmapGeneralRule
 from ..operations.array_ops import TensorScatterElements
 
@@ -106,8 +107,18 @@ def _get_reduce_out_dim(x_dim, x_ndim, batch_axis):
             break
         if i == batch_axis:
             continue
-        else:
-            out_dim += 1
+        out_dim += 1
+    return out_dim
+
+
+@constexpr
+def _get_reduce_out_keep_dim(batch_axis, x_dim, keep_dim):
+    """get out_dim for reduce* operation with keep_dim attribute."""
+    if keep_dim is True:
+        return x_dim
+    out_dim = x_dim
+    if batch_axis < x_dim:
+        out_dim -= 1
     return out_dim
 
 
@@ -153,7 +164,7 @@ def get_arg_min_with_value_vmap_rule(prim, axis_size):
         x_ndim = ops.rank(var)
         batch_axis = _get_reduce_batch_axis(axis, x_dim, x_ndim)
         index, out = P.ArgMinWithValue(batch_axis, keep_dims)(var)
-        out_dim = _get_reduce_out_dim(x_dim, x_ndim, batch_axis)
+        out_dim = _get_reduce_out_keep_dim(batch_axis, x_dim, keep_dims)
         return (index, out_dim), (out, out_dim)
 
     return vmap_rule
@@ -1658,3 +1669,4 @@ get_unsupported_dynamic_vmap_rule = vmap_rules_getters.register(P.Unique)(get_un
 get_unsupported_dynamic_vmap_rule = \
     vmap_rules_getters.register(UniqueConsecutive)(get_unsupported_dynamic_vmap_rule)
 get_unsupported_dynamic_vmap_rule = vmap_rules_getters.register(Col2Im)(get_unsupported_dynamic_vmap_rule)
+get_unsupported_dynamic_vmap_rule = vmap_rules_getters.register(RandomPoisson)(get_unsupported_dynamic_vmap_rule)

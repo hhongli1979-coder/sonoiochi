@@ -184,6 +184,7 @@ from .math_func import (
     std,
     ldexp,
     mv,
+    addmv,
     inplace_add,
     inplace_sub,
     inplace_update,
@@ -282,6 +283,7 @@ from .nn_func import (
     hardswish,
     softsign,
     selu,
+    softmax,
     pdist,
     pad,
     mirror_pad,
@@ -327,6 +329,7 @@ from .sparse_func import (
     sparse_concat,
     csr_add,
     csr_softmax,
+    csr_to_dense,
 )
 from .random_func import (
     standard_laplace,
@@ -335,6 +338,7 @@ from .random_func import (
     standard_normal,
     random_gamma,
     uniform_candidate_sampler,
+    random_poisson,
 )
 from .grad import (
     grad_func,

@@ -90,7 +90,7 @@ def shard(fn, in_strategy, out_strategy, device="Ascend", level=0):
 @deprecated("1.8", "range", False)
 def arange(start=0, stop=None, step=1, rtype=None):
     r"""
-    The ops.arange interface is deprecated, please use :class:`mindspore.ops.range`
+    The ops.arange interface is deprecated, please use :func:`mindspore.ops.range`
 
     Supported Platforms:
         deprecated
@@ -348,6 +348,8 @@ tensor_operator_registry.register('abs', P.Abs)
 tensor_operator_registry.register('tan', P.Tan)
 tensor_operator_registry.register('cosh', P.Cosh)
 tensor_operator_registry.register('pow', P.Pow)
+tensor_operator_registry.register('amin', amin)
+tensor_operator_registry.register('amax', amax)
 tensor_operator_registry.register('mean', P.ReduceMean)
 tensor_operator_registry.register('prod', prod)
 tensor_operator_registry.register('round', P.Round)
@@ -448,6 +450,7 @@ tensor_operator_registry.register('csr_mm', _csr_ops.CSRMM)
 tensor_operator_registry.register('csr_reduce_sum', csr_reduce_sum)
 tensor_operator_registry.register('dense_to_sparse_csr', dense_to_sparse_csr)
 tensor_operator_registry.register('dense_to_sparse_coo', dense_to_sparse_coo)
+tensor_operator_registry.register('csr_to_dense', csr_to_dense)
 tensor_operator_registry.register('narrow', narrow)
 tensor_operator_registry.register('sort', sort)
 tensor_operator_registry.register('csr_to_coo', csr_to_coo)

@@ -26,7 +26,7 @@
 #include <vector>
 #include <thread>
 #include <functional>
-#include "utils/visible.h"
+#include "utils/macros.h"
 #include "utils/overload.h"
 #include "./securec.h"
 #ifdef USE_GLOG
@@ -259,7 +259,7 @@ class MS_CORE_API LogWriter {
   /// \brief Output log message from the input log stream and then throw exception.
   ///
   /// \param[in] stream The input log stream.
-  void operator^(const LogStream &stream) const __attribute__((noreturn));
+  void operator^(const LogStream &stream) const NO_RETURN;
 #endif
 
   static void set_exception_handler(const ExceptionHandler &exception_handler);
@@ -311,25 +311,25 @@ inline bool IS_OUTPUT_ON(enum MsLogLevel level) noexcept(true) {
 #define MS_EXCEPTION(type) MSLOG_THROW(type)
 }  // namespace mindspore
 
-#define MS_EXCEPTION_IF_NULL(ptr)                                    \
+#define MS_EXCEPTION_IF_NULL(ptr)                                  \
+  do {                                                             \
+    if ((ptr) == nullptr) {                                        \
+      MS_LOG(EXCEPTION) << "The pointer[" << #ptr << "] is null."; \
+    }                                                              \
+  } while (0)
+
+#define MS_EXCEPTION_IF_CHECK_FAIL(condition, error_info)            \
   do {                                                               \
-    if ((ptr) == nullptr) {                                          \
-      MS_LOG(EXCEPTION) << ": The pointer[" << #ptr << "] is null."; \
+    if (!(condition)) {                                              \
+      MS_LOG(EXCEPTION) << "Failure info [" << (error_info) << "]."; \
     }                                                                \
   } while (0)
 
-#define MS_EXCEPTION_IF_CHECK_FAIL(condition, error_info)              \
-  do {                                                                 \
-    if (!(condition)) {                                                \
-      MS_LOG(EXCEPTION) << ": Failure info [" << (error_info) << "]."; \
-    }                                                                  \
-  } while (0)
-
-#define MS_EXCEPTION_IF_ZERO(name, value)                     \
-  do {                                                        \
-    if ((value) == 0) {                                       \
-      MS_LOG(EXCEPTION) << ": The " << (name) << " is zero."; \
-    }                                                         \
+#define MS_EXCEPTION_IF_ZERO(name, value)                   \
+  do {                                                      \
+    if ((value) == 0) {                                     \
+      MS_LOG(EXCEPTION) << "The " << (name) << " is zero."; \
+    }                                                       \
   } while (0)
 
 #define MS_ERROR_IF_NULL(ptr)                                    \
