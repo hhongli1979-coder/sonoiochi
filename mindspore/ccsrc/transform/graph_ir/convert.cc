@@ -1801,6 +1801,13 @@ void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePt
   MS_EXCEPTION_IF_NULL(adpt);
   MS_EXCEPTION_IF_NULL(node);
   auto manager = anf_graph_->manager();
+  if (manager == nullptr) {
+    auto new_manager = MakeManager({anf_graph_});
+    MS_EXCEPTION_IF_NULL(new_manager);
+    new_manager->AddFuncGraph(anf_graph_);
+    anf_graph_->set_manager(new_manager);
+    manager = new_manager;
+  }
   MS_EXCEPTION_IF_NULL(manager);
   auto node_users = manager->node_users()[node];
   // TODO(jiaorui): delete after v1 is deprecated
