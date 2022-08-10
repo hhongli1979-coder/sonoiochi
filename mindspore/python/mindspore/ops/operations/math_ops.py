@@ -6198,10 +6198,12 @@ class Cholesky(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, upper=False):
+    def __init__(self, upper=False, clean=True):
         """Initialize Cholesky"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
         validator.check_value_type('upper', upper, [bool], self.name)
+        self.clean = validator.check_value_type("clean", clean, [bool], self.name)
+        self.add_prim_attr('clean', self.clean)
 
 
 class STFT(Primitive):
