@@ -1650,12 +1650,12 @@ class QueryCompiler:
     @classmethod
     def map(cls, input_dataframe, fn):
         frame = input_dataframe.backend_frame.map(fn)
-        df =  type(input_dataframe)(data=frame)
+        df = type(input_dataframe)(data=frame)
         return df
 
     @classmethod
-    def reduce(cls, input_dataframe, fn):
-        frame = input_dataframe.backend_frame.reduce(fn)
+    def reduce(cls, input_dataframe, fn, axis=0):
+        frame = input_dataframe.backend_frame.reduce(func=fn, axis=axis)
         return type(input_dataframe)(data=frame)
 
     @classmethod
