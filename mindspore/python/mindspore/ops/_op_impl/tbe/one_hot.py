@@ -16,7 +16,7 @@
 """OneHot op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-one_hot_op_info = TBERegOp("OneHot") \
+one_hot_op_info = TBERegOp("OneHotD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("one_hot.so") \

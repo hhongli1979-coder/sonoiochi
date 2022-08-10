@@ -19,6 +19,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "plugin/device/ascend/optimizer/mindir/reg_ascend_const_input_to_attr.h"
 
 namespace mindspore::opt {
 const AnfNodePtr RollbackConvertedOps::Process(const FuncGraphPtr &, const AnfNodePtr &node, const EquivPtr &) const {

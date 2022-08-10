@@ -21,7 +21,7 @@
 #include "utils/hash_set.h"
 #include "ir/anf.h"
 #include "backend/common/optimizer/optimizer.h"
-#include "plugin/device/ascend/optimizer/mindir/reg_ascend_const_input_to_attr.h"
+#include "backend/common/optimizer/const_input_to_attr_factory.h"
 
 namespace mindspore {
 namespace opt {

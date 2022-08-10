@@ -618,14 +618,18 @@ void ConvertPyObjectToTensor(const OpExecInfoPtr &op_run_info, size_t index, con
   (void)input_tensors->emplace_back(tensor_ptr);
 }
 
-bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, opt::ConvertOpInfo *convert_op_Info) {
+bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, mindspore::HashSet<size_t> *input_to_attr_ptr,
+                                 std::string *target_op_name_ptr) {
   MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_EXCEPTION_IF_NULL(input_to_attr_ptr);
+  MS_EXCEPTION_IF_NULL(target_op_name_ptr);
   if (op_run_info->op_name == prim::kPrimCustom->name()) {
     // Custom op needs to set reg dynamically
     mindspore::HashSet<size_t> attr_indexes;
     const PrimitivePtr &op_prim = op_run_info->py_primitive;
     MS_EXCEPTION_IF_NULL(op_prim);
     opt::GetCustomOpAttrIndex(op_prim, input_to_attr_ptr);
+    *target_op_name_ptr = op_run_info->op_name;
     return !input_to_attr_ptr->empty();
   }
   auto ms_context = MsContext::GetInstance();
@@ -640,9 +644,13 @@ bool NeedConvertConstInputToAttr(const OpExecInfoPtr &op_run_info, opt::ConvertO
   auto reg_info = opt::ConvertOpInfoRegister::GetInstance().GetConvertOpInfoByOriginOp(
     op_run_info->op_name, device_target, IsDynamicShape(op_run_info));
   if (reg_info == nullptr) {
+    *target_op_name_ptr = op_run_info->op_name;
     return false;
   } else {
-    convert_op_Info = reg_info;
+    for (auto &iter : reg_info->GetInputAttrInfoMap()) {
+      input_to_attr_ptr->insert(iter.second.GetInputIndex());
+    }
+    *target_op_name_ptr = reg_info->GetTargetOpName();
     return true;
   }
 }
@@ -653,17 +661,13 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
   MS_EXCEPTION_IF_NULL(tensors_mask);
   MS_EXCEPTION_IF_NULL(input_tensors);
 
-  opt::ConvertOpInfo *convert_op_info = nullptr;
   mindspore::HashSet<size_t> input_to_attr = {};
-  bool need_convert_input_to_attr = NeedConvertConstInputToAttr(op_run_info, convert_op_info);
+  std::string target_op_name;
+  bool need_convert_input_to_attr = NeedConvertConstInputToAttr(op_run_info, &input_to_attr, &target_op_name);
   MS_LOG(DEBUG) << "Need convert input to addr " << need_convert_input_to_attr;
   if (need_convert_input_to_attr) {
     // Clone a new prim
-    MS_EXCEPTION_IF_NULL(convert_op_info);
-    op_run_info->py_primitive = std::make_shared<PrimitivePy>(convert_op_info->GetTargetOpName());
-    for (auto &iter : convert_op_info->GetInputAttrInfoMap()) {
-      input_to_attr.insert(iter.second.GetInputIndex());
-    }
+    op_run_info->py_primitive = std::make_shared<PrimitivePy>(target_op_name);
   }
   const auto &op_prim = op_run_info->py_primitive;
 

@@ -17,13 +17,12 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_REG_ASCEND_CONST_INPUT_TO_ATTR_H_
 
 #include "backend/common/optimizer/const_input_to_attr_factory.h"
-#include "plugin/device/ascend/optimizer/mindir/const_input_to_attr_func.h"
 
 namespace mindspore::opt {
 #define RER_ASCEND_STATIC_CONST_TO_ATTR(op_name, ...) RER_CONST_TO_ATTR_LIST(op_name, kAscendDevice, false, __VA_ARGS__)
 #define RER_ASCEND_DYNAMIC_CONST_TO_ATTR(op_name, ...) RER_CONST_TO_ATTR_LIST(op_name, kAscendDevice, true, __VA_ARGS__)
 
-RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kCastOpName, 1);
+// RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kCastOpName, 1);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kConcatOpName, 0);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kEmbeddingLookupOpName, 2, 3, 4, 5);
 RER_ASCEND_DYNAMIC_CONST_TO_ATTR(kExpandDimsOpName, 1);
@@ -64,7 +63,7 @@ RER_ASCEND_STATIC_CONST_TO_ATTR(kEyeOpName, 0, 1, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kFlattenGradOpName, 1);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kGatherOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kMeanGradOpName, 1);
-RER_ASCEND_STATIC_CONST_TO_ATTR(kOneHotOpName, 1);
+// RER_ASCEND_STATIC_CONST_TO_ATTR(kOneHotOpName, 1);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kPadOpName, 1);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kParallelResizeBilinearGradOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kPullWeightOpName, 1, 2);
@@ -100,8 +99,12 @@ RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentProdOpName, 2);
 RER_ASCEND_STATIC_CONST_TO_ATTR(kUnsortedSegmentSumOpName, 2);
 
 // new reg interface
-#define REG_ASCEND_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, false).SetCheckFunc(CheckSupported)
+#define REG_ASCEND_CONST_TO_ATTR(op_name) REG_CONST_TO_ATTR(op_name, kAscendDevice, false)
 REG_ASCEND_CONST_TO_ATTR(kCastOpName).SetInputAttrInfo(1);
+REG_ASCEND_CONST_TO_ATTR(kOneHotOpName)
+  .SetTargetOpName("OneHotD")
+  .SetNeedCheckSupported(true)
+  .SetInputAttrInfo(1, "depth", "int");
 }  // namespace mindspore::opt
 
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_REG_ASCEND_CONST_INPUT_TO_ATTR_H_
