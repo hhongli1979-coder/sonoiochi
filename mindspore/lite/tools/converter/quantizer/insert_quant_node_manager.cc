@@ -96,7 +96,7 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
     return RET_ERROR;
   }
   ValueNodePtr value_node;
-  // quant node, uint8toint8: update input_quant_param of cnode
+  // quant node, uint8toint8: update output_quant_params
   if (insert_quant_node) {
     auto curr_primitive_quant_param_holder = GetCNodeQuantHolder(primitive);
     if (curr_primitive_quant_param_holder->get_input_quant_params().size() < input_index) {
@@ -110,10 +110,9 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
       for (auto &quant_param : output_quant_params) {
         quant_param.zeroPoint -= kU8ZeroPointOffset;
       }
-      curr_primitive_quant_param_holder->set_input_quant_param(input_index - 1, output_quant_params);
     }
     value_node = NewQuantCastPrimitive(data_type, kNumberTypeInt8, input_quant_params, output_quant_params);
-  } else {  // insert_dequant_node, int8touint8: update output_quant_params of input_node
+  } else {  // insert_dequant_node, int8touint8: update input_quant_params
     auto input_primitive_quant_param_holder = GetCNodeQuantHolder(input_cnode_primitive_c);
     if (input_primitive_quant_param_holder->get_output_quant_params().empty()) {
       MS_LOG(ERROR) << "output quant param is empty.";
@@ -126,7 +125,6 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
       for (auto &quant_param : input_quant_params) {
         quant_param.zeroPoint -= kU8ZeroPointOffset;
       }
-      input_primitive_quant_param_holder->set_output_quant_param(0, input_quant_params);
     }
     value_node = NewQuantCastPrimitive(kNumberTypeInt8, data_type, input_quant_params, output_quant_params);
   }
@@ -171,8 +169,8 @@ int InsertQuantNodeManager::CheckDataType(const AnfNodePtr &input_node, TypeId c
     TypeId type_id;
     auto ret = opt::GetDataTypeFromAnfNode(input_node, &type_id);
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
-      return ret;
+      MS_LOG(WARNING) << "Fetch DataType from cnode failed.";
+      return RET_OK;
     }
     if (type_id != check_type_id) {
       return RET_NO_CHANGE;
