@@ -59,7 +59,8 @@ abstract::ShapePtr DiagInferShape(const PrimitivePtr &primitive, const std::vect
 TypePtr DiagInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_dtype = input_args[0]->BuildType();
-  return CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_dtype, common_valid_types, primitive->name());
+  const std::set<TypePtr> valid_types = {kInt32, kInt64, kFloat16, kFloat, kFloat64, kComplex64, kComplex128};
+  return CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_dtype, valid_types, primitive->name());
 }
 }  // namespace
 
