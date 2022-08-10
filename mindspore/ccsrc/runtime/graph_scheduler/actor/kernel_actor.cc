@@ -245,7 +245,7 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
       MS_LOG(WARNING) << "Collective communication need reinitialize, skip launch kernel: "
                       << kernel_->fullname_with_scope();
     } else {
-      auto ret = LaunchKernel();
+      auto ret = LaunchKernel(context);
       if (!ret) {
         std::string error_info = "Launch kernel failed: " + kernel_->fullname_with_scope();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
@@ -457,7 +457,21 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
   }
 }
 
-bool KernelActor::LaunchKernel() {
+bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
+  // Check the skipped launch condition.
+  if (is_launch_skipped_) {
+    MS_EXCEPTION_IF_CHECK_FAIL((launch_info_.inputs_.size() >= 1), "The inputs size is wrong.");
+    MS_EXCEPTION_IF_CHECK_FAIL((launch_info_.outputs_.size() == 1), "The outputs size is wrong.");
+    MS_EXCEPTION_IF_NULL(launch_info_.inputs_[0]);
+    MS_EXCEPTION_IF_NULL(launch_info_.outputs_[0]);
+    if (launch_info_.inputs_[0]->addr == launch_info_.outputs_[0]->addr) {
+      return true;
+    } else {
+      MS_LOG(ERROR) << "Input address and output address are not equal of skipped launch actor: " << GetAID().Name();
+      return false;
+    }
+  }
+
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
   return device_contexts_[0]->kernel_executor_->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
                                                              launch_info_.outputs_);

@@ -20,7 +20,9 @@
 #include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
 
+#include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
+#include "minddata/dataset/kernels/ir/vision/adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/bounding_box_augment_ir.h"
@@ -31,6 +33,7 @@
 #include "minddata/dataset/kernels/ir/vision/cutout_ir.h"
 #include "minddata/dataset/kernels/ir/vision/decode_ir.h"
 #include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/erase_ir.h"
 #include "minddata/dataset/kernels/ir/vision/gaussian_blur_ir.h"
 #include "minddata/dataset/kernels/ir/vision/horizontal_flip_ir.h"
 #include "minddata/dataset/kernels/ir/vision/hwc_to_chw_ir.h"
@@ -70,12 +73,24 @@
 #include "minddata/dataset/kernels/ir/vision/rgb_to_bgr_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
+#include "minddata/dataset/kernels/ir/vision/solarize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/to_tensor_ir.h"
+#include "minddata/dataset/kernels/ir/vision/trivial_augment_wide_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 
 namespace mindspore {
 namespace dataset {
+PYBIND_REGISTER(AdjustBrightnessOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::AdjustBrightnessOperation, TensorOperation,
+                                   std::shared_ptr<vision::AdjustBrightnessOperation>>(*m, "AdjustBrightnessOperation")
+                    .def(py::init([](float brightness_factor) {
+                      auto adjust_brightness = std::make_shared<vision::AdjustBrightnessOperation>(brightness_factor);
+                      THROW_IF_ERROR(adjust_brightness->ValidateParams());
+                      return adjust_brightness;
+                    }));
+                }));
+
 PYBIND_REGISTER(
   AdjustGammaOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::AdjustGammaOperation, TensorOperation, std::shared_ptr<vision::AdjustGammaOperation>>(
@@ -86,6 +101,16 @@ PYBIND_REGISTER(
         return ajust_gamma;
       }));
   }));
+
+PYBIND_REGISTER(AdjustSharpnessOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::AdjustSharpnessOperation, TensorOperation,
+                                   std::shared_ptr<vision::AdjustSharpnessOperation>>(*m, "AdjustSharpnessOperation")
+                    .def(py::init([](float sharpness_factor) {
+                      auto adjust_sharpness = std::make_shared<vision::AdjustSharpnessOperation>(sharpness_factor);
+                      THROW_IF_ERROR(adjust_sharpness->ValidateParams());
+                      return adjust_sharpness;
+                    }));
+                }));
 
 PYBIND_REGISTER(
   AutoAugmentOperation, 1, ([](const py::module *m) {
@@ -205,6 +230,17 @@ PYBIND_REGISTER(EqualizeOperation, 1, ([](const py::module *m) {
                       }));
                 }));
 
+PYBIND_REGISTER(EraseOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::EraseOperation, TensorOperation, std::shared_ptr<vision::EraseOperation>>(
+                    *m, "EraseOperation")
+                    .def(py::init([](int32_t top, int32_t left, int32_t height, int32_t width,
+                                     const std::vector<uint8_t> &value, bool inplace) {
+                      auto erase = std::make_shared<vision::EraseOperation>(top, left, height, width, value, inplace);
+                      THROW_IF_ERROR(erase->ValidateParams());
+                      return erase;
+                    }));
+                }));
+
 PYBIND_REGISTER(
   GaussianBlurOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::GaussianBlurOperation, TensorOperation, std::shared_ptr<vision::GaussianBlurOperation>>(
@@ -218,7 +254,7 @@ PYBIND_REGISTER(
 
 PYBIND_REGISTER(GetImageNumChannels, 1, ([](py::module *m) {
                   (void)m->def("get_image_num_channels", ([](const std::shared_ptr<Tensor> &image) {
-                                 int channels;
+                                 dsize_t channels;
                                  THROW_IF_ERROR(ImageNumChannels(image, &channels));
                                  return channels;
                                }));
@@ -700,6 +736,17 @@ PYBIND_REGISTER(
       }));
   }));
 
+PYBIND_REGISTER(SolarizeOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<vision::SolarizeOperation, TensorOperation, std::shared_ptr<vision::SolarizeOperation>>(
+                      *m, "SolarizeOperation")
+                      .def(py::init([](const std::vector<float> &threshold) {
+                        auto solarize = std::make_shared<vision::SolarizeOperation>(threshold);
+                        THROW_IF_ERROR(solarize->ValidateParams());
+                        return solarize;
+                      }));
+                }));
+
 PYBIND_REGISTER(ToTensorOperation, 1, ([](const py::module *m) {
                   (void)
                     py::class_<vision::ToTensorOperation, TensorOperation, std::shared_ptr<vision::ToTensorOperation>>(
@@ -709,6 +756,19 @@ PYBIND_REGISTER(ToTensorOperation, 1, ([](const py::module *m) {
                         THROW_IF_ERROR(totensor->ValidateParams());
                         return totensor;
                       }));
+                }));
+
+PYBIND_REGISTER(TrivialAugmentWideOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::TrivialAugmentWideOperation, TensorOperation,
+                                   std::shared_ptr<vision::TrivialAugmentWideOperation>>(*m,
+                                                                                         "TrivialAugmentWideOperation")
+                    .def(py::init([](int32_t num_magnitude_bins, InterpolationMode interpolation,
+                                     const std::vector<uint8_t> &fill_value) {
+                      auto auto_augment = std::make_shared<vision::TrivialAugmentWideOperation>(
+                        num_magnitude_bins, interpolation, fill_value);
+                      THROW_IF_ERROR(auto_augment->ValidateParams());
+                      return auto_augment;
+                    }));
                 }));
 
 PYBIND_REGISTER(

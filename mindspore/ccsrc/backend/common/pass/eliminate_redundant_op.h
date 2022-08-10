@@ -37,13 +37,14 @@ class EliminateRedundantOp : public PatternProcessPass {
     Init();
   }
   ~EliminateRedundantOp() override = default;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  const AnfNodePtr Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const override;
 
  private:
   void Init();
   const AnfNodePtr DoEliminate(const FuncGraphPtr &func_graph, const CNodePtr &cnode) const;
   const AnfNodePtr ProcessMatchedNodes(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                       const CNodePtr &prev_cnode, std::vector<CNodeWithIndex> *pass_vector) const;
+                                       const CNodePtr &prev_cnode,
+                                       std::vector<CNodeWithIndex> *const pass_vector) const;
   mindspore::HashMap<std::string, RedundantOpPair> redundant_process_map_;
 };
 }  // namespace opt

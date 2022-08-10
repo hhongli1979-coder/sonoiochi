@@ -54,7 +54,7 @@ constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
 
 namespace mindspore {
 auto DumpJsonParser::CheckJsonKeyExist(const nlohmann::json &content, const std::string &key) {
-  auto iter = content.find(key);
+  nlohmann::json::const_iterator iter = content.find(key);
   if (iter == content.end()) {
     MS_LOG(EXCEPTION) << "Check dump json failed, " << key << " not found";
   }
@@ -461,7 +461,7 @@ void DumpJsonParser::ParseSavedData(const nlohmann::json &content) {
                          "set saved_data to tensor or use a GPU or Ascend device";
   }
   if (IsStatisticDump() && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    if (file_format_ != JsonFileFormat::FORMAT_NPY) {
+    if (!IsNpyFormat()) {
       MS_LOG(EXCEPTION) << "Dump Json parse failed, storing statistic dump is only supported on Ascend when "
                            "file_format is set to 'npy'.";
     }
@@ -536,6 +536,8 @@ bool DumpJsonParser::IsTensorDump() const { return saved_data_ == kTensorDump ||
 
 bool DumpJsonParser::IsFullDump() const { return saved_data_ == kFullDump; }
 
+bool DumpJsonParser::IsNpyFormat() const { return file_format_ == JsonFileFormat::FORMAT_NPY; }
+
 bool DumpJsonParser::IsDumpIter(uint32_t iteration) const {
   // bool DumpJsonParser::IsDumpIter(uint32_t iteration) --> checks if iteration should be dumped or not.
   if (iteration_ == "all") {
@@ -595,7 +597,7 @@ void DumpJsonParser::ParseSupportDevice(const nlohmann::json &content) {
   }
 }
 
-bool DumpJsonParser::ParseEnable(const nlohmann::json &content) {
+bool DumpJsonParser::ParseEnable(const nlohmann::json &content) const {
   if (!content.is_boolean()) {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. 'enable' should be boolean type";
   }

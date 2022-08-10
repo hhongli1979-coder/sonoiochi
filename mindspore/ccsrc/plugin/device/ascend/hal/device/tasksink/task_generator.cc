@@ -219,14 +219,14 @@ void TaskGenerator::GetNodeAddresses(const CNodePtr &anf_node_ptr, AddressPtrLis
       if (common::AnfAlgo::IsNoneInput(anf_node_ptr, i)) {
         continue;
       }
-      auto real_input_index = AnfAlgo::GetRealInputIndex(anf_node_ptr, i);
-      auto device_address = AnfAlgo::GetPrevNodeOutputAddr(anf_node_ptr, real_input_index);
+      auto input_index_in_graph = AnfAlgo::GetInputIndexInGraph(anf_node_ptr, i);
+      auto device_address = AnfAlgo::GetPrevNodeOutputAddr(anf_node_ptr, input_index_in_graph);
       AddressPtr input = std::make_shared<Address>();
       MS_EXCEPTION_IF_NULL(input);
       input->addr = device_address->ptr_;
       input->size = device_address->size_;
 
-      auto prenode_with_index = common::AnfAlgo::GetPrevNodeOutput(anf_node_ptr, i);
+      auto prenode_with_index = common::AnfAlgo::GetPrevNodeOutput(anf_node_ptr, input_index_in_graph);
       MS_EXCEPTION_IF_NULL(prenode_with_index.first);
       if (AnfUtils::IsRealCNodeKernel(prenode_with_index.first) &&
           common::AnfAlgo::IsNonTaskOp(prenode_with_index.first->cast<CNodePtr>())) {
@@ -351,8 +351,8 @@ std::vector<CNodePtr> TaskGenerator::ReorderDistribute(const std::vector<CNodePt
     }
   }
   std::vector<CNodePtr> ret = {};
-  ret.insert(ret.end(), send_recv_nodes.begin(), send_recv_nodes.end());
-  ret.insert(ret.end(), other_nodes.begin(), other_nodes.end());
+  ret.insert(ret.cend(), send_recv_nodes.cbegin(), send_recv_nodes.cend());
+  ret.insert(ret.cend(), other_nodes.cbegin(), other_nodes.cend());
   return ret;
 }
 

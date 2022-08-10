@@ -18,9 +18,26 @@
 #include "extendrt/cxx_api/model/model_impl.h"
 
 namespace mindspore {
+namespace {
+#ifdef USE_GLOG
+extern "C" {
+extern void mindspore_log_init();
+}
+#endif
+}  // namespace
 std::mutex g_impl_init_lock;
 
-Model::Model() : impl_(nullptr) {}
+Model::Model() : impl_(nullptr) {
+#ifdef USE_GLOG
+#if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
+#ifdef _MSC_VER
+  mindspore::mindspore_log_init();
+#endif
+#else
+  mindspore::mindspore_log_init();
+#endif
+#endif
+}
 
 Model::~Model() {}
 
@@ -58,6 +75,13 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
     return ret;
   }
   return kSuccess;
+}
+
+// to do, now just to adapter benchmark
+Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
+                    const std::shared_ptr<Context> &model_context, const Key &dec_key,
+                    const std::vector<char> &dec_mode, const std::vector<char> &cropto_lib_path) {
+  return Build(model_path, model_type, model_context);
 }
 
 Status Model::Build(GraphCell graph, const std::shared_ptr<Context> &model_context,
@@ -151,5 +175,17 @@ MSTensor Model::GetOutputByTensorName(const std::vector<char> &name) {
 
 std::vector<MSTensor> Model::GetOutputsByNodeName(const std::vector<char> &node_name) {
   return std::vector<MSTensor>();
+}
+
+Status Model::BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
+                                    std::map<std::string, unsigned int> *outputGLTexture) {
+  return kSuccess;
+}
+
+Status Model::LoadConfig(const std::vector<char> &config_path) { return kSuccess; }
+
+Status Model::UpdateConfig(const std::vector<char> &section,
+                           const std::pair<std::vector<char>, std::vector<char>> &config) {
+  return kSuccess;
 }
 }  // namespace mindspore

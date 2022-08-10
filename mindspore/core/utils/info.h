@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "base/base.h"
-#include "utils/visible.h"
+#include "utils/macros.h"
 #include "ir/scope.h"
 #include "utils/trace_info.h"
 namespace mindspore {
@@ -34,6 +34,8 @@ using CacheBool = int32_t;
 const CacheBool Uncached = -1;
 const CacheBool False = 0;
 const CacheBool True = 1;
+
+MS_CORE_API void ClearThreadLocal();
 
 // Location class record the location in source code.
 class Location {

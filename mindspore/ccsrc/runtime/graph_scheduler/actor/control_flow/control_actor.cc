@@ -42,7 +42,7 @@ void ControlActor::Init() {
     if (IntToSize(data_arrow->from_output_index_) >= output_data_by_output_index_.size()) {
       MS_LOG(EXCEPTION) << "The output index is out of range: " << GetAID();
     }
-    (void)output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(data);
+    (void)output_data_by_output_index_[IntToSize(data_arrow->from_output_index_)].emplace_back(data);
     ++output_data_index;
   }
 }
@@ -191,7 +191,7 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
       MS_EXCEPTION_IF_NULL(input_data->data_);
-      input_device_tensors_[input_data->index_] = input_data->data_;
+      input_device_tensors_[IntToSize(input_data->index_)] = input_data->data_;
     }
   }
 
@@ -277,10 +277,12 @@ void ControlActor::IncreaseDynamicRefCounts(OpContext<DeviceTensor> *const conte
   // Increase dynamic ref count by the output data.
   for (size_t i = 0; i < output_data_.size(); ++i) {
     MS_EXCEPTION_IF_NULL(output_data_[i].first);
-    std::string error_info = GetAID().Name() + " fetches data null, data index:" + std::to_string(i) +
-                             " to actor:" + output_data_[i].first->op_id_.Name() +
-                             " index:" + std::to_string(output_data_[i].first->index_);
-    MS_EXCEPTION_IF_CHECK_FAIL((output_data_[i].first->data_ != nullptr), error_info);
+    if (output_data_[i].first->data_ == nullptr) {
+      std::string error_info = GetAID().Name() + " fetches data null, data index:" + std::to_string(i) +
+                               " to actor:" + output_data_[i].first->op_id_.Name() +
+                               " index:" + std::to_string(output_data_[i].first->index_);
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
     IncreaseDynamicRefCount(output_data_[i].first.get());
   }
 
@@ -443,7 +445,7 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
                                " current:" + std::to_string(input_partials_.size()) + " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
-    auto output_partial = input_partials_[partial_arrow->from_output_index_];
+    auto output_partial = input_partials_[IntToSize(partial_arrow->from_output_index_)];
     MS_EXCEPTION_IF_NULL(output_partial);
     ActorDispatcher::Send(partial_arrow->to_op_id_, &ControlActor::RunOpPartial, output_partial,
                           IntToSize(partial_arrow->to_input_index_), context);

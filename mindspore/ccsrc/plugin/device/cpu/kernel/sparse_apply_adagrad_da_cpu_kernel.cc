@@ -101,7 +101,11 @@ int SparseApplyAdagradDACpuKernelMod::Resize(const BaseOperatorPtr &base_operato
   if (var_shape.empty()) {
     MS_LOG(EXCEPTION) << "For SparseApplyAdagradDA, var must be at least 1D.";
   } else {
-    var_first_dim_size_ = var_shape[0];
+    var_first_dim_size_ = LongToSize(var_shape[0]);
+  }
+  if (var_shape.size() != grad_shape.size()) {
+    MS_LOG(EXCEPTION) << "For SparseApplyAdagradDA, rank(grad) should be same as rank(var), but got rank(grad): "
+                      << grad_shape.size() << ", rank(var): " << var_shape.size() << ".";
   }
   if (!IsSameShape(var_shape, grad_accum_shape)) {
     MS_LOG(EXCEPTION) << "For SparseApplyAdagradDA, var and grad_accum should have the same shape.";
@@ -116,12 +120,12 @@ int SparseApplyAdagradDACpuKernelMod::Resize(const BaseOperatorPtr &base_operato
     if (var_shape[i] != grad_shape[i]) {
       MS_LOG(EXCEPTION) << "For SparseApplyAdagradDA, the shape of var and grad must equal in dimension " << i << ".";
     }
-    var_outer_dim_size_ *= var_shape[i];
+    var_outer_dim_size_ *= LongToSize(var_shape[i]);
   }
   if (indices_shape.size() != 1) {
     MS_LOG(EXCEPTION) << "For SparseApplyAdagradDA, indices must be 1D, but got " << indices_shape.size() << ".";
   }
-  indices_size_ = indices_shape[0];
+  indices_size_ = LongToSize(indices_shape[0]);
   if (grad_shape[0] != SizeToLong(indices_size_)) {
     MS_LOG(EXCEPTION)
       << "For SparseApplyAdagradDA, grad.shape[0] must be equal to indices.shape[0], but got grad_shape[0]: "
@@ -146,7 +150,7 @@ int SparseApplyAdagradDACpuKernelMod::Resize(const BaseOperatorPtr &base_operato
 template <typename I, typename T>
 bool SparseApplyAdagradDACpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                     const std::vector<kernel::AddressPtr> &,
-                                                    const std::vector<kernel::AddressPtr> &outputs) {
+                                                    const std::vector<kernel::AddressPtr> &outputs) const {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseApplyAdagradDAInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseApplyAdagradDAOutputsNum, kernel_name_);
 
@@ -175,14 +179,15 @@ bool SparseApplyAdagradDACpuKernelMod::LaunchKernel(const std::vector<kernel::Ad
       ga[j] = ga[j] + g[k];
       da[j] = da[j] + g[k] * g[k];
       if (l1_scalar > static_cast<T>(0.0)) {
-        var[j] =
-          static_cast<T>(-1.0) * (T)Sign(static_cast<double>(ga[j])) *
-          (T)std::fmax(static_cast<double>(((T)std::fabs(static_cast<double>(ga[j])) / global_step_scalar) - l1_scalar),
-                       static_cast<double>(0.0)) /
-          (l2_scalar + (T)std::sqrt(static_cast<double>(da[j])) / gs_lr);
+        var[j] = static_cast<T>(-1.0) * static_cast<T>(Sign(static_cast<double>(ga[j]))) *
+                 static_cast<T>(std::fmax(
+                   static_cast<double>((static_cast<T>(std::fabs(static_cast<double>(ga[j]))) / global_step_scalar) -
+                                       l1_scalar),
+                   static_cast<double>(0.0))) /
+                 (l2_scalar + static_cast<T>(std::sqrt(static_cast<double>(da[j]))) / gs_lr);
       } else {
         var[j] = static_cast<T>(-1.0) * (ga[j] / global_step_scalar) /
-                 (l2_scalar + (T)std::sqrt(static_cast<double>(da[j])) / gs_lr);
+                 (l2_scalar + static_cast<T>(std::sqrt(static_cast<double>(da[j]))) / gs_lr);
       }
     }
   }

@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 
@@ -30,7 +31,7 @@ Status BiasAddInfo::CheckStrategy(const StrategyPtr &strategy) {
   if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
     return FAILED;
   }
-  Strategys stra = strategy->GetInputDim();
+  Strategies stra = strategy->GetInputDim();
   Dimensions sub_a_strategy = stra.at(0);
   Dimensions sub_b_strategy = stra.at(1);
   int64_t channel_a_strategy = sub_a_strategy.at(1);
@@ -43,7 +44,7 @@ Status BiasAddInfo::CheckStrategy(const StrategyPtr &strategy) {
 }
 
 Status BiasAddInfo::InferDevMatrixShape() {
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   Dimensions sub_a_strategy = stra.at(0);
   dev_matrix_shape_ = sub_a_strategy;
   return SUCCESS;
@@ -57,13 +58,13 @@ void BiasAddInfo::ReComputeBatchSplitFlagList() {
 Status BiasAddInfo::InferTensorMap() {
   TensorMap sub_a_tensor_map;
   TensorMap sub_b_tensor_map;
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   Dimensions sub_a_strategy = stra.at(0);
   size_t sub_a_strategy_size = sub_a_strategy.size();
   for (size_t i = 0; i < sub_a_strategy_size; ++i) {
-    sub_a_tensor_map.push_back((int64_t)(LAST_INDEX(sub_a_strategy_size) - i));
+    sub_a_tensor_map.push_back(static_cast<int64_t>(LAST_INDEX(sub_a_strategy_size) - i));
   }
-  sub_b_tensor_map.push_back((int64_t)(LAST_INDEX(sub_a_strategy_size) - 1));
+  sub_b_tensor_map.push_back(static_cast<int64_t>(LAST_INDEX(sub_a_strategy_size) - static_cast<int64_t>(1)));
 
   inputs_tensor_map_.push_back(sub_a_tensor_map);
   inputs_tensor_map_.push_back(sub_b_tensor_map);
@@ -88,7 +89,7 @@ std::vector<StrategyPtr> BiasAddInfo::GenerateOpStrategies(int64_t stage_id) {
   MS_LOG(INFO) << name_ << " : Generate strategies success.";
 
   for (auto &sp : sp_vector) {
-    Strategys tmp_strategy;
+    Strategies tmp_strategy;
     Dimensions input0_strategy = sp->GetInputDim()[0];
     tmp_strategy.push_back(input0_strategy);  // input0
 
@@ -100,5 +101,7 @@ std::vector<StrategyPtr> BiasAddInfo::GenerateOpStrategies(int64_t stage_id) {
   }
   return sp_vector;
 }
+
+REGISTER(BiasAddInfo);
 }  // namespace parallel
 }  // namespace mindspore

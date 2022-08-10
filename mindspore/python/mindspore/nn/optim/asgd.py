@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """asgd"""
+from __future__ import absolute_import
+
 from mindspore.ops import operations as P
 from mindspore.common.parameter import Parameter
 from mindspore.common.api import ms_function
@@ -181,7 +183,7 @@ class ASGD(Optimizer):
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
         lrs = self.get_lr()
-        if not self.is_dynamic_lr_or_weight_decay():
+        if not self._is_dynamic_lr_or_weight_decay():
             self.assignadd(self.global_step, self.global_step_increase_tensor)
         success = True
         params = self._parameters

@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@ import mindspore as ms
 from mindspore import context
 from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
     TupleAdd_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
-    SequenceSliceGetItem_, ListSliceSetItem_, VmapOperation_, TaylorOperation_
+    SequenceSliceGetItem_, ListSliceSetItem_, VmapOperation_, TaylorOperation_, ListPop_
 from ...common import dtype as mstype
 from ...common.api import ms_function, _pynative_executor, _wrap_func
 from ..primitive import Primitive
@@ -50,15 +50,15 @@ def add_flags(fn=None, **flags):
     Examples:
         >>> net = Net();
         >>> net = add_flags(net, predit=True)
-        >>> print(hasattr(net, '_mindspore_flags'))
+        >>> print(hasattr(net, '_func_graph_flags'))
         True
     """
     def deco(fn):
         # need set the attr and access on c++
-        if not hasattr(fn, "_mindspore_flags"):
-            fn._mindspore_flags = {}
+        if not hasattr(fn, "_func_graph_flags"):
+            fn._func_graph_flags = {}
 
-        fn._mindspore_flags.update({**flags})
+        fn._func_graph_flags.update({**flags})
         return fn
     ret = deco
     if fn is not None:
@@ -84,13 +84,13 @@ def core(fn=None, **flags):
     Examples:
         >>> net = Net()
         >>> net = core(net, predit=True)
-        >>> print(hasattr(net, '_mindspore_flags'))
+        >>> print(hasattr(net, '_func_graph_flags'))
         True
     """
     # need set the attr and access on c++
 
     def deco(fn):
-        fn._mindspore_flags = {
+        fn._func_graph_flags = {
             'core': True,
             **flags,
         }
@@ -373,6 +373,7 @@ class GradOperation(GradOperation_):
             dynamic_shape_inputs = None
             if isinstance(fn, ms.nn.Cell):
                 dynamic_shape_inputs = fn.get_inputs()
+                fn.grad_ops_label = True
             if self.get_by_list:
                 @ms_function(input_signature=dynamic_shape_inputs)
                 def after_grad(*args):
@@ -883,7 +884,7 @@ class _ListInsert(ListInsert_):
     """
 
     def __init__(self, name):
-        """Initialize _ListAppend."""
+        """Initialize _ListInsert."""
         ListInsert_.__init__(self, name)
 
     def __call__(self, *args):
@@ -891,6 +892,25 @@ class _ListInsert(ListInsert_):
 
 
 _insert = _ListInsert("insert")
+
+
+class _ListPop(ListPop_):
+    """
+    A metafuncgraph class that pop one element from list.
+
+    Args:
+        name (str): The name of the metafuncgraph object.
+    """
+
+    def __init__(self, name):
+        """Initialize _ListPop."""
+        ListPop_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+
+_pop = _ListPop("pop")
 
 
 class _Tail(Tail_):

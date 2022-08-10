@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """boost"""
+from __future__ import absolute_import
+
 import threading
 from mindspore.nn.optim import SGD
 from .less_batch_normalization import LessBN
@@ -206,6 +208,16 @@ class AutoBoost:
     _instance_lock = threading.Lock()
     _instance = None
 
+    # pylint: disable=unused-argument
+    def __new__(cls, *args, **kwargs):
+        if AutoBoost._instance is None:
+            with AutoBoost._instance_lock:
+                if AutoBoost._instance is None:
+                    AutoBoost._instance = object.__new__(cls)
+                    AutoBoost._instance.level = None
+                    AutoBoost._instance.boost_config_dict = None
+        return AutoBoost._instance
+
     def __init__(self, level="O0", boost_config_dict=""):
         if level not in _boost_config_level.keys():
             level = "O0"
@@ -233,16 +245,6 @@ class AutoBoost:
             self.boost_config = self._get_configuration(level, self.boost_config_dict)
             self._param_processer = ParameterProcess()
 
-    # pylint: disable=unused-argument
-    def __new__(cls, *args, **kwargs):
-        if AutoBoost._instance is None:
-            with AutoBoost._instance_lock:
-                if AutoBoost._instance is None:
-                    AutoBoost._instance = object.__new__(cls)
-                    AutoBoost._instance.level = None
-                    AutoBoost._instance.boost_config_dict = None
-        return AutoBoost._instance
-
     def network_auto_process_train(self, network, optimizer):
         r"""
         Boost network train.
@@ -251,30 +253,30 @@ class AutoBoost:
             network (Cell): The training network.
             optimizer (Cell): Optimizer for updating the weights.
         """
-        if self.boost_config["dim_reduce"]:
+        if self.boost_config.get("dim_reduce"):
             self.local_pca_mat_path = _get_local_pca_mat_path(self.weight_load_dir, self.pca_mat_path,
                                                               self.n_components, self.device_number, network)
             optimizer = SGD(network.trainable_params(), learning_rate=1)
             setattr(optimizer, "dim_reduce", True)
             return network, optimizer
 
-        if self.boost_config["less_bn"]:
+        if self.boost_config.get("less_bn"):
             network = LessBN(network, fn_flag=self._fn_flag)
             optimizer_process = OptimizerProcess(optimizer)
             group_params = self._param_processer.assign_parameter_group(network.trainable_params(),
                                                                         self.gradient_groups)
             optimizer_process.origin_params = \
-                self._param_processer.generate_group_params(group_params, optimizer_process.origin_params)
+                ParameterProcess.generate_group_params(group_params, optimizer_process.origin_params)
             if self._gc_flag:
                 optimizer_process.add_grad_centralization(network)
             optimizer = optimizer_process.generate_new_optimizer()
 
-        if self.boost_config["grad_freeze"]:
+        if self.boost_config.get("grad_freeze"):
             freeze_processer = GradientFreeze(self._param_groups, self._freeze_type,
                                               self._freeze_p, self._total_steps)
             network, optimizer = freeze_processer.freeze_generate(network, optimizer)
 
-        if self.boost_config["adasum"]:
+        if self.boost_config.get("adasum"):
             setattr(optimizer, "adasum", True)
         return network, optimizer
 
@@ -285,71 +287,71 @@ class AutoBoost:
         Args:
             network (Cell): The inference network.
         """
-        if self.boost_config["dim_reduce"]:
+        if self.boost_config.get("dim_reduce"):
             return network
-        if self.boost_config["less_bn"]:
+        if self.boost_config.get("less_bn"):
             network = LessBN(network)
 
         return network
 
-    def set_fn_flag(self, fn_flag):
+    def _set_fn_flag(self, fn_flag):
         self._fn_flag = fn_flag
 
-    def set_gc_flag(self, gc_flag):
+    def _set_gc_flag(self, gc_flag):
         self._gc_flag = gc_flag
 
-    def set_param_groups(self, param_groups):
+    def _set_param_groups(self, param_groups):
         self._param_groups = param_groups
 
-    def set_freeze_type(self, freeze_type):
+    def _set_freeze_type(self, freeze_type):
         self._freeze_type = freeze_type
 
-    def set_freeze_p(self, freeze_p):
+    def _set_freeze_p(self, freeze_p):
         self._freeze_p = freeze_p
 
-    def set_total_steps(self, total_steps):
+    def _set_total_steps(self, total_steps):
         self._total_steps = total_steps
 
-    def set_device_number(self, device_number):
+    def _set_device_number(self, device_number):
         self.device_number = device_number
 
-    def set_grad_accumulation_step(self, grad_accumulation_step):
+    def _set_grad_accumulation_step(self, grad_accumulation_step):
         self.grad_accumulation_step = grad_accumulation_step
 
-    def set_gradient_split_groups(self, gradient_groups):
+    def _set_gradient_split_groups(self, gradient_groups):
         if not isinstance(gradient_groups, (list, int)):
             raise ValueError(f"gradient_groups `{gradient_groups}` is not in (list, int)")
         if isinstance(gradient_groups, int):
             gradient_groups = list(gradient_groups)
         self.gradient_groups = gradient_groups
 
-    def set_rho(self, rho):
+    def _set_rho(self, rho):
         self.rho = rho
 
-    def set_gamma(self, gamma):
+    def _set_gamma(self, gamma):
         self.gamma = gamma
 
-    def set_alpha(self, alpha):
+    def _set_alpha(self, alpha):
         self.alpha = alpha
 
-    def set_sigma(self, sigma):
+    def _set_sigma(self, sigma):
         self.sigma = sigma
 
-    def set_n_components(self, n_components):
+    def _set_n_components(self, n_components):
         self.n_components = n_components
 
-    def set_pca_mat_path(self, pca_mat_path):
+    def _set_pca_mat_path(self, pca_mat_path):
         self.pca_mat_path = pca_mat_path
 
-    def set_weight_load_dir(self, weight_load_dir):
+    def _set_weight_load_dir(self, weight_load_dir):
         self.weight_load_dir = weight_load_dir
 
-    def set_timeout(self, timeout):
+    def _set_timeout(self, timeout):
         self.timeout = timeout
 
     def _get_configuration(self, level, boost_config_dict):
         """Get configuration."""
-        level_config = _boost_config_level[level]
+        level_config = _boost_config_level.get(level)
         if not boost_config_dict:
             return level_config
 
@@ -368,6 +370,10 @@ class AutoBoost:
         elif mode == "disable_all":
             level_config = {key: False for key in level_config}
 
+        self._do_new_config_func(boost_config_dict, level_config)
+        return level_config
+
+    def _do_new_config_func(self, boost_config_dict, level_config):
         valid_boost_each_mode_config = []
         for key, boost_each_mode_config in boost_config_dict.items():
             if key in level_config.keys() and level_config[key] or key == "common":
@@ -378,24 +384,22 @@ class AutoBoost:
                 if key_s in self._boost_config_func_map:
                     self._boost_config_func_map[key_s](self, boost_each_mode_config[key_s])
 
-        return level_config
-
     _boost_config_func_map = {
-        "fn_flag": set_fn_flag,
-        "gc_flag": set_gc_flag,
-        "param_groups": set_param_groups,
-        "freeze_type": set_freeze_type,
-        "freeze_p": set_freeze_p,
-        "total_steps": set_total_steps,
-        "device_number": set_device_number,
-        "gradient_split_groups": set_gradient_split_groups,
-        "grad_accumulation_step": set_grad_accumulation_step,
-        "rho": set_rho,
-        "gamma": set_gamma,
-        "alpha": set_alpha,
-        "sigma": set_sigma,
-        "n_components": set_n_components,
-        "pca_mat_path": set_pca_mat_path,
-        "weight_load_dir": set_weight_load_dir,
-        "timeout": set_timeout
+        "fn_flag": _set_fn_flag,
+        "gc_flag": _set_gc_flag,
+        "param_groups": _set_param_groups,
+        "freeze_type": _set_freeze_type,
+        "freeze_p": _set_freeze_p,
+        "total_steps": _set_total_steps,
+        "device_number": _set_device_number,
+        "gradient_split_groups": _set_gradient_split_groups,
+        "grad_accumulation_step": _set_grad_accumulation_step,
+        "rho": _set_rho,
+        "gamma": _set_gamma,
+        "alpha": _set_alpha,
+        "sigma": _set_sigma,
+        "n_components": _set_n_components,
+        "pca_mat_path": _set_pca_mat_path,
+        "weight_load_dir": _set_weight_load_dir,
+        "timeout": _set_timeout
     }

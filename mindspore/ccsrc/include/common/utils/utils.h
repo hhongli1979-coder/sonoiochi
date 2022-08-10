@@ -32,14 +32,17 @@
 
 namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
+constexpr auto kAdaptiveMaxPool3DGradOpName = "AdaptiveMaxPool3DGrad";
 constexpr auto kFractionalAvgPoolGradOpName = "FractionalAvgPoolGrad";
 constexpr auto kSegmentMaxOpName = "SegmentMax";
 constexpr auto kSegmentMinOpName = "SegmentMin";
 constexpr auto kSegmentSumOpName = "SegmentSum";
+constexpr auto kSegmentMeanOpName = "SegmentMean";
+constexpr auto kSegmentProdOpName = "SegmentProd";
+constexpr auto kLuUnpackOpName = "LuUnpack";
 constexpr auto kConcatOpName = "Concat";
 constexpr auto kListDiffOpName = "ListDiff";
 constexpr auto kUniqueOpName = "Unique";
-constexpr auto kUniqueWithPadOpName = "UniqueWithPad";
 constexpr auto kUniqueConsecutiveOpName = "UniqueConsecutive";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
 constexpr auto kComputeAccidentalHitsOpName = "ComputeAccidentalHits";
@@ -295,6 +298,8 @@ constexpr auto kLessOpName = "Less";
 constexpr auto kLessEqualOpName = "LessEqual";
 constexpr auto kSquareOpName = "Square";
 constexpr auto kSelectOpName = "Select";
+constexpr auto kCSRSparseMatrixToSparseTensorOpName = "CSRSparseMatrixToSparseTensor";
+constexpr auto kSparseSparseMinimumOpName = "SparseSparseMinimum";
 constexpr auto kReduceSumOpName = "ReduceSum";
 constexpr auto kReduceMinOpName = "ReduceMin";
 constexpr auto kReduceMaxOpName = "ReduceMax";
@@ -370,6 +375,7 @@ constexpr auto kEnvironCreateOpName = "EnvironCreate";
 constexpr auto kEnvironSetOpName = "EnvironSet";
 constexpr auto kEnvironGetOpName = "EnvironGet";
 constexpr auto kEnvironDestroyAllOpName = "EnvironDestroyAll";
+constexpr auto kGatherDGradV2OpName = "GatherDGradV2";
 constexpr auto kNonDeterministicInts = "NonDeterministicInts";
 constexpr auto kResizeBicubicOpName = "ResizeBicubic";
 constexpr auto kUpdateStateOpName = "UpdateState";
@@ -379,7 +385,12 @@ constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
+constexpr auto kReservoirReplayBufferCreate = "ReservoirReplayBufferCreate";
+constexpr auto kReservoirReplayBufferPush = "ReservoirReplayBufferPush";
+constexpr auto kReservoirReplayBufferSample = "ReservoirReplayBufferSample";
+constexpr auto kReservoirReplayBufferDestroy = "ReservoirReplayBufferDestroy";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
+constexpr auto kResizeAreaOpName = "ResizeArea";
 constexpr auto kNonZeroOpName = "NonZero";
 constexpr auto kExtractGlimpse = "ExtractGlimpse";
 constexpr auto kConv3DTransposeOpName = "Conv3DTranspose";
@@ -402,6 +413,7 @@ constexpr auto kCSRDivOpName = "CSRDiv";
 constexpr auto kCSRGatherOpName = "CSRGather";
 constexpr auto kCSR2COOOpName = "CSR2COO";
 constexpr auto kCOO2CSROpName = "COO2CSR";
+constexpr auto kRandomShuffle = "RandomShuffle";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -519,6 +531,7 @@ constexpr auto kAttrNumSplit = "num_split";
 constexpr auto kAttrReduction = "reduction";
 constexpr auto kAttrOutputNum = "output_num";
 constexpr auto kAttrOutputSize = "output_size";
+constexpr auto kAttrScales = "scales";
 constexpr auto kAttrSizeSplits = "size_splits";
 constexpr auto kAttrOutputDefault = "output_default";
 constexpr auto kAttrPrimitiveTarget = "primitive_target";
@@ -632,6 +645,8 @@ constexpr auto kAttrDilations = "dilations";
 constexpr auto kAttrDataFormat = "data_format";
 constexpr auto kAttrPads = "pads";
 constexpr auto kAttrKsize = "ksize";
+constexpr auto kAttrOnlyUseFirstOutput = "only_use_first_output";
+constexpr auto kAttrOnlyUseSecondOutput = "only_use_second_output";
 constexpr auto kActualAbstract = "actual_abstract";
 constexpr auto kAttrZeroInfinity = "zero_infinity";
 constexpr auto kAttrBlank = "blank";
@@ -698,6 +713,12 @@ constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
 constexpr auto kInputNodeOutputIndexInTupleGetItem = 2;
 constexpr auto kSparseGetAttrInputSize = 2;
 constexpr auto kTupleGetItemInputSize = 3;
+
+// index define of kTupleSetItem
+constexpr auto kTupleSetItemTupleIndex = 1;
+constexpr auto kTupleSetItemIndexIndex = 2;
+constexpr auto kTupleSetItemValueIndex = 3;
+constexpr auto kTupleSetItemInputSize = 4;
 // index define of partial
 constexpr auto kPartialMinInputSize = 2;
 constexpr auto kPartialGraphIndex = 1;
@@ -877,7 +898,6 @@ const std::set<std::string> kHWSpecialFormatSet = {
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
 const std::set<std::string> kComputeDepend = {kUniqueOpName,
-                                              kUniqueWithPadOpName,
                                               kUniqueConsecutiveOpName,
                                               kComputeAccidentalHitsOpName,
                                               kSubAndFilterOpName,
@@ -895,10 +915,18 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kFractionalAvgPoolGradOpName,
                                               kDenseToDenseSetOperation,
                                               kSegmentMaxOpName,
+                                              kCSRSparseMatrixToSparseTensorOpName,
                                               kSegmentMinOpName,
+                                              kLuUnpackOpName,
                                               kSegmentSumOpName,
                                               kResizeBicubicOpName,
-                                              kNonZeroOpName};
+                                              kResizeAreaOpName,
+                                              kSegmentMeanOpName,
+                                              kSegmentProdOpName,
+                                              kNonZeroOpName,
+                                              kSparseSparseMinimumOpName,
+                                              kRpcRecvOpName,
+                                              kAdaptiveMaxPool3DGradOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
@@ -931,7 +959,8 @@ static inline uint64_t GetCurrentUSec() {
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Fail gettimeofday, ret = " << ret;
   }
-  return static_cast<uint64_t>(tv.tv_usec + tv.tv_sec * 1000000);
+  constexpr int64_t constNum = 1000000;
+  return static_cast<uint64_t>(tv.tv_usec + tv.tv_sec * constNum);
 }
 
 #define PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()

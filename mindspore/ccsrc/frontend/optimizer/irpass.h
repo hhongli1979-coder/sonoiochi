@@ -96,6 +96,9 @@ class OptimizeIRPassLib {
   SubstitutionPtr addn_zero_filter_;
   SubstitutionPtr addn_check_dump_;
 
+  // linspace
+  SubstitutionPtr lin_space_val_;
+
   // AccumulateNV2
   SubstitutionPtr accumulaten_eliminater_;
 
@@ -183,6 +186,10 @@ class OptimizeIRPassLib {
   // ge Dropout DropoutGrad process
   SubstitutionPtr dropout_for_ge_;
   SubstitutionPtr dropout_grad_for_ge_;
+  // ge Lamb process
+  SubstitutionPtr lamb_for_ge_;
+  // ge ClipByNorm process
+  SubstitutionPtr clip_by_norm_for_ge_;
 };
 
 // the collection of irpass for resolve action
@@ -193,11 +200,11 @@ class ResolveIRPassLib {
   SubstitutionPtr resolver_;
 };
 
-class InferenceOptPrepareLib {
+class MetaUnpackPrepareLib {
  public:
-  InferenceOptPrepareLib();
-  ~InferenceOptPrepareLib() = default;
-  SubstitutionPtr meta_fg_var_prepare_;
+  MetaUnpackPrepareLib();
+  ~MetaUnpackPrepareLib() = default;
+  SubstitutionPtr meta_unpack_prepare_;
 };
 
 // predicate functions

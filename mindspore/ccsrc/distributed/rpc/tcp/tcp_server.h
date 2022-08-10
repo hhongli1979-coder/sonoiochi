@@ -28,14 +28,14 @@ namespace distributed {
 namespace rpc {
 class TCPServer {
  public:
-  TCPServer() = default;
+  explicit TCPServer(bool enable_ssl = false) : enable_ssl_(enable_ssl) {}
   ~TCPServer() = default;
 
   // Init the tcp server using the specified url.
-  bool Initialize(const std::string &url);
+  bool Initialize(const std::string &url, const MemAllocateCallback &allocate_cb = {});
 
   // Init the tcp server using local IP and random port.
-  bool Initialize();
+  bool Initialize(const MemAllocateCallback &allocate_cb = {});
 
   // Destroy the tcp server.
   void Finalize();
@@ -48,13 +48,15 @@ class TCPServer {
   uint32_t GetPort() const;
 
  private:
-  bool InitializeImpl(const std::string &url);
+  bool InitializeImpl(const std::string &url, const MemAllocateCallback &allocate_cb);
 
   // The basic TCP communication component used by the server.
   std::unique_ptr<TCPComm> tcp_comm_;
 
   std::string ip_{""};
   uint32_t port_{0};
+
+  bool enable_ssl_;
 
   DISABLE_COPY_AND_ASSIGN(TCPServer);
 };

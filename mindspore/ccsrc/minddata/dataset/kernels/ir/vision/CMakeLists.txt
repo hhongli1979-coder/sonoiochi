@@ -2,7 +2,9 @@ file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc"
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
 
 set(DATASET_KERNELS_IR_VISION_SRC_FILES
+        adjust_brightness_ir.cc
         adjust_gamma_ir.cc
+        adjust_sharpness_ir.cc
         affine_ir.cc
         auto_augment_ir.cc
         auto_contrast_ir.cc
@@ -14,6 +16,7 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         cutout_ir.cc
         decode_ir.cc
         equalize_ir.cc
+        erase_ir.cc
         gaussian_blur_ir.cc
         horizontal_flip_ir.cc
         hwc_to_chw_ir.cc
@@ -57,8 +60,10 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         rgba_to_rgb_ir.cc
         rotate_ir.cc
         slice_patches_ir.cc
+        solarize_ir.cc
         swap_red_blue_ir.cc
         to_tensor_ir.cc
+        trivial_augment_wide_ir.cc
         uniform_aug_ir.cc
         vertical_flip_ir.cc
         )

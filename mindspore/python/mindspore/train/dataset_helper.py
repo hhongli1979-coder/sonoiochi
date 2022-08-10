@@ -13,11 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """Dataset help for minddata dataset"""
+from __future__ import absolute_import
+
 import math
 
 from mindspore._checkparam import Validator
 from mindspore.common.dtype import pytype_to_dtype
 from mindspore.common.api import _cell_graph_executor
+from mindspore.common._utils import is_shape_unknown
 from mindspore.dataset.engine import offload
 import mindspore.dataset as ds
 from .. import context, nn
@@ -51,7 +54,8 @@ def _dynamic_sink_data(dataset, dataset_iter):
        hasattr(dataset_iter, "sink_count") and \
        dataset_iter.sink_count == 1 and \
        context.get_context("device_target") == "Ascend" and \
-       not _has_dynamic_shape(dataset_shapes):
+       not _has_dynamic_shape(dataset_shapes) and \
+       not ds.config.get_dynamic_shape():
         return True
     return False
 
@@ -85,7 +89,7 @@ class _DataWrapper(nn.Cell):
         super(_DataWrapper, self).__init__(
             auto_prefix=False, flags=network.get_flags())
         # Also copy the flag in `network` construct
-        flags = getattr(network.__class__.construct, "_mindspore_flags", {})
+        flags = getattr(network.__class__.construct, "_func_graph_flags", {})
         self.info = (dataset_types, dataset_shapes)
         self.add_flags(**flags)
         self.get_next = P.GetNext(
@@ -112,7 +116,7 @@ def _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queu
 
 def _has_dynamic_shape(dataset_shapes):
     for shape in dataset_shapes:
-        if -1 in shape:
+        if is_shape_unknown(shape):
             return True
     return False
 
@@ -134,16 +138,9 @@ def _check_inputs(network, dataset_shapes):
     Check if set inputs are correct.
     """
     network_shapes = network.get_inputs()
-    dataset_inputs_len = len(dataset_shapes)
-    network_inputs_len = len(network_shapes)
-    if network_inputs_len != dataset_inputs_len:
-        raise ValueError(
-            f"For 'set_inputs', the Length of Tensor must be {dataset_inputs_len}, but got {network_inputs_len}"
-        )
-    for tensor_index, ele_tensor in enumerate(dataset_shapes):
-        i_inputs = dataset_shapes[tensor_index]
-        set_inputs_shape = list(ele_tensor)
-        inputs_shape = list(i_inputs)
+    for tensor_index, ele_dataset_shape in enumerate(dataset_shapes):
+        set_inputs_shape = list(network_shapes[tensor_index].shape)
+        inputs_shape = list(ele_dataset_shape)
         if len(inputs_shape) != len(set_inputs_shape):
             raise ValueError(
                 f"For 'set_inputs', the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
@@ -151,12 +148,12 @@ def _check_inputs(network, dataset_shapes):
             )
         if network_shapes[tensor_index] is None:
             break
-        for index, ele_shape in enumerate(ele_tensor):
+        for index, ele_shape in enumerate(ele_dataset_shape):
             if network_shapes[tensor_index].shape[index] != -1:
-                if set_inputs_shape[index] != inputs_shape[index]:
+                if set_inputs_shape[index] != ele_shape:
                     raise ValueError(
-                        f"For 'Length of Tensor shape', the value must be the same with that of inputs,but "
-                        f"got {ele_shape}"
+                        f"For 'Tensor shape', the value must be the same with that of inputs, but "
+                        f"got {set_inputs_shape[index]}"
                     )
             else:
                 dataset_shapes[tensor_index][index] = -1
@@ -165,7 +162,7 @@ def _check_inputs(network, dataset_shapes):
 class _DatasetAux:
     @staticmethod
     def __deepcopy__(memodict):
-        return None
+        return
 
 
 def _get_dataset_aux(dataset):
@@ -349,8 +346,14 @@ class DatasetHelper:
 
         Examples:
             >>> import mindspore as ms
+            >>> import numpy as np
             >>>
-            >>> train_dataset = create_custom_dataset()
+            >>> # Define a dataset pipeline
+            >>> def generator():
+            ...    for i in range(5):
+            ...        yield (np.ones((32, 10)),)
+            >>>
+            >>> train_dataset = ms.dataset.GeneratorDataset(generator, ["data"])
             >>> dataset_helper = ms.DatasetHelper(train_dataset, dataset_sink_mode=True)
             >>>
             >>> types, shapes = dataset_helper.types_shapes()
@@ -363,8 +366,14 @@ class DatasetHelper:
 
         Examples:
             >>> import mindspore as ms
+            >>> import numpy as np
             >>>
-            >>> train_dataset = create_custom_dataset()
+            >>> # Define a dataset pipeline
+            >>> def generator():
+            ...    for i in range(5):
+            ...        yield (np.ones((32, 10)),)
+            >>>
+            >>> train_dataset = ms.dataset.GeneratorDataset(generator, ["data"])
             >>> dataset_helper = ms.DatasetHelper(train_dataset, dataset_sink_mode=True, sink_size=-1)
             >>>
             >>> # if sink_size==-1, then will return the full size of source dataset.
@@ -401,10 +410,16 @@ class DatasetHelper:
 
         Examples:
             >>> import mindspore as ms
+            >>> import numpy as np
             >>>
-            >>> train_dataset = create_custom_dataset()
+            >>> # Define a dataset pipeline
+            >>> def generator():
+            ...    for i in range(5):
+            ...        yield (np.ones((32, i)),)
+            >>>
+            >>> train_dataset = ms.dataset.GeneratorDataset(generator, ["data"])
             >>> # config dynamic shape
-            >>> dataset.set_dynamic_columns(columns={"data1": [16, None, 83], "data2": [None]})
+            >>> train_dataset.set_dynamic_columns(columns={"data": [32, None]})
             >>> dataset_helper = ms.DatasetHelper(train_dataset, dataset_sink_mode=True)
             >>>
             >>> min_shapes, max_shapes = dataset_helper.dynamic_min_max_shapes()

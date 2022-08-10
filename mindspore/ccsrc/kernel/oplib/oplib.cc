@@ -106,8 +106,8 @@ void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_p
     std::map<size_t, size_t> real_index;
     std::map<size_t, size_t> ori_index;
     for (size_t i = 0; i < real_input_index.size(); ++i) {
-      real_index.emplace(std::pair{i, real_input_index.at(i)});
-      ori_index.emplace(std::pair{real_input_index.at(i), i});
+      (void)real_index.emplace(std::pair{i, real_input_index.at(i)});
+      (void)ori_index.emplace(std::pair{real_input_index.at(i), i});
     }
     op_info->set_real_input_index(std::pair{real_index, ori_index});
   }
@@ -184,7 +184,7 @@ bool OpLib::RegOpFromLocalInfo() {
   return true;
 }
 
-bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpImplyType imply_type,
+bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpImplyType &imply_type,
                          const std::string &impl_path) {
   std::shared_ptr<OpInfo> op_info = std::make_shared<OpInfo>();
   MS_EXCEPTION_IF_NULL(op_info);
@@ -234,7 +234,7 @@ bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpI
   return true;
 }
 
-bool OpLib::DecodeAttr(const nlohmann::json &obj, const OpImplyType imply_type,
+bool OpLib::DecodeAttr(const nlohmann::json &obj, const OpImplyType &imply_type,
                        const std::shared_ptr<OpInfo> &op_info) {
   MS_EXCEPTION_IF_NULL(op_info);
   bool ret = true;
@@ -280,7 +280,7 @@ bool OpLib::DecodeDtypeFormat(const nlohmann::json &dtype_format, const std::sha
   return ret;
 }
 
-bool OpLib::DecodeInputOutput(const nlohmann::json &obj, OpImplyType imply_type, bool is_input,
+bool OpLib::DecodeInputOutput(const nlohmann::json &obj, const OpImplyType &imply_type, const bool is_input,
                               const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &dtype_format) {
   MS_EXCEPTION_IF_NULL(op_info);
   bool ret = true;

@@ -59,6 +59,7 @@ static const std::map<std::string, BroadcastOpType> kBroadcastArithmetricTypeMap
   {"AbsGrad", BROADCAST_TYPE_ABSGRAD},
   {"Div", BROADCAST_TYPE_DIV},
   {"DivNoNan", BROADCAST_TYPE_DIVNONAN},
+  {"MulNoNan", BROADCAST_TYPE_MULNONAN},
   {"Mod", BROADCAST_TYPE_MOD},
   {"FloorMod", BROADCAST_TYPE_FLOORMOD},
   {"Atan2", BROADCAST_TYPE_ATAN2},
@@ -67,12 +68,14 @@ static const std::map<std::string, BroadcastOpType> kBroadcastArithmetricTypeMap
   {"BitwiseAnd", BROADCAST_TYPE_BITWISEAND},
   {"BitwiseOr", BROADCAST_TYPE_BITWISEOR},
   {"BitwiseXor", BROADCAST_TYPE_BITWISEXOR},
+  {"Xdivy", BROADCAST_TYPE_XDIVY},
+  {"Xlogy", BROADCAST_TYPE_XLOGY},
 };
 
 static const std::map<std::string, BroadcastOpType> kBroadcastComplexAndRealTypeMap = {
-  {"RealDiv", BROADCAST_TYPE_REALDIV}, {"Mul", BROADCAST_TYPE_MUL}, {"Sub", BROADCAST_TYPE_SUB},
-  {"Add", BROADCAST_TYPE_ADD},         {"Div", BROADCAST_TYPE_DIV},
-};
+  {"RealDiv", BROADCAST_TYPE_REALDIV}, {"Mul", BROADCAST_TYPE_MUL},    {"Sub", BROADCAST_TYPE_SUB},
+  {"Add", BROADCAST_TYPE_ADD},         {"Div", BROADCAST_TYPE_DIV},    {"MulNoNan", BROADCAST_TYPE_MULNONAN},
+  {"Xdivy", BROADCAST_TYPE_XDIVY},     {"Xlogy", BROADCAST_TYPE_XLOGY}};
 
 static const std::map<std::string, BroadcastOpType> kBroadcastComplexOnlyTypeMap = {
   {"Complex", BROADCAST_TYPE_COMPLEX},
@@ -98,7 +101,6 @@ class BroadcastOpGpuKernelMod : public NativeGpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:

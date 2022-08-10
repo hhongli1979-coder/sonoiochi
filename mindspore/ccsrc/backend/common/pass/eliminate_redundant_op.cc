@@ -81,7 +81,7 @@ bool TransDataOpEliminateCondition(const CNodePtr &node1, const CNodePtr &node2)
 
 const AnfNodePtr EliminateRedundantOp::ProcessMatchedNodes(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                                            const CNodePtr &prev_cnode,
-                                                           std::vector<CNodeWithIndex> *pass_vector) const {
+                                                           std::vector<CNodeWithIndex> *const pass_vector) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(pass_vector);
   FuncGraphManagerPtr manager = func_graph->manager();
@@ -176,6 +176,14 @@ const AnfNodePtr EliminateRedundantOp::Process(const FuncGraphPtr &func_graph, c
   auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr || func_graph == nullptr) {
     return nullptr;
+  }
+  // Graph output cannot be eliminated.
+  if (func_graph->output() != nullptr) {
+    const auto &graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(func_graph->output());
+    if ((std::find(graph_outputs.begin(), graph_outputs.end(), session::KernelWithIndex(node, 0)) !=
+         graph_outputs.end())) {
+      return nullptr;
+    }
   }
   return DoEliminate(func_graph, cnode);
 }

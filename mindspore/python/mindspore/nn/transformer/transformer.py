@@ -31,6 +31,7 @@ from mindspore._checkparam import Validator
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_parallel_mode, _is_sharding_propagation
 from mindspore.context import ParallelMode
+from mindspore.log import _LogActionOnce
 from .layers import _LayerNorm, _Linear, _check_input_shape, \
     _args_type_validator_check, _valid_type_checks, _valid_value_checks, \
     _check_shape_equal, _check_past_none_input_none, _check_input_dtype, _check_input_shape_value
@@ -345,17 +346,17 @@ class FeedForward(Cell):
         where the :math:`W_1, W_2, b_1` and :math:`b_2` are trainable parameters.
 
         Args:
-            hidden_size: (int): The dimension of the inputs.
-            ffn_hidden_size: (int): The intermediate hidden size.
-            dropout_rate: (float): The dropout rate for the second linear's output.
-            hidden_act: (str): The activation of the internal feedforward layer. Supports 'relu',
+            hidden_size (int): The dimension of the inputs.
+            ffn_hidden_size (int): The intermediate hidden size.
+            dropout_rate (float): The dropout rate for the second linear's output.
+            hidden_act (str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
-            expert_num: (int): The number of experts used in Linear. For the case expert_num > 1, BatchMatMul is used
+            expert_num (int): The number of experts used in Linear. For the case expert_num > 1, BatchMatMul is used
                 and the first dimension in BatchMatMul indicate expert_num. Default: 1.
             expert_group_size (int): The number of tokens in each data parallel group. Default: None. This parameter is
                 effective only when in AUTO_PARALLEL mode, and NOT SHARDING_PROPAGATION.
-            param_init_type: (dtype.Number): The parameter initialization type. Should be mstype.float32 or
+            param_init_type (dtype.Number): The parameter initialization type. Should be mstype.float32 or
                 mstype.float16. Default: mstype.float32.
             parallel_config (OpParallelConfig, MoEParallelConfig): The config of parallel setting, see
                 `OpParallelConfig` or `MoEParallelConfig`. When MoE is applied, MoEParallelConfig is effective,
@@ -390,7 +391,8 @@ class FeedForward(Cell):
             >>> print(output.shape)
             (2, 20, 15)
     """
-
+    @_LogActionOnce(logger=logger, key='FeedForward',
+                    no_warning=_get_parallel_mode() in (ParallelMode.STAND_ALONE,))
     @_args_type_validator_check(hidden_size=Validator.check_positive_int,
                                 ffn_hidden_size=Validator.check_positive_int,
                                 dropout_rate=Validator.check_non_negative_float,
@@ -493,7 +495,7 @@ class FeedForward(Cell):
 
             if expert_num > 1:
                 self.mapping.shard(strategy_matmul=((dp, ep, 1, 1), (ep, 1, mp)),
-                                   strategy_bias=((dp, ep, 1, mp), (dp, ep, 1, mp)),
+                                   strategy_bias=((dp, ep, 1, mp), (1, ep, 1, mp)),
                                    strategy_activation=((dp, ep, 1, mp),))
             else:
                 self.mapping.shard(strategy_matmul=((dp, 1), (1, mp)),
@@ -509,7 +511,7 @@ class FeedForward(Cell):
                                       param_init_type=param_init_type)
             if expert_num > 1:
                 self.projection.shard(strategy_matmul=((dp, ep, 1, mp), (ep, mp, 1)),
-                                      strategy_bias=((dp, ep, 1, 1), (dp, ep, 1, 1)))
+                                      strategy_bias=((dp, ep, 1, 1), (1, ep, 1, 1)))
             else:
                 self.projection.shard(strategy_matmul=((dp, mp), (mp, 1)),
                                       strategy_bias=((dp, 1), (1,)))
@@ -578,7 +580,8 @@ class AttentionMask(Cell):
               [1. 1. 1. 0]
               [0. 0. 0. 0]]]
     """
-
+    @_LogActionOnce(logger=logger, key='AttentionMask',
+                    no_warning=_get_parallel_mode() in (ParallelMode.STAND_ALONE,))
     @_args_type_validator_check(seq_length=Validator.check_positive_int,
                                 parallel_config=_valid_type_checks([OpParallelConfig], "AttentionMask"))
     def __init__(self, seq_length, parallel_config=default_dpmp_config):
@@ -626,11 +629,11 @@ class VocabEmbedding(Cell):
             as the shard is designed for 2d inputs.
 
         Args:
-            vocab_size: (int): Size of the dictionary of embeddings.
-            embedding_size: (int): The size of each embedding vector.
-            parallel_config(EmbeddingOpParallelConfig): The parallel config of network. Default
+            vocab_size (int): Size of the dictionary of embeddings.
+            embedding_size (int): The size of each embedding vector.
+            parallel_config (EmbeddingOpParallelConfig): The parallel config of network. Default
                 `default_embedding_parallel_config`, an instance of `EmbeddingOpParallelConfig` with default args.
-            param_init: (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the embedding_table.
+            param_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the embedding_table.
                 Refer to class `initializer` for the values of string when a string
                 is specified. Default: 'normal'.
 
@@ -667,7 +670,8 @@ class VocabEmbedding(Cell):
             >>> print(table.shape)
             (30, 30)
     """
-
+    @_LogActionOnce(logger=logger, key='VocabEmbedding',
+                    no_warning=_get_parallel_mode() in (ParallelMode.STAND_ALONE,))
     @_args_type_validator_check(vocab_size=Validator.check_positive_int,
                                 embedding_size=Validator.check_positive_int,
                                 parallel_config=_valid_type_checks([EmbeddingOpParallelConfig], "VocabEmbedding"))
@@ -821,7 +825,8 @@ class MultiHeadAttention(Cell):
             >>> print(past[1].shape)
             (2, 3, 20, 5)
     """
-
+    @_LogActionOnce(logger=logger, key='MultiHeadAttention',
+                    no_warning=_get_parallel_mode() in (ParallelMode.STAND_ALONE,))
     @_args_type_validator_check(batch_size=Validator.check_positive_int,
                                 hidden_size=Validator.check_positive_int,
                                 num_heads=Validator.check_positive_int,
@@ -1420,7 +1425,8 @@ class TransformerEncoderLayer(Cell):
             >>> print(past[1].shape)
             (2, 2, 16, 4)
     """
-
+    @_LogActionOnce(logger=logger, key='TransformerEncoderLayer',
+                    no_warning=_get_parallel_mode() in (ParallelMode.STAND_ALONE,))
     @_args_type_validator_check(batch_size=Validator.check_positive_int,
                                 hidden_size=Validator.check_positive_int,
                                 num_heads=Validator.check_positive_int,
@@ -1804,7 +1810,8 @@ class TransformerDecoderLayer(Cell):
             >>> print(past[3].shape)
             (2, 2, 20, 32)
     """
-
+    @_LogActionOnce(logger=logger, key='TransformerDecoderLayer',
+                    no_warning=_get_parallel_mode() in (ParallelMode.STAND_ALONE,))
     @_args_type_validator_check(batch_size=Validator.check_positive_int,
                                 hidden_size=Validator.check_positive_int,
                                 num_heads=Validator.check_positive_int,
@@ -2211,7 +2218,6 @@ def _get_lambda_func(total_layer=None):
         # the pipeline stage must be in [0, parallel_config.pipeline_stage - 1]
         pp_id = min((layer_id + offset) // pp_dis, parallel_config.pipeline_stage - 1)
         network.pipeline_stage = pp_id
-        logger.info(f"pipeline stage id is {pp_id}")
 
         # Used for optimizer's fusion tag
         dis = max(int(layers / parallel_config.gradient_aggregation_group), 1)
@@ -2345,7 +2351,8 @@ class TransformerEncoder(Cell):
             >>> print(past[0][1].shape)
             (2, 2, 16, 4)
     """
-
+    @_LogActionOnce(logger=logger, key='TransformerEncoder',
+                    no_warning=_get_parallel_mode() in (ParallelMode.STAND_ALONE,))
     @_args_type_validator_check(batch_size=Validator.check_positive_int,
                                 hidden_size=Validator.check_positive_int,
                                 num_heads=Validator.check_positive_int,
@@ -2576,7 +2583,8 @@ class TransformerDecoder(Cell):
             >>> print(past[0][3].shape)
             (2, 2, 20, 32)
     """
-
+    @_LogActionOnce(logger=logger, key='TransformerDecoder',
+                    no_warning=_get_parallel_mode() in (ParallelMode.STAND_ALONE,))
     @_args_type_validator_check(batch_size=Validator.check_positive_int,
                                 hidden_size=Validator.check_positive_int,
                                 num_heads=Validator.check_positive_int,
@@ -2843,7 +2851,8 @@ class Transformer(Cell):
             >>> print(de_past[0][3].shape)
             (2, 2, 20, 32)
     """
-
+    @_LogActionOnce(logger=logger, key='Transformer',
+                    no_warning=_get_parallel_mode() in (ParallelMode.STAND_ALONE,))
     @_args_type_validator_check(batch_size=Validator.check_positive_int,
                                 hidden_size=Validator.check_positive_int,
                                 num_heads=Validator.check_positive_int,

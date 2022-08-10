@@ -33,14 +33,11 @@ constexpr char kEnvEnableRecovery[] = "MS_ENABLE_RECOVERY";
 constexpr char kEnvRecoveryPath[] = "MS_RECOVERY_PATH";
 constexpr char kEnvRecoveryInterval[] = "MS_RECOVERY_INTERVAL";
 
-__attribute__((unused)) static bool IsEnableRecovery() {
-  return common::GetEnv(kEnvEnableRecovery) == std::string("1");
-}
-
-__attribute__((unused)) static std::string RecoveryPath() { return common::GetEnv(kEnvRecoveryPath); }
-
 using distributed::storage::FileIOUtils;
 using distributed::storage::JsonUtils;
+
+bool IsEnableRecovery();
+std::string RecoveryPath();
 
 // Used to save disaster recovery-related state quantities and provide disaster recovery-related
 // functions, such as reinitializing collective communication, etc.
@@ -122,7 +119,7 @@ class BACKEND_EXPORT RecoveryContext {
   void ObtainLocalLatestCkptInfo();
 
   // Parse latest epoch and step info from all latest checkpoints info allgather from other workers.
-  void ParseLatestCkptInfo(const int *recv_buffer, const uint32_t buffer_len);
+  void ParseLatestCkptInfo(const std::vector<int> &recv_buffer);
 
   // Whether enable recovery or not, set by environment variable 'MS_ENABLE_RECOVERY'.
   bool enable_recovery_{false};

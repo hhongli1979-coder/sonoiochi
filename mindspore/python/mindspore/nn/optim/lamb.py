@@ -13,7 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """lamb"""
+from __future__ import absolute_import
+
 import numpy as np
+
 from mindspore import context
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -260,7 +263,7 @@ class Lamb(Optimizer):
     def construct(self, gradients):
         weight_decay = self.get_weight_decay()
         lr = self.get_lr()
-        if not self.is_dynamic_lr_or_weight_decay():
+        if not self._is_dynamic_lr_or_weight_decay():
             self.assignadd(self.global_step, self.global_step_increase_tensor)
         lamb_opt = _lamb_opt
         gradients = self.flatten_gradients(gradients)

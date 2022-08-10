@@ -15,6 +15,8 @@
 # limitations under the License.
 # ============================================================================
 """Providing interface methods."""
+from __future__ import absolute_import
+
 import types
 import sys
 import os
@@ -35,12 +37,15 @@ from .tensor import COOTensor as PythonCOOTensor
 from .tensor import RowTensor as PythonRowTensor
 from .initializer import initializer
 from .._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, RowTensor, COOTensor, PynativeExecutor_
-from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
+from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline, \
+    _ms_memory_recycle
 from ..parallel._tensor import _load_tensor_by_layout
 from ..parallel._ps_context import _is_role_pserver, _is_role_sched, _enable_distributed_mindrt
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
     _get_parameter_broadcast, _get_pipeline_stages
 from .._checkparam import Validator
+from ._utils import is_shape_unknown
+from ..common.mutable import mutable
 
 # store ms_function class compiled pipeline cache
 ms_compile_cache = set()
@@ -176,6 +181,17 @@ def _get_compile_cache_dep_files():
     return compile_cache_dep_files
 
 
+def _restore_mutable_attr(args_list, compile_args):
+    """Restore the mutable attr for every arg."""
+    new_compile_args = ()
+    for idx in range(len(args_list)):
+        if hasattr(args_list[idx], "__ms_mutable__") and getattr(args_list[idx], "__ms_mutable__"):
+            new_compile_args += (mutable(compile_args[idx]),)
+        else:
+            new_compile_args += (compile_args[idx],)
+    return new_compile_args
+
+
 class _MindsporeFunctionExecutor:
     """
     Represents a function compiled by graph compiler.
@@ -250,6 +266,7 @@ class _MindsporeFunctionExecutor:
                             layout = obj.parameter_layout_dict[param.name]
                             new_tensor = _load_tensor_by_layout(state.data, layout)
                             state.set_data(new_tensor, True)
+
         _pynative_executor.get_top_cell().parameter_layout_dict = obj.parameter_layout_dict
 
     def compile(self, args_list, method_name):
@@ -262,20 +279,26 @@ class _MindsporeFunctionExecutor:
                                f"`ms_function`.")
         # Chose dynamic shape tensors or actual input tensors as compile args.
         compile_args = self._generate_compile_args(args_list)
+        # Restore the mutable attr for every arg.
+        compile_args = _restore_mutable_attr(args_list, compile_args)
+
         generate_name = self.fn.__module__ + "." + self.fn.__name__ + "." + self.fn.__code__.co_filename + "." + \
                         str(self.fn.__code__.co_firstlineno) + '.' + str(id(self.fn))
         if _pynative_executor.grad_flag():
             generate_name = generate_name + ".grad"
         if is_pynative_parallel():
             generate_name = generate_name[:generate_name.rfind(str(id(self.fn)))] + str(id(self.shard_parent_obj))
-        self.fn.__parse_method__ = method_name
 
         # Add key with obj
         if self.obj is not None:
             if self.obj.__module__ != self.fn.__module__:
                 logger.info(f'`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
             self.obj.__parse_method__ = method_name
-            generate_name = generate_name + '.' + str(self.obj.create_time) + '.' + str(id(self.obj))
+            if isinstance(self.obj, ms.nn.Cell):
+                generate_name = generate_name + '.' + str(self.obj.create_time)
+            else:
+                generate_name = generate_name + '.' + str(self._create_time)
+            generate_name = generate_name + '.' + str(id(self.obj))
         else:
             # Different instance of same class may use same memory(means same obj_id) at diff times.
             # To avoid unexpected phase matched, add create_time to generate_name.
@@ -298,11 +321,18 @@ class _MindsporeFunctionExecutor:
         if self.obj is None:
             is_compile = self._graph_executor.compile(self.fn, compile_args, phase, True)
         else:
-            self._graph_executor.set_weights_values(self.obj.parameters_dict())
+            if isinstance(self.obj, ms.nn.Cell):
+                self._graph_executor.set_weights_values(self.obj.parameters_dict())
             is_compile = self._graph_executor.compile(self.obj, compile_args, phase, True)
 
+        # init sliced parameter and optimizer state
         if is_pynative_parallel() and self.fn.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
             self._parallel_process_for_ms_function(phase)
+
+        # init the rest optimizer states
+        if is_pynative_parallel() and _pynative_executor.get_optimizer():
+            opt_states = _pynative_executor.get_optimizer().trainable_params()
+            self._optimizer_state_init(opt_states)
 
         if not is_compile:
             raise RuntimeError("Executor compile failed.")
@@ -339,6 +369,16 @@ class _MindsporeFunctionExecutor:
 
         return output
 
+    @staticmethod
+    def _optimizer_state_init(opt_states):
+        """set data for all optimizer states in case it is executed in graph mode"""
+        prefix_list = ["moments", "accum", "moment1", "moment2", "lamb_m", "lamb_v", "mean_grad",
+                       "mean_square", "prev"]
+        for opt_param in opt_states:
+            prefix = opt_param.name[:opt_param.name.find(".")]
+            if opt_param.has_init and (prefix in prefix_list or opt_param.name == "global_step"):
+                opt_param.init_data()
+
     def _generate_compile_args(self, args_list):
         """Chose dynamic shape tensors or actual input tensors as compile args."""
         # Case: If the shape of input args is dynamic, get dynamic shape tensor from context and use it to compile.
@@ -357,7 +397,7 @@ class _MindsporeFunctionExecutor:
             dyn_shape = False
             for sig_args in self.input_signature:
                 Validator.check_isinstance("args in `input_signature` of `ms_function`", sig_args, MetaTensor)
-                if -1 in sig_args.shape:
+                if is_shape_unknown(sig_args.shape):
                     dyn_shape = True
             if not dyn_shape:
                 if not verify_inputs_signature(self.input_signature, args_list):
@@ -428,6 +468,10 @@ def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
 
     This allows the MindSpore runtime to apply optimizations based on graph.
 
+    Note:
+        If `input_signature` is specified, each input of `fn` must be a Tensor. And the input arguments for `fn`
+        will not accept `**kwargs`.
+
     Args:
         fn (Function): The Python function that will be run as a graph. Default: None.
         input_signature (Tensor): The Tensor which describes the input arguments. The shape and dtype of the Tensor
@@ -450,6 +494,7 @@ def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
     Examples:
         >>> import numpy as np
         >>> from mindspore import Tensor
+        >>> from mindspore import ops
         >>> from mindspore import ms_function
         ...
         >>> x = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
@@ -483,7 +528,7 @@ def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
         ... # Set hash_args as fn, otherwise cache of compiled `closure_fn` will not be reused.
         ... # While fn differs during calling again, recompilation will be triggered.
         >>> def func(x):
-        ...     return P.exp(x)
+        ...     return ops.exp(x)
         ...
         >>> def closure_fn(x, fn):
         ...     @ms_function(hash_args=fn)
@@ -491,8 +536,8 @@ def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
         ...         return fn(a)
         ...     return inner_fn(x)
         ...
-        ... inputs = Tensor(np.ones([10, 10, 10]).astype(np.float32))
-        ... for i in range(10):
+        >>> inputs = Tensor(np.ones([10, 10, 10]).astype(np.float32))
+        >>> for i in range(10):
         ...     closure_fn(inputs, func)
     """
 
@@ -570,6 +615,9 @@ def ms_class(cls):
     # Check if cls is of type class.
     if not inspect.isclass(cls):
         raise TypeError(f'Decorator ms_class can only be used for class type, but got {cls}.')
+    # Check if cls is nn.Cell.
+    if issubclass(cls, ms.nn.Cell):
+        raise TypeError(f"Decorator ms_class is used for user-defined classes and cannot be used for nn.Cell: {cls}.")
     logger.info(f'Found ms_class: {cls}.')
     setattr(cls, '__ms_class__', True)
     return cls
@@ -1209,8 +1257,7 @@ class _CellGraphExecutor:
             file_name (str): File name of model to export
             graph_id (str): id of graph to be exported
         """
-        from .._c_expression import export_graph
-        export_graph(file_name, 'AIR', graph_id, encrypt_func, enc_key)
+        self._graph_executor.export_graph(file_name, 'AIR', graph_id, encrypt_func, enc_key)
 
     def fetch_info_for_quant_export(self, exec_id):
         """Get graph proto from pipeline."""

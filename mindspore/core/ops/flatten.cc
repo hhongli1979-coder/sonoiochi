@@ -23,6 +23,12 @@
 
 namespace mindspore {
 namespace ops {
+void Flatten::Init(const int64_t axis) { this->set_axis(axis); }
+void Flatten::set_axis(const int64_t axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
+int64_t Flatten::get_axis() const {
+  auto value_ptr = this->GetAttr(kAxis);
+  return GetValue<int64_t>(value_ptr);
+}
 namespace {
 abstract::ShapePtr FlattenInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -70,7 +76,7 @@ TypePtr FlattenInferType(const PrimitivePtr &primitive, const std::vector<Abstra
     MS_EXCEPTION_IF_NULL(item);
   }
   auto x_dtype = input_args[0]->BuildType();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, common_valid_types_with_bool, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, common_valid_types_with_complex_and_bool, prim_name);
   return x_dtype;
 }
 }  // namespace

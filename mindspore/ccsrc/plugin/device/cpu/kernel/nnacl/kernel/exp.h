@@ -24,7 +24,12 @@
 extern "C" {
 #endif
 
-KernelBase *CreateExp(OpParameter *param, TensorC *in, size_t insize, TensorC *out, size_t outsize);
+typedef struct ExpStru {
+  KernelBase base;
+} ExpStru;
+
+KernelBase *CreateExp(OpParameter *param, TensorC *in, size_t insize, TensorC *out, size_t outsize, int data_type,
+                      FormatC format);
 
 #ifdef __cplusplus
 }

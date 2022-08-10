@@ -400,6 +400,9 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
   context->SetEnableParallel(flags_->enable_parallel_);
   context->SetThreadAffinity(flags_->cpu_bind_mode_);
   context->SetInterOpParallelNum(flags_->inter_op_parallel_num_);
+  if (!flags_->core_list_.empty()) {
+    context->SetThreadAffinity(flags_->core_list_);
+  }
 
   auto &device_list = context->MutableDeviceInfo();
 
@@ -415,8 +418,10 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
 
       auto gl_display = eglGetCurrentDisplay();
       gpu_device_info->SetGLDisplay(gl_display);
+    } else {
+      gpu_device_info->SetProvider("tensorrt");
+      gpu_device_info->SetAllocator(nullptr);
     }
-
     device_list.push_back(gpu_device_info);
   }
 
@@ -914,7 +919,7 @@ void BenchmarkUnifiedApi::ModelParallelRunnerWarmUp(int index) {
 }
 
 void BenchmarkUnifiedApi::ModelParallelRunnerRun(int task_num, int parallel_idx) {
-  for (int i = 0; i < task_num; i++) {
+  for (int i = 0; i < task_num || task_num == -1; i++) {
     while (!runner_run_start_) {
       continue;
     }

@@ -48,13 +48,14 @@ class PrimOp : public Node {
   ~PrimOp() = default;
 
   NodeBaseList Infer(const NodePtrList &inputs, const DAttrs &attrs);
-  virtual NodePtr InferValue(const NodePtrList &inputs, const DAttrs &, const std::string &op);
 
   std::string ToString() const override;
   NType NodeType() override { return NType::Primitive; }
 
   const std::string &op() const { return op_; }
   ComputeType compute_type() const { return compute_type_; }
+  // infer output value when all inputs are constant
+  virtual NodePtr InferValue(const NodePtrList &inputs, const DAttrs &attrs);
 
  protected:
   // Check node info before inference the shape/type/format.
@@ -69,11 +70,19 @@ class PrimOp : public Node {
   // Infer type. returning an empty vector means using PrimitiveC's infer_type function.
   virtual std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &) { return {}; }
 
+  // calculate const inputs, used for InferValue
+  template <typename TM>
+  tensor::TensorPtr CalcByOperator(const NodePtrList &inputs, const DAttrs &);
+
   // Infer shape and type with PrimitiveC's inference function.
   NodeBaseList InferShapeType(const NodePtrList &inputs, const DAttrs &attrs);
 
   // rectify abstract before calling PrimitiveC's inference function.
   virtual void RectifyAbstract(const PrimitivePtr &, AbstractBasePtrList *) {}
+
+  // set abstracts from attrs.
+  void SetAbastractsFromAttrs(const PrimitivePtr &primitive, const mindspore::HashSet<size_t> &convert_input_list,
+                              AbstractBasePtrList *inputs_abstract, std::vector<std::string> input_names_vec);
 
   std::string op_;
   ComputeType compute_type_;
@@ -175,6 +184,35 @@ class ElemAnyOp : public OpaqueOp {
   std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &) override { return {TypeId::kNumberTypeFloat32}; }
 };
 
+class ShapeOp : public OpaqueOp {
+ public:
+  explicit ShapeOp(const std::string &op) : OpaqueOp(op) {}
+  ~ShapeOp() = default;
+  NodePtr InferValue(const NodePtrList &inputs, const DAttrs &attrs) override;
+
+ protected:
+  std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &) override {
+    return {{SizeToLong(inputs[0]->shape.size())}};
+  }
+  std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &) override { return {TypeId::kNumberTypeInt32}; }
+  DFormat InferFormat(const NodePtrList &, const DAttrs &) override { return kOpFormat_DEFAULT; };
+};
+
+class ConstantOfShapeOp : public OpaqueOp {
+ public:
+  explicit ConstantOfShapeOp(const std::string &op) : OpaqueOp(op) {}
+  ~ConstantOfShapeOp() = default;
+
+  NodePtr InferValue(const NodePtrList &inputs, const DAttrs &attrs) override;
+
+ protected:
+  std::vector<DShape> InferShape(const NodePtrList &, const DAttrs &attrs) override;
+  std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &attrs) override {
+    return {static_cast<TypeId>(GetValue<int64_t>(attrs.find("data_type")->second))};
+  }
+  DFormat InferFormat(const NodePtrList &, const DAttrs &) override { return kOpFormat_DEFAULT; }
+};
+
 class PadAkgOp : public OpaqueOp {
  public:
   explicit PadAkgOp(const std::string &op) : OpaqueOp(op) {}
@@ -206,6 +244,31 @@ class Conv2dOp : public OpaqueOp {
   DFormat InferFormat(const NodePtrList &inputs, const DAttrs &attrs) override;
 };
 
+class GatherOp : public OpaqueOp {
+ public:
+  explicit GatherOp(const std::string &op) : OpaqueOp(op) {}
+  ~GatherOp() = default;
+  NodePtr InferValue(const NodePtrList &inputs, const DAttrs &attrs) override;
+
+ protected:
+  template <typename TM>
+  tensor::TensorPtr CalcGather(const NodePtrList &inputs, const DAttrs &attrs);
+  DFormat InferFormat(const NodePtrList &, const DAttrs &) override { return kOpFormat_DEFAULT; };
+};
+
+class ConcatOp : public OpaqueOp {
+ public:
+  explicit ConcatOp(const std::string &op) : OpaqueOp(op) {}
+  ~ConcatOp() = default;
+  NodePtr InferValue(const NodePtrList &inputs, const DAttrs &attrs) override;
+
+ protected:
+  void RectifyAbstract(const PrimitivePtr &, AbstractBasePtrList *input_abstract_ptr) override;
+  template <typename TM>
+  tensor::TensorPtr CalcConcat(const NodePtrList &inputs, const DAttrs &attrs);
+  DFormat InferFormat(const NodePtrList &, const DAttrs &) override { return kOpFormat_DEFAULT; };
+};
+
 class CImagRealOp : public ElemwiseOp {
  public:
   explicit CImagRealOp(const std::string &op) : ElemwiseOp(op) {}
@@ -220,6 +283,16 @@ class CImagRealOp : public ElemwiseOp {
 
   std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &) override { return {inputs[0]->shape}; }
   std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &) override { return {TypeId::kNumberTypeFloat32}; }
+};
+
+class Pool2DOp : public OpaqueOp {
+ public:
+  explicit Pool2DOp(const std::string &op) : OpaqueOp(op) {}
+  ~Pool2DOp() = default;
+
+ protected:
+  std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
+  std::vector<TypeId> InferType(const NodePtrList &inputs, const DAttrs &) override { return {inputs[0]->type}; }
 };
 
 class ComplexOp : public ElemwiseOp {
@@ -242,6 +315,24 @@ class StandardNormalOp : public OpaqueOp {
   std::vector<DShape> InferShape(const NodePtrList &, const DAttrs &attrs) override;
   std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &) override { return {TypeId::kNumberTypeFloat32}; }
   DFormat InferFormat(const NodePtrList &, const DAttrs &) override { return kOpFormat_DEFAULT; }
+};
+
+class StridedSliceOp : public OpaqueOp {
+ public:
+  explicit StridedSliceOp(const std::string &op) : OpaqueOp(op) {}
+  ~StridedSliceOp() = default;
+
+ protected:
+  void RectifyAbstract(const PrimitivePtr &primitive, AbstractBasePtrList *inputs_abstract) override;
+};
+
+class MatMulOp : public OpaqueOp {
+ public:
+  explicit MatMulOp(const std::string &op) : OpaqueOp(op) {}
+  ~MatMulOp() = default;
+
+ protected:
+  void RectifyAbstract(const PrimitivePtr &primitive, AbstractBasePtrList *inputs_abstract) override;
 };
 }  // namespace mindspore::graphkernel::inner
 #endif

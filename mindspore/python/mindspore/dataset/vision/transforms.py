@@ -50,6 +50,8 @@ Examples:
     >>> image_folder_dataset = image_folder_dataset.map(operations=onehot_op,
     ...                                                 input_columns="label")
 """
+
+# pylint: disable=too-few-public-methods
 import numbers
 import random
 import numpy as np
@@ -60,16 +62,17 @@ from mindspore._c_expression import typing
 from . import py_transforms_util as util
 from .py_transforms_util import is_pil
 from .utils import AutoAugmentPolicy, Border, ConvertMode, ImageBatchFormat, Inter, SliceMode, parse_padding
-from .validators import check_adjust_gamma, check_alpha, check_auto_augment, check_auto_contrast, \
-    check_bounding_box_augment_cpp, check_center_crop, check_convert_color, check_crop, check_cut_mix_batch_c, \
-    check_cutout_new, check_decode, check_five_crop, check_gaussian_blur, check_hsv_to_rgb, check_linear_transform, \
-    check_mix_up, check_mix_up_batch_c, check_normalize, check_normalizepad, check_num_channels, check_pad, \
-    check_pad_to_size, check_positive_degrees, check_posterize, check_prob, check_random_adjust_sharpness, \
-    check_random_affine, check_random_auto_contrast, check_random_color_adjust, check_random_crop, \
-    check_random_erasing, check_random_perspective, check_random_resize_crop, check_random_rotation, \
-    check_random_select_subpolicy_op, check_random_solarize, check_range, check_rescale, check_resize, \
-    check_resize_interpolation, check_rgb_to_hsv, check_rotate, check_slice_patches, check_ten_crop, \
-    check_uniform_augment, check_to_tensor, FLOAT_MAX_INTEGER
+from .validators import check_adjust_brightness, check_adjust_gamma, check_adjust_sharpness, check_alpha, \
+    check_auto_augment, check_auto_contrast, check_bounding_box_augment_cpp, check_center_crop, check_convert_color, \
+    check_crop, check_cut_mix_batch_c, check_cutout_new, check_decode, check_erase, check_five_crop, \
+    check_gaussian_blur, check_hsv_to_rgb, check_linear_transform, check_mix_up, check_mix_up_batch_c, \
+    check_normalize, check_normalizepad, check_num_channels, check_pad, check_pad_to_size, check_positive_degrees, \
+    check_posterize, check_prob, check_random_adjust_sharpness, check_random_affine, check_random_auto_contrast, \
+    check_random_color_adjust, check_random_crop, check_random_erasing, check_random_perspective, \
+    check_random_resize_crop, check_random_rotation, check_random_select_subpolicy_op, check_random_solarize, \
+    check_range, check_rescale, check_resize, check_resize_interpolation, check_rgb_to_hsv, check_rotate, \
+    check_slice_patches, check_solarize, check_ten_crop, check_trivial_augment_wide, check_uniform_augment, \
+    check_to_tensor, FLOAT_MAX_INTEGER
 from ..core.datatypes import mstype_to_detype, nptype_to_detype
 from ..transforms.py_transforms_util import Implementation
 from ..transforms.transforms import CompoundOperation, PyTensorOperation, TensorOperation, TypeCast
@@ -90,6 +93,49 @@ class ImageTensorOperation(TensorOperation):
     def parse(self):
         # Note: subclasses must implement `def parse(self)` so do not make ImageTensorOperation's parse a staticmethod.
         raise NotImplementedError("ImageTensorOperation has to implement parse() method.")
+
+
+class AdjustBrightness(ImageTensorOperation, PyTensorOperation):
+    r"""
+    Apdjust brightness of input image. Input image is expected to be in [H, W, C] format.
+
+    Args:
+        brightness_factor (float): How much to adjust the brightness. Can be any non negative number.
+            Non negative real number. 0 gives a black image, 1 gives the
+            original image while 2 increases the brightness by a factor of 2.
+
+    Raises:
+        TypeError: If `brightness_factor` is not of type float.
+        ValueError: If `brightness_factor` is less than 0.
+        RuntimeError: If given tensor shape is not <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [vision.Decode(), vision.AdjustBrightness(brightness_factor=2.0)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+    @check_adjust_brightness
+    def __init__(self, brightness_factor):
+        super().__init__()
+        self.brightness_factor = brightness_factor
+
+    def parse(self):
+        return cde.AdjustBrightnessOperation(self.brightness_factor)
+
+    def execute_py(self, img):
+        """
+        Execute method.
+
+        Args:
+            img (PIL Image): Image to be brightness adjusted.
+
+        Returns:
+            PIL Image, brightness adjusted image.
+        """
+        return util.adjust_brightness(img, self.brightness_factor)
 
 
 class AdjustGamma(ImageTensorOperation, PyTensorOperation):
@@ -146,6 +192,38 @@ class AdjustGamma(ImageTensorOperation, PyTensorOperation):
             PIL Image, gamma adjusted image.
         """
         return util.adjust_gamma(img, self.gamma, self.gain)
+
+
+class AdjustSharpness(ImageTensorOperation):
+    r"""
+    Adjust sharpness of input image. Input image is expected to be in [H, W, C] or [H, W] format.
+
+    Args:
+        sharpness_factor (float): How much to adjust the sharpness, should be a
+            non negative number. 0 gives a blurred image, 1 gives the
+            original image while 2 increases the Sharpness by a factor of 2.
+
+    Raises:
+        TypeError: If `sharpness_factor` is not of type float.
+        ValueError: If `sharpness_factor` is less than 0.
+        RuntimeError: If given tensor shape is not <H, W, C> or <H, W>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [vision.Decode(), vision.AdjustSharpness(sharpness_factor=2.0)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+    @check_adjust_sharpness
+    def __init__(self, sharpness_factor):
+        super().__init__()
+        self.sharpness_factor = sharpness_factor
+        self.implementation = Implementation.C
+
+    def parse(self):
+        return cde.AdjustSharpnessOperation(self.sharpness_factor)
 
 
 class AutoAugment(ImageTensorOperation):
@@ -672,6 +750,55 @@ class Equalize(ImageTensorOperation, PyTensorOperation):
         return util.equalize(img)
 
 
+class Erase(ImageTensorOperation):
+    """
+    Erase the input image with given value.
+
+    Args:
+        top (int): Vertical ordinate of the upper left corner of erased region.
+        left (int): Horizontal ordinate of the upper left corner of erased region.
+        height (int): Height of erased region.
+        width (int): Width of erased region.
+        value (Union[int, Sequence[int]], optional): Pixel value used to pad the erased area.
+            If a single integer is provided, it will be used for all RGB channels.
+            If a sequence of length 3 is provided, it will be used for R, G, B channels respectively.
+            Default: 0.
+        inplace (bool, optional): Whether to apply erasing inplace. Default: False.
+
+    Raises:
+        TypeError: If `top` is not of type int.
+        TypeError: If `left` is not of type int.
+        TypeError: If `height` is not of type int.
+        TypeError: If `width` is not of type int.
+        TypeError: If `value` is not of type int or Sequence[int].
+        TypeError: If `inplace` is not of type bool.
+        RuntimeError: If given tensor shape is not <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(), c_vision.Erase(10,10,10,10)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_erase
+    def __init__(self, top, left, height, width, value=0, inplace=False):
+        super().__init__()
+        self.top = top
+        self.left = left
+        self.height = height
+        self.width = width
+        if isinstance(value, int):
+            value = tuple([value] * 3)
+        self.value = value
+        self.inplace = inplace
+
+    def parse(self):
+        return cde.EraseOperation(self.top, self.left, self.height, self.width, self.value, self.inplace)
+
+
 class FiveCrop(PyTensorOperation):
     """
     Crop the given image into one central crop and four corners.
@@ -1128,6 +1255,9 @@ class Normalize(ImageTensorOperation):
     Normalize the input image with respect to mean and standard deviation. This operator will normalize
     the input image with: output[channel] = (input[channel] - mean[channel]) / std[channel], where channel >= 1.
 
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
+
     Args:
         mean (sequence): List or tuple of mean values for each channel, with respect to channel order.
             The mean values must be in range [0.0, 255.0].
@@ -1185,6 +1315,7 @@ class NormalizePad(ImageTensorOperation):
         TypeError: If `is_hwc` is not of type bool.
         ValueError: If `mean` is not in range [0.0, 255.0].
         ValueError: If `mean` is not in range (0.0, 255.0].
+        RuntimeError: If given tensor shape is not <H, W>, <H, W, C> or <C, H, W>.
 
     Supported Platforms:
         ``CPU``
@@ -1629,6 +1760,9 @@ class RandomColor(ImageTensorOperation, PyTensorOperation):
 class RandomColorAdjust(ImageTensorOperation, PyTensorOperation):
     """
     Randomly adjust the brightness, contrast, saturation, and hue of the input image.
+
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
 
     Args:
         brightness (Union[float, Sequence[float]], optional): Brightness adjustment factor (default=(1, 1)).
@@ -3289,6 +3423,40 @@ class SlicePatches(ImageTensorOperation):
                                          SliceMode.to_c_type(self.slice_mode), self.fill_value)
 
 
+class Solarize(ImageTensorOperation):
+    """
+    Solarize the image by inverting all pixel values within the threshold.
+
+    Args:
+        threshold (Union[float, tuple[float, float]]): Range of solarize threshold, should always
+            be in (min, max) format, where min and max are integers in range of [0, 255], and min <= max.
+            If min=max, then invert all pixel values above min(max).
+
+    Raises:
+        TypeError: If `threshold` is not of type float or tuple[float, float].
+        ValueError: If `threshold` is not in range of [0, 255].
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [vision.Decode(), vision.Solarize(threshold=(10, 100))]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_solarize
+    def __init__(self, threshold):
+        super().__init__()
+        if isinstance(threshold, (float, int)):
+            threshold = (threshold, threshold)
+        self.threshold = threshold
+        self.implementation = Implementation.C
+
+    def parse(self):
+        return cde.SolarizeOperation(self.threshold)
+
+
 class TenCrop(PyTensorOperation):
     """
     Crop the given image into one central crop and four corners with the flipped version of these.
@@ -3501,6 +3669,68 @@ class ToType(TypeCast):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns="image")
     """
+
+
+class TrivialAugmentWide(ImageTensorOperation):
+    """
+    Apply TrivialAugmentWide data augmentation method based on
+    `TrivialAugmentWide: Tuning-free Yet State-of-the-Art Data Augmentation <https://arxiv.org/abs/2103.10158>`_.
+    This operation works only with 3-channel RGB images.
+
+    Args:
+        num_magnitude_bins (int, optional): The number of different magnitude values,
+            must be greater than or equal to 2. Default: 31.
+        interpolation (Inter, optional): Image interpolation mode for Resize operator. Default: Inter.NEAREST.
+            It can be any of [Inter.NEAREST, Inter.BILINEAR, Inter.BICUBIC, Inter.AREA].
+
+            - Inter.NEAREST: means interpolation method is nearest-neighbor interpolation.
+
+            - Inter.BILINEAR: means interpolation method is bilinear interpolation.
+
+            - Inter.BICUBIC: means the interpolation method is bicubic interpolation.
+
+            - Inter.AREA: means the interpolation method is area interpolation.
+
+        fill_value (Union[int, tuple[int, int, int]], optional): Pixel fill value for the area outside
+            the transformed image.
+            It can be an int or a 3-tuple. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
+            If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255]
+            Default: 0.
+
+    Raises:
+        TypeError: If `num_magnitude_bins` is not of type int.
+        ValueError: If `num_magnitude_bins` is less than 2.
+        TypeError: If `interpolation` is not of type Inter.
+        TypeError: If `fill_value` is not an integer or a tuple of length 3.
+        RuntimeError: If given tensor shape is not <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> from mindspore.dataset.vision import AutoAugmentPolicy, Inter
+        >>>
+        >>> transforms_list = [vision.Decode(),
+        ...                    vision.TrivialAugmentWide(num_magnitude_bins=31,
+        ...                                              interpolation=Inter.NEAREST,
+        ...                                              fill_value=0)]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    @check_trivial_augment_wide
+    def __init__(self, num_magnitude_bins=31, interpolation=Inter.NEAREST, fill_value=0):
+        super().__init__()
+        self.num_magnitude_bins = num_magnitude_bins
+        self.interpolation = interpolation
+        if isinstance(fill_value, int):
+            fill_value = tuple([fill_value] * 3)
+        self.fill_value = fill_value
+        self.implementation = Implementation.C
+
+    def parse(self):
+        return cde.TrivialAugmentWideOperation(self.num_magnitude_bins, Inter.to_c_type(self.interpolation),
+                                               self.fill_value)
 
 
 class UniformAugment(CompoundOperation):

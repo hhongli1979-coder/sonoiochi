@@ -20,7 +20,9 @@
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
 
+#include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
+#include "minddata/dataset/kernels/ir/vision/adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
@@ -32,6 +34,7 @@
 #include "minddata/dataset/kernels/ir/vision/cutout_ir.h"
 #include "minddata/dataset/kernels/ir/vision/decode_ir.h"
 #include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/erase_ir.h"
 #include "minddata/dataset/kernels/ir/vision/gaussian_blur_ir.h"
 #include "minddata/dataset/kernels/ir/vision/horizontal_flip_ir.h"
 #include "minddata/dataset/kernels/ir/vision/hwc_to_chw_ir.h"
@@ -75,7 +78,10 @@
 #include "minddata/dataset/kernels/ir/vision/rgba_to_rgb_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
+#include "minddata/dataset/kernels/ir/vision/solarize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
+#include "minddata/dataset/kernels/ir/vision/to_tensor_ir.h"
+#include "minddata/dataset/kernels/ir/vision/trivial_augment_wide_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 #include "minddata/dataset/util/log_adapter.h"
@@ -120,6 +126,18 @@ std::shared_ptr<TensorOperation> Affine::Parse() {
 }
 
 #ifndef ENABLE_ANDROID
+// AdjustBrightness Transform Operation.
+struct AdjustBrightness::Data {
+  explicit Data(float brightness_factor) : brightness_factor_(brightness_factor) {}
+  float brightness_factor_;
+};
+
+AdjustBrightness::AdjustBrightness(float brightness_factor) : data_(std::make_shared<Data>(brightness_factor)) {}
+
+std::shared_ptr<TensorOperation> AdjustBrightness::Parse() {
+  return std::make_shared<AdjustBrightnessOperation>(data_->brightness_factor_);
+}
+
 // AdjustGamma Transform Operation.
 struct AdjustGamma::Data {
   Data(float gamma, float gain) : gamma_(gamma), gain_(gain) {}
@@ -131,6 +149,18 @@ AdjustGamma::AdjustGamma(float gamma, float gain) : data_(std::make_shared<Data>
 
 std::shared_ptr<TensorOperation> AdjustGamma::Parse() {
   return std::make_shared<AdjustGammaOperation>(data_->gamma_, data_->gain_);
+}
+
+// AdjustSharpness Transform Operation.
+struct AdjustSharpness::Data {
+  explicit Data(float sharpness_factor) : sharpness_factor_(sharpness_factor) {}
+  float sharpness_factor_;
+};
+
+AdjustSharpness::AdjustSharpness(float sharpness_factor) : data_(std::make_shared<Data>(sharpness_factor)) {}
+
+std::shared_ptr<TensorOperation> AdjustSharpness::Parse() {
+  return std::make_shared<AdjustSharpnessOperation>(data_->sharpness_factor_);
 }
 
 // AutoAugment Transform Operation.
@@ -266,15 +296,18 @@ std::shared_ptr<TensorOperation> CutMixBatch::Parse() {
 
 // CutOutOp.
 struct CutOut::Data {
-  Data(int32_t length, int32_t num_patches) : length_(length), num_patches_(num_patches) {}
+  Data(int32_t length, int32_t num_patches, bool is_hwc)
+      : length_(length), num_patches_(num_patches), is_hwc_(is_hwc) {}
   int32_t length_;
   int32_t num_patches_;
+  bool is_hwc_;
 };
 
-CutOut::CutOut(int32_t length, int32_t num_patches) : data_(std::make_shared<Data>(length, num_patches)) {}
+CutOut::CutOut(int32_t length, int32_t num_patches, bool is_hwc)
+    : data_(std::make_shared<Data>(length, num_patches, is_hwc)) {}
 
 std::shared_ptr<TensorOperation> CutOut::Parse() {
-  return std::make_shared<CutOutOperation>(data_->length_, data_->num_patches_, true);
+  return std::make_shared<CutOutOperation>(data_->length_, data_->num_patches_, data_->is_hwc_);
 }
 #endif  // not ENABLE_ANDROID
 
@@ -391,6 +424,26 @@ std::shared_ptr<TensorOperation> DvppDecodePng::Parse(const MapTargetDevice &env
 Equalize::Equalize() = default;
 
 std::shared_ptr<TensorOperation> Equalize::Parse() { return std::make_shared<EqualizeOperation>(); }
+
+// Erase Operation.
+struct Erase::Data {
+  Data(int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<uint8_t> &value, bool inplace)
+      : top_(top), left_(left), height_(height), width_(width), value_(value), inplace_(inplace) {}
+  int32_t top_;
+  int32_t left_;
+  int32_t height_;
+  int32_t width_;
+  std::vector<uint8_t> value_;
+  bool inplace_;
+};
+
+Erase::Erase(int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<uint8_t> &value, bool inplace)
+    : data_(std::make_shared<Data>(top, left, height, width, value, inplace)) {}
+
+std::shared_ptr<TensorOperation> Erase::Parse() {
+  return std::make_shared<EraseOperation>(data_->top_, data_->left_, data_->height_, data_->width_, data_->value_,
+                                          data_->inplace_);
+}
 #endif  // not ENABLE_ANDROID
 
 // GaussianBlur Transform Operation.
@@ -410,7 +463,7 @@ std::shared_ptr<TensorOperation> GaussianBlur::Parse() {
 
 #ifndef ENABLE_ANDROID
 // GetImageNumChannels Function.
-Status GetImageNumChannels(const mindspore::MSTensor &image, int *channels) {
+Status GetImageNumChannels(const mindspore::MSTensor &image, dsize_t *channels) {
   std::shared_ptr<dataset::Tensor> input;
   Status rc = Tensor::CreateFromMSTensor(image, &input);
   if (rc.IsError()) {
@@ -460,25 +513,33 @@ std::shared_ptr<TensorOperation> MixUpBatch::Parse() { return std::make_shared<M
 
 // Normalize Transform Operation.
 struct Normalize::Data {
-  Data(const std::vector<float> &mean, const std::vector<float> &std) : mean_(mean), std_(std) {}
+  Data(const std::vector<float> &mean, const std::vector<float> &std, bool is_hwc)
+      : mean_(mean), std_(std), is_hwc_(is_hwc) {}
   std::vector<float> mean_;
   std::vector<float> std_;
+  bool is_hwc_;
 };
 
-Normalize::Normalize(const std::vector<float> &mean, const std::vector<float> &std)
-    : data_(std::make_shared<Data>(mean, std)) {}
+Normalize::Normalize(const std::vector<float> &mean, const std::vector<float> &std, bool is_hwc)
+    : data_(std::make_shared<Data>(mean, std, is_hwc)) {}
 
 std::shared_ptr<TensorOperation> Normalize::Parse() {
-  return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_, true);
+  return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_, data_->is_hwc_);
 }
 
 std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
+#ifdef ENABLE_ANDROID
+  if (data_->is_hwc_ == false) {
+    MS_LOG(ERROR) << "Normalize op on Lite does not support 'is_hwc' = false.";
+    return nullptr;
+  }
+#endif
   if (env == MapTargetDevice::kAscend310) {
 #ifdef ENABLE_ACL
     return std::make_shared<DvppNormalizeOperation>(data_->mean_, data_->std_);
 #endif  // ENABLE_ACL
   } else if (env == MapTargetDevice::kCpu) {
-    return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_, true);
+    return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_, data_->is_hwc_);
   }
   MS_LOG(ERROR) << "Unsupported MapTargetDevice, only supported kCpu and kAscend310.";
   return nullptr;
@@ -487,19 +548,20 @@ std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
 #ifndef ENABLE_ANDROID
 // NormalizePad Transform Operation.
 struct NormalizePad::Data {
-  Data(const std::vector<float> &mean, const std::vector<float> &std, const std::string &dtype)
-      : mean_(mean), std_(std), dtype_(dtype) {}
+  Data(const std::vector<float> &mean, const std::vector<float> &std, const std::string &dtype, bool is_hwc)
+      : mean_(mean), std_(std), dtype_(dtype), is_hwc_(is_hwc) {}
   std::vector<float> mean_;
   std::vector<float> std_;
   std::string dtype_;
+  bool is_hwc_;
 };
 
 NormalizePad::NormalizePad(const std::vector<float> &mean, const std::vector<float> &std,
-                           const std::vector<char> &dtype)
-    : data_(std::make_shared<Data>(mean, std, CharToString(dtype))) {}
+                           const std::vector<char> &dtype, bool is_hwc)
+    : data_(std::make_shared<Data>(mean, std, CharToString(dtype), is_hwc)) {}
 
 std::shared_ptr<TensorOperation> NormalizePad::Parse() {
-  return std::make_shared<NormalizePadOperation>(data_->mean_, data_->std_, data_->dtype_, true);
+  return std::make_shared<NormalizePadOperation>(data_->mean_, data_->std_, data_->dtype_, data_->is_hwc_);
 }
 
 // Pad Transform Operation.
@@ -1117,10 +1179,50 @@ std::shared_ptr<TensorOperation> SlicePatches::Parse() {
                                                  data_->fill_value_);
 }
 
+// Solarize Transform Operation.
+struct Solarize::Data {
+  explicit Data(const std::vector<float> &threshold) : threshold_(threshold) {}
+  std::vector<float> threshold_;
+};
+
+Solarize::Solarize(const std::vector<float> &threshold) : data_(std::make_shared<Data>(threshold)) {}
+
+std::shared_ptr<TensorOperation> Solarize::Parse() { return std::make_shared<SolarizeOperation>(data_->threshold_); }
+
 // SwapRedBlue Transform Operation.
 SwapRedBlue::SwapRedBlue() = default;
-
 std::shared_ptr<TensorOperation> SwapRedBlue::Parse() { return std::make_shared<SwapRedBlueOperation>(); }
+
+// ToTensor Transform Operation.
+struct ToTensor::Data {
+  explicit Data(std::string &output_type) : output_type_(DataType(output_type)) {}
+  explicit Data(DataType::Type output_type) : output_type_(output_type) {}
+  DataType output_type_{};
+};
+
+ToTensor::ToTensor() : data_(std::make_shared<Data>(DataType::Type::DE_FLOAT32)) {}
+ToTensor::ToTensor(std::string output_type) : data_(std::make_shared<Data>(output_type)) {}
+ToTensor::ToTensor(DataType::Type output_type) : data_(std::make_shared<Data>(output_type)) {}
+
+std::shared_ptr<TensorOperation> ToTensor::Parse() { return std::make_shared<ToTensorOperation>(data_->output_type_); }
+
+// TrivialAugmentWide Transform Operation.
+struct TrivialAugmentWide::Data {
+  Data(int32_t num_magnitude_bins, InterpolationMode interpolation, const std::vector<uint8_t> &fill_value)
+      : num_magnitude_bins_(num_magnitude_bins), interpolation_(interpolation), fill_value_(fill_value) {}
+  int32_t num_magnitude_bins_;
+  InterpolationMode interpolation_;
+  std::vector<uint8_t> fill_value_;
+};
+
+TrivialAugmentWide::TrivialAugmentWide(int32_t num_magnitude_bins, InterpolationMode interpolation,
+                                       const std::vector<uint8_t> &fill_value)
+    : data_(std::make_shared<Data>(num_magnitude_bins, interpolation, fill_value)) {}
+
+std::shared_ptr<TensorOperation> TrivialAugmentWide::Parse() {
+  return std::make_shared<TrivialAugmentWideOperation>(data_->num_magnitude_bins_, data_->interpolation_,
+                                                       data_->fill_value_);
+}
 
 // UniformAug Transform Operation.
 struct UniformAugment::Data {

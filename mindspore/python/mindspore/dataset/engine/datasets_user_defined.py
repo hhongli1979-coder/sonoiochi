@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-This file contains contains basic classes that help users do flexible dataset loading.
+This file contains basic classes that help users do flexible dataset loading.
 You can define your own dataset loading class, and use GeneratorDataset to help load data.
 You can refer to the
 `tutorial <https://www.mindspore.cn/tutorials/zh-CN/master/advanced/dataset/custom.html>`_
@@ -215,7 +215,7 @@ class SamplerFn:
                                        "and the recommended shm size is at least 5 GB.")
                 worker.daemon = True
                 # When multi processes fork a subprocess, the lock of the main process is copied to the subprocess,
-                # which may cause deadlock. Therefore, the subprocess startup is performed in che initialization phase.
+                # which may cause deadlock. Therefore, the subprocess startup is performed in the initialization phase.
                 # In this phase, the main process is not locked.
                 worker.start()
                 self.pids.append(worker.pid)
@@ -341,7 +341,10 @@ class SamplerFn:
             thread.join()
 
     def __del__(self):
-        self._stop_subprocess()
+        try:
+            self._stop_subprocess()
+        except TypeError:
+            pass
 
 
 def _subprocess_handle(eof, signum, frame):
@@ -539,7 +542,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
-        - Input `source` accept user defined Python function(PyFuncs), Do not add network computing operators from
+        - Input `source` accepts user-defined Python functions (PyFuncs), Do not add network computing operators from
           mindspore.nn and mindspore.ops or others into this `source`.
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
           The table below shows what input arguments are allowed and their expected behavior.
@@ -649,7 +652,9 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
                 " to replace it with python implemented operator like numpy etc. Here decrease 'num_parallel_workers' "
                 "into 1.")
 
-        self.python_multiprocessing = python_multiprocessing
+        if python_multiprocessing and platform.system().lower() == 'windows':
+            logger.warning("Python multiprocessing is not supported on Windows platform.")
+        self.python_multiprocessing = python_multiprocessing if platform.system().lower() != 'windows' else False
 
         self.column_names = to_list(column_names)
 

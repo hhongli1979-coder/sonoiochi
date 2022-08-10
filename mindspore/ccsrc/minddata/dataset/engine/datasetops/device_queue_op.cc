@@ -27,8 +27,8 @@
 
 namespace mindspore {
 namespace dataset {
-DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, int32_t device_id, bool send_epoch_end,
-                             int32_t total_batch, bool create_data_info_queue)
+DeviceQueueOp::DeviceQueueOp(const std::string channel_name, DeviceType device_type, int32_t device_id,
+                             bool send_epoch_end, int32_t total_batch, bool create_data_info_queue)
     : PipelineOp(1),
       channel_name_(channel_name),
       device_type_(device_type),
@@ -40,7 +40,13 @@ DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, i
       create_data_info_queue_(create_data_info_queue),
       data_info_queue_ptr_(nullptr),
       first_fetch_flag_(false),
-      first_push_flag_(false) {
+      first_push_flag_(false)
+#ifdef ENABLE_TDTQUE
+      ,
+      ascend_keep_waiting_(true),
+      tdtInstancePtr(std::make_shared<TdtPlugin>(channel_name_, device_id_))
+#endif
+{
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   dynamic_shape_ = cfg->dynamic_shape();
 
@@ -61,7 +67,11 @@ DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, i
 #endif
 #ifdef ENABLE_TDTQUE
   ascend_keep_waiting_ = true;
-  tdtInstancePtr = std::make_shared<TdtPlugin>(channel_name_, device_id_);
+  if (kIsHeterogeneous) {
+    tdtInstancePtr = std::make_shared<HostQueueImpl>(channel_name_, device_id_);
+  } else {
+    tdtInstancePtr = std::make_shared<TdtPlugin>(channel_name_, device_id_);
+  }
 #endif
 #ifdef ENABLE_DUMP_IR
   md_channel_info_ = std::make_shared<MDChannelInfo>(channel_name_);
@@ -79,7 +89,7 @@ DeviceQueueOp::~DeviceQueueOp() {
 
 #ifdef ENABLE_GPUQUE
 void DeviceQueueOp::ReleaseData(void *addr, int32_t worker_id) {
-  if (addr != nullptr) {
+  if (addr != nullptr && worker_id >= 0 && worker_id < pool_.size()) {
     pool_[worker_id]->Deallocate(addr);
   }
 }
@@ -152,7 +162,7 @@ Status DeviceQueueOp::operator()() {
         }
       }
     }
-    if (tdtInstancePtr->acl_handle_ == nullptr) {
+    if (!kIsHeterogeneous && tdtInstancePtr->acl_handle_ == nullptr) {
       RETURN_STATUS_UNEXPECTED(
         "[Internal ERROR] Create channel for sending data failed, please check DEVICE ID setting.");
     }
@@ -208,8 +218,8 @@ Status DeviceQueueOp::SendDataToAscend() {
   bool is_profiling_enable = false;
 #endif
 #ifdef ENABLE_DUMP_IR
-  md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
-  md_channel_info_->RecordPreprocessBatch(0);
+  RETURN_IF_NOT_OK(md_channel_info_->RecordBatchQueue(ChildOpConnectorSize()));
+  RETURN_IF_NOT_OK(md_channel_info_->RecordPreprocessBatch(0));
 #endif
 #ifndef ENABLE_SECURITY
   batch_record_start = ProfilingTime::GetCurMilliSecond();
@@ -223,16 +233,16 @@ Status DeviceQueueOp::SendDataToAscend() {
       RETURN_IF_NOT_OK(CheckExceptions(curr_row));
       WaitContinueSignal();
 #ifdef ENABLE_DUMP_IR
-      md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
-      md_channel_info_->RecordPreprocessBatch(send_batch);
-      md_channel_info_->RecordPushStartTime();
+      RETURN_IF_NOT_OK(md_channel_info_->RecordBatchQueue(ChildOpConnectorSize()));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPreprocessBatch(send_batch));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPushStartTime());
 #endif
 #ifndef ENABLE_SECURITY
       DetectPerBatchTime(&batch_record_start, &batch_record_end);
 #endif
       PrintBeginInfoWhenFirstBatch(first_push_flag_);
       // when training stopped, handle might have been destroyed immediately
-      if (tdtInstancePtr->acl_handle_ == nullptr) {
+      if (!kIsHeterogeneous && tdtInstancePtr->acl_handle_ == nullptr) {
         MS_LOG(WARNING) << "Thread has already been terminated.";
         is_break_loop = true;
         continue;
@@ -246,9 +256,9 @@ Status DeviceQueueOp::SendDataToAscend() {
 #endif
       send_batch++;
 #ifdef ENABLE_DUMP_IR
-      md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
-      md_channel_info_->RecordPreprocessBatch(send_batch);
-      md_channel_info_->RecordPushEndTime();
+      RETURN_IF_NOT_OK(md_channel_info_->RecordBatchQueue(ChildOpConnectorSize()));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPreprocessBatch(send_batch));
+      RETURN_IF_NOT_OK(md_channel_info_->RecordPushEndTime());
 #endif
 
       if (total_batch_ > 0 && send_batch >= total_batch_) {
@@ -267,15 +277,10 @@ Status DeviceQueueOp::SendDataToAscend() {
 #endif
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
     }
-    if (curr_row.eoe() && send_epoch_end_) {
-      TensorRow dummy_row;
-      auto status = tdtInstancePtr->hostPush(dummy_row, true, channel_name_, is_profiling_enable, tdt_cost,
-                                             ACL_TENSOR_DATA_END_OF_SEQUENCE);
 
-      RETURN_IF_NOT_OK(CheckPushStatus(status, stop_send_, &send_finished_, &is_break_loop));
-      MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
-      stop_send_ = true;
-    }
+    // send epoch end flag: ACL_TENSOR_DATA_END_OF_SEQUENCE to tdt
+    RETURN_IF_NOT_OK(SendEpochEndToAscend(curr_row, is_profiling_enable, &tdt_cost, &is_break_loop));
+
 #ifndef ENABLE_SECURITY
     if (is_profiling_enable) {
       connector_size = ChildOpConnectorSize();
@@ -294,6 +299,21 @@ Status DeviceQueueOp::SendDataToAscend() {
   tree_->SetFinished();
   MS_LOG(INFO) << "ExecutionTree finished. Device queue sent number of batches: " << send_batch;
 
+  return Status::OK();
+}
+
+Status DeviceQueueOp::SendEpochEndToAscend(const TensorRow &curr_row, const bool &is_profiling_enable,
+                                           int32_t *tdt_cost, bool *is_break_loop) {
+  RETURN_UNEXPECTED_IF_NULL(tdt_cost);
+  RETURN_UNEXPECTED_IF_NULL(is_break_loop);
+  if (curr_row.eoe() && send_epoch_end_ && tdtInstancePtr->acl_handle_ != nullptr) {
+    TensorRow dummy_row;
+    auto status = tdtInstancePtr->hostPush(dummy_row, is_profiling_enable, tdt_cost, ACL_TENSOR_DATA_END_OF_SEQUENCE);
+
+    RETURN_IF_NOT_OK(CheckPushStatus(status, stop_send_, &send_finished_, is_break_loop));
+    MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
+    stop_send_ = true;
+  }
   return Status::OK();
 }
 
@@ -317,7 +337,7 @@ void DeviceQueueOp::LimitSendingBatches(int64_t send_batch, int64_t *sending_num
 }
 
 Status DeviceQueueOp::SendRowToTdt(TensorRow curr_row, bool is_profiling_enable, int32_t *tdt_cost) {
-  auto status = tdtInstancePtr->hostPush(curr_row, true, channel_name_, is_profiling_enable, *tdt_cost);
+  auto status = tdtInstancePtr->hostPush(curr_row, is_profiling_enable, tdt_cost);
   if (status != Status::OK()) {
     if (stop_send_) {
       MS_LOG(INFO) << "stop_send received";
@@ -677,7 +697,9 @@ Status DeviceQueueOp::SendDataToCPU() {
         MS_LOG(DEBUG) << "Feature size is " << tensor->SizeInBytes() << ".";
       }
       total_batch++;
-      if (stop_send_) break;
+      if (stop_send_) {
+        break;
+      }
     }
   }
 
@@ -817,7 +839,6 @@ Status DeviceQueueOp::SendDataToAscendDynamic() {
 
   bool is_break_loop = false;
 
-  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   std::function<void(void *, int32_t)> release_function([](void *, int32_t) { return; });
   auto ret = mindspore::DataQueueHandler::OpenDynamicBufQueue(channel_name_, release_function);
   if (ret != BlockQueueStatus_T::SUCCESS) {
@@ -838,7 +859,7 @@ Status DeviceQueueOp::SendDataToAscendDynamic() {
         device::DataQueueItem data_item;
         data_item.data_len_ = static_cast<size_t>(i->SizeInBytes());
         data_item.shapes_ = i->shape().AsVector();
-        data_item.data_ptr_ = const_cast<void *>((const void *)(i->GetBuffer()));
+        data_item.data_ptr_ = const_cast<void *>(static_cast<const void *>(i->GetBuffer()));
         data_item.data_type_ = i->type().ToString();
         items.push_back(data_item);
       }

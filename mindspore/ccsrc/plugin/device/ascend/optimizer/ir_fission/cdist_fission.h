@@ -16,7 +16,6 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FISSION_CDIST_FISSION_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FISSION_CDIST_FISSION_H_
 
-#include <vector>
 #include <string>
 #include "backend/common/optimizer/optimizer.h"
 
@@ -27,7 +26,7 @@ class CdistFission : public PatternProcessPass {
   explicit CdistFission(bool multigraph = true) : PatternProcessPass("cdist_fission", multigraph) {}
   ~CdistFission() override = default;
   const BaseRef DefinePattern() const override;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  const AnfNodePtr Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const override;
 };
 
 class CdistGradFission : public PatternProcessPass {
@@ -35,7 +34,7 @@ class CdistGradFission : public PatternProcessPass {
   explicit CdistGradFission(bool multigraph = true) : PatternProcessPass("cdist_grad_fission", multigraph) {}
   ~CdistGradFission() override = default;
   const BaseRef DefinePattern() const override;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  const AnfNodePtr Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const override;
 };
 }  // namespace opt
 }  // namespace mindspore

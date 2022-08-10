@@ -47,7 +47,7 @@ enum class NodeState {
 
 // Record the state of the compute graph node.
 struct NodeInfo {
-  explicit NodeInfo(std::string id) { node_id = id; }
+  explicit NodeInfo(const std::string &id) { node_id = id; }
   std::string node_id;
 
   // The local host name of this cluster node.
@@ -86,14 +86,14 @@ class MetaServerNode : public NodeBase {
   bool Finalize(bool force = false) override;
 
   // Get the current topology state.
-  TopoState TopologyState();
+  TopoState TopologyState() const;
 
   // Get the number of alive compute graph node.
   size_t GetAliveNodeNum();
 
   // Register the message handler for the user defined message which is specified by the `name` parameter.
   bool RegisterMessageHandler(const std::string &name,
-                              std::shared_ptr<std::function<std::string(const std::string &)>> handler);
+                              const std::shared_ptr<std::function<std::string(const std::string &)>> &handler);
 
  private:
   // Create and init the tcp server.
@@ -114,6 +114,7 @@ class MetaServerNode : public NodeBase {
   // Process user-defined metadata writing and reading requests.
   MessageBase *const ProcessWriteMetadata(MessageBase *const message);
   MessageBase *const ProcessReadMetadata(MessageBase *const message);
+  MessageBase *const ProcessDeleteMetadata(MessageBase *const message);
 
   // Gather all the hostname of registered compute graph nodes.
   MessageBase *const ProcessGetHostNames(MessageBase *const message);

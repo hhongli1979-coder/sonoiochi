@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """adam"""
+from __future__ import absolute_import
+
 import numpy as np
 
 from mindspore import context
@@ -293,14 +295,12 @@ def _run_off_load_opt(opt, beta1_power, beta2_power, beta1, beta2, eps, lr, grad
 def _run_fused_adam_weight_decay_opt(opt, beta1, beta2, eps, lr, weight_decay, param, moment1, moment2, gradient,
                                      decay_flags, optim_filter):
     """Apply FusedAdamWeightDecay optimizer to the weight parameter using Tensor."""
-    success = True
     if optim_filter:
         if decay_flags:
-            out = opt(param, moment1, moment2, lr, beta1, beta2, eps, weight_decay, P.Cast()(gradient, F.dtype(param)))
+            opt(param, moment1, moment2, lr, beta1, beta2, eps, weight_decay, P.Cast()(gradient, F.dtype(param)))
         else:
-            out = opt(param, moment1, moment2, lr, beta1, beta2, eps, 0.0, P.Cast()(gradient, F.dtype(param)))
-        return F.depend(success, out)
-    return success
+            opt(param, moment1, moment2, lr, beta1, beta2, eps, 0.0, P.Cast()(gradient, F.dtype(param)))
+    return True
 
 
 def _check_param_value(beta1, beta2, eps, prim_name):
@@ -507,7 +507,7 @@ class Adam(Optimizer):
         self.use_amsgrad = use_amsgrad
         self.moment1 = self._parameters.clone(prefix="moment1", init='zeros')
         self.moment2 = self._parameters.clone(prefix="moment2", init='zeros')
-        self.vhat = self._parameters.clone(prefix="vhat", init=-100000)
+        self.vhat = self._parameters.clone(prefix="vhat", init='zeros')
 
         self._is_device = True
         if use_amsgrad:
@@ -584,11 +584,11 @@ class Adam(Optimizer):
         self._set_base_target(value)
 
     def _init_distributed_opts(self, use_locking, use_nesterov):
-        self.use_dist_optimizer = self.use_distibuted_optimizer()
+        self.use_dist_optimizer = self._use_distibuted_optimizer()
         self.dense_adam_opts, self.use_dense_opt_flags = \
-            self.get_distributed_optimizer_list("adam", use_locking, use_nesterov)
+            self._get_distributed_optimizer_list("adam", use_locking, use_nesterov)
         self.sparse_adam_opts, self.use_sparse_opt_flags = \
-            self.get_distributed_optimizer_list("fused_sparse_adam", use_locking, use_nesterov)
+            self._get_distributed_optimizer_list("fused_sparse_adam", use_locking, use_nesterov)
 
 
 class AdamWeightDecay(Optimizer):

@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """BleuScore."""
+from __future__ import absolute_import
+
 from collections import Counter
 import numpy as np
 from mindspore._checkparam import Validator as validator
@@ -34,7 +36,7 @@ class BleuScore(Metric):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
-    Example:
+    Examples:
         >>> import mindspore.nn as nn
         >>>
         >>> candidate_corpus = [['i', 'have', 'a', 'pen', 'on', 'my', 'desk']]

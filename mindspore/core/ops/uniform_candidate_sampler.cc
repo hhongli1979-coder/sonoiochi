@@ -44,6 +44,15 @@ abstract::TupleShapePtr UCSInferShape(const PrimitivePtr &primitive, const std::
     auto value_ptr = primitive->GetAttr(kBatchRank);
     batch_rank = GetValue<int64_t>(value_ptr);
   }
+  const int64_t input_dim = 2;
+  if (batch_rank > 0) {
+    // support vmap feature
+    (void)CheckAndConvertUtils::CheckInteger("dimension of input", SizeToLong(input_shape.size()), kGreaterThan,
+                                             input_dim, op_name);
+  } else {
+    (void)CheckAndConvertUtils::CheckInteger("dimension of input", SizeToLong(input_shape.size()), kEqual, input_dim,
+                                             op_name);
+  }
 
   bool x_not_dyn = std::all_of(input_shape.begin(), input_shape.end(),
                                [](int64_t value) { return value != abstract::Shape::SHP_ANY; });
@@ -55,9 +64,9 @@ abstract::TupleShapePtr UCSInferShape(const PrimitivePtr &primitive, const std::
   auto num_sampled = GetValue<int64_t>(primitive->GetAttr("num_sampled"));
   std::vector<int64_t> batch_lists;
   for (int64_t i = 0; i < batch_rank; i++) {
-    batch_lists.emplace_back(input_shape[i]);
+    (void)batch_lists.emplace_back(input_shape[i]);
   }
-  batch_lists.emplace_back(num_sampled);
+  (void)batch_lists.emplace_back(num_sampled);
 
   abstract::ShapePtr sampled_shape_ptr = std::make_shared<abstract::Shape>(batch_lists);
   auto output_shapes = std::make_shared<abstract::TupleShape>(
@@ -76,6 +85,7 @@ TuplePtr UCSInferType(const PrimitivePtr &primitive, const std::vector<AbstractB
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(UniformCandidateSampler, BaseOperator);
 void UniformCandidateSampler::Init(int64_t num_true, int64_t num_sampled, bool unique, int64_t range_max, int64_t seed,
                                    bool remove_accidental_hits) {
   set_num_true(num_true);
@@ -132,7 +142,6 @@ abstract::AbstractBasePtr UniformCandidateSamplerInfer(const abstract::AnalysisE
   return abstract::MakeAbstract(UCSInferShape(prim, input_args), UCSInferType(prim, input_args));
 }
 
-MIND_API_OPERATOR_IMPL(UniformCandidateSampler, BaseOperator);
 // register primivtive
 REGISTER_PRIMITIVE_EVAL_IMPL(UniformCandidateSampler, prim::kPrimUniformCandidateSampler, UniformCandidateSamplerInfer,
                              nullptr, true);

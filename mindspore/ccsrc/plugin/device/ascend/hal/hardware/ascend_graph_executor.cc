@@ -20,11 +20,11 @@
 #include "plugin/device/ascend/hal/hardware/ascend_utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/ascend/hal/device/kernel_build_ascend.h"
-#include "runtime/device/kernel_adjust.h"
+#include "plugin/device/ascend/hal/device/kernel_adjust.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 #ifndef ENABLE_SECURITY
-#include "profiler/device/ascend/memory_profiling.h"
+#include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 using mindspore::profiler::ascend::MemoryProfiling;
 #endif
 
@@ -94,7 +94,8 @@ void UnfoldRecursiveExecOrder(KernelGraph *kernel_graph) {
     }
     auto label_id = common::AnfAlgo::GetNodeAttr<uint32_t>(kernel_cnodes[i], kAttrLabelIndex);
     std::vector<CNodePtr> back;
-    auto front = HandleRecursiveCall(kernel_cnodes, label_id, &i, &back);
+    auto index = i;
+    auto front = HandleRecursiveCall(kernel_cnodes, label_id, &index, &back);
     mem_reuse_order.insert(mem_reuse_order.end(), front.begin(), front.end());
     mem_reuse_order.insert(mem_reuse_order.end(), back.begin(), back.end());
   }
@@ -325,7 +326,7 @@ void AscendGraphExecutor::LoadModel(const NotNull<KernelGraphPtr> &root_graph) c
   }
 
   bool ret_ok = runtime_instance_->Load(*mygraph.get(), true);
-  //END TODO
+  // END TODO
   if (!ret_ok) {
     MS_LOG(EXCEPTION) << "Load task error!";
   }

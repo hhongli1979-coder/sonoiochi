@@ -45,7 +45,6 @@ class DropoutNdCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelpe
 
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
@@ -59,6 +58,7 @@ class DropoutNdCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelpe
   size_t channels_{1};
   size_t input_elements_{1};
   float keep_prob_{0.0f};
+  float scale_{1.0f};
   std::default_random_engine generator_;
   std::bernoulli_distribution distribution_;
 };

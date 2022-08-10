@@ -19,11 +19,13 @@ from mindspore.common import dtype as mstype
 from mindspore import nn
 import mindspore.numpy as mnp
 import numpy as np
+from ...nn import LGamma
 from .. import functional as F
 from .. import operations as P
 from ..operations.math_ops import Trace, Bernoulli, Renorm
 from ..operations.math_ops import Real, Imag, Complex, Angle
 from ..operations.math_ops import ComplexAbs
+from ..operations.math_ops import Sinc
 from ..functional import broadcast_gradient_args
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
@@ -32,11 +34,17 @@ from ..operations import _grad_ops as G
 from ..operations import math_ops as math
 from ..operations.math_ops import Igamma, Igammac
 from ..primitive import constexpr
+from ..operations.math_ops import NextAfter
 from ..operations.math_ops import Hypot
 from ..operations.math_ops import ReduceStd
+from ..operations.math_ops import LuUnpack
 from ..operations.math_ops import MatrixSolve
+from ..operations.math_ops import Median
+from ..operations.math_ops import Betainc
 from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
+from ..operations.math_ops import TridiagonalMatMul
+from ..operations.math_ops import Logit
 
 transpose = P.Transpose()
 
@@ -54,6 +62,18 @@ def get_bprop_acos(self):
 
     def bprop(input_x, out, dout):
         dx = input_grad(input_x, dout)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(Logit)
+def get_bprop_logit(self):
+    """Grad definition for `Logit` operation."""
+    logitgrad = G.LogitGrad(self.eps)
+
+    def bprop(x, out, dout):
+        dx = logitgrad(dout, x)
         return (dx,)
 
     return bprop
@@ -101,6 +121,39 @@ def get_bprop_index_lerp(self):
         dstart = F.cast(dstart, F.dtype(start))
         dend = F.cast(dend, F.dtype(end))
         return dstart, dend, dweight
+
+    return bprop
+
+
+@bprop_getters.register(LuUnpack)
+def get_bprop_lu_unpack(self):
+    """Grad definition for `LuUnpack` operation."""
+    input_grad = G.LuUnpackGrad(L_grad_flag=True, U_grad_flag=True)
+
+    def bprop(lu_data, lu_pivots, out, dout):
+        dl, du = input_grad(dout[1], dout[2], lu_data)
+        lu_data_grad = dl + du
+        return (lu_data_grad, zeros_like(lu_pivots))
+
+    return bprop
+
+
+@bprop_getters.register(Sinc)
+def get_bprop_sinc(self):
+    """Grad definition for `Sinc` operation."""
+    sin = P.Sin()
+    cos = P.Cos()
+    cast = P.Cast()
+    conj = P.Conj()
+
+    def bprop(x, out, dout):
+        kpi = cast(np.pi, x.dtype)
+        product = kpi * x
+        reciprocal = (product * cos(product) - sin(product)) / (product * x)
+        if reciprocal.dtype in [mstype.complex64, mstype.complex128]:
+            reciprocal = conj(reciprocal)
+        dx = reciprocal * dout
+        return (dx,)
 
     return bprop
 
@@ -177,16 +230,15 @@ def get_bprop_index_addcdiv(self):
         dx2 = neg_op(mul_op(mul_op(mul_op(x1, value), pow_op(x2, -2)), dinput_data))
         dx1 = mul_op(dinput_data, div_op(value, x2))
         dvalue = mul_op(dinput_data, div_op(x1, x2))
-        _, dinput_data = binop_grad_common(inner_out, input_data, dinput_data, dinput_data)
-        _, dx1 = binop_grad_common(inner_out, x1, dinput_data, dx1)
-        _, dx2 = binop_grad_common(inner_out, x2, dinput_data, dx2)
-        _, dvalue = binop_grad_common(inner_out, value, dinput_data, dvalue)
+        _, dinput_data = binop_grad_common(inner_out, input_data, dout, dinput_data)
+        _, dx1 = binop_grad_common(inner_out, x1, dout, dx1)
+        _, dx2 = binop_grad_common(inner_out, x2, dout, dx2)
+        _, dvalue = binop_grad_common(inner_out, value, dout, dvalue)
         if dout.dtype in [mstype.float16, mstype.int64, mstype.float64]:
             dinput_data = F.cast(dinput_data, dout.dtype)
             dx1 = F.cast(dx1, dout.dtype)
             dx2 = F.cast(dx2, dout.dtype)
             dvalue = F.cast(dvalue, dout.dtype)
-
         return dinput_data, dx1, dx2, dvalue
 
     return bprop
@@ -198,7 +250,7 @@ def get_bprop_index_addcmul(self):
     mul_op = P.Mul()
 
     def bprop(input_data, x1, x2, value, out, dout):
-        if dout.dtype in [mstype.float16, mstype.float64, mstype.uint8, mstype.int8]:
+        if dout.dtype in [mstype.float16, mstype.float64, mstype.uint8, mstype.int8, mstype.int32, mstype.int64]:
             input_data = F.cast(input_data, mstype.float32)
             x1 = F.cast(x1, mstype.float32)
             x2 = F.cast(x2, mstype.float32)
@@ -212,7 +264,7 @@ def get_bprop_index_addcmul(self):
         _, dx1 = binop_grad_common(inner_out, x1, dout, dx1)
         _, dx2 = binop_grad_common(inner_out, x2, dout, dx2)
         _, dvalue = binop_grad_common(inner_out, value, dout, dvalue)
-        if dout.dtype in [mstype.float16, mstype.uint8, mstype.int8, mstype.float64]:
+        if dout.dtype in [mstype.float16, mstype.uint8, mstype.int8, mstype.float64, mstype.int32, mstype.int64]:
             dinput_data = F.cast(dinput_data, dout.dtype)
             dx1 = F.cast(dx1, dout.dtype)
             dx2 = F.cast(dx2, dout.dtype)
@@ -397,6 +449,28 @@ def get_bprop_log_matrix_determinant(self):
     return bprop
 
 
+@bprop_getters.register(Betainc)
+def get_bprop_betainc(self):
+    """Grad definition for 'Betainc' operation"""
+    lgamma = LGamma()
+    exp = P.Exp()
+    log1p = P.Log1p()
+    xlogy = P.Xlogy()
+    reduce_sum = P.ReduceSum()
+
+    def bprop(input_a, input_b, input_x, out, dout):
+        sa = F.shape(input_a)
+        sx = F.shape(input_x)
+        _, rx = F.broadcast_gradient_args(sa, sx)
+
+        log_beta = (lgamma(input_a) + lgamma(input_b) - lgamma(input_a + input_b))
+        partial_x = exp((input_b - 1) * log1p(-input_x) + xlogy(input_a - 1, input_x) - log_beta)
+        if rx != ():
+            return (zeros_like(input_a), zeros_like(input_b), F.reshape(reduce_sum(partial_x * dout, rx), sx))
+        return (zeros_like(input_a), zeros_like(input_b), F.reshape(partial_x * dout, sx))
+    return bprop
+
+
 @bprop_getters.register(P.CholeskyInverse)
 def get_bprop_cholesky_inverse(self):
     """Grad definition for `CholeskyInverse` operation."""
@@ -518,7 +592,7 @@ def get_bprop_erfinv(self):
 
     def bprop(input_x, out, dout):
         root_pi_over_two = cast(sqrt(F.scalar_to_tensor(np.pi)) / 2, dtype(dout))
-        dout_square = square(dout)
+        dout_square = square(out)
         dx = dout * root_pi_over_two * exp(dout_square)
         return (dx,)
 
@@ -732,6 +806,18 @@ def get_bprop_cross(self):
     return bprop
 
 
+@bprop_getters.register(Median)
+def get_bprop_median(self):
+    """Grad definition for 'Median' operation"""
+    input_grad = G.MedianGrad(global_median=self.global_median, axis=self.axis, keep_dims=self.keep_dims)
+
+    def bprop(x, out, dout):
+        dx = F.cast(input_grad(dout[0], x, out[0], out[1]), F.dtype(x))
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.MulNoNan)
 def get_bprop_mul_no_nan(self):
     """Grad definition for `MulNoNan` operation."""
@@ -835,6 +921,63 @@ def get_bprop_igammac(self):
     return bprop
 
 
+@bprop_getters.register(TridiagonalMatMul)
+def get_bprop_tridiagonal_matmul(self):
+    """Grad definition for 'TridiagonalMatMul' operation"""
+
+    def _leftshift(x):
+        """Shifts next-to-last dimension to the left, adding zero on the right."""
+        rank = P.Rank()(x)
+        paddings = ((0,) * (2),) * (rank - 2) + ((0, 1), (0, 0))
+        pad_op = P.Pad(paddings)
+        return pad_op(x[..., 1:, :])
+
+    def _rightshift(x):
+        """Shifts next-to-last dimension to the right, adding zero on the left."""
+        rank = P.Rank()(x)
+        paddings = ((0,) * (2),) * (rank - 2) + ((1, 0), (0, 0))
+        pad_op = P.Pad(paddings)
+        return pad_op(x[..., :-1, :])
+
+    def matrix_transpose(x):
+        x_rank = P.Rank()(x)
+        if x_rank > 2:
+            m = x_rank - 2
+            n = x_rank - 1
+            x_range = range(m)
+            perm = (x_range) + (n, m)
+        else:
+            perm = (1, 0)
+        return P.Transpose()(x, perm)
+
+    reduce_sum = P.ReduceSum()
+    expand_dims = P.ExpandDims()
+    conjugate = P.Conj()
+
+    def bprop(superdiag, maindiag, subdiag, rhs, out, grad):
+        superdiag_type = F.dtype(superdiag)
+        superdiag_conj = matrix_transpose(superdiag)
+        maindiag_conj = matrix_transpose(maindiag)
+        subdiag_conj = matrix_transpose(subdiag)
+        rhs_conj = rhs
+        if superdiag_type in (mstype.complex64, mstype.complex128):
+            superdiag_conj = conjugate(superdiag_conj)
+            maindiag_conj = conjugate(maindiag_conj)
+            subdiag_conj = conjugate(subdiag_conj)
+            rhs_conj = conjugate(rhs)
+        superdiag_grad = reduce_sum(_leftshift(rhs_conj) * grad, -1)
+        maindiag_grad = reduce_sum(rhs_conj * grad, -1)
+        subdiag_grad = reduce_sum(_rightshift(rhs_conj) * grad, -1)
+        rhs_grad = _rightshift(superdiag_conj * grad) + maindiag_conj * grad + \
+        _leftshift(subdiag_conj * grad)
+        superdiag_grad = expand_dims(superdiag_grad, -2)
+        maindiag_grad = expand_dims(maindiag_grad, -2)
+        subdiag_grad = expand_dims(subdiag_grad, -2)
+        return superdiag_grad, maindiag_grad, subdiag_grad, rhs_grad
+
+    return bprop
+
+
 @bprop_getters.register(AddV2)
 def get_bprop_add_v2(self):
     """Grad definition for `AddV2` operation."""
@@ -881,5 +1024,37 @@ def get_bprop_cholesky_solve(self):
             dx1 = F.cast(dx1, mstype.float64)
             dx2 = F.cast(dx2, mstype.float64)
         return dx1, dx2
+
+    return bprop
+
+
+@bprop_getters.register(NextAfter)
+def get_bprop_nextafter(self):
+    """Grad definition for 'NextAfter' operation"""
+    shape = P.Shape()
+    ones = P.Ones()
+    zeros = P.Zeros()
+    dtype = P.DType()
+    reshape = P.Reshape()
+    cast = P.Cast()
+
+    def bprop(x1, x2, out, dout):
+        dout_type = dtype(dout)
+        x1_type = dtype(x1)
+        x2_type = dtype(x2)
+        if x1_type == mstype.float64:
+            x1 = cast(x1, mstype.float32)
+        if x2_type == mstype.float64:
+            x2 = cast(x2, mstype.float32)
+        if dout_type == mstype.float64:
+            dout = cast(dout, mstype.float32)
+
+        s_x1 = shape(x1)
+        s_x2 = shape(x2)
+        partial_x1 = ones(s_x1, dtype(x1))
+        partial_x2 = zeros(s_x2, dtype(x2))
+        dx1 = reshape(partial_x1 * dout, s_x1)
+        dx2 = reshape(partial_x2 * dout, s_x2)
+        return cast(dx1, dtype(dout)), cast(dx2, dtype(dout))
 
     return bprop

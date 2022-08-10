@@ -33,7 +33,7 @@ class MS_API AclModelOptions {
   ~AclModelOptions() = default;
   std::string GenAclOptionsKey() const;
   uint32_t GetDeviceID() const { return device_id_; }
-  void RenameInput(const std::vector<std::string> &);
+  void RenameInput(const std::vector<std::string> &input_names);
 
   // return tuple<init_options, build_options>
   std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string>> GenAclOptions() const;
@@ -57,8 +57,8 @@ class MS_API AclModelOptions {
   std::string buffer_optimize_mode_;
   std::map<int, std::vector<int>> input_shape_map_;
   // other options
-  uint32_t device_id_;
-  std::optional<bool> first_graph_flag_;
+  uint32_t device_id_{0};
+  std::optional<bool> first_graph_flag_{false};
   std::string om_file_path_;
 };
 }  // namespace mindspore

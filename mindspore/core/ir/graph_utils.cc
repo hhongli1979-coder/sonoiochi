@@ -17,7 +17,8 @@
  */
 
 #include "ir/graph_utils.h"
-
+#include <utility>
+#include <deque>
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/hash_map.h"
@@ -174,9 +175,9 @@ static void FetchCNodeSuccessors(const CNodePtr &cnode, std::vector<AnfNodePtr> 
   auto sort_rhs_first =
     attr_sort_rhs_first != nullptr && attr_sort_rhs_first->isa<BoolImm>() && GetValue<bool>(attr_sort_rhs_first);
   if (sort_rhs_first) {
-    vecs->insert(vecs->end(), inputs.cbegin(), inputs.cend());
+    (void)vecs->insert(vecs->end(), inputs.cbegin(), inputs.cend());
   } else {
-    vecs->insert(vecs->end(), inputs.crbegin(), inputs.crend());
+    (void)vecs->insert(vecs->end(), inputs.crbegin(), inputs.crend());
   }
 }
 
@@ -186,8 +187,8 @@ std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr &node) {
     return vecs;
   }
 
-  if (IsValueNode<FuncGraph>(node)) {
-    auto graph = GetValueNode<FuncGraphPtr>(node);
+  auto graph = GetValuePtr<FuncGraph>(node);
+  if (graph != nullptr) {
     auto &ret = graph->return_node();
     if (ret != nullptr) {
       vecs.push_back(ret);
@@ -233,31 +234,28 @@ std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node) {
     return vecs;
   }
 
-  if (IsValueNode<FuncGraph>(node)) {
-    auto graph = GetValueNode<FuncGraphPtr>(node);
+  auto graph = GetValuePtr<FuncGraph>(node);
+  if (graph != nullptr) {
     auto &ret = graph->return_node();
     if (ret != nullptr) {
       vecs.push_back(ret);
     }
-    return vecs;
-  } else {
-    if (node->isa<CNode>()) {
-      FetchCNodeSuccessors(node->cast<CNodePtr>(), &vecs);
-      if (IsPrimitiveCNode(node, prim::kPrimFFTSOp)) {
-        auto prim = GetCNodePrimitive(node);
-        MS_EXCEPTION_IF_NULL(prim);
-        auto ffts_graph_value = prim->GetAttr(kAttrFftsGraph);
-        MS_EXCEPTION_IF_NULL(ffts_graph_value);
-        auto ffts_graph = GetValue<FuncGraphPtr>(ffts_graph_value);
-        MS_EXCEPTION_IF_NULL(ffts_graph);
-        auto &ffts_ret = ffts_graph->return_node();
-        if (ffts_ret != nullptr) {
-          vecs.push_back(ffts_ret);
-        }
+  } else if (node->isa<CNode>()) {
+    FetchCNodeSuccessors(node->cast<CNodePtr>(), &vecs);
+    if (IsPrimitiveCNode(node, prim::kPrimFFTSOp)) {
+      auto prim = GetCNodePrimitive(node);
+      MS_EXCEPTION_IF_NULL(prim);
+      auto ffts_graph_value = prim->GetAttr(kAttrFftsGraph);
+      MS_EXCEPTION_IF_NULL(ffts_graph_value);
+      auto ffts_graph = GetValue<FuncGraphPtr>(ffts_graph_value);
+      MS_EXCEPTION_IF_NULL(ffts_graph);
+      auto &ffts_ret = ffts_graph->return_node();
+      if (ffts_ret != nullptr) {
+        vecs.push_back(ffts_ret);
       }
     }
-    return vecs;
   }
+  return vecs;
 }
 
 std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node) {
@@ -270,26 +268,24 @@ std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node) {
 }
 
 std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &node) {
-  std::vector<AnfNodePtr> vecs;
-  if (node == nullptr) {
-    return vecs;
-  }
   auto cnode = dyn_cast<CNode>(node);
-  if (cnode != nullptr) {
-    auto &inputs = cnode->inputs();
-    // Check if free variables used.
-    for (const auto &input : inputs) {
-      auto input_fg = GetValueNode<FuncGraphPtr>(input);
-      if (input_fg) {
-        for (auto &fv : input_fg->free_variables_nodes()) {
-          if (fv->func_graph() == fg && fg->nodes().contains(fv)) {
-            vecs.push_back(fv);
-          }
+  if (cnode == nullptr) {
+    return {};
+  }
+  std::vector<AnfNodePtr> vecs;
+  const auto &inputs = cnode->inputs();
+  // Check if free variables used.
+  for (const auto &input : inputs) {
+    auto input_fg = GetValuePtr<FuncGraph>(input);
+    if (input_fg != nullptr) {
+      for (auto &fv : input_fg->free_variables_nodes()) {
+        if (fv->func_graph() == fg && fg->nodes().contains(fv)) {
+          vecs.push_back(fv);
         }
       }
     }
-    FetchCNodeSuccessors(cnode, &vecs);
   }
+  FetchCNodeSuccessors(cnode, &vecs);
   return vecs;
 }
 
@@ -299,28 +295,24 @@ std::vector<AnfNodePtr> SuccWithFilter(const GraphFilterFunc &graph_filter, cons
     return vecs;
   }
 
-  if (IsValueNode<FuncGraph>(node)) {
-    auto graph = GetValueNode<FuncGraphPtr>(node);
+  auto graph = GetValueNode<FuncGraphPtr>(node);
+  if (graph != nullptr) {
     if (graph_filter != nullptr && graph_filter(graph)) {
       return vecs;
     }
-
     auto &ret = graph->return_node();
     if (ret != nullptr) {
       vecs.push_back(ret);
     }
-    return vecs;
-  } else {
-    if (node->isa<CNode>()) {
-      FetchCNodeSuccessors(node->cast<CNodePtr>(), &vecs);
-    }
-    return vecs;
+  } else if (node->isa<CNode>()) {
+    FetchCNodeSuccessors(node->cast<CNodePtr>(), &vecs);
   }
+  return vecs;
 }
 
 const std::vector<AnfNodePtr> &GetInputs(const AnfNodePtr &node) {
   static std::vector<AnfNodePtr> empty_inputs;
-  auto cnode = dyn_cast<CNode>(node);
+  auto cnode = dyn_cast_ptr<CNode>(node);
   if (cnode != nullptr) {
     return cnode->inputs();
   }

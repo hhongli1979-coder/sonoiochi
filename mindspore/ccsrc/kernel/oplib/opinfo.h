@@ -107,6 +107,37 @@ class OpIOInfo {
 class OpInfo {
  public:
   OpInfo() = default;
+  OpInfo(const OpInfo &opinfo) { *this = opinfo; }
+  OpInfo &operator=(const OpInfo &opinfo) {
+    if (this == &opinfo) {
+      return *this;
+    }
+    op_name_ = opinfo.op_name();
+    imply_type_ = opinfo.imply_type();
+
+    impl_path_ = opinfo.impl_path();
+    compute_cost_ = opinfo.compute_cost_;
+    kernel_name_ = opinfo.kernel_name();
+    partial_flag_ = opinfo.partial_flag_;
+    dynamic_shape_ = opinfo.dynamic_shape_;
+    dynamic_compile_static_ = opinfo.dynamic_compile_static_;
+    op_pattern_ = opinfo.op_pattern();
+    processor_ = opinfo.processor_;
+    input_to_attr_index_ = opinfo.input_to_attr_index_;
+    real_input_index_ = opinfo.real_input_index_;
+    need_check_supported_ = opinfo.need_check_supported();
+    for (const auto &attr : opinfo.attrs_ptr()) {
+      attrs_ptr_.push_back(std::make_shared<OpAttr>(*attr));
+    }
+    for (const auto &input : opinfo.inputs_ptr()) {
+      inputs_ptr_.push_back(std::make_shared<OpIOInfo>(*input));
+    }
+    for (const auto &output : opinfo.outputs_ptr()) {
+      outputs_ptr_.push_back(std::make_shared<OpIOInfo>(*output));
+    }
+    ref_infos_ = opinfo.ref_infos();
+    return *this;
+  }
   ~OpInfo() = default;
   std::string op_name() const { return op_name_; }
   OpImplyType imply_type() const { return imply_type_; }

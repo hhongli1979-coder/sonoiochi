@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,10 +16,12 @@
 """grad experimental impl."""
 from .._grad.grad_base import get_bprop_fn
 from . import grad_array_ops
+from . import grad_image_ops
 from . import grad_inner_ops
 from . import grad_nn_ops
 from . import grad_math_ops
 from . import grad_linalg_ops
-from . import grad_image_ops
+from . import grad_sparse
+from . import grad_sparse_ops
 
 __all__ = ['get_bprop_fn']

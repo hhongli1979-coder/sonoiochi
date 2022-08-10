@@ -38,7 +38,6 @@
 
 namespace mindspore {
 namespace compile {
-using OpRunInfo = session::OpRunInfo;
 using GraphOutputInfo = session::GraphOutputInfo;
 using DeviceContext = device::DeviceContext;
 using ActorInfo = runtime::ActorInfo;
@@ -109,12 +108,12 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
 
   // The parameter root_graph is a root graph, and the root graph maybe contain multiple sub graphs, It will traverse
   // all sub graphs to call CompileGraph.
-  const ActorInfo &CompileGraphs(const FuncGraphPtr &root_graph);
+  const ActorInfo &CompileGraphs(const FuncGraphPtr &func_graph);
 
   // Run Graph in the graph mode.
   void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
   // Run single op in the PyNative mode.
-  void RunOp(OpRunInfo *op_run_info, VectorRef *outputs);
+  void RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
 #ifdef ENABLE_DEBUGGER
   void SetDebuggerInit();
 #endif
@@ -156,8 +155,8 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
 
   // Construct the GraphCompilerInfo by the compilation results of graph, used in PyNative mode.
   std::unique_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const ActorInfo &actor_info,
-                                                                const std::vector<int64_t> *tensors_mask,
-                                                                const std::vector<tensor::TensorPtr> *input_tensors,
+                                                                const std::vector<int64_t> &tensors_mask,
+                                                                const std::vector<TensorPtr> &input_tensors,
                                                                 bool need_erase);
 
   void ParseControlNodes(const GraphCompilerInfo &graph_compile_info);
@@ -170,12 +169,12 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   void BatchBuildCallback();
 
   // Run op or dispatch  build task and run task.
-  void RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph_compiler_info, OpRunInfo *op_run_info,
-                 VectorRef *outputs);
+  void RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph_compiler_info,
+                 const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
 
   // Dispatch task and execute the task in another thread.
   void DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, GraphCompilerInfo *graph_compiler_info,
-                      OpRunInfo *op_run_info);
+                      const session::BackendOpRunInfoPtr &op_run_info);
 
   void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                            const VectorRef &args, VectorRef *outputs);
@@ -219,7 +218,7 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   int real_execution_mode_{kGraphMode};
   void CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode = device::RunMode::kUnknown);
   void ProcessNotSupportCnode(const FuncGraphPtr &func_graph, const device::DeviceType &old_target,
-                              const device::DeviceType &new_target);
+                              const device::DeviceType &new_target) const;
 };
 using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 }  // namespace compile
