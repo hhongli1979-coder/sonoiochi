@@ -101,11 +101,7 @@
 #include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
 #include "tools/converter/quantizer/quant_helper/quant_type_determiner.h"
 #include "tools/converter/quantizer/quant_helper/propagete_quant_param_pass.h"
-<<<<<<< HEAD
 #include "tools/converter/quantizer/quant_helper/dtype_transform_pass.h"
-=======
-#include "tools/converter/quantizer/quant_helper/dtype_trans_pass.h"
->>>>>>> transform uint8
 #include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 
