@@ -33,7 +33,7 @@
 #include "plugin/device/ascend/hal/device/dump/data_dumper.h"
 #endif
 
-#include "plugin/device/ascend/hal/device/tasksink/zero_copy_info.h"
+#include "plugin/device/ascend/hal/device/tasksink/zero_copy_wrapper.h"
 
 using std::unordered_map;
 using std::vector;
@@ -53,7 +53,6 @@ class AscendKernelRuntime : public KernelRuntime {
                             std::map<AnfNodePtr, std::vector<std::function<void()>>> *kernel_run_events,
                             const std::vector<size_t> &last_stream_nodes);
   bool RunDynamicKernelAsync(const session::KernelGraph &graph) override;
-  bool UpdateTaskArgs(const session::KernelGraph &graph);
   bool LoadTask(const session::KernelGraph &graph);
   bool RunTask(const session::KernelGraph &graph);
   bool Load(const session::KernelGraph &graph, bool is_task_sink) override;
@@ -101,7 +100,6 @@ class AscendKernelRuntime : public KernelRuntime {
   static bool DestroyHccl();
   void SetCurrentContext();
 
-  bool GenerateZeroCopyInfo(const session::KernelGraph &graph);
   void ClearGraphModelMap();
   bool GraphWithEmptyTaskList(const session::KernelGraph &graph) const;
   bool CheckGraphIdValid(GraphId graph_id) const;
@@ -119,8 +117,6 @@ class AscendKernelRuntime : public KernelRuntime {
   static int DeleteDumpFile(std::string path);
   static std::string GetRealPath(const std::string &path);
 
-  bool CheckRtModelValid(const session::KernelGraph &graph);
-
   rtContext_t rt_context_{nullptr};
   bool initialized_{false};
   unordered_map<GraphId, vector<std::shared_ptr<TaskInfo>>> task_map_;
@@ -136,7 +132,7 @@ class AscendKernelRuntime : public KernelRuntime {
   std::set<uint32_t> initialized_device_set_{};
   void CreateDefaultStream(uint32_t device_id);
   std::map<uint32_t, std::shared_ptr<DeviceEvent>> graph_event_;
-  std::map<uint32_t, std::vector<std::shared_ptr<tasksink::ZeroCopyInfo>>> graph_zero_copy_map_;
+  std::map<uint32_t, tasksink::ZeroCopyWrapper> graph_zero_copy_wrapper_;
 };
 
 MS_REG_KERNEL_RUNTIME(kAscendDevice, AscendKernelRuntime);

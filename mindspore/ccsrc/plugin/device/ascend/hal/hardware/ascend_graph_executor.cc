@@ -33,40 +33,6 @@ namespace device {
 namespace ascend {
 using KernelGraph = mindspore::session::KernelGraph;
 
-namespace {
-void SetNeedUpdateArgsAttr(const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto nodes = graph->execution_order();
-  for (auto &node : nodes) {
-    MS_EXCEPTION_IF_NULL(node);
-    auto input_num = common::AnfAlgo::GetInputTensorNum(node);
-    for (size_t i = 0; i < input_num; ++i) {
-      auto input = common::AnfAlgo::GetPrevNodeOutput(node, i, true).first;
-      // Input is forward output.
-      if (input->isa<ValueNode>()) {
-        auto value_node = input->cast<ValueNodePtr>();
-        MS_EXCEPTION_IF_NULL(value_node);
-        auto value = value_node->value();
-        MS_EXCEPTION_IF_NULL(value);
-        if (value->isa<tensor::Tensor>()) {
-          auto tensor = value->cast<tensor::TensorPtr>();
-          MS_EXCEPTION_IF_NULL(tensor);
-          if (tensor->is_forward_output()) {
-            common::AnfAlgo::SetNodeAttr(kAttrNeedUpdateTask, MakeValue(true), node);
-            continue;
-          }
-        }
-      }
-
-      // Input is a Parameter (not weight)
-      if (input->isa<Parameter>()) {
-        common::AnfAlgo::SetNodeAttr(kAttrNeedUpdateTask, MakeValue(true), node);
-      }
-    }
-  }
-}
-}  // namespace
-
 CNodePtr GetNextLabelSet(const std::vector<CNodePtr> &kernel_nodes, uint32_t index) {
   size_t node_sizes = kernel_nodes.size();
   if (index >= node_sizes - 1) {
@@ -249,7 +215,6 @@ void AscendGraphExecutor::PreprocessBeforeRun(const KernelGraphPtr &graph) const
 #endif
   device_context_->kernel_executor_->CreateKernel(graph->execution_order());
   AllocateGraphMemory(NOT_NULL(graph));
-  SetNeedUpdateArgsAttr(graph);
   LoadModel(NOT_NULL(graph));
   AssignOutputNopNodeDeviceAddress(graph, device_context_);
 }

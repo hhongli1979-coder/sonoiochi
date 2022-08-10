@@ -14,14 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TASKSINK_ZERO_COPY_INFO_H_
-#define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TASKSINK_ZERO_COPY_INFO_H_
+#ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TASKSINK_ZERO_COPY_WRAPPER_H_
+#define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TASKSINK_ZERO_COPY_WRAPPER_H_
 
 #include <memory>
 #include <utility>
 #include <string>
 #include "ir/anf.h"
 #include "runtime/device/device_address.h"
+#include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
 namespace device {
@@ -35,7 +36,7 @@ class ZeroCopyInfo {
         args_base_(args_base),
         args_offset_(args_offset),
         task_name_(std::move(task_name)) {}
-  ~ZeroCopyInfo() {}
+  ~ZeroCopyInfo() = default;
 
   bool UpdateArgs(void *stream);
 
@@ -48,8 +49,24 @@ class ZeroCopyInfo {
   void *device_ptr_{nullptr};
   void *previous_ptr_{nullptr};
 };
+using ZeroCopyInfoPtr = std::shared_ptr<ZeroCopyInfo>;
+
+class ZeroCopyWrapper {
+ public:
+  explicit ZeroCopyWrapper(std::vector<ZeroCopyInfoPtr> zero_copy_infos)
+      : zero_copy_infos_(std::move(zero_copy_infos)) {}
+  ~ZeroCopyWrapper() = default;
+
+  static ZeroCopyWrapper GenerateZeroCopyWrapper(const session::KernelGraph &graph);
+  static bool CheckRtModelValid(const session::KernelGraph &graph);
+
+  bool UpdateTaskArgs(void *stream) const;
+
+ private:
+  std::vector<ZeroCopyInfoPtr> zero_copy_infos_;
+};
 }  // namespace tasksink
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TASKSINK_ZERO_COPY_INFO_H_
+#endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TASKSINK_ZERO_COPY_WRAPPER_H_
