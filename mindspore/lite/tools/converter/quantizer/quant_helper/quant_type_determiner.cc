@@ -118,7 +118,7 @@ int QuantTypeDeterminer::Determine() {
       MS_LOG(INFO) << cnode->fullname_with_scope() << " quant holder is nullptr.";
       continue;
     }
-    if (!quant_holder->IsInputQuantParamsInited() && !quant_holder->IsOutputQuantParamsInited()) {  // Check FP32.
+    if (!quant_holder->IsInputExistInited() && !quant_holder->IsOutputExistInited()) {  // Check FP32.
       if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
         continue;
       }
@@ -131,11 +131,7 @@ int QuantTypeDeterminer::Determine() {
       MS_LOG(INFO) << cnode->fullname_with_scope() << " set QuantType_QUANT_ALL";
       quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
     } else {
-<<<<<<< HEAD
       MS_LOG(INFO) << cnode->fullname_with_scope() << " default quant type: QuantType_QUANT_NONE";
-=======
-      MS_LOG(INFO) << cnode->fullname_with_scope() << " set QuantType_QUANT_NONE";
->>>>>>> modify dtype pass for fp32 output
     }
   }
   return RET_OK;
