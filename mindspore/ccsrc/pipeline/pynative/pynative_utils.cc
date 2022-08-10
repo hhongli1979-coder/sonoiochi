@@ -469,7 +469,7 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
   (void)op_run_info->base_op_run_info.input_mask.emplace_back(tensor_mask);
 }
 
-bool DataConvert::NeedConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target,
+bool DataConvert::NeedConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info,
                                               mindspore::HashSet<size_t> *input_to_attr_ptr) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(input_to_attr_ptr);
@@ -484,14 +484,15 @@ bool DataConvert::NeedConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   *input_to_attr_ptr = opt::ConstInputToAttrRegister::GetInstance().GetConstToAttr(
-    op_run_info->base_op_run_info.op_name, device_target, PyNativeAlgo::Common::IsDynamicShape(op_run_info));
+    op_run_info->base_op_run_info.op_name, op_run_info->base_op_run_info.device_target,
+    PyNativeAlgo::Common::IsDynamicShape(op_run_info));
   return !input_to_attr_ptr->empty();
 }
 
-void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target) {
+void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   mindspore::HashSet<size_t> input_to_attr = {};
-  bool need_convert_input_to_attr = NeedConvertConstInputToAttr(op_run_info, device_target, &input_to_attr);
+  bool need_convert_input_to_attr = NeedConvertConstInputToAttr(op_run_info, &input_to_attr);
   MS_LOG(DEBUG) << "Need convert input to addr " << need_convert_input_to_attr;
   if (need_convert_input_to_attr) {
     // Clone a new prim

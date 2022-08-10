@@ -512,11 +512,11 @@ void GradExecutor::DoGradForCustomBprop(const py::object &cell, const py::args &
   for (size_t i = 0; i < inputs_num; i += 1) {
     cell_inputs.append(args[i]);
   }
-  FrontendOpRunInfoPtr op_run_info = std::make_shared<FrontendOpRunInfo>();
+  const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
   op_run_info->base_op_run_info.op_name = fake_prim->name();
   op_run_info->op_prim = fake_prim;
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, cell_inputs);
-  auto cnode = ConstructForwardGraph(op_run_info);
+  const auto &cnode = ConstructForwardGraph(op_run_info);
   DoOpGrad(op_run_info, cnode, out);
   SaveOutputNodeMap(out_id, out, cnode);
 }

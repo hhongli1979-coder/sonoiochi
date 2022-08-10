@@ -67,7 +67,8 @@ MsBackendPolicy GetBackendPolicy(const std::string &device_target) {
   MsBackendPolicy backend_policy = kMsBackendVmOnly;
   if (device_target == kAscendDevice) {
     if (ms_context->backend_policy() == "ge") {
-      MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
+      MS_LOG(WARNING) << "In PyNative mode, not support ge backend!";
+      return backend_policy;
     }
 #ifdef WITH_BACKEND
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -207,6 +208,19 @@ bool IsConstPrimOrConstInput(const FrontendOpRunInfoPtr &op_run_info, size_t ind
   return ret;
 }
 
+void GetRunOpMode(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+#ifndef ENABLE_TEST
+  if (kVmOperators.find(op_run_info->base_op_run_info.op_name) != kVmOperators.end()) {
+    op_run_info->run_in_vm = true;
+  } else {
+    op_run_info->run_in_vm = false;
+  }
+#else
+  op_run_info->run_in_vm = true;
+#endif
+}
+
 void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   auto prim = op_run_info->op_prim;
@@ -244,6 +258,7 @@ void ForwardExecutor::Init() {
   device_target_ = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   enable_mind_rt_ = ms_context->get_param<bool>(MS_CTX_ENABLE_MINDRT);
+  backend_policy_ = GetBackendPolicy(device_target_);
   init_ = true;
 }
 
@@ -351,42 +366,64 @@ void ForwardExecutor::GetInputAbstract(const FrontendOpRunInfoPtr &op_run_info) 
   }
 }
 
-bool ForwardExecutor::GetOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
+void ForwardExecutor::GetOpGraphInfoKey(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  if (op_run_info->run_in_vm) {
+    const auto &prim = op_run_info->op_prim;
+    MS_EXCEPTION_IF_NULL(prim);
+    op_run_info->base_op_run_info.graph_info += prim->name();
+    for (const auto &it : op_run_info->input_abs) {
+      MS_EXCEPTION_IF_NULL(it);
+      const auto &build_shape = it->BuildShape();
+      MS_EXCEPTION_IF_NULL(build_shape);
+      op_run_info->base_op_run_info.graph_info += build_shape->ToString();
+      const auto &build_type = it->BuildType();
+      MS_EXCEPTION_IF_NULL(build_type);
+      op_run_info->base_op_run_info.graph_info += build_type->type_id();
+    }
+    const auto &attr_map = prim->attrs();
+    (void)std::for_each(attr_map.begin(), attr_map.end(), [&op_run_info](const auto &element) {
+      op_run_info->base_op_run_info.graph_info += element.second->ToString();
+    });
+  } else {
+    const auto &cur_target = GetCurrentDeviceTarget(op_run_info->op_prim);
+    op_run_info->base_op_run_info.device_target = cur_target;
+    PyNativeAlgo::DataConvert::GetInputTensor(op_run_info);
+    dynamic_shape()->UpdateInputTensorToDynamicShape(op_run_info);
+    GetSingleOpGraphInfo(op_run_info);
+  }
+}
+
+void ForwardExecutor::GetOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   auto op_name = op_run_info->base_op_run_info.op_name;
   auto prim = op_run_info->op_prim;
   MS_EXCEPTION_IF_NULL(prim);
 
-  bool prim_cache_hit = false;
-  AbsCacheKey key{prim->name(), prim->Hash(), prim->attrs()};
-  auto temp = prim_abs_list_.find(key);
-  if (temp != prim_abs_list_.end()) {
-    MS_LOG(DEBUG) << "Match prim input args " << op_name << mindspore::ToString(op_run_info->input_abs);
-    auto iter = temp->second.find(op_run_info->input_abs);
-    if (iter != temp->second.end()) {
-      MS_LOG(DEBUG) << "Match prim ok " << iter->second.abs->ToString();
-      op_run_info->base_op_run_info.abstract = iter->second.abs;
-      prim->set_evaluate_added_attrs(iter->second.attrs);
-      prim_cache_hit = true;
+  GetOpGraphInfoKey(op_run_info);
+  const auto it = prim_abs_list_.find(op_run_info->base_op_run_info.graph_info);
+  if (it != prim_abs_list_.end()) {
+    MS_LOG(DEBUG) << "Match prim ok, abstract is " << it->second->ToString();
+    op_run_info->base_op_run_info.abstract = it->second;
+  } else {
+    if (op_run_info->base_op_run_info.abstract == nullptr || kForceInferPrim.find(op_name) != kForceInferPrim.end()) {
+      // Use python infer method
+      if (kIgnoreInferPrim.find(op_name) == kIgnoreInferPrim.end()) {
+        PynativeInfer(op_run_info);
+      }
+      // Add output abstract info into cache, the const value needs to infer evert step
+      prim_abs_list_[op_run_info->base_op_run_info.graph_info] = op_run_info->base_op_run_info.abstract;
     }
   }
 
-  if (op_run_info->base_op_run_info.abstract == nullptr || kForceInferPrim.find(op_name) != kForceInferPrim.end()) {
-    // Use python infer method
-    if (kIgnoreInferPrim.find(op_name) == kIgnoreInferPrim.end()) {
-      PynativeInfer(op_run_info);
-    }
-  }
   // Get output dynamic shape info from infer steprr
-  auto abstract = op_run_info->base_op_run_info.abstract;
-  MS_EXCEPTION_IF_NULL(abstract);
-  auto shape = abstract->BuildShape();
+  MS_EXCEPTION_IF_NULL(op_run_info->base_op_run_info.abstract);
+  const auto &shape = op_run_info->base_op_run_info.abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape);
   op_run_info->base_op_run_info.has_dynamic_output = shape->IsDynamic();
   if (PyNativeAlgo::Common::IsDynamicShape(op_run_info)) {
     MS_LOG(DEBUG) << "Set dynamic op " << op_name;
   }
-  return prim_cache_hit;
 }
 
 void ForwardExecutor::RunOpInner(py::object *ret, const FrontendOpRunInfoPtr &op_run_info) {
@@ -408,9 +445,9 @@ ValuePtr ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) 
   // 2. Get input abstract
   GetInputAbstract(op_run_info);
   // 3.Get output abstract
-  bool prim_cache_hit = GetOutputAbstract(op_run_info);
+  GetOutputAbstract(op_run_info);
   // 4.Get output
-  const auto &out_value = GetOutput(op_run_info, prim_cache_hit);
+  const auto &out_value = GetOutput(op_run_info);
   // 5. Do op grad
   grad()->ProcessOpGradInfo(op_run_info, out_value);
   return out_value;
@@ -422,6 +459,7 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) {
   }
   const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
   op_run_info->base_op_run_info.op_name = py::cast<std::string>(args[static_cast<size_t>(RunOpArgsEnum::PY_NAME)]);
+  GetRunOpMode(op_run_info);
   op_run_info->base_op_run_info.lazy_build = lazy_build_;
   PyNativeAlgo::PyParser::SetPrim(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_PRIM)]);
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_INPUTS)]);
@@ -464,7 +502,7 @@ ValuePtr ForwardExecutor::DoNopOutput(const FrontendOpRunInfoPtr &op_run_info) c
   return v;
 }
 
-ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info, bool prim_cache_hit) {
+ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   const auto &prim = op_run_info->op_prim;
   MS_EXCEPTION_IF_NULL(prim);
@@ -478,14 +516,6 @@ ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info, boo
     MS_LOG(DEBUG) << "Get const prim";
     op_run_info->output_get_by_infer_value = true;
     return MakeValue("");
-  }
-
-  // Add output abstract info into cache, the const value needs to infer evert step
-  if (!prim_cache_hit && !PyNativeAlgo::Common::IsDynamicShape(op_run_info)) {
-    AbsCacheKey key{prim->name(), prim->Hash(), prim->attrs()};
-    auto &out = prim_abs_list_[key];
-    out[op_run_info->input_abs].abs = op_run_info->base_op_run_info.abstract;
-    out[op_run_info->input_abs].attrs = prim->evaluate_added_attrs();
   }
 
   // Run op with selected backend, nop is no need run backend
@@ -534,17 +564,10 @@ compile::MindRTBackendPtr ForwardExecutor::GetMindRtBackend(const std::string &d
 ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   ValuePtr result;
-  auto backend_policy = GetBackendPolicy(device_target_);
-  if (backend_policy == kMsBackendVmOnly) {
-#ifndef ENABLE_TEST
-    if (kVmOperators.find(op_run_info->base_op_run_info.op_name) != kVmOperators.end()) {
-      result = RunOpInVM(op_run_info);
-    } else {
-      result = RunOpInMs(op_run_info);
-    }
-#else
+  if (op_run_info->run_in_vm) {
     result = RunOpInVM(op_run_info);
-#endif
+  } else {
+    result = RunOpInMs(op_run_info);
   }
   return result;
 }
@@ -553,7 +576,6 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   MS_LOG(DEBUG) << "RunOpInVM start";
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
-  op_run_info->run_in_vm = true;
   const auto &op_inputs = op_run_info->input_value;
   if (op_run_info->base_op_run_info.op_name == prim::kPrimInsertGradientOf->name() ||
       op_run_info->base_op_run_info.op_name == prim::kPrimStopGradient->name() ||
@@ -696,14 +718,8 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-  const auto &cur_target = GetCurrentDeviceTarget(op_run_info->op_prim);
-  op_run_info->base_op_run_info.device_target = cur_target;
-  CheckIfNeedSyncForHeterogeneous(cur_target);
-  PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
-  dynamic_shape()->UpdateInputTensorToDynamicShape(op_run_info);
+  CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
   ConvertAttrToUnifyMindIR(op_run_info);
-  // get graph info for checking it whether existing in the cache
-  GetSingleOpGraphInfo(op_run_info);
   auto backend_op_run_info =
     std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), true, false);
 #if defined(__APPLE__)
@@ -712,11 +728,11 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
 
   VectorRef outputs;
   if (enable_mind_rt_) {
-    const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target);
+    const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
     MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
     cur_mind_rt_backend->RunOp(backend_op_run_info, &outputs);
   } else {
-    auto cur_session = GetCurrentSession(cur_target);
+    const auto &cur_session = GetCurrentSession(op_run_info->base_op_run_info.device_target);
     MS_EXCEPTION_IF_NULL(cur_session);
     cur_session->RunOp(backend_op_run_info, &outputs);
   }

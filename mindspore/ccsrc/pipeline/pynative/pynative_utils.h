@@ -55,7 +55,7 @@ struct DataConvert {
   static ValuePtr VectorRefToValue(const VectorRef &vec_ref);
   static void ConvertTupleArg(py::tuple *res, size_t *const index, const py::tuple &arg);
   static py::tuple ConvertArgs(const py::tuple &args);
-  static void GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target);
+  static void GetInputTensor(const FrontendOpRunInfoPtr &op_run_info);
   static void ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_run_info,
                                            const tensor::CSRTensorPtr &csr_tensor, const PrimitivePtr &op_prim);
   static void ConvertValueTupleToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq);
@@ -65,7 +65,7 @@ struct DataConvert {
                                         const PrimitivePtr &op_prim, size_t index);
   static void ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index,
                                    const PrimitivePtr &op_prim);
-  static bool NeedConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target,
+  static bool NeedConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info,
                                           mindspore::HashSet<size_t> *input_to_attr_ptr);
   static bool RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
                                            size_t input_index, const PrimitivePtr &op_prim,
