@@ -198,3 +198,26 @@ class AutoAugmentPolicy(str, Enum):
     IMAGENET: str = "imagenet"
     CIFAR10: str = "cifar10"
     SVHN: str = "svhn"
+
+import mindspore._c_dataengine as cde
+
+def read_file(filename):
+    return cde.read_file(filename)
+
+def read_image(filename, mode=-1):
+    return cde.read_image(filename, mode)
+    
+def encode_jpeg(image, quality=75):
+    return cde.encode_jpeg(image, quality)
+    
+def encode_png(image, compression_level=6):
+    return cde.encode_jpeg(image, compression_level)
+
+def write_file(filename, data):
+    cde.write_file(filename, data)
+
+def write_jpeg(filename, image, quality=75):
+    cde.write_jpeg(filename, image, quality)
+
+def write_png(filename, image, compression_level=6):
+    cde.write_png(filename, image, compression_level)
