@@ -58,7 +58,7 @@ class Netfinite(nn.Cell):
         return self.isfinite(x)
 
 
-context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
 x1 = np.array([[1.2, 2, np.nan, 88]]).astype(np.float32)
 x2 = np.array([[np.inf, 1, 88.0, 0]]).astype(np.float32)
 x3 = np.array([[1, 2], [3, 4], [5.0, 88.0]]).astype(np.float32)
