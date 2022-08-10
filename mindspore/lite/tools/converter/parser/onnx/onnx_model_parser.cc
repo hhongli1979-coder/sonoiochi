@@ -20,6 +20,7 @@
 #include <vector>
 #include <unordered_map>
 #include <utility>
+#include <map>
 #include "include/registry/node_parser_registry.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/graph_util.h"
@@ -882,6 +883,18 @@ STATUS OnnxModelParser::ConvertIfOnnxNode(const onnx::NodeProto &onnx_node,
   return RET_OK;
 }
 
+STATUS OnnxModelParser::AddOnnxInfo(const onnx::NodeProto &onnx_node, const CNodePtr &new_cnode) {
+  auto outputs_size = onnx_node.output_size();
+  if (outputs_size == 0) {
+    MS_LOG(ERROR) << "onnx node has no outputs.";
+    return RET_ERROR;
+  }
+  std::vector<std::string> onnx_outputs(outputs_size);
+  std::copy(onnx_node.output().begin(), onnx_node.output().end(), onnx_outputs.begin());
+  new_cnode->AddAttr("onnx_outputs", MakeValue(onnx_outputs));
+  return RET_OK;
+}
+
 STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, const FuncGraphPtr &anf_graph,
                                    std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
                                    std::vector<AnfNodePtr> *graph_inputs, PrimitiveCPtr primitive_c,
@@ -965,6 +978,10 @@ STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, const FuncG
   auto new_cnode = anf_graph->NewCNode(primitive_c, op_inputs);
   if (new_cnode == nullptr) {
     MS_LOG(ERROR) << "new cnode error";
+    return RET_ERROR;
+  }
+  if (AddOnnxInfo(onnx_node, new_cnode) != RET_OK) {
+    MS_LOG(ERROR) << "add onnx info error.";
     return RET_ERROR;
   }
   new_cnode->set_fullname_with_scope(onnx_node.name());
