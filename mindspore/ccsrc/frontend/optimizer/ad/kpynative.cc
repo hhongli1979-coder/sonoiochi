@@ -255,6 +255,7 @@ class PynativeAdjoint {
 
   AnfNodePtr k_node() const { return k_node_; }
   void set_k_node(const AnfNodePtr &k_node) { k_node_ = k_node; }
+  AnfNodePtr get_dout() { return dout_; }
 
  private:
   const FuncGraphPtr tape_;
@@ -765,6 +766,12 @@ const AnfNodePtrList KPynativeCellImpl::BuildKNodeListFromPrimalCNode(const CNod
 bool KPynativeCellImpl::BackPropagateOneCNodeWithBPropFuncGraph(const CNodePtr &cnode,
                                                                 const PynativeAdjointPtr &adjoint,
                                                                 const FuncGraphPtr &bprop_fg, bool by_value) {
+  if (adjoint->get_dout() == nullptr) {
+    // If dout is null, the node does not need to grad.
+    MS_LOG(DEBUG) << "node dout is null, node:" << cnode->DebugString();
+    return true;
+  }
+
   AnfNodePtrList node_list;
   abstract::AbstractBasePtr bprop_output_abs;
 
@@ -814,6 +821,12 @@ bool KPynativeCellImpl::BackPropagateOneCNodeWithFPropFuncGraph(const CNodePtr &
                                                                 const PynativeAdjointPtr &adjoint,
                                                                 const FuncGraphPtr &fprop_fg, bool by_value) {
   MS_LOG(DEBUG) << "BackPropagate for CNode: " << cnode->DebugString();
+
+  if (adjoint->get_dout() == nullptr) {
+    // If dout is null, the node does not need to grad.
+    MS_LOG(DEBUG) << "node dout is null, node:" << cnode->DebugString();
+    return true;
+  }
 
   AnfNodePtrList node_list;
   CNodePtr bprop_cnode;
