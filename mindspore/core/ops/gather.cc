@@ -55,10 +55,11 @@ abstract::ShapePtr GatherInferShape(const PrimitivePtr &primitive, const std::ve
     auto axis_value_ptr = axis->BuildValue();
     MS_EXCEPTION_IF_NULL(axis_value_ptr);
     auto axis_tensor = axis_value_ptr->cast<tensor::TensorPtr>();
-    MS_LOG(ERROR) << "axis is tensor and type is " << axis_tensor->data_type();
     MS_EXCEPTION_IF_NULL(axis_tensor);
-    axis_val = axis_tensor->data_type() == kNumberTypeInt32 ? *static_cast<int32_t *>(axis_tensor->data_c())
-                                                            : *static_cast<int64_t *>(axis_tensor->data_c());
+    MS_LOG(ERROR) << "axis is tensor and type is " << axis_tensor->data_type();
+    axis_val = *static_cast<int64_t *>(axis_tensor->data_c());
+    //axis_val = axis_tensor->data_type() == kNumberTypeInt32 ? *static_cast<int32_t *>(axis_tensor->data_c())
+    //                                                        : *static_cast<int64_t *>(axis_tensor->data_c());
   } else if (input_args[kInputIndex2]->isa<abstract::AbstractScalar>()) {
     auto axis_type = input_args[kInputIndex2]->BuildType();
     MS_LOG(ERROR) << "axis is scalar and type is " << axis_type->type_id();
