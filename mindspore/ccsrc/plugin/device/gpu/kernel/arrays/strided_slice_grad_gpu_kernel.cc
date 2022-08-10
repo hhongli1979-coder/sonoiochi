@@ -42,6 +42,9 @@ MS_REG_GPU_KERNEL_ONE(StridedSliceGrad, KernelAttr().AddInputAttr(kNumberTypeUIn
                       StridedSliceGradGpuKernelMod, uchar)
 MS_REG_GPU_KERNEL_ONE(StridedSliceGrad, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
                       StridedSliceGradGpuKernelMod, bool)
+MS_REG_GPU_KERNEL_ONE(StridedSliceGrad,
+                      KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+                      StridedSliceGradGpuKernelMod, Complex<float>)
 MS_REG_GPU_KERNEL_TWO(StridedSliceGrad,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat64)
