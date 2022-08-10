@@ -196,7 +196,7 @@ class LogicalPlanBuilder:
         else:
             raise NotImplementedError(f"Aggregate function '{op_name}' is not yet supported in lazy mode.")
 
-        node_id = cls.dag.add_1op_node(name=fn_op_map[func], func=func, child=input_dataframe.node_id)
+        node_id = cls.dag.add_1op_node(name=Operator.REDUCEBYKEY, func=func, child=input_dataframe.node_id)
         if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy):
             df = mpd.Series()
         else:
@@ -369,6 +369,16 @@ class LogicalPlanBuilder:
         kwargs: dict = {'keyby_fn': keyby_fn, 'reduce_fn': reduce_fn}
         t = Function.UDF
         node_id = cls.dag.add_1op_node(name=Operator.REDUCEBYKEY, func=t,
+                                       child=input_obj.node_id, **kwargs)
+        df = type(input_obj)()
+        cls.cross_reference(node_id, df)
+        return df
+
+    @classmethod
+    def file_sink(cls, input_obj, filepath, chunksize):
+        kwargs: dict = {'filepath': filepath, 'chunksize': chunksize}
+        t = Function.TO_CSV
+        node_id = cls.dag.add_1op_node(name=Operator.SINK, func=t,
                                        child=input_obj.node_id, **kwargs)
         df = type(input_obj)()
         cls.cross_reference(node_id, df)

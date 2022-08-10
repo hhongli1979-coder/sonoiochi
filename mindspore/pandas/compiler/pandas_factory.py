@@ -836,3 +836,38 @@ class CSVIterator:
             self.reader = pandas.read_csv(self.file_path, chunksize=self.chunksize)
         chunk = self.reader.get_chunk()
         return chunk
+
+
+class KeyBy:
+    def __init__(self, key_field):
+        self.key_field = key_field
+
+    def __call__(self, data):
+        #return a list of (group key, grouped df)
+        result = []
+        gb = data.groupby(self.key_field)
+        for key, df in gb:
+            output = (key, df.set_index(self.key_field))
+            result.append(output)
+        return result
+
+
+class ToCSV:
+    def __init__(self, filepath, chunksize, **kwargs):
+        self.filepath = filepath
+        self.chunksize = chunksize
+        self.kwargs = kwargs
+        self.buffer_df = None
+
+    def __call__(self, data):
+        if isinstance(data, dict):
+            for key, df in data.items():
+                if self.buffer_df is None:
+                    self.buffer_df = df
+                else:
+                    self.buffer_df = self.buffer_df.append(df)
+
+            #TODO: How to write the last chunk?
+            if len(self.buffer_df) > self.chunksize:
+                self.buffer_df.to_csv(self.filepath, mode='a')
+                self.buffer_df = None

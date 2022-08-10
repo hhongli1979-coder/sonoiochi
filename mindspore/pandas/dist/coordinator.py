@@ -195,9 +195,9 @@ class RegionCoordinator:
             
             func = node['func']
             name = node['name']
-            print('physical graph node id', node_id, ' func', func, ' name', name)
+            #print('physical graph node id', node_id, ' func', func, ' name', name)
             
-            if name == Operator.MAP1:
+            if name in [Operator.MAP1, Operator.GROUPBY, Operator.REDUCEBYKEY]:
                 for i in range(mpd.config.stream_parallelism):
                     new_node_id = self.exec_plan.clone_node(node)
                     res = plan.result(node_id)
@@ -233,6 +233,14 @@ class RegionCoordinator:
                         #print('edge ', u,' --- ', v)
                         self.exec_plan.add_edge(new_src_nodes[i], new_dest_nodes[j])
 
+        self.create_single_chain_executors()
+
+        if self.debug:
+            print("=== Execution Plan (add parallelism) ===")
+            print(self.exec_plan.print(self.exec_plan.root, self.pr_stats, self.pr_details))
+
+
+    def create_single_chain_executors(self):
         # create executor actors 
         exec_nodes = self.exec_plan.preorder_nodes(self.exec_plan.root)
         for node_id in exec_nodes:
@@ -242,6 +250,7 @@ class RegionCoordinator:
             args = node['args']
             #print('execution graph node id', node_id, ' func', func, ' name', name, ' args', args)
             
+            chain_graph = None
             if func == Function.TASKCHAIN:
                 chain_graph = args['_graph']
             elif name == Operator.SOURCE and func == Function.UDF:
@@ -256,6 +265,9 @@ class RegionCoordinator:
                 if res is not None:
                     chain_graph.cache(inner_node, res)
             
+            if chain_graph is None:
+                raise NotImplementedError("RegionCoordinator: unexpected node ", name)
+            
             executor = strm.StreamExecutor.options(max_concurrency=5).remote(node_id, chain_graph)
             self.executors.append(executor)
             self.exec_plan.add_executor(node_id, executor)
@@ -269,15 +281,23 @@ class RegionCoordinator:
             for parent_id in parent_id_list:
                 parent_executor = self.exec_plan.get_executor(parent_id)
                 #print('parent_executor', parent_executor)
-                rc = ray.get(executor.add_dest_executor.remote(parent_executor))
+                rc = ray.get(executor.add_dest_executor.remote(parent_id, parent_executor))
                 if rc == 0:
                     print('parent_executor added')
                 else:
                     print('parent_executor failed to add')
+        
+        for executor in self.executors:
+            rc = ray.get(executor.build_chain.remote())
+            if rc == 0:
+                print('executor plan built')
+            else:
+                print('error in building executor plan')
 
-        if self.debug:
-            print("=== Execution Plan (add parallelism) ===")
-            print(self.exec_plan.print(self.exec_plan.root, self.pr_stats, self.pr_details))
+
+    def create_multi_chain_executors(self):
+        pass
+
 
     def run(self):
         pending_fids = []
@@ -289,18 +309,23 @@ class RegionCoordinator:
                 run_fid = executor.run.remote()
                 pending_fids.append(run_fid)
         executor = self.exec_plan.get_executor(self.source_node)
+
+        #timing execution time, excluding setup time.
+        #import time
+        #t1 = time.time()
+
         run_fid = executor.run.remote()
         pending_fids.append(run_fid)
-
         while pending_fids:
-            print('pending_fids', pending_fids)
+            #print('pending_fids', pending_fids)
             ready_fids, pending_fids = ray.wait(pending_fids)
 
+        #t2 = time.time()
+        #print('execution time', t2 - t1)
         #for debugging ray, slow down program termination so get all outputs
-        #import time
-        #time.sleep(5)
+        #time.sleep(2)
 
-        print('all done')
+        #print('all done')
         sink_executor = self.exec_plan.get_executor(self.exec_plan.root)
         final_result = ray.get(sink_executor.get.remote())
         return final_result

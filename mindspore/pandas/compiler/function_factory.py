@@ -235,3 +235,11 @@ class FunctionFactory:
     @classmethod
     def csv_iterator(cls, file_path, chunksize, **kwargs):
         return cls.ff_.CSVIterator(file_path, chunksize, **kwargs)
+
+    @classmethod
+    def keyby(cls, key_field):
+        return cls.ff_.KeyBy(key_field)
+
+    @classmethod
+    def to_csv(cls, file_path, chunksize, **kwargs):
+        return cls.ff_.ToCSV(file_path, chunksize, **kwargs)
