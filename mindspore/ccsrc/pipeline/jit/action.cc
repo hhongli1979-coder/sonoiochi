@@ -34,6 +34,7 @@
 #include "frontend/parallel/graph_util/graph_splitter.h"
 #include "pipeline/jit/pipeline.h"
 #include "pipeline/jit/pass.h"
+#include "pipeline/jit/ge/ge_pass.h"
 #include "pipeline/jit/parse/parse_base.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/auto_monad.h"
