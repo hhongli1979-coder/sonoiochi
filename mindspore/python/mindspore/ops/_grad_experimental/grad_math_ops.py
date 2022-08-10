@@ -1120,12 +1120,17 @@ def get_bprop_cholesky(self):
     upper = self.upper
     solve_triangular_upper = SolveTriangular(lower=False, unit_diagonal=False, trans='N')
     matmul = P.MatMul()
+    clean = self.clean
 
     def bprop(x, out, dout):
         if len(out.shape) > 2:
             op = batchmatmul
         else:
             op = matmul
+
+        if not clean:
+            out = F.matrix_band_part(out, -1, 0)
+
         out = _adjoint(out) if upper else out
         dout = _adjoint(dout) if upper else dout
         gl = op(_adjoint(out), dout)
