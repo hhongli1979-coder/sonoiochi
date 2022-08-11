@@ -71,7 +71,13 @@ class Buffer::Impl {
   std::vector<uint8_t> data_;
 };
 
-class TensorDefaultImpl : public MSTensor::Impl {
+class MutableTensorImpl : public MSTensor::Impl {
+ public:
+  virtual void SetShape(const std::vector<int64_t> &shape) = 0;
+  virtual void SetData(void *data) = 0;
+};
+
+class TensorDefaultImpl : public MutableTensorImpl {
  public:
   TensorDefaultImpl() : buffer_(), name_(), type_(DataType::kTypeUnknown), shape_() {}
   ~TensorDefaultImpl() override = default;
@@ -85,6 +91,15 @@ class TensorDefaultImpl : public MSTensor::Impl {
 
   std::shared_ptr<const void> Data() const override {
     return std::shared_ptr<const void>(buffer_.Data(), [](const void *) {});
+  }
+
+  void SetShape(const std::vector<int64_t> &shape) {
+    shape_ = shape;
+  }
+
+  void SetData(void *data) override {
+    auto data_len = buffer_.DataSize();
+    buffer_.SetData(data, data_len);
   }
 
   void *MutableData() override { return buffer_.MutableData(); }
@@ -103,7 +118,7 @@ class TensorDefaultImpl : public MSTensor::Impl {
   std::vector<int64_t> shape_;
 };
 
-class TensorReferenceImpl : public MSTensor::Impl {
+class TensorReferenceImpl : public MutableTensorImpl {
  public:
   TensorReferenceImpl()
       : data_(nullptr), data_size_(0), name_(), type_(DataType::kTypeUnknown), shape_(), is_device_(false) {}
@@ -118,6 +133,14 @@ class TensorReferenceImpl : public MSTensor::Impl {
 
   std::shared_ptr<const void> Data() const override {
     return std::shared_ptr<const void>(data_, [](const void *) {});
+  }
+
+  void SetShape(const std::vector<int64_t> &shape) {
+    shape_ = shape;
+  }
+
+  void SetData(void *data) override {
+    data_ = data;
   }
 
   void *MutableData() override { return const_cast<void *>(data_); }
@@ -267,9 +290,6 @@ MSTensor *MSTensor::CreateTensorFromFile(const std::vector<char> &file, enum Dat
 }
 
 MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std::vector<std::vector<char>> &str) {
-  // num(4 bytes) + offset1(4 bytes) + offset2(4 bytes) + ... + data1(str1.len) + data2(str2.len) + ...
-  // str1.len() = offset2 - offset1
-  // data1.begin() = start + offset1
   size_t mem_size = 0;
   mem_size += sizeof(int32_t);  // for num
   for (const auto &s : str) {
@@ -442,7 +462,10 @@ bool MSTensor::IsDevice() const {
   return impl_->IsDevice();
 }
 
-void MSTensor::SetShape(const std::vector<int64_t> &) { MS_LOG_EXCEPTION << "Invalid implement."; }
+void MSTensor::SetShape(const std::vector<int64_t> &shape) { 
+  MS_EXCEPTION_IF_NULL(impl_);
+  std::static_pointer_cast<MutableTensorImpl>(impl_)->SetShape(shape);
+ }
 
 void MSTensor::SetDataType(enum DataType) { MS_LOG_EXCEPTION << "Invalid implement."; }
 
@@ -456,7 +479,10 @@ void MSTensor::SetFormat(mindspore::Format) { MS_LOG_EXCEPTION << "Invalid imple
 
 mindspore::Format MSTensor::format() const { MS_LOG_EXCEPTION << "Invalid implement."; }
 
-void MSTensor::SetData(void *) { MS_LOG_EXCEPTION << "Invalid implement."; }
+void MSTensor::SetData(void *data) { 
+  MS_EXCEPTION_IF_NULL(impl_);
+  std::static_pointer_cast<MutableTensorImpl>(impl_)->SetData(data);
+ }
 
 std::vector<QuantParam> MSTensor::QuantParams() const { MS_LOG_EXCEPTION << "Invalid implement."; }
 
