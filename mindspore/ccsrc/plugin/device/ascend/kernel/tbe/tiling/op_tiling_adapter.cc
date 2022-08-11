@@ -165,31 +165,32 @@ void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPt
     return;
   }
   auto to_convert_attr = GetConvertAttr(primitive->name());
-  if (to_convert_attr.empty()) {
-    MS_LOG(DEBUG) << "The attrs of node " << primitive->name() << " does not need to be converted.";
-    return;
-  }
-  for (const auto &attr : primitive->attrs()) {
-    auto &key = attr.first;
-    auto iter = to_convert_attr.find(key);
-    if (iter == to_convert_attr.end()) {
+  auto op_info_ptr = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name_, node);
+  MS_EXCEPTION_IF_NULL(op_info_ptr);
+  for (const auto &attr : op_info_ptr->attrs_ptr()) {
+    auto attr_name = attr->name();
+    auto iter = to_convert_attr.find(attr_name);
+    if (iter != to_convert_attr.end()) {
+      attr_name = iter->second;
+    }
+    auto value = primitive->GetAttr(attr_name);
+    if (value == nullptr) {
       continue;
     }
-    auto &new_key = iter->second;
-    auto &value = attr.second;
-    MS_EXCEPTION_IF_NULL(value);
     // Should add more types.
     if (value->isa<Int64Imm>()) {
-      (void)::ge::AttrUtils::SetInt(*(*op_desc), new_key, GetValue<int64_t>(value));
+      (void)::ge::AttrUtils::SetInt(*(*op_desc), attr_name, GetValue<int64_t>(value));
     } else if (value->isa<StringImm>()) {
-      (void)::ge::AttrUtils::SetStr(*(*op_desc), new_key, GetValue<string>(value));
+      (void)::ge::AttrUtils::SetStr(*(*op_desc), attr_name, GetValue<string>(value));
     } else if (value->isa<FP32Imm>()) {
-      (void)::ge::AttrUtils::SetFloat(*(*op_desc), new_key, GetValue<float>(value));
+      (void)::ge::AttrUtils::SetFloat(*(*op_desc), attr_name, GetValue<float>(value));
     } else if (value->isa<BoolImm>()) {
-      (void)::ge::AttrUtils::SetBool(*(*op_desc), new_key, GetValue<bool>(value));
+      (void)::ge::AttrUtils::SetBool(*(*op_desc), attr_name, GetValue<bool>(value));
+    } else if (value->isa<ValueSequence>()) {
+      (void)::ge::AttrUtils::SetListInt(*(*op_desc), attr_name, GetValue<std::vector<int64_t>>(value));
     } else {
-      MS_LOG(EXCEPTION) << "Currently not support to convert the attr '" << key << "' with value: " << value->ToString()
-                        << ", perhaps you should add more supported type.";
+      MS_LOG(EXCEPTION) << "Currently not support to convert the attr '" << attr_name
+                        << "' with value: " << value->ToString() << ", perhaps you should add more supported type.";
     }
   }
 }
