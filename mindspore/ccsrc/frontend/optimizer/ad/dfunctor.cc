@@ -864,6 +864,7 @@ CNodePtr GetPrimalUser(const CNodePtr &j_user, const std::map<FuncGraphPtr, std:
     MS_LOG(INFO) << "The gradient operation of forward network and the forward network are not called in the same"
                  << " graph. The CNode to use the gradient result is: " << j_user->DebugString()
                  << " This CNode is in graph: " << graph->ToString();
+    MS_LOG(INFO) << "The gradient operation of forward network which is located: \n" << trace::DumpSourceLines(j_user);
     return nullptr;
   }
 
