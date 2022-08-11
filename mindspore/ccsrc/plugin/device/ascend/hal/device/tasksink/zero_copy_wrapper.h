@@ -29,15 +29,21 @@ namespace device {
 namespace ascend {
 namespace tasksink {
 // Update the device address in task without copy data.
-class ZeroCopyInfo {
+// Usually we assume that the address in the task is constant.
+// If the address of graph input changed, we need to copy data of graph input tensor to the address of the task.
+// In fact, when the operator is executed, the real address is obtained from the task args.
+// Task args is a secondary pointer, which stores the input address or output address of the operator.
+// If we can update the input address in task args, we can avoid data copying.
+class ZeroCopyTask {
  public:
-  ZeroCopyInfo(AnfNodeWeakPtr anf_node, void *args_base, size_t args_offset, std::string task_name)
+  ZeroCopyTask(AnfNodeWeakPtr anf_node, void *args_base, size_t args_offset, std::string task_name)
       : anf_node_(std::move(anf_node)),
         args_base_(args_base),
         args_offset_(args_offset),
         task_name_(std::move(task_name)) {}
-  ~ZeroCopyInfo() = default;
+  ~ZeroCopyTask() = default;
 
+  // Update the address in task args
   bool UpdateArgs(void *stream);
 
  private:
@@ -49,12 +55,12 @@ class ZeroCopyInfo {
   void *device_ptr_{nullptr};
   void *previous_ptr_{nullptr};
 };
-using ZeroCopyInfoPtr = std::shared_ptr<ZeroCopyInfo>;
+using ZeroCopyTaskPtr = std::shared_ptr<ZeroCopyTask>;
 
 class ZeroCopyWrapper {
  public:
-  explicit ZeroCopyWrapper(std::vector<ZeroCopyInfoPtr> zero_copy_infos)
-      : zero_copy_infos_(std::move(zero_copy_infos)) {}
+  explicit ZeroCopyWrapper(std::vector<ZeroCopyTaskPtr> zero_copy_tasks)
+      : zero_copy_tasks_(std::move(zero_copy_tasks)) {}
   ~ZeroCopyWrapper() = default;
 
   static ZeroCopyWrapper GenerateZeroCopyWrapper(const session::KernelGraph &graph);
@@ -63,7 +69,7 @@ class ZeroCopyWrapper {
   bool UpdateTaskArgs(void *stream) const;
 
  private:
-  std::vector<ZeroCopyInfoPtr> zero_copy_infos_;
+  std::vector<ZeroCopyTaskPtr> zero_copy_tasks_;
 };
 }  // namespace tasksink
 }  // namespace ascend

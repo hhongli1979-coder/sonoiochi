@@ -28,7 +28,58 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 namespace tasksink {
-bool ZeroCopyInfo::UpdateArgs(void *stream) {
+using TaskPtr = std::shared_ptr<ge::model_runner::Task>;
+namespace {
+bool IsForwardOutputValueNode(const AnfNodePtr &input) {
+  if (input->isa<ValueNode>()) {
+    auto value_node = input->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<tensor::Tensor>()) {
+      auto tensor = value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      if (tensor->is_forward_output()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool CheckTaskValid(const CNodePtr &node, const std::vector<void *> &args_datas) {
+  bool task_valid = true;
+  // Check input/output/workspace
+  auto input_addrs = TaskGenerator::GetTaskInput(node);
+  auto output_addrs = TaskGenerator::GetTaskOutput(node);
+  auto workspace_addrs = TaskGenerator::GetTaskWorkspace(node);
+
+  std::vector<AddressPtr> node_addresses;
+  std::move(input_addrs.begin(), input_addrs.end(), std::back_inserter(node_addresses));
+  std::move(output_addrs.begin(), output_addrs.end(), std::back_inserter(node_addresses));
+  std::move(workspace_addrs.begin(), workspace_addrs.end(), std::back_inserter(node_addresses));
+
+  if (node_addresses.size() != args_datas.size()) {
+    MS_LOG(ERROR) << "Check failed, Node " << node->UniqueName() << " total addr size " << node_addresses.size() << " is not equal to "
+                  << args_datas.size();
+    return false;
+  }
+
+  for (size_t i = 0; i < node_addresses.size(); ++i) {
+    auto node_address = node_addresses[i];
+    MS_EXCEPTION_IF_NULL(node_address);
+    if (node_address->addr != args_datas[i]) {
+      MS_LOG(ERROR) << "Node " << node->UniqueName() << " addr " << node_address->addr << " not equal to addr of task "
+       << args_datas[i];
+      task_valid = false;
+    }
+  }
+
+  return task_valid;
+}
+}
+
+bool ZeroCopyTask::UpdateArgs(void *stream) {
   auto node = anf_node_.lock();
   if (node->isa<Parameter>()) {
     auto kernel_info = dynamic_cast<KernelInfo *>(node->kernel_info());
@@ -74,63 +125,52 @@ bool ZeroCopyInfo::UpdateArgs(void *stream) {
 }
 
 ZeroCopyWrapper ZeroCopyWrapper::GenerateZeroCopyWrapper(const session::KernelGraph &graph) {
+  std::vector<ZeroCopyTaskPtr> zero_copy_tasks;
+
   auto task_lists = ge::model_runner::ModelRunner::Instance().GetTaskList(graph.graph_id());
+  std::map<std::string, TaskPtr> op_name_to_task;
+  std::transform(task_lists.begin(), task_lists.end(), std::inserter(op_name_to_task, op_name_to_task.end()),
+                 [](const TaskPtr &task) { return std::make_pair(task->task_name(), task); });
+
   auto nodes = graph.execution_order();
-
-  std::vector<ZeroCopyInfoPtr> zero_copy_infos;
-
-  size_t task_index = 0;
   for (auto &node : nodes) {
     if (common::AnfAlgo::IsNonTaskOp(node)) {
+      MS_LOG(INFO) << "Skip generate ZeroCopyTask for NonTaskOp " << node->fullname_with_scope();
       continue;
     }
     auto kernel_type = AnfAlgo::GetKernelType(node);
     if (kernel_type != KernelType::TBE_KERNEL && kernel_type != KernelType::AICPU_KERNEL) {
-      ++task_index;
+      MS_LOG(INFO) << "Skip generate ZeroCopyTask for " << node->fullname_with_scope();
       continue;
     }
-    auto task = task_lists.at(task_index);
-    MS_EXCEPTION_IF_NULL(task);
-    if (task->task_name() != node->UniqueName()) {
-      MS_LOG(EXCEPTION) << "Generate zero copy task failed, task_name " << task->task_name() << " task_index "
-                        << task_index << " node " << node->UniqueName();
+
+    auto op_name = node->UniqueName();
+    auto iter = op_name_to_task.find(op_name);
+    if (iter == op_name_to_task.end()) {
+      MS_LOG(EXCEPTION) << "Cannot found task of op " << op_name;
     }
-    ++task_index;
+
+    auto task = iter->second;
+    MS_EXCEPTION_IF_NULL(task);
     auto input_num = common::AnfAlgo::GetInputTensorNum(node);
     for (size_t i = 0; i < input_num; ++i) {
       auto input_index_in_graph = AnfAlgo::GetInputIndexInGraph(node, i);
       auto input = common::AnfAlgo::GetPrevNodeOutput(node, input_index_in_graph, true).first;
       MS_LOG(INFO) << "Node " << node->fullname_with_scope() << " input is " << input->DebugString();
-      if (input->isa<Parameter>()) {
-        zero_copy_infos.emplace_back(
-          std::make_shared<tasksink::ZeroCopyInfo>(input, task->Args(), i * sizeof(void *), task->task_name()));
-        MS_LOG(INFO) << "Generate ZeroCopyInfo for " << node->fullname_with_scope() << " input " << i << " args "
+      if (input->isa<Parameter>() || IsForwardOutputValueNode(input)) {
+        zero_copy_tasks.emplace_back(
+          std::make_shared<tasksink::ZeroCopyTask>(input, task->Args(), i * sizeof(void *), task->task_name()));
+        MS_LOG(INFO) << "Generate ZeroCopyTask for " << node->fullname_with_scope() << " input " << i << " args "
                      << task->Args() << " task_name " << task->task_name();
-      }
-      if (input->isa<ValueNode>()) {
-        auto value_node = input->cast<ValueNodePtr>();
-        MS_EXCEPTION_IF_NULL(value_node);
-        auto value = value_node->value();
-        MS_EXCEPTION_IF_NULL(value);
-        if (value->isa<tensor::Tensor>()) {
-          auto tensor = value->cast<tensor::TensorPtr>();
-          MS_EXCEPTION_IF_NULL(tensor);
-          if (tensor->is_forward_output()) {
-            zero_copy_infos.emplace_back(
-              std::make_shared<tasksink::ZeroCopyInfo>(input, task->Args(), i * sizeof(void *), task->task_name()));
-            MS_LOG(INFO) << "Generate ZeroCopyInfo for " << node->fullname_with_scope() << " input " << i << " args "
-                         << task->Args() << " task_name " << task->task_name();
-          }
-        }
       }
     }
   }
 
-  return ZeroCopyWrapper(zero_copy_infos);
+  return ZeroCopyWrapper(zero_copy_tasks);
 }
 
 bool ZeroCopyWrapper::UpdateTaskArgs(void *stream) const {
-  for (auto &zero_copy_info : zero_copy_infos_) {
+  for (auto &zero_copy_info : zero_copy_tasks_) {
     if (!zero_copy_info->UpdateArgs(stream)) {
       MS_LOG(ERROR) << "Update task args failed";
       return false;
@@ -142,9 +182,11 @@ bool ZeroCopyWrapper::UpdateTaskArgs(void *stream) const {
 bool ZeroCopyWrapper::CheckRtModelValid(const session::KernelGraph &graph) {
   auto graph_id = graph.graph_id();
   auto tasks = ge::model_runner::ModelRunner::Instance().GetTaskList(graph_id);
+  std::map<std::string, TaskPtr> op_name_to_task;
+  std::transform(tasks.begin(), tasks.end(), std::inserter(op_name_to_task, op_name_to_task.end()),
+                 [](const TaskPtr &task) { return std::make_pair(task->task_name(), task); });
 
   auto nodes = graph.execution_order();
-  size_t task_index = 0;
   bool task_valid = true;
   for (const auto &node : nodes) {
     if (common::AnfAlgo::IsNonTaskOp(node)) {
@@ -154,16 +196,18 @@ bool ZeroCopyWrapper::CheckRtModelValid(const session::KernelGraph &graph) {
     auto unique_name = node->UniqueName();
     if (AnfAlgo::GetKernelType(node) != KernelType::AICPU_KERNEL &&
         AnfAlgo::GetKernelType(node) != KernelType::TBE_KERNEL) {
-      MS_LOG(DEBUG) << "Not aicpu or tbe task " << unique_name << ", skip check";
-      ++task_index;
+      MS_LOG(INFO) << "Not aicpu or tbe task " << unique_name << ", skip check";
       continue;
     }
 
-    if (task_index >= tasks.size()) {
-      MS_LOG(ERROR) << "task_index is " << task_index << " out of range " << tasks.size();
-      return false;
+    auto iter = op_name_to_task.find(unique_name);
+    if (iter == op_name_to_task.end()) {
+      MS_LOG(ERROR) << "Cannot found task of op " << unique_name;
+      task_valid = false;
+      continue;
     }
-    auto task = tasks.at(task_index);
+
+    auto task = iter->second;
     if (task->task_name() != unique_name) {
       MS_LOG(ERROR) << "task name " << task->task_name() << " not equal to cnode " << unique_name;
       return false;
@@ -172,55 +216,19 @@ bool ZeroCopyWrapper::CheckRtModelValid(const session::KernelGraph &graph) {
     auto task_args = task->Args();
     auto task_size = task->ArgsSize();
     if (task_size == 0) {
+      // For example InitDataSet (AiCpu kernel).
       MS_LOG(INFO) << "task name " << task->task_name() << " task_size is 0";
       continue;
     }
-    std::vector<void *> host_args(task_size / sizeof(void *), nullptr);
-    if (aclrtMemcpy(host_args.data(), task_size, task_args, task_size, ACL_MEMCPY_DEVICE_TO_HOST) != ACL_ERROR_NONE) {
+    std::vector<void *> args_datas(task_size / sizeof(void *), nullptr);
+    if (aclrtMemcpy(args_datas.data(), task_size, task_args, task_size, ACL_MEMCPY_DEVICE_TO_HOST) != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclrtMemcpy failed, task " << task->task_name() << " task_size " << task_size;
       return false;
     }
 
-    // Check input/output/workspace
-    auto input_addrs = TaskGenerator::GetTaskInput(node);
-    auto output_addrs = TaskGenerator::GetTaskOutput(node);
-    auto workspace_addrs = TaskGenerator::GetTaskWorkspace(node);
-    auto node_addrs_size = input_addrs.size() + output_addrs.size() + workspace_addrs.size();
-    if (node_addrs_size != host_args.size()) {
-      MS_LOG(ERROR) << "Node " << unique_name << " total addr size " << node_addrs_size << " is not equal to "
-                    << host_args.size();
-      return false;
+    if (!CheckTaskValid(node, args_datas)) {
+      task_valid = false;
     }
-
-    size_t host_args_index = 0;
-    for (const auto &input_addr : input_addrs) {
-      if (host_args.at(host_args_index) != input_addr->addr) {
-        MS_LOG(ERROR) << "Node " << unique_name << " input addr " << input_addr->addr << " rtModel task addr "
-                      << host_args.at(host_args_index) << " args index " << host_args_index;
-        task_valid = false;
-      }
-      ++host_args_index;
-    }
-
-    for (const auto &output_addr : output_addrs) {
-      if (host_args.at(host_args_index) != output_addr->addr) {
-        MS_LOG(ERROR) << "Node " << unique_name << " output addr " << output_addr->addr << " rtModel task addr "
-                      << host_args.at(host_args_index) << " args index " << host_args_index;
-        task_valid = false;
-      }
-      ++host_args_index;
-    }
-
-    for (const auto &workspace_addr : workspace_addrs) {
-      if (host_args.at(host_args_index) != workspace_addr->addr) {
-        MS_LOG(ERROR) << "Node " << unique_name << " output addr " << workspace_addr->addr << " rtModel task addr "
-                      << host_args.at(host_args_index) << " args index " << host_args_index;
-        task_valid = false;
-      }
-      ++host_args_index;
-    }
-
-    ++task_index;
   }
   return task_valid;
 }
