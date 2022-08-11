@@ -33,6 +33,8 @@
 #include "plugin/device/ascend/hal/device/dump/data_dumper.h"
 #endif
 
+#include "plugin/device/ascend/hal/device/tasksink/zero_copy_wrapper.h"
+
 using std::unordered_map;
 using std::vector;
 namespace mindspore::device::ascend {
@@ -129,6 +131,7 @@ class AscendKernelRuntime : public KernelRuntime {
   std::map<uint32_t, void *> stream_id_map_;
   std::set<uint32_t> initialized_device_set_{};
   void CreateDefaultStream(uint32_t device_id);
+  std::map<uint32_t, tasksink::ZeroCopyWrapper> graph_zero_copy_wrapper_;
 };
 
 MS_REG_KERNEL_RUNTIME(kAscendDevice, AscendKernelRuntime);

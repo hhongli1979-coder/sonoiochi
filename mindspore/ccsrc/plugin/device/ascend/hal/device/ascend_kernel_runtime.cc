@@ -568,6 +568,15 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
 
   try {
     ModelRunner::Instance().DistributeTask(model_iter->first);
+
+    if (graph.has_flag(kFlagPyNativeRunInGraph)) {
+      auto zero_copy_wrapper = tasksink::ZeroCopyWrapper::GenerateZeroCopyWrapper(graph);
+      auto iter = graph_zero_copy_wrapper_.try_emplace(graph.graph_id(), zero_copy_wrapper);
+      if (!iter.second) {
+        MS_LOG(ERROR) << "Duplicate graph id " << graph.graph_id() << " for ZeroCopyWrapper";
+        return false;
+      }
+    }
   } catch (const std::exception &e) {
 #ifdef ENABLE_DUMP_IR
     mindspore::RDR::TriggerAll();
@@ -1063,6 +1072,23 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
   if (!CheckGraphIdValid(graph.graph_id())) {
     MS_LOG(ERROR) << "GraphId:" << graph.graph_id() << " Invalid! Graph RunTask without GenTask.";
     return false;
+  }
+
+  if (graph.has_flag(kFlagPyNativeRunInGraph)) {
+    auto iter = graph_zero_copy_wrapper_.find(graph.graph_id());
+    if (iter == graph_zero_copy_wrapper_.end()) {
+      MS_LOG(ERROR) << "Cannot find ZeroCopyWrapper for graph " << graph.graph_id();
+      return false;
+    }
+
+    if (!iter->second.UpdateTaskArgs(stream_)) {
+      MS_LOG(ERROR) << "Update rtMode task args failed";
+      return false;
+    }
+
+    // Check rtModel valid after SyncStream.
+    MS_LOG(INFO) << "Check rtModel tasks valid "
+                 << (SyncStream() && tasksink::ZeroCopyWrapper::CheckRtModelValid(graph));
   }
 
   try {
