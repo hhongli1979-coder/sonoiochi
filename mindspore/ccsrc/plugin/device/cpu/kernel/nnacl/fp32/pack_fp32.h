@@ -82,6 +82,8 @@ void Transpose8X8Fp32Arm32(const float *src_ptr, float *dst_ptr, int src_stride,
 #ifdef ENABLE_AVX
 void PackNHWCToNXHWCXFp32(int kernel_h, int kernel_w, int output_channel, int oc_block_num, int input_channel,
                           float *tmp_weight, const float *src);
+void PackNHWCToNXHWCXAVX512Fp32(int kernel_h, int kernel_w, int output_channel, int oc_block_num, int input_channel,
+                                float *tmp_weight, const float *src);
 #ifdef ENABLE_DEBUG
 void SWPackNHWCToNXHWCXFp32(int kernel_h, int kernel_w, int output_channel, int oc_block_num, int input_channel,
                             float *tmp_weight, const float *src);

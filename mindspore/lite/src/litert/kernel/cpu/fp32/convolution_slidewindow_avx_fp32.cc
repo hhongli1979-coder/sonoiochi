@@ -15,7 +15,7 @@
  */
 #ifdef ENABLE_AVX
 #include "src/litert/kernel/cpu/fp32/convolution_slidewindow_avx_fp32.h"
-#include "nnacl/fp32/conv_common_fp32.h"
+#include "nnacl/fp32/conv_sw_avx_fp32.h"
 #include "nnacl/fp32/conv_1x1_x86_fp32.h"
 
 namespace mindspore::kernel {
@@ -27,6 +27,7 @@ void ConvolutionSWAVXCPUKernel::InitGlobalVariable() {
     in_tile_ = C8NUM;
     ic_res_ = conv_param_->input_channel_ % in_tile_;
   }
+  conv_weight_pack_func_ = PackNHWCToNXHWCXFp32;
 }
 
 int ConvolutionSWAVXCPUKernel::RunImpl(int task_id) {

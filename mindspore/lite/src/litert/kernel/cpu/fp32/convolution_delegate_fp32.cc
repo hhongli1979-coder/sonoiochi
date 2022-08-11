@@ -34,6 +34,9 @@
 #if defined(ENABLE_ARM64)
 #include "src/litert/kernel/cpu/fp32/convolution_depthwise_indirect_fp32.h"
 #endif
+#ifdef ENABLE_AVX512
+#include "src/litert/kernel/cpu/fp32/convolution_slidewindow_avx512_fp32.h"
+#endif
 #ifdef ENABLE_AVX
 #include "src/litert/kernel/cpu/fp32/convolution_slidewindow_avx_fp32.h"
 #endif
@@ -269,9 +272,17 @@ kernel::LiteKernel *ConvolutionDelegateCPUKernel::CpuConvFp32NHWCKernelSelect() 
   }
 
   if (kernel == nullptr && CheckAvxUseSWConv(conv_param)) {
-    kernel = new (std::nothrow) kernel::ConvolutionSWAVXCPUKernel(
+    AVX512_HARDWARE_SELF_AWARENESS_BEGIN;
+    kernel = new (std::nothrow) kernel::ConvolutionSWAVX512CPUKernel(
       op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
       origin_weight_, origin_bias_);
+    AVX512_HARDWARE_SELF_AWARENESS_END;
+
+    if (kernel == nullptr) {
+      kernel = new (std::nothrow) kernel::ConvolutionSWAVXCPUKernel(
+        op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
+        origin_weight_, origin_bias_);
+    }
   }
 #endif
 
