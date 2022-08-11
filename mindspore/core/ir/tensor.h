@@ -33,6 +33,7 @@
 #include "utils/shape_utils.h"
 #include "utils/ms_exception.h"
 #include "ir/device_event.h"
+#include "include/api/types.h"
 
 // brief mindspore namespace.
 //
@@ -669,6 +670,15 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \return tensor compression type.
   TensorCompressionType compression_type() const { return compression_type_; }
 
+  void set_name(const std::string &tensor_name) { tensor_name_ = tensor_name; }
+  const std::string &name() const { return tensor_name_; }
+
+  void set_allocator(const std::shared_ptr<Allocator> &allocator) { allocator_ = allocator; }
+  std::shared_ptr<Allocator> allocator() const { return allocator_; }
+
+  void set_quantParams(const std::vector<QuantParam> &quant_param) { quant_param_ = quant_param; }
+  std::vector<QuantParam> quant_params() const { return quant_param_; }
+
  private:
   void ExecuteLazyTask() const;
 
@@ -695,6 +705,10 @@ class MS_CORE_API Tensor final : public MetaTensor {
   std::function<void(void)> lazy_callback_{nullptr};
   UserData user_data_;
   TensorCompressionType compression_type_{kNoCompression};
+
+  std::string tensor_name_;
+  std::shared_ptr<Allocator> allocator_ = nullptr;
+  std::vector<QuantParam> quant_param_;
 };
 
 // CSRTensor entity class

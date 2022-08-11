@@ -637,7 +637,7 @@ int TensorRTSubGraph::Execute(const std::vector<tensor::Tensor> &inputs, std::ve
     MS_LOG(ERROR) << "TensorRT execute failed.";
     return RET_ERROR;
   }
-
+  outputs->clear();
   for (size_t i = 0; i < trt_out_tensor_name_.size(); i++) {
     int index = this->engine_->getBindingIndex(trt_out_tensor_name_[i].c_str());
     // actual output tensor dims
