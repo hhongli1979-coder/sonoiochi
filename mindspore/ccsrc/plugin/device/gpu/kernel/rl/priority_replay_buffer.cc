@@ -31,10 +31,9 @@ namespace gpu {
 constexpr float kMinPriority = 1e-7;
 constexpr size_t kNumSubNode = 2;
 
-PriorityReplayBuffer::PriorityReplayBuffer(const uint64_t &seed, const float &alpha, const float &beta,
-                                           const size_t &capacity, const std::vector<size_t> &schema) {
+PriorityReplayBuffer::PriorityReplayBuffer(const uint64_t &seed, const float &alpha, const size_t &capacity,
+                                           const std::vector<size_t> &schema) {
   alpha_ = alpha;
-  beta_ = beta;
   schema_ = schema;
   seed_ = seed;
   capacity_ = capacity;
@@ -90,7 +89,7 @@ bool PriorityReplayBuffer::Push(const std::vector<AddressPtr> &transition, cudaS
   return true;
 }
 
-bool PriorityReplayBuffer::Sample(const size_t &batch_size, size_t *indices, float *weights,
+bool PriorityReplayBuffer::Sample(const size_t &batch_size, float *beta, size_t *indices, float *weights,
                                   const std::vector<AddressPtr> &transition, cudaStream_t stream) {
   MS_EXCEPTION_IF_ZERO("batch size", batch_size);
 
@@ -101,7 +100,7 @@ bool PriorityReplayBuffer::Sample(const size_t &batch_size, size_t *indices, flo
     InitRandState(batch_size, seed_, rand_state_, stream);
   }
 
-  SumTreeSample(sum_tree_, rand_state_, capacity_pow_two_, beta_, batch_size, indices, weights, stream);
+  SumTreeSample(sum_tree_, rand_state_, capacity_pow_two_, beta, batch_size, indices, weights, stream);
 
   for (size_t i = 0; i < schema_.size(); i++) {
     auto output_addr = static_cast<uint8_t *>(transition[i]->addr);

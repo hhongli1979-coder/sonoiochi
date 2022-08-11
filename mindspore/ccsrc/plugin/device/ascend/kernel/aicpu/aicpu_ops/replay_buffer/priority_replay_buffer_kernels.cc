@@ -34,7 +34,6 @@ uint32_t PriorityReplayBufferCreate::ParseKernelParam() {
   ::google::protobuf::Map<::std::string, ::aicpuops::AttrValue> attrs = node_def_.attrs();
   capacity_ = attrs["capacity"].i();
   alpha_ = attrs["alpha"].f();
-  beta_ = attrs["beta"].f();
   int64_t seed1 = attrs["seed"].i();
   int64_t seed2 = attrs["seed2"].i();
 
@@ -114,16 +113,17 @@ uint32_t PriorityReplayBufferSample::DoCompute() {
   std::vector<float> weights;
   std::vector<std::vector<AddressPtr>> samples;
   auto prioriory_replay_buffer = PriorityReplayBufferFactory::GetInstance().GetByHandle(handle_);
-  std::tie(indices, weights, samples) = prioriory_replay_buffer->Sample(batch_size_);
+  auto beta = reinterpret_cast<float *>(io_addrs_[0]);
+  std::tie(indices, weights, samples) = prioriory_replay_buffer->Sample(batch_size_, beta[0]);
 
-  auto *indices_data = reinterpret_cast<void *>(io_addrs_[0]);
+  auto *indices_data = reinterpret_cast<void *>(io_addrs_[1]);
   auto ret = memcpy_s(indices_data, batch_size_ * sizeof(int64_t), indices.data(), batch_size_ * sizeof(int64_t));
   if (ret != EOK) {
     AICPU_LOGE("memcpy_s() failed: %d.", ret);
     return kAicpuKernelStateInternalError;
   }
 
-  auto *weights_data = reinterpret_cast<void *>(io_addrs_[1]);
+  auto *weights_data = reinterpret_cast<void *>(io_addrs_[2]);
   ret = memcpy_s(weights_data, batch_size_ * sizeof(float), weights.data(), batch_size_ * sizeof(float));
   if (ret != EOK) {
     AICPU_LOGE("memcpy_s() failed: %d.", ret);

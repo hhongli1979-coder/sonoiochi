@@ -1372,6 +1372,20 @@ GVAR_DEF(PrimitivePtr, kPrimReservoirReplayBufferCreate, std::make_shared<Primit
 GVAR_DEF(PrimitivePtr, kPrimReservoirReplayBufferPush, std::make_shared<Primitive>("ReservoirReplayBufferPush"));
 GVAR_DEF(PrimitivePtr, kPrimReservoirReplayBufferSample, std::make_shared<Primitive>("ReservoirReplayBufferSample"));
 GVAR_DEF(PrimitivePtr, kPrimReservoirReplayBufferDestroy, std::make_shared<Primitive>("ReservoirReplayBufferDestroy"));
+GVAR_DEF(PrimitivePtr, kNameEpisodicPriorityReplayBufferCreate,
+         std::make_shared<Primitive>("EpisodicPriorityReplayBufferCreate"));
+GVAR_DEF(PrimitivePtr, kNameEpisodicPriorityReplayBufferCreateNewEpisode,
+         std::make_shared<Primitive>("EpisodicPriorityReplayBufferCreateNewEpisode"));
+GVAR_DEF(PrimitivePtr, kNameEpisodicPriorityReplayBufferPush,
+         std::make_shared<Primitive>("EpisodicPriorityReplayBufferPush"));
+GVAR_DEF(PrimitivePtr, kNameEpisodicPriorityReplayBufferSample,
+         std::make_shared<Primitive>("EpisodicPriorityReplayBufferSample"));
+GVAR_DEF(PrimitivePtr, kNameEpisodicPriorityReplayBufferStepUpdate,
+         std::make_shared<Primitive>("EpisodicPriorityReplayBufferStepUpdate"));
+GVAR_DEF(PrimitivePtr, kNameEpisodicPriorityReplayBufferEpisodeUpdate,
+         std::make_shared<Primitive>("EpisodicPriorityReplayBufferEpisodeUpdate"));
+GVAR_DEF(PrimitivePtr, kNameEpisodicPriorityReplayBufferDestroy,
+         std::make_shared<Primitive>("EpisodicPriorityReplayBufferDestroy"));
 
 // AdamApplyOne
 GVAR_DEF(PrimitivePtr, kPrimAdamApplyOne, std::make_shared<Primitive>("AdamApplyOne"));
