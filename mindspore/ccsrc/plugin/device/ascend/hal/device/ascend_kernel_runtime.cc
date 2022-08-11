@@ -1078,14 +1078,15 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
       MS_LOG(ERROR) << "Cannot find ZeroCopyWrapper for graph " << graph.graph_id();
       return false;
     }
-    // Check rtModel valid after SyncStream.
-    MS_LOG(INFO) << "Check rtModel tasks valid "
-                 << (SyncStream() && tasksink::ZeroCopyWrapper::CheckRtModelValid(graph));
 
     if (!iter->second.UpdateTaskArgs(stream_)) {
       MS_LOG(ERROR) << "Update rtMode task args failed";
       return false;
     }
+
+    // Check rtModel valid after SyncStream.
+    MS_LOG(INFO) << "Check rtModel tasks valid "
+                 << (SyncStream() && tasksink::ZeroCopyWrapper::CheckRtModelValid(graph));
   }
 
   try {
