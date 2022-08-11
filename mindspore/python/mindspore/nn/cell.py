@@ -782,33 +782,6 @@ class Cell(Cell_):
             info_str += extra_str + '>'
         return info_str
 
-    def load_parameter_slice(self, params):
-        """
-        Replace parameters with sliced tensors by parallel strategies.
-
-        Please refer to the usage in source code of `mindspore.common._CellGraphExecutor.compile`.
-
-        Args:
-            params (dict): The parameters dictionary used for initializing the data graph.
-        """
-        if params is None:
-            params = self.parameters_dict()
-        if isinstance(params, OrderedDict):
-            for key in params:
-                tensor = params[key].data
-                if key not in self.parameter_layout_dict:
-                    logger.info("The layout dict does not contain the key %s.", key)
-                    continue
-                if params[key].sliced:
-                    logger.debug("The param %s is already sliced.", key)
-                    continue
-                layout = self.parameter_layout_dict[key]
-                new_tensor = _load_tensor_by_layout(tensor, layout)
-                params[key].set_data(new_tensor, True)
-        else:
-            raise TypeError("For 'load_parameter_slice', the argument 'params' must be OrderedDict type, "
-                            "but got {}.".format(type(params)))
-
     def _load_inputs(self, *inputs):
         """
         Slice inputs tensors by parallel strategies.
@@ -1093,42 +1066,13 @@ class Cell(Cell_):
         """
         return None
 
-    def remove_redundant_parameters(self):
-        """
-        Remove the redundant parameters.
-
-        This interface usually needs not to be used explicitly.
-        """
-        cells = self.cells_and_names()
-        for _, cell in cells:
-            params = cell._params.items()
-            for param_name, param in list(params):
-                if param.name not in self.parallel_parameter_name_list:
-                    cell._params.pop(param_name)
-                    logger.info("remove the redundant parameter: %s", param.name)
-                    continue
-            cell_dict = cell.__dict__
-            for key in cell_dict:
-                if isinstance(cell_dict[key], ParameterTuple):
-                    param_tuple = cell_dict[key]
-                    new_param_tuple = []
-                    for param in param_tuple:
-                        if param.name not in self.parallel_parameter_name_list:
-                            logger.info("remove the redundant parameter: %s in ParameterTuple", param.name)
-                            continue
-                        new_param_tuple.append(param)
-                    cell.__dict__[key] = ParameterTuple(new_param_tuple)
-
-    def init_parameters_data(self, auto_parallel_mode=False):
+    def init_parameters_data(self):
         """
         Initialize all parameters and replace the original saved parameters in cell.
 
         Note:
             trainable_params() and other similar interfaces may return different parameter instance after
             `init_parameters_data`, do not save these results.
-
-        Args:
-            auto_parallel_mode (bool): If running in auto_parallel_mode. Default: False.
 
         Returns:
             Dict[Parameter, Parameter], returns a dict of original parameter and replaced parameter.
@@ -1138,15 +1082,7 @@ class Cell(Cell_):
         def _updata(param):
             if param in replace:
                 return replace.get(param)
-            layout = None
-            set_sliced = False
-            if auto_parallel_mode:
-                set_sliced = True
-                if param.name not in self.parameter_layout_dict:
-                    logger.debug("Layout dict does not contain the key %s.", param.name)
-                else:
-                    layout = self.parameter_layout_dict[param.name]
-            new_p = param.init_data(layout, set_sliced=set_sliced)
+            new_p = param.init_data(layout, set_sliced=False)
             replace[param] = new_p
             return new_p
 

@@ -234,41 +234,6 @@ class _MindsporeFunctionExecutor:
         if enable_compile_cache is True or enable_compile_cache == "1":
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
 
-    def _parallel_process_for_ms_function(self, phase):
-        """Set parameter and optimizer states data according to sliced shape for shard"""
-        obj = self.shard_parent_obj if self.obj is None else self.obj
-        obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
-        obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
-        replace = obj.init_parameters_data(auto_parallel_mode=True)
-        new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
-        self._graph_executor.updata_param_node_default_input(phase, new_param)
-        obj.load_parameter_slice(None)
-
-        if _pynative_executor.get_optimizer():
-            params = obj.trainable_params()
-            opt_params = _pynative_executor.get_optimizer().trainable_params()
-            opt_states = []
-            for opt_param in opt_params:
-                for param in params:
-                    if opt_param.name.find(param.name) > 0:
-                        opt_states.append(opt_param)
-                        obj.parameter_layout_dict[opt_param.name] = obj.parameter_layout_dict[param.name]
-                        continue
-
-            states_tuple = (opt_states[:len(params)], opt_states[len(params):]) if len(opt_states) != len(params) \
-                else (opt_states[:len(params)],)
-            for states in states_tuple:
-                for param, state in zip(params, states):
-                    if param.shape != state.shape:
-                        if state.has_init:
-                            state.set_data(initializer("zeros", param.shape), True)
-                        else:
-                            layout = obj.parameter_layout_dict[param.name]
-                            new_tensor = _load_tensor_by_layout(state.data, layout)
-                            state.set_data(new_tensor, True)
-
-        _pynative_executor.get_top_cell().parameter_layout_dict = obj.parameter_layout_dict
-
     def compile(self, args_list, method_name):
         """Returns pipeline for the given args."""
         # Check whether hook function registered on Cell object.
@@ -325,10 +290,6 @@ class _MindsporeFunctionExecutor:
             if isinstance(self.obj, ms.nn.Cell):
                 self._graph_executor.set_weights_values(self.obj.parameters_dict())
             is_compile = self._graph_executor.compile(self.obj, compile_args, phase, True)
-
-        # init sliced parameter and optimizer state
-        if is_pynative_parallel() and self.fn.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
-            self._parallel_process_for_ms_function(phase)
 
         # init the rest optimizer states
         if is_pynative_parallel() and _pynative_executor.get_optimizer():
@@ -1108,7 +1069,8 @@ class _CellGraphExecutor:
         if graph is None:
             raise RuntimeError("Compile graph failed for phase {}.".format(phase))
 
-        self._auto_parallel_process(obj, phase, is_sink_mode, auto_parallel_mode, *args)
+        replace = obj.init_parameters_data()
+        self._update_param_node_default_input(phase, replace)
 
         if not do_convert:
             return phase, True
@@ -1122,27 +1084,6 @@ class _CellGraphExecutor:
             _parameter_broadcast(obj, auto_parallel_mode)
 
         return phase, True
-
-    def _auto_parallel_process(self, obj, phase, is_sink_mode, auto_parallel_mode, *args):
-        """compile graph in auto parallel mode."""
-        if not auto_parallel_mode:
-            replace = obj.init_parameters_data(auto_parallel_mode=auto_parallel_mode)
-            self._update_param_node_default_input(phase, replace)
-            return
-
-        obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
-        obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
-        replace = obj.init_parameters_data(auto_parallel_mode=True)
-        if _get_pipeline_stages() > 1 and (not hasattr(obj, "is_first_iteration") or not obj.is_first_iteration):
-            obj.remove_redundant_parameters()
-        if not context.get_context("enable_debug_runtime") or context.get_context("enable_ge"):
-            obj.load_parameter_slice(None)
-
-        self._update_param_node_default_input(phase, replace)
-
-        # set parallel inputs in sink mode
-        if is_sink_mode:
-            obj.set_parallel_input_with_inputs(*args)
 
     def _update_param_node_default_input(self, phase, replace):
         new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}

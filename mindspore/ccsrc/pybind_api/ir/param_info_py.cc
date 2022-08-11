@@ -22,7 +22,7 @@ namespace py = pybind11;
 
 REGISTER_PYBIND_DEFINE(
   ParamInfo, ([](const py::module *m) {
-    (void)py::class_<ParamInfo, ParamInfoPtr>(*m, "ParamInfo")
+    (void)py::class_<ParamInfo, ParamInfoPtr>(*m, "ParamInfo", py::dynamic_attr())
       .def(py::init())
       .def("clone", &ParamInfo::Clone)
       .def_property("name", &ParamInfo::name, &ParamInfo::set_name)
