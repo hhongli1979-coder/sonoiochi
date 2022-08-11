@@ -27,6 +27,7 @@
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "frontend/parallel/graph_util/node_info.h"
+#include "pybind_api/ir/primitive_py.h"
 
 namespace mindspore {
 namespace parallel {
@@ -37,6 +38,8 @@ extern std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
 bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name);
 bool IsSomePrimitiveList(const CNodePtr &cnode, const std::set<string> &check_list);
 bool IsParallelCareNode(const CNodePtr &cnode);
+void SliceParameterObj(const ParameterPtr &parameter, const TensorLayout &tensor_layout);
+py::object GetPyParameterObj(const ParamInfoPtr &param_info, const std::string &obj);
 bool IsAutoParallelCareNode(const CNodePtr &cnode);
 Shapes GetNodeShape(const AnfNodePtr &node);
 // Extract shape from anfnode
