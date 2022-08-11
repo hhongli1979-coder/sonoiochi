@@ -42,6 +42,7 @@ class OpCutId {
   const std::map<CNodePtr, std::vector<OpCut>> &NodeCutId() const { return node_op_cut_; }
 
  private:
+  void UpdateInputDegree(const AnfNodePtr &node);
   void TopoInit();
   void GetNextTopoNodes(std::vector<CNodePtr> *order);
 
@@ -75,13 +76,13 @@ class OpCutId {
   void RemoveUndeliverableCut(std::map<CNodePtr, std::vector<int64_t>> *node_cut_ids);
 
   KernelGraphPtr graph_;
-  std::map<CNodePtr, std::vector<OpCut>> node_op_cut_;
-  std::map<CNodePtr, int64_t> input_degree_;
-  std::queue<CNodePtr> exposed_nodes_;
+  std::map<CNodePtr, std::vector<OpCut>> node_op_cut_{};
+  std::map<CNodePtr, int64_t> input_degree_{};
+  std::queue<CNodePtr> exposed_nodes_{};
 
-  int64_t cut_count_;
-  std::map<int64_t, CutComplex> cut_complex_;
-  std::map<int64_t, std::vector<CNodePtr>> cut_nodes_;
+  int64_t cut_count_{0};
+  std::map<int64_t, CutComplex> cut_complex_{};
+  std::map<int64_t, std::vector<CNodePtr>> cut_nodes_{};
 };
 }  // namespace opt
 }  // namespace mindspore

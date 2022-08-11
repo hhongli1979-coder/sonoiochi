@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/optimizer/ffts_plus/cut_plan/op_cut_id.h"
+#include <string>
 #include <algorithm>
 #include <utility>
 #include "ir/graph_utils.h"
@@ -248,8 +249,34 @@ void OpCutId::MergeSplitReduce() {
   }
 }
 
+void OpCutId::UpdateInputDegree(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto user_list = GetRealNodeUsedList(graph_, node);
+  MS_EXCEPTION_IF_NULL(user_list);
+  for (auto &output_info : *user_list) {
+    auto output_node = output_info.first;
+    if (!AnfUtils::IsRealCNodeKernel(output_node)) {
+      continue;
+    }
+    auto cnode = output_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto iter = input_degree_.find(cnode);
+    if (iter == input_degree_.end()) {
+      continue;
+    }
+    input_degree_[cnode]--;
+    if (input_degree_[cnode] < 0) {
+      MS_LOG(EXCEPTION) << "Error input size with node:" << cnode->DebugString();
+    }
+    if (input_degree_[cnode] == 0) {
+      exposed_nodes_.push(cnode);
+    }
+  }
+}
+
 void OpCutId::TopoInit() {
   const auto &node_list = TopoSort(graph_->get_return());
+  // CNodes
   for (auto node : node_list) {
     if (!AnfUtils::IsRealCNodeKernel(node)) {
       continue;
@@ -264,6 +291,13 @@ void OpCutId::TopoInit() {
       exposed_nodes_.push(cnode);
     }
   }
+  // Other nodes
+  for (auto node : node_list) {
+    if (IsValueNode<Primitive>(node) || AnfUtils::IsRealCNodeKernel(node)) {
+      continue;
+    }
+    UpdateInputDegree(node);
+  }
 }
 
 void OpCutId::GetNextTopoNodes(std::vector<CNodePtr> *order) {
@@ -274,27 +308,7 @@ void OpCutId::GetNextTopoNodes(std::vector<CNodePtr> *order) {
     MS_EXCEPTION_IF_NULL(node);
     exposed_nodes_.pop();
     order->push_back(node);
-    auto user_list = GetRealNodeUsedList(graph_, node);
-    MS_EXCEPTION_IF_NULL(user_list);
-    for (auto &output_info : *user_list) {
-      auto output_node = output_info.first;
-      if (!AnfUtils::IsRealCNodeKernel(output_node)) {
-        continue;
-      }
-      auto cnode = output_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      auto iter = input_degree_.find(cnode);
-      if (iter == input_degree_.end()) {
-        continue;
-      }
-      input_degree_[cnode]--;
-      if (input_degree_[cnode] < 0) {
-        MS_LOG(EXCEPTION) << "Error input size with node:" << cnode->DebugString();
-      }
-      if (input_degree_[cnode] == 0) {
-        exposed_nodes_.push(cnode);
-      }
-    }
+    UpdateInputDegree(node);
   }
 }
 
@@ -333,7 +347,7 @@ void OpCutId::GetOutputAxisSum(const AxisSplitMapPtr &split_map, const OpCut &op
       }
       auto output_cnode = output_info.first->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(output_cnode);
-      output_pass = (GetNextOutputCutId(output_cnode, output_info.second, output_axis, cut_id) || output_pass);
+      output_pass = (GetNextOutputCutId(output_cnode, output_info.second - 1, output_axis, cut_id) || output_pass);
       if (output_pass) {
         *pass = true;
         *output_axis_sum = std::max(*output_axis_sum, output_axis[0]);
