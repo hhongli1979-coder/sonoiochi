@@ -338,6 +338,11 @@ constexpr auto kSeed0 = "seed0";
 constexpr auto kSeed1 = "seed1";
 constexpr auto kHandle = "handle";
 constexpr auto kBatchSize = "batch_size";
+constexpr auto kSequenceLength = "sequence_length";
+constexpr auto kEpisodeAlpha = "episode_alpha";
+constexpr auto kStepAlpha = "step_alpha";
+constexpr auto kNumSteps = "num_steps";
+constexpr auto kContinuous = "continuous";
 
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;

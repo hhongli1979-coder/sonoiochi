@@ -502,7 +502,7 @@ class PriorityReplayBufferDestroy(PrimitiveWithInfer):
 
 class ReservoirReplayBufferCreate(Primitive):
     r"""
-    ReservoirReplayBufferCreate is experience container used in reinforcement learning.
+    ReservoirReplayBuffer is experience container used in reinforcement learning.
     The algorithm is proposed in `Random sampling with a reservoir <https://dl.acm.org/doi/pdf/10.1145/3147.3165>`
     which used in `Deep Counterfactual Regret Minimization <https://arxiv.org/abs/1811.00164>`.
     It lets the reinforcement learning agents remember and reuse experiences from the past. Besides, It keeps an
@@ -622,6 +622,218 @@ class ReservoirReplayBufferDestroy(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, handle):
         """Initialize ReservoirReplayBufferDestroy."""
+        validator.check_int(handle, 0, Rel.GE, "handle", self.name)
+
+
+class EpisodicPriorityReplayBufferCreate(Primitive):
+    r"""
+    EpisodicPriorityReplayBuffer is episodic replay buffer with priority sampling used in reinforcement learning.
+
+    The algorithm is variant of `Prioritized Experience Replay <https://arxiv.org/abs/1511.05952>`.
+    It can store episodes experience with fix sequence length. Each episode and step has has its own priority.
+
+    Args:
+        capacity (int64): capacity of episodes. If the replay buffer is full, the oldest one will be discarded.
+        sequence_length (int64): steps number per each episode.
+          If exceeds the sequence length, the oldest will be discarded instead.
+        shapes (list[tuple[int]]): The dimensionality of the transition.
+        dtypes (list[:class:`mindspore.dtype`]): The type of the transition.
+        seed0 (int): Random seed0, must be non-negative. Default: 0.
+        seed1 (int): Random seed1, must be non-negative. Default: 0.
+
+    Outputs:
+        handle(Tensor): Handle of created replay buffer instance with dtype int64 and shape (1,).
+
+    Raises:
+        TypeError: The args not provided.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, capacity, sequence_length, shapes, dtypes, seed0, seed1):
+        """Initialize EpisodicPriorityReplayBufferCreate."""
+        validator.check_int(capacity, 1, Rel.GE, "capacity", self.name)
+        validator.check_int(sequence_length, 1, Rel.GE, "sequence_length", self.name)
+        validator.check_value_type("shape of init data", shapes, [tuple, list], self.name)
+        validator.check_value_type("dtypes of init data", dtypes, [tuple, list], self.name)
+        validator.check_non_negative_int(seed0, "seed0", self.name)
+        validator.check_non_negative_int(seed1, "seed1", self.name)
+
+        schema = []
+        for shape, dtype in zip(shapes, dtypes):
+            num_element = functools.reduce(lambda x, y: x * y, shape)
+            schema.append(num_element * type_size_in_bytes(dtype))
+        self.add_prim_attr("schema", schema)
+
+
+class EpisodicPriorityReplayBufferCreateNewEpisode(Primitive):
+    r"""
+    Create a new episode in the replay buffer.
+
+    Args:
+        handle(Tensor): The replay buffer instance handle with dtype int64 and shape (1,).
+
+    Outputs:
+        episode_id(Tensor): The episode id created.
+
+    Raises:
+        TypeError: The replay buffer not created before.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, handle):
+        """Initialize EpisodicPriorityReplayBufferPush."""
+        validator.check_int(handle, 0, Rel.GE, "handle", self.name)
+
+
+class EpisodicPriorityReplayBufferPush(Primitive):
+    r"""
+    Push a transition to the replay buffer.
+
+    Args:
+        handle(Tensor): The replay buffer instance handle with dtype int64 and shape (1,).
+
+    Outputs:
+        handle(Tensor): The replay buffer instance handle with dtype int64 and shape (1,).
+
+    Raises:
+        TypeError: The replay buffer not created before.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, handle):
+        """Initialize EpisodicPriorityReplayBufferPush."""
+        validator.check_int(handle, 0, Rel.GE, "handle", self.name)
+
+
+class EpisodicPriorityReplayBufferSample(Primitive):
+    r"""
+    Sample a transition to the replay buffer.
+
+    Args:
+        handle(Tensor): Priority replay buffer instance handle with dtype int64 and shape (1,).
+        batch_size (int): The number of episode to sample.
+        num_steps (int): The number of step to sample.
+        continuous (bool): Whether to sample continuous sequences.
+          True: Sampling a continuous sequence base on the first step priority sequence.
+          False: Sampling steps with independent priority.
+        padding: Padding value when a continuous sequence is sampled and valid sequence length is less then `num_steps`.
+        shapes (list[tuple[int]]): The dimensionality of the transition.
+        dtypes (list[:class:`mindspore.dtype`]): The type of the transition.
+
+    Outputs:
+        tuple(Tensor): Transition with its indices and bias correction weights.
+
+    Raises:
+        TypeError: The replay buffer not created before.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, handle, batch_size, num_steps, shapes, dtypes, continuous, padding=0.):
+        """Initialize EpisodicPriorityReplayBufferSample."""
+        validator.check_int(handle, 0, Rel.GE, "capacity", self.name)
+        validator.check_int(batch_size, 1, Rel.GE, "batch_size", self.name)
+        validator.check_int(num_steps, 1, Rel.GE, "num_steps", self.name)
+        validator.check_bool(continuous, "continuous", self.name)
+        validator.check_float(padding, "padding", self.name)
+        validator.check_value_type("shape of init data", shapes, [tuple, list], self.name)
+        validator.check_value_type("dtypes of init data", dtypes, [tuple, list], self.name)
+
+        schema = []
+        for shape, dtype in zip(shapes, dtypes):
+            num_element = functools.reduce(lambda x, y: x * y, shape)
+            schema.append(num_element * type_size_in_bytes(dtype))
+        self.add_prim_attr("schema", schema)
+
+
+class EpisodicPriorityReplayBufferStepUpdate(Primitive):
+    r"""
+    Update step prorities.
+
+    Args:
+        handle(Tensor): Priority replay buffer instance handle with dtype int64 and shape (1,).
+
+    Inputs:
+        - **indices** (Tensor) - transition indices.
+        - **priorities** (Tensor) - Transition priorities.
+
+    Outputs:
+        Priority replay buffer instance handle with dtype int64 and shape (1,).
+
+    Raises:
+        TypeError: The priority replay buffer not created before.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, handle):
+        """Initialize EpisodicPriorityReplayBufferStepUpdate."""
+        validator.check_int(handle, 0, Rel.GE, "handle", self.name)
+
+
+class EpisodicPriorityReplayBufferEpisodeUpdate(Primitive):
+    r"""
+    Update episode prorities.
+
+    Args:
+        handle(Tensor): Priority replay buffer instance handle with dtype int64 and shape (1,).
+
+    Inputs:
+        episode_id(Tensor): The episode id created.
+
+    Outputs:
+        Priority replay buffer instance handle with dtype int64 and shape (1,).
+
+    Raises:
+        TypeError: The priority replay buffer not created before.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, handle):
+        """Initialize EpisodicPriorityReplayBufferEpisodeUpdate."""
+        validator.check_int(handle, 0, Rel.GE, "handle", self.name)
+
+
+class EpisodicPriorityReplayBufferDestroy(Primitive):
+    r"""
+    Update transition prorities.
+
+    Args:
+        handle(Tensor): Priority replay buffer instance handle with dtype int64 and shape (1,).
+
+    Inputs:
+        - **indices** (Tensor) - transition indices.
+        - **priorities** (Tensor) - Transition priorities.
+
+    Outputs:
+        Priority replay buffer instance handle with dtype int64 and shape (1,).
+
+    Raises:
+        TypeError: The priority replay buffer not created before.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, handle):
+        """Initialize PriorityReplaBufferUpdate."""
         validator.check_int(handle, 0, Rel.GE, "handle", self.name)
 
 
