@@ -131,7 +131,6 @@ class AscendKernelRuntime : public KernelRuntime {
   std::map<uint32_t, void *> stream_id_map_;
   std::set<uint32_t> initialized_device_set_{};
   void CreateDefaultStream(uint32_t device_id);
-  std::map<uint32_t, std::shared_ptr<DeviceEvent>> graph_event_;
   std::map<uint32_t, tasksink::ZeroCopyWrapper> graph_zero_copy_wrapper_;
 };
 
