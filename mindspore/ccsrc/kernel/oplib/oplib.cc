@@ -31,6 +31,7 @@ constexpr auto kAsyncFlag = "async_flag";
 constexpr auto kBinfileName = "binfile_name";
 constexpr auto kComputeCost = "compute_cost";
 constexpr auto kKernelName = "kernel_name";
+constexpr auto kConvertTargetKernelName = "convert_target_kernel_name";
 constexpr auto kPartialFlag = "partial_flag";
 constexpr auto kReshapeType = "reshape_type";
 constexpr auto kValueDepend = "value_depend";
@@ -43,6 +44,7 @@ constexpr auto kBroadcast = "broadcast";
 constexpr auto kReduce = "reduce";
 constexpr auto kDynamicShape = "dynamic_shape";
 constexpr auto kDynamicCompileStatic = "dynamic_compile_static";
+constexpr auto kDynamicRank = "dynamic_rank";
 constexpr auto kDtypeFormat = "dtype_format";
 constexpr auto kInputToAttrIndex = "input_to_attr_index";
 constexpr auto kRealInputIndex = "real_input_index";
@@ -129,12 +131,20 @@ void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_p
   op_info->set_partial_flag(obj.at(kPartialFlag));
   op_info->set_need_check_supported(obj.at(kNeedCheckSupported));
 
+  if (obj.find(kConvertTargetKernelName) != obj.end()) {
+    op_info->set_convert_target_kernel_name(obj.at(kConvertTargetKernelName));
+  }
+
   if (obj.find(kDynamicShape) != obj.end()) {
     op_info->set_dynamic_shape(obj.at(kDynamicShape));
   }
 
   if (obj.find(kDynamicCompileStatic) != obj.end()) {
-    op_info->set_dynamic_compile_static_(obj.at(kDynamicCompileStatic));
+    op_info->set_dynamic_compile_static(obj.at(kDynamicCompileStatic));
+  }
+
+  if (obj.find(kDynamicRank) != obj.end()) {
+    op_info->set_dynamic_rank(obj.at(kDynamicRank));
   }
 
   if (obj.find(kIsDynamicFormat) != obj.end()) {

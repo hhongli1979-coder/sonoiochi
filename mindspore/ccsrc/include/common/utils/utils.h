@@ -354,6 +354,7 @@ constexpr auto kSubAndFilterOpName = "SubAndFilter";
 constexpr auto kPadAndShiftOpName = "PadAndShift";
 constexpr auto kSparseSoftmaxCrossEntropyWithLogitsOpName = "SparseSoftmaxCrossEntropyWithLogits";
 constexpr auto kOneHotOpName = "OneHot";
+constexpr auto kOneHotDOpName = "OneHotD";
 constexpr auto kSigmoidOpName = "Sigmoid";
 constexpr auto kSoftmaxCrossEntropyWithLogitsOpName = "SoftmaxCrossEntropyWithLogits";
 constexpr auto kUniformCandidateSamplerOpName = "UniformCandidateSampler";
@@ -558,6 +559,8 @@ constexpr auto kAttrStackOpName = "stack_op_name";
 constexpr auto kAttrBegin = "begin";
 constexpr auto kAttrEnd = "end";
 constexpr auto kAttrSize = "size";
+constexpr auto kAttrIsKernelDynamicImpl = "is_kernel_dynamic_impl";
+constexpr auto kAttrIsKernelDynamicShape = "is_kernel_dynamic_shape";
 constexpr auto kAttrIsDynamicShape = "is_dynamic_shape";
 constexpr auto kAttrInputIsDynamicShape = "input_is_dynamic_shape";
 constexpr auto kAttrOutputIsDynamicShape = "output_is_dynamic_shape";
@@ -673,6 +676,7 @@ constexpr auto kValueTrue = "true";
 
 // env key
 constexpr auto kGraphOpRun = "GRAPH_OP_RUN";
+constexpr auto kTbeOldSelector = "TBE_OLD_SELECTOR";
 
 // some size
 const size_t kShape4dDims = 4;
