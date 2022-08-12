@@ -34,17 +34,20 @@ class OptimizeIRPassLib;
 namespace pipeline {
 using PassItem = std::pair<std::string, std::function<bool(ResourcePtr)>>;
 
-extern std::vector<PassItem> kGePasses;
 extern std::vector<PassItem> kVmPasses;
 extern std::vector<PassItem> kInlinePasses;
 extern std::vector<PassItem> kPynativePasses;
 
+bool SimplifyDataStructuresPass(const ResourcePtr &resource);
+bool CleanAfterOptAPass(const ResourcePtr &resource);
+bool OptPassBGroup(const ResourcePtr &resource);
+bool ControlGroup(const ResourcePtr &resource);
+bool PrepareGroup(const ResourcePtr &resource);
 bool OptPassAGroup(const ResourcePtr &resource);
 bool CconvPass(const ResourcePtr &resource);
 bool PipelineSplitPass(const ResourcePtr &resource);
 bool PynativeShardPass(const ResourcePtr &resource);
 bool ValidatePass(const ResourcePtr &resource);
-bool GeSpecializedPass(const ResourcePtr &resource);
 bool ConvertPrepareAdapt(const ResourcePtr &resource);
 bool AddCacheEmbeddingPass(const ResourcePtr &resource);
 bool MetaUnpackPreparePass(const ResourcePtr &resource);

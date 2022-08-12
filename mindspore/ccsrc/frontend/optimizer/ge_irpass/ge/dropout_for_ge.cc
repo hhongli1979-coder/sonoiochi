@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
-#include "frontend/optimizer/irpass/ge/dropout_for_ge.h"
+#include "frontend/optimizer/ge_irpass/ge/dropout_for_ge.h"
 
+#include <memory>
 #include <functional>
+#include <vector>
+
 #include "pybind_api/ir/tensor_py.h"
 #include "pipeline/pynative/base.h"
 #include "pipeline/jit/static_analysis/prim.h"
@@ -24,6 +27,7 @@
 #include "mindspore/core/mindapi/ir/common.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
+
 namespace mindspore {
 namespace opt {
 namespace irpass {

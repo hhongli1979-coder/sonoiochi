@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "frontend/optimizer/irpass/ge/sparse_softmax_cross_entropy_with_logits_split.h"
+#include "frontend/optimizer/ge_irpass/ge/sparse_softmax_cross_entropy_with_logits_split.h"
 
 #include <string>
 #include <memory>
