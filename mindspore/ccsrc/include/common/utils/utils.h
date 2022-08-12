@@ -436,6 +436,7 @@ constexpr auto kAttrVisited = "visited";
 constexpr auto kAttrReshapePaddingAxis = "reshape_padding_axis";
 constexpr auto kAttrShape = "shape";
 constexpr auto kAttrMomentum = "momentum";
+constexpr auto kAttrUseNesterov = "use_nesterov";
 constexpr auto kAttrEps = "eps";
 constexpr auto kAttrEpsilon = "epsilon";
 constexpr auto kAttrFactor = "factor";
