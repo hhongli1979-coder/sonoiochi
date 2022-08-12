@@ -21,6 +21,7 @@
 #include "nnacl/fp32/arithmetic_fp32.h"
 #include "nnacl/fp32/matmul_fp32.h"
 #include "nnacl/fp32/pack_fp32.h"
+#include "nnacl/lstm_fp32_simd.h"
 
 static void PackLstmMatrix(const float *src_batch, float *dst_batch, int col, int deep) {
 #ifdef ENABLE_AVX
@@ -214,13 +215,111 @@ void UpdateLstmGate(float *gate_buffer, const float *input, const float *weight,
   }
 }
 
+void LstmStepUnitKernelWithoutGate(float *output, float *cell_state, float *hidden_state, float *input_gate,
+                                   float *forget_gate, float *cell_gate, float *output_gate, const float *state_gate,
+                                   float *buffer[2], const LstmParameter *lstm_param) {
+  float *cell_buffer = buffer[0];
+  float *hidden_buffer = buffer[1];
+  int64_t size = lstm_param->batch_ * lstm_param->hidden_size_;
+  bool cell_zone = lstm_param->zoneout_cell_ < -FLT_EPSILON || lstm_param->zoneout_cell_ > FLT_EPSILON;
+  if (cell_zone) {
+    memcpy(cell_buffer, cell_state, size * sizeof(float));
+  }
+  bool hidden_zone = lstm_param->zoneout_hidden_ < -FLT_EPSILON || lstm_param->zoneout_hidden_ > FLT_EPSILON;
+  if (hidden_zone) {
+    memcpy(hidden_buffer, hidden_state, size * sizeof(float));
+  }
+  int index = 0;
+  SIMD_RUN_NO_SCALAR(LstmUnitWithoutGate, index, cell_state, hidden_state, input_gate, forget_gate, cell_gate,
+                     output_gate, state_gate, size);
+  const float *out_weight = state_gate + size;
+  const float *forget_weight = state_gate + (size << 1);
+  const float *cell_weight = state_gate + size * 3;
+  for (; index < size; ++index) {
+    float input = 1.0f / (1.0f + simd_exp32_f32(-(input_gate[index] + state_gate[index])));
+    float forget = 1.0f / (1.0f + simd_exp32_f32(-(forget_gate[index] + forget_weight[index])));
+    float cell = TanhOpt(cell_gate[index] + cell_weight[index]);
+    float out = 1.0f / (1.0f + simd_exp32_f32(-(output_gate[index] + out_weight[index])));
+    cell_state[index] = input * cell + cell_state[index] * forget;
+    hidden_state[index] = TanhOpt(cell_state[index]) * out;
+  }
+  memcpy(output, hidden_state, size * sizeof(float));
+  if (cell_zone) {
+    index = 0;
+    float zone = lstm_param->zoneout_cell_;
+    SIMD_RUN_NO_SCALAR(LstmStateWithZone, index, cell_state, cell_buffer, zone, size);
+    for (; index < size; ++index) {
+      cell_state[index] = cell_state[index] * (1 - zone) + cell_buffer[index] * zone;
+    }
+  }
+  if (hidden_zone) {
+    index = 0;
+    float zone = lstm_param->zoneout_hidden_;
+    SIMD_RUN_NO_SCALAR(LstmStateWithZone, index, hidden_state, hidden_buffer, zone, size);
+    for (; index < size; ++index) {
+      hidden_state[index] = hidden_state[index] * (1 - zone) + hidden_buffer[index] * zone;
+    }
+  }
+}
+
+void LstmStepUnitKernelWithGate(float *output, float *cell_state, float *hidden_state, float *input_gate,
+                                float *forget_gate, float *cell_gate, float *output_gate, const float *state_gate,
+                                float *buffer[2], const LstmParameter *lstm_param) {
+  float *cell_buffer = buffer[0];
+  float *hidden_buffer = buffer[1];
+  int64_t size = lstm_param->batch_ * lstm_param->hidden_size_;
+  bool cell_zone = lstm_param->zoneout_cell_ < -FLT_EPSILON || lstm_param->zoneout_cell_ > FLT_EPSILON;
+  if (cell_zone) {
+    memcpy(cell_buffer, cell_state, size * sizeof(float));
+  }
+  bool hidden_zone = lstm_param->zoneout_hidden_ < -FLT_EPSILON || lstm_param->zoneout_hidden_ > FLT_EPSILON;
+  if (hidden_zone) {
+    memcpy(hidden_buffer, hidden_state, size * sizeof(float));
+  }
+  int index = 0;
+  SIMD_RUN_NO_SCALAR(LstmUnitWithGate, index, cell_state, hidden_state, input_gate, forget_gate, cell_gate, output_gate,
+                     state_gate, size);
+  const float *out_weight = state_gate + size;
+  const float *forget_weight = state_gate + (size << 1);
+  const float *cell_weight = state_gate + size * 3;
+  for (; index < size; ++index) {
+    float input = 1.0f / (1.0f + simd_exp32_f32(-(input_gate[index] + state_gate[index])));
+    float forget = 1.0f / (1.0f + simd_exp32_f32(-(forget_gate[index] + forget_weight[index])));
+    float cell = TanhOpt(cell_gate[index] + cell_weight[index]);
+    float out = 1.0f / (1.0f + simd_exp32_f32(-(output_gate[index] + out_weight[index])));
+    input_gate[index] = input;
+    forget_gate[index] = forget;
+    cell_gate[index] = cell;
+    output_gate[index] = out;
+    cell_state[index] = input * cell + cell_state[index] * forget;
+    hidden_state[index] = TanhOpt(cell_state[index]) * out;
+  }
+  memcpy(output, hidden_state, size * sizeof(float));
+  if (cell_zone) {
+    index = 0;
+    float zone = lstm_param->zoneout_cell_;
+    SIMD_RUN_NO_SCALAR(LstmStateWithZone, index, cell_state, cell_buffer, zone, size);
+    for (; index < size; ++index) {
+      cell_state[index] = cell_state[index] * (1 - zone) + cell_buffer[index] * zone;
+    }
+  }
+  if (hidden_zone) {
+    index = 0;
+    float zone = lstm_param->zoneout_hidden_;
+    SIMD_RUN_NO_SCALAR(LstmStateWithZone, index, hidden_state, hidden_buffer, zone, size);
+    for (; index < size; ++index) {
+      hidden_state[index] = hidden_state[index] * (1 - zone) + hidden_buffer[index] * zone;
+    }
+  }
+}
+
 void LstmStepUnit(float *output, float *input_gate, float *forget_gate, float *cell_gate, float *output_gate,
                   const float *state_weight, const float *state_bias, float *hidden_state, float *cell_state,
                   float *buffer[C6NUM], const LstmParameter *lstm_param) {
   float *packed_state = buffer[1];
   float *state_gate = buffer[C2NUM];
-  float *cell_buffer = buffer[C3NUM];
-  float *hidden_buffer = buffer[C4NUM];
+  //float *cell_buffer = buffer[C3NUM];
+  //float *hidden_buffer = buffer[C4NUM];
   float *packed_output = buffer[C5NUM];
   bool is_vec = lstm_param->batch_ == 1;
   // state * weight
@@ -233,40 +332,39 @@ void LstmStepUnit(float *output, float *input_gate, float *forget_gate, float *c
     UpdateLstmGate(state_gate, packed_state, state_weight, state_bias, lstm_param->batch_, lstm_param->hidden_size_,
                    lstm_param->hidden_size_, lstm_param->state_col_align_, is_vec, packed_output);
   }
-  ElementAdd(input_gate, state_gate, input_gate, lstm_param->batch_ * lstm_param->hidden_size_);
-  ElementAdd(forget_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * 2, forget_gate,
-             lstm_param->batch_ * lstm_param->hidden_size_);
-  ElementAdd(cell_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * 3, cell_gate,
-             lstm_param->batch_ * lstm_param->hidden_size_);
-  ElementAdd(output_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_, output_gate,
-             lstm_param->batch_ * lstm_param->hidden_size_);
-
-  // update input_gate
-  Sigmoid(input_gate, lstm_param->batch_ * lstm_param->hidden_size_, input_gate);
-
-  // update forget_gate
-  Sigmoid(forget_gate, lstm_param->batch_ * lstm_param->hidden_size_, forget_gate);
-
-  // update cell_gate
-  Tanh(cell_gate, lstm_param->batch_ * lstm_param->hidden_size_, cell_gate);
-  // update cell state
-  UpdataState(cell_state, forget_gate, input_gate, cell_gate, cell_buffer, lstm_param->batch_, lstm_param->hidden_size_,
-              lstm_param->zoneout_cell_);
-
-  // update output_gate
-  Sigmoid(output_gate, lstm_param->batch_ * lstm_param->hidden_size_, output_gate);
-  // update output
-  UpdataOutput(cell_state, output_gate, hidden_state, hidden_buffer, lstm_param->batch_, lstm_param->hidden_size_,
-               lstm_param->zoneout_hidden_);
-  memcpy(output, hidden_state, lstm_param->batch_ * lstm_param->hidden_size_ * sizeof(float));
-
-  if (!(lstm_param->zoneout_cell_ >= -FLT_EPSILON && lstm_param->zoneout_cell_ <= FLT_EPSILON)) {
-    memcpy(cell_state, cell_buffer, lstm_param->batch_ * lstm_param->hidden_size_ * sizeof(float));
-  }
-
-  if (!(lstm_param->zoneout_hidden_ >= -FLT_EPSILON && lstm_param->zoneout_hidden_ <= FLT_EPSILON)) {
-    memcpy(hidden_state, hidden_buffer, lstm_param->batch_ * lstm_param->hidden_size_ * sizeof(float));
-  }
+  LstmStepUnitKernelWithGate(output, cell_state, hidden_state, input_gate, forget_gate, cell_gate, output_gate,
+                             state_gate, buffer + 3, lstm_param);
+  //  // update input_gate
+  //  ElementAddSigmoid(input_gate, state_gate, input_gate, lstm_param->batch_ * lstm_param->hidden_size_);
+  //
+  //  // update forget_gate
+  //  ElementAddSigmoid(forget_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * 2, forget_gate,
+  //                    lstm_param->batch_ * lstm_param->hidden_size_);
+  //
+  //  // update cell_gate
+  //  ElementAddTanh(cell_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * 3, cell_gate,
+  //                 lstm_param->batch_ * lstm_param->hidden_size_);
+  //
+  //  // update cell state
+  //  UpdataState(cell_state, forget_gate, input_gate, cell_gate, cell_buffer, lstm_param->batch_,
+  //  lstm_param->hidden_size_,
+  //              lstm_param->zoneout_cell_);
+  //
+  //  // update output_gate
+  //  ElementAddSigmoid(output_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_, output_gate,
+  //                    lstm_param->batch_ * lstm_param->hidden_size_);
+  //  // update output
+  //  UpdataOutput(cell_state, output_gate, hidden_state, hidden_buffer, lstm_param->batch_, lstm_param->hidden_size_,
+  //               lstm_param->zoneout_hidden_);
+  //  memcpy(output, hidden_state, lstm_param->batch_ * lstm_param->hidden_size_ * sizeof(float));
+  //
+  //  if (!(lstm_param->zoneout_cell_ >= -FLT_EPSILON && lstm_param->zoneout_cell_ <= FLT_EPSILON)) {
+  //    memcpy(cell_state, cell_buffer, lstm_param->batch_ * lstm_param->hidden_size_ * sizeof(float));
+  //  }
+  //
+  //  if (!(lstm_param->zoneout_hidden_ >= -FLT_EPSILON && lstm_param->zoneout_hidden_ <= FLT_EPSILON)) {
+  //    memcpy(hidden_state, hidden_buffer, lstm_param->batch_ * lstm_param->hidden_size_ * sizeof(float));
+  //  }
 }
 
 void LstmUnidirectional(float *output, const float *packed_input, const float *weight_i, const float *weight_h,

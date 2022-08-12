@@ -30,6 +30,8 @@ extern "C" {
 int ElementAdd(const float *in0, const float *in1, float *out, int size);
 int ElementAddRelu(const float *in0, const float *in1, float *out, int size);
 int ElementAddRelu6(const float *in0, const float *in1, float *out, int size);
+int ElementAddSigmoid(const float *in0, const float *in1, float *out, int size);
+int ElementAddTanh(const float *in0, const float *in1, float *out, int size);
 int ElementAddInt(const int *in0, const int *in1, int *out, int size);
 int ElementOptAdd(const float *in0, const float *in1, float *out, int size, const ArithmeticParameter *param);
 int ElementOptAddRelu(const float *in0, const float *in1, float *out, int size, const ArithmeticParameter *param);

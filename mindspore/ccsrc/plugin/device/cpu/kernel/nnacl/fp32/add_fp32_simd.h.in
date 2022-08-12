@@ -100,6 +100,26 @@ static inline int ElementAddRelu6@SIMD_INSTRUCTION@(int index, const float *in0,
   return index;
 }
 
+static inline int ElementAddSigmoid@SIMD_INSTRUCTION@(int index, const float *in0, const float *in1, float *out,
+                                                      int size) {
+  for (int block_max_size = size - BLOCK_NUM + 1; index < block_max_size; index += BLOCK_NUM) {
+    SIMD_EXP_ST_F32(SIMD_SUB_F32(SIMD_SET0_F32, SIMD_ADD_F32(SIMD_LD_F32(in0 + index), SIMD_LD_F32(in1 + index))),
+                    out + index);
+    SIMD_ST_F32(out + index,
+                SIMD_DIV_F32(SIMD_MOV_F32(1.0f), SIMD_ADD_F32(SIMD_MOV_F32(1.0f), SIMD_LD_F32(out + index))));
+  }
+  return index;
+}
+
+static inline int ElementAddTanh@SIMD_INSTRUCTION@(int index, const float *in0, const float *in1, float *out,
+                                                   int size) {
+  for (int block_max_size = size - BLOCK_NUM + 1; index < block_max_size; index += BLOCK_NUM) {
+    SIMD_F32 input = SIMD_ADD_F32(SIMD_LD_F32(in0 + index), SIMD_LD_F32(in1 + index));
+    SIMD_ST_F32(out + index, SIMD_TANH_F32(input));
+  }
+  return index;
+}
+
 static inline int ElementAddInt@SIMD_INSTRUCTION@(int index, const int *in0, const int *in1, int *out, int size) {
   for (int block_max_size = size - BLOCK_NUM + 1; index < block_max_size; index += BLOCK_NUM) {
     SIMD_EPI32 vin0 = SIMD_LD_EPI32(in0 + index);
