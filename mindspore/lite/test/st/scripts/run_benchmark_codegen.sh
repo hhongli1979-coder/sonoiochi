@@ -95,6 +95,17 @@ function Run_x86_codegen() {
           run_result='x86_codegen'${suffix}': '${model_name}' failed'; echo ${run_result} >> $5;
           return 1;
       fi
+      if [[ $7 == "parallel" ]]; then
+        thread_num="2"
+        suffix="_parallel_2"
+        ./benchmark ${models_path}/input_output/input/${model_name}.ms.bin ${output_file}/src/net.bin 1 ${models_path}/input_output/output/${model_name}.ms.out ${thread_num} ${bind_mode} >> $4
+        if [ $? = 0 ]; then
+            run_result='x86_codegen'${suffix}': '${model_name}' pass'; echo ${run_result} >> $5
+        else
+            run_result='x86_codegen'${suffix}': '${model_name}' failed'; echo ${run_result} >> $5;
+
+        fi
+      fi
     done < $3
 }
 
