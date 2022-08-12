@@ -194,6 +194,21 @@ class Sum:
         return result
 
 
+class Count:
+    def __init__(self, axis=0, numeric_only=False, **kwargs):
+        self.axis = axis
+        self.numeric_only = numeric_only
+
+    def __call__(self, df):
+        result = pandas.DataFrame(
+            {
+                "count": df.count(axis=self.axis, numeric_only=self.numeric_only)
+            }
+        )
+        result = result if self.axis else result.T
+        return result
+
+
 class BasicSum:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
@@ -220,6 +235,22 @@ class ReduceSum:
                 count_val = count_val.sum(axis=self.axis)
             sum_val = sum_val.where(count_val >= self.min_count)
         return sum_val
+
+
+class Mean:
+    def __init__(self, axis=0, skipna=True, numeric_only=None, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.numeric_only = numeric_only
+
+    def __call__(self, df):
+        result = pandas.DataFrame(
+            {
+                "mean": df.mean(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only)
+            }
+        )
+        result = result if self.axis else result.T
+        return result
 
 
 class Std:
@@ -328,6 +359,13 @@ class Max:
         self.kwargs = kwargs
 
     def __call__(self, df):
+        result = pandas.DataFrame(
+            {
+                "max": df.max(axis=self.axis, skipna=self.skipna, level=self.level, numeric_only=self.numeric_only)
+            }
+        )
+        result = result if self.axis else result.T
+        return result
         return pandas.DataFrame.max(df, axis=self.axis,
                                     skipna=self.skipna,
                                     level=self.level,
@@ -344,6 +382,13 @@ class Min:
         self.kwargs = kwargs
 
     def __call__(self, df):
+        result = pandas.DataFrame(
+            {
+                "min": df.min(axis=self.axis, skipna=self.skipna, level=self.level, numeric_only=self.numeric_only)
+            }
+        )
+        result = result if self.axis else result.T
+        return result
         return pandas.DataFrame.min(df, axis=self.axis,
                                     skipna=self.skipna,
                                     level=self.level,
@@ -665,10 +710,21 @@ class Mask:
 
 
 class Median:
-    def __init__(self, **kwargs):
+    def __init__(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.level = level
+        self.numeric_only = numeric_only
         self.kwargs = kwargs
 
     def __call__(self, df):
+        result = pandas.DataFrame(
+            {
+                "median": df.median(axis=self.axis, skipna=self.skipna, level=self.level, numeric_only=self.numeric_only)
+            }
+        )
+        result = result if self.axis else result.T
+        return result
         return df.median(**self.kwargs)
 
 

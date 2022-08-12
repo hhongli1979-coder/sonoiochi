@@ -331,7 +331,18 @@ class Optimizer:
 
             child_id = self.phys_plan.children(node_id)[0]
             new_map_id = self.phys_plan.add_1op_node(name=Operator.MAP1, func=aggr_fn, child=child_id, **node['args']);
-            new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=new_map_id, **node['args']);
+            #new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=new_map_id, **node['args']);
+
+            # For later -- the reduce function for count should be SUM (I think we should do it in local_executor not here)
+            if str(aggr_fn) == 'count':
+                reduce_node = {}
+                reduce_node['axis'] = node['args']['axis']
+                reduce_node['skipna'] = True
+                reduce_node['numeric_only'] = node['args']['numeric_only']
+                reduce_node['min_count'] = 0
+                new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=Function.SUM, child=new_map_id, **reduce_node);
+            else:
+                new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=new_map_id, **node['args']);
 
             self.phys_plan.remove_edge(node_id, child_id)
 

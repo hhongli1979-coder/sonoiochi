@@ -442,6 +442,21 @@ class DataFrame():
                                         **kwargs)
         return output_dataframe
 
+    def count(self, axis=None, level=None, numeric_only=None, **kwargs):
+        if axis is None:
+            axis = 0
+        axis = self._get_axis_number(axis)
+
+        if level is not None:
+            return self._qc.default_to_pandas(df=self, df_method=self.count, axis=axis, level=level,
+                                              numeric_only=numeric_only, **kwargs)
+
+        if numeric_only is None:
+            numeric_only = True
+
+        output_dataframe = self._qc.count(self, axis=axis, numeric_only=numeric_only, **kwargs)
+        return output_dataframe
+
     def max(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         axis = self._get_axis_number(axis) if axis is not None else 0
         result = self._qc.max(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
@@ -1454,19 +1469,8 @@ class DataFrame():
         if not numeric_only or not isinstance(numeric_only, bool):
             numeric_only = False
 
-        data = (
-            self._get_numeric_data(axis)
-            if numeric_only is None or numeric_only
-            else self
-        )
-        output_dataframe = self._qc.median(
-            input_dataframe=data,
-            axis=axis,
-            skipna=skipna,
-            level=level,
-            numeric_only=numeric_only,
-            **kwargs,
-        )
+        output_dataframe = self._qc.median(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        
         return output_dataframe
 
     def _get_numeric_data(self, axis: int):

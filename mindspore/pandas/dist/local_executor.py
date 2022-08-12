@@ -87,6 +87,8 @@ class Executor:
     '''
     def _run_aggfn(self, node_id, fn, **kwargs):
         # Aggregate function expects exactly 1 input
+        import pdb
+        pdb.set_trace()
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
         child_id = child_ids[0]
@@ -104,6 +106,7 @@ class Executor:
             from ..dataframe import DataFrame
             #todo, can be series too
             #assert isinstance(input_dataframe, DataFrame)
+            """
             axis = kwargs.pop('axis')
             skipna = kwargs.pop('skipna')
             numeric_only = kwargs.pop('numeric_only')
@@ -112,6 +115,59 @@ class Executor:
             fn = getattr(ff, fn)
             init_fn = fn( axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
             result = init_fn(input_dataframe)
+            """
+            if fn == 'min':
+                axis = kwargs.pop('axis')
+                skipna = kwargs.pop('skipna')
+                level = kwargs.pop('level')
+                numeric_only = kwargs.pop('numeric_only')
+                fn = getattr(ff, fn)
+                init_fn = fn(axis, skipna, level, numeric_only, **kwargs)
+                result = init_fn(input_dataframe)
+            elif fn == 'max':
+                axis = kwargs.pop('axis')
+                skipna = kwargs.pop('skipna')
+                level = kwargs.pop('level')
+                numeric_only = kwargs.pop('numeric_only')
+                fn = getattr(ff, fn)
+                init_fn = fn(axis, skipna, level, numeric_only, **kwargs)
+                result = init_fn(input_dataframe)
+            elif fn == 'sum':
+                axis = kwargs.pop('axis')
+                skipna = kwargs.pop('skipna')
+                numeric_only = kwargs.pop('numeric_only')
+                min_count = kwargs.pop('min_count')
+                fn = getattr(ff, fn)
+                if self.plan.graph.nodes[node_id]['name'] == Operator.REDUCE:
+                    init_fn = ff.sum_reduce(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
+                elif min_count > 0:
+                    init_fn = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
+                else:
+                    init_fn = ff.sum(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
+                result = init_fn(input_dataframe)
+            elif fn == 'count':
+                axis = kwargs.pop('axis')
+                numeric_only = kwargs.pop('numeric_only')
+                fn = getattr(ff, fn)
+                init_fn = fn(axis, numeric_only, **kwargs)
+                result = init_fn(input_dataframe)
+            elif fn == 'mean':
+                axis = kwargs.pop('axis')
+                skipna = kwargs.pop('skipna')
+                numeric_only = kwargs.pop('numeric_only')
+                fn = getattr(ff, fn)
+                init_fn = fn(axis, skipna, numeric_only, **kwargs)
+                result = init_fn(input_dataframe)
+            elif fn == 'median':
+                axis = kwargs.pop('axis')
+                skipna = kwargs.pop('skipna')
+                level = kwargs.pop('level')
+                numeric_only = kwargs.pop('numeric_only')
+                fn = getattr(ff, fn)
+                init_fn = fn(axis, skipna, level, numeric_only, **kwargs)
+                result = init_fn(input_dataframe)
+            else:
+                raise NotImplementedError("Function not yet supported.")
 
         return result
 
@@ -330,6 +386,7 @@ class Executor:
             Function.MIN: self.run_min,
             Function.SIZE: self.run_size,
             Function.MEAN: self.run_mean,
+            Function.MEDIAN: self.run_median,
         }
 
         order_of_exec = self.plan.postorder_nodes(self.root)
