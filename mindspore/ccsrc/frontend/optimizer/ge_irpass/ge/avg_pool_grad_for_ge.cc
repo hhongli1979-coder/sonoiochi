@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "frontend/optimizer/irpass/ge/avg_pool_grad_for_ge.h"
+#include "frontend/optimizer/ge_irpass/ge/avg_pool_grad_for_ge.h"
 
 #include <string>
 #include <vector>
