@@ -1580,6 +1580,7 @@ std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNod
   parameter->set_abstract(cloned_abstract);
   ParameterPtr parameter_ptr = parameter->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(parameter_ptr);
+  SliceParameterObj(parameter_ptr, tensor_layout);
   parameter_ptr->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(tensor_layout));
   return opt_shard_group;
 }

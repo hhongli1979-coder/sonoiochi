@@ -23,6 +23,8 @@ from mindspore.common import dtype as mstype
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.common.seed import get_seed
+from mindspore._c_expression import GraphExecutor_
+from ..parallel._tensor import _load_tensor_by_layout
 
 
 def _get_parallel_mode():
@@ -38,6 +40,17 @@ def _is_sharding_propagation():
 
 def _is_in_auto_parallel_mode():
     return _get_parallel_mode() in [ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL]
+
+
+def _slice_parameter(parameter, phase, layout):
+    if not parameter.sliced:
+        graph_executor = GraphExecutor_.get_instance()
+        new_param = parameter.init_data(layout, set_sliced=True)
+        parameter = new_param
+        graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
+    else:
+        new_tensor = _load_tensor_by_layout(parameter, layout)
+        parameter.set_data(new_tensor, True)
 
 
 def _get_full_batch():
