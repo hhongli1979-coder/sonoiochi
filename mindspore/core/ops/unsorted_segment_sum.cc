@@ -85,6 +85,7 @@ abstract::ShapePtr UnsortedSegmentSumInferShape(const PrimitivePtr &primitive,
   ShapeVector output_shape;
   constexpr int dynamic_rank_len = 1;
   constexpr int dynamic_rank_value = -2;
+
   if ((x_shape_rank == dynamic_rank_len && x_shape[0] == dynamic_rank_value) ||
       (segment_ids_shape_rank == dynamic_rank_len && segment_ids_shape[0] == dynamic_rank_value)) {
     output_shape = {dynamic_rank_value};  // unknown dimension
