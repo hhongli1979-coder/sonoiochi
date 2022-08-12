@@ -347,7 +347,7 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
   auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetPtr() == nullptr) {
-    if (graph->is_dynamic_shape()) {
+    if (graph->is_dynamic_shape() || input_tensor->data_type() == kObjectTypeString) {
       auto device_format = device_address->format();
       static const std::set<std::string> kNormalFormat = {
         kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
