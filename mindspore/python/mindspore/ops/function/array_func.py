@@ -3941,6 +3941,21 @@ def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
     """
     Combines an array of sliding local blocks into a large containing tensor.
 
+    Consider a batched :attr:`input` tensor containing sliding local blocks,
+    e.g., patches of images, of shape :math:`(N, C, \prod(\text{kernel_size}), L)`,
+    where :math:`N` is batch dimension, :math:`C` is channel dimension,
+    :math:`\prod(\text{kernel_size})` is the block size, and
+    :math:`L` is the total number of blocks. This operation combines these
+    local blocks into the large :attr:`output` tensor of
+    shape :math:`(N, C, \text{output_size}[0], \text{output_size}[1], \dots)`
+    by summing the overlapping values.
+
+    .. math::
+        L = \prod_d \left\lfloor\frac{\text{output_size}[d] + 2 \times \text{padding}[d] %
+            - \text{dilation}[d] \times (\text{kernel_size}[d] - 1) - 1}{\text{stride}[d]} + 1\right\rfloor,
+
+    where :math:`d` is over all spatial dimensions.
+
     Args:
         input_x (Tensor): 4D tensor with data type float16 or float.
         output_size (Tensor): 1D tensor with 2 elements of data type int.
