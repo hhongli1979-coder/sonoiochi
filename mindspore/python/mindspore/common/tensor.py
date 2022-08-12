@@ -179,8 +179,11 @@ class Tensor(Tensor_):
     @staticmethod
     def _set_default_dtype(input_data, dtype):
         if isinstance(input_data, (float, list, tuple)):
-            if np.array(input_data).dtype == np.float64:
+            if np.array(input_data).dtype in (np.float64, np.float32):
                 return mstype.float32
+        if isinstance(input_data, (int, list, tuple)):
+            if np.array(input_data).dtype in (np.int64, np.int32):
+                return mstype.int64
         return dtype
 
     def __deepcopy__(self, memodict):
