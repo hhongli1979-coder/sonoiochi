@@ -16,6 +16,137 @@
 #include "nnacl/fp32/matmul_avx_fp32.h"
 #include "nnacl/intrinsics/ms_simd_avx_instructions.h"
 
+void BSMatMul3x32Kernel(float *dst, const float *src, const float *weight, const float *bias, const size_t act_flag,
+                        const size_t row_block, const size_t col_block, size_t col_algin, const size_t deep) {
+  col_algin *= sizeof(float);
+  asm volatile(
+    "cmpq $0, %2\n"
+    "je 0f\n"
+    "vmovups (%2), %%ymm0\n"
+    "vmovups 0x20(%2), %%ymm1\n"
+    "vmovups 0x40(%2), %%ymm2\n"
+    "vmovups 0x60(%2), %%ymm3\n"
+    "vmovups (%2), %%ymm4\n"
+    "vmovups 0x20(%2), %%ymm5\n"
+    "vmovups 0x40(%2), %%ymm6\n"
+    "vmovups 0x60(%2), %%ymm7\n"
+    "vmovups (%2), %%ymm8\n"
+    "vmovups 0x20(%2), %%ymm9\n"
+    "vmovups 0x40(%2), %%ymm10\n"
+    "vmovups 0x60(%2), %%ymm11\n"
+    "jmp 1f\n"
+    "0:\n"
+    "vxorps %%ymm0, %%ymm0, %%ymm0\n"
+    "vxorps %%ymm1, %%ymm1, %%ymm1\n"
+    "vxorps %%ymm2, %%ymm2, %%ymm2\n"
+    "vxorps %%ymm3, %%ymm3, %%ymm3\n"
+    "vxorps %%ymm4, %%ymm4, %%ymm4\n"
+    "vxorps %%ymm5, %%ymm5, %%ymm5\n"
+    "vxorps %%ymm6, %%ymm6, %%ymm6\n"
+    "vxorps %%ymm7, %%ymm7, %%ymm7\n"
+    "vxorps %%ymm8, %%ymm8, %%ymm8\n"
+    "vxorps %%ymm9, %%ymm9, %%ymm9\n"
+    "vxorps %%ymm10, %%ymm10, %%ymm10\n"
+    "vxorps %%ymm11, %%ymm11, %%ymm11\n"
+
+    "1:\n"                          // deep
+    "vbroadcastss (%0), %%ymm12\n"  // src
+    "vbroadcastss (%0, %7), %%ymm13\n"
+    "vbroadcastss (%0, %7, 2), %%ymm14\n"
+    "vmovups (%1), %%ymm15\n"  // weight
+    "prefetcht0 0x200(%1)\n"
+    "vfmadd231ps %%ymm15, %%ymm12, %%ymm0\n"
+    "vfmadd231ps %%ymm15, %%ymm13, %%ymm4\n"
+    "vfmadd231ps %%ymm15, %%ymm14, %%ymm8\n"
+
+    "vmovups 0x20(%1), %%ymm15\n"  // weight
+    "prefetcht0 0x220(%1)\n"
+    "vfmadd231ps %%ymm15, %%ymm12, %%ymm1\n"
+    "vfmadd231ps %%ymm15, %%ymm13, %%ymm5\n"
+    "vfmadd231ps %%ymm15, %%ymm14, %%ymm9\n"
+
+    "vmovups 0x40(%1), %%ymm15\n"  // weight
+    "prefetcht0 0x240(%1)\n"
+    "vfmadd231ps %%ymm15, %%ymm12, %%ymm2\n"
+    "vfmadd231ps %%ymm15, %%ymm13, %%ymm6\n"
+    "vfmadd231ps %%ymm15, %%ymm14, %%ymm10\n"
+
+    "vmovups 0x60(%1), %%ymm15\n"  // weight
+    "prefetcht0 0x260(%1)\n"
+    "vfmadd231ps %%ymm15, %%ymm12, %%ymm3\n"
+    "vfmadd231ps %%ymm15, %%ymm13, %%ymm7\n"
+    "vfmadd231ps %%ymm15, %%ymm14, %%ymm11\n"
+    "addq $128, %1\n"
+    "addq $4, %0\n"
+    "dec %3\n"
+    "jg 1b\n"
+
+    "and $0x3, %%eax\n"  // act_type
+    "je 6f\n"
+    // Relu
+    "vxorps %%ymm12, %%ymm12, %%ymm12\n"
+    "vmaxps %%ymm12, %%ymm0, %%ymm0\n"
+    "vmaxps %%ymm12, %%ymm1, %%ymm1\n"
+    "vmaxps %%ymm12, %%ymm2, %%ymm2\n"
+    "vmaxps %%ymm12, %%ymm3, %%ymm3\n"
+    "vmaxps %%ymm12, %%ymm4, %%ymm4\n"
+    "vmaxps %%ymm12, %%ymm5, %%ymm5\n"
+    "vmaxps %%ymm12, %%ymm6, %%ymm6\n"
+    "vmaxps %%ymm12, %%ymm7, %%ymm7\n"
+    "vmaxps %%ymm12, %%ymm8, %%ymm8\n"
+    "vmaxps %%ymm12, %%ymm9, %%ymm9\n"
+    "vmaxps %%ymm12, %%ymm10, %%ymm10\n"
+    "vmaxps %%ymm12, %%ymm11, %%ymm11\n"
+    "and $0x1, %%eax\n"
+    "je 6f\n"
+    // relu6
+    "mov $0x40C00000, %%ecx\n"
+    "vmovd %%ecx, %%xmm14\n"
+    "vpermps %%ymm14, %%ymm12, %%ymm14\n"
+    "vminps %%ymm14, %%ymm0, %%ymm0\n"
+    "vminps %%ymm14, %%ymm1, %%ymm1\n"
+    "vminps %%ymm14, %%ymm2, %%ymm2\n"
+    "vminps %%ymm14, %%ymm3, %%ymm3\n"
+    "vminps %%ymm14, %%ymm4, %%ymm4\n"
+    "vminps %%ymm14, %%ymm5, %%ymm5\n"
+    "vminps %%ymm14, %%ymm6, %%ymm6\n"
+    "vminps %%ymm14, %%ymm7, %%ymm7\n"
+    "vminps %%ymm14, %%ymm8, %%ymm8\n"
+    "vminps %%ymm14, %%ymm9, %%ymm9\n"
+    "vminps %%ymm14, %%ymm10, %%ymm10\n"
+    "vminps %%ymm14, %%ymm11, %%ymm11\n"
+    "6:\n"
+    "vmovups %%ymm0, (%5)\n"  // dst_0
+    "prefetcht1 0x100(%5)\n"
+    "vmovups %%ymm1, 0x20(%5)\n"
+    "prefetcht1 0x120(%5)\n"
+    "vmovups %%ymm2, 0x40(%5)\n"
+    "prefetcht1 0x140(%5)\n"
+    "vmovups %%ymm3, 0x60(%5)\n"
+    "prefetcht1 0x160(%5)\n"
+    "vmovups %%ymm4, (%5, %6)\n"  // dst_1
+    "prefetcht1 0x100(%5, %6)\n"
+    "vmovups %%ymm5, 0x20(%5, %6)\n"
+    "prefetcht1 0x120(%5, %6)\n"
+    "vmovups %%ymm6, 0x40(%5, %6)\n"
+    "prefetcht1 0x140(%5, %6)\n"
+    "vmovups %%ymm7, 0x60(%5, %6)\n"
+    "prefetcht1 0x160(%5, %6)\n"
+    "vmovups %%ymm8, (%5, %6, 2)\n"  // dst_2
+    "prefetcht1 0x100(%5, %6, 2)\n"
+    "vmovups %%ymm9, 0x20(%5, %6, 2)\n"
+    "prefetcht1 0x120(%5, %6, 2)\n"
+    "vmovups %%ymm10, 0x40(%5, %6, 2)\n"
+    "prefetcht1 0x140(%5, %6, 2)\n"
+    "vmovups %%ymm11, 0x60(%5, %6, 2)\n"
+    "prefetcht1 0x160(%5, %6, 2)\n"
+    :
+    : "r"(src), "r"(weight), "r"(bias), "r"(deep), "a"(act_flag), "r"(dst), "r"(col_algin),
+      "r"(deep * sizeof(float))  // 7
+    : "%rcx", "%ymm0", "%ymm1", "%ymm2", "%ymm3", "%ymm4", "%ymm5", "%ymm6", "%ymm7", "%ymm8", "%ymm9", "%ymm10",
+      "%ymm11", "%ymm12", "%ymm13", "%ymm14", "%ymm15");
+}
+
 void MatVecMulAvxFp32(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int cur_col,
                       int col_align) {
   // one time process 32 out_channel
@@ -55,6 +186,9 @@ void MatMulAvxFp32(const float *a, const float *b, float *c, const float *bias, 
                                   {MatVecMul1x16Kernel, MatMul6x16Kernel},
                                   {MatVecMul1x24Kernel, MatMul4x24Kernel},
                                   {MatVecMul1x32Kernel, MatMul3x32Kernel}};
+  if (depth > 2048) {                   // K > 2048
+    kernel[3][1] = BSMatMul3x32Kernel;  // [3][1] : 3 x 32 Block
+  }
   const float *bias_data = bias;
   for (int col_index = 0; col_index < cur_col; col_index += col_block) {
     col_block = cur_col - col_index < col_block ? cur_col - col_index : col_block;
