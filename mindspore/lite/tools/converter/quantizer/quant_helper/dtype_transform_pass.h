@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_HELPER_DTYPE_TRANSFORM_PASS_H_
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_HELPER_DTYPE_TRANSFORM_PASS_H_
 
+#include <memory>
+#include <vector>
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ops/primitive_c.h"
@@ -26,13 +28,17 @@ namespace mindspore::lite::quant {
 class DTypeTransformPass {
  public:
   explicit DTypeTransformPass(const FuncGraphPtr &func_graph) : func_graph_(func_graph) {}
+
   ~DTypeTransformPass() = default;
 
   int Transform();
 
  private:
   int DoParameterNodeTrans(const CNodePtr &cnode, const ParameterPtr &input_node, size_t input_index);
+
   int Uint8toInt8(uint8_t *data, int size);
+
+  int DoNodeProcess();
 
   FuncGraphPtr func_graph_ = nullptr;
 };
