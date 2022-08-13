@@ -131,6 +131,11 @@ def compile_graph_two_input(x, y, net):
 
 
 def test_dense_relu_semi_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
                                       dataset_strategy="data_parallel")
@@ -142,6 +147,11 @@ def test_dense_relu_semi_auto():
             assert v[0][0] == 8
 
 def test_dense_relu_semi_auto_full_batch():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
                                       dataset_strategy="full_batch")
@@ -153,6 +163,11 @@ def test_dense_relu_semi_auto_full_batch():
             assert v[0][0] == 1
 
 def test_dense_relu_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
                                       dataset_strategy="data_parallel")
@@ -164,6 +179,11 @@ def test_dense_relu_auto():
             assert v[0][0] == 8
 
 def test_dense_relu_auto_full_batch():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
                                       dataset_strategy="full_batch")
@@ -175,6 +195,11 @@ def test_dense_relu_auto_full_batch():
             assert v[0][0] == 1
 
 def test_mul_neg_two_output_semi_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
                                       dataset_strategy="data_parallel")
@@ -189,6 +214,11 @@ def test_mul_neg_two_output_semi_auto():
     assert count == 2
 
 def test_mul_neg_two_output_semi_auto_full_batch():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
                                       dataset_strategy="full_batch")
@@ -203,6 +233,11 @@ def test_mul_neg_two_output_semi_auto_full_batch():
     assert count == 2
 
 def test_mul_neg_two_output_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
                                       dataset_strategy="data_parallel")
@@ -217,6 +252,11 @@ def test_mul_neg_two_output_auto():
     assert count == 2
 
 def test_mul_neg_two_output_full_batch():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
                                       dataset_strategy="full_batch")
@@ -231,6 +271,11 @@ def test_mul_neg_two_output_full_batch():
     assert count == 2
 
 def test_reshape_matmul_semi_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
                                       dataset_strategy="data_parallel")
@@ -244,6 +289,11 @@ def test_reshape_matmul_semi_auto():
             assert v[0][0] == 8
 
 def test_reshape_matmul_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
                                       dataset_strategy="data_parallel")
@@ -257,6 +307,11 @@ def test_reshape_matmul_auto():
             assert v[0][0] == 8
 
 def test_matmul_reshape_semi_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
                                       dataset_strategy="data_parallel")
@@ -270,6 +325,11 @@ def test_matmul_reshape_semi_auto():
             assert v[0][0] == 8
 
 def test_matmul_reshape_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
                                       dataset_strategy="data_parallel")
@@ -283,6 +343,11 @@ def test_matmul_reshape_auto():
             assert v[0][0] == 8
 
 def test_reshape_mul_semi_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
                                       dataset_strategy="full_batch")
@@ -294,6 +359,11 @@ def test_reshape_mul_semi_auto():
             assert v[0][0] == 1
 
 def test_reshape_mul_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
                                       dataset_strategy="full_batch")
@@ -305,6 +375,11 @@ def test_reshape_mul_auto():
             assert v[0][0] == 1
 
 def test_scalar_output_semi_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
                                       dataset_strategy="data_parallel")
@@ -322,6 +397,11 @@ def test_scalar_output_semi_auto():
     assert count == 2
 
 def test_scalar_output_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="auto_parallel",
                                       dataset_strategy="data_parallel")

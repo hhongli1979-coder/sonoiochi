@@ -93,6 +93,11 @@ class Net(nn.Cell):
 
 
 def test_self_attention_standalone():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="stand_alone")
     net = GradWrap(NetWithLoss(
@@ -104,6 +109,11 @@ def test_self_attention_standalone():
 
 
 def test_self_attention_semi():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
@@ -122,6 +132,11 @@ def test_self_attention_semi():
 
 
 def test_self_attention_dp():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
@@ -140,6 +155,11 @@ def test_self_attention_dp():
 
 
 def test_self_attention_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net = GradWrap(NetWithLoss(

@@ -59,6 +59,11 @@ class Net(nn.Cell):
 
 
 def test_embeddinglookup_reducescatter_false():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     shape = [8, 8]
     offset = 8
     net = NetWithLoss(Net(shape, offset))
@@ -71,6 +76,11 @@ def test_embeddinglookup_reducescatter_false():
 
 
 def test_embeddinglookup_reducescatter_true():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     shape = [8, 8]
     offset = 8
     net = NetWithLoss(Net(shape, offset))
@@ -83,6 +93,11 @@ def test_embeddinglookup_reducescatter_true():
 
 
 def test_embeddinglookup_reducescatter_false_grad():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     shape = [8, 8]
     offset = 8
     net = GradWrap(NetWithLoss(Net(shape, offset)))
@@ -95,6 +110,11 @@ def test_embeddinglookup_reducescatter_false_grad():
 
 
 def test_embeddinglookup_reducescatter_true_grad():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     shape = [8, 8]
     offset = 8
     net = GradWrap(NetWithLoss(Net(shape, offset)))
@@ -107,6 +127,11 @@ def test_embeddinglookup_reducescatter_true_grad():
 
 
 def test_embeddinglookup_semi_auto1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 32]
     offset = 0

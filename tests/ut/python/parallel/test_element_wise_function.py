@@ -54,6 +54,11 @@ def compile_net(net, x, y, b):
 
 
 def test_matmul_pow():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -80,6 +85,11 @@ def test_matmul_pow():
 
 
 def test_matmul_exp():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -106,6 +116,11 @@ def test_matmul_exp():
 
 
 def test_matmul_log():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -131,6 +146,11 @@ def test_matmul_log():
     compile_net(net, x, y, b)
 
 def test_matmul_abs():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -156,6 +176,11 @@ def test_matmul_abs():
     compile_net(net, x, y, b)
 
 def test_matmul_sign():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -182,6 +207,11 @@ def test_matmul_sign():
 
 
 def test_matmul_floor():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -207,6 +237,11 @@ def test_matmul_floor():
     compile_net(net, x, y, b)
 
 def test_matmul_round():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -233,6 +268,11 @@ def test_matmul_round():
 
 
 def test_matmul_reciprocal():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -259,6 +299,11 @@ def test_matmul_reciprocal():
 
 
 def test_matmul_inv():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -285,6 +330,11 @@ def test_matmul_inv():
 
 
 def test_matmul_rsqrt():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -311,6 +361,11 @@ def test_matmul_rsqrt():
 
 
 def test_matmul_tan():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -337,6 +392,11 @@ def test_matmul_tan():
 
 
 def test_matmul_sin():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -363,6 +423,11 @@ def test_matmul_sin():
 
 
 def test_matmul_sinh():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -389,6 +454,11 @@ def test_matmul_sinh():
 
 
 def test_matmul_log1p():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -415,6 +485,11 @@ def test_matmul_log1p():
 
 
 def test_matmul_expm1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -441,6 +516,11 @@ def test_matmul_expm1():
 
 
 def test_matmul_cosh():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -466,6 +546,11 @@ def test_matmul_cosh():
     compile_net(net, x, y, b)
 
 def test_matmul_erf():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -492,6 +577,11 @@ def test_matmul_erf():
 
 
 def test_matmul_erfc():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -518,6 +608,11 @@ def test_matmul_erfc():
 
 
 def test_matmul_zeroslike():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -544,6 +639,11 @@ def test_matmul_zeroslike():
 
 
 def test_matmul_oneslike():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -570,6 +670,11 @@ def test_matmul_oneslike():
 
 
 def test_matmul_BesselI0e():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -596,6 +701,11 @@ def test_matmul_BesselI0e():
 
 
 def test_matmul_BesselI1e():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -622,6 +732,11 @@ def test_matmul_BesselI1e():
 
 
 def test_matmul_ceil():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -648,6 +763,11 @@ def test_matmul_ceil():
 
 
 def test_matmul_atan():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -674,6 +794,11 @@ def test_matmul_atan():
 
 
 def test_matmul_Atanh():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -700,6 +825,11 @@ def test_matmul_Atanh():
 
 
 def test_matmul_asin():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -726,6 +856,11 @@ def test_matmul_asin():
 
 
 def test_matmul_asinh():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -752,6 +887,11 @@ def test_matmul_asinh():
 
 
 def test_matmul_acosh():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -778,6 +918,11 @@ def test_matmul_acosh():
 
 
 def test_matmul_logical_not():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
@@ -805,6 +950,11 @@ def test_matmul_logical_not():
 
 
 def test_matmul_cast():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()
@@ -832,6 +982,11 @@ def test_matmul_cast():
 
 
 def test_gradient_fp32_sync():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1):
             super().__init__()
@@ -856,6 +1011,11 @@ def test_gradient_fp32_sync():
 
 
 def test_gradient_fp32_sync1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1):
             super().__init__()
@@ -880,6 +1040,11 @@ def test_gradient_fp32_sync1():
 
 
 def test_gradient_fp32_sync2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1):
             super().__init__()
@@ -904,6 +1069,11 @@ def test_gradient_fp32_sync2():
 
 
 def test_gradient_fp32_sync3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1):
             super().__init__()
@@ -928,6 +1098,11 @@ def test_gradient_fp32_sync3():
 
 
 def test_mul_two_cast():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2, strategy3):
             super().__init__()

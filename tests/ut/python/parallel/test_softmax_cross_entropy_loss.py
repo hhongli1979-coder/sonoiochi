@@ -53,6 +53,11 @@ def compile_net(net, x, y, b):
 
 
 def test_softmax_cross_entropy_loss():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -78,6 +83,11 @@ def test_softmax_cross_entropy_loss():
 
 
 def test_softmax_cross_entropy_loss_repeated_calculation():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -103,6 +113,11 @@ def test_softmax_cross_entropy_loss_repeated_calculation():
 
 
 def test_softmax_cross_entropy_loss_auto_batch_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()

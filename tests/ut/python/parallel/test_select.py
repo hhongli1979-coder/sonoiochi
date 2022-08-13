@@ -76,6 +76,11 @@ def compile_net(net):
 
 
 def test_select_data_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((8, 1, 1), (8, 1, 1))
@@ -85,6 +90,11 @@ def test_select_data_parallel():
 
 
 def test_select_model_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))
@@ -94,6 +104,11 @@ def test_select_model_parallel():
 
 
 def test_select_mirror():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 2, 2), (1, 2, 2))
@@ -103,6 +118,11 @@ def test_select_mirror():
 
 
 def test_select_auto_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net(_w1, _w2)
@@ -110,6 +130,11 @@ def test_select_auto_parallel():
 
 
 def test_select_strategy_error():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))

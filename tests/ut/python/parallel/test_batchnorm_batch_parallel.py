@@ -119,6 +119,11 @@ def batchnorm_net(num_classes):
 
 
 def test_batchnorm_batch_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, device_num=dev_num)
     context.set_context(mode=context.GRAPH_MODE)

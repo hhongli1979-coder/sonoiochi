@@ -113,15 +113,30 @@ def auto_parallel_compile_net(mode, dev_num, net, strategy1=None, strategy2=None
 
 
 def test_auto_parallel_momentum_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     auto_parallel_compile_net("auto_parallel", 8, Net2)
 
 
 def test_auto_parallel_momentum_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     # data parallel case
     auto_parallel_compile_net("auto_parallel", 8, Net2, ((8, 1), (1, 1)), ((8, 1), (1, 1)))
 
 
 def test_auto_parallel_momentum_3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     # hybrid parallel case
     # weight1 could not be shard and weight2 is repeated
     dp = 4
@@ -134,12 +149,22 @@ def test_auto_parallel_momentum_3():
 
 
 def test_auto_parallel_momentum_4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     # hybrid parallel cases
     # devices are repeatedly used
     auto_parallel_compile_net("semi_auto_parallel", 32, Net2, ((4, 4), (4, 1)), ((4, 4), (4, 2)))
 
 
 def test_auto_parallel_momentum_5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     # test parallel optimizer filter
     context.set_auto_parallel_context(parallel_optimizer_config={"parallel_optimizer_threshold": 1})
     train_network = auto_parallel_compile_net("semi_auto_parallel", 32, Net3, ((4, 8), (8, 1)), ((4, 4), (4, 2)))
@@ -150,6 +175,11 @@ def test_auto_parallel_momentum_5():
 
 
 def test_auto_parallel_momentum_6():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     # test not fully use parallel optimizer with optimizer_weight_shard_size
     # weight1 could not be shard and weight2 is repeated
     param_shard_group_size = 2

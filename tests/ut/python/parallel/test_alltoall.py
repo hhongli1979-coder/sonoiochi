@@ -102,6 +102,11 @@ def all_to_all_common(strategy1):
 
 
 def test_all_to_all():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy1 = ((8, 1),)
     context.set_context(mode=context.GRAPH_MODE)
     _reset_op_id()

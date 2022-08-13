@@ -78,6 +78,11 @@ class Net(nn.Cell):
         return x
 
 def test_star_strategy_consistency1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
     set_algo_parameters(fully_use_devices=False)
@@ -93,6 +98,11 @@ def test_star_strategy_consistency1():
 
 
 def test_star_strategy_consistency2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
     set_algo_parameters(fully_use_devices=False)
@@ -108,6 +118,11 @@ def test_star_strategy_consistency2():
 
 
 def test_star_strategy_consistency3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
     set_algo_parameters(fully_use_devices=False)
@@ -123,6 +138,11 @@ def test_star_strategy_consistency3():
 
 
 def test_star_strategy_consistency4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
     set_algo_parameters(fully_use_devices=False)

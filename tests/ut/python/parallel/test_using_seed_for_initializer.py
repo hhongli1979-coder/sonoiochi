@@ -39,6 +39,11 @@ class ParameterNet(nn.Cell):
 
 
 def test_using_same_seed_for_initializer():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     set_seed(0)
     net1 = ParameterNet()
     net1.init_parameters_data()
@@ -53,6 +58,11 @@ def test_using_same_seed_for_initializer():
 
 
 def test_using_diffserent_seed_for_initializer():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     set_seed(0)
     net1 = ParameterNet()
     net1.init_parameters_data()

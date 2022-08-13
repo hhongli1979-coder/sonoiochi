@@ -84,6 +84,11 @@ def compile_net2(net):
 
 
 def test_BroadcastTo_parameter():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 4, 2),)
     strategy2 = ((1, 4, 2), (1, 4, 2))
@@ -92,6 +97,11 @@ def test_BroadcastTo_parameter():
 
 
 def test_BroadcastTo_parameter_no_full():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 2, 2),)
     strategy2 = ((1, 4, 2), (1, 4, 2))
@@ -100,12 +110,22 @@ def test_BroadcastTo_parameter_no_full():
 
 
 def test_BroadcastTo_auto_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net(_w1)
     compile_net(net)
 
 
 def test_BroadcastTo_matmul():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 4),)
     strategy2 = ((1, 1, 2), (1, 2, 4))

@@ -46,6 +46,11 @@ class DenseMutMulNet(nn.Cell):
 
 
 def test_dmnet_train_step():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.reset_auto_parallel_context()
     input_ = Tensor(np.ones([32, 128]).astype(np.float32) * 0.01)
     label = Tensor(np.zeros([32, 768]).astype(np.float32))

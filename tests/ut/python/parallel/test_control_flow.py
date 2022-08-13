@@ -96,6 +96,11 @@ class Net(nn.Cell):
 
 
 def test_control_flow():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     strategy1 = ((2, 4), (4, 1))

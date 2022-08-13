@@ -287,6 +287,11 @@ class DatasetLenet():
 
 
 def test_train_32k_8p(batch_size=32, num_classes=32768):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     dev_num = 8
     context.set_auto_parallel_context(parallel_mode=ParallelMode.AUTO_PARALLEL, device_num=dev_num,
                                       search_mode="sharding_propagation")

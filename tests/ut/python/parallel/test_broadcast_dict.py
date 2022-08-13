@@ -46,6 +46,11 @@ class ModelParallelNet(nn.Cell):
 
 
 def test_param_broadcast():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_context(mode=context.GRAPH_MODE)
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(parallel_mode="data_parallel", parameter_broadcast=True)
@@ -61,6 +66,11 @@ def test_param_broadcast():
 
 
 def test_param_not_broadcast():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_context(mode=context.GRAPH_MODE)
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(parallel_mode="data_parallel", parameter_broadcast=False)

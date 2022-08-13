@@ -156,6 +156,11 @@ def compile_net(net):
 
 
 def test_layer_norm_data_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
@@ -166,6 +171,11 @@ def test_layer_norm_data_parallel():
 
 
 def test_layer_norm_data_parallel2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
@@ -176,6 +186,11 @@ def test_layer_norm_data_parallel2():
 
 
 def test_layer_norm_data_parallel3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
@@ -186,6 +201,11 @@ def test_layer_norm_data_parallel3():
 
 
 def test_layer_norm_data_parallel4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
@@ -196,6 +216,11 @@ def test_layer_norm_data_parallel4():
 
 
 def test_layer_norm_data_parallel5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
@@ -206,6 +231,11 @@ def test_layer_norm_data_parallel5():
 
 
 def test_layer_norm_model_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
@@ -216,6 +246,11 @@ def test_layer_norm_model_parallel():
 
 
 def test_layer_norm_model_parallel2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
@@ -226,6 +261,11 @@ def test_layer_norm_model_parallel2():
 
 
 def test_layer_norm_model_parallel3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
@@ -236,6 +276,11 @@ def test_layer_norm_model_parallel3():
 
 
 def test_layer_norm_model_parallel4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
@@ -246,6 +291,11 @@ def test_layer_norm_model_parallel4():
 
 
 def test_layer_norm_model_parallel5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
@@ -256,6 +306,11 @@ def test_layer_norm_model_parallel5():
 
 
 def test_layer_norm_hybrid_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 4, 2, 1), (2, 4, 2, 1))
@@ -266,6 +321,11 @@ def test_layer_norm_hybrid_parallel():
 
 
 def test_layer_norm_hybrid_parallel2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 4, 2, 1), (2, 4, 2, 1))
@@ -276,6 +336,11 @@ def test_layer_norm_hybrid_parallel2():
 
 
 def test_layer_norm_hybrid_parallel3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 4, 2, 1), (2, 4, 2, 1))
@@ -286,6 +351,11 @@ def test_layer_norm_hybrid_parallel3():
 
 
 def test_layer_norm_hybrid_parallel4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 4, 2, 1), (2, 4, 2, 1))
@@ -296,6 +366,11 @@ def test_layer_norm_hybrid_parallel4():
 
 
 def test_layer_norm_hybrid_parallel5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 4, 2, 1), (2, 4, 2, 1))
@@ -306,6 +381,11 @@ def test_layer_norm_hybrid_parallel5():
 
 
 def test_layer_norm_repeat_calc():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
@@ -316,6 +396,11 @@ def test_layer_norm_repeat_calc():
 
 
 def test_layer_norm_repeat_calc2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
@@ -326,6 +411,11 @@ def test_layer_norm_repeat_calc2():
 
 
 def test_layer_norm_repeat_calc3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
@@ -336,6 +426,11 @@ def test_layer_norm_repeat_calc3():
 
 
 def test_layer_norm_repeat_calc4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
@@ -346,6 +441,11 @@ def test_layer_norm_repeat_calc4():
 
 
 def test_layer_norm_repeat_calc5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
@@ -356,6 +456,11 @@ def test_layer_norm_repeat_calc5():
 
 
 def test_layer_norm_wrong_strategy1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
@@ -367,6 +472,11 @@ def test_layer_norm_wrong_strategy1():
 
 
 def test_layer_norm_wrong_strategy2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
@@ -378,6 +488,11 @@ def test_layer_norm_wrong_strategy2():
 
 
 def test_layer_norm_wrong_strategy3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
@@ -389,6 +504,11 @@ def test_layer_norm_wrong_strategy3():
 
 
 def test_layer_norm_wrong_strategy4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
@@ -400,6 +520,11 @@ def test_layer_norm_wrong_strategy4():
 
 
 def test_layer_norm_wrong_strategy5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))

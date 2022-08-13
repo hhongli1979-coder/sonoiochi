@@ -78,4 +78,9 @@ def common_net():
 
 
 def test_bool_grad():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     common_net()

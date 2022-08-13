@@ -19,6 +19,11 @@ from mindspore.parallel._tensor import _load_tensor
 
 
 def test_load_tensor():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     hccl = Hccl()
     tensor = Tensor([[1, 2, 3], [4, 5, 6]])
     dev_mat = [2, 3]
@@ -35,7 +40,7 @@ def test_load_tensor():
     if expected_tensor.__str__() != tensor_slice.__str__():
         raise AssertionError
 
-    # set back to the defalt value
+    # set back to the default value
     hccl.rank_id = 0
 
 

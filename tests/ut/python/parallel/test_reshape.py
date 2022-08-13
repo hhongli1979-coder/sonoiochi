@@ -103,6 +103,11 @@ def reshape_common(parallel_mode, strategy0, strategy1, strategy2, strategy_loss
 
 
 def test_reshape1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy0 = ((8, 1, 1, 1),)
     strategy1 = None
     strategy2 = ((8, 1), (1, 1))
@@ -111,6 +116,11 @@ def test_reshape1():
 
 
 def test_reshape1_strategy_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy0 = ((8, 1, 1, 1),)
     strategy1 = ((8, 1, 1, 1),)
     strategy2 = ((8, 1), (1, 1))
@@ -126,6 +136,11 @@ def test_reshape1_strategy_1():
 
 
 def test_reshape1_strategy_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy0 = ((8, 1, 1, 1),)
     strategy1 = ((8, 1, 1, 1),)
     strategy2 = ((8, 1), (1, 1))
@@ -141,6 +156,11 @@ def test_reshape1_strategy_2():
 
 
 def test_reshape2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy0 = ((8, 1, 1, 1),)
     strategy1 = None
     strategy2 = ((8, 1), (1, 1))
@@ -149,6 +169,11 @@ def test_reshape2():
 
 
 def test_reshape3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy0 = ((2, 1, 1, 1),)
     strategy1 = None
     strategy2 = ((8, 1), (1, 1))
@@ -157,6 +182,11 @@ def test_reshape3():
 
 
 def test_reshape4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy0 = ((1, 1, 1, 1),)
     strategy1 = None
     strategy2 = ((8, 1), (1, 1))
@@ -165,6 +195,11 @@ def test_reshape4():
 
 
 def test_reshape5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy0 = ((2, 1, 1, 1),)
     strategy1 = None
     strategy2 = ((1, 8), (8, 1))
@@ -173,6 +208,11 @@ def test_reshape5():
 
 
 def test_reshape_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     strategy0 = None
     strategy1 = None
     strategy2 = None
@@ -321,30 +361,65 @@ def reshape_net2(backbone):
 
 
 def test_reshape_net1_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_net2(_VirtualDatasetCell(ReshapeNet1(((1, 8), (8, 1)))))
 
 
 def test_reshape_net1_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_net2(_VirtualDatasetCell(ReshapeNet1(((1, 8), (8, 2)))))
 
 
 def test_reshape_net2_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_net2(_VirtualDatasetCell(ReshapeNet2(((1, 8), (8, 1)))))
 
 
 def test_reshape_net2_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_net2(_VirtualDatasetCell(ReshapeNet2(((1, 8), (8, 2)))))
 
 
 def test_reshape_net3_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_net2(_VirtualDatasetCell(ReshapeNet3(((1, 8), (8, 1)))))
 
 
 def test_reshape_net3_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_net2(_VirtualDatasetCell(ReshapeNet3(((1, 8), (8, 2)))))
 
 
 def test_reshape_net4_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     try:
         reshape_net2(_VirtualDatasetCell(ReshapeNet4(((1, 8), (8, 1)))))
     except ValueError:
@@ -356,6 +431,11 @@ def test_reshape_net4_1():
 
 
 def test_reshape_net4_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     try:
         reshape_net2(_VirtualDatasetCell(ReshapeNet4(((1, 8), (8, 2)))))
     except ValueError:
@@ -367,18 +447,38 @@ def test_reshape_net4_2():
 
 
 def test_reshape_net5_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_net2(_VirtualDatasetCell(ReshapeNet5(((1, 8), (8, 1)))))
 
 
 def test_reshape_net5_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_net2(_VirtualDatasetCell(ReshapeNet5(((1, 8), (8, 2)))))
 
 
 def test_reshape_net6_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_net2(_VirtualDatasetCell(ReshapeNet6(((1, 8), (8, 1)))))
 
 
 def test_reshape_net6_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_net2(_VirtualDatasetCell(ReshapeNet6(((1, 8), (8, 2)))))
 
 
@@ -441,26 +541,56 @@ def reshape_common2(parallel_mode, net):
 
 
 def test_reshape_common2_0():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_common2(ParallelMode.SEMI_AUTO_PARALLEL, _VirtualDatasetCell(ReshapeNet1(((1, 8), (8, 1)))))
 
 
 def test_reshape_common2_1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_common2(ParallelMode.SEMI_AUTO_PARALLEL, _VirtualDatasetCell(ReshapeNet1(((1, 8), (8, 2)))))
 
 
 def test_reshape_common2_2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_common2(ParallelMode.SEMI_AUTO_PARALLEL, _VirtualDatasetCell(ReshapeNet2(((1, 8), (8, 1)))))
 
 
 def test_reshape_common2_3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_common2(ParallelMode.SEMI_AUTO_PARALLEL, _VirtualDatasetCell(ReshapeNet2(((1, 8), (8, 2)))))
 
 
 def test_reshape_common2_4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_common2(ParallelMode.SEMI_AUTO_PARALLEL, _VirtualDatasetCell(ReshapeNet3(((1, 8), (8, 1)))))
 
 
 def test_reshape_common2_5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     reshape_common2(ParallelMode.SEMI_AUTO_PARALLEL, _VirtualDatasetCell(ReshapeNet3(((1, 8), (8, 2)))))
 
 
@@ -479,6 +609,11 @@ class BatchNormReshapeNet(nn.Cell):
 
 
 def test_batchnorm_reshape_train():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     device_num = 16
     context.set_auto_parallel_context(device_num=device_num, global_rank=0)
@@ -517,6 +652,11 @@ class BNReshapeDenseBNNet(nn.Cell):
 
 
 def test_bn_reshape_dense_bn_train():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     device_num = 16
     context.set_auto_parallel_context(device_num=device_num, global_rank=0)
@@ -565,6 +705,11 @@ class CrossEntropyLoss(nn.Cell):
 
 
 def test_flatten_reshape(parallel_mode="auto_parallel"):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     learning_rate = 0.1
     momentum = 0.9
@@ -584,6 +729,11 @@ def test_flatten_reshape(parallel_mode="auto_parallel"):
 
 
 def test_flatten_reshape2(parallel_mode="auto_parallel"):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     learning_rate = 0.1
     momentum = 0.9
@@ -626,6 +776,11 @@ class ParallelReshapeNet(nn.Cell):
 # the shape of input and output of reshape is the same
 # reshape is optimized before step_parallel
 def test_flatten_reshape3(parallel_mode="auto_parallel"):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     learning_rate = 0.1
     momentum = 0.9
@@ -655,6 +810,11 @@ class CrossEntropyLoss2(nn.Cell):
 
 
 def test_flatten_reshape4(parallel_mode="semi_auto_parallel"):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     learning_rate = 0.1
     momentum = 0.9

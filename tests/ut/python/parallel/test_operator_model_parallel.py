@@ -346,6 +346,11 @@ def resnet_model_parallel_net(num_classes):
 
 
 def test_resnet_operator_batch_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     num_classes = 1024
     batch_size = 32
     learning_rate = 0.1
@@ -371,6 +376,11 @@ def test_resnet_operator_batch_parallel():
 
 
 def test_resnet_model_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     num_classes = 1024
     batch_size = 32
     learning_rate = 0.1

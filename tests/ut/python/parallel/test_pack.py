@@ -175,6 +175,11 @@ def compile_net_con(net):
 
 
 def test_pack_parameter():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((4, 2), (4, 2))
     strategy2 = ((1, 4, 2), (1, 4, 2))
@@ -183,6 +188,11 @@ def test_pack_parameter():
 
 
 def test_pack_parameter_no_full_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2), (2, 2))
     strategy2 = ((1, 4, 2), (1, 4, 2))
@@ -191,6 +201,11 @@ def test_pack_parameter_no_full_split():
 
 
 def test_pack_tensor_and_parameter():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((4, 2), (4, 2))
     strategy2 = ((1, 4, 2), (1, 4, 2))
@@ -199,6 +214,11 @@ def test_pack_tensor_and_parameter():
 
 
 def test_pack_output():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((4, 2), (4, 2))
     strategy2 = ((4, 2), (4, 2))
@@ -207,6 +227,11 @@ def test_pack_output():
 
 
 def test_pack_output_axis1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((4, 2), (4, 2))
     strategy2 = ((4, 2), (4, 2))
@@ -215,6 +240,11 @@ def test_pack_output_axis1():
 
 
 def test_pack_output_no_full_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2), (2, 2))
     strategy2 = ((4, 2), (4, 2))
@@ -223,6 +253,11 @@ def test_pack_output_no_full_split():
 
 
 def test_pack_no_strategy():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = None
     strategy2 = ((4, 2), (4, 2))
@@ -231,6 +266,11 @@ def test_pack_no_strategy():
 
 
 def test_pack_no_strategy_axis1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = None
     strategy2 = ((4, 2), (4, 2))
@@ -239,18 +279,33 @@ def test_pack_no_strategy_axis1():
 
 
 def test_pack_auto_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net1(_w1, _w2, 0)
     compile_net1(net)
 
 
 def test_pack_auto_parallel_axis1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net1(_w1, _w2, 1)
     compile_net1(net)
 
 
 def test_pack_auto_parallel_3_tensor():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(dataset_strategy="full_batch")
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net2(_w1, _w2, _w3)
@@ -258,6 +313,11 @@ def test_pack_auto_parallel_3_tensor():
 
 
 def test_pack_constant1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     net = PackConstantNet1(dense_in_channel=64, dense_out_channel=4, axis=0, shape=(8, 8),
                            strategy=((4, 1), (4, 1), (4, 1), (4, 1), (4, 1), (4, 1), (4, 1), (4, 1)))
@@ -265,6 +325,11 @@ def test_pack_constant1():
 
 
 def test_pack_constant2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     net = PackConstantNet2(dense_in_channel=64, dense_out_channel=4, axis=0, shape=(8, 8),
                            strategy=((4, 1), (4, 1), (4, 1), (4, 1), (4, 1), (4, 1), (4, 1), (4, 1)))
@@ -272,6 +337,11 @@ def test_pack_constant2():
 
 
 def test_pack_auto_constant():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = PackConstantNet1(dense_in_channel=64, dense_out_channel=4, axis=0, shape=(8, 8),
                            strategy=((8, 1), (8, 1), (8, 1), (8, 1), (8, 1), (8, 1), (8, 1), (8, 1)))

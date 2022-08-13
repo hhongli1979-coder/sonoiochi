@@ -74,6 +74,11 @@ def compile_net(net):
 
 
 def test_slice_no_fully_fetch_split_error():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))
     strategy2 = ((2, 2, 2),)
@@ -82,6 +87,11 @@ def test_slice_no_fully_fetch_split_error():
         compile_net(net)
 
 def test_slice_parameter():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 4, 1), (1, 4, 2))
     strategy2 = ((1, 4, 2),)
@@ -90,6 +100,11 @@ def test_slice_parameter():
 
 
 def test_slice_tensor():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 4, 1), (1, 4, 2))
     strategy2 = ((1, 4, 2),)
@@ -98,6 +113,11 @@ def test_slice_tensor():
 
 
 def test_slice_parameter_no_full_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 4, 1), (1, 4, 2))
     strategy2 = ((1, 2, 2),)
@@ -106,6 +126,11 @@ def test_slice_parameter_no_full_split():
 
 
 def test_slice_output():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 8, 1), (1, 8, 1))
     strategy2 = ((1, 8, 1),)
@@ -114,6 +139,11 @@ def test_slice_output():
 
 
 def test_stridedslice_output_no_full_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 8, 1), (1, 8, 1))
     strategy2 = ((1, 4, 1),)
@@ -122,6 +152,11 @@ def test_stridedslice_output_no_full_split():
 
 
 def test_stridedslice_no_strategy():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 8, 1), (1, 8, 1))
     strategy2 = None
@@ -130,6 +165,11 @@ def test_stridedslice_no_strategy():
 
 
 def test_slice_auto_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net2(_w2, (0, 0, 0), (32, 64, 1))
     compile_net(net)

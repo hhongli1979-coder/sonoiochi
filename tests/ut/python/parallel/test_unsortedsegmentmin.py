@@ -75,6 +75,11 @@ def compile_graph(x, y, segments, strategy1, strategy2, auto=False):
 
 
 def test_unsortedsegmentmin_model_parallel_slice_1d():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     x = Tensor(np.ones(8), ms.float32)
     y = Tensor(np.ones(8), ms.int32)
@@ -85,6 +90,11 @@ def test_unsortedsegmentmin_model_parallel_slice_1d():
 
 
 def test_unsortedsegmentmin_model_parallel_no_slice_1d():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     x = Tensor(np.ones(8), ms.float32)
     y = Tensor(np.ones(8), ms.int32)
@@ -95,6 +105,11 @@ def test_unsortedsegmentmin_model_parallel_no_slice_1d():
 
 
 def test_unsortedsegmentmin_model_parallel_index_slice_2d():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     x = Tensor(np.ones((4, 8)), ms.float32)
     y = Tensor(np.arange(4), ms.int32)
@@ -105,6 +120,11 @@ def test_unsortedsegmentmin_model_parallel_index_slice_2d():
 
 
 def test_unsortedsegmentmin_model_parallel_vector_slice_2d():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     x = Tensor(np.ones((4, 8)), ms.float32)
     y = Tensor(np.ones(4), ms.int32)
@@ -115,6 +135,11 @@ def test_unsortedsegmentmin_model_parallel_vector_slice_2d():
 
 
 def test_unsortedsegmentmin_model_parallel_vector_slice_3d():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     x = Tensor(np.ones((4, 8, 8)), ms.float32)
     y = Tensor(np.ones(4), ms.int32)
@@ -125,6 +150,11 @@ def test_unsortedsegmentmin_model_parallel_vector_slice_3d():
 
 
 def test_unsortedsegmentmin_model_parallel_index_vector_slice_2d():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     x = Tensor(np.ones((4, 8)), ms.float32)
     y = Tensor(np.ones(4), ms.int32)
@@ -135,6 +165,11 @@ def test_unsortedsegmentmin_model_parallel_index_vector_slice_2d():
 
 
 def test_unsortedsegmentmin_model_parallel_index_vector_slice_3d():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     x = Tensor(np.ones((4, 4, 8)), ms.float32)
     y = Tensor(np.ones((4)), ms.int32)
@@ -144,6 +179,11 @@ def test_unsortedsegmentmin_model_parallel_index_vector_slice_3d():
     compile_graph(x, y, num_segments, strategy1, strategy2)
 
 def test_unsortedsegmentmin_model_parallel_float16():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     x = Tensor(np.ones((4, 4, 8)), ms.float16)
     y = Tensor(np.ones((4)), ms.int32)
@@ -153,6 +193,11 @@ def test_unsortedsegmentmin_model_parallel_float16():
     compile_graph(x, y, num_segments, strategy1, strategy2)
 
 def test_unsortedsegmentmin_model_parallel_int32():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     x = Tensor(np.ones((4, 4, 8)), ms.int32)
     y = Tensor(np.ones((4)), ms.int32)

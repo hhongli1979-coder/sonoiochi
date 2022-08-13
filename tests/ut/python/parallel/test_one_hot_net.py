@@ -286,6 +286,11 @@ class BNReshapeDenseBNNet(nn.Cell):
 
 
 def test_bn_reshape_dense_bn_train_loss():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     context.set_auto_parallel_context(device_num=device_num, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
@@ -300,6 +305,11 @@ def test_bn_reshape_dense_bn_train_loss():
 
 
 def test_semi_one_hot_net_batch():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     context.set_auto_parallel_context(device_num=device_num, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
@@ -315,6 +325,11 @@ def test_semi_one_hot_net_batch():
 
 
 def test_semi_one_hot_net_model():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     batch_size = 16
     learning_rate = 0.1
     momentum = 0.9

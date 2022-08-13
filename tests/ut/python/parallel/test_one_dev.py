@@ -121,6 +121,11 @@ def all_to_all_common():
 
 
 def test_one_dev():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     _reset_op_id()
     strategies = all_to_all_common()
     for (k, v) in strategies.items():

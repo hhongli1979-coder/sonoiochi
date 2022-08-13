@@ -75,6 +75,11 @@ def compile_net_no_bias(net, x, y):
     _cell_graph_executor.compile(net, x, y)
 
 def test_no_grad():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -100,6 +105,11 @@ def test_no_grad():
 
 
 def test_grad_sens_parameter_type():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -133,6 +143,11 @@ def test_grad_sens_parameter_type():
 
 
 def test_grad_sens_tensor_type():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy1, strategy2):
             super().__init__()
@@ -158,6 +173,11 @@ def test_grad_sens_tensor_type():
 
 
 def test_grad_sens_scalar_broadcast():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy0, strategy1):
             super().__init__()

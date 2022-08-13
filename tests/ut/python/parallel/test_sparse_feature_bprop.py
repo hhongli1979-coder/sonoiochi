@@ -46,6 +46,11 @@ class GradWrap(nn.Cell):
         return grad_all(self.network)(x)
 
 def test_bprop_with_sparse_feature_allreduce(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="hybrid_parallel")
 
     class Net(nn.Cell):
@@ -72,6 +77,11 @@ def test_bprop_with_sparse_feature_allreduce(test_context):
 
 
 def test_bprop_with_sparse_feature_mirror(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
 
     class Net(nn.Cell):
@@ -102,6 +112,11 @@ def test_bprop_with_sparse_feature_mirror(test_context):
 
 
 def test_bprop_with_sparse_feature_dataparallel(test_context):
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="data_parallel")
 
     class Net(nn.Cell):

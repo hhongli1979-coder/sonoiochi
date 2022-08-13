@@ -55,6 +55,11 @@ def compile_net(net):
 
 
 def test_onehot():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, enable_alltoall=True,
                                       global_rank=0)
     stra1 = ((8, 1), (1, 1))

@@ -105,6 +105,11 @@ class TrainStepWarp(nn.Cell):
 
 
 def test_double_subgraphs():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     _set_multi_subgraphs()
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
@@ -156,6 +161,11 @@ class DatasetLenet():
         return self
 
 def test_double_subgraphs_train():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=1, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net = TrainStepWarp(NetWithLoss(Net()))

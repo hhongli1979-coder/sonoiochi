@@ -178,6 +178,11 @@ class Net2(nn.Cell):
 
 
 def test_loss_scale():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_context(mode=context.GRAPH_MODE)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, device_num=8)
     predict = Tensor(np.ones([64, 64]), dtype=ms.float32)
@@ -191,6 +196,11 @@ def test_loss_scale():
 
 
 def test_loss_scale2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_context(mode=context.GRAPH_MODE)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, device_num=8)
     predict = Tensor(np.ones([64, 64]), dtype=ms.float32)

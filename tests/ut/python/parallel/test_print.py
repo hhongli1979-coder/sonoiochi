@@ -55,6 +55,11 @@ def compile_net(net):
 
 @security_off_wrap
 def test_batchnorm_data_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((8, 1, 1, 1), (1, 1, 1, 1))
     strategy2 = ((8, 1, 1, 1), (1,), (1,), (1,), (1,))
@@ -64,6 +69,11 @@ def test_batchnorm_data_parallel():
 
 @security_off_wrap
 def test_batchnorm_model_parallel1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 1, 1), (2, 2, 1, 1))
     strategy2 = ((2, 1, 2, 2), (1,), (1,), (1,), (1,))
@@ -73,6 +83,11 @@ def test_batchnorm_model_parallel1():
 
 @security_off_wrap
 def test_batchnorm_model_parallel2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=32, global_rank=0)
     strategy1 = ((2, 2, 2, 2), (2, 2, 1, 1))
     strategy2 = ((1, 8, 1, 1), (8,), (8,), (8,), (8,))
@@ -107,6 +122,11 @@ def compile_net2(net):
 
 
 def test_batchnorm1d_data_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((8, 1), (1,), (1,), (1,), (1,))
     strategy2 = ((8, 1),)
@@ -115,6 +135,11 @@ def test_batchnorm1d_data_parallel():
 
 
 def test_batchnorm1d_model_parallel1():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 8), (8,), (8,), (8,), (8,))
     strategy2 = ((1, 8),)
@@ -123,6 +148,11 @@ def test_batchnorm1d_model_parallel1():
 
 
 def test_batchnorm1d_model_parallel2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=32, global_rank=0)
     strategy1 = ((2, 4), (4,), (4,), (4,), (4,))
     strategy2 = ((2, 4),)

@@ -108,6 +108,11 @@ def compile_net(net):
 
 
 def test_gathernd_data_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -120,6 +125,11 @@ def test_gathernd_data_parallel():
 
 
 def test_gathernd_data_parallel2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -132,6 +142,11 @@ def test_gathernd_data_parallel2():
 
 
 def test_gathernd_data_parallel3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -144,6 +159,11 @@ def test_gathernd_data_parallel3():
 
 
 def test_gathernd_data_parallel4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -156,6 +176,11 @@ def test_gathernd_data_parallel4():
 
 
 def test_gathernd_data_parallel5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -168,6 +193,11 @@ def test_gathernd_data_parallel5():
 
 
 def test_gathernd_data_parallel6():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -180,6 +210,11 @@ def test_gathernd_data_parallel6():
 
 
 def test_gathernd_data_parallel7():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 4, 2, 16, 32]
@@ -192,6 +227,11 @@ def test_gathernd_data_parallel7():
 
 
 def test_gathernd_data_parallel8():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 4, 2, 32]
@@ -204,6 +244,11 @@ def test_gathernd_data_parallel8():
 
 
 def test_gathernd_data_parallel9():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 4, 2]
@@ -216,6 +261,11 @@ def test_gathernd_data_parallel9():
 
 
 def test_gathernd_model_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -228,6 +278,11 @@ def test_gathernd_model_parallel():
 
 
 def test_gathernd_model_parallel2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -240,6 +295,11 @@ def test_gathernd_model_parallel2():
 
 
 def test_gathernd_model_parallel3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -252,6 +312,11 @@ def test_gathernd_model_parallel3():
 
 
 def test_gathernd_model_parallel4():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -264,6 +329,11 @@ def test_gathernd_model_parallel4():
 
 
 def test_gathernd_model_parallel5():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -276,6 +346,11 @@ def test_gathernd_model_parallel5():
 
 
 def test_gathernd_model_parallel6():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -288,6 +363,11 @@ def test_gathernd_model_parallel6():
 
 
 def test_gathernd_model_parallel7():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 4, 2, 16, 32]
@@ -300,6 +380,11 @@ def test_gathernd_model_parallel7():
 
 
 def test_gathernd_model_parallel8():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 4, 2, 32]
@@ -312,6 +397,11 @@ def test_gathernd_model_parallel8():
 
 
 def test_gathernd_model_parallel9():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 4, 2]
@@ -323,6 +413,11 @@ def test_gathernd_model_parallel9():
     compile_net(net)
 
 def test_gathernd_auto_parallel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -332,6 +427,11 @@ def test_gathernd_auto_parallel():
 
 
 def test_gathernd_auto_parallel2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -341,6 +441,11 @@ def test_gathernd_auto_parallel2():
 
 
 def test_gathernd_auto_parallel3():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -350,6 +455,11 @@ def test_gathernd_auto_parallel3():
 
 
 def test_gathernd_strategy_error():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]
@@ -363,6 +473,11 @@ def test_gathernd_strategy_error():
 
 
 def test_gathernd_strategy_error2():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     w1_shape = [8, 16, 32]

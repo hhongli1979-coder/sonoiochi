@@ -81,6 +81,11 @@ class MarginCE(LossBase):
 
 
 def test_marin_loss():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(device_num=4, global_rank=0)
 
     x = Tensor(np.ones([512, 512]), dtype=ms.float32)

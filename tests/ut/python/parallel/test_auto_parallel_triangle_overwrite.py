@@ -43,6 +43,11 @@ class GradWarp(nn.Cell):
         return grad_all(self.network)(x)
 
 def test_triangle_strategy_consistency():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()

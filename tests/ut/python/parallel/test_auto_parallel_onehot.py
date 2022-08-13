@@ -76,6 +76,11 @@ class GradWrap(nn.Cell):
 
 
 def test_auto_parallel_arithmetic():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -104,6 +109,11 @@ def test_auto_parallel_arithmetic():
 
 
 def test_auto_parallel_arithmetic_model():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class NetOneHot(nn.Cell):
         def __init__(self):
             super().__init__()

@@ -42,6 +42,11 @@ def compile_net(net, x, y):
 
 
 def test_sum_as_loss_float16():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy0, strategy1):
             super().__init__()
@@ -65,6 +70,11 @@ def test_sum_as_loss_float16():
 
 
 def test_sum_as_loss_float32():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy0, strategy1):
             super().__init__()
@@ -88,6 +98,11 @@ def test_sum_as_loss_float32():
 
 
 def test_sum_as_loss_int32():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, strategy0, strategy1):
             super().__init__()

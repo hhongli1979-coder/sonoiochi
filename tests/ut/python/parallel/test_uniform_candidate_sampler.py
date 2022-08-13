@@ -83,6 +83,11 @@ def compile_net(net):
 
 
 def test_uniform_candidate_sampler_no_full_0d_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((4, 1),)
     net = Net(_w1, num_true=16, num_sampled=16, unique=True, range_max=20, seed=1,
@@ -91,6 +96,11 @@ def test_uniform_candidate_sampler_no_full_0d_split():
 
 
 def test_uniform_candidate_sampler_no_full_1d_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 4),)
     net = Net(_w1, num_true=16, num_sampled=16, unique=True, range_max=20, seed=1,
@@ -99,6 +109,11 @@ def test_uniform_candidate_sampler_no_full_1d_split():
 
 
 def test_uniform_candidate_sampler_full_0d_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((8, 1),)
     net = Net(_w1, num_true=16, num_sampled=16, unique=True, range_max=20, seed=1,
@@ -107,6 +122,11 @@ def test_uniform_candidate_sampler_full_0d_split():
 
 
 def test_uniform_candidate_sampler_full_1d_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 8),)
     net = Net(_w1, num_true=16, num_sampled=16, unique=True, range_max=20, seed=1,
@@ -115,6 +135,11 @@ def test_uniform_candidate_sampler_full_1d_split():
 
 
 def test_uniform_candidate_sampler_full_1d_unqiue_false():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 8),)
     net = Net(_w1, num_true=16, num_sampled=16, unique=False, range_max=20, seed=1,
@@ -123,6 +148,11 @@ def test_uniform_candidate_sampler_full_1d_unqiue_false():
 
 
 def test_uniform_candidate_sampler_auto_parllel():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net(_w1, num_true=16, num_sampled=16, unique=False, range_max=20, seed=1,
               remove_accidential=False, strategy1=None)
@@ -130,6 +160,11 @@ def test_uniform_candidate_sampler_auto_parllel():
 
 
 def test_uniform_candidate_sampler_auto_parllel_unqiue_true():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net(_w1, num_true=16, num_sampled=16, unique=True, range_max=20, seed=1,
               remove_accidential=False, strategy1=None)
@@ -137,6 +172,11 @@ def test_uniform_candidate_sampler_auto_parllel_unqiue_true():
 
 
 def test_uniform_candidate_sampler_auto_parllel_remove_true():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0)
     net = Net(_w1, num_true=16, num_sampled=16, unique=True, range_max=20, seed=1,
               remove_accidential=True, strategy1=None)
@@ -144,6 +184,11 @@ def test_uniform_candidate_sampler_auto_parllel_remove_true():
 
 
 def test_uniform_candidate_sampler_full_1d_remove_true():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 8),)
     net = Net(_w1, num_true=16, num_sampled=16, unique=False, range_max=20, seed=1,
@@ -153,6 +198,11 @@ def test_uniform_candidate_sampler_full_1d_remove_true():
 
 
 def test_uniform_candidate_sampler_as_final():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 8),)
     net = Net2(_w, num_true=16, num_sampled=16, unique=False, range_max=20, seed=1, remove_accidential=False,

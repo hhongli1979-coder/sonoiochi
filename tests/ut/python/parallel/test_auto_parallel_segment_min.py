@@ -48,6 +48,11 @@ class GradWrap(nn.Cell):
 
 
 def test_auto_parallel_unsortedsegmentmin():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self, num_segments):
             super().__init__()

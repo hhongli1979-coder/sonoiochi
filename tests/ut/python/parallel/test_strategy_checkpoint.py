@@ -30,6 +30,11 @@ grad_all = C.GradOperation(get_all=True)
 
 # model_parallel test
 def test_six_matmul_save():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class NetWithLoss(nn.Cell):
         def __init__(self, network):
             super(NetWithLoss, self).__init__()
@@ -158,6 +163,11 @@ def six_matmul_load():
 
 # model_parallel test
 def test_six_matmul_save_auto():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class NetWithLoss(nn.Cell):
         def __init__(self, network):
             super(NetWithLoss, self).__init__()

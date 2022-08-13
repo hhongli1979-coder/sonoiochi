@@ -50,6 +50,11 @@ class GradWrap(nn.Cell):
         return grad_all(self.network)(x)
 
 def test_unique_column_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -84,6 +89,11 @@ def test_unique_column_split():
     _cell_graph_executor.compile(train_net, x)
 
 def test_unique_row_split():
+    """
+    Feature: distribute operator test in auto parallel.
+    Description: net with strategy in auto parallel.
+    Expectation: compile done without error.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
