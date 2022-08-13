@@ -49,6 +49,32 @@ std::vector<schema::CNodeT *> GetGraphNodes(const schema::MetaGraphT &graph_defT
                  [](const std::unique_ptr<schema::CNodeT> &node) { return node.get(); });
   return old_nodes;
 }
+int QuantTransform(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT *graph_defT) {
+  MS_ASSERT(graph_defT != nullptr);
+  // quantization
+  if (param->commonQuantParam.quant_type == schema::QuantType_QUANT_NONE ||
+      param->commonQuantParam.quant_type == schema::QuantType_QUANT_WEIGHT) {
+    {
+      // quantization
+      // init old node indices
+      Optimizer quant_node_optimizer;
+      quant_node_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+      auto old_nodes = GetGraphNodes(*graph_defT);
+      quant_node_optimizer.AddPass(new (std::nothrow) InferShapePass(param->fmk_type));
+      quant_node_optimizer.AddPass(new (std::nothrow) DTypeTransPass(static_cast<TypeId>(param->input_data_type),
+                                                                     static_cast<TypeId>(param->output_data_type)));
+      quant_node_optimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
+      quant_node_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+      quant_node_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
+      auto status = quant_node_optimizer.Run(graph_defT);
+      if (status != RET_OK && status != RET_NO_CHANGE) {
+        MS_LOG(ERROR) << "Run quant_node_optimizer graphPasses Failed";
+        return status;
+      }
+    }
+  }
+  return RET_OK;
+}
 }  // namespace
 
 int GraphDefTransform::Transform(const std::shared_ptr<ConverterPara> &param) {
@@ -82,6 +108,11 @@ int GraphDefTransform::Transform(const std::shared_ptr<ConverterPara> &param) {
       MS_LOG(ERROR) << "Run format_trans_optimizer graphPasses Failed";
       return status;
     }
+  }
+
+  auto ret = QuantTransform(param, graph_defT_);
+  if (ret != RET_OK && status != RET_NO_CHANGE) {
+    return status;
   }
 
   {
