@@ -20,7 +20,7 @@
 #include <set>
 #include <vector>
 #include <string>
-#include "ops/quant_dtype_cast.h"
+#include <algorithm>
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/common/format_utils.h"
 #include "tools/common/node_util.h"
@@ -30,21 +30,24 @@ namespace {
 constexpr size_t kMinSize3 = 3;
 constexpr size_t kPrimitiveCOffset = 1;
 }  // namespace
-ValueNodePtr InsertQuantNodeManager::NewQuantCastPrimitive(
-  int src_type, int dst_type, const std::vector<schema::QuantParamT> &input_quant_params,
-  const std::vector<schema::QuantParamT> &output_quant_params) {
-  auto prim_c = std::make_shared<ops::QuantDTypeCast>();
-  MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
-  prim_c->Init(src_type, dst_type);
-  auto quant_params_holder = std::make_shared<QuantParamHolder>(input_quant_params.size(), output_quant_params.size());
-  MS_CHECK_TRUE_MSG(quant_params_holder != nullptr, nullptr, "quant_params_holder is nullptr.");
-  quant_params_holder->set_quant_type(schema::QuantType_QUANT_ALL);
-  quant_params_holder->set_input_quant_param(0, input_quant_params);
-  quant_params_holder->set_output_quant_param(0, output_quant_params);
-  auto prim = prim_c->GetPrim();
-  MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
-  prim->AddAttr("quant_params", quant_params_holder);
-  return NewValueNode(prim);
+int InsertQuantNodeManager::SetCastNodeAbstrac(const CNodePtr &cnode, const AnfNodePtr &input_node,
+                                               const CNodePtr &cast_cnode) {
+  CHECK_NULL_RETURN(cnode);
+  CHECK_NULL_RETURN(input_node);
+  CHECK_NULL_RETURN(cast_cnode);
+
+  AbstractBasePtr abstract;
+  if (cnode->abstract() != nullptr) {
+    abstract = cnode->abstract()->Clone();
+  } else if (input_node->abstract() != nullptr) {
+    abstract = input_node->abstract()->Clone();
+  } else {
+    MS_LOG(ERROR) << "Abstract is nullptr, cnode name: " << cnode->fullname_with_scope()
+                  << " input node: " << input_node->fullname_with_scope();
+    return RET_NULL_PTR;
+  }
+  cast_cnode->set_abstract(abstract);
+  return RET_OK;
 }
 
 int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, size_t input_index,
@@ -95,44 +98,59 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
                  << " input data type: " << data_type << " index " << input_index;
     return RET_ERROR;
   }
-  ValueNodePtr value_node;
+
+  TypeId src_dtype;
+  TypeId dst_dtype;
+  std::vector<schema::QuantParamT> input_quant_params;
+  std::vector<schema::QuantParamT> output_quant_params;
+
   // quant node, uint8toint8: update output_quant_params
   if (insert_quant_node) {
+    src_dtype = data_type;
+    dst_dtype = kNumberTypeInt8;
     auto curr_primitive_quant_param_holder = GetCNodeQuantHolder(primitive);
     if (curr_primitive_quant_param_holder->get_input_quant_params().size() < input_index) {
       MS_LOG(ERROR) << "quant param is invalid.";
       return RET_ERROR;
     }
-    auto output_quant_params = curr_primitive_quant_param_holder->get_input_quant_params()[input_index - 1];
-    std::vector<schema::QuantParamT> input_quant_params(output_quant_params);
+    output_quant_params = curr_primitive_quant_param_holder->get_input_quant_params()[input_index - 1];
+    std::copy(output_quant_params.cbegin(), output_quant_params.cend(), std::back_inserter(input_quant_params));
     // Uint8toInt8
     if (data_type == kNumberTypeUInt8) {
       for (auto &quant_param : output_quant_params) {
         quant_param.zeroPoint -= kU8ZeroPointOffset;
       }
     }
-    value_node = NewQuantCastPrimitive(data_type, kNumberTypeInt8, input_quant_params, output_quant_params);
   } else {  // insert_dequant_node, int8touint8: update input_quant_params
+    src_dtype = kNumberTypeInt8;
+    dst_dtype = data_type;
     auto input_primitive_quant_param_holder = GetCNodeQuantHolder(input_cnode_primitive_c);
     if (input_primitive_quant_param_holder->get_output_quant_params().empty()) {
       MS_LOG(ERROR) << "output quant param is empty.";
       return RET_ERROR;
     }
-    std::vector<schema::QuantParamT> input_quant_params =
-      input_primitive_quant_param_holder->get_output_quant_params()[0];
-    std::vector<schema::QuantParamT> output_quant_params(input_quant_params);
+    input_quant_params = input_primitive_quant_param_holder->get_output_quant_params()[0];
+    std::copy(input_quant_params.cbegin(), input_quant_params.cend(), std::back_inserter(output_quant_params));
     if (data_type == kNumberTypeUInt8) {
       for (auto &quant_param : input_quant_params) {
         quant_param.zeroPoint -= kU8ZeroPointOffset;
       }
     }
-    value_node = NewQuantCastPrimitive(kNumberTypeInt8, data_type, input_quant_params, output_quant_params);
   }
-  std::vector<AnfNodePtr> op_inputs = {value_node, input_node};
+  ValueNodePtr new_primitive = NewQuantCastPrimitive(src_dtype, dst_dtype, input_quant_params, output_quant_params);
+  std::vector<AnfNodePtr> op_inputs = {new_primitive, input_node};
   auto quant_cast_cnode = graph->NewCNode(op_inputs);
   MS_CHECK_TRUE_MSG(quant_cast_cnode != nullptr, RET_NULL_PTR, "quant_cast_cnode is nullptr.");
   quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_quant_cast_" +
                                             std::to_string(input_index));
+  if (SetCastNodeAbstrac(cnode, input_node, quant_cast_cnode) != RET_OK) {
+    MS_LOG(ERROR) << "SetCastNodeAbstrac failed.";
+    return RET_ERROR;
+  }
+  if (quant::UpdateDataType(quant_cast_cnode, dst_dtype) != RET_OK) {
+    MS_LOG(ERROR) << "UpdateDataType failed, cnode name: " << quant_cast_cnode->fullname_with_scope();
+    return RET_ERROR;
+  }
   cnode->set_input(input_index, quant_cast_cnode);
   return RET_OK;
 }
@@ -179,9 +197,9 @@ int InsertQuantNodeManager::CheckDataType(const AnfNodePtr &input_node, TypeId c
   return RET_OK;
 }
 
-int InsertQuantNodeManager::InsertQuantDtypeCastNode(const FuncGraphPtr &graph, TypeId src_dtype) {
+int InsertQuantNodeManager::InsertQuantDtypeCastNode(const FuncGraphPtr &graph, TypeId cast_dtype) {
   MS_ASSERT(graph != nullptr);
-  if (src_dtype != kNumberTypeFloat32 && src_dtype != kNumberTypeUInt8) {
+  if (cast_dtype != kNumberTypeFloat32 && cast_dtype != kNumberTypeUInt8) {
     MS_LOG(ERROR) << "Invalid src dtype, only support fp32 and uint8.";
     return RET_ERROR;
   }
@@ -191,56 +209,10 @@ int InsertQuantNodeManager::InsertQuantDtypeCastNode(const FuncGraphPtr &graph, 
       auto input_node = cnode->input(i);
       bool is_graph_input = IsGraphInput(input_node);
       // Uint8 check quant params inited
-      if (src_dtype == kNumberTypeUInt8 && !is_graph_input && !CheckInited(input_node, i)) {
+      if (cast_dtype == kNumberTypeUInt8 && !is_graph_input && !CheckInited(input_node, i)) {
         continue;
       }
-      auto ret = CheckDataType(input_node, src_dtype);
-      if (ret == RET_NO_CHANGE) {
-        continue;
-      } else if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Check data type failed.";
-        return ret;
-      }
-      ret = InsertCastNode(graph, cnode, i, is_graph_input);
-      if (ret == RET_NO_CHANGE) {
-        continue;
-      } else if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Insert cast node failed.";
-        return ret;
-      }
-    }
-  }
-  return RET_OK;
-}
-
-int InsertQuantNodeManager::InsertUint8DtypeCastNode(const FuncGraphPtr &graph) {
-  MS_ASSERT(graph != nullptr);
-  auto cnodes = graph->GetOrderedCnodes();
-  for (auto &cnode : cnodes) {
-    for (size_t i = 1; i < cnode->inputs().size(); i++) {
-      auto input_node = cnode->input(i);
-      bool is_graph_input = IsGraphInput(input_node);
-      // check Fp32
-      if (!is_graph_input) {
-        auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
-        if (input_cnode == nullptr || input_cnode->inputs().empty()) {
-          MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
-                        << " PrimitiveC is null";
-          continue;
-        }
-        auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<mindspore::Primitive>>(input_cnode->input(0));
-        if (input_cnode_primitive_c == nullptr) {
-          MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
-                        << " PrimitiveC is null";
-          continue;
-        }
-        auto input_primitive_quant_holder = GetCNodeQuantHolder(input_cnode_primitive_c);
-        if (!input_primitive_quant_holder->IsInputQuantParamsInited() &&
-            !input_primitive_quant_holder->IsOutputQuantParamsInited()) {
-          continue;
-        }
-      }
-      auto ret = CheckDataType(input_node, kNumberTypeUInt8);
+      auto ret = CheckDataType(input_node, cast_dtype);
       if (ret == RET_NO_CHANGE) {
         continue;
       } else if (ret != RET_OK) {
