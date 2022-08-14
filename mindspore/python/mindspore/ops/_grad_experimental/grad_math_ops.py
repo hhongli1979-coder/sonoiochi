@@ -1111,7 +1111,9 @@ def get_bprop_matrix_square_root(self):
         dsqrtm_transpose = reshape_op(vec_dsqrtm, shape)
         _print("After getting dsqrtm_transpose")
 
-        return transpose_op(dsqrtm_transpose)
+        dx = transpose_op(dsqrtm_transpose)
+        _print("After getting dx")
+        return dx
         
     print("\n\n\n\n\n\n\n ==== Try get in bprop ====")
     return bprop
