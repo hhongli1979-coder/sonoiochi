@@ -475,6 +475,9 @@ class MS_API AscendDeviceInfo : public DeviceInfoContext {
 
   void SetBufferOptimizeMode(const std::vector<char> &buffer_optimize_mode);
   std::vector<char> GetBufferOptimizeModeChar() const;
+
+  void SetDynamicDims(const std::vector<char> &dynamic_dims);
+  std::vector<char> GetDynamicDimsChar() const;
 };
 
 using Ascend310DeviceInfo = AscendDeviceInfo;
