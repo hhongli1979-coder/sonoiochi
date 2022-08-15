@@ -32,7 +32,7 @@ from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..operations import math_ops as math
-from ..operations.math_ops import Igamma, Igammac
+from ..operations.math_ops import Igamma, Igammac, Cholesky
 from ..primitive import constexpr
 from ..operations.math_ops import NextAfter
 from ..operations.math_ops import Hypot
@@ -1056,5 +1056,26 @@ def get_bprop_nextafter(self):
         dx1 = reshape(partial_x1 * dout, s_x1)
         dx2 = reshape(partial_x2 * dout, s_x2)
         return cast(dx1, dtype(dout)), cast(dx2, dtype(dout))
+
+    return bprop
+
+
+@bprop_getters.register(Cholesky)
+def get_bprop_cholesky(self):
+    """Grad definition for `Cholesky` operation."""
+    choleskygrad = G.CholeskyGrad()
+    upper = self.upper
+    def cholesky_transpose(a):
+        n = len(a.shape)
+        l = list(range(0, n))
+        l[-1] = n - 2
+        l[-2] = n - 1
+        return transpose(a, tuple(l))
+    def bprop(a, out, dout):
+        if upper:
+            out = cholesky_transpose(out)
+            dout = cholesky_transpose(dout)
+        dx = choleskygrad(out, dout)
+        return (dx,)
 
     return bprop

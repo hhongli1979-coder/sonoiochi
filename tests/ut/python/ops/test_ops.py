@@ -4265,7 +4265,11 @@ test_case_other_ops = [
         'skip': ['backward']}),
     ('BlackmanWindow', {
         'block': BlackmanWindow(periodic=True, dtype=mstype.float32),
-        'desc_inputs': [Tensor(np.array(5).astype(np.int32))],
+        'desc_inputs': [Tensor(np.array(5).astype(np.int32))]}),
+    ('CholeskyGrad', {
+        'block': G.CholeskyGrad(),
+        'desc_inputs': [Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32)),
+                        Tensor(np.array([[2, 3], [3, 2]]).astype(np.float32))],
         'skip': ['backward']}),
     ('SparseMatrixNNZ', {
         'block': SparseMatrixNNZ(),
