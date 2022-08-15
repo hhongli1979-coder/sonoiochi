@@ -32,15 +32,8 @@ namespace mindspore::lite::quant {
 int DTypeTransformPass::Transform() {
   auto cnodes = func_graph_->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
-    if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast) || opt::IsSpecialType(cnode)) {
-      continue;
-    }
-    TypeId cnode_dtype = kTypeUnknown;
-    if (opt::GetDataTypeFromAnfNode(cnode, &cnode_dtype) != RET_OK) {
-      MS_LOG(ERROR) << "Get data type failed, cnode name: " << cnode->fullname_with_scope();
-      continue;  // TODO failed GetDataType
-    }
-    if (cnode_dtype != kNumberTypeUInt8) {
+    if (!CheckNeedDTypeTrans(cnode)) {
+      MS_LOG(DEBUG) << "CheckNeedDTypeTrans invalid cnode, cnode name: " << cnode->fullname_with_scope();
       continue;
     }
     auto status = DoNodeDTypeTrans(cnode);
@@ -54,70 +47,23 @@ int DTypeTransformPass::Transform() {
       return RET_ERROR;
     }
     if (curr_quant_type != schema::QuantType_QUANT_ALL) {
+      MS_LOG(ERROR) << "Invalid cnode quant type, cnode name: " << cnode->fullname_with_scope()
+                    << " quant type: " << curr_quant_type;
       continue;
     }
-    quant::InsertQuantNodeManager insert_node_manager;
-    // inputs
-    for (size_t index = 1; index < cnode->size(); index++) {
-      auto input_node = cnode->input(index);
-      CHECK_NULL_RETURN(input_node);
-      if (!input_node->isa<mindspore::CNode>()) {
-        continue;
-      }
-      schema::QuantType input_quant_type;
-      if (GetQuantType(cnode, &input_quant_type) != RET_OK) {
-        MS_LOG(WARNING) << "Get quant type failed, input node name: " << input_node->fullname_with_scope();
-        return RET_ERROR;
-      }
-      schema::QuantType pre_quant_type;
-      if (GetQuantType(input_node->cast<mindspore::CNodePtr>(), &pre_quant_type) != RET_OK) {
-        MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
-        return RET_ERROR;
-      }
-      if (pre_quant_type == schema::QuantType_QUANT_NONE && curr_quant_type == schema::QuantType_QUANT_ALL) {
-        status = insert_node_manager.InserQuantCastNode(this->func_graph_, cnode, FORWARD, kNumberTypeUInt8, kQuant, index);
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "InserQuantCastNode failed, cnode name: " << cnode->fullname_with_scope();
-          return status;
-        }
-      } else {
-        MS_LOG(WARNING) << "Invalid cast node type, pre quant type: " << pre_quant_type << " curr quant type: "
-                        << curr_quant_type;
-        continue;
-      }
+    status = InsertForwardCastNode(cnode, curr_quant_type);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "InsertForwardCastNode failed, cnode name: " << cnode->fullname_with_scope();
+      return status;
     }
-
-    // outputs
-    auto manager = this->func_graph_->manager();
-    if (manager == nullptr) {
-      manager = Manage(this->func_graph_, true);
+    status = InsertBackwardCastNode(cnode, curr_quant_type);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "InsertForwardCastNode failed, cnode name: " << cnode->fullname_with_scope();
+      return status;
     }
-    CHECK_NULL_RETURN(manager);
-    auto node_users = manager->node_users()[cnode];
-    for (auto &node_user : node_users) {
-      auto output_cnode = node_user.first->cast<CNodePtr>();
-      schema::QuantType post_quant_type;
-      if (GetQuantType(output_cnode, &post_quant_type) != RET_OK) {
-        MS_LOG(ERROR) << "Get quant type failed, cnode name: " << output_cnode->fullname_with_scope();
-        return RET_ERROR;
-      }
-      if (curr_quant_type == schema::QuantType_QUANT_ALL && post_quant_type == schema::QuantType_QUANT_NONE) {
-        status = insert_node_manager.InserQuantCastNode(this->func_graph_, cnode, BACKWARD,
-                                                        kNumberTypeUInt8, kDeQuant, node_user.second, node_user.first);
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "InserQuantCastNode dequant failed, cnode name: " << cnode->fullname_with_scope();
-          return status;
-        }
-      } else {
-        MS_LOG(WARNING) << "Invalid cast node type, post quant type: " << post_quant_type << " curr quant type: "
-                        << curr_quant_type;
-        continue;
-      }
-    }  // node_users
   }  // for
   return RET_OK;
 }
-
 
 int DTypeTransformPass::DoParameterNodeTrans(const CNodePtr &cnode, const ParameterPtr &input_node,
                                              size_t input_index) {
@@ -187,66 +133,6 @@ int DTypeTransformPass::Uint8toInt8(uint8_t *data, int size) {
   return RET_OK;
 }
 
-// update data type and zp
-int DTypeTransformPass::DoNodeProcess() {
-  auto cnodes = func_graph_->GetOrderedCnodes();
-  for (auto &cnode : cnodes) {
-    if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast) || opt::IsSpecialType(cnode)) {
-      continue;
-    }
-    TypeId cnode_dtype = kNumberTypeFloat32;
-    if (opt::GetDataTypeFromAnfNode(cnode, &cnode_dtype) != RET_OK) {
-      MS_LOG(WARNING) << "Get data type failed, cnode type: " << cnode->type_name();
-      continue;
-    }
-    if (cnode_dtype != kNumberTypeUInt8 && !CheckNodeInSet(cnode, kFP32OutputOperator)) {
-      continue;
-    }
-    auto curr_quant_param_holder = GetCNodeQuantHolder(cnode);
-    CHECK_NULL_RETURN(curr_quant_param_holder);
-    if (cnode_dtype == kNumberTypeUInt8) {
-      if (UpdateDataType(cnode, kNumberTypeInt8) != RET_OK) {
-        MS_LOG(ERROR) << "Update data type failed, cnode name: " << cnode->fullname_with_scope();
-        return RET_ERROR;
-      }
-      if (curr_quant_param_holder->get_output_quant_params().empty()) {
-        MS_LOG(ERROR) << "output quant params empty.";
-        return RET_ERROR;
-      }
-      auto out_quant_params = curr_quant_param_holder->get_output_quant_params()[0];
-      for (auto &quant_param : out_quant_params) {
-        quant_param.zeroPoint -= kU8ZeroPointOffset;
-      }
-      curr_quant_param_holder->set_output_quant_param(0, out_quant_params);
-    }
-    for (size_t i = 1; i < cnode->size(); i++) {
-      auto input_node = cnode->input(i);
-      CHECK_NULL_RETURN(input_node);
-      if (IsGraphInput(input_node)) {
-        continue;
-      } else if (input_node->isa<mindspore::CNode>()) {
-        // updata input_quant_params
-        if (curr_quant_param_holder->get_input_quant_params().size() < i) {
-          MS_LOG(ERROR) << "quant params invalid.";
-          return RET_ERROR;
-        }
-        auto input_quant_params = curr_quant_param_holder->get_input_quant_params()[i - 1];
-        for (auto &quant_param : input_quant_params) {
-          quant_param.zeroPoint -= kU8ZeroPointOffset;
-        }
-        curr_quant_param_holder->set_input_quant_param(i - 1, input_quant_params);
-      } else if (input_node->isa<mindspore::Parameter>()) {
-        auto ret = DoParameterNodeTrans(cnode, input_node->cast<ParameterPtr>(), i);
-        if (ret != RET_OK) {
-          MS_LOG(WARNING) << "DoParameterNodeTrans failed, input node name: " << input_node->fullname_with_scope();
-          return RET_ERROR;
-        }
-      }
-    }
-  }
-  return RET_OK;
-}
-
 int DTypeTransformPass::GetQuantType(const CNodePtr &cnode, schema::QuantType *quant_type) {
   CHECK_NULL_RETURN(cnode);
   auto quant_param_holder = GetCNodeQuantHolder(cnode);
@@ -292,7 +178,7 @@ int DTypeTransformPass::DoNodeDTypeTrans(const CNodePtr &cnode) {
       curr_quant_param_holder->set_input_quant_param(index - 1, input_quant_params);
     } else if (input_node->isa<mindspore::CNode>()) {
       continue;
-    } else if (input_node->isa<mindspore::Parameter>()) {   // weight data
+    } else if (input_node->isa<mindspore::Parameter>()) {  // weight data
       auto ret = DoParameterNodeTrans(cnode, input_node->cast<ParameterPtr>(), index);
       if (ret != RET_OK) {
         MS_LOG(WARNING) << "DoParameterNodeTrans failed, input node name: " << input_node->fullname_with_scope();
@@ -302,17 +188,80 @@ int DTypeTransformPass::DoNodeDTypeTrans(const CNodePtr &cnode) {
   return RET_OK;
 }
 
-//int DTypeTransformPass::GetCastNodeType(const schema::QuantType pre_quant_type, const schema::QuantType curr_quant_type,
-//                                        CastNodeType *cast_node_type) {
-//  if (pre_quant_type == schema::QuantType_QUANT_ALL && curr_quant_type == schema::QuantType_QUANT_NONE) {
-//    *cast_node_type = kQuant;
-//  } else if (pre_quant_type == schema::QuantType_QUANT_NONE && curr_quant_type == schema::QuantType_QUANT_ALL) {
-//    *cast_node_type = kDeQuant;
-//  } else {
-//    *cast_node_type = kNone;
-//    MS_LOG(WARNING) << "Invalid cast node type, pre quant type: " << pre_quant_type << " curr quant type: "
-//                    << curr_quant_type;
-//  }
-//  return RET_OK;
-//}
+int DTypeTransformPass::InsertForwardCastNode(const CNodePtr &cnode, schema::QuantType curr_quant_type) {
+  // inputs
+  quant::InsertQuantNodeManager insert_node_manager;
+  for (size_t index = 1; index < cnode->size(); index++) {
+    auto input_node = cnode->input(index);
+    CHECK_NULL_RETURN(input_node);
+    if (!input_node->isa<mindspore::CNode>() && !IsGraphInput(input_node)) {
+      MS_LOG(DEBUG) << "Invalid input node, not CNode and graph input.";
+      continue;
+    }
+    schema::QuantType input_quant_type;
+    if (GetQuantType(cnode, &input_quant_type) != RET_OK) {
+      MS_LOG(WARNING) << "Get quant type failed, input node name: " << input_node->fullname_with_scope();
+      return RET_ERROR;
+    }
+    schema::QuantType pre_quant_type = schema::QuantType_QUANT_NONE;
+    if (input_node->isa<mindspore::CNode>()) {
+      if (GetQuantType(input_node->cast<mindspore::CNodePtr>(), &pre_quant_type) != RET_OK) {
+        MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+    }
+    if (pre_quant_type == schema::QuantType_QUANT_NONE && curr_quant_type == schema::QuantType_QUANT_ALL) {
+      auto status = insert_node_manager.InserQuantCastNode(this->func_graph_, cnode, FORWARD, kNumberTypeUInt8, kQuant,
+                                                           index, nullptr);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "InserQuantCastNode failed, cnode name: " << cnode->fullname_with_scope();
+        return status;
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int DTypeTransformPass::InsertBackwardCastNode(const CNodePtr &cnode, schema::QuantType curr_quant_type) {
+  // outputs
+  auto manager = this->func_graph_->manager();
+  if (manager == nullptr) {
+    manager = Manage(this->func_graph_, true);
+  }
+  CHECK_NULL_RETURN(manager);
+  auto node_users = manager->node_users()[cnode];
+  quant::InsertQuantNodeManager insert_node_manager;
+  for (auto &node_user : node_users) {
+    auto output_cnode = node_user.first->cast<CNodePtr>();
+    schema::QuantType post_quant_type;
+    if (GetQuantType(output_cnode, &post_quant_type) != RET_OK) {
+      MS_LOG(ERROR) << "Get quant type failed, cnode name: " << output_cnode->fullname_with_scope();
+      return RET_ERROR;
+    }
+    if (curr_quant_type == schema::QuantType_QUANT_ALL && post_quant_type == schema::QuantType_QUANT_NONE) {
+      auto status = insert_node_manager.InserQuantCastNode(this->func_graph_, cnode, BACKWARD, kNumberTypeUInt8,
+                                                           kDeQuant, node_user.second, node_user.first);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "InserQuantCastNode dequant failed, cnode name: " << cnode->fullname_with_scope();
+        return status;
+      }
+    }
+  }  // node_users
+  return RET_OK;
+}
+
+bool DTypeTransformPass::CheckNeedDTypeTrans(const CNodePtr &cnode) {
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast) || opt::IsSpecialType(cnode)) {
+    return false;
+  }
+  TypeId cnode_dtype = kTypeUnknown;
+  if (opt::GetDataTypeFromAnfNode(cnode, &cnode_dtype) != RET_OK) {
+    MS_LOG(ERROR) << "Get data type failed, cnode name: " << cnode->fullname_with_scope();
+    return false;
+  }
+  if (cnode_dtype != kNumberTypeUInt8) {
+    return false;
+  }
+  return true;
+}
 }  // namespace mindspore::lite::quant

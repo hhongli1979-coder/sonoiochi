@@ -43,14 +43,15 @@ class DTypeTransformPass {
 
   int Uint8toInt8(uint8_t *data, int size);
 
-  int DoNodeProcess();
-
   int GetQuantType(const CNodePtr &cnode, schema::QuantType *quant_type);
 
   int DoNodeDTypeTrans(const CNodePtr &cnode);
 
-  int GetCastNodeType(const schema::QuantType pre_quant_type, const schema::QuantType curr_quant_type,
-    CastNodeType *cast_node_type);
+  bool CheckNeedDTypeTrans(const CNodePtr &cnode);
+
+  int InsertForwardCastNode(const CNodePtr &cnode, schema::QuantType curr_quant_type);
+
+  int InsertBackwardCastNode(const CNodePtr &cnode, schema::QuantType curr_quant_type);
 
   FuncGraphPtr func_graph_ = nullptr;
 };

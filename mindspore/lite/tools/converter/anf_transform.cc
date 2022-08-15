@@ -449,12 +449,6 @@ STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::sha
     MS_LOG(ERROR) << "Add QuantCast error";
     return RET_ERROR;
   }
-  auto graph_inout_transform_pass = quant::GraphInoutTransformPass(func_graph, param);
-  ret = graph_inout_transform_pass.Transform();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Run GraphInoutTransformPass error";
-    return RET_ERROR;
-  }
   return RET_OK;
 }
 

@@ -330,8 +330,10 @@ int InsertQuantNodeManager::InsertDynamicQuantNode(const FuncGraphPtr &graph,
   return RET_OK;
 }
 
-int InsertQuantNodeManager::InserQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, InsertDirection insert_direction,
-                                               TypeId cast_dtype, CastNodeType cast_node_type, size_t index, const AnfNodePtr &output_node) {
+int InsertQuantNodeManager::InserQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode,
+                                               InsertDirection insert_direction, TypeId cast_dtype,
+                                               CastNodeType cast_node_type, size_t index,
+                                               const AnfNodePtr &output_node) {
   if (insert_direction == FORWARD && cast_node_type == kQuant) {
     return InserForwardQuantCastNode(graph, cnode, cast_dtype, index);
   } else if (insert_direction == BACKWARD && cast_node_type == kDeQuant) {
@@ -341,7 +343,8 @@ int InsertQuantNodeManager::InserQuantCastNode(const FuncGraphPtr &graph, const 
   return RET_NOT_SUPPORT;
 }
 
-int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype, size_t index) {
+int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode,
+                                                      TypeId cast_dtype, size_t index) {
   if (cast_dtype != kNumberTypeUInt8 && cast_dtype != kNumberTypeFloat32) {
     MS_LOG(ERROR) << "Invalie cast dtype: " << cast_dtype;
     return RET_NOT_SUPPORT;
@@ -349,8 +352,8 @@ int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph,
 
   auto input_node = cnode->input(index);
   CHECK_NULL_RETURN(input_node);
-  if (!input_node->isa<mindspore::CNode>()) {
-    MS_LOG(ERROR) << "Input node not CNode, input node name: " << input_node->fullname_with_scope();
+  if (!input_node->isa<mindspore::CNode>() && !IsGraphInput(input_node)) {
+    MS_LOG(ERROR) << "Invalid input node, input node name: " << input_node->fullname_with_scope();
     return RET_ERROR;
   }
   auto ret = CheckDataType(input_node, cast_dtype);
@@ -385,8 +388,8 @@ int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph,
   std::vector<AnfNodePtr> op_inputs = {new_primitive, input_node};
   auto quant_cast_cnode = graph->NewCNode(op_inputs);
   MS_CHECK_TRUE_MSG(quant_cast_cnode != nullptr, RET_NULL_PTR, "quant_cast_cnode is nullptr.");
-  quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_dtype_cast_" +
-                                            std::to_string(index) + "_pre");
+  quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_dtype_cast_" + std::to_string(index) +
+                                            "_pre");
   if (SetCastNodeAbstrac(cnode, input_node, quant_cast_cnode) != RET_OK) {
     MS_LOG(ERROR) << "SetCastNodeAbstrac failed.";
     return RET_ERROR;
@@ -398,8 +401,9 @@ int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph,
   cnode->set_input(index, quant_cast_cnode);
   return RET_OK;
 }
-int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype,
-  size_t index, const AnfNodePtr &output_node) {
+int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode,
+                                                         TypeId cast_dtype, size_t index,
+                                                         const AnfNodePtr &output_node) {
   if (cast_dtype != kNumberTypeUInt8 && cast_dtype != kNumberTypeFloat32) {
     MS_LOG(ERROR) << "Invalie cast dtype: " << cast_dtype;
     return RET_NOT_SUPPORT;
@@ -425,7 +429,7 @@ int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &gra
   input_quant_params = curr_primitive_quant_param_holder->get_output_quant_params().front();
   std::copy(input_quant_params.cbegin(), input_quant_params.cend(), std::back_inserter(output_quant_params));
   // Int8toUint8
-  if (src_dtype == kNumberTypeUInt8) {
+  if (dst_dtype == kNumberTypeUInt8) {
     for (auto &quant_param : output_quant_params) {
       quant_param.zeroPoint += kU8ZeroPointOffset;
     }
@@ -434,8 +438,8 @@ int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &gra
   std::vector<AnfNodePtr> op_inputs = {new_primitive, cnode->cast<AnfNodePtr>()};
   auto quant_cast_cnode = graph->NewCNode(op_inputs);
   MS_CHECK_TRUE_MSG(quant_cast_cnode != nullptr, RET_NULL_PTR, "quant_cast_cnode is nullptr.");
-  quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_dtype_cast_" +
-                                            std::to_string(index) + "_post");
+  quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_dtype_cast_" + std::to_string(index) +
+                                            "_post");
   if (SetCastNodeAbstrac(cnode, output_node, quant_cast_cnode) != RET_OK) {
     MS_LOG(ERROR) << "SetCastNodeAbstrac failed.";
     return RET_ERROR;
