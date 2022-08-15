@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/cpu/fp32/convolution_depthwise_fp32.h"
+#include "nnacl/intrinsics/ms_simd_cpu_info.h"
 #include "include/errorcode.h"
 #include "src/runtime/pack_weight_manager.h"
 using mindspore::lite::RET_ERROR;
@@ -62,8 +63,19 @@ int ConvolutionDepthwiseCPUKernel::ReSize() {
 }
 
 int ConvolutionDepthwiseCPUKernel::DoExecute(int task_id) {
-  auto ret = ConvDw(output_ptr_, input_ptr_, reinterpret_cast<float *>(packed_weight_),
-                    reinterpret_cast<float *>(bias_data_), conv_param_, task_id);
+  int ret;
+#ifdef ENABLE_AVX512
+  if (X86_Avx512_Support()) {
+    ret = ConvDwAVX512(output_ptr_, input_ptr_, reinterpret_cast<float *>(packed_weight_),
+                       reinterpret_cast<float *>(bias_data_), conv_param_, task_id);
+  } else {
+    ret = ConvDw(output_ptr_, input_ptr_, reinterpret_cast<float *>(packed_weight_),
+                 reinterpret_cast<float *>(bias_data_), conv_param_, task_id);
+  }
+#else
+  ret = ConvDw(output_ptr_, input_ptr_, reinterpret_cast<float *>(packed_weight_),
+               reinterpret_cast<float *>(bias_data_), conv_param_, task_id);
+#endif
   return ret;
 }
 
