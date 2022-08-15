@@ -402,7 +402,6 @@ class QueryCompiler:
     def sum(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
         if not isinstance(min_count, int):
             raise TypeError(f"min_count should be an integer")
-
         if min_count > 0:
             map_func = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
         else:
@@ -412,6 +411,23 @@ class QueryCompiler:
         frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func, axis=axis)
 
         return mpd.Series(data=frame)
+
+    @classmethod
+    def count(cls, input_dataframe, axis=0, numeric_only=False, **kwargs):
+        func = ff.count(axis=axis, numeric_only=numeric_only, **kwargs)
+        reduce_func = ff.sum(axis=axis, skipna=False, numeric_only=numeric_only, min_count=0, **kwargs)
+
+        if numeric_only is not True:
+            result = input_dataframe.backend_frame.map_reduce(map_func=func, reduce_func=reduce_func, axis=axis,
+                                                              concat_axis=axis ^ 1)
+        else:
+            result = input_dataframe.backend_frame.reduce(func=func, axis=axis)
+
+        result = mpd.Series(data=result)
+        if isinstance(input_dataframe, mpd.Series):
+            result = result.squeeze()
+
+        return result
 
     # Function to calculate the Standard Deviation of a Data Frame
     @classmethod
@@ -1656,7 +1672,12 @@ class QueryCompiler:
     @classmethod
     def reduce(cls, input_dataframe, fn, axis=0):
         frame = input_dataframe.backend_frame.reduce(func=fn, axis=axis)
-        return type(input_dataframe)(data=frame)
+        # Reduce may not be the last op, and want to be consistent with prev type
+        if isinstance(input_dataframe, mpd.DataFrame):
+            # Temporal cheat solution to convert to Series for aggr fn
+            return mpd.Series(data=frame)
+        else:
+            return type(input_dataframe)(data=frame)
 
     @classmethod
     def reduceByKey(cls, input_dataframe, keyby_fn, reduce_fn):

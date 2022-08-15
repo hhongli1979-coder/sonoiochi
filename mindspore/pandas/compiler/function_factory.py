@@ -14,6 +14,10 @@ class FunctionFactory:
         return cls.ff_.SumCount(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
 
     @classmethod
+    def count(cls, axis=0, numeric_only=False, **kwargs):
+        return cls.ff_.Count(axis=axis, numeric_only=numeric_only, **kwargs)
+
+    @classmethod
     def reduce_mean(cls, axis=0, skipna=True, numeric_only=False, **kwargs):
         return cls.ff_.ReduceMean(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
 
@@ -70,6 +74,10 @@ class FunctionFactory:
     @classmethod
     def sum_reduce(cls, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
         return cls.ff_.ReduceSum(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
+
+    @classmethod
+    def mean(cls, axis=None, skipna=True, numeric_only=None, **kwargs):
+        return cls.ff_.Mean(axis=axis, skipna=skipna,  numeric_only=numeric_only, **kwargs)
 
     @classmethod
     def std(cls, axis=None, skipna=True, level=None, ddof=1, numeric_only=None, **kwargs):
@@ -185,8 +193,8 @@ class FunctionFactory:
         return cls.ff_.Mask(**kwargs)
 
     @classmethod
-    def median(cls, **kwargs):
-        return cls.ff_.Median(**kwargs)
+    def median(cls, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
+        return cls.ff_.Median(axis, skipna, level, numeric_only, **kwargs)
 
     @classmethod
     def replace(cls, **kwargs):

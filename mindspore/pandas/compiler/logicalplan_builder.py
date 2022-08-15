@@ -114,8 +114,66 @@ class LogicalPlanBuilder:
         return df
 
     @classmethod
-    def count(cls):
-        pass
+    def count(cls, input_dataframe, axis=0, numeric_only=False, **kwargs):
+        # Build a logical operator to represent the count()
+        kwargs['axis'] = axis
+        kwargs['numeric_only'] = numeric_only
+        node_id = cls.dag.add_1op_node(name=fn_op_map[Function.COUNT], func=Function.COUNT,
+                                       child=input_dataframe.node_id, **kwargs)
+        df = mpd.DataFrame()
+        cls.cross_reference(node_id, df)
+        return df
+
+    @classmethod
+    def min(cls, input_dataframe, axis=0, skipna=True, level=None, numeric_only=False, **kwargs):
+        # Build a logical operator to represent the min()
+        kwargs['axis'] = axis
+        kwargs['skipna'] = skipna
+        kwargs['level'] = level
+        kwargs['numeric_only'] = numeric_only
+        node_id = cls.dag.add_1op_node(name=fn_op_map[Function.MIN], func=Function.MIN,
+                                       child=input_dataframe.node_id, **kwargs)
+        df = mpd.DataFrame()
+        cls.cross_reference(node_id, df)
+        return df
+
+    @classmethod
+    def max(cls, input_dataframe, axis=0, skipna=True, level=None, numeric_only=False, **kwargs):
+        # Build a logical operator to represent the max()
+        kwargs['axis'] = axis
+        kwargs['skipna'] = skipna
+        kwargs['level'] = level
+        kwargs['numeric_only'] = numeric_only
+        node_id = cls.dag.add_1op_node(name=fn_op_map[Function.MAX], func=Function.MAX,
+                                       child=input_dataframe.node_id, **kwargs)
+        df = mpd.DataFrame()
+        cls.cross_reference(node_id, df)
+        return df
+
+    @classmethod
+    def mean(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, **kwargs):
+        # Build a logical operator to represent the mean()
+        kwargs['axis'] = axis
+        kwargs['skipna'] = skipna
+        kwargs['numeric_only'] = numeric_only
+        node_id = cls.dag.add_1op_node(name=fn_op_map[Function.MEAN], func=Function.MEAN,
+                                       child=input_dataframe.node_id, **kwargs)
+        df = mpd.DataFrame()
+        cls.cross_reference(node_id, df)
+        return df
+
+    @classmethod
+    def median(cls, input_dataframe, axis=0, skipna=True, level=None, numeric_only=False, **kwargs):
+        # Build a logical operator to represent the median()
+        kwargs['axis'] = axis
+        kwargs['skipna'] = skipna
+        kwargs['level'] = level
+        kwargs['numeric_only'] = numeric_only
+        node_id = cls.dag.add_1op_node(name=fn_op_map[Function.MEDIAN], func=Function.MEDIAN,
+                                       child=input_dataframe.node_id, **kwargs)
+        df = mpd.DataFrame()
+        cls.cross_reference(node_id, df)
+        return df
 
     @classmethod
     def groupby_reduce(cls, op_name, input_dataframe, drop, by, axis, by_dataframe, by_names, **kwargs):
