@@ -806,11 +806,11 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 GraphId GraphCompiler::CompileGraph(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,
                                     const DeviceContext *device_context) {
   // Check if the graph cache exists.
-  auto iter = run_op_graphs_.find(op_run_info->base_op_run_info.graph_info);
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  auto &op_compile_cache = pynative::OpCompileCache::GetInstance();
+  auto graph = op_compile_cache.GetGraph(op_run_info->base_op_run_info.graph_info);
   auto &op_executor = runtime::OpExecutor::GetInstance();
-  if (iter != run_op_graphs_.end() && op_executor.BuildQueueEmpty()) {
-    const auto &graph = iter->second;
-    MS_EXCEPTION_IF_NULL(graph);
+  if (graph != nullptr && op_executor.BuildQueueEmpty()) {
     SetGraphInputNodeActualAbstract(op_run_info, graph);
     *single_op_cache_hit = true;
     return graph->graph_id();
@@ -818,9 +818,9 @@ GraphId GraphCompiler::CompileGraph(const session::BackendOpRunInfoPtr &op_run_i
   *single_op_cache_hit = false;
   // Generate kernel graph.
   MS_EXCEPTION_IF_NULL(session_);
-  KernelGraphPtr graph = session_->ConstructSingleOpGraph(
-    op_run_info, op_run_info->base_op_run_info.input_tensor, op_run_info->base_op_run_info.input_mask,
-    device_context->GetDeviceType() == device::DeviceType::kAscend);
+  graph = session_->ConstructSingleOpGraph(op_run_info, op_run_info->base_op_run_info.input_tensor,
+                                           op_run_info->base_op_run_info.input_mask,
+                                           device_context->GetDeviceType() == device::DeviceType::kAscend);
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
 
@@ -846,14 +846,15 @@ GraphId GraphCompiler::CompileGraph(const session::BackendOpRunInfoPtr &op_run_i
   // Create device address for all anf nodes of graph.
   CreateDeviceAddressWithoutWorkspace(graph, device_context, op_run_info->is_gradient_out);
 
-  run_op_graphs_[op_run_info->base_op_run_info.graph_info] = graph;
+  op_compile_cache.SaveGraph(op_run_info->base_op_run_info.graph_info, graph);
 
   auto output_nodes = graph->outputs();
-  auto &outputs_with_index = run_op_graph_output_nodes_[graph->graph_id()];
+  std::vector<KernelWithIndex> graph_outputs;
   for (auto &node : output_nodes) {
     MS_EXCEPTION_IF_NULL(node);
-    (void)outputs_with_index.emplace_back(common::AnfAlgo::VisitKernelWithReturnType(node, 0, false));
+    (void)graph_outputs.emplace_back(common::AnfAlgo::VisitKernelWithReturnType(node, 0, false));
   }
+  pynative::OpCompileCache::GetInstance().SaveGraphOutput(graph->graph_id(), graph_outputs);
 
   AnfAlgo::UpdateGraphValidRefPair(graph);
   return graph->graph_id();
@@ -894,15 +895,6 @@ void GraphCompiler::BuildSingleOpGraphs(const std::vector<KernelGraphPtr> &graph
 KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {
   MS_EXCEPTION_IF_NULL(session_);
   return session_->GetGraph(graph_id);
-}
-
-KernelGraphPtr GraphCompiler::Fetch(const GraphInfo &graph_info) const {
-  auto iter = run_op_graphs_.find(graph_info);
-  if (iter == run_op_graphs_.end()) {
-    MS_LOG(ERROR) << "Can't find graph for: " << graph_info;
-    return nullptr;
-  }
-  return iter->second;
 }
 
 void GraphCompiler::AddOutInRefToGraph(const KernelGraphPtr &graph) const {
@@ -1037,14 +1029,6 @@ void GraphCompiler::ClearAllBucket(const GraphId &graph_id) {
   session_->ClearAllBucket(graph_id);
 }
 
-const std::vector<KernelWithIndex> &GraphCompiler::GetGraphOutputNodes(GraphId graph_id) const {
-  const auto &iter = run_op_graph_output_nodes_.find(graph_id);
-  if (iter == run_op_graph_output_nodes_.end()) {
-    MS_LOG(EXCEPTION) << "Can not find output nodes for graph id: " << graph_id;
-  }
-  return iter->second;
-}
-
 void GraphCompiler::RegisterSummaryCallBackFunc(const CallBackFunc &callback) const {
   MS_EXCEPTION_IF_NULL(session_);
 #ifndef ENABLE_SECURITY
@@ -1059,11 +1043,6 @@ void GraphCompiler::Summary(const std::vector<KernelGraphPtr> &graphs) const {
     session_->Summary(graph.get());
 #endif
   }
-}
-
-void GraphCompiler::EraseSingleOpCache(const GraphInfo &graph_info, const GraphId &graph_id) {
-  (void)run_op_graphs_.erase(graph_info);
-  (void)run_op_graph_output_nodes_.erase(graph_id);
 }
 
 void GraphCompiler::SetGraphDependency(const KernelGraphPtr &graph, const GraphSegmentPtr &segment) const {
