@@ -29,6 +29,7 @@ from mindspore.train.callback._callback import Callback
 
 
 _ema_op = C.MultitypeFuncGraph("_ema_op")
+_swap_params_op = C.MultitypeFuncGraph("_swap_params_op")
 Assign = P.Assign()
 Assign.add_prim_attr("primitive_target", "CPU")
 AssignAdd = P.AssignAdd()
@@ -103,3 +104,10 @@ class EMACell(nn.Cell):
         if untrainable_params:
             # print("have untrainable")
             self.hyper_map(_ema_op, self._trainable_params, untrainable_params)
+
+    def swap_params(self, trainable_params, untrainable_params=None):
+        self.hyper_map(_swap_params_op, self._trainable_params,
+                       trainable_params)
+        if untrainable_params:
+            self.hyper_map(_swap_params_op,
+                           self._untrainable_params, untrainable_params)
