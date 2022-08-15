@@ -467,6 +467,9 @@ class MS_API AscendDeviceInfo : public DeviceInfoContext {
   void SetPrecisionMode(const std::vector<char> &precision_mode);
   std::vector<char> GetPrecisionModeChar() const;
 
+  void SetInputShapeRange(const std::vector<char> &input_shape_range);
+  std::vector<char> GetInputShapeRangeChar() const;
+
   void SetOpSelectImplMode(const std::vector<char> &op_select_impl_mode);
   std::vector<char> GetOpSelectImplModeChar() const;
 
