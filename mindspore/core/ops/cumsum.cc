@@ -89,16 +89,9 @@ abstract::ShapePtr CumSumInferShape(const PrimitivePtr &primitive, const std::ve
 TypePtr CumSumInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
   // First input.
   std::set<TypePtr> valid_x_types;
-  if (is_ascend) {
-    valid_x_types = {kInt8, kUInt8, kInt32, kFloat16, kFloat32, kFloat64};
-  } else {
-    valid_x_types = common_valid_types_with_complex;
-  }
+  valid_x_types = common_valid_types_with_complex;
   auto x_type = input_args[kInputIndex0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_x_types, prim_name);
   // Second input.
