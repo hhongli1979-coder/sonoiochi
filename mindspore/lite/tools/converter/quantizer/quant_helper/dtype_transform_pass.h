@@ -23,8 +23,13 @@
 #include "ops/primitive_c.h"
 #include "tools/converter/quantizer/quant_param_holder.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/converter/quantizer/quant_params.h"
 
 namespace mindspore::lite::quant {
+/**
+ * Transform CNode(dtype,uint8toint8,weigh data)
+ * Insert QuantCastNode
+ * */
 class DTypeTransformPass {
  public:
   explicit DTypeTransformPass(const FuncGraphPtr &func_graph) : func_graph_(func_graph) {}
@@ -39,6 +44,13 @@ class DTypeTransformPass {
   int Uint8toInt8(uint8_t *data, int size);
 
   int DoNodeProcess();
+
+  int GetQuantType(const CNodePtr &cnode, schema::QuantType *quant_type);
+
+  int DoNodeDTypeTrans(const CNodePtr &cnode);
+
+  int GetCastNodeType(const schema::QuantType pre_quant_type, const schema::QuantType curr_quant_type,
+    CastNodeType *cast_node_type);
 
   FuncGraphPtr func_graph_ = nullptr;
 };

@@ -71,6 +71,17 @@ enum DebugMode {
   DETAIL,
 };
 
+enum CastNodeType {
+  kNone,
+  kQuant,
+  kDeQuant,
+};
+
+enum InsertDirection {
+  FORWARD,
+  BACKWARD,
+};
+
 struct CommonQuantParam {
   schema::QuantType quant_type = schema::QuantType_QUANT_NONE;
   int bit_num = 8;

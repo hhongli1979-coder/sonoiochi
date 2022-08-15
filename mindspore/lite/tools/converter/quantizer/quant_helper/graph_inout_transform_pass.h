@@ -22,10 +22,9 @@
 #include "ops/primitive_c.h"
 #include "tools/converter/quantizer/quant_param_holder.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/converter/quantizer/quant_params.h"
 
 namespace mindspore::lite::quant {
-enum CastNodeType { kQuant, kDeQuant };
-
 class GraphInoutTransformPass {
  public:
   explicit GraphInoutTransformPass(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> param)
