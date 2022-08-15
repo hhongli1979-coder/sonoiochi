@@ -19,6 +19,7 @@
 #include <vector>
 #include <string>
 #include <utility>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include "utils/hash_map.h"
 #include "base/base.h"
@@ -74,6 +75,7 @@ class FFTSKnowledgeLib {
 
   std::string graph_name_;
   size_t graph_id_;
+  // {node hash, node_info}, loaded from lib json
   HashMap<size_t, FFTSNodeInfo> nodes_lib_map_;
   // {node_name, node_info}, used with actual graph
   HashMap<std::string, FFTSNodeInfo> nodes_info_map_;

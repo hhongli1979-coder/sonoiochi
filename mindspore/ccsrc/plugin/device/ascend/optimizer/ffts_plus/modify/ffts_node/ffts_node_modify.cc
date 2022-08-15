@@ -16,6 +16,9 @@
 
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/ffts_node/ffts_node_modify.h"
 #include <string>
+#include <vector>
+#include <memory>
+#include <algorithm>
 #include "ir/graph_utils.h"
 #include "utils/anf_utils.h"
 #include "include/common/utils/anfalgo.h"
@@ -64,7 +67,7 @@ AnfNodePtr FFTSNodeModify::RefSubGraphNodeInput(const AnfNodePtr &input_node, co
     return nullptr;
   }
 
-  auto real_input = common::AnfAlgo::VisitKernel(input_node, 0);
+  auto real_input = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0);
   if (subgraph_node_representation_.find(input_node) != subgraph_node_representation_.end()) {
     return subgraph_node_representation_.at(input_node);
   } else if (subgraph_node_representation_.find(real_input.first) != subgraph_node_representation_.end()) {
@@ -72,7 +75,7 @@ AnfNodePtr FFTSNodeModify::RefSubGraphNodeInput(const AnfNodePtr &input_node, co
       subgraph_node_representation_[input_node] =
         CreatTupleGetItemNode(sub_graph, subgraph_node_representation_[real_input.first], real_input.second);
     } else {
-      subgraph_node_representation_[input_node] = real_input.first;
+      subgraph_node_representation_[input_node] = subgraph_node_representation_[real_input.first];
     }
     return subgraph_node_representation_.at(input_node);
   }
@@ -114,7 +117,7 @@ AnfNodePtrList FFTSNodeModify::CreateSubGraphInputListAndNodeList(const KernelGr
   return orig_inputs;
 }
 
-AnfNodePtrList FFTSNodeModify::GetSubGraphOutputList(const KernelGraphPtr &graph) {
+AnfNodePtrList FFTSNodeModify::GetSubGraphOutputList(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -153,11 +156,20 @@ AnfNodePtrList FFTSNodeModify::GetSubGraphOutputList(const KernelGraphPtr &graph
         }
       }
       std::sort(output_getitem_nodes.begin(), output_getitem_nodes.end(), CompareTupleGetitem);
-      for (auto &getitem : output_getitem_nodes) {
+      for (const auto &getitem : output_getitem_nodes) {
         MS_EXCEPTION_IF_NULL(getitem);
         for (auto &item_use_node : manager->node_users()[getitem]) {
           if (std::find(scope_nodes_.begin(), scope_nodes_.end(), item_use_node.first) == scope_nodes_.end()) {
             orig_outputs.push_back(getitem);
+            if (subgraph_node_representation_.find(getitem) == subgraph_node_representation_.end()) {
+              // some getitem of output is not traversed in CreateInput
+              if (subgraph_node_representation_.find(node) == subgraph_node_representation_.end()) {
+                MS_LOG(EXCEPTION) << "Cannot find subgraph representation for node " << node->fullname_with_scope();
+              }
+              auto new_getitem = CreatTupleGetItemNode(sub_graph, subgraph_node_representation_[node],
+                                                       SizeToLong(GetGetitemIndex(getitem)));
+              subgraph_node_representation_[getitem] = new_getitem;
+            }
             break;
           }
         }
@@ -173,7 +185,7 @@ std::tuple<KernelGraphPtr, AnfNodePtrList, AnfNodePtrList> FFTSNodeModify::Build
   MS_EXCEPTION_IF_NULL(graph);
   auto sub_graph = std::make_shared<session::KernelGraph>();
   auto orig_inputs = CreateSubGraphInputListAndNodeList(sub_graph);
-  auto orig_outputs = GetSubGraphOutputList(graph);
+  auto orig_outputs = GetSubGraphOutputList(graph, sub_graph);
 
   AnfNodePtr graph_output;
   for (const auto &orig_output : orig_outputs) {
@@ -196,8 +208,6 @@ std::tuple<KernelGraphPtr, AnfNodePtrList, AnfNodePtrList> FFTSNodeModify::Build
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(sub_graph);
-  // TODO(lqk): root graph reuse?
-  subgraph_node_representation_.clear();
   return {sub_graph, orig_inputs, orig_outputs};
 }
 

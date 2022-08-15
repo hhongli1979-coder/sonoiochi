@@ -178,6 +178,9 @@ bool GraphModify::GetInputSliceNodesWithPhony(const CNodePtr &node, const Kernel
 void GraphModify::ReplaceOutputWithPhony(const CNodePtr &node, const KernelGraphPtr &graph,
                                          const std::vector<AnfNodePtr> &slice_nodes,
                                          const NodeSliceInfoPtr &slice_info) {
+  if (slice_nodes.empty()) {
+    return;
+  }
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
@@ -201,6 +204,9 @@ void GraphModify::ReplaceOutputWithPhony(const CNodePtr &node, const KernelGraph
     make_tuple_inputs.push_back(phony_concat);
   }
   auto make_tuple = graph->NewCNode(make_tuple_inputs);
+  make_tuple->set_abstract(node->abstract());
+  make_tuple->set_scope(node->scope());
+  common::AnfAlgo::CopyNodeAttr(kAttrThreadScopeId, slice_nodes[0], make_tuple);
   manager->Replace(node, make_tuple);
 }
 
@@ -321,8 +327,11 @@ void GraphModify::SetAbstractAndScopeForSliceNode(const CNodePtr &orig_node, con
     if (tensor_slice_info->GetCutNum() != 1) {
       auto device_shape = slice_info->GetOutputShape(i, slice_idx);
       auto format = AnfAlgo::GetOutputFormat(orig_node, i);
-      auto shape_transform = ShapeTransform{format, kOpFormat_NCHW, device_shape, output_shape};
-      TuneShapeTransform::GetInstance().Progress(&shape_transform);
+      auto shape_transform = ShapeTransform{format, kOpFormat_DEFAULT, device_shape, output_shape};
+      if (!TuneShapeTransform::GetInstance().Progress(&shape_transform)) {
+        MS_LOG(EXCEPTION) << "Call TuneShapeTransform Progress failed for slice node "
+                          << slice_node->fullname_with_scope() << ", output index: " << i;
+      }
       output_shape = shape_transform.dst_shape;
     }
     shapes.push_back(std::move(output_shape));
@@ -375,71 +384,72 @@ void GraphModify::SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const st
                                                   const NodeSliceInfoPtr &slice_info,
                                                   const FFTSKnowledgeLibPtr &knowledge_lib, bool is_first_node) {
   FFTSNodeInfo node_info;
-  if (knowledge_lib->GetNodeInfo(node->fullname_with_scope(), &node_info)) {
-    ThreadSliceInfo thread_slice_info;
-    // set basic info
-    thread_slice_info.thread_mode = node_info.ffts_mode;
-    thread_slice_info.thread_scope_id = node_info.scope_id;
-    thread_slice_info.is_first_node = is_first_node;
-    thread_slice_info.is_last_node = false;
-    thread_slice_info.orig_node = node->fullname_with_scope();
-    thread_slice_info.slice_num = slice_info->slice_num();
-    thread_slice_info.window_size = node_info.window_size;
+  if (!knowledge_lib->GetNodeInfo(node->fullname_with_scope(), &node_info)) {
+    return;
+  }
+  ThreadSliceInfo thread_slice_info;
+  // set basic info
+  thread_slice_info.thread_mode = node_info.ffts_mode;
+  thread_slice_info.thread_scope_id = node_info.scope_id;
+  thread_slice_info.is_first_node = is_first_node;
+  thread_slice_info.is_last_node = false;
+  thread_slice_info.orig_node = node->fullname_with_scope();
+  thread_slice_info.slice_num = slice_info->slice_num();
+  thread_slice_info.window_size = node_info.window_size;
 
-    // set input and output info
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
-    size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
-    (void)thread_slice_info.input_shapes.emplace({});
-    (void)thread_slice_info.output_shapes.emplace({});
-    (void)thread_slice_info.input_tensor_slices.emplace({});
-    (void)thread_slice_info.output_tensor_slices.emplace({});
-    for (size_t slice_idx = 0; slice_idx < slice_nodes.size(); ++slice_idx) {
-      thread_slice_info.slice_id = slice_idx;
-      // set input shape and tensor slice
-      thread_slice_info.input_tensor_slices[0].clear();
-      for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-        auto in_tensor_slice_info = slice_info->GetInputTensorSlice(input_idx);
-        const auto &input_shape = in_tensor_slice_info->GetShapeBySliceIdx(slice_idx);
-        const auto &input_shape_start = in_tensor_slice_info->GetShapeRangeStartBySliceIdx(slice_idx);
-        if (input_shape_start.size() != input_shape.size()) {
-          MS_LOG(WARNING) << "Input shape start size is not equal to shape size, skip set thread slice info for node["
-                          << slice_nodes[slice_idx]->fullname_with_scope();
-          return;
-        }
-        std::vector<DimRange> in_tensor_slice;
-        for (size_t dim = 0; dim < input_shape.size(); ++dim) {
-          (void)in_tensor_slice.emplace_back(input_shape_start[dim], input_shape_start[dim] + input_shape[dim]);
-        }
-        thread_slice_info.orig_input_shapes.push_back(common::AnfAlgo::GetPrevNodeOutputInferShape(node, input_idx));
-        thread_slice_info.input_shapes[0].push_back(std::move(input_shape));
-        thread_slice_info.input_tensor_slices[0].push_back(std::move(in_tensor_slice));
+  // set input and output info
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
+  (void)thread_slice_info.input_shapes.emplace({});
+  (void)thread_slice_info.output_shapes.emplace({});
+  (void)thread_slice_info.input_tensor_slices.emplace({});
+  (void)thread_slice_info.output_tensor_slices.emplace({});
+  for (size_t slice_idx = 0; slice_idx < slice_nodes.size(); ++slice_idx) {
+    thread_slice_info.slice_id = slice_idx;
+    // set input shape and tensor slice
+    thread_slice_info.input_tensor_slices[0].clear();
+    for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+      auto in_tensor_slice_info = slice_info->GetInputTensorSlice(input_idx);
+      const auto &input_shape = in_tensor_slice_info->GetShapeBySliceIdx(slice_idx);
+      const auto &input_shape_start = in_tensor_slice_info->GetShapeRangeStartBySliceIdx(slice_idx);
+      if (input_shape_start.size() != input_shape.size()) {
+        MS_LOG(WARNING) << "Input shape start size is not equal to shape size, skip set thread slice info for node["
+                        << slice_nodes[slice_idx]->fullname_with_scope();
+        return;
       }
-      // set output shape and tensor slice
-      thread_slice_info.output_tensor_slices[0].clear();
-      for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
-        auto out_tensor_slice_info = slice_info->GetOutputTensorSlice(output_idx);
-        const auto &output_shape = out_tensor_slice_info->GetShapeBySliceIdx(slice_idx);
-        const auto &output_shape_start = out_tensor_slice_info->GetShapeRangeStartBySliceIdx(slice_idx);
-        if (output_shape_start.size() != output_shape.size()) {
-          MS_LOG(WARNING) << "Output shape start size is not equal to shape size, skip set thread slice info for node["
-                          << slice_nodes[slice_idx]->fullname_with_scope();
-          return;
-        }
-        std::vector<DimRange> out_tensor_slice;
-        for (size_t dim = 0; dim < output_shape.size(); ++dim) {
-          (void)out_tensor_slice.emplace_back(output_shape_start[dim], output_shape_start[dim] + output_shape[dim]);
-        }
-        thread_slice_info.orig_output_shapes.push_back(common::AnfAlgo::GetOutputInferShape(node, output_idx));
-        thread_slice_info.output_shapes[0].push_back(std::move(output_shape));
-        thread_slice_info.output_tensor_slices[0].push_back(std::move(out_tensor_slice));
+      std::vector<DimRange> in_tensor_slice;
+      for (size_t dim = 0; dim < input_shape.size(); ++dim) {
+        (void)in_tensor_slice.emplace_back(input_shape_start[dim], input_shape_start[dim] + input_shape[dim]);
       }
-      // set ThreadSliceInfo and ThreadScopeId attr
-      SetThreadSliceInfoToNode(slice_nodes[slice_idx], thread_slice_info);
-      common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(node_info.scope_id), slice_nodes[slice_idx]);
-      slice_info->set_scope_id(node_info.scope_id);
-      MS_LOG(INFO) << "Set thread slice info for node[" << slice_nodes[slice_idx]->fullname_with_scope()
-                   << "] with value: " << ThreadSliceInfoDebugString(thread_slice_info);
+      thread_slice_info.orig_input_shapes.push_back(common::AnfAlgo::GetPrevNodeOutputInferShape(node, input_idx));
+      thread_slice_info.input_shapes[0].push_back(std::move(input_shape));
+      thread_slice_info.input_tensor_slices[0].push_back(std::move(in_tensor_slice));
     }
+    // set output shape and tensor slice
+    thread_slice_info.output_tensor_slices[0].clear();
+    for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
+      auto out_tensor_slice_info = slice_info->GetOutputTensorSlice(output_idx);
+      const auto &output_shape = out_tensor_slice_info->GetShapeBySliceIdx(slice_idx);
+      const auto &output_shape_start = out_tensor_slice_info->GetShapeRangeStartBySliceIdx(slice_idx);
+      if (output_shape_start.size() != output_shape.size()) {
+        MS_LOG(WARNING) << "Output shape start size is not equal to shape size, skip set thread slice info for node["
+                        << slice_nodes[slice_idx]->fullname_with_scope();
+        return;
+      }
+      std::vector<DimRange> out_tensor_slice;
+      for (size_t dim = 0; dim < output_shape.size(); ++dim) {
+        (void)out_tensor_slice.emplace_back(output_shape_start[dim], output_shape_start[dim] + output_shape[dim]);
+      }
+      thread_slice_info.orig_output_shapes.push_back(common::AnfAlgo::GetOutputInferShape(node, output_idx));
+      thread_slice_info.output_shapes[0].push_back(std::move(output_shape));
+      thread_slice_info.output_tensor_slices[0].push_back(std::move(out_tensor_slice));
+    }
+    // set ThreadSliceInfo and ThreadScopeId attr
+    SetThreadSliceInfoToNode(slice_nodes[slice_idx], thread_slice_info);
+    common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(node_info.scope_id), slice_nodes[slice_idx]);
+    slice_info->set_scope_id(node_info.scope_id);
+    MS_LOG(INFO) << "Set thread slice info for node[" << slice_nodes[slice_idx]->fullname_with_scope()
+                 << "] with value: " << ThreadSliceInfoDebugString(thread_slice_info);
   }
 }
 }  // namespace opt
