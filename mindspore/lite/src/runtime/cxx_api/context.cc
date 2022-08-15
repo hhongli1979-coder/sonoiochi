@@ -43,6 +43,7 @@ constexpr auto kModelOptionAscendInputShapeMap = "mindspore.option.ascend.input_
 constexpr auto kModelOptionAscendInputShape = "mindspore.option.ascend.input_shape";
 constexpr auto kModelOptionAscendOutputType = "mindspore.option.ascend.output_type";
 constexpr auto kModelOptionAscendPrecisionMode = "mindspore.option.ascend.precision_mode";
+constexpr auto kModelOptionAscendDynamicDims = "mindspore.option.ascend.dynamic_dims";
 constexpr auto kModelOptionAscendOpSelectImplMode = "mindspore.option.ascend.op_select_impl_mode";
 constexpr auto KModelOptionAscendFusionSwitchCfgPath = "mindspore.option.ascend.fusion_switch_config_file_path";
 constexpr auto kModelOptionAscendDynamicBatchSize = "mindspore.option.ascend.dynamic_batch_size";
@@ -502,6 +503,23 @@ std::vector<char> AscendDeviceInfo::GetPrecisionModeChar() const {
     return std::vector<char>();
   }
   const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendPrecisionMode);
+  return StringToChar(ref);
+}
+
+void AscendDeviceInfo::SetDynamicDims(const std::vector<char> &dynamic_dims) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionAscendDynamicDims] = CharToString(dynamic_dims);
+}
+
+std::vector<char> AscendDeviceInfo::GetDynamicDimsChar() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return std::vector<char>();
+  }
+  const std::string &ref = GetValue<std::string>(data_, kModelOptionAscendDynamicDims);
   return StringToChar(ref);
 }
 

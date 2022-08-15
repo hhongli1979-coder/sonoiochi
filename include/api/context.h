@@ -421,6 +421,16 @@ class MS_API AscendDeviceInfo : public DeviceInfoContext {
   /// \return The set type of model outputs
   inline std::string GetPrecisionMode() const;
 
+  /// \brief Set dynamic dims of model.
+  ///
+  /// \param[in] dynamic_dims Optional
+  inline void SetDynamicDims(const std::string &dynamic_dims);
+
+  /// \brief Get dynamic dims of model.
+  ///
+  /// \return The dynamic dims of model outputs
+  inline std::string GetDynamicDims() const;
+
   /// \brief Set op select implementation mode.
   ///
   /// \param[in] op_select_impl_mode Optional "high_performance" and "high_precision", "high_performance" is set as
@@ -493,6 +503,11 @@ void AscendDeviceInfo::SetPrecisionMode(const std::string &precision_mode) {
   SetPrecisionMode(StringToChar(precision_mode));
 }
 std::string AscendDeviceInfo::GetPrecisionMode() const { return CharToString(GetPrecisionModeChar()); }
+
+void AscendDeviceInfo::SetDynamicDims(const std::string &dynamic_dims) {
+  SetDynamicDims(StringToChar(dynamic_dims));
+}
+std::string AscendDeviceInfo::GetDynamicDims() const { return CharToString(GetDynamicDimsChar()); }
 
 void AscendDeviceInfo::SetOpSelectImplMode(const std::string &op_select_impl_mode) {
   SetOpSelectImplMode(StringToChar(op_select_impl_mode));

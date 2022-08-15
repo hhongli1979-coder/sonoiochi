@@ -362,6 +362,7 @@ constexpr const char kNameKlDivLossGrad[] = "KLDivLossGrad";
 constexpr const char kNameRandomStandardNormal[] = "RandomStandardNormal";
 constexpr const char kNameUnsortedSegmentSum[] = "UnsortedSegmentSum";
 
+
 class OpAdapterDesc;
 
 class OpAdapterMap {
