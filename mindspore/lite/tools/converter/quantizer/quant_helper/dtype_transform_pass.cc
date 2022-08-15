@@ -33,7 +33,7 @@ int DTypeTransformPass::Transform() {
   auto cnodes = func_graph_->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     if (!CheckNeedDTypeTrans(cnode)) {
-      MS_LOG(DEBUG) << "CheckNeedDTypeTrans invalid cnode, cnode name: " << cnode->fullname_with_scope();
+      MS_LOG(INFO) << "CheckNeedDTypeTrans invalid cnode, cnode name: " << cnode->fullname_with_scope();
       continue;
     }
     auto status = DoNodeDTypeTrans(cnode);
@@ -56,10 +56,12 @@ int DTypeTransformPass::Transform() {
       MS_LOG(ERROR) << "InsertForwardCastNode failed, cnode name: " << cnode->fullname_with_scope();
       return status;
     }
-    status = InsertBackwardCastNode(cnode, curr_quant_type);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "InsertForwardCastNode failed, cnode name: " << cnode->fullname_with_scope();
-      return status;
+    if (!CheckNodeInSet(cnode, kFP32OutputOperator)) {
+      status = InsertBackwardCastNode(cnode, curr_quant_type);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "InsertForwardCastNode failed, cnode name: " << cnode->fullname_with_scope();
+        return status;
+      }
     }
   }  // for
   return RET_OK;
@@ -147,20 +149,27 @@ int DTypeTransformPass::GetQuantType(const CNodePtr &cnode, schema::QuantType *q
 int DTypeTransformPass::DoNodeDTypeTrans(const CNodePtr &cnode) {
   auto curr_quant_param_holder = GetCNodeQuantHolder(cnode);
   CHECK_NULL_RETURN(curr_quant_param_holder);
-  if (UpdateDataType(cnode, kNumberTypeInt8) != RET_OK) {
-    MS_LOG(ERROR) << "Update data type failed, cnode name: " << cnode->fullname_with_scope();
+  TypeId cnode_dtype = kTypeUnknown;
+  if (opt::GetDataTypeFromAnfNode(cnode, &cnode_dtype) != RET_OK) {
+    MS_LOG(ERROR) << "Get data type failed, cnode name: " << cnode->fullname_with_scope();
     return RET_ERROR;
   }
-  // output quant params
-  if (curr_quant_param_holder->get_output_quant_params().empty()) {
-    MS_LOG(ERROR) << "output quant params empty.";
-    return RET_ERROR;
+  if (cnode_dtype == kNumberTypeUInt8) {
+    if (UpdateDataType(cnode, kNumberTypeInt8) != RET_OK) {
+      MS_LOG(ERROR) << "Update data type failed, cnode name: " << cnode->fullname_with_scope();
+      return RET_ERROR;
+    }
+    // output quant params
+    if (curr_quant_param_holder->get_output_quant_params().empty()) {
+      MS_LOG(ERROR) << "output quant params empty.";
+      return RET_ERROR;
+    }
+    auto out_quant_params = curr_quant_param_holder->get_output_quant_params()[0];
+    for (auto &quant_param : out_quant_params) {
+      quant_param.zeroPoint -= kU8ZeroPointOffset;
+    }
+    curr_quant_param_holder->set_output_quant_param(0, out_quant_params);
   }
-  auto out_quant_params = curr_quant_param_holder->get_output_quant_params()[0];
-  for (auto &quant_param : out_quant_params) {
-    quant_param.zeroPoint -= kU8ZeroPointOffset;
-  }
-  curr_quant_param_holder->set_output_quant_param(0, out_quant_params);
 
   for (size_t index = 1; index < cnode->size(); index++) {
     auto input_node = cnode->input(index);
@@ -259,7 +268,7 @@ bool DTypeTransformPass::CheckNeedDTypeTrans(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "Get data type failed, cnode name: " << cnode->fullname_with_scope();
     return false;
   }
-  if (cnode_dtype != kNumberTypeUInt8) {
+  if (cnode_dtype != kNumberTypeUInt8 && !CheckNodeInSet(cnode, kFP32OutputOperator)) {
     return false;
   }
   return true;
