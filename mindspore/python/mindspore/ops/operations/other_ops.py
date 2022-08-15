@@ -90,7 +90,8 @@ class _DynamicLossScale(PrimitiveWithInfer):
     """
     __mindspore_signature__ = (
         sig.make_sig('input_x', dtype=sig.sig_dtype.T),
-        sig.make_sig('loss_scale', dtype=sig.sig_dtype.T)
+        sig.make_sig('loss_scale', dtype=sig.sig_dtype.T),
+        sig.make_sig('overflow_param', dtype=sig.sig_dtype.T_EMPTY_DEFAULT_VALUE)
     )
 
     @prim_attr_register

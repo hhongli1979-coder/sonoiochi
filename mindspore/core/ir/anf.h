@@ -365,12 +365,12 @@ class MS_CORE_API AnfNode : public Base {
 
 // CNode represents the complex node with a set of arguments.
 // Fields:
-// inputs_: represents all of the inputs for this CNode.
-// Using input(i) to get the index i input.
+// inputs_: represents all the inputs for this CNode.
+// Using input(i) to get the index I input.
 // Using inputs() to get all the inputs as a vector.
 // Using add_input(input) to append a new input for a CNode.
 // Using set_input(i, input) to change some input of these inputs.
-// Using set_inputs(inputs) to refresh all of the inputs of a CNode.
+// Using set_inputs(inputs) to refresh all the inputs of a CNode.
 // func_graph_as_var: used in opt pattern matching to match a real FuncGraph.
 // stop_gradient: a flag used to stop gradient.
 // Using stop_gradient() to get this flag, mainly used in ad.

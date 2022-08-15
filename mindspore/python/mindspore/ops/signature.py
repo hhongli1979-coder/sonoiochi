@@ -28,7 +28,7 @@ def make_sig(name="var", rw=sig_rw.RW_READ,
     """
     Make signature for one argument.
 
-    See `ApplyMomentum` in `mindspore.ops.operation.nn_ops` as a example.
+    See `ApplyMomentum` in `mindspore.ops.operation.nn_ops` as an example.
 
     Args:
          name (bool): Argument name. Default: "var".

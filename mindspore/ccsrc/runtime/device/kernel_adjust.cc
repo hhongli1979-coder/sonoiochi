@@ -46,6 +46,7 @@ constexpr auto kSpecifyParameter = "accu_status";
 constexpr auto kSplitOverFlow = "split_overflow";
 constexpr auto kLayerOverFlow = "layer_overflow";
 constexpr auto kMixLayerStatusParameter = "mix_layer_status";
+constexpr auto kOverflowParam = "overflow_param";
 int64_t kNPUShape = 8;
 constexpr size_t kLastHandleDiff = 2;
 }  // namespace
@@ -838,7 +839,7 @@ void KernelAdjust::InsertOverflowCheckOperations(const std::shared_ptr<session::
     auto graph = graph_queue.front();
     (void)child_graph_list.insert(graph);
     graph_queue.pop();
-    for (auto child_graph : graph->child_graph_order()) {
+    for (const auto &child_graph : graph->child_graph_order()) {
       if (child_graph_list.count(child_graph.lock()) == 0) {
         graph_queue.push(child_graph.lock());
       }
@@ -848,9 +849,9 @@ void KernelAdjust::InsertOverflowCheckOperations(const std::shared_ptr<session::
   AnfNodePtr specify_param = nullptr;
   std::vector<AnfNodePtr> dynamic_loss_scale_param_list;
   // find parameter in all child graph.
-  for (auto child_graph : child_graph_list) {
+  for (const auto &child_graph : child_graph_list) {
     auto parameters = child_graph->parameters();
-    for (auto param : parameters) {
+    for (const auto &param : parameters) {
       auto param_fullname = param->fullname_with_scope();
       if (param_fullname.find(kSpecifyParameter) != std::string::npos) {
         specify_param = param;
@@ -980,6 +981,13 @@ void KernelAdjust::InsertDynamicLossScaleCheckOperations(const std::shared_ptr<s
       if (first_layer_op) {
         npu_alloc_cnode = CreateNPUAllocStatus(kernel_graph_ptr);
         AnfAlgo::SetStreamId(cur_stream_id, npu_alloc_cnode.get());
+        // xsu start
+        if (common::AnfAlgo::HasNodeAttr(kLayerOverFlow, cur_node)) {
+          cur_param = common::AnfAlgo::GetNodeAttr<int64_t>(cur_node, kLayerOverFlow);
+          common::AnfAlgo::SetNodeAttr(kSplitOverFlow, MakeValue<int64_t>(cur_param), npu_alloc_cnode);
+          MS_LOG(WARNING) << "_xsu_ has set kSplitOverFlow";
+        }
+        // xsu end
         (void)new_execution_order.emplace_back(npu_alloc_cnode);
         for (const auto &param : *dynamic_loss_scale_param_list) {
           auto assign_cnode = CreateAssign(kernel_graph_ptr, param);
