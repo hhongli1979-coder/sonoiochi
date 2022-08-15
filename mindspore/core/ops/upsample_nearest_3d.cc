@@ -30,9 +30,16 @@ abstract::ShapePtr UpsampleNearest3DInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto input_shape_ptr = input_args[kInputIndex0]->BuildShape();
+  // make sure the input has {batch_rank+5}-dimensions.
+  // the shape of x is (*B, N, C, D, H, W), where *B can be any dimensions.
+  int64_t batch_rank = 0;
+  if (primitive->HasAttr(kBatchRank)) {
+    batch_rank = GetValue<int64_t>(primitive->GetAttr(kBatchRank));
+  }
   const size_t kDimSize5 = 5;
-  if (input_shape.size() != kDimSize5) {
-    MS_EXCEPTION(TypeError) << "input_shape of UpsampleNearest3D must be 5, but got" << input_shape.size();
+  auto input_rank = input_shape.size() - batch_rank;
+  if (input_rank != kDimSize5) {
+    MS_EXCEPTION(ValueError) << "input_shape of UpsampleNearest3D must be 5, but got" << input_rank;
   }
   const size_t kOutputSizeDims = 3;
   const size_t kScalesDims = 3;
@@ -51,17 +58,22 @@ abstract::ShapePtr UpsampleNearest3DInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION(ValueError) << "For '" << op_name << "', scales must be size of 3, but got "
                              << std::to_string(scales.size()) << ".";
   }
-  std::vector<int64_t> output_shape(input_shape.size());
-  output_shape[0] = input_shape[0];
-  output_shape[1] = input_shape[1];
+  std::vector<int64_t> output_shape;
+  // the output shape is [B*, N, C, D_out, H_out, W_out], where B* is the batch dimension (for vmap only).
+  for (int64_t i = 0; i < batch_rank + SizeToLong(kDim2); i++) {
+    output_shape.emplace_back(input_shape[i]);
+  }
   if (output_size.empty()) {
-    output_shape[kInputIndex2] = static_cast<int64_t>(std::floor(input_shape[kInputIndex2] * scales[kInputIndex0]));
-    output_shape[kInputIndex3] = static_cast<int64_t>(std::floor(input_shape[kInputIndex3] * scales[kInputIndex1]));
-    output_shape[kInputIndex4] = static_cast<int64_t>(std::floor(input_shape[kInputIndex4] * scales[kInputIndex2]));
+    output_shape.emplace_back(
+      static_cast<int64_t>(std::floor(input_shape[batch_rank + kInputIndex2] * scales[kInputIndex0])));
+    output_shape.emplace_back(
+      static_cast<int64_t>(std::floor(input_shape[batch_rank + kInputIndex3] * scales[kInputIndex1])));
+    output_shape.emplace_back(
+      static_cast<int64_t>(std::floor(input_shape[batch_rank + kInputIndex4] * scales[kInputIndex2])));
   } else {
-    output_shape[kInputIndex2] = output_size[kInputIndex0];
-    output_shape[kInputIndex3] = output_size[kInputIndex1];
-    output_shape[kInputIndex4] = output_size[kInputIndex2];
+    output_shape.emplace_back(output_size[kInputIndex0]);
+    output_shape.emplace_back(output_size[kInputIndex1]);
+    output_shape.emplace_back(output_size[kInputIndex2]);
   }
   if (input_shape_ptr->IsDynamic()) {
     return std::make_shared<abstract::Shape>(output_shape);

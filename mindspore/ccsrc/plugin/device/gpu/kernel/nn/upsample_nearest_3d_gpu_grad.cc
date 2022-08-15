@@ -89,6 +89,7 @@ bool UpsampleNearest3DGradGpuKernelMod::GetUpsampleNearest3DAttr(const BaseOpera
   auto kernel_ptr = std::make_shared<ops::UpsampleNearest3DGrad>(base_operator->GetPrim());
   out_spatial_size_me_ = kernel_ptr->get_out_spatial_size();
   scale_factors_ = kernel_ptr->get_scale_factors();
+  batch_rank_ = LongToSize(base_operator->get_batch_rank());
   return true;
 }
 
@@ -119,16 +120,32 @@ int UpsampleNearest3DGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operat
   std::vector<int64_t> dx_shape = outputs[kIndex0]->GetShapeVector();
   size_t dy_size = std::accumulate(dy_shape.begin(), dy_shape.end(), t_size_, std::multiplies<size_t>());
   size_t dx_size = std::accumulate(dx_shape.begin(), dx_shape.end(), t_size_, std::multiplies<size_t>());
-  n_ = dy_shape[kIndex0];
-  c_ = dy_shape[kIndex1];
-  // input
-  dy_d_ = dy_shape[kIndex2];
-  dy_h_ = dy_shape[kIndex3];
-  dy_w_ = dy_shape[kIndex4];
-  // output
-  dx_d_ = dx_shape[kIndex2];
-  dx_h_ = dx_shape[kIndex3];
-  dx_w_ = dx_shape[kIndex4];
+  // when batch dimension exists, shape of grad is [*B, N, C, D, H, W]. Otherwise, it is [N, C, D, H, W].
+  if (batch_rank_ == 0) {
+    n_ = dy_shape[kIndex0];
+    c_ = dy_shape[kIndex1];
+    // input
+    dy_d_ = dy_shape[kIndex2];
+    dy_h_ = dy_shape[kIndex3];
+    dy_w_ = dy_shape[kIndex4];
+    // output
+    dx_d_ = dx_shape[kIndex2];
+    dx_h_ = dx_shape[kIndex3];
+    dx_w_ = dx_shape[kIndex4];
+  } else {
+    num_batch_ =
+      std::accumulate(dy_shape.begin(), dy_shape.begin() + batch_rank_, size_t(1), std::multiplies<size_t>());
+    n_ = dy_shape[batch_rank_ + kIndex0];
+    c_ = dy_shape[batch_rank_ + kIndex1];
+    // input
+    dy_d_ = dy_shape[batch_rank_ + kIndex2];
+    dy_h_ = dy_shape[batch_rank_ + kIndex3];
+    dy_w_ = dy_shape[batch_rank_ + kIndex4];
+    // output
+    dx_d_ = dx_shape[batch_rank_ + kIndex2];
+    dx_h_ = dx_shape[batch_rank_ + kIndex3];
+    dx_w_ = dx_shape[batch_rank_ + kIndex4];
+  }
   if (!out_spatial_size_me_.empty()) {
     scale_factors_.emplace_back(ScalingSizes(dy_d_, dx_d_));
     scale_factors_.emplace_back(ScalingSizes(dy_h_, dx_h_));
@@ -149,9 +166,13 @@ bool UpsampleNearest3DGradGpuKernelMod::LaunchKernel(const std::vector<AddressPt
                                                      const std::vector<AddressPtr> &outputs) {
   auto dy = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
   auto dx = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
-  CalUpsampleNearest3DGrad(dy, n_, c_, dy_d_, dy_h_, dy_w_, dx_d_, dx_h_, dx_w_, scale_factors_[kIndex0],
-                           scale_factors_[kIndex1], scale_factors_[kIndex2], dx,
-                           reinterpret_cast<cudaStream_t>(cuda_stream_));
+  auto dy_elements = n_ * c_ * dy_d_ * dy_h_ * dy_w_;
+  auto dx_elements = n_ * c_ * dx_d_ * dx_h_ * dx_w_;
+  for (size_t batch_index = 0; batch_index < num_batch_; batch_index++) {
+    CalUpsampleNearest3DGrad(dy + batch_index * dy_elements, n_, c_, dy_d_, dy_h_, dy_w_, dx_d_, dx_h_, dx_w_,
+                             scale_factors_[kIndex0], scale_factors_[kIndex1], scale_factors_[kIndex2],
+                             dx + batch_index * dx_elements, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  }
   return true;
 }
 

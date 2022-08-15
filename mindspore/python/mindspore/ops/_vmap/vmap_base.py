@@ -409,4 +409,8 @@ _ops_vmap_clone_prim_dict = {
     "Cdist": P.Cdist,
     "InstanceNorm": nps.InstanceNorm,
     "InstanceNormGrad": G.InstanceNormGrad,
+    "UpsampleNearest3D": nps.UpsampleNearest3D,
+    "UpsampleTrilinear3D": nps.UpsampleTrilinear3D,
+    "UpsampleNearest3DGrad": G.UpsampleNearest3DGrad,
+    "UpsampleTrilinear3DGrad": G.UpsampleTrilinear3DGrad,
 }

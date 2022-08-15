@@ -18,6 +18,7 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
+from mindspore.ops import functional as F
 from mindspore.ops.operations.nn_ops import UpsampleNearest3D
 
 
@@ -144,3 +145,28 @@ def test_upsample_nearest_3d_error():
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))
         net = UpsampleNearest3DNet()
         net(input_tensor)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_vmap_upsample_nearest3d():
+    """
+    Feature:  UpsampleNearest3D GPU op vmap feature.
+    Description: test the vmap feature of UpsampleNearest3D.
+    Expectation: success.
+    """
+    def manually_batched(func, input0):
+        out_manual = []
+        for i in range(input0.shape[0]):
+            out = func(input0[i])
+            out_manual.append(out)
+        return F.stack(out_manual)
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    # 3 batches
+    input_tensor = Tensor(np.arange(48).reshape([3, 1, 1, 2, 2, 4]).astype(np.float32))
+    net = UpsampleNearest3DNet(output_size=[3, 4, 5])
+    out_manual = manually_batched(net, input_tensor)
+    out_vmap = F.vmap(net, in_axes=(0))(input_tensor)
+    assert np.array_equal(out_manual.asnumpy(), out_vmap.asnumpy())

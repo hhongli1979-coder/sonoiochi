@@ -73,6 +73,8 @@ class UpsampleNearest3DGradGpuKernelMod : public NativeGpuKernelMod {
   size_t dx_d_{};
   size_t dx_h_{};
   size_t dx_w_{};
+  size_t batch_rank_{0};
+  size_t num_batch_{1};
   std::vector<int64_t> out_spatial_size_me_;
   std::vector<float> scale_factors_;
   UpsampleNearest3DGradFunc kernel_func_;

@@ -9659,6 +9659,10 @@ class UpsampleTrilinear3D(Primitive):
 
     One of `output_size` or `scales` must be given, and cannot specify both.
 
+    Note:
+        In Ascend and CPU, batch dimension input is not supported. In GPU, input and output shape is
+        :math`(*B, N, C, D, H, W), where *B refers to the batch dimensions and can be any dimension.
+
     Args:
         output_size (Union[tuple[int], list[int]]): A list of int specifying the output volumetric size. Default: None.
         scales (Union[tuple[float], list[float]]): A list of float specifying the upsampling factors. Default: None.
@@ -9736,6 +9740,10 @@ class UpsampleNearest3D(Primitive):
     neighbor algorithm.
 
     One of `output_size` or `scales` must be given, and cannot specify both.
+
+    Notes:
+        In Ascend and CPU, batch dimension input is not supported. In GPU, input and output shape is
+        :math`(*B, N, C, D, H, W), where *B refers to the batch dimensions and can be any dimension.
 
     Args:
         output_size (Union[tuple[int], list[int]]): A tuple or list of int specifying the output volumetric size.

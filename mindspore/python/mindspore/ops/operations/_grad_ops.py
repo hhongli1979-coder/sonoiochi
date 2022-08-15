@@ -2843,6 +2843,10 @@ class UpsampleTrilinear3DGrad(Primitive):
     """
     Computes gradients for UpsampleTrilinear3DGrad operation.
 
+    Notes:
+        In Ascend and CPU, batch dimension input is not supported. In GPU, input and output shape is
+        :math`(*B, N, C, D, H, W), where *B refers to the batch dimensions and can be any dimension.
+
     Args:
         input_size (Union[tuple[int], list[int]]): A list or tuple of int specifying the forward pass
             input Tensor size, identical to the gradient tensor returned by this op.
@@ -2978,6 +2982,10 @@ class ResizeBicubicGrad(Primitive):
 class UpsampleNearest3DGrad(Primitive):
     """
     Computes gradients for UpsampleNearest3DGrad operation.
+
+    Notes:
+        In Ascend and CPU, batch dimension input is not supported. In GPU, input and output shape is
+        :math`(*B, N, C, D, H, W), where *B refers to the batch dimensions and can be any dimension.
 
     Args:
         input_size (Union[tuple[int], list[int]]): A list or tuple of int specifying the forward pass

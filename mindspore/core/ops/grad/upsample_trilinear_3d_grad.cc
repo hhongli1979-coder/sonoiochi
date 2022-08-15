@@ -46,9 +46,17 @@ abstract::ShapePtr UpsampleTrilinear3DGradInferShape(const PrimitivePtr &primiti
   (void)CheckAndConvertUtils::CheckPositiveVector("input_size", input_size, op_name);
   (void)CheckAndConvertUtils::CheckInteger("the elements number of input_size", SizeToLong(input_size.size()), kEqual,
                                            SizeToLong(kInputIndex5), op_name);
-  const size_t kDimSize5 = 5;
-  if (grad_shape.size() != kDimSize5) {
-    MS_EXCEPTION(TypeError) << "grad_shape of UpsampleTrilinear3D must be 5, but got" << grad_shape.size();
+  // make sure grad has {batch_rank+5}-dimensions.
+  // the shape of x is (*B, N, C, D, H, W), where *B can be any dimensions.
+  int64_t batch_rank = 0;
+  if (primitive->HasAttr(kBatchRank)) {
+    batch_rank = GetValue<int64_t>(primitive->GetAttr(kBatchRank));
+  }
+  const size_t kGradDimSize = kDim5;
+  auto grad_rank = grad_shape.size() - batch_rank;
+  if (grad_rank != kGradDimSize) {
+    MS_EXCEPTION(ValueError) << "grad_shape of UpsampleTrilinear3D must be " << kGradDimSize << ", but got "
+                             << grad_rank;
   }
 
   const size_t kOutputSizeDims = 3;
@@ -93,7 +101,7 @@ abstract::ShapePtr UpsampleTrilinear3DGradInferShape(const PrimitivePtr &primiti
   bool shape_error = false;
   const int shape_dims = 4;
   for (size_t i = 0; i < shape_dims; i++) {
-    if (output_shape[i] != grad_shape[i]) {
+    if (output_shape[i] != grad_shape[batch_rank + i]) {
       shape_error = true;
       break;
     }
@@ -110,7 +118,12 @@ abstract::ShapePtr UpsampleTrilinear3DGradInferShape(const PrimitivePtr &primiti
   }
 
   // Return the dinput shape
-  return std::make_shared<abstract::Shape>(input_size);
+  ShapeVector din_shape;
+  for (int64_t i = 0; i < batch_rank; i++) {
+    din_shape.push_back(grad_shape[i]);
+  }
+  din_shape.insert(din_shape.end(), input_size.begin(), input_size.end());
+  return std::make_shared<abstract::Shape>(din_shape);
 }
 
 TypePtr UpsampleTrilinear3DGradInferType(const PrimitivePtr &primitive,

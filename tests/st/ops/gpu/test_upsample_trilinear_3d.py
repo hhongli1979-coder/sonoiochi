@@ -18,6 +18,7 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
+from mindspore.ops import functional as F
 from mindspore.ops.operations.nn_ops import UpsampleTrilinear3D
 
 
@@ -35,10 +36,10 @@ class UpsampleTrilinear3DNet(nn.Cell):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type', [np.float16, np.float32])
-def test_upsample_nearest_3d_output_size(data_type):
+def test_upsample_trilinear_3d_output_size(data_type):
     """
-    Feature: UpsampleNearest3D
-    Description: Test cases for UpsampleNearest3D operator with output_size.
+    Feature: UpsampleTrilinear3D
+    Description: Test cases for UpsampleTrilinear3D operator with output_size.
     Expectation: The result matches expected output.
     """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
@@ -84,10 +85,10 @@ def test_upsample_nearest_3d_output_size(data_type):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type', [np.float16, np.float32])
-def test_upsample_nearest_3d_output_size_align_corners(data_type):
+def test_upsample_trilinear_3d_output_size_align_corners(data_type):
     """
-    Feature: UpsampleNearest3D
-    Description: Test cases for UpsampleNearest3D operator with output_size,
+    Feature: UpsampleTrilinear3D
+    Description: Test cases for UpsampleTrilinear3D operator with output_size,
     with align corners parameter enabled
     Expectation: The result matches expected output.
     """
@@ -134,10 +135,10 @@ def test_upsample_nearest_3d_output_size_align_corners(data_type):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type', [np.float16, np.float32])
-def test_upsample_nearest_3d_scales(data_type):
+def test_upsample_trilinear_3d_scales(data_type):
     """
-    Feature: UpsampleNearest3D
-    Description: Test cases for UpsampleNearest3D operator with scales.
+    Feature: UpsampleTrilinear3D
+    Description: Test cases for UpsampleTrilinear3D operator with scales.
     Expectation: The result match expected output.
     """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
@@ -185,10 +186,10 @@ def test_upsample_nearest_3d_scales(data_type):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type', [np.float16, np.float32])
-def test_upsample_nearest_3d_scales_align_corners(data_type):
+def test_upsample_trilinear_3d_scales_align_corners(data_type):
     """
-    Feature: UpsampleNearest3D
-    Description: Test cases for UpsampleNearest3D operator with scales,
+    Feature: UpsampleTrilinear3D
+    Description: Test cases for UpsampleTrilinear3D operator with scales,
     with align corners parameter enabled
     Expectation: The result match expected output.
     """
@@ -238,10 +239,10 @@ def test_upsample_nearest_3d_scales_align_corners(data_type):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_upsample_nearest_3d_error():
+def test_upsample_trilinear_3d_error():
     """
-    Feature: UpsampleNearest3D
-    Description: Test cases for UpsampleNearest3D operator with errors.
+    Feature: UpsampleTrilinear3D
+    Description: Test cases for UpsampleTrilinear3D operator with errors.
     Expectation: Raise expected error type.
     """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
@@ -280,3 +281,28 @@ def test_upsample_nearest_3d_error():
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))
         net = UpsampleTrilinear3DNet()
         net(input_tensor)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_vmap_upsample_trilinear_3d():
+    """
+    Feature:  UpsampleTrilinear3D GPU op vmap feature.
+    Description: test the vmap feature of UpsampleTrilinear3D.
+    Expectation: success.
+    """
+    def manually_batched(func, input0):
+        out_manual = []
+        for i in range(input0.shape[0]):
+            out = func(input0[i])
+            out_manual.append(out)
+        return F.stack(out_manual)
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    # 3 batches
+    input_tensor = Tensor(np.arange(48).reshape([3, 1, 1, 2, 2, 4]).astype(np.float32))
+    net = UpsampleTrilinear3DNet(output_size=[3, 4, 5], align_corners=True)
+    out_manual = manually_batched(net, input_tensor)
+    out_vmap = F.vmap(net, in_axes=(0))(input_tensor)
+    assert np.array_equal(out_manual.asnumpy(), out_vmap.asnumpy())

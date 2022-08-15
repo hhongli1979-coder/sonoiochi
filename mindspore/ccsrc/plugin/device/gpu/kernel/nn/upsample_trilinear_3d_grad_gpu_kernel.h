@@ -74,6 +74,8 @@ class UpsampleTrilinear3DGradGpuKernelMod : public NativeGpuKernelMod {
   bool is_null_input_{false};
   bool align_corners_{};
   size_t t_size_{0};
+  size_t batch_rank_{0};
+  size_t num_batch_{1};
 
   // array dims -> reset these
   size_t n_{};

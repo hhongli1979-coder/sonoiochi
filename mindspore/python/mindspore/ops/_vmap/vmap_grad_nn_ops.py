@@ -437,3 +437,29 @@ def get_instance_norm_grad_rule(prim, axis_size):
         return (output_x, 0), (updated_moving_mean, 0), (updated_moving_variance, 0)
 
     return vmap_rule
+
+
+@vmap_rules_getters.register(G.UpsampleNearest3DGrad)
+@vmap_rules_getters.register(G.UpsampleTrilinear3DGrad)
+def get_grid_sampler_vmap_rule(prim, axis_size):
+    """VmapRule for `UpsampleNearest3DGrad` and `UpsampleTrilinear3DGrad`."""
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_prim = _vmap_clone_prim(prim)
+    batch_prim.add_prim_attr("batch_rank", batch_rank)
+
+    def vmap_rule(grad_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, grad_bdim)
+        if is_all_none:
+            return result
+
+        grad, grad_dim = grad_bdim
+        grad = _bdim_at_front(grad, grad_dim, axis_size)
+
+        dx = batch_prim(grad)
+        return (dx, 0)
+
+    return vmap_rule
