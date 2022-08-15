@@ -4425,13 +4425,12 @@ void PynativeExecutor::EndGraph(const py::object &cell, const py::object &out, c
   }
 
   if (!grad_flag()) {
-    forward_executor()->ResetDynamicAbsMap();
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
   }
+  forward_executor()->ResetDynamicAbsMap();
   const py::object ret;
   PynativeExecutorTry(grad_executor()->LinkGraph, &ret, cell, out, args);
-  forward_executor()->ResetDynamicAbsMap();
 }
 
 py::object PynativeExecutor::GradMsFunction(const py::object &out, const py::args &args) const {
