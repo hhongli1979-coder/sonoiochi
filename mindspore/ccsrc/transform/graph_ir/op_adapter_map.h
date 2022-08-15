@@ -361,6 +361,8 @@ constexpr const char kNameGetShape[] = "GetShape";
 constexpr const char kNameKlDivLossGrad[] = "KLDivLossGrad";
 constexpr const char kNameRandomStandardNormal[] = "RandomStandardNormal";
 constexpr const char kNameUnsortedSegmentSum[] = "UnsortedSegmentSum";
+constexpr const char kNameTensorShape[] = "TensorShape";
+
 
 class OpAdapterDesc;
 

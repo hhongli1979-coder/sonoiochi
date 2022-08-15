@@ -289,6 +289,9 @@ void AclPassImpl::SetAclModelBuildOptions(const std::shared_ptr<AscendDeviceInfo
   if (!user_options_cfg_.precision_mode.empty()) {
     ascend_info->SetPrecisionMode(user_options_cfg_.precision_mode);
   }
+  if (!user_options_cfg_.input_shape_range.empty()) {
+    ascend_info->SetInputShapeRange(user_options_cfg_.input_shape_range);
+  }
   if (!user_options_cfg_.insert_op_config_file_path.empty()) {
     ascend_info->SetInsertOpConfigPath(user_options_cfg_.insert_op_config_file_path);
   }

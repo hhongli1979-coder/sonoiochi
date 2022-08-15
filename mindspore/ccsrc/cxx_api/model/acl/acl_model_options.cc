@@ -53,6 +53,7 @@ AclModelOptions::AclModelOptions(const std::shared_ptr<Context> &context) {
   dynamic_batch_size_ = ascend_info->GetDynamicBatchSize();
   dynamic_image_size_ = ascend_info->GetDynamicImageSize();
   precision_mode_ = ascend_info->GetPrecisionMode();
+  input_shape_range_ = ascend_info->GetInputShapeRange();
   op_select_impl_mode_ = ascend_info->GetOpSelectImplMode();
   fusion_switch_cfg_path_ = ascend_info->GetFusionSwitchConfigPath();
   device_id_ = ascend_info->GetDeviceID();
@@ -100,6 +101,7 @@ std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string
     {&input_shape_, ge::ir_option::INPUT_SHAPE},
     {&output_type_, ge::ir_option::OUTPUT_TYPE},
     {&precision_mode_, ge::ir_option::PRECISION_MODE},
+    {&input_shape_range_, ge::ir_option::INPUT_SHAPE_RANGE},
     {&dynamic_batch_size_, ge::ir_option::DYNAMIC_BATCH_SIZE},
     {&dynamic_image_size_, ge::ir_option::DYNAMIC_IMAGE_SIZE}};
 
