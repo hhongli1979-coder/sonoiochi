@@ -22,7 +22,6 @@ from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter, ParameterTuple
 
-
 __all__ = ["GroupLossScaleManager"]
 
 
@@ -97,24 +96,35 @@ class GroupLossScaleManager(Cell):
         >>> dataset = create_custom_dataset()
         >>> model.train(2, dataset)
     """
+
     def __init__(self, init_loss_scale, loss_scale_groups):
         super(GroupLossScaleManager, self).__init__()
+        self.overflow_status_list = None
         self._loss_scale = init_loss_scale
         self.loss_scale_groups = loss_scale_groups
         self.loss_scale_number = 0
         self.layer_loss_scale = None
         self.dynamic_loss_scale = None
+        self.prt = P.debug_ops.Print()
 
-    def set_loss_scale_status(self, loss_scale_number, init_loss_scale):
+    def set_loss_scale_status(self, loss_scale_number, init_loss_scale, overflow_status_list):
         """
         Generate dynamic loss scale tuple and set overflow status list.
 
         Args:
             loss_scale_number (int): The number of loss scale.
             init_loss_scale (float): The initialized loss scale.
+            overflow_status_list (tuple): The parameter tuple maintains the overflow status.
         """
         self.loss_scale_number = loss_scale_number
-        inner_list = [P._DynamicLossScale(layer=x) for x in range(loss_scale_number + 1)] # pylint: disable=W0212
+        self.overflow_status_list = overflow_status_list
+        # inner_list = [P._DynamicLossScale(layer=x) for x in range(loss_scale_number + 1)]  # pylint: disable=W0212
+        inner_list = []
+        for x in range(loss_scale_number + 1):
+            if x != loss_scale_number:
+                inner_list.append(P._DynamicLossScale(layer=x, is_first_node=False))
+            else:
+                inner_list.append(P._DynamicLossScale(layer=x, is_first_node=True))
         self.layer_loss_scale = tuple(inner_list)
         self.dynamic_loss_scale = ParameterTuple(Parameter(Tensor(1, mstype.float32),
                                                            name='layer_loss_scale_{}'.format(x), requires_grad=False)
@@ -143,7 +153,12 @@ class GroupLossScaleManager(Cell):
         return new_loss_scale
 
     def construct(self, x, layer1, layer2):
-        x = self.layer_loss_scale[layer1](x, self.dynamic_loss_scale[layer1] / self.dynamic_loss_scale[layer2])
+        loss_scale = self.dynamic_loss_scale[layer1] / self.dynamic_loss_scale[layer2]
+        self.prt("xsu layer1: ", layer1)
+        self.prt("xsu layer2: ", layer2)
+        self.prt("dynamic_loss_scale: ", loss_scale)
+        x = self.layer_loss_scale[layer1](x, self.dynamic_loss_scale[layer1] / self.dynamic_loss_scale[layer2],
+                                          self.overflow_status_list[len(self.overflow_status_list) - layer1 - 1])
         return x
 
     def get_loss_scale(self):
@@ -163,3 +178,20 @@ class GroupLossScaleManager(Cell):
             :class:`mindspore.boost.GroupLossScaleManager`.
         """
         return self
+
+    def update_loss_scale(self, overflow):
+        """
+        Update the loss scale value according to the status of `overflow`.
+
+        Args:
+            overflow (bool): Whether the overflow occurs during the training.
+        """
+
+    def get_drop_overflow_update(self):
+        """
+        Whether to drop optimizer update for current step when there is an overflow.
+
+        Returns:
+            bool, always True.
+        """
+        return True

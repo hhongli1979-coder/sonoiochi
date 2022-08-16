@@ -154,6 +154,7 @@
 #include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_gru.h"
 #include "plugin/device/ascend/optimizer/enhancer/add_attr_for_3d_graph.h"
 #include "plugin/device/ascend/optimizer/enhancer/split_n_optimizer.h"
+#include "plugin/device/ascend/optimizer/enhancer/replace_node_for_overflow_check.h"
 #include "plugin/device/ascend/optimizer/mindir/space_batch_nd_attr_update.h"
 #include "plugin/device/ascend/optimizer/mindir/aicpu_lib_select.h"
 #include "plugin/device/ascend/optimizer/mindir/dropout_unify_mindir.h"
@@ -562,11 +563,12 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
     other2_pm->AddPass(std::make_shared<GetnextTensorMoveElimination>());
   }
   other2_pm->AddPass(std::make_shared<CheckConsistency>());
+  other2_pm->AddPass(std::make_shared<ReplaceNodeForOverflowCheck>());
   optimizer2->AddPassManager(other2_pm);
   (void)optimizer2->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
 #ifdef ENABLE_DUMP_IR
-  if (save_graphs) {
+  if (true) {
     std::string file_name = "hwopt_d_end_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
     DumpIR(file_name, kernel_graph, true, kWholeStack);
     DumpIRProto(kernel_graph, "after_hwopt_" + std::to_string(kernel_graph->graph_id()));

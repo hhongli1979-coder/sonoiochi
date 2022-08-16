@@ -458,6 +458,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
         self.gpu_target = (context.get_context("device_target") == "GPU")
         self.loss_scaling_manager = None
+        self.prt = P.debug_ops.Print()
 
         if self.auto_boost.boost_config.get("loss_scale_group", False):
             self.enable_enhanced_amp = True
@@ -483,13 +484,13 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
                 raise TypeError("The scale_sense must be Cell or Tensor, but got {}".format(type(scale_sense)))
 
     def construct(self, *inputs):
+        self.prt("boost_cell_wrapper: length of loss scale groups: ", len(self.loss_scale_groups))
         weights = self.weights
         loss = self.network(*inputs)
 
         if self.enable_enhanced_amp:
             scaling_sens = F.fill(loss.dtype, loss.shape, 1)
             grads = self.grad(self.network, weights)(*inputs, scaling_sens)
-            grads = self.grad_reducer(grads)
             cond, scaling_sens = self._enhanced_amp_process_overflow_status(grads)
         else:
             scaling_sens = self.scale_sense
@@ -567,7 +568,8 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             loss_scale_temp += (new_loss_scale_value,) * self.optimizer_loss_scale[layer]
             layer += 1
         if P.Less()(overflow_global_flag, self.base):
-            grads = self.hyper_map(F.partial(_grad_scale), loss_scale_temp, grads)
+            grads = self.grad_reducer(grads)
+            grads = F.depend(self.hyper_map(F.partial(_grad_scale), loss_scale_temp, grads), grads)
             overflow_global_flag = F.depend(overflow_global_flag, self.optimizer(grads))
         return overflow_global_flag, loss_scale_temp[0]
 
@@ -689,7 +691,8 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         self.overflow_status_list = ParameterTuple(Parameter(Tensor(np.zeros(shape=[8]), mstype.float32),
                                                              name='mix_layer_status_{}'.format(x), requires_grad=False)
                                                    for x in range(loss_scale_number))
-        self.loss_scaling_manager.set_loss_scale_status(loss_scale_number, self.loss_scaling_manager.get_loss_scale())
+        self.loss_scaling_manager.set_loss_scale_status(loss_scale_number, self.loss_scaling_manager.get_loss_scale(),
+                                                        self.overflow_status_list)
 
     def _get_root(self, i):
         """

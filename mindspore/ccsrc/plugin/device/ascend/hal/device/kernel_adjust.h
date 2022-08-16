@@ -170,6 +170,7 @@ class KernelAdjust {
                                              const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
   void InsertDynamicLossScaleCheckOperations(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                              std::vector<AnfNodePtr> *dynamic_loss_scale_param_list) const;
+//  void InsertDynamicLossScaleOverflowCheckOperations(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
   std::shared_ptr<Tensor> CreateTensor(int32_t initial_value) const;
   std::shared_ptr<Parameter> CreateParameter(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                              const string parameter_name) const;
