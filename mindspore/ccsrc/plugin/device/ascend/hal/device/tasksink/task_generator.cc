@@ -230,17 +230,15 @@ void TaskGenerator::GetNodeAddresses(const CNodePtr &anf_node_ptr, AddressPtrLis
       MS_EXCEPTION_IF_NULL(prenode_with_index.first);
       if (AnfUtils::IsRealCNodeKernel(prenode_with_index.first) &&
           common::AnfAlgo::IsNonTaskOp(prenode_with_index.first->cast<CNodePtr>())) {
-        if (!common::AnfAlgo::IsPhonyNode(prenode_with_index.first->cast<CNodePtr>())) {
-          // use memory offset to implement NonTask Type Split op
-          // when op A -> split(NonTask) -> op B, op B's input addr is split's input0's addr + offset
-          // offset is split's output index * split's output size
-          auto split_input0_device_address = AnfAlgo::GetPrevNodeOutputAddr(prenode_with_index.first, 0);
-          MS_EXCEPTION_IF_NULL(split_input0_device_address);
-          input->addr =
-            static_cast<uint8_t *>(split_input0_device_address->ptr_) + (prenode_with_index.second * input->size);
-          MS_LOG(INFO) << "Change " << anf_node_ptr->fullname_with_scope() << "'s input " << i << " address to "
-                       << split_input0_device_address->ptr_ << " + " << prenode_with_index.second * input->size;
-        }
+        // use memory offset to implement NonTask Type Split op
+        // when op A -> split(NonTask) -> op B, op B's input addr is split's input0's addr + offset
+        // offset is split's output index * split's output size
+        auto split_input0_device_address = AnfAlgo::GetPrevNodeOutputAddr(prenode_with_index.first, 0);
+        MS_EXCEPTION_IF_NULL(split_input0_device_address);
+        input->addr =
+          static_cast<uint8_t *>(split_input0_device_address->ptr_) + (prenode_with_index.second * input->size);
+        MS_LOG(INFO) << "Change " << anf_node_ptr->fullname_with_scope() << "'s input " << i << " address to "
+                     << split_input0_device_address->ptr_ << " + " << prenode_with_index.second * input->size;
       }
       kernel_inputs.push_back(input);
     }
@@ -271,7 +269,7 @@ void TaskGenerator::GetNodeAddresses(const CNodePtr &anf_node_ptr, AddressPtrLis
     LaunchAddrCleanKernel(anf_node_ptr, &kernel_inputs);
   }
 
-  MS_LOG(INFO) << "addrs:";
+  MS_LOG(INFO) << anf_node_ptr->fullname_with_scope() << "'s addrs:";
   for (auto &addr : kernel_inputs) {
     MS_LOG(INFO) << "  inputs: addr: " << addr->addr << ", size: " << addr->size;
   }
@@ -293,9 +291,6 @@ void TaskGenerator::SetFftsSubgraphNodesAddresses(const CNodePtr &anf_node_ptr) 
   MS_EXCEPTION_IF_NULL(ffts_subgraph);
   auto nodes = ffts_subgraph->execution_order();
   for (const auto &node : nodes) {
-    if (common::AnfAlgo::IsPhonyNode(node)) {
-      continue;
-    }
     AddressPtrList kernel_inputs;
     AddressPtrList kernel_workspaces;
     AddressPtrList kernel_outputs;

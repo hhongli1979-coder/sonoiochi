@@ -21,6 +21,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "utils/anf_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/slice_info.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/cut_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/partition/graph_partition.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib_manager.h"

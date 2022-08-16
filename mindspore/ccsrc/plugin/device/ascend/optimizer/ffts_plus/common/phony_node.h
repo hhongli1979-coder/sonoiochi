@@ -23,7 +23,7 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "backend/common/session/kernel_graph.h"
-#include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/slice_info.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/tensor_slice_info.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/node_slice_info.h"
 
@@ -32,6 +32,7 @@ namespace opt {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 
 void AssignPhonySplitAttr(const AnfNodePtr &node);
+void AssignPhonyConcatAttr(const AnfNodePtr &node);
 
 AnfNodePtrList CreatePhonySplitWithGetItemList(const AnfNodePtr &input, const KernelWithIndex &orig_node_with_input,
                                                const KernelGraphPtr &graph, const TensorSliceInfoPtr &tensor_slice_info,

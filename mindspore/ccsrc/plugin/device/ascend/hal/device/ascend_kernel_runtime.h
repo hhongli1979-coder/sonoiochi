@@ -68,6 +68,8 @@ class AscendKernelRuntime : public KernelRuntime {
 #ifndef ENABLE_SECURITY
   void PreInit() override;
 #endif
+  void AssignDynamicMemory(const session::KernelGraph &graph) override;
+
   uint64_t GetAvailableMemMaxSize() const override;
   DeviceType GetTargetDeviceType() const override { return DeviceType::kAscend; };
   std::shared_ptr<DeviceEvent> CreateDeviceEvent() override;
@@ -97,6 +99,14 @@ class AscendKernelRuntime : public KernelRuntime {
   static bool NeedDestroyHccl();
   static bool DestroyHccl();
   void SetCurrentContext();
+
+  // FFTS memory assign
+  void UpdateFFTSNodeWorkspace(const session::KernelGraph &graph);
+  void AssignFFTSPhonyNodeMem(const CNodePtr &node);
+  void AssignFFTSNodeSubGraphMem(MemType type, const KernelGraphPtr &graph);
+  void AssignFFTSNodeInputMem(MemType type, const AnfNodePtr &node, const KernelGraphPtr &sub_graph);
+  void AssignFFTSNodeOutputMem(const AnfNodePtr &node, const KernelGraphPtr &sub_graph);
+  void AssignFFTSNodeMem(MemType type, const AnfNodePtr &node);
 
   void ClearGraphModelMap();
   bool GraphWithEmptyTaskList(const session::KernelGraph &graph) const;

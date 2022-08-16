@@ -26,6 +26,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "kernel/kernel_build_info.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/slice_info.h"
 
 namespace mindspore {
 namespace opt {

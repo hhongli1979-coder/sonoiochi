@@ -35,11 +35,13 @@ class AscendSomas : public somas::Somas {
 #ifndef ENABLE_SECURITY
   void ConvertToProfilingNode(uint32_t graph_id) const override;
 #endif
+
  private:
   bool Initialize() override;
   string GetDeviceName() const override;
   size_t GetCommunicationReservedSize() const override;
   size_t GetAlignSize(size_t original_size) const override;
+  bool GetGraphOutputProcess(const session::KernelGraph &graph) const override;
 
   bool GetDependExecOrderFlag(const session::KernelGraph &graph) const override;
   std::vector<vector<uint32_t>> GetStreamGroupInfo(const session::KernelGraph &graph) const override;
@@ -51,7 +53,12 @@ class AscendSomas : public somas::Somas {
   void InitEventInfo(const session::KernelGraph &graph);
   void IndependentNodeOutputProcess(const session::KernelGraph &graph);
   void NonTaskSplitProcess(const session::KernelGraph &graph);
+  void PhonyConcatProcess(const session::KernelGraph &graph);
+  void MarkNodeParallerInformation(const session::KernelGraph &graph);
+  void RemoveUnusedControlTensor(const session::KernelGraph &graph);
+  bool CheckPhonyConcatContiguous(const CNodePtr &node) const;
   std::map<uint32_t, somas::EventPair> event_map_;
+  mindspore::HashMap<somas::SomasNodePtr, std::vector<somas::SomasNodePtr>> scope_nodes_map_;
 };
 REG_SOMAS(Ascend, DeviceType::kAscend, AscendSomas)
 }  // namespace ascend

@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 #include <stack>
+#include <unordered_set>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -96,6 +97,7 @@ class Somas {
   virtual std::vector<vector<uint32_t>> GetStreamGroupInfo(const session::KernelGraph &graph) const;
   virtual bool GetDependExecOrderFlag(const session::KernelGraph &graph) const = 0;
   virtual std::pair<bool, std::string> GetDebugConfig() const;
+  virtual bool GetGraphOutputProcess(const session::KernelGraph &graph) const { return false; }
 
   virtual std::map<std::string, UnReuseType> GetUnReuseNodeType(const session::KernelGraph &graph) const;
   virtual std::map<std::string, UnReuseType> GetUnReuseNodeName(const session::KernelGraph &graph) const;
@@ -205,6 +207,9 @@ class Somas {
   bool CalcSomasModelHash(const session::KernelGraph &graph);
   bool LoadSomasCache(const session::KernelGraph &graph);
 
+  // special kernel
+  bool IsNeedSkipNode(const AnfNodePtr &anf_node);
+
   // log
   std::string Offline() const;
   void DumpOfflineIR(const string &filename) const;
@@ -225,6 +230,9 @@ class Somas {
   std::vector<SomasTensorPtr> control_tensors_list_;
   std::vector<SomasTensorPtr> tensors_list_;
   std::vector<SomasNodePtr> nodes_list_;
+
+  std::unordered_set<std::string> skip_node_name_list_{};
+  bool skip_graph_output_{false};
 
   mindspore::HashMap<size_t, SomasStreamPtr> streams_map_;
   mindspore::HashMap<void *, vector<SomasParameterPtr>> parameters_map_;

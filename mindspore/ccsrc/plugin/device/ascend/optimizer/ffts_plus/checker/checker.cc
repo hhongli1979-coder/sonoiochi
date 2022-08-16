@@ -18,6 +18,7 @@
 #include <functional>
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/shape_transform.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/cut_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/slice_info.h"
 
 namespace mindspore {
 namespace opt {

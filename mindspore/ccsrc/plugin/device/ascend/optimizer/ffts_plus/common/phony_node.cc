@@ -131,6 +131,7 @@ void SetKernelInfoForPhonySplit(const AnfNodePtr &phony_split, const KernelWithI
   auto reshape_type = build_info->GetInputReshapeType(orig_node_with_input.second);
   // set kernel info
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  builder->SetKernelType(FFTS_PLUS_KERNEL);
   builder->SetInputsFormat({format});
   builder->SetInputsDeviceType({device_type});
   builder->SetInputsReshapeType({reshape_type});
@@ -179,6 +180,7 @@ void SetKernelInfoForPhonyConcat(const AnfNodePtr &phony_concat, const std::vect
   }
   // set kernel info
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  builder->SetKernelType(FFTS_PLUS_KERNEL);
   builder->SetInputsFormat(inputs_format);
   builder->SetInputsDeviceType(inputs_device_type);
   builder->SetInputsReshapeType(inputs_reshape_type);
@@ -204,6 +206,14 @@ void AssignPhonySplitAttr(const AnfNodePtr &node) {
   common::AnfAlgo::SetNodeAttr(kAttrSplitInfoIndex, MakeValue(index_list), node);
   common::AnfAlgo::SetNodeAttr(kAttrSplitInfoSize, MakeValue(size_list), node);
   common::AnfAlgo::SetNodeAttr(kAttrSplitInfoOffset, MakeValue(offset_list), node);
+  // TODO(lqk) : Add skip operator
+  // common::AnfAlgo::SetNodeAttr(kAttrSkipRead, MakeValue(false), node);
+}
+
+void AssignPhonyConcatAttr(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  // TODO(lqk) : Add skip operator
+  // common::AnfAlgo::SetNodeAttr(kAttrSkipWrite, MakeValue(false), node);
 }
 
 AnfNodePtrList CreatePhonySplitWithGetItemList(const AnfNodePtr &input, const KernelWithIndex &orig_node_with_input,
