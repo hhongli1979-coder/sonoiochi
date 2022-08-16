@@ -26,7 +26,7 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.train.callback._callback import Callback
-
+from mindspore._checkparam import Validator
 
 _ema_op = C.MultitypeFuncGraph("_ema_op")
 _swap_params_op = C.MultitypeFuncGraph("_swap_params_op")
@@ -111,3 +111,27 @@ class EMACell(nn.Cell):
         if untrainable_params:
             self.hyper_map(_swap_params_op,
                            self._untrainable_params, untrainable_params)
+
+
+class EMAConfig():
+    '''
+    save_checkpoint_steps: 保存模型的步数
+    keep_checkpoint_max: 模型的最多保存个数
+    train_val: 训练时计算loss
+    save_path: 保存路径
+    '''
+
+    def __init__(self,
+                 save_checkpoint_steps=1,
+                 keep_checkpoint_max=5,
+                 train_eval=False):
+
+        if save_checkpoint_steps is not None:
+            save_checkpoint_steps = Validator.check_non_negative_int(
+                save_checkpoint_steps)
+        if keep_checkpoint_max is not None:
+            keep_checkpoint_max = Validator.check_non_negative_int(
+                keep_checkpoint_max)
+
+        Validator.check_bool(train_eval)
+
