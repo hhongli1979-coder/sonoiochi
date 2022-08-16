@@ -24,7 +24,6 @@
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/optimizer/common/format_utils.h"
-#include "ops/quant_dtype_cast.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore::lite::quant {
@@ -56,10 +55,11 @@ int DTypeTransformPass::Transform() {
       MS_LOG(ERROR) << "InsertForwardCastNode failed, cnode name: " << cnode->fullname_with_scope();
       return status;
     }
-    if (!CheckNodeInSet(cnode, kFP32OutputOperator)) {
+    // DetectionPostProcess op(Uint8toFp32, not need backward cast node)
+    if (!CheckNodeInSet(cnode, kUint8toFP32Operator)) {
       status = InsertBackwardCastNode(cnode, curr_quant_type);
       if (status != RET_OK) {
-        MS_LOG(ERROR) << "InsertForwardCastNode failed, cnode name: " << cnode->fullname_with_scope();
+        MS_LOG(ERROR) << "InsertBackwardCastNode failed, cnode name: " << cnode->fullname_with_scope();
         return status;
       }
     }
@@ -104,18 +104,6 @@ int DTypeTransformPass::DoParameterNodeTrans(const CNodePtr &cnode, const Parame
     MS_LOG(ERROR) << input_node->fullname_with_scope() << " set new dtype failed.";
     return ret;
   }
-
-  auto abstract_base = input_node->abstract();
-  CHECK_NULL_RETURN(abstract_base);
-  if (!utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
-    MS_LOG(ERROR) << "Abstract of node should be abstract tensor, input node name: "
-                  << input_node->fullname_with_scope();
-    return RET_ERROR;
-  }
-  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
-  CHECK_NULL_RETURN(abstract_tensor);
-  CHECK_NULL_RETURN(abstract_tensor->element());
-  abstract_tensor->element()->set_type(TypeIdToType(kNumberTypeInt8));
   return RET_OK;
 }
 
@@ -155,11 +143,17 @@ int DTypeTransformPass::DoNodeDTypeTrans(const CNodePtr &cnode) {
     return RET_ERROR;
   }
   if (cnode_dtype == kNumberTypeUInt8) {
+    MS_LOG(INFO) << "cnode dtype kNumberTypeUInt8, cnode name: " << cnode->fullname_with_scope();
     if (UpdateDataType(cnode, kNumberTypeInt8) != RET_OK) {
       MS_LOG(ERROR) << "Update data type failed, cnode name: " << cnode->fullname_with_scope();
       return RET_ERROR;
     }
-    // output quant params
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+      auto primitive_c = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(0));
+      auto primc = api::MakeShared<mindspore::ops::QuantDTypeCast>(primitive_c);
+      primc->set_dst_t(kNumberTypeInt8);
+    }
+    // update output quant param zp
     if (curr_quant_param_holder->get_output_quant_params().empty()) {
       MS_LOG(ERROR) << "output quant params empty.";
       return RET_ERROR;
@@ -171,22 +165,29 @@ int DTypeTransformPass::DoNodeDTypeTrans(const CNodePtr &cnode) {
     curr_quant_param_holder->set_output_quant_param(0, out_quant_params);
   }
 
+  // DTypeCastNode, set quant type
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+    curr_quant_param_holder->set_quant_type(schema::QuantType_QUANT_NONE);
+  }
+
   for (size_t index = 1; index < cnode->size(); index++) {
     auto input_node = cnode->input(index);
     CHECK_NULL_RETURN(input_node);
-    if (IsGraphInput(input_node)) {
+    if (IsGraphInput(input_node) || input_node->isa<mindspore::CNode>()) {
       // updata graph input quant params
       if (curr_quant_param_holder->get_input_quant_params().size() < index) {
         MS_LOG(ERROR) << "quant params invalid.";
         return RET_ERROR;
       }
       auto input_quant_params = curr_quant_param_holder->get_input_quant_params()[index - 1];
+      if (input_quant_params.empty() || !input_quant_params.front().inited) {
+        MS_LOG(WARNING) << "input node not quantizied, input node name: " << input_node->fullname_with_scope();
+        continue;
+      }
       for (auto &quant_param : input_quant_params) {
         quant_param.zeroPoint -= kU8ZeroPointOffset;
       }
       curr_quant_param_holder->set_input_quant_param(index - 1, input_quant_params);
-    } else if (input_node->isa<mindspore::CNode>()) {
-      continue;
     } else if (input_node->isa<mindspore::Parameter>()) {  // weight data
       auto ret = DoParameterNodeTrans(cnode, input_node->cast<ParameterPtr>(), index);
       if (ret != RET_OK) {
@@ -226,6 +227,7 @@ int DTypeTransformPass::InsertForwardCastNode(const CNodePtr &cnode, schema::Qua
         MS_LOG(ERROR) << "InserQuantCastNode failed, cnode name: " << cnode->fullname_with_scope();
         return status;
       }
+      MS_LOG(INFO) << "InserQuantCastNode forward Uint8toInt8, cnode name: " << cnode->fullname_with_scope();
     }
   }
   return RET_OK;
@@ -254,13 +256,14 @@ int DTypeTransformPass::InsertBackwardCastNode(const CNodePtr &cnode, schema::Qu
         MS_LOG(ERROR) << "InserQuantCastNode dequant failed, cnode name: " << cnode->fullname_with_scope();
         return status;
       }
+      MS_LOG(INFO) << "InserQuantCastNode backward Int8toUint8, cnode name: " << cnode->fullname_with_scope();
     }
   }  // node_users
   return RET_OK;
 }
 
 bool DTypeTransformPass::CheckNeedDTypeTrans(const CNodePtr &cnode) {
-  if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast) || opt::IsSpecialType(cnode)) {
+  if (opt::IsSpecialType(cnode)) {
     return false;
   }
   TypeId cnode_dtype = kTypeUnknown;
@@ -268,7 +271,10 @@ bool DTypeTransformPass::CheckNeedDTypeTrans(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "Get data type failed, cnode name: " << cnode->fullname_with_scope();
     return false;
   }
-  if (cnode_dtype != kNumberTypeUInt8 && !CheckNodeInSet(cnode, kFP32OutputOperator)) {
+  bool is_fp32_output =
+    opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast) || CheckNodeInSet(cnode, kUint8toFP32Operator);
+  if (cnode_dtype != kNumberTypeUInt8 && !is_fp32_output) {
+    MS_LOG(DEBUG) << "dtype not kNumberTypeUInt8, cnode name: " << cnode->fullname_with_scope();
     return false;
   }
   return true;

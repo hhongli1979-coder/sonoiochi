@@ -399,6 +399,8 @@ int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph,
     return RET_ERROR;
   }
   cnode->set_input(index, quant_cast_cnode);
+  MS_LOG(INFO) << "InserForwardQuantCastNode cnode name: " << cnode->fullname_with_scope() << " src dtype:" << src_dtype
+               << " dst_type: " << dst_dtype;
   return RET_OK;
 }
 int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode,
@@ -407,6 +409,15 @@ int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &gra
   if (cast_dtype != kNumberTypeUInt8 && cast_dtype != kNumberTypeFloat32) {
     MS_LOG(ERROR) << "Invalie cast dtype: " << cast_dtype;
     return RET_NOT_SUPPORT;
+  }
+  CHECK_NULL_RETURN(output_node);
+  auto ret = CheckDataType(output_node, cast_dtype);
+  if (ret == RET_NO_CHANGE) {
+    MS_LOG(DEBUG) << "input node not dtype: " << cast_dtype;
+    return RET_OK;
+  } else if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Check data type failed, output node name: " << output_node->fullname_with_scope();
+    return ret;
   }
   auto manager = graph->manager();
   if (manager == nullptr) {
@@ -449,6 +460,8 @@ int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &gra
     return RET_ERROR;
   }
   manager->SetEdge(output_node, index, quant_cast_cnode);
+  MS_LOG(INFO) << "InserBackwardDeQuantCastNode cnode name: " << cnode->fullname_with_scope()
+               << " src dtype:" << src_dtype << " dst_type: " << dst_dtype;
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant

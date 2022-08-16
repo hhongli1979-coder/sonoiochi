@@ -51,7 +51,7 @@ constexpr int kMinIterations = 40;
 const std::set<PrimitivePtr> kHasBiasOperator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
                                                  prim::kPrimMatMulFusion, prim::kPrimFullConnection,
                                                  prim::kPrimLayerNormFusion};
-const std::set<PrimitivePtr> kFP32OutputOperator = {prim::kPrimDetectionPostProcess};
+const std::set<PrimitivePtr> kUint8toFP32Operator = {prim::kPrimDetectionPostProcess};
 
 enum ActivationQuantizedMethod {
   MAX_MIN = 0,

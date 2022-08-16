@@ -56,15 +56,17 @@ bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
   if (quant_holder->quant_type() != schema::QuantType_QUANT_NONE) {
     return quant_holder->quant_type() == schema::QuantType_QUANT_ALL;
   }
-  // Check input quant params, quantization parameters exist for all activations.
-  for (size_t i = 1; i < cnode->size(); ++i) {
-    auto input = cnode->input(i);
-    if (input->isa<CNode>() && !quant_holder->CheckInit(i - kPrimOffset, true)) {
-      return false;
+  if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+    // Check input quant params, quantization parameters exist for all activations.
+    for (size_t i = 1; i < cnode->size(); ++i) {
+      auto input = cnode->input(i);
+      if (input->isa<CNode>() && !quant_holder->CheckInit(i - kPrimOffset, true)) {
+        return false;
+      }
     }
   }
   // Check output quant params.
-  if (!CheckNodeInSet(cnode, fp32_output_operator) && !quant_holder->IsOutputQuantParamsInited()) {
+  if (!CheckNodeInSet(cnode, kUint8toFP32Operator) && !quant_holder->IsOutputQuantParamsInited()) {
     return false;
   }
   return true;
