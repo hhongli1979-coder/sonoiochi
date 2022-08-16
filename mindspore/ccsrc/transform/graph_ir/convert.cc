@@ -1768,6 +1768,7 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
   MS_EXCEPTION_IF_NULL(adpt);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input);
+  // subgraph's partial node do not convert in while case.
   if (Convert(input) == nullptr && IsSubGraph()) {
     MS_LOG(INFO) << "Convert input node failed, input node: " << input->fullname_with_scope()
                  << ", node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString();
