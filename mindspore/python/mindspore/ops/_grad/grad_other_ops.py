@@ -19,7 +19,9 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from mindspore.ops.composite.multitype_ops.ones_like_impl import ones_like
 from .grad_base import bprop_getters
+
 
 # Unused parameters are placeholders.
 
@@ -30,6 +32,7 @@ def get_bprop_assign(self):
 
     def bprop(x, y, out, dout):
         return (dout, zeros_like(y))
+
     return bprop
 
 
@@ -39,6 +42,7 @@ def get_bprop_invert_permutation(self):
 
     def bprop(x, out, dout):
         return (zeros_like(x),)
+
     return bprop
 
 
@@ -48,6 +52,7 @@ def get_bprop_iou(self):
 
     def bprop(x, y, out, dout):
         return zeros_like(x), zeros_like(y)
+
     return bprop
 
 
@@ -64,6 +69,7 @@ def get_bprop_sync_batch_norm(self):
         dscale = out[1]
         dbias = out[2]
         return dx, dscale, dbias, zeros_like(mean), zeros_like(variance)
+
     return bprop
 
 
@@ -73,17 +79,29 @@ def get_bprop_gpu_convert_to_dynamic_shape(self):
 
     def bprop(x, out, dout):
         return (dout,)
+
     return bprop
 
 
-@bprop_getters.register(P._DynamicLossScale) # pylint: disable=W0212
+@bprop_getters.register(P._DynamicLossScale)  # pylint: disable=W0212
 def get_bprop_dynamic_loss_scale(self):
     """Get backprop for dynamic_loss_scale."""
     mul = P.Mul()
-    mul.add_prim_attr('split_overflow', True)
-    mul.add_prim_attr('layer_overflow', self.layer)
+    # mul.add_prim_attr('split_overflow', True)
+    # mul.add_prim_attr('layer_overflow', self.layer)
+    assign = P.Assign()
+    assign.add_prim_attr('split_overflow', True)
+    assign.add_prim_attr('layer_overflow', self.layer)
+    assign.add_prim_attr('graph_overflow', True)
+    assign.add_prim_attr('need_overflow_check', True)
+    if self.is_first_node:
+        assign.add_prim_attr('is_first_seq', True)
 
-    def bprop(x, loss_scale, out, dout):
+    def bprop(x, loss_scale, overflow_status, out, dout):
         res = mul(dout, loss_scale)
-        return res, zeros_like(loss_scale)
+        ass = assign(overflow_status, zeros_like(overflow_status))
+        res = P.Depend()(res, ass)
+
+        return res, zeros_like(loss_scale), ass
+
     return bprop

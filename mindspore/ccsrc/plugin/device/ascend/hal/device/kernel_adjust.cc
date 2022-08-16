@@ -46,6 +46,7 @@ constexpr auto kGradients = "Gradients";
 constexpr auto kSpecifyParameter = "accu_status";
 constexpr auto kSplitOverFlow = "split_overflow";
 constexpr auto kLayerOverFlow = "layer_overflow";
+constexpr auto kGraphOverFlow = "graph_overflow";
 constexpr auto kMixLayerStatusParameter = "mix_layer_status";
 int64_t kNPUShape = 8;
 constexpr size_t kLastHandleDiff = 2;
@@ -1031,9 +1032,17 @@ void KernelAdjust::InsertDynamicLossScaleCheckOperations(const std::shared_ptr<s
   int64_t cur_param = static_cast<int64_t>(dynamic_loss_scale_param_list->size()) - 1;
   CNodePtr npu_alloc_cnode;
   std::set<int64_t> viewed_id;
+
+  auto mng = kernel_graph_ptr->manager();
+  if (mng == nullptr) {
+    mng = Manage(kernel_graph_ptr, true);
+    kernel_graph_ptr->set_manager(mng);
+  }
+  MS_EXCEPTION_IF_NULL(mng);
   for (size_t i = 0; i < execution_order.size(); ++i) {
     auto cur_node = execution_order[i];
     auto cur_stream_id = AnfAlgo::GetStreamId(cur_node);
+
     if (common::AnfAlgo::HasNodeAttr(kSplitOverFlow, cur_node) || (i == end_gradient_index)) {
       if (first_layer_op) {
         npu_alloc_cnode = CreateNPUAllocStatus(kernel_graph_ptr);
@@ -1065,6 +1074,7 @@ void KernelAdjust::InsertDynamicLossScaleCheckOperations(const std::shared_ptr<s
         auto assign_add_cnode =
           CreateAssignAdd(kernel_graph_ptr, npu_alloc_cnode, dynamic_loss_scale_param_list->at(cur_param));
         AnfAlgo::SetStreamId(cur_stream_id, assign_add_cnode.get());
+        mng->Replace(cur_node, assign_add_cnode);
         (void)new_execution_order.emplace_back(assign_add_cnode);
         (void)viewed_id.insert(cur_param);
         cur_param--;
@@ -1073,7 +1083,7 @@ void KernelAdjust::InsertDynamicLossScaleCheckOperations(const std::shared_ptr<s
       AnfAlgo::SetStreamId(cur_stream_id, npu_clear_cnode.get());
       (void)new_execution_order.emplace_back(npu_clear_cnode);
     }
-    (void)new_execution_order.emplace_back(cur_node);
+    // (void)new_execution_order.emplace_back(cur_node);
   }
   kernel_graph_ptr->set_execution_order(new_execution_order);
   MS_LOG(INFO) << "End Insert Dynamic Loss Scale Operations.";
