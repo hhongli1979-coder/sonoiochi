@@ -133,6 +133,7 @@ FuncGraphPtr MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg,
   if (after_fg->get_inputs().size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs = after_fg->get_inputs();
     auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
+    AbstractBasePtrList elem;
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new MakeTuple failed";
       return nullptr;
@@ -141,10 +142,13 @@ FuncGraphPtr MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg,
     MS_CHECK_TRUE_MSG(make_tuple_prim_c != nullptr, nullptr, "Failed to create make_tuple_prim_c.");
     auto make_tuple_prim = NewValueNode(make_tuple_prim_c);
     MS_CHECK_TRUE_MSG(make_tuple_prim != nullptr, nullptr, "Failed to create value node.");
+    std::transform(make_tuple_inputs.begin(), make_tuple_inputs.end(), std::back_inserter(elem),
+                   [](const AnfNodePtr &node) { return node->abstract(); });
     make_tuple_inputs.insert(make_tuple_inputs.begin(), make_tuple_prim);
     auto make_tuple_cnode = after_fg->NewCNode(make_tuple_inputs);
     MS_CHECK_TRUE_MSG(make_tuple_cnode != nullptr, nullptr, "Failed to create C node.");
     make_tuple_cnode->set_fullname_with_scope("return tuple");
+    make_tuple_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
     auto return_prim_ptr = std::make_shared<ops::Return>();
     if (return_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new Return failed";
@@ -158,6 +162,7 @@ FuncGraphPtr MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg,
     auto cnode = after_fg->NewCNode(op_inputs);
     MS_CHECK_TRUE_MSG(cnode != nullptr, nullptr, "Failed to create C node.");
     cnode->set_fullname_with_scope("Return");
+    cnode->set_abstract(make_tuple_cnode->abstract());
     after_fg->set_return(cnode);
   } else {
     auto return_prim_ptr = std::make_shared<ops::Return>();
@@ -169,10 +174,13 @@ FuncGraphPtr MindIRControlFlowAdjust::AddAfterFuncGraph(const FuncGraphPtr &fg,
     MS_CHECK_TRUE_MSG(return_prim_c != nullptr, nullptr, "Failed to create return_prim_c.");
     auto value_node = NewValueNode(return_prim_c);
     MS_CHECK_TRUE_MSG(value_node != nullptr, nullptr, "Failed to create value node.");
-    std::vector<AnfNodePtr> op_inputs{value_node, after_fg->get_inputs().front()};
+    auto input_node = after_fg->get_inputs().front();
+    MS_EXCEPTION_IF_NULL(input_node);
+    std::vector<AnfNodePtr> op_inputs{value_node, input_node};
     auto return_cnode = after_fg->NewCNode(op_inputs);
     MS_CHECK_TRUE_MSG(return_cnode != nullptr, nullptr, "Failed to create C node.");
     return_cnode->set_fullname_with_scope("Return");
+    return_cnode->set_abstract(input_node->abstract());
     after_fg->set_return(return_cnode);
   }
   return after_fg;

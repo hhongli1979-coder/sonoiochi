@@ -390,10 +390,13 @@ STATUS FunctionalizeWhile::IdentifyCondSubgraphOutput() {
     return RET_NULL_PTR;
   }
   // cond subgraph output is LoopCond's input
-  std::vector<AnfNodePtr> op_inputs{value_node, loop_cond_node_->input(1)};
+  auto input = loop_cond_node_->input(1);
+  CHECK_NULL_RETURN(input);
+  std::vector<AnfNodePtr> op_inputs{value_node, input};
   auto return_cnode = cond_sub_func_graph_->NewCNode(op_inputs);
   CHECK_NULL_RETURN(return_cnode);
   return_cnode->set_fullname_with_scope(cond_subgraph_name_ + "-return");
+  return_cnode->set_abstract(input->abstract());
   cond_sub_func_graph_->set_return(return_cnode);
 
   // hardcode subgraph outputs name
@@ -557,8 +560,10 @@ STATUS FunctionalizeWhile::IdentifyBodySubgraphOutput() {
 
   if (tmp_output.size() == 1) {
     return_cnode->add_input(tmp_output[0]);
+    return_cnode->set_abstract(tmp_output[0]->abstract());
   } else {
     std::vector<AnfNodePtr> make_tuple_inputs = tmp_output;
+    AbstractBasePtrList elem;
     auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "GetMakeTuplePrim return nullptr";
@@ -568,12 +573,15 @@ STATUS FunctionalizeWhile::IdentifyBodySubgraphOutput() {
     CHECK_NULL_RETURN(prim_c);
     auto make_tuple_prim = NewValueNode(prim_c);
     CHECK_NULL_RETURN(make_tuple_prim);
+    std::transform(make_tuple_inputs.begin(), make_tuple_inputs.end(), std::back_inserter(elem),
+                   [](const AnfNodePtr &node) { return node->abstract(); });
     make_tuple_inputs.insert(make_tuple_inputs.begin(), make_tuple_prim);
     auto make_tuple_cnode = body_sub_func_graph_->NewCNode(make_tuple_inputs);
     CHECK_NULL_RETURN(make_tuple_cnode);
     make_tuple_cnode->set_fullname_with_scope(return_cnode->fullname_with_scope() + "tuple");
-
+    make_tuple_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
     return_cnode->add_input(make_tuple_cnode);
+    return_cnode->set_abstract(make_tuple_cnode->abstract());
   }
 
   body_sub_func_graph_->set_return(return_cnode);

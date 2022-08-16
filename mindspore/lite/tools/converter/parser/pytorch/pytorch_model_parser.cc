@@ -191,7 +191,15 @@ STATUS BuildReturnNode(const FuncGraphPtr &anf_graph, const std::vector<AnfNodeP
     MS_LOG(ERROR) << "new cnode error";
     return RET_ERROR;
   }
+
+  if (return_inputs.empty()) {
+    MS_LOG(ERROR) << "return input is empty.";
+    return RET_ERROR;
+  }
+  auto input = return_inputs[0];
+  MS_EXCEPTION_IF_NULL(input);
   return_cnode->set_fullname_with_scope("Return");
+  return_cnode->set_abstract(input->abstract());
   anf_graph->set_return(return_cnode);
   return RET_OK;
 }
@@ -206,6 +214,7 @@ STATUS PytorchModelParser::ConvertGraphOutputs(const FuncGraphPtr &anf_graph) {
   if (torch_model_->outputs().size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
     auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
+    AbstractBasePtrList elem;
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new MakeTuple failed";
       return RET_NULL_PTR;
@@ -222,6 +231,7 @@ STATUS PytorchModelParser::ConvertGraphOutputs(const FuncGraphPtr &anf_graph) {
         return RET_NOT_FIND_OP;
       }
       make_tuple_inputs.emplace_back(cnode);
+      elem.emplace_back(cnode->abstract());
     }
     auto make_tuple_prim = make_tuple_prim_ptr->GetPrim();
     MS_CHECK_TRUE_RET(make_tuple_prim != nullptr, RET_ERROR);
@@ -231,6 +241,7 @@ STATUS PytorchModelParser::ConvertGraphOutputs(const FuncGraphPtr &anf_graph) {
       return RET_ERROR;
     }
     make_tuple_cnode->set_fullname_with_scope("return tuple");
+    make_tuple_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
     return_inputs.emplace_back(make_tuple_cnode);
   } else {
     const auto &output = torch_model_->outputs().front();

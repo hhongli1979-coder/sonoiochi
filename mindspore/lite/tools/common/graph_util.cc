@@ -199,6 +199,7 @@ int SetFuncGraphOutput(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> 
     return RET_OK;
   }
   auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
+  AbstractBasePtrList elem;
   if (make_tuple_prim_ptr == nullptr) {
     MS_LOG(DEBUG) << "new MakeTuple failed";
     return lite::RET_NULL_PTR;
@@ -206,11 +207,14 @@ int SetFuncGraphOutput(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> 
   auto make_tuple_prim_c = make_tuple_prim_ptr->GetPrim();
   MS_CHECK_TRUE_MSG(make_tuple_prim_c != nullptr, lite::RET_NULL_PTR, "make_tuple_prim_c is nullptr");
   auto make_tuple_cnode = graph->NewCNode(make_tuple_prim_c, outputs);
+  std::transform(outputs.begin(), outputs.end(), std::back_inserter(elem),
+                 [](const AnfNodePtr &node) { return node->abstract(); });
   if (make_tuple_cnode == nullptr) {
     MS_LOG(DEBUG) << "new cnode failed";
     return lite::RET_NULL_PTR;
   }
   make_tuple_cnode->set_fullname_with_scope("return tuple");
+  make_tuple_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
   graph->set_output(make_tuple_cnode, false);
   return RET_OK;
 }

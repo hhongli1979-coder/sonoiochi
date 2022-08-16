@@ -544,6 +544,7 @@ STATUS TfliteModelParser::ConvertGraphOutputs(const std::unique_ptr<tflite::SubG
       output_nodes.emplace_back(cnode);
     }
     auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
+    AbstractBasePtrList elem;
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new MakeTuple failed";
       return RET_NULL_PTR;
@@ -553,10 +554,13 @@ STATUS TfliteModelParser::ConvertGraphOutputs(const std::unique_ptr<tflite::SubG
     auto make_tuple_prim = NewValueNode(make_tuple_prim_c);
     MSLITE_CHECK_PTR(make_tuple_prim);
     std::vector<AnfNodePtr> make_tuple_inputs = output_nodes;
+    std::transform(make_tuple_inputs.begin(), make_tuple_inputs.end(), std::back_inserter(elem),
+                   [](const AnfNodePtr &node) { return node->abstract(); });
     make_tuple_inputs.insert(make_tuple_inputs.begin(), make_tuple_prim);
     auto make_tuple_cnode = func_graph->NewCNode(make_tuple_inputs);
     MSLITE_CHECK_PTR(make_tuple_cnode);
     make_tuple_cnode->set_fullname_with_scope("return_tuple");
+    make_tuple_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
 
     auto return_prim_ptr = std::make_shared<ops::Return>();
     if (return_prim_ptr == nullptr) {
@@ -572,6 +576,7 @@ STATUS TfliteModelParser::ConvertGraphOutputs(const std::unique_ptr<tflite::SubG
     auto cnode = func_graph->NewCNode(op_inputs);
     MSLITE_CHECK_PTR(cnode);
     cnode->set_fullname_with_scope("Return");
+    cnode->set_abstract(make_tuple_cnode->abstract());
     func_graph->set_return(cnode);
   } else {
     auto returnPrim = std::make_shared<ops::Return>();
@@ -598,6 +603,7 @@ STATUS TfliteModelParser::ConvertGraphOutputs(const std::unique_ptr<tflite::SubG
     auto returnCnode = func_graph->NewCNode(op_inputs);
     MSLITE_CHECK_PTR(returnCnode);
     returnCnode->set_fullname_with_scope("Return");
+    returnCnode->set_abstract(cnode->abstract());
     func_graph->set_return(returnCnode);
   }
 

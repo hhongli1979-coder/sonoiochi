@@ -314,6 +314,7 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
   if (caffeInspector.GetGraphOutput().size() > 1) {
     std::vector<api::AnfNodePtr> make_tuple_inputs;
     auto make_tuple_prim_ptr = api::MakeShared<ops::MakeTuple>();
+    AbstractBasePtrList elem;
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new MakeTuple failed";
       return RET_NULL_PTR;
@@ -327,9 +328,11 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
       }
       auto cnode = nodes_.find(output_node)->second;
       make_tuple_inputs.emplace_back(cnode);
+      elem.emplace_back(cnode->abstract());
     }
     auto make_tuple_cnode = res_graph_->NewCNode(make_tuple_inputs);
     make_tuple_cnode->set_fullname_with_scope("return tuple");
+    make_tuple_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
 
     std::vector<api::AnfNodePtr> op_inputs;
     auto return_prim_ptr = api::MakeShared<ops::Return>();
@@ -342,6 +345,7 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
     op_inputs.emplace_back(make_tuple_cnode);
     auto cnode = res_graph_->NewCNode(op_inputs);
     cnode->set_fullname_with_scope("Return");
+    cnode->set_abstract(make_tuple_cnode->abstract());
     res_graph_->set_return(cnode);
   } else {
     auto return_prim = api::MakeShared<ops::Return>();
@@ -363,6 +367,7 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
     opInputs.emplace_back(cnode);
     auto returnCnode = res_graph_->NewCNode(opInputs);
     returnCnode->set_fullname_with_scope("Return");
+    returnCnode->set_abstract(cnode->abstract());
     res_graph_->set_return(returnCnode);
   }
   return RET_OK;
