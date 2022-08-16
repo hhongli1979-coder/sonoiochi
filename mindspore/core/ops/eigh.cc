@@ -33,8 +33,8 @@ namespace {
 abstract::ShapePtr EighInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
    MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAxis));
-  (void)CheckAndConvertUtils::CheckValue<size_t>("length of axis", axis.size(), kGreaterEqual, 1, op_name);
+  auto uplo = GetValue<std::vector<int64_t>>(primitive->GetAttr("uplo"));
+  (void)CheckAndConvertUtils::CheckValue<size_t>("length of uplo", uplo.size(), kGreaterEqual, 1, op_name);
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   if (shape_map.empty()) {
     // Scalar input, has no shape
@@ -44,8 +44,8 @@ abstract::ShapePtr EighInferShape(const PrimitivePtr &primitive, const std::vect
   auto min_shape = shape_map[kMinShape];
   auto max_shape = shape_map[kMaxShape];
   auto rank = SizeToLong(in_shape.size());
-  for (auto &item : axis) {
-    CheckAndConvertUtils::CheckInRange<int64_t>("axis", item, kIncludeLeft, {-rank, rank}, op_name);
+  for (auto &item : uplo) {
+    CheckAndConvertUtils::CheckInRange<int64_t>("uplo", item, kIncludeLeft, {-rank, rank}, op_name);
   }
   if (min_shape.size() != 0 && max_shape.size() != 0) {
     return std::make_shared<abstract::Shape>(in_shape, min_shape, max_shape);
@@ -59,7 +59,7 @@ TypePtr EighInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
     MS_LOG(EXCEPTION) << "For '" << prim->name()
                       << ", the input args used for infer shape and type is necessary, but missing it.";
   }
-  const std::set<TypePtr> valid_types = {kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
   return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
 }
 }  // namespace

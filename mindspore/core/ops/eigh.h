@@ -31,7 +31,7 @@ class MIND_API Eigh : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Eigh);
   /// \brief Constructor.
-  Eigh() : BaseOperator(kNameEigh) { InitIOName({"x"}, {"output"}); }
+  Eigh() : BaseOperator(kNameEigh) { InitIOName({"x"}, {"y1","y2"}); }
 };
 abstract::AbstractBasePtr EighInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<abstract::AbstractBasePtr> &input_args);
