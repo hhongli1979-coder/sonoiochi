@@ -19,10 +19,9 @@
 #include <cufft.h>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 
 template <typename T>
-CUDA_LIB_EXPORT void PMEBatchedFFT2D(Complex<T> *input_tensor, Complex<T> *output_tensor,
-                                     const cufftHandle &FFT_plan_c2c, int direction, cudaStream_t stream);
+void PMEBatchedFFT2D(Complex<T> *input_tensor, Complex<T> *output_tensor,
+                 const cufftHandle &FFT_plan_c2c, int direction, cudaStream_t stream);
 
 #endif
