@@ -90,6 +90,7 @@ bool UpsampleTrilinear3DGpuKernelMod::GetUpsampleTrilinear3DAttr(const BaseOpera
   align_corners_ = kernel_ptr->get_align_corners();
   out_spatial_size_me_ = kernel_ptr->get_out_spatial_size();
   scale_factors_ = kernel_ptr->get_scale_factors();
+  batch_rank_ = LongToSize(base_operator->get_batch_rank());
   return true;
 }
 
@@ -124,21 +125,36 @@ int UpsampleTrilinear3DGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
   ResetResource();
   std::vector<int64_t> input_shape = inputs[kIndex0]->GetShapeVector();
   size_t input_size = std::accumulate(input_shape.begin(), input_shape.end(), t_size_, std::multiplies<size_t>());
+  // both input and output have {batch_rank + 5} - dimensions.
+  // input shape is {B*, N, C, D, H, W}, where B* could be any dimension.
   string error_type = "input_dim";
-  int exp_shape_size = kIndex5;
+  int exp_shape_size = batch_rank_ + kIndex5;
   CheckDims(error_type, exp_shape_size, input_shape);
   std::vector<int64_t> output_shape = outputs[kIndex0]->GetShapeVector();
   size_t output_size = std::accumulate(output_shape.begin(), output_shape.end(), t_size_, std::multiplies<size_t>());
   error_type = "output_dim";
-  CheckDims(error_type, exp_shape_size, input_shape);
-  n_ = input_shape[kIndex0];
-  c_ = input_shape[kIndex1];
-  input_d_ = input_shape[kIndex2];
-  input_h_ = input_shape[kIndex3];
-  input_w_ = input_shape[kIndex4];
-  output_d_ = output_shape[kIndex2];
-  output_h_ = output_shape[kIndex3];
-  output_w_ = output_shape[kIndex4];
+  CheckDims(error_type, exp_shape_size, output_shape);
+  if (batch_rank_ == 0) {
+    n_ = input_shape[kIndex0];
+    c_ = input_shape[kIndex1];
+    input_d_ = input_shape[kIndex2];
+    input_h_ = input_shape[kIndex3];
+    input_w_ = input_shape[kIndex4];
+    output_d_ = output_shape[kIndex2];
+    output_h_ = output_shape[kIndex3];
+    output_w_ = output_shape[kIndex4];
+  } else {
+    num_batch_ =
+      std::accumulate(input_shape.begin(), input_shape.begin() + batch_rank_, size_t(1), std::multiplies<size_t>());
+    n_ = input_shape[batch_rank_ + kIndex0];
+    c_ = input_shape[batch_rank_ + kIndex1];
+    input_d_ = input_shape[batch_rank_ + kIndex2];
+    input_h_ = input_shape[batch_rank_ + kIndex3];
+    input_w_ = input_shape[batch_rank_ + kIndex4];
+    output_d_ = output_shape[batch_rank_ + kIndex2];
+    output_h_ = output_shape[batch_rank_ + kIndex3];
+    output_w_ = output_shape[batch_rank_ + kIndex4];
+  }
   exp_shape_size = kIndex3;
   if (!out_spatial_size_me_.empty() || align_corners_ == true) {
     scale_factors_.push_back(Scaling(input_d_, output_d_, align_corners_));
@@ -160,9 +176,20 @@ bool UpsampleTrilinear3DGpuKernelMod::LaunchKernel(const std::vector<AddressPtr>
                                                    const std::vector<AddressPtr> &outputs) {
   auto input = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
   auto output = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
-  CalUpsampleTrilinear3D(input, n_, c_, input_d_, input_h_, input_w_, output_d_, output_h_, output_w_,
-                         scale_factors_[kIndex0], scale_factors_[kIndex1], scale_factors_[kIndex2], align_corners_,
-                         output, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  if (batch_rank_ == 0) {
+    CalUpsampleTrilinear3D(input, n_, c_, input_d_, input_h_, input_w_, output_d_, output_h_, output_w_,
+                           scale_factors_[kIndex0], scale_factors_[kIndex1], scale_factors_[kIndex2], align_corners_,
+                           output, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  } else {
+    size_t input_elements = n_ * c_ * input_d_ * input_h_ * input_w_;
+    size_t output_elements = n_ * c_ * output_d_ * output_h_ * output_w_;
+    for (size_t batch_index = 0; batch_index < num_batch_; batch_index++) {
+      CalUpsampleTrilinear3D(input + batch_index * input_elements, n_, c_, input_d_, input_h_, input_w_, output_d_,
+                             output_h_, output_w_, scale_factors_[kIndex0], scale_factors_[kIndex1],
+                             scale_factors_[kIndex2], align_corners_, output + batch_index * output_elements,
+                             reinterpret_cast<cudaStream_t>(cuda_stream_));
+    }
+  }
   return true;
 }
 

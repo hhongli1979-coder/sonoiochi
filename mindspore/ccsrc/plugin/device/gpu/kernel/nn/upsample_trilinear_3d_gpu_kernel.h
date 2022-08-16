@@ -64,6 +64,8 @@ class UpsampleTrilinear3DGpuKernelMod : public NativeGpuKernelMod {
   void *cuda_stream_{nullptr};
   bool is_null_input_{false};
   bool align_corners_{};
+  size_t batch_rank_{0};
+  size_t num_batch_{1};
   size_t t_size_{0};
   size_t n_{};
   size_t c_{};

@@ -61,6 +61,7 @@ bool UpsampleNearest3dGpuKernelMod::GetUpsampleNearest3dAttr(const BaseOperatorP
   } else if (!output_volumetric_size_.empty() && !scale_factors_.empty()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', only one of output_size or scales should be defined.";
   }
+  batch_rank_ = LongToSize(base_operator->get_batch_rank());
   return true;
 }
 
@@ -92,24 +93,30 @@ int UpsampleNearest3dGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     return ret;
   }
 
-  input_shape_.clear();
+  inner_input_shape_.clear();
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
-  (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  size_t input_elements = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  if (batch_rank_ > 0) {
+    num_batch_ =
+      std::accumulate(input_shape.begin(), input_shape.begin() + batch_rank_, size_t(1), std::multiplies<size_t>());
+  }
+  (void)std::transform(input_shape.begin() + batch_rank_, input_shape.end(), std::back_inserter(inner_input_shape_),
+                       LongToSize);
+  size_t input_elements = std::accumulate(input_shape.begin(), input_shape.end(), size_t(1), std::multiplies<size_t>());
   is_null_input_ = (input_elements == 0);
   if (is_null_input_) {
     return KRET_OK;
   }
 
-  output_shape_.clear();
+  inner_output_shape_.clear();
   auto output_shape = outputs.at(kIndex0)->GetShapeVector();
-  (void)std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(output_shape_), LongToSize);
+  (void)std::transform(output_shape.begin() + batch_rank_, output_shape.end(), std::back_inserter(inner_output_shape_),
+                       LongToSize);
 
   if (!output_volumetric_size_.empty()) {
     scale_factors_.clear();
-    scale_factors_.push_back(Scaling(input_shape_[kIndex2], output_volumetric_size_[kIndex0], kIndex0));
-    scale_factors_.push_back(Scaling(input_shape_[kIndex3], output_volumetric_size_[kIndex1], kIndex1));
-    scale_factors_.push_back(Scaling(input_shape_[kIndex4], output_volumetric_size_[kIndex2], kIndex2));
+    scale_factors_.push_back(Scaling(inner_input_shape_[kIndex2], output_volumetric_size_[kIndex0], kIndex0));
+    scale_factors_.push_back(Scaling(inner_input_shape_[kIndex3], output_volumetric_size_[kIndex1], kIndex1));
+    scale_factors_.push_back(Scaling(inner_input_shape_[kIndex4], output_volumetric_size_[kIndex2], kIndex2));
   } else {
     float d_scale = scale_factors_[kIndex0];
     float h_scale = scale_factors_[kIndex1];
@@ -128,10 +135,26 @@ bool UpsampleNearest3dGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
                                                  const std::vector<AddressPtr> &outputs) {
   auto input = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
   auto output = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
-  CalUpsampleNearest3d(input, input_shape_[kIndex0], input_shape_[kIndex1], input_shape_[kIndex2],
-                       input_shape_[kIndex3], input_shape_[kIndex4], output_shape_[kIndex2], output_shape_[kIndex3],
-                       output_shape_[kIndex4], scale_factors_[kIndex0], scale_factors_[kIndex1],
-                       scale_factors_[kIndex2], output, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  if (batch_rank_ == 0) {
+    CalUpsampleNearest3d(input, inner_input_shape_[kIndex0], inner_input_shape_[kIndex1], inner_input_shape_[kIndex2],
+                         inner_input_shape_[kIndex3], inner_input_shape_[kIndex4], inner_output_shape_[kIndex2],
+                         inner_output_shape_[kIndex3], inner_output_shape_[kIndex4], scale_factors_[kIndex0],
+                         scale_factors_[kIndex1], scale_factors_[kIndex2], output,
+                         reinterpret_cast<cudaStream_t>(cuda_stream_));
+  } else {
+    auto input_elements =
+      std::accumulate(inner_input_shape_.begin(), inner_input_shape_.end(), size_t(1), std::multiplies<size_t>());
+    auto output_elements =
+      std::accumulate(inner_output_shape_.begin(), inner_output_shape_.end(), size_t(1), std::multiplies<size_t>());
+    for (size_t batch_index = 0; batch_index < num_batch_; batch_index++) {
+      CalUpsampleNearest3d(input + batch_index * input_elements, inner_input_shape_[kIndex0],
+                           inner_input_shape_[kIndex1], inner_input_shape_[kIndex2], inner_input_shape_[kIndex3],
+                           inner_input_shape_[kIndex4], inner_output_shape_[kIndex2], inner_output_shape_[kIndex3],
+                           inner_output_shape_[kIndex4], scale_factors_[kIndex0], scale_factors_[kIndex1],
+                           scale_factors_[kIndex2], output + batch_index * output_elements,
+                           reinterpret_cast<cudaStream_t>(cuda_stream_));
+    }
+  }
   return true;
 }
 

@@ -75,6 +75,7 @@ bool UpsampleTrilinear3DGradGpuKernelMod::GetUpsampleTrilinear3DGradAttr(const B
   align_corners_ = kernel_ptr->get_align_corners();
   out_spatial_size_me_ = kernel_ptr->get_out_spatial_size();
   scale_factors_ = kernel_ptr->get_scale_factors();
+  batch_rank_ = LongToSize(base_operator->get_batch_rank());
   return true;
 }
 
@@ -111,14 +112,28 @@ int UpsampleTrilinear3DGradGpuKernelMod::Resize(const BaseOperatorPtr &base_oper
   size_t grad_size = std::accumulate(grad_shape.begin(), grad_shape.end(), t_size_, std::multiplies<size_t>());
   std::vector<int64_t> dinput_shape = outputs[kIndex0]->GetShapeVector();
   size_t dinput_size = std::accumulate(dinput_shape.begin(), dinput_shape.end(), t_size_, std::multiplies<size_t>());
-  n_ = grad_shape[kIndex0];
-  c_ = grad_shape[kIndex1];
-  grad_d_ = grad_shape[kIndex2];
-  grad_h_ = grad_shape[kIndex3];
-  grad_w_ = grad_shape[kIndex4];
-  dinput_d_ = dinput_shape[kIndex2];
-  dinput_h_ = dinput_shape[kIndex3];
-  dinput_w_ = dinput_shape[kIndex4];
+  // when batch dimension exists, shape of grad is [*B, N, C, D, H, W]. Otherwise, it is [N, C, D, H, W].
+  if (batch_rank_ == 0) {
+    n_ = grad_shape[kIndex0];
+    c_ = grad_shape[kIndex1];
+    grad_d_ = grad_shape[kIndex2];
+    grad_h_ = grad_shape[kIndex3];
+    grad_w_ = grad_shape[kIndex4];
+    dinput_d_ = dinput_shape[kIndex2];
+    dinput_h_ = dinput_shape[kIndex3];
+    dinput_w_ = dinput_shape[kIndex4];
+  } else {
+    num_batch_ =
+      std::accumulate(grad_shape.begin(), grad_shape.begin() + batch_rank_, size_t(1), std::multiplies<size_t>());
+    n_ = grad_shape[batch_rank_ + kIndex0];
+    c_ = grad_shape[batch_rank_ + kIndex1];
+    grad_d_ = grad_shape[batch_rank_ + kIndex2];
+    grad_h_ = grad_shape[batch_rank_ + kIndex3];
+    grad_w_ = grad_shape[batch_rank_ + kIndex4];
+    dinput_d_ = dinput_shape[batch_rank_ + kIndex2];
+    dinput_h_ = dinput_shape[batch_rank_ + kIndex3];
+    dinput_w_ = dinput_shape[batch_rank_ + kIndex4];
+  }
   if (!out_spatial_size_me_.empty() || align_corners_ == true) {
     scale_factors_.push_back(Scaling(dinput_d_, grad_d_, align_corners_));
     scale_factors_.push_back(Scaling(dinput_h_, grad_h_, align_corners_));
@@ -139,10 +154,21 @@ bool UpsampleTrilinear3DGradGpuKernelMod::LaunchKernel(const std::vector<Address
                                                        const std::vector<AddressPtr> &outputs) {
   auto grad = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
   auto dinput = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
+  if (batch_rank_ == 0) {
+    CalUpsampleTrilinear3DGrad(grad, n_, c_, grad_d_, grad_h_, grad_w_, dinput_d_, dinput_h_, dinput_w_,
+                               scale_factors_[kIndex0], scale_factors_[kIndex1], scale_factors_[kIndex2],
+                               align_corners_, dinput, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  } else {
+    size_t grad_elements = n_ * c_ * grad_d_ * grad_h_ * grad_w_;
+    size_t dinput_elements = n_ * c_ * dinput_d_ * dinput_h_ * dinput_w_;
+    for (size_t batch_index = 0; batch_index < num_batch_; batch_index++) {
+      CalUpsampleTrilinear3DGrad(grad + batch_index * grad_elements, n_, c_, grad_d_, grad_h_, grad_w_, dinput_d_,
+                                 dinput_h_, dinput_w_, scale_factors_[kIndex0], scale_factors_[kIndex1],
+                                 scale_factors_[kIndex2], align_corners_, dinput + batch_index * dinput_elements,
+                                 reinterpret_cast<cudaStream_t>(cuda_stream_));
+    }
+  }
 
-  CalUpsampleTrilinear3DGrad(grad, n_, c_, grad_d_, grad_h_, grad_w_, dinput_d_, dinput_h_, dinput_w_,
-                             scale_factors_[kIndex0], scale_factors_[kIndex1], scale_factors_[kIndex2], align_corners_,
-                             dinput, reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 std::vector<std::pair<KernelAttr, UpsampleTrilinear3DGradGpuKernelMod::UpsampleTrilinear3DGradFunc>>

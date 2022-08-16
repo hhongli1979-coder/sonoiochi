@@ -30,8 +30,14 @@ abstract::ShapePtr UpsampleNearest3DGradInferShape(const PrimitivePtr &primitive
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto grad_shape_ptr = input_args[0]->BuildShape();
+  // make sure grad has {batch_rank+5}-dimensions.
+  // the shape of x is (*B, N, C, D, H, W), where *B can be any dimensions.
+  int64_t batch_rank = 0;
+  if (primitive->HasAttr(kBatchRank)) {
+    batch_rank = GetValue<int64_t>(primitive->GetAttr(kBatchRank));
+  }
   (void)CheckAndConvertUtils::CheckInteger("the dimension of grad", SizeToLong(grad_shape.size()), kEqual,
-                                           SizeToLong(kInputIndex5), prim_name);
+                                           batch_rank + SizeToLong(kInputIndex5), prim_name);
   // input size
   auto input_size_ptr = primitive->GetAttr("input_size");
   MS_EXCEPTION_IF_NULL(input_size_ptr);
@@ -64,27 +70,32 @@ abstract::ShapePtr UpsampleNearest3DGradInferShape(const PrimitivePtr &primitive
   if (grad_shape_ptr->IsDynamic()) {
     return std::make_shared<abstract::Shape>(input_size);
   }
-
-  (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 0", grad_shape[kInputIndex0], kEqual,
+  std::vector<int64_t> inner_grad_shape(grad_shape.begin() + batch_rank, grad_shape.end());
+  (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 0", inner_grad_shape[kInputIndex0], kEqual,
                                            input_size[kInputIndex0], prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 1", grad_shape[kInputIndex1], kEqual,
+  (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 1", inner_grad_shape[kInputIndex1], kEqual,
                                            input_size[kInputIndex1], prim_name);
   if (scales.empty()) {
-    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 2", grad_shape[kInputIndex2], kEqual,
+    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 2", inner_grad_shape[kInputIndex2], kEqual,
                                              output_size[kInputIndex0], prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 3", grad_shape[kInputIndex3], kEqual,
+    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 3", inner_grad_shape[kInputIndex3], kEqual,
                                              output_size[kInputIndex1], prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 4", grad_shape[kInputIndex4], kEqual,
+    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 4", inner_grad_shape[kInputIndex4], kEqual,
                                              output_size[kInputIndex2], prim_name);
   } else {
-    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 2", grad_shape[kInputIndex2], kEqual,
+    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 2", inner_grad_shape[kInputIndex2], kEqual,
                                              floor(input_size[kInputIndex2] * scales[kInputIndex0]), prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 3", grad_shape[kInputIndex3], kEqual,
+    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 3", inner_grad_shape[kInputIndex3], kEqual,
                                              floor(input_size[kInputIndex3] * scales[kInputIndex1]), prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 4", grad_shape[kInputIndex4], kEqual,
+    (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 4", inner_grad_shape[kInputIndex4], kEqual,
                                              floor(input_size[kInputIndex4] * scales[kInputIndex2]), prim_name);
   }
-  return std::make_shared<abstract::Shape>(input_size);
+  ShapeVector din_shape;
+  for (int64_t i = 0; i < batch_rank; i++) {
+    din_shape.push_back(grad_shape[i]);
+  }
+  din_shape.insert(din_shape.end(), input_size.begin(), input_size.end());
+  return std::make_shared<abstract::Shape>(din_shape);
 }
 
 TypePtr UpsampleNearest3DGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

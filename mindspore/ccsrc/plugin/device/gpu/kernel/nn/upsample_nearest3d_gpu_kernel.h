@@ -64,10 +64,12 @@ class UpsampleNearest3dGpuKernelMod : public NativeGpuKernelMod {
 
   void *cuda_stream_{nullptr};
   bool is_null_input_{false};
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
+  std::vector<size_t> inner_input_shape_;  // inner_input_shape_ stands for input shapes of each batch.
+  std::vector<size_t> inner_output_shape_;
   std::vector<int64_t> output_volumetric_size_;
   std::vector<float> scale_factors_;
+  size_t batch_rank_{0};
+  size_t num_batch_{1};
   UpsampleNearest3dFunc kernel_func_;
   static std::vector<std::pair<KernelAttr, UpsampleNearest3dFunc>> func_list_;
 };
