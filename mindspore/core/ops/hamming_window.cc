@@ -115,6 +115,17 @@ TypePtr HammingWindowInferType(const PrimitivePtr &primitive, const std::vector<
 }
 }  // namespace
 
+void HammingWindow::Init(const bool periodic, const float alpha , const float beta ) {
+    set_periodic(periodic);
+    set_alpha(alpha);
+    set_beta(beta); }
+void HammingWindow::set_periodic(const bool periodic) { (void)this->AddAttr(kPeriodic, api::MakeValue(periodic)); }
+bool HammingWindow::get_periodic() const { return GetValue<bool>(GetAttr(kPeriodic)); }
+void HammingWindow::set_alpha(const float alpha) { (void)this->AddAttr(kAlpha, api::MakeValue(alpha)); }
+float HammingWindow::get_alpha() const { return GetValue<float>(GetAttr(kAlpha)); }
+void HammingWindow::set_beta(const float beta) { (void)this->AddAttr(kBeta, api::MakeValue(beta)); }
+float HammingWindow::get_beta() const { return GetValue<float>(GetAttr(kBeta)); }
+
 MIND_API_OPERATOR_IMPL(HammingWindow, BaseOperator);
 AbstractBasePtr HammingWindowInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
