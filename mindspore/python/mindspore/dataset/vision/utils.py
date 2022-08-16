@@ -381,6 +381,8 @@ def get_image_size(image):
 
     raise TypeError("Input image is not of type {0} or {1}, but got: {2}.".format(np.ndarray, Image.Image, type(image)))
 
+def read_image(filename, mode=-1):
+    return cde.read_image(filename, mode)
 
 def parse_padding(padding):
     """ Parses and prepares the padding tuple"""

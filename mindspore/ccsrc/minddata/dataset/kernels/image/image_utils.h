@@ -86,6 +86,10 @@ Status ImageNumChannels(const std::shared_ptr<Tensor> &image, dsize_t *channels)
 /// \return The status code.
 Status ImageSize(const std::shared_ptr<Tensor> &image, std::vector<dsize_t> *size);
 
+/// \brief read_image.
+
+Status read_image(const std::string &path, int mode, TensorPtr *out);
+
 /// \brief Validate image Dtype, rank and channel.
 /// \param[in] image Image tensor to be validated.
 /// \param[in] op_name operator name.

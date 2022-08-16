@@ -129,6 +129,33 @@ Status ImageSize(const std::shared_ptr<Tensor> &image, std::vector<dsize_t> *siz
   return Status::OK();
 }
 
+Status read_image(const std::string &filename, int mode, TensorPtr *out) {
+  RETURN_UNEXPECTED_IF_NULL(out);
+
+  Path file(filename);
+  if (file.IsDirectory()) {
+    RETURN_STATUS_UNEXPECTED("Invalid file found: " + filename + ", should be file, but got directory.");
+  }
+
+  if (file.Exists() == 0 ) {
+    RETURN_STATUS_UNEXPECTED("Can not find: " + filename + ", make sure the file is exist.");
+  }
+
+  cv::Mat image;
+  image = cv::imread(filename, mode);
+
+  if( image.data == NULL )
+      RETURN_STATUS_UNEXPECTED("Can not read file: " + filename );
+
+  TensorShape img_tensor_shape = TensorShape({image.size[0], image.size[1], image.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  RETURN_IF_NOT_OK(Tensor::CreateFromMemory(img_tensor_shape, pixel_type, image.data, out));
+
+  return Status::OK();
+}
+
+
 Status ValidateImage(const std::shared_ptr<Tensor> &image, const std::string &op_name,
                      const std::set<uint8_t> &valid_dtype, const std::set<dsize_t> &valid_rank,
                      const std::set<dsize_t> &valid_channel) {

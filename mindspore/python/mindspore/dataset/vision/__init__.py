@@ -55,4 +55,4 @@ from .transforms import AdjustBrightness, AdjustGamma, AdjustSaturation, AdjustS
     RandomVerticalFlipWithBBox, Rescale, Resize, ResizeWithBBox, RgbToHsv, Rotate, SlicePatches, Solarize, TenCrop, \
     ToNumpy, ToPIL, ToTensor, ToType, TrivialAugmentWide, UniformAugment, VerticalFlip, not_random
 from .utils import AutoAugmentPolicy, Border, ConvertMode, ImageBatchFormat, Inter, SliceMode, get_image_num_channels, \
-    get_image_size
+    get_image_size, read_image

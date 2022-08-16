@@ -25,6 +25,15 @@ class MindDataTestPipeline : public UT::DatasetOpTesting {
  protected:
 };
 
+/// Feature: ReadImage op
+/// Description: Test ReadFiled op 
+TEST_F(MindDataTestPipeline, TestReadImage) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestReadFile.";
+  std::shared_ptr<Tensor> output_tensor;
+  ASSERT_OK(read_image("../../data/dataset/apple.jpg", -1, output_tensor));
+  iter->Stop();
+}
+
 /// Feature: RiaaBiquad op
 /// Description: Test RiaaBiquad op basic usage with sample rate 44100
 /// Expectation: Output is equal to the expected output

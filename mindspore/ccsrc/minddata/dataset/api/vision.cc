@@ -507,6 +507,11 @@ HWC2CHW::HWC2CHW() = default;
 
 std::shared_ptr<TensorOperation> HWC2CHW::Parse() { return std::make_shared<HwcToChwOperation>(); }
 
+Status ReadImage(const std::string &filename, int mode, TensorPtr *out) {
+  RETURN_IF_NOT_OK(read_image(filename, mode, out));
+  return Status::OK();
+}
+
 #ifndef ENABLE_ANDROID
 // Invert Transform Operation.
 Invert::Invert() = default;
