@@ -55,7 +55,7 @@ MS_API MSModelHandle MSModelCreate();
 /// \param[in] model Model object handle address.
 MS_API void MSModelDestroy(MSModelHandle *model);
 
-/// \brief Set workspace for the model object. Only valid for Iot.
+/// \brief Set workspace for the model object. Only valid for Iot currently.
 ///
 /// \param[in] model Model object handle.
 /// \param[in] workspace Define the workspace address.
@@ -108,7 +108,7 @@ MS_API MSStatus MSModelResize(MSModelHandle model, const MSTensorHandleArray inp
 MS_API MSStatus MSModelPredict(MSModelHandle model, const MSTensorHandleArray inputs, MSTensorHandleArray *outputs,
                                const MSKernelCallBackC before, const MSKernelCallBackC after);
 
-/// \brief Run model by step. Only valid for Iot.
+/// \brief Run model by step. Only valid for Iot currently.
 ///
 /// \param[in] model Model object handle.
 /// \param[in] before CallBack before RunStep.
@@ -117,7 +117,7 @@ MS_API MSStatus MSModelPredict(MSModelHandle model, const MSTensorHandleArray in
 /// \return MSStatus.
 MS_API MSStatus MSModelRunStep(MSModelHandle model, const MSKernelCallBackC before, const MSKernelCallBackC after);
 
-/// \brief Set the model running mode. Only valid for Iot.
+/// \brief Set the model running mode. Only valid for Iot currently.
 ///
 /// \param[in] model Model object handle.
 /// \param[in] train True means model runs in Train Mode, otherwise Eval Mode.
@@ -125,7 +125,7 @@ MS_API MSStatus MSModelRunStep(MSModelHandle model, const MSKernelCallBackC befo
 /// \return Status of operation.
 MS_API MSStatus MSModelSetTrainMode(const MSModelHandle model, bool train);
 
-/// \brief Export the weights of model to the binary file. Only valid for Iot.
+/// \brief Export the weights of model to the binary file. Only valid for Iot currently.
 ///
 /// \param[in] model Model object handle.
 /// \param[in] export_path Define the export weight file path.
