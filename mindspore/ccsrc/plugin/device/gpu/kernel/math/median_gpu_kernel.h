@@ -73,7 +73,12 @@ class MedianGpuKernelMod : public NativeGpuKernelMod {
       input_shape_.push_back(input_size);
     }
     int64_t dims = static_cast<int64_t>(input_shape_.size());
-    if (axis_ < -dims || axis_ >= dims) {
+    if (dims == 0) {
+      if (axis_ < -1 || axis_ > 0) {
+        MS_LOG(EXCEPTION) << "For ' " << kernel_name_ << " ', the 'axis' must be in the range [-1,1), but got "
+                          << axis_;
+      }
+    } else if (axis_ < -dims || axis_ >= dims) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' must be in the range [-" << dims << "," << dims
                         << "), but got " << axis_;
     }

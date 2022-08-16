@@ -93,7 +93,6 @@ class MedianGradGpuKernelMod : public NativeGpuKernelMod {
     input_shape_ = inputs[1]->GetShapeVector();
     input1_dim_ = input_shape_.size();
     std::vector<int64_t> input0_shape = inputs[0]->GetShapeVector();
-
     if (axis_ < -input1_dim_ || axis_ >= input1_dim_) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' must be in the range [-" << input1_dim_ << ","
                         << input1_dim_ << "), but got " << axis_;
