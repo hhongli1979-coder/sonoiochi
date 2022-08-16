@@ -31,7 +31,7 @@
 #include "utils/ms_context.h"
 
 namespace mindspore {
-const int ONNX_VERSION = 11;
+const int ONNX_VERSION = 14;
 const int kZeroNum = 0;
 const int kOneNum = 1;
 const int kTwoNum = 2;
@@ -883,6 +883,7 @@ OPERATOR_ONNX_CONVERT_DEFINE(Pow, Pow, OpNameInfo())
 
 OPERATOR_ONNX_CONVERT_DEFINE(ReLU, Relu, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Sigmoid, Sigmoid, OpNameInfo())
+OPERATOR_ONNX_CONVERT_DEFINE(HSwish, HardSwish, OpNameInfo())
 
 OPERATOR_ONNX_CONVERT_DEFINE(Flatten, Flatten, OpNameInfo())
 
@@ -1027,6 +1028,7 @@ void RegisterOpConverters(const std::function<void(OpNameInfo &&)> &fn) {
   fn(OP_CONVERT_FUNCTION_NAME(Pow)());
   fn(OP_CONVERT_FUNCTION_NAME(ReLU)());
   fn(OP_CONVERT_FUNCTION_NAME(Sigmoid)());
+  fn(OP_CONVERT_FUNCTION_NAME(HSwish)());
   fn(OP_CONVERT_FUNCTION_NAME(Conv2D)());
   fn(OP_CONVERT_FUNCTION_NAME(Conv3D)());
   fn(OP_CONVERT_FUNCTION_NAME(Conv3DTranspose)());
@@ -1161,6 +1163,8 @@ class OnnxExporter {
   void ExportPrimSquare(const FuncGraphPtr &func_graph, const CNodePtr &node,
                         std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimGatherV2(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                          std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimHSigmoid(const FuncGraphPtr &func_graph, const CNodePtr &node,
                           std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimTupleGetItem(const FuncGraphPtr &func_graph, const CNodePtr &node,
                               std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
@@ -2242,6 +2246,22 @@ void OnnxExporter::ExportPrimGatherV2(const FuncGraphPtr &, const CNodePtr &node
   attr_proto->set_i(static_cast<::google::protobuf::int64>(dyn_cast<Int64Imm>(axis)->value()));
 }
 
+void OnnxExporter::ExportPrimHSigmoid(const FuncGraphPtr &, const CNodePtr &node,
+                                      std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                      onnx::GraphProto *const graph_proto) {
+  auto name_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  onnx::NodeProto *node_proto = graph_proto->add_node();
+  node_proto->set_op_type("HardSigmoid");
+  node_proto->add_output(node_name);
+  node_proto->add_input(name_x);
+  onnx::AttributeProto *attr_proto = node_proto->add_attribute();
+  attr_proto->set_name("alpha");
+  attr_proto->set_type(onnx::AttributeProto_AttributeType_FLOAT);
+  float alpha_denominator = 6.0;
+  attr_proto->set_f(static_cast<float>(1.0 / alpha_denominator));
+}
+
 /*
   This is a workaround for nodes with several outputs used at once
   MatchAndMark cannot help here, because it only supports a single output
@@ -2793,12 +2813,11 @@ void OnnxExporter::ExportPrimSqueeze(const FuncGraphPtr &, const CNodePtr &node,
   auto axes = GetOpAttributePtr<ValueSequence>(node, "axis");
   auto axes_value = GetValue<std::vector<int64_t>>(axes);
   if (!axes_value.empty()) {
-    onnx::AttributeProto *axes_proto = node_proto->add_attribute();
-    axes_proto->set_name("axes");
-    axes_proto->set_type(onnx::AttributeProto_AttributeType_INTS);
-    for (auto axis : axes_value) {
-      axes_proto->add_ints(axis);
-    }
+    auto axes_name = "axes";
+    auto *axes_proto = graph_proto->add_initializer();
+    axes_proto->set_name(axes_name);
+    SetTensorData(axes, axes_proto);
+    node_proto->add_input(axes_name);
   }
 }
 
@@ -3101,6 +3120,7 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimTile, &OnnxExporter::ExportPrimTile},
     {prim::kPrimSquare, &OnnxExporter::ExportPrimSquare},
     {prim::kPrimGather, &OnnxExporter::ExportPrimGatherV2},
+    {prim::kPrimHSigmoid, &OnnxExporter::ExportPrimHSigmoid},
     {prim::kPrimTupleGetItem, &OnnxExporter::ExportPrimTupleGetItem},
     {prim::kPrimTopK, &OnnxExporter::ExportPrimTopK},
     {prim::kPrimBoundingBoxDecode, &OnnxExporter::ExportPrimBoundingBoxDecode},
