@@ -40,8 +40,8 @@ from mindspore.ops.operations.array_ops import UnravelIndex
 from mindspore.ops.operations.math_ops import Trace
 from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations.math_ops import MatrixSolve
-from mindspore.ops.operations.math_ops import CholeskySolve
 from mindspore.ops.operations.math_ops import Eigh
+from mindspore.ops.operations.math_ops import CholeskySolve
 from mindspore.ops.operations.math_ops import ComplexAbs
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
 from mindspore.ops.operations.math_ops import STFT
