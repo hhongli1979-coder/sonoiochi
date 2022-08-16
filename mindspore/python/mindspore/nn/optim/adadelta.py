@@ -13,11 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """adadelta"""
+from __future__ import absolute_import
+
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
-from .optimizer import Optimizer
-from .optimizer import opt_init_args_register
+from mindspore.common.tensor import Tensor
+from mindspore.nn.optim.optimizer import Optimizer
+from mindspore.nn.optim.optimizer import opt_init_args_register
 
 _adadelta_opt = C.MultitypeFuncGraph("adadelta_opt")
 
@@ -122,8 +125,8 @@ class Adadelta(Optimizer):
               the Cell with step as the input to get the weight decay value of current step.
 
     Inputs:
-        - **grads** (tuple[Tensor]) - The gradients of `params` in the optimizer, the shape is the same as the `params`
-          in optimizer.
+        - **grads** (tuple[Tensor]) - The gradients of `params` in the optimizer, has the same shape and data type as
+          the `params` in optimizer. With float16 or float32 data type.
 
     Outputs:
         Tensor[bool], the value is True.
@@ -183,6 +186,8 @@ class Adadelta(Optimizer):
         self.epsilon = epsilon
 
     def construct(self, grads):
+        if not isinstance(grads, tuple) or not isinstance(grads[0], Tensor):
+            raise TypeError("For 'Adadelta', the 'grads' must be a tuple of Tensor.")
         params = self.parameters
         grads = self.decay_weight(grads)
         grads = self.gradients_centralization(grads)

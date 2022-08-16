@@ -21,12 +21,13 @@
 #include "ops/make_tuple.h"
 #include "ops/return.h"
 #include "tools/converter/converter_context.h"
-#include "tools/converter/quant_param_holder.h"
+#include "tools/converter/quantizer/quant_param_holder.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/node_util.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
+#include "ops/core_ops.h"
 namespace {
 constexpr const int kSwitchTruePartialIndex = 2;
 constexpr const int kSwitchFalsePartialIndex = 3;

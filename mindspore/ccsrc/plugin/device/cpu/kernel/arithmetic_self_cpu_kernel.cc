@@ -25,6 +25,7 @@
 #include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/mkldnn/eltwise_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/nnacl/fp32/activation_fp32.h"
 
 namespace mindspore {
 namespace kernel {
@@ -54,6 +55,7 @@ constexpr auto kSin = "Sin";
 constexpr auto kCos = "Cos";
 constexpr auto kTan = "Tan";
 constexpr auto kLog = "Log";
+constexpr auto kExp = "Exp";
 constexpr auto kSinh = "Sinh";
 constexpr auto kCosh = "Cosh";
 constexpr auto kTanh = "Tanh";
@@ -66,6 +68,7 @@ constexpr auto kRsqrt = "Rsqrt";
 constexpr auto kErf = "Erf";
 constexpr auto kErfc = "Erfc";
 constexpr auto kSoftsign = "Softsign";
+constexpr auto kReLU = "ReLU";
 
 class ArithmeticSelfCpuKernelFunc : public CpuKernelFunc {
  public:
@@ -90,7 +93,7 @@ template <typename T>
 void Square(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = in[i] * in[i];
+      out[i] = static_cast<T>(in[i] * in[i]);
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
@@ -113,7 +116,7 @@ void Sign(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size
 }
 
 template <typename T>
-void Neg(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+void Neg(ArithmeticSelfCpuKernelFunc *, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = -in[i];
@@ -165,7 +168,13 @@ template <typename T>
 void Reciprocal(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(1.0 / in[i]);
+      if constexpr ((std::is_same_v<T, double>) || (std::is_same_v<T, float>) || (std::is_same_v<T, complex64>) ||
+                    (std::is_same_v<T, complex128>)) {
+        T one = static_cast<T>(1.0);
+        out[i] = static_cast<T>(one / in[i]);
+      } else {
+        out[i] = static_cast<T>(1.0 / in[i]);
+      }
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
@@ -180,7 +189,6 @@ template <typename T>
 void Invert(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
   if constexpr ((std::is_same_v<T, double>) || (std::is_same_v<T, float>) || (std::is_same_v<T, float16>)) {
     MS_LOG(EXCEPTION) << "'Invert' cannot be instantiated.";
-    return;
   } else {
     auto task = [&in, &out](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
@@ -331,6 +339,26 @@ void ComplexCosh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size
 }
 
 template <typename T>
+void Exp(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<T>(exp(static_cast<double>(in[i])));
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
+void ComplexExp(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<T>(exp(in[i]));
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
 void Tan(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
@@ -437,7 +465,6 @@ void Abs(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size)
   if constexpr ((std::is_same_v<T, uint8_t>) || (std::is_same_v<T, uint16_t>) || (std::is_same_v<T, uint32_t>) ||
                 (std::is_same_v<T, uint64_t>)) {
     MS_LOG(EXCEPTION) << "'Abs' cannot be instantiated.";
-    return;
   } else {
     auto task = [&in, &out](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
@@ -489,18 +516,27 @@ void Rsqrt(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t siz
 }
 
 template <typename T>
-void Softsign(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+void Softsign(ArithmeticSelfCpuKernelFunc *, const T *in, T *out, size_t size) {
   if constexpr ((std::is_same_v<T, uint8_t>) || (std::is_same_v<T, uint16_t>) || (std::is_same_v<T, uint32_t>) ||
                 (std::is_same_v<T, uint64_t>)) {
     MS_LOG(EXCEPTION) << "'Softsign' cannot be instantiated.";
-    return;
   } else {
-    auto task = [&in, &out](size_t start, size_t end) {
-      for (size_t i = start; i < end; i++) {
-        out[i] = in[i] / (1.0 + abs(in[i]));
-      }
-    };
-    ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+    if constexpr (std::is_same_v<T, float>) {
+      auto task = [&in, &out](size_t start, size_t end) {
+        auto length = SizeToInt(end - start);
+        (void)SoftsignFp32Opt(in + start, length, out + start);
+      };
+      constexpr float min_batch_size = 5000;
+      ParallelLaunch(task, size, min_batch_size);
+    } else {
+      auto task = [&in, &out](size_t start, size_t end) {
+        for (size_t i = start; i < end; i++) {
+          out[i] = in[i] / (static_cast<T>(1.0) + std::abs(in[i]));
+        }
+      };
+      constexpr float min_batch_size = 1024;
+      ParallelLaunch(task, size, min_batch_size);
+    }
   }
 }
 
@@ -566,13 +602,17 @@ bool ArithmeticSelfCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> 
     LaunchKernelComplex<std::complex<double>>(inputs, outputs);
   } else if (dtype_ == kNumberTypeInt8) {
     LaunchKernel<int8_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeInt32 || dtype_ == kNumberTypeInt16) {
+  } else if (dtype_ == kNumberTypeInt16) {
+    LaunchKernel<int16_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeInt32) {
     LaunchKernel<int>(inputs, outputs);
   } else if (dtype_ == kNumberTypeInt64) {
     LaunchKernel<int64_t>(inputs, outputs);
   } else if (dtype_ == kNumberTypeUInt8) {
     LaunchKernel<uint8_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeUInt32 || dtype_ == kNumberTypeUInt16) {
+  } else if (dtype_ == kNumberTypeUInt16) {
+    LaunchKernel<uint16_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeUInt32) {
     LaunchKernel<uint32_t>(inputs, outputs);
   } else if (dtype_ == kNumberTypeUInt64) {
     LaunchKernel<uint64_t>(inputs, outputs);
@@ -632,11 +672,12 @@ void ArithmeticSelfCpuKernelFunc::LaunchKernel(const std::vector<AddressPtr> &in
                           {prim::kPrimErf->name(), Erf<T>},
                           {prim::kPrimErfc->name(), Erfc<T>},
                           {prim::kPrimSoftsign->name(), Softsign<T>},
-                          {prim::kPrimRelu->name(), Relu<T>}};
+                          {prim::kPrimRelu->name(), Relu<T>},
+                          {prim::kPrimExp->name(), Exp<T>}};
 
   const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
   if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
-    MS_LOG(EXCEPTION) << "For 'ArithmeticSelf', only supports operators in " << Unorderedmap2Str(arithmeticSelfFuncMap)
+    MS_LOG(EXCEPTION) << "For 'ArithmeticSelf', only supports operators in " << Map2Str(arithmeticSelfFuncMap)
                       << ", but got " << kernel_name_;
   }
   func_pair->second(this, input, output, lens);
@@ -650,13 +691,23 @@ void ArithmeticSelfCpuKernelFunc::LaunchKernelComplex(const std::vector<AddressP
   const size_t lens = outputs[0]->size / sizeof(T);
   static const std::unordered_map<std::string,
                                   std::function<void(ArithmeticSelfCpuKernelFunc *, const T *, T *, size_t)>>
-    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},      {prim::kPrimAcosh->name(), ComplexAcosh<T>},
-                          {prim::kPrimAsinh->name(), ComplexAsinh<T>}, {prim::kPrimNeg->name(), Neg<T>},
-                          {prim::kPrimSinh->name(), ComplexSinh<T>},   {prim::kPrimCosh->name(), ComplexCosh<T>},
-                          {prim::kPrimSin->name(), ComplexSin<T>},     {prim::kPrimCos->name(), ComplexCos<T>},
-                          {prim::kPrimRsqrt->name(), Rsqrt<T>},        {prim::kPrimTan->name(), Tan<T>},
-                          {prim::kPrimTanh->name(), Tanh<T>},          {prim::kPrimAtanh->name(), Atanh<T>},
-                          {prim::kPrimSign->name(), ComplexSign<T>},   {prim::kPrimLog->name(), ComplexLog<T>}};
+    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},
+                          {prim::kPrimAcosh->name(), ComplexAcosh<T>},
+                          {prim::kPrimAsinh->name(), ComplexAsinh<T>},
+                          {prim::kPrimNeg->name(), Neg<T>},
+                          {prim::kPrimSinh->name(), ComplexSinh<T>},
+                          {prim::kPrimCosh->name(), ComplexCosh<T>},
+                          {prim::kPrimSin->name(), ComplexSin<T>},
+                          {prim::kPrimCos->name(), ComplexCos<T>},
+                          {prim::kPrimRsqrt->name(), Rsqrt<T>},
+                          {prim::kPrimSqrt->name(), Sqrt<T>},
+                          {prim::kPrimTan->name(), Tan<T>},
+                          {prim::kPrimTanh->name(), Tanh<T>},
+                          {prim::kPrimAtanh->name(), Atanh<T>},
+                          {prim::kPrimInv->name(), Inv<T>},
+                          {prim::kPrimSign->name(), ComplexSign<T>},
+                          {prim::kPrimLog->name(), ComplexLog<T>},
+                          {prim::kPrimExp->name(), ComplexExp<T>}};
   const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
   if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
     MS_LOG(EXCEPTION) << "For 'ArithmeticSelf', it does not support " << kernel_name_ << " with complex as input. ";
@@ -672,7 +723,9 @@ class SqrtMKLKernelFunc : public CpuKernelFunc, private EltWiseCpuKernelMod {
 
   void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                 const std::vector<KernelTensorPtr> &outputs) override {
-    EltWiseCpuKernelMod::Init(base_operator, inputs, outputs);
+    if (!EltWiseCpuKernelMod::Init(base_operator, inputs, outputs)) {
+      MS_LOG(EXCEPTION) << "For 'Sqrt', init failed.";
+    }
   }
 
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -693,10 +746,36 @@ class LogMKLKernelFunc : public CpuKernelFunc, private EltWiseCpuKernelMod {
  public:
   LogMKLKernelFunc() : EltWiseCpuKernelMod(kLog) {}
   ~LogMKLKernelFunc() override = default;
-
   void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                 const std::vector<KernelTensorPtr> &outputs) override {
-    EltWiseCpuKernelMod::Init(base_operator, inputs, outputs);
+    if (!EltWiseCpuKernelMod::Init(base_operator, inputs, outputs)) {
+      MS_LOG(EXCEPTION) << "For 'Log', init failed.";
+    }
+  }
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override {
+    // The Resize of EltWiseCpuKernelMod must be called here.
+    return EltWiseCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  }
+
+  bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+               const std::vector<AddressPtr> &outputs) override {
+    return EltWiseCpuKernelMod::Launch(inputs, workspace, outputs);
+  }
+};
+
+// MKLDNN Exp
+class ExpMKLKernelFunc : public CpuKernelFunc, private EltWiseCpuKernelMod {
+ public:
+  ExpMKLKernelFunc() : EltWiseCpuKernelMod(kExp) {}
+  ~ExpMKLKernelFunc() override = default;
+  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                const std::vector<KernelTensorPtr> &outputs) override {
+    if (!EltWiseCpuKernelMod::Init(base_operator, inputs, outputs)) {
+      MS_LOG(EXCEPTION) << "For 'Exp', init failed.";
+    }
   }
 
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -720,7 +799,9 @@ class TanhMKLKernelFunc : public CpuKernelFunc, private EltWiseCpuKernelMod {
 
   void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                 const std::vector<KernelTensorPtr> &outputs) override {
-    EltWiseCpuKernelMod::Init(base_operator, inputs, outputs);
+    if (!EltWiseCpuKernelMod::Init(base_operator, inputs, outputs)) {
+      MS_LOG(EXCEPTION) << "For 'Tanh', init failed.";
+    }
   }
 
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -782,8 +863,11 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
   {kInv,
    {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
   {kInvert,
    {{KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateArithSelfFunc},
@@ -858,7 +942,9 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
   {kSqrt,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     []() { return std::make_shared<SqrtMKLKernelFunc>(); }}}},
+     []() { return std::make_shared<SqrtMKLKernelFunc>(); }},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
   {kLog,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
@@ -881,7 +967,13 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
     {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateArithSelfFunc}}}};
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateArithSelfFunc}}},
+  {kExp,
+   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     []() { return std::make_shared<ExpMKLKernelFunc>(); }}}}};
 }  // namespace
 
 bool ArithmeticSelfCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -1014,6 +1106,8 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Cos,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kCos); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Tan,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kTan); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Exp,
+                                 []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kExp); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Sinh,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kSinh); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Cosh,

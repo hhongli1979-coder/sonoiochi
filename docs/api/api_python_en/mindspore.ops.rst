@@ -77,7 +77,6 @@ Neural Network
     mindspore.ops.Padding
     mindspore.ops.ResizeNearestNeighbor
     mindspore.ops.ResizeBilinear
-    mindspore.ops.ResizeLinear1D
 
 Loss Function
 ^^^^^^^^^^^^^
@@ -291,6 +290,7 @@ Element-wise Operator
     mindspore.ops.SquareSumAll
     mindspore.ops.Sub
     mindspore.ops.Tan
+    mindspore.ops.Trunc
     mindspore.ops.TruncateDiv
     mindspore.ops.TruncateMod
     mindspore.ops.Xdivy
@@ -459,9 +459,9 @@ Array Operation
     mindspore.ops.TensorScatterDiv
     mindspore.ops.TensorScatterMax
     mindspore.ops.TensorScatterMin
+    mindspore.ops.TensorScatterMul
     mindspore.ops.TensorScatterSub
     mindspore.ops.TensorScatterUpdate
-    mindspore.ops.TensorScatterElements
     mindspore.ops.TensorShape
     mindspore.ops.Tile
     mindspore.ops.Transpose

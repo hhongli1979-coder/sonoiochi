@@ -36,10 +36,18 @@ std::vector<std::string> GetTokens(const std::string &str, const std::string &de
   std::vector<char> c_str(str.begin(), str.end());
   c_str.push_back('\0');
   char *saveptr = nullptr;
+#ifdef _MSC_VER
+  char *pch = strtok_s(&c_str[0], delim.c_str(), &saveptr);
+#else
   char *pch = strtok_r(&c_str[0], delim.c_str(), &saveptr);
+#endif
   while (pch != nullptr) {
     (void)tokens.emplace_back(pch);
+#ifdef _MSC_VER
+    pch = strtok_s(nullptr, delim.c_str(), &saveptr);
+#else
     pch = strtok_r(nullptr, delim.c_str(), &saveptr);
+#endif
   }
   return tokens;
 }
@@ -267,8 +275,10 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_auto_tensor_inplace", &enable_auto_tensor_inplace, false);
   reg.AddFlag("enable_low_precision", &enable_low_precision);
   reg.AddFlag("enable_csr_fusion", &enable_csr_fusion);
+  reg.AddFlag("enable_debug_mode", &enable_debug_mode);
 
   // Integer flags
+  reg.AddFlag("reduce_fuse_depth", &reduce_fuse_depth, -1);
   reg.AddFlag("online_tuning", &online_tuning);
   reg.AddFlag("fusion_ops_level", &fusion_ops_level, is_ascend ? OpLevel_0 : OpLevel_MAX);
   reg.AddFlag("parallel_ops_level", &parallel_ops_level);
@@ -302,10 +312,12 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_auto_tensor_inplace"] = enable_auto_tensor_inplace;
   json["enable_csr_fusion"] = enable_csr_fusion;
   json["enable_low_precision"] = enable_low_precision;
+  json["enable_debug_mode"] = enable_debug_mode;
 
   json["opt_level"] = opt_level;
   json["fusion_ops_level"] = fusion_ops_level;
   json["parallel_ops_level"] = parallel_ops_level;
+  json["reduce_fuse_depth"] = reduce_fuse_depth;
   json["online_tuning"] = online_tuning;
   json["recompute_increment_threshold"] = recompute_increment_threshold;
   json["recompute_peak_threshold"] = recompute_peak_threshold;

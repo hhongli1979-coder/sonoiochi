@@ -14,8 +14,11 @@
 # ============================================================================
 
 """basic"""
+from __future__ import absolute_import
+
 import math
 import numpy as np
+
 import mindspore.common.dtype as mstype
 from mindspore import context
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
@@ -29,19 +32,19 @@ from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
 from mindspore._checkparam import Rel, Validator
-from ..cell import Cell
-from .activation import get_activation
+from mindspore.nn.cell import Cell
+from mindspore.nn.layer.activation import get_activation
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
            'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout2d',
-           'Dropout3d', 'Roll', 'Identity']
+           'Dropout3d', 'Roll', 'Identity', 'Unflatten']
 
 
 class L1Regularizer(Cell):
     r"""
     Applies l1 regularization to weights.
 
-    l1 regularization makes weights sparsity
+    l1 regularization makes weights sparsity.
 
     .. math::
         \text{loss}=\lambda * \text{reduce_sum}(\text{abs}(\omega))
@@ -49,7 +52,7 @@ class L1Regularizer(Cell):
     where :math:`\lambda` is `scale` .
 
     Note:
-        scale(regularization factor) should be a number which greater than 0
+        scale(regularization factor) should be a number which greater than 0.
 
     Args:
         scale (int, float): l1 regularization factor which greater than 0.
@@ -177,62 +180,40 @@ class Dropout(Cell):
 
 
 class Dropout2d(Cell):
-    """
-    During training, randomly zeroes some channels of the input tensor with probability 1-`keep_prob`
-    from a Bernoulli distribution(For a 4-dimensional tensor with a shape of :math: `NCHW`,
-    the channel feature map refers
-    to a 2-dimensional feature map with the shape of :math: `HW`).
+    r"""
+    During training, randomly zeroes some channels of the input tensor with probability `p`
+    from a Bernoulli distribution(For a 4-dimensional tensor with a shape of :math:`NCHW`,
+    the channel feature map refers to a 2-dimensional feature map with the shape of :math:`HW`).
 
-    For example, the :math:`j_th` channel of the :math:`i_th` sample in the batched input is a to-be-processed
+    For example, the :math:`j\_th` channel of the :math:`i\_th` sample in the batched input is a to-be-processed
     `2D` tensor input[i,j].
-    Each channel will be zeroed out independently on every forward call with probability 1-`keep_prob` using samples
+    Each channel will be zeroed out independently on every forward call with probability `p` using samples
     from a Bernoulli distribution.
 
     `Dropout2d` can improve the independence between channel feature maps.
 
-    Note:
-        Each channel will be zeroed out independently on every construct call.
-
-    Args:
-        keep_prob (float): The keeping probability of a channel, between 0 and 1, e.g. `keep_prob` = 0.8,
-            which means dropping out 20% of channels. Default: 0.5.
-
-    Inputs:
-        - **x** (Tensor) - A `4D` tensor with shape :math:`(N, C, H, W)`, where `N` is the batch size,
-          `C` is the number of channels, `H` is the feature height, and `W` is the feature width.
-          The data type must be int8, int16, int32,int64, float16 or float32.
-
-    Outputs:
-        - **output** (Tensor) - With the same shape and data type as `x`.
-        - **mask (Tensor)** - With the same shape as `x` and the data type is bool.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not int8, int16, int32, int64, float16 or float32.
-        TypeError: If the data type of `keep_prob` is not float.
-        ValueError: If `keep_prob` is out of the range `[0.0, 1.0]`.
-        ValueError: If `x` shape is not 4D.
+    Refer to :func:`mindspore.ops.dropout2d` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> dropout = nn.Dropout2d(keep_prob=0.5)
+        >>> dropout = nn.Dropout2d(p=0.5)
         >>> x = Tensor(np.ones([2, 1, 2, 3]), mindspore.float32)
-        >>> output, mask = dropout(x)
+        >>> output = dropout(x)
         >>> print(output.shape)
         (2, 1, 2, 3)
     """
 
-    def __init__(self, keep_prob=0.5):
+    def __init__(self, p=0.5):
         """Initialize Dropout2d."""
         super(Dropout2d, self).__init__()
-        Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
-        if keep_prob < 0 or keep_prob > 1:
-            raise ValueError(f"For '{self.cls_name}', the 'keep_prob' must be a number in range [0, 1], "
-                             f"but got {keep_prob}.")
-        self.keep_prob = keep_prob
-        self.dropout2d = P.Dropout2D(keep_prob)
+        Validator.check_value_type('p', p, [float], self.cls_name)
+        if p < 0 or p > 1:
+            raise ValueError(f"For '{self.cls_name}', the 'p' must be a number in range [0, 1], "
+                             f"but got {p}.")
+        self.keep_prob = 1.0 - p
+        self.dropout2d = P.Dropout2D(self.keep_prob)
 
     def construct(self, x):
         if not self.training:
@@ -241,68 +222,49 @@ class Dropout2d(Cell):
         if self.keep_prob == 1:
             return x
 
-        out, mask = self.dropout2d(x)
-        return out, mask
+        out, _ = self.dropout2d(x)
+        return out
 
     def extend_repr(self):
-        return 'keep_prob={}'.format(self.keep_prob)
+        return 'p={}'.format(self.keep_prob)
 
 
 class Dropout3d(Cell):
-    """
+    r"""
     During training, randomly zeroes some channels of the input tensor
-    with probability 1-`keep_prob` from a Bernoulli distribution(For a 5-dimensional tensor with
-    a shape of :math: `NCDHW`,
-    the channel feature map refers to a 3-dimensional feature map with a shape of :math: 'DHW').
+    with probability `p` from a Bernoulli distribution(For a 5-dimensional tensor with
+    a shape of :math:`NCDHW`, the channel feature map refers to a 3-dimensional feature
+    map with a shape of :math:`DHW`).
 
-    For example, the :math:`j_th` channel of the :math:`i_th` sample in the batched input is a to-be-processed
+    For example, the :math:`j\_th` channel of the :math:`i\_th` sample in the batched input is a to-be-processed
     `3D` tensor input[i,j].
     Each channel will be zeroed out independently on every forward call which based on Bernoulli distribution
-    probability 1-`keep_prob`.
+    probability `p`.
 
     `Dropout3d` can improve the independence between channel feature maps.
 
-    Args:
-        keep_prob (float): The keeping probability of a channel, between 0 and 1, e.g. `keep_prob` = 0.8,
-            which means dropping out 20% of channels. Default: 0.5.
-
-    Inputs:
-        - **x** (Tensor) - A `5D` tensor with shape :math:`(N, C, D, H, W)`, where `N` is the batch size,
-          `C` is the number of channels, `D` is the feature depth, `H` is the feature height,
-          and `W` is the feature width.
-          The data type must be int8, int16, int32, int64, float16 or float32.
-
-    Outputs:
-        - **output** (Tensor) - With the same shape and data type as `x`.
-        - **mask** (Tensor) - With the same shape as `x` and the data type is bool.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not int8, int16, int32, int64, float16 or float32.
-        TypeError: If the data type of `keep_prob` is not float.
-        ValueError: If `keep_prob` is out of the range `[0.0, 1.0]`.
-        ValueError: If `x` shape is not `5D`.
+    Refer to :func:`mindspore.ops.dropout3d` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> dropout = nn.Dropout3d(keep_prob=0.5)
+        >>> dropout = nn.Dropout3d(p=0.5)
         >>> x = Tensor(np.ones([2, 1, 2, 1, 2]), mindspore.float32)
-        >>> output, mask = dropout(x)
+        >>> output = dropout(x)
         >>> print(output.shape)
         (2, 1, 2, 1, 2)
     """
 
-    def __init__(self, keep_prob=0.5):
+    def __init__(self, p=0.5):
         """Initialize Dropout3d."""
         super(Dropout3d, self).__init__()
-        Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
-        if keep_prob < 0 or keep_prob > 1:
-            raise ValueError(f"For '{self.cls_name}', the 'keep_prob' must be a number in range [0, 1], "
-                             f"but got {keep_prob}.")
-        self.keep_prob = keep_prob
-        self.dropout3d = P.Dropout3D(keep_prob)
+        Validator.check_value_type('p', p, [float], self.cls_name)
+        if p < 0 or p > 1:
+            raise ValueError(f"For '{self.cls_name}', the 'p' must be a number in range [0, 1], "
+                             f"but got {p}.")
+        self.keep_prob = 1.0 - p
+        self.dropout3d = P.Dropout3D(self.keep_prob)
 
     def construct(self, x):
         if not self.training:
@@ -311,11 +273,11 @@ class Dropout3d(Cell):
         if self.keep_prob == 1:
             return x
 
-        out, mask = self.dropout3d(x)
-        return out, mask
+        out, _ = self.dropout3d(x)
+        return out
 
     def extend_repr(self):
-        return 'keep_prob={}'.format(self.keep_prob)
+        return 'p={}'.format(self.keep_prob)
 
 
 class Flatten(Cell):
@@ -423,7 +385,8 @@ class Dense(Cell):
             same as `x`. The values of str refer to the function `initializer`. Default: 'zeros'.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
         activation (Union[str, Cell, Primitive, None]): activate function applied to the output of the fully connected
-            layer, eg. 'ReLU'.Default: None.
+            layer. Both activation name, e.g. 'relu', and mindspore activation function, e.g. mindspore.ops.ReLU(),
+            are supported. Default: None.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
@@ -1657,3 +1620,60 @@ class Roll(Cell):
                 input_x = input_x.transpose(transpose_perm)
             output = input_x
         return output
+
+
+class Unflatten(Cell):
+    r"""
+    Summary:
+        Unflattens a tensor dim according to axis and unflattened_size.
+
+    Args:
+        axis (int): specifies the dimension of the input tensor to be unflattened.
+        unflattened_size (Union(tuple[int], list[int])): is the new shape of the unflattened dimension of
+            the tensor and it can be a tuple of ints or a list of ints. The product of unflattened_size
+            must equal to input_shape[axis].
+
+    Inputs:
+        - **input** (Tensor) - The input Tensor to be unflattened.
+
+    Outputs:
+        Tensor that has been unflattend.
+
+    Raises:
+        TypeError: If `axis` is not int.
+        TypeError: If `unflattened_size` is neither tuple of ints nor list of ints.
+        TypeError: If the value specified by `axis` is not equal to product of `unflattened_size`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input = Tensor(np.arange(0, 100).reshape(2, 10, 5), mindspore.float32)
+        >>> net = nn.Unflatten(1, (2, 5))
+        >>> output = net(input)
+        >>> print(f"before unflatten the input shape is {input.shape}")
+        before unflatten the input shape is  (2, 10, 5)
+        >>> print(f"after unflatten the output shape is {output.shape}")
+        after unflatten the output shape is (2, 2, 5, 5)
+    """
+
+    def __init__(self, axis, unflattened_size):
+        """Initialize Unflatten."""
+        super(Unflatten, self).__init__()
+        self.shape = P.Shape()
+        self.reshape = P.Reshape()
+        Validator.check_is_int(axis, 'axis', 'Unflatten')
+        Validator.check_value_type('unflattended_size', unflattened_size, (list, tuple), 'Unflatten')
+        self.axis = axis
+        if isinstance(unflattened_size, list):
+            unflattened_size = tuple(unflattened_size)
+        self.unflattened_size = unflattened_size
+
+    def construct(self, input_x):
+        input_shape = self.shape(input_x)
+        new_shape = tuple()
+        new_shape += input_shape[: self.axis]
+        new_shape += self.unflattened_size
+        if self.axis != -1:
+            new_shape += input_shape[self.axis+1 :]
+        return self.reshape(input_x, new_shape)

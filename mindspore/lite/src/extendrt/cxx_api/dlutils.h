@@ -22,31 +22,31 @@
 #include <string>
 #include <fstream>
 #include "utils/file_utils.h"
+#include "include/api/status.h"
 
 namespace mindspore {
-inline Status DLSoPath(std::string *so_path) {
-  if (so_path == nullptr) {
+inline Status DLSoPath(const std::string &benchmark_so, const std::string &target_so, std::string *target_so_path) {
+  if (target_so_path == nullptr) {
     return Status(kMEFailed, "Input so_path can not be nullptr.");
   }
   Dl_info dl_info;
   dladdr(reinterpret_cast<void *>(DLSoPath), &dl_info);
-  std::string libmindspore_so = dl_info.dli_fname;
+  std::string cur_so_path = dl_info.dli_fname;
 
-  auto pos = libmindspore_so.find("libmindspore.so");
+  auto pos = cur_so_path.find(benchmark_so);
   if (pos == std::string::npos) {
-    return Status(kMEFailed, "Could not find libmindspore.so, check path.");
+    return Status(kMEFailed, "Could not find benchmark so " + benchmark_so + " check path " + cur_so_path);
   }
-
-  std::string parent_dir = libmindspore_so.substr(0, pos) + "../";
-  std::string c_dataengine_so;
+  std::string parent_dir = cur_so_path.substr(0, pos);
+  std::string found_target_so;
 
   DIR *dir = opendir(parent_dir.c_str());
   if (dir != nullptr) {
     // access all the files and directories within directory
     dirent *ent = readdir(dir);
     while (ent != nullptr) {
-      if (std::string(ent->d_name).find("_c_dataengine") != std::string::npos) {
-        c_dataengine_so = std::string(ent->d_name);
+      if (std::string(ent->d_name).find(target_so) != std::string::npos) {
+        found_target_so = std::string(ent->d_name);
         break;
       }
       ent = readdir(dir);
@@ -55,28 +55,47 @@ inline Status DLSoPath(std::string *so_path) {
   } else {
     return Status(kMEFailed, "Could not open directory: " + parent_dir);
   }
-
-  std::string unreal_path = parent_dir + c_dataengine_so;
+  if (found_target_so.empty()) {
+    return Status(kMEFailed, "Could not find target so " + target_so + " in " + parent_dir);
+  }
+  std::string unreal_path = parent_dir + found_target_so;
   auto realpath = FileUtils::GetRealPath(unreal_path.c_str());
   if (!realpath.has_value()) {
-    return Status(kMEFailed, "Get c_dataengine_so real path failed, path: " + unreal_path);
+    return Status(kMEFailed, "Get target so " + target_so + " real path failed, path: " + unreal_path);
   }
 
-  *so_path = realpath.value();
+  *target_so_path = realpath.value();
   return kSuccess;
 }
 
 inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name, void **handle, void **function) {
   // do dlopen and export functions from c_dataengine
+  if (handle == nullptr) {
+    MS_LOG(WARNING) << "Input parameter handle cannot be nullptr";
+    return Status(kMEFailed, "Input parameter handle cannot be nullptr");
+  }
   *handle = dlopen(dl_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
 
+  auto get_dl_error = []() -> std::string {
+    auto error = dlerror();
+    return error == nullptr ? "" : error;
+  };
   if (*handle == nullptr) {
-    return Status(kMEFailed, "dlopen failed, the pointer[handle] is null.");
+    auto error = get_dl_error();
+    MS_LOG(WARNING) << "dlopen " << dl_path << " failed, error: " << error;
+    return Status(kMEFailed, "dlopen " + dl_path + " failed, error: " + error);
   }
-
-  *function = dlsym(*handle, func_name.c_str());
-  if (*function == nullptr) {
-    return Status(kMEFailed, "Could not find " + func_name + " in " + dl_path);
+  if (!func_name.empty()) {
+    if (function == nullptr) {
+      MS_LOG(WARNING) << "Input parameter function cannot be nullptr";
+      return Status(kMEFailed, "Input parameter function cannot be nullptr");
+    }
+    *function = dlsym(*handle, func_name.c_str());
+    if (*function == nullptr) {
+      auto error = get_dl_error();
+      MS_LOG(WARNING) << "Could not find " + func_name + " in " + dl_path + ", error: " << error;
+      return Status(kMEFailed, "Could not find " + func_name + " in " + dl_path + ", error: " + error);
+    }
   }
   return kSuccess;
 }

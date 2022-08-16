@@ -224,6 +224,16 @@ class MatMulNet(nn.Cell):
         return self.biasAdd(self.matmul(x, y), b)
 
 
+class OrgqrFunc(nn.Cell):
+    def __init__(self):
+        super(OrgqrFunc, self).__init__()
+        self.orgqr_ = ops.function.math_func.orgqr
+
+    def construct(self, x, tau):
+        y = self.orgqr_(x, tau)
+        return y
+
+
 class NetWithLossSub(nn.Cell):
     """ NetWithLossSub definition """
 
@@ -407,6 +417,16 @@ class HypotFunc(nn.Cell):
         return y
 
 
+class HeavisideFunc(nn.Cell):
+    def __init__(self):
+        super(HeavisideFunc, self).__init__()
+        self.heaviside_ = ops.function.heaviside
+
+    def construct(self, x, values):
+        y = self.heaviside_(x, values)
+        return y
+
+
 class LogAddExpFunc(nn.Cell):
     def __init__(self):
         super(LogAddExpFunc, self).__init__()
@@ -424,6 +444,26 @@ class LogAddExp2Func(nn.Cell):
 
     def construct(self, x1, x2):
         y = self.logaddexp2(x1, x2)
+        return y
+
+
+class AddmvFunc(nn.Cell):
+    def __init__(self):
+        super(AddmvFunc, self).__init__()
+        self.addmv = ops.addmv
+
+    def construct(self, x, mat, vec, beta=1, alpha=1):
+        y = self.addmv(x, mat, vec, beta, alpha)
+        return y
+
+
+class AddrFunc(nn.Cell):
+    def __init__(self):
+        super(AddrFunc, self).__init__()
+        self.addr = ops.addr
+
+    def construct(self, x, vec1, vec2, beta=1, alpha=1):
+        y = self.addr(x, vec1, vec2, beta, alpha)
         return y
 
 
@@ -539,6 +579,35 @@ class FracNet(nn.Cell):
         return self.frac(x)
 
 
+class KronFunc(nn.Cell):
+    def __init__(self):
+        super(KronFunc, self).__init__()
+        self.kron = ops.kron
+
+    def construct(self, x, y):
+        return self.kron(x, y)
+
+
+class Rot90Func(nn.Cell):
+    def __init__(self):
+        super(Rot90Func, self).__init__()
+        self.rot90 = ops.rot90
+        self.k = 0
+        self.dims = (0, 1)
+
+    def construct(self, x):
+        return self.rot90(x, self.k, self.dims)
+
+
+class RemainderNet(nn.Cell):
+    def __init__(self):
+        super(RemainderNet, self).__init__()
+        self.remainder = ops.remainder
+
+    def construct(self, x, y):
+        return self.remainder(x, y)
+
+
 test_case_math_ops = [
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),
@@ -617,6 +686,15 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.array([[3., 4.], [1., 6.], [1., 3.]])),
                        Tensor(np.array([1., 2.]))],
     }),
+    ('Addr', {
+        'block': AddrFunc(),
+        'desc_inputs': [Tensor(np.array([[0., 0.], [0., 0.], [0., 0.]])),
+                        Tensor(np.array([1., 2., 3.])),
+                        Tensor(np.array([1., 2.]))],
+        'desc_bprop': [Tensor(np.array([[0., 0.], [0., 0.], [0., 0.]])),
+                       Tensor(np.array([1., 2., 3.])),
+                       Tensor(np.array([1., 2.]))],
+    }),
     ('Outer', {
         'block': OuterFunc(),
         'desc_inputs': [Tensor(np.array([1., 2., 3.])),
@@ -624,6 +702,15 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.array([1., 2., 3.])),
                        Tensor(np.array([1., 2., 3.]))],
         'skip': ['backward']
+    }),
+    ('Addmv', {
+        'block': AddmvFunc(),
+        'desc_inputs': [Tensor(np.array([1, 1])),
+                        Tensor(np.array([[1, 2, 1], [1, 1, 1]])),
+                        Tensor(np.array([1, 1, 1]))],
+        'desc_bprop': [Tensor(np.array([1, 1])),
+                       Tensor(np.array([[1, 2, 1], [1, 1, 1]])),
+                       Tensor(np.array([1, 1, 1]))],
     }),
     ('Exp2', {
         'block': Exp2Func(),
@@ -669,6 +756,19 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([2, 4.2, -2.5], np.float32))],
         'desc_bprop': [Tensor(np.array([2, 4.2, -2.5], np.float32))],
     }),
+    ('Kron', {
+        'block': KronFunc(),
+        'desc_inputs': [Tensor(np.array([[0, 1, 2], [3, 4, 5]]).astype(np.float32)),
+                        Tensor(np.array([[-1, -2, -3], [-4, -6, -8]]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('Rot90', {
+        'block': Rot90Func(),
+        'desc_inputs': [Tensor(np.array([[0, 1], [2, 3]]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('Remainder', {
+        'block': RemainderNet(),
+        'desc_inputs': [Tensor(np.array([-1.0, 5.0, 6.0]), ms.float32), Tensor(np.array([3.0, 2.0, 3.0]), ms.float32)],
+        'skip': ['backward']}),
 ]
 
 test_case_lists = [test_case_math_ops]
@@ -714,6 +814,11 @@ raise_set = [
         'block': HypotFunc(),
         'desc_inputs': [Tensor(np.array([3, 5, 7]).astype(np.float32)),
                         Tensor(np.array([4, 12, 24]).astype(np.float32))]}),
+    ('Heaviside', {
+        'block': HeavisideFunc(),
+        'desc_inputs': [Tensor(np.array([4, 4, 12]).astype(np.float32)),
+                        Tensor(np.array([4, 8, 12]).astype(np.float32))],
+        'skip': ['backward']}),
     ('Trunc', {
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
@@ -789,6 +894,46 @@ raise_set = [
     ('Log10_Error_2', {
         'block': (Log10Net(), {'exception': TypeError}),
         'desc_inputs': [Tensor(np.array([[1, 2, 4]], np.int32))],
+        'skip': ['backward']}),
+    ('Kron_1_Error', {
+        'block': (KronFunc(), {'exception': TypeError}),
+        'desc_inputs': [[-5, -3, -1, 1, 3, 5], [-5, -3, -1, 1, 3, 5]],
+        'skip': ['backward']}),
+    ('Kron_2_Error', {
+        'block': (KronFunc(), {'exception': TypeError}),
+        'desc_inputs': [Tensor(np.random.randn(2, 5), dtype=mstype.float64),
+                        Tensor(np.random.randn(2, 5), dtype=mstype.float64)],
+        'skip': ['backward']}),
+    ('Kron_3_Error', {
+        'block': (KronFunc(), {'exception': RuntimeError}),
+        'desc_inputs': [Tensor(np.random.randn(2, 2, 3, 2, 3), dtype=mstype.float16),
+                        Tensor(np.random.randn(3, 2), dtype=mstype.float16)],
+        'skip': ['backward']}),
+    ('Rot90_1_Error', {
+        'block': (Rot90Func(), {'exception': TypeError}),
+        'desc_inputs': [[-5, -3, -1, 1, 3, 5]],
+        'skip': ['backward']}),
+    ('Rot90_2_Error', {
+        'block': (Rot90Func(), {'exception': ValueError}),
+        'desc_inputs': [Tensor(np.array([0]), dtype=mstype.float16)],
+        'skip': ['backward']}),
+    ('Orgqr', {
+        'block': OrgqrFunc(),
+        'desc_inputs': [Tensor(np.array([[-114.6, 10.9, 1.1],
+                                         [-0.304, 38.07, 69.38],
+                                         [-0.45, -0.17, 62.0]]).astype(np.float32)),
+                        Tensor(np.array([1.55, 1.94, 0.0]).astype(np.float32))
+                        ],
+        'skip': ['backward']}),
+    ('Remainder_Error_1', {
+        'block': (RemainderNet(), {'exception': TypeError}),
+        'desc_inputs': [Tensor(np.array([-4.0, 5.0, 6.0]), ms.float32),
+                        [3.0, 2.0, 3.0]],
+        'skip': ['backward']}),
+    ('Remainder_Error_2', {
+        'block': (RemainderNet(), {'exception': ValueError}),
+        'desc_inputs': [Tensor(np.array([-4.0, 5.0, 6.0]), ms.float32),
+                        Tensor(np.array([3.0, 2.0]), ms.float32)],
         'skip': ['backward']}),
 ]
 

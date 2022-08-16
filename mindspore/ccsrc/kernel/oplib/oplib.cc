@@ -44,6 +44,8 @@ constexpr auto kReduce = "reduce";
 constexpr auto kDynamicShape = "dynamic_shape";
 constexpr auto kDynamicCompileStatic = "dynamic_compile_static";
 constexpr auto kDtypeFormat = "dtype_format";
+constexpr auto kInputToAttrIndex = "input_to_attr_index";
+constexpr auto kRealInputIndex = "real_input_index";
 constexpr auto kAttr = "attr";
 constexpr auto kIputs = "inputs";
 constexpr auto kOutputs = "outputs";
@@ -65,7 +67,6 @@ constexpr auto kFormat = "format";
 constexpr auto kNeedCompile = "need_compile";
 constexpr auto kShape = "shape";
 constexpr auto kProcessor = "processor";
-std::multimap<std::string, std::shared_ptr<OpInfo>> OpLib::op_info_;
 
 static std::string ImplTypeToStr(OpImplyType impl_type) {
   switch (impl_type) {
@@ -137,6 +138,21 @@ void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_p
 
   if (obj.find(kIsDynamicFormat) != obj.end()) {
     op_info->set_is_dynamic_format(obj.at(kIsDynamicFormat));
+  }
+
+  if (obj.find(kInputToAttrIndex) != obj.end()) {
+    op_info->set_input_to_attr_index(obj.at(kInputToAttrIndex));
+  }
+
+  if (obj.find(kRealInputIndex) != obj.end()) {
+    std::vector<size_t> real_input_index = obj.at(kRealInputIndex);
+    std::map<size_t, size_t> real_index;
+    std::map<size_t, size_t> ori_index;
+    for (size_t i = 0; i < real_input_index.size(); ++i) {
+      (void)real_index.emplace(std::pair{i, real_input_index.at(i)});
+      (void)ori_index.emplace(std::pair{real_input_index.at(i), i});
+    }
+    op_info->set_real_input_index(std::pair{real_index, ori_index});
   }
 
   if (obj.find(kOpPattern) != obj.end()) {
@@ -211,7 +227,7 @@ bool OpLib::RegOpFromLocalInfo() {
   return true;
 }
 
-bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpImplyType imply_type,
+bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpImplyType &imply_type,
                          const std::string &impl_path) {
   std::shared_ptr<OpInfo> op_info = std::make_shared<OpInfo>();
   MS_EXCEPTION_IF_NULL(op_info);
@@ -263,7 +279,7 @@ bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpI
   return true;
 }
 
-bool OpLib::DecodeAttr(const nlohmann::json &obj, const OpImplyType imply_type,
+bool OpLib::DecodeAttr(const nlohmann::json &obj, const OpImplyType &imply_type,
                        const std::shared_ptr<OpInfo> &op_info) {
   MS_EXCEPTION_IF_NULL(op_info);
   bool ret = true;
@@ -309,7 +325,7 @@ bool OpLib::DecodeDtypeFormat(const nlohmann::json &dtype_format, const std::sha
   return ret;
 }
 
-bool OpLib::DecodeInputOutput(const nlohmann::json &obj, const OpImplyType imply_type, const OpIOType io_type,
+bool OpLib::DecodeInputOutput(const nlohmann::json &obj, const OpImplyType &imply_type, const OpIOType &io_type,
                               const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &dtype_format) {
   MS_EXCEPTION_IF_NULL(op_info);
   bool ret = true;
@@ -396,7 +412,7 @@ std::shared_ptr<OpInfo> OpLib::FindOp(const std::string &op_name, OpImplyType im
       MS_LOG(DEBUG) << "Find static opinfo " << op_name;
       return op_info;
     }
-    op_info_list.emplace_back(op_info);
+    (void)op_info_list.emplace_back(op_info);
   }
   // If is_dynamic_shape is true, but op_info have no dynamic shape, use first opinfo
   if (!op_info_list.empty()) {

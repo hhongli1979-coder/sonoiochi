@@ -31,8 +31,13 @@ constexpr size_t kResizeBilinearAttrSize = 2;
 void ResizeBilinearCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  shape_ = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
-  output_shape_ = Convert2SizeTClipNeg(common::AnfAlgo::GetOutputInferShape(kernel_node, 0));
+  auto shape_signed = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  auto output_shape_signed = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  if (AnfAlgo::IsShapesDynamic({shape_signed, output_shape_signed})) {
+    return;
+  }
+  shape_ = Convert2SizeTClipNeg(shape_signed);
+  output_shape_ = Convert2SizeTClipNeg(output_shape_signed);
   align_corners_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "align_corners");
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (shape_.size() != kResizeBilinearInputsShapeSize) {
@@ -73,13 +78,13 @@ template <typename T1, typename T2>
 bool ResizeBilinearCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                               const std::vector<AddressPtr> &outputs) const {
   auto *output_addr_T2 = reinterpret_cast<T2 *>(outputs[0]->addr);
-  float *float_input_addr = NULL;
-  float *float_output_addr = NULL;
+  float *float_input_addr = nullptr;
+  float *float_output_addr = nullptr;
   if (dtype_ == kNumberTypeFloat16) {
     auto *input_addr_T1 = reinterpret_cast<T1 *>(inputs[0]->addr);
     size_t input_mem_size = inputs[0]->size / sizeof(T1) * sizeof(float);
     float_input_addr = reinterpret_cast<float *>(malloc(input_mem_size));
-    if (float_input_addr == NULL) {
+    if (float_input_addr == nullptr) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', malloc memory failed.";
       return false;
     }
@@ -89,7 +94,7 @@ bool ResizeBilinearCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inp
 
     size_t output_mem_size = outputs[0]->size / sizeof(T2) * sizeof(float);
     float_output_addr = reinterpret_cast<float *>(malloc(output_mem_size));
-    if (float_output_addr == NULL) {
+    if (float_output_addr == nullptr) {
       free(float_input_addr);
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', malloc memory failed.";
       return false;

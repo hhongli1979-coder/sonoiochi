@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/costmodel.h"
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/strategy.h"
 #include "utils/log_adapter.h"
@@ -46,6 +47,7 @@ Status OneHotInfo::GetAttrs() {
     MS_LOG(ERROR) << name_ << ": Axis " << axis_ << " is out of range[-1, 1].";
     return FAILED;
   }
+  infer_strategy_mode_ = INDIVIDUAL_MODE;
   return SUCCESS;
 }
 
@@ -70,7 +72,7 @@ Status OneHotInfo::CheckStrategy(const StrategyPtr &strategy) {
 }
 
 Status OneHotInfo::InferDevMatrixShape() {
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   Dimensions input_strategy = stra.at(0);
 
   if (axis_ == 0) {
@@ -93,15 +95,19 @@ Status OneHotInfo::InferTensorMap() {
   size_t size = outputs_shape_[0].size();
   if (axis_ == 0) {
     for (size_t i = 0; i < size; ++i) {
-      output_tensor_map_index.push_back((int64_t)(i));
+      output_tensor_map_index.push_back(static_cast<int64_t>(i));
     }
     input_tensor_map_index.push_back(1);
   } else {
     for (size_t i = 0; i < size; ++i) {
-      output_tensor_map_index.push_back((int64_t)(LAST_INDEX(size) - i));
+      output_tensor_map_index.push_back(static_cast<int64_t>(LAST_INDEX(size) - i));
+    }
+    if (size < 1) {
+      MS_LOG(ERROR)
+        << "Failure:OneHot outputs_shape_ is less than 1, you should change the strategy of OneHot primitive ";
     }
     for (size_t i = 0; i < size - 1; ++i) {
-      input_tensor_map_index.push_back((int64_t)(LAST_INDEX(size) - i));
+      input_tensor_map_index.push_back(static_cast<int64_t>(LAST_INDEX(size) - i));
     }
   }
   outputs_tensor_map_.push_back(output_tensor_map_index);
@@ -235,11 +241,11 @@ std::vector<StrategyPtr> OneHotInfo::GenerateOpStrategies(int64_t stage_id) {
 
 Status OneHotInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-std::shared_ptr<Strategys> OneHotInfo::GenerateBatchStrategies() {
+std::shared_ptr<Strategies> OneHotInfo::GenerateBatchStrategies() {
   Dimensions strategy = {stage_device_size_, 1};
   Dimensions empty_strategy;
-  Strategys strategy_v = {strategy, empty_strategy, empty_strategy};
-  return std::make_shared<Strategys>(strategy_v);
+  Strategies strategy_v = {strategy, empty_strategy, empty_strategy};
+  return std::make_shared<Strategies>(strategy_v);
 }
 
 Shapes OneHotInfo::InferParamStrategy(const Shapes &default_strategy) {
@@ -253,5 +259,25 @@ Shapes OneHotInfo::InferParamStrategy(const Shapes &default_strategy) {
   ret.push_back(tmp);
   return ret;
 }
+
+Shapes OneHotInfo::InferStrategyIndividualMode(const Shapes &in_strategy) {
+  if (in_strategy.size() != 3) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy must be 3, but got " << in_strategy.size();
+  }
+
+  if (in_strategy[0].empty()) {
+    Shape strategy = {stage_device_size_, 1};
+    Shape empty_strategy;
+    return Shapes({strategy, empty_strategy, empty_strategy});
+  }
+
+  if (in_strategy[0].size() != 1) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy[0] must be 1, but got " << in_strategy[0].size();
+  }
+
+  return Shapes({{in_strategy[0][0], 1}, {}, {}});
+}
+
+REGISTER(OneHotInfo);
 }  // namespace parallel
 }  // namespace mindspore

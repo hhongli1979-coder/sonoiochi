@@ -28,19 +28,84 @@ using KernelRunFunc = UnsortedSegmentArithmeticCpuKernelMod::KernelRunFunc;
   KernelAttr().AddInputAttr(T_DT).AddInputAttr(S_DT).AddInputAttr(DT).AddOutputAttr(T_DT), \
     &UnsortedSegmentArithmeticCpuKernelMod::LaunchKernel<T, S>
 
+template <typename T>
+T GetInitValue(std::string kernel_name) {
+  static const std::map<std::string, T> UnsortedSegmentArithmeticInitValueMap{
+    {prim::kPrimUnsortedSegmentMax->name(), std::numeric_limits<T>::lowest()},
+    {prim::kPrimUnsortedSegmentMin->name(), std::numeric_limits<T>::max()},
+    {prim::kPrimUnsortedSegmentSum->name(), static_cast<T>(0.0)}};
+
+  if (UnsortedSegmentArithmeticInitValueMap.find(kernel_name) == UnsortedSegmentArithmeticInitValueMap.end()) {
+    MS_LOG(ERROR) << "For '" << kernel_name << "', the current operator does not support this operation.";
+    return 0;
+  }
+
+  T init_value = UnsortedSegmentArithmeticInitValueMap.at(kernel_name);
+  return init_value;
+}
+
+template <typename T, typename S>
+bool UnsortedSegmentArithmeticCpuKernelMod::ComputeFunc(T *input_addr, S *ids_addr, T *output_addr) {
+  if (kernel_name_ == prim::kPrimUnsortedSegmentMax->name()) {
+    for (size_t loop = 0; loop < loop_size_; loop++) {
+      auto output_index = ids_addr[loop];
+      if (output_index >= num_segments_) {
+        MS_LOG(ERROR) << "For '" << kernel_name_ << "', segment_ids value should be [0, num_segments)";
+        return false;
+      }
+      if (output_index < 0) {
+        /* segment_ids is less than 0, drop it */
+        continue;
+      }
+      T *cur_input = input_addr + loop * comp_size_;
+      T *cur_output = output_addr + output_index * comp_size_;
+      for (size_t comp = 0; comp < comp_size_; comp++) {
+        cur_output[comp] = cur_input[comp] > cur_output[comp] ? cur_input[comp] : cur_output[comp];
+      }
+    }
+  } else if (kernel_name_ == prim::kPrimUnsortedSegmentMin->name()) {
+    for (size_t loop = 0; loop < loop_size_; loop++) {
+      auto output_index = ids_addr[loop];
+      if (output_index >= num_segments_) {
+        MS_LOG(ERROR) << "For '" << kernel_name_ << "', segment_ids value should be [0, num_segments)";
+        return false;
+      }
+      if (output_index < 0) {
+        /* segment_ids is less than 0, drop it */
+        continue;
+      }
+      T *cur_input = input_addr + loop * comp_size_;
+      T *cur_output = output_addr + output_index * comp_size_;
+      for (size_t comp = 0; comp < comp_size_; comp++) {
+        cur_output[comp] = cur_input[comp] < cur_output[comp] ? cur_input[comp] : cur_output[comp];
+      }
+    }
+  } else if (kernel_name_ == prim::kPrimUnsortedSegmentSum->name()) {
+    for (size_t loop = 0; loop < loop_size_; loop++) {
+      auto output_index = ids_addr[loop];
+      if (output_index >= num_segments_) {
+        MS_LOG(ERROR) << "For '" << kernel_name_ << "', segment_ids value should be [0, num_segments)";
+        return false;
+      }
+      if (output_index < 0) {
+        /* segment_ids is less than 0, drop it */
+        continue;
+      }
+      T *cur_input = input_addr + loop * comp_size_;
+      T *cur_output = output_addr + output_index * comp_size_;
+      for (size_t comp = 0; comp < comp_size_; comp++) {
+        cur_output[comp] += cur_input[comp];
+      }
+    }
+  }
+  return true;
+}
+
 template <typename T, typename S>
 bool UnsortedSegmentArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                          const std::vector<kernel::AddressPtr> &,
                                                          const std::vector<kernel::AddressPtr> &outputs) {
-  static const std::map<std::string, T> UnsortedSegmentArithmeticInitValueMap{
-    {prim::kPrimUnsortedSegmentMax->name(), std::numeric_limits<T>::lowest()},
-    {prim::kPrimUnsortedSegmentMin->name(), std::numeric_limits<T>::max()}};
-
-  if (UnsortedSegmentArithmeticInitValueMap.find(kernel_name_) == UnsortedSegmentArithmeticInitValueMap.end()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the current operator does not support this operation.";
-    return false;
-  }
-  T init_value = UnsortedSegmentArithmeticInitValueMap.at(kernel_name_);
+  T init_value = GetInitValue<T>(kernel_name_);
 
   T *input_src_addr = reinterpret_cast<T *>(inputs[kIndex0]->addr);
   S *ids_src_addr = reinterpret_cast<S *>(inputs[kIndex1]->addr);
@@ -57,33 +122,9 @@ bool UnsortedSegmentArithmeticCpuKernelMod::LaunchKernel(const std::vector<kerne
       }
     };
     ParallelLaunchAutoSearch(task, out_size_, this, &parallel_search_info_);
-
-    if (kernel_name_ == prim::kPrimUnsortedSegmentMax->name()) {
-      for (size_t loop = 0; loop < loop_size_; loop++) {
-        auto output_index = ids_addr[loop];
-        if (output_index >= num_segments_) {
-          MS_LOG(ERROR) << "For '" << kernel_name_ << "', segment_ids value should be [0, num_segments)";
-          return false;
-        }
-        T *cur_input = input_addr + loop * comp_size_;
-        T *cur_output = output_addr + output_index * comp_size_;
-        for (size_t comp = 0; comp < comp_size_; comp++) {
-          cur_output[comp] = cur_input[comp] > cur_output[comp] ? cur_input[comp] : cur_output[comp];
-        }
-      }
-    } else if (kernel_name_ == prim::kPrimUnsortedSegmentMin->name()) {
-      for (size_t loop = 0; loop < loop_size_; loop++) {
-        auto output_index = ids_addr[loop];
-        if (output_index >= num_segments_) {
-          MS_LOG(ERROR) << "For '" << kernel_name_ << "', segment_ids value should be [0, num_segments)";
-          return false;
-        }
-        T *cur_input = input_addr + loop * comp_size_;
-        T *cur_output = output_addr + output_index * comp_size_;
-        for (size_t comp = 0; comp < comp_size_; comp++) {
-          cur_output[comp] = cur_input[comp] < cur_output[comp] ? cur_input[comp] : cur_output[comp];
-        }
-      }
+    bool result = UnsortedSegmentArithmeticCpuKernelMod::ComputeFunc(input_addr, ids_addr, output_addr);
+    if (!result) {
+      return false;
     }
   }
   return true;
@@ -186,10 +227,31 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &UnsortedSegmentArithmet
     {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt32, kNumberTypeInt32, kNumberTypeInt32, uint32_t, int)},
     {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt32, kNumberTypeInt64, kNumberTypeInt32, uint32_t, int64_t)},
     {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt64, kNumberTypeInt32, kNumberTypeInt32, uint64_t, int)},
-    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt64, kNumberTypeInt64, kNumberTypeInt32, uint64_t, int64_t)}};
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt64, kNumberTypeInt64, kNumberTypeInt32, uint64_t, int64_t)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, kNumberTypeInt64, double, int)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeFloat64, kNumberTypeInt64, kNumberTypeInt64, double, int64_t)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeInt64, float, int)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeFloat32, kNumberTypeInt64, kNumberTypeInt64, float, int64_t)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt64, float, int)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt64, float, int64_t)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt8, kNumberTypeInt32, kNumberTypeInt64, uint8_t, int)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt8, kNumberTypeInt64, kNumberTypeInt64, uint8_t, int64_t)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeInt16, kNumberTypeInt32, kNumberTypeInt64, int16_t, int)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeInt16, kNumberTypeInt64, kNumberTypeInt64, int16_t, int64_t)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeInt8, kNumberTypeInt32, kNumberTypeInt64, int8_t, int)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeInt8, kNumberTypeInt64, kNumberTypeInt64, int8_t, int64_t)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt64, int64_t, int)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeInt64, kNumberTypeInt64, kNumberTypeInt64, int64_t, int64_t)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt16, kNumberTypeInt32, kNumberTypeInt64, uint16_t, int)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt16, kNumberTypeInt64, kNumberTypeInt64, uint16_t, int64_t)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt32, kNumberTypeInt32, kNumberTypeInt64, uint32_t, int)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt32, kNumberTypeInt64, kNumberTypeInt64, uint32_t, int64_t)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt64, kNumberTypeInt32, kNumberTypeInt64, uint64_t, int)},
+    {UNSORTED_SEGMENT_ARITH_CPU_DY_REGISTER(kNumberTypeUInt64, kNumberTypeInt64, kNumberTypeInt64, uint64_t, int64_t)}};
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, UnsortedSegmentMin, UnsortedSegmentArithmeticCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, UnsortedSegmentMax, UnsortedSegmentArithmeticCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, UnsortedSegmentSum, UnsortedSegmentArithmeticCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

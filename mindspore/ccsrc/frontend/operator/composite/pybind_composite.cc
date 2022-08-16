@@ -17,8 +17,7 @@
  */
 #include "frontend/operator/composite/composite.h"
 #include "include/common/pybind_api/api_register.h"
-#include "frontend/operator/composite/list_append_operation.h"
-#include "frontend/operator/composite/list_insert_operation.h"
+#include "frontend/operator/composite/list_operation.h"
 #include "frontend/operator/composite/map.h"
 #include "frontend/operator/composite/unpack_call.h"
 #include "frontend/operator/composite/vmap.h"
@@ -39,8 +38,9 @@ REGISTER_PYBIND_WITH_PARENT_NAME(
     // Reg GradOperation
     (void)py::class_<GradOperation, MetaFuncGraph, std::shared_ptr<GradOperation>>(*m, "GradOperation_")
       .def(py::init<std::string &>(), py::arg("fn"))
-      .def(py::init<std::string &, bool, bool, bool, bool>(), py::arg("fn"), py::arg("get_all"), py::arg("get_by_list"),
-           py::arg("sens_param"), py::arg("get_by_position"));
+      .def(py::init<std::string &, bool, bool, bool, bool, bool, bool>(), py::arg("fn"), py::arg("get_all"),
+           py::arg("get_by_list"), py::arg("sens_param"), py::arg("get_by_position"), py::arg("has_aux"),
+           py::arg("get_value"));
 
     // Reg VmapOperation
     (void)py::class_<VmapOperation, MetaFuncGraph, std::shared_ptr<VmapOperation>>(*m, "VmapOperation_")
@@ -83,6 +83,26 @@ REGISTER_PYBIND_WITH_PARENT_NAME(
 
     // Reg ListInsert
     (void)py::class_<ListInsert, MetaFuncGraph, std::shared_ptr<ListInsert>>(*m, "ListInsert_")
+      .def(py::init<const std::string &>());
+
+    // Reg ListPop
+    (void)py::class_<ListPop, MetaFuncGraph, std::shared_ptr<ListPop>>(*m, "ListPop_")
+      .def(py::init<const std::string &>());
+
+    // Reg ListClear
+    (void)py::class_<ListClear, MetaFuncGraph, std::shared_ptr<ListClear>>(*m, "ListClear_")
+      .def(py::init<const std::string &>());
+
+    // Reg ListReverse
+    (void)py::class_<ListReverse, MetaFuncGraph, std::shared_ptr<ListReverse>>(*m, "ListReverse_")
+      .def(py::init<const std::string &>());
+
+    // Reg ListExtend
+    (void)py::class_<ListExtend, MetaFuncGraph, std::shared_ptr<ListExtend>>(*m, "ListExtend_")
+      .def(py::init<const std::string &>());
+
+    // Reg ListCount
+    (void)py::class_<ListCount, MetaFuncGraph, std::shared_ptr<ListCount>>(*m, "ListCount_")
       .def(py::init<const std::string &>());
 
     // Reg MapPy

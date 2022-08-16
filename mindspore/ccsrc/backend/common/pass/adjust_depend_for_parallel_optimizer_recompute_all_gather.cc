@@ -76,7 +76,7 @@ bool AdjustDependForParallelOptimizerRecomputeAllGather::Run(const FuncGraphPtr 
 void AdjustDependForParallelOptimizerRecomputeAllGather::IncreaseAllgatherFusionId(
   const std::vector<AnfNodePtr> &parallel_optimizer_recompute_allgathers,
   const std::vector<AnfNodePtr> &parallel_optimizer_recompute_first_fusion_allgathers,
-  int64_t unrecompute_max_fusion_id, int64_t recompute_min_fusion_id) {
+  int64_t unrecompute_max_fusion_id, int64_t recompute_min_fusion_id) const {
   // means that there may some forward allgather and duplicated allgather would be fused.
   if (recompute_min_fusion_id <= unrecompute_max_fusion_id) {
     MS_LOG(WARNING) << "Increase the duplicated allgather fusion id";
@@ -96,12 +96,18 @@ void AdjustDependForParallelOptimizerRecomputeAllGather::IncreaseAllgatherFusion
 }
 
 bool AdjustDependForParallelOptimizerRecomputeAllGather::AdjustAllgatherDepend(
-  const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &parallel_optimizer_recompute_allgathers) {
+  const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &parallel_optimizer_recompute_allgathers) const {
   FuncGraphManagerPtr manager = graph->manager();
   bool changed = false;
   for (auto &node : parallel_optimizer_recompute_allgathers) {
     auto cnode = node->cast<CNodePtr>();
     auto depend_node = common::AnfAlgo::GetInputNode(cnode, 0);
+    auto set_edge_node = node;
+    if (IsPrimitiveCNode(depend_node, prim::kPrimTensorMove)) {
+      auto tensormove_cnode = depend_node->cast<CNodePtr>();
+      set_edge_node = depend_node;
+      depend_node = common::AnfAlgo::GetInputNode(tensormove_cnode, 0);
+    }
     if (IsPrimitiveCNode(depend_node, prim::kPrimDepend)) {
       auto depend_cnode = depend_node->cast<CNodePtr>();
       AnfNodeIndexSet allgather_node_set = manager->node_users()[cnode];
@@ -115,7 +121,7 @@ bool AdjustDependForParallelOptimizerRecomputeAllGather::AdjustAllgatherDepend(
                                           allgather_next_node, common::AnfAlgo::GetInputNode(depend_cnode, 1)};
         auto new_depend = graph->NewCNode(inputs);
         new_depend->set_abstract(depend_node->abstract());
-        manager->SetEdge(node, 1, common::AnfAlgo::GetInputNode(depend_cnode, 0));
+        manager->SetEdge(set_edge_node, 1, common::AnfAlgo::GetInputNode(depend_cnode, 0));
         (void)manager->Replace(allgather_next_node, new_depend);
         changed = true;
       }

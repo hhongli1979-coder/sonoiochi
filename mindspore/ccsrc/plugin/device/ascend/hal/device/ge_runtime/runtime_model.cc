@@ -23,6 +23,7 @@
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task_factory.h"
 #include "mindspore/core/utils/log_adapter.h"
+#include "include/common/utils/utils.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
@@ -139,12 +140,7 @@ void RuntimeModel::InitResource(const std::shared_ptr<DavinciModel> &davinci_mod
     MS_LOG(EXCEPTION) << "Call rt api rtModelCreate failed, ret: " << rt_ret;
   }
 
-  // Create rtStream for rt_model_handle_
-  rt_ret = rtStreamCreate(&rt_model_stream_, davinci_model->GetPriority());
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Call rt api rtStreamCreate failed, ret: " << rt_ret;
-  }
-  MS_LOG(INFO) << "rtStreamCreate end";
+  rt_model_stream_ = davinci_model->model_stream();
 
   InitStream(davinci_model);
   InitEvent(davinci_model->GetEventNum());
@@ -211,6 +207,9 @@ void RuntimeModel::DistributeTask() {
         MS_LOG(EXCEPTION) << "Task name exist: " << task->task_name();
       }
     }
+    if (task->task_name() == kEndGraph) {
+      end_graph_info_map_.emplace(task_id, stream_id);
+    }
   }
   if (task_list_.empty()) {
     MS_LOG(EXCEPTION) << "Task list is empty";
@@ -219,7 +218,7 @@ void RuntimeModel::DistributeTask() {
   MS_LOG(INFO) << "DistributeTask success.";
 }
 
-void RuntimeModel::Run() {
+void RuntimeModel::Run() const {
   MS_LOG(INFO) << "Davinci task run start.";
   rtError_t ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0);
   if (ret != RT_ERROR_NONE) {
@@ -255,11 +254,6 @@ void RuntimeModel::RtModelUnbindStream() noexcept {
 }
 
 void RuntimeModel::RtStreamDestory() noexcept {
-  if (rtStreamDestroy(rt_model_stream_) != RT_ERROR_NONE) {
-    MS_LOG(ERROR) << "Destroy stream for rt_model failed!";
-    return;
-  }
-
   for (size_t i = 0; i < stream_list_.size(); i++) {
     if (rtStreamDestroy(stream_list_[i]) != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "Destroy stream failed! Index: " << i;
@@ -280,7 +274,7 @@ void RuntimeModel::RtLabelDestory() noexcept {
   }
 }
 
-void RuntimeModel::RtModelDestory() noexcept {
+void RuntimeModel::RtModelDestory() const noexcept {
   rtError_t ret = rtModelDestroy(rt_model_handle_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rt api rtModelDestroy failed, ret: " << ret;

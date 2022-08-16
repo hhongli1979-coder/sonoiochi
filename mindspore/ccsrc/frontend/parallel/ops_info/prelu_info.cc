@@ -22,6 +22,7 @@
 
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/step_parallel.h"
 #include "utils/log_adapter.h"
 
@@ -37,7 +38,7 @@ Status PReLUInfo::CheckStrategy(const StrategyPtr &strategy) {
   if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
     return FAILED;
   }
-  Strategys stra = strategy->GetInputDim();
+  Strategies stra = strategy->GetInputDim();
   if (stra[1].size() != PRELU_SECOND_INPUT_SIZE) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy size.";
     return FAILED;
@@ -53,7 +54,7 @@ Status PReLUInfo::CheckStrategy(const StrategyPtr &strategy) {
  * device matrix is same with the strategy matrix
  */
 Status PReLUInfo::InferDevMatrixShape() {
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   Dimensions input_strategy = stra.at(0);
   input_strategy_ = input_strategy;
   dev_matrix_shape_ = input_strategy;
@@ -67,7 +68,7 @@ Status PReLUInfo::InferTensorMap() {
   TensorMap input_tensor_map;
   // such as 4: input_tensor_map [3,2,1,0]
   for (size_t i = 0; i < inputs_shape_[0].size(); ++i) {
-    input_tensor_map.push_back((int64_t)(inputs_shape_[0].size() - i - 1));
+    input_tensor_map.push_back(SizeToLong(inputs_shape_[0].size() - i - 1));
   }
 
   TensorMap param_tensor_map;
@@ -88,6 +89,7 @@ Status PReLUInfo::GetAttrs() {
                   << outputs_shape_.size() << " is wrong.";
     return FAILED;
   }
+  infer_strategy_mode_ = INDIVIDUAL_MODE;
   return SUCCESS;
 }
 
@@ -95,7 +97,7 @@ std::vector<StrategyPtr> PReLUInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape input0_split;
   input0_split.emplace_back(1);
   input0_split.emplace_back(0);
-  (void)input0_split.insert(input0_split.end(), inputs_shape_[0].size() - 2, 1);
+  (void)input0_split.insert(input0_split.cend(), inputs_shape_[0].size() - 2, 1);
   Shape input1_split(inputs_shape_[1].size(), 0);
   Shapes splittable_inputs = {input0_split, input1_split};
   std::vector<StrategyPtr> sp_vector;
@@ -106,5 +108,35 @@ std::vector<StrategyPtr> PReLUInfo::GenerateOpStrategies(int64_t stage_id) {
 }
 
 Status PReLUInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
+
+// in_strategy: ((A, B, C), ()),  Shapes: ((a, b, c), (b)), return: ((A, B, C), (B))
+// in_strategy: ((A, B, C), ()),  Shapes: ((a, b, c), (1)), return: ((A, B, C), (1))
+// in_strategy: ((), (B)),  Shapes: ((a, b, c), (b)), return: ((1, B, 1), (B))
+Shapes PReLUInfo::InferStrategyIndividualMode(const Shapes &in_strategy) {
+  if (in_strategy.size() != 2) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy must be 3, but got " << in_strategy.size();
+  }
+
+  if (!in_strategy[0].empty()) {
+    if (in_strategy[0].size() < 2) {
+      MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy[0] must be larger than 1, but got "
+                        << in_strategy[0].size();
+    }
+    if (inputs_shape_[1][0] > 1) {
+      return Shapes({in_strategy[0], {in_strategy[0][1]}});
+    } else {
+      return Shapes({in_strategy[0], {1}});
+    }
+  }
+
+  if (!in_strategy[1].empty()) {
+    Shape tmp(inputs_shape_[0].size(), 1);
+    tmp[1] = in_strategy[1][0];
+    return Shapes({tmp, in_strategy[1]});
+  }
+  MS_LOG(EXCEPTION) << name_ << ": The in_strategy[0] and in_strategy[1] are empty";
+}
+
+REGISTER(PReLUInfo);
 }  // namespace parallel
 }  // namespace mindspore

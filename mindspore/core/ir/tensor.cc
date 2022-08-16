@@ -197,7 +197,7 @@ class TensorStringifier {
   TensorStringifier(const T *data, size_t data_size, size_t ndim) : data_(data), data_size_(data_size), ndim_(ndim) {}
   ~TensorStringifier() = default;
 
-  std::string ToString(TypeId type, const ShapeVector &shape, bool use_comma) const {
+  std::string ToString(TypeId, const ShapeVector &shape, bool use_comma) const {
     constexpr auto valid =
       std::is_same<T, bool>::value || std::is_same<T, uint8_t>::value || std::is_same<T, int8_t>::value ||
       std::is_same<T, int16_t>::value || std::is_same<T, int32_t>::value || std::is_same<T, int64_t>::value ||
@@ -214,7 +214,8 @@ class TensorStringifier {
 
     std::ostringstream ss;
     if (data_size_ == 1 && ndim_ == 0) {  // Scalar
-      OutputDataString(ss, 0, 0, 1, false, 0);
+      int max = 0;
+      OutputDataString(ss, 0, 0, 1, false, &max);
       return ss.str();
     }
 
@@ -479,6 +480,15 @@ class TensorChunkData : public TensorDataImpl<T> {
   bool has_sub_data() const override { return true; }
 };
 
+// Tensor compression data.
+template <typename T>
+class CompressionTensorData : public TensorDataImpl<T> {
+ public:
+  explicit CompressionTensorData(size_t size) : TensorDataImpl<T>(ShapeVector{static_cast<int64_t>(size)}) {}
+
+  ~CompressionTensorData() override = default;
+};
+
 // TensorSubData is the base class to provide tensor data as a segment from an owner tensor data.
 class TensorSubData : public TensorData {
  public:
@@ -544,146 +554,59 @@ class TensorSubDataImpl : public TensorSubData {
   }
 };
 
-template <typename... Args>
-TensorDataPtr MakeTensorData(TypeId data_type, const ShapeVector &shape, const Args... args) {
+template <template <class> class ImplClass = TensorDataImpl, typename... Args>
+TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
   switch (data_type) {
     case kNumberTypeBool:
-      return std::make_shared<TensorDataImpl<bool>>(shape, args...);
+      return std::make_shared<ImplClass<bool>>(std::forward<Args>(args)...);
     case kNumberTypeUInt8:
-      return std::make_shared<TensorDataImpl<uint8_t>>(shape, args...);
+      return std::make_shared<ImplClass<uint8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt8:
-      return std::make_shared<TensorDataImpl<int8_t>>(shape, args...);
+      return std::make_shared<ImplClass<int8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt16:
-      return std::make_shared<TensorDataImpl<int16_t>>(shape, args...);
+      return std::make_shared<ImplClass<int16_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt32:
-      return std::make_shared<TensorDataImpl<int32_t>>(shape, args...);
+      return std::make_shared<ImplClass<int32_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt64:
-      return std::make_shared<TensorDataImpl<int64_t>>(shape, args...);
+      return std::make_shared<ImplClass<int64_t>>(std::forward<Args>(args)...);
     case kNumberTypeUInt16:
-      return std::make_shared<TensorDataImpl<uint16_t>>(shape, args...);
+      return std::make_shared<ImplClass<uint16_t>>(std::forward<Args>(args)...);
     case kNumberTypeUInt32:
-      return std::make_shared<TensorDataImpl<uint32_t>>(shape, args...);
+      return std::make_shared<ImplClass<uint32_t>>(std::forward<Args>(args)...);
     case kNumberTypeUInt64:
-      return std::make_shared<TensorDataImpl<uint64_t>>(shape, args...);
+      return std::make_shared<ImplClass<uint64_t>>(std::forward<Args>(args)...);
     case kNumberTypeFloat16:
-      return std::make_shared<TensorDataImpl<float16>>(shape, args...);
+      return std::make_shared<ImplClass<float16>>(std::forward<Args>(args)...);
     case kNumberTypeFloat:
-      return std::make_shared<TensorDataImpl<float>>(shape, args...);
+      return std::make_shared<ImplClass<float>>(std::forward<Args>(args)...);
     case kNumberTypeFloat32:
-      return std::make_shared<TensorDataImpl<float>>(shape, args...);
+      return std::make_shared<ImplClass<float>>(std::forward<Args>(args)...);
     case kNumberTypeFloat64:
-      return std::make_shared<TensorDataImpl<double>>(shape, args...);
+      return std::make_shared<ImplClass<double>>(std::forward<Args>(args)...);
     case kNumberTypeComplex64:
-      return std::make_shared<TensorDataImpl<ComplexStorage<float>>>(shape, args...);
+      return std::make_shared<ImplClass<ComplexStorage<float>>>(std::forward<Args>(args)...);
     case kNumberTypeComplex128:
-      return std::make_shared<TensorDataImpl<ComplexStorage<double>>>(shape, args...);
+      return std::make_shared<ImplClass<ComplexStorage<double>>>(std::forward<Args>(args)...);
     case kObjectTypeString:
-      return std::make_shared<TensorDataImpl<uint8_t>>(shape, args...);
+      return std::make_shared<ImplClass<uint8_t>>(std::forward<Args>(args)...);
     case kObjectTypeTensorType:
-      return std::make_shared<TensorDataImpl<int>>(shape, args...);
+      return std::make_shared<ImplClass<int>>(std::forward<Args>(args)...);
     default:
       break;
   }
   MS_LOG(EXCEPTION) << "Cannot construct Tensor because of unsupported data type: " << data_type << ".";
 }
 
-template <typename... Args>
-TensorDataPtr MakeChunkData(TypeId data_type, size_t size) {
-  switch (data_type) {
-    case kNumberTypeBool:
-      return std::make_shared<TensorChunkData<bool>>(size);
-    case kNumberTypeUInt8:
-      return std::make_shared<TensorChunkData<uint8_t>>(size);
-    case kNumberTypeInt8:
-      return std::make_shared<TensorChunkData<int8_t>>(size);
-    case kNumberTypeInt16:
-      return std::make_shared<TensorChunkData<int16_t>>(size);
-    case kNumberTypeInt32:
-      return std::make_shared<TensorChunkData<int32_t>>(size);
-    case kNumberTypeInt64:
-      return std::make_shared<TensorChunkData<int64_t>>(size);
-    case kNumberTypeUInt16:
-      return std::make_shared<TensorChunkData<uint16_t>>(size);
-    case kNumberTypeUInt32:
-      return std::make_shared<TensorChunkData<uint32_t>>(size);
-    case kNumberTypeUInt64:
-      return std::make_shared<TensorChunkData<uint64_t>>(size);
-    case kNumberTypeFloat16:
-      return std::make_shared<TensorChunkData<float16>>(size);
-    case kNumberTypeFloat:
-      return std::make_shared<TensorChunkData<float>>(size);
-    case kNumberTypeFloat32:
-      return std::make_shared<TensorChunkData<float>>(size);
-    case kNumberTypeFloat64:
-      return std::make_shared<TensorChunkData<double>>(size);
-    case kNumberTypeComplex64:
-      return std::make_shared<TensorChunkData<ComplexStorage<float>>>(size);
-    case kNumberTypeComplex128:
-      return std::make_shared<TensorChunkData<ComplexStorage<double>>>(size);
-    case kObjectTypeString:
-      return std::make_shared<TensorChunkData<uint8_t>>(size);
-    case kObjectTypeTensorType:
-      return std::make_shared<TensorChunkData<int>>(size);
-    default:
-      break;
-  }
-  MS_LOG(EXCEPTION) << "Cannot construct chunk data because of unsupported data type: " << data_type << ".";
-}
-
-template <typename T>
-TensorDataPtr MakeSubData(const TensorPtr &owner, size_t offset, const TensorDataPtr &data) {
-  const size_t data_bytes = data->nbytes();
-  if (data_bytes == 0) {
+TensorDataPtr MakeTensorSubData(const TensorPtr &owner, size_t offset, const TensorDataPtr &data) {
+  if (data->nbytes() == 0) {
     MS_LOG(EXCEPTION) << "Tensor data size is 0.";
   }
-  auto sub_data = std::make_shared<TensorSubDataImpl<T>>(owner, offset, data->size(), data->ndim());
+  auto sub_data = MakeTensorData<TensorSubDataImpl>(owner->data_type(), owner, offset, data->size(), data->ndim());
   // If tensor data is initialized, copy it.
   if (data->const_data() != nullptr) {
     CopyTensorData(sub_data, data);
   }
   return sub_data;
-}
-
-TensorDataPtr MakeTensorSubData(const TensorPtr &owner, size_t offset, const TensorDataPtr &data) {
-  switch (owner->data_type()) {
-    case kNumberTypeBool:
-      return MakeSubData<bool>(owner, offset, data);
-    case kNumberTypeUInt8:
-      return MakeSubData<uint8_t>(owner, offset, data);
-    case kNumberTypeInt8:
-      return MakeSubData<int8_t>(owner, offset, data);
-    case kNumberTypeInt16:
-      return MakeSubData<int16_t>(owner, offset, data);
-    case kNumberTypeInt32:
-      return MakeSubData<int32_t>(owner, offset, data);
-    case kNumberTypeInt64:
-      return MakeSubData<int64_t>(owner, offset, data);
-    case kNumberTypeUInt16:
-      return MakeSubData<uint16_t>(owner, offset, data);
-    case kNumberTypeUInt32:
-      return MakeSubData<uint32_t>(owner, offset, data);
-    case kNumberTypeUInt64:
-      return MakeSubData<uint64_t>(owner, offset, data);
-    case kNumberTypeFloat16:
-      return MakeSubData<float16>(owner, offset, data);
-    case kNumberTypeFloat:
-      return MakeSubData<float>(owner, offset, data);
-    case kNumberTypeFloat32:
-      return MakeSubData<float>(owner, offset, data);
-    case kNumberTypeFloat64:
-      return MakeSubData<double>(owner, offset, data);
-    case kNumberTypeComplex64:
-      return MakeSubData<ComplexStorage<float>>(owner, offset, data);
-    case kNumberTypeComplex128:
-      return MakeSubData<ComplexStorage<double>>(owner, offset, data);
-    case kObjectTypeString:
-      return MakeSubData<uint8_t>(owner, offset, data);
-    case kObjectTypeTensorType:
-      return MakeSubData<int>(owner, offset, data);
-    default:
-      break;
-  }
-  MS_LOG(EXCEPTION) << "Unsupported data type: " << owner->data_type() << ".";
 }
 
 Tensor::Tensor(const Tensor &tensor)
@@ -704,7 +627,8 @@ Tensor::Tensor(const Tensor &tensor)
       padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_),
       lazy_callback_(tensor.lazy_callback_),
-      user_data_(tensor.user_data_) {}
+      user_data_(tensor.user_data_),
+      compression_type_(tensor.compression_type_) {}
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
     : MetaTensor(data_type, tensor.shape_),
@@ -724,7 +648,8 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_),
       lazy_callback_(tensor.lazy_callback_),
-      user_data_(tensor.user_data_) {}
+      user_data_(tensor.user_data_),
+      compression_type_(tensor.compression_type_) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
     : MetaTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
@@ -750,26 +675,33 @@ Tensor::Tensor(const std::vector<double> &input, const TypePtr &data_type)
 
 Tensor::Tensor(int64_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeInt64), {}),
-      data_(MakeTensorData(data_type_, {}, input)),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(double input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {}),
-      data_(MakeTensorData(data_type_, {}, input)),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(uint64_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt64), {}),
-      data_(MakeTensorData(data_type_, {}, input)),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(bool input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeBool), {}),
-      data_(MakeTensorData(data_type_, {}, input)),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(TypeId data_type, size_t data_size)
-    : Tensor(data_type, ShapeVector{static_cast<int64_t>(data_size)}, MakeChunkData(data_type, data_size)) {}
+    : Tensor(data_type, ShapeVector{static_cast<int64_t>(data_size)},
+             MakeTensorData<TensorChunkData>(data_type, data_size)) {}
+
+Tensor::Tensor(TypeId origin_data_type, const ShapeVector &shape, size_t compression_data_size,
+               TensorCompressionType compression_type)
+    : Tensor(origin_data_type, shape, MakeTensorData<CompressionTensorData>(kNumberTypeInt8, compression_data_size)) {
+  compression_type_ = compression_type;
+}
 
 bool Tensor::operator==(const Tensor &tensor) const {
   return (&tensor == this || (MetaTensor::operator==(tensor) && data_ == tensor.data_));
@@ -904,6 +836,28 @@ void Tensor::data_sync(bool need_wait) const {
   sync_status_ = kNeedSyncHostToDevice;
 }
 
+void Tensor::data_sync_directly(const DeviceSync *const device_sync, bool need_wait) const {
+  if (need_wait) {
+    ExecuteLazyTask();
+    Wait();
+  }
+  if (device_sync == nullptr) {
+    return;
+  }
+
+  if (data_->is_sub_data()) {
+    return;
+  }
+
+  std::vector<size_t> shape_tmp;
+  (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), IntToSize);
+  auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
+  if (size != 0 && !device_sync->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
+    MS_LOG(EXCEPTION) << "SyncDeviceToHost failed.";
+  }
+  sync_status_ = kNeedSyncHostToDevice;
+}
+
 TypeId Tensor::set_data_type(TypeId data_type) {
   if (data_type != data_type_) {
     data_ = MakeTensorData(data_type, shape_, data_->data(), data_type_);
@@ -965,7 +919,7 @@ static std::map<TypeId, std::vector<TensorChunk>> GroupingTensors(const TensorPt
     auto &chunk = chunks.back();
     chunk.size += tensor->DataSize();
     chunk.bytes += tensor_bytes;
-    chunk.tensors.emplace_back(tensor);
+    (void)chunk.tensors.emplace_back(tensor);
   }
   return group_info;
 }
@@ -986,7 +940,7 @@ TensorPtrList Tensor::FlattenTensors(const TensorPtrList &tensors, size_t fusion
       size_t offset = 0;
       for (auto &tensor : chunk.tensors) {
         auto sub_data = MakeTensorSubData(chunk_tensor, offset, tensor->data_ptr());
-        offset += sub_data->nbytes();
+        offset += static_cast<size_t>(sub_data->nbytes());
         tensor->data_ = sub_data;
       }
       // Save chunk tensor to result list.
@@ -1026,7 +980,7 @@ TensorPtrList Tensor::GetFlattenedTensors(const TensorPtrList &tensors) {
   TensorPtrList result_tensors;
   for (auto &entry : chunk_map) {
     auto &chunk_tensors = entry.second;
-    result_tensors.insert(result_tensors.end(), chunk_tensors.begin(), chunk_tensors.end());
+    (void)result_tensors.insert(result_tensors.end(), chunk_tensors.begin(), chunk_tensors.end());
   }
   return result_tensors;
 }
@@ -1059,6 +1013,9 @@ std::string CSRTensor::ToString() const {
   MS_EXCEPTION_IF_NULL(indices_);
   MS_EXCEPTION_IF_NULL(indptr_);
   auto dtype = values_->Dtype();
+  values_->data_sync(true);
+  indices_->data_sync(true);
+  indptr_->data_sync(true);
   buf << "CSRTensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString() << ", indptr=";
   buf << indptr_->ToString() << ", indices=" << indices_->ToString() << ", values=";
   buf << values_->ToString() << ")";
@@ -1098,7 +1055,6 @@ const size_t CSRTensor::GetSizeAt(size_t index) const {
     return sizeof(int64_t);
   }
   MS_LOG(EXCEPTION) << "Invalid index: " << index << " for CSRTensor: " << ToString();
-  return kTypeUnknown;
 }
 
 TensorPtr CSRTensor::GetTensorAt(size_t index) const {
@@ -1112,12 +1068,9 @@ TensorPtr CSRTensor::GetTensorAt(size_t index) const {
     MS_EXCEPTION_IF_NULL(values_);
     return values_;
   } else if (index >= kShapeIdx && index < kShapeIdx + shape().size()) {
-    auto scalar = MakeValue(shape_[index - kShapeIdx])->cast<ScalarPtr>();
-    MS_EXCEPTION_IF_NULL(scalar);
-    return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), scalar->type());
+    return std::make_shared<tensor::Tensor>(shape_[index - kShapeIdx], TypeIdToType(kNumberTypeInt64));
   }
   MS_LOG(EXCEPTION) << "Invalid index: " << index << " for CSRTensor: " << ToString();
-  return nullptr;
 }
 
 TensorPtr COOTensor::GetTensorAt(size_t index) const {
@@ -1128,18 +1081,17 @@ TensorPtr COOTensor::GetTensorAt(size_t index) const {
     MS_EXCEPTION_IF_NULL(values_);
     return values_;
   } else if (index >= kShapeIdx && index < kShapeIdx + shape().size()) {
-    auto scalar = MakeValue(shape_[index - kShapeIdx])->cast<ScalarPtr>();
-    MS_EXCEPTION_IF_NULL(scalar);
-    return std::make_shared<tensor::Tensor>(GetValue<int64_t>(scalar), scalar->type());
+    return std::make_shared<tensor::Tensor>(shape_[index - kShapeIdx], TypeIdToType(kNumberTypeInt64));
   }
   MS_LOG(EXCEPTION) << "Invalid index: " << index << " for COOTensor: " << ToString();
-  return nullptr;
 }
 
 std::string COOTensor::ToString() const {
   std::ostringstream buf;
   MS_EXCEPTION_IF_NULL(indices_);
   MS_EXCEPTION_IF_NULL(values_);
+  indices_->data_sync(true);
+  values_->data_sync(true);
   auto dtype = values_->Dtype();
   buf << "COOTensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString()
       << ", indices=" << indices_->ToString() << ", values=" << values_->ToString() << ")";

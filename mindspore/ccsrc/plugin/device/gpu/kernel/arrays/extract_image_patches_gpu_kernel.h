@@ -92,8 +92,14 @@ class ExtractImagePatchesKernelMod : public DeprecatedNativeGpuKernelMod {
     if (output_num != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
-    auto input_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
-    auto output_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetOutputInferShape(kernel_node, 0));
+
+    auto input_shape_signed = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto output_shape_signed = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    if (AnfAlgo::IsShapesDynamic({input_shape_signed, output_shape_signed})) {
+      return true;
+    }
+    auto input_shape = Convert2SizeTClipNeg(input_shape_signed);
+    auto output_shape = Convert2SizeTClipNeg(output_shape_signed);
     is_null_input_ =
       CHECK_SHAPE_NULL(input_shape, kernel_name, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name, "output");
     if (is_null_input_) {
@@ -152,10 +158,11 @@ class ExtractImagePatchesKernelMod : public DeprecatedNativeGpuKernelMod {
     if (padding == "VALID") {
       output_rows_ = std::ceil((input_row_size_ - patch_rows_eff + 1.f) / static_cast<float>(stride_row_));
       output_cols_ = std::ceil((input_col_size_ - patch_cols_eff + 1.f) / static_cast<float>(stride_col_));
+      constexpr int64_t zero_value = 0;
       row_padding_top_ =
-        std::max(0l, ((output_rows_ - 1) * stride_row_ + patch_rows_eff - input_row_size_) / kMidDividend);
+        std::max(zero_value, ((output_rows_ - 1) * stride_row_ + patch_rows_eff - input_row_size_) / kMidDividend);
       col_padding_left_ =
-        std::max(0l, ((output_cols_ - 1) * stride_col_ + patch_cols_eff - input_col_size_) / kMidDividend);
+        std::max(zero_value, ((output_cols_ - 1) * stride_col_ + patch_cols_eff - input_col_size_) / kMidDividend);
     } else if (padding == "SAME") {
       output_rows_ = std::ceil(input_row_size_ / static_cast<float>(stride_row_));
       output_cols_ = std::ceil(input_col_size_ / static_cast<float>(stride_col_));

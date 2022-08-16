@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#include "plugin/device/cpu/kernel/roi_align_grad_cpu_kernel.h"
 #include <algorithm>
 #include <utility>
 #include <memory>
+#include "plugin/device/cpu/kernel/roi_align_grad_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/atomic_add.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
@@ -38,12 +39,12 @@ class ROIAlignGradCpuKernelFunc : public DeprecatedCpuKernelFunc {
   void CheckParam(const CNodePtr &kernel_node);
 
   void bilinear_interpolate(const int height, const int width, T y, T x, int *x_low, int *y_low, int *x_high,
-                            int *y_high, T *w1, T *w2, T *w3, T *w4);
+                            int *y_high, T *w1, T *w2, T *w3, T *w4) const;
 
   void bin_box(int thread_idx, const T *roi_boxes, int roi_cols, const T spatial_scale, const int sample_num,
                int roi_end_mode, const int channels, const int height, const int width, const int pooled_height,
                const int pooled_width, int *offset, int *n, int *c, int *ph, int *pw, int *roi_bin_grid_h,
-               int *roi_bin_grid_w, T *bin_size_h, T *bin_size_w, T *roi_start_h, T *roi_start_w);
+               int *roi_bin_grid_w, T *bin_size_h, T *bin_size_w, T *roi_start_h, T *roi_start_w) const;
 
   std::vector<int> xdiff_shape_;
   int pooled_height_{0};
@@ -232,7 +233,7 @@ bool ROIAlignGradCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr>
 template <typename T>
 void ROIAlignGradCpuKernelFunc<T>::bilinear_interpolate(const int height, const int width, T y, T x, int *x_low,
                                                         int *y_low, int *x_high, int *y_high, T *w1, T *w2, T *w3,
-                                                        T *w4) {
+                                                        T *w4) const {
   constexpr float eps = 0.00007;
   const T ZERO = T(0.0);
   const T ONE = T(1.0);
@@ -283,7 +284,7 @@ void ROIAlignGradCpuKernelFunc<T>::bin_box(int thread_idx, const T *roi_boxes, i
                                            const int width, const int pooled_height, const int pooled_width,
                                            int *offset, int *n, int *c, int *ph, int *pw, int *roi_bin_grid_h,
                                            int *roi_bin_grid_w, T *bin_size_h, T *bin_size_w, T *roi_start_h,
-                                           T *roi_start_w) {
+                                           T *roi_start_w) const {
   constexpr float eps = 0.00007;
   constexpr int START_W = 0;
   constexpr int START_H = 1;

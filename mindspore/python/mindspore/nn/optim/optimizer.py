@@ -13,9 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """optimizer"""
+from __future__ import absolute_import
+
 import inspect
 from typing import Iterable
-
 import numpy as np
 
 import mindspore
@@ -34,7 +35,7 @@ from mindspore.parallel._ps_context import _is_ps_mode, _enable_distributed_mind
 from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
-from ._dist_optimizer_registry import generate_dist_optimizer_list
+from mindspore.nn.optim._dist_optimizer_registry import generate_dist_optimizer_list
 
 __all__ = ['Optimizer', 'opt_init_args_register']
 
@@ -184,8 +185,10 @@ class Optimizer(Cell):
         """initialize optimizer attributions"""
         weight_decay = self._preprocess_weight_decay(weight_decay)
         if self.is_group_lr:
-            self.learning_rate = CellList(self.group_lr, auto_prefix=False) if self.dynamic_lr \
-                else ParameterTuple(self.group_lr)
+            if self.dynamic_lr:
+                self.learning_rate = CellList(self.group_lr, auto_prefix=False)
+            else:
+                self.learning_rate = ParameterTuple(self.group_lr)
         else:
             self.learning_rate = self._build_single_lr(learning_rate, 'learning_rate')
 
@@ -343,7 +346,7 @@ class Optimizer(Cell):
         return parameters
 
     @staticmethod
-    def use_distibuted_optimizer():
+    def _use_distibuted_optimizer():
         """
         Whether use distributed optimizers.
         """
@@ -695,7 +698,7 @@ class Optimizer(Cell):
                     lr += (current_dynamic_lr,)
             else:
                 lr = self.learning_rate(self.global_step).reshape(())
-        if self.is_dynamic_lr_or_weight_decay():
+        if self._is_dynamic_lr_or_weight_decay():
             self.assignadd(self.global_step, self.global_step_increase_tensor)
         return lr
 
@@ -754,7 +757,7 @@ class Optimizer(Cell):
 
         return lr if isinstance(param, list) else lr[0]
 
-    def is_dynamic_lr_or_weight_decay(self):
+    def _is_dynamic_lr_or_weight_decay(self):
         """
         Determine whether the learning rate or weight decay is dynamic.
 
@@ -808,7 +811,7 @@ class Optimizer(Cell):
                 F.assign(param_group[root][i], next_params[i])
         return new_param_group
 
-    def get_distributed_optimizer_list(self, optimizer_type, *args, **kwargs):
+    def _get_distributed_optimizer_list(self, optimizer_type, *args, **kwargs):
         """
         Get the distributed optimizers list in distributed training mode.
         """

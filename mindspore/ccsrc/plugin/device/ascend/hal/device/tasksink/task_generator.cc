@@ -28,7 +28,7 @@
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #endif
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/task_debug_info_recorder.h"
+#include "plugin/device/ascend/hal/device/tasksink/task_debug_info_recorder.h"
 #endif
 #include "mindspore/core/utils/file_utils.h"
 
@@ -191,14 +191,14 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
       if (common::AnfAlgo::IsNoneInput(anf_node_ptr, i)) {
         continue;
       }
-      auto real_input_index = AnfAlgo::GetRealInputIndex(anf_node_ptr, i);
-      auto device_address = AnfAlgo::GetPrevNodeOutputAddr(anf_node_ptr, real_input_index);
+      auto input_index_in_graph = AnfAlgo::GetInputIndexInGraph(anf_node_ptr, i);
+      auto device_address = AnfAlgo::GetPrevNodeOutputAddr(anf_node_ptr, input_index_in_graph);
       AddressPtr input = std::make_shared<Address>();
       MS_EXCEPTION_IF_NULL(input);
       input->addr = device_address->ptr_;
       input->size = device_address->size_;
 
-      auto prenode_with_index = common::AnfAlgo::GetPrevNodeOutput(anf_node_ptr, i);
+      auto prenode_with_index = common::AnfAlgo::GetPrevNodeOutput(anf_node_ptr, input_index_in_graph);
       MS_EXCEPTION_IF_NULL(prenode_with_index.first);
       if (AnfUtils::IsRealCNodeKernel(prenode_with_index.first)) {
         if (common::AnfAlgo::IsNonTaskOp(prenode_with_index.first->cast<CNodePtr>())) {
@@ -244,7 +244,7 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
   MS_EXCEPTION_IF_NULL(ascend_kernel_mod);
   std::vector<TaskInfoPtr> task_info_ptrs =
     ascend_kernel_mod->GenTask(kernel_inputs, kernel_workspaces, kernel_outputs, stream_id);
-  task_info_list->insert(task_info_list->end(), task_info_ptrs.begin(), task_info_ptrs.end());
+  task_info_list->insert(task_info_list->cend(), task_info_ptrs.cbegin(), task_info_ptrs.cend());
   auto debug_info = std::make_shared<TaskDebugInfo>();
   MS_EXCEPTION_IF_NULL(debug_info);
   if (task_info_ptrs.empty()) {
@@ -276,8 +276,8 @@ std::vector<CNodePtr> TaskGenerator::ReorderDistribute(const std::vector<CNodePt
     }
   }
   std::vector<CNodePtr> ret = {};
-  ret.insert(ret.end(), send_recv_nodes.begin(), send_recv_nodes.end());
-  ret.insert(ret.end(), other_nodes.begin(), other_nodes.end());
+  ret.insert(ret.cend(), send_recv_nodes.cbegin(), send_recv_nodes.cend());
+  ret.insert(ret.cend(), other_nodes.cbegin(), other_nodes.cend());
   return ret;
 }
 

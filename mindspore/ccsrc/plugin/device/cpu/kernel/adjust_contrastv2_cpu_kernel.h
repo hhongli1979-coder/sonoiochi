@@ -33,13 +33,11 @@ class AdjustContrastv2CpuKernelMod : public DeprecatedNativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs);
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   template <typename T>
-  std::uint32_t LaunchAdjustContrastv2Kernel(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<AddressPtr> &outputs);
+  bool LaunchAdjustContrastv2Kernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
   std::vector<int64_t> images_shape;
   TypeId input_type_{kTypeUnknown};
 };

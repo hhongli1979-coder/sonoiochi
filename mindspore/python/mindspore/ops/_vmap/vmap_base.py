@@ -14,18 +14,22 @@
 # ============================================================================
 
 """vmap base functions"""
+from __future__ import absolute_import
 
 import mindspore.numpy as mnp
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.ops.operations import math_ops
 from mindspore.ops import constexpr
+from mindspore.ops.operations import _grad_ops as G
 from .._register_for_op import Registry
 from ..composite import _VmapGeneralPreprocess
 from ..primitive import Primitive
+from ..operations.random_ops import UniformCandidateSampler
 from ...common import Tensor
+from ..operations import nn_ops as nps
 
 vmap_rules_getters = Registry()
-vmap_rules = Registry()
 
 
 def get_vmap_rule(prim, axis_size):
@@ -33,12 +37,12 @@ def get_vmap_rule(prim, axis_size):
     out = vmap_rules_getters.get(prim, None)
     if out:
         return out(prim, axis_size)
-    return vmap_rules.get(prim, None)
+    return None
 
 
 @constexpr
-def _get_broadcast_shape_without_axis(x_shape, y_shape):
-    """Get the broadcast shape for _handle_broadcasting."""
+def _get_broadcast_shape_with_front_axis(x_shape, y_shape):
+    """ Explicitly matched with the broadcast shape, that is, 1 is added to the broadcast position. """
     x_len = len(x_shape)
     y_len = len(y_shape)
 
@@ -66,8 +70,18 @@ def _get_broadcast_shape_without_axis(x_shape, y_shape):
 
 
 def _handle_broadcasting(x, x_shape, y_shape):
-    """Handle the broadcasting shape."""
-    broadcast_shape = _get_broadcast_shape_without_axis(x_shape, y_shape)
+    """
+    Handle the broadcasting shape with axis in the front.
+
+    Args:
+        x (Tensor): The input tensor, whose batch axis is in the front.
+        x_shape (Tuple): The shape of x.
+        y_shape (Tuple): The shape of y using to broadcasting, whose batch axis is also in the front.
+
+    Returns:
+        Tensor, array after reshaped to the broadcasting shape.
+    """
+    broadcast_shape = _get_broadcast_shape_with_front_axis(x_shape, y_shape)
     return F.reshape(x, broadcast_shape)
 
 
@@ -107,7 +121,7 @@ def _broadcast_by_axis(x, dst: int, axis_size: int):
         axis_size (int): The size of the destination axis to be broadcast.
 
     Returns:
-        Tensor, array after broadcast along the destination axmapGeneralPreis.
+        Tensor, array after broadcast along the destination axis.
 
     Raises:
         ValueError: If destination axes are out of the range of ``[-ndim, ndim)``, ``ndim = x.ndim + 1``.
@@ -205,6 +219,8 @@ def _bdim_at_any(x, src, dst, axis_size):
     """
     if src is None:
         return _broadcast_by_axis(x, dst, axis_size)
+    if dst is None:
+        _raise_value_error("The destination axis can not be None")
     return mnp.moveaxis(x, src, dst)
 
 
@@ -349,6 +365,61 @@ def get_unary_grad_vmap_rule(prim, axis_size):
 
 
 @constexpr
-def _update_prim_attr(prim, attr_name, attr_value):
-    """Set new value for attribute of the primitive."""
+def _vmap_update_prim_attr(prim, attr_name, attr_value):
+    """
+    Set new value for attribute of the primitive.
+    Note: when this function is called, the value of "attr_name" will be modified globally,
+          even the value of the same prim called before. So a new prim should be created before call this function.
+          >>> new_prim = _vmap_clone_prim(prim)
+          >>> _vmap_update_prim_attr(new_prim, "group", 1)
+    """
     prim.add_prim_attr(attr_name, attr_value)
+
+
+def _vmap_clone_prim(prim):
+    """
+    Cloning a new primitive object same as `prim`.
+    """
+    new_ops = _ops_vmap_clone_prim_dict.get(prim.name, None)
+    if new_ops is None:
+        ValueError("Failed to get the primitive object of {} from `_ops_vmap_clone_prim_dict`. Please register "
+                   "the primitive object in the dictionary.".format(prim.name))
+    init_args = prim.init_attrs
+    cloned = new_ops(**init_args)
+
+    for name in prim.attrs:
+        value = prim.attrs[name]
+        cloned.add_attr(name, value)
+
+    if hasattr(prim, 'instance_name'):
+        cloned.set_prim_instance_name(prim.instance_name)
+
+    return cloned
+
+
+_ops_vmap_clone_prim_dict = {
+    "ApplyAdaMax": P.ApplyAdaMax,
+    "ApplyAdadelta": P.ApplyAdadelta,
+    "ApplyRMSProp": P.ApplyRMSProp,
+    "ApplyCenteredRMSProp": P.ApplyCenteredRMSProp,
+    "ApplyFtrl": P.ApplyFtrl,
+    "ApplyProximalAdagrad": P.ApplyProximalAdagrad,
+    "ApplyProximalGradientDescent": P.ApplyProximalGradientDescent,
+    "ApplyAdamWithAmsgrad": P.ApplyAdamWithAmsgrad,
+    "ApplyPowerSign": P.ApplyPowerSign,
+    "ApplyAdagradDA": P.ApplyAdagradDA,
+    "UniformCandidateSampler": UniformCandidateSampler,
+    "CdistGrad": G.CdistGrad,
+    "Cdist": P.Cdist,
+    "STFT": math_ops.STFT,
+    "Conv2D": P.Conv2D,
+    "Conv3D": P.Conv3D,
+    "Conv2DTranspose": P.Conv2DTranspose,
+    "Conv2DBackpropInput": P.Conv2DBackpropInput,
+    "Conv3DTranspose": P.Conv3DTranspose,
+    "Conv3DBackpropInput": nps.Conv3DBackpropInput,
+    "Conv2DBackpropFilter": G.Conv2DBackpropFilter,
+    "Conv3DBackpropFilter": G.Conv3DBackpropFilter,
+    "InstanceNorm": nps.InstanceNorm,
+    "InstanceNormGrad": G.InstanceNormGrad,
+}

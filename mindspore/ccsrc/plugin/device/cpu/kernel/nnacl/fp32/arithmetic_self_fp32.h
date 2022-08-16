@@ -27,6 +27,7 @@
 extern "C" {
 #endif
 int ElementAbs(const float *input, float *output, const int element_size);
+int ElementAbsInt(const int *input, int *output, const int element_size);
 
 int ElementCos(const float *input, float *output, const int element_size);
 
@@ -51,10 +52,13 @@ int ElementFloor(const float *input, float *output, const int element_size);
 int ElementCeil(const float *input, float *output, const int number);
 
 int ElementNegative(const float *input, float *output, const int element_size);
+int ElementNegativeInt(const int *input, int *output, const int element_size);
 
 int ElementReciprocal(const float *input, float *output, const int element_size);
 
 int ElementErf(const float *input, float *output, const int element_size);
+
+int ElementIsFinite(const float *input, bool *output, const int element_size);
 #ifdef __cplusplus
 }
 #endif

@@ -22,13 +22,15 @@ Common imported modules in corresponding API examples are as follows:
 
     import mindspore.dataset as ds
 """
+from __future__ import absolute_import
+
 import os
 import platform
 import random
 import numpy
 import mindspore._c_dataengine as cde
 from mindspore import log as logger
-from .validator_helpers import replace_none
+from mindspore.dataset.core.validator_helpers import replace_none
 
 __all__ = ['set_sending_batches', 'load', '_init_device_info',
            'set_seed', 'get_seed',
@@ -598,11 +600,13 @@ def get_enable_shared_mem():
         >>> shared_mem_flag = ds.config.get_enable_shared_mem()
     """
     # For Windows and MacOS we forbid shared mem function temporarily
-    if platform.system().lower() in {"windows", "darwin"}:
+    enable_shared_mem = _config.get_enable_shared_mem()
+    if enable_shared_mem and platform.system().lower() in {"windows", "darwin"}:
         logger.warning(
             "For Windows and MacOS we forbid shared mem function temporarily.")
+        _config.set_enable_shared_mem(False)
         return False
-    return _config.get_enable_shared_mem()
+    return enable_shared_mem
 
 
 def set_enable_shared_mem(enable):

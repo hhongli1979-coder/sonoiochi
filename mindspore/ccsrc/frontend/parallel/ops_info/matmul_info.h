@@ -32,15 +32,14 @@ namespace mindspore {
 namespace parallel {
 class MatMulBase : public OperatorInfo {
  public:
+  // Generate all strategies and the corresponding cost for this MatMul operator
   MatMulBase(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
              const PrimitiveAttrs &attrs)
       : OperatorInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<MatMulCost>()) {}
   ~MatMulBase() override = default;
-
-  // Generate all strategies and the corresponding cost for this MatMul operator
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
-  Status SwapLastTwoElements(Shape *shape);
+  Status SwapLastTwoElements(Shape *const input);
   Shapes InferParamStrategy(const Shapes &default_strategy) override;
 
  protected:
@@ -50,6 +49,7 @@ class MatMulBase : public OperatorInfo {
   Status InferTensorMap() override;
   Status InferTensorLayout(TensorLayouts *inputs_layout, TensorLayouts *outputs_layout);
   Status GetAttrs() override;
+  Shapes InferStrategyIndividualMode(const Shapes &in_strategy) override;
 
   bool transpose_a_ = false;
   bool transpose_b_ = false;
@@ -86,7 +86,7 @@ class BatchMatMulInfo : public MatMul {
       : MatMul(name, inputs_shape, outputs_shape, attrs) {}
   ~BatchMatMulInfo() override = default;
 
-  std::shared_ptr<Strategys> GenerateBatchStrategies() override;
+  std::shared_ptr<Strategies> GenerateBatchStrategies() override;
 };
 }  // namespace parallel
 }  // namespace mindspore

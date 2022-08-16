@@ -20,6 +20,7 @@
 
 #include <memory>
 #include <random>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -52,6 +53,8 @@ constexpr float kHalf = 0.5;                 // to get the half of a value
 constexpr dsize_t kRIndex = 0;               // index of red channel in RGB format
 constexpr dsize_t kGIndex = 1;               // index of green channel in RGB format
 constexpr dsize_t kBIndex = 2;               // index of blue channel in RGB format
+constexpr dsize_t kHeightIndex = 0;          // index of height of HWC images
+constexpr dsize_t kWidthIndex = 1;           // index of width of HWC images
 
 void JpegErrorExitCustom(j_common_ptr cinfo);
 
@@ -75,13 +78,23 @@ int GetCVBorderType(BorderType type);
 /// \param[in] image Tensor of the image.
 /// \param[out] channels Channels of the image.
 /// \return The status code.
-Status ImageNumChannels(const std::shared_ptr<Tensor> &image, int *channels);
+Status ImageNumChannels(const std::shared_ptr<Tensor> &image, dsize_t *channels);
 
 /// \brief Get the size of input image.
 /// \param[in] image Tensor of the image.
 /// \param[out] size Size of the image as [height, width].
 /// \return The status code.
 Status ImageSize(const std::shared_ptr<Tensor> &image, std::vector<dsize_t> *size);
+
+/// \brief Validate image Dtype, rank and channel.
+/// \param[in] image Image tensor to be validated.
+/// \param[in] op_name operator name.
+/// \param[in] valid_dtype Valid date type of the image tensor. Default: {}, means not to check date type.
+/// \param[in] valid_rank Valid dimension of the image tensor. Default: {}, means not to check dimension.
+/// \param[in] valid_channel Valid channel of the image tensor. Default: {}, means not to check channel.
+Status ValidateImage(const std::shared_ptr<Tensor> &image, const std::string &op_name,
+                     const std::set<uint8_t> &valid_dtype = {}, const std::set<dsize_t> &valid_rank = {},
+                     const std::set<dsize_t> &valid_channel = {});
 
 /// \brief Validate image dtype.
 /// \param[in] op_name operator name.
@@ -315,9 +328,21 @@ Status Equalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 /// \param random_color: whether or not random fill value should be used
 /// \param fill_colors: vector of color fill values for erase
 /// \param is_hwc: Check if input is HWC/CHW format
-Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t box_height,
-             int32_t box_width, int32_t num_patches, bool bounded, bool random_color, std::mt19937 *rnd,
-             std::vector<uint8_t> fill_colors = {}, bool is_hwc = true);
+Status CutOut(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t box_height,
+              int32_t box_width, int32_t num_patches, bool bounded, bool random_color, std::mt19937 *rnd,
+              std::vector<uint8_t> fill_colors = {}, bool is_hwc = true);
+
+/// \brief Erase the input image with given value
+/// \param input: input Tensor
+/// \param output: erase Tensor
+/// \param top: top of the cropped box
+/// \param left: left of the cropped box
+/// \param height: height of the cropped box
+/// \param width: width of the cropped box
+/// \param value: fill value for erase
+/// \param inplace: whether to apply erasing inplace
+Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t top, int32_t left,
+             int32_t height, int32_t width, const std::vector<uint8_t> &value, bool inplace);
 
 /// \brief Pads the input image and puts the padded image in the output
 /// \param input: input Tensor
@@ -405,6 +430,13 @@ Status GaussianBlur(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
 Status SlicePatches(const std::shared_ptr<Tensor> &input, std::vector<std::shared_ptr<Tensor>> *output,
                     int32_t num_height, int32_t num_width, SliceMode slice_mode, uint8_t fill_value);
 
+/// \brief Solarize the image by inverting all pixel values within the threshold.
+/// \param[in] input Input Tensor
+/// \param[out] output Output Tensor
+/// \param[in] threshold Pixel value range to be inverted.
+Status Solarize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
+                const std::vector<float> &threshold);
+
 /// \brief Compute patch height and width.
 /// \param[in] input Input CVTensor
 /// \param[out] patch_size Size of patch
@@ -421,6 +453,30 @@ Status ComputePatchSize(const std::shared_ptr<CVTensor> &input_cv,
 /// \param[out] output The output image
 /// \return Status code
 Status ToTensor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const DataType &data_type);
+
+/// \brief Generate a vector that contains n numbers between start and end with evenly interval.
+/// \param[in] start Start number.
+/// \param[in] end End number.
+/// \param[in] n Count of numbers.
+/// \param[in] scale Zoom scale.
+/// \param[in] offset Bias.
+/// \param[in] round Round input to the nearest integer.
+std::vector<float> Linspace(float start, float end, int32_t n, float scale = 1.0, float offset = 0, bool round = false);
+
+/// \brief Round input to the nearest integer. Note that this function implements the "round half to even" to break
+///     ties when a number is equidistant from two integers.
+/// \param[in] value Input value.
+float Round(float value);
+
+/// \brief Perform the selected augment.
+/// \param[in] input The input tensor.
+/// \param[in] output The output tensor.
+/// \param[in] op_name The selected op.
+/// \param[in] magnitude The magnitude value.
+/// \param[in] interpolation Possible options for interpolation method.
+/// \param[in] fill_value Values used to fill.
+Status ApplyAugment(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const std::string &op_name,
+                    float magnitude, InterpolationMode interpolation, const std::vector<uint8_t> &fill_value);
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_IMAGE_IMAGE_UTILS_H_

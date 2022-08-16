@@ -65,13 +65,13 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string dec_key = "";
   std::string dec_mode = "AES-GCM";
   std::string graphInputFormatStr;
-  mindspore::Format graphInputFormat = mindspore::NHWC;
+  mindspore::Format graphInputFormat = mindspore::DEFAULT_FORMAT;
   std::string encKeyStr;
   std::string encMode = "AES-GCM";
   std::string inferStr;
   bool infer = false;
   std::string exportMindIR;
-  bool export_mindir = false;
+  ModelType export_mindir = kMindIR_Lite;
 #ifdef ENABLE_OPENSSL
   std::string encryptionStr = "true";
   bool encryption = true;
@@ -79,6 +79,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string encryptionStr = "false";
   bool encryption = false;
 #endif
+  std::string device;
 };
 }  // namespace converter
 }  // namespace mindspore

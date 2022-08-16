@@ -14,8 +14,11 @@
 # ============================================================================
 
 """Model and parameters serialization."""
+from __future__ import absolute_import
+from __future__ import division
 
 import copy
+import functools
 import json
 import os
 import shutil
@@ -23,6 +26,7 @@ import stat
 import threading
 from threading import Thread, Lock
 from collections import defaultdict, OrderedDict
+from io import BytesIO
 
 import math
 import sys
@@ -41,19 +45,18 @@ from mindspore import log as logger
 from mindspore._checkparam import check_input_data, check_input_dataset, Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor as _executor
-from mindspore.common.initializer import initializer
+from mindspore.common.initializer import initializer, One
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
-from mindspore.common.initializer import One
+from mindspore.common._utils import is_shape_unknown
 from mindspore.communication.management import get_rank, get_group_size
 from mindspore.compression.export import quant_export
 from mindspore.parallel._cell_wrapper import get_allgather_cell
 from mindspore.parallel._tensor import _load_tensor, _get_tensor_strategy, _get_tensor_slice_index
-from mindspore.parallel._tensor import _reshape_param_data
-from mindspore.parallel._tensor import _reshape_param_data_with_weight
+from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
 from mindspore.train._utils import read_proto
-from .._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
+from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
 
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
@@ -206,8 +209,8 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                 os.remove(ckpt_file_name)
             with open(ckpt_file_name, "ab") as f:
                 if enc_key is not None:
-                    plain_data = bytes(0)
-                    cipher_data = bytes(0)
+                    plain_data = BytesIO()
+                    cipher_data = BytesIO()
 
                 for name, value in data_list.items():
                     data_size = value[2].nbytes / 1024
@@ -229,18 +232,23 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                         if enc_key is None:
                             f.write(checkpoint_list.SerializeToString())
                         else:
-                            plain_data += checkpoint_list.SerializeToString()
-
+                            plain_data.write(checkpoint_list.SerializeToString())
+                            plain_data.seek(0)
                             max_block_size = ENCRYPT_BLOCK_SIZE * 1024
-                            while len(plain_data) >= max_block_size:
-                                cipher_data += _encrypt(plain_data[0: max_block_size], max_block_size, enc_key,
-                                                        len(enc_key), enc_mode)
-                                plain_data = plain_data[max_block_size:]
+                            block_data = plain_data.read(max_block_size)
+
+                            while len(block_data) == max_block_size:
+                                cipher_data.write(_encrypt(block_data, max_block_size, enc_key,
+                                                           len(enc_key), enc_mode))
+                                block_data = plain_data.read(max_block_size)
+                            if block_data:
+                                plain_data = BytesIO()
+                                plain_data.write(block_data)
 
                 if enc_key is not None:
-                    if plain_data:
-                        cipher_data += _encrypt(plain_data, len(plain_data), enc_key, len(enc_key), enc_mode)
-                    f.write(cipher_data)
+                    if block_data:
+                        cipher_data.write(_encrypt(block_data, len(block_data), enc_key, len(enc_key), enc_mode))
+                    f.write(cipher_data.getvalue())
 
                 os.chmod(ckpt_file_name, stat.S_IRUSR)
 
@@ -487,9 +495,9 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
 
     Returns:
         Dict, key is parameter name, value is a Parameter or string. When the `append_dict` parameter of
-            :func:`mindspore.save_checkpoint` and the `append_info` parameter of :class:`CheckpointConfig` are used to
-            save the checkpoint, `append_dict` and `append_info` are dict types, and their value are string, then the
-            return value obtained by loading checkpoint is string, and in other cases the return value is Parameter.
+        :func:`mindspore.save_checkpoint` and the `append_info` parameter of :class:`CheckpointConfig` are used to
+        save the checkpoint, `append_dict` and `append_info` are dict types, and their value are string, then the
+        return value obtained by loading checkpoint is string, and in other cases the return value is Parameter.
 
     Raises:
         ValueError: Checkpoint file's format is incorrect.
@@ -548,7 +556,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     except BaseException as e:
         logger.critical("Failed to load the checkpoint file '%s'.", ckpt_file_name)
         raise ValueError(e.__str__() + "\nFor 'load_checkpoint', "
-                         "failed to load the checkpoint file {}.".format(ckpt_file_name))
+                         "failed to load the checkpoint file {}.".format(ckpt_file_name)) from e
 
     if not parameter_dict:
         raise ValueError(f"The loaded parameter dict is empty after filter or specify, please check whether "
@@ -613,7 +621,7 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode):
             if pb_content is None:
                 raise ValueError("For 'load_checkpoint', failed to decrypt the checkpoint file.")
         checkpoint_list.ParseFromString(pb_content)
-    except BaseException:
+    except BaseException as e:
         if _is_cipher_file(ckpt_file_name):
             err_info = "Failed to read the checkpoint file {}. The file may be encrypted or tempered with, " \
                      "please pass in the correct 'dec_key' or check the file integrity.".format(ckpt_file_name)
@@ -621,7 +629,7 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode):
             err_info = "Failed to read the checkpoint file {}. May not have permission to read it, please check" \
                      " the correct of the file.".format(ckpt_file_name)
         logger.error(err_info)
-        raise ValueError(err_info)
+        raise ValueError(err_info) from e
     return checkpoint_list
 
 
@@ -1222,6 +1230,7 @@ def _save_dataset_to_mindir(model, dataset):
 
 def quant_mode_manage(func):
     """Inherit the quant_mode in old version."""
+    @functools.wraps(func)
     def warpper(network, *inputs, file_format, **kwargs):
         if 'quant_mode' not in kwargs:
             return network
@@ -1332,7 +1341,7 @@ def parse_print(print_file_name):
         logger.critical("Failed to read the print file %s, please check whether the file is "
                         "correct.", print_file_name)
         raise ValueError(e.__str__() + "\nFailed to read the print file {}, please check whether "
-                                       "the file is correct.".format(print_file_name))
+                                       "the file is correct.".format(print_file_name)) from e
 
     tensor_list = []
 
@@ -1364,7 +1373,7 @@ def parse_print(print_file_name):
 
     except BaseException as e:
         logger.critical("Failed to load the print file %s.", print_list)
-        raise RuntimeError(e.__str__() + "\nFailed to load the print file {}.".format(print_list))
+        raise RuntimeError(e.__str__() + "\nFailed to load the print file {}.".format(print_list)) from e
 
     return tensor_list
 
@@ -1392,7 +1401,8 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
         param_split_shape = list(layout.param_split_shape[0].dim)
         field_size = int(layout.field)
     except BaseException as e:
-        raise ValueError(f"{e.__str__()}. For 'merge_sliced_parameter', please make sure that 'strategy' is correct.")
+        raise ValueError(f"{e.__str__()}. For 'merge_sliced_parameter'"
+                         f", please make sure that 'strategy' is correct.") from e
 
     device_count = 1
     for dim in dev_mat:
@@ -1442,9 +1452,9 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
             tensor_slices_new_inner = []
             for j in range(ele_count):
                 new_tensor = tensor_slices_new[j * tensor_strategy[dim_len - 1 - i]]
-                for l in range(j * tensor_strategy[dim_len - 1 - i] + 1,
+                for k in range(j * tensor_strategy[dim_len - 1 - i] + 1,
                                (j + 1) * tensor_strategy[dim_len - 1 - i]):
-                    new_tensor = np.concatenate((new_tensor, tensor_slices_new[l]), axis=dim_len - 1 - i)
+                    new_tensor = np.concatenate((new_tensor, tensor_slices_new[k]), axis=dim_len - 1 - i)
                 tensor_slices_new_inner.insert(len(tensor_slices_new_inner), np.array(new_tensor))
             tensor_slices_new = tensor_slices_new_inner
         merged_tensor = Tensor(tensor_slices_new[0])
@@ -1601,7 +1611,7 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
         parameter_shape_length = len(parameter_shape)
     except BaseException as e:
         raise TypeError(e.__str__() + f" For 'merge_sliced_parameter', the element in 'sliced_parameters' should be "
-                                      f"'Parameter', but got {type(sliced_parameters[0])} at index 0.")
+                                      f"'Parameter', but got {type(sliced_parameters[0])} at index 0.") from e
 
     is_even = True
     for index, parameter in enumerate(sliced_parameters):
@@ -1721,8 +1731,9 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         for rank in param_rank:
             param_total_list = list(range(0, ckpt_file_len))
             if shard_size > 0:
-                shard_total_list = [param_total_list[i:i + shard_size] for i in
-                                    range(0, ckpt_file_len, shard_size)]
+                shard_total_list = []
+                for i in range(0, ckpt_file_len, shard_size):
+                    shard_total_list.append(param_total_list[i:i + shard_size])
                 param_total_list = shard_total_list[rank // shard_size]
             if shard_stride > 0:
                 param_stride = []
@@ -1757,7 +1768,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
                                 " and group is {}".format(param.name, split_param.data.shape, opt_shard_group))
                 raise RuntimeError(e.__str__() + f"\nFor 'load_distributed_checkpoint', failed to load opt shard slice"
                                    f" in load distributed checkpoint for {param.name}. Data shape is "
-                                   f"{split_param.data.shape} and group is {opt_shard_group}.")
+                                   f"{split_param.data.shape} and group is {opt_shard_group}.") from e
             split_param = Parameter(Tensor(data_slice), param.name,
                                     split_param.requires_grad, split_param.layerwise_parallel)
         param_dict[param.name] = split_param
@@ -1849,7 +1860,7 @@ def _convert_to_list(strategy):
         except BaseException as e:
             raise ValueError(f"{e.__str__()}. For 'load_distributed_checkpoint', convert layout strategy to list "
                              f"failed, please make sure that strategy matches the node_strategy.proto, you can "
-                             f"check whether 'train_strategy_filename' is correct.")
+                             f"check whether 'train_strategy_filename' is correct.") from e
     return train_map
 
 
@@ -1873,7 +1884,7 @@ def _convert_to_layout(param_name, tensor_layout):
             param_split_shape.dim.append(item)
     except BaseException as e:
         raise ValueError(f"{e.__str__()}. For 'load_distributed_checkpoint', convert list to layout strategy failed, "
-                         f"you can check whether your input list is correct.")
+                         f"you can check whether your input list is correct.") from e
 
     strategy[param_name] = layout
     return strategy
@@ -1936,7 +1947,7 @@ def _get_mindir_inputs(file_name):
 
         for ele_shape in ele_input.tensor[0].dims:
             input_shape.append(ele_shape)
-        if -1 in input_shape:
+        if is_shape_unknown(input_shape):
             raise RuntimeError(f"MindIR input's shape is: {input_shape}, dynamic shape is not supported.")
 
         mindir_type = ele_input.tensor[0].data_type

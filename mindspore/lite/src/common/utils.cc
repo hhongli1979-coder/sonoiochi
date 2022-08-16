@@ -31,7 +31,7 @@
 namespace mindspore {
 namespace lite {
 uint64_t GetTimeUs() {
-#ifdef SUPPORT_MSVC
+#ifdef _MSC_VER
   const int sec_to_us = 1000000;
   LARGE_INTEGER cur_time, frequency;
   QueryPerformanceCounter(&cur_time);
@@ -177,6 +177,18 @@ size_t GetMaxMallocSize() {
   max_malloc_size = static_cast<size_t>(sysconf(_SC_PHYS_PAGES)) * static_cast<size_t>(sysconf(_SC_PAGESIZE));
 #endif
   return max_malloc_size;
+}
+
+int GetCoreNum() {
+  int core_num = 1;
+#if defined(_MSC_VER) || defined(_WIN32)
+  SYSTEM_INFO sysinfo;
+  GetSystemInfo(&sysinfo);
+  core_num = sysinfo.dwNumberOfProcessors;
+#else
+  core_num = sysconf(_SC_NPROCESSORS_CONF);
+#endif
+  return core_num;
 }
 }  // namespace lite
 }  // namespace mindspore

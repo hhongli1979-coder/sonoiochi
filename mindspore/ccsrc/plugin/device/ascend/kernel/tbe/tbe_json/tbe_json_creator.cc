@@ -24,7 +24,7 @@
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "utils/ms_context.h"
 #include "runtime/dev.h"
 #include "utils/ms_utils.h"
@@ -267,7 +267,7 @@ void TbeJsonCreator::GenFusionOpName(nlohmann::json *kernel_json, std::string pr
   (*kernel_json)[kJFusionOpName] = json_name_;
 }
 
-void TbeJsonCreator::DeleteDescName(nlohmann::json *desc_jsons) {
+void TbeJsonCreator::DeleteDescName(nlohmann::json *desc_jsons) const {
   for (auto &desc_json : (*desc_jsons)) {
     if (desc_json.is_array()) {
       for (auto &desc_item : desc_json) {
@@ -279,7 +279,7 @@ void TbeJsonCreator::DeleteDescName(nlohmann::json *desc_jsons) {
   }
 }
 
-size_t TbeJsonCreator::GenJsonHash(nlohmann::json tbe_json) {
+size_t TbeJsonCreator::GenJsonHash(nlohmann::json tbe_json) const {
   auto &op_lists = tbe_json.at(kJOpList);
   for (auto &op : op_lists) {
     (void)op.erase(kJName);
@@ -294,7 +294,7 @@ size_t TbeJsonCreator::GenJsonHash(nlohmann::json tbe_json) {
   return std::hash<std::string>()(op_lists.dump());
 }
 
-void TbeJsonCreator::AddOpNameForComputeNode(nlohmann::json *kernel_json) {
+void TbeJsonCreator::AddOpNameForComputeNode(nlohmann::json *kernel_json) const {
   auto op_name = GetJsonValue<std::string>((*kernel_json), kJFusionOpName);
   for (auto &node_json : (*kernel_json).at(kJOpList)) {
     // compute node
@@ -374,7 +374,7 @@ void TbeJsonCreator::GenAttrsDescJson(const AnfNodePtr &anf_node, nlohmann::json
   }
 }
 
-void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
+void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);
   auto cnode = anf_node->cast<CNodePtr>();
@@ -426,8 +426,7 @@ void TbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx
   auto format = AnfAlgo::GetOutputFormat(anf_node, node_out_idx);
   format = tbe::TbeAdapter::FormatPass(format, ori_shape.size());
   auto def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
-  format =
-    (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) ? kOpFormat_NCDHW : format;
+  format = (def_format == kOpFormat_NCDHW && !IsOneOf3DFormat(format)) ? kOpFormat_NCDHW : format;
 
   (*output_desc)[kJDataType] = tbe::TypeIdToString(AnfAlgo::GetOutputDeviceDataType(anf_node, node_out_idx));
   (*output_desc)[kJDtype] = GetJsonValue<std::string>(*output_desc, kJDataType);
@@ -440,7 +439,7 @@ void TbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx
   (*output_desc)[kJOutputIndex] = desc_output_idx;
 }
 
-void TbeJsonCreator::GenDesJsonCommon(nlohmann::json *output_desc) {
+void TbeJsonCreator::GenDesJsonCommon(nlohmann::json *output_desc) const {
   MS_EXCEPTION_IF_NULL(output_desc);
   (*output_desc)[kJL1AddrOffset] = 0;
   (*output_desc)[kJL1FusionType] = -1;
@@ -510,7 +509,7 @@ void ParseConstValue(const mindspore::ValuePtr &value, nlohmann::json *json_obj)
 }
 
 void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, size_t real_input_index,
-                                        nlohmann::json *input_desc) {
+                                        nlohmann::json *input_desc) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(input_desc);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(anf_node->kernel_info());
@@ -533,25 +532,27 @@ void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, size_t real_
     auto value_node = input_node->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
     auto value = value_node->value();
-    MS_EXCEPTION_IF_NULL(value);
-    ParseConstValue(value, input_desc);
+    if (value) {
+      ParseConstValue(value, input_desc);
+    }
   } else if (input_node->isa<Parameter>()) {
     auto param = input_node->cast<ParameterPtr>();
     auto value = param->default_param();
-    MS_EXCEPTION_IF_NULL(value);
-    ParseConstValue(value, input_desc);
+    if (value) {
+      ParseConstValue(value, input_desc);
+    }
   } else {
-    MS_LOG(ERROR) << "The operator " << anf_node->fullname_with_scope() << "'s input" << real_input_index
+    MS_LOG(DEBUG) << "The operator " << anf_node->fullname_with_scope() << "'s input" << real_input_index
                   << "'s value depend is " << value_depend << ", but its input node is a " << input_node->type_name()
                   << ", not a value node.";
   }
 }
 
 void TbeJsonCreator::AttrsJsonPreProcessing(const AnfNodePtr &anf_node, std::vector<OpAttrPtr> *attrs_ptr,
-                                            nlohmann::json *attrs_json) {
+                                            nlohmann::json *attrs_json) const {
   tbe::TbeAdapter::CastAttrJsonPrePass(anf_node, attrs_ptr, attrs_json);
 }
-void TbeJsonCreator::GenOutputDataDescJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
+void TbeJsonCreator::GenOutputDataDescJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);
   auto op_desc = AnfAlgo::GetOutputDataDesc(anf_node);

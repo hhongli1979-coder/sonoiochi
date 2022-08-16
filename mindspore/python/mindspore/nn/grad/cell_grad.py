@@ -13,12 +13,15 @@
 # limitations under the License.
 # ============================================================================
 """cell grad"""
-from ..cell import Cell
-from ...ops import composite as C
-from ...ops import operations as P
-from ...ops.primitive import Primitive
-from ...common import dtype as mstype
-from ...common.api import ms_function
+from __future__ import absolute_import
+
+from mindspore.nn.cell import Cell
+from mindspore.ops import composite as C
+from mindspore.ops import operations as P
+from mindspore.ops.primitive import Primitive
+from mindspore.common import dtype as mstype
+from mindspore.common.api import ms_function
+from mindspore.common._decorator import deprecated
 
 
 class _FirstGrad(Cell):
@@ -59,44 +62,15 @@ class _JvpFirstGradSingleValue(Cell):
         return self.first_grad_single_value_op(fn)(*first_grad_single_value_input, u)
 
 
-
 class Jvp(Cell):
     """
-    Compute the jacobian-vector-product of the given fn. Jvp is equivalent to forward mode autodiff.
-
-    Args:
-        fn (Cell): The fn that takes Tensor inputs and returns a tuple of Tensors or a Tensor.
-
-    Inputs:
-        - **inputs** (Tensors) - The inputs to `fn`.
-        - **v** (Tensors or Tuple of Tensors) - The vector for which the Jacobian vector product is computed.
-          Must have the same size as the input of `fn`.
-
-    Outputs:
-        A tuple with 2 Tensors or Tuple of Tensors:
-
-        - **net_output** (Tensors or Tuple of Tensors) - The output of `fn(inputs)`.
-        - **jvp** (Tensors or Tuple of Tensors) - The result of the jacobian vector product.
+    Jvp will be deprecated in the future, please use :func:`mindspore.ops.jvp` instead.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> from mindspore.nn import Jvp
-        >>> class Net(nn.Cell):
-        ...     def construct(self, x, y):
-        ...         return x**3 + y
-        >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
-        >>> y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
-        >>> v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
-        >>> output = Jvp(Net())(x, y, (v, v))
-        >>> print(output[0])
-        [[ 2. 10.]
-         [30. 68.]]
-        >>> print(output[1])
-        [[ 4. 13.]
-         [28. 49.]]
+        Deprecated
     """
+
+    @deprecated("1.9", "ops.jvp", True)
     def __init__(self, fn):
         super(Jvp, self).__init__()
         self.fn = fn
@@ -113,6 +87,7 @@ class Jvp(Cell):
 
     @ms_function
     def construct(self, *args):
+        """construct for jvp."""
         jvp_input = args[0:-1]
         v = args[-1]
         output = self.fn(*jvp_input)
@@ -138,6 +113,7 @@ class _JvpInner(Cell):
     Compute the jacobian-vector-product of the given network. Jvp is equivalent to forward mode autodiff.
     This class implements the inner process of function jvp.
     """
+
     def __init__(self):
         super(_JvpInner, self).__init__()
         self.oneslike = P.OnesLike()
@@ -151,12 +127,8 @@ class _JvpInner(Cell):
         self.make_tuple = Primitive('MakeTuple')
         self.tuple_len = Primitive("tuple_len")
 
-    def construct(self, *args):
-        fn = args[0]
-        v = args[1]
-        jvp_input = args[2:]
-        output = fn(*jvp_input)
-
+    def compute_jvp(self, fn, v, jvp_input, output):
+        """Compute the jacobian-vector-product of the given fn, vector, inputs and outputs."""
         if self.issubclass_(self.typeof(output), mstype.tuple_):
             u = self.make_tuple()
             for i in range(self.tuple_len(output)):
@@ -170,51 +142,41 @@ class _JvpInner(Cell):
         else:
             second_gradient_net = self.second_grad_op(self.first_grad)
             gradient_output = second_gradient_net(u, fn, jvp_input, v)
+        return gradient_output
+
+    def construct(self, *args):
+        fn = args[0]
+        v = args[1]
+        jvp_input = args[2:]
+        output = fn(*jvp_input)
+
+        gradient_output = self.compute_jvp(fn, v, jvp_input, output)
         return output, gradient_output
+
+
+class _LinearizeInner(_JvpInner):
+    """
+    Compute the jacobian-vector-product of the given network. This Class is mainly useful
+    if you want to apply jvp multiple times under the same input and fn.
+    """
+    def construct(self, *args):
+        fn = args[0]
+        v = args[1]
+        output = args[2]
+        jvp_input = args[3]
+        gradient_output = self.compute_jvp(fn, v, jvp_input, output)
+        return gradient_output
 
 
 class Vjp(Cell):
     """
-    Computes the dot product between a vector `v` and the Jacobian of the given fn at the point
-    given by the inputs.
-
-    Args:
-        fn (Cell): The fn that takes Tensor inputs and returns a tuple of Tensors or a Tensor.
-
-    Inputs:
-        - **inputs** (Tensors) - The inputs to `fn`. Must be a tuple or a list.
-        - **v** (Tensors or Tuple of Tensors) - The vector for which the vector Jacobian product is computed.
-          Must have the same size as the output of `fn`.
-
-    Outputs:
-        A tuple with 2 Tensors or Tuple of Tensors:
-
-        - **net_output** (Tensors or Tuple of Tensors) - The output of `fn(inputs)`.
-        - **vjp** (Tensors or Tuple of Tensors) - The result of the dot product.
+    Vjp will be deprecated in the future, please use :func:`mindspore.ops.vjp` instead.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> from mindspore.nn import Vjp
-        >>> class Net(nn.Cell):
-        ...     def construct(self, x, y):
-        ...         return x**3 + y
-        >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
-        >>> y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
-        >>> v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
-        >>> output = Vjp(Net())(x, y, v)
-        >>> print(output[0])
-        [[ 2. 10.]
-         [30. 68.]]
-        >>> print(output[1][0])
-        [[ 3. 12.]
-         [27. 48.]]
-        >>> print(output[1][1])
-        [[1. 1.]
-         [1. 1.]]
+        Deprecated
     """
 
+    @deprecated("1.9", "ops.vjp", True)
     def __init__(self, fn):
         super(Vjp, self).__init__()
         self.fn = fn

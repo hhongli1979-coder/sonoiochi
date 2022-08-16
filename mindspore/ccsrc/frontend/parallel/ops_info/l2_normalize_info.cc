@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 
 namespace mindspore {
@@ -31,7 +32,7 @@ Status L2NormalizeInfo::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  Strategys stra = strategy->GetInputDim();
+  Strategies stra = strategy->GetInputDim();
   Dimensions input_strategy = stra.at(0);
   int64_t axis_index = axis_;
   if (axis_ < 0) {
@@ -69,7 +70,7 @@ std::vector<StrategyPtr> L2NormalizeInfo::GenerateOpStrategies(int64_t stage_id)
     size_t input_dim = inputs_shape_.at(0).size();
     axis_index = static_cast<int64_t>(input_dim) + axis_;
   }
-  (void)input0_split.insert(input0_split.begin() + axis_index, 0);
+  (void)input0_split.insert(input0_split.cbegin() + axis_index, 0);
   Shapes splittable_inputs = {input0_split};
 
   std::vector<StrategyPtr> sp_vector;
@@ -78,5 +79,7 @@ std::vector<StrategyPtr> L2NormalizeInfo::GenerateOpStrategies(int64_t stage_id)
   }
   return sp_vector;
 }
+
+REGISTER(L2NormalizeInfo);
 }  // namespace parallel
 }  // namespace mindspore

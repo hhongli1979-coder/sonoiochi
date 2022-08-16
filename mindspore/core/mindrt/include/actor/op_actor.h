@@ -22,7 +22,7 @@
 #include <memory>
 #include <string>
 #include "utils/hash_map.h"
-#include "utils/visible.h"
+#include "utils/macros.h"
 #include "actor/actor.h"
 #include "async/uuid_base.h"
 #include "async/future.h"
@@ -38,7 +38,7 @@ struct DataArrow {
   AID to_op_id_;
   int to_input_index_;
   // Used to indicate the attribute of data arrow.
-  int flag_;
+  size_t flag_;
 };
 using DataArrowPtr = std::shared_ptr<DataArrow>;
 
@@ -47,7 +47,7 @@ struct ControlArrow {
   explicit ControlArrow(const AID &to_op_id) : to_op_id_(to_op_id), flag_{0} {}
   AID to_op_id_;
   // Used to indicate the attribute of control arrow.
-  int flag_;
+  size_t flag_;
 };
 using ControlArrowPtr = std::shared_ptr<ControlArrow>;
 
@@ -62,11 +62,11 @@ struct OpData {
 
 class MS_CORE_API RandInt {
  public:
-  int Get() { return rand(); }
+  int Get() const { return rand(); }
   static RandInt &Instance();
 
  private:
-  RandInt() { srand(time(NULL)); }
+  RandInt() { srand(time(nullptr)); }
 };
 
 template <typename T>
@@ -86,20 +86,20 @@ struct OpContext {
   const void *kernel_call_back_before_;
   const void *kernel_call_back_after_;
 
-  void SetFailed(int32_t code) {
+  void SetFailed(int32_t code) const {
     if (code == MindrtStatus::KINIT) {
       code = MindrtStatus::KERROR;
     }
     results_->front().SetFailed(code);
   }
 
-  void SetSuccess(int32_t code) {
+  void SetSuccess(int32_t code) const {
     for (auto promise : *results_) {
       promise.SetValue(code);
     }
   }
 
-  void SetResult(size_t index, int value) { results_->at(index).SetValue(value); }
+  void SetResult(size_t index, int value) const { results_->at(index).SetValue(value); }
 };
 
 template <typename T>

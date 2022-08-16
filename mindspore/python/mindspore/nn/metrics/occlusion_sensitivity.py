@@ -13,11 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """OcclusionSensitivity."""
+from __future__ import absolute_import
+
 import numpy as np
+
 from mindspore import nn
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
-from .metric import Metric, rearrange_inputs
+from mindspore.nn.metrics.metric import Metric, rearrange_inputs
 
 try:
     from tqdm import trange
@@ -49,7 +52,7 @@ class OcclusionSensitivity(Metric):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
-    Example:
+    Examples:
         >>> import numpy as np
         >>> from mindspore import nn, Tensor
         >>>

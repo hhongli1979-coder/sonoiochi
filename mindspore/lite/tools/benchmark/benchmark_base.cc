@@ -174,7 +174,12 @@ int BenchmarkBase::ReadTensorData(std::ifstream &in_file_stream, const std::stri
   std::vector<float> data;
   std::vector<std::string> strings_data;
   size_t shape_size = std::accumulate(dims.begin(), dims.end(), 1u, std::multiplies<size_t>());
-  if (GetDataTypeByTensorName(tensor_name) == static_cast<int>(kObjectTypeString)) {
+  auto tensor_data_type = GetDataTypeByTensorName(tensor_name);
+  if (tensor_data_type == static_cast<int>(kTypeUnknown)) {
+    MS_LOG(ERROR) << "get data type failed.";
+    return RET_ERROR;
+  }
+  if (tensor_data_type == static_cast<int>(kObjectTypeString)) {
     strings_data.push_back(line);
     for (size_t i = 1; i < shape_size; i++) {
       getline(in_file_stream, line);
@@ -244,6 +249,20 @@ void BenchmarkFlags::InitResizeDimsList() {
     std::cout << std::endl;
     this->resize_dims_.emplace_back(shape);
   }
+}
+
+void BenchmarkFlags::InitCoreList() {
+  std::string core_list_str = this->core_list_str_;
+  if (core_list_str.empty()) {
+    return;
+  }
+  auto core_ids = StrSplit(core_list_str, std::string(DELIM_COMMA));
+  std::cout << "core list: ";
+  for (const auto &core_id : core_ids) {
+    std::cout << core_id << " ";
+    this->core_list_.emplace_back(static_cast<int>(std::stoi(core_id)));
+  }
+  std::cout << std::endl;
 }
 
 int BenchmarkBase::CheckModelValid() {
@@ -451,6 +470,7 @@ int BenchmarkBase::Init() {
   }
 
   flags_->InitInputDataList();
+  flags_->InitCoreList();
   flags_->InitResizeDimsList();
   if (!flags_->resize_dims_.empty() && !flags_->input_data_list_.empty() &&
       flags_->resize_dims_.size() != flags_->input_data_list_.size()) {

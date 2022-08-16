@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "pipeline/jit/resource.h"
@@ -179,7 +180,7 @@ void TileInfo::UpdateMultiples() {
 
 void TileInfo::ReplaceNodeInputOrAttrs() { UpdateMultiples(); }
 
-std::shared_ptr<Strategys> TileInfo::GenerateBatchStrategies() {
+std::shared_ptr<Strategies> TileInfo::GenerateBatchStrategies() {
   if (InferAttrs() != SUCCESS) {
     MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
   }
@@ -209,5 +210,7 @@ std::vector<StrategyPtr> TileInfo::GenerateOpStrategies(int64_t stage_id) {
 
   return sp_vector;
 }
+
+REGISTER(TileInfo);
 }  // namespace parallel
 }  // namespace mindspore

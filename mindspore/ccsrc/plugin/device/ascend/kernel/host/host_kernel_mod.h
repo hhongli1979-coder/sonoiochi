@@ -20,28 +20,24 @@
 #include <string>
 #include <map>
 #include <utility>
-#include "kernel/ascend_kernel_mod.h"
+#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 namespace mindspore {
 namespace kernel {
 class HostKernelMod : public AscendKernelMod {
  public:
   HostKernelMod() = default;
   ~HostKernelMod() override = default;
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+  bool Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+              void *) override;
   std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                    const std::vector<AddressPtr> &, uint32_t) override;
   bool Init(const AnfNodePtr &anf_node);
-  int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+  int Resize(const BaseOperatorPtr &, const std::vector<KernelTensorPtr> &, const std::vector<KernelTensorPtr> &,
+             const std::map<uint32_t, tensor::TensorPtr> &) override;
   enum KernelModType GetKernelModType() const override { return KernelModType::HostKernelMod; }
 
  protected:
   void SyncData() override{};
-
- protected:
   std::string op_name_;
 };
 

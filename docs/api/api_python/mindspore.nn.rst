@@ -116,11 +116,14 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     mindspore.nn.LeakyReLU
     mindspore.nn.LogSigmoid
     mindspore.nn.LogSoftmax
+    mindspore.nn.LRN
+    mindspore.nn.Mish
     mindspore.nn.Softsign
     mindspore.nn.PReLU
     mindspore.nn.ReLU
     mindspore.nn.ReLU6
     mindspore.nn.RReLU
+    mindspore.nn.SeLU
     mindspore.nn.SiLU
     mindspore.nn.Sigmoid
     mindspore.nn.Softmin
@@ -150,6 +153,8 @@ Dropout层
     :template: classtemplate.rst
 
     mindspore.nn.Dropout
+    mindspore.nn.Dropout2d
+    mindspore.nn.Dropout3d
 
 归一化层
 ---------
@@ -179,8 +184,10 @@ Dropout层
     :template: classtemplate.rst
 
     mindspore.nn.AdaptiveAvgPool1d
+    mindspore.nn.AdaptiveAvgPool2d
     mindspore.nn.AdaptiveMaxPool1d
     mindspore.nn.AdaptiveMaxPool2d
+    mindspore.nn.AdaptiveMaxPool3d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
     mindspore.nn.MaxPool1d

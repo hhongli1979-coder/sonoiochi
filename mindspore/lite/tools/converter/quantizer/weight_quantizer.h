@@ -35,7 +35,7 @@
 #include "include/model.h"
 #include "base/base.h"
 #include "abstract/dshape.h"
-#include "src/runtime/lite_session.h"
+#include "src/litert/lite_session.h"
 #include "src/common/quant_utils.h"
 
 namespace mindspore::lite::quant {
@@ -47,6 +47,7 @@ class WeightQuantizer : public Quantizer {
       type_id_ = kNumberTypeInt16;
       is_mixed_bit_ = true;
       mixed_bit_init_scale_ = param_->mixedBitWeightQuantParam.init_scale;
+      is_auto_tune_ = param_->mixedBitWeightQuantParam.auto_tune;
     }
     // parse param for fixed bit quant.
     if (!is_mixed_bit_) {
@@ -63,25 +64,38 @@ class WeightQuantizer : public Quantizer {
       }
     }
   }
-  ~WeightQuantizer() override;
+  ~WeightQuantizer() override = default;
 
   int DoQuantize(FuncGraphPtr func_graph) override;
+
   int DoQuantize(const FuncGraphPtr &func_graph, double init_scale);
 
   int WeightQuant(const FuncGraphPtr &func_graph, const std::set<PrimitivePtr> &support_weight_quant_types,
-                  const std::set<PrimitivePtr> &per_layer_types, const std::set<PrimitivePtr> &symmetric_types);
+                  const std::set<PrimitivePtr> &per_layer_types, const std::set<PrimitivePtr> &symmetric_types,
+                  bool compression = true);
+
+  std::set<tensor::TensorPtr> GetWeightQuantizedTensors() { return this->weight_quantized_tensors_; }
 
  private:
-  int MarkWeightQuantizationInNodes(const FuncGraphPtr &);
-  int DoMarkWeightQuantizeIfQuantized(const CNodePtr &);
+  int LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::set<PrimitivePtr> &per_layer_types,
+                  const std::set<PrimitivePtr> &symmetric_types, const std::vector<int> &weight_indices,
+                  bool compression = true);
+  int MarkGraphWeightQuantType(const FuncGraphPtr &func_graph);
+  int MarkCnodeWeightQuantType(const CNodePtr &cnode);
   int DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &weight_indices,
-                         WeightQuantType weight_quant_type, int q_min, int q_max, bool symmetric);
+                         WeightQuantType weight_quant_type, int q_min, int q_max, bool symmetric = false,
+                         bool compression = true);
+  int DoCompression(const CNodePtr &cnode, const ParameterPtr &parameter, int idx);
+  int DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &parameter, int idx, const tensor::TensorPtr &tensor_info,
+                    int preferred_dim, WeightQuantType weight_quant_type, bool symmetric = true);
 
  private:
+  bool linear_quant_{true};
   size_t bit_num_{8};
-  // delete it in the future.
+  // Support for mark shared weight node.
   std::set<tensor::TensorPtr> weight_quantized_tensors_;
-  bool is_mixed_bit_ = false;
+  bool is_auto_tune_{false};
+  bool is_mixed_bit_{false};
   double mixed_bit_init_scale_ = 0.02;
   int quant_min_{-128};
   int quant_max_{127};

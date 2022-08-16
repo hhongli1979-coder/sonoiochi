@@ -22,27 +22,27 @@
 #include <vector>
 #include <mutex>
 #include <map>
-#include <utility>
 #include "include/transform/graph_ir/types.h"
 #include "ir/anf.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace transform {
 class GraphRunner;
 
-class DfGraphManager {
+class BACKEND_EXPORT DfGraphManager {
  public:
   ~DfGraphManager();
   void ClearGraph() noexcept;
 
   static DfGraphManager &GetInstance();
-  Status AddGraph(const std::string &name, const DfGraphPtr &graph,
-                  const std::vector<transform::GeTensorPtr> &inputs = {}, const OptionMap &options = {});
+  Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options = {});
   std::vector<DfGraphWrapperPtr> GetAllGraphs();
   std::set<string> GetSavedGraphs();
   void AddSavedGraphs(const std::string &id);
   DfGraphWrapperPtr GetGraphByName(const std::string &name);
   DfGraphManager(const DfGraphManager &) = delete;
+  DfGraphManager &operator=(const DfGraphManager &) = delete;
   void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr);
   AnfGraphPtr GetAnfGraph(uint32_t graph_id);
   std::shared_ptr<transform::GraphRunner> GetGraphRunner();
@@ -60,9 +60,9 @@ class DfGraphManager {
   std::mutex lock_;
   std::map<std::string, DfGraphWrapperPtr> graphs_;
   std::set<string> saved_graphs_;
-  int graph_id_;
+  int graph_id_ = 0;
   std::map<uint32_t, AnfGraphPtr> anf_graphs_;
-  std::shared_ptr<transform::GraphRunner> graph_runner_ptr_;
+  std::shared_ptr<transform::GraphRunner> graph_runner_ptr_ = nullptr;
   std::shared_ptr<::ge::Session> sess_ptr_;
 };
 }  // namespace transform

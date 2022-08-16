@@ -24,14 +24,6 @@
 #include "utils/trace_base.h"
 
 namespace mindspore {
-namespace {
-bool IsPyNativeMode() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-}
-}  // namespace
-
 bool HcomUtil::GetKernelInputShape(const AnfNodePtr &anf_node, vector<ShapeVector> *hccl_kernel_intput_shape_list) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(hccl_kernel_intput_shape_list);
@@ -158,7 +150,7 @@ bool HcomUtil::GetHcomCount(const AnfNodePtr &anf_node, const vector<HcclDataTyp
       }
       size_t actual_input_size = input_size;
       if (common::AnfAlgo::HasNodeAttr(kAttrFusion, cnode) &&
-          common::AnfAlgo::GetNodeAttr<int64_t>(anf_node, kAttrFusion)) {
+          common::AnfAlgo::GetNodeAttr<int64_t>(anf_node, kAttrFusion) != 0) {
         actual_input_size = (input_size + align_size - 1 + filled_size) / align_size * align_size;
       }
       block_size = static_cast<uint64_t>(actual_input_size / LongToSize(rank_size));
@@ -166,15 +158,14 @@ bool HcomUtil::GetHcomCount(const AnfNodePtr &anf_node, const vector<HcclDataTyp
     } else {
       if (common::AnfAlgo::GetCNodeName(anf_node) == kAllGatherOpName) {
         if (common::AnfAlgo::HasNodeAttr(kAttrFusion, cnode) &&
-            common::AnfAlgo::GetNodeAttr<int64_t>(anf_node, kAttrFusion) &&
+            common::AnfAlgo::GetNodeAttr<int64_t>(anf_node, kAttrFusion) != 0 &&
             common::AnfAlgo::GetInputTensorNum(anf_node) > 1) {
           block_size = (input_size + align_size - 1 + filled_size) / align_size * align_size;
         } else {
           block_size = input_size;
         }
       } else {
-        block_size =
-          IsPyNativeMode() ? input_size : (input_size + align_size - 1 + filled_size) / align_size * align_size;
+        block_size = (input_size + align_size - 1 + filled_size) / align_size * align_size;
       }
       total_size = total_size + block_size;
     }
@@ -219,7 +210,7 @@ bool HcomUtil::GetHcomRootId(const AnfNodePtr &anf_node, uint32_t *root_id) {
   auto primitive = common::AnfAlgo::GetCNodePrimitive(anf_node);
   MS_EXCEPTION_IF_NULL(primitive);
   if (primitive->GetAttr(kAttrRootRank) != nullptr) {
-    *root_id = (uint32_t)GetValue<int64_t>(primitive->GetAttr(kAttrRootRank));
+    *root_id = static_cast<uint32_t>(GetValue<int64_t>(primitive->GetAttr(kAttrRootRank)));
   } else {
     MS_LOG(ERROR) << "HcomUtil::Get HCOM_ATTR_ROOT_INDEX fail, not support!";
     return false;
