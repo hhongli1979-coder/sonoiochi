@@ -116,11 +116,26 @@ void GraphPartition::MarkCluster(const KernelGraphPtr &root_graph) {
     auto merged_cluster = cur_cluster_index;
     for (const auto &parent_cluster_index : ordered_cluster) {
       if (IsMergeAble(parent_cluster_index, merged_cluster)) {
+        MS_LOG(DEBUG) << "merge cluster " << parent_cluster_index << " and " << merged_cluster << "\n"
+                      << DumpCluster(parent_cluster_index) << "\n"
+                      << DumpCluster(merged_cluster);
         merged_cluster = MergeTwoClusters(parent_cluster_index, merged_cluster);
       }
     }
   }
+  CheckCluster(root_graph);
   MS_LOG(INFO) << "End MakeCluster.";
+}
+void GraphPartition::CheckCluster(const KernelGraphPtr &root_graph) const {
+  auto output_cluster =
+    std::find_if(graph_info_.clusters_.begin(), graph_info_.clusters_.end(),
+                 [](const std::pair<size_t, ClusterPtr> &cluster) { return cluster.second->out_cluster_.empty(); });
+  if (output_cluster != graph_info_.clusters_.end()) {
+    MS_LOG(DEBUG) << "Graph " << root_graph->graph_id()
+                  << " output cluster is: " << DumpCluster(output_cluster->second);
+  } else {
+    MS_LOG(EXCEPTION) << "Cluster generation failed, there is no output cluster, graph id:" << root_graph->graph_id();
+  }
 }
 
 bool GraphPartition::IsMergeAble(size_t parent_cluster_index, size_t child_cluster_index) {
@@ -191,9 +206,7 @@ bool GraphPartition::HasPath(size_t src_cluster_index, size_t dst_cluster_index,
       if (out_cluster_index == dst_cluster_index) {
         return true;
       }
-      if (out_cluster_index < upper) {
-        cluster_index_stack.push(out_cluster_index);
-      }
+      cluster_index_stack.push(out_cluster_index);
     }
   }
   return false;
@@ -339,7 +352,7 @@ bool GraphPartition::SetKernelGraphOutput(const ClusterPtr &cluster, const Kerne
     // If node is used by other graph, then return node.
     // node users contain End node.
     auto is_output =
-      (std::find_if(node_users.begin(), node_users.end(), [&cluster](const std::pair<AnfNodePtr, size_t> &node_user) {
+      (std::find_if(node_users.begin(), node_users.end(), [](const std::pair<AnfNodePtr, size_t> &node_user) {
          return IsPrimitiveCNode(node_user.first, std::make_shared<Primitive>(kEnd));
        }) != node_users.end());
     if (is_output) {
@@ -366,7 +379,7 @@ bool GraphPartition::SetKernelGraphOutput(const ClusterPtr &cluster, const Kerne
 }
 
 KernelGraphPtr GraphPartition::GetOrCreateKernelGraphForCluster(const ClusterPtr &cluster) {
-  // TODO(jr): graph_id
+  // TODO(jiaorui): graph_id
   static size_t graph_id = 100;
   if (graph_info_.cluster_to_subgraph_.find(cluster) != graph_info_.cluster_to_subgraph_.end()) {
     return graph_info_.cluster_to_subgraph_[cluster];
@@ -413,7 +426,7 @@ bool GraphPartition::AddPlaceHolderEnd(const AnfNodePtr &src_node, const AnfNode
   return true;
 }
 
-ClusterType GraphPartition::GetClusterType(const AnfNodePtr &node) {
+ClusterType GraphPartition::GetClusterType(const AnfNodePtr &node) const {
   ClusterType cluster_type = ClusterType::ANY;
   // data node: parameter and value node
   if (node->isa<ValueNode>() || node->isa<Parameter>()) {
@@ -423,7 +436,7 @@ ClusterType GraphPartition::GetClusterType(const AnfNodePtr &node) {
     cluster_type = result == supported_ffts_plus_kernel_type.end() ? ClusterType::FFTS_PLUS_UNSUPPORTED
                                                                    : ClusterType::FFTS_PLUS_SUPPORTED;
   }
-  MS_LOG(INFO) << "node: " << node->fullname_with_scope() << ", cluster type: " << cluster_type;
+  MS_LOG(DEBUG) << "node: " << node->fullname_with_scope() << ", cluster type: " << cluster_type;
   return cluster_type;
 }
 
@@ -504,43 +517,43 @@ void GraphPartition::MergeAllNodes(const KernelGraphPtr &root_graph) {
   MS_LOG(INFO) << "End MergeAllNodes.";
 }
 
-ClusterPtr GraphPartition::GetClusterByIndex(size_t index) {
+ClusterPtr GraphPartition::GetClusterByIndex(size_t index) const {
   if (graph_info_.clusters_.find(index) != graph_info_.clusters_.end()) {
-    if (graph_info_.clusters_[index] == nullptr) {
+    if (graph_info_.clusters_.at(index) == nullptr) {
       MS_LOG(EXCEPTION) << "Cluster " << index << " is null.";
     }
-    return graph_info_.clusters_[index];
+    return graph_info_.clusters_.at(index);
   }
   MS_LOG(EXCEPTION) << "Can not find cluster " << index;
 }
 
-ClusterPtr GraphPartition::GetClusterByNode(const AnfNodePtr &node) {
+ClusterPtr GraphPartition::GetClusterByNode(const AnfNodePtr &node) const {
   if (graph_info_.node_to_cluster_.find(node) != graph_info_.node_to_cluster_.end()) {
-    if (graph_info_.node_to_cluster_[node] == nullptr) {
+    if (graph_info_.node_to_cluster_.at(node) == nullptr) {
       MS_LOG(EXCEPTION) << "Node's cluster is null, node: " << node->fullname_with_scope()
                         << ", DebugString: " << node->DebugString();
     }
-    return graph_info_.node_to_cluster_[node];
+    return graph_info_.node_to_cluster_.at(node);
   } else {
     MS_LOG(EXCEPTION) << "Can not find node's cluster, node: " << node->fullname_with_scope()
                       << ", DebugString: " << node->DebugString();
   }
 }
 
-KernelGraphPtr GraphPartition::GetGraphByNode(const AnfNodePtr &node) {
+KernelGraphPtr GraphPartition::GetGraphByNode(const AnfNodePtr &node) const {
   if (graph_info_.node_to_subgraph_.find(node) != graph_info_.node_to_subgraph_.end()) {
-    if (graph_info_.node_to_subgraph_[node] == nullptr) {
+    if (graph_info_.node_to_subgraph_.at(node) == nullptr) {
       MS_LOG(EXCEPTION) << " Node's func graph is null, node: " << node->fullname_with_scope()
                         << ", DebugString: " << node->DebugString();
     }
-    return graph_info_.node_to_subgraph_[node];
+    return graph_info_.node_to_subgraph_.at(node);
   } else {
     MS_LOG(EXCEPTION) << "Can not find node's func graph, node: " << node->fullname_with_scope()
                       << ", DebugString: " << node->DebugString();
   }
 }
 
-void GraphPartition::DumpAllGraph(const KernelGraphPtr &root_graph) {
+void GraphPartition::DumpAllGraph(const KernelGraphPtr &root_graph) const {
   MS_EXCEPTION_IF_NULL(root_graph);
   for (const auto &graph : graph_info_.sub_graphs_) {
 #ifdef ENABLE_DUMP_IR
@@ -549,19 +562,20 @@ void GraphPartition::DumpAllGraph(const KernelGraphPtr &root_graph) {
     bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
     if (save_graphs) {
       std::ostringstream oss;
-      oss << "ffts_optimization/hwopt_d_ffts_after_graph_partition_" + std::to_string(graph->graph_id()) + ".ir";
-      DumpIR(oss.str(), root_graph, true);
+      oss << "ffts_optimization/hwopt_d_ffts_after_graph_partition_" + std::to_string(root_graph->graph_id()) + "_" +
+               std::to_string(graph->graph_id()) + ".ir";
+      DumpIR(oss.str(), graph, true);
     }
 #endif
   }
 }
 
-std::string GraphPartition::DumpCluster(size_t cluster_index) {
+std::string GraphPartition::DumpCluster(size_t cluster_index) const {
   auto cluster = GetClusterByIndex(cluster_index);
   return DumpCluster(cluster);
 }
 
-std::string GraphPartition::DumpCluster(const ClusterPtr &cluster) {
+std::string GraphPartition::DumpCluster(const ClusterPtr &cluster) const {
   MS_EXCEPTION_IF_NULL(cluster);
   std::string print_info = "";
   print_info = "Cluster index: " + std::to_string(cluster->index_) +
@@ -580,7 +594,7 @@ std::string GraphPartition::DumpCluster(const ClusterPtr &cluster) {
   return print_info;
 }
 
-void GraphPartition::PrintAllCluster() {
+void GraphPartition::PrintAllCluster() const {
   for (const auto &cluster_graph : graph_info_.cluster_to_subgraph_) {
     MS_LOG(INFO) << "Cluster Info:\n" << DumpCluster(cluster_graph.first);
   }

@@ -75,16 +75,19 @@ class GraphPartition {
   void MergeAllNodes(const KernelGraphPtr &root_graph);
 
   // utils
-  ClusterType GetClusterType(const AnfNodePtr &node);
-  ClusterPtr GetClusterByIndex(size_t index);
-  ClusterPtr GetClusterByNode(const AnfNodePtr &node);
-  KernelGraphPtr GetGraphByNode(const AnfNodePtr &node);
+  ClusterType GetClusterType(const AnfNodePtr &node) const;
+  ClusterPtr GetClusterByIndex(size_t index) const;
+  ClusterPtr GetClusterByNode(const AnfNodePtr &node) const;
+  KernelGraphPtr GetGraphByNode(const AnfNodePtr &node) const;
 
   // Debug
-  void DumpAllGraph(const KernelGraphPtr &root_graph);
-  std::string DumpCluster(size_t cluster_index);
-  std::string DumpCluster(const ClusterPtr &cluster);
-  void PrintAllCluster();
+  void DumpAllGraph(const KernelGraphPtr &root_graph) const;
+  std::string DumpCluster(size_t cluster_index) const;
+  std::string DumpCluster(const ClusterPtr &cluster) const;
+  void PrintAllCluster() const;
+
+  // check
+  void CheckCluster(const KernelGraphPtr &root_graph) const;
 
   struct GraphPartitionInfo {
     NodeToNodeMap end_to_pld_;
