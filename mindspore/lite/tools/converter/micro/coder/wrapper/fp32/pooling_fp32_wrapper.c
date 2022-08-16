@@ -20,6 +20,5 @@
 
 int DoMaxPooling(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   PoolingFp32Args *args = (PoolingFp32Args *)cdata;
-  MaxPooling(args->input_, args->output_, args->pooling_param_, task_id, args->min_, args->max_);
-  return NNACL_OK;
+  return MaxPooling(args->input_, args->output_, args->pooling_param_, task_id, args->min_, args->max_);
 }
