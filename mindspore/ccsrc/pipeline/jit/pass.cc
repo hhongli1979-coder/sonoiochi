@@ -219,6 +219,7 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &resource) {
     irpass.switch_simplify_,
     irpass.addn_zero_filter_,
     irpass.ad_related_special_op_eliminate_,
+    irpass.sparse_process_,
   });
   opt::OptPassConfig fill_zeros_like = opt::OptPassConfig{irpass.zero_like_fill_zero_};
   OptPassGroupMap map({
