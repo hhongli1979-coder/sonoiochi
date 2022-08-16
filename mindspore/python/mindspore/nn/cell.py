@@ -137,6 +137,7 @@ class Cell(Cell_):
         self._enable_backward_hook = False
         self._cell_backward_hook = None
         self.cell_type = None
+        self.dst_type = None
         self._auto_parallel_compile_and_run = False
         self.cast = Cast()
         self._has_config_recompute = False
@@ -546,14 +547,7 @@ class Cell(Cell_):
         """
         msg = f"'auto_cast_inputs' is deprecated from version 2.0 and will be removed in a future version."
         logger.warning(msg)
-        cast_inputs = inputs
-        mixed_type = self.get_mixed_precision_type()
-        if mixed_type == MixedPrecisionType.FP16:
-            cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float16)
-        if mixed_type == MixedPrecisionType.FP32:
-            cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float32)
-
-        return cast_inputs
+        return self._auto_cast_inputs(inputs)
 
     def __call__(self, *args, **kwargs):
         if self.__class__.construct is Cell.construct:
@@ -595,7 +589,8 @@ class Cell(Cell_):
 
         try:
             _pynative_executor.new_graph(self, *args, **kwargs)
-            output = self._run_construct(args, kwargs)
+            cast_inputs = self._auto_cast_inputs(args)
+            output = self._run_construct(cast_inputs, kwargs)
             _pynative_executor.end_graph(self, output, *args, **kwargs)
         except Exception as err:
             _pynative_executor.clear_res()
@@ -604,6 +599,24 @@ class Cell(Cell_):
         if isinstance(output, Parameter):
             output = output.data
         return output
+
+    def _auto_cast_inputs(self, inputs):
+        """
+        Auto cast inputs in mixed precision scenarios.
+
+        Args:
+            inputs (tuple): the inputs of construct.
+
+        Returns:
+            Tuple, the inputs after data type cast.
+        """
+        cast_inputs = inputs
+        if self.dst_type == mstype.float16:
+            cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float16)
+        if self.dst_type == mstype.float32:
+            cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float32)
+
+        return cast_inputs
 
     def _add_attr(self, name, value):
         if name and name[:2] != '__' and name not in Cell.IGNORE_LIST:
@@ -1460,9 +1473,9 @@ class Cell(Cell_):
     def _add_mixed_precision_flag_recursive(self, **flags):
         """Add mixed precision flag to each cell"""
         if "fp16" in flags and flags.get("fp16", False):
-            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP16)
+            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP16, mstype.float16)
         if "fp32" in flags and flags.get("fp32", False):
-            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP32)
+            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP32, mstype.float32)
 
     def add_flags(self, **flags):
         """
@@ -1507,12 +1520,6 @@ class Cell(Cell_):
             self._func_graph_flags = {}
         return self._func_graph_flags
 
-    def _set_mixed_precision_type_recursive(self, mixed_type):
-        """Set mixed precision type to each cell"""
-        Cell_.set_mixed_precision_type(self, mixed_type)
-        for cell in self.cells():
-            cell._set_mixed_precision_type_recursive(mixed_type)
-
     def to_float(self, dst_type):
         """
         Add cast on all inputs of cell and child cells to run with certain float type.
@@ -1547,9 +1554,9 @@ class Cell(Cell_):
             raise ValueError("For 'to_float', the argument 'dst_type' must be float32 or float16, "
                              "but got {}.".format(dst_type))
         if dst_type == mstype.float16:
-            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP16)
+            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP16, mstype.float16)
         else:
-            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP32)
+            self._set_mixed_precision_type_recursive(MixedPrecisionType.FP32, mstype.float32)
         flags = {'fp16': dst_type == mstype.float16, 'fp32': dst_type == mstype.float32}
         self._add_init_args(**flags)
         return self
@@ -1667,6 +1674,13 @@ class Cell(Cell_):
         if fusion_size < 0:
             raise ValueError(f"Negative 'fusion_size' {fusion_size} is invalid.")
         Tensor._flatten_tensors(self.trainable_params(), fusion_size)  # pylint: disable=W0212
+
+    def _set_mixed_precision_type_recursive(self, mixed_type, dst_type):
+        """Set mixed precision type to each cell"""
+        self.dst_type = dst_type
+        Cell_.set_mixed_precision_type(self, mixed_type)
+        for cell in self.cells():
+            cell._set_mixed_precision_type_recursive(mixed_type, dst_type)
 
     def _run_forward_pre_hook(self, inputs):
         """
