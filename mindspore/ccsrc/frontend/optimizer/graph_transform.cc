@@ -35,13 +35,17 @@ bool ContainSparseTensor(const abstract::AbstractBasePtr &abs) {
 }
 
 bool IsTuple(const AnfNodePtr &param) {
+  return param->abstract() != nullptr && param->abstract()->isa<abstract::AbstractTuple>();
+}
+
+bool ParamContainSparseTensor(const AnfNodePtr &param) {
   // If SparseTensor, Tuple(SparseTensor,...) or Tuple(...,(..., SparseTensor)), return false and skip this pass.
-  return param->abstract() != nullptr && param->abstract()->isa<abstract::AbstractTuple>() &&
-         !ContainSparseTensor(param->abstract());
+  return param->abstract() != nullptr && ContainSparseTensor(param->abstract());
 }
 
 bool FuncGraphHasTupleInput(const FuncGraphPtr &fg) {
-  return std::any_of(fg->parameters().cbegin(), fg->parameters().cend(), IsTuple);
+  return std::any_of(fg->parameters().cbegin(), fg->parameters().cend(), IsTuple) &&
+         !std::any_of(fg->parameters().cbegin(), fg->parameters().cend(), ParamContainSparseTensor);
 }
 
 std::vector<AnfNodePtr> TransformTupleArgument(const FuncGraphPtr &fg, const AnfNodePtr &node,
