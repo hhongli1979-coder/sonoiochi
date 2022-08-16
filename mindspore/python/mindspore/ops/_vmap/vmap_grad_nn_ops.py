@@ -23,7 +23,7 @@ from mindspore.ops import constexpr
 from ..primitive import Primitive
 from ..composite import _VmapGeneralRule
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _raise_value_error, _bdim_at_front,\
-    _vmap_clone_prim, _bdim_at_any
+    _vmap_clone_prim, _bdim_at_any, _vmap_update_prim_attr
 
 
 @vmap_rules_getters.register(G.NLLLossGrad)
@@ -539,3 +539,36 @@ def get_mirror_pad_grad_grad_vmap_rule(prim, axis_size):
         return (out, 0)
 
     return vmap_rule
+
+
+@vmap_rules_getters.register(G.UpsampleNearest3DGrad)
+@vmap_rules_getters.register(G.UpsampleTrilinear3DGrad)
+def get_upsample_grad_vmap_rule(prim, axis_size):
+    """VmapRule for `UpsampleNearest3DGrad` and `UpsampleTrilinear3DGrad`."""
+    cdhw_reverse_index = -4
+    input_size = prim.input_size
+
+    def vmap_rule(grad_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, grad_bdim)
+        if is_all_none:
+            return result
+
+        grad, grad_dim = grad_bdim
+        grad = _bdim_at_front(grad, grad_dim, axis_size)
+        grad_shape = F.shape(grad)
+        input_shape = (-1,) + grad_shape[cdhw_reverse_index:]
+        grad = F.reshape(grad, input_shape)
+        real_in_shape = F.shape(grad)
+
+        # update batch dimension of input_size
+        new_input_size = (real_in_shape[0],) + input_size[1:]
+        _vmap_update_prim_attr(prim, 'input_size', new_input_size)
+
+        out = prim(grad)
+        out_shape = F.shape(out)
+        real_out_shape = grad_shape[:cdhw_reverse_index] + out_shape[cdhw_reverse_index:]
+        out = F.reshape(out, real_out_shape)
+        return out, 0
+
+    return vmap_rule
+

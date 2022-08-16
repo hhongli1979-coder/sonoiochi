@@ -19,6 +19,7 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
+from mindspore.ops import functional as F
 from mindspore.ops.operations import _grad_ops as G
 
 
@@ -268,3 +269,35 @@ def test_upsample_trilinear_3d_grad_align_corners(data_type):
     else:
         diff = abs(output.asnumpy() - expect16)
     assert np.all(diff < error)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_vmap_upsample_trilinear_3d_grad():
+    """
+    Feature:  UpsampleTrilinear3DGrad GPU op vmap feature.
+    Description: test the vmap feature of UpsampleTrilinear3DGrad.
+    Expectation: success.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    # 3 batches
+    input_shape = (1, 1, 2, 2, 2)
+    input_tensor = Tensor(np.arange(0, 7.2, 0.1).reshape(
+        (3, 1, 1, 2, 3, 4)).astype(np.float32))
+    net = NetUpsampleTrilinear3DGrad(input_shape, output_size=[2, 3, 4], align_corners=False)
+    expect = np.array([[[[[[0.5875, 1.1125],
+                           [2.1875, 2.7124996]],
+                          [[4.1875, 4.7125],
+                           [5.7875004, 6.3124995]]]]],
+                       [[[[[7.7875004, 8.3125],
+                           [9.3875, 9.912498]],
+                          [[11.387499, 11.9125],
+                           [12.987498, 13.512499]]]]],
+                       [[[[[14.987501, 15.512499],
+                           [16.5875, 17.112501]],
+                          [[18.587502, 19.1125],
+                           [20.1875, 20.7125]]]]]]).astype(np.float32)
+    out_vmap = F.vmap(net, in_axes=(0))(input_tensor)
+    error = np.ones(shape=expect.shape) * 1.0e-6
+    assert np.all(abs(out_vmap.asnumpy() - expect) < error)
