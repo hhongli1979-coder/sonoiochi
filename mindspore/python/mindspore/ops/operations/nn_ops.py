@@ -9086,6 +9086,11 @@ class GridSampler3D(Primitive):
     Outputs:
         A 5-D Tensor whose dtype is the same as `input_x` and whose shape is :math:`(N, C, D_{out}, H_{out}, W_{out})`.
 
+    Notes:
+        In CPU, batch dimension input is not supported. In GPU, if `input_x` is a Tensor of shape :math`(*B, N, C,
+        D_{in}, H_{in}, W_{in}) and `grid` is a Tensor of shape :math`(*B, N, D_{out}, H_{out}, W_{out}, 3), then output
+        Tensor must be of shape :math`(*B, N, C, D_{out}, H_{out}, W_{out}), where *B refers to the batch dimensions.
+
     Raises:
         TypeError: If `input_x` or `grid` is not a Tensor.
         TypeError: If the dtypes of `input_x` and `grid` are inconsistent.
@@ -9096,6 +9101,7 @@ class GridSampler3D(Primitive):
         ValueError: If the last dimension of `grid` is not equal to 3.
         ValueError: If `interpolation_mode` is not "bilinear", "nearest" or a string value.
         ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
+        ValueError: If the batch dimension shapes :math:`(*B,)` of `input_x` and `grid` are different.
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -9589,6 +9595,11 @@ class GridSampler2D(Primitive):
     Outputs:
        A 4-D Tensor whose dtype is the same as `input_x` and whose shape is :math:`(N, C, H_{out}, W_{out})`.
 
+    Notes:
+        In Ascend and CPU, batch dimension input is not supported. In GPU, if `input_x` is a Tensor of shape
+        :math`(*B, N, C, H_{in}, W_{in}) and `grid` is a Tensor of shape :math`(*B, N, H_{out}, W_{out}, 2), then
+        output Tensor must be of shape :math`(*B, N, C, H_{out}, W_{out}), where *B refers to the batch dimensions.
+
     Raises:
         TypeError: If `input_x` or `grid` is not a Tensor.
         TypeError: If the dtypes of `input_x` and `grid` are inconsistent.
@@ -9599,6 +9610,7 @@ class GridSampler2D(Primitive):
         ValueError: If the forth dimension of `grid` is not equal to 2.
         ValueError: If `interpolation_mode` is not "bilinear", "nearest" or a string value.
         ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
+        ValueError: If the batch dimension shapes :math:`(*B,)` of `input_x` and `grid` are different.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``

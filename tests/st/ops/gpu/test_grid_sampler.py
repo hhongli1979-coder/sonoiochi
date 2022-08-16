@@ -19,6 +19,7 @@ import mindspore as ms
 import mindspore.context as context
 from mindspore import Tensor
 from mindspore.nn import Cell
+from mindspore.ops import functional as F
 from mindspore.ops.operations.nn_ops import GridSampler2D, GridSampler3D
 
 
@@ -192,3 +193,49 @@ def test_gridsampler3d_neg_input():
     output = net(in_tensor, grid)
     diff_out = output.asnumpy() - expect_out
     assert np.all(np.abs(diff_out) < error_out)
+
+
+def manually_batched(func, input0, input1):
+    out_manual = []
+    for i in range(input0.shape[0]):
+        out = func(input0[i], input1[i])
+        out_manual.append(out)
+    return F.stack(out_manual)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_vmap_grid_sampler_2d():
+    """
+    Feature: GridSampler2D GPU op vmap feature.
+    Description: test the vmap feature of GridSampler2D.
+    Expectation: success.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    # 2 batches
+    input_x = Tensor(np.arange(32).reshape((2, 2, 2, 2, 2)).astype(np.float32))
+    grid = Tensor(np.arange(-9, 27, 0.5).reshape((2, 2, 3, 3, 2)).astype(np.float32))
+    net = Net2D('bilinear', 'zeros', True)
+    out_manual = manually_batched(net, input_x, grid)
+    out_vmap = F.vmap(net, in_axes=(0, 0))(input_x, grid)
+    assert np.array_equal(out_manual.asnumpy(), out_vmap.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_vmap_grid_sampler_3d():
+    """
+    Feature: GridSampler3D GPU op vmap feature.
+    Description: test the vmap feature of GridSampler3D.
+    Expectation: success.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    # 3 batches
+    input_x = Tensor(np.arange(96).reshape((3, 2, 2, 2, 2, 2)).astype(np.float32))
+    grid = Tensor(np.arange(-1, 2.6, 0.1).reshape((3, 2, 2, 1, 1, 3)).astype(np.float32))
+    net = Net3D('bilinear', 'zeros', True)
+    out_manual = manually_batched(net, input_x, grid)
+    out_vmap = F.vmap(net, in_axes=(0, 0))(input_x, grid)
+    assert np.array_equal(out_manual.asnumpy(), out_vmap.asnumpy())

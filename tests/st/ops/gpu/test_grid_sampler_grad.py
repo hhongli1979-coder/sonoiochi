@@ -20,6 +20,7 @@ import mindspore as ms
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
+from mindspore.ops import functional as F
 from mindspore.ops.operations import _grad_ops as G
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
@@ -260,3 +261,55 @@ def test_grid_sampler_3d_grad_float64():
     diff_grid = output[1].asnumpy() - expect_grid
     assert np.all(np.abs(diff_x) < error_x)
     assert np.all(np.abs(diff_grid) < error_grid)
+
+
+def manually_batched(func, input0, input1, input2):
+    out0_manual = []
+    out1_manual = []
+    for i in range(input0.shape[0]):
+        out = func(input0[i], input1[i], input2[i])
+        out0_manual.append(out[0])
+        out1_manual.append(out[1])
+    return [F.stack(out0_manual), F.stack(out1_manual)]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_vmap_grid_sampler_2d_grad():
+    """
+    Feature: GridSampler2DGrad GPU op vmap feature.
+    Description: test the vmap feature of GridSampler2DGrad.
+    Expectation: success.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    # 2 batches
+    grad = Tensor(np.arange(0, 8, 0.5).reshape(2, 2, 2, 2, 1).astype(np.float32))
+    input_x = Tensor(np.arange(0, 16, 0.5).reshape(2, 2, 2, 2, 2).astype(np.float32))
+    grid = Tensor(np.arange(0, 8, 0.5).reshape(2, 2, 2, 1, 2)).astype(np.float32)
+    net = NetGridSampler2DGrad()
+    [x_manual, grid_manual] = manually_batched(net, grad, input_x, grid)
+    [x_vmap, grid_vmap] = F.vmap(net, in_axes=(0, 0, 0))(grad, input_x, grid)
+    assert np.array_equal(x_manual.asnumpy(), x_vmap.asnumpy())
+    assert np.array_equal(grid_manual.asnumpy(), grid_vmap.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_vmap_grid_sampler_3d_grad():
+    """
+    Feature: GridSampler3DGrad GPU op vmap feature.
+    Description: test the vmap feature of GridSampler3DGrad.
+    Expectation: success.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    # 3 batches
+    grad = Tensor(np.arange(0, 12, 0.5).reshape(3, 2, 2, 2, 1, 1).astype(np.float32))
+    input_x = Tensor(np.arange(0, 48, 0.5).reshape(3, 2, 2, 2, 2, 2).astype(np.float32))
+    grid = Tensor(np.arange(0, 18, 0.5).reshape(3, 2, 2, 1, 1, 3)).astype(np.float32)
+    net = NetGridSampler3DGrad()
+    [x_manual, grid_manual] = manually_batched(net, grad, input_x, grid)
+    [x_vmap, grid_vmap] = F.vmap(net, in_axes=(0, 0, 0))(grad, input_x, grid)
+    assert np.array_equal(x_manual.asnumpy(), x_vmap.asnumpy())
+    assert np.array_equal(grid_manual.asnumpy(), grid_vmap.asnumpy())

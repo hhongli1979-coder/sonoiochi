@@ -29,35 +29,52 @@ const size_t KTwo = 2;
 const size_t KThree = 3;
 const size_t KFour = 4;
 
-abstract::TupleShapePtr GridSampler2DGradInferShape(const PrimitivePtr &,
+abstract::TupleShapePtr GridSampler2DGradInferShape(const PrimitivePtr &primitive,
                                                     const std::vector<AbstractBasePtr> &input_args) {
   auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[KZero]->BuildShape())[kShape];
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[KOne]->BuildShape())[kShape];
   auto grid_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[KTwo]->BuildShape())[kShape];
-  if (grad_shape.size() != KFour) {
-    MS_EXCEPTION(ValueError) << "Grad must be a 4-dimensional tensor, but got " << std::to_string(grad_shape.size())
+  int64_t batch_rank = 0;
+  if (primitive->HasAttr(kBatchRank)) {
+    batch_rank = GetValue<int64_t>(primitive->GetAttr(kBatchRank));
+  }
+  // make sure the shape is {*B, N, C, H, W}, which is {batch_rank + 4} dimensions.
+  int64_t grad_rank = grad_shape.size() - batch_rank;
+  if (grad_rank != KFour) {
+    MS_EXCEPTION(ValueError) << "Grad must be a 4-dimensional tensor, but got " << std::to_string(grad_rank)
                              << "-dimensional tensor.";
   }
-  if (input_x_shape.size() != KFour) {
-    MS_EXCEPTION(ValueError) << "Input_x must be a 4-dimensional tensor, but got "
-                             << std::to_string(input_x_shape.size()) << "-dimensional tensor.";
-  }
-  if (grid_shape.size() != KFour) {
-    MS_EXCEPTION(ValueError) << "Grid must be a 4-dimensional tensor, but got " << std::to_string(grid_shape.size())
+  int64_t input_x_rank = input_x_shape.size() - batch_rank;
+  if (input_x_rank != KFour) {
+    MS_EXCEPTION(ValueError) << "Input_x must be a 4-dimensional tensor, but got " << std::to_string(input_x_rank)
                              << "-dimensional tensor.";
   }
-  if (input_x_shape[KZero] != grid_shape[KZero]) {
+  int64_t grid_rank = grid_shape.size() - batch_rank;
+  if (grid_rank != KFour) {
+    MS_EXCEPTION(ValueError) << "Grid must be a 4-dimensional tensor, but got " << std::to_string(grid_rank)
+                             << "-dimensional tensor.";
+  }
+  // check if batch dimension shapes of `input_x`, `grid` and `grad` are the same.
+  for (int64_t index = 0; index < batch_rank; index++) {
+    if (input_x_shape[index] != grid_shape[index] || input_x_shape[index] != grad_shape[index]) {
+      MS_EXCEPTION(ValueError) << "The batch dimension of `input_x`, `grid` and `grad` must be equal, but got "
+                               << input_x_shape[index] << ", " << grid_shape[index] << " and " << grad_shape[index];
+    }
+  }
+  if (input_x_shape[batch_rank] != grid_shape[batch_rank]) {
     MS_EXCEPTION(ValueError) << "The shape of grid is " << input_args[KTwo]->BuildShape()->ToString()
                              << " , but the shape of input_x is " << input_args[KOne]->BuildShape()->ToString()
                              << " . The first dimension of grid and input_x must be equal.";
   }
-  if (grid_shape[KThree] != SizeToLong(KTwo)) {
-    MS_EXCEPTION(ValueError) << "The last dimension of grid must be 2, but got " << std::to_string(grid_shape[KFour]);
+  if (grid_shape[batch_rank + KThree] != SizeToLong(KTwo)) {
+    MS_EXCEPTION(ValueError) << "The last dimension of grid must be 2, but got "
+                             << std::to_string(grid_shape[batch_rank + KThree]);
   }
-  std::vector<int64_t> out_shape = {input_x_shape[KZero], input_x_shape[KOne], grid_shape[KOne], grid_shape[KTwo]};
+  std::vector<int64_t> out_shape = {input_x_shape[batch_rank + KZero], input_x_shape[batch_rank + KOne],
+                                    grid_shape[batch_rank + KOne], grid_shape[batch_rank + KTwo]};
   bool shape_error = false;
   for (size_t i = KZero; i < KFour; i++) {
-    if (out_shape[i] != grad_shape[i]) {
+    if (out_shape[i] != grad_shape[batch_rank + i]) {
       shape_error = true;
       break;
     }

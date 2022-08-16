@@ -437,3 +437,33 @@ def get_instance_norm_grad_rule(prim, axis_size):
         return (output_x, 0), (updated_moving_mean, 0), (updated_moving_variance, 0)
 
     return vmap_rule
+
+
+@vmap_rules_getters.register(G.GridSampler2DGrad)
+@vmap_rules_getters.register(G.GridSampler3DGrad)
+def get_grid_sampler_vmap_rule(prim, axis_size):
+    """VmapRule for `GridSampler2DGrad` and `GridSampler3DGrad`."""
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_prim = _vmap_clone_prim(prim)
+    batch_prim.add_prim_attr("batch_rank", batch_rank)
+
+    def vmap_rule(grad_bdim, input_x_bdim, grid_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, grad_bdim, input_x_bdim, grid_bdim)
+        if is_all_none:
+            return result
+
+        grad, grad_dim = grad_bdim
+        input_x, input_x_dim = input_x_bdim
+        grid, grid_dim = grid_bdim
+        grad = _bdim_at_front(grad, grad_dim, axis_size)
+        input_x = _bdim_at_front(input_x, input_x_dim, axis_size)
+        grid = _bdim_at_front(grid, grid_dim, axis_size)
+
+        dx, dgrid = batch_prim(grad, input_x, grid)
+        return (dx, 0), (dgrid, 0)
+
+    return vmap_rule
