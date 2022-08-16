@@ -1741,8 +1741,12 @@ OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &node, const AnfN
   if (out_handle_cache_.find(pred.get()) != out_handle_cache_.end()) {
     return out_handle_cache_[pred.get()];
   }
-
-  out_handler.op = Convert(pred);
+  auto op = Convert(pred);
+  if (op == nullptr) {
+    MS_LOG(WARNING) << "Convert input node failed,input node: " << pred->fullname_with_scope()
+                    << ", node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString();
+  }
+  out_handler.op = op;
   return out_handler;
 }
 
@@ -1764,7 +1768,10 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
   MS_EXCEPTION_IF_NULL(adpt);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input);
-
+  if (Convert(input) == nullptr && IsSubGraph()) {
+    MS_LOG(INFO) << "Convert input node failed, input node: " << input->fullname_with_scope()
+                 << ", node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString();
+  }
   auto handles = std::make_shared<std::vector<OutHandler>>();
   if (tuple_out_handle_cache_.find(input.get()) != tuple_out_handle_cache_.end()) {
     handles = tuple_out_handle_cache_[input.get()];
@@ -1772,22 +1779,13 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
     auto pred_adpt = FindAdapter(input, training_);
     MS_EXCEPTION_IF_NULL(pred_adpt);
     if (pred_adpt->IsDyOutputOp(0)) {
+      MS_EXCEPTION_IF_NULL(Convert(input));
       *handles = pred_adpt->getOutputs(Convert(input));
     } else {
-      auto handle = GetNormalOpInput(node, input);
-      // Operator of partial node of subgraph is nullptr.
-      if (handle.op != nullptr) {
-        handles->emplace_back(handle);
-      } else {
-        MS_LOG(INFO) << "Can not get input handle, input node: " << input->ToString()
-                     << ", node: " << node->fullname_with_scope();
-      }
+      handles->emplace_back(GetNormalOpInput(node, input));
     }
   }
-  if (handles->empty()) {
-    MS_LOG(INFO) << "Node input handles is empty, node: " << node->fullname_with_scope();
-    return;
-  }
+
   for (auto &handle : *handles) {
     AddGraphConstInput(handle.op);
   }
@@ -1807,11 +1805,6 @@ std::vector<OutHandler> DfGraphConvertor::GetAllInputHandle(const CNodePtr &node
     auto input = inputs[i];
     TransformConstOp(node, input);
     auto handler = GetNormalOpInput(node, input);
-    if (handler.op == nullptr) {
-      MS_LOG(INFO) << "Node input handle is null, node: " << node->fullname_with_scope()
-                   << ", input: " << input->ToString() << ", index: " << i;
-      continue;
-    }
     handles.emplace_back(handler);
     DrawOpInput(node, input, i);
     AddGraphConstInput(handler.op);
@@ -1940,11 +1933,6 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
     }
 
     auto handle = GetNormalOpInput(node, pred);
-    if (handle.op == nullptr) {
-      MS_LOG(INFO) << "Node input handle is null, node: " << node->fullname_with_scope()
-                   << ", input: " << pred->ToString() << ", index: " << i;
-      continue;
-    }
     int ret = adpt->setInput(src, SizeToInt(i), handle);
     if (ret != SUCCESS) {
       MS_LOG(WARNING) << "Set node input handle failed, node:" << node->fullname_with_scope()
@@ -1957,6 +1945,9 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
 }
 
 void DfGraphConvertor::AddGraphConstInput(const OperatorPtr &op) {
+  if (op == nullptr) {
+    return;
+  }
   if (IsSubGraph()) {
     return;
   }
