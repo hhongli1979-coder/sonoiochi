@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "runtime/collective/collective_fake_init.h"
+#include "plugin/device/gpu/hal/device/distribution/collective_fake_init.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {

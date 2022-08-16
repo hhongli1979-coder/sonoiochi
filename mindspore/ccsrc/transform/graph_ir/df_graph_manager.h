@@ -24,13 +24,12 @@
 #include <map>
 #include "include/transform/graph_ir/types.h"
 #include "ir/anf.h"
-#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace transform {
 class GraphRunner;
 
-class BACKEND_EXPORT DfGraphManager {
+class DfGraphManager {
  public:
   ~DfGraphManager();
   void ClearGraph() noexcept;
