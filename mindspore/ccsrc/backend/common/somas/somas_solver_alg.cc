@@ -67,6 +67,11 @@ bool FootPrint::findFirst(stack<Interval> *merged, const BlockTensor &block, siz
   MS_EXCEPTION_IF_NULL(merged);
   MS_EXCEPTION_IF_NULL(offset);
   bool bfound = false;
+  if (this->Next() == nullptr) {
+    // this footprint is a raw footprint, no tensor place in it. use it directly
+    *offset = this->getOffset();
+    return true;
+  }
   std::set<pair<size_t, size_t>, bool (*)(const pair<size_t, size_t> &a, const pair<size_t, size_t> &b)>
     offsetcandidates(g_pBranching[m_branching_strategy_]);
   size_t gap;
@@ -109,6 +114,10 @@ bool FootPrint::findFirst(stack<Interval> *merged, const BlockTensor &block, siz
 void FootPrint::Merge(vector<Interval> *interval_v, stack<Interval> *s) {
   MS_EXCEPTION_IF_NULL(s);
   MS_EXCEPTION_IF_NULL(interval_v);
+  if ((*interval_v).empty()) {
+    return;
+  }
+
   sort((*interval_v).begin(), (*interval_v).end(),
        [](Interval &i1, Interval &i2) { return (i1.lb() < i2.lb()) || (i1.lb() == i2.lb() && i1.ub() < i2.ub()); });
   (*s).push((*interval_v)[0]);
@@ -127,7 +136,6 @@ void FootPrint::Merge(vector<Interval> *interval_v, stack<Interval> *s) {
 }
 bool FootPrint::findOffset(const std::vector<DynamicBitSet> *constraints, const BlockTensor &block, size_t *offset) {
   MS_EXCEPTION_IF_NULL(offset);
-  bool bretval = true;
   vector<Interval> l_interval;
 
   const size_t intervals_estimation = 1000;
@@ -177,14 +185,9 @@ bool FootPrint::findOffset(const std::vector<DynamicBitSet> *constraints, const 
     }
   }
 
-  // merge non-eligible intervals and find a slot to allocate the tensor block
-  if (!l_interval.empty()) {
-    stack<Interval> l_mergedIntervals;
-    Merge(&l_interval, &l_mergedIntervals);
-    bretval = findFirst(&l_mergedIntervals, block, offset);
-  }
-
-  return bretval;
+  stack<Interval> l_mergedIntervals;
+  Merge(&l_interval, &l_mergedIntervals);
+  return findFirst(&l_mergedIntervals, block, offset);
 }
 void FootPrint::addElem(BlockTensor *block, const size_t &offset) {
   if (m_foot_print_next_ == nullptr) {

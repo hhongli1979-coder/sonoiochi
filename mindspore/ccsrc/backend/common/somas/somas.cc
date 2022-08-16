@@ -862,6 +862,7 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
         auto output_tensor = node->output_tensors_[out_index];
         MS_EXCEPTION_IF_NULL(output_tensor);
         output_tensor->type_ = kRefNodeOutput;
+        output_tensor->aligned_size_ = 0;
         total_output_size += size;
 
         if (AnfUtils::IsRealCNodeKernel(origin_pair.first)) {
