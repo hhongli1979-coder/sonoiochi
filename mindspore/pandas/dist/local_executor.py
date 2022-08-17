@@ -21,15 +21,15 @@ from ..compiler.function_factory import FunctionFactory as ff
 
 class Executor:
     def __init__(self, plan, multi_input=False):
-    #def __init__(self, workspace, plan, debug, pr_stats, pr_details):
-    #    self.ws = workspace
-    #    self.snapshot = workspace.snapshot
+        # def __init__(self, workspace, plan, debug, pr_stats, pr_details):
+        #    self.ws = workspace
+        #    self.snapshot = workspace.snapshot
         self.plan = plan.create_copy()
         self.graph = plan.graph
         self.root = plan.root
-        ##variable to say whether input is a single partition or a list of segeral arguments
-        #map and reduce ops will not be multi-input as it inly takes one input
-        #join would be multi-input=True
+        # variable to say whether input is a single partition or a list of segeral arguments
+        # map and reduce ops will not be multi-input as it inly takes one input
+        # join would be multi-input=True
         self.multi_input = multi_input
    #     self.debug = debug
    #     self.pr_stats = pr_stats
@@ -85,6 +85,7 @@ class Executor:
                             squeeze, observed, dropna)
         return result
     '''
+
     def _run_aggfn(self, node_id, fn, **kwargs):
         # Aggregate function expects exactly 1 input
         child_ids = self.plan.children(node_id)
@@ -102,76 +103,20 @@ class Executor:
         else:
             # Input must be a DataFrame
             from ..dataframe import DataFrame
-            #todo, can be series too
+            # todo, can be series too
             #assert isinstance(input_dataframe, DataFrame)
-            """
-            axis = kwargs.pop('axis')
-            skipna = kwargs.pop('skipna')
-            numeric_only = kwargs.pop('numeric_only')
-            min_count = kwargs.pop('min_count')
-            ##result = qc.sum(input_dataframe, axis, skipna, numeric_only, min_count, **kwargs)
-            fn = getattr(ff, fn)
-            init_fn = fn( axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
-            result = init_fn(input_dataframe)
-            """
-            if fn == 'min':
-                axis = kwargs.pop('axis')
-                skipna = kwargs.pop('skipna')
-                level = kwargs.pop('level')
-                numeric_only = kwargs.pop('numeric_only')
-                fn = getattr(ff, fn)
-                init_fn = fn(axis, skipna, level, numeric_only, **kwargs)
-                result = init_fn(input_dataframe)
-            elif fn == 'max':
-                axis = kwargs.pop('axis')
-                skipna = kwargs.pop('skipna')
-                level = kwargs.pop('level')
-                numeric_only = kwargs.pop('numeric_only')
-                fn = getattr(ff, fn)
-                init_fn = fn(axis, skipna, level, numeric_only, **kwargs)
-                result = init_fn(input_dataframe)
-            elif fn == 'sum':
-                axis = kwargs.pop('axis')
-                skipna = kwargs.pop('skipna')
-                numeric_only = kwargs.pop('numeric_only')
-                min_count = kwargs.pop('min_count')
-                fn = getattr(ff, fn)
-                if self.plan.graph.nodes[node_id]['name'] == Operator.REDUCE:
-                    init_fn = ff.sum_reduce(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
-                elif min_count > 0:
-                    init_fn = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
-                else:
-                    init_fn = ff.sum(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
-                result = init_fn(input_dataframe)
-            elif fn == 'count':
-                axis = kwargs.pop('axis')
-                numeric_only = kwargs.pop('numeric_only')
-                fn = getattr(ff, fn)
-                if self.plan.graph.nodes[node_id]['name'] == Operator.REDUCE:
-                    init_fn = ff.sum(axis=axis, skipna=False, numeric_only=numeric_only, min_count=0, **kwargs)
-                else:
-                    init_fn = ff.count(axis=axis, numeric_only=numeric_only, **kwargs)
-                result = init_fn(input_dataframe)
-            elif fn == 'mean':
-                axis = kwargs.pop('axis')
-                skipna = kwargs.pop('skipna')
-                numeric_only = kwargs.pop('numeric_only')
-                fn = getattr(ff, fn)
-                if self.plan.graph.nodes[node_id]['name'] == Operator.REDUCE:
-                    init_fn = ff.reduce_mean(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
-                else:
-                    init_fn = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
-                result = init_fn(input_dataframe)
-            elif fn == 'median':
-                axis = kwargs.pop('axis')
-                skipna = kwargs.pop('skipna')
-                level = kwargs.pop('level')
-                numeric_only = kwargs.pop('numeric_only')
-                fn = getattr(ff, fn)
-                init_fn = fn(axis, skipna, level, numeric_only, **kwargs)
-                result = init_fn(input_dataframe)
+            dict_map_exception = {'mean': getattr(ff, 'sum_count')}
+            dict_reduce_exception = {'mean': getattr(ff, 'reduce_mean'), 'sum': getattr(
+                ff, 'sum_reduce'), 'count': getattr(ff, 'sum')}
+            if self.plan.graph.nodes[node_id]['name'] == Operator.REDUCE:
+                fn = dict_reduce_exception[fn] if fn in dict_reduce_exception else getattr(ff, fn)
             else:
-                raise NotImplementedError("Function not yet supported.")
+                if fn == 'sum' and 'numeric_only' in kwargs and kwargs['numeric_only'] > 0:
+                    fn = getattr(ff, 'sum_count')
+                else:
+                    fn = dict_map_exception[fn] if fn in dict_map_exception else getattr(ff, fn)
+            init_fn = fn(**kwargs)
+            result = init_fn(input_dataframe)
 
         return result
 
@@ -301,13 +246,14 @@ class Executor:
                 result = self.project_with_pred(source, columns, pred)
         return result
     '''
+
     def run_map(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
-        assert len(child_ids) == 1 
+        assert len(child_ids) == 1
         input_frame = self.plan.result(child_ids[0])
         fn = kwargs.pop('fn')
         return fn(input_frame)
-        #return qc.map(input_frame, fn) 
+        # return qc.map(input_frame, fn)
 
     def run_reduce(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
@@ -317,7 +263,7 @@ class Executor:
         if fn is None:
             raise error
         return fn(input_frame)
-        #return qc.reduce(input_frame, fn) 
+        # return qc.reduce(input_frame, fn)
     ''' 
     #maybe in future we have nested dtask chains??
     def run_task_chain(self, node_id, **kwargs):
@@ -355,9 +301,9 @@ class Executor:
         _id = kwargs['_id']
         _offset = kwargs['_offset']
         if self.multi_input:
-           return self.input[offset]
+            return self.input[offset]
         else:
-            assert(_offset ==0)
+            assert(_offset == 0)
             return self.input
 
     def run(self, df):
@@ -381,7 +327,6 @@ class Executor:
         }
         '''
 
-
         func_map: dict = {
             Function.NODE: self.run_node_reference,
             Function.SUM: self.run_sum,
@@ -394,7 +339,7 @@ class Executor:
         }
 
         order_of_exec = self.plan.postorder_nodes(self.root)
-        ##setup input and get the data from KV is needed
+        # setup input and get the data from KV is needed
         self.input = df
 
         for node_id in order_of_exec:
@@ -432,7 +377,7 @@ class Executor:
                         else:
                             print("UDF function not supported", name)
 
-                    else: 
+                    else:
                         func_call = func_map[func]
                         #print("function not supported in local executor yet!!!", func)
                 except KeyError:

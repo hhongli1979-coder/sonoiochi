@@ -97,48 +97,8 @@ class Executor:
             from ..dataframe import DataFrame
             #todo, can be series too
             #assert isinstance(input_dataframe, DataFrame)
-            """
-            axis = kwargs.pop('axis')
-            skipna = kwargs.pop('skipna')
-            numeric_only = kwargs.pop('numeric_only')
-            min_count = kwargs.pop('min_count')
-            result = qc.sum(input_dataframe, axis, skipna, numeric_only, min_count, **kwargs)
-            """
-            if fn == 'min':
-                axis = kwargs.pop('axis')
-                skipna = kwargs.pop('skipna')
-                level = kwargs.pop('level')
-                numeric_only = kwargs.pop('numeric_only')
-                result = qc.min(input_dataframe, axis, skipna, level, numeric_only, **kwargs)
-            elif fn == 'max':
-                axis = kwargs.pop('axis')
-                skipna = kwargs.pop('skipna')
-                level = kwargs.pop('level')
-                numeric_only = kwargs.pop('numeric_only')
-                result = qc.max(input_dataframe, axis, skipna, level, numeric_only, **kwargs)
-            elif fn == 'sum':
-                axis = kwargs.pop('axis')
-                skipna = kwargs.pop('skipna')
-                numeric_only = kwargs.pop('numeric_only')
-                min_count = kwargs.pop('min_count')
-                result = qc.sum(input_dataframe, axis, skipna, numeric_only, min_count, **kwargs)
-            elif fn == 'count':
-                axis = kwargs.pop('axis')
-                numeric_only = kwargs.pop('numeric_only')
-                result = qc.count(input_dataframe, axis, numeric_only, **kwargs)
-            elif fn == 'mean':
-                axis = kwargs.pop('axis')
-                skipna = kwargs.pop('skipna')
-                numeric_only = kwargs.pop('numeric_only')
-                result = qc.mean(input_dataframe, axis, skipna, numeric_only, **kwargs)
-            elif fn == 'median':
-                axis = kwargs.pop('axis')
-                skipna = kwargs.pop('skipna')
-                level = kwargs.pop('level')
-                numeric_only = kwargs.pop('numeric_only')
-                result = qc.median(input_dataframe, axis, skipna, level, numeric_only, **kwargs)
-            else:
-                raise NotImplementedError("Function not yet supported.")
+            fn_op = getattr(qc, fn)
+            fn_op(input_dataframe, **kwargs)
 
         return result
 

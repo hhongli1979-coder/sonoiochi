@@ -64,17 +64,44 @@ class SinglethreadOperator:
     @classmethod
     def to_pandas(cls, partitions, expect_series):
         if expect_series:
-            # just 'stacking' each data part to be flatten later (if we do immediately, scalar may be squeezed)
+            # just 'stacking' each data part to be squeezed later (if we squeeze immediately, scalar may be squeezed)
             if partitions.shape[0] == 1:
                 pandas_ser = pandas.concat([part.get() for part in partitions.flatten()], axis=1)
             else:
                 pandas_ser = pandas.concat([part.get() for part in partitions.flatten()], axis=0)
             # squeeze pandas_ser according to the shape (so it becomes Series)
             if pandas_ser.shape[0] == 1 and pandas_ser.shape[1] != 1:
-                pandas_ser = pandas_ser.squeeze(0)
+                # to handle where NaN exists, which may cause upcasting for other data (i.e. to float64)
+                pd_ser_no_nan = pandas_ser.dropna(axis=0)
+                dtype_no_nan = set(pd_ser_no_nan.dtypes.to_list())
+                if len(dtype_no_nan) != 0:
+                    get_type = dtype_no_nan.pop()
+                    if len(dtype_no_nan) == 0 and 'int' in str(get_type):
+                        pandas_ser = pandas_ser.squeeze(0).astype(get_type)
+                    else:
+                        pandas_ser = pandas_ser.squeeze(0)
+                else:
+                    pandas_ser = pandas_ser.squeeze(0)
             elif pandas_ser.shape[0] != 1 and pandas_ser.shape[1] == 1:
-                pandas_ser = pandas_ser.squeeze(1)
-            # we do not squeeze singular data, it will become a scalar (have it stay as Series) 
+                # to handle where NaN exists, which may cause upcasting for other data (i.e. to float64)
+                pd_ser_no_nan = pandas_ser.dropna(axis=1)
+                dtype_no_nan = set(pd_ser_no_nan.dtypes.to_list())
+                if len(dtype_no_nan) != 0:
+                    get_type = dtype_no_nan.pop()
+                    if len(dtype_no_nan) == 0 and 'int' in str(get_type):
+                        pandas_ser = pandas_ser.squeeze(1).astype(get_type)
+                    else:
+                        pandas_ser = pandas_ser.squeeze(1)
+                else:
+                    pandas_ser = pandas_ser.squeeze(1)
+            # squeezing singular data will make it a scalar (convert it back to Series)
+            # note this is a temporary solution, currently we know that '__unsqueeze_series__' indicates
+            # the axis that the op has been applied to, hence the index should be other than '__unsqueeze_series__'
+            else:
+                if pandas_ser.columns != None and '__unsqueeze_series__' not in pandas_ser.columns:
+                    pandas_ser = pandas.Series(pandas_ser.squeeze(), index=pandas_ser.columns)
+                else:
+                    pandas_ser = pandas.Series(pandas_ser.squeeze(), index=pandas_ser.index)
             if not isinstance(pandas_ser, pandas.DataFrame) and pandas_ser.name == '__unsqueeze_series__':
                 pandas_ser.name = None
             return pandas_ser

@@ -37,7 +37,8 @@ class Series(PlanOpMixin):
             else:
                 if name is None:
                     name = '__unsqueeze_series__'
-                self.backend_frame = BaseIO.build_series_backend_frame(data, index, dtype, name, copy)
+                self.backend_frame = BaseIO.build_series_backend_frame(
+                    data, index, dtype, name, copy)
 
         if config.mode == 'lazy':
             from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
@@ -51,10 +52,10 @@ class Series(PlanOpMixin):
             if data is None:
                 self.backend_frame = BaseFrame.create()
 
-        ### flag to determine if series is from a dataframe
+        # flag to determine if series is from a dataframe
         self._parent = None
-        ### if _parent_axis==0: series comes from the row via df.loc[row]
-        ### if _parent_axis==1: series comes frome the column via df[column]
+        # if _parent_axis==0: series comes from the row via df.loc[row]
+        # if _parent_axis==1: series comes from the column via df[column]
         self._parent_axis = 0
         self._parent_key = None
 
@@ -191,9 +192,11 @@ class Series(PlanOpMixin):
                                               numeric_only=numeric_only, **kwargs)
 
         if numeric_only is not None:
-            raise NotImplementedError("numeric_only is not implemented for mindspore.Series")
+            raise NotImplementedError(
+                "numeric_only is not implemented for mindspore.Series")
 
-        output_dataframe = self._qc.mean(self, axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
+        output_dataframe = self._qc.mean(
+            self, axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
         return output_dataframe
 
     def _get_axis_number(self, axis):
@@ -205,10 +208,12 @@ class Series(PlanOpMixin):
     def __setitem__(self, key, value):
         if self._parent is not None:
             # optimization: pick up the specific parition and update that partiton only for Dataframe
-            self._qc.setitem_element(self._parent, 'loc', self._parent_key, key, value, is_series=False)
+            self._qc.setitem_element(
+                self._parent, 'loc', self._parent_key, key, value, is_series=False)
         else:
             # optimization: pick up the specific parition and update that partiton only for Series
-            self._qc.setitem_element(self, pandas.Series.__setitem__, key=key, value=value, is_series=True)
+            self._qc.setitem_element(
+                self, pandas.Series.__setitem__, key=key, value=value, is_series=True)
         return
 
     def copy(self, deep=True):
@@ -250,11 +255,14 @@ class Series(PlanOpMixin):
         :return: Series of Boolean type of the same shape as the input
         """
         if level is not None:
-            raise NotImplementedError(f"argument level {level} is not supported yet.")
+            raise NotImplementedError(
+                f"argument level {level} is not supported yet.")
         if fill_value is not None:
-            raise NotImplementedError(f"argument file_value {fill_value} is not supported yet.")
+            raise NotImplementedError(
+                f"argument fill_value {fill_value} is not supported yet.")
         if axis != 0 and axis != 'index':
-            raise NotImplementedError(f"argument axis {axis} is not supported yet.")
+            raise NotImplementedError(
+                f"argument axis {axis} is not supported yet.")
 
         if (
                 func == 'eq' or
@@ -276,7 +284,8 @@ class Series(PlanOpMixin):
             elif is_scalar(other):
                 return self._qc.series_comp_op(self, func, other, True, level, fill_value, axis)
             else:
-                raise TypeError(f"argument other of type {type(other)} is not supported.")
+                raise TypeError(
+                    f"argument other of type {type(other)} is not supported.")
         else:
             raise ValueError(f"argument func {func} is not supported.")
 
@@ -423,19 +432,27 @@ class Series(PlanOpMixin):
 
     def max(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         axis = self._get_axis_number(axis) if axis is not None else 0
-        result = self._qc.max(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        if level is not None:
+            return self._qc.default_to_pandas(df=self, df_method=self.max, axis=axis, skipna=skipna, level=level,
+                                              numeric_only=numeric_only, **kwargs).squeeze(axis ^ 1)
+        result = self._qc.max(self, axis=axis, skipna=skipna,
+                              level=level, numeric_only=numeric_only, **kwargs)
         return result
 
     def min(self, axis=None, skipna=True, level=None, numeric_only=None, **kwargs):
         axis = self._get_axis_number(axis) if axis is not None else 0
-        result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        if level is not None:
+            return self._qc.default_to_pandas(df=self, df_method=self.min, axis=axis, skipna=skipna, level=level,
+                                              numeric_only=numeric_only, **kwargs).squeeze(axis ^ 1)
+        result = self._qc.min(self, axis=axis, skipna=skipna,
+                              level=level, numeric_only=numeric_only, **kwargs)
         return result
 
     def std(self, axis=None, skipna=True, level=None, ddof=1, numeric_only=None, **kwargs):
         if axis is None:
             axis = 0
         axis = self._get_axis_number(axis)
-        is_series = self.backend_frame.partitions[0, 0].container_type is pandas.Series
+        is_series = self.backend_frame.partitions[0,0].container_type is pandas.Series
 
         if level is not None:
             return self._qc.default_to_pandas(df=self, df_method=self.std, axis=axis, skipna=skipna, level=level,
@@ -453,14 +470,16 @@ class Series(PlanOpMixin):
         if axis is not None:
             axis = self._get_axis_number(axis)
         if bool_only is True:
-            raise NotImplementedError("Series.any does not implement numeric_only.")
-        return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+            raise NotImplementedError(
+                "Series.all does not implement numeric_only.")
+        return self._qc.all(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
     def any(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
         if axis is not None:
             axis = self._get_axis_number(axis)
         if bool_only is True:
-            raise NotImplementedError("Series.any does not implement numeric_only.")
+            raise NotImplementedError(
+                "Series.any does not implement numeric_only.")
         return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
     def astype(self, dtype, copy=True, errors='raise'):
@@ -482,7 +501,8 @@ class Series(PlanOpMixin):
         if not isinstance(copy, bool):
             raise TypeError(f"copy should be either True or False, got {copy}")
         if errors not in ['raise', 'ignore']:
-            raise ValueError(f"value of errors should be in ['ignore', 'raise'], got {errors}")
+            raise ValueError(
+                f"value of errors should be in ['ignore', 'raise'], got {errors}")
         if isinstance(dtype, dict):
             for col_name in dtype.keys():
                 if col_name not in self.columns:
