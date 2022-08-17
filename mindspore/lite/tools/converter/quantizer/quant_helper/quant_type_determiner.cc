@@ -56,7 +56,7 @@ bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
   if (quant_holder->quant_type() != schema::QuantType_QUANT_NONE) {
     return quant_holder->quant_type() == schema::QuantType_QUANT_ALL;
   }
-  // if DTypeCastNode is graph inout, set QuantType_QUANT_NONE
+  // if DTypeCastNode is graph input or output, set QuantType_QUANT_NONE
   if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
     return (!IsGraphInDTypeCast(cnode) && !IsGraphOutDTypeCast(func_graph_, cnode));
   }
