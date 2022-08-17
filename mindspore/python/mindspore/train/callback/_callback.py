@@ -13,14 +13,17 @@
 # limitations under the License.
 # ============================================================================
 """Callback related classes and functions."""
+from __future__ import absolute_import
 
 from contextlib import ExitStack
+import numpy as np
 
+from mindspore.common.tensor import Tensor
 from mindspore import log as logger
 from mindspore.train.serialization import _fill_param_into_net
 from mindspore.train.summary.summary_record import _cache_summary_tensor_data
 
-_cur_net = None
+CUR_NET = None
 
 
 def set_cur_net(net):
@@ -31,8 +34,8 @@ def set_cur_net(net):
     Args:
         net (Cell): train network
     """
-    global _cur_net
-    _cur_net = net
+    global CUR_NET
+    CUR_NET = net
 
 
 def checkpoint_cb_for_save_op(parameter_list):
@@ -47,12 +50,12 @@ def checkpoint_cb_for_save_op(parameter_list):
     Returns:
         bool, true: means save checkpoint success.
     """
-    if _cur_net is None:
-        logger.warning("_cur_net is None. parameters are not updated.")
+    if CUR_NET is None:
+        logger.warning("CUR_NET is None. parameters are not updated.")
         return False
 
     logger.info("update parameters in the net.")
-    _fill_param_into_net(_cur_net, parameter_list)
+    _fill_param_into_net(CUR_NET, parameter_list)
     set_cur_net(None)
     return True
 
@@ -521,3 +524,13 @@ class RunContext:
             bool, if true, model.train() stops iterations.
         """
         return self._stop_requested
+
+
+def _handle_loss(loss):
+    """Handle loss."""
+    if isinstance(loss, (tuple, list)):
+        if isinstance(loss[0], Tensor) and isinstance(loss[0].asnumpy(), np.ndarray):
+            loss = loss[0]
+    elif isinstance(loss, Tensor) and isinstance(loss.asnumpy(), np.ndarray):
+        loss = float(np.mean(loss.asnumpy()))
+    return loss

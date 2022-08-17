@@ -20,12 +20,12 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/parallel_context.h"
+#include "runtime/graph_scheduler/graph_compiler.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
 #include "plugin/device/ascend/optimizer/ascend_comm_op_reuse.h"
 
 namespace mindspore {
 namespace opt {
-namespace ascend {
 namespace {
 template <class T>
 std::string VecToString(const std::vector<T> &vec) {
@@ -74,7 +74,9 @@ std::string GenCommOpKey(const CNodePtr &node) {
 
 bool IsReusable(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->HasAttr(parallel::COMM_REUSE) || !GetValue<bool>(node->GetAttr(parallel::COMM_REUSE))) {
+  auto prim = GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(prim);
+  if (!prim->HasAttr(parallel::COMM_REUSE) || !GetValue<bool>(prim->GetAttr(parallel::COMM_REUSE))) {
     return false;
   }
 
@@ -234,9 +236,9 @@ void AscendCommOpReuse::AnalyseCommOpReuse() {
 KernelGraphPtr AscendCommOpReuse::CreateCommSubGraph(const CNodePtr &comm_op) {
   MS_EXCEPTION_IF_NULL(comm_op);
   MS_EXCEPTION_IF_ZERO("input size of comm_op " + comm_op->DebugString(), comm_op->size());
-  MS_EXCEPTION_IF_NULL(create_new_kernel_graph_);
   // create sub graph
-  auto graph = create_new_kernel_graph_();
+  auto graph = std::make_shared<session::KernelGraph>();
+  graph->set_graph_id(comm_subgraph_sum_++);
   MS_EXCEPTION_IF_NULL(graph);
   auto sub_graph_inputs = graph->MutableInputs();
   MS_EXCEPTION_IF_NULL(sub_graph_inputs);
@@ -300,6 +302,5 @@ void AscendCommOpReuse::ReplaceCommOpToCallNode() {
     origin_comm_op->set_inputs(new_call_op_args);
   }
 }
-}  // namespace ascend
 }  // namespace opt
 }  // namespace mindspore

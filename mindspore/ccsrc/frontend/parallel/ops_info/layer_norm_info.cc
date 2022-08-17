@@ -15,9 +15,12 @@
  */
 
 #include "frontend/parallel/ops_info/layer_norm_info.h"
+
 #include <algorithm>
 #include <vector>
+
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 
 namespace mindspore {
@@ -56,12 +59,13 @@ Status LayerNormInfo::GetAttrs() {
     axis = axis + dim;
   }
   begin_norm_axis_ = LongToSize(axis);
+  infer_strategy_mode_ = INDIVIDUAL_MODE;
   return SUCCESS;
 }
 
 Status LayerNormInfo::CheckStrategy(const StrategyPtr &strategy) {
   MS_EXCEPTION_IF_NULL(strategy);
-  Strategys stra = strategy->GetInputDim();
+  Strategies stra = strategy->GetInputDim();
   if (stra.size() != LAYER_NORM_INPUT_SIZE) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy size " << stra.size();
     return FAILED;
@@ -116,7 +120,7 @@ Status LayerNormInfo::InferDevMatrixShape() {
     MS_LOG(ERROR) << name_ << ": The strategy is null";
     return FAILED;
   }
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   if (stra.empty()) {
     MS_LOG(ERROR) << name_ << ": The strategy is empty";
     return FAILED;
@@ -187,13 +191,13 @@ Status LayerNormInfo::GenerateGammaAndBetaStrategies(const std::vector<StrategyP
       MS_LOG(ERROR) << name_ << ": Invalid strategy";
       return FAILED;
     }
-    Strategys tmp_strategy;
+    Strategies tmp_strategy;
     Dimensions input_strategy = sp->GetInputDim()[0];
     Dimensions gamma_strategy = input_strategy;
-    (void)gamma_strategy.erase(gamma_strategy.begin(),
-                               gamma_strategy.begin() + static_cast<different_type>(gamma_diff));
+    (void)gamma_strategy.erase(gamma_strategy.cbegin(),
+                               gamma_strategy.cbegin() + static_cast<different_type>(gamma_diff));
     Dimensions beta_strategy = input_strategy;
-    (void)beta_strategy.erase(beta_strategy.begin(), beta_strategy.begin() + static_cast<different_type>(beta_diff));
+    (void)beta_strategy.erase(beta_strategy.cbegin(), beta_strategy.cbegin() + static_cast<different_type>(beta_diff));
 
     // reset the strategy
     tmp_strategy.push_back(input_strategy);
@@ -244,5 +248,68 @@ Status LayerNormInfo::InitShapes() {
   beta_shape_ = inputs_shape_[LAYER_NORM_BETA_INDEX];
   return SUCCESS;
 }
+
+// in_strategy: ((A, B, 1, 1), (), ()), begin_norm_axis_: 2, Shapes: ((a, b, c, d), (b, c, d), (b, c, d))
+// return: ((A, B, 1, 1), (B, 1, 1), (B, 1, 1))
+// in_strategy: ((), (B, 1, 1), (B, 1, 1)), begin_norm_axis_: 2, Shapes: ((a, b, c, d), (b, c, d), (b, c, d))
+// return: ((1, B, 1, 1), (B, 1, 1), (B, 1, 1))
+Shapes LayerNormInfo::InferStrategyIndividualMode(const Shapes &in_strategy) {
+  if (in_strategy.size() != 3) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy must be 3, but got " << in_strategy.size();
+  }
+
+  if (in_strategy[1] != in_strategy[2]) {
+    MS_LOG(EXCEPTION) << name_ << ": The in_strategy[1] must be equal to the in_strategy[2], but the in_strategy[1] is"
+                      << in_strategy[1] << ", the in_strategy[2] is " << in_strategy[2];
+  }
+
+  if (gamma_shape_ != beta_shape_) {
+    MS_LOG(EXCEPTION) << name_ << ": The gamma's shape must be equal to the beta's shape, but the gamma's shape is"
+                      << gamma_shape_ << ", the beta's shape is " << beta_shape_;
+  }
+
+  if (input_shape_.size() < gamma_shape_.size()) {
+    MS_LOG(EXCEPTION)
+      << name_ << ": The input's shape size cannot smaller than gamma's shape size, but the input's shape size is"
+      << input_shape_.size() << ", the gamma's shape size is " << gamma_shape_.size();
+  }
+
+  if (!in_strategy[0].empty()) {
+    if (in_strategy[0].size() != input_shape_.size()) {
+      MS_LOG(EXCEPTION)
+        << name_
+        << ": The size of in_strategy[0] must be equal to the size of inputs_shape[0], but the in_strategy[0] is"
+        << in_strategy[0] << ", the inputs_shape[0] is " << input_shape_;
+    }
+    if (input_shape_.size() == gamma_shape_.size()) {
+      return Shapes({in_strategy[0], in_strategy[0], in_strategy[0]});
+    } else {
+      size_t diff_len = input_shape_.size() - gamma_shape_.size();
+      Shape gamma_strategy(in_strategy[0].begin() + diff_len, in_strategy[0].end());
+      return Shapes({in_strategy[0], gamma_strategy, gamma_strategy});
+    }
+  }
+
+  if (!in_strategy[1].empty()) {
+    if (in_strategy[1].size() != gamma_shape_.size()) {
+      MS_LOG(EXCEPTION)
+        << name_
+        << ": The size of in_strategy[1] must be equal to the size of inputs_shape[1], but the in_strategy[1] is"
+        << in_strategy[1] << ", the inputs_shape[1] is " << gamma_shape_;
+    }
+    if (input_shape_.size() == gamma_shape_.size()) {
+      return Shapes({in_strategy[1], in_strategy[1], in_strategy[1]});
+    } else {
+      size_t diff_len = input_shape_.size() - gamma_shape_.size();
+      Shape tmp_strategy = in_strategy[1];
+      (void)tmp_strategy.insert(tmp_strategy.begin(), diff_len, 1);
+      return Shapes({tmp_strategy, in_strategy[1], in_strategy[1]});
+    }
+  }
+
+  MS_LOG(EXCEPTION) << name_ << ": The in_strategy[0], in_strategy[1] and in_strategy[2] are empty";
+}
+
+REGISTER(LayerNormInfo);
 }  // namespace parallel
 }  // namespace mindspore

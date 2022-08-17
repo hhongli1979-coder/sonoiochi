@@ -39,7 +39,7 @@ class SparseSegmentMeanCpuKernelMod : public NativeCpuKernelMod {
              const std::vector<KernelTensorPtr> &outputs,
              const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
     return kernel_func_(this, inputs, outputs);
   }
@@ -54,9 +54,12 @@ class SparseSegmentMeanCpuKernelMod : public NativeCpuKernelMod {
     SparseSegmentMeanCpuKernelMod *, const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, SparseSegmentMeanLaunchFunc>> func_list_;
   SparseSegmentMeanLaunchFunc kernel_func_;
-  size_t dim0_size_{1};
-  size_t dimx_size_{1};
+  size_t outer_size_{1};
+  size_t inner_size_{1};
   size_t indices_size_{1};
+  size_t x_size_{1};
+  size_t y_size_{1};
+  size_t batch_size_{1};
 };
 }  // namespace kernel
 }  // namespace mindspore

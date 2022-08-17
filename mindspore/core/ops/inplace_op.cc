@@ -46,40 +46,56 @@ abstract::ShapePtr InplaceOpInferShape(const PrimitivePtr &primitive, const std:
   // check dimensions except for the first one
   CheckAndConvertUtils::CheckValue<size_t>("rank of x", x_in_shape.size(), kEqual, "rank of v", v_in_shape.size(),
                                            primitive->name());
+  if (x_in_shape.size() == 0) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                             << "', the input 'x' and 'v' must be greater than 0 dimension,"
+                             << " but got: " << x_in_shape.size();
+  }
+  (void)CheckAndConvertUtils::CheckValue<size_t>("rank of x", x_in_shape.size(), kEqual, "rank of v", v_in_shape.size(),
+                                                 primitive->name());
 
   for (size_t i = 1; i < x_in_shape.size(); ++i) {
-    CheckAndConvertUtils::CheckValue<int64_t>(std::to_string(i) + "th dim of x", x_in_shape.at(i), kEqual,
-                                              std::to_string(i) + "th dim of v", v_in_shape.at(i), primitive->name());
+    (void)CheckAndConvertUtils::CheckValue<int64_t>(std::to_string(i) + "th dim of x", x_in_shape.at(i), kEqual,
+                                                    std::to_string(i) + "th dim of v", v_in_shape.at(i),
+                                                    primitive->name());
   }
 
   auto indices = CheckAndConvertUtils::CheckIntOrTupleInt("indices", primitive->GetAttr(kIndices), primitive->name());
 
   // check indices
-  CheckAndConvertUtils::CheckValue<size_t>("size of indices", indices.size(), kEqual, "v.shape[0]",
-                                           LongToSize(v_in_shape.at(0)), primitive->name());
-  for (size_t i = 0; i < indices.size(); ++i) {
-    CheckAndConvertUtils::CheckInRange<int64_t>(std::to_string(i) + "th value of indices", indices.at(i), kIncludeLeft,
-                                                {0, x_in_shape.at(0)}, primitive->name());
+  if (v_in_shape.at(0) > 0) {
+    (void)CheckAndConvertUtils::CheckValue<size_t>("size of indices", indices.size(), kEqual,
+                                                   LongToSize(v_in_shape.at(0)), primitive->name());
+  }
+  if (v_in_shape.at(0) > 0) {
+    for (size_t i = 0; i < indices.size(); ++i) {
+      CheckAndConvertUtils::CheckInRange<int64_t>("value of indices", indices.at(i), kIncludeLeft,
+                                                  {0, x_in_shape.at(0)}, primitive->name());
+    }
   }
 
   return x_shape_ptr->cast<abstract::ShapePtr>();
 }
 
 TypePtr InplaceOpInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  const auto prim_name = prim->name();
   if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr &a) { return a == nullptr; })) {
-    MS_LOG(EXCEPTION) << "For '" << prim->name()
+    MS_LOG(EXCEPTION) << "For '" << prim_name
                       << ", the input args used for infer shape and type is necessary, but missing it.";
   }
-  const std::set<TypePtr> valid_types = {kInt32, kFloat16, kFloat32};
   std::map<std::string, TypePtr> args = {
     {"x", input_args[0]->BuildType()},
     {"v", input_args[1]->BuildType()},
   };
-  return CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim->name());
+  if (prim_name == prim::kPrimInplaceUpdate->name()) {
+    const std::set<TypePtr> update_valid_types = {kInt32, kFloat16, kFloat32, kFloat64};
+    return CheckAndConvertUtils::CheckTensorTypeSame(args, update_valid_types, prim_name);
+  }
+  return CheckAndConvertUtils::CheckTensorTypeSame(args, common_valid_types, prim_name);
 }
 }  // namespace
-void InplaceAdd::set_indices(std::vector<int64_t> indices) { AddAttr(kIndices, api::MakeValue(indices)); }
-void InplaceSub::set_indices(std::vector<int64_t> indices) { AddAttr(kIndices, api::MakeValue(indices)); }
+void InplaceAdd::set_indices(const std::vector<int64_t> indices) { (void)AddAttr(kIndices, api::MakeValue(indices)); }
+void InplaceSub::set_indices(const std::vector<int64_t> indices) { (void)AddAttr(kIndices, api::MakeValue(indices)); }
 void InplaceUpdate::set_indices(std::vector<int64_t> indices) { AddAttr(kIndices, api::MakeValue(indices)); }
 
 std::vector<int64_t> InplaceAdd::get_indices() const {

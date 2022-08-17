@@ -1187,6 +1187,36 @@ TEST_F(MindDataTestPipeline, TestMelscaleFbanksNormal) {
   EXPECT_TRUE(s01.IsOk());
 }
 
+/// Feature: LinearFbanks.
+/// Description: Test normal operation.
+/// Expectation: As expected.
+TEST_F(MindDataTestPipeline, TestLinearFbanksNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-LinearFbanksNormal.";
+  mindspore::MSTensor output;
+  Status s01 = audio::LinearFbanks(&output, 1024, 0, 1000, 40, 16000);
+  EXPECT_TRUE(s01.IsOk());
+}
+
+/// Feature: LinearFbanks.
+/// Description: Test operation with invalid input.
+/// Expectation: Throw exception as expected.
+TEST_F(MindDataTestPipeline, TestLinearFbanksWithInvalidInput) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestLinearFbanksWithInvalidInput.";
+  mindspore::MSTensor output;
+  MS_LOG(INFO) << "n_freqs is too low.";
+  Status s01 = audio::LinearFbanks(&output, 0, 50, 1000, 20, 16000);
+  EXPECT_FALSE(s01.IsOk());
+  MS_LOG(INFO) << "f_max is not greater than f_min.";
+  Status s02 = audio::LinearFbanks(&output, 1024, 1000, 50, 20, 16000);
+  EXPECT_FALSE(s02.IsOk());
+  MS_LOG(INFO) << "n_filter is too low.";
+  Status s03 = audio::LinearFbanks(&output, 1024, 50, 1000, 0, 16000);
+  EXPECT_FALSE(s03.IsOk());
+  MS_LOG(INFO) << "sample_rate is too low.";
+  Status s04 = audio::LinearFbanks(&output, 1024, 50, 1000, 20, 0);
+  EXPECT_FALSE(s04.IsOk());
+}
+
 /// Feature: MuLawDecoding op
 /// Description: Test MuLawDecoding op basic usage
 /// Expectation: The data is processed successfully
@@ -1965,6 +1995,74 @@ TEST_F(MindDataTestPipeline, TestFadeWithInvalidArg) {
   EXPECT_EQ(iter_02, nullptr);
 }
 
+/// Feature: Filtfilt
+/// Description: Test Filtfilt pipeline usage
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestFiltfiltpipeline) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFiltfiltpipeline.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("inputData", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  std::vector<float> a_coeffs = {0.1, 0.2, 0.3};
+  std::vector<float> b_coeffs = {0.1, 0.2, 0.3};
+  auto filtfiltop = audio::Filtfilt(a_coeffs, b_coeffs);
+
+  ds = ds->Map({filtfiltop});
+  EXPECT_NE(ds, nullptr);
+
+  // Filtered waveform by filtfilt
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {2, 200};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["inputData"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 50);
+
+  iter->Stop();
+}
+
+/// Feature: Filtfilt
+/// Description: Test Filtfilt invalid Args
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestFiltfiltWrongArgs) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFiltfiltWrongArgs.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  // Original waveform
+  ASSERT_OK(schema->add_column("inputData", mindspore::DataType::kNumberTypeFloat32, {2, 2}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  std::shared_ptr<Dataset> ds01;
+  EXPECT_NE(ds, nullptr);
+
+  // Check sample_rate
+  MS_LOG(INFO) << "a_coeffs size not equal to b_coeffs";
+  std::vector<float> a_coeffs = {0.1, 0.2, 0.3};
+  std::vector<float> b_coeffs = {0.1, 0.2};
+  auto FiltfiltOp = audio::Filtfilt(a_coeffs, b_coeffs);
+  ds01 = ds->Map({FiltfiltOp});
+  EXPECT_NE(ds01, nullptr);
+
+  std::shared_ptr<Iterator> iter01 = ds01->CreateIterator();
+  EXPECT_EQ(iter01, nullptr);
+}
+
 /// Feature: Magphase op
 /// Description: Test Magphase op basic usage
 /// Expectation: Output is equal to the expected output
@@ -2474,8 +2572,7 @@ TEST_F(MindDataTestPipeline, TestMelScalePipeline) {
   ASSERT_OK(schema3->add_column("waveform", mindspore::DataType::kNumberTypeInt16, {8, 50}));
   ds = RandomData(10, schema3);
   EXPECT_NE(ds, nullptr);
-  auto mel_scale_op3 =
-    audio::MelScale(2, 100, 10, 100, 8, NormType::kSlaney, MelType::kHtk);
+  auto mel_scale_op3 = audio::MelScale(2, 100, 10, 100, 8, NormType::kSlaney, MelType::kHtk);
   ds = ds->Map({mel_scale_op3});
   EXPECT_NE(ds, nullptr);
   iter = ds->CreateIterator();

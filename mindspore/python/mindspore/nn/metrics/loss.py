@@ -13,7 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """Loss for evaluation"""
-from .metric import Metric, rearrange_inputs
+from __future__ import absolute_import
+
+from mindspore.nn.metrics.metric import Metric, rearrange_inputs
 
 
 class Loss(Metric):

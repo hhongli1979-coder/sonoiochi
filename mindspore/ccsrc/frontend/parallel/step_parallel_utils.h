@@ -26,14 +26,23 @@
 #include "base/base.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
+#include "frontend/parallel/graph_util/node_info.h"
 
 namespace mindspore {
 namespace parallel {
-using OperatorInfoPtr = std::shared_ptr<OperatorInfo>;
 const int64_t TWO_INPUT_SIZE = 2;
 extern size_t TOTAL_OPS;
 extern std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
+struct CommInfo {
+  int64_t device_num = 1;
+  int64_t global_rank = 0;
+  std::string world_group;
+  std::string communication_backend;
+};
 // common method
+CommInfo GetCommInfo();
+ShapeVector ToFullShape(const ShapeVector &input_shape, size_t index);
+void ExtendInputArgsAbstractShape(const AbstractBasePtr &args_abstract_item, size_t index);
 bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name);
 bool IsSomePrimitiveList(const CNodePtr &cnode, const std::set<string> &check_list);
 bool IsParallelCareNode(const CNodePtr &cnode);
@@ -57,8 +66,8 @@ int64_t GetTupleGetItemIndex(const CNodePtr &cnode);
 AnfNodePtr GetRealKernelNode(const AnfNodePtr &node, int64_t get_item_index, CNodePtr *call_node = nullptr);
 void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
                            std::vector<AnfNodePtr> *pre_nodes);
-void RedistributionNextNode(const AnfNodePtr &cnode, const FuncGraphManagerPtr &manager, NodeUsersMap *node_users_map,
-                            int64_t get_item_index,
+void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
+                            const NodeUsersMap &node_users_map, int64_t get_item_index,
                             std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> *next_nodes);
 
 // for specific scenarios
@@ -68,7 +77,11 @@ void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes);
 AnfNodePtr CreateFP16Cast(const CNodePtr &node, const AnfNodePtr &pre_node, const TypePtr &compute_node_type);
 TypePtr FindChildCastWithFP32ToFP16(const CNodePtr &cnode_ptr, const NodeUsersMap &node_users_map);
 void LabelGenMaskMicro(const FuncGraphPtr &root);
+void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const std::string &backward_comm_name,
+                       int32_t fusion_id);
 void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes);
+bool IsPynativeParallel();
+bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph);
 }  // namespace parallel
 }  // namespace mindspore
 

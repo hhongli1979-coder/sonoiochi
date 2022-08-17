@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace trans {
-auto SHP_ANY = abstract::Shape::SHP_ANY;
+static const ShapeValueDType SHP_ANY = abstract::Shape::SHP_ANY;
 
 const int b1 = 1;
 const int b2 = 2;
@@ -252,8 +252,7 @@ bool IsNeedPadding(const std::string &format, size_t shape_size) {
   if (shape_size == 0) {
     return false;
   }
-  if (format == kOpFormat_DEFAULT || format == kOpFormat_NCHW ||
-      kNoPaddingFormatSet.find(format) != kNoPaddingFormatSet.end()) {
+  if (format == kOpFormat_DEFAULT || format == kOpFormat_NCHW || IsOneOfNoPaddingFormat(format)) {
     return false;
   } else if (shape_size < kDim4) {
     return true;
@@ -418,7 +417,7 @@ bool DataTypeTransfer::TransDataType(const TypeIdArgs &args, void *result) const
 /**###################### DATA SHAPE TRANS ################################*/
 ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape, const std::string &format,
                                                         const AnfNodePtr &node, size_t index, const TypeId &type,
-                                                        bool is_output) {
+                                                        bool is_output) const {
   auto dev_shape = GetFixedDeviceShape(shape, node, index, is_output);
   if (dev_shape.has_value()) {
     return dev_shape.value();
@@ -440,12 +439,12 @@ ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape
 
 ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape, const std::string &format,
                                                         const TypeId &type, int64_t groups,
-                                                        const ShapeVector &input_hidden_size) {
+                                                        const ShapeVector &input_hidden_size) const {
   return TransCore(shape, format, type, groups, input_hidden_size);
 }
 
 std::optional<ShapeVector> DeviceShapeTransfer::GetFixedDeviceShape(const ShapeVector &, const AnfNodePtr &node,
-                                                                    size_t index, bool is_output) {
+                                                                    size_t index, bool is_output) const {
   if (node == nullptr || !node->isa<CNode>()) {
     return {};
   }
@@ -464,7 +463,7 @@ std::optional<ShapeVector> DeviceShapeTransfer::GetFixedDeviceShape(const ShapeV
 }
 
 ShapeVector DeviceShapeTransfer::TransCore(const ShapeVector &shape, const std::string &format, const TypeId &type,
-                                           int64_t groups, const ShapeVector &input_hidden_size) {
+                                           int64_t groups, const ShapeVector &input_hidden_size) const {
   using DeviceShapeTransfer = std::function<ShapeVector(const ShapeVector &, const TypeId &)>;
   const std::map<std::string, DeviceShapeTransfer> device_shape_map = {
     {kOpFormat_NCHW, NCHWDeviceShape},
@@ -494,12 +493,12 @@ ShapeVector DeviceShapeTransfer::TransCore(const ShapeVector &shape, const std::
     return NDRNNBiasDeviceShape(shape, type, input_hidden_size[1]);
   }
   auto temp_shape = shape;
-  if (kNoPaddingFormatSet.find(format) == kNoPaddingFormatSet.end() && format != kOpFormat_FRACTAL_ZN_LSTM &&
-      shape.size() < kDim4 && k3DFormatSet.find(format) == k3DFormatSet.end()) {
+  if (!IsOneOfNoPaddingFormat(format) && format != kOpFormat_FRACTAL_ZN_LSTM && shape.size() < kDim4 &&
+      !IsOneOf3DFormat(format)) {
     MS_LOG(WARNING) << "Origin shape size is less than 4, should be Padding shape by Default firstly";
     temp_shape = PaddingShapeTo4dDefault(shape);
   }
-  if (shape.size() != kDim5 && k3DFormatSet.find(format) != k3DFormatSet.end()) {
+  if (shape.size() != kDim5 && IsOneOf3DFormat(format)) {
     temp_shape = PaddingShapeTo5dDefault(shape);
   }
   auto iter = device_shape_map.find(format);
@@ -822,7 +821,7 @@ ShapeVector DeviceShapeTransfer::NDRNNBiasDeviceShape(const ShapeVector &shape, 
   return device_shape;
 }
 
-ShapeVector DeviceShapeTransfer::GetAttrInputAndHiddenSize(const AnfNodePtr &node) {
+ShapeVector DeviceShapeTransfer::GetAttrInputAndHiddenSize(const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
   std::vector<int64_t> input_hidden_size = {kAlign16, kAlign16};
   if (!node->isa<CNode>() && !node->isa<Parameter>()) {
@@ -1776,7 +1775,7 @@ int64_t FormatTransfer::Common4DCheck(const FormatArgs &args) {
 
 // ########################  RANGE TRANS ########################
 RangePair ShapeRangeTransfer::GetRealRange(const RangePair &ori_range, const std::string &format, const TypeId &type,
-                                           const std::string &padding_str) {
+                                           const std::string &padding_str) const {
   const std::set<std::string> no_need_change = {kOpFormat_ND, kOpFormat_DEFAULT, kOpFormat_NCHW, kOpFormat_NCDHW};
   using RangeTransfer = std::function<RangePair(const RangePair &, const TypeId &)>;
   const std::map<std::string, RangeTransfer> format_range_map = {{kOpFormat_NHWC, NHWCRange},
@@ -1799,11 +1798,11 @@ RangePair ShapeRangeTransfer::GetRealRange(const RangePair &ori_range, const std
     return FRAC_NZRange(ori_range, type);
   }
   auto temp_range = ori_range;
-  if (ori_range.size() < kDim4 && k3DFormatSet.find(format) == k3DFormatSet.end()) {
+  if (ori_range.size() < kDim4 && !IsOneOf3DFormat(format)) {
     MS_LOG(DEBUG) << "A special format:" << format << " with a range size less than 4, so padding the range firstly";
     temp_range = PaddingRangeTo4D(ori_range, padding_str);
   }
-  if (ori_range.size() < kDim5 && k3DFormatSet.find(format) != k3DFormatSet.end()) {
+  if (ori_range.size() < kDim5 && IsOneOf3DFormat(format)) {
     MS_LOG(DEBUG) << "A special format:" << format << " with a range size less than 5, so padding the range firstly";
     temp_range = PaddingRangeTo5D(ori_range, padding_str);
   }
@@ -1901,10 +1900,10 @@ RangePair ShapeRangeTransfer::FRAC_NZRange(const RangePair &ori_range, const Typ
     (void)std::copy(ori_range.begin(), ori_range.end() - kDims2, std::back_inserter(dst_range));
   }
   const std::pair<int64_t, int64_t> c0 = {cube, cube};
-  const std::pair<int64_t, int64_t> w1 = {(ori_range[ori_size - 1].first - 1) / cube + 1,
-                                          (ori_range[ori_size - 1].second - 1) / cube + 1};
-  const std::pair<int64_t, int64_t> h1 = {(ori_range[ori_size - kDims2].first - 1) / kNiSize + 1,
-                                          (ori_range[ori_size - kDims2].second - 1) / kNiSize + 1};
+  auto tmp_max = CalMaxShape(ori_range[ori_size - 1].second, (ori_range[ori_size - 1].second - 1) / cube + 1);
+  const std::pair<int64_t, int64_t> w1 = {(ori_range[ori_size - 1].first - 1) / cube + 1, tmp_max};
+  tmp_max = CalMaxShape(ori_range[ori_size - kDims2].second, (ori_range[ori_size - kDims2].second - 1) / kNiSize + 1);
+  const std::pair<int64_t, int64_t> h1 = {(ori_range[ori_size - kDims2].first - 1) / kNiSize + 1, tmp_max};
   const std::pair<int64_t, int64_t> co = {kNiSize, kNiSize};
   dst_range.push_back(w1);
   dst_range.push_back(h1);

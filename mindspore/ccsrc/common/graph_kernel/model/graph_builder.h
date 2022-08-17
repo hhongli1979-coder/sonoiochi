@@ -31,12 +31,24 @@ class GraphBuilder : public LiteGraph::GraphBuilderBase {
   NodePtr Mul(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("Mul", {lhs, rhs}); }
   NodePtr Div(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("RealDiv", {lhs, rhs}); }
   NodePtr Greater(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("Greater", {lhs, rhs}); }
+  NodePtr Less(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("Less", {lhs, rhs}); }
   NodePtr GreaterEqual(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("GreaterEqual", {lhs, rhs}); }
   NodePtr LessEqual(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("LessEqual", {lhs, rhs}); }
   NodePtr Equal(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("Equal", {lhs, rhs}); }
   NodePtr LogicalOr(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("LogicalOr", {lhs, rhs}); }
   NodePtr Assign(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("Assign", {lhs, rhs}); }
-
+  NodePtr Select(const NodePtr &cond, const NodePtr &lhs, const NodePtr &rhs) const {
+    return Emit("Select", {cond, lhs, rhs});
+  }
+  NodePtr MatMul(const NodePtr &lhs, const NodePtr &rhs, const TypeId &type_id = kNumberTypeFloat32,
+                 const bool &transpose_a = false, const bool &transpose_b = false) const {
+    return Emit("MatMul", {lhs, rhs},
+                {{"transpose_a", MakeValue(transpose_a)},
+                 {"transpose_x1", MakeValue(transpose_a)},
+                 {"transpose_b", MakeValue(transpose_b)},
+                 {"transpose_x2", MakeValue(transpose_b)},
+                 {"dst_type", TypeIdToType(type_id)}});
+  }
   NodePtr Neg(const NodePtr &input) const { return Emit("Neg", {input}); }
   NodePtr Exp(const NodePtr &input) const { return Emit("Exp", {input}); }
   NodePtr Abs(const NodePtr &input) const { return Emit("Abs", {input}); }
@@ -45,12 +57,22 @@ class GraphBuilder : public LiteGraph::GraphBuilderBase {
   NodePtr Tanh(const NodePtr &input) const { return Emit("Tanh", {input}); }
   NodePtr IsInf(const NodePtr &input) const { return Emit("IsInf", {input}); }
   NodePtr IsNan(const NodePtr &input) const { return Emit("IsNan", {input}); }
-
+  NodePtr StridedSlice(const NodePtr &input, const std::vector<int64_t> &begin, const std::vector<int64_t> &end,
+                       const std::vector<int64_t> &strides) const {
+    return Emit("StridedSlice", {input},
+                {{"begin", MakeValue(begin)}, {"end", MakeValue(end)}, {"strides", MakeValue(strides)}});
+  }
+  NodePtr TensorScatterAdd(const NodePtr &input, const NodePtr &indices, const NodePtr &update) const {
+    return Emit("TensorScatterAdd", {input, indices, update});
+  }
   NodePtr Cast(const NodePtr &input, const TypeId &type_id) const {
     return Emit("Cast", {input}, {{"dst_type", TypeIdToType(type_id)}});
   }
+  NodePtr Shape(const NodePtr &input) const { return Emit("Shape", {input}); }
   NodePtr Reshape(const NodePtr &input, const ShapeVector &shape) const;
   NodePtr BroadcastTo(const NodePtr &input, const ShapeVector &shape) const;
+  NodePtr Gather(const NodePtr &param, const NodePtr &indice, const int64_t &axis) const;
+  NodePtr Concat(const NodePtrList &inputs, const int64_t &axis) const;
   NodePtr Transpose(const NodePtr &input, const ShapeVector &perm) const;
 
   NodePtr ReduceSum(const NodePtr &input, const std::vector<int64_t> &axis, const bool &keep_dims = false) const;

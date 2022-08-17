@@ -1,7 +1,18 @@
-include_directories(${TENSORRT_PATH}/include)
-include_directories(${CUDA_PATH}/include)
+set(CUDA_PATH $ENV{CUDA_HOME})
+include_directories(${CCSRC_DIR}/plugin/device/gpu/kernel)
+set(CUDA_VERSION 11.1)
+set(CUDA_LIB_PATH ${CUDA_PATH}/lib64)
 include_directories(${CUDA_PATH})
-include_directories($(CCSRC_DIR)/plugin/device/cpu/kernel)
+include_directories(${CUDA_PATH}/include)
+find_package(CUDA)
+
+add_compile_definitions(GPU_TENSORRT)
+set(TENSORRT_PATH $ENV{TENSORRT_PATH})
+set(TENSORRT_LIB_PATH ${TENSORRT_PATH}/lib)
+include_directories(${TENSORRT_PATH}/include)
+
+include_directories(${CCSRC_DIR}/plugin/device/cpu/kernel)
+include_directories(${CCSRC_DIR}/../)
 include_directories(${CCSRC_DIR}/plugin/device/gpu/kernel/cuda_impl/cuda_ops)
 
 if(DEFINED ENV{MS_ENABLE_CUDA_DISTRIBUTION})
@@ -13,7 +24,7 @@ endif()
 set(NCCL_MPI_SRC_STUB
     ${CMAKE_CURRENT_SOURCE_DIR}/distribution/distribution_collective.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/distribution/distribution_base.cc
-)
+    )
 
 # nccl mpi
 if(MS_ENABLE_CUDA_DISTRIBUTION STREQUAL "on")
@@ -23,7 +34,7 @@ if(MS_ENABLE_CUDA_DISTRIBUTION STREQUAL "on")
         ${CCSRC_DIR}/plugin/device/gpu/hal/device/distribution/collective_wrapper.cc
         ${CCSRC_DIR}/plugin/device/gpu/hal/device/distribution/mpi_wrapper.cc
         ${CCSRC_DIR}/plugin/device/gpu/hal/device/distribution/nccl_wrapper.cc
-    )
+        )
     list(REMOVE_ITEM NCCL_MPI_SRC ${NCCL_MPI_SRC_STUB})
 
     add_compile_definitions(LITE_CUDA_DISTRIBUTION)
@@ -43,20 +54,22 @@ file(GLOB TENSORRT_RUNTIME_SRC LIST_DIRECTORIES false
     ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/op/*.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cuda_impl/*.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../runtime/delegate/delegate_utils.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../extendrt/delegate/delegate_utils.cc
     ${CCSRC_DIR}/plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.cc
-)
+    ${CCSRC_DIR}/plugin/device/cpu/kernel/nnacl/nnacl_common.c
+    ${TOP_DIR}/mindspore/lite/src/common/file_utils.cc
+    )
 
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache)
+# include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache)
 
-set(TENSORRT_RUNTIME_SRC
-        ${TENSORRT_RUNTIME_SRC}
-        ${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache/embedding_cache_manager.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache/load_host_cache_model.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache/lfu_cache.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache/embedding_cache.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache/gpu/gpu_cache_mem.cc
-        )
+#set(TENSORRT_RUNTIME_SRC
+#    ${TENSORRT_RUNTIME_SRC}
+#    ${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache/embedding_cache_manager.cc
+#    ${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache/load_host_cache_model.cc
+#    ${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache/lfu_cache.cc
+#    ${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache/embedding_cache.cc
+#    ${CMAKE_CURRENT_SOURCE_DIR}/../parameter_cache/gpu/gpu_cache_mem.cc
+#    )
 
 link_libraries(${CUDA_LIB_PATH}/libcudnn.so)
 link_libraries(${CUDA_LIB_PATH}/libnvrtc.so)
@@ -70,26 +83,18 @@ set_target_properties(libnvinfer PROPERTIES IMPORTED_LOCATION ${TENSORRT_LIB_PAT
 
 add_library(libcublas SHARED IMPORTED)
 set_target_properties(libcublas PROPERTIES IMPORTED_LOCATION ${CUDA_LIB_PATH}/libcublas.so)
-add_library(tensorrt_kernel_mid OBJECT ${TENSORRT_RUNTIME_SRC})
+add_library(tensorrt_plugin SHARED ${TENSORRT_RUNTIME_SRC})
 
-add_dependencies(tensorrt_kernel_mid fbs_src)
+add_dependencies(tensorrt_plugin fbs_src)
 
 target_link_libraries(
-    tensorrt_kernel_mid
+    tensorrt_plugin
     libcudart
     libcublas
     libnvinfer
 )
 
-# cuda
-find_package(CUDA)
-file(GLOB_RECURSE CUDA_KERNEL_SRC
-    ${CMAKE_CURRENT_SOURCE_DIR}/cuda_impl/*.cu
-    ${CCSRC_DIR}/plugin/device/gpu/kernel/cuda_impl/cuda_ops/gather.cu
-    ${CCSRC_DIR}/plugin/device/gpu/kernel/cuda_impl/cuda_ops/swish_impl.cu
-)
+add_subdirectory(cuda_impl)
 
-set_source_files_properties(${CUDA_KERNEL_SRC} PROPERTIES CUDA_SOURCE_PROPERTY_FORMAT OBJ)
-SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGES} -std=c++14 -fPIC")
-SET(CUDA_NVCC_FLAGS ${CUDA_NVCC_FLAGS};-std=c++14;)
-cuda_add_library(cuda_kernel_mid STATIC ${CUDA_KERNEL_SRC})
+target_link_libraries(tensorrt_plugin cuda_kernel_mid gpu_distribution_collective)
+target_link_libraries(tensorrt_plugin mindspore-extendrt mindspore_core)

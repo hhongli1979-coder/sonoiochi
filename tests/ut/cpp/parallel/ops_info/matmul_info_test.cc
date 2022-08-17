@@ -33,6 +33,7 @@ MatMulInfoPtr matmul1;
 MatMulInfoPtr matmul2;
 MatMulInfoPtr matmul3;
 MatMulInfoPtr matmul4;
+MatMulInfoPtr matmul5;
 
 class TestMatmulInfo : public UT::Common {
  public:
@@ -44,13 +45,13 @@ class TestMatmulInfo : public UT::Common {
 void TestMatmulInfo::SetUp() {
   RankList dev_list;
 
-  for (int32_t i = 0; i < 1050; i++) {
+  for (int32_t i = 0; i < 2048; i++) {
     dev_list.push_back(i);
   }
 
   RankList stage_map;
   stage_map.push_back(1024);
-  stage_map.push_back(26);
+  stage_map.push_back(1024);
 
   int32_t local_dev = 0;
 
@@ -91,13 +92,18 @@ void TestMatmulInfo::SetUp() {
   // matmul4
   mindspore::HashMap<std::string, ValuePtr> attr_4 = {{"transpose_a", transpose_a_3}};
   matmul4 = std::make_shared<MatMulInfo>("matmul_info", inputs_shape_3, outputs_shape_3, attr_4);
+
+  // matmul5
+  Shapes inputs_shape_4 = {{1024, 128}, {128, 256}};
+  Shapes outputs_shape_4 = {{1024, 256}};
+  matmul5 = std::make_shared<MatMulInfo>("matmul_info", inputs_shape_4, outputs_shape_4, attr_1);
 }
 
 /// Feature: test matmul info
 /// Description: infer dev matrix
 /// Expectation: the dev matrix is right
 TEST_F(TestMatmulInfo, InferDevMatrixShape1) {
-  Strategys inputs = {{2, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies inputs = {{2, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul1->Init(strategy, nullptr);
@@ -111,7 +117,7 @@ TEST_F(TestMatmulInfo, InferDevMatrixShape1) {
 /// Description: infer dev matrix
 /// Expectation: the dev matrix is right
 TEST_F(TestMatmulInfo, InferDevMatrixShape2) {
-  Strategys inputs = {{2, 4, 8, 8}, {2, 4, 8, 2}};
+  Strategies inputs = {{2, 4, 8, 8}, {2, 4, 8, 2}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul1->Init(strategy, nullptr);
@@ -125,7 +131,7 @@ TEST_F(TestMatmulInfo, InferDevMatrixShape2) {
 /// Description: infer dev matrix
 /// Expectation: the dev matrix is right
 TEST_F(TestMatmulInfo, InferDevMatrixShape3) {
-  Strategys inputs = {{2, 4, 8, 16}, {1, 16}};
+  Strategies inputs = {{2, 4, 8, 16}, {1, 16}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul2->Init(strategy, nullptr);
@@ -139,7 +145,7 @@ TEST_F(TestMatmulInfo, InferDevMatrixShape3) {
 /// Description: infer dev matrix
 /// Expectation: the dev matrix is right
 TEST_F(TestMatmulInfo, InferDevMatrixShape4) {
-  Strategys inputs = {{2, 4, 8, 8}, {2, 8}};
+  Strategies inputs = {{2, 4, 8, 8}, {2, 8}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul2->Init(strategy, nullptr);
@@ -153,7 +159,7 @@ TEST_F(TestMatmulInfo, InferDevMatrixShape4) {
 /// Description: infer dev matrix
 /// Expectation: the dev matrix is right
 TEST_F(TestMatmulInfo, InferDevMatrixShape5) {
-  Strategys inputs = {{8, 16}, {2, 4, 1, 16}};
+  Strategies inputs = {{8, 16}, {2, 4, 1, 16}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul3->Init(strategy, nullptr);
@@ -167,7 +173,7 @@ TEST_F(TestMatmulInfo, InferDevMatrixShape5) {
 /// Description: infer dev matrix
 /// Expectation: the dev matrix is right
 TEST_F(TestMatmulInfo, InferDevMatrixShape6) {
-  Strategys inputs = {{8, 8}, {2, 4, 2, 8}};
+  Strategies inputs = {{8, 8}, {2, 4, 2, 8}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul3->Init(strategy, nullptr);
@@ -181,7 +187,7 @@ TEST_F(TestMatmulInfo, InferDevMatrixShape6) {
 /// Description: infer tensor map
 /// Expectation: the tensor map is right
 TEST_F(TestMatmulInfo, InferTensorMap1) {
-  Strategys str = {{2, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies str = {{2, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, str);
 
   matmul1->Init(strategy, nullptr);
@@ -209,7 +215,7 @@ TEST_F(TestMatmulInfo, InferTensorMap1) {
 /// Description: infer tensor map
 /// Expectation: the tensor map is right
 TEST_F(TestMatmulInfo, InferTensorMap2) {
-  Strategys str = {{2, 4, 8, 16}, {1, 16}};
+  Strategies str = {{2, 4, 8, 16}, {1, 16}};
   StrategyPtr strategy = NewStrategy(0, str);
 
   matmul2->Init(strategy, nullptr);
@@ -237,7 +243,7 @@ TEST_F(TestMatmulInfo, InferTensorMap2) {
 /// Description: infer tensor map
 /// Expectation: the tensor map is right
 TEST_F(TestMatmulInfo, InferTensorMap3) {
-  Strategys str = {{8, 16}, {2, 4, 1, 16}};
+  Strategies str = {{8, 16}, {2, 4, 1, 16}};
   StrategyPtr strategy = NewStrategy(0, str);
 
   matmul3->Init(strategy, nullptr);
@@ -265,7 +271,7 @@ TEST_F(TestMatmulInfo, InferTensorMap3) {
 /// Description: infer slice shape
 /// Expectation: the slice shape is right
 TEST_F(TestMatmulInfo, InferSliceShape1) {
-  Strategys str = {{2, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies str = {{2, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, str);
 
   matmul1->Init(strategy, nullptr);
@@ -293,7 +299,7 @@ TEST_F(TestMatmulInfo, InferSliceShape1) {
 /// Description: infer slice shape
 /// Expectation: the slice shape is right
 TEST_F(TestMatmulInfo, InferSliceShape2) {
-  Strategys str = {{2, 4, 8, 16}, {1, 16}};
+  Strategies str = {{2, 4, 8, 16}, {1, 16}};
   StrategyPtr strategy = NewStrategy(0, str);
 
   matmul2->Init(strategy, nullptr);
@@ -321,7 +327,7 @@ TEST_F(TestMatmulInfo, InferSliceShape2) {
 /// Description: infer slice shape
 /// Expectation: the slice shape is right
 TEST_F(TestMatmulInfo, InferSliceShape3) {
-  Strategys str = {{8, 16}, {2, 4, 1, 16}};
+  Strategies str = {{8, 16}, {2, 4, 1, 16}};
   StrategyPtr strategy = NewStrategy(0, str);
 
   matmul3->Init(strategy, nullptr);
@@ -349,7 +355,7 @@ TEST_F(TestMatmulInfo, InferSliceShape3) {
 /// Description: get tensor layout
 /// Expectation: the tensor layout is right
 TEST_F(TestMatmulInfo, GetTensorLayout3) {
-  Strategys str = {{8, 16}, {2, 4, 1, 16}};
+  Strategies str = {{8, 16}, {2, 4, 1, 16}};
   StrategyPtr strategy = NewStrategy(0, str);
 
   matmul3->Init(strategy, nullptr);
@@ -377,7 +383,7 @@ TEST_F(TestMatmulInfo, GetTensorLayout3) {
 /// Description: infer forward op
 /// Expectation: the forward op is right
 TEST_F(TestMatmulInfo, GetForwardOp1) {
-  Strategys inputs = {{2, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies inputs = {{2, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul1->Init(strategy, nullptr);
@@ -406,7 +412,7 @@ TEST_F(TestMatmulInfo, GetForwardOp1) {
 /// Description: infer forward op
 /// Expectation: the forward op is right
 TEST_F(TestMatmulInfo, GetForwardOp2) {
-  Strategys inputs = {{2, 4, 8, 1}, {2, 4, 1, 16}};
+  Strategies inputs = {{2, 4, 8, 1}, {2, 4, 1, 16}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul1->Init(strategy, nullptr);
@@ -419,7 +425,7 @@ TEST_F(TestMatmulInfo, GetForwardOp2) {
 /// Description: infer virtual_div op
 /// Expectation: the virtual_div op is right
 TEST_F(TestMatmulInfo, GetVirtualDivOp1) {
-  Strategys inputs = {{2, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies inputs = {{2, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul1->Init(strategy, nullptr);
@@ -441,7 +447,7 @@ TEST_F(TestMatmulInfo, GetVirtualDivOp1) {
 /// Description: infer mirror op
 /// Expectation: the mirror op is right
 TEST_F(TestMatmulInfo, GetMirrorOPs1) {
-  Strategys inputs = {{2, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies inputs = {{2, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul1->Init(strategy, nullptr);
@@ -463,7 +469,7 @@ TEST_F(TestMatmulInfo, GetMirrorOPs1) {
 /// Description: infer mirror op
 /// Expectation: the mirror op is right
 TEST_F(TestMatmulInfo, GetMirrorOPs2) {
-  Strategys inputs = {{2, 4, 1, 16}, {8, 16}};
+  Strategies inputs = {{2, 4, 1, 16}, {8, 16}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul2->Init(strategy, nullptr);
@@ -485,7 +491,7 @@ TEST_F(TestMatmulInfo, GetMirrorOPs2) {
 /// Description: infer mirror op
 /// Expectation: the mirror op is right
 TEST_F(TestMatmulInfo, GetMirrorOPs3) {
-  Strategys inputs = {{8, 16}, {2, 4, 1, 16}};
+  Strategies inputs = {{8, 16}, {2, 4, 1, 16}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul3->Init(strategy, nullptr);
@@ -506,7 +512,7 @@ TEST_F(TestMatmulInfo, GetMirrorOPs3) {
 /// Description: infer mirror op
 /// Expectation: the mirror op is right
 TEST_F(TestMatmulInfo, GetMirrorOPs4) {
-  Strategys inputs = {{2, 4, 1, 16}, {2, 4, 16, 8}};
+  Strategies inputs = {{2, 4, 1, 16}, {2, 4, 16, 8}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   matmul1->Init(strategy, nullptr);
@@ -519,7 +525,7 @@ TEST_F(TestMatmulInfo, GetMirrorOPs4) {
 /// Description: init twice
 /// Expectation: the mirror op is right
 TEST_F(TestMatmulInfo, InitTwice) {
-  Strategys inputs = {{2, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies inputs = {{2, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   // init twice
@@ -544,7 +550,7 @@ TEST_F(TestMatmulInfo, InitTwice) {
 /// Expectation: return FAILED
 TEST_F(TestMatmulInfo, CheckStrategy1) {
   // Success: {{2,4,8,16}, {2,4,16,1}}
-  Strategys inputs = {{2, 2, 8, 16}, {2, 4, 16, 1}};
+  Strategies inputs = {{2, 2, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   Status ret = matmul1->Init(strategy, nullptr);
@@ -556,7 +562,7 @@ TEST_F(TestMatmulInfo, CheckStrategy1) {
 /// Expectation: return FAILED
 TEST_F(TestMatmulInfo, CheckStrategy2) {
   // Success: {{2,4,8,16}, {2,4,16,1}}
-  Strategys inputs = {{2, 4, 8, 16}, {4, 16, 1}};
+  Strategies inputs = {{2, 4, 8, 16}, {4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   Status ret = matmul1->Init(strategy, nullptr);
@@ -568,7 +574,7 @@ TEST_F(TestMatmulInfo, CheckStrategy2) {
 /// Expectation: return FAILED
 TEST_F(TestMatmulInfo, CheckStrategy3) {
   // Success: {{2,4,8,16}, {2,4,16,1}}
-  Strategys inputs = {{2, 4, 8, 16}, {2, 4, 8, 1}};
+  Strategies inputs = {{2, 4, 8, 16}, {2, 4, 8, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   Status ret = matmul1->Init(strategy, nullptr);
@@ -580,7 +586,7 @@ TEST_F(TestMatmulInfo, CheckStrategy3) {
 /// Expectation: return FAILED
 TEST_F(TestMatmulInfo, CheckStrategy4) {
   // Success: {{2,4,8,16}, {2,4,16,1}}
-  Strategys inputs = {{2, 4, 8, 16}, {2, 3, 16, 1}};
+  Strategies inputs = {{2, 4, 8, 16}, {2, 3, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   Status ret = matmul1->Init(strategy, nullptr);
@@ -592,7 +598,7 @@ TEST_F(TestMatmulInfo, CheckStrategy4) {
 /// Expectation: return FAILED
 TEST_F(TestMatmulInfo, CheckStrategy5) {
   // Success: {{2,4,8,16}, {2,4,16,1}}
-  Strategys inputs = {{0, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies inputs = {{0, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   Status ret = matmul1->Init(strategy, nullptr);
@@ -604,7 +610,7 @@ TEST_F(TestMatmulInfo, CheckStrategy5) {
 /// Expectation: return FAILED
 TEST_F(TestMatmulInfo, CheckStrategy6) {
   // Success: {{2,4,8,16}, {2,4,16,1}}
-  Strategys inputs = {{-1, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies inputs = {{-1, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   Status ret = matmul1->Init(strategy, nullptr);
@@ -616,7 +622,7 @@ TEST_F(TestMatmulInfo, CheckStrategy6) {
 /// Expectation: return FAILED
 TEST_F(TestMatmulInfo, CheckStrategy7) {
   // Success: {{2,4,8,16}, {2,4,16,1}}
-  Strategys inputs = {{4, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies inputs = {{4, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   Status ret = matmul1->Init(strategy, nullptr);
@@ -628,7 +634,7 @@ TEST_F(TestMatmulInfo, CheckStrategy7) {
 /// Expectation: return FAILED
 TEST_F(TestMatmulInfo, InitFailed) {
   // matmul4 attr is wrong
-  Strategys inputs = {{4, 4, 8, 16}, {2, 4, 16, 1}};
+  Strategies inputs = {{4, 4, 8, 16}, {2, 4, 16, 1}};
   StrategyPtr strategy = NewStrategy(0, inputs);
 
   Status ret = matmul4->Init(strategy, nullptr);
@@ -652,6 +658,83 @@ TEST_F(TestMatmulInfo, test_GenerateStrategies1) {
                      cost.computation_cost_);
     break;
   }
+}
+
+/// Feature: infer strategy for inputs_shape: {{2, 4, 8, 16}, {2, 4, 16, 32}}, transpose_b=false
+/// Description: the in strategy is {{2, 4, 8, 16}, {}}
+/// Expectation: the return strategy is {{2, 4, 8, 16}, {2, 4, 16, 1}}
+TEST_F(TestMatmulInfo, GenerateFullStrategy1) {
+  Strategies in_strategy = {{2, 4, 8, 16}, {}};
+  Strategies ret = matmul1->GenerateFullStrategy(in_strategy);
+
+  Strategies expect = {{2, 4, 8, 16}, {2, 4, 16, 1}};
+  ASSERT_EQ(ret, expect);
+}
+
+/// Feature: infer strategy for inputs_shape: {{2, 4, 8, 16}, {2, 4, 16, 32}}, transpose_b=false
+/// Description: the in strategy is {{}, {2, 4, 8, 16}}
+/// Expectation: the return strategy is {{2, 4, 1, 8}, {2, 4, 8, 16}}
+TEST_F(TestMatmulInfo, GenerateFullStrategy2) {
+  Strategies in_strategy = {{}, {2, 4, 8, 16}};
+  Strategies ret = matmul1->GenerateFullStrategy(in_strategy);
+
+  Strategies expect = {{2, 4, 1, 8}, {2, 4, 8, 16}};
+  ASSERT_EQ(ret, expect);
+}
+
+/// Feature: infer strategy for inputs_shape: {{2, 4, 8, 16}, {32, 16}}, transpose_b=true
+/// Description: the in strategy is {{2, 4, 8, 16}, {}}
+/// Expectation: the return strategy is {{2, 4, 8, 16}, {1, 16}}
+TEST_F(TestMatmulInfo, GenerateFullStrategy3) {
+  Strategies in_strategy = {{2, 4, 8, 16}, {}};
+  Strategies ret = matmul2->GenerateFullStrategy(in_strategy);
+
+  Strategies expect = {{2, 4, 8, 16}, {1, 16}};
+  ASSERT_EQ(ret, expect);
+}
+
+/// Feature: infer strategy for inputs_shape: {{2, 4, 8, 16}, {32, 16}}, transpose_b=true
+/// Description: the in strategy is {{}, {8, 16}}
+/// Expectation: the return strategy is {{1, 1, 1, 16}, {8, 16}}
+TEST_F(TestMatmulInfo, GenerateFullStrategy4) {
+  Strategies in_strategy = {{}, {8, 16}};
+  Strategies ret = matmul2->GenerateFullStrategy(in_strategy);
+
+  Strategies expect = {{1, 1, 1, 16}, {8, 16}};
+  ASSERT_EQ(ret, expect);
+}
+
+/// Feature: infer strategy for inputs_shape: {{8, 16}, {2, 4, 32, 16}}, transpose_b=true
+/// Description: the in strategy is {{8, 16}, {}}
+/// Expectation: the return strategy is {{8, 16}, {1, 1, 1, 16}}
+TEST_F(TestMatmulInfo, GenerateFullStrategy5) {
+  Strategies in_strategy = {{8, 16}, {}};
+  Strategies ret = matmul3->GenerateFullStrategy(in_strategy);
+
+  Strategies expect = {{8, 16}, {1, 1, 1, 16}};
+  ASSERT_EQ(ret, expect);
+}
+
+/// Feature: infer strategy for inputs_shape: {{8, 16}, {2, 4, 32, 16}}, transpose_b=true
+/// Description: the in strategy is {{}, {2, 4, 8, 16}}
+/// Expectation: the return strategy is {{1, 16}, {2, 4, 8, 16}}
+TEST_F(TestMatmulInfo, GenerateFullStrategy6) {
+  Strategies in_strategy = {{}, {2, 4, 8, 16}};
+  Strategies ret = matmul3->GenerateFullStrategy(in_strategy);
+
+  Strategies expect = {{1, 16}, {2, 4, 8, 16}};
+  ASSERT_EQ(ret, expect);
+}
+
+/// Feature: infer strategy for inputs_shape: {{1024, 128}, {128, 256}}, transpose_b=false
+/// Description: the in strategy is {{}, {}}
+/// Expectation: the return strategy is {{1024, 1}, {1, 1}}
+TEST_F(TestMatmulInfo, GenerateFullStrategy7) {
+  Strategies in_strategy = {{}, {}};
+  Strategies ret = matmul5->GenerateFullStrategy(in_strategy);
+
+  Strategies expect = {{1024, 1}, {1, 1}};
+  ASSERT_EQ(ret, expect);
 }
 }  // namespace parallel
 }  // namespace mindspore

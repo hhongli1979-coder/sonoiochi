@@ -125,18 +125,18 @@ std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfN
                                                           const std::vector<AnfNodePtr> &output_list) {
   std::vector<std::pair<AnfNodePtr, size_t>> output_index;
   for (size_t i = 0; i < output_list.size(); ++i) {
+    bool found = false;
     auto const &output = output_list[i];
     MS_EXCEPTION_IF_NULL(output);
-    bool found = false;
     auto pree_node = AnfUtils::VisitKernel(output, 0);
     auto pos = std::find(std::begin(node_list), std::end(node_list), pree_node.first);
     if (pos != std::end(node_list)) {
-      output_index.push_back(pree_node);
+      (void)output_index.emplace_back(pree_node);
       continue;
     }
     auto ret = std::find(std::begin(input_list), std::end(input_list), pree_node.first);
     if (ret != std::end(input_list)) {
-      output_index.push_back(std::make_pair(pree_node.first, 0));
+      (void)output_index.emplace_back(std::make_pair(pree_node.first, 0));
       found = true;
     }
     if (!found) {
@@ -703,6 +703,27 @@ void AkgKernelJsonGenerator::GetIOSize(const nlohmann::json &node_json, std::vec
   }
 }
 
+size_t AkgKernelJsonGenerator::GenHashId(const std::string &info) const {
+  if (!dump_option_.save_ptr_address) {
+    return std::hash<std::string>()(info);
+  }
+  // gen hash id without node address
+  // the format is like {"ptr_address":"0x12345678"}
+  std::string key = std::string("\"") + kJsonKeyPtrAddress + "\"";
+  std::ostringstream result;
+  size_t begin = 0;
+  size_t pos;
+  while ((pos = info.find(key, begin)) != std::string::npos) {
+    result << info.substr(begin, pos - begin);
+    // skip the address
+    auto addr_begin = info.find('\"', pos + key.size());
+    auto addr_end = info.find('\"', addr_begin + 1);
+    begin = addr_end + 1;
+  }
+  result << info.substr(begin);
+  return std::hash<std::string>()(result.str());
+}
+
 bool AkgKernelJsonGenerator::CollectJson(const AnfNodePtr &anf_node, nlohmann::json *kernel_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(kernel_json);
@@ -720,9 +741,11 @@ bool AkgKernelJsonGenerator::CollectJson(const AnfNodePtr &anf_node, nlohmann::j
   (*kernel_json)[kJsonKeyVersion] = kCurrentInfoVersion;
 
   // gen hash id with the above info.
-  size_t hash_id = std::hash<std::string>()(kernel_json->dump());
-  kernel_name_ = op_name + "_";
-  (void)kernel_name_.append(std::to_string(hash_id));
+  size_t hash_id = GenHashId(kernel_json->dump());
+  kernel_name_ = op_name + "_" + std::to_string(hash_id);
+  if (dump_option_.gen_kernel_name_only) {
+    return true;
+  }
   (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
@@ -822,16 +845,21 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
   (*kernel_json)[kJsonKeyVersion] = kCurrentInfoVersion;
 
   // gen hash id with the above info.
-  size_t hash_id = std::hash<std::string>()(kernel_json->dump());
+  size_t hash_id = GenHashId(kernel_json->dump());
   auto fg = anf_nodes[0]->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
   GenKernelName(fg, hash_id, kernel_json);
-
+  if (dump_option_.gen_kernel_name_only) {
+    return true;
+  }
   (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
   (*kernel_json)[kJsonKeyComposite] = true;
   (*kernel_json)[kJsonKeyCompositeGraph] = fg->ToString();
+  if (fg->has_attr(kAttrNodeName)) {
+    (*kernel_json)[kJsonKeyNodeName] = GetValue<std::string>(fg->get_attr(kAttrNodeName));
+  }
 
   GetIOSize(*kernel_json, &input_size_list_, &output_size_list_);
 

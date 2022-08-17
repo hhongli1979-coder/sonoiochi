@@ -50,9 +50,8 @@ class PushKernelMod : public DeprecatedNativeCpuKernelMod {
     init_func_(this, kernel_node);
   }
 
-  void InitKernel(const CNodePtr &kernel_node) override { return; }
+  void InitKernel(const CNodePtr &) override { return; }
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
@@ -92,7 +91,7 @@ class PushKernelMod : public DeprecatedNativeCpuKernelMod {
     for (auto input : inputs) {
       keys.push_back(key_);
       addrs.push_back(reinterpret_cast<uintptr_t>(input->addr));
-      sizes.push_back(SizeToLong(input->size) / sizeof(T));
+      sizes.push_back(SizeToLong(input->size) / SizeToLong(sizeof(T)));
     }
     mindspore::ps::Worker::GetInstance().Push(keys, addrs, sizes);
     auto ret = memcpy_s(outputs[0]->addr, outputs[0]->size, &key_, sizeof(size_t));

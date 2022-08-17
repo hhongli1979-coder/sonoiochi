@@ -116,11 +116,14 @@ Nonlinear Activation Function Layer
     mindspore.nn.LeakyReLU
     mindspore.nn.LogSigmoid
     mindspore.nn.LogSoftmax
+    mindspore.nn.LRN
+    mindspore.nn.Mish
     mindspore.nn.Softsign
     mindspore.nn.PReLU
     mindspore.nn.ReLU
     mindspore.nn.ReLU6
-    mindspoer.nn.RReLU
+    mindspore.nn.RReLU
+    mindspore.nn.SeLU
     mindspore.nn.SiLU
     mindspore.nn.Sigmoid
     mindspore.nn.Softmin
@@ -150,6 +153,8 @@ Dropout Layer
     :template: classtemplate.rst
 
     mindspore.nn.Dropout
+    mindspore.nn.Dropout2d
+    mindspore.nn.Dropout3d
 
 Normalization Layer
 -------------------
@@ -179,8 +184,10 @@ Pooling Layer
     :template: classtemplate.rst
 
     mindspore.nn.AdaptiveAvgPool1d
+    mindspore.nn.AdaptiveAvgPool2d
     mindspore.nn.AdaptiveMaxPool1d
     mindspore.nn.AdaptiveMaxPool2d
+    mindspore.nn.AdaptiveMaxPool3d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
     mindspore.nn.MaxPool1d

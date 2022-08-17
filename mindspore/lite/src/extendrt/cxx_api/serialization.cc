@@ -23,6 +23,7 @@
 #include "extendrt/cxx_api/dlutils.h"
 #endif
 #include "utils/crypto.h"
+#include "extendrt/cxx_api/file_utils.h"
 
 namespace mindspore {
 static Status RealPath(const std::string &file, std::string *realpath_str) {
@@ -40,7 +41,7 @@ static Status RealPath(const std::string &file, std::string *realpath_str) {
   return kSuccess;
 }
 
-static Buffer ReadFile(const std::string &file) {
+Buffer ReadFile(const std::string &file) {
   Buffer buffer;
   if (file.empty()) {
     MS_LOG(ERROR) << "Pointer file is nullptr";
@@ -105,7 +106,6 @@ Status Serialization::Load(const void *model_data, size_t data_size, ModelType m
     MS_LOG(ERROR) << err_msg.str();
     return Status(kMEInvalidInput, err_msg.str());
   }
-
   if (model_type == kMindIR) {
     FuncGraphPtr anf_graph = nullptr;
     try {
@@ -119,7 +119,7 @@ Status Serialization::Load(const void *model_data, size_t data_size, ModelType m
           MS_LOG(ERROR) << err_msg.str();
           return Status(kMEInvalidInput, err_msg.str());
         } else {
-          anf_graph = ConvertStreamToFuncGraph(reinterpret_cast<const char *>(model_data), data_size);
+          anf_graph = ConvertStreamToFuncGraph(reinterpret_cast<const char *>(model_data), data_size, true);
         }
       } else {
         size_t plain_data_size;
@@ -130,7 +130,7 @@ Status Serialization::Load(const void *model_data, size_t data_size, ModelType m
           MS_LOG(ERROR) << err_msg.str();
           return Status(kMEInvalidInput, err_msg.str());
         }
-        anf_graph = ConvertStreamToFuncGraph(reinterpret_cast<const char *>(plain_data.get()), plain_data_size);
+        anf_graph = ConvertStreamToFuncGraph(reinterpret_cast<const char *>(plain_data.get()), plain_data_size, true);
       }
     } catch (const std::exception &) {
       err_msg << "Load model failed. Please check the valid of dec_key and dec_mode.";
@@ -180,8 +180,7 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
       MS_LOG(ERROR) << err_msg.str();
       return Status(kMEInvalidInput, err_msg.str());
     }
-    MS_LOG(ERROR) << dec_key.len;
-    MindIRLoader mindir_loader(false, dec_key.len == 0 ? nullptr : dec_key.key, dec_key.len, CharToString(dec_mode),
+    MindIRLoader mindir_loader(true, dec_key.len == 0 ? nullptr : dec_key.key, dec_key.len, CharToString(dec_mode),
                                false);
     anf_graph = mindir_loader.LoadMindIR(file_path);
     if (anf_graph == nullptr) {
@@ -195,7 +194,7 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
     std::vector<std::string> preprocessor = mindir_loader.LoadPreprocess(file_path);
     if (!preprocessor.empty()) {
       std::string dataengine_so_path;
-      Status dlret = DLSoPath(&dataengine_so_path);
+      Status dlret = DLSoPath("libmindspore.so", "_c_dataengine", &dataengine_so_path);
       CHECK_FAIL_AND_RELEASE(dlret, nullptr, "Parse dataengine_so failed: " + dlret.GetErrDescription());
 
       void *handle = nullptr;
@@ -265,7 +264,7 @@ Status Serialization::Load(const std::vector<std::vector<char>> &files, ModelTyp
       MS_LOG(ERROR) << err_msg.str();
       return Status(kMEInvalidInput, err_msg.str());
     }
-    MindIRLoader mindir_loader(false, dec_key.len == 0 ? nullptr : dec_key.key, dec_key.len, CharToString(dec_mode),
+    MindIRLoader mindir_loader(true, dec_key.len == 0 ? nullptr : dec_key.key, dec_key.len, CharToString(dec_mode),
                                true);
     auto anf_graphs = mindir_loader.LoadMindIRs(files_path);
     if (anf_graphs.size() != files_path.size()) {
@@ -276,7 +275,7 @@ Status Serialization::Load(const std::vector<std::vector<char>> &files, ModelTyp
 #if !defined(_WIN32) && !defined(_WIN64)
     // Dataset so loading
     std::string dataengine_so_path;
-    Status dlret = DLSoPath(&dataengine_so_path);
+    Status dlret = DLSoPath("libmindspore.so", "_c_dataengine", &dataengine_so_path);
     CHECK_FAIL_AND_RELEASE(dlret, nullptr, "Parse dataengine_so failed: " + dlret.GetErrDescription());
 
     void *handle = nullptr;
@@ -327,7 +326,7 @@ Status Serialization::Load(const std::vector<std::vector<char>> &files, ModelTyp
   return Status(kMEInvalidInput, err_msg.str());
 }
 
-Status Serialization::SetParameters(const std::map<std::string, Buffer> &, Model *) {
+Status Serialization::SetParameters(const std::map<std::vector<char>, Buffer> &, Model *) {
   MS_LOG(ERROR) << "Unsupported feature.";
   return kMEFailed;
 }

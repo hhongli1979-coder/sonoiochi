@@ -20,6 +20,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "mindspore/core/ir/anf.h"
 #include "mindapi/ir/func_graph.h"
+#include "ops/core_ops.h"
 
 using mindspore::converter::ConverterParameters;
 using mindspore::converter::kFmkTypeCaffe;
@@ -67,5 +68,6 @@ TEST_F(ModelParserRegistryTest, TestRegistry) {
   ++iter;
   bool is_return = opt::CheckPrimitiveType(*iter, prim::kPrimReturn);
   ASSERT_EQ(is_return, true);
+  delete model_parser;
 }
 }  // namespace mindspore

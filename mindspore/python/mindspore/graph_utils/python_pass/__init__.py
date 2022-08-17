@@ -13,8 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """Reference for python pass registration."""
-from .python_pass_register import register_pass, unregister_pass, gen_new_parameter, cancel_new_parameter, set_renorm,\
-    set_reopt
+from __future__ import absolute_import
+
+from mindspore.graph_utils.python_pass.python_pass_register import register_pass, unregister_pass,\
+    gen_new_parameter, cancel_new_parameter, set_renorm, set_reopt
 
 __all__ = [
     "register_pass",

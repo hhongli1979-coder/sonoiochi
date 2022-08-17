@@ -103,6 +103,12 @@ class GraphKernelFlags {
   bool enable_low_precision{false};
 
   /**
+   * Debug mode for graph kernel.
+   * Enable Debug mode for graph kernel
+   */
+  bool enable_debug_mode{false};
+
+  /**
    * Expand and cluster AKG's operators by level.
    */
   unsigned int fusion_ops_level{OpLevel_0};
@@ -122,6 +128,12 @@ class GraphKernelFlags {
    * but if it's also changed in "graph_kernel_flags", then the "graph_kernel_flags" will prevail.
    */
   unsigned int opt_level{0};  // defaults 0 or 2
+
+  /**
+   * Maximum number of dom ops to fuse with reduce. Valid value should be non-negative.
+   * If set negative, default value(20 on GPU/CPU, 10 on Ascend) will be used.
+   */
+  int reduce_fuse_depth{-1};
 
   /**
    * Online tuning level, value from 0 to 3.

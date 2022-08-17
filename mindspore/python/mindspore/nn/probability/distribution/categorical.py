@@ -39,17 +39,6 @@ class Categorical(Distribution):
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.int32.
         name (str): The name of the distribution. Default: Categorical.
 
-    Inputs and Outputs of APIs:
-        The accessible APIs of the Categorical distribution are defined in the base class, including:
-
-        - `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`
-        - `mean`, `sd`, `var`, and `entropy`
-        - `kl_loss` and `cross_entropy`
-        - `sample`
-
-        For more details of all APIs, including the inputs and outputs of the APIs of the Categorical distribution,
-        please refer to :class:`mindspore.nn.probability.distribution.Distribution`, and examples below.
-
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -164,8 +153,7 @@ class Categorical(Distribution):
         self.less = P.Less()
         # when the graph kernel mode is enable
         # use Log directly as akg will handle the corner cases
-        self.log = P.Log() if context.get_context(
-            "enable_graph_kernel") else log_generic
+        self.log = P.Log() if context.get_context("enable_graph_kernel") else log_generic
         self.log_softmax = P.LogSoftmax()
         self.logicor = P.LogicalOr()
         self.logicand = P.LogicalAnd()

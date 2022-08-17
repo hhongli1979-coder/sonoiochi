@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_OPS_UTILS_H_
 
 #include "mindspore/core/ops/core_ops.h"
+#include "mindspore/core/utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {
@@ -25,6 +26,7 @@ constexpr size_t MAX_RECURSIVE_DEPTH = 100000;
 constexpr size_t PRELU_INPUTS_SIZE = 2;
 constexpr size_t PRELU_OUTPUTS_SIZE = 1;
 constexpr size_t PRELU_SECOND_INPUT_SIZE = 1;
+constexpr int64_t MICRO_INTERLEAVED_SIZE = 2;
 constexpr int64_t PRELU_CHANNEL_INDEX = 1;
 constexpr int64_t PRELU_CHANNEL_STRATEGY = 1;
 constexpr int64_t NO_SPLIT_MAP = -1;
@@ -118,7 +120,7 @@ constexpr char OUTPUT_TYPE[] = "output_type";
 constexpr char CROSS_BATCH[] = "cross_batch";
 constexpr char STEP_PARALLEL_BEGIN[] = "step_parallel_begin";
 constexpr char STEP_PARALLEL_END[] = "step_parallel_end";
-constexpr char STEP_AUTO_PARALLEL_BEGIN[] = "step_auto_parallel_begin.dot";
+constexpr char STEP_AUTO_PARALLEL_BEGIN[] = "step_auto_parallel_begin";
 constexpr char REQUIRES_GRAD[] = "requires_grad";
 constexpr char PARAM_NAME[] = "name";
 constexpr char RESHAPEINFO[] = "ReshapeInfo";
@@ -331,6 +333,7 @@ constexpr char REPEAT_ELEMENTS[] = "RepeatElements";
 constexpr char TENSOR_DOT[] = "TensorDot";
 constexpr char RANGE[] = "Range";
 constexpr char ONEHOT[] = "OneHot";
+constexpr char ONEHOT_INFO[] = "OneHotInfo";
 constexpr char DROPOUT_DO_MASK[] = "DropoutDoMask";
 constexpr char DROPOUT_GEN_MASK[] = "DropoutGenMask";
 constexpr char TILE[] = "Tile";
@@ -486,6 +489,8 @@ constexpr char TRUNCATE_DIV[] = "TruncateDiv";
 constexpr char TRUNCATE_MOD[] = "TruncateMod";
 constexpr char INPLACE_ADD[] = "InplaceAdd";
 constexpr char INPLACE_SUB[] = "InplaceSub";
+constexpr char INPLACE_UPDATE[] = "InplaceUpdate";
+constexpr char INPLACE_UPDATEV2[] = "InplaceUpdateV2";
 constexpr char CDIST[] = "Cdist";
 constexpr char L2_LOSS[] = "L2Loss";
 constexpr char LERP[] = "Lerp";
@@ -518,6 +523,10 @@ constexpr char PARAMETER_START[] = "parameter_start";
 constexpr char PARAM_INDEX[] = "param_index";
 constexpr char PARAMETER[] = "parameter";
 constexpr char FUNC_GRAPH_FLAG_STRIDED_SLICE[] = "strided_slice_flag";
+constexpr char INTERLEAVED_NUM[] = "interleave_num";
+constexpr char FORWARD_NODE_UNIQUE_ID[] = "forward_node_unique_id";
+constexpr char MICRO_INTERLEAVED_INDEX[] = "micro_interleaved_index";
+constexpr char MICRO_INTERLEAVED_FORWARD_COMM_ORDER[] = "micro_interleaved_forward_comm_order";
 
 // Parallel don't care
 constexpr char STRING_EQUAL[] = "string_equal";
@@ -575,9 +584,24 @@ constexpr char TENSOR_SCATTER_UPDATE[] = "TensorScatterUpdate";
 constexpr char MIN_MAX_UPDATE_PER_LAYER[] = "MinMaxUpdatePerLayer";
 constexpr char STACK[] = "Stack";
 
-constexpr size_t LAST_INDEX(size_t s) { return s - 1; }
-constexpr size_t SECOND_FROM_END(size_t s) { return s - 2; }
-constexpr size_t THIRD_FROM_END(size_t s) { return s - 3; }
+constexpr size_t LAST_INDEX(size_t s) {
+  if (s < 1) {
+    MS_LOG(EXCEPTION) << "Get last index for an empty size.";
+  }
+  return s - 1;
+}
+constexpr size_t SECOND_FROM_END(size_t s) {
+  if (s < 2) {
+    MS_LOG(EXCEPTION) << "Get second index from end for a size less than two.";
+  }
+  return s - 2;
+}
+constexpr size_t THIRD_FROM_END(size_t s) {
+  if (s < 3) {
+    MS_LOG(EXCEPTION) << "Get third index from end for a size less than three.";
+  }
+  return s - 3;
+}
 }  // namespace parallel
 }  // namespace mindspore
 

@@ -30,6 +30,40 @@ namespace mindspore {
 namespace kernel {
 constexpr int64_t kInvalidShape = -2;
 
+string KernelTensor::GetAbstractName() const {
+  if (tensor_info_.abstract_base == nullptr) {
+    return "null(no abstract base)";
+  }
+  return tensor_info_.abstract_base->ToString();
+}
+
+bool KernelTensor::IsDynamicShape() const {
+  auto shape = this->GetShapeVector();
+  return std::any_of(shape.cbegin(), shape.cend(), [](auto i) { return i < 0; });
+}
+
+size_t KernelTensor::GetSizeInBytes() const {
+  auto unit_size = GetTypeByte(TypeIdToType(GetDtype()));
+  auto shapes = this->GetShapeVector();
+  if (shapes.size() == 0) {
+    return unit_size;
+  }
+
+  auto cur_size = unit_size;
+  for (const auto val : shapes) {
+    if (val < 0) {
+      MS_LOG_EXCEPTION << "Invalid shape value " << val << " for calculating size. Abstract name: " << GetAbstractName()
+                       << ". Please contact MindSpore support.";
+    }
+    if (val == 0) {
+      MS_LOG_WARNING << "One dim of the shape is 0. Abstract name: " << GetAbstractName() << ".";
+    }
+    cur_size *= val;
+  }
+
+  return cur_size;
+}
+
 TypeId KernelTensor::GetDtype() const {
   if (tensor_info_.abstract_base == nullptr) {
     return TypeId::kTypeUnknown;
@@ -48,7 +82,7 @@ TypeId KernelTensor::GetDtype() const {
   return elem->type_id();
 }
 
-std::vector<int64_t> KernelTensor::GetShapeVector() const {
+ShapeVector KernelTensor::GetShapeVector() const {
   auto base_shape_ptr = GetBaseShape();
   if (base_shape_ptr == nullptr || !base_shape_ptr->isa<abstract::Shape>()) {
     return {};
@@ -71,13 +105,13 @@ std::vector<TypeId> KernelTensor::GetListOrTupleDtype() const {
   if (type_ptr->isa<List>()) {
     auto tuple_ptr = type_ptr->cast<TuplePtr>();
     auto elements = tuple_ptr->elements();
-    std::transform(elements.begin(), elements.end(), std::back_inserter(types),
-                   [](const TypePtr &t) { return t->type_id(); });
+    (void)std::transform(elements.begin(), elements.end(), std::back_inserter(types),
+                         [](const TypePtr &t) { return t->type_id(); });
   } else if (type_ptr->isa<Tuple>()) {
     auto tuple_ptr = type_ptr->cast<TuplePtr>();
     auto elements = tuple_ptr->elements();
-    std::transform(elements.begin(), elements.end(), std::back_inserter(types),
-                   [](const TypePtr &t) { return t->type_id(); });
+    (void)std::transform(elements.begin(), elements.end(), std::back_inserter(types),
+                         [](const TypePtr &t) { return t->type_id(); });
   } else {
     types.push_back(TypeId::kTypeUnknown);
   }
@@ -85,7 +119,7 @@ std::vector<TypeId> KernelTensor::GetListOrTupleDtype() const {
   return types;
 }
 
-std::vector<std::vector<int64_t>> KernelTensor::GetListOrTupleShapeVector() const {
+ShapeArray KernelTensor::GetListOrTupleShapeVector() const {
   auto base_shape_ptr = GetBaseShape();
   // ListShape or TupleShape is inherited from SequenceShape.
   if (base_shape_ptr == nullptr || !base_shape_ptr->isa<abstract::SequenceShape>()) {
@@ -141,10 +175,10 @@ void KernelTensor::SetDeviceShapeAdaptively(const std::vector<int64_t> &device_s
   tensor_info_.device_shape_adaptively = device_shape_adaptively;
 }
 
-int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+int KernelMod::Resize(const BaseOperatorPtr & /* base_operator */, const std::vector<KernelTensorPtr> &inputs,
                       const std::vector<KernelTensorPtr> &outputs,
-                      const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  int ret = KRET_OK;
+                      const std::map<uint32_t, tensor::TensorPtr> & /* inputsOnHost */) {
+  auto ret = KRET_OK;
   workspace_size_list_.clear();
   input_size_list_.clear();
   for (auto &input : inputs) {
@@ -188,7 +222,7 @@ int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<Ke
     }
     (void)output_size_list_.emplace_back(tensor_size);
   }
-  return ret;
+  return static_cast<int>(ret);
 }
 }  // namespace kernel
 }  // namespace mindspore

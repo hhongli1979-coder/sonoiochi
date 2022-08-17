@@ -28,7 +28,6 @@ from mindspore.common.initializer import initializer
 from mindspore.train.model import Model
 from mindspore.nn.wrap.cell_wrapper import PipelineCell, MicroBatchInterleaved, _MicroBatch, Cell
 
-
 class DatasetLenet():
     def __init__(self, data, label, length=3):
         self.data = data
@@ -466,7 +465,7 @@ class TestPipelineSplitWithNoOptimizer:
         self.cat_fp16_from_ir(pattern='grad_mirror_MirrorMicroStepOperator',
                               target_count=2)
         self.cat_fp16_from_ir(pattern='Cast(',
-                              target_count=14)
+                              target_count=16)
 
     def test_pipeline_with_micro_batch_no_parallel_optimizer(self):
         """
@@ -485,7 +484,7 @@ class TestPipelineSplitWithNoOptimizer:
         self.cat_fp16_from_ir(pattern='grad_mirror_MirrorMicroStepOperator',
                               target_count=2)
         self.cat_fp16_from_ir(pattern='Cast(',
-                              target_count=26)
+                              target_count=28)
 
 def test_pipeline_split_stage0_device_num_48():
     """

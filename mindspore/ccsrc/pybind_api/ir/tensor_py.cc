@@ -142,7 +142,7 @@ static std::string GetPyTypeFormat(TypeId data_type) {
 
 static bool IsCContiguous(const py::array &input) {
   auto flags = static_cast<unsigned int>(input.flags());
-  return (flags & pybind11::detail::npy_api::NPY_ARRAY_C_CONTIGUOUS_) != 0;
+  return (flags & static_cast<unsigned int>(pybind11::detail::npy_api::NPY_ARRAY_C_CONTIGUOUS_)) != 0;
 }
 
 // TensorDataNumpy implements TensorData using numpy array.
@@ -188,10 +188,8 @@ class TensorDataNumpy : public TensorData {
   }
 
   /// py::array object.
-  py::array py_array() const {
-    // Use dummy owner to avoid copy data.
-    py::str dummyOwner;
-    return py::array(py::dtype(buffer_), buffer_.shape, buffer_.strides, buffer_.ptr, dummyOwner);
+  py::array py_array(const py::handle &owner = py::handle()) const {
+    return py::array(py::dtype(buffer_), buffer_.shape, buffer_.strides, buffer_.ptr, owner);
   }
 
  private:
@@ -222,11 +220,11 @@ TensorPtr TensorPy::MakeTensor(const py::array &input, const TypePtr &type_ptr) 
   std::unique_ptr<char[]> tmp_buf;
   if (!IsCContiguous(input)) {
     Py_buffer pybuf;
-    if (PyObject_GetBuffer(input.ptr(), &pybuf, PyBUF_ANY_CONTIGUOUS)) {
+    if (PyObject_GetBuffer(input.ptr(), &pybuf, PyBUF_ANY_CONTIGUOUS) != 0) {
       MS_LOG(EXCEPTION) << "Failed to get buffer from the input!";
     }
     tmp_buf = std::make_unique<char[]>(pybuf.len);
-    if (PyBuffer_ToContiguous(tmp_buf.get(), &pybuf, pybuf.len, 'C')) {
+    if (PyBuffer_ToContiguous(tmp_buf.get(), &pybuf, pybuf.len, 'C') != 0) {
       MS_LOG(EXCEPTION) << "Can't copy numpy.ndarray to a contiguous buffer.";
     }
     PyBuffer_Release(&pybuf);
@@ -385,14 +383,14 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
 }
 
 py::array TensorPy::AsNumpy(const Tensor &tensor) {
+  py::object self = py::cast(&tensor);
   auto data_numpy = dynamic_cast<const TensorDataNumpy *>(&tensor.data());
   if (data_numpy != nullptr) {
     // Return internal numpy array if tensor data is implemented base on it.
-    return data_numpy->py_array();
+    return data_numpy->py_array(self);
   }
   // Otherwise, create numpy array by buffer protocol.
   auto info = GetPyBufferInfo(tensor);
-  py::object self = py::cast(&tensor);
   return py::array(py::dtype(info), info.shape, info.strides, info.ptr, self);
 }
 

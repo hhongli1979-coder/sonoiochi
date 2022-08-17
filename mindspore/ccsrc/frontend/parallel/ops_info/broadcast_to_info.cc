@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "pipeline/jit/resource.h"
@@ -64,8 +65,8 @@ Status BroadcastToInfo::CheckStrategy(const StrategyPtr &strategy) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy";
     return FAILED;
   }
-
-  auto stra = strategy->GetInputDim().at(0);
+  auto input_dim = strategy->GetInputDim();
+  auto stra = input_dim.at(0);
   auto in_shape = inputs_shape_.at(0);
   for (size_t i = 0; i < stra.size(); ++i) {
     if ((in_shape[i] == 1) && (stra[i] != 1)) {
@@ -107,7 +108,7 @@ Status BroadcastToInfo::InferTensorMap() {
   for (size_t i = 0; i < len_diff; ++i) {
     out_tensor_map.push_back(MAP_NONE);
   }
-  std::copy(in_tensor_map.begin(), in_tensor_map.end(), std::back_inserter(out_tensor_map));
+  (void)std::copy(in_tensor_map.begin(), in_tensor_map.end(), std::back_inserter(out_tensor_map));
   outputs_tensor_map_.push_back(out_tensor_map);
   return SUCCESS;
 }
@@ -141,7 +142,7 @@ std::vector<StrategyPtr> BroadcastToInfo::GenerateOpStrategies(int64_t stage_id)
     if ((sp == nullptr) || sp->GetInputDim().empty()) {
       MS_LOG(EXCEPTION) << name_ << ": The strategy is null or empty";
     }
-    Strategys tmp_strategy;
+    Strategies tmp_strategy;
     Dimensions first_input_strategy = sp->GetInputDim()[0];
     for (size_t i = 0; i < inputs_shape_.size(); ++i) {
       tmp_strategy.push_back(first_input_strategy);
@@ -176,5 +177,7 @@ ReplaceGraphPtr BroadcastToInfo::replace_graph(const CNodePtr &cnode) {
   }
   return replace_graph_;
 }
+
+REGISTER(BroadcastToInfo);
 }  // namespace parallel
 }  // namespace mindspore

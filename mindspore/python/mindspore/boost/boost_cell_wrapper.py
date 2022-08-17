@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """Boost Mode Cell Wrapper."""
+from __future__ import absolute_import
+
 import numpy as np
 from mindspore.nn.wrap import TrainOneStepCell
 import mindspore.context as context
@@ -28,16 +30,14 @@ from mindspore.ops import functional as F
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
-from .boost import AutoBoost
-from .grad_freeze import FreezeOpt, freeze_cell
-from .adasum import AdaSum
-from .dim_reduce import DimReduce
-from .grad_accumulation import gradient_accumulation_op, gradient_clear_op
-from .base import _load_local_pca_mat
-
+from mindspore.boost.boost import AutoBoost
+from mindspore.boost.grad_freeze import FreezeOpt, freeze_cell
+from mindspore.boost.adasum import AdaSum
+from mindspore.boost.dim_reduce import DimReduce
+from mindspore.boost.grad_accumulation import gradient_accumulation_op, gradient_clear_op
+from mindspore.boost.base import _load_local_pca_mat
 
 __all__ = ["BoostTrainOneStepCell", "BoostTrainOneStepWithLossScaleCell"]
-
 
 _get_delta_weight = C.MultitypeFuncGraph("_get_delta_weight")
 
@@ -62,11 +62,13 @@ reciprocal = P.Reciprocal()
 
 @_grad_scale.register("Tensor", "Tensor")
 def tensor_grad_scale(scale, grad):
+    """grad scale function for tensor"""
     return grad * F.cast(reciprocal(scale), F.dtype(grad))
 
 
 @_grad_scale.register("Tensor", "RowTensor")
 def tensor_grad_scale_row_tensor(scale, grad):
+    """grad scale function for row tensor"""
     return RowTensor(grad.indices,
                      grad.values * F.cast(reciprocal(scale), F.dtype(grad.values)),
                      grad.dense_shape)
@@ -116,6 +118,10 @@ class BoostTrainOneStepCell(TrainOneStepCell):
     Outputs:
         Tensor, a tensor means the loss value, the shape of which is usually :math:`()`.
 
+        - loss(Tensor): A scalar Tensor.
+        - overflow(Tensor): A scalar Tensor which type is bool.
+        - loss scaling value(Tensor): A scalar Tensor.
+
     Raises:
         TypeError: If `sens` is not a number.
 
@@ -164,6 +170,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
                                      self.auto_boost.boost_config.get("grad_accumulation", False)
         self.max_accumulation_step = 1
         if self.use_grad_accumulation:
+
             self.max_accumulation_step = self.auto_boost.grad_accumulation_step
             if self.max_accumulation_step <= 1:
                 self.max_accumulation_step = 1
@@ -174,20 +181,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
 
         self.enable_dim_reduce = self.check_dim_reduce_enable()
         if self.enable_dim_reduce:
-            local_pca_mat_path = self.auto_boost.local_pca_mat_path
-            rho = self.auto_boost.rho
-            gamma = self.auto_boost.gamma
-            alpha = self.auto_boost.alpha
-            sigma = self.auto_boost.sigma
-            _rank = _get_global_rank()
-            _rank_size = 1 if self.parallel_mode == ParallelMode.STAND_ALONE else get_group_size()
-            _device_number = self.auto_boost.device_number
-            n_components = self.auto_boost.n_components
-            timeout = self.auto_boost.timeout
-            pca_mat = _load_local_pca_mat(local_pca_mat_path, timeout)
-            self.weights_clone = ParameterTuple(self.weights).clone(prefix="weights_clone", init="same")
-            self.dim_reduce = DimReduce(self.network, self.optimizer, self.weights, pca_mat, n_components, rho, gamma,
-                                        alpha, sigma, _rank, _rank_size)
+            self.__init_dim_reduce()
 
         self.freeze_nets = None
         self.step = Parameter(Tensor(0, dtype=mstype.int32))
@@ -205,28 +199,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         self.enable_adasum = self.check_adasum_enable()
         self.sync_tensor = Parameter(Tensor(0, dtype=mstype.int32))
         if self.enable_adasum:
-            _rank = _get_global_rank()
-            _rank_size = get_group_size()
-            _device_number = self.auto_boost.device_number
-            self.device_number = _device_number
-            group_number = _rank_size // _device_number
-
-            self.server_rank = _rank % _device_number
-            parameter_rank_number = len(self.weights) // _device_number
-            self.start = [x * parameter_rank_number for x in range(_device_number)]
-            self.end = [(x + 1) * parameter_rank_number for x in range(_device_number)]
-            self.end[-1] = len(self.weights)
-
-            current_weights = self.weights[self.start[self.server_rank]: self.end[self.server_rank]]
-            self.grad_clone = ParameterTuple(current_weights).clone(prefix="delta_weight")
-            self.adasum = AdaSum(_rank, _device_number, group_number, self.grad_clone)
-
-            self.degree = int(self.degree / group_number)
-            group_list = [list(range(x * self.degree, (x + 1) * self.degree)) for x in range(group_number)]
-            current_index = _rank // _device_number
-            server_group_name = "allreduce_" + str(current_index)
-            create_group(server_group_name, group_list[current_index])
-            self.grad_reducer = DistributedGradReducer(self.weights, self.mean, self.degree, group=server_group_name)
+            self.__init_adasum()
 
     def construct(self, *inputs):
         if self.freeze:
@@ -254,7 +227,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         Args:
             inputs (tuple(Tensor)): Tuple of input tensors with shape :math:`(N, \ldots)`.
 
-        Outputs:
+        Returns:
             - **loss** (Tensor) -  Network loss, tensor with shape :math:`()`.
         """
         if self.train_strategy is None:
@@ -280,7 +253,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
             sens (Tensor): Tensor with shape :math:`()`.
             inputs (tuple(Tensor)): Tuple of input tensors with shape :math:`(N, \ldots)`.
 
-        Outputs:
+        Returns:
             - **loss** (Tensor) -  Network loss, tensor with shape :math:`()`.
         """
         loss = F.depend(loss, self.hyper_map(F.partial(gradient_accumulation_op, self.max_accumulation_step),
@@ -310,7 +283,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
             loss (Tensor): Tensor with shape :math:`()`.
             grads (tuple(Tensor)): Tuple of gradient tensors.
 
-        Outputs:
+        Returns:
             - **loss** (Tensor) -  Network loss, tensor with shape :math:`()`.
         """
         loss = F.depend(loss, self.optimizer(grads))
@@ -333,6 +306,9 @@ class BoostTrainOneStepCell(TrainOneStepCell):
     def check_adasum_enable(self):
         r"""
         Check adasum enable.
+
+        Returns:
+            - **enable_adasum** (bool) - Check whether the Adasum algorithm is enabled.
         """
         if not getattr(self.optimizer, "adasum", None) or not self.reducer_flag:
             return False
@@ -345,10 +321,55 @@ class BoostTrainOneStepCell(TrainOneStepCell):
     def check_dim_reduce_enable(self):
         r"""
         Check dim_reduce enable.
+
+        Returns:
+            - **enable_dim_reduce** (bool) - Check whether the dimensionality reduction second-order training
+              algorithm is enabled.
         """
         if not getattr(self.optimizer, "dim_reduce", None):
             return False
         return True
+
+    def __init_dim_reduce(self):
+        """dim reduce algorithm init method."""
+        local_pca_mat_path = self.auto_boost.local_pca_mat_path
+        rho = self.auto_boost.rho
+        gamma = self.auto_boost.gamma
+        alpha = self.auto_boost.alpha
+        sigma = self.auto_boost.sigma
+        _rank = _get_global_rank()
+        _rank_size = 1 if self.parallel_mode == ParallelMode.STAND_ALONE else get_group_size()
+        n_components = self.auto_boost.n_components
+        timeout = self.auto_boost.timeout
+        pca_mat = _load_local_pca_mat(local_pca_mat_path, timeout)
+        self.weights_clone = ParameterTuple(self.weights).clone(prefix="weights_clone", init="same")
+        self.dim_reduce = DimReduce(self.network, self.optimizer, self.weights, pca_mat, n_components, rho, gamma,
+                                    alpha, sigma, _rank, _rank_size)
+
+    def __init_adasum(self):
+        """adasum algorithm init method."""
+        _rank = _get_global_rank()
+        _rank_size = get_group_size()
+        _device_number = self.auto_boost.device_number
+        self.device_number = _device_number
+        group_number = _rank_size // _device_number
+
+        self.server_rank = _rank % _device_number
+        parameter_rank_number = len(self.weights) // _device_number
+        self.start = [x * parameter_rank_number for x in range(_device_number)]
+        self.end = [(x + 1) * parameter_rank_number for x in range(_device_number)]
+        self.end[-1] = len(self.weights)
+
+        current_weights = self.weights[self.start[self.server_rank]: self.end[self.server_rank]]
+        self.grad_clone = ParameterTuple(current_weights).clone(prefix="delta_weight")
+        self.adasum = AdaSum(_rank, _device_number, group_number, self.grad_clone)
+
+        self.degree = int(self.degree // group_number)
+        group_list = [list(range(x * self.degree, (x + 1) * self.degree)) for x in range(group_number)]
+        current_index = _rank // _device_number
+        server_group_name = "allreduce_" + str(current_index)
+        create_group(server_group_name, group_list[current_index])
+        self.grad_reducer = DistributedGradReducer(self.weights, self.mean, self.degree, group=server_group_name)
 
 
 class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
@@ -427,6 +448,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         >>> train_network = boost.BoostTrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_sense=scaling_sens)
         >>> output = train_network(inputs, label)
     """
+
     def __init__(self, network, optimizer, scale_sense):
         super(BoostTrainOneStepWithLossScaleCell, self).__init__(network, optimizer, sens=None)
         self.base = Tensor(1, mstype.float32)
@@ -437,7 +459,6 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         self.gpu_target = (context.get_context("device_target") == "GPU")
         self.loss_scaling_manager = None
 
-        print(self.auto_boost.boost_config, flush=True)
         if self.auto_boost.boost_config.get("loss_scale_group", False):
             self.enable_enhanced_amp = True
             if not isinstance(scale_sense, Cell) or not hasattr(scale_sense, "set_loss_scale_status"):
@@ -484,17 +505,22 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             overflow = self._process_loss_scale(cond)
             # if there is no overflow, do optimize
             if not overflow:
-                if self.use_grad_accumulation:
-                    loss = self.gradient_accumulation_process(loss, grads, scaling_sens_filled, *inputs)
-                else:
-                    if self.enable_dim_reduce:
-                        loss = F.depend(loss, self.dim_reduce(loss, grads, scaling_sens_filled, self.weights,
-                                                              self.weights_clone, *inputs))
-                    elif self.enable_adasum:
-                        loss = F.depend(loss, self.adasum_process(loss, grads))
-                    else:
-                        loss = F.depend(loss, self.optimizer(grads))
+                loss = self.__multi_update(loss, grads, scaling_sens_filled, *inputs)
         return loss, cond, scaling_sens
+
+    def __multi_update(self, loss, grads, scaling_sens_filled, *inputs):
+        """enable multi-algorithm's process"""
+        if self.use_grad_accumulation:
+            loss = self.gradient_accumulation_process(loss, grads, scaling_sens_filled, *inputs)
+        else:
+            if self.enable_dim_reduce:
+                loss = F.depend(loss, self.dim_reduce(loss, grads, scaling_sens_filled, self.weights,
+                                                      self.weights_clone, *inputs))
+            elif self.enable_adasum:
+                loss = F.depend(loss, self.adasum_process(loss, grads))
+            else:
+                loss = F.depend(loss, self.optimizer(grads))
+        return loss
 
     def _get_dynamic_overflow_status(self, param):
         """
@@ -530,7 +556,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             bool, overflow value.
             float, loss scale value.
         """
-        overflow_global_flag = 0
+        overflow_global_flag = Tensor(0, mstype.int32)
         layer = 0
         loss_scale_temp = ()
         for param in self.overflow_status_list:
@@ -711,8 +737,8 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             subcell = cells[name]
             if subcell == network:
                 continue
-            elif "GroupLossScaleManager" in subcell.cls_name:
-                network._cells[name] = _OutputToFloat16(subcell.to_float(mstype.float32)) # pylint: disable=W0212
+            if "GroupLossScaleManager" in subcell.cls_name:
+                network._cells[name] = _OutputToFloat16(subcell.to_float(mstype.float32))  # pylint: disable=W0212
                 change = True
             else:
                 self._do_keep_mix_fp32(subcell)

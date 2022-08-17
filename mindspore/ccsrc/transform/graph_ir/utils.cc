@@ -64,14 +64,6 @@ OpAdapterPtr FindAdapter(const std::string &name, bool train) {
   MS_LOG(EXCEPTION) << "Can't find OpAdapter for " << name;
 }
 
-void EraseGeResource() {
-  DfGraphManager::GetInstance().DeleteGraphRunner();
-  DfGraphManager::GetInstance().EraseAnfGraph();
-  DfGraphManager::GetInstance().DeleteGeSession();
-}
-
-void ClearGraphWrapper() { DfGraphManager::GetInstance().ClearGraph(); }
-
 void ClearGeSessionAndRunner() {
   DfGraphManager::GetInstance().DeleteGraphRunner();
   DfGraphManager::GetInstance().DeleteGeSession();
@@ -109,32 +101,36 @@ bool IsWhileNode(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return false;
   }
-  if (!IsPartialSuccNode(node)) {
-    return false;
-  }
   auto cnode = node->cast<CNodePtr>();
-  if (!IsPartialCNode(cnode->input(0))) {
+  ValueNodePtr graph_node = nullptr;
+  if (IsPartialSuccNode(cnode) && IsPartialCNode(cnode->input(0))) {
+    auto partial_node = cnode->input(0);
+    MS_EXCEPTION_IF_NULL(partial_node);
+    auto c_partial_node = partial_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(c_partial_node);
+    auto graph_node_input = c_partial_node->input(1);
+    MS_EXCEPTION_IF_NULL(graph_node_input);
+    graph_node = graph_node_input->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(graph_node);
+  } else if (cnode->input(0)->isa<ValueNode>()) {
+    graph_node = cnode->input(0)->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(graph_node);
+  } else {
     return false;
   }
-  auto partial_node = cnode->input(0);
-  MS_EXCEPTION_IF_NULL(partial_node);
 
-  auto c_partial_node = partial_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(c_partial_node);
-
-  auto graph_node_input = c_partial_node->input(1);
-  MS_EXCEPTION_IF_NULL(graph_node_input);
-  auto graph_node = graph_node_input->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(graph_node);
   auto graph_node_value = graph_node->value();
   MS_EXCEPTION_IF_NULL(graph_node_value);
+  if (!graph_node_value->isa<FuncGraph>()) {
+    return false;
+  }
   auto cond_graph = graph_node_value->cast<FuncGraphPtr>();
   MS_EXCEPTION_IF_NULL(cond_graph);
   if (!cond_graph->recursive()) {
     return false;
   }
   const auto &cond_set = cond_graph->nodes();
-  for (auto beg = cond_set.begin(); beg != cond_set.end(); beg++) {
+  for (auto beg = cond_set.begin(); beg != cond_set.end(); ++beg) {
     if (!((*beg)->isa<CNode>())) {
       continue;
     }
@@ -208,9 +204,8 @@ GraphRunnerPtr NewGraphRunner(const GraphRunnerOptions &options) {
 
 void SetGraphRunner(const GraphRunnerPtr &runner) { DfGraphManager::GetInstance().SetGraphRunner(runner); }
 void ClearGraph() { DfGraphManager::GetInstance().ClearGraph(); }
-Status AddGraph(const std::string &name, const DfGraphPtr &graph, const std::vector<transform::GeTensorPtr> &inputs,
-                const OptionMap &options) {
-  return DfGraphManager::GetInstance().AddGraph(name, graph, inputs, options);
+Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options) {
+  return DfGraphManager::GetInstance().AddGraph(name, graph, options);
 }
 void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr) {
   DfGraphManager::GetInstance().SetAnfGraph(name, anf_graph_ptr);
@@ -250,19 +245,6 @@ int ErrCode(DfGraphConvertorPtr converter) {
   return converter->ErrCode();
 }
 
-void DrawComputeGraph(DfGraphConvertorPtr converter, const std::string &name) {
-  MS_EXCEPTION_IF_NULL(converter);
-  return converter->DrawComputeGraph(name);
-}
-void DrawInitGraph(DfGraphConvertorPtr converter, const std::string &name) {
-  MS_EXCEPTION_IF_NULL(converter);
-  return converter->DrawInitGraph(name);
-}
-void DrawSaveCheckpointGraph(DfGraphConvertorPtr converter, const std::string &name) {
-  MS_EXCEPTION_IF_NULL(converter);
-  return converter->DrawSaveCheckpointGraph(name);
-}
-
 DfGraphPtr GetComputeGraph(DfGraphConvertorPtr converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetComputeGraph();
@@ -284,11 +266,6 @@ std::shared_ptr<ge::Session> NewSession(const SessionOptions &sess_options) {
   return transform::GraphRunner::NewSession(sess_options);
 }
 
-Status BuildAllGraphs(const std::shared_ptr<GraphRunner> &runner) {
-  MS_EXCEPTION_IF_NULL(runner);
-  return runner->BuildAllGraphs();
-}
-
 Status RunGraph(const std::shared_ptr<transform::GraphRunner> &runner, const RunOptions &options,
                 const std::vector<GeTensorPtr> &inputs, std::vector<GeTensorPtr> *outputs) {
   MS_EXCEPTION_IF_NULL(runner);
@@ -300,8 +277,6 @@ Status RunGraphAsync(const std::shared_ptr<GraphRunner> &runner, const RunOption
   MS_EXCEPTION_IF_NULL(runner);
   return runner->RunGraphAsync(options, inputs, outputs);
 }
-
-void ClearOpAdapterMap() { transform::OpAdapterMap::get().clear(); }
 
 transform::Status CompileDatasetGraph(const DatasetGraphParam &param, const std::string &phase) {
   return BuildDatasetGraph(param, phase);

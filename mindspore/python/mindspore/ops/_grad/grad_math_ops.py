@@ -180,7 +180,7 @@ def _dyn_reduced_shape(input_shape, axis):
         for i in axis:
             real_axis += ((i + input_rank) % input_rank,)
         axis_shape = (len(real_axis),)
-    return DynamicStitch()([to_array(range(input_rank)), to_array(axis)],
+    return DynamicStitch()([to_array(range(input_rank)), to_array(real_axis)],
                            [input_shape, P.Fill()(ms.int32, axis_shape, 1)])
 
 
@@ -605,6 +605,19 @@ def get_bprop_rsqrt(self):
     return bprop
 
 
+@bprop_getters.register(G.RsqrtGrad)
+def get_bprop_rsqrt_grad(self):
+    """Grad definition for `RsqrtGrad` operation."""
+    rsqrt_grad = G.RsqrtGrad()
+
+    def bprop(y, grad, out, dout):
+        dy = -1.5 * grad * y * y * dout
+        dgrad = rsqrt_grad(y, dout)
+        return dy, dgrad
+
+    return bprop
+
+
 @bprop_getters.register(P.Reciprocal)
 def get_bprop_reciprocal(self):
     """Grad definition for `Reciprocal` operation."""
@@ -937,7 +950,7 @@ def get_bprop_reduce_mean(self):
         grad = _sum_grad(x, axis, dout)
         shape_x = shape_op(x)
         shape_out = shape_op(out)
-        if -1 in shape_x:
+        if is_shape_unknown(shape_x):
             shape_x = dyn_shape_op(x)
             shape_out = dyn_shape_op(out)
             div_shape = reduce_prod(shape_x) / reduce_prod(shape_out)

@@ -40,7 +40,6 @@ class MaskedFillCpuKernelMod : public NativeCpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
@@ -52,9 +51,13 @@ class MaskedFillCpuKernelMod : public NativeCpuKernelMod {
   MaskedFillFunc kernel_func_;
   size_t output_size_{1};
   size_t inner_size_{1};
+  size_t value_size_{1};
+  int64_t batch_rank_{0};
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> mask_shape_;
   std::vector<int64_t> output_shape_;
+  std::vector<size_t> mask_index_;
+  std::vector<size_t> input_index_;
   bool need_broadcast_{false};
 };
 }  // namespace kernel

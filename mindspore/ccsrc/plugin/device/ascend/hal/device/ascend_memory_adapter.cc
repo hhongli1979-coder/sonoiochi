@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 
 #include <algorithm>
+#include "ir/func_graph.h"
 #include "runtime/mem.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
@@ -33,6 +34,7 @@ constexpr size_t kExtraReservedMemory = 10485760;   // 10mb
 constexpr double kHalfRatio = 0.5;
 // The Ascend max available device memory is 32GB.
 constexpr float kAscendMaxDeviceMemory = 32;
+constexpr uint64_t kOverflowAddrSize = 512;
 
 size_t AscendMemAdapter::GetRoundDownAlignSize(size_t input_size) {
   return (input_size / kAscendMemAlignSize) * kAscendMemAlignSize;
@@ -174,6 +176,20 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
   return memory_block_ptr;
 }
 
+uint8_t *AscendMemAdapter::MallocOverflowMem(const CNodePtr &kernel) {
+  std::lock_guard<std::mutex> locker(overflow_mutex_);
+  auto funcGraph = kernel->func_graph();
+  MS_EXCEPTION_IF_NULL(funcGraph);
+  if (overflow_memory_info_map_.find(funcGraph->ToString()) != overflow_memory_info_map_.cend()) {
+    return overflow_memory_info_map_.find(funcGraph->ToString())->second;
+  } else {
+    auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "overflow memory ptr");
+    MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
+    (void)overflow_memory_info_map_.emplace(funcGraph->ToString(), overflow_memory_ptr);
+    return overflow_memory_ptr;
+  }
+}
+
 void AscendMemAdapter::ResetDynamicMemory() { cur_dynamic_mem_offset_ = 0; }
 
 std::string AscendMemAdapter::DevMemStatistics() const {
@@ -205,7 +221,7 @@ std::string AscendMemAdapter::DevMemDetailInfo() const {
   return oss.str();
 }
 
-size_t AscendMemAdapter::GetDeviceMemSizeFromContext() {
+size_t AscendMemAdapter::GetDeviceMemSizeFromContext() const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   size_t size_from_context;
@@ -232,7 +248,7 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() {
   return size_from_context;
 }
 
-uint8_t *AscendMemAdapter::MallocFromRts(size_t size) {
+uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
   uint8_t *ptr = nullptr;
   auto ret = rtMalloc(reinterpret_cast<void **>(&ptr), size, RT_MEMORY_HBM);
   if (ret != ACL_RT_SUCCESS) {

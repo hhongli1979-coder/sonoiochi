@@ -13,7 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """lamb"""
+from __future__ import absolute_import
+
 import numpy as np
+
 from mindspore import context
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -22,8 +25,8 @@ from mindspore.common.tensor import Tensor
 from mindspore.common.api import ms_function
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
-from .optimizer import Optimizer
-from .optimizer import opt_init_args_register
+from mindspore.nn.optim.optimizer import Optimizer
+from mindspore.nn.optim.optimizer import opt_init_args_register
 
 _lamb_opt = C.MultitypeFuncGraph("lamb_opt")
 
@@ -129,7 +132,7 @@ class Lamb(Optimizer):
     Note:
         There is usually no connection between a optimizer and mixed precision. But when `FixedLossScaleManager` is used
         and `drop_overflow_update` in `FixedLossScaleManager` is set to False, optimizer needs to set the 'loss_scale'.
-        As this optimizer has no argument of `loss_scale`, so `loss_scale` needs to be processed by other means, refer
+        As this optimizer has no argument of `loss_scale`, so `loss_scale` needs to be processed by other means. Refer
         document `LossScale <https://www.mindspore.cn/tutorials/experts/zh-CN/master/others/mixed_precision.html>`_ to
         process `loss_scale` correctly.
 
@@ -260,7 +263,7 @@ class Lamb(Optimizer):
     def construct(self, gradients):
         weight_decay = self.get_weight_decay()
         lr = self.get_lr()
-        if not self.is_dynamic_lr_or_weight_decay():
+        if not self._is_dynamic_lr_or_weight_decay():
             self.assignadd(self.global_step, self.global_step_increase_tensor)
         lamb_opt = _lamb_opt
         gradients = self.flatten_gradients(gradients)

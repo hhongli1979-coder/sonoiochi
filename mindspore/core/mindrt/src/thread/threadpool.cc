@@ -21,6 +21,8 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
+std::mutex ThreadPool::create_thread_pool_muntex_;
+
 Worker::~Worker() {
   {
     std::lock_guard<std::mutex> _l(mutex_);
@@ -58,7 +60,7 @@ void Worker::SetAffinity() {
   }
   return;
 #else
-#if !defined(__APPLE__) && !defined(SUPPORT_MSVC)
+#if !defined(__APPLE__) && !defined(_MSC_VER)
   int ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &mask_);
   if (ret != THREAD_OK) {
     THREAD_ERROR("bind thread %lu to cpu failed. ERROR %d", pthread_self(), errno);
@@ -74,11 +76,9 @@ void Worker::InitWorkerMask(const std::vector<int> &core_list, const size_t work
   static uint32_t windows_core_index = 0;
   core_id_ = windows_core_index++;
 #elif defined(BIND_CORE)
-#ifdef SERVER_INFERENCE
   if (core_list.empty()) {
     return;
   }
-#endif
   cpu_set_t mask;
   CPU_ZERO(&mask);
   if (core_list.size() > 0) {
@@ -91,7 +91,7 @@ void Worker::InitWorkerMask(const std::vector<int> &core_list, const size_t work
 
 void Worker::Run() {
   SetAffinity();
-#if !defined(__APPLE__) && !defined(SUPPORT_MSVC)
+#if !defined(__APPLE__) && !defined(_MSC_VER)
   static std::atomic_int index = {0};
   (void)pthread_setname_np(pthread_self(), ("KernelThread_" + std::to_string(index++)).c_str());
 #endif
@@ -162,7 +162,12 @@ void Worker::RunOtherKernelTask() {
 void Worker::YieldAndDeactive() {
   // deactivate this worker only on the first entry
   if (spin_count_ == 0) {
-    status_.store(kThreadIdle);
+    std::lock_guard<std::mutex> _l(mutex_);
+    if (local_task_queue_->Empty()) {
+      status_.store(kThreadIdle);
+    } else {
+      return;
+    }
   }
   spin_count_++;
   std::this_thread::yield();
@@ -193,6 +198,7 @@ void Worker::Active(std::vector<TaskSplit> *task_list, int task_id_start, int ta
       while (!local_task_queue_->Enqueue(&(*task_list)[i])) {
       }
     }
+    status_ = kThreadBusy;
   }
   cond_var_.notify_one();
 }
@@ -204,6 +210,13 @@ void Worker::Active() {
     status_ = kThreadBusy;
   }
   cond_var_.notify_one();
+}
+
+void Worker::FastActive() {
+  if (active_num_ == 0) {
+    active_num_++;
+    cond_var_.notify_one();
+  }
 }
 
 bool Worker::available() {
@@ -232,7 +245,7 @@ ThreadPool::~ThreadPool() {
 
 int ThreadPool::TaskQueuesInit(size_t thread_num) {
   for (size_t i = 0; i < thread_num; ++i) {
-    task_queues_.emplace_back(std::make_unique<HQueue<TaskSplit>>());
+    (void)task_queues_.emplace_back(std::make_unique<HQueue<TaskSplit>>());
   }
   for (size_t i = 0; i < thread_num; ++i) {
     if (task_queues_[i]->Init(kMaxHqueueSize) != true) {
@@ -256,7 +269,7 @@ int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) 
   Task task = {func, content};
   std::vector<TaskSplit> task_list;
   for (int i = 0; i < task_num; ++i) {
-    task_list.emplace_back(TaskSplit{&task, i});
+    (void)task_list.emplace_back(TaskSplit{&task, i});
   }
   Worker *curr = CurrentWorker();
   DistributeTask(&task_list, &task, task_num, curr);
@@ -414,7 +427,7 @@ int ThreadPool::InitAffinityInfo() {
   }
 #endif
 
-#ifdef SERVER_INFERENCE
+#ifdef PARALLEL_INFERENCE
   server_cpu_frequence = CoreAffinity::GetServerFrequency() / 1000.0f;  // 1GHz = 1000MHz
 #endif
 
@@ -487,6 +500,7 @@ void ThreadPool::SetMinSpinCount(int spin_count) {
 }
 
 ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, const std::vector<int> &core_list) {
+  std::lock_guard<std::mutex> lock(create_thread_pool_muntex_);
   ThreadPool *pool = new (std::nothrow) ThreadPool();
   if (pool == nullptr) {
     return nullptr;

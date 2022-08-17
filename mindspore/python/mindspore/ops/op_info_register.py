@@ -193,6 +193,21 @@ class RegOp:
             raise TypeError("%s value must be bool" % str(value))
         return True
 
+    @staticmethod
+    def _is_list(value):
+        """
+        Check if the value is a list.
+
+        Args:
+            value: Parameter to be checked.
+
+        Raises:
+            TypeError: If the type of value is not a list.
+        """
+        if not isinstance(value, list):
+            raise TypeError("%s value must be list" % str(value))
+        return True
+
     def _check_param(self, param_list, key_list, fn_list, kwargs):
         """
         Check if the parameter type is correct.
@@ -492,6 +507,30 @@ class TBERegOp(RegOp):
         self.need_check_supported_ = False
         self.is_dynamic_format_ = False
         self.op_pattern_ = ""
+        self.real_input_index_ = []
+        self.input_to_attr_index_ = []
+
+    def real_input_index(self, real_input_index):
+        """
+        Description operator front end and tbe operator input mapping.
+
+        Args:
+            real_input_index (list): Value of real_input_index. Default: ().
+        """
+        RegOp._is_list(real_input_index)
+        self.real_input_index_ = real_input_index
+        return self
+
+    def input_to_attr_index(self, input_to_attr_index):
+        """
+        Description the index of input need to cast to attr.
+
+        Args:
+            input_to_attr_index (list): Value of input_to_attr_index. Default: ().
+        """
+        RegOp._is_list(input_to_attr_index)
+        self.input_to_attr_index_ = input_to_attr_index
+        return self
 
     def async_flag(self, async_flag=False):
         """
@@ -554,7 +593,9 @@ class TBERegOp(RegOp):
         Reshape type of operator.
 
         Args:
-            reshape_type (str): Value of reshape type.
+            reshape_type (str): Value of reshape type. For example, if the input shape is (2,3) and `reshape_type`
+                is set to "CH", then the new shape is (1,2,3,1). "CH" means the C and H dimensions are kept and
+                new dimensions are added for N and W dimension.
         """
         self._is_string(reshape_type)
         self.reshape_type_ = reshape_type
@@ -609,7 +650,7 @@ class TBERegOp(RegOp):
         The behavior type of operator, such as broadcast, reduce and so on.
 
         Args:
-            pattern (str): Value of op pattern. Default: None.
+            pattern (str): Value of op pattern, e.g. "broadcast", "reduce". Default: None.
         """
         if pattern is not None and self._is_string(pattern):
             self.op_pattern_ = pattern
@@ -780,7 +821,7 @@ class DataType:
         BOOL_None = ("bool", "")
         BOOL_Default = ("bool", "DefaultFormat")
         BOOL_5HD = ("bool", "NC1HWC0")
-        BOOL_FracZ = ("bool", "FracZ")
+        BOOL_FracZ = ("bool", "FRACTAL_Z")
         BOOL_FracNZ = ("bool", "FRACTAL_NZ")
         BOOL_C1HWNCoC0 = ("bool", "C1HWNCoC0")
         BOOL_NCHW = ("bool", "NCHW")
@@ -792,7 +833,7 @@ class DataType:
         I8_None = ("int8", "")
         I8_Default = ("int8", "DefaultFormat")
         I8_5HD = ("int8", "NC1HWC0")
-        I8_FracZ = ("int8", "FracZ")
+        I8_FracZ = ("int8", "FRACTAL_Z")
         I8_FracNZ = ("int8", "FRACTAL_NZ")
         I8_C1HWNCoC0 = ("int8", "C1HWNCoC0")
         I8_NCHW = ("int8", "NCHW")
@@ -805,7 +846,7 @@ class DataType:
         U8_None = ("uint8", "")
         U8_Default = ("uint8", "DefaultFormat")
         U8_5HD = ("uint8", "NC1HWC0")
-        U8_FracZ = ("uint8", "FracZ")
+        U8_FracZ = ("uint8", "FRACTAL_Z")
         U8_FracNZ = ("uint8", "FRACTAL_NZ")
         U8_C1HWNCoC0 = ("uint8", "C1HWNCoC0")
         U8_NCHW = ("uint8", "NCHW")
@@ -818,7 +859,7 @@ class DataType:
         I16_None = ("int16", "")
         I16_Default = ("int16", "DefaultFormat")
         I16_5HD = ("int16", "NC1HWC0")
-        I16_FracZ = ("int16", "FracZ")
+        I16_FracZ = ("int16", "FRACTAL_Z")
         I16_FracNZ = ("int16", "FRACTAL_NZ")
         I16_C1HWNCoC0 = ("int16", "C1HWNCoC0")
         I16_NCHW = ("int16", "NCHW")
@@ -830,7 +871,7 @@ class DataType:
         U16_None = ("uint16", "")
         U16_Default = ("uint16", "DefaultFormat")
         U16_5HD = ("uint16", "NC1HWC0")
-        U16_FracZ = ("uint16", "FracZ")
+        U16_FracZ = ("uint16", "FRACTAL_Z")
         U16_FracNZ = ("uint16", "FRACTAL_NZ")
         U16_C1HWNCoC0 = ("uint16", "C1HWNCoC0")
         U16_NCHW = ("uint16", "NCHW")
@@ -842,7 +883,7 @@ class DataType:
         I32_None = ("int32", "")
         I32_Default = ("int32", "DefaultFormat")
         I32_5HD = ("int32", "NC1HWC0")
-        I32_FracZ = ("int32", "FracZ")
+        I32_FracZ = ("int32", "FRACTAL_Z")
         I32_FracNZ = ("int32", "FRACTAL_NZ")
         I32_C1HWNCoC0 = ("int32", "C1HWNCoC0")
         I32_NCHW = ("int32", "NCHW")
@@ -854,7 +895,7 @@ class DataType:
         U32_None = ("uint32", "")
         U32_Default = ("uint32", "DefaultFormat")
         U32_5HD = ("uint32", "NC1HWC0")
-        U32_FracZ = ("uint32", "FracZ")
+        U32_FracZ = ("uint32", "FRACTAL_Z")
         U32_FracNZ = ("uint32", "FRACTAL_NZ")
         U32_C1HWNCoC0 = ("uint32", "C1HWNCoC0")
         U32_NCHW = ("uint32", "NCHW")
@@ -866,7 +907,7 @@ class DataType:
         I64_None = ("int64", "")
         I64_Default = ("int64", "DefaultFormat")
         I64_5HD = ("int64", "NC1HWC0")
-        I64_FracZ = ("int64", "FracZ")
+        I64_FracZ = ("int64", "FRACTAL_Z")
         I64_FracNZ = ("int64", "FRACTAL_NZ")
         I64_C1HWNCoC0 = ("int64", "C1HWNCoC0")
         I64_NCHW = ("int64", "NCHW")
@@ -878,7 +919,7 @@ class DataType:
         U64_None = ("uint64", "")
         U64_Default = ("uint64", "DefaultFormat")
         U64_5HD = ("uint64", "NC1HWC0")
-        U64_FracZ = ("uint64", "FracZ")
+        U64_FracZ = ("uint64", "FRACTAL_Z")
         U64_FracNZ = ("uint64", "FRACTAL_NZ")
         U64_C1HWNCoC0 = ("uint64", "C1HWNCoC0")
         U64_NCHW = ("uint64", "NCHW")
@@ -890,7 +931,7 @@ class DataType:
         F16_None = ("float16", "")
         F16_Default = ("float16", "DefaultFormat")
         F16_5HD = ("float16", "NC1HWC0")
-        F16_FracZ = ("float16", "FracZ")
+        F16_FracZ = ("float16", "FRACTAL_Z")
         F16_FracNZ = ("float16", "FRACTAL_NZ")
         F16_C1HWNCoC0 = ("float16", "C1HWNCoC0")
         F16_NCHW = ("float16", "NCHW")
@@ -909,7 +950,7 @@ class DataType:
         F32_None = ("float32", "")
         F32_Default = ("float32", "DefaultFormat")
         F32_5HD = ("float32", "NC1HWC0")
-        F32_FracZ = ("float32", "FracZ")
+        F32_FracZ = ("float32", "FRACTAL_Z")
         F32_FracNZ = ("float32", "FRACTAL_NZ")
         F32_C1HWNCoC0 = ("float32", "C1HWNCoC0")
         F32_NCHW = ("float32", "NCHW")
@@ -928,7 +969,7 @@ class DataType:
         F64_None = ("float64", "")
         F64_Default = ("float64", "DefaultFormat")
         F64_5HD = ("float64", "NC1HWC0")
-        F64_FracZ = ("float64", "FracZ")
+        F64_FracZ = ("float64", "FRACTAL_Z")
         F64_FracNZ = ("float64", "FRACTAL_NZ")
         F64_C1HWNCoC0 = ("float64", "C1HWNCoC0")
         F64_NCHW = ("float64", "NCHW")
@@ -946,7 +987,7 @@ class DataType:
     BOOL_None = ("bool", "")
     BOOL_Default = ("bool", "DefaultFormat")
     BOOL_5HD = ("bool", "NC1HWC0")
-    BOOL_FracZ = ("bool", "FracZ")
+    BOOL_FracZ = ("bool", "FRACTAL_Z")
     BOOL_FracNZ = ("bool", "FRACTAL_NZ")
     BOOL_C1HWNCoC0 = ("bool", "C1HWNCoC0")
     BOOL_NCHW = ("bool", "NCHW")
@@ -958,7 +999,7 @@ class DataType:
     I8_None = ("int8", "")
     I8_Default = ("int8", "DefaultFormat")
     I8_5HD = ("int8", "NC1HWC0")
-    I8_FracZ = ("int8", "FracZ")
+    I8_FracZ = ("int8", "FRACTAL_Z")
     I8_FracNZ = ("int8", "FRACTAL_NZ")
     I8_C1HWNCoC0 = ("int8", "C1HWNCoC0")
     I8_NCHW = ("int8", "NCHW")
@@ -971,7 +1012,7 @@ class DataType:
     U8_None = ("uint8", "")
     U8_Default = ("uint8", "DefaultFormat")
     U8_5HD = ("uint8", "NC1HWC0")
-    U8_FracZ = ("uint8", "FracZ")
+    U8_FracZ = ("uint8", "FRACTAL_Z")
     U8_FracNZ = ("uint8", "FRACTAL_NZ")
     U8_C1HWNCoC0 = ("uint8", "C1HWNCoC0")
     U8_NCHW = ("uint8", "NCHW")
@@ -984,7 +1025,7 @@ class DataType:
     I16_None = ("int16", "")
     I16_Default = ("int16", "DefaultFormat")
     I16_5HD = ("int16", "NC1HWC0")
-    I16_FracZ = ("int16", "FracZ")
+    I16_FracZ = ("int16", "FRACTAL_Z")
     I16_FracNZ = ("int16", "FRACTAL_NZ")
     I16_C1HWNCoC0 = ("int16", "C1HWNCoC0")
     I16_NCHW = ("int16", "NCHW")
@@ -996,7 +1037,7 @@ class DataType:
     U16_None = ("uint16", "")
     U16_Default = ("uint16", "DefaultFormat")
     U16_5HD = ("uint16", "NC1HWC0")
-    U16_FracZ = ("uint16", "FracZ")
+    U16_FracZ = ("uint16", "FRACTAL_Z")
     U16_FracNZ = ("uint16", "FRACTAL_NZ")
     U16_C1HWNCoC0 = ("uint16", "C1HWNCoC0")
     U16_NCHW = ("uint16", "NCHW")
@@ -1008,7 +1049,7 @@ class DataType:
     I32_None = ("int32", "")
     I32_Default = ("int32", "DefaultFormat")
     I32_5HD = ("int32", "NC1HWC0")
-    I32_FracZ = ("int32", "FracZ")
+    I32_FracZ = ("int32", "FRACTAL_Z")
     I32_FracNZ = ("int32", "FRACTAL_NZ")
     I32_C1HWNCoC0 = ("int32", "C1HWNCoC0")
     I32_NCHW = ("int32", "NCHW")
@@ -1020,7 +1061,7 @@ class DataType:
     U32_None = ("uint32", "")
     U32_Default = ("uint32", "DefaultFormat")
     U32_5HD = ("uint32", "NC1HWC0")
-    U32_FracZ = ("uint32", "FracZ")
+    U32_FracZ = ("uint32", "FRACTAL_Z")
     U32_FracNZ = ("uint32", "FRACTAL_NZ")
     U32_C1HWNCoC0 = ("uint32", "C1HWNCoC0")
     U32_NCHW = ("uint32", "NCHW")
@@ -1032,7 +1073,7 @@ class DataType:
     I64_None = ("int64", "")
     I64_Default = ("int64", "DefaultFormat")
     I64_5HD = ("int64", "NC1HWC0")
-    I64_FracZ = ("int64", "FracZ")
+    I64_FracZ = ("int64", "FRACTAL_Z")
     I64_FracNZ = ("int64", "FRACTAL_NZ")
     I64_C1HWNCoC0 = ("int64", "C1HWNCoC0")
     I64_NCHW = ("int64", "NCHW")
@@ -1044,7 +1085,7 @@ class DataType:
     U64_None = ("uint64", "")
     U64_Default = ("uint64", "DefaultFormat")
     U64_5HD = ("uint64", "NC1HWC0")
-    U64_FracZ = ("uint64", "FracZ")
+    U64_FracZ = ("uint64", "FRACTAL_Z")
     U64_FracNZ = ("uint64", "FRACTAL_NZ")
     U64_C1HWNCoC0 = ("uint64", "C1HWNCoC0")
     U64_NCHW = ("uint64", "NCHW")
@@ -1056,7 +1097,7 @@ class DataType:
     F16_None = ("float16", "")
     F16_Default = ("float16", "DefaultFormat")
     F16_5HD = ("float16", "NC1HWC0")
-    F16_FracZ = ("float16", "FracZ")
+    F16_FracZ = ("float16", "FRACTAL_Z")
     F16_FracNZ = ("float16", "FRACTAL_NZ")
     F16_C1HWNCoC0 = ("float16", "C1HWNCoC0")
     F16_NCHW = ("float16", "NCHW")
@@ -1075,7 +1116,7 @@ class DataType:
     F32_None = ("float32", "")
     F32_Default = ("float32", "DefaultFormat")
     F32_5HD = ("float32", "NC1HWC0")
-    F32_FracZ = ("float32", "FracZ")
+    F32_FracZ = ("float32", "FRACTAL_Z")
     F32_FracNZ = ("float32", "FRACTAL_NZ")
     F32_C1HWNCoC0 = ("float32", "C1HWNCoC0")
     F32_NCHW = ("float32", "NCHW")
@@ -1094,7 +1135,7 @@ class DataType:
     F64_None = ("float64", "")
     F64_Default = ("float64", "DefaultFormat")
     F64_5HD = ("float64", "NC1HWC0")
-    F64_FracZ = ("float64", "FracZ")
+    F64_FracZ = ("float64", "FRACTAL_Z")
     F64_FracNZ = ("float64", "FRACTAL_NZ")
     F64_C1HWNCoC0 = ("float64", "C1HWNCoC0")
     F64_NCHW = ("float64", "NCHW")

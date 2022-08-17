@@ -119,6 +119,24 @@ static inline float MS_GET_SUM128_F32(MS_FLOAT32X4 src) {
 }
 #endif
 
+static inline MS_FLOAT32X4 MS_OR128_F32(MS_FLOAT32X4 src1, MS_FLOAT32X4 src2) {
+  MS_FLOAT32X4 result;
+  result[0] = (src1[0] == 0) ? src2[0] : src1[0];
+  result[1] = (src1[1] == 0) ? src2[1] : src1[1];
+  result[2] = (src1[2] == 0) ? src2[2] : src1[2];
+  result[3] = (src1[3] == 0) ? src2[3] : src1[3];
+  return result;
+}
+
+static inline MS_FLOAT32X4 MS_AND128_MASK_F32(MS_UINT32X4 src1, MS_FLOAT32X4 src2) {
+  MS_FLOAT32X4 result;
+  result[0] = (src1[0] == 0) ? 0.0f : src2[0];
+  result[1] = (src1[1] == 0) ? 0.0f : src2[1];
+  result[2] = (src1[2] == 0) ? 0.0f : src2[2];
+  result[3] = (src1[3] == 0) ? 0.0f : src2[3];
+  return result;
+}
+
 static inline int32x4_t MS_DIV128_EPI32(int32x4_t src1, int32x4_t src2) {
   int32x4_t result;
   result[0] = src1[0] / src2[0];  // C0 : 0
@@ -146,6 +164,15 @@ static inline MS_FLOAT32X4 MS_ABS128_F32(MS_FLOAT32X4 src) {
   MS_F32X4_GETI(dst, 1) = fabsf(MS_F32X4_GETI(src, 1));
   MS_F32X4_GETI(dst, 2) = fabsf(MS_F32X4_GETI(src, 2));
   MS_F32X4_GETI(dst, 3) = fabsf(MS_F32X4_GETI(src, 3));
+  return dst;
+}
+
+static inline MS_FLOAT32X4 MS128_LOG_F32(MS_FLOAT32X4 src) {
+  MS_FLOAT32X4 dst;
+  MS_F32X4_GETI(dst, 0) = logf(MS_F32X4_GETI(src, 0));
+  MS_F32X4_GETI(dst, 1) = logf(MS_F32X4_GETI(src, 1));
+  MS_F32X4_GETI(dst, 2) = logf(MS_F32X4_GETI(src, 2));
+  MS_F32X4_GETI(dst, 3) = logf(MS_F32X4_GETI(src, 3));
   return dst;
 }
 
@@ -218,6 +245,15 @@ static inline MS_FLOAT32X4 simd_exp128_f32(MS_FLOAT32X4 input) {
   return VexpFp32(input);
 }
 
+static inline MS_FLOAT32X4 simd_hexp128_f32(MS_FLOAT32X4 src) {
+  MS_FLOAT32X4 dst;
+  MS_F32X4_GETI(dst, 0) = exp(MS_F32X4_GETI(src, 0));
+  MS_F32X4_GETI(dst, 1) = exp(MS_F32X4_GETI(src, 1));
+  MS_F32X4_GETI(dst, 2) = exp(MS_F32X4_GETI(src, 2));
+  MS_F32X4_GETI(dst, 3) = exp(MS_F32X4_GETI(src, 3));
+  return dst;
+}
+
 static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {
   static const MS_FLOAT32X4 data0 = {378.0f, 378.0f, 378.0f, 378.0f};
   static const MS_FLOAT32X4 data1 = {17325.0f, 17325.0f, 17325.0f, 17325.0f};
@@ -248,7 +284,7 @@ static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {
 
 #define MS_TANH128_F32 MS_TANHX4_F32
 
-static inline MS_FLOAT32X4 MS_ERFX4_F32(MS_FLOAT32X4 src) {
+static inline MS_FLOAT32X4 MS128_ERF_F32(MS_FLOAT32X4 src) {
   MS_FLOAT32X4 dst;
   MS_F32X4_GETI(dst, 0) = erff(MS_F32X4_GETI(src, 0));
   MS_F32X4_GETI(dst, 1) = erff(MS_F32X4_GETI(src, 1));

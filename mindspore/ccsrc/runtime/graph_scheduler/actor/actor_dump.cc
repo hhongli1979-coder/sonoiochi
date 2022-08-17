@@ -83,6 +83,7 @@ void DumpBaseOutputInfo(const AbstractActor *actor, std::ofstream &ofs) {
   }
   if (actor->output_data_arrows().size() > 0) {
     ofs << "\t\toutput_data_arrows:" << actor->output_data_arrows().size() - batch_output_data_size << "\n ";
+    size_t batch_count = 0;
     for (size_t i = 0; i < actor->output_data_arrows().size(); ++i) {
       auto data_arrow = actor->output_data_arrows()[i];
       auto output_node = actor->output_data_nodes()[i];
@@ -92,7 +93,13 @@ void DumpBaseOutputInfo(const AbstractActor *actor, std::ofstream &ofs) {
         ofs << "\t\t\tfrom_output_node:" << node_name << "\tfrom_output_index:" << data_arrow->from_output_index_
             << "\tto_actor_name:" << data_arrow->to_op_id_.Name() << "\tto_input_index:" << data_arrow->to_input_index_
             << "\tflag:" << data_arrow->flag_ << "\n";
+      } else {
+        ++batch_count;
       }
+    }
+    if (batch_count != batch_output_data_size) {
+      MS_LOG(EXCEPTION) << "Check batch output data error, the expect num:" << batch_output_data_size
+                        << ", but get num:" << batch_count << " for " << actor->GetAID().Name();
     }
   }
 
@@ -178,12 +185,12 @@ void DumpDSActor(const DataSourceActor *actor, std::ofstream &ofs) {
     ofs << "\t\tdata_nodes:" << host_queue_ds_actor->data_nodes().size() << "\n";
     for (size_t i = 0; i < host_queue_ds_actor->data_nodes().size(); ++i) {
       const auto &data_node = host_queue_ds_actor->data_nodes()[i];
-      MS_EXCEPTION_IF_NULL(data_node);
-      const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(data_node, 0, false);
+      MS_EXCEPTION_IF_NULL(data_node.first);
+      const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(data_node.first, data_node.second, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
-      ofs << "\t\t\tnode_order_number:" << i << "\tnode_name:" << data_node->fullname_with_scope()
-          << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
-          << "\toriginal_ref_count:" << device_tensor->original_ref_count()
+      ofs << "\t\t\tnode_order_number:" << i << "\tnode_name:" << data_node.first->DebugString()
+          << "\tindex:" << data_node.second << "\tptr:" << device_tensor->GetPtr()
+          << "\tsize:" << device_tensor->GetSize() << "\toriginal_ref_count:" << device_tensor->original_ref_count()
           << "\tdynamic_ref_count:" << device_tensor->dynamic_ref_count() << "\n ";
     }
   }
@@ -201,7 +208,8 @@ void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
   ofs << "\t\tkernel_name:" << kernel->fullname_with_scope()
       << "\tinputs_num:" << common::AnfAlgo::GetInputTensorNum(kernel)
       << "\toutputs_num:" << common::AnfAlgo::GetOutputTensorNum(kernel)
-      << "\tis_dynamic_shape:" << actor->is_dynamic_shape() << "\n";
+      << "\tis_dynamic_shape:" << actor->is_dynamic_shape() << "\tis_launch_skipped:" << actor->is_launch_skipped()
+      << "\n";
   for (size_t i = 0; i < common::AnfAlgo::GetOutputTensorNum(kernel); ++i) {
     const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
     MS_EXCEPTION_IF_NULL(device_tensor);

@@ -35,6 +35,7 @@ class Context:
 
     Args:
         thread_num (int, optional): Set the number of threads at runtime. Default: None.
+        inter_op_parallel_num (int, optional): Set the parallel number of operators at runtime. Default: None.
         thread_affinity_mode (int, optional): Set the thread affinity to CPU cores. Default: None.
 
             - 0: no affinities.
@@ -46,30 +47,38 @@ class Context:
             Default: False.
 
     Raises:
-        TypeError: `thread_num` is not an int or None.
-        TypeError: `thread_affinity_mode` is not an int or None.
-        TypeError: `thread_affinity_core_list` is not a list or None.
-        TypeError: `thread_affinity_core_list` is a list, but the elements are not int or None.
+        TypeError: `thread_num` is neither an int nor None.
+        TypeError: `inter_op_parallel_num` is neither an int nor None.
+        TypeError: `thread_affinity_mode` is neither an int nor None.
+        TypeError: `thread_affinity_core_list` is neither a list nor None.
+        TypeError: `thread_affinity_core_list` is a list, but the elements are neither int nor None.
         TypeError: `enable_parallel` is not a bool.
         ValueError: `thread_num` is less than 0.
+        ValueError: `inter_op_parallel_num` is less than 0.
 
     Examples:
         >>> import mindspore_lite as mslite
-        >>> context = mslite.Context(thread_num=1, thread_afffinity_mode=1, enable_parallel=False)
+        >>> context = mslite.Context(thread_num=1, inter_op_parallel_num=1, thread_affinity_mode=1,
+        ...                          enable_parallel=False)
         >>> print(context)
         thread_num: 1,
+        inter_op_parallel_num: 1,
         thread_affinity_mode: 1,
         thread_affinity_core_list: [],
         enable_parallel: False,
-        device_list: 0, .
+        device_list: .
     """
 
-    def __init__(self, thread_num=None, thread_affinity_mode=None, thread_affinity_core_list=None, \
-                 enable_parallel=False):
+    def __init__(self, thread_num=None, inter_op_parallel_num=None, thread_affinity_mode=None, \
+                 thread_affinity_core_list=None, enable_parallel=False):
         if thread_num is not None:
             check_isinstance("thread_num", thread_num, int)
             if thread_num < 0:
                 raise ValueError(f"Context's init failed, thread_num must be positive.")
+        if inter_op_parallel_num is not None:
+            check_isinstance("inter_op_parallel_num", inter_op_parallel_num, int)
+            if inter_op_parallel_num < 0:
+                raise ValueError(f"Context's init failed, inter_op_parallel_num must be positive.")
         if thread_affinity_mode is not None:
             check_isinstance("thread_affinity_mode", thread_affinity_mode, int)
         check_list_of_element("thread_affinity_core_list", thread_affinity_core_list, int, enable_none=True)
@@ -78,6 +87,8 @@ class Context:
         self._context = _c_lite_wrapper.ContextBind()
         if thread_num is not None:
             self._context.set_thread_num(thread_num)
+        if inter_op_parallel_num is not None:
+            self._context.set_inter_op_parallel_num(inter_op_parallel_num)
         if thread_affinity_mode is not None:
             self._context.set_thread_affinity_mode(thread_affinity_mode)
         self._context.set_thread_affinity_core_list(core_list)
@@ -85,6 +96,7 @@ class Context:
 
     def __str__(self):
         res = f"thread_num: {self._context.get_thread_num()},\n" \
+              f"inter_op_parallel_num: {self._context.get_inter_op_parallel_num()},\n" \
               f"thread_affinity_mode: {self._context.get_thread_affinity_mode()},\n" \
               f"thread_affinity_core_list: {self._context.get_thread_affinity_core_list()},\n" \
               f"enable_parallel: {self._context.get_enable_parallel()},\n" \
@@ -94,6 +106,15 @@ class Context:
     def append_device_info(self, device_info):
         """
         Append one user-defined device info to the context.
+
+        Note:
+            After gpu device info is added, cpu device info must be added before call context.
+            Because when ops are not supported on GPU, The system will try whether the CPU supports it.
+            At that time, need to switch to the context with cpu device info.
+
+            After Ascend device info is added, cpu device info must be added before call context.
+            Because when ops are not supported on Ascend, The system will try whether the CPU supports it.
+            At that time, need to switch to the context with cpu device info.
 
         Args:
             device_info (DeviceInfo): the instance of device info.
@@ -106,7 +127,8 @@ class Context:
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())
             >>> print(context)
-            thread_num: 2,
+            thread_num: 0,
+            inter_op_parallel_num: 0,
             thread_affinity_mode: 0,
             thread_affinity_core_list: [],
             enable_parallel: False,
@@ -145,6 +167,13 @@ class CPUDeviceInfo(DeviceInfo):
         enable_fp16: True.
         >>> context = mslite.Context()
         >>> context.append_device_info(cpu_device_info)
+        >>> print(context)
+        thread_num: 0,
+        inter_op_parallel_num: 0,
+        thread_affinity_mode: 0,
+        thread_affinity_core_list: [],
+        enable_parallel: False,
+        device_list: 0, .
     """
 
     def __init__(self, enable_fp16=False):
@@ -181,10 +210,11 @@ class GPUDeviceInfo(DeviceInfo):
         enable_fp16: False.
         >>> cpu_device_info = mslite.CPUDeviceInfo(enable_fp16=False)
         >>> context = mslite.Context()
-        >>> context.append_device_info(mslite.CPUDeviceInfo(gpu_device_info))
-        >>> context.append_device_info(mslite.CPUDeviceInfo(cpu_device_info))
+        >>> context.append_device_info(gpu_device_info)
+        >>> context.append_device_info(cpu_device_info)
         >>> print(context)
-        thread_num: 2,
+        thread_num: 0,
+        inter_op_parallel_num: 0,
         thread_affinity_mode: 0,
         thread_affinity_core_list: [],
         enable_parallel: False,
@@ -219,7 +249,7 @@ class GPUDeviceInfo(DeviceInfo):
             >>> device_info = mslite.GPUDeviceInfo(device_id=1, enable_fp16=True)
             >>> rank_id = device_info.get_rank_id()
             >>> print(rank_id)
-            1
+            0
         """
         return self._device_info.get_rank_id()
 
@@ -262,7 +292,8 @@ class AscendDeviceInfo(DeviceInfo):
         >>> context.append_device_info(ascend_device_info)
         >>> context.append_device_info(cpu_device_info)
         >>> print(context)
-        thread_num: 2,
+        thread_num: 0,
+        inter_op_parallel_num: 0,
         thread_affinity_mode: 0,
         thread_affinity_core_list: [],
         enable_parallel: False

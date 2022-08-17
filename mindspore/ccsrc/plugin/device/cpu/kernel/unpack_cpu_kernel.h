@@ -42,7 +42,6 @@ class UnpackCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
@@ -64,6 +63,7 @@ class UnpackCpuKernelMod : public DeprecatedNativeCpuKernelMod {
 
   UnstackParameter unstack_param_{};
   size_t output_num_{0};
+  size_t input_size_{1};
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -22,6 +22,7 @@
 #include "ir/tensor.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/parallel_context.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "runtime/device/ms_device_shape_transfer.h"
@@ -146,16 +147,10 @@ device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &
   }
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
+    tensor->data_sync();
     auto new_device_address = CreateValueNodeAddress(value_node, device_context);
     MS_EXCEPTION_IF_NULL(new_device_address);
-    MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-    if (!device_context->device_res_manager_->AllocateMemory(new_device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate memory failed, allocate size " << new_device_address->GetSize();
-    }
-    if (!runtime::Copy(new_device_address.get(), device_address.get())) {
-      MS_LOG(EXCEPTION) << "Copy data from " << device_address->GetDeviceType() << " to "
-                        << new_device_address->GetDeviceType() << " failed ";
-    }
+    CopyTensorData(tensor, new_device_address, value_node, device_context);
     return new_device_address;
   }
   return device_address;
@@ -254,6 +249,7 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
     MS_EXCEPTION_IF_NULL(tensor);
 
     auto device_address = HandleAddressForHeterogeneous(tensor, value_node, device_context);
+    tensor->set_device_address(device_address);
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
     MS_EXCEPTION_IF_NULL(front_node);
     if (device_address->GetDeviceType() != device::DeviceType::kCPU) {
@@ -270,6 +266,29 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
     MS_LOG(DEBUG) << "device_address " << address.get() << " ref_count " << address->ref_count();
   }
   MS_LOG(DEBUG) << "Update end";
+}
+
+void GraphAdapter::HandleHeterogeneousTensors(const std::vector<std::vector<tensor::TensorPtr>> &input_tensors,
+                                              const std::vector<device::DeviceContext *> &device_contexts) {
+  if (input_tensors.size() < device_contexts.size()) {
+    MS_LOG(EXCEPTION) << "Invalid input_tensors size " << input_tensors.size() << " device_contexts size "
+                      << device_contexts.size();
+  }
+  for (size_t i = 0; i < device_contexts.size(); ++i) {
+    auto tensors = input_tensors[i];
+    auto device_context = device_contexts[i];
+    MS_EXCEPTION_IF_NULL(device_context);
+    for (auto &tensor : tensors) {
+      if (tensor != nullptr && tensor->device_address() != nullptr) {
+        auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+        MS_EXCEPTION_IF_NULL(device_address);
+        if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
+          tensor->data_sync();
+          tensor->set_device_address(nullptr);
+        }
+      }
+    }
+  }
 }
 
 void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
@@ -311,5 +330,28 @@ void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
       parameter->set_abstract(new_abs);
     }
   }
+}
+
+bool GraphAdapter::IsAutoParallel() {
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  return parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
+}
+
+bool GraphAdapter::PyNativeEnableTaskSink(const FuncGraphPtr &func_graph) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  bool pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  if (!pynative_mode) {
+    return true;
+  }
+
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  auto is_cut_graph = std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
+    return common::AnfAlgo::IsControlOpExecInBackend(node);
+  });
+
+  return !IsAutoParallel() && !is_cut_graph && !func_graph->has_flag(kFlagIsDynamicStructure);
 }
 }  // namespace mindspore::pynative

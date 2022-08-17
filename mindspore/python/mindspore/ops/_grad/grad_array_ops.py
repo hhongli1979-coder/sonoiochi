@@ -191,7 +191,7 @@ def get_bprop_reshape(self):
 
     def bprop(x, shp, out, dout):
         shapex = shape_op(x)
-        if -1 in shapex:
+        if is_shape_unknown(shapex):
             shapex = dyn_shape_op(x)
         return reshape(dout, shapex), zeros_like(shp)
 
@@ -276,7 +276,7 @@ def get_bprop_tile(self):
 
     def bprop(x, multiples, out, dout):
         shapex = shape_op(x)
-        if -1 in shapex:
+        if is_shape_unknown(shapex):
             shapex = dyn_shape_op(x)
         # if shapex or multiples not tuple, it should be dynamic shape.
         if isinstance(multiples, tuple) and isinstance(shapex, tuple):
@@ -362,11 +362,21 @@ def get_bprop_padding(self):
     return bprop
 
 
+@constexpr
+def _transpose_perm_positive(perm):
+    res = []
+    for value in perm:
+        value = value if (value >= 0) else (value + len(perm))
+        res.append(value)
+    return tuple(res)
+
+
 @bprop_getters.register(P.Transpose)
 def get_bprop_transpose(self):
     """Generate bprop for Transpose"""
 
     def bprop(x, perm, out, dout):
+        perm = _transpose_perm_positive(perm)
         return transpose(dout, invert_permutation(perm)), zeros_like(perm)
 
     return bprop
@@ -483,7 +493,7 @@ def get_bprop_gather_v2(self):
         # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
         perm_1 = generate_shape_index(out_shp, ind_shp, axis)
         values_transpose = transpose(dout, perm_1)
-        if -1 in shape_op(x):
+        if is_shape_unknown(shape_op(x)):
             params_grad = unsorted_segment_sum(values_transpose, indices, dyn_shape_op(x)[axis])
         else:
             params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
@@ -500,8 +510,7 @@ def get_bprop_gather_d(self):
     """Generate bprop for GatherD"""
 
     def bprop(x, dim, index, out, dout):
-        x_shp = shape_op(x)
-        dx = G.GatherDGrad(dim, x_shp)(index, dout)
+        dx = G.GatherDGradV2(dim)(x, index, dout)
         return dx, zeros_like(dim), zeros_like(index)
 
     return bprop
@@ -515,6 +524,38 @@ def get_bprop_gather_d_grad(self):
     def bprop(index, x, out, dout):
         index_shp = shape_op(index)
         dim_before_axis = 1
+        for i in range(dim):
+            dim_before_axis *= x_shp[i]
+        dim_at_axis_index = index_shp[dim]
+        dim_at_axis_output = x_shp[dim]
+        dim_after_axis = 1
+        for i in range(dim+1, len(x_shp)):
+            dim_after_axis *= x_shp[i]
+        element = dim_before_axis * dim_at_axis_index * dim_after_axis
+        id_ = range_op(0, element, 1, index.dtype)
+        i = id_ // (dim_at_axis_index * dim_after_axis)
+        k = id_ % dim_after_axis
+        j = P.Cast()(index < 0, index.dtype)
+        j_read = dim_at_axis_index * j + index
+        j_read = P.Reshape()(j_read, (-1,))
+        read_id = i*dim_at_axis_output*dim_after_axis + j_read * dim_after_axis + k
+        dout = P.Reshape()(dout, (-1,))
+        dx = op(dout, read_id, 0)
+        dx = P.Reshape()(dx, shape_op(x))
+        return zeros_like(index), dx
+
+    return bprop
+
+
+@bprop_getters.register(G.GatherDGradV2)
+def get_bprop_gather_d_grad_v2(self):
+    """Generate bprop for GatherDGradV2"""
+    op = P.Gather()
+    dim = self.dim
+    def bprop(index, x, out, dout):
+        index_shp = shape_op(index)
+        dim_before_axis = 1
+        x_shp = shape_op(x)
         for i in range(dim):
             dim_before_axis *= x_shp[i]
         dim_at_axis_index = index_shp[dim]
@@ -714,10 +755,25 @@ def get_bprop_strided_slice(self):
 
     def bprop(x, begin, end, strides, out, dout):
         x_shape = shape_op(x)
-        if -1 in x_shape:
+        if is_shape_unknown(x_shape):
             x_shape = dyn_shape_op(x)
         dx = input_grad(dout, x_shape, begin, end, strides)
         return dx, zeros_like(begin), zeros_like(end), zeros_like(strides)
+
+    return bprop
+
+
+@bprop_getters.register(G.StridedSliceGrad)
+def get_bprop_strided_slice_grad(self):
+    """Generate bprop for StridedSliceGrad"""
+    strided_slice = P.StridedSlice(begin_mask=self.begin_mask,
+                                   end_mask=self.end_mask,
+                                   ellipsis_mask=self.ellipsis_mask,
+                                   new_axis_mask=self.new_axis_mask,
+                                   shrink_axis_mask=self.shrink_axis_mask)
+    def bprop(dy, shapex, begin, end, strides, out, dout):
+        return strided_slice(dout, begin, end, strides), zeros_like(shapex), zeros_like(begin), zeros_like(end), \
+            zeros_like(strides)
 
     return bprop
 
@@ -767,11 +823,15 @@ def get_bprop_zeroslike(self):
 def get_bprop_resize_nearest_neighbor(self):
     """Generate bprop for ResizeNearestNeighbor"""
     op = G.ResizeNearestNeighborGrad(self.align_corners)
+    tensor_shape = P.TensorShape()
 
     def bprop(inputs, out, dout):
-        shp = shape_op(inputs)
+        if -1 in shape_op(inputs):
+            shp = tensor_shape(inputs)
+        else:
+            shp = shape_op(inputs)
         # 2 and 3 represent the height and width
-        shp = (shp[2], shp[3])
+        shp = shp[2:]
         return (op(dout, shp),)
 
     return bprop

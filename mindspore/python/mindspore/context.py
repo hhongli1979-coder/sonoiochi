@@ -16,6 +16,8 @@
 The context of mindspore, used to configure the current execution environment,
 includes the execution mode, execution backend and other feature switches.
 """
+from __future__ import absolute_import
+
 import json
 import os
 import time
@@ -30,7 +32,7 @@ from mindspore.parallel._auto_parallel_context import _set_auto_parallel_context
     _reset_auto_parallel_context
 from mindspore.parallel._ps_context import _set_ps_context, _get_ps_context, _reset_ps_context, \
     _need_reset_device_target_for_ps
-from .default_config import __device_target__, __package_name__
+from mindspore.default_config import __device_target__, __package_name__
 
 __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'set_context', 'get_context', 'set_auto_parallel_context',
            'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode', 'set_ps_context',
@@ -145,6 +147,7 @@ class _Context:
         self._thread_local_info = _ThreadLocalInfo()
         self._context_switches = _ContextSwitchInfo(False)
         self._context_handle = MSContext.get_instance()
+        self._support_binary = False
         self.enable_compile_cache = None
 
     def __new__(cls, *args, **kwargs):
@@ -195,6 +198,22 @@ class _Context:
             raise ValueError(f"For 'context.set_context', the argument 'mode' should be context.GRAPH_MODE (0) "
                              f"or context.PYNATIVE_MODE (1), but got {mode}.")
         self.set_param(ms_ctx_param.mode, mode)
+
+    def set_memory_optimize_level(self, memory_optimize_level):
+        """
+        The memory optimize level, support "O0", "O1".
+
+        Args:
+            target (str): "O0", "O1"
+        """
+        memory_optimize_levels = ["O0", "O1"]
+        if memory_optimize_level not in memory_optimize_levels:
+            raise ValueError(f"For 'context.set_context', the argument 'memory_optimize_level' must be one of "
+                             f"{memory_optimize_levels}, but got {memory_optimize_level}.")
+        if memory_optimize_level == "O0":
+            self.set_param(ms_ctx_param.memory_optimize_level, 0)
+        else:
+            self.set_param(ms_ctx_param.memory_optimize_level, 1)
 
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
@@ -288,10 +307,6 @@ class _Context:
 
     def set_mempool_block_size(self, mempool_block_size):
         """Set the block size of memory pool."""
-        if _get_mode() == GRAPH_MODE:
-            logger.warning("Graph mode doesn't support to set parameter 'mempool_block_size' of context currently, "
-                           "you can use context.set_context to set pynative mode.")
-            return
         if not Validator.check_str_by_regular(mempool_block_size, _re_pattern):
             raise ValueError("For 'context.set_context', the argument 'mempool_block_size' should be in "
                              "correct format! Such as \"10GB\", "
@@ -356,7 +371,8 @@ class _Context:
         'mempool_block_size': set_mempool_block_size,
         'print_file_path': set_print_file_path,
         'env_config_path': set_env_config_path,
-        'runtime_num_threads': set_runtime_num_threads
+        'runtime_num_threads': set_runtime_num_threads,
+        'memory_optimize_level': set_memory_optimize_level
     }
 
     @property
@@ -384,6 +400,18 @@ class _Context:
     def enable_debug_runtime(self, enable):
         thread_info = self._thread_local_info
         thread_info.debug_runtime = enable
+
+    @property
+    def support_binary(self):
+        """Whether support run .pyc or .so in graph mode."""
+        return self._support_binary
+
+    @support_binary.setter
+    def support_binary(self, support: bool):
+        if not isinstance(support, bool):
+            raise TypeError(f"The attribute 'support_binary' should be a bool, but got {type(support)}.")
+        self._support_binary = support
+
 
 
 def _context():
@@ -417,7 +445,7 @@ def _context():
                  parallel_optimizer_config=dict, comm_fusion=dict)
 def set_auto_parallel_context(**kwargs):
     r"""
-    Set auto parallel context, which is valid only for Ascend and GPU target.
+    Set auto parallel context, only data parallel supported on CPU.
 
     Auto parallel context should be configured before the initialization of your network.
 
@@ -627,7 +655,8 @@ def _check_target_specific_cfgs(device, arg_key):
         'variable_memory_max_size': ['Ascend'],
         'auto_tune_mode': ['Ascend'],
         'max_device_memory': ['Ascend', 'GPU'],
-        'mempool_block_size': ['GPU', 'Ascend']
+        'mempool_block_size': ['GPU', 'Ascend'],
+        'disable_format_transform': ['GPU']
     }
     # configs not in map device_cfgs are supposed to be suitable for all devices
     if not arg_key in device_cfgs:
@@ -649,7 +678,7 @@ def _check_target_specific_cfgs(device, arg_key):
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,
                  max_device_memory=str, print_file_path=str, max_call_depth=int, env_config_path=str,
                  graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int, load_compile_cache=bool,
-                 grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str)
+                 grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str, disable_format_transform=bool)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -716,6 +745,10 @@ def set_context(**kwargs):
     |                         |  runtime_num_threads         |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
     |                         |  compile_cache_path          |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  disable_format_transform    |  GPU                       |
+    |                         +------------------------------+----------------------------+
+    |                         |  support_binary              |  CPU/GPU/Ascend            |
     +-------------------------+------------------------------+----------------------------+
 
     Args:
@@ -727,7 +760,7 @@ def set_context(**kwargs):
             The actual used memory size is the minimum of the available memory of the device and max_device_memory.
         variable_memory_max_size (str): This parameter is deprecated, and will be removed in a future version.
             Please use parameter 'max_device_memory' instead.
-        mempool_block_size (str): Set the size of the memory pool block in PyNative mode for devices.
+        mempool_block_size (str): Set the size of the memory pool block for devices.
             The format is "xxGB". Default: "1GB". Minimum size is "1G". The actual used memory block size is the minimum
             of the available memory of the device and mempool_block_size.
         save_graphs (bool): Whether to save graphs. Default: False.
@@ -789,7 +822,7 @@ def set_context(**kwargs):
             For details of graph kernel fusion, please check
             `Enabling Graph Kernel Fusion
             <https://www.mindspore.cn/tutorials/experts/en/master/debug/graph_fusion_engine.html>`_.
-        graph_kernel_flags (str) –
+        graph_kernel_flags (str):
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Only for experienced users.
             For example, context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text"). Some general options:
@@ -848,6 +881,14 @@ def set_context(**kwargs):
         runtime_num_threads(int): The thread pool number of cpu kernel and actor used in runtime,
             which must bigger than 0. Default value is 30, if you run many processes at
             the same time, you should set the value smaller to avoid thread contention.
+        disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to NHWC.
+            When the network training performance of fp16 is worse than fp32,
+            `disable_format_transform` can be set to True to try to improve training performance. Default: False.
+        support_binary (bool): Whether to support run .pyc or .so in graph mode. If want to support run .so or .pyc
+            in graph mode, coulde set 'support_binary' to be True, and run once .py file. It would save the source
+            of the interfaces would be compiled by MindSpore to the interfaces definition .py file that should be
+            guaranteed to be writable. Then compile the .py file to the .pyc or .so file, and could run in Graph mode.
+
     Raises:
         ValueError: If input key is not an attribute in context.
 
@@ -874,6 +915,7 @@ def set_context(**kwargs):
         >>> ms.set_context(enable_compile_cache=True, compile_cache_path="./cache.ms")
         >>> ms.set_context(pynative_synchronize=True)
         >>> ms.set_context(runtime_num_threads=10)
+        >>> ms.set_context(disable_format_transform=True)
     """
     ctx = _context()
     # set device target first
@@ -1028,6 +1070,12 @@ def get_ps_context(attr_key):
         attr_key (str): The key of the attribute:
 
             - enable_ps (bool): Whether to enable parameter server training mode.
+            - config_file_path (string): Configuration file path used by recovery, parameter server training mode only
+              supports Server disaster recovery currently. Default: ''.
+            - scheduler_manage_port (int): Scheduler manage port used to scale out/in. Default: 11202.
+            - enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: False.
+            - client_password (str): Password to decrypt the secret key stored in the client certificate. Default: ''.
+            - server_password (str): Password to decrypt the secret key stored in the server certificate. Default: ''.
 
     Returns:
         Returns attribute value according to the key.
@@ -1179,14 +1227,18 @@ def set_fl_context(**kwargs):
         client_learning_rate (float): Client training learning rate. Default: 0.001.
         worker_step_num_per_iteration (int): The worker's standalone training step number before communicating with
                                              server. Default: 65.
-        encrypt_type (str): Secure schema for federated learning, which can be 'NOT_ENCRYPT', 'DP_ENCRYPT',
-            'PW_ENCRYPT', 'STABLE_PW_ENCRYPT' or 'SIGNDS'. If 'DP_ENCRYPT', differential privacy schema would be applied
-            for clients and the privacy protection effect would be determined by dp_eps, dp_delta and dp_norm_clip
-            as described above. If 'PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients'
-            model from stealing in cross-device scenario. If 'STABLE_PW_ENCRYPT', pairwise secure aggregation would
-            be applied to protect clients' model from stealing in cross-silo scenario. If 'SIGNDS', SignDS schema would
-            be applied for clients. Default: 'NOT_ENCRYPT'.
-        share_secrets_ratio (float): The ratio for computing the threshold count of share secrets. Default: 1.0.
+        encrypt_type (str): Secure schema for federated learning, the value must be in ['NOT_ENCRYPT',
+                            'DP_ENCRYPT', 'PW_ENCRYPT', 'STABLE_PW_ENCRYPT', 'SIGNDS'].
+                            Default: 'NOT_ENCRYPT'.
+                            If 'DP_ENCRYPT', differential privacy schema would be applied for clients and
+                            the privacy protection effect would be determined by dp_eps, dp_delta and
+                            dp_norm_clip as described above.
+                            If 'PW_ENCRYPT', pairwise secure aggregation would be applied to protect
+                            clients' model from stealing in cross-device scenario.
+                            If 'STABLE_PW_ENCRYPT', pairwise secure aggregation would be applied to protect
+                            clients' model from stealing in cross-silo scenario.
+                            If 'SIGNDS', SignDS schema would be applied for clients.
+        share_secrets_ratio (float): The percentage of clients sharing secrets. Default: 1.0.
         cipher_time_window (int): The time window duration for each cipher round in millisecond. Default: 300000.
         reconstruct_secrets_threshold (int): The threshold count of reconstruct threshold. Default: 2000.
         dp_eps (float): Epsilon budget of differential privacy mechanism. The smaller the dp_eps, the better the
