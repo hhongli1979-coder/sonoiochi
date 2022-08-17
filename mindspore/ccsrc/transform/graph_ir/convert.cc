@@ -2471,6 +2471,30 @@ void CheckAndAddScopeAttrString(const OperatorPtr op, const PrimitivePtr primiti
   }
 }
 
+void DfGraphConvertor::SetNodeAbstract(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+
+  if (node->abstract() != nullptr) {
+    return;
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    auto inputs = node->inputs();
+    AbstractBasePtrList elem;
+    std::transform(inputs.begin() + 1, inputs.end(), std::back_inserter(elem),
+                   [](const AnfNodePtr &node) { return node->abstract(); });
+    node->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimReturn)) {
+    auto inputs = node->inputs();
+    if (inputs.size() < 2) {
+      MS_LOG(EXCEPTION) << "Return node input size " << inputs.size()
+                        << " less than 2, node: " << node->fullname_with_scope();
+    }
+    auto input = inputs[1];
+    MS_EXCEPTION_IF_NULL(input);
+    node->set_abstract(input->abstract());
+  }
+}
 OperatorPtr DfGraphConvertor::ConvertCNode(const CNodePtr node) {
   SaveParamFormat(node);
   std::string name = GetCNodeTargetFuncName(node);
@@ -2485,6 +2509,7 @@ OperatorPtr DfGraphConvertor::ConvertCNode(const CNodePtr node) {
     return nullptr;
   }
 
+  SetNodeAbstract(node);
   // get operator
   OperatorPtr op = nullptr;
   auto it_op = op_cache_.find(node.get());
