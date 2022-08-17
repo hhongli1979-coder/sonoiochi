@@ -52,6 +52,7 @@ const std::set<PrimitivePtr> kHasBiasOperator = {prim::kPrimConv2DFusion, prim::
                                                  prim::kPrimMatMulFusion, prim::kPrimFullConnection,
                                                  prim::kPrimLayerNormFusion};
 const std::set<PrimitivePtr> kUint8toFP32Operator = {prim::kPrimDetectionPostProcess};
+const std::set<TypeId> kFullQuantDType = {kNumberTypeInt8, kNumberTypeUInt8, kNumberTypeFloat32};
 
 enum ActivationQuantizedMethod {
   MAX_MIN = 0,

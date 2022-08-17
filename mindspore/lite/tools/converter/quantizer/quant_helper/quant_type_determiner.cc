@@ -26,9 +26,6 @@
 #include "tools/common/node_util.h"
 
 namespace mindspore::lite::quant {
-namespace {
-static const std::set<PrimitivePtr> fp32_output_operator = {prim::kPrimDetectionPostProcess};
-}
 bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   if (opt::IsSpecialType(cnode)) {
@@ -63,6 +60,15 @@ bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
   // Check input quant params, quantization parameters exist for all activations.
   for (size_t i = 1; i < cnode->size(); ++i) {
     auto input = cnode->input(i);
+    TypeId input_node_dtype = kTypeUnknown;
+    if (opt::GetDataTypeFromAnfNode(input, &input_node_dtype) != RET_OK) {
+      MS_LOG(INFO) << "Get data type failed, input node name: " << input->fullname_with_scope();
+      continue;
+    }
+    // Only specified dtype need check input quant params
+    if (kFullQuantDType.find(input_node_dtype) == kFullQuantDType.end()) {
+      continue;
+    }
     if (input->isa<CNode>() && !quant_holder->CheckInit(i - kPrimOffset, true)) {
       return false;
     }
