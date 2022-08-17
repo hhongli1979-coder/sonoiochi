@@ -257,12 +257,12 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
     return RET_ERROR;
   }
 
-  MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, RET_ERROR, "funcgraph_transform init failed");
-  func_graph_ptr = funcgraph_transform_->Transform(func_graph_ptr, param);
-  if (func_graph_ptr == nullptr) {
-    MS_LOG(ERROR) << "Transform anf graph return nullptr";
-    return RET_ERROR;
-  }
+  // MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, RET_ERROR, "funcgraph_transform init failed");
+  // func_graph_ptr = funcgraph_transform_->Transform(func_graph_ptr, param);
+  // if (func_graph_ptr == nullptr) {
+  //   MS_LOG(ERROR) << "Transform anf graph return nullptr";
+  //   return RET_ERROR;
+  // }
 
   // export protobuf
   if (param->export_mindir == kMindIR) {
