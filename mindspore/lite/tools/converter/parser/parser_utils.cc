@@ -96,11 +96,11 @@ int CommonAnfAdjust(const FuncGraphPtr &func_graph) {
     // remove remaining cyclic nodes
     asylic_pm->AddPass(std::make_shared<opt::UnusedNodeRemovePass>());
     asylic_optimizer->AddPassManager(asylic_pm);
-    // if (!asylic_optimizer->Optimize(func_graph)) {
-    //   MS_LOG(ERROR) << "gru cf fusion pass failed.";
-    //   ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
-    //   return RET_ERROR;
-    // }
+    if (!asylic_optimizer->Optimize(func_graph)) {
+      MS_LOG(ERROR) << "gru cf fusion pass failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return RET_ERROR;
+    }
   }
 
   std::set<FuncGraphPtr> all_func_graphs = {};
