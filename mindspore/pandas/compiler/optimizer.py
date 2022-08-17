@@ -322,16 +322,31 @@ class Optimizer:
             return -6
 
     def replace_aggr(self, node_id):
-        two_stage = True
-        if two_stage: 
-            aggr_node, aggr_op, aggr_fn = self.get_node(node_id)
+        aggr_node, aggr_op, aggr_fn = self.get_node(node_id)
+        node = self.phys_plan.graph.nodes[node_id]
+        # Median is only one stage reduce
+        if aggr_fn == Function.MEDIAN:
+            two_stage = False
+        else:
+            two_stage = True
 
+        if two_stage: 
             aggr_fn_reduce = str(aggr_fn) + '_reduce'
-            node = self.phys_plan.graph.nodes[node_id]
 
             child_id = self.phys_plan.children(node_id)[0]
             new_map_id = self.phys_plan.add_1op_node(name=Operator.MAP1, func=aggr_fn, child=child_id, **node['args']);
             new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=new_map_id, **node['args']);
+
+            # For later -- the reduce function for count should be SUM (I think we should do it in local_executor not here)
+            #if str(aggr_fn) == 'count':
+                #reduce_node = {}
+                #reduce_node['axis'] = node['args']['axis']
+                #reduce_node['skipna'] = True
+                #reduce_node['numeric_only'] = node['args']['numeric_only']
+                #reduce_node['min_count'] = 0
+                #new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=Function.SUM, child=new_map_id, **reduce_node);
+            #else:
+                #new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=new_map_id, **node['args']);
 
             self.phys_plan.remove_edge(node_id, child_id)
 
@@ -340,15 +355,13 @@ class Optimizer:
                 self.phys_plan.remove_edge(parent, node_id)
         else:
             ##single reduce
-            aggr_node, aggr_op, aggr_fn = self.get_node(node_id)
-
-            child_id = self.phys_plan.children(node_id)
-            new_map_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=child_id);
+            child_id = self.phys_plan.children(node_id)[0]
+            new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=child_id, **node['args']);
 
             self.phys_plan.remove_edge(node_id, child_id)
 
             for parent in self.phys_plan.parents(node_id):
-                self.phys_plan.add_edge(parent, new_map_id)
+                self.phys_plan.add_edge(parent, new_reduce_id)
                 self.phys_plan.remove_edge(parent, node_id)
         ##FUTURE: 3 stage reduce.. one in region.. one in task chain... on within a map
 

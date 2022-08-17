@@ -64,7 +64,17 @@ class SinglethreadOperator:
     @classmethod
     def to_pandas(cls, partitions, expect_series):
         if expect_series:
-            pandas_ser = pandas.concat([part.get().squeeze(1) for part in partitions[:, 0]])
+            # just 'stacking' each data part to be flatten later (if we do immediately, scalar may be squeezed)
+            if partitions.shape[0] == 1:
+                pandas_ser = pandas.concat([part.get() for part in partitions.flatten()], axis=1)
+            else:
+                pandas_ser = pandas.concat([part.get() for part in partitions.flatten()], axis=0)
+            # squeeze pandas_ser according to the shape (so it becomes Series)
+            if pandas_ser.shape[0] == 1 and pandas_ser.shape[1] != 1:
+                pandas_ser = pandas_ser.squeeze(0)
+            elif pandas_ser.shape[0] != 1 and pandas_ser.shape[1] == 1:
+                pandas_ser = pandas_ser.squeeze(1)
+            # we do not squeeze singular data, it will become a scalar (have it stay as Series) 
             if not isinstance(pandas_ser, pandas.DataFrame) and pandas_ser.name == '__unsqueeze_series__':
                 pandas_ser.name = None
             return pandas_ser
