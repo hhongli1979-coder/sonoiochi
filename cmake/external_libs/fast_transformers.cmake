@@ -1,7 +1,12 @@
-set(REQ_URL "https://github.com/NVIDIA/FasterTransformer/archive/refs/tags/release/v5.0_tag.tar.gz")
-set(MD5 "f2e06ec43f3b5b83017bd87b0427524f")
-set(ft_libs "transformer-shared")
+if(ENABLE_GITEE)
+    set(REQ_URL "https://gitee.com/mirrors_NVIDIA/FasterTransformer/repository/archive/release/v5.0_tag.tar.gz")
+    set(MD5 "f2e06ec43f3b5b83017bd87b0427524f")
+else()
+    set(REQ_URL "https://github.com/NVIDIA/FasterTransformer/archive/refs/tags/release/v5.0_tag.tar.gz")
+    set(MD5 "f2e06ec43f3b5b83017bd87b0427524f")
+endif()
 
+set(ft_libs "transformer-shared")
 
 mindspore_add_pkg(fast_transformers
         VER 0.5.0
