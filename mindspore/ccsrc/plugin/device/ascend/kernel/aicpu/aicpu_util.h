@@ -114,6 +114,8 @@ constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
 constexpr auto kUniqueConsecutive = "UniqueConsecutive";
 constexpr auto kRandomShuffle = "RandomShuffle";
+constexpr auto kAdaptiveAvgPool2DV1 = "AdaptiveAvgPool2DV1";
+constexpr auto kAdaptiveAvgPool2DGradV1 = "AdaptiveAvgPool2DGradV1";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,           kMaskedSelect,          kMaskedSelectGrad,
                                           kDynamicStitch,      kSearchSorted,          kResizeBilinear,

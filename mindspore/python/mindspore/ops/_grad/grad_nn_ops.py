@@ -412,6 +412,17 @@ def get_bprop_adaptive_avg_pool2d_grad(self):
 
     return bprop
 
+@bprop_getters.register(P.AdaptiveAvgPool2DV1)
+def get_bprop_adaptive_avg_pool2d_grad(self):
+    """Grad definition for `AdaptiveAvgPool2D` operation."""
+
+    shape = P.Shape()
+    def bprop(x, out, dout):
+        adaptive_avgpool_grad = G.AdaptiveAvgPool2DGradV1(orig_input_shape=shape(x))
+        dx = adaptive_avgpool_grad(dout)
+        return (dx,)
+
+    return bprop
 
 @bprop_getters.register(P.AvgPool3D)
 def get_bprop_avg_pool_3d_grad(self):

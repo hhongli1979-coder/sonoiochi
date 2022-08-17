@@ -53,6 +53,8 @@ from ..operations.nn_ops import MaxPool3DWithArgmax
 from ..operations.nn_ops import FractionalMaxPoolWithFixedKsize
 from ..operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
 from ..operations.nn_ops import AdaptiveAvgPool3D
+from ..operations.nn_ops import AdaptiveAvgPool2DV1
+from ..operations._grad_ops import AdaptiveAvgPool2DGradV1
 
 
 @bprop_getters.register(P.CTCLossV2)
