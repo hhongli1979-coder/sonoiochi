@@ -35,7 +35,8 @@ int main(int argc, const char **argv) {
   auto context = std::make_shared<mindspore::Context>();
   auto &device_info = context->MutableDeviceInfo();
   auto device_context = std::make_shared<mindspore::CPUDeviceInfo>();
-  device_context->SetProvider("tensorrt");
+  // device_context->SetProvider("tensorrt");
+  device_context->SetProvider("litert");
   device_context->SetAllocator(nullptr);
   device_info.emplace_back(device_context);
   ms_model.Build(flags.model_file_, mindspore::kMindIR, context);
@@ -47,6 +48,8 @@ int main(int argc, const char **argv) {
       std::cout << "input data is nullptr" << std::endl;
       return -1;
     }
+    std::vector<int64_t> shape{1, 19910};
+    input.SetShape(shape);
     if (static_cast<int>(input.DataType()) == mindspore::kNumberTypeInt32) {
       int *int_data = static_cast<int *>(input_data);
       // only test int32 data type
@@ -55,6 +58,7 @@ int main(int argc, const char **argv) {
       }
     }
   }
+
   std::vector<mindspore::MSTensor> outputs;
   auto ret = ms_model.Predict(inputs, &outputs);
   if (ret != mindspore::kSuccess) {
