@@ -81,7 +81,6 @@ static int SetGraphOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &tens
   // for single output graph, create tuple for graph output
   // make_tuple node
   auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
-  AbstractBasePtrList elem;
   if (make_tuple_prim_ptr == nullptr) {
     MS_LOG(ERROR) << "make_tuple_prim_ptr is nullptr";
     return lite::RET_NULL_PTR;
@@ -91,14 +90,11 @@ static int SetGraphOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &tens
   auto make_tuple_vnode = NewValueNode(make_tuple_prim_c);
   MS_CHECK_TRUE_RET(make_tuple_vnode != nullptr, lite::RET_NULL_PTR);
   auto make_tuple_cnode = func_graph->NewCNode({make_tuple_vnode, output_node, tensor_array_write_node});
-  elem.emplace_back(output_node->abstract());
-  elem.emplace_back(tensor_array_write_node->abstract());
   if (make_tuple_cnode == nullptr) {
     MS_LOG(ERROR) << "NewCNode failed";
     return lite::RET_NULL_PTR;
   }
   make_tuple_cnode->set_fullname_with_scope("return tuple");
-  make_tuple_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
 
   // return node
   auto return_prim_ptr = std::make_shared<ops::Return>();
@@ -113,7 +109,6 @@ static int SetGraphOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &tens
   auto new_return_node = func_graph->NewCNode({return_value_node, make_tuple_cnode});
   MS_CHECK_TRUE_RET(new_return_node != nullptr, lite::RET_NULL_PTR);
   new_return_node->set_fullname_with_scope(return_cnode->fullname_with_scope());
-  new_return_node->set_abstract(make_tuple_cnode->abstract());
   MS_ASSERT(new_return_node != nullptr);
   func_graph->set_return(new_return_node);
   MS_ASSERT(new_return_node != nullptr);

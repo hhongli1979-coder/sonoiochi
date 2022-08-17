@@ -1196,9 +1196,6 @@ STATUS TFModelParser::MakeAnfGraphOutputs(const std::vector<AnfNodePtr> &output_
   if (output_nodes.size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs = output_nodes;
     auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
-    AbstractBasePtrList elem;
-    std::transform(output_nodes.begin(), output_nodes.end(), std::back_inserter(elem),
-                   [](const AnfNodePtr &node) { return node->abstract(); });
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new MakeTuple failed";
       return RET_NULL_PTR;
@@ -1211,7 +1208,6 @@ STATUS TFModelParser::MakeAnfGraphOutputs(const std::vector<AnfNodePtr> &output_
     auto make_tuple_cnode = anf_graph->NewCNode(make_tuple_inputs);
     CHECK_NULL_RETURN(make_tuple_cnode);
     make_tuple_cnode->set_fullname_with_scope("return_tuple");
-    make_tuple_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
 
     auto return_prim_ptr = std::make_shared<ops::Return>();
     if (return_prim_ptr == nullptr) {
@@ -1226,7 +1222,6 @@ STATUS TFModelParser::MakeAnfGraphOutputs(const std::vector<AnfNodePtr> &output_
     auto cnode = anf_graph->NewCNode(op_inputs);
     CHECK_NULL_RETURN(cnode);
     cnode->set_fullname_with_scope("Return");
-    cnode->set_abstract(make_tuple_cnode->abstract());
     anf_graph->set_return(cnode);
   } else {
     auto return_prim_ptr = std::make_shared<ops::Return>();
@@ -1242,7 +1237,6 @@ STATUS TFModelParser::MakeAnfGraphOutputs(const std::vector<AnfNodePtr> &output_
     auto return_cnode = anf_graph->NewCNode(op_inputs);
     CHECK_NULL_RETURN(return_cnode);
     return_cnode->set_fullname_with_scope("Return");
-    return_cnode->set_abstract(output_nodes.front()->abstract());
     anf_graph->set_return(return_cnode);
   }
   return RET_OK;
