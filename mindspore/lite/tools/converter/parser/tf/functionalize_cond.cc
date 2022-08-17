@@ -171,7 +171,6 @@ FuncGraphPtr FunctionalizeCond::CreateBranchGraph(const AnfNodePtr &node, std::s
     MS_CHECK_TRUE_RET(return_cnode != nullptr, nullptr);
     return_cnode->set_fullname_with_scope(name + "-return");
     return_cnode->set_func_graph(graph);
-    return_cnode->set_abstract(node->abstract());
     graph->set_return(return_cnode);
     auto graph_output = graph->output();
     MS_CHECK_TRUE_RET(graph_output != nullptr, nullptr);
