@@ -28,7 +28,7 @@
 #include "include/dataset/constants.h"
 #include "include/dataset/transforms.h"
 #include "include/dataset/vision_lite.h"
-#include "minddata/dataset/kernels/data/data_utils.h"
+#include "minddata/dataset/kernels/data/data_utils.h"  // test_310_compile
 
 namespace mindspore {
 namespace dataset {
