@@ -59,25 +59,13 @@ ValuePtr ShallowCopyValue(const FrontendOpRunInfoPtr &op_run_info, const ValuePt
 }
 
 MsBackendPolicy GetBackendPolicy(const std::string &device_target) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
   MsBackendPolicy backend_policy = kMsBackendVmOnly;
   if (device_target == kAscendDevice) {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
     if (ms_context->backend_policy() == "ge") {
       MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
     }
-#ifdef WITH_BACKEND
-    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-
-    if (!device_context->GetDeprecatedInterface()->IsTsdOpened(ms_context)) {
-      if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
-        MS_LOG(EXCEPTION) << "Open tsd failed";
-      }
-    }
-#endif
   }
   return backend_policy;
 }
