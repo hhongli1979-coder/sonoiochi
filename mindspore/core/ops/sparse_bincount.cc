@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,153 +13,130 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/sparse_bincount.h"
+
 #include <string>
+#include <algorithm>
 #include <memory>
+#include <map>
+#include <set>
 #include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "ops/sparse_bincount.h"
 
 namespace mindspore {
 namespace ops {
-namespace sparse_bincount {
-// "var","accum","linear","grad","indices"
-constexpr size_t kVarIndex = 0;
-constexpr size_t kAccumIndex = 1;
-constexpr size_t kLinearIndex = 2;
-constexpr size_t kGradIndex = 3;
-constexpr size_t kIndicesIndex = 4;
-constexpr size_t kSparseBincountInputNum = 5;
+using mindspore::abstract::AbstractTensor;
+using mindspore::abstract::AbstractTuple;
 
-abstract::TupleShapePtr SparseBincountInferShape(const PrimitivePtr &primitive,
-                                                  const std::vector<AbstractBasePtr> &input_args) {
-  auto prim_name = primitive->name();
-  // the output is useless, so we don't have to focus on the output shape, cannot return 1
-  auto var_shape_r = input_args[kVarIndex]->Broaden()->BuildShape();
-  auto accum_shape_r = input_args[kAccumIndex]->Broaden()->BuildShape();
-  auto linear_shape_r = input_args[kLinearIndex]->Broaden()->BuildShape();
-  auto outputs = std::make_shared<abstract::TupleShape>(
-    std::vector<abstract::BaseShapePtr>({var_shape_r, accum_shape_r, linear_shape_r}));
-  for (auto &input : input_args) {
-    if (input->BuildShape()->IsDynamic()) {
-      return outputs;
-    }
+void SparseBincount::Init(bool binary_output, int64_t minlength, int64_t maxlength) {
+  set_binary_output(binary_output);
+  set_minlength(minlength);
+  set_maxlength(maxlength);
+}
+
+void SparseBincount::set_binary_output(bool binary_output) {
+  (void)AddAttr(kAttrBinaryOutput, api::MakeValue(binary_output));
+}
+bool SparseBincount::get_binary_output() const { return GetValue<bool>(GetAttr(kAttrBinaryOutput)); }
+
+void SparseBincount::set_minlength(const int64_t &minlength) {
+  (void)AddAttr(kAttrMinLength, api::MakeValue(minlength));
+}
+
+int64_t SparseBincount::get_minlength() const { return GetValue<int64_t>(GetAttr(kAttrMinLength)); }
+
+void SparseBincount::set_maxlength(const int64_t &maxlength) {
+  (void)AddAttr(kAttrMaxLength, api::MakeValue(maxlength));
+}
+
+int64_t SparseBincount::get_maxlength() const { return GetValue<int64_t>(GetAttr(kAttrMaxLength)); }
+
+AbstractBasePtr SparseBincountInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                             const std::vector<abstract::AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const auto prim_name = primitive->name();
+  for (auto item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
   }
-  auto var_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kVarIndex]->BuildShape())[kShape];
-  auto accum_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kAccumIndex]->BuildShape())[kShape];
-  auto linear_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kLinearIndex]->BuildShape())[kShape];
-  auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndicesIndex]->BuildShape())[kShape];
-  auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kGradIndex]->BuildShape())[kShape];
+  const int64_t kInputNum = 4;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, prim_name);
+  const std::set<TypePtr> indices_valid_types = {kInt64};
+  const std::set<TypePtr> values_valid_types = {kInt32, kInt64};
+  const std::set<TypePtr> dense_shape_valid_types = {kInt64};
+  const std::set<TypePtr> weights_valid_types = {kInt32, kInt64, kFloat32, kFloat64};
+  auto indices_type = input_args[kInputIndex0]->BuildType();
+  auto values_type = input_args[kInputIndex1]->BuildType();
+  auto dense_shape_type = input_args[kInputIndex2]->BuildType();
+  auto weights_type = input_args[kInputIndex3]->BuildType();
+  auto weights_ptr = abstract::CheckArg<abstract::AbstractTensor>(prim_name, input_args, 3);
 
-  (void)CheckAndConvertUtils::CheckValue("var shape", var_shape, kEqual, "accum shape", accum_shape, prim_name);
-  (void)CheckAndConvertUtils::CheckValue("var shape", var_shape, kEqual, "linear shape", linear_shape, prim_name);
-  // indices rank == 1
-  (void)CheckAndConvertUtils::CheckInteger("indices rank", indices_shape.size(), kEqual, 1, prim_name);
-  // grad_shape[0] == indices_shape[0]
-  (void)CheckAndConvertUtils::CheckInteger("grad rank", grad_shape.size(), kGreaterEqual, 1, prim_name);
-  (void)CheckAndConvertUtils::CheckValue("grad_shape[0]", grad_shape[0], kEqual, "indices_shape[0]", indices_shape[0],
-                                         prim_name);
-  // grad_shape[1:] == var_shape[1:] while grad_shape[0] == indices_shape[0]
-  if (var_shape.size() > 1) {
-    auto left_shape = var_shape;
-    auto right_shape = grad_shape;
-    left_shape.erase(left_shape.begin());
-    right_shape.erase(right_shape.begin());
-    (void)CheckAndConvertUtils::CheckValue("var_shape[1:]", left_shape, kEqual, "grad_shape[1:]", right_shape,
-                                           prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", indices_type, indices_valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("values", values_type, values_valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("dense_shape", dense_shape_type, dense_shape_valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("weights", weights_type, weights_valid_types, prim_name);
+
+  auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  auto dense_shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
+  if (indices_shape.size() != 2) {
+    MS_EXCEPTION(ValueError) << "For SparseBincount, indices must be a 2-D tensor"
+                             << ", but got " << indices_shape.size() << ".";
   }
-  return outputs;
-}
+  if (values_shape.size() != 1) {
+    MS_EXCEPTION(ValueError) << "For SparseBincount, values must be a 1-D tensor"
+                             << ", but got " << values_shape.size() << ".";
+  }
+  if (dense_shape_shape.size() != 1) {
+    MS_EXCEPTION(ValueError) << "For SparseBincount"
+                             << ", dense_shape must be a 1-D tensor, while dense_shape dim num is "
+                             << dense_shape_shape.size() << ".";
+  }
+  if (indices_shape[0] != values_shape[0]) {
+    MS_EXCEPTION(ValueError) << "For SparseBincount"
+                             << ", number of values must be same as dim0 of indices"
+                             << " but indices dim0 size is " << indices_shape[0] << ", values_shape dim0 size is "
+                             << values_shape[0] << ".";
+  }
 
-TypePtr SparseBincountInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  auto prim_name = prim->name();
-  std::map<std::string, TypePtr> types = {{"var", input_args[kVarIndex]->BuildType()},
-                                          {"accum", input_args[kAccumIndex]->BuildType()},
-                                          {"linear", input_args[kLinearIndex]->BuildType()},
-                                          {"grad", input_args[kGradIndex]->BuildType()}};
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat32}, prim_name);
+  if (dense_shape_shape[0] != indices_shape[1]) {
+    MS_EXCEPTION(ValueError) << "For SparseBincount"
+                             << ", dense_shape dimensions must be equal to second dimension of indices "
+                             << " dense_shape dimensions is " << dense_shape_shape[0]
+                             << ", second dimension of indices is " << indices_shape[1] << ".";
+  }
 
-  auto indices_dtype = input_args[kIndicesIndex]->BuildType();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", indices_dtype, {kInt32}, prim_name);
+  if (dense_shape_shape[0] <= 0) {
+    MS_EXCEPTION(ValueError) << "For SparseBincount, dense_shape needs atleast 1 element "
+                             << ", but got " << dense_shape_shape[0] << ".";
+  }
 
-  auto type = input_args[kVarIndex]->BuildType();
-  return std::make_shared<Tuple>(std::vector<TypePtr>{type, type, type});
-}
-}  // namespace fused_sparse_ftrl
+  ShapeVector indices_shape_ = {-1, -1};
+  ShapeVector indices_min_shape = {1, 1};
+  ShapeVector indices_max_shape = {indices_shape[0] * indices_shape[1], 2};
+  ShapeVector values_shape_ = {-1};
+  ShapeVector values_min_shape = {1};
+  ShapeVector values_max_shape = {indices_shape[0] * indices_shape[1]};
+  ShapeVector dense_shape_shape_ = {-1};
+  ShapeVector dense_shape_min_shape = {1};
+  ShapeVector dense_shape_max_shape = {2};
 
-void SparseBincount::set_lr(float lr) { (void)this->AddAttr(kLr, api::MakeValue(lr)); }
-
-float SparseBincount::get_lr() const {
-  auto value_ptr = GetAttr(kLr);
-  return GetValue<float>(value_ptr);
-}
-
-void SparseBincount::set_l1(float l1) { (void)this->AddAttr(kL1, api::MakeValue(l1)); }
-
-float SparseBincount::get_l1() const {
-  auto value_ptr = GetAttr(kL1);
-  return GetValue<float>(value_ptr);
-}
-
-void SparseBincount::set_l2(float l2) { (void)this->AddAttr(kL2, api::MakeValue(l2)); }
-
-float SparseBincount::get_l2() const {
-  auto value_ptr = GetAttr(kL2);
-  return GetValue<float>(value_ptr);
-}
-
-void SparseBincount::set_lr_power(float lr_power) { (void)this->AddAttr(kLrPower, api::MakeValue(lr_power)); }
-
-float SparseBincount::get_lr_power() const {
-  auto value_ptr = GetAttr(kLrPower);
-  return GetValue<float>(value_ptr);
-}
-
-void SparseBincount::set_use_locking(bool use_locking) {
-  (void)this->AddAttr(kUseLocking, api::MakeValue(use_locking));
-}
-
-bool SparseBincount::get_use_locking() const {
-  auto value_ptr = GetAttr(kUseLocking);
-  return GetValue<bool>(value_ptr);
-}
-
-void SparseBincount::Init(float lr, float l1, float l2, float lr_power, bool use_locking) {
-  set_lr(lr);
-  set_l1(l1);
-  set_l2(l2);
-  set_lr_power(lr_power);
-  set_use_locking(use_locking);
+  auto out_indices = std::make_shared<abstract::AbstractTensor>(
+    kInt64, std::make_shared<mindspore::abstract::Shape>(indices_shape_, indices_min_shape, indices_max_shape));
+  auto out_values = std::make_shared<abstract::AbstractTensor>(
+    weights_ptr->element()->BuildType(),
+    std::make_shared<mindspore::abstract::Shape>(values_shape_, values_min_shape, values_max_shape));
+  auto out_dense_shape = std::make_shared<abstract::AbstractTensor>(
+    kInt64,
+    std::make_shared<mindspore::abstract::Shape>(dense_shape_shape_, dense_shape_min_shape, dense_shape_max_shape));
+  AbstractBasePtrList ret = {out_indices, out_values, out_dense_shape};
+  return std::make_shared<abstract::AbstractTuple>(ret);
 }
 
 MIND_API_OPERATOR_IMPL(SparseBincount, BaseOperator);
-AbstractBasePtr SparseBincountInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                     const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  for (auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  auto op_name = primitive->name();
-  // float lr, float l1, float l2, float lr_power
-  auto lr = GetValue<float>(primitive->GetAttr(kLr));
-  auto l1 = GetValue<float>(primitive->GetAttr(kL1));
-  auto l2 = GetValue<float>(primitive->GetAttr(kL2));
-  auto lr_power = GetValue<float>(primitive->GetAttr(kLrPower));
-
-  (void)CheckAndConvertUtils::CheckValue(kLr, lr, kGreaterThan, 0.0f, op_name);
-  (void)CheckAndConvertUtils::CheckValue(kL1, l1, kGreaterEqual, 0.0f, op_name);
-  (void)CheckAndConvertUtils::CheckValue(kL2, l2, kGreaterEqual, 0.0f, op_name);
-  (void)CheckAndConvertUtils::CheckValue(kLrPower, lr_power, kLessEqual, 0.0f, op_name);
-
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual,
-                                           fused_sparse_ftrl::kSparseBincountInputNum, op_name);
-  auto types = sparse_bincount::SparseBincountInferType(primitive, input_args);
-  auto shapes = sparse_bincount::SparseBincountInferShape(primitive, input_args);
-  return abstract::MakeAbstract(shapes, types);
-}
-
-REGISTER_PRIMITIVE_EVAL_IMPL(SparseBincount, prim::kPrimSparseBincount, SparseBincountInfer, nullptr, true)
+REGISTER_PRIMITIVE_EVAL_IMPL(SparseBincount, prim::kPrimSparseBincount, SparseBincountInfer,
+                             nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

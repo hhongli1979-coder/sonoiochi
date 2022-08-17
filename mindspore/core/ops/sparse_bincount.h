@@ -16,67 +16,45 @@
 
 #ifndef MINDSPORE_CORE_OPS_SPARSE_BINCOUNT_H_
 #define MINDSPORE_CORE_OPS_SPARSE_BINCOUNT_H_
-
-#include <map>
 #include <vector>
-#include <string>
 #include <memory>
 
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseBincount = "SparseBincount";
-/// \brief Softmax operation. Refer to Python API @ref mindspore.ops.Softmax for more details.
+/// \brief Performs sparse-output bin counting for a sparse tensor input.
+/// Refer to Python API @ref mindspore.ops.SparseBincount for more details.
 class MIND_API SparseBincount : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SparseBincount);
   /// \brief Constructor.
   SparseBincount() : BaseOperator(kNameSparseBincount) {
-    InitIOName({"var", "accum", "linear", "grad", "indices"}, {"output"});
+    InitIOName({"indices", "values", "dense_shape", "weights"},
+               {"output_indices", "output_values", "output_dense_shape"});
   }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.SparseBincount for the inputs.
-  void Init(float lr, float l1, float l2, float lr_power, bool use_locking = false);
-  /// \brief Set lr.
-  void set_lr(float lr);
-  /// \brief Get lr.
-  ///
-  /// \return lr.
-  float get_lr() const;
+  /// \brief Init.
+  void Init(bool binary_output = false, int64_t minlength = -1, int64_t maxlength = -1);
 
-  /// \brief Set l1.
-  void set_l1(float l1);
-  /// \brief Get l1.
-  ///
-  /// \return l1.
-  float get_l1() const;
+  void set_binary_output(const bool binary_output);
 
-  /// \brief Set l2.
-  void set_l2(float l2);
-  /// \brief Get l2.
-  ///
-  /// \return l2.
-  float get_l2() const;
+  bool get_binary_output() const;
 
-  /// \brief Set lr_power.
-  void set_lr_power(float lr_power);
-  /// \brief Get lr_power.
-  ///
-  /// \return lr_power.
-  float get_lr_power() const;
+  void set_minlength(const int64_t &minlength);
 
-  /// \brief Set use_locking.
-  void set_use_locking(bool use_locking);
-  /// \brief Get use_locking.
-  ///
-  /// \return use_locking.
-  bool get_use_locking() const;
+  int64_t get_minlength() const;
+
+  void set_maxlength(const int64_t &maxlength);
+
+  int64_t get_maxlength() const;
 };
-
-abstract::AbstractBasePtr SparseBincountInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                               const std::vector<abstract::AbstractBasePtr> &input_args);
+abstract::AbstractBasePtr SparseBincountInfer(const abstract::AnalysisEnginePtr &,
+                                                       const PrimitivePtr &primitive,
+                                                       const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_SPARSE_Bincount_H_
+#endif  // MINDSPORE_CORE_OPS_SPARSE_BINCOUNT_H_

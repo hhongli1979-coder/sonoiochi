@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,268 +14,294 @@
  * limitations under the License.
  */
 
-#include "plugin/device/cpu/kernel/sparse_bincount_cpu_kernel.h"
-#include <memory>
+#include <algorithm>
+#include <cstdio>
+#include <vector>
 #include <map>
-#include <utility>
-#include "kernel/common_utils.h"
+#include "utils/ms_utils.h"
+#include "plugin/device/cpu/kernel/sparse_bincount_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "ops/sparse_bincount.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-// "var","accum","linear","grad","indices"
-constexpr size_t kVarIndex = 0;
-constexpr size_t kAccumIndex = 1;
-constexpr size_t kLinearIndex = 2;
-constexpr size_t kGradIndex = 3;
-constexpr size_t kIndicesIndex = 4;
-constexpr size_t kSparseBincountInputsNum = 5;
-constexpr size_t kSparseBincountWorkspaceSize = 4;
-constexpr char kKernelName[] = "SparseBincount";
-
-using KernelRunFunc = SparseBincountCpuKernelMod::KernelRunFunc;
-
-template <typename T>
-void ComputeBincount(MultiThreadComputeParams<T> *input_params, size_t start, size_t end) {
-  MS_EXCEPTION_IF_NULL(input_params);
-  auto var = input_params->var_;
-  auto accum = input_params->accum_;
-  auto linear = input_params->linear_;
-  const auto lr = input_params->lr_;
-  const auto l1 = input_params->l1_;
-  const auto l2_plus = 2 * input_params->l2_;
-  const auto lr_power = input_params->lr_power_;
-  const auto unique_sparse_grad = input_params->sparse_grad_;
-  const auto var_first_dim_size = input_params->var_first_dim_size_;
-  const auto var_outer_dim_size = input_params->var_outer_dim_size_;
-  for (size_t i = start; i < end; ++i) {
-    T index = unique_sparse_grad.indices_[i];
-    if (index < 0 || LongToSize(index) >= var_first_dim_size) {
-      MS_LOG(EXCEPTION) << "For '" << kKernelName << "', each element in 'indices' must be in range [0, "
-                        << SizeToLong(var_first_dim_size) << "), but got " << index;
-    }
-    size_t start_index = var_outer_dim_size * static_cast<size_t>(index);
-    size_t end_index = start_index + var_outer_dim_size;
-    for (size_t j = start_index, k = var_outer_dim_size * i; j < end_index; ++j, ++k) {
-      auto summed_grad = unique_sparse_grad.value_[k];
-      auto accum_new = accum[j] + summed_grad * summed_grad;
-      float y;
-      linear[j] += summed_grad;
-      if (lr_power == -0.5) {
-        y = std::sqrt(accum_new);
-        linear[j] -= ((y - std::sqrt(accum[j])) / lr) * var[j];
-      } else {
-        y = std::pow(accum_new, -lr_power);
-        linear[j] -= ((y - std::pow(accum[j], -lr_power)) / lr) * var[j];
-      }
-      accum[j] = accum_new;
-      auto x = Sign(linear[j]) * l1 - linear[j];
-      y = y / lr + l2_plus;
-      var[j] = std::fabs(linear[j]) > l1 ? x / y : 0;
-    }
-  }
-}
+constexpr size_t kSparseBincountInputsNum = 4;
+constexpr size_t kSparseBincountOutputsNum = 3;
 }  // namespace
 
-template <typename T>
-void SparseBincountCpuKernelMod::InitWorkspaceSize() {
-  (void)workspace_size_list_.emplace_back(indices_size_ * var_outer_dim_size_ * sizeof(float));
-  (void)workspace_size_list_.emplace_back(indices_size_ * sizeof(T));
-  (void)workspace_size_list_.emplace_back(indices_size_ * var_outer_dim_size_ * sizeof(float));
-  (void)workspace_size_list_.emplace_back(indices_size_ * sizeof(T));
-}
+static int kMaxBatches = std::numeric_limits<int>::max();
 
-bool SparseBincountCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                       const std::vector<KernelTensorPtr> &outputs) {
+template <class T>
+using BatchedMap = std::vector<std::map<int64_t, T>>;
+
+bool SparseBincountCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                               const std::vector<KernelTensorPtr> &inputs,
+                                               const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
-  if (inputs.empty() || outputs.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
-    return false;
-  }
   if (inputs.size() != kSparseBincountInputsNum) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', input size must be " << kSparseBincountInputsNum << ", but got "
-                  << inputs.size();
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', input size must be " << kSparseBincountInputsNum
+                  << ", but got " << inputs.size();
     return false;
   }
-  auto kernel_ptr = std::make_shared<ops::FusedSparseBincount>(base_operator->GetPrim());
-  lr_ = kernel_ptr->get_lr();
-  if (lr_ <= 0) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', 'lr' must be a positive scalar, but got " << lr_;
-    return false;
-  }
-  l1_ = kernel_ptr->get_l1();
-  if (l1_ < 0) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', 'l1' must be a non-negative scalar, but got " << l1_;
-    return false;
-  }
-  l2_ = kernel_ptr->get_l2();
-  if (l2_ < 0) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', 'l2' must be a non-negative scalar, but got " << l2_;
-    return false;
-  }
-  lr_power_ = kernel_ptr->get_lr_power();
-  if (lr_power_ > 0) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', 'lr_power' must be a non-negative scalar, but got " << lr_power_;
-    return false;
-  }
-  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
-    return false;
-  }
-  return true;
-}
+  outputs_ = outputs;
+  size_t output_num = outputs.size();
+  CHECK_KERNEL_OUTPUTS_NUM(output_num, kSparseBincountOutputsNum, kernel_name_);
 
-void SparseBincountCpuKernelMod::ResetResource() noexcept {
-  input_size_list_.clear();
-  output_size_list_.clear();
-  workspace_size_list_.clear();
-  indices_data_type_ = kNumberTypeInt32;
-  indices_size_ = 0;
-  var_first_dim_size_ = 0;
-  var_outer_dim_size_ = 1;
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "For op " << kernel_name_
+                      << "SparseBincount does not support this kernel data type: " << kernel_attr
+                      << "support kernel input type and format: " << GetOpSupport();
+  }
+  kernel_func_ = func_list_[index].second;
+  auto kernel_ptr = std::make_shared<ops::SparseBincount>(base_operator->GetPrim());
+  binary_output_ = kernel_ptr->get_binary_output();
+  minlength_ = kernel_ptr->get_minlength();
+  maxlength_ = kernel_ptr->get_maxlength();
+
+  (void)types_.emplace_back(TypeId::kNumberTypeInt64);
+  (void)types_.emplace_back(inputs[1]->GetDtype());
+  (void)types_.emplace_back(TypeId::kNumberTypeInt64);
+  is_need_retrieve_output_shape_ = true;
+  return true;
 }
 
 int SparseBincountCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
-                                        const std::vector<KernelTensorPtr> &inputs,
-                                        const std::vector<KernelTensorPtr> &outputs,
-                                        const std::map<uint32_t, tensor::TensorPtr> &) {
-  ResetResource();
-  int ret = KernelMod::Resize(base_operator, inputs, outputs);
-  if (ret != KRET_OK) {
-    return ret;
-  }
-  ShapeVector var_shape = inputs[kVarIndex]->GetShapeVector();
-  ShapeVector accum_shape = inputs[kAccumIndex]->GetShapeVector();
-  ShapeVector linear_shape = inputs[kLinearIndex]->GetShapeVector();
-  ShapeVector grad_shape = inputs[kGradIndex]->GetShapeVector();
-  ShapeVector indices_shape = inputs[kIndicesIndex]->GetShapeVector();
-  if (var_shape.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'var' must be at least 1-D, but got scalar or None.";
-    return KRET_RESIZE_FAILED;
-  }
-  if (!IsSameShape(var_shape, accum_shape)) {
-    MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', the shape of 'accum' must be the same as the shape of 'var', "
-                     "but got the shape of 'accum': "
-                  << Vector2Str(accum_shape) << " and the shape of 'var': " << Vector2Str(var_shape);
-    return KRET_RESIZE_FAILED;
-  }
-  if (!IsSameShape(var_shape, linear_shape)) {
-    MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', the shape of 'linear' must be the same as the shape of 'var', "
-                     "but got the shape of 'linear': "
-                  << Vector2Str(linear_shape) << " and the shape of 'var': " << Vector2Str(var_shape);
-    return KRET_RESIZE_FAILED;
-  }
-  if (var_shape.size() != grad_shape.size()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', the dimension of 'grad' must be the same as the dimension of "
-                     "'var', but got the dimension of 'grad': "
-                  << grad_shape.size() << " and the dimension of 'var': " << var_shape.size() << ".";
-    return KRET_RESIZE_FAILED;
-  }
-  var_first_dim_size_ = var_shape[0];
-  for (size_t i = 1; i < var_shape.size(); ++i) {
-    if (var_shape[i] != grad_shape[i]) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the shape of 'var' and 'grad' must be equal in dimension i=" << i
-                    << ", but got 'var_shape[i]': " << var_shape[i] << " and 'grad_shape[i]': " << grad_shape[i];
+                                                const std::vector<KernelTensorPtr> &inputs,
+                                                const std::vector<KernelTensorPtr> &outputs,
+                                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  indices_shape_ = inputs[0]->GetShapeVector();
+  values_shape_ = inputs[1]->GetShapeVector();
+  shape_shape_ = inputs[2]->GetShapeVector();
+  weights_shape_ = inputs[3]->GetShapeVector();
+  values_size_ = LongToSize(values_shape_[0]);
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  if (ret == KRET_UNKNOWN_OUT_SHAPE) {
+    if (input_size_list_.size() != kSparseBincountInputsNum) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', Input size list should be " << kSparseBincountInputsNum
+                    << ", but got " << input_size_list_.size() << ".";
       return KRET_RESIZE_FAILED;
     }
-    var_outer_dim_size_ *= var_shape[i];
+    output_size_list_.clear();
+    auto max_out_size = indices_shape_[0] * indices_shape_[1];
+    (void)output_size_list_.emplace_back(max_out_size * 2 * GetTypeByte(TypeIdToType(types_[kIndex0])));
+    (void)output_size_list_.emplace_back(max_out_size * GetTypeByte(TypeIdToType(types_[kIndex1])));
+    (void)output_size_list_.emplace_back(2 * GetTypeByte(TypeIdToType(types_[kIndex2])));
   }
-  if (indices_shape.size() != 1) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'indices' must be a 1-D vector, but got "
-                  << indices_shape.size() << "-D.";
-    return KRET_RESIZE_FAILED;
-  }
-  indices_size_ = indices_shape[0];
-  if (grad_shape[0] != SizeToLong(indices_size_)) {
-    MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', the first dimension value of 'grad' must be equal to "
-                     "the first dimension value of 'indices', but got the first dimension value of 'grad': "
-                  << grad_shape[0] << ", and the first dimension value of 'indices': " << indices_size_;
-    return KRET_RESIZE_FAILED;
-  }
-  indices_data_type_ = inputs[kIndicesIndex]->GetDtype();
-  if (indices_data_type_ == kNumberTypeInt32) {
-    InitWorkspaceSize<int>();
-  } else if (indices_data_type_ == kNumberTypeInt64) {
-    InitWorkspaceSize<int64_t>();
-  } else {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dtype of 'indices' must be int32 or int64, but got "
-                  << TypeIdToType(indices_data_type_)->ToString();
-
-    return KRET_RESIZE_FAILED;
-  }
-  return KRET_OK;
+  return ret;
 }
 
-const std::vector<std::pair<KernelAttr, KernelRunFunc>> &SparseBincountCpuKernelMod::GetFuncList() const {
-  static const std::vector<std::pair<KernelAttr, KernelRunFunc>> func_list = {
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeInt32)
-       .AddOutputAttr(kNumberTypeFloat32)
-       .AddOutputAttr(kNumberTypeFloat32)
-       .AddOutputAttr(kNumberTypeFloat32)
-       .AddOutInRef(0, 0),
-     &SparseBincountCpuKernelMod::LaunchKernel<int>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeInt64)
-       .AddOutputAttr(kNumberTypeFloat32)
-       .AddOutputAttr(kNumberTypeFloat32)
-       .AddOutputAttr(kNumberTypeFloat32)
-       .AddOutInRef(0, 0),
-     &SparseBincountCpuKernelMod::LaunchKernel<int64_t>}};
-  return func_list;
-}
-
-template <typename T>
+template <typename I, typename T>
 bool SparseBincountCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                               const std::vector<kernel::AddressPtr> &workspace,
-                                               const std::vector<kernel::AddressPtr> &) const {
-  auto *var = reinterpret_cast<float *>(inputs[0]->addr);
-  auto *accum = reinterpret_cast<float *>(inputs[1]->addr);
-  auto *linear = reinterpret_cast<float *>(inputs[2]->addr);
-  auto *grad = reinterpret_cast<float *>(inputs[3]->addr);
-  auto *indices = reinterpret_cast<T *>(inputs[4]->addr);
-  auto *new_grad = reinterpret_cast<float *>(workspace[0]->addr);
-  auto *new_indices = reinterpret_cast<T *>(workspace[1]->addr);
-  auto *workspace_grad = reinterpret_cast<float *>(workspace[2]->addr);
-  auto *workspace_indices = reinterpret_cast<T *>(workspace[3]->addr);
+                                                       const std::vector<kernel::AddressPtr> & /*workspace*/,
+                                                       const std::vector<kernel::AddressPtr> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseBincountInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseBincountOutputsNum, kernel_name_);
+  if (outputs[0]->size == 0) {
+    MS_LOG(WARNING) << "For '" << kernel_name_ << "', output memory size must be greater than 0, but got 0.";
+    return true;
+  }
 
-  SparseGradient<T> unique_sparse_grad({new_grad, new_indices, indices_size_});
-  SparseGradient<T> workspace_sparse_grad({workspace_grad, workspace_indices, indices_size_});
-  SparseGradient<T> input_sparse_grad({grad, indices, indices_size_});
-  ReduceSparseGradientParam<T> param;
-  param.input_grad_ = &input_sparse_grad;
-  param.workspace_grad_ = &workspace_sparse_grad;
-  param.output_grad_ = &unique_sparse_grad;
-  param.max_index_ = var_first_dim_size_;
-  param.value_stride_ = var_outer_dim_size_;
-  BucketReduceSparseGradient(param);
+  const auto *indices_addr = reinterpret_cast<int64_t *>(inputs[0]->addr);
+  const auto *values_addr = reinterpret_cast<I *>(inputs[1]->addr);
+  const auto *shape_ptr = reinterpret_cast<int64_t *>(inputs[2]->addr);
+  const auto *weights = reinterpret_cast<T *>(inputs[3]->addr);
+  auto *output_indices = reinterpret_cast<int64_t *>(outputs[0]->addr);
+  auto *output_values = reinterpret_cast<T *>(outputs[1]->addr);
+  auto *output_shape = reinterpret_cast<int64_t *>(outputs[2]->addr);
+  const size_t indices_length = inputs[0]->size / sizeof(int64_t);
+  bool use_weights = inputs[3]->size > 0;
+  bool is_1d = shape_shape_[0] == 1;
+  size_t rank = is_1d ? 1 : indices_shape_[1];
 
-  MultiThreadComputeParams<T> input_params;
-  input_params.var_ = var;
-  input_params.accum_ = accum;
-  input_params.linear_ = linear;
-  input_params.lr_ = lr_;
-  input_params.l1_ = l1_;
-  input_params.l2_ = l2_;
-  input_params.lr_power_ = lr_power_;
-  input_params.sparse_grad_ = unique_sparse_grad;
-  input_params.var_first_dim_size_ = var_first_dim_size_;
-  input_params.var_outer_dim_size_ = var_outer_dim_size_;
-  MultiThreadCompute<T>(ComputeFtrl<T>, &input_params, unique_sparse_grad.indices_size_);
+  // Check all the values should be non-negative
+  for (size_t i = 0; i < values_size_; ++i) {
+    if (values_addr[i] < 0) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input values must be non-negative";
+    }
+  }
+
+  if (use_weights) {
+    if (weights_shape_[0] != values_shape_[0]) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', weights and values must have the same shape";
+    }
+  }
+
+  // Check that index values are in bounds of the dense shape
+  for (size_t i = 0; i < indices_length; i++) {
+    if ((!is_1d) && (rank == 2)) {
+      if (i % 2 == 0) {
+        if (indices_addr[i] >= shape_ptr[0]) {
+          MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input index value " << indices_addr[i]
+                            << " must be in [0, " << shape_ptr[0] << ") as given by dense shape";
+          break;
+        }
+      } else if (indices_addr[i] >= shape_ptr[1]) {
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input index value " << indices_addr[i]
+                          << "must be in [0, " << shape_ptr[1] << ") as given by dense shape";
+      }
+    } else if (is_1d) {
+      if (indices_addr[i] >= shape_ptr[0]) {
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input index value " << indices_addr[i]
+                          << "must be in [0, " << shape_ptr[0] << ") as given by dense shape";
+        break;
+      }
+    }
+  }
+
+  int64_t n_batches = is_1d ? 1 : shape_ptr[0];
+  if (n_batches <= 0 || n_batches > kMaxBatches) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', cannot allocate " << n_batches
+                      << " batches, dense shape too wide";
+  }
+
+  int64_t max_val = 0;
+  auto per_batch_counts = BatchedMap<T>(shape_ptr[0]);
+  for (size_t i = 0; i < values_size_; ++i) {
+    int64_t batch = is_1d ? 0 : indices_addr[i * rank];
+    if (batch > n_batches) {
+      MS_LOG(EXCEPTION)
+        << "For '" << kernel_name_
+        << "', Indices value along the first dimension must be lower than the first index of the shape. Got " << batch
+        << " as batch and" << n_batches << " as the first dimension of the shape.";
+    }
+    const auto value = values_addr[i];
+    if (maxlength_ < 0 || value < maxlength_) {
+      if (binary_output_) {
+        per_batch_counts[batch][value] = 1;
+      } else if (use_weights) {
+        per_batch_counts[batch][value] += weights[i];
+      } else {
+        per_batch_counts[batch][value]++;
+      }
+      if (value > max_val) {
+        max_val = value;
+      }
+    }
+  }
+
+  // Calculate the size of the output
+  auto out_size = maxlength_ >= 0 ? maxlength_ : std::max((max_val + 1), minlength_);
+
+  int64_t value_pos = 0;
+  for (size_t i = 0; i < per_batch_counts.size(); ++i) {
+    const auto &per_batch_count = per_batch_counts[i];
+    std::vector<std::pair<int64_t, T>> ind_val_pairs(per_batch_count.begin(), per_batch_count.end());
+    sort(ind_val_pairs.begin(), ind_val_pairs.end());
+    for (const auto &x : ind_val_pairs) {
+      if (is_1d) {
+        output_indices[value_pos] = x.first;
+      } else {
+        output_indices[value_pos * rank] = i;
+        output_indices[value_pos * rank + 1] = x.first;
+      }
+      output_values[value_pos] = x.second;
+      ++value_pos;
+    }
+  }
+
+  if (is_1d) {
+    output_shape[0] = out_size;
+  } else {
+    output_shape[0] = per_batch_counts.size();
+    output_shape[1] = out_size;
+  }
+
+  // Update output shape based on number of dimensions
+  int64_t num_dim = static_cast<int64_t>(rank);
+  std::vector<int64_t> out_indices_shape = {value_pos, num_dim};
+  std::vector<int64_t> out_values_shape = {value_pos};
+  std::vector<int64_t> out_dense_shape_shape = {num_dim};
+  outputs_[kIndex0]->SetShapeVector(out_indices_shape);
+  outputs_[kIndex1]->SetShapeVector(out_values_shape);
+  outputs_[kIndex2]->SetShapeVector(out_dense_shape_shape);
   return true;
+}
+
+std::vector<std::pair<KernelAttr, SparseBincountCpuKernelMod::SparseBincountFunc>>
+  SparseBincountCpuKernelMod::func_list_ = {
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseBincountCpuKernelMod::LaunchKernel<int32_t, int32_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseBincountCpuKernelMod::LaunchKernel<int64_t, int32_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseBincountCpuKernelMod::LaunchKernel<int32_t, int64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseBincountCpuKernelMod::LaunchKernel<int64_t, int64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseBincountCpuKernelMod::LaunchKernel<int32_t, float>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseBincountCpuKernelMod::LaunchKernel<int64_t, float>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseBincountCpuKernelMod::LaunchKernel<int32_t, double>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseBincountCpuKernelMod::LaunchKernel<int32_t, double>},
+};
+
+std::vector<KernelAttr> SparseBincountCpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)transform(func_list_.begin(), func_list_.end(), back_inserter(support_list),
+                  [](const std::pair<KernelAttr, SparseBincountFunc> &pair) { return pair.first; });
+  return support_list;
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseBincount, SparseBincountCpuKernelMod);
