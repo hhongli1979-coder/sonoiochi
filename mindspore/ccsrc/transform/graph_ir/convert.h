@@ -154,6 +154,7 @@ class DfGraphConvertor {
   OperatorPtr Convert(AnfNodePtr node);
   OperatorPtr ConvertCNode(CNodePtr node);
   OperatorPtr ConvertParameter(AnfNodePtr node);
+  void SetNodeAbstract(const CNodePtr &node);
   Status TryConvertValueNodeToMultiConst(const ValueNodePtr node);
   OperatorPtr ConvertValueNode(ValueNodePtr node);
   void SaveParamFormat(CNodePtr node);
