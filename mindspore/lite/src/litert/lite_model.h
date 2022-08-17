@@ -60,6 +60,61 @@ class LiteModel : public Model {
 
   static int VersionVerify(flatbuffers::Verifier *verify);
 
+  template <typename T = schema::MetaGraph, typename U = schema::CNode>
+  int GenerateModel(const T &meta_graph) {
+    if (meta_graph.name() != nullptr) {
+      this->graph_.name_ = meta_graph.name()->c_str();
+    }
+    if (meta_graph.version() != nullptr) {
+      this->graph_.version_ = meta_graph.version()->c_str();
+    }
+    if (!ConvertNodes<T, U>(meta_graph)) {
+      MS_LOG(ERROR) << "convert node failed";
+      return RET_ERROR;
+    }
+    if (!ConvertTensors<T>(meta_graph)) {
+      MS_LOG(ERROR) << "convert tensor failed";
+      return RET_ERROR;
+    }
+
+    if (meta_graph.inputIndex() == nullptr || meta_graph.outputIndex() == nullptr ||
+        meta_graph.allTensors() == nullptr) {
+      MS_LOG(ERROR) << "meta_graph is invalid, please check your model file.";
+      return RET_ERROR;
+    }
+
+    // converterInputOutput
+    auto in_count = meta_graph.inputIndex()->size();
+    for (uint32_t i = 0; i < in_count; ++i) {
+      this->graph_.input_indices_.push_back(meta_graph.inputIndex()->Get(i));
+    }
+    auto out_count = meta_graph.outputIndex()->size();
+    for (uint32_t i = 0; i < out_count; ++i) {
+      this->graph_.output_indices_.push_back(meta_graph.outputIndex()->Get(i));
+    }
+
+    if (meta_graph.subGraph() == nullptr) {
+      int ret = MetaGraphMappingSubGraph<T>(meta_graph);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "converter old version model wrong.";
+        return ret;
+      }
+    } else {
+      auto sub_graphs = meta_graph.subGraph();
+      MS_ASSERT(sub_graphs != nullptr);
+      auto sub_graph_size = sub_graphs->size();
+      for (size_t i = 0; i < sub_graph_size; i++) {
+        auto sub_graph = sub_graphs->template GetAs<schema::SubGraph>(i);
+        int ret = ConvertSubGraph(*sub_graph);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "converter subgraph wrong.";
+          return ret;
+        }
+      }
+    }
+    return RET_OK;
+  }
+
  private:
   bool PrepareInnerTensors();
 
@@ -236,61 +291,6 @@ class LiteModel : public Model {
       subgraph->tensor_indices_.push_back(i);
     }
     this->graph_.sub_graphs_.push_back(subgraph);
-    return RET_OK;
-  }
-
-  template <typename T = schema::MetaGraph, typename U = schema::CNode>
-  int GenerateModel(const T &meta_graph) {
-    if (meta_graph.name() != nullptr) {
-      this->graph_.name_ = meta_graph.name()->c_str();
-    }
-    if (meta_graph.version() != nullptr) {
-      this->graph_.version_ = meta_graph.version()->c_str();
-    }
-    if (!ConvertNodes<T, U>(meta_graph)) {
-      MS_LOG(ERROR) << "convert node failed";
-      return RET_ERROR;
-    }
-    if (!ConvertTensors<T>(meta_graph)) {
-      MS_LOG(ERROR) << "convert tensor failed";
-      return RET_ERROR;
-    }
-
-    if (meta_graph.inputIndex() == nullptr || meta_graph.outputIndex() == nullptr ||
-        meta_graph.allTensors() == nullptr) {
-      MS_LOG(ERROR) << "meta_graph is invalid, please check your model file.";
-      return RET_ERROR;
-    }
-
-    // converterInputOutput
-    auto in_count = meta_graph.inputIndex()->size();
-    for (uint32_t i = 0; i < in_count; ++i) {
-      this->graph_.input_indices_.push_back(meta_graph.inputIndex()->Get(i));
-    }
-    auto out_count = meta_graph.outputIndex()->size();
-    for (uint32_t i = 0; i < out_count; ++i) {
-      this->graph_.output_indices_.push_back(meta_graph.outputIndex()->Get(i));
-    }
-
-    if (meta_graph.subGraph() == nullptr) {
-      int ret = MetaGraphMappingSubGraph<T>(meta_graph);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "converter old version model wrong.";
-        return ret;
-      }
-    } else {
-      auto sub_graphs = meta_graph.subGraph();
-      MS_ASSERT(sub_graphs != nullptr);
-      auto sub_graph_size = sub_graphs->size();
-      for (size_t i = 0; i < sub_graph_size; i++) {
-        auto sub_graph = sub_graphs->template GetAs<schema::SubGraph>(i);
-        int ret = ConvertSubGraph(*sub_graph);
-        if (ret != RET_OK) {
-          MS_LOG(ERROR) << "converter subgraph wrong.";
-          return ret;
-        }
-      }
-    }
     return RET_OK;
   }
 
