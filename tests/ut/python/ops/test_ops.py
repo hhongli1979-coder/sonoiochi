@@ -47,6 +47,7 @@ from mindspore.ops.operations.math_ops import CholeskySolve
 from mindspore.ops.operations.math_ops import NextAfter
 from mindspore.ops.operations.math_ops import ComplexAbs
 from mindspore.ops.operations.math_ops import Orgqr
+from mindspore.ops.operations.math_ops import CompareAndBitpack
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations import nn_ops as nps
@@ -76,6 +77,7 @@ from mindspore.ops.operations.array_ops import ScatterNdMax
 from mindspore.ops.operations.math_ops import AddV2
 from mindspore.ops.operations.math_ops import Betainc
 from mindspore.ops.operations.math_ops import Hypot
+from mindspore.ops.operations.math_ops import Heaviside
 from mindspore.ops.operations.math_ops import Lcm
 from mindspore.ops.operations.math_ops import DivNoNan
 from mindspore.ops.operations.math_ops import Gcd
@@ -114,6 +116,8 @@ from mindspore.ops.operations.nn_ops import UpsampleNearest3D
 from mindspore.ops.operations._grad_ops import UpsampleNearest3DGrad
 from mindspore.ops.operations.nn_ops import AvgPoolV1
 from mindspore.ops.operations._grad_ops import AvgPoolGradV1
+from mindspore.ops.operations.nn_ops import UpsampleTrilinear3D
+from mindspore.ops.operations._grad_ops import UpsampleTrilinear3DGrad
 from mindspore.ops.operations.nn_ops import MaxPoolV1
 from mindspore.ops.operations.array_ops import NonZero
 from mindspore.ops.operations._grad_ops import MaxPoolGradV1
@@ -121,10 +125,16 @@ from mindspore.ops.operations.nn_ops import ReLUV3
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToDense
 from mindspore.ops.operations.sparse_ops import DenseToCSRSparseMatrix, Sspaddmm
 from mindspore.ops.operations.sparse_ops import SparseTensorDenseMatmul
+from mindspore.ops.operations.sparse_ops import SparseToDenseV2
 from mindspore.ops.operations.sparse_ops import SparseMatrixNNZ
 from mindspore.ops.operations.sparse_ops import SparseTensorDenseAdd
+from mindspore.ops.operations.sparse_ops import SparseDenseCwiseAdd
+from mindspore.ops.operations.sparse_ops import SparseDenseCwiseMul
+from mindspore.ops.operations.sparse_ops import SparseDenseCwiseDiv
 from mindspore.ops.operations.sparse_ops import SparseMatrixTranspose
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToSparseTensor
+from mindspore.ops.operations.sparse_ops import SparseAddmm
+from mindspore.ops.operations.sparse_ops import SparseConcat
 from mindspore.ops.operations.sparse_ops import SparseTensorToCSRSparseMatrix
 from mindspore.ops.operations.sparse_ops import SparseSparseMinimum
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtN
@@ -132,6 +142,7 @@ from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegment
 from mindspore.ops.operations.other_ops import BlackmanWindow
 from mindspore.ops.operations.nn_ops import SparseApplyCenteredRMSProp
 from mindspore.ops.operations.nn_ops import SparseApplyProximalGradientDescent
+from mindspore.ops.operations.sparse_ops import SparseReshape
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
 from mindspore.ops.operations.array_ops import LeftShift
@@ -1350,6 +1361,11 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[2, 3, 4]], np.float32)),
                         Tensor(np.array([[2, 3, 4]], np.float32))],
         'desc_bprop': [Tensor(np.array([[2, 3, 4]], np.float32))]}),
+    ('CompareAndBitpack', {
+        'block': CompareAndBitpack(),
+        'desc_inputs': [Tensor([[1, 2, 3, 4, 5, 6, 7, 8]], mstype.float32),
+                        Tensor(3, mstype.float32)],
+        'skip': ['backward']}),
     ('Cross', {
         'block': P.Cross(dim=1),
         'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
@@ -1743,6 +1759,11 @@ test_case_math_ops = [
         'block': Hypot(),
         'desc_inputs': [Tensor(np.array([3, 5, 7]).astype(np.float32)),
                         Tensor(np.array([4, 12, 24]).astype(np.float32))]}),
+    ('Heaviside', {
+        'block': Heaviside(),
+        'desc_inputs': [Tensor(np.array([6, 8, 10]).astype(np.float32)),
+                        Tensor(np.array([6, 8, 10]).astype(np.float32))],
+        'skip': ['backward']}),
     ('Select', {
         'block': P.Select(),
         'desc_inputs': [Tensor(np.array([[True, False, False], [False, True, True]])),
@@ -2712,6 +2733,14 @@ test_case_nn_ops = [
         'desc_const': [Tensor(np.array([1, 2, 3, 4]).astype(np.int32))],
         'desc_inputs': [],
         'skip': ['backward']}),
+    ('UpsampleTrilinear3D', {
+        'block': UpsampleTrilinear3D(output_size=[4, 64, 48]),
+        'desc_inputs': [([2, 3, 4, 512, 256], {'dtype': np.float32})],
+        'desc_bprop': [([2, 3, 4, 64, 48], {'dtype': np.float32})]}),
+    ('UpsampleNearest3DGrad', {
+        'block': UpsampleTrilinear3DGrad(input_size=[2, 3, 4, 512, 256], output_size=[4, 64, 48], scales=None),
+        'desc_inputs': [([2, 3, 4, 64, 48], {'dtype': np.float32})],
+        'skip': ['backward']}),
     ('DropoutGenMask', {
         'block': P.DropoutGenMask(),
         'desc_const': [(2, 2), Tensor(0.5, mstype.float32)],
@@ -2834,6 +2863,30 @@ test_case_nn_ops = [
     ('ApplyProximalAdagrad', {
         'block': ApplyProximalAdagradNet(),
         'desc_inputs': [[3, 3]],
+        'skip': ['backward']}),
+    ('SparseDenseCwiseAdd', {
+        'block': SparseDenseCwiseAdd(),
+        'desc_inputs': [
+            Tensor(np.array([[0, 0]]).astype(np.int64)),
+            Tensor(np.array([6]).astype(np.int64)),
+            Tensor(np.array([3, 3]).astype(np.int64)),
+            Tensor(np.array([1, 2, 3]).astype(np.int64))],
+        'skip': ['backward']}),
+    ('SparseDenseCwiseMul', {
+        'block': SparseDenseCwiseMul(),
+        'desc_inputs': [
+            Tensor(np.array([[0, 0]]).astype(np.int64)),
+            Tensor(np.array([6]).astype(np.int64)),
+            Tensor(np.array([3, 3]).astype(np.int64)),
+            Tensor(np.array([1, 2, 3]).astype(np.int64))],
+        'skip': ['backward']}),
+    ('SparseDenseCwiseDiv', {
+        'block': SparseDenseCwiseDiv(),
+        'desc_inputs': [
+            Tensor(np.array([[0, 0]]).astype(np.int64)),
+            Tensor(np.array([6]).astype(np.int64)),
+            Tensor(np.array([3, 3]).astype(np.int64)),
+            Tensor(np.array([1, 2, 3]).astype(np.int64))],
         'skip': ['backward']}),
     ('SparseApplyProximalAdagrad', {
         'block': SparseApplyProximalAdagradNet(),
@@ -3227,10 +3280,27 @@ test_case_array_ops = [
         'block': UnravelIndex(),
         'desc_inputs': [Tensor(np.array([5, 5]).astype(np.int64)), Tensor(np.array([3, 3]).astype(np.int64))],
         'skip': ['backward']}),
+    ('SparseAddmm', {
+        'block': SparseAddmm(),
+        'desc_inputs': [Tensor(np.array([[0, 1], [1, 2]]).astype(np.int32)),
+                        Tensor(np.array([1, 2]).astype(np.int32)),
+                        Tensor(np.array([3, 4]).astype(np.int32)),
+                        Tensor(np.array([[1, 1], [2, 2], [3, 3], [4, 4]]).astype(np.int32)),
+                        Tensor(np.array([[2, 2], [6, 6], [0, 0]]).astype(np.int32)),
+                        Tensor(np.array([1]).astype(np.int32)),
+                        Tensor(np.array([1]).astype(np.int32))],
+        'skip': ['backward']}),
     ('SpaceToDepth', {
         'block': P.SpaceToDepth(2),
         'desc_inputs': [[1, 3, 2, 2]],
         'desc_bprop': [[1, 12, 1, 1]]}),
+    ('SparseToDenseV2', {
+        'block': SparseToDenseV2(),
+        'desc_inputs': [Tensor(np.array([[0, 1]]).astype(np.int32)),
+                        Tensor(np.array([2, 2]).astype(np.int32)),
+                        Tensor(np.array([1.0]).astype(np.float32)),
+                        Tensor(0.0, dtype=mstype.float32)],
+        'desc_bprop': [Tensor(np.array([[0.0, 1.0], [0.0, 0.0]]).astype(np.float32))]}),
     ('DepthToSpace', {
         'block': P.DepthToSpace(2),
         'desc_inputs': [[1, 12, 1, 1]],
@@ -4198,6 +4268,12 @@ test_case_other_ops = [
         'block': BlackmanWindow(periodic=True, dtype=mstype.float32),
         'desc_inputs': [Tensor(np.array(5).astype(np.int32))],
         'skip': ['backward']}),
+    ('SparseConcat', {
+        'block': SparseConcat(concat_dim=0),
+        'desc_inputs': [(Tensor([[0, 0]], mstype.int64), Tensor([[0, 1]], mstype.int64)),
+                        (Tensor([4], mstype.int32), Tensor([5], mstype.int32)),
+                        (Tensor([3, 3], mstype.int64), Tensor([4, 3], mstype.int64))],
+        'skip': ['backward']}),
     ('SparseMatrixNNZ', {
         'block': SparseMatrixNNZ(),
         'desc_inputs': [Tensor(np.array([2, 4]).astype(np.int32)),
@@ -4205,6 +4281,16 @@ test_case_other_ops = [
                         Tensor(np.array([0, 2, 2]).astype(np.int32)),
                         Tensor(np.array([0, 2]).astype(np.int32)),
                         Tensor(np.array([5.3, 2.4]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('SparseReshape', {
+        'block': SparseReshape(),
+        'desc_inputs': [Tensor(np.array([[0, 0, 0],
+                                         [0, 0, 1],
+                                         [0, 1, 0],
+                                         [1, 0, 0],
+                                         [1, 2, 3]], np.int64)),
+                        Tensor(np.array([2, 3, 6], np.int64)),
+                        Tensor(np.array([9, -1], np.int64))],
         'skip': ['backward']}),
 ]
 

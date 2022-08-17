@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1247,7 +1247,6 @@ class MaxPool3DGradWithArgmax(Primitive):
 
     @prim_attr_register
     def __init__(self, ksize, strides, pads, dilation=(1, 1, 1), ceil_mode=False, data_format="NCDHW"):
-        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x', 'grads', 'argmax'], outputs=['y'])
         validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
         validator.check_value_type('data_format', data_format, str, self.name)
@@ -2314,6 +2313,21 @@ class MirrorPadGrad(Primitive):
         self.mode = mode
 
 
+class PadV3Grad(Primitive):
+    """Gradients of PadV3 operation."""
+
+    @prim_attr_register
+    def __init__(self, mode='reflect', paddings_contiguous=True):
+        """Initialize Padv3Grad"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'paddings'], outputs=['y'])
+        validator.check_string(mode, ['reflect', 'edge'], 'mode', self.name)
+        validator.check_bool(paddings_contiguous, "paddings_contiguous", self.name)
+        self.set_const_input_indexes([1])
+        self.mode = mode
+        self.paddings_contiguous = paddings_contiguous
+
+
 class EmbeddingLookupCommGrad(PrimitiveWithInfer):
     """
     Performs the gradient for the communication part of EmbeddingLookup operator.
@@ -3011,6 +3025,84 @@ class MultiMarginLossGrad(Primitive):
         self.init_prim_io_names(inputs=['y_grad', 'x', 'target', 'weight'], outputs=['x_grad'])
 
 
+class UpsampleTrilinear3DGrad(Primitive):
+    r"""
+    Upsample the 3-D gradient data with trilinear interpolation algorithm.
+
+    Args:
+        input_size (Union[tuple[int], list[int]]): An required listInt.
+            contain 5 elements: [batch, channels, depth, height, width]. Must:
+            input_size[0] == grad_output_tensor_size[0]
+            input_size[1] == grad_output_tensor_size[1].
+        output_size (Union[tuple[int], list[int]]): An optional listInt. Defaults to none.
+            contain 3 elements: depth, height, width. The number of elements of 'output_size' should
+            be the same as the rank of input 'grad_output'.
+            Only one of 'scales' and 'output_size' can be specified. Must:
+            grad_output_tensor_size[2] == floor(input_size[2] * scales[0]) == output_size[0]
+            grad_output_tensor_size[3] == floor(input_size[3] * scales[1]) == output_size[1]
+            grad_output_tensor_size[4] == floor(input_size[4] * scales[2]) == output_size[2].
+        scales (Union[tuple[float], list[float]]): An optional listFloat. Defaults to none.
+            The scale array along each dimension, contain 3 elements: scale_depth, scale_height, scale_width.
+            The number of elements of 'scales' should be the same as the rank of input 'grad_output'.
+            One of 'scales' and 'output_size' MUST be specified and it is an error if both are specified.
+        align_corners (bool): An optional bool. Defaults to false.
+
+    Inputs:
+        - **grad_output** (Tensor) - A 5-D input tensor [N, C, D, H, W].
+          Must be one of the following types: [float16, float32, float64].
+
+    Outputs:
+        backprops Tensor - A Tensor with shape depends on intput_size and output_size/scales.
+            Must be one of the following types: [float16, float32, float64].
+
+    Raises:
+        TypeError: If dtype of `x` is not int [float16, float32, float64].
+        TypeError: If `input_size` is not list[int] or tuple[int].
+        TypeError: When `output_size` is not none and `output_size` is not list[int] or tuple[int].
+        TypeError: When `scales` is not none and `scales` is not list[float] or tuple[float].
+        TypeError: If type of `align_corners` is not bool.
+        ValueError: If any value of `output_size` is negative or zero when `output_size` is not empty.
+        ValueError: If any value of `scales` is negative or zero when `scales` is not empty.
+        ValueError: If shape of `x` is not 5D.
+        ValueError: If none of `scales` and `output_size` is specified or both specified.
+        ValueError: If size of `scales` is not equal 3 when `scales` is specified.
+        ValueError: If size of `output_size` is not equal 3 when `output_size` is specified.
+        TypeError: If `input_size` is not Union[tuple[int], list[int]].
+        ValueError: If any value of `input_size` is negative.
+        ValueError: If elements number of `input_size` is not 5.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+    """
+    @prim_attr_register
+    def __init__(self, input_size, output_size=None, scales=None, align_corners=False):
+        """Initialize UpsampleTrilinear3DGrad."""
+        self.init_prim_io_names(inputs=['grad_output'], outputs=['y'])
+        self.input_size = input_size
+        self.output_size = [] if output_size is None else output_size
+        self.scales = [] if scales is None else scales
+        self.align_corners = align_corners
+
+        validator.check_value_type("input_size", self.input_size, [list, tuple], self.name)
+        validator.check_equal_int(len(self.input_size), 5, "the dimension of input_size", self.name)
+        validator.check_value_type("output_size", self.output_size, [list, tuple], self.name)
+        validator.check_value_type("scales", self.scales, [list, tuple], self.name)
+        validator.check_bool(self.align_corners, self.name)
+        if len(self.output_size) == 3:
+            validator.check_positive_int_sequence(self.output_size, "output_size", self.name)
+        if len(self.scales) == 3:
+            validator.check_positive_float_sequence(self.scales, "scales", self.name)
+        if self.output_size == []:
+            validator.check_equal_int(len(self.scales), 3, 'size of scales', self.name)
+        if self.scales == []:
+            validator.check_equal_int(len(self.output_size), 3, 'size of output_size', self.name)
+
+        self.add_prim_attr('input_size', self.input_size)
+        self.add_prim_attr('output_size', self.output_size)
+        self.add_prim_attr('scales', self.scales)
+        self.add_prim_attr('align_corners', self.align_corners)
+
+
 class GridSampler3DGrad(Primitive):
     """
     Computes gradients for GridSampler3D operation.
@@ -3161,6 +3253,14 @@ class PSROIPoolingGrad(Primitive):
         self.add_prim_attr('output_dim', self.output_dim)
 
 
+class AdaptiveMaxPool3DGrad(Primitive):
+    """Computes gradients for AdaptiveMaxPool3D operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdaptiveMaxPool3DGrad"""
+
+
 class TraceGrad(Primitive):
     """
     Computes grad for Trace operation.
@@ -3182,12 +3282,12 @@ class TraceGrad(Primitive):
         ValueError: If length of shape of `x_shape` is not equal to 2.
 
     Support Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
     """
 
     @prim_attr_register
     def __init__(self):
-        pass
+        self.init_prim_io_names(inputs=['y_grad', 'x_shape'], outputs=['x_grad'])
 
 
 class IgammaGradA(Primitive):
@@ -3424,67 +3524,6 @@ class GridSampler2DGrad(Primitive):
         self.add_prim_attr('align_corners', align_corners)
 
 
-class UpsampleTrilinear3DGrad(Primitive):
-    """
-    Computes gradients for UpsampleTrilinear3DGrad operation.
-
-    Args:
-        input_size (Union[tuple[int], list[int]]): A list or tuple of int specifying the forward pass
-            input Tensor size, identical to the gradient tensor returned by this op.
-        output_size (Union[tuple[int], list[int]]): A list or tuple of int specifying the output
-            volumetric size, identical to the backprop gradient entering this op. Defaults to None.
-        scales (Union[tuple[float], list[float]]): A list or tuple of float specifying the upsampling factors.
-            Defaults to None.
-        align_corners (bool): An optional bool. If "true", the centers of the corner pixels of the input and output
-            tensors are aligned. Defaults to "false".
-
-    Inputs:
-        - **grad** (Tensor) - 5D tensor of shape :math:`(N, C, D_{grad}, H_{grad}, W_{grad})`. With float16 or
-            float32 data type.
-
-    Outputs:
-        - **dx** (Tensor) - 5D tensor of shape :math:`(N, C, D_{dx}, H_{dx}, W_{dx})`. With float16 or
-            float32 data type.
-
-    Raises:
-        TypeError: If data type of `grad` is not float16, float32.
-        TypeError: If `input_size` is not provided.
-        ValueError: If size of `grad` is not a 5D tensor.
-        ValueError: If `output_size` is a list or tuple and if `output_size` length is not 3.
-        ValueError: If `scales` is a list or tuple and if `scales` length is not 3.
-        ValueError: If both `output_size` and `scales` are None.
-        ValueError: If both `output_size` and `scales` are non-empty lists.
-
-
-    Supported Platforms:
-        ``GPU``
-    """
-
-    @prim_attr_register
-    def __init__(self, input_size, output_size=None, scales=None, align_corners=None):
-        self.init_prim_io_names(inputs=['grad'], outputs=['dx'])
-        if output_size is None:
-            output_size = []
-        if scales is None:
-            scales = []
-        if align_corners is None:
-            align_corners = False
-        validator.check_value_type('input_size', input_size, [list, tuple], self.name)
-        for item in input_size:
-            validator.check_value_type('input_size_item', item, int, self.name)
-        validator.check_value_type('output_size', output_size, [list], self.name)
-        for item in output_size:
-            validator.check_value_type('output_size_item', item, int, self.name)
-        validator.check_value_type('scales', scales, [list], self.name)
-        for item in scales:
-            validator.check_value_type('scales_item', item, float, self.name)
-        validator.check_value_type('align_corners', align_corners, bool, self.name)
-        self.add_prim_attr('input_size', input_size)
-        self.add_prim_attr('output_size', output_size)
-        self.add_prim_attr('scales', scales)
-        self.add_prim_attr('align_corners', align_corners)
-
-
 class ResizeBicubicGrad(Primitive):
     """
     Computes gradients for ResizeBicubicGrad operation.
@@ -3558,6 +3597,48 @@ class ResizeBicubicGrad(Primitive):
         return {'shape': out_shape,
                 'dtype': original_image_dtype,
                 'value': None}
+
+
+class SparseSliceGrad(Primitive):
+    r"""
+    Computes gradients for SparseSlice operation.
+
+    Inputs:
+        - **backprop_val_grad** (Tensor) - A 1D Tensor.
+          The shape should be :math:`(n,)`.
+        - **indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+        - **start** (Tensor) - A 1D Tensor of type int64, represents the start of the indices.
+        - **new_indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+
+    Outputs:
+        - *y_grad_val: A Tensor. Has the same type as "backprop_val_grad".
+
+    Raises:
+        TypeError: If the dtype of `indices`, `start`, `new_indices` are not int64.
+        ValueError: If `indices`, `new_indices` are not 2-D tensor.
+        ValueError: If `backprop_val_grad`, `start` is not a 1-D tensor.
+        ValueError: If the number of `backprop_val_grad` is not corresponding to the number of `new_indices`.
+
+    Supported Platforms:
+
+    Examples:
+        >>> backprop_val_grad = Tensor([4, 2, 3])
+        >>> indices = Tensor([[0, 0], [0, 2], [1, 2], [1, 3], [2, 3], [2, 4]], dtype=ms.int64)
+        >>> values = Tensor([1, 2, 3, 4])
+        >>> start = Tensor([0, 0], dtype=ms.int64)
+        >>> new_indices = Tensor([0, 2], [1, 2], [1, 3], dtype=ms.int64)
+        >>> grad = SparseSliceGrad()
+        >>> output = grad(backprop_val_grad, indices, start, new_indices)
+        >>> print(output)
+        [0, 4, 2, 3, 0, 0]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSliceGrad."""
+        self.init_prim_io_names(inputs=['backprop_val_grad', 'indices', 'start', 'new_indices'], outputs=['y_grad'])
 
 
 class FractionalMaxPoolGradWithFixedKsize(Primitive):

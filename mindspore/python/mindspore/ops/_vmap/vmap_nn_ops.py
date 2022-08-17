@@ -25,6 +25,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import constexpr
 from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_unop_vmap_rule, _bdim_at_any, \
     _bdim_at_front, _bdim_at_back, _handle_broadcasting, get_unary_grad_vmap_rule, _raise_value_error, _vmap_clone_prim
+from .._vmap.vmap_array_ops import _get_reduce_batch_axis
 from ..primitive import Primitive
 
 
@@ -591,6 +592,26 @@ def get_matmul_vmap_rule(prim, axis_size):
         out_shape = F.shape(out)
         out = F.reshape(out, batch_origin_shape[:(nchw_size + 1 - chw_size)] + out_shape[chw_reverse_index:])
         return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.Softmax)
+def get_softmax_vmap_rule(prim, axis_size):
+    """VmapRule for `Softmax`"""
+    axis = prim.axis[0]
+    if isinstance(axis, tuple):
+        axis = axis[0]
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+        x, x_dim = x_bdim
+        x_ndim = F.rank(x)
+        batch_axis = _get_reduce_batch_axis(axis, x_dim, x_ndim)
+        out = P.Softmax(batch_axis)(x)
+        return out, x_dim
 
     return vmap_rule
 
@@ -1522,6 +1543,47 @@ def get_apply_centered_rmsprop_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.MaxPool)
+@vmap_rules_getters.register(P.MaxPoolWithArgmax)
+def get_max_pool_vmap_rule(prim, axis_size):
+    """VmapRule for `MaxPool` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+
+    prim_name = prim.name
+
+    @constexpr
+    def get_original_shape(x_shape, out_shape):
+        h_new = out_shape[2]
+        w_new = out_shape[3]
+        original_shape = x_shape[:3] + (h_new,) + (w_new,)
+        return original_shape
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+        x, x_dim = x_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+        x_shape = x.shape
+        x_new_shape = (-1,) + x_shape[2:]
+        x = x.reshape(x_new_shape)
+        if prim_name == "MaxPool":
+            out = prim(x)
+            out_shape = out.shape
+            original_shape = get_original_shape(x_shape, out_shape)
+            out = out.reshape(original_shape)
+            return (out, 0)
+        out, indices = prim(x)
+        out_shape = out.shape
+        original_shape = get_original_shape(x_shape, out_shape)
+        out = out.reshape(original_shape)
+        indices = indices.reshape(original_shape)
+        return (out, 0), (indices, 0)
+
+    return vmap_rule
+
+
 # Unary vmap
 get_unop_vmap_rule = vmap_rules_getters.register(P.Elu)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.ReLU)(get_unop_vmap_rule)
@@ -1540,3 +1602,4 @@ get_unop_vmap_rule = vmap_rules_getters.register(P.Tanh)(get_unop_vmap_rule)
 # UnaryGrad vmap
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.TanhGrad)(get_unary_grad_vmap_rule)
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.SoftplusGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register('ReluGrad')(get_unary_grad_vmap_rule)

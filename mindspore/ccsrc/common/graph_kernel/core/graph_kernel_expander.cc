@@ -30,6 +30,7 @@ AnfNodePtr GraphKernelExpander::CreateExpandedNode(const CNodePtr &node, const s
   new_fg->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(name));
   auto main_graph = node->func_graph();
   std::vector<AnfNodePtr> inputs(node->inputs().begin() + 1, node->inputs().end());
+  (void)ConvertNonscalarTensorToParameter(new_fg, &inputs);
   auto graph_kernel_node = CreateNewFuseCNode(main_graph, new_fg, inputs);
   MS_LOG(DEBUG) << "Expand node: " << node->fullname_with_scope()
                 << " with: " << graph_kernel_node->fullname_with_scope();
@@ -43,6 +44,9 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(mng);
   for (const auto &n : todos) {
     auto node = n->cast<CNodePtr>();
+    if (node != nullptr) {
+      PreProcessAllNode(node);
+    }
     if (node == nullptr || AnfUtils::IsGraphKernel(node) || GkUtils::IsKeepBasicNode(node) ||
         !AnfUtils::IsRealKernel(node) || !CanExpand(node)) {
       continue;

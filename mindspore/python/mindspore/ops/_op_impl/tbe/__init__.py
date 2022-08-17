@@ -110,6 +110,7 @@ from .fast_gelu_ds import _fast_gelu_ds_tbe
 from .fast_gelu_grad import _fast_gelu_grad_tbe
 from .fast_gelu_grad_ds import _fast_gelu_grad_ds_tbe
 from .max_pool import _max_pool_tbe
+from .max_pool_ds import _max_pool_ds_tbe
 from .max_pool_grad import _max_pool_grad_tbe
 from .max_pool_grad_with_argmax import _max_pool_grad_with_argmax_tbe
 from .max_pool_with_argmax import _max_pool_with_argmax_tbe
@@ -177,6 +178,7 @@ from .bn_training_update_ds import _bn_training_update_ds_tbe
 from .bn_training_update_grad import _bn_training_update_grad_tbe
 from .bn_training_update_grad_ds import _bn_training_update_grad_ds_tbe
 from .bn_infer import _bn_infer_tbe
+from .bn_infer_ds import _bn_infer_ds_tbe
 from .bn_infer_grad import _bn_infer_grad_tbe
 from .bn_inference import _bn_inference_tbe
 from .fused_dbn_dw import _fused_dbn_dw_tbe
@@ -395,6 +397,7 @@ from .bounding_box_decode import _bounding_box_decode_tbe
 from .bounding_box_decode_ds import _bounding_box_decode_ds_tbe
 from .bounding_box_encode import _bounding_box_encode_tbe
 from .check_valid import _check_valid_tbe
+from .check_valid_ds import _check_valid_ds_tbe
 from .iou import _iou_tbe
 from .iou_ds import _iou_ds_tbe
 from .arg_max import _arg_max_tbe
@@ -414,6 +417,7 @@ from .unpack import _unpack_tbe
 from .unpack_ds import _unpack_ds_tbe
 from .scatter_update import _scatter_update_tbe
 from .prelu import _prelu_tbe
+from .prelu_ds import _prelu_ds_tbe
 from .prelu_grad import _prelu_grad_tbe
 from .binary_cross_entropy_ds import _binary_cross_entropy_ds_tbe
 from .binary_cross_entropy import _binary_cross_entropy_tbe
@@ -427,6 +431,7 @@ from .cos import _cos_tbe
 from .tan import _tan_tbe
 from .tan_ds import _tan_ds_tbe
 from .cum_sum import _cum_sum_tbe
+from .cum_sum_ds import _cum_sum_ds_tbe
 from .apply_rms_prop import _apply_rms_prop_tbe
 from .cumprod import _cumprop_tbe
 from .reduce_prod import _reduce_prod_tbe
@@ -559,6 +564,7 @@ from .conv3d import _conv3d_tbe
 from .conv3d_backprop_input import _conv3d_backprop_input_tbe
 from .conv3d_backprop_filter import _conv3d_backprop_filter_tbe
 from .conv3d_transpose import _conv3d_transpose_tbe
+from .conv3d_transpose_ds import _conv3d_transpose_ds_tbe
 from .lamb_apply_optimizer_assign import _lamb_apply_optimizer_assign_tbe
 from .lamb_apply_weight_assign import _lamb_apply_weight_assign_tbe
 from .nll_loss import _nll_loss_tbe

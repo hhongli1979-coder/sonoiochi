@@ -17,8 +17,9 @@ from __future__ import absolute_import
 
 from collections import Counter
 import numpy as np
+
 from mindspore._checkparam import Validator as validator
-from .metric import Metric, rearrange_inputs
+from mindspore.nn.metrics.metric import Metric, rearrange_inputs
 
 
 class BleuScore(Metric):
@@ -36,7 +37,7 @@ class BleuScore(Metric):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
-    Example:
+    Examples:
         >>> import mindspore.nn as nn
         >>>
         >>> candidate_corpus = [['i', 'have', 'a', 'pen', 'on', 'my', 'desk']]

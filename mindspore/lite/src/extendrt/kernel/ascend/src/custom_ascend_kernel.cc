@@ -15,13 +15,13 @@
  */
 
 #include "extendrt/kernel/ascend/src/custom_ascend_kernel.h"
-
 #include <utility>
+#include "acl/acl_base.h"
+#include "acl/acl_rt.h"
 #include "include/registry/register_kernel.h"
 #include "include/api/types.h"
 #include "include/api/data_type.h"
 #include "extendrt/kernel/ascend/model/model_infer.h"
-#include "extendrt/kernel/ascend/options/acl_options_parser.h"
 #include "core/ops/custom.h"
 #include "plugin/factory/ms_factory.h"
 #include "src/common/log_util.h"
@@ -54,6 +54,25 @@ void CustomAscendKernelMod::RecordInputDataIndex(const std::vector<KernelTensorP
   }
 }
 
+void CustomAscendKernelMod::SetDeviceId() {
+  if (acl_options_ == nullptr) {
+    MS_LOG(ERROR) << "Acl options is nullptr.";
+    return;
+  }
+  uint32_t device_count;
+  if (aclrtGetDeviceCount(&device_count) != ACL_ERROR_NONE) {
+    MS_LOG(WARNING) << "Get device count failed, set default device id 0.";
+    return;
+  }
+  if (device_id_ >= device_count) {
+    MS_LOG(WARNING) << "Current device id " << device_id_ << " is larger than max count " << device_count
+                    << ",please check the device info of context and set the default device id 0.";
+    return;
+  }
+  acl_options_->device_id = static_cast<int32_t>(device_id_);
+  MS_LOG(INFO) << "Set device id " << device_id_;
+}
+
 bool CustomAscendKernelMod::InitParam(const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs) {
   if (inputs.empty() || outputs.empty()) {
@@ -63,15 +82,13 @@ bool CustomAscendKernelMod::InitParam(const std::vector<KernelTensorPtr> &inputs
   inputs_.assign(inputs.begin(), inputs.end() - 1);
   outputs_.assign(outputs.begin(), outputs.end());
   acl_options_ = std::make_shared<AclModelOptions>();
-  if (acl_options_ == nullptr) {
-    MS_LOG(ERROR) << "Create AclModelOptions failed.";
-    return false;
-  }
+  SetDeviceId();
   int idx = inputs.size() - 1;
   if (inputs[idx] == nullptr || inputs[idx]->GetData() == nullptr) {
     MS_LOG(ERROR) << "Input " << idx << " is invalid.";
     return false;
   }
+  // buffer deep copy
   Buffer om_data(inputs[idx]->GetData()->addr, inputs[idx]->GetData()->size);
   model_infer_ = std::make_shared<ModelInfer>(om_data, acl_options_);
   if (model_infer_ == nullptr) {
@@ -83,6 +100,11 @@ bool CustomAscendKernelMod::InitParam(const std::vector<KernelTensorPtr> &inputs
   if (dyn_shape_proc_ == nullptr) {
     MS_LOG(ERROR) << "Create DynShapeProcess failed.";
     return false;
+  }
+  if (inputs[idx]->GetData()->addr != nullptr) {
+    free(inputs[idx]->GetData()->addr);
+    inputs[idx]->GetData()->addr = nullptr;
+    inputs[idx]->GetData()->size = 0;
   }
   return true;
 }
@@ -125,6 +147,7 @@ int CustomAscendKernelMod::LoadModel() {
   }
   acl_options_->batch_size = model_infer_->GetDynamicBatch();
   acl_options_->image_size = model_infer_->GetDynamicImage();
+  acl_options_->input_format = model_infer_->GetInputFormat();
 
   MS_LOG(INFO) << "Load om data success.";
   return lite::RET_OK;
@@ -156,20 +179,41 @@ int CustomAscendKernelMod::SetInputAndOutputAddr(const std::vector<AddressPtr> &
     return lite::RET_ERROR;
   }
   for (size_t i = 0; i < inputs_.size(); ++i) {
+    if (inputs[i] == nullptr || inputs_[i] == nullptr) {
+      MS_LOG(ERROR) << "Input " << i << " is nullptr.";
+      return lite::RET_ERROR;
+    }
     if (inputs[i]->addr == nullptr || inputs[i]->size == 0) {
       MS_LOG(ERROR) << "Input " << i << " addr is invalid.";
       return lite::RET_ERROR;
     }
     inputs_[i]->SetData(inputs[i]);
   }
-  for (size_t j = 0; j < outputs_.size(); ++j) {
-    if (outputs[j]->addr == nullptr || outputs[j]->size == 0) {
-      MS_LOG(ERROR) << "Output " << j << " addr is invalid.";
+  for (size_t i = 0; i < outputs_.size(); ++i) {
+    if (outputs[i] == nullptr || outputs_[i] == nullptr) {
+      MS_LOG(ERROR) << "Output " << i << " is nullptr.";
       return lite::RET_ERROR;
     }
-    outputs_[j]->SetData(outputs[j]);
+    outputs_[i]->SetData(outputs[i]);
   }
   return lite::RET_OK;
+}
+
+bool CustomAscendKernelMod::IsDynamicInput() {
+  if (acl_options_->batch_size.empty() && acl_options_->image_size.empty()) {
+    MS_LOG(INFO) << "Inputs are not dynamic mode.";
+    return false;
+  }
+  return true;
+}
+
+void CustomAscendKernelMod::UpdateOutputAddr(const std::vector<AddressPtr> &outputs) {
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    if ((outputs[i]->addr != outputs_[i]->GetData()->addr) || (outputs[i]->size != outputs_[i]->GetData()->size)) {
+      outputs[i]->addr = outputs_[i]->GetData()->addr;
+      outputs[i]->size = outputs_[i]->GetData()->size;
+    }
+  }
 }
 
 bool CustomAscendKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -182,14 +226,20 @@ bool CustomAscendKernelMod::Launch(const std::vector<AddressPtr> &inputs, const 
     MS_LOG(ERROR) << "Check input and output param failed.";
     return false;
   }
-  if (dyn_shape_proc_->ProcDynamicInput(&inputs_) != lite::RET_OK) {
-    MS_LOG(ERROR) << "Proc dynamic batch size input failed.";
-    return false;
+  if (IsDynamicInput()) {
+    if (dyn_shape_proc_->ProcDynamicInput(&inputs_) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Proc dynamic batch size input failed.";
+      return false;
+    }
   }
   if (model_infer_->Inference(inputs_, outputs_) != lite::RET_OK) {
     MS_LOG(ERROR) << "Custom kernel execute failed.";
     return false;
   }
+  if (IsDynamicInput()) {
+    dyn_shape_proc_->DestroyDynamicInput();
+  }
+  UpdateOutputAddr(outputs);
   return true;
 }
 

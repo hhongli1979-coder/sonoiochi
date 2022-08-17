@@ -417,6 +417,16 @@ class HypotFunc(nn.Cell):
         return y
 
 
+class HeavisideFunc(nn.Cell):
+    def __init__(self):
+        super(HeavisideFunc, self).__init__()
+        self.heaviside_ = ops.function.heaviside
+
+    def construct(self, x, values):
+        y = self.heaviside_(x, values)
+        return y
+
+
 class LogAddExpFunc(nn.Cell):
     def __init__(self):
         super(LogAddExpFunc, self).__init__()
@@ -434,6 +444,26 @@ class LogAddExp2Func(nn.Cell):
 
     def construct(self, x1, x2):
         y = self.logaddexp2(x1, x2)
+        return y
+
+
+class AddmvFunc(nn.Cell):
+    def __init__(self):
+        super(AddmvFunc, self).__init__()
+        self.addmv = ops.addmv
+
+    def construct(self, x, mat, vec, beta=1, alpha=1):
+        y = self.addmv(x, mat, vec, beta, alpha)
+        return y
+
+
+class AddrFunc(nn.Cell):
+    def __init__(self):
+        super(AddrFunc, self).__init__()
+        self.addr = ops.addr
+
+    def construct(self, x, vec1, vec2, beta=1, alpha=1):
+        y = self.addr(x, vec1, vec2, beta, alpha)
         return y
 
 
@@ -656,6 +686,15 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.array([[3., 4.], [1., 6.], [1., 3.]])),
                        Tensor(np.array([1., 2.]))],
     }),
+    ('Addr', {
+        'block': AddrFunc(),
+        'desc_inputs': [Tensor(np.array([[0., 0.], [0., 0.], [0., 0.]])),
+                        Tensor(np.array([1., 2., 3.])),
+                        Tensor(np.array([1., 2.]))],
+        'desc_bprop': [Tensor(np.array([[0., 0.], [0., 0.], [0., 0.]])),
+                       Tensor(np.array([1., 2., 3.])),
+                       Tensor(np.array([1., 2.]))],
+    }),
     ('Outer', {
         'block': OuterFunc(),
         'desc_inputs': [Tensor(np.array([1., 2., 3.])),
@@ -663,6 +702,15 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.array([1., 2., 3.])),
                        Tensor(np.array([1., 2., 3.]))],
         'skip': ['backward']
+    }),
+    ('Addmv', {
+        'block': AddmvFunc(),
+        'desc_inputs': [Tensor(np.array([1, 1])),
+                        Tensor(np.array([[1, 2, 1], [1, 1, 1]])),
+                        Tensor(np.array([1, 1, 1]))],
+        'desc_bprop': [Tensor(np.array([1, 1])),
+                       Tensor(np.array([[1, 2, 1], [1, 1, 1]])),
+                       Tensor(np.array([1, 1, 1]))],
     }),
     ('Exp2', {
         'block': Exp2Func(),
@@ -766,6 +814,11 @@ raise_set = [
         'block': HypotFunc(),
         'desc_inputs': [Tensor(np.array([3, 5, 7]).astype(np.float32)),
                         Tensor(np.array([4, 12, 24]).astype(np.float32))]}),
+    ('Heaviside', {
+        'block': HeavisideFunc(),
+        'desc_inputs': [Tensor(np.array([4, 4, 12]).astype(np.float32)),
+                        Tensor(np.array([4, 8, 12]).astype(np.float32))],
+        'skip': ['backward']}),
     ('Trunc', {
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],

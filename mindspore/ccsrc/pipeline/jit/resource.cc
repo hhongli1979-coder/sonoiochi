@@ -136,8 +136,12 @@ BuiltInTypeMap &GetMethodMap() {
        {"append", std::string("list_append")},     // C.list_append
        {"__bool__", std::string("list_bool")},     // C.list_bool
        {"__ms_hasnext__", std::string("list_hasnext")},
-       {"insert", std::string("list_insert")},  // C.list_insert
-       {"pop", std::string("list_pop")}         // C.list_pop
+       {"insert", std::string("list_insert")},    // C.list_insert
+       {"pop", std::string("list_pop")},          // C.list_pop
+       {"clear", std::string("list_clear")},      // C.list_clear
+       {"reverse", std::string("list_reverse")},  // C.list_reverse
+       {"extend", std::string("list_extend")},    // C.list_extend
+       {"count", std::string("list_count")}       // C.list_count
      }},
     {kObjectTypeDictionary,
      {
@@ -192,6 +196,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"transpose", std::string("transpose")},                            // P.transpose
        {"flatten", std::string("flatten")},                                // P.reshape(,-1)
        {"reshape", std::string("reshape")},                                // P.reshape()
+       {"reverse_sequence", std::string("reverse_sequence")},              // P.ReverseSequence()
        {"bitwise_and", std::string("bitwise_and")},                        // P.BitwiseAnd()
        {"bitwise_or", std::string("bitwise_or")},                          // P.BitwiseOr()
        {"bitwise_xor", std::string("bitwise_xor")},                        // P.BitwiseXor()
@@ -206,6 +211,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"expand_dims", std::string("expand_dims")},                        // P.expand_dims()
        {"squeeze", std::string("squeeze")},                                // P.squeeze()
        {"astype", std::string("astype")},                                  // P.cast()
+       {"median", std::string("median")},                                  // P.median()
        {"cumsum", std::string("cumsum")},                                  // P.cumsum()
        {"cummin", std::string("cummin")},                                  // cummin()
        {"cummax", std::string("cummax")},                                  // cummax()
@@ -220,6 +226,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"max", std::string("max")},                                        // P.reduce_max()
        {"min", std::string("min")},                                        // P.reduce_min()
        {"pow", std::string("pow")},                                        // P.Pow()
+       {"minimum", std::string("minimum")},                                // P.Minimum()
        {"cosh", std::string("cosh")},                                      // P.Cosh()
        {"round", std::string("round_")},                                   // P.Round()
        {"fill", std::string("fill")},                                      // P.fill()

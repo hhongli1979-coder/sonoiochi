@@ -35,7 +35,7 @@
 #ifdef ENABLE_GPU_COLLECTIVE
 #include "plugin/device/gpu/hal/device/distribution/collective_init.h"
 #else
-#include "plugin/device/gpu/hal/device/distribution/collective_fake_init.h"
+#include "runtime/collective/collective_fake_init.h"
 #endif
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
@@ -171,6 +171,8 @@ PYBIND11_MODULE(_c_expression, m) {
               py::arg("decrypt") = py::none(), "Load model as Graph.");
 
   (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
+  (void)m.def("get_dyn_shape", &mindspore::pynative::GetDynShape, "Get Dynamic Shape of Tensor");
+  (void)m.def("call_constant_folding", &mindspore::pynative::CallConstantFolding, "Call Constant Folding Primitive");
 
   (void)py::class_<mindspore::MpiConfig, std::shared_ptr<mindspore::MpiConfig>>(m, "MpiConfig")
     .def_static("get_instance", &mindspore::MpiConfig::GetInstance, "Get mpi config instance.")

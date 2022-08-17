@@ -92,7 +92,7 @@ SYNTAX_UNSUPPORTED_NAMESPACE = 4       # Unsupported namespace
 # Process expr statement white list
 # Add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
 parse_expr_statement_white_list = (
-    "append", "insert",
+    "append", "insert", "clear", "reverse", "extend",
 )
 
 _builtin_function_or_method_type = type(abs)
@@ -107,12 +107,12 @@ _unsupported_internal_type = (
 )
 
 _hybrid_type = (
-    print, len, enumerate, zip, map, filter, abs, all, any, round,
+    print, len, enumerate, zip, map, filter, abs, all, any, round, max, min, hasattr
 )
 
 # Unsupported python builtin type in JIT Fallback.
 _fallback_unsupported_python_builtin_type = (
-    compile, eval, exec, input, open, delattr, setattr, getattr, hasattr, super, staticmethod, classmethod, __import__,
+    compile, eval, exec, input, open, delattr, setattr, super, staticmethod, classmethod, __import__,
     memoryview, property,
 )
 
@@ -609,7 +609,24 @@ def get_node_type(node):
 
 
 def get_args_default_values(node):
-    """Get the args'default values of parse object."""
+    """
+    Get the args'default values of parse object.
+
+    Examples:
+        - Function:
+        func(a, b, *c, d=0, **e)
+        - The ast is as below:
+        args=arguments(
+            args=[arg(a), arg(b)], vararg=arg(c), kwonlyargs=[arg(d)], kw_defaults=[Num(0)], kwarg=arg(e)
+        )
+
+        - Function:
+        func(a, b, c=1)
+        - The ast is as below:
+        args=arguments(
+            args=[arg(a), arg(b), arg(c)], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[Num(1)]
+        )
+    """
     nondefaults = [None] * (len(node.args.args) - len(node.args.defaults))
     defaults = nondefaults + node.args.defaults + node.args.kw_defaults
     if node.args.vararg:
@@ -628,8 +645,8 @@ def get_args(node):
 
     # Process kwonlyargs: kwonlyargs is append after position args.
     if node.args.kwonlyargs:
-        for kwarg in node.args.kwonlyargs:
-            args.append(kwarg)
+        for kwonlyarg in node.args.kwonlyargs:
+            args.append(kwonlyarg)
     # Process vararg: vararg is append after kwonlyargs.
     if node.args.vararg:
         args.append(node.args.vararg)

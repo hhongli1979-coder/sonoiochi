@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_OPS_UTILS_H_
 
 #include "mindspore/core/ops/core_ops.h"
+#include "mindspore/core/utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {
@@ -119,7 +120,7 @@ constexpr char OUTPUT_TYPE[] = "output_type";
 constexpr char CROSS_BATCH[] = "cross_batch";
 constexpr char STEP_PARALLEL_BEGIN[] = "step_parallel_begin";
 constexpr char STEP_PARALLEL_END[] = "step_parallel_end";
-constexpr char STEP_AUTO_PARALLEL_BEGIN[] = "step_auto_parallel_begin.dot";
+constexpr char STEP_AUTO_PARALLEL_BEGIN[] = "step_auto_parallel_begin";
 constexpr char REQUIRES_GRAD[] = "requires_grad";
 constexpr char PARAM_NAME[] = "name";
 constexpr char RESHAPEINFO[] = "ReshapeInfo";
@@ -332,6 +333,7 @@ constexpr char REPEAT_ELEMENTS[] = "RepeatElements";
 constexpr char TENSOR_DOT[] = "TensorDot";
 constexpr char RANGE[] = "Range";
 constexpr char ONEHOT[] = "OneHot";
+constexpr char ONEHOT_INFO[] = "OneHotInfo";
 constexpr char DROPOUT_DO_MASK[] = "DropoutDoMask";
 constexpr char DROPOUT_GEN_MASK[] = "DropoutGenMask";
 constexpr char TILE[] = "Tile";
@@ -582,9 +584,24 @@ constexpr char TENSOR_SCATTER_UPDATE[] = "TensorScatterUpdate";
 constexpr char MIN_MAX_UPDATE_PER_LAYER[] = "MinMaxUpdatePerLayer";
 constexpr char STACK[] = "Stack";
 
-constexpr size_t LAST_INDEX(size_t s) { return s - 1; }
-constexpr size_t SECOND_FROM_END(size_t s) { return s - 2; }
-constexpr size_t THIRD_FROM_END(size_t s) { return s - 3; }
+constexpr size_t LAST_INDEX(size_t s) {
+  if (s < 1) {
+    MS_LOG(EXCEPTION) << "Get last index for an empty size.";
+  }
+  return s - 1;
+}
+constexpr size_t SECOND_FROM_END(size_t s) {
+  if (s < 2) {
+    MS_LOG(EXCEPTION) << "Get second index from end for a size less than two.";
+  }
+  return s - 2;
+}
+constexpr size_t THIRD_FROM_END(size_t s) {
+  if (s < 3) {
+    MS_LOG(EXCEPTION) << "Get third index from end for a size less than three.";
+  }
+  return s - 3;
+}
 }  // namespace parallel
 }  // namespace mindspore
 

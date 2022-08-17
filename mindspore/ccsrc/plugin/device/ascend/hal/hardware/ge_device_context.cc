@@ -294,8 +294,18 @@ void GeGraphExecutor::AllocInputHostMemory(const KernelGraphPtr &kernel_graph) c
       continue;
     }
     TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
+
+    size_t tensor_size;
+    if (kernel_graph->is_dynamic_shape()) {
+      tensor_size = 0;
+    } else {
+      std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(input_node, 0));
+      size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
+      tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
+    }
+
     auto device_address_ptr =
-      std::make_shared<cpu::CPUDeviceAddress>(nullptr, 0, kOpFormat_DEFAULT, output_type_id, kCPUDevice, 0);
+      std::make_shared<cpu::CPUDeviceAddress>(nullptr, tensor_size, kOpFormat_DEFAULT, output_type_id, kCPUDevice, 0);
     device_address_ptr->set_is_ptr_persisted(false);
     AnfAlgo::SetOutputAddr(device_address_ptr, 0, input_node.get());
   }
@@ -413,7 +423,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     // memcpy_s does not support data that more than 2GB
     (void)memcpy(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), tensor->GetData(), tensor->GetSize());
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
-    output_shapes.emplace_back(std::move(actual_shapes));
+    (void)output_shapes.emplace_back(std::move(actual_shapes));
   }
   UpdateOutputNodeShape(graph_outputs, me_types, output_shapes);
   MS_LOG(INFO) << "GE run graph end.";
@@ -448,7 +458,12 @@ void GeDeviceContext::Initialize() {
   initialized_ = true;
 }
 
-void GeDeviceContext::Destroy() { (void)FinalizeGe(MsContext::GetInstance()); }
+void GeDeviceContext::Destroy() {
+  (void)FinalizeGe(MsContext::GetInstance());
+  if (deprecated_interface_ != nullptr) {
+    deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
+  }
+}
 
 void GeDeviceResManager::Initialize() {
   if (mem_manager_ == nullptr) {
@@ -770,7 +785,7 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
 DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
   // need lock when multi-threads
   if (deprecated_interface_ == nullptr) {
-    deprecated_interface_ = std::make_unique<GeDeprecatedInterface>(this);
+    deprecated_interface_ = std::make_unique<AscendDeprecatedInterface>(this);
   }
   return deprecated_interface_.get();
 }

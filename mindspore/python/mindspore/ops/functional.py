@@ -31,7 +31,9 @@ from mindspore.ops.primitive import constexpr, Primitive
 from . import operations as P
 from .operations import _grad_ops
 from .operations import _csr_ops
+from .operations import _inner_ops
 from .operations import linalg_ops
+from .operations.math_ops import Median
 from .operations.array_ops import UniqueConsecutive
 from .operations.nn_ops import AdaptiveMaxPool2D
 from .function.sparse_func import sparse_add
@@ -64,6 +66,7 @@ if not security.enable_security():
     print_ = P.Print()
 tensor_scatter_update = P.TensorScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
+mixed_precision_cast = _inner_ops.MixedPrecisionCast()
 
 
 def pack(x):
@@ -89,7 +92,7 @@ def shard(fn, in_strategy, out_strategy, device="Ascend", level=0):
 @deprecated("1.8", "range", False)
 def arange(start=0, stop=None, step=1, rtype=None):
     r"""
-    The ops.arange interface is deprecated, please use :class:`mindspore.ops.range`
+    The ops.arange interface is deprecated, please use :func:`mindspore.ops.range`
 
     Supported Platforms:
         deprecated
@@ -315,7 +318,6 @@ is_ = Primitive("is_")
 is_not = Primitive("is_not")
 in_dict = Primitive("in_dict")
 not_in_dict = Primitive("not_in_dict")
-mixed_precision_cast = Primitive("mixed_precision_cast")
 broadcast_gradient_args = Primitive('BroadcastGradientArgs')
 array_reduce = Primitive('array_reduce')
 zeros = P.Zeros()
@@ -347,10 +349,13 @@ tensor_operator_registry.register('abs', P.Abs)
 tensor_operator_registry.register('tan', P.Tan)
 tensor_operator_registry.register('cosh', P.Cosh)
 tensor_operator_registry.register('pow', P.Pow)
+tensor_operator_registry.register('amin', amin)
+tensor_operator_registry.register('amax', amax)
 tensor_operator_registry.register('mean', P.ReduceMean)
 tensor_operator_registry.register('prod', prod)
 tensor_operator_registry.register('round', P.Round)
 tensor_operator_registry.register('reshape', P.Reshape)
+tensor_operator_registry.register('reverse_sequence', P.ReverseSequence)
 tensor_operator_registry.register('xlogy', P.Xlogy)
 tensor_operator_registry.register('flatten', P.Flatten)
 tensor_operator_registry.register('transpose', P.Transpose)
@@ -404,6 +409,7 @@ tensor_operator_registry.register('split', P.Split)
 tensor_operator_registry.register('erf', P.Erf)
 tensor_operator_registry.register('erfc', P.Erfc)
 tensor_operator_registry.register('standard_normal', P.StandardNormal)
+tensor_operator_registry.register('median', Median)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)
@@ -446,6 +452,7 @@ tensor_operator_registry.register('csr_mm', _csr_ops.CSRMM)
 tensor_operator_registry.register('csr_reduce_sum', csr_reduce_sum)
 tensor_operator_registry.register('dense_to_sparse_csr', dense_to_sparse_csr)
 tensor_operator_registry.register('dense_to_sparse_coo', dense_to_sparse_coo)
+tensor_operator_registry.register('csr_to_dense', csr_to_dense)
 tensor_operator_registry.register('narrow', narrow)
 tensor_operator_registry.register('sort', sort)
 tensor_operator_registry.register('csr_to_coo', csr_to_coo)
@@ -458,8 +465,8 @@ tensor_operator_registry.register('tensor_scatter_mul', tensor_scatter_mul)
 tensor_operator_registry.register('tensor_scatter_div', tensor_scatter_div)
 tensor_operator_registry.register('tensor_scatter_min', P.TensorScatterMin)
 tensor_operator_registry.register('tensor_scatter_max', P.TensorScatterMax)
-tensor_operator_registry.register('tensor_scatter_sub', P.TensorScatterSub)
-tensor_operator_registry.register('tensor_scatter_add', P.TensorScatterAdd)
+tensor_operator_registry.register('tensor_scatter_sub', tensor_scatter_sub)
+tensor_operator_registry.register('tensor_scatter_add', tensor_scatter_add)
 tensor_operator_registry.register('bernoulli', bernoulli)
 tensor_operator_registry.register('norm', norm)
 tensor_operator_registry.register('renorm', renorm)

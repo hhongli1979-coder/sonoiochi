@@ -23,9 +23,10 @@
 
 namespace aicpu {
 using PriorityReplayBufferFactory = ReplayBufferFactory<PriorityReplayBuffer>;
-constexpr size_t kIndicesIndex = 0;
-constexpr size_t kInWeightsIndex = 1;
-constexpr size_t kTransitionIndex = 2;
+constexpr size_t kBetaIndex = 0;
+constexpr size_t kIndicesIndex = 1;
+constexpr size_t kWeightsIndex = 2;
+constexpr size_t kTransitionIndex = 3;
 constexpr size_t kUpdateOpInputNum = 2;
 
 uint32_t PriorityReplayBufferCreate::ParseKernelParam() {
@@ -34,7 +35,6 @@ uint32_t PriorityReplayBufferCreate::ParseKernelParam() {
   ::google::protobuf::Map<::std::string, ::aicpuops::AttrValue> attrs = node_def_.attrs();
   capacity_ = attrs["capacity"].i();
   alpha_ = attrs["alpha"].f();
-  beta_ = attrs["beta"].f();
   int64_t seed1 = attrs["seed"].i();
   int64_t seed2 = attrs["seed2"].i();
 
@@ -46,7 +46,7 @@ uint32_t PriorityReplayBufferCreate::ParseKernelParam() {
     schema_.push_back(shape.i(i));
   }
 
-  return AICPU_KERNEL_STATE_SUCCESS;
+  return kAicpuKernelStateSucess;
 }
 
 uint32_t PriorityReplayBufferCreate::DoCompute() {
@@ -54,12 +54,12 @@ uint32_t PriorityReplayBufferCreate::DoCompute() {
   int64_t handle;
   std::shared_ptr<PriorityReplayBuffer> prioriory_replay_buffer;
   auto &factory = PriorityReplayBufferFactory::GetInstance();
-  std::tie(handle, prioriory_replay_buffer) = factory.Create(seed_, alpha_, beta_, capacity_, schema_);
+  std::tie(handle, prioriory_replay_buffer) = factory.Create(seed_, alpha_, capacity_, schema_);
 
   auto *output_data = reinterpret_cast<int64_t *>(io_addrs_[0]);
   output_data[0] = handle;
 
-  return AICPU_KERNEL_STATE_SUCCESS;
+  return kAicpuKernelStateSucess;
 }
 
 uint32_t PriorityReplayBufferPush::ParseKernelParam() {
@@ -80,7 +80,7 @@ uint32_t PriorityReplayBufferPush::ParseKernelParam() {
     (void)inputs_.emplace_back(std::make_shared<Address>(reinterpret_cast<void *>(io_addrs_[i]), len));
   }
 
-  return AICPU_KERNEL_STATE_SUCCESS;
+  return kAicpuKernelStateSucess;
 }
 
 uint32_t PriorityReplayBufferPush::DoCompute() {
@@ -93,7 +93,7 @@ uint32_t PriorityReplayBufferPush::DoCompute() {
   auto *output_data = reinterpret_cast<int64_t *>(io_addrs_[num_input]);
   output_data[0] = handle_;
 
-  return AICPU_KERNEL_STATE_SUCCESS;
+  return kAicpuKernelStateSucess;
 }
 
 uint32_t PriorityReplayBufferSample::ParseKernelParam() {
@@ -106,7 +106,7 @@ uint32_t PriorityReplayBufferSample::ParseKernelParam() {
     schema_.push_back(shape.i(i));
   }
 
-  return AICPU_KERNEL_STATE_SUCCESS;
+  return kAicpuKernelStateSucess;
 }
 
 uint32_t PriorityReplayBufferSample::DoCompute() {
@@ -114,20 +114,21 @@ uint32_t PriorityReplayBufferSample::DoCompute() {
   std::vector<float> weights;
   std::vector<std::vector<AddressPtr>> samples;
   auto prioriory_replay_buffer = PriorityReplayBufferFactory::GetInstance().GetByHandle(handle_);
-  std::tie(indices, weights, samples) = prioriory_replay_buffer->Sample(batch_size_);
+  auto beta = reinterpret_cast<float *>(io_addrs_[kBetaIndex]);
+  std::tie(indices, weights, samples) = prioriory_replay_buffer->Sample(batch_size_, beta[0]);
 
-  auto *indices_data = reinterpret_cast<void *>(io_addrs_[0]);
+  auto *indices_data = reinterpret_cast<void *>(io_addrs_[kIndicesIndex]);
   auto ret = memcpy_s(indices_data, batch_size_ * sizeof(int64_t), indices.data(), batch_size_ * sizeof(int64_t));
   if (ret != EOK) {
     AICPU_LOGE("memcpy_s() failed: %d.", ret);
-    return AICPU_KERNEL_STATE_INTERNAL_ERROR;
+    return kAicpuKernelStateInternalError;
   }
 
-  auto *weights_data = reinterpret_cast<void *>(io_addrs_[1]);
+  auto *weights_data = reinterpret_cast<void *>(io_addrs_[kWeightsIndex]);
   ret = memcpy_s(weights_data, batch_size_ * sizeof(float), weights.data(), batch_size_ * sizeof(float));
   if (ret != EOK) {
     AICPU_LOGE("memcpy_s() failed: %d.", ret);
-    return AICPU_KERNEL_STATE_INTERNAL_ERROR;
+    return kAicpuKernelStateInternalError;
   }
 
   for (size_t transition_index = 0; transition_index < samples.size(); transition_index++) {
@@ -138,12 +139,12 @@ uint32_t PriorityReplayBufferSample::DoCompute() {
       ret = memcpy_s(offset, transition[item_index]->size, transition[item_index]->addr, transition[item_index]->size);
       if (ret != EOK) {
         AICPU_LOGE("memcpy_s() failed: %d.", ret);
-        return AICPU_KERNEL_STATE_INTERNAL_ERROR;
+        return kAicpuKernelStateInternalError;
       }
     }
   }
 
-  return AICPU_KERNEL_STATE_SUCCESS;
+  return kAicpuKernelStateSucess;
 }
 
 uint32_t PriorityReplayBufferUpdate::ParseKernelParam() {
@@ -153,7 +154,7 @@ uint32_t PriorityReplayBufferUpdate::ParseKernelParam() {
   const size_t &num_input = node_def_.inputs_size();
   if (num_input != kUpdateOpInputNum) {
     AICPU_LOGE("The input num should be 2, get: %d.", num_input);
-    return AICPU_KERNEL_STATE_INTERNAL_ERROR;
+    return kAicpuKernelStateInternalError;
   }
   for (size_t i = 0; i < num_input; i++) {
     ::aicpuops::Tensor input = node_def_.inputs(static_cast<int>(i));
@@ -166,7 +167,7 @@ uint32_t PriorityReplayBufferUpdate::ParseKernelParam() {
     (void)inputs_.emplace_back(std::make_shared<Address>(reinterpret_cast<void *>(io_addrs_[i]), len));
   }
 
-  return AICPU_KERNEL_STATE_SUCCESS;
+  return kAicpuKernelStateSucess;
 }
 
 uint32_t PriorityReplayBufferUpdate::DoCompute() {
@@ -178,14 +179,14 @@ uint32_t PriorityReplayBufferUpdate::DoCompute() {
   auto ret = memcpy_s(indices.data(), inputs_[0]->size, indices_data, inputs_[0]->size);
   if (ret != EOK) {
     AICPU_LOGE("memcpy_s() failed: %d.", ret);
-    return AICPU_KERNEL_STATE_INTERNAL_ERROR;
+    return kAicpuKernelStateInternalError;
   }
 
   void *priorities_data = reinterpret_cast<void *>(io_addrs_[1]);
   ret = memcpy_s(priorities.data(), inputs_[1]->size, priorities_data, inputs_[1]->size);
   if (ret != EOK) {
     AICPU_LOGE("memcpy_s() failed: %d.", ret);
-    return AICPU_KERNEL_STATE_INTERNAL_ERROR;
+    return kAicpuKernelStateInternalError;
   }
 
   auto prioriory_replay_buffer = PriorityReplayBufferFactory::GetInstance().GetByHandle(handle_);
@@ -194,18 +195,18 @@ uint32_t PriorityReplayBufferUpdate::DoCompute() {
   // Return a placeholder in case of dead code eliminate optimization.
   auto *output_data = reinterpret_cast<int64_t *>(io_addrs_[inputs_.size()]);
   output_data[0] = handle_;
-  return AICPU_KERNEL_STATE_SUCCESS;
+  return kAicpuKernelStateSucess;
 }
 
 uint32_t PriorityReplayBufferDestroy::ParseKernelParam() {
   ::google::protobuf::Map<::std::string, ::aicpuops::AttrValue> attrs = node_def_.attrs();
   handle_ = attrs["handle"].i();
-  return AICPU_KERNEL_STATE_SUCCESS;
+  return kAicpuKernelStateSucess;
 }
 
 uint32_t PriorityReplayBufferDestroy::DoCompute() {
   PriorityReplayBufferFactory::GetInstance().Delete(handle_);
-  return AICPU_KERNEL_STATE_SUCCESS;
+  return kAicpuKernelStateSucess;
 }
 }  // namespace aicpu
 

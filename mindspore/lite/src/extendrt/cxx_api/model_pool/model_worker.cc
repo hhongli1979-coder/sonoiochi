@@ -55,8 +55,11 @@ void ModelWorker::CreateThreadWorker(const char *model_buf, size_t size,
   if (status != kSuccess) {
     PrintWorkerInfo();
     MS_LOG(ERROR) << "init failed in model worker.";
-    *create_success = false;
-    create_work_done_ = true;
+    {
+      std::unique_lock<std::mutex> create_work_lock(create_work_done_mutex_);
+      *create_success = false;
+      create_work_done_ = true;
+    }
     create_work_done_condition_.notify_one();
   }
   Run();
@@ -64,7 +67,11 @@ void ModelWorker::CreateThreadWorker(const char *model_buf, size_t size,
 
 void ModelWorker::Run() {
   int task_queue_id = worker_config_->task_queue_id;
-  create_work_done_ = true;
+  {
+    // The scope of the lock is only for this variable
+    std::unique_lock<std::mutex> create_work_lock(create_work_done_mutex_);
+    create_work_done_ = true;
+  }
   create_work_done_condition_.notify_one();
   while (!predict_task_queue_->IsPredictTaskDone()) {
     auto task = predict_task_queue_->GetPredictTask(task_queue_id, this);
@@ -97,7 +104,7 @@ Status ModelWorker::Init(const char *model_buf, size_t size) {
     MS_LOG(ERROR) << "model is nullptr.";
     return kLiteNullptr;
   }
-  mindspore::ModelType model_type = kMindIR_Lite;
+  mindspore::ModelType model_type = kMindIR;
   for (auto &section : worker_config_->config_info) {
     for (auto &config : section.second) {
       auto status = model_->UpdateConfig(section.first, std::make_pair(config.first, config.second));

@@ -25,9 +25,11 @@ from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
-from ...ops.composite.base import _append, _insert, _pop
+from ...ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
+    _count, _extend
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
+from ...ops.operations.math_ops import Median
 from ...ops.operations._inner_ops import Format
 from ...ops.operations import _csr_ops
 from ...ops.primitive import constexpr
@@ -257,6 +259,21 @@ def strides_(x):
     return strides
 
 
+def hasattr(x, attr):  # pylint: disable=redefined-builtin
+    """
+    Return whether an object has the attribute.
+
+    Args:
+        x (object): Input object.
+        attr (string): The name of attribute
+
+    Returns:
+        Boolean value, indicates whether the object x has attribute attr.
+    """
+    out = getattr(x, attr, None)
+    return out is not None
+
+
 def astype(x, dtype, copy=True):  # pylint: disable=redefined-outer-name
     """
     Return a copy of the tensor, casted to a specified type.
@@ -290,6 +307,15 @@ def astype(x, dtype, copy=True):  # pylint: disable=redefined-outer-name
     if not copy and dtype == x.dtype:
         return x
     return F.cast(x, dtype)
+
+
+def minimum(x, y):
+    r"""
+    Computes the minimum of input tensors element-wise.
+
+    Refer to :func:`mindspore.ops.minimum` for more detail.
+    """
+    return F.minimum(x, y)
 
 
 def transpose(x, *axis):
@@ -368,6 +394,65 @@ def reshape(x, *shape):
     """
     new_shape = check_reshape_shp_const(shape)
     return F.reshape(x, new_shape)
+
+
+def reverse_sequence(x, seq_lengths, seq_dim, batch_dim=0):
+    """
+    Reverses variable length slices.
+
+    Args:
+        x (Tensor): The input to reverse, supporting all number types including bool.
+        seq_lengths (Tensor): Must be a 1-D vector with int32 or int64 types.
+        seq_dim (int): The dimension where reversal is performed. Required.
+        batch_dim (int): The input is sliced in this dimension. Default: 0.
+
+    Returns:
+        Reversed tensor with the same shape and data type as input.
+
+    Raises:
+        TypeError: If `seq_dim` or `batch_dim` is not an int.
+        ValueError: If value of `batch_dim` is equal to or greater than length of shape of input.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[1. 2. 3.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=0, batch_dim=1)
+        >>> print(output)
+        [[1. 5. 9.]
+         [4. 2. 6.]
+         [7. 8. 3.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([2, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[2. 1. 3.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([3, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[3. 2. 1.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([4, 4]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[4. 3. 2. 1.]
+         [8. 7. 6. 5.]]
+    """
+    return F.reverse_sequence(x, seq_lengths, seq_dim, batch_dim)
 
 
 def ravel(x):
@@ -464,10 +549,10 @@ def swapaxes(x, axis1, axis2):
     new_perm = None
     if axis2 + 1 < x.ndim:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
     else:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
     return F.transpose(x, new_perm)
 
@@ -630,6 +715,19 @@ def argmin(x, axis=None):
         axis = check_axis_in_range_const(axis, F.rank(x))
     # P.Argmin is currently not supported
     return P.Argmax(axis)(F.neg_tensor(x))
+
+
+def median(x, global_median, axis=0, keep_dims=False):
+    r"""
+    Computes the median of input tensor.
+
+    .. warning::
+        When attr `global_median` is True, the second output Tensor value is meaningless.
+
+    """
+    check_axis_in_range_const(axis, x.ndim)
+    median_ = Median(global_median, axis, keep_dims)
+    return median_(x)
 
 
 def cumsum(x, axis=None, dtype=None):
@@ -1762,6 +1860,78 @@ def ms_round(*data):
     return constant_round(*data)
 
 
+def max_tensor(*data):
+    """Get the max of tensor inputs."""
+    max_tensor_data = data[0]
+    for input_data in data:
+        max_tensor_data = P.Maximum()(max_tensor_data, input_data)
+    return max_tensor_data
+
+
+def ms_max(*data):
+    """Implementation of `max`."""
+    len_data = 0
+    if isinstance(data, (dict, list, str, tuple)):
+        len_data = len(data)
+    else:
+        const_utils.raise_type_error("max() does not support the data type.")
+    if len_data <= 0:
+        const_utils.raise_type_error("max() requires 1 argument at least.")
+    elif len_data == 1:
+        x = data[0]
+        if isinstance(x, Tensor):
+            return x.max()
+        if isinstance(x, dict):
+            return max_(x.keys())
+        return max_(x)
+    elif len_data >= 2:
+        tensor_num = 0
+        for input_data in data:
+            if isinstance(input_data, Tensor):
+                tensor_num = tensor_num + 1
+        if tensor_num == len_data:
+            return max_tensor(*data)
+        if tensor_num != 0:
+            const_utils.raise_type_error("max() cannot contain both tensor and non-tensor type.")
+    return max_(*data)
+
+
+def min_tensor(*data):
+    """Get the min of tensor inputs."""
+    min_tensor_data = data[0]
+    for input_data in data:
+        min_tensor_data = P.Minimum()(min_tensor_data, input_data)
+    return min_tensor_data
+
+
+def ms_min(*data):
+    """Implementation of `min`."""
+    len_data = 0
+    if isinstance(data, (dict, list, str, tuple)):
+        len_data = len(data)
+    else:
+        const_utils.raise_type_error("min() does not support the data type.")
+    if len_data <= 0:
+        const_utils.raise_type_error("min() requires 1 argument at least.")
+    elif len_data == 1:
+        x = data[0]
+        if isinstance(x, Tensor):
+            return x.min()
+        if isinstance(x, dict):
+            return min_(x.keys())
+        return min_(x)
+    elif len_data >= 2:
+        tensor_num = 0
+        for input_data in data:
+            if isinstance(input_data, Tensor):
+                tensor_num = tensor_num + 1
+        if tensor_num == len_data:
+            return min_tensor(*data)
+        if tensor_num != 0:
+            const_utils.raise_type_error("min() cannot contain both tensor and non-tensor type.")
+    return min_(*data)
+
+
 def ms_len(data):
     """Implementation of `len`."""
     return data.__len__()
@@ -2096,8 +2266,7 @@ def csr_to_coo(x):
 
 def csr_to_dense(x):
     """convert csr to dense."""
-    coo_tensor = x.to_coo()
-    return coo_tensor.to_dense()
+    return F.csr_to_dense(x)
 
 
 def random_categorical_(x, num_sample, seed=0, dtype=mstype.int64):
@@ -2436,6 +2605,22 @@ def list_pop(self_, index=-1):
     """Pop from list"""
     self_, pop_val = _pop(self_, index)
     return self_, pop_val
+
+
+def list_clear(self_):
+    return _list_clear(self_)
+
+
+def list_reverse(self_):
+    return _reverse(self_)
+
+
+def list_extend(self_, obj):
+    return _extend(self_, obj)
+
+
+def list_count(self_, value):
+    return _count(self_, value)
 
 
 def dict_get(self_, key_index, default_value=None):

@@ -18,7 +18,6 @@
 
 #include "tools/converter/quantizer/full_quant_quantizer.h"
 #include <dirent.h>
-#include <set>
 #include <memory>
 #include <unordered_map>
 #include <string>
@@ -40,11 +39,6 @@ using std::string;
 using std::vector;
 
 namespace mindspore::lite::quant {
-namespace {
-static const std::set<PrimitivePtr> has_bias_operator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
-                                                         prim::kPrimMatMulFusion, prim::kPrimFullConnection,
-                                                         prim::kPrimLayerNormFusion};
-}  // namespace
 FullQuantQuantizer::~FullQuantQuantizer() {}
 
 int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
@@ -62,7 +56,7 @@ int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const s
     quant_param.zeroPoint = info->GetZeroPoint();
     quant_param.max = info->GetEncodeMax();
     quant_param.min = info->GetEncodeMin();
-    quant_param.numBits = bit_num_;
+    quant_param.numBits = init_param_.bit_num_;
     quant_param.narrowRange = true;
     quant_param.inited = true;
     quant_param.roundType = 1;
@@ -79,53 +73,41 @@ int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const s
   return RET_OK;
 }
 
+int FullQuantQuantizer::QuantWeight(const CNodePtr &cnode, const PrimitivePtr &primitive, const AnfNodePtr &weight,
+                                    int input_index, const tensor::TensorPtr &tensor_info, bool per_channel) {
+  int preferred_dim = GetPreferredDim(cnode, input_index - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
+  auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
+  auto weight_q_min = per_channel ? init_param_.weight_channel_q_min_ : init_param_.weight_layer_q_min_;
+  auto weight_q_max = per_channel ? init_param_.weight_channel_q_max_ : init_param_.weight_layer_q_max_;
+  auto symmetric = per_channel ? init_param_.weight_channel_symmetric_ : init_param_.weight_layer_symmetric_;
+  return fixed_bit_quant_.QuantFilter(weight, tensor_info, primitive, schema::QuantType_QUANT_ALL, weight_q_max,
+                                      weight_q_min, init_param_.bit_num_, weight_quant_type, kNumberTypeInt8,
+                                      input_index - 1, preferred_dim, symmetric);
+}
+
 int FullQuantQuantizer::DoParameterWeightQuant(const CNodePtr &cnode, const ParameterPtr &weight,
-                                               const PrimitivePtr &primitive, int input_index, bool per_channel) const {
+                                               const PrimitivePtr &primitive, int input_index, bool per_channel) {
   CHECK_NULL_RETURN(cnode);
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(primitive);
   auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
   if (tensor_info == nullptr) {
-    MS_LOG(ERROR) << weight->fullname_with_scope() << " can not get value";
+    MS_LOG(ERROR) << weight->fullname_with_scope() << " can't get value";
     return RET_NULL_PTR;
   }
-  int preferred_dim = GetPreferredDim(cnode, input_index - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
-  auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
-  auto weight_q_min = per_channel ? weight_channel_q_min_ : weight_layer_q_min_;
-  auto weight_q_max = per_channel ? weight_channel_q_max_ : weight_layer_q_max_;
-  auto symmetric = per_channel ? weight_channel_symmetric_ : weight_layer_symmetric_;
-  auto status = FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, schema::QuantType_QUANT_ALL, weight_q_max,
-                                            weight_q_min, bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1,
-                                            preferred_dim, symmetric);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "QuantFilter failed: " << status;
-    return status;
-  }
-  return RET_OK;
+  return QuantWeight(cnode, primitive, weight, input_index, tensor_info, per_channel);
 }
 
 int FullQuantQuantizer::DoValueNodeWeightQuant(const CNodePtr &cnode, const ValueNodePtr &weight,
-                                               const PrimitivePtr &primitive, int input_index, bool per_channel) const {
+                                               const PrimitivePtr &primitive, int input_index, bool per_channel) {
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(primitive);
   auto tensor_info = weight->value()->cast<tensor::TensorPtr>();
   if (tensor_info == nullptr) {
-    MS_LOG(ERROR) << weight->fullname_with_scope() << " can not get value";
+    MS_LOG(ERROR) << weight->fullname_with_scope() << " can't get value";
     return RET_NULL_PTR;
   }
-  int preferred_dim = GetPreferredDim(cnode, input_index - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
-  auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
-  auto weight_q_min = per_channel ? weight_channel_q_min_ : weight_layer_q_min_;
-  auto weight_q_max = per_channel ? weight_channel_q_max_ : weight_layer_q_max_;
-  auto symmetric = per_channel ? weight_channel_symmetric_ : weight_layer_symmetric_;
-  auto status = FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, schema::QuantType_QUANT_ALL, weight_q_max,
-                                            weight_q_min, bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1,
-                                            preferred_dim, symmetric);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "QuantFilter failed: " << status;
-    return status;
-  }
-  return RET_OK;
+  return QuantWeight(cnode, primitive, weight, input_index, tensor_info, per_channel);
 }
 
 int FullQuantQuantizer::IsSupportWeightQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index) {
@@ -172,8 +154,8 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const Parame
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   auto op_name = cnode->fullname_with_scope();
-  if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, has_bias_operator)) {
-    ret = DoParameterBiasQuant(input_node, primitive);
+  if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, kHasBiasOperator)) {
+    ret = fixed_bit_quant_.QuantBias(input_node, primitive);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
@@ -259,7 +241,7 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         }
       }
     } else if (input_node->isa<mindspore::Parameter>()) {
-      if (weight_data_type_ == kTypeUnknown) {
+      if (init_param_.weight_data_type_ == kTypeUnknown) {
         MS_LOG(INFO) << "weight parameters do not need to be quantified.";
         continue;
       }
@@ -274,7 +256,7 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
       weight_quant_params_bak_[input_node->fullname_with_scope()] =
         primitive_quant_holder->get_input_quant_params()[i - 1];
     } else if (input_node->isa<mindspore::ValueNode>()) {
-      if (weight_data_type_ == kTypeUnknown) {
+      if (init_param_.weight_data_type_ == kTypeUnknown) {
         MS_LOG(INFO) << "weight parameters do not need to be quantified.";
         continue;
       }
@@ -406,12 +388,12 @@ int FullQuantQuantizer::QuantWithKL() {
 }
 
 void FullQuantQuantizer::InitCpuConfig() {
-  activation_quant_data_type_ = kNumberTypeInt8;
-  activation_target_data_type_ = kNumberTypeInt8;
-  weight_data_type_ = kNumberTypeInt8;
-  activation_symmetric_ = false;
-  weight_channel_symmetric_ = true;
-  weight_layer_symmetric_ = false;
+  init_param_.activation_quant_data_type_ = kNumberTypeInt8;
+  init_param_.activation_target_data_type_ = kNumberTypeInt8;
+  init_param_.weight_data_type_ = kNumberTypeInt8;
+  init_param_.activation_symmetric_ = false;
+  init_param_.weight_channel_symmetric_ = true;
+  init_param_.weight_layer_symmetric_ = false;
   support_int8_ops_ = {
     // Compute
     prim::kPrimConv2DFusion,
@@ -434,12 +416,12 @@ void FullQuantQuantizer::InitCpuConfig() {
 
 void FullQuantQuantizer::InitKirinConfig() {
   // `kTypeUnknown` represents the original data type
-  activation_quant_data_type_ = kNumberTypeUInt8;
-  activation_target_data_type_ = kTypeUnknown;
-  weight_data_type_ = kNumberTypeInt8;
-  activation_symmetric_ = false;
-  weight_channel_symmetric_ = true;
-  weight_layer_symmetric_ = false;
+  init_param_.activation_quant_data_type_ = kNumberTypeUInt8;
+  init_param_.activation_target_data_type_ = kTypeUnknown;
+  init_param_.weight_data_type_ = kNumberTypeInt8;
+  init_param_.activation_symmetric_ = false;
+  init_param_.weight_channel_symmetric_ = true;
+  init_param_.weight_layer_symmetric_ = false;
   support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimFullConnection};
   param_->fullQuantParam.bias_correction = false;
   per_channel_ops_ = {prim::kPrimConv2DFusion};
@@ -447,11 +429,11 @@ void FullQuantQuantizer::InitKirinConfig() {
 
 void FullQuantQuantizer::InitNvGpuConfig() {
   // `kTypeUnknown` represents the original data type
-  activation_target_data_type_ = kTypeUnknown;
-  activation_symmetric_ = true;
-  weight_data_type_ = kTypeUnknown;
-  weight_channel_symmetric_ = true;
-  weight_layer_symmetric_ = false;
+  init_param_.activation_target_data_type_ = kTypeUnknown;
+  init_param_.activation_symmetric_ = true;
+  init_param_.weight_data_type_ = kTypeUnknown;
+  init_param_.weight_channel_symmetric_ = true;
+  init_param_.weight_layer_symmetric_ = false;
   support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimMatMul, prim::kPrimActivation,
                        prim::kPrimConv2dTransposeFusion};
   per_channel_ops_ = {};
@@ -459,12 +441,12 @@ void FullQuantQuantizer::InitNvGpuConfig() {
 }
 
 void FullQuantQuantizer::InitDSPConfig() {
-  activation_quant_data_type_ = kNumberTypeInt8;
-  activation_target_data_type_ = kNumberTypeInt8;
-  weight_data_type_ = kNumberTypeInt8;
-  activation_symmetric_ = false;
-  weight_channel_symmetric_ = true;
-  weight_layer_symmetric_ = false;
+  init_param_.activation_quant_data_type_ = kNumberTypeInt8;
+  init_param_.activation_target_data_type_ = kNumberTypeInt8;
+  init_param_.weight_data_type_ = kNumberTypeInt8;
+  init_param_.activation_symmetric_ = false;
+  init_param_.weight_channel_symmetric_ = true;
+  init_param_.weight_layer_symmetric_ = false;
   // support 52 operators
   support_int8_ops_ = {prim::kPrimAbs,
                        prim::kPrimActivation,
@@ -524,28 +506,32 @@ void FullQuantQuantizer::InitDSPConfig() {
 }
 
 void FullQuantQuantizer::InitQMinMax() {
-  MS_ASSERT(activation_quant_data_type_ == kNumberTypeInt8 || activation_quant_data_type_ == kNumberTypeUInt8);
-  if (activation_quant_data_type_ == kNumberTypeInt8) {
-    activation_q_min_ = QuantMin(this->bit_num_, false, activation_symmetric_);  // -128
-    activation_q_max_ = QuantMax(this->bit_num_, false);                         // 127
-  } else if (activation_quant_data_type_ == kNumberTypeUInt8) {
-    activation_q_min_ = QuantMin(this->bit_num_, true, false);  // 0
-    activation_q_max_ = QuantMax(this->bit_num_, true);         // 255
+  MS_ASSERT(init_param_.activation_quant_data_type_ == kNumberTypeInt8 ||
+            init_param_.activation_quant_data_type_ == kNumberTypeUInt8);
+  if (init_param_.activation_quant_data_type_ == kNumberTypeInt8) {
+    init_param_.activation_q_min_ = QuantMin(this->init_param_.bit_num_, false,
+                                             init_param_.activation_symmetric_);  // -128
+    init_param_.activation_q_max_ = QuantMax(this->init_param_.bit_num_, false);  // 127
+  } else if (init_param_.activation_quant_data_type_ == kNumberTypeUInt8) {
+    init_param_.activation_q_min_ = QuantMin(this->init_param_.bit_num_, true, false);  // 0
+    init_param_.activation_q_max_ = QuantMax(this->init_param_.bit_num_, true);         // 255
   }
-  MS_ASSERT(weight_data_type_ == kNumberTypeInt8 || weight_data_type_ == kNumberTypeUInt8);
-  if (weight_data_type_ == kNumberTypeInt8) {
-    weight_channel_q_min_ = QuantMin(this->bit_num_, false, weight_channel_symmetric_);  // -127
-    weight_channel_q_max_ = QuantMax(this->bit_num_, false);                             // 127
-  } else if (activation_quant_data_type_ == kNumberTypeUInt8) {
-    weight_channel_q_min_ = QuantMin(this->bit_num_, true, false);  // 0
-    weight_channel_q_max_ = QuantMax(this->bit_num_, true);         // 255
+  MS_ASSERT(init_param_.weight_data_type_ == kNumberTypeInt8 || init_param_.weight_data_type_ == kNumberTypeUInt8);
+  if (init_param_.weight_data_type_ == kNumberTypeInt8) {
+    init_param_.weight_channel_q_min_ = QuantMin(this->init_param_.bit_num_, false,
+                                                 init_param_.weight_channel_symmetric_);  // -127
+    init_param_.weight_channel_q_max_ = QuantMax(this->init_param_.bit_num_, false);      // 127
+  } else if (init_param_.activation_quant_data_type_ == kNumberTypeUInt8) {
+    init_param_.weight_channel_q_min_ = QuantMin(this->init_param_.bit_num_, true, false);  // 0
+    init_param_.weight_channel_q_max_ = QuantMax(this->init_param_.bit_num_, true);         // 255
   }
-  if (weight_data_type_ == kNumberTypeInt8) {
-    weight_layer_q_min_ = QuantMin(this->bit_num_, false, weight_layer_symmetric_);  // -128
-    weight_layer_q_max_ = QuantMax(this->bit_num_, false);                           // 127
-  } else if (activation_quant_data_type_ == kNumberTypeUInt8) {
-    weight_layer_q_min_ = QuantMin(this->bit_num_, true, false);  // 0
-    weight_layer_q_max_ = QuantMax(this->bit_num_, true);         // 255
+  if (init_param_.weight_data_type_ == kNumberTypeInt8) {
+    init_param_.weight_layer_q_min_ = QuantMin(this->init_param_.bit_num_, false,
+                                               init_param_.weight_layer_symmetric_);  // -128
+    init_param_.weight_layer_q_max_ = QuantMax(this->init_param_.bit_num_, false);    // 127
+  } else if (init_param_.activation_quant_data_type_ == kNumberTypeUInt8) {
+    init_param_.weight_layer_q_min_ = QuantMin(this->init_param_.bit_num_, true, false);  // 0
+    init_param_.weight_layer_q_max_ = QuantMax(this->init_param_.bit_num_, true);         // 255
   }
 }
 
@@ -591,9 +577,10 @@ int FullQuantQuantizer::InitDeviceConfig(const FuncGraphPtr &func_graph) {
       break;
   }
   InitQMinMax();
-  calibrator_ = std::make_shared<Calibrator>(this->bit_num_, activation_q_max_, activation_q_min_,
-                                             this->param_->fullQuantParam.activation_quant_method,
-                                             this->param_->dataPreProcessParam, activation_symmetric_);
+  calibrator_ =
+    std::make_shared<Calibrator>(this->init_param_.bit_num_, init_param_.activation_q_max_,
+                                 init_param_.activation_q_min_, this->param_->fullQuantParam.activation_quant_method,
+                                 this->param_->dataPreProcessParam, init_param_.activation_symmetric_);
   MSLITE_CHECK_PTR(calibrator_);
   quant_strategy_ = std::make_unique<QuantStrategy>(param_->commonQuantParam.min_quant_weight_size,
                                                     param_->commonQuantParam.min_quant_weight_channel,
@@ -705,7 +692,8 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     return status;
   }
 
-  if (activation_target_data_type_ == kNumberTypeInt8 || activation_target_data_type_ == kNumberTypeUInt8) {
+  if (init_param_.activation_target_data_type_ == kNumberTypeInt8 ||
+      init_param_.activation_target_data_type_ == kNumberTypeUInt8) {
     // add quant_cast
     quant::InsertQuantNodeManager inset_quant_node_pass;
     status = inset_quant_node_pass.InsertQuantDtypeCastNode(func_graph);
@@ -718,8 +706,8 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
 
   if (this->param_->fullQuantParam.bias_correction) {
     MS_LOG(INFO) << "do bias correction";
-    BiasCorrectionStrategy strategy(param_, calibrator_, quant_strategy_, fp32_ms_model_, activation_q_min_,
-                                    activation_q_max_);
+    BiasCorrectionStrategy strategy(param_, calibrator_, quant_strategy_, fp32_ms_model_, init_param_.activation_q_min_,
+                                    init_param_.activation_q_max_);
     status = strategy.DoBiasCorrection(func_graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Do bias correction failed.";

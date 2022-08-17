@@ -17,6 +17,9 @@ from .fractional_max_pool_with_fixed_ksize import _fractional_max_pool_with_fixe
 from .fractional_max_pool_grad_with_fixed_ksize import _fractional_max_pool_grad_with_fixed_ksize_aicpu
 from .extract_glimpse import _extract_glimpse_aicpu
 from .nextafter import _nextafter_aicpu
+from .sparse_dense_cwise_add import _sparse_dense_cwise_add_aicpu
+from .sparse_dense_cwise_div import _sparse_dense_cwise_div_aicpu
+from .sparse_dense_cwise_mul import _sparse_dense_cwise_mul_aicpu
 from .fill_diagonal import _fill_diagonal_aicpu
 from .fractional_max_pool import _fractional_max_pool_aicpu
 from .fractional_max_pool_grad import _fractional_max_pool_grad_aicpu
@@ -43,6 +46,9 @@ from .gather_grad import _gather_grad_aicpu
 from .gather_d_grad_v2 import _gather_d_grad_v2_aicpu
 from .gather_d import _gather_d_aicpu
 from .hamming_window import _hamming_window_aicpu
+from .gather_nd import _gather_nd_aicpu
+from .scatter_nd import _scatter_nd_aicpu
+from .scatter_nd_update import _scatter_nd_update_aicpu
 from .scatter import _scatter_aicpu
 from .exp import _exp_aicpu
 from .expm1 import _expm1_aicpu
@@ -98,6 +104,7 @@ from .random_poisson import _random_poisson_aicpu
 from .random_choice_with_mask import _random_choice_with_mask_aicpu
 from .rsqrt import _rsqrt_aicpu
 from .rsqrt_grad import _rsqrt_grad_aicpu
+from .sparseaddmm import _sparse_addmm_aicpu
 from .search_sorted import _search_sorted_aicpu
 from .stack import _stack_aicpu
 from .unstack import _unstack_aicpu
@@ -149,6 +156,8 @@ from .poisson import _poisson_aicpu
 from .update_cache import _update_cache_aicpu
 from .upsample_nearest_3d import _upsample_nearest_3d_aicpu
 from .upsample_nearest_3d_grad import _upsample_nearest_3d_grad_aicpu
+from .upsample_trilinear_3d import _upsample_trilinear_3d_aicpu
+from .upsample_trilinear_3d_grad import _upsample_trilinear_3d_grad_aicpu
 from .cache_swap_table import _cache_swap_table_aicpu
 from .uniform_int import _uniform_int_aicpu
 from .uniform_real import _uniform_real_aicpu
@@ -164,6 +173,7 @@ from .fused_sparse_ftrl import _fused_sparse_ftrl_aicpu
 from .fused_sparse_proximal_adagrad import _fused_sparse_proximal_adagrad_aicpu
 from .meshgrid import _meshgrid_aicpu
 from .hypot import _hypot_aicpu
+from .heaviside import _heaviside_aicpu
 from .div import _div_aicpu
 from .xdivy import _xdivy_aicpu
 from .xlogy import _xlogy_aicpu
@@ -218,6 +228,8 @@ from .check_numerics import _check_numerics_aicpu
 from .affine_grid import _affine_grid_aicpu
 from .cummax import _cummax_aicpu
 from .lcm import _lcm_aicpu
+from .cumsum import _cumsum_aicpu
+from .cumprod import _cumprod_aicpu
 from .round import _round_aicpu
 from .gcd import _gcd_aicpu
 from .truncated_normal import _truncated_normal_aicpu
@@ -282,6 +294,8 @@ from .cholesky import _cholesky_aicpu
 from .sspaddmm import _sspaddmm_aicpu
 from .cholesky_solve import _cholesky_solve_aicpu
 from .resize_area import _resize_area_aicpu
+from .compare_and_bitpack import _compare_and_bitpack_aicpu
+from .sparse_concat import _sparse_concat_aicpu
 from .sparse_apply_adagrad_da import _sparse_apply_adagrad_da_aicpu
 from .addcdiv import _addcdiv_aicpu
 from . left_shift import _left_shift_aicpu
@@ -301,4 +315,12 @@ from .sparse_apply_proximal_gradient_descent import _sparse_apply_proximal_gradi
 from .sparse_apply_momentum import _sparse_apply_momentum_aicpu
 from .linear_sum_assignment import _linear_sum_assignment_aicpu
 from .orgqr import _orgqr_aicpu
+from .sparse_to_dense_v2 import _sparse_to_dense_v2_aicpu
 from .sparse_sparse_minimum import _sparse_sparse_minimum_aicpu
+from .broadcast_to import _broadcast_to_aicpu
+from .random_shuffle import _random_shuffle_aicpu
+from .reservoir_replay_buffer import _rrb_create_op_cpu
+from .reservoir_replay_buffer import _rrb_push_op_cpu
+from .reservoir_replay_buffer import _rrb_sample_op_cpu
+from .reservoir_replay_buffer import _rrb_destroy_op_cpu
+from .sparse_reshape import _sparse_reshape_aicpu

@@ -2817,3 +2817,122 @@ TEST_F(MindDataTestExecute, TestResampleWithInvalidArg) {
   // Expect failure, new_freq can not be negative.
   EXPECT_FALSE(res_02.IsOk());
 }
+
+/// Feature: Execute Transform op
+/// Description: Test executing Decode then Erase op with eager mode
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestEraseEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestEraseEager.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto erase_op = vision::Erase(10, 10, 10, 10);
+
+  auto transform = Execute({decode, erase_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+/// Feature: AdjustBrightness
+/// Description: Test executing AdjustBrightness op in eager mode 
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestAdjustBrightness) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestAdjustBrightness.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto adjust_brightness_op = vision::AdjustBrightness(1);
+
+  auto transform = Execute({decode, adjust_brightness_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+/// Feature: AdjustSharpness
+/// Description: Test executing Decode then AdjustSharpness op with eager mode
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestAdjustSharpnessEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestAdjustSharpnessEager.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto adjust_sharpness_op = vision::AdjustSharpness(1.0);
+
+  auto transform = Execute({decode, adjust_sharpness_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+/// Feature: AdjustSaturation
+/// Description: Test executing Decode then AdjustSaturation op with eager mode
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestAdjustSaturationEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestAdjustSaturationEager.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto adjust_saturation_op = vision::AdjustSaturation(1.0);
+
+  auto transform = Execute({decode, adjust_saturation_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+/// Feature: Posterize
+/// Description: Test executing Posterize op in eager mode 
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestPosterizeEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestPosterizeEager.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto posterize_op = vision::Posterize(1);
+
+  auto transform = Execute({decode, posterize_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+/// Feature: AdjustHue
+/// Description: Test executing AdjustHue op in eager mode
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestAdjustHue) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestAdjustHue.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto adjust_hue_op = vision::AdjustHue(0.2);
+
+  auto transform = Execute({decode, adjust_hue_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+/// Feature: AdjustContrast
+/// Description: Test executing AdjustContrast op in eager mode 
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestAdjustContrast) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestAdjustContrast.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  auto adjust_contrast_op = vision::AdjustContrast(1);
+
+  auto transform = Execute({decode, adjust_contrast_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}

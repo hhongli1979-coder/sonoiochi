@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -62,7 +62,8 @@ static const std::map<uint32_t, std::string> kOverflowModeStr = {{kNoOverflow, "
                                                                  {kAllOverflow, "AllOverflow"}};
 constexpr const char *kNodeNameOpDebug = "Node_OpDebug";
 constexpr const char *kOpTypeOpDebug = "Opdebug";
-
+constexpr const char *kNodeNameEndGraph = "Node_EndGraph";
+constexpr const char *kOpTypeOpEndGraph = "EndGraph";
 static constexpr auto kCurLoopCountName = "current_loop_count";
 static constexpr auto kCurEpochCountName = "current_epoch_count";
 static constexpr auto kConstLoopNumInEpochName = "const_loop_num_in_epoch";
@@ -111,6 +112,7 @@ void DataDumper::LoadDumpInfo() {
   MS_LOG(INFO) << "[DataDump] LoadDumpInfo start";
   MS_EXCEPTION_IF_NULL(kernel_graph_);
   aicpu::dump::OpMappingInfo dump_info;
+  SetOpEndgraphMappingInfo(NOT_NULL(&dump_info));
   SetOpDebugMappingInfo(NOT_NULL(&dump_info));
   SetOpMappingInfo(NOT_NULL(&dump_info));
 
@@ -289,6 +291,21 @@ void DataDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aic
 #endif
 }
 
+void DataDumper::SetOpEndgraphMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
+  for (auto &[task_id, stream_id] : end_graph_info_map_) {
+    MS_LOG(INFO) << "[DataDump] Add op end graph info to OpMappingInfo, task id = " << task_id
+                 << ", stream id = " << stream_id;
+    aicpu::dump::Task task;
+    task.set_end_graph(true);
+    task.set_task_id(task_id);
+    task.set_stream_id(stream_id);
+    MS_EXCEPTION_IF_NULL(task.mutable_op());
+    task.mutable_op()->set_op_name(kNodeNameEndGraph);
+    task.mutable_op()->set_op_type(kOpTypeOpEndGraph);
+    dump_info->mutable_task()->Add(std::move(task));
+  }
+}
+
 void DataDumper::SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
   if (!is_op_debug_) {
     MS_LOG(INFO) << "[DataDump] Not op debug mode, no need to set OpDebugMappingInfo.";
@@ -339,7 +356,7 @@ void DataDumper::OpDebugRegister() {
 
   is_op_debug_ = true;
   int64_t value = 0;
-  rtError_t rt_ret = rtGetRtCapability(FEATURE_TYPE_MEMORY, MEMORY_INFO_TS_LIMITED, &value);
+  rtError_t rt_ret = rtGetRtCapability(FEATURE_TYPE_MEMORY, static_cast<int32_t>(MEMORY_INFO_TS_LIMITED), &value);
   if (rt_ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "[DataDump] Call rt api rtGetRtCapability failed, ret = " << rt_ret;
   }

@@ -64,7 +64,7 @@ Status BiasAddInfo::InferTensorMap() {
   for (size_t i = 0; i < sub_a_strategy_size; ++i) {
     sub_a_tensor_map.push_back(static_cast<int64_t>(LAST_INDEX(sub_a_strategy_size) - i));
   }
-  sub_b_tensor_map.push_back(static_cast<int64_t>(LAST_INDEX(sub_a_strategy_size) - static_cast<size_t>(1)));
+  sub_b_tensor_map.push_back(static_cast<int64_t>(LAST_INDEX(sub_a_strategy_size)) - static_cast<int64_t>(1));
 
   inputs_tensor_map_.push_back(sub_a_tensor_map);
   inputs_tensor_map_.push_back(sub_b_tensor_map);
@@ -100,6 +100,30 @@ std::vector<StrategyPtr> BiasAddInfo::GenerateOpStrategies(int64_t stage_id) {
     sp->ResetInputs(tmp_strategy);
   }
   return sp_vector;
+}
+
+// in_strategy: ((N, C, H, W), ()), inputs shapes: ((n, c, h, w), (c)), return: ((N, C, H, W), (C))
+// in_strategy: ((), (C)), inputs shapes: ((n, c, h, w), (c)), return: ((1, C, 1, 1), (C))
+// in_strategy: ((N, C), ()), inputs shapes: ((n, c), (c)), return: ((N, C), (C))
+// in_strategy: ((), (C)), inputs shapes: ((n, c), (c)), return: ((1, C), (C))
+Shapes BiasAddInfo::InferStrategyIndividualMode(const Shapes &in_strategy) {
+  if (in_strategy.size() != 2) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy must be 2, but got " << in_strategy.size();
+  }
+
+  if (!in_strategy[0].empty()) {
+    if (in_strategy[0].size() != 2 && in_strategy[0].size() != 4) {
+      MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy[0] must be 2 or 4, but got " << in_strategy[0].size();
+    }
+    return Shapes({in_strategy[0], {in_strategy[0][1]}});
+  }
+
+  if (in_strategy[1].size() != 1) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy[1] must be 1, but got " << in_strategy[1].size();
+  }
+  Shape tmp(inputs_shape_[0].size(), 1);
+  tmp[1] = in_strategy[1][0];
+  return Shapes({tmp, in_strategy[1]});
 }
 
 REGISTER(BiasAddInfo);

@@ -77,11 +77,13 @@ class AclPassImpl {
 
  private:
   FmkType fmk_type_;
+  ModelType export_mindir_;
   lite::acl::AclModelOptionCfg user_options_cfg_;
   ParameterPtr om_parameter_;
   CNodePtr custom_node_;
   std::shared_ptr<AclModelOptions> options_;
   AnfNodePtrList graph_outputs_;
+  std::vector<size_t> tuple_idx_;
   std::vector<std::vector<int64_t>> graph_output_dims_;
 };
 }  // namespace opt

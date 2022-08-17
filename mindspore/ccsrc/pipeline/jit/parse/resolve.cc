@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 #include "ir/param_info.h"
 #include "ir/value.h"
@@ -486,7 +487,7 @@ AnfNodePtr ResolveSequenceWithAttr(const FuncGraphManagerPtr &manager, const py:
     // Resolve Cell instances.
     for (size_t i = 0; i < sequence_size; ++i) {
       auto res = ResolveCellWithAttr(manager, sequence[i], resolve_node, attr, get_attr_node);
-      inputs.emplace_back(res);
+      (void)inputs.emplace_back(res);
     }
   } else if (count_msclass == sequence_size) {
     // Resolve MsClass instances.
@@ -495,6 +496,9 @@ AnfNodePtr ResolveSequenceWithAttr(const FuncGraphManagerPtr &manager, const py:
       MS_EXCEPTION_IF_NULL(attr_str_ptr);
       const auto &attr_str = attr_str_ptr->value();
       auto res = ResolveMsClassWithAttr(manager, sequence[i], attr_str, get_attr_node);
+      if (res == nullptr || IsValueNode<None>(res)) {
+        MS_EXCEPTION(AttributeError) << py::str(sequence[i]) << " object has no attribute: " << attr_str << ".";
+      }
       (void)inputs.emplace_back(res);
     }
   } else {
@@ -532,13 +536,18 @@ AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::
   TraceGuard trace_guard(std::make_shared<TraceResolve>(get_attr_node->debug_info()));
 
   constexpr size_t prefix_index = 0;
-  if (attr.size() > 0 && attr[prefix_index] == '_') {
+  std::vector<std::string> support_attr{"__enter__", "__exit__"};
+  auto iter = find(support_attr.begin(), support_attr.end(), attr);
+  if (!attr.empty() && attr[prefix_index] == '_' && iter == support_attr.end()) {
     MS_LOG(EXCEPTION) << attr << " is a private variable or magic method, which is not supported.";
   }
   if (!py::hasattr(cls_obj, common::SafeCStr(attr))) {
-    MS_LOG(EXCEPTION) << py::str(cls_obj) << " has not attribute: " << attr << ".";
+    return nullptr;
   }
   py::object attr_obj = py::getattr(cls_obj, common::SafeCStr(attr));
+  if (py::isinstance<py::none>(attr_obj)) {
+    return nullptr;
+  }
   AnfNodePtr res_node = ResolveObjectAndAddToManager(manager, attr_obj, get_attr_node);
   TraceManager::ClearParseOrResolveDebugInfo();
   return res_node;

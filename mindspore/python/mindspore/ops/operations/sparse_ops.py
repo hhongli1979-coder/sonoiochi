@@ -1,6 +1,6 @@
 # coding: utf-8
 
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,6 +21,217 @@
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
+
+
+class SparseDenseCwiseAdd(Primitive):
+    """
+    The dense tensor is broadcast into the shape of SparseTensor, and then the corresponding
+    positions of the two matrices are added element by element according to the `x1_indices`, then output.
+    Note: only dense tensor can be broadcast to SparseTensor.
+
+    Inputs:
+        - **x1_indices** (Tensor) -  A 2-D Tensor,N x R matrix with the indices of non-empty values in a SparseTensor,
+          possibly not in canonical ordering.Support int64, each element value should be a non-negative number.
+          The shape is :math:`(N, R)`.
+        - **x1_values** (Tensor) - A 1-D Tensor, N non-empty values corresponding to `x1_indices`.
+          The shape should be :math:`(N,)`.
+        - **x1_shape**(Tensor) - A Tensor of type int64. 1-D. Shape of the input SparseTensor.
+        - **x2** (Tensor) - A R-D tensor, must have the same type as `x1_values`. The dense tensor operand.
+
+    Returns:
+        Tensor, a new instance of SparseDenseCwiseAdd. The dtype is same as `x1_values`, and the shape is same with
+        the shape of `x1_values`.
+
+    Raises:
+        TypeError: If the dtype of `x1_indices` and  dtype of `x1_shape` is not int64.
+        TypeError: If the dtype of `x1_values` and  dtype of `x2` is not same.
+        ValueError: If the dims of `x1_indices` is not 2.
+        ValueError: If the dims of `x1_values` is not 1.
+        ValueError: If the dims of `x1_shape` is not 1.
+        ValueError: If dense tensor cannot be broabcast to SparseTensor. The size of the trailing axes for `x2` and
+             sparse in an operation must either be the same size or size of the trailing axes for `x2` must be 1.
+        ValueError: If shape[0] of `x1_indices` is not equal to shape[0] of `x1_values`.
+        ValueError: If shape[1] of `x1_indices` is not equal to shape[0] of `x1_shape`.
+        ValueError: If `x1_indices` proceed to cross the border the interview.
+
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1_indices = Tensor([[0, 0], [2, 2]], dtype=ms.int64)
+        >>> x1_values = Tensor([1, 2], dtype=ms.int32)
+        >>> x1_shape = Tensor([3, 3], dtype=ms.int64)
+        >>> x2=Tensor([1,2,3],dtype=ms.int32)
+        >>> sparse_dense_cwise_add = ops.SparseDenseCwiseAdd()
+        >>> y = sparse_dense_cwise_add(x1_indices, x1_values, x1_shape, x2)
+        >>> print(y)
+        [2 5]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseDenseCwiseAdd."""
+        self.init_prim_io_names(
+            inputs=['x1_indices', 'x1_values', 'x1_shape', 'x2'], outputs=['y'])
+
+
+class SparseDenseCwiseMul(Primitive):
+    """
+    The dense tensor is broadcast into the shape of SparseTensor, and then the corresponding
+    positions of the two matrices are multiplied element by element according to the `x1_indices`, then output.
+    Note: only dense tensor can be broadcast to SparseTensor.
+
+    Inputs:
+        - **x1_indices** (Tensor) -  A 2-D Tensor,N x R matrix with the indices of non-empty values in a SparseTensor,
+          possibly not in canonical ordering.Support int64, each element value should be a non-negative number.
+          The shape is :math:`(N, R)`.
+        - **x1_values** (Tensor) - A 1-D Tensor, N non-empty values corresponding to `x1_indices`.
+          The shape should be :math:`(N,)`.
+        - **x1_shape**(Tensor) - A Tensor of type int64. 1-D. Shape of the input SparseTensor.
+        - **x2** (Tensor) - A R-D tensor, must have the same type as `x1_values`. The dense tensor operand.
+
+    Returns:
+        Tensor, a new instance of SparseDenseCwiseMul. The dtype is same as `x1_values`, and the shape is same with the
+        shape of `x1_values`.
+
+    Raises:
+        TypeError: If the dtype of `x1_indices` and  dtype of `x1_shape` is not int64.
+        TypeError: If the dtype of `x1_values` and  dtype of `x2` is not same.
+        ValueError: If the dims of `x1_indices` is not 2.
+        ValueError: If the dims of `x1_values` is not 1.
+        ValueError: If the dims of `x1_shape` is not 1.
+        ValueError: If dense tensor cannot be broabcast to SparseTensor. The size of the trailing axes for `x2` and
+             sparse in an operation must either be the same size or size of the trailing axes for `x2` must be 1.
+        ValueError: If shape[0] of `x1_indices` is not equal to shape[0] of `x1_values`.
+        ValueError: If shape[1] of `x1_indices` is not equal to shape[0] of `x1_shape`.
+        ValueError: If `x1_indices` proceed to cross the border the interview.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1_indices = Tensor([[0, 0], [2, 2]], dtype=ms.int64)
+        >>> x1_values = Tensor([1, 2], dtype=ms.int32)
+        >>> x1_shape = Tensor([3, 3], dtype=ms.int64)
+        >>> x2=Tensor([1,2,3],dtype=ms.int32)
+        >>> sparse_dense_cwise_mul = ops.SparseDenseCwiseMul()
+        >>> y = sparse_dense_cwise_mul(x1_indices, x1_values, x1_shape, x2)
+        >>> print(y)
+        [1 6]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseDenseCwiseMul."""
+        self.init_prim_io_names(
+            inputs=['x1_indices', 'x1_values', 'x1_shape', 'x2'], outputs=['y'])
+
+
+class SparseDenseCwiseDiv(Primitive):
+    """
+    The dense tensor is broadcast into the shape of SparseTensor, and then the corresponding positions elements of
+    the dense tensor which non-zeros are divided by SparseTensor element by element according to the `x1_indices`,
+    then output.Note: only dense tensor can be broadcast to SparseTensor.
+
+    Inputs:
+        - **x1_indices** (Tensor) -  A 2-D Tensor,N x R matrix with the indices of non-empty values in a SparseTensor,
+          possibly not in canonical ordering.Support int64, each element value should be a non-negative number.
+          The shape is :math:`(N, R)`.
+        - **x1_values** (Tensor) - A 1-D Tensor, N non-empty values corresponding to `x1_indices`.
+          The shape should be :math:`(N,)`.
+        - **x1_shape**(Tensor) - A Tensor of type int64. 1-D. Shape of the input SparseTensor.
+        - **x2** (Tensor) - A R-D tensor, must have the same type as `x1_values`. The dense tensor operand.
+
+    Returns:
+        Tensor, a new instance of SparseDenseCwiseDiv. The dtype is same as `x1_values`, and the shape is same with
+        the shape of `x1_values`.
+
+    Raises:
+        TypeError: If the dtype of `x1_indices` and  dtype of `x1_shape` is not int64.
+        TypeError: If the dtype of `x1_values` and  dtype of `x2` is not same.
+        ValueError: If the dims of `x1_indices` is not 2.
+        ValueError: If the dims of `x1_values` is not 1.
+        ValueError: If the dims of `x1_shape` is not 1.
+        ValueError: If dense tensor cannot be broabcast to SparseTensor. The size of the trailing axes for `x2` and
+             sparse in an operation must either be the same size or size of the trailing axes for `x2` must be 1.
+        ValueError: If shape[0] of `x1_indices` is not equal to shape[0] of `x1_values`.
+        ValueError: If shape[1] of `x1_indices` is not equal to shape[0] of `x1_shape`.
+        ValueError: If `x1_indices` proceed to cross the border the interview.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+      >>> x1_indices = Tensor([[0, 0], [2, 2]], dtype=ms.int64)
+      >>> x1_values = Tensor([4, 2], dtype=ms.int32)
+      >>> x1_shape = Tensor([3, 3], dtype=ms.int64)
+      >>> x2=Tensor([1,2,2],dtype=ms.int32)
+      >>> sparse_dense_cwise_div = ops.SparseDenseCwiseDiv()
+      >>> y = sparse_dense_cwise_div(x1_indices, x1_values, x1_shape, x2)
+      >>> print(y)
+      [4 1]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseDenseCwiseDiv."""
+        self.init_prim_io_names(
+            inputs=['x1_indices', 'x1_values', 'x1_shape', 'x2'], outputs=['y'])
+
+
+class SparseSlice(Primitive):
+    r"""
+    Slices a SparseTensor based on the "start" and "size".
+
+    Inputs:
+        - **indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+        - **values** (Tensor) - A 1D Tensor, represents the value corresponding to the position in the `indices`.
+          The shape should be :math:`(n,)`.
+        - **shape** (Tensor) - A 1D Tensor of type int64 which specifies the shape of sparsetensor,
+          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+        - **start** (Tensor) - A 1D Tensor of type int64, represents the start of the slice.
+        - **size** (Tensor) - A 1D Tensor of type int64, represents the size of the slice.
+
+    Outputs:
+        A `SparseTensor` objects resulting from splicing.
+        - *y_indices: A Tensor of type int64.
+        - *y_values: A Tensor. Has the same type as "values".
+        - *y_shape: A Tensor of type int64.
+
+    Raises:
+        TypeError: If the dtype of `indices`, `shape`, `start`, `size` are not int64.
+        ValueError: If `indices` is not 2-D tensor.
+        ValueError: If `values`, `start`, `shape` , `size` is not a 1-D tensor.
+        ValueError: If the number of `indices` is not corresponding to the number of `values`.
+        ValueError: If the index of `indices` is out of the bounds of `shape`.
+
+    Supported Platforms:
+
+    Examples:
+        >>> indices = Tensor([[0, 1], [1, 2], [1, 3], [2, 2]], dtype=ms.int64)
+        >>> values = Tensor([1, 2, 3, 4])
+        >>> shape = Tensor([3, 4], dtype=ms.int64)
+        >>> start = Tensor([0, 1], dtype=ms.int64)
+        >>> size = Tensor([2, 3], dtype=ms.int64)
+        >>> sparseslice = ops.SparseSlice()
+        >>> output = sparseslice(indices, values, shape, start, size)
+        >>> print(output[0])
+        [[0, 0]
+         [1, 1]
+         [1, 2]]
+        >>> print(output[1])
+        [1, 2, 3]
+        >>> print(output[2])
+        [2, 3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSlice."""
+        self.init_prim_io_names(inputs=['indices', 'values', 'shape', 'start', 'size'],
+                                outputs=['y_indices', 'y_values', 'y_shape'])
 
 
 class SparseToDense(PrimitiveWithInfer):
@@ -60,11 +271,14 @@ class SparseToDense(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize SparseToDense."""
-        self.init_prim_io_names(inputs=['indices', 'values', 'dense_shape'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['indices', 'values', 'dense_shape'], outputs=['output'])
 
     def __infer__(self, indices, values, sparse_shape):
-        validator.check_tensor_dtype_valid('indices', indices['dtype'], [mstype.int32, mstype.int64], self.name)
-        validator.check_tensor_dtype_valid('values', values['dtype'], mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_tensor_dtype_valid('indices', indices['dtype'], [
+            mstype.int32, mstype.int64], self.name)
+        validator.check_tensor_dtype_valid(
+            'values', values['dtype'], mstype.number_type + (mstype.bool_,), self.name)
         indices_shape = indices['shape']
         if len(indices_shape) != 2:
             raise ValueError(f"For '{self.name}', the 'indices' must be a 2-D tensor, "
@@ -87,6 +301,61 @@ class SparseToDense(PrimitiveWithInfer):
                'dtype': values['dtype'],
                'value': None}
         return out
+
+
+class SparseToDenseV2(Primitive):
+    """
+    Converts a sparse representation into a dense tensor.
+
+    Args:
+        validate_indices (bool): If true, indices are checked to make sure they are sorted in
+                                 lexicographic order and that there are no repeats. Default: True.
+
+    Inputs:
+        - **indices** (Tensor) - A 0D, 1D, or 2D Tensor of type int32 or int64, represents the position
+                                 of the element in the sparse tensor.
+        - **output_shape** (Tensor) - A 1D Tensor of the same type as `indices`, represents the shape
+                                      of the dense output tensor.
+        - **values** (Tensor) - A 1D Tensor, represents the value corresponding to the position in the `indices`
+                                or a scalar value to be used for all indices.
+        - **default_value** (Tensor) - A 0D Tensor of the same type as `sparse_values`, scalar value to
+                                       set for indices not specified in indices.
+
+    Returns:
+        Tensor, converted from sparse tensor. The dtype is same as `values`, and the shape is `output_shape`.
+
+    Raises:
+        TypeError: If the dtype of `indices` is neither Int32 nor Int64.
+        TypeError: If the dtype of `outputshape` is neither Int32 nor Int64.
+        ValueError: If the shape of `output_shape`, shape of `indices`,
+            shape of `default_value` and shape of `values` don't meet the parameter description.
+        ValueError: If each Element of `output_shape` is not > 0.
+        ValueError: If the shape[0] of `indices` don't match with the element of `values`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> indices = Tensor([[0, 1], [1, 2]], dtype=ms.int32)
+        >>> output_shape = Tensor([3, 4], dtype=ms.int32)
+        >>> values = Tensor([1, 2], dtype=ms.float32)
+        >>> default_value = Tensor(0, dtype=ms.float32)
+        >>> sparse_to_dense_v2 = ops.SparseToDenseV2()
+        >>> out = sparse_to_dense_v2(indices, output_shape, values, default_value)
+        >>> print(out)
+        [[0. 1. 0. 0.]
+         [0. 0. 2. 0.]
+         [0. 0. 0. 0.]]
+    """
+
+    @prim_attr_register
+    def __init__(self, validate_indices=True):
+        """Initialize SparseToDenseV2."""
+        self.add_prim_attr("max_length", 1000000)
+        self.validate_indices = validate_indices
+        self.add_prim_attr("validate_indices", self.validate_indices)
+        self.init_prim_io_names(
+            inputs=['indices', 'output_shape', 'values', 'default_value'], outputs=['output'])
 
 
 class SparseTensorDenseAdd(Primitive):
@@ -133,7 +402,8 @@ class SparseTensorDenseAdd(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SparseTensorDenseAdd."""
-        self.init_prim_io_names(inputs=['x1_indices', 'x1_values', 'x1_shape', 'x2'], outputs=['y'])
+        self.init_prim_io_names(
+            inputs=['x1_indices', 'x1_values', 'x1_shape', 'x2'], outputs=['y'])
 
 
 class SparseTensorDenseMatmul(Primitive):
@@ -200,10 +470,13 @@ class SparseTensorDenseMatmul(Primitive):
         self.set_const_input_indexes([2])
 
     def __infer__(self, indices, values, sparse_shape, dense):
-        validator.check_tensor_dtype_valid('indices', indices['dtype'], [mstype.int32, mstype.int64], self.name)
-        valid_types = (mstype.float16, mstype.float32, mstype.float64, mstype.int32, mstype.int64)
+        validator.check_tensor_dtype_valid('indices', indices['dtype'], [
+            mstype.int32, mstype.int64], self.name)
+        valid_types = (mstype.float16, mstype.float32,
+                       mstype.float64, mstype.int32, mstype.int64)
         args = {'values': values['dtype'], 'dense': dense['dtype']}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, valid_types, self.name)
         indices_shape = indices['shape']
         if len(indices_shape) != 2 or indices_shape[1] != 2:
             raise ValueError(f"For '{self.name}', the 'indices' must be a 2-D tensor and "
@@ -213,7 +486,8 @@ class SparseTensorDenseMatmul(Primitive):
             raise ValueError(f"For '{self.name}', the 'values' must be a 1-D tensor and "
                              f"the first dimension length must be equal to the first dimension length of 'indices', "
                              f"but got 'indices' shape: {indices_shape}, 'values' shape: {values_shape}.")
-        a_shape = sparse_shape['value'][::-1] if self.adjoint_st else sparse_shape['value']
+        a_shape = sparse_shape['value'][::-
+                                        1] if self.adjoint_st else sparse_shape['value']
         b_shape = dense['shape'][::-1] if self.adjoint_dt else dense['shape']
         for i in a_shape:
             if isinstance(i, bool) or not isinstance(i, int) or i <= 0:
@@ -426,9 +700,12 @@ class DenseToDenseSetOperation(Primitive):
     @prim_attr_register
     def __init__(self, set_operation="a-b", validate_indices=True):
         """Initialize DenseToDenseSetOperation."""
-        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y_indices', 'y_values', 'y_shape'])
-        validator.check_value_type("set_operation", set_operation, [str], self.name)
-        validator.check_value_type("validate_indices", validate_indices, [bool], self.name)
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=[
+            'y_indices', 'y_values', 'y_shape'])
+        validator.check_value_type(
+            "set_operation", set_operation, [str], self.name)
+        validator.check_value_type(
+            "validate_indices", validate_indices, [bool], self.name)
 
 
 class Sspaddmm(Primitive):
@@ -531,54 +808,109 @@ class Sspaddmm(Primitive):
                                         'x3_dense', 'alpha', 'beta'], outputs=['y_indices', 'y_values', 'y_shape'])
 
 
+class SparseAddmm(Primitive):
+    """
+    Multiplies sparse matrix `x1` by dense matrix `x2` * `alpha` and add dense matrix `x3` * `beta`.
+    The rank of sparse matrix and dense matrix must equal to `2`. The sparse matrix `x1` is formulated by `x1_indices`,
+    `x1_values` and `x1_shape`.
+
+    Inputs:
+        - **x1_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
+          Support int32, int64, each element value should be a non-negative int number. The shape is :math:`(N, 2)`.
+        - **x1_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+          Support float32, float64, int8, int16, int32, int64, uint8, uint16, uint32, uint64.
+          The shape should be :math:`(N,)`.
+        - **x1_shape** (Tensor) - A positive int tuple which specifies the shape of sparse tensor.
+          Support int32, int64, should have 2 elements, represent sparse tensor shape is :math:`(Q, P)`.
+        - **x2** (Tensor) - A 2-D Dense Tensor, the dtype is same as `values`. The shape should be :math:`(P, M)`.
+        - **x3** (Tensor) - A 2-D Dense Tensor, the dtype is same as `values`. The shape should be :math:`(Q, M)`.
+        - **alpha** (Tensor) - A 1-D Tensor, the dtype is same as `values`. The shape should be :math:`(1,)`.
+        - **beta** (Tensor) - A 1-D Tensor, the dtype is same as `values`. The shape should be :math:`(1,)`.
+
+    Outputs:
+        Tensor, the dtype is the same as `x1_values`. The shape is the same as `x3`.
+
+    Raises:
+        TypeError: If dtype of `x1_indices`, dtype of `x1_values` and dtype of `dense` don't meet the parameter
+                   description.
+        ValueError: If shape of `x1_indices`, shape of `x1_values`, shape of `alpha`,
+                    and shape of `beta` don't meet the parameter description.
+        RuntimeError: If `x1_shape`, shape of `x2`, shape of `x3` don't meet the parameter description.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> indices = Tensor([[0, 1], [1, 2]], dtype=ms.int32)
+        >>> values = Tensor([1, 2], dtype=ms.float32)
+        >>> sparse_shape = Tensor([1, 2], dtype=ms.int32)
+        >>> x2_dense = Tensor([[1,1], [2,2], [3,3], [4,4]], dtype=ms.float32)
+        >>> x3_dense = Tensor([[2,2], [6,6], [0,0]], dtype=ms.float32)
+        >>> alpha = Tensor([1], dtype=ms.float32)
+        >>> beta = Tensor([1], dtype=ms.float32)
+        >>> sparse_addmm = ops.SparseAddmm()
+        >>> out = sparse_addmm(indices, values, sparse_shape, x2_dense, x3_dense, alpha, beta)
+        >>> print(out)
+        [[4 4]
+         [12 12]
+         [0 0]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseAddmm"""
+        self.init_prim_io_names(inputs=['indices', 'values', 'sparse_shape', 'x2_dense', 'x3_dense', 'alpha', 'beta'],
+                                outputs=['output'])
+
+
 class SparseConcat(Primitive):
     """
-    concatenates the input SparseTensor(COO format) along the specified dimension. demo API now
+    concatenates the input SparseTensor(COO format) along the specified dimension.
 
     Args:
         concat_dim(Scalar) - A Scalar, decide the dimension to concatenation along.
         The value must be in range [-rank, rank), where rank is the number of dimensions in each input
-        SparseTensor. Support int32, int64.
+        SparseTensor. Support int32, int64. Default: 0.
 
     Inputs:
 
         - **sp_input_indices** (Tensor) - the list of Tensor which means COOTensor indices, and Need to
-            concatenates.
+            concatenates. Support int64.
         - **sp_input_values** (Tensor) - the list of Tensor which means COOTensor values, and
             need to concatenates.
         - **sp_input_shape** (Tensor) - the list of Tensor which means COOTensor shape, and
-            need to concatenates.
+            need to concatenates. Support int64.
 
     Outputs:
         - **output_indices** (Tensor) - the result of concatenates the input SparseTensor along the
-            specified dimension. This is the indices of output COOTensor
+            specified dimension. This is the indices of output COOTensor.
         - **output_values** (Tensor) - the result of concatenates the input SparseTensor along the
-            specified dimension. This is the values of output COOTensor
+            specified dimension. This is the values of output COOTensor.
         - **output_shape** (Tensor) - the result of concatenates the input SparseTensor along the
-            specified dimension. This is the shape of output COOTensor
+            specified dimension. This is the shape of output COOTensor.
 
     Raises:
         ValueError: If only one sparse tensor input.
         Error: If input axis value is not in range [-rank, rank).
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
-        >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int32)
+        >>> indices0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int64)
         >>> values0 = Tensor([1, 2], dtype=mstype.int32)
         >>> shape0 = Tensor([3, 4], dtype=mstype.int64)
-        >>> indics1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int32)
+        >>> indices1 = Tensor([[0, 0], [1, 1]], dtype=mstype.int64)
         >>> values1 = Tensor([3, 4], dtype=mstype.int32)
         >>> shape1 = Tensor([3, 4], dtype=mstype.int64)
         >>> sparse_concat = ops.SparseConcat(0)
         >>> out = sparse_concat((indices0, indices1), (values0, values1), (shape0, shape1))
         >>> print(out)
-        shape = [3 4]
-        [0 1]: "1"
-        [0 4]: "3"
-        [1 2]: "4"
-        [1 5]: "2"
+        (Tensor(shape=[4, 2], dtype=Int64, value=
+        [[0, 1],
+         [1, 2],
+         [3, 0],
+         [4, 1]]), Tensor(shape=[4], dtype=Int32, value= [1, 2, 3, 4]), Tensor(shape=[2], dtype=Int64, value= [6, 4]))
     """
     @prim_attr_register
     def __init__(self, concat_dim=0):
@@ -815,7 +1147,8 @@ class SparseAdd(Primitive):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(
-            inputs=["x1_indices", "x1_values", "x1_shape", "x2_indices", "x2_values", "x2_shape", "thresh"],
+            inputs=["x1_indices", "x1_values", "x1_shape",
+                    "x2_indices", "x2_values", "x2_shape", "thresh"],
             outputs=["sum_indices", "sum_values", "sum_shape"])
 
 
@@ -823,16 +1156,25 @@ class SparseMatrixSoftmax(Primitive):
     """
     Calculates the softmax of a CSRTensorMatrix.
 
-    Args:
-        logits (CSRTensor): Sparse CSR Tensor.
-        dtype (dtype): Data type.
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
 
-    Returns:
-        CSRTensor. a csr_tensor containing:
-        indptr: indicates the start and end point for `values` in each row.
-        indices: the column positions of all non-zero values of the input.
-        values: the non-zero values of the dense tensor.
-        shape: the shape of the csr_tensor.
+    Args:
+        dtype (dtype.Number) - The valid data type. Only constant value is allowed.
+
+    Inputs:
+        - **x_dense_shape** (Tensor) - Input shape of the original Dense matrix.
+        - **x_batch_pointers** (Tensor) - The number of rows in the input matrix.
+        - **x_row_pointers** (Tensor) - Input the column coordinates of nonzero elements.
+        - **x_col_indices** (Tensor) - The number of input nonzero elements up to that line.
+        - **x_values** (Tensor) - The value of the input nonzero element.
+
+    Outputs:
+        - **y_dense_shape** (Tensor) - Output shape of the original Dense matrix.
+        - **y_batch_pointers** (Tensor) - The number of rows in the output matrix.
+        - **y_row_pointers** (Tensor) - Output the column coordinates of nonzero elements.
+        - **y_col_indices** (Tensor) - The number of output nonzero elements up to that line.
+        - **y_values** (Tensor) - The value of the input nonzero element.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -841,19 +1183,23 @@ class SparseMatrixSoftmax(Primitive):
         >>> import mindspore as ms
         >>> import mindspore.common.dtype as mstype
         >>> from mindspore import Tensor, CSRTensor
-        >>> from mindspore.ops.functional import sparse_matrix_softmax
+        >>> from mindspore.ops.operations.sparse_ops import SparseMatrixSoftmax
         >>> logits_indptr = Tensor([0, 4, 6], dtype=mstype.int32)
         >>> logits_indices = Tensor([0, 2, 3, 4, 3, 4], dtype=mstype.int32)
         >>> logits_values = Tensor([1, 2, 3, 4, 1, 2], dtype=mstype.float32)
         >>> shape = (2, 6)
         >>> logits = CSRTensor(logits_indptr, logits_indices, logits_values, shape)
-        >>> out = logits.sparse_matrix_softmax(dtype)
+        >>> net = SparseMatrixSoftmax(mstype.float32)
+        >>> logits_pointers =Tensor(logits.values.shape[0], mstype.int32)
+        >>> out = net(Tensor(logits.shape, dtype=mstype.int32), logits_pointers,
+        ...         logits.indptr, logits.indices, logits.values)
         >>> print(out)
-        CSRTensor(shape=[2,6], dtype=Float32,
-                  indptr=Tensor(shape=[3], dtype=Int64, value = [0, 4, 6]),
-                  indices=Tensor(shape=[2], dtype=Int64, value = [0, 2, 3, 4, 3, 4]),
-                  values=Tensor(shape=[2], dtype=Float32,
-                  value = [3.2058e-02, 8.7144e-02, 2.3688e-01, 6.4391e-01, 2.6894e-01, 7.310e-01]))
+        (Tensor(shape=[2], dtype=Int32, value= [2, 6]),
+         Tensor(shape=[], dtype=Int32, value= 6),
+         Tensor(shape=[3], dtype=Int32, value= [0, 4, 6]),
+         Tensor(shape=[6], dtype=Int32, value= [0, 2, 3, 4, 3, 4]),
+         Tensor(shape=[6], dtype=Float32, value= [ 3.20586003e-02,  8.71443152e-02,
+         2.36882806e-01,  6.43914223e-01,  2.68941432e-01,  7.31058598e-01]))
     """
 
     @prim_attr_register
@@ -861,7 +1207,8 @@ class SparseMatrixSoftmax(Primitive):
         '''Initialize for SparseMatrixSoftmax'''
         if not isinstance(dtype, (type(mstype.float32), type(mstype.single), type(mstype.float64),
                                   type(mstype.double))):
-            raise TypeError("Only float32 and float64 type data are supported, but got {}".format(dtype))
+            raise TypeError(
+                "Only float32 and float64 type data are supported, but got {}".format(dtype))
         self.add_prim_attr("dtype", dtype)
         self.init_prim_io_names(inputs=['x_dense_shape', 'x_batch_pointers', 'x_row_pointers',
                                         'x_col_indices', 'x_values'],
@@ -923,7 +1270,8 @@ class CSRSparseMatrixToDense(Primitive):
     def __init__(self):
         """Initialize CSRSparseMatrixToDense"""
         self.init_prim_io_names(
-            inputs=['x_dense_shape', 'x_batch_pointers', 'x_row_pointers', 'x_col_indices', 'x_values'],
+            inputs=['x_dense_shape', 'x_batch_pointers',
+                    'x_row_pointers', 'x_col_indices', 'x_values'],
             outputs=['y'])
 
 
@@ -1261,8 +1609,10 @@ class SparseMatrixSparseMatMul(Primitive):
     @prim_attr_register
     def __init__(self, transpose_a=False, transpose_b=False, adjoint_a=False, adjoint_b=False):
         """Initialize SparseMatrixSparseMatMul"""
-        validator.check_value_type("transpose_a", transpose_a, [bool], self.name)
-        validator.check_value_type("transpose_b", transpose_b, [bool], self.name)
+        validator.check_value_type(
+            "transpose_a", transpose_a, [bool], self.name)
+        validator.check_value_type(
+            "transpose_b", transpose_b, [bool], self.name)
         validator.check_value_type("adjoint_a", adjoint_b, [bool], self.name)
         validator.check_value_type("adjoint_b", adjoint_b, [bool], self.name)
         self.init_prim_io_names(
@@ -1344,12 +1694,16 @@ class SparseMatrixMatMul(Primitive):
     def __init__(self, transpose_x1=False, transpose_x2=False, adjoint_x1=False, adjoint_x2=False,
                  transpose_output=False, conjugate_output=False):
         """Initialize SparseMatrixMatMul"""
-        validator.check_value_type("transpose_x1", transpose_x1, [bool], self.name)
-        validator.check_value_type("transpose_x2", transpose_x2, [bool], self.name)
+        validator.check_value_type(
+            "transpose_x1", transpose_x1, [bool], self.name)
+        validator.check_value_type(
+            "transpose_x2", transpose_x2, [bool], self.name)
         validator.check_value_type("adjoint_x1", adjoint_x1, [bool], self.name)
         validator.check_value_type("adjoint_x2", adjoint_x2, [bool], self.name)
-        validator.check_value_type("transpose_output", transpose_output, [bool], self.name)
-        validator.check_value_type("conjugate_output", conjugate_output, [bool], self.name)
+        validator.check_value_type(
+            "transpose_output", transpose_output, [bool], self.name)
+        validator.check_value_type(
+            "conjugate_output", conjugate_output, [bool], self.name)
         self.init_prim_io_names(inputs=['x1_dense_shape', 'x1_batch_pointers', 'x1_row_pointers',
                                         'x1_col_indices', 'x1_values', 'x2_dense'], outputs=['y_dense'])
 
@@ -1473,3 +1827,137 @@ class SparseSplit(Primitive):
         self.init_prim_io_names(inputs=['split_dim', 'indices', 'values', 'shape'],
                                 outputs=['y_indices', 'y_values', 'y_shape'])
         validator.check_value_type("num_split", num_split, [int], self.name)
+
+
+class SparseMatrixOrderingAMD(Primitive):
+    r"""
+    Computes the Approximate Minimum Degree (AMD) ordering of `input`.
+    Computes the Approximate Minimum Degree (AMD) ordering for a sparse matrix.
+
+    The returned permutation may be used to permute the rows and columns of the given sparse matrix.
+    This typically results in permuted sparse matrix's sparse Cholesky (or other decompositions) in
+    having fewer zero fill-in compared to decomposition of the original matrix.
+
+    The input sparse matrix may have rank 2 or rank 3. The output Tensor, representing would then have
+    rank 1 or 2 respectively, with the same batch shape as the `input`.
+
+    Each component of the input sparse matrix must represent a square symmetric matrix; only the lower
+    triangular part of the matrix is read. The values of the sparse matrix does not affect the returned
+    permutation, only the sparsity pattern of the sparse matrix is used. Hence, a single AMD ordering may
+    be reused for the Cholesky decompositions of sparse matrices with the same sparsity pattern but
+    with possibly different values.
+
+    Each batch component of the output permutation represents a permutation of `N` elements, where
+    the input sparse matrix components each have `N` rows. That is, the component contains each of the
+    integers :math:`{0, .. N-1}` exactly once. The `i`th element represents the row index that the `i`th
+    row maps to.
+
+    Inputs:
+        - **x_dense_shape** (Tensor) - A 1-D Tensor. It represents the dense form shape of
+          the input CSR sparse matrix x, the shape of which should be :math:`(2,)` or :math:`(3,)`.
+        - **x_batch_pointers** (Tensor) - A 1-D Tensor. Supposing the input CSR sparse matrix x is of
+          batch size `n`, it should have shape :math:`(n+1,)`, while the `i`-th element of which stores
+          acummulated counts of nonzero values of the first `i - 1` batches.
+        - **x_row_pointers** (Tensor) - A 1-D Tensor. Supposing the input CSR sparse matrix x is of
+          batch size `n` and row number `m`, it can be divided into `n` parts, each part of length
+          `m + 1`. The `i`-th element of each :math:`(m+1,)` vector stores acummulated counts of
+          nonzero values of the first `i - 1` rows in the corresponding batch.
+        - **x_col_indices** (Tensor) - A 1-D Tensor. It represents column indices of the nonzero values
+          in the input CSR sparse matrix x.
+        - **x_values** (Tensor) - A 1-D Tensor. It represents all the nonzero values in the
+          input CSR sparse matrix x.
+
+    Outputs:
+        Tensor, the dtype is int32.
+        If there are n batch within input sparse matrix, the shape is :math:`(n,)`.
+
+    Raises:
+        TypeError: If the dtype of `x_dense_shape` is not int64.
+        TypeError: If the dtype of `x_batch_pointers`, `x_row_pointers` or `x_col_indices` is not int32.
+        TypeError: If the dtype of `x_values` is not supported.
+        TypeError: If any of the inputs is not a tensor.
+        ValueError: If any of the inputs is not 1-D.
+        ValueError: If `x_values` and `x_col_indices` have different length.
+        ValueError: If shape[0] of `x_dense_shape` is not 2 or 3.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> from mindspore.ops.operations.sparse_ops import SparseMatrixOrderingAMD
+        >>> dense_shape = Tensor([2, 2], dtype=ms.int64)
+        >>> batch_pointers = Tensor([0, 1], dtype=ms.int32)
+        >>> row_pointers = Tensor([0, 1, 1], dtype=ms.int32)
+        >>> col_indices = Tensor([0], dtype=ms.int32)
+        >>> values = Tensor([99], dtype=ms.float32)
+        >>> sparse_matrix_ordering_amd = SparseMatrixOrderingAMD()
+        >>> output = sparse_matrix_ordering_amd(dense_shape, batch_pointers, row_pointers, col_indices, values)
+        >>> print(output)
+        [0 1]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseMatrixOrderingAMD."""
+        self.init_prim_io_names(inputs=['x_dense_shape', 'x_batch_pointers', 'x_row_pointers',
+                                        'x_col_indices', 'x_values'], outputs=['y'])
+
+
+class SparseReshape(Primitive):
+    """
+    Reshapes a SparseTensor to represent values in a new dense shape.
+    This operation has the same semantics as reshape on the represented dense tensor.
+    The `input_indices` are recomputed based on the requested `new_shape`.
+    At most one component of `new_shape` can be -1.
+    Reshaping does not affect the order of values in the SparseTensor.
+
+    Inputs:
+        - **indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
+          The shape is :math:`(n, 2)`.
+        - **shape** (Tensor) - A 1D Tensor of type int64. The shape of the SparseTensor.
+        - **new_shape** (Tensor) - A 1D Tensor of type int64. The requested new dense shape.
+
+    Outputs:
+        - **y_indices** (Tensor) - A 2D Tensor of type int64. The indices of the new dense shape.
+          The tensor has the same data type and shape as `indices`.
+        - **y_shape** (Tensor) - A 1D Tensor of type int64. The shape of the new dense shape.
+
+    Raises:
+        TypeError: If the dtype of `indices`, `shape` or `new_shape` is not int64.
+        ValueError: If the shape[1] of `indices` is not equal to the first dimension of `shape`.
+        ValueError: If `indices` is not a 2D Tensor.
+        ValueError: If `shape` is not a 1D Tensor.
+        ValueError: If `new_shape` is not a 1D Tensor.
+        RuntimeError: If the number of inferred-dims(-1) is larger than 1.
+        RuntimeError: If there is any negative value(except -1) in `new_shape`.
+        RuntimeError: If the numbers of elements that `shape` and `new_shape` represent are not equal.
+        RuntimeError: If inferred-dim(-1) in `new_shape` cannot be correctly inferred.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> indices = Tensor([[0, 0, 0],
+        ...                   [0, 0, 1],
+        ...                   [0, 1, 0],
+        ...                   [1, 0, 0],
+        ...                   [1, 2, 3]],
+        ...                   dtype=mstype.int64)
+        >>> shape = Tensor([2, 3, 6], dtype=mstype.int64)
+        >>> new_shape = Tensor([9, -1], dtype=mstype.int64)
+        >>> sparse_reshape = sparse_ops.SparseReshape()
+        >>> y_indices, y_shape = sparse_reshape(indices, shape, new_shape)
+        >>> print(y_indices)
+        [[0 0]
+         [0 1]
+         [1 2]
+         [4 2]
+         [8 1]]
+        >>> print(y_shape)
+        [9 4]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseReshape."""
+        self.init_prim_io_names(inputs=['indices', 'shape', 'new_shape'], outputs=[
+            'y_indices', 'y_shape'])

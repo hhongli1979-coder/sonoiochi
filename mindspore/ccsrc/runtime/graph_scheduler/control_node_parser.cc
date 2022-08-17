@@ -978,11 +978,6 @@ bool ControlNodeParser::IsControlFlowDataArrow(const KernelGraphPtr &graph, cons
     return false;
   }
 
-  if (graph->is_graph_run_mode()) {
-    MS_LOG(ERROR) << "Not support the execution sink fully in the control flow.";
-    return true;
-  }
-
   MS_EXCEPTION_IF_NULL(backend_node);
   if (!backend_node->isa<Parameter>()) {
     return false;
@@ -2139,13 +2134,13 @@ void ControlNodeParser::ParseKernelGraphGroup(const KernelGraphToDeviceContext &
                                       &(kernel_graph_group_info->monad_outputs_));
 
         kernel_graphs_to_group_info_[kernel_graph] = kernel_graph_group_info;
-        if (kernel_graph_group_info->need_stack_) {
-          MS_LOG(DEBUG) << "Add call input kernel graph:" << kernel_graph->ToString();
-          (void)call_input_kernel_graphs_.emplace(kernel_graph.get());
-        }
       }
       kernel_graph_group_info->group_name_ = "kernel_graph";
       for (const auto &graph : kernel_graph_group_info->graphs_) {
+        if (kernel_graph_group_info->need_stack_) {
+          MS_LOG(DEBUG) << "Add call input kernel graph:" << graph->ToString();
+          (void)call_input_kernel_graphs_.emplace(graph.get());
+        }
         kernel_graph_group_info->group_name_ += ("_" + std::to_string(graph->graph_id()));
       }
       MS_LOG(DEBUG) << "Add kernel graph info for group:" << kernel_graph_group_info->group_name_;
