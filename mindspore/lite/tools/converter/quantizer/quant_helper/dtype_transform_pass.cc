@@ -176,8 +176,8 @@ int DTypeTransformPass::DoNodeDTypeTrans(const CNodePtr &cnode) {
     if (IsGraphInput(input_node) || input_node->isa<mindspore::CNode>()) {
       // updata graph input quant params
       if (curr_quant_param_holder->get_input_quant_params().size() < index) {
-        MS_LOG(ERROR) << "quant params invalid.";
-        return RET_ERROR;
+        MS_LOG(WARNING) << "quant params invalid, input node name: " << input_node->fullname_with_scope();
+        continue;
       }
       auto input_quant_params = curr_quant_param_holder->get_input_quant_params()[index - 1];
       if (input_quant_params.empty() || !input_quant_params.front().inited) {
@@ -264,6 +264,9 @@ int DTypeTransformPass::InsertBackwardCastNode(const CNodePtr &cnode, schema::Qu
 
 bool DTypeTransformPass::CheckNeedDTypeTrans(const CNodePtr &cnode) {
   if (opt::IsSpecialType(cnode)) {
+    return false;
+  }
+  if (IsGraphInDTypeCast(cnode) || IsGraphOutDTypeCast(func_graph_, cnode)) {
     return false;
   }
   TypeId cnode_dtype = kTypeUnknown;

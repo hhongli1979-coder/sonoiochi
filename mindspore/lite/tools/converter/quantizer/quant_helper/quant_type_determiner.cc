@@ -56,13 +56,15 @@ bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
   if (quant_holder->quant_type() != schema::QuantType_QUANT_NONE) {
     return quant_holder->quant_type() == schema::QuantType_QUANT_ALL;
   }
-  if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
-    // Check input quant params, quantization parameters exist for all activations.
-    for (size_t i = 1; i < cnode->size(); ++i) {
-      auto input = cnode->input(i);
-      if (input->isa<CNode>() && !quant_holder->CheckInit(i - kPrimOffset, true)) {
-        return false;
-      }
+  // if DTypeCastNode is graph inout, set QuantType_QUANT_NONE
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+    return (!IsGraphInDTypeCast(cnode) && !IsGraphOutDTypeCast(func_graph_, cnode));
+  }
+  // Check input quant params, quantization parameters exist for all activations.
+  for (size_t i = 1; i < cnode->size(); ++i) {
+    auto input = cnode->input(i);
+    if (input->isa<CNode>() && !quant_holder->CheckInit(i - kPrimOffset, true)) {
+      return false;
     }
   }
   // Check output quant params.

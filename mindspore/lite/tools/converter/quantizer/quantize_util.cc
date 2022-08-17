@@ -156,6 +156,34 @@ ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type,
   return NewValueNode(prim);
 }
 
+bool IsGraphInDTypeCast(const CNodePtr &cnode) {
+  if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+    return false;
+  }
+  auto input_node = cnode->input(1);
+  MS_CHECK_FALSE(input_node == nullptr, false);
+  return IsGraphInput(input_node);
+}
+
+bool IsGraphOutDTypeCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+    return false;
+  }
+  auto manager = func_graph->manager();
+  if (manager == nullptr) {
+    manager = Manage(func_graph, true);
+  }
+  CHECK_NULL_RETURN(manager);
+  auto node_users = manager->node_users()[cnode];
+  for (auto &node_user : node_users) {
+    auto output_cnode = node_user.first->cast<CNodePtr>();
+    if (!opt::CheckPrimitiveType(output_cnode, prim::kPrimReturn)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool TensorQuantParamsInited(const schema::TensorT &tensor) {
   if (tensor.quantParams.empty()) {
     return false;
