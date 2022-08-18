@@ -205,12 +205,13 @@ void AssignPhonySplitAttr(const AnfNodePtr &node) {
   common::AnfAlgo::SetNodeAttr(kAttrSplitInfoOffset, MakeValue(offset_list), node);
 }
 
-AnfNodePtrList CreatePhonySplitWithGetItemList(const KernelWithIndex &real_input, const AnfNodePtr &input,
-                                               const KernelGraphPtr &graph, const TensorSliceInfoPtr &tensor_slice_info,
-                                               size_t slice_num, uint32_t scope_id) {
+AnfNodePtrList CreatePhonySplitWithGetItemList(const AnfNodePtr &input, const KernelGraphPtr &graph,
+                                               const TensorSliceInfoPtr &tensor_slice_info, size_t slice_num,
+                                               uint32_t scope_id) {
   std::vector<AnfNodePtr> split_inputs = {NewValueNode(std::make_shared<Primitive>(kPhonySplitOpName)), input};
   auto phony_split = graph->NewCNode(split_inputs);
   MS_EXCEPTION_IF_NULL(phony_split);
+  auto real_input = common::AnfAlgo::VisitKernelWithReturnType(input, 0);
   SetAbstractAndScopeForPhonySplit(real_input.first, phony_split, real_input.second, tensor_slice_info, slice_num);
   SetKernelInfoForPhonySplit(phony_split, input, slice_num);
   common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), phony_split);
@@ -229,14 +230,6 @@ AnfNodePtr CreatePhonyConcat(const KernelWithIndex &real_input, const KernelGrap
   SetAbstractAndScopeForPhonyConcat(real_input.first, phony_concat, real_input.second);
   SetKernelInfoForPhonyConcat(phony_concat, innode_slice_nodes);
   innode_slice_info->SetPhonyConcat(phony_concat, real_input.second);
-  // set is_last_node in ThreadSliceInfo
-  std::for_each(innode_slice_nodes.begin(), innode_slice_nodes.end(), [](const AnfNodePtr &node) {
-    ThreadSliceInfo thread_slice_info;
-    if (GetThreadSliceInfoFromNode(node, &thread_slice_info)) {
-      thread_slice_info.is_last_node = true;
-      SetThreadSliceInfoToNode(node, thread_slice_info);
-    }
-  });
   common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(innode_slice_info->scope_id()), phony_concat);
   return phony_concat;
 }

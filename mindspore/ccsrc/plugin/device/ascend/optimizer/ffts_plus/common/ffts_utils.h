@@ -35,12 +35,10 @@ enum ThreadMode : uint32_t {
 struct ThreadSliceInfo {
   uint32_t thread_mode = kThreadNone;
   uint32_t thread_scope_id;
-  bool is_first_node = false;  // whether is the first node of slice cluster, means the input node is not sliced
-  bool is_last_node = false;   // whether is the last node of slice cluster, means the output node is not sliced
-  std::string orig_node;       // fullname of original node
-  size_t slice_num = 1;        // total slice size
-  uint32_t window_size;        // window size
-  size_t slice_id;             // slice index of sliced nodes
+  std::string orig_node;  // fullname of original node
+  size_t slice_num = 1;   // total slice size
+  uint32_t window_size;   // window size
+  size_t slice_id;        // slice index of sliced nodes
   std::vector<size_t> cut_type;
   std::vector<std::vector<int64_t>> orig_input_shapes;           // input shapes of orig node
   std::vector<std::vector<int64_t>> orig_output_shapes;          // output shapes of orig node
@@ -69,8 +67,6 @@ bool GetThreadScopeIdFromNode(const AnfNodePtr &node, uint32_t *thread_scope_id)
 
 void GetNodesBuildInfo(const AnfNodePtrList &nodes, std::vector<std::string> *formats,
                        std::vector<TypeId> *device_types, std::vector<std::string> *reshape_types);
-
-AnfNodePtr CopyPrimNodeWithAttrs(const CNodePtr &node);
 
 std::optional<std::string> GetDefaultLibDirPath();
 
