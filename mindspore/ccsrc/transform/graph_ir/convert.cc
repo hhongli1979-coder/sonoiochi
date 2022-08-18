@@ -1447,6 +1447,7 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs) {
 }
 
 DfGraphConvertor &DfGraphConvertor::BuildGraph() {
+  MS_LOG(INFO) << "Start BuildGraph, graph: " << anf_graph_->ToString();
   SetupDatasetIterGetNextNode();
 
   if (error_ != SUCCESS) {
@@ -1499,6 +1500,7 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
   if (ConfigManager::GetInstance().iter_num() > 1) {
     df_graph_->SetNeedIteration(true);
   }
+  MS_LOG(INFO) << "End BuildGraph, graph: " << anf_graph_->ToString();
   return *this;
 }
 
