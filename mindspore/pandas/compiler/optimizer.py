@@ -730,7 +730,7 @@ class Optimizer:
 
     def task_chain_new_check(self,node_id):
         node, op, fn = self.get_node(node_id)
-        return op != Operator.SOURCE and op != Operator.REDUCEBYKEY
+        return op != Operator.SOURCE #and op != Operator.REDUCEBYKEY
 
     def create_task_chain2(self):
         dfs_nodes = self.phys_plan.postorder_nodes(self.phys_plan.root)

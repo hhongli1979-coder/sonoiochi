@@ -1528,3 +1528,7 @@ class DataFrame():
     def __invert__(self):
         output_dataframe = self._qc.invert(self)
         return output_dataframe
+
+    def file_sink(self, filepath, chunksize=1):
+        output_dataframe = self._qc.file_sink(self, filepath, chunksize)
+        return output_dataframe

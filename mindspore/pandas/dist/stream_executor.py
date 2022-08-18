@@ -17,7 +17,8 @@ class StreamExecutor:
         ##flag to say whether we are passing KV ids instead of data itself, ponly used for source op for now, but could be used in Q
         self.need_get = False 
         self.sink_outputs = []
-        self.build_chain(plan)
+        #self.build_chain(plan)
+        self.exec_plan = plan
 
     def build_source(self, node_id, **kwargs):
         fn = kwargs.pop('fn')
@@ -41,10 +42,22 @@ class StreamExecutor:
         self.op_chain.append(op)
         self.need_get=True
 
-    def build_chain(self, plan):
-        graph = plan.graph
-        root = plan.root
-        order_of_exec = plan.postorder_nodes(root)
+    def build_keyby(self, node_id, fn):
+        op = ops.KeyByOp(fn, self.dest_executors)
+        self.op_chain.append(op)
+
+    def build_key_reduce(self, node_id, fn):
+        op = ops.KeyReduceOp(fn)
+        self.op_chain.append(op)
+
+    def build_key_reduce(self, node_id, fn):
+        op = ops.KeyReduceOp(fn)
+        self.op_chain.append(op)
+
+    def build_chain(self):
+        graph = self.exec_plan.graph
+        root = self.exec_plan.root
+        order_of_exec = self.exec_plan.postorder_nodes(root)
 
         for node_id in order_of_exec:
             func = graph.nodes[node_id]['func']
@@ -57,23 +70,43 @@ class StreamExecutor:
                 elif func == Function.UDF:
                     fn = args.pop('fn')
                 self.build_map(node_id, fn)
+                
             elif name == Operator.REDUCE:
                 if func == Function.SUM:
                     fn = ff.math_op('add')
                 elif func == Function.UDF:
                     fn = args.pop('fn')
                 self.build_reduce(node_id, fn)
+                
+            elif name == Operator.GROUPBY:
+                if func == Function.GROUPBY:
+                    fn = ff.keyby(args.pop('by'))
+                self.build_keyby(node_id, fn)
+                
+            elif name == Operator.REDUCEBYKEY:
+                if func == Function.SUM:
+                    fn = ff.math_op('add')
+                self.build_key_reduce(node_id, fn)
+            
+            elif name == Operator.SINK:
+                if func == Function.TO_CSV:
+                    fn = ff.to_csv(args.pop('filepath'), args.pop('chunksize'), mode='a')
+                self.build_map(node_id, fn)
+                
             elif name == Operator.SOURCE and func == Function.UDF:
                 self.build_source(node_id, **args)
+                
             elif name == Operator.SOURCE and func != Function.NODE:
                 ##the frame is included in the graph as a cached result
-                self.build_source_ref(node_id, plan)
+                self.build_source_ref(node_id, self.exec_plan)
+                
             else: 
                 pass
                 #print("ignoring as simple refernece... ", node_id, func, name)
+        return 0
 
-    def add_dest_executor(self, executor):
-        self.dest_executors.append(executor)
+    def add_dest_executor(self, exid, executor):
+        self.dest_executors.append((exid, executor))
         return 0
 
     def put(self, data):
@@ -98,7 +131,7 @@ class StreamExecutor:
                 if self.need_get:
                    data = data.item().get()
                 if self.dest_executors:
-                    dest = self.dest_executors[cur_dest_idx]
+                    dest_id, dest = self.dest_executors[cur_dest_idx]
                     dest.put.remote(data)
                     cur_dest_idx += 1
                     if cur_dest_idx >= num_dest:
@@ -106,16 +139,21 @@ class StreamExecutor:
                 else:
                     self.sink_outputs.append(data)
         else:
-            for data in iter(self.input_queue.get, 'STOP'):
+            # STOP message may come in wrong order. After received STOP, check if queue is empty.
+            received_stop = False
+            while (not self.input_queue.empty()) or (not received_stop):
+                data = self.input_queue.get()
+                if data == 'STOP':
+                    received_stop = True
+                    continue
+
                 data = data[0]
-                #print('op data', data)
-                #print('op data type', type(data))
                 output = data
                 for op in self.op_chain:
                     output = op(output)
                 if output is not None:
                     if self.dest_executors:
-                        for dest in self.dest_executors:
+                        for dest_id, dest in self.dest_executors:
                             #put function wraps output in list
                             dest.put.remote(output)
                     else:
@@ -127,13 +165,14 @@ class StreamExecutor:
         
         #process loop has stopped
         if self.dest_executors:
-            for dest in self.dest_executors:
+            for dest_id, dest in self.dest_executors:
                 dest.put.remote('STOP')
         ## Output final output values ONLYL
         ##if we want to output a reduce for every partition then remove this code
         elif output is not None and isinstance(self.op_chain[0], ops.ReduceOp):
             self.sink_outputs=[]
             self.sink_outputs.append(output)
+        
         print('executor ', self.exid, ' stopped')
         return self.exid
 

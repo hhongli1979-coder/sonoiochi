@@ -99,6 +99,7 @@ class Function(Enum):
     PROJECT1 = 60
     PROJECTN = 61
     SELECT = 62
+    TO_CSV = 70
     UDF = 100
     NODE = 200
     TASKCHAIN = 201
@@ -125,6 +126,7 @@ class Function(Enum):
             Function.PROJECT1: 'project-1',
             Function.PROJECTN: 'project-n',
             Function.SELECT: 'select',
+            Function.TO_CSV: 'to_csv',
             Function.UDF: 'UDF',
             Function.NODE: 'NODE_REFERENCE',
             Function.TASKCHAIN: 'TASKCHAIN',
@@ -158,6 +160,7 @@ fn_op_map: dict = {
     Function.PROJECT1: Operator.PROJECT,
     Function.PROJECTN: Operator.PROJECT,
     Function.SELECT: Operator.SELECT,
+    Function.TO_CSV: Operator.SINK,
     Function.NODE: Operator.SOURCE,
 }
 
