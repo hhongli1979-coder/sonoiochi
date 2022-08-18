@@ -159,8 +159,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         _mindspore_backend_common_pass_obj)
     target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf mindspore::pybind11_module)
 
-    add_dependencies(mindspore-extendrt msplugin-ge-litert)
-    target_link_libraries(mindspore-extendrt msplugin-ge-litert)
+    # add_dependencies(mindspore-extendrt msplugin-ge-litert)
+    # target_link_libraries(mindspore-extendrt msplugin-ge-litert)
 
     if(NOT WIN32)
         target_link_libraries(mindspore-extendrt dl)
