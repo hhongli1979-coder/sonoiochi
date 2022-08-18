@@ -1015,7 +1015,11 @@ void ElewiseArithAdd(const int &nums, const T *x0, const T *x1, T *y, cudaStream
 template <typename T1, typename T2, typename T3>
 void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const T1 *x0, const T2 *x1, Complex<T3> *y,
                          cudaStream_t stream) {
-  return ElewiseArithComplexKernel<T1, T2, T3>(nums, op, x0, x1, y, stream);
+  if (op != BROADCAST_TYPE_COMPLEX) {
+    return ElewiseArithComplexKernel<T1, T2, T3>(nums, op, x0, x1, y, stream);
+  } else {
+    return ElewiseArithComplexKernel(nums, op, x0, x1, y, stream);
+  }
 }
 
 template CUDA_LIB_EXPORT void ElewiseArith(const int &nums, enum BroadcastOpType op, const double *x0, const double *x1,
@@ -1496,29 +1500,29 @@ void BroadcastComplexArith(const std::vector<size_t> &x0_dims, const std::vector
   for (auto d : y_dims) {
     size *= d;
   }
-  if (op == BROADCAST_TYPE_COMPLEX) {
-    return BroadcastComplexArithKernel<T, T, T, ComplexFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
-      x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
-      x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3], y_dims[4],
-      y_dims[5], y_dims[6], x0, x1, y);
-  }
-  if (op == BROADCAST_TYPE_MULNONAN) {
-    return BroadcastComplexArithKernel<T, T, T, MulNoNanFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
-      x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
-      x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3], y_dims[4],
-      y_dims[5], y_dims[6], x0, x1, y);
-  }
-  if (op == BROADCAST_TYPE_XDIVY) {
-    return BroadcastComplexArithKernel<T, T, T, XDivyFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
-      x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
-      x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3], y_dims[4],
-      y_dims[5], y_dims[6], x0, x1, y);
-  }
-  if (op == BROADCAST_TYPE_XLOGY) {
-    return BroadcastComplexArithKernel<T, T, T, XLogyFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
-      x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
-      x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3], y_dims[4],
-      y_dims[5], y_dims[6], x0, x1, y);
+  switch (op) {
+    case BROADCAST_TYPE_COMPLEX:
+      return BroadcastComplexArithKernel<T, T, T, ComplexFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_MULNONAN:
+      return BroadcastComplexArithKernel<T, T, T, MulNoNanFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_XDIVY:
+      return BroadcastComplexArithKernel<T, T, T, XDivyFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_XLOGY:
+      return BroadcastComplexArithKernel<T, T, T, XLogyFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    default:
+      break;
   }
 }
 
@@ -1530,23 +1534,49 @@ void BroadcastComplexArith(const std::vector<size_t> &x0_dims, const std::vector
   for (auto d : y_dims) {
     size *= d;
   }
-  if (op == BROADCAST_TYPE_MULNONAN) {
-    return BroadcastComplexArithKernel<T, MulNoNanFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
-      x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
-      x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3], y_dims[4],
-      y_dims[5], y_dims[6], x0, x1, y);
-  }
-  if (op == BROADCAST_TYPE_XDIVY) {
-    return BroadcastComplexArithKernel<T, XDivyFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
-      x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
-      x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3], y_dims[4],
-      y_dims[5], y_dims[6], x0, x1, y);
-  }
-  if (op == BROADCAST_TYPE_XLOGY) {
-    return BroadcastComplexArithKernel<T, XLogyFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
-      x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
-      x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3], y_dims[4],
-      y_dims[5], y_dims[6], x0, x1, y);
+  switch (op) {
+    case BROADCAST_TYPE_MULNONAN:
+      return BroadcastComplexArithKernel<T, MulNoNanFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_XDIVY:
+      return BroadcastComplexArithKernel<T, XDivyFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_XLOGY:
+      return BroadcastComplexArithKernel<T, XLogyFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_REALDIV:
+      return BroadcastComplexArithKernel<T, RealDivFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_MUL:
+      return BroadcastComplexArithKernel<T, MulFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_ADD:
+      return BroadcastComplexArithKernel<T, AddFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_SUB:
+      return BroadcastComplexArithKernel<T, SubFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_DIV:
+      return BroadcastComplexArithKernel<T, DivFunc<Complex<T>>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    default:
+      break;
   }
 }
 
