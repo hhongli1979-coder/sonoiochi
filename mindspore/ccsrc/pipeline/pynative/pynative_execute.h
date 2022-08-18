@@ -70,19 +70,16 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void SetHookChanged(const py::object &cell) const;
   void NewGraph(const py::object &cell, const py::args &args) const;
   void EndGraph(const py::object &cell, const py::object &out, const py::args &args) const;
-  void GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
-               const py::object &grad_position, const py::args &args) const;
+  py::object Run(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
+                 const py::object &grad_position, const py::args &args) const;
   py::object GradMsFunction(const py::object &out, const py::args &args) const;
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &grad_hash_id,
                              const py::args &args) const;
-  py::object Run(const py::object &cell, const py::object &sens_param, const py::tuple &args) const;
-
   // Used by graph clean
   // Cell destruct will call
   void ClearCell(const py::object &cell) const;
-  void ClearGrad(const py::object &cell, const py::args &args) const;
   // Abnormal existed
-  void ClearRes();
+  void ClearRes() const;
   // Sync stream
   void Sync() const;
   void SetLazyBuild(bool enable) const;

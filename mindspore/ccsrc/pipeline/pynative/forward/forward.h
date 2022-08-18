@@ -51,13 +51,11 @@ class ForwardExecutor {
       : cast_operation_(std::make_shared<CastOperation>()), dynamic_shape_(std::make_shared<DynamicShape>()) {}
   ~ForwardExecutor() = default;
 
-  std::function<void(py::object *, const FrontendOpRunInfoPtr &)> RunOpS = [this](auto &&PH1, auto &&PH2) {
-    RunOpInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2));
-  };
-
   void Init();
-  void RunOpInner(py::object *ret, const FrontendOpRunInfoPtr &op_run_info);
-  ValuePtr RunOpForward(const FrontendOpRunInfoPtr &op_run_info);
+  std::function<void(const FrontendOpRunInfoPtr &)> RunOpS = [this](auto &&PH1) {
+    RunOpForward(std::forward<decltype(PH1)>(PH1));
+  };
+  void RunOpForward(const FrontendOpRunInfoPtr &op_run_info);
   FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args);
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void ClearNodeAbsMap() { node_abs_map_.clear(); }
@@ -71,14 +69,13 @@ class ForwardExecutor {
     return dynamic_shape_;
   }
   const MindrtBackendMap &mindrt_backend() const { return mindrt_backends_; }
-  const std::stack<CellPtr> &forward_cell_stack() const { return forward_cell_stack_; }
   inline bool IsFirstCell() const { return forward_cell_stack_.empty(); }
   void PushForwardCell(const py::object &cell) { forward_cell_stack_.push(cell.cast<CellPtr>()); }
   void PopForwardCell() { forward_cell_stack_.pop(); }
   void ExecuteLazyTask();
   void Sync();
   void ProcessBeforeNewGraph(const py::object &cell, const py::args &args);
-  void ProcessBeforeEndGraph(const py::object &cell, const py::args &args);
+  void ProcessBeforeEndGraph(const py::object &cell);
   void ProcessAfterEndGraph();
   bool CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_run_info);
 
@@ -100,7 +97,7 @@ class ForwardExecutor {
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
-  ValuePtr GetOutput(const FrontendOpRunInfoPtr &op_run_info, bool prim_cache_hit);
+  void GetOutput(const FrontendOpRunInfoPtr &op_run_info, bool prim_cache_hit);
   ValuePtr DoNopOutput(const FrontendOpRunInfoPtr &op_run_info) const;
   // Mix precision and Implicit transform
   void SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info);

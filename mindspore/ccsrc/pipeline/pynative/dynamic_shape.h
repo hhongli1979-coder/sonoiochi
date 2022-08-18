@@ -36,8 +36,8 @@ class DynamicShape {
  public:
   DynamicShape() = default;
   ~DynamicShape() = default;
-  void SetDynamicInput(const py::object &cell, const py::args &args);
-  void SetFeedDynamicInputAbs(const py::object &cell, const py::args &args);
+  void SetDynamicInput(const InputArgsInfoPtr &input_args_info);
+  void SetFeedDynamicInputAbs(const InputArgsInfoPtr &input_args_info);
   py::object GetDynamicInput(const py::object &actual_input) const;
   ValuePtr GetSensValueForDynamicShapeOutput(const TopCellInfoPtr &top_cell, const ValuePtr &v,
                                              const AnfNodePtr &node) const;
@@ -49,14 +49,15 @@ class DynamicShape {
   void SaveOutputDynamicShape(const FrontendOpRunInfoPtr &op_run_info, const AbstractBasePtr &real_abs,
                               const ValuePtr &v);
   void UpdateSensValueForDynamicShapeOutput(const TopCellInfoPtr &top_cell, const ValuePtr &v) const;
-  TopCellInfoPtr GetTopCellWithDynamicShape(const py::object &cell, const py::args &args, bool is_auto);
-  void CheckPreviousTopCellCanBeDynamicShape(const py::object &cell, const py::args &args);
+  TopCellInfoPtr GetTopCellWithDynamicShape(const InputArgsInfoPtr &input_args_info, bool is_auto);
+  void CheckPreviousTopCellCanBeDynamicShape(const InputArgsInfoPtr &input_args_info);
   const OrderedMap<std::string, abstract::AbstractBasePtr> &id_with_dynamic_abs() const { return id_with_dynamic_abs_; }
   void SetIdWithDynamicAbs(const std::string &id, const abstract::AbstractBasePtr &abs) {
     id_with_dynamic_abs_[id] = abs;
   }
   void reset() { id_with_dynamic_abs_.clear(); }
   py::object GetDynShape(const py::args &args) const;
+  bool HasFeedDynamicInput() const { return !feed_dynamic_input_.empty(); }
 
  private:
   ShapeVector GetTensorShape(const ValuePtr &v) const;
@@ -66,14 +67,13 @@ class DynamicShape {
 
   TopCellInfoPtr ChangeTopCellToDynamicShapeBySetInputs(const TopCellInfoPtr &top_cell,
                                                         const std::vector<ShapeVector> &new_args_shape,
-                                                        const py::object &cell);
+                                                        const InputArgsInfoPtr &input_args_info);
   TopCellInfoPtr ChangeTopCellToDynamicShapeByAuto(const TopCellInfoPtr &top_cell,
                                                    const std::vector<ShapeVector> &new_args_shape,
-                                                   const py::object &cell, const py::args &args);
-  void UpdateTopCellId(const py::args &args) const;
-  void FindMatchTopCell(const TopCellInfoPtr &top_cell, const py::args &args,
+                                                   const InputArgsInfoPtr &input_args_info);
+  void UpdateTopCellId(const InputArgsInfoPtr &input_args_info) const;
+  void FindMatchTopCell(const TopCellInfoPtr &top_cell, const InputArgsInfoPtr &cell_info,
                         std::vector<ShapeVector> *new_args_shape) const;
-  bool HasFeedDynamicInput() const { return !feed_dynamic_input_.empty(); }
 
  private:
   OrderedMap<std::string, abstract::AbstractBasePtr> id_with_dynamic_abs_;

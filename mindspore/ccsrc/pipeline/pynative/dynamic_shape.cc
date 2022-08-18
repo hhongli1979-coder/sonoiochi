@@ -167,47 +167,46 @@ void DynamicShape::SaveOutputDynamicShape(const FrontendOpRunInfoPtr &op_run_inf
   }
 }
 
-void DynamicShape::SetDynamicInput(const py::object &cell, const py::args &args) {
-  auto &dynamic_index = feed_dynamic_input_[PyNativeAlgo::PyParser::GetIdByPyObj(cell)];
-  dynamic_index.resize(args.size());
-  for (size_t i = 0; i < args.size(); i++) {
-    auto value = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
-    auto abstract = value->ToAbstract()->Broaden();
+void DynamicShape::SetDynamicInput(const InputArgsInfoPtr &input_args_info) {
+  MS_EXCEPTION_IF_NULL(input_args_info);
+  auto &dynamic_index = feed_dynamic_input_[input_args_info->obj_id];
+  dynamic_index.resize(input_args_info->input_size);
+  for (size_t i = 0; i < input_args_info->input_size; i++) {
+    auto abstract = input_args_info->input_arg_value_vec[i]->ToAbstract()->Broaden();
     MS_EXCEPTION_IF_NULL(abstract);
     dynamic_index[i] = abstract;
   }
 }
 
-void DynamicShape::SetFeedDynamicInputAbs(const py::object &cell, const py::args &args) {
-  if (!HasFeedDynamicInput()) {
+void DynamicShape::SetFeedDynamicInputAbs(const InputArgsInfoPtr &input_args_info) {
+  MS_EXCEPTION_IF_NULL(input_args_info);
+  auto it = feed_dynamic_input_.find(input_args_info->obj_id);
+  if (it == feed_dynamic_input_.end()) {
     return;
   }
-  const auto &cell_id = PyNativeAlgo::PyParser::GetIdByPyObj(cell);
-  auto it = feed_dynamic_input_.find(cell_id);
-  if (it != feed_dynamic_input_.end()) {
-    if (it->second.size() != args.size()) {
-      MS_LOG(DEBUG) << "Dynamic input size " << it->second.size() << " is not equal to real input size " << args.size();
-      return;
+  if (it->second.size() != input_args_info->input_size) {
+    MS_LOG(DEBUG) << "Dynamic input size " << it->second.size() << " is not equal to real input size "
+                  << input_args_info->input_size;
+    return;
+  }
+  bool id_changed = false;
+  for (size_t i = 0; i < input_args_info->input_size; i++) {
+    auto abs = it->second.at(i);
+    MS_EXCEPTION_IF_NULL(abs);
+    auto shape = abs->BuildShape();
+    MS_EXCEPTION_IF_NULL(shape);
+    if (shape->IsDynamic()) {
+      const auto &arg_id = input_args_info->input_arg_id_vec[i];
+      MS_LOG(DEBUG) << "Set arg " << i << ", id " << arg_id << " to be dynamic shape; Arg self abs: "
+                    << input_args_info->input_arg_value_vec[i]->ToAbstract()->Broaden()->ToString()
+                    << ", dynamic abs: " << abs->ToString();
+      id_with_dynamic_abs_[arg_id] = abs;
+      PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->EraseFromNodeAbsMap(arg_id);
+      id_changed = true;
     }
-    bool id_changed = false;
-    for (size_t i = 0; i < args.size(); i++) {
-      auto abs = it->second.at(i);
-      MS_EXCEPTION_IF_NULL(abs);
-      auto shape = abs->BuildShape();
-      MS_EXCEPTION_IF_NULL(shape);
-      if (shape->IsDynamic()) {
-        const auto &arg_id = PyNativeAlgo::PyParser::GetIdByPyObj(args[i]);
-        MS_LOG(DEBUG) << "Set arg " << i << ", id " << arg_id << " to be dynamic shape; Arg self abs: "
-                      << PyNativeAlgo::DataConvert::PyObjToValue(args[i])->ToAbstract()->Broaden()->ToString()
-                      << ", dynamic abs: " << abs->ToString();
-        id_with_dynamic_abs_[arg_id] = abs;
-        PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->EraseFromNodeAbsMap(arg_id);
-        id_changed = true;
-      }
-    }
-    if (id_changed) {
-      CheckPreviousTopCellCanBeDynamicShape(cell, args);
-    }
+  }
+  if (id_changed) {
+    CheckPreviousTopCellCanBeDynamicShape(input_args_info);
   }
 }
 
@@ -292,9 +291,7 @@ ValuePtr DynamicShape::GetSensValueForDynamicShapeOutput(const TopCellInfoPtr &t
 
 void DynamicShape::UpdateSensValueForDynamicShapeOutput(const TopCellInfoPtr &top_cell, const ValuePtr &v) const {
   MS_EXCEPTION_IF_NULL(top_cell);
-  if (top_cell->op_info_with_tensor_id().count(kSensInfo) == 0) {
-    return;
-  }
+  MS_EXCEPTION_IF_NULL(v);
   MS_LOG(DEBUG) << "Update sens value with op info: " << kSensInfo;
   std::vector<tensor::TensorPtr> new_tensors;
   TensorValueToTensor(v, &new_tensors);
@@ -334,13 +331,14 @@ void DynamicShape::UpdateSensValueForDynamicShapeOutput(const TopCellInfoPtr &to
 
 TopCellInfoPtr DynamicShape::ChangeTopCellToDynamicShapeBySetInputs(const TopCellInfoPtr &top_cell,
                                                                     const std::vector<ShapeVector> &new_args_shape,
-                                                                    const py::object &cell) {
+                                                                    const InputArgsInfoPtr &input_args_info) {
   MS_EXCEPTION_IF_NULL(top_cell);
+  MS_EXCEPTION_IF_NULL(input_args_info);
   // Change args shape
   for (size_t i = 0; i < new_args_shape.size(); ++i) {
-    top_cell->cell_self_info()->args_shape[i] = std::make_shared<abstract::Shape>(new_args_shape[i]);
+    top_cell->input_args_info()->input_arg_shape_vec[i] = std::make_shared<abstract::Shape>(new_args_shape[i]);
   }
-  auto it = feed_dynamic_input_.find(PyNativeAlgo::PyParser::GetIdByPyObj(cell));
+  auto it = feed_dynamic_input_.find(input_args_info->obj_id);
   if (it != feed_dynamic_input_.end()) {
     for (size_t i = 0; i < new_args_shape.size(); i++) {
       auto abs = it->second.at(i);
@@ -348,7 +346,7 @@ TopCellInfoPtr DynamicShape::ChangeTopCellToDynamicShapeBySetInputs(const TopCel
       auto shape = abs->BuildShape();
       MS_EXCEPTION_IF_NULL(shape);
       if (shape->IsDynamic()) {
-        const auto &arg_id = top_cell->cell_self_info()->args_id[i];
+        const auto &arg_id = top_cell->input_args_info()->input_arg_id_vec[i];
         MS_LOG(DEBUG) << "Set arg " << i << ", id " << arg_id << ", dynamic abs: " << abs->ToString();
         id_with_dynamic_abs_[arg_id] = abs;
         PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->EraseFromNodeAbsMap(arg_id);
@@ -361,37 +359,38 @@ TopCellInfoPtr DynamicShape::ChangeTopCellToDynamicShapeBySetInputs(const TopCel
 
 TopCellInfoPtr DynamicShape::ChangeTopCellToDynamicShapeByAuto(const TopCellInfoPtr &top_cell,
                                                                const std::vector<ShapeVector> &new_args_shape,
-                                                               const py::object &cell, const py::args &args) {
+                                                               const InputArgsInfoPtr &input_args_info) {
   MS_EXCEPTION_IF_NULL(top_cell);
+  MS_EXCEPTION_IF_NULL(input_args_info);
   // Change args shape
-  for (size_t i = 0; i < args.size(); ++i) {
-    top_cell->cell_self_info()->args_shape[i] = std::make_shared<abstract::Shape>(new_args_shape[i]);
-    if (py::isinstance<tensor::Tensor>(args[i])) {
-      auto tensor = args[i].cast<tensor::TensorPtr>();
-      tensor->set_base_shape(top_cell->cell_self_info()->args_shape[i]);
+  for (size_t i = 0; i < input_args_info->input_size; ++i) {
+    top_cell->input_args_info()->input_arg_shape_vec[i] = std::make_shared<abstract::Shape>(new_args_shape[i]);
+    if (input_args_info->input_arg_value_vec[i]->isa<tensor::Tensor>()) {
+      auto tensor = input_args_info->input_arg_value_vec[i]->cast<tensor::TensorPtr>();
+      tensor->set_base_shape(top_cell->input_args_info()->input_arg_shape_vec[i]);
     }
-    const auto &arg_id = PyNativeAlgo::PyParser::GetIdByPyObj(args[i]);
-    PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->EraseFromNodeAbsMap(arg_id);
+    PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->EraseFromNodeAbsMap(
+      input_args_info->input_arg_id_vec[i]);
   }
   // Set to feed dynamic map, later shapes can match it
   MS_LOG(DEBUG) << "Set dynamic input for auto dynamic shape";
-  SetDynamicInput(cell, args);
-  SetFeedDynamicInputAbs(cell, args);
+  SetDynamicInput(input_args_info);
+  SetFeedDynamicInputAbs(input_args_info);
   top_cell->ChangeTopCellInfo(new_args_shape.size());
   return top_cell;
 }
 
-void DynamicShape::UpdateTopCellId(const py::args &args) const {
+void DynamicShape::UpdateTopCellId(const InputArgsInfoPtr &input_args_info) const {
   const auto &grad_executor = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
-  if (grad_executor->TopCellIsNull() || grad_executor->top_cell()->cell_self_info() == nullptr) {
+  if (grad_executor->TopCellIsNull() || grad_executor->top_cell()->input_args_info() == nullptr) {
     return;
   }
   const auto &top_cell = grad_executor->top_cell();
   mindspore::HashMap<std::string, ShapeVector> id_with_shape;
   ShapeVector empty_shape;
   bool has_dynamic_id = false;
-  for (size_t i = 0; i < args.size(); i++) {
-    const auto &arg_id = PyNativeAlgo::PyParser::GetIdByPyObj(args[i]);
+  for (size_t i = 0; i < input_args_info->input_size; i++) {
+    const auto &arg_id = input_args_info->input_arg_id_vec[i];
     const auto item = id_with_dynamic_abs_.find(arg_id);
     if (item != id_with_dynamic_abs_.end()) {
       id_with_shape[arg_id] = (GetShapeFromAbstract(item->second))->shape();
@@ -404,7 +403,7 @@ void DynamicShape::UpdateTopCellId(const py::args &args) const {
     return;
   }
   // Check current top cell need change id to dynamic id
-  const auto &args_id = top_cell->cell_self_info()->args_id;
+  const auto &args_id = top_cell->input_args_info()->input_arg_id_vec;
   bool need_change = std::any_of(args_id.begin(), args_id.end(), [&id_with_shape](const std::string &id) {
     return id_with_shape.find(id) != id_with_shape.end();
   });
@@ -412,24 +411,25 @@ void DynamicShape::UpdateTopCellId(const py::args &args) const {
     // Change args shape
     for (size_t i = 0; i < id_with_shape.size(); ++i) {
       const auto it = std::next(id_with_shape.begin(), i);
-      if (!it->second.empty() && top_cell->cell_self_info()->args_id[i] == it->first) {
-        top_cell->cell_self_info()->args_shape[i] = std::make_shared<abstract::Shape>(it->second);
+      if (!it->second.empty() && top_cell->input_args_info()->input_arg_id_vec[i] == it->first) {
+        top_cell->input_args_info()->input_arg_shape_vec[i] = std::make_shared<abstract::Shape>(it->second);
       }
     }
-    top_cell->ChangeTopCellInfo(top_cell->cell_self_info()->args_id.size());
+    top_cell->ChangeTopCellInfo(top_cell->input_args_info()->input_size);
   }
 }
 
-TopCellInfoPtr DynamicShape::GetTopCellWithDynamicShape(const py::object &cell, const py::args &args, bool is_auto) {
+TopCellInfoPtr DynamicShape::GetTopCellWithDynamicShape(const InputArgsInfoPtr &input_args_info, bool is_auto) {
+  MS_EXCEPTION_IF_NULL(input_args_info);
   // Current return nullptr for disable auto dynamic shape feature; Later after a complete test will enable this
-  if (is_auto && !py::isinstance<py::none>(cell)) {
+  if (is_auto && !input_args_info->obj_id.empty()) {
     return nullptr;
   }
-  const auto &cell_self_id = PyNativeAlgo::PyParser::GetIdByPyObj(cell);
   const auto &top_cell_list = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell_list();
-  const auto it = std::find_if(top_cell_list.begin(), top_cell_list.end(), [&cell_self_id](const TopCellInfoPtr &elem) {
-    return elem->cell_self_info() != nullptr && elem->cell_self_info()->cell_self_id == cell_self_id;
-  });
+  const auto it =
+    std::find_if(top_cell_list.begin(), top_cell_list.end(), [&input_args_info](const TopCellInfoPtr &elem) {
+      return elem->input_args_info() != nullptr && elem->input_args_info()->obj_id == input_args_info->obj_id;
+    });
   if (it != top_cell_list.end()) {
     const auto &elem = *it;
     if (elem->dynamic_shape()) {
@@ -437,27 +437,28 @@ TopCellInfoPtr DynamicShape::GetTopCellWithDynamicShape(const py::object &cell, 
       return nullptr;
     }
     std::vector<ShapeVector> new_args_shape;
-    FindMatchTopCell(elem, args, &new_args_shape);
+    FindMatchTopCell(elem, input_args_info, &new_args_shape);
     // Change top cell to be dynamic
-    if (new_args_shape.size() == args.size()) {
+    if (new_args_shape.size() == input_args_info->input_size) {
       if (is_auto) {
-        return ChangeTopCellToDynamicShapeByAuto(elem, new_args_shape, cell, args);
+        return ChangeTopCellToDynamicShapeByAuto(elem, new_args_shape, input_args_info);
       } else {
-        return ChangeTopCellToDynamicShapeBySetInputs(elem, new_args_shape, cell);
+        return ChangeTopCellToDynamicShapeBySetInputs(elem, new_args_shape, input_args_info);
       }
     }
   }
-  UpdateTopCellId(args);
+  UpdateTopCellId(input_args_info);
   return nullptr;
 }
 
-void DynamicShape::CheckPreviousTopCellCanBeDynamicShape(const py::object &cell, const py::args &args) {
+void DynamicShape::CheckPreviousTopCellCanBeDynamicShape(const InputArgsInfoPtr &input_args_info) {
+  MS_EXCEPTION_IF_NULL(input_args_info);
   if (!PyNativeAlgo::Common::GetPyNativeExecutor()->grad_flag()) {
     return;
   }
   // In ms_function, new graph run before construct, so top cell create first; After that, set_dynamic_input call
   // in construct, here change top cell to dynamic.
-  if (GetTopCellWithDynamicShape(cell, args, false) != nullptr) {
+  if (GetTopCellWithDynamicShape(input_args_info, false) != nullptr) {
     MS_LOG(DEBUG) << "Convert ms_function top cell to dynamic shape.";
   }
 }
@@ -485,15 +486,17 @@ py::object DynamicShape::GetDynShape(const py::args &args) const {
   return ValueToPyData(value);
 }
 
-void DynamicShape::FindMatchTopCell(const TopCellInfoPtr &top_cell, const py::args &args,
+void DynamicShape::FindMatchTopCell(const TopCellInfoPtr &top_cell, const InputArgsInfoPtr &cell_info,
                                     std::vector<ShapeVector> *new_args_shape) const {
   MS_EXCEPTION_IF_NULL(top_cell);
+  MS_EXCEPTION_IF_NULL(cell_info);
   MS_EXCEPTION_IF_NULL(new_args_shape);
-  for (size_t i = 0; i < args.size(); ++i) {
-    const auto &cur_value_abs = PyNativeAlgo::DataConvert::PyObjToValue(args[i])->ToAbstract();
+  for (size_t i = 0; i < cell_info->input_size; ++i) {
+    MS_EXCEPTION_IF_NULL(cell_info->input_arg_value_vec[i]);
+    const auto &cur_value_abs = cell_info->input_arg_value_vec[i]->ToAbstract();
     MS_EXCEPTION_IF_NULL(cur_value_abs);
     const auto &cur_type = PyNativeAlgo::Common::GetTypeFromAbstract(cur_value_abs);
-    const auto &elem_type = top_cell->cell_self_info()->args_type[i];
+    const auto &elem_type = top_cell->input_args_info()->input_arg_type_vec[i];
     // Type is not the same
     if (cur_type->hash() != elem_type->hash()) {
       MS_LOG(DEBUG) << "The " << i << "th args type is not the same, cur is " << cur_type->ToString()
@@ -502,7 +505,7 @@ void DynamicShape::FindMatchTopCell(const TopCellInfoPtr &top_cell, const py::ar
     }
     // Check shape
     const auto &cur_shape = GetShapeFromAbstract(cur_value_abs)->shape();
-    auto elem_shape = top_cell->cell_self_info()->args_shape[i]->shape();
+    auto elem_shape = top_cell->input_args_info()->input_arg_shape_vec[i]->shape();
     if (cur_shape.size() != elem_shape.size()) {
       MS_LOG(DEBUG) << "The " << i << "th args shape size is not the same, cur is " << cur_shape.size()
                     << " and the elem is " << elem_shape.size();
