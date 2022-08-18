@@ -191,16 +191,12 @@ bool FuncGraphAbstractClosure::operator==(const AbstractFunction &other) const {
     return false;
   }
   auto other_fg = static_cast<const FuncGraphAbstractClosure *>(&other);
-  return func_graph_ == other_fg->func_graph_ && context_ == other_fg->context_ &&
-         tracking_id() == other_fg->tracking_id();
+  return func_graph_ == other_fg->func_graph_ && context_ == other_fg->context_;
 }
 
 std::size_t FuncGraphAbstractClosure::hash() const {
   auto hash_value = hash_combine(tid(), func_graph_->hash());
   hash_value = hash_combine(hash_value, context_->hash());
-  if (tracking_id() != nullptr) {
-    hash_value = hash_combine(hash_value, tracking_id()->hash());
-  }
   return hash_value;
 }
 
@@ -228,15 +224,12 @@ bool MetaFuncGraphAbstractClosure::operator==(const AbstractFunction &other) con
     return false;
   }
   auto other_meta_fg = static_cast<const MetaFuncGraphAbstractClosure *>(&other);
-  return meta_func_graph_ == other_meta_fg->meta_func_graph_ && tracking_id() == other_meta_fg->tracking_id();
+  return meta_func_graph_ == other_meta_fg->meta_func_graph_;
 }
 
 std::size_t MetaFuncGraphAbstractClosure::hash() const {
   MS_EXCEPTION_IF_NULL(meta_func_graph_);
   auto hash_value = hash_combine(tid(), meta_func_graph_->hash());
-  if (tracking_id() != nullptr) {
-    hash_value = hash_combine(hash_value, tracking_id()->hash());
-  }
   return hash_value;
 }
 

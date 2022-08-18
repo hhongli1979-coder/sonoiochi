@@ -558,6 +558,35 @@ struct MS_CORE_API AbstractFunctionEqual {
   /// \return Return True if the comparison result is equal, otherwise return False.
   bool operator()(const AbstractFunctionPtr &lhs, const AbstractFunctionPtr &rhs) const { return *lhs == *rhs; }
 };
+
+/// \brief Hash operator for AbstractFunction also take care of tracking_id.
+struct MS_CORE_API AbstractFunctionWithTrackingIdHasher {
+  /// \brief Implementation of hash operation also take care of tracking_id.
+  ///
+  /// \param[in] t The AbstractFunction needs to hash.
+  ///
+  /// \return The hash result.
+  std::size_t operator()(const AbstractFunctionPtr &t) const {
+    std::size_t hash = hash_combine(t->hash(), PointerHash<AnfNodePtr>{}(t->tracking_id()));
+    return hash;
+  }
+};
+
+/// \brief Equal operator for AbstractFunction also take care of tracking_id.
+struct MS_CORE_API AbstractFunctionWithTrackingIdEqual {
+  /// \brief Implementation of Equal operation also take care of tracking_id.
+  ///
+  /// \param[in] lhs The left AbstractFunction for compare.
+  /// \param[in] rhs The right AbstractFunction for compare.
+  ///
+  /// \return Return True if the comparison result is equal, otherwise return False.
+  bool operator()(const AbstractFunctionPtr &lhs, const AbstractFunctionPtr &rhs) const {
+    if (lhs->tracking_id() != rhs->tracking_id()) {
+      return false;
+    }
+    return *lhs == *rhs;
+  }
+};
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_ABSTRACT_FUNCTION_H_
