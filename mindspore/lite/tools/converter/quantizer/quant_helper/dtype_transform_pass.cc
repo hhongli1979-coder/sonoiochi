@@ -32,7 +32,7 @@ int DTypeTransformPass::Transform() {
   auto cnodes = func_graph_->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     if (!CheckNeedDTypeTrans(cnode)) {
-      MS_LOG(INFO) << "CheckNeedDTypeTrans invalid cnode, cnode name: " << cnode->fullname_with_scope();
+      MS_LOG(DEBUG) << "CheckNeedDTypeTrans invalid cnode, cnode name: " << cnode->fullname_with_scope();
       continue;
     }
     auto status = DoNodeDTypeTrans(cnode);
@@ -266,9 +266,19 @@ bool DTypeTransformPass::CheckNeedDTypeTrans(const CNodePtr &cnode) {
   if (opt::IsSpecialType(cnode)) {
     return false;
   }
-  if (IsGraphInDTypeCast(cnode) || IsGraphOutDTypeCast(func_graph_, cnode)) {
+  // If CastNode(kDeQuant) as graph input node, or CastNode(kQuant) as graph output node, do nothing.
+  CastNodeType cast_node_type = kNone;
+  auto status = quant::GetCastNodeType(func_graph_, cnode, &cast_node_type);
+  if (status == RET_OK) {
+    if ((cast_node_type == kDeQuant && IsGraphInDTypeCast(cnode)) ||
+        (IsGraphOutDTypeCast(func_graph_, cnode) && cast_node_type == kQuant)) {
+      return false;
+    }
+  } else if (status != RET_NOT_SUPPORT) {
+    MS_LOG(ERROR) << "Get cast node type failed, cnode name: " << cnode->fullname_with_scope();
     return false;
   }
+
   TypeId cnode_dtype = kTypeUnknown;
   if (opt::GetDataTypeFromAnfNode(cnode, &cnode_dtype) != RET_OK) {
     MS_LOG(ERROR) << "Get data type failed, cnode name: " << cnode->fullname_with_scope();
