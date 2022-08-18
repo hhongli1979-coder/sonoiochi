@@ -65,5 +65,9 @@
 in lazy mode, executing <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7f2c482e9810> 1 Region
 in lazy mode, executing TASKCHAIN 6 Map
 in lazy mode, executing TASKCHAIN 8 Reduce
-df after reduce *******       0   1   2   3   4
-sum  30  34  38  42  46
+df after reduce ******* 0    30
+1    34
+2    38
+3    42
+4    46
+dtype: int64

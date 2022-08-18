@@ -20,21 +20,14 @@ files = ['test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt']
 mpd.config.mode = 'lazy'
 mpd.config.concurrency = 'multithread'
 mpd.config.runtime = 'notdist'
-mpd.config.partition_shape = (2, 2)
 
-data = np.arange(16, dtype=float).reshape(4,4)
-data[0, 0] = np.NaN
-df1 = mpd.DataFrame(data)
-df2 = df1.sum(axis=0, skipna=True, numeric_only=False, min_count=4)
-
-df = pd.DataFrame(data).sum(skipna=True, numeric_only=False, min_count=4)
+df1 = mpd.DataFrame(np.arange(20).reshape(4,5))
+df2 = df1.sum()
 
 #mpd.explain(pp)
-f = mpd.run(df2)
-#f = mpd.debug(df2, pr_details=True)
+f = mpd.debug(df2, pr_details=True)
 #f = mpd.run(pp, debug=True)
 #print(f)
-print(type(f))
 print('df after reduce *******', f)
 #par3 = mpd.run(par2)
 #par3 = mpd.run(par2)

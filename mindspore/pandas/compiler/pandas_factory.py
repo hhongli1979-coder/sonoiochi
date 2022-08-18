@@ -366,11 +366,6 @@ class Max:
         )
         result = result if self.axis else result.T
         return result
-        return pandas.DataFrame.max(df, axis=self.axis,
-                                    skipna=self.skipna,
-                                    level=self.level,
-                                    numeric_only=self.numeric_only,
-                                    **self.kwargs)
 
 
 class Min:
@@ -389,11 +384,6 @@ class Min:
         )
         result = result if self.axis else result.T
         return result
-        return pandas.DataFrame.min(df, axis=self.axis,
-                                    skipna=self.skipna,
-                                    level=self.level,
-                                    numeric_only=self.numeric_only,
-                                    **self.kwargs)
 
 
 class MathOp:
@@ -725,7 +715,6 @@ class Median:
         )
         result = result if self.axis else result.T
         return result
-        return df.median(**self.kwargs)
 
 
 class Replace:
