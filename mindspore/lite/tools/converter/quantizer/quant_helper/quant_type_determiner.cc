@@ -64,7 +64,7 @@ bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
     }
   }
   // Check output quant params.
-  if (CheckNodeInSet(cnode, fp32_output_operator) && !quant_holder->IsOutputQuantParamsInited()) {
+  if (!CheckNodeInSet(cnode, fp32_output_operator) && !quant_holder->IsOutputQuantParamsInited()) {
     return false;
   }
   return true;
@@ -118,7 +118,7 @@ int QuantTypeDeterminer::Determine() {
       MS_LOG(INFO) << cnode->fullname_with_scope() << " quant holder is nullptr.";
       continue;
     }
-    if (!quant_holder->IsInputQuantParamsInited() && !quant_holder->IsOutputQuantParamsInited()) {  // Check FP32.
+    if (!quant_holder->IsInputExistInited() && !quant_holder->IsOutputExistInited()) {  // Check FP32.
       if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
         continue;
       }
