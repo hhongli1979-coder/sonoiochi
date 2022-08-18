@@ -54,16 +54,30 @@ int ConvolutionDepthwiseCPUKernel::InitConvDwCalcInfo() {
     CHECK_NULL_RETURN(conv_dw_calc_param_);
   }
 
+  if (conv_dw_calc_param_->num_pixels_ != nullptr && !in_tensors_.at(kWeightIndex)->IsConst()) {
+    ms_context_->allocator->Free(conv_dw_calc_param_->num_pixels_);
+    conv_dw_calc_param_->num_pixels_ = nullptr;
+  }
   if (conv_dw_calc_param_->num_pixels_ == nullptr) {
-    conv_dw_calc_param_->num_pixels_ = malloc(conv_param_->kernel_w_ * sizeof(int));
+    conv_dw_calc_param_->num_pixels_ = ms_context_->allocator->Malloc(conv_param_->kernel_w_ * sizeof(int));
     CHECK_NULL_RETURN(conv_dw_calc_param_->num_pixels_);
   }
+
+  if (conv_dw_calc_param_->out_w_start_ != nullptr && !in_tensors_.at(kWeightIndex)->IsConst()) {
+    ms_context_->allocator->Free(conv_dw_calc_param_->out_w_start_);
+    conv_dw_calc_param_->out_w_start_ = nullptr;
+  }
   if (conv_dw_calc_param_->out_w_start_ == nullptr) {
-    conv_dw_calc_param_->out_w_start_ = malloc(conv_param_->kernel_w_ * sizeof(int));
+    conv_dw_calc_param_->out_w_start_ = ms_context_->allocator->Malloc(conv_param_->kernel_w_ * sizeof(int));
     CHECK_NULL_RETURN(conv_dw_calc_param_->out_w_start_);
   }
+
+  if (conv_dw_calc_param_->out_w_end_ != nullptr && !in_tensors_.at(kWeightIndex)->IsConst()) {
+    ms_context_->allocator->Free(conv_dw_calc_param_->out_w_end_);
+    conv_dw_calc_param_->out_w_end_ = nullptr;
+  }
   if (conv_dw_calc_param_->out_w_end_ == nullptr) {
-    conv_dw_calc_param_->out_w_end_ = malloc(conv_param_->kernel_w_ * sizeof(int));
+    conv_dw_calc_param_->out_w_end_ = ms_context_->allocator->Malloc(conv_param_->kernel_w_ * sizeof(int));
     CHECK_NULL_RETURN(conv_dw_calc_param_->out_w_end_);
   }
 
