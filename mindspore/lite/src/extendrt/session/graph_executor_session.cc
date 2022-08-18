@@ -48,7 +48,13 @@ Status GraphExecutorSession::CompileGraph(FuncGraphPtr graph, const void *data, 
   } else {
     ret = graph_executor_->CompileGraph(func_graph_, options_);
   }
-  return kCoreFailed;
+  if (!ret) {
+    MS_LOG(ERROR) << "GraphExecutorSession::CompileGraph compile graph failed";
+    return kCoreFailed;
+  }
+  kernel_graph_utils_->GetModelInputsInfo(kernel_graph_->graph_id(), &inputs_, &input_names_);
+  kernel_graph_utils_->GetModelOutputsInfo(kernel_graph_->graph_id(), &outputs_, &output_names_);
+  return kSuccess;
 }
 
 Status GraphExecutorSession::RunGraph() { return kSuccess; }
