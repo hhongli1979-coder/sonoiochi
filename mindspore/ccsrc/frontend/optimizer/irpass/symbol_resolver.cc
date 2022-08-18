@@ -40,6 +40,9 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
       auto name_space = GetValueNode<parse::NameSpacePtr>(object_node);
       auto attr_str = GetValue<std::string>(GetValueNode(attr_node));
       parse::SymbolPtr symbol = std::make_shared<parse::Symbol>(attr_str);
+      if (!CheckResolveSymbol(name_space, symbol, node)) {
+        MS_EXCEPTION(AttributeError) << "Symbol " << attr_str << " is not found in current namespace.";
+      }
       return parse::ResolveSymbol(optimizer->manager(), name_space, symbol, node);
     }
     // {prim::kPrimGetAttr, MsClassObject, attr}
