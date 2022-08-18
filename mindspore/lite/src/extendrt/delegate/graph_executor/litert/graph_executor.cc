@@ -26,7 +26,7 @@
 #include "include/errorcode.h"
 #include "flatbuffers/flatbuffers.h"
 
-#include "extendrt/delegate/graph_executor/litert/converters.h"
+// #include "extendrt/delegate/graph_executor/litert/converters.h"
 #include "extendrt/delegate/graph_executor/litert/graph_executor.h"
 #include "extendrt/delegate/graph_executor/factory.h"
 
