@@ -20,6 +20,9 @@ template <typename T>
 __global__ void CalRightShiftKernel(size_t size, const T *inputx, const T *inputy, T *output) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
     T y1 = inputy[pos] <= static_cast<T>(0) ? static_cast<T>(0) : inputy[pos];
+    if (y1 > sizeof(T) * CHAR_BIT - 1) {
+      y1 = sizeof(T) * CHAR_BIT - 1;
+    }
     output[pos] = inputx[pos] >> y1;
   }
 }
@@ -58,6 +61,9 @@ __global__ void BroadcastRightShiftKernel(const size_t l0, const size_t l1, cons
     r_index += Index(n, r5) * r6;
     r_index += Index(o, r6);
     T y1 = inputy[r_index] <= static_cast<T>(0) ? static_cast<T>(0) : inputy[r_index];
+    if (y1 > sizeof(T) * CHAR_BIT - 1) {
+      y1 = sizeof(T) * CHAR_BIT - 1;
+    }
     output[pos] = inputx[l_index] >> y1;
   }
 }
