@@ -102,6 +102,7 @@
 #include "tools/converter/quantizer/quant_helper/quant_type_determiner.h"
 #include "tools/converter/quantizer/quant_helper/propagete_quant_param_pass.h"
 #include "tools/converter/quantizer/quant_helper/dtype_transform_pass.h"
+#include "tools/converter/quantizer/quant_helper/graph_inout_transform_pass.h"
 #include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 
@@ -445,7 +446,13 @@ STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::sha
   quant::InsertQuantNodeManager inset_quant_node_pass;
   ret = inset_quant_node_pass.InsertQuantDtypeCastNode(func_graph);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "add QuantCast error";
+    MS_LOG(ERROR) << "Add QuantCast error";
+    return RET_ERROR;
+  }
+  auto graph_inout_transform_pass = quant::GraphInoutTransformPass(func_graph, param);
+  ret = graph_inout_transform_pass.Transform();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Run GraphInoutTransformPass error";
     return RET_ERROR;
   }
   return RET_OK;
@@ -576,6 +583,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
 
   if (CheckExternalExtension(param)) {
     MS_LOG(ERROR) << "Unsupported external extension with quantization.";
+    return nullptr;
+  }
+
+  status = QATTransform(old_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "QAT model transform failed.";
     return nullptr;
   }
 

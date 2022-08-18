@@ -15,14 +15,21 @@
  */
 
 #include "tools/converter/quantizer/quant_helper/dtype_transform_pass.h"
+#include <set>
+#include <vector>
+#include <string>
+#include <memory>
+#include <algorithm>
 #include "tools/common/node_util.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/optimizer/common/format_utils.h"
+#include "ops/quant_dtype_cast.h"
+#include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore::lite::quant {
 // only enable for uint8
 int DTypeTransformPass::Transform() {
-  CHECK_NULL_RETURN(func_graph_);
   // insert CastNode Uint8toInt8 & Int8toUint8
   quant::InsertQuantNodeManager insert_quant_node_manager;
   auto ret = insert_quant_node_manager.InsertQuantDtypeCastNode(func_graph_, kNumberTypeUInt8);
@@ -30,59 +37,10 @@ int DTypeTransformPass::Transform() {
     MS_LOG(ERROR) << "Insert Uint8toInt8 CastNode failed.";
     return RET_ERROR;
   }
-
-  // update data type and zp
-  auto cnodes = func_graph_->GetOrderedCnodes();
-  for (auto &cnode : cnodes) {
-    if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
-      continue;
-    }
-    TypeId cnode_dtype;
-    if (opt::GetDataTypeFromAnfNode(cnode, &cnode_dtype) != RET_OK) {
-      MS_LOG(ERROR) << "Get data type failed, cnode type: " << cnode->type_name();
-      return RET_ERROR;
-    }
-    if (cnode_dtype != kNumberTypeUInt8) {
-      continue;
-    }
-    if (UpdateDataType(cnode, kNumberTypeInt8) != RET_OK) {
-      MS_LOG(ERROR) << "Update data type failed, cnode name: " << cnode->fullname_with_scope();
-      return RET_ERROR;
-    }
-    auto curr_quant_param_holder = GetCNodeQuantHolder(cnode);
-    CHECK_NULL_RETURN(curr_quant_param_holder);
-    if (curr_quant_param_holder->get_output_quant_params().empty()) {
-      MS_LOG(ERROR) << "output quant params empty.";
-      return RET_ERROR;
-    }
-    auto out_quant_params = curr_quant_param_holder->get_output_quant_params()[0];
-    for (auto &quant_param : out_quant_params) {
-      quant_param.zeroPoint -= kU8ZeroPointOffset;
-    }
-    curr_quant_param_holder->set_output_quant_param(0, out_quant_params);
-    for (size_t i = 1; i < cnode->size(); i++) {
-      auto input_node = cnode->input(i);
-      CHECK_NULL_RETURN(input_node);
-      if (IsGraphInput(input_node)) {
-        continue;
-      } else if (input_node->isa<mindspore::CNode>()) {
-        // updata input_quant_params
-        if (curr_quant_param_holder->get_input_quant_params().size() < i) {
-          MS_LOG(ERROR) << "quant params invalid.";
-          return RET_ERROR;
-        }
-        auto input_quant_params = curr_quant_param_holder->get_input_quant_params()[i - 1];
-        for (auto &quant_param : input_quant_params) {
-          quant_param.zeroPoint -= kU8ZeroPointOffset;
-        }
-        curr_quant_param_holder->set_input_quant_param(i - 1, input_quant_params);
-      } else if (input_node->isa<mindspore::Parameter>()) {
-        ret = DoParameterNodeTrans(cnode, input_node->cast<ParameterPtr>(), i);
-        if (ret != RET_OK) {
-          MS_LOG(WARNING) << "DoParameterNodeTrans failed, input node name: " << input_node->fullname_with_scope();
-        }
-      }
-    }
+  ret = DoNodeProcess();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "DoNodeProcess failed.";
+    return ret;
   }
   return RET_OK;
 }
@@ -147,6 +105,65 @@ int DTypeTransformPass::Uint8toInt8(uint8_t *data, int size) {
       data[i] = INT8_MIN;
     } else {
       data[i] = static_cast<int8_t>(temp);
+    }
+  }
+  return RET_OK;
+}
+
+// update data type and zp
+int DTypeTransformPass::DoNodeProcess() {
+  auto cnodes = func_graph_->GetOrderedCnodes();
+  for (auto &cnode : cnodes) {
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast) || opt::IsSpecialType(cnode)) {
+      continue;
+    }
+    TypeId cnode_dtype = kNumberTypeFloat32;
+    if (opt::GetDataTypeFromAnfNode(cnode, &cnode_dtype) != RET_OK) {
+      MS_LOG(WARNING) << "Get data type failed, cnode type: " << cnode->type_name();
+      continue;
+    }
+    if (cnode_dtype != kNumberTypeUInt8 && !CheckNodeInSet(cnode, kFP32OutputOperator)) {
+      continue;
+    }
+    auto curr_quant_param_holder = GetCNodeQuantHolder(cnode);
+    CHECK_NULL_RETURN(curr_quant_param_holder);
+    if (cnode_dtype == kNumberTypeUInt8) {
+      if (UpdateDataType(cnode, kNumberTypeInt8) != RET_OK) {
+        MS_LOG(ERROR) << "Update data type failed, cnode name: " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      if (curr_quant_param_holder->get_output_quant_params().empty()) {
+        MS_LOG(ERROR) << "output quant params empty.";
+        return RET_ERROR;
+      }
+      auto out_quant_params = curr_quant_param_holder->get_output_quant_params()[0];
+      for (auto &quant_param : out_quant_params) {
+        quant_param.zeroPoint -= kU8ZeroPointOffset;
+      }
+      curr_quant_param_holder->set_output_quant_param(0, out_quant_params);
+    }
+    for (size_t i = 1; i < cnode->size(); i++) {
+      auto input_node = cnode->input(i);
+      CHECK_NULL_RETURN(input_node);
+      if (IsGraphInput(input_node)) {
+        continue;
+      } else if (input_node->isa<mindspore::CNode>()) {
+        // updata input_quant_params
+        if (curr_quant_param_holder->get_input_quant_params().size() < i) {
+          MS_LOG(ERROR) << "quant params invalid.";
+          return RET_ERROR;
+        }
+        auto input_quant_params = curr_quant_param_holder->get_input_quant_params()[i - 1];
+        for (auto &quant_param : input_quant_params) {
+          quant_param.zeroPoint -= kU8ZeroPointOffset;
+        }
+        curr_quant_param_holder->set_input_quant_param(i - 1, input_quant_params);
+      } else if (input_node->isa<mindspore::Parameter>()) {
+        auto ret = DoParameterNodeTrans(cnode, input_node->cast<ParameterPtr>(), i);
+        if (ret != RET_OK) {
+          MS_LOG(WARNING) << "DoParameterNodeTrans failed, input node name: " << input_node->fullname_with_scope();
+        }
+      }
     }
   }
   return RET_OK;
