@@ -39,6 +39,26 @@ class CheckDepthWise : public Validator {
   }
 };
 
+bool IsSameNumberList(const std::vector<int64_t> &vec, int64_t n) {
+  return std::all_of(vec.begin(), vec.end(), [n](int64_t i) { return i == n; });
+}
+
+class CheckAlgorithm : public Validator {
+ public:
+  bool Check(const OpDesc &e) override {
+    const auto kernel_size = GetValue<std::vector<int64_t>>(e.Attrs().find("kernel_size")->second);
+    const auto stride = GetValue<std::vector<int64_t>>(e.Attrs().find("stride")->second);
+    const auto dilation = GetValue<std::vector<int64_t>>(e.Attrs().find("dilation")->second);
+    constexpr int64_t winograd_kernel_size = 3;
+    constexpr int64_t one_kernel_size = 1;
+    if ((IsSameNumberList(kernel_size, winograd_kernel_size) || IsSameNumberList(kernel_size, one_kernel_size)) &&
+        IsSameNumberList(stride, 1LL) && IsSameNumberList(dilation, 1LL)) {
+      return false;
+    }
+    return true;
+  }
+};
+
 class Conv2DFusion : public OpDesc {
  public:
   Conv2DFusion() {
@@ -47,6 +67,7 @@ class Conv2DFusion : public OpDesc {
                                              "weight_coi",  "weight_cio",  "weight_cii"};
     (void)validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
     (void)validators_.emplace_back(std::make_unique<CheckDepthWise>());
+    (void)validators_.emplace_back(std::make_unique<CheckAlgorithm>());
   }
   ~Conv2DFusion() = default;
 
