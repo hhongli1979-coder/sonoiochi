@@ -589,6 +589,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     return nullptr;
   }
 
+  status = QATTransform(old_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Do QATTransform failed.";
+    return nullptr;
+  }
+
   status = DoQuantize(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do Quantize failed.";
