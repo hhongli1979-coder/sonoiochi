@@ -107,12 +107,12 @@ if(MSLITE_ENABLE_CONTROLFLOW)
     set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_KERNEL_SRC})
 endif()
 
-if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
-    file(GLOB EXPERIMENT_SRC
-        ${LITE_DIR}/src/../experimental/src/exec_env_utils.cc
-        ${LITE_DIR}/src/../experimental/kernel/*.cc)
-    set(LITE_SRC ${LITE_SRC} ${EXPERIMENT_SRC})
-endif()
+# if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
+#     file(GLOB EXPERIMENT_SRC
+#         ${LITE_DIR}/src/../experimental/src/exec_env_utils.cc
+#         ${LITE_DIR}/src/../experimental/kernel/*.cc)
+#     set(LITE_SRC ${LITE_SRC} ${EXPERIMENT_SRC})
+# endif()
 
 if(MSLITE_ENABLE_RUNTIME_GLOG)
     if(NOT MSLITE_ENABLE_RUNTIME_CONVERT AND NOT MSLITE_ENABLE_KERNEL_EXECUTOR)
@@ -177,88 +177,29 @@ set(LITE_SRC
     ${LITE_DIR}/src/litert/weight_decoder.cc
     )
 
-if(MSLITE_GPU_BACKEND STREQUAL opencl)
-    file(GLOB_RECURSE OPENCL_RUNTIME_SRC
-            ${LITE_DIR}/src/litert/kernel/gpu/opencl/*.cc
-            )
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${OPENCL_RUNTIME_SRC}
-            )
-endif()
-
-if(MSLITE_GPU_BACKEND STREQUAL cuda)
-    file(GLOB CUDA_RUNTIME_SRC
-            ${LITE_DIR}/src/litert/gpu/*.cc
-            ${LITE_DIR}/src/litert/gpu/cuda/*.cc
-            )
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${CUDA_RUNTIME_SRC}
-            )
-endif()
 if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
   set(TRAIN_SRC_WITH_MD
             ${LITE_DIR}/src/train/train_loop.cc
           )
 endif()
 
+# file(GLOB EXPRESSION_OPS
+#   ${LITE_DIR}/src/expression/ops/*.cc
+#   )
 
-file(GLOB CXX_API_EXPRESSION
-  ${LITE_DIR}/src/litert/cxx_api/expression/*.cc
-  )
-
-file(GLOB EXPRESSION_OPS
-  ${LITE_DIR}/src/expression/ops/*.cc
-  )
-
-set(EXPRESSION_SRC
-    ${CXX_API_EXPRESSION}
-    ${LITE_DIR}/src/expression/export.cc
-    ${LITE_DIR}/src/expression/expr.cc
-    ${LITE_DIR}/src/expression/import.cc
-    ${LITE_DIR}/src/expression/net.cc
-    ${LITE_DIR}/src/expression/node.cc
-    ${LITE_DIR}/src/expression/ops.cc
-    ${LITE_DIR}/src/expression/ops_utils.cc
-    ${LITE_DIR}/src/expression/param.cc
-    ${LITE_DIR}/src/expression/sequential.cc
-    ${EXPRESSION_OPS}
-  )
-
-set(TRAIN_SRC
-        ${API_TRAIN_SRC}
-        ${TRAIN_SRC_WITH_MD}
-        ${EXPRESSION_SRC}
-        ${LITE_DIR}/src/common/quant_utils.cc
-        ${LITE_DIR}/src/litert/cxx_api/metrics/accuracy.cc
-        ${LITE_DIR}/src/litert/cxx_api/train/model_build.cc
-        ${LITE_DIR}/src/litert/cxx_api/train/model_build_impl.cc
-        ${LITE_DIR}/src/litert/cxx_api/train/converters.cc
-        ${LITE_DIR}/src/litert/cxx_api/train/train_support.cc
-        ${LITE_DIR}/src/train/train_populate_parameter.cc
-        ${LITE_DIR}/src/train/train_session.cc
-        ${LITE_DIR}/src/train/graph_fusion.cc
-        ${LITE_DIR}/src/train/graph_dropout.cc
-        ${LITE_DIR}/src/train/transfer_session.cc
-        ${LITE_DIR}/src/train/train_utils.cc
-        ${LITE_DIR}/src/train/loss_monitor.cc
-        ${LITE_DIR}/src/train/lr_scheduler.cc
-        ${LITE_DIR}/src/train/accuracy_metrics.cc
-        ${LITE_DIR}/src/train/accuracy_monitor.cc
-        ${LITE_DIR}/src/train/classification_train_accuracy_monitor.cc
-        ${LITE_DIR}/src/train/train_export.cc
-        ${LITE_DIR}/src/train/opt_allocator.cc
-        ${LITE_DIR}/src/common/storage.cc
-        ${TOOLS_DIR}/converter/optimizer.cc
-        ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pass.cc
-        ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pattern.cc
-        ${TOOLS_DIR}/common/meta_graph_utils.cc
-        ${TOOLS_DIR}/converter/legacy_optimizer/fusion/matmul_biasadd_fusion_pass.cc
-        ${TOOLS_DIR}/converter/legacy_optimizer/graph/dropout_node_remove_pass.cc
-        ${TOOLS_DIR}/converter/legacy_optimizer/graph/isolated_node_remove_pass.cc
-        ${TOOLS_DIR}/converter/legacy_optimizer/graph/subgraph_node_pass.cc
-        )
+# set(EXPRESSION_SRC
+#     ${CXX_API_EXPRESSION}
+#     ${LITE_DIR}/src/expression/export.cc
+#     ${LITE_DIR}/src/expression/expr.cc
+#     ${LITE_DIR}/src/expression/import.cc
+#     ${LITE_DIR}/src/expression/net.cc
+#     ${LITE_DIR}/src/expression/node.cc
+#     ${LITE_DIR}/src/expression/ops.cc
+#     ${LITE_DIR}/src/expression/ops_utils.cc
+#     ${LITE_DIR}/src/expression/param.cc
+#     ${LITE_DIR}/src/expression/sequential.cc
+#     ${EXPRESSION_OPS}
+#   )
 
 if(MSLITE_ENABLE_MINDRT)
     set(LITE_SRC ${LITE_SRC}
@@ -279,14 +220,6 @@ else()
         )
 endif()
 
-if(MSLITE_ENABLE_GRAPH_KERNEL)
-    file(GLOB_RECURSE GRAPH_KERNEL_SRC
-        ${TOOLS_DIR}/graph_kernel/common/*.cc
-        ${TOOLS_DIR}/graph_kernel/runtime/*.cc
-        )
-    set(LITE_SRC ${LITE_SRC} ${GRAPH_KERNEL_SRC})
-endif()
-
 if(NOT MSLITE_ENABLE_COREML)
     set(LITE_SRC ${LITE_SRC}
         ${LITE_DIR}/src/litert/delegate/coreml/stub/coreml_delegate_stub.cc)
@@ -305,8 +238,8 @@ add_dependencies(msplugin_infer_lite_src_mid fbs_src)
 
 add_library(msplugin-ge-litert SHARED $<TARGET_OBJECTS:msplugin_infer_lite_src_mid>)
 
-add_dependencies(msplugin-ge-litert mindspore_converter)
-target_link_libraries(msplugin-ge-litert mindspore_converter)
+# add_dependencies(msplugin-ge-litert mindspore_converter)
+# target_link_libraries(msplugin-ge-litert mindspore_converter)
 
 if(MSVC)
     set_target_properties(msplugin-ge-litert PROPERTIES PREFIX lib)
