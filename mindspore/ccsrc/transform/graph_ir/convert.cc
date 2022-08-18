@@ -569,9 +569,10 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
   // Convert Tile input1 to int32
   ConvertTile(anf_graph_);
   // Convert all anf node to Operator
-  MS_LOG(DEBUG) << "convert all node";
+  MS_LOG(INFO) << "convert all node, graph: " << anf_graph_->ToString();
   std::vector<AnfNodePtr> nodes = GetOrderedCNodes(anf_graph_, while_cond_node_);
   for (auto &it : nodes) {
+    MS_LOG(INFO) << "Convert node: " << it->fullname_with_scope();
     if (IsSubGraph() && it->isa<Parameter>()) {
       continue;
     }
