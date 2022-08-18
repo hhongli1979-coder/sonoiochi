@@ -34,12 +34,12 @@ std::mutex PyNativeExecutor::instance_lock_;
 
 namespace {
 template <typename T, typename... Args>
-void PyNativeExecutorTry(const std::function<void(T *ret, const Args &...)> &method, T *ret, const Args &... args) {
-  const auto inst = PyNativeExecutor::GetInstance();
+T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &...args) {
+  const auto &inst = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);
   try {
-    method(ret, args...);
+    return method(args...);
   } catch (const py::error_already_set &ex) {
     // print function call stack info before release
     std::ostringstream oss;
@@ -82,9 +82,9 @@ py::object RealRunOp(const py::args &args) {
   const auto &executor = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(executor);
   FrontendOpRunInfoPtr op_run_info = executor->forward_executor()->GenerateOpRunInfo(args);
-  py::object ret = py::none();
-  PyNativeExecutorTry(executor->forward_executor()->RunOpS, &ret, op_run_info);
-  return ret;
+  PyNativeExecutorTry(executor->forward_executor()->RunOpS, op_run_info);
+  MS_EXCEPTION_IF_NULL(op_run_info->out_value);
+  return ValueToPyData(op_run_info->out_value);
 }
 
 py::object GetDynShape(const py::args &args) {
@@ -136,7 +136,7 @@ void PyNativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
   ms_context->set_param<std::string>(MS_CTX_KERNEL_BUILD_SERVER_DIR, kernel_build_server_dir_s);
 }
 
-void PyNativeExecutor::ClearRes() {
+void PyNativeExecutor::ClearRes() const {
   MS_LOG(DEBUG) << "Clear all res";
   session::PynativeTaskManager::GetInstance().Reset();
   runtime::OpExecutor::GetInstance().Reset();
@@ -183,9 +183,10 @@ void PyNativeExecutor::set_grad_flag(bool flag) const { grad_executor()->set_gra
 
 void PyNativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) const {
   MS_LOG(DEBUG) << "Set dynamic input for feed mode from cell id " << PyNativeAlgo::PyParser::GetIdByPyObj(cell);
-  forward_executor()->dynamic_shape()->SetDynamicInput(cell, args);
+  const auto &input_args_info = PyNativeAlgo::PyParser::GetInputArgsInfo(cell, args, true);
+  forward_executor()->dynamic_shape()->SetDynamicInput(input_args_info);
   // After set input, check previous top cell can be make to dynamic shape
-  forward_executor()->dynamic_shape()->CheckPreviousTopCellCanBeDynamicShape(cell, args);
+  forward_executor()->dynamic_shape()->CheckPreviousTopCellCanBeDynamicShape(input_args_info);
 }
 
 py::object PyNativeExecutor::GetDynamicInput(const py::object &actual_input) const {
@@ -197,21 +198,10 @@ py::object PyNativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad,
   return grad_executor()->CheckAlreadyRun(grad, cell, grad_hash_id, args);
 }
 
-py::object PyNativeExecutor::Run(const py::object &cell, const py::object &sens_param, const py::tuple &args) const {
-  py::object ret;
-  PyNativeExecutorTry(grad_executor()->RunGraph, &ret, cell, sens_param, args);
-  return ret;
-}
-
 void PyNativeExecutor::ClearCell(const py::object &cell) const {
   const auto &cell_id = PyNativeAlgo::PyParser::GetIdByPyObj(cell);
   MS_LOG(DEBUG) << "Clear cell res, cell id " << cell_id;
   grad_executor()->ClearCellRes(cell_id);
-}
-
-void PyNativeExecutor::ClearGrad(const py::object &cell, const py::args &args) const {
-  MS_LOG(DEBUG) << "Clear grad";
-  return grad_executor()->ClearGrad(cell, args);
 }
 
 void PyNativeExecutor::NewGraph(const py::object &cell, const py::args &args) const {
@@ -221,26 +211,23 @@ void PyNativeExecutor::NewGraph(const py::object &cell, const py::args &args) co
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
   }
-  const py::object ret;
-  PyNativeExecutorTry(grad_executor()->InitGraph, &ret, cell, args);
+  PyNativeExecutorTry(grad_executor()->InitGraph, cell, args);
 }
 
 void PyNativeExecutor::EndGraph(const py::object &cell, const py::object &out, const py::args &args) const {
-  forward_executor()->ProcessBeforeEndGraph(cell, args);
+  forward_executor()->ProcessBeforeEndGraph(cell);
 
   if (!grad_flag()) {
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
   }
-  const py::object ret;
-  PyNativeExecutorTry(grad_executor()->LinkGraph, &ret, cell, out, args);
+  PyNativeExecutorTry(grad_executor()->LinkGraph, cell, out, args);
   forward_executor()->ProcessAfterEndGraph();
 }
 
-void PyNativeExecutor::GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
-                               const py::object &grad_position, const py::args &args) const {
-  const py::object ret;
-  PyNativeExecutorTry(grad_executor()->GradGraph, &ret, grad, cell, weights, grad_position, args);
+py::object PyNativeExecutor::Run(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
+                                 const py::object &grad_position, const py::args &args) const {
+  return PyNativeExecutorTry(grad_executor()->RunGraph, grad, cell, weights, grad_position, args);
 }
 
 py::object PyNativeExecutor::GradMsFunction(const py::object &out, const py::args &args) const {
@@ -259,10 +246,8 @@ REGISTER_PYBIND_DEFINE(PynativeExecutor_, ([](const py::module *m) {
                            .def("end_graph", &PyNativeExecutor::EndGraph, "pynative end a graph.")
                            .def("check_run", &PyNativeExecutor::CheckAlreadyRun, "pynative check graph run before.")
                            .def("grad_ms_function", &PyNativeExecutor::GradMsFunction, "pynative grad for ms_function.")
-                           .def("grad_net", &PyNativeExecutor::GradNet, "pynative grad graph.")
                            .def("clear_cell", &PyNativeExecutor::ClearCell, "pynative clear status.")
                            .def("clear_res", &PyNativeExecutor::ClearRes, "pynative clear exception res.")
-                           .def("clear_grad", &PyNativeExecutor::ClearGrad, "pynative clear grad status.")
                            .def("sync", &PyNativeExecutor::Sync, "pynative sync stream.")
                            .def("set_lazy_build", &PyNativeExecutor::SetLazyBuild, "pynative build kernel async")
                            .def("__call__", &PyNativeExecutor::Run, "pynative executor run grad graph.")

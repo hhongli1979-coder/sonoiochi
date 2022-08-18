@@ -783,24 +783,6 @@ class _PynativeExecutor:
         """
         return self._executor.check_run(grad, obj, grad_hash_id, *args, *(kwargs.values()))
 
-    def grad(self, obj, grad, weights, grad_position, *args, **kwargs):
-        """
-        Get grad graph.
-
-        Args:
-            obj (Function/Cell): The function or cell instance.
-            grad (GradOperation): The gradoperation object.
-            weights (ParameterTuple): The weights of cell instance.
-            grad_position (Union(int, tuple[int])): If int, get the gradient with respect to single input.
-              If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: 0.
-            args (tuple): Function or cell input arguments.
-            kwargs (dict): keyword arguments.
-
-        Return:
-            None.
-        """
-        self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
-
     def del_cell(self, obj):
         """
         Clean resource for cell.
@@ -821,20 +803,6 @@ class _PynativeExecutor:
             None.
         """
         return self._executor.clear_res()
-
-    def clear_grad(self, obj, *args, **kwargs):
-        """
-        Clean resource after building grad graph.
-
-        Args:
-            obj (Function/Cell): The function or cell instance.
-            args (tuple): Function or cell input arguments.
-            kwargs (dict): keyword arguments.
-
-        Return:
-            None.
-        """
-        self._executor.clear_grad(obj, *args, *(kwargs.values()))
 
     def sync(self):
         """
@@ -968,20 +936,23 @@ class _PynativeExecutor:
         """
         return self._top_cell
 
-    def __call__(self, sens_param, obj, *args, **kwargs):
+    def __call__(self, obj, grad, weights, grad_position, *args, **kwargs):
         """
         PyNative executor run grad graph.
 
-        Args:
+         Args:
             obj (Function/Cell): The function or cell instance.
+            grad (GradOperation): The gradoperation object.
+            weights (ParameterTuple): The weights of cell instance.
+            grad_position (Union(int, tuple[int])): If int, get the gradient with respect to single input.
+              If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: 0.
             args (tuple): Function or cell input arguments.
             kwargs (dict): keyword arguments.
 
         Return:
             The return object after running grad graph.
         """
-        args = args + tuple(kwargs.values())
-        return self._executor(sens_param, obj, args)
+        return self._executor(grad, obj, weights, grad_position, *args, *(kwargs.values()))
 
 
 class _CellGraphExecutor:

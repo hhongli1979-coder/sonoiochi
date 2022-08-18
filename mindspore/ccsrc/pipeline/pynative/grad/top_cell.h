@@ -59,23 +59,6 @@ struct GraphInfo {
 };
 using GraphInfoPtr = std::shared_ptr<GraphInfo>;
 
-struct CellSelfInfo {
-  CellSelfInfo() = default;
-  ~CellSelfInfo() = default;
-  CellSelfInfo(std::string cell_self_id, std::vector<std::string> args_id, std::vector<abstract::ShapePtr> args_shape,
-               std::vector<TypePtr> args_type)
-      : cell_self_id(std::move(cell_self_id)),
-        args_id(std::move(args_id)),
-        args_shape(std::move(args_shape)),
-        args_type(std::move(args_type)) {}
-
-  std::string cell_self_id;
-  std::vector<std::string> args_id;
-  std::vector<abstract::ShapePtr> args_shape;
-  std::vector<TypePtr> args_type;
-};
-using CellSelfInfoPtr = std::shared_ptr<CellSelfInfo>;
-
 class TopCellInfo {
  public:
   TopCellInfo() = default;
@@ -128,13 +111,13 @@ class TopCellInfo {
   const std::string &already_run_cell_id() const { return already_run_cell_id_; }
   void set_already_run_cell_id(const std::string &already_run_cell_id) { already_run_cell_id_ = already_run_cell_id; }
   void set_input_args_id(const std::string &input_args_id) { input_args_id_ = input_args_id; }
+  const std::string &input_args_id() const { return input_args_id_; }
   const std::string &grad_operation() const { return grad_operation_; }
   void set_grad_operation(const std::string &grad_operation) { grad_operation_ = grad_operation; }
   const abstract::AbstractBasePtr &last_output_abs() const { return last_output_abs_; }
   void set_last_output_abs(const abstract::AbstractBasePtr &last_output_abs) { last_output_abs_ = last_output_abs; }
-  CellSelfInfoPtr cell_self_info() const { return cell_self_info_; }
-  void set_cell_self_info(const CellSelfInfoPtr &cell_self_info) { cell_self_info_ = cell_self_info; }
-  void SetCellSelfInfoForTopCell(const py::object &cell, const py::args &args);
+  const InputArgsInfoPtr &input_args_info() const { return input_args_info_; }
+  void set_input_args_info(const InputArgsInfoPtr &input_args_info) { input_args_info_ = input_args_info; }
   void EraseFromSubCellList(const std::string &cell_id) { (void)sub_cell_list_.erase(cell_id); }
   void SetSubCellList(const std::string &cell_id) { (void)sub_cell_list_.emplace(cell_id); }
   const mindspore::HashSet<std::string> &sub_cell_list() const { return sub_cell_list_; }
@@ -158,10 +141,9 @@ class TopCellInfo {
                                                 const std::vector<tensor::TensorPtr> &forward_tensors) {
     op_info_with_ms_func_forward_tensors_[op_info] = forward_tensors;
   }
-  const std::string &input_args_id() const { return input_args_id_; }
   std::string all_op_info() const { return all_op_info_; }
   void set_all_op_info(const std::string &all_op_info) { all_op_info_ = all_op_info; }
-  void ResetTopCellInfo(const py::args &args);
+  void ResetTopCellInfo(const std::string &input_args_id);
   void SaveOpInfo(const std::string &op_info, const std::vector<tensor::TensorPtr> &op_out_tensors);
   void RecordGradOpInfo(const FrontendOpRunInfoPtr &op_run_info);
   void SetParamNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const ParameterPtr &param);
@@ -169,7 +151,7 @@ class TopCellInfo {
                                 int64_t index = -1);
   void SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const AnfNodePtr &node,
                                 const std::vector<int64_t> &index);
-  void SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const ValuePtr &v, const AnfNodePtr &node,
+  void SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const string &id, const AnfNodePtr &node,
                                   bool is_param = false);
   std::string GetAlreadyRunCellId(const std::string &cell_id) const;
   void ChangeTopCellInfo(size_t args_size);
@@ -182,7 +164,7 @@ class TopCellInfo {
   void SetOpInfoWithTensorId(const std::string &op_info, const std::string &tensor_id) {
     (void)op_info_with_tensor_id_[op_info].emplace_back(tensor_id);
   }
-  void SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const ValuePtr &v, const AnfNodePtr &node,
+  void SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const string &id, const AnfNodePtr &node,
                                       const std::vector<int64_t> &index_sequence, bool is_param);
 
  private:
@@ -209,7 +191,7 @@ class TopCellInfo {
   std::string all_op_info_;
   std::string grad_operation_;
   abstract::AbstractBasePtr last_output_abs_;
-  CellSelfInfoPtr cell_self_info_{nullptr};
+  InputArgsInfoPtr input_args_info_{nullptr};
   OrderedMap<FuncGraphPtr, GraphInfoPtr> graph_info_map_;
   mindspore::HashSet<std::string> sub_cell_list_;
   // Record `register hook` or `remove hook` function has been called by sub cell
