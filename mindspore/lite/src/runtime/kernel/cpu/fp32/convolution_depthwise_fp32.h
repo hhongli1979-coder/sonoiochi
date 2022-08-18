@@ -33,15 +33,15 @@ class ConvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
   ~ConvolutionDepthwiseCPUKernel() override {
     if (conv_dw_calc_param_ != nullptr) {
       if (conv_dw_calc_param_->num_pixels_ != nullptr) {
-        free(conv_dw_calc_param_->num_pixels_);
+        ms_context_->allocator->Free(conv_dw_calc_param_->num_pixels_);
         conv_dw_calc_param_->num_pixels_ = nullptr;
       }
       if (conv_dw_calc_param_->out_w_start_ != nullptr) {
-        free(conv_dw_calc_param_->out_w_start_);
+        ms_context_->allocator->Free(conv_dw_calc_param_->out_w_start_);
         conv_dw_calc_param_->out_w_start_ = nullptr;
       }
       if (conv_dw_calc_param_->out_w_end_ != nullptr) {
-        free(conv_dw_calc_param_->out_w_end_);
+        ms_context_->allocator->Free(conv_dw_calc_param_->out_w_end_);
         conv_dw_calc_param_->out_w_end_ = nullptr;
       }
       delete conv_dw_calc_param_;
