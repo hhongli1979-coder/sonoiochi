@@ -8,11 +8,11 @@ function Run_x86_codegen() {
     mkdir -p $1
 
     # Unzip x86 runtime and converter
-    cd ${x86_path} || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
-    cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+    cd ${x86_path}
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz
+    cd ${x86_path}/mindspore-lite-${version}-linux-x64/
 
-    cp tools/converter/converter/converter_lite ./ || exit 1
+    cp tools/converter/converter/converter_lite ./
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./tools/converter/lib/:./tools/converter/third_party/glog/lib
 
     while read line; do
@@ -56,7 +56,7 @@ function Run_x86_codegen() {
       out_dtype="DEFAULT"
 
       # start running converter
-      cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+      cd ${x86_path}/mindspore-lite-${version}-linux-x64/
       echo ${model_name} >> "$4"
       echo './converter_lite  --fmk='${model_fmk}' --modelFile='${model_file}' --weightFile='${weight_file}' --outputFile='${output_file}\
         ' --inputDataType='${in_dtype}' --outputDataType='${out_dtype}' --inputShape='${spec_shapes}\
@@ -68,7 +68,6 @@ function Run_x86_codegen() {
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' pass';echo ${converter_result} >> $5
       else
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' failed';echo ${converter_result} >> $5
-          return 1;
       fi
 
       bind_mode=""
@@ -82,9 +81,9 @@ function Run_x86_codegen() {
       echo ${model_name} >> "$4"
 
       # 1. build benchmark
-      mkdir -p ${output_file}/build && cd ${output_file}/build || exit 1
+      mkdir -p ${output_file}/build && cd ${output_file}/build
       cmake -DPKG_PATH=${x86_path}/mindspore-lite-${version}-linux-x64 ${output_file} >> $4
-      make || return 1
+      make
       # 2. run benchmark
       echo "net file: ${output_file}/src/net.bin" >> $4
       echo "./benchmark ${models_path}/input_output/input/${model_name}.ms.bin ${output_file}/src/net.bin 1 ${models_path}/input_output/output/${model_name}.ms.out ${thread_num} ${bind_mode}" >> $4
@@ -93,7 +92,6 @@ function Run_x86_codegen() {
           run_result='x86_codegen'${suffix}': '${model_name}' pass'; echo ${run_result} >> $5
       else
           run_result='x86_codegen'${suffix}': '${model_name}' failed'; echo ${run_result} >> $5;
-          return 1;
       fi
     done < $3
 }
@@ -106,19 +104,17 @@ function Run_cortex_m_codegen() {
 
     if [[ "X$STM32_DEMO_PATH" == "X" ]]; then
       echo "error: to run cortex-m ci, you need to set STM32_DEMO_PATH to declare the path of STM32 project."
-      exit 1
     fi
     if [[ "X$STM32_CUBE_PROG_PATH" == "X" ]]; then
       echo "error: to run cortex-m ci, you need to set STM32_CUBE_PROG_PATH to declare the path of STM32CubeProgrammer."
-      exit 1
     fi
 
     # Unzip x86 runtime and converter
-    cd ${x86_path} || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
-    cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+    cd ${x86_path}
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz
+    cd ${x86_path}/mindspore-lite-${version}-linux-x64/
 
-    cp tools/converter/converter/converter_lite ./ || exit 1
+    cp tools/converter/converter/converter_lite ./
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./tools/converter/lib/:./tools/converter/third_party/glog/lib
 
     while read line; do
@@ -166,7 +162,7 @@ function Run_cortex_m_codegen() {
       out_dtype="DEFAULT"
 
       # start running converter
-      cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+      cd ${x86_path}/mindspore-lite-${version}-linux-x64/
       echo ${model_name} >> "$4"
       echo './converter_lite  --fmk='${model_fmk}' --modelFile='${model_file}' --weightFile='${weight_file}' --outputFile='${output_file}\
         ' --inputDataType='${in_dtype}' --outputDataType='${out_dtype}' --inputShape='${spec_shapes}\
@@ -178,7 +174,6 @@ function Run_cortex_m_codegen() {
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' pass';echo ${converter_result} >> $5
       else
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' failed';echo ${converter_result} >> $5
-          return 1;
       fi
 
       bind_mode=""
@@ -192,33 +187,32 @@ function Run_cortex_m_codegen() {
       echo ${model_name} >> "$4"
 
       # 1. build benchmark
-      mkdir -p ${output_file}/build || exit 1
-      cp ${cortex_path}/mindspore-lite-${version}-none-cortex-m7.tar.gz ${output_file}/ || exit 1
-      cd ${output_file} || exit 1
+      mkdir -p ${output_file}/build
+      cp ${cortex_path}/mindspore-lite-${version}-none-cortex-m7.tar.gz ${output_file}/
+      cd ${output_file}
       in_data=`cat ${models_path}/input_output/input/${model_name}.ms.in.txt`
       out_data=`cat ${models_path}/input_output/output/${model_name}.ms.out.txt`
       sed -i "s/float calib_input0_data\[NET_INPUT0_SIZE\] = {};/float calib_input0_data\[NET_INPUT0_SIZE\] = {${in_data}};/g" benchmark/data.c
       sed -i "s/float calib_output0_data\[NET_OUTPUT0_SIZE\] = {};/float calib_output0_data\[NET_OUTPUT0_SIZE\] = {${out_data}};/g" benchmark/data.c
       sed -i "s/VERSION_STR=1.8.0/VERSION_STR=${version}/g" build.sh
-      bash build.sh || exit 1
+      bash build.sh
       cp -r ${output_file}/mindspore-lite-${version}-none-cortex-m7 ${output_file}/build/
-      cd ${stm_demo_file} || exit 1
+      cd ${stm_demo_file}
       [ -n "${stm_demo_file}" ] && rm -rf ${stm_demo_file}/build
       sed -i "s/LITE_PACK =/LITE_PACK = mindspore-lite-${version}-none-cortex-m7/g" Makefile
-      make >> "$4" || return 1
+      make >> "$4"
 
       continue
       # 2. run benchmark
-      bash ${STM32_CUBE_PROG_PATH}/bin/STM32_Programmer.sh -c port=SWD -w build/test_767_01.bin 0x08000000 -s 0x08000000 || exit 1
+      bash ${STM32_CUBE_PROG_PATH}/bin/STM32_Programmer.sh -c port=SWD -w build/test_767_01.bin 0x08000000 -s 0x08000000
       sleep 3
-      bash ${STM32_CUBE_PROG_PATH}/bin/STM32_Programmer.sh -c port=SWD model=HOTPLUG --upload 0x20000000 0x1 ret.bin  || exit 1
+      bash ${STM32_CUBE_PROG_PATH}/bin/STM32_Programmer.sh -c port=SWD model=HOTPLUG --upload 0x20000000 0x1 ret.bin
       calib_ret=`cat ret.bin`
       if [[ ${calib_ret} = 1 ]];then
           run_result='cortex_codegen'${suffix}': '${model_name}' pass'; echo ${run_result} >> $5
       else
           run_result='cortex_codegen'${suffix}': '${model_name}' failed'; echo ${run_result} >> $5;
           echo "return is "${calib_ret} >> $5;
-          return 1;
       fi
     done < $3
 }
@@ -241,16 +235,16 @@ function Run_arm_codegen() {
       toolchain_name="clang"
       package_path=${arm32_path}
     fi
-    cd ${package_path} || exit 1
-    tar -zxf mindspore-lite-${version}-android-${package_suffix}.tar.gz || exit 1
+    cd ${package_path}
+    tar -zxf mindspore-lite-${version}-android-${package_suffix}.tar.gz
     local PKG_PATH=${package_path}/mindspore-lite-${version}-android-${package_suffix}
 
     # Unzip x86 runtime and converter
-    cd ${x86_path} || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
-    cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+    cd ${x86_path}
+    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz
+    cd ${x86_path}/mindspore-lite-${version}-linux-x64/
 
-    cp tools/converter/converter/converter_lite ./ || exit 1
+    cp tools/converter/converter/converter_lite ./
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./tools/converter/lib/:./tools/converter/third_party/glog/lib
 
     rm -rf $1
@@ -298,7 +292,7 @@ function Run_arm_codegen() {
       out_dtype="DEFAULT"
 
       # start running converter
-      cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+      cd ${x86_path}/mindspore-lite-${version}-linux-x64/
       echo ${model_name} >> "$4"
       echo './converter_lite  --fmk='${model_fmk}' --modelFile='${model_file}' --weightFile='${weight_file}' --outputFile='${output_file}\
         ' --inputDataType='${in_dtype}' --outputDataType='${out_dtype}' --inputShape='${spec_shapes}\
@@ -310,11 +304,10 @@ function Run_arm_codegen() {
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' pass';echo ${converter_result} >> $5
       else
           converter_result='converter '${model_type}''${quant_type}' '${model_name}' failed';echo ${converter_result} >> $5
-          return 1;
       fi
 
       rm -rf $1/benchmark
-      mkdir -p $1/benchmark && cd $1/benchmark || exit 1
+      mkdir -p $1/benchmark && cd $1/benchmark
 
       {
           echo "cmake -DCMAKE_BUILD_TYPE=Release
@@ -333,13 +326,13 @@ function Run_arm_codegen() {
                 -DPLATFORM_${platform}=ON \
                 -DPKG_PATH=${PKG_PATH} $1/${model_name}
           make -j4
-      } >> $4  || return 1
+      } >> $4
 
       benchmark_dir="$1/codegen_test_$7"
       rm -rf "$benchmark_dir"
-      mkdir "$benchmark_dir" && cd "$benchmark_dir" || exit 1
-      cp -a "$1/benchmark/benchmark" "$benchmark_dir/benchmark" || exit 1
-      cp -a "$1/$model_name/src/net.bin" "$benchmark_dir/net.bin" || exit 1
+      mkdir "$benchmark_dir" && cd "$benchmark_dir"
+      cp -a "$1/benchmark/benchmark" "$benchmark_dir/benchmark"
+      cp -a "$1/$model_name/src/net.bin" "$benchmark_dir/net.bin"
 
       {
             echo "ls $benchmark_dir:"
@@ -371,7 +364,6 @@ function Run_arm_codegen() {
             run_result=$7'_codegen: '${model_name}' pass'; echo ${run_result} >> $5
         else
             run_result=$7'_codegen: '${model_name}' failed'; echo ${run_result} >> $5;
-            return 1;
         fi
     done < $3
 
@@ -406,7 +398,7 @@ while getopts "r:m:d:e:l:" opt; do
             ;;
         ?)
         echo "unknown para"
-        exit 1;;
+        ;;
     esac
 done
 
