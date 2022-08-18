@@ -19,6 +19,7 @@
 from __future__ import absolute_import
 from mindspore import Tensor, CSRTensor, COOTensor, ms_class
 from mindspore import dtype as mstype
+from mindspore.nn import Cell
 
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
@@ -270,6 +271,9 @@ def hasattr(x, attr):  # pylint: disable=redefined-builtin
     Returns:
         Boolean value, indicates whether the object x has attribute attr.
     """
+    # Cell object has default value
+    if isinstance(x, Cell):
+        return True
     out = getattr(x, attr, None)
     return out is not None
 

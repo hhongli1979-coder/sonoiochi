@@ -14,6 +14,7 @@
 # ============================================================================
 """test graph hasattr"""
 
+import pytest
 import numpy as np
 
 import mindspore.nn as nn
@@ -237,6 +238,7 @@ def test_hasattr_cell_obj():
     assert foo()
 
 
+@pytest.mark.skip(reason='For cell, hasattr always return true.')
 def test_hasattr_cell_obj_2():
     """
     Feature: Syntax hasattr.
@@ -252,6 +254,7 @@ def test_hasattr_cell_obj_2():
     assert not foo()
 
 
+@pytest.mark.skip(reason='For cell, hasattr always return true.')
 def test_hasattr_cell_obj_concate_input():
     """
     Feature: Syntax hasattr.
