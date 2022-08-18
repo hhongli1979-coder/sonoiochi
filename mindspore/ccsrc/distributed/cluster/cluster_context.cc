@@ -219,6 +219,11 @@ void ClusterContext::InitSchedulerIp() {
   if (scheduler_host_.empty()) {
     MS_LOG(EXCEPTION) << kEnvSchedulerHost << " is empty. " << kEnvSchedulerHost;
   }
+
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice &&
+      scheduler_host_ != kLocalHost) {
+    MS_LOG(EXCEPTION) << "For GPU distributed training of enterprise version, the scheduler IP must be 127.0.0.1.";
+  }
 }
 
 void ClusterContext::InitSchedulerPort() {

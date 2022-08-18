@@ -13,14 +13,8 @@
 # limitations under the License.
 # ============================================================================
 import os
-import pytest
 from mindspore import context
 
-
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
 def test_hccl_allreduce():
     """
     Feature: mpi run 8P case

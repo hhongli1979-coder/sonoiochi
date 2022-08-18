@@ -14,11 +14,7 @@
 # ============================================================================
 
 import os
-import pytest
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_single
 def test_pynative_nccl_allreduce():
     return_code = os.system("mpirun -n 8 pytest -s test_pynative_nccl_allreduce.py")
     assert return_code == 0

@@ -29,7 +29,6 @@ parse_device()
   if [[ "X$DEVICE" == "Xgpu" ]]; then
     export ENABLE_GPU="on"
     ENABLE_CPU="on"
-    ENABLE_MPI="on"
     # version default 10.1
     if [[ "X$DEVICE_VERSION" == "X" ]]; then
       DEVICE_VERSION=10.1
@@ -54,7 +53,6 @@ parse_device()
       export ENABLE_D="on"
       export ENABLE_ACL="on"
       ENABLE_CPU="on"
-      export ENABLE_MPI="on"
       export ENABLE_AKG="on"
     else
       echo "Invalid value ${DEVICE_VERSION} for option -V"

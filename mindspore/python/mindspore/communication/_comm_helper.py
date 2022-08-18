@@ -227,7 +227,7 @@ def check_parameter_available(func):
                 raise RuntimeError("Distributed Communication doesn't have HCCL built in")
             if backend is Backend.HCCL_MPI and not is_mpi_available():
                 raise RuntimeError("Distributed Communication doesn't have MPI built in")
-            if backend is Backend.NCCL and not is_nccl_available():
+            if backend is Backend.NCCL and _check_mpi_envs() and not is_nccl_available():
                 raise RuntimeError("Distributed Communication doesn't have NCCL built in")
 
         if group is None:
