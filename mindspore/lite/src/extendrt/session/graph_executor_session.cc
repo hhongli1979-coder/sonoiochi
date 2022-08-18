@@ -64,7 +64,6 @@ Status GraphExecutorSession::RunGraph(const std::vector<tensor::TensorPtr> &inpu
   MS_EXCEPTION_IF_NULL(outputs);
   std::vector<tensor::Tensor> executor_inputs, executor_outputs;
   executor_inputs = TensorUtils::TensorPtrToTensor(inputs);
-  auto ret = graph_executor_->RunGraph(kernel_graph_, executor_inputs, &executor_outputs, options_);
   bool ret = true;
   if (is_use_kernel_graph_) {
     ret = graph_executor_->RunGraph(kernel_graph_, executor_inputs, &executor_outputs, options_);
