@@ -12,14 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+""" Test mindpandas lazy mode """
 from itertools import product
 from mindspore import log as logger
 import mindspore.pandas as mpd
-import pandas as pd
 import numpy as np
+import pandas as pd
 
 list_of_partition_shapes = [(1, 1), (2, 2), (4, 1), (1, 4), (16, 16)]
-testing_mode = 'quick' # Option is 'quick' or 'full'
+testing_mode = 'quick'  # Option is 'quick' or 'full'
+
 
 def helper_testing_mode_manager(mode, concurrency, runtime, helper_op):
     if testing_mode == 'full':
@@ -52,15 +54,17 @@ def helper_config_test_setting(mode, concurrency, runtime, helper_op, helper_op_
         mpd.config.partition_shape = part_shape
         dict_helper_ops[helper_op](helper_op_mode)
 
+
 def compare_df(pd_res, mpd_res):
-        if isinstance(pd_res, pd.DataFrame) and isinstance(mpd_res, mpd.DataFrame):
-            mpd_res = mpd_res.to_pandas()
-            pd.testing.assert_frame_equal(mpd_res, pd_res, check_names=False)
-        elif isinstance(pd_res, pd.Series) and isinstance(mpd_res, mpd.Series):
-            mpd_res = mpd_res.to_pandas()
-            pd.testing.assert_series_equal(mpd_res, pd_res, check_names=False)
-        else:
-            assert(False)  # Mismatched type
+    if isinstance(pd_res, pd.DataFrame) and isinstance(mpd_res, mpd.DataFrame):
+        mpd_res = mpd_res.to_pandas()
+        pd.testing.assert_frame_equal(mpd_res, pd_res, check_names=False)
+    elif isinstance(pd_res, pd.Series) and isinstance(mpd_res, mpd.Series):
+        mpd_res = mpd_res.to_pandas()
+        pd.testing.assert_series_equal(mpd_res, pd_res, check_names=False)
+    else:
+        assert False  # Mismatched type
+
 
 def helper_op_pd_testing(data, op_name, kwargs):
     """
@@ -165,46 +169,50 @@ def helper_naexists_data_gen():
 
     return numpy_datas
 
+
 # ========= QUICK TEST ==========
+
 
 def helper_quick_test(mode, concurrency, runtime, op_name):
     def _create_dataframe():
         return pd.DataFrame({'C1': [23, 41, 9, np.NaN, np.NaN, np.NaN, 13, 73, 142, 90, 3],
-                                 'C2': [65, 32, np.NaN, np.NaN, np.NaN, np.NaN, 54, np.NaN, 50, np.NaN, np.NaN],
-                                 'C3': [13, 412, 235, np.NaN, 4231, 35, "0", 15, 31, "97", 757],
-                                 'C4': [54, 53, 64, 98, 9, 45, "76", 44, 33, "32", "311"],
-                                 'C5': [1, 3.0, 4.0, True, 6.3, 7, False, 33, 15, 0, 39],
-                                 'C6': [6, 2.0, 3.0, 5.03, 7.13, 9.01, 8, 4543, 21, 4, 689],
-                                 'C7': [np.NaN, 3, 1, 43, 65, 78, 74, 88, 77, 66, 68.98]}, 
-                                 index = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11"])
-    
+                             'C2': [65, 32, np.NaN, np.NaN, np.NaN, np.NaN, 54, np.NaN, 50, np.NaN, np.NaN],
+                             'C3': [13, 412, 235, np.NaN, 4231, 35, "0", 15, 31, "97", 757],
+                             'C4': [54, 53, 64, 98, 9, 45, "76", 44, 33, "32", "311"],
+                             'C5': [1, 3.0, 4.0, True, 6.3, 7, False, 33, 15, 0, 39],
+                             'C6': [6, 2.0, 3.0, 5.03, 7.13, 9.01, 8, 4543, 21, 4, 689],
+                             'C7': [np.NaN, 3, 1, 43, 65, 78, 74, 88, 77, 66, 68.98]},
+                            index=["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11"])
+
     # Note this quick test will generate 1 dataset for all, doesn't cover levels yet
     mpd.config.mode = mode
     mpd.config.concurrency = concurrency
     mpd.config.runtime = runtime
-    mpd.config.partition_shape = (3, 4) # uneven partition shape
+    mpd.config.partition_shape = (3, 4)  # uneven partition shape
     # data shape is (11, 7) with NaNs, strings, floats, and ints
     data = _create_dataframe()
 
     list_axis = [0, 1]
     for axis in list_axis:
         if op_name == 'count':
-            kwargs = {'axis':axis, 'numeric_only':False}
+            kwargs = {'axis': axis, 'numeric_only': False}
         elif op_name == 'max':
-            kwargs = {'axis':axis, 'skipna':True, 'numeric_only':True}
+            kwargs = {'axis': axis, 'skipna': True, 'numeric_only': True}
         elif op_name == 'mean':
-            kwargs = {'axis':axis, 'skipna':True, 'numeric_only':True}
+            kwargs = {'axis': axis, 'skipna': True, 'numeric_only': True}
         elif op_name == 'median':
-            kwargs = {'axis':axis, 'skipna':True, 'numeric_only':True}
+            kwargs = {'axis': axis, 'skipna': True, 'numeric_only': True}
         elif op_name == 'min':
-            kwargs = {'axis':axis, 'skipna':True, 'numeric_only':True}
+            kwargs = {'axis': axis, 'skipna': True, 'numeric_only': True}
         elif op_name == 'sum':
-            kwargs = {'axis':axis, 'skipna':True, 'numeric_only':True, 'min_count':5}
+            kwargs = {'axis': axis, 'skipna': True, 'numeric_only': True, 'min_count': 5}
         else:
-            logger.warning("{} as op name is invalid or not yet implemented in quick test with axis={}".format(op_name, axis))
+            logger.warning(
+                "{} as op name is invalid or not yet implemented in quick test with axis={}".format(op_name, axis))
             continue
 
-        helper_op_pd_testing(data, op_name, kwargs)        
+        helper_op_pd_testing(data, op_name, kwargs)
+
 
 # ========= TEST COUNT ==========
 
@@ -217,7 +225,7 @@ def helper_count(test_mode='basic'):
         numpy_datas = helper_naexists_data_gen()
         for prod in product(numpy_datas, list_axis, list_numeric_only):
             helper_op_pd_testing(prod[0], 'count', {
-                                 'axis': prod[1], 'numeric_only': prod[2]})
+                'axis': prod[1], 'numeric_only': prod[2]})
     elif test_mode == 'nonnumeric':
         # numpy_data with non-numeric data
         numpy_datas = helper_naexists_data_gen()
@@ -225,19 +233,19 @@ def helper_count(test_mode='basic'):
         df_datas_col = helper_data_concat_nonnumeric(numpy_datas, 1)
         for prod in product(df_datas_col, list_axis, list_numeric_only[0:1]):
             helper_op_pd_testing(prod[0], 'count', {
-                                 'axis': prod[1], 'numeric_only': prod[2]})
+                'axis': prod[1], 'numeric_only': prod[2]})
         # stack new non-numeric row
         df_datas_row = helper_data_concat_nonnumeric(numpy_datas, 0)
         for prod in product(df_datas_row, list_axis, list_numeric_only[0:1]):
             helper_op_pd_testing(prod[0], 'count', {
-                                 'axis': prod[1], 'numeric_only': prod[2]})
+                'axis': prod[1], 'numeric_only': prod[2]})
     else:
         # Basic numpy_datas
         numpy_datas = [np.arange(9).reshape(3, 3), np.arange(20).reshape(
             4, 5), np.arange(400).reshape(20, 20), np.arange(500).reshape(25, 20)]
         for prod in product(numpy_datas, list_axis, list_numeric_only):
             helper_op_pd_testing(prod[0], 'count', {
-                                 'axis': prod[1], 'numeric_only': prod[2]})
+                'axis': prod[1], 'numeric_only': prod[2]})
 
 
 def test_multithread_notdist_count():
@@ -345,6 +353,7 @@ def test_multiprocess_notdist_mean():
 def test_ray_notdist_mean():
     helper_testing_mode_manager(mode='lazy', concurrency='ray', runtime='notdist', helper_op='mean')
 
+
 # ========== TEST MEDIAN ==========
 
 
@@ -357,7 +366,7 @@ def helper_median(test_mode='basic'):
         numpy_datas = helper_naexists_data_gen()
         for prod in product(numpy_datas, list_axis, list_skipna, list_numeric_only):
             helper_op_pd_testing(prod[0], 'median', {
-                                 'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3]})
+                'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3]})
     elif test_mode == 'nonnumeric':
         # numpy_data with non-numeric data
         numpy_datas = helper_naexists_data_gen()
@@ -365,19 +374,19 @@ def helper_median(test_mode='basic'):
         df_datas_col = helper_data_concat_nonnumeric(numpy_datas, 1)
         for prod in product(df_datas_col, list_axis, list_skipna):
             helper_op_pd_testing(prod[0], 'median', {
-                                 'axis': prod[1], 'skipna': prod[2], 'numeric_only': True})
+                'axis': prod[1], 'skipna': prod[2], 'numeric_only': True})
         # stack new non-numeric row, only mean for numeric_only=True (doesn't make sense to median non-numeric ones)
         df_datas_row = helper_data_concat_nonnumeric(numpy_datas, 0)
         for prod in product(df_datas_row, list_axis, list_skipna):
             helper_op_pd_testing(prod[0], 'median', {
-                                 'axis': prod[1], 'skipna': prod[2], 'numeric_only': True})
+                'axis': prod[1], 'skipna': prod[2], 'numeric_only': True})
     else:
         # Basic numpy_datas
         numpy_datas = [np.arange(9).reshape(3, 3), np.arange(20).reshape(
             4, 5), np.arange(400).reshape(20, 20), np.arange(500).reshape(25, 20)]
         for prod in product(numpy_datas, list_axis, list_skipna, list_numeric_only):
             helper_op_pd_testing(prod[0], 'median', {
-                                 'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3]})
+                'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3]})
 
 
 def test_multithread_notdist_median():
@@ -390,6 +399,7 @@ def test_multiprocess_notdist_median():
 
 def test_ray_notdist_median():
     helper_testing_mode_manager(mode='lazy', concurrency='ray', runtime='notdist', helper_op='median')
+
 
 # ========= TEST MIN ==========
 
@@ -451,7 +461,7 @@ def helper_sum(test_mode='basic'):
         numpy_datas = helper_naexists_data_gen()
         for prod in product(numpy_datas, list_axis, list_skipna, list_numeric_only, list_min_count):
             helper_op_pd_testing(prod[0], 'sum', {
-                                 'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3], 'min_count': prod[4]})
+                'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3], 'min_count': prod[4]})
     elif test_mode == 'nonnumeric':
         # numpy_data with non-numeric data
         numpy_datas = helper_naexists_data_gen()
@@ -459,26 +469,49 @@ def helper_sum(test_mode='basic'):
         df_datas_col = helper_data_concat_nonnumeric(numpy_datas, 1)
         for prod in product(df_datas_col, list_axis, list_skipna, list_min_count):
             helper_op_pd_testing(prod[0], 'sum', {
-                                 'axis': prod[1], 'skipna': prod[2], 'numeric_only': True, 'min_count': prod[3]})
+                'axis': prod[1], 'skipna': prod[2], 'numeric_only': True, 'min_count': prod[3]})
         # stack new non-numeric row, only sum for numeric_only=True (doesn't make sense to sum non-numeric ones)
         df_datas_row = helper_data_concat_nonnumeric(numpy_datas, 0)
         for prod in product(df_datas_row, list_axis, list_skipna, list_min_count):
             helper_op_pd_testing(prod[0], 'sum', {
-                                 'axis': prod[1], 'skipna': prod[2], 'numeric_only': True, 'min_count': prod[3]})
+                'axis': prod[1], 'skipna': prod[2], 'numeric_only': True, 'min_count': prod[3]})
     else:
         # Basic numpy_datas
         numpy_datas = [np.arange(9).reshape(3, 3), np.arange(20).reshape(
             4, 5), np.arange(400).reshape(20, 20), np.arange(500).reshape(25, 20)]
         for prod in product(numpy_datas, list_axis, list_skipna, list_numeric_only):
             helper_op_pd_testing(prod[0], 'sum', {
-                                 'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3], 'min_count': 0})
+                'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3], 'min_count': 0})
 
 
 def test_multithread_notdist_sum():
     helper_testing_mode_manager(mode='lazy', concurrency='multithread', runtime='notdist', helper_op='sum')
 
+
 def test_multiprocess_notdist_sum():
     helper_testing_mode_manager(mode='lazy', concurrency='multiprocess', runtime='notdist', helper_op='sum')
 
+
 def test_ray_notdist_sum():
     helper_testing_mode_manager(mode='lazy', concurrency='ray', runtime='notdist', helper_op='sum')
+
+
+if __name__ == '__main__':
+    test_multithread_notdist_count()
+    test_multiprocess_notdist_count()
+    test_ray_notdist_count()
+    test_multithread_notdist_max()
+    test_multiprocess_notdist_max()
+    test_ray_notdist_max()
+    test_multithread_notdist_mean()
+    test_multiprocess_notdist_mean()
+    test_ray_notdist_mean()
+    test_multithread_notdist_median()
+    test_multiprocess_notdist_median()
+    test_ray_notdist_median()
+    test_multithread_notdist_min()
+    test_multiprocess_notdist_min()
+    test_ray_notdist_min()
+    test_multithread_notdist_sum()
+    test_multiprocess_notdist_sum()
+    test_ray_notdist_sum()
