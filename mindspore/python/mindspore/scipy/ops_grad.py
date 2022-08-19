@@ -14,7 +14,7 @@
 # ============================================================================
 """Grad implementation of operators for scipy submodule"""
 from .. import numpy as mnp
-from .ops import Eigh, Eig, Cholesky, SolveTriangular
+from .ops import Eigh, Eig
 from .utils_const import _raise_type_error
 from .ops_wrapper import matrix_set_diag
 from ..ops import operations as P
@@ -53,30 +53,6 @@ def _batch_eyes(a):
     shape = batch_shape + (num_row, num_row)
     eye = F.eye(num_row, num_row, a.dtype)
     return mnp.broadcast_to(eye, shape)
-
-
-@bprop_getters.register(Cholesky)
-def get_bprop_cholesky(self):
-    """Grad definition for `Cholesky` operation."""
-    matmul = P.MatMul()
-    solve_triangular = SolveTriangular(lower=True, unit_diagonal=False, trans='N')
-    clean = self.clean
-
-    def bprop(a, out, dout):
-        l = out
-        if not clean:
-            l = F.matrix_band_part(out, -1, 0)
-        eyes = _batch_eyes(l)
-        l_inverse = solve_triangular(l, eyes)
-        dout_middle = matmul(_adjoint(l), dout)
-        middle_diag = 0.5 * dout_middle.diagonal(0, -2, -1)
-        dout_middle = matrix_set_diag(dout_middle, middle_diag)
-        dout_middle = F.matrix_band_part(dout_middle, -1, 0)
-        grad_a = matmul(matmul(_adjoint(l_inverse), dout_middle), l_inverse)
-        grad_a = 0.5 * (grad_a + _adjoint(grad_a))
-        return (grad_a,)
-
-    return bprop
 
 
 @bprop_getters.register(Eig)
@@ -134,34 +110,5 @@ def get_bprpo_eigh(self):
         middle_diag = 0.5 * grad_a.diagonal(0, -2, -1)
         grad_a = matrix_set_diag(grad_a, middle_diag)
         return (grad_a,)
-
-    return bprop
-
-
-@bprop_getters.register(SolveTriangular)
-def get_bprpo_trsm(self):
-    """Grad definition for `SolveTriangular` operation.
-    Appendix(see trsm) from Matthias Seeger, et al. 'Auto-Differentiating Linear Algebra', 2017, pg. 28-29
-    """
-    is_lower = self.lower
-    is_unit_diagonal = self.unit_diagonal
-    lower = int(is_lower)
-    bp_trans = ("N" if self.trans in ["T", "C"] else "T")
-    solve_triangular = SolveTriangular(is_lower, is_unit_diagonal, bp_trans)
-
-    def bprop(a, b, out, dout):
-        row_size = F.shape(a)[-2]
-        grad_b = solve_triangular(a, dout)
-        grad_b_align = F.reshape(grad_b, (row_size, -1))
-        x_align = F.reshape(out, (row_size, -1))
-        if bp_trans in ["T", "C"]:
-            grad_a = _matmul(grad_b_align, _adjoint(x_align))
-        else:
-            grad_a = _matmul(x_align, _adjoint(grad_b_align))
-
-        grad_a = -1 * F.matrix_band_part(grad_a, 0 - lower, lower - 1)
-        if is_unit_diagonal:
-            grad_a = matrix_set_diag(grad_a, F.fill(grad_a.dtype, (row_size,), 0))
-        return grad_a, grad_b
 
     return bprop
