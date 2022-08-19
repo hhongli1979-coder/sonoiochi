@@ -509,6 +509,17 @@ Status MS_API GetImageNumChannels(const mindspore::MSTensor &image, dsize_t *cha
 /// \return The status code.
 Status MS_API GetImageSize(const mindspore::MSTensor &image, std::vector<dsize_t> *size);
 
+enum class ImageReadMode {
+  kUnchanged = -1,  ///load the image as is unchanged(with alpha channel, otherwise it gets cropped).
+  kGRAYSCALE = 0,  ///convert image to the single channel grayscale image.
+  kCOLOR = 1   ///convert image to the 3 channel BGR color image.
+};
+
+/// \brief read_image.
+
+Status ReadImage(const std::string &path, int mode, TensorPtr *out);
+
+
 /// \brief Flip the input image horizontally.
 class MS_API HorizontalFlip final : public TensorTransform {
  public:

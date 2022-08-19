@@ -306,6 +306,14 @@ PYBIND_REGISTER(GetImageSize, 1, ([](py::module *m) {
                                }));
                 }));
 
+PYBIND_REGISTER(ReadImage, 1, ([](py::module *m) {
+                  (void)m->def("read_image", ([](const std::string &filename, int mode) {
+                                 std::shared_ptr<Tensor> out;
+                                 THROW_IF_ERROR(read_image(filename, mode, &out));
+                                 return out;
+                               }));
+                }));
+
 PYBIND_REGISTER(HorizontalFlipOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::HorizontalFlipOperation, TensorOperation,
                                    std::shared_ptr<vision::HorizontalFlipOperation>>(*m, "HorizontalFlipOperation")
