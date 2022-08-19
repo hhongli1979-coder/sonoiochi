@@ -257,11 +257,6 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
     std::make_shared<SparseTensorEliminater>(), "sparse_tensor_eliminate",
     {prim::kPrimCOOTensorGetIndices, prim::kPrimCOOTensorGetValues, prim::kPrimCOOTensorGetDenseShape});
 
-  // MakeSparseTensor to MakeTuple
-  make_sparse_tensor_to_make_tuple_ =
-    MakeSubstitution(std::make_shared<MakeSparseTensorToMakeTuple>(), "make_sparse_tensor_to_make_tuple",
-                     {prim::kPrimMakeRowTensor, prim::kPrimMakeCOOTensor, prim::kPrimMakeCSRTensor});
-
   // Value_Based Eliminate
   value_based_eliminate_ = MakeSubstitution(std::make_shared<ValueBasedEliminate>(), "value_based_eliminate",
                                             {prim::kPrimSelect, prim::kPrimMinimum, prim::kPrimMaximum});
