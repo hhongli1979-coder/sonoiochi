@@ -368,11 +368,14 @@ Status OpAdapterImpl::UpdateSingleOutputDesc(const OperatorPtr &op, const abstra
     mindspore::HashMap<int, std::string> output_map = (*cus_output_map_)[op->GetOpType()];
     (void)cus_op->UpdateOutputDesc(output_map[0], *desc);
   } else {
-    if (output_map_.empty()) {
+    if (!output_map_.empty()) {
+      output_map_.begin()->second.update_out_desc(op, *desc);
+    } else if (!dyn_output_map_.empty()) {
+      dyn_output_map_.begin()->second.update_dyn_output_desc(op, 0, *desc);
+    } else {
       MS_LOG(INFO) << "This op does not have output map";
       return FAILED;
     }
-    output_map_.begin()->second.update_out_desc(op, *desc);
   }
   return SUCCESS;
 }
@@ -412,7 +415,8 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
   if (is_custom_op) {
     output_size = GetCustomOpOutputSize(std::dynamic_pointer_cast<CustomOperator>(op));
   } else {
-    output_size = output_map_.size();
+    output_size =
+      output_map_.empty() ? op->GetDynamicOutputNum(dyn_output_map_.begin()->second.name) : output_map_.size();
   }
 
   if (output_size == 0) {
@@ -445,6 +449,9 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
       auto it = output_map_.find(i);
       if (it != output_map_.end()) {
         it->second.update_out_desc(op, *desc);
+      }
+      if (!dyn_output_map_.empty()) {
+        dyn_output_map_.begin()->second.update_dyn_output_desc(op, i, *desc);
       }
     }
   }
