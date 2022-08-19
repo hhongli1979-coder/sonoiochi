@@ -20,6 +20,22 @@ namespace mindspore {
 namespace kernel {
 MS_REG_GPU_KERNEL_THREE(
   Gather,
+  KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+  GatherV2FwdGpuKernelMod, Complex<float>, int, int64_t)
+MS_REG_GPU_KERNEL_THREE(
+  Gather,
+  KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+  GatherV2FwdGpuKernelMod, Complex<float>, int64_t, int64_t)
+MS_REG_GPU_KERNEL_THREE(
+  Gather,
+  KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+  GatherV2FwdGpuKernelMod, Complex<double>, int, int64_t)
+MS_REG_GPU_KERNEL_THREE(
+  Gather,
+  KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+  GatherV2FwdGpuKernelMod, Complex<double>, int64_t, int64_t)
+MS_REG_GPU_KERNEL_THREE(
+  Gather,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
   GatherV2FwdGpuKernelMod, double, int, int64_t)
 MS_REG_GPU_KERNEL_THREE(

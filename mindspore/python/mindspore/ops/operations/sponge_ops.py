@@ -3230,7 +3230,7 @@ class PMEIRFFT2D(PrimitiveWithInfer):
     def infer_shape(self, input_shape):
         self.add_prim_attr('fftx', input_shape[0])
         self.add_prim_attr('ffty', input_shape[1])
-        return [input_shape[0], input_shape[1]]
+        return [input_shape[0], 2*(input_shape[1]-1)]
 
     def infer_dtype(self, input_dtype):
         validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.complex64], self.name)
