@@ -47,3 +47,5 @@ from .matmul_dds_impl import matmul_dds
 from .matmul_dds_grad_impl import matmul_dds_grad
 from .dsd_impl import dsd_matmul
 from .dsd_back_impl import dsdbpropimpl
+from .scatter_nd_max import _scatter_nd_max_tbe
+from .scatter_nd_min import _scatter_nd_min_tbe
