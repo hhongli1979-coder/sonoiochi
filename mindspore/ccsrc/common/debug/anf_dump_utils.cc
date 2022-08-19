@@ -51,7 +51,6 @@ std::string GetNodeFuncStr(const AnfNodePtr &nd) {
     return str;
   }
   const auto &abs_func = abs->cast<abstract::AbstractFunctionPtr>();
-
   if (abs_func->isa<abstract::AbstractFuncUnion>()) {
     oss << "FuncUnion(";
     bool first_item = true;

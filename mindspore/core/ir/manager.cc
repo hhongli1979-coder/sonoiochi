@@ -473,6 +473,7 @@ void FuncGraphManager::ProcessEdgeAdd(const AnfNodePtr &node, int index, const A
   }
   auto &users_node = node_users_[input];
   users_node.add(std::make_pair(node, index));
+  MS_LOG(ERROR) << "Add node:" << node->DebugString();
   OnEdgeAdded(node, index, input);
 }
 

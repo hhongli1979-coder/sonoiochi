@@ -307,6 +307,13 @@ void FuncGraph::CopyFreeVariables(const FuncGraphPtr &source) {
 void FuncGraph::ClearFreeVariables() { free_variables_.clear(); }
 
 bool FuncGraph::AddFreeVariable(const AnfNodePtr &node, int count) {
+  if(node->isa<Parameter>() && node->func_graph() == nullptr) {
+    MS_LOG(ERROR) << "Parameter:" << node->DebugString() << " belongs to no func graph;";
+  }
+  if (nodes_.find(node) != nodes_.end()) {
+    MS_LOG(ERROR) << "Can't add fv node which belongs to current func graph self. Node:" << node->DebugString()
+                      << ", func_graph: " << ToString();
+  }
   if (free_variables_.count(node) == 0) {
     free_variables_[node] = count;
     return true;
