@@ -18,7 +18,9 @@
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/convert_utils.h"
+#ifndef _MSC_VER
 #include "ps/ps_cache/ps_cache_manager.h"
+#endif
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 namespace mindspore {
@@ -73,9 +75,11 @@ bool GPUMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList
 void GPUMemoryManager::Initialize() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+#ifndef _MSC_VER
   if (ps::ps_cache_instance.initialized_ps_cache()) {
     return;
   }
+#endif
   auto device_addr = MallocMemFromMemPool(1, false);
   if (!device_addr) {
     MS_LOG(EXCEPTION) << "Dynamic memory pool init error.";

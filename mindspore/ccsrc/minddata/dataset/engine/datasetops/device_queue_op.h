@@ -42,7 +42,9 @@
 #ifdef ENABLE_GPUQUE
 #include "minddata/dataset/engine/gpu_item_connector.h"
 #include "minddata/dataset/util/circular_pool.h"
+#ifndef _MSC_VER
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
+#endif
 #endif
 
 namespace mindspore {

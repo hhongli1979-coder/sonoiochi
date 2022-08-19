@@ -76,7 +76,9 @@
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
+#ifndef _MSC_VER
 #include "plugin/device/gpu/hal/device/distribution/collective_init.h"
+#endif
 #include "plugin/device/gpu/hal/device/gpu_bucket.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
 #include "utils/ms_utils.h"
@@ -91,18 +93,26 @@
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 
+#ifndef ENABLE_SECURITY
+#include "debug/data_dump/dump_json_parser.h"
+#endif
+
 namespace mindspore {
 namespace session {
 namespace gpu {
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
+#ifndef _MSC_VER
 using CollectiveInitializer = device::gpu::CollectiveInitializer;
 using GetLocalRankId = device::gpu::GetLocalRankId;
 using InitNCCLComm = device::gpu::InitNCCLComm;
+#endif
 
 void GPUSession::Init(uint32_t device_id) {
+#ifndef _MSC_VER
   if (CollectiveInitializer::instance().collective_inited()) {
     device_id = CollectiveInitializer::instance().local_rank_id();
   }
+#endif
   bool ret = device::gpu::CudaDriver::SetDevice(UintToInt(device_id));
   if (!ret) {
     MS_LOG(EXCEPTION) << "GPUSession failed to set current device id:" << device_id;
@@ -110,6 +120,7 @@ void GPUSession::Init(uint32_t device_id) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
+#ifndef _MSC_VER
   if (CollectiveInitializer::instance().collective_inited()) {
     auto collective_handle = CollectiveInitializer::instance().collective_handle();
     if (collective_handle != nullptr) {
@@ -122,6 +133,7 @@ void GPUSession::Init(uint32_t device_id) {
       rank_id_ = GetRankId();
     }
   }
+#endif
 #ifndef ENABLE_SECURITY
   auto &json_parser = DumpJsonParser::GetInstance();
   // Dump json config file if dump is enabled for GPU old runtime.

@@ -17,7 +17,9 @@
 #include "plugin/device/gpu/hal/device/gpu_bucket.h"
 
 #include <cuda_runtime_api.h>
+#ifndef _MSC_VER
 #include <nccl.h>
+#endif
 #include <vector>
 #include <memory>
 #include "abstract/utils.h"
@@ -27,9 +29,13 @@
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#ifndef _MSC_VER
 #include "plugin/device/gpu/hal/device/distribution/collective_init.h"
+#endif
 #include "plugin/device/gpu/hal/device/gpu_launch_mul.h"
+#ifndef _MSC_VER
 #include "plugin/device/gpu/kernel/nccl/nccl_gpu_kernel.h"
+#endif
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "runtime/hardware/device_context_manager.h"
 
@@ -107,6 +113,7 @@ void GPUBucket::CopyTensorToContiguousMemory() {
 }
 
 void GPUBucket::LaunchAllReduce() {
+#ifndef _MSC_VER
   MS_LOG(INFO) << "start";
   collective_handle_ = device::gpu::CollectiveInitializer::instance().collective_handle();
   auto all_reduce_funcptr =
@@ -149,6 +156,9 @@ void GPUBucket::LaunchAllReduce() {
   }
 
   MS_LOG(INFO) << "end";
+#else
+  MS_LOG(EXCEPTION) << "AllReduce not supported on windows";
+#endif
 }
 
 void GPUBucket::Init(const std::vector<void *> &compute_streams, const std::vector<void *> &communication_streams) {

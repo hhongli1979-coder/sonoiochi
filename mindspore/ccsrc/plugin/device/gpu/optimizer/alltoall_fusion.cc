@@ -25,7 +25,9 @@
 #include "ir/primitive.h"
 #include "include/common/utils/utils.h"
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
+#ifndef _MSC_VER
 #include "plugin/device/gpu/kernel/nccl/nccl_gpu_kernel.h"
+#endif
 
 namespace mindspore {
 namespace opt {
@@ -113,7 +115,11 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &all_to_a
   std::vector<TypeId> dtypes(split_count, single_type);
   std::vector<BaseShapePtr> shapes(split_count, single_shape);
   common::AnfAlgo::SetOutputTypeAndDetailShape(dtypes, shapes, all_to_all_v.get());
+#ifdef _MSC_VER
+  uint32_t rank_size = 0;
+#else
   uint32_t rank_size = device::gpu::CollectiveInitializer::instance().GetGroupSize(group);
+#endif
   std::vector<int64_t> rank_ids(rank_size, 0);
   for (uint32_t i = 0; i < rank_size; ++i) {
     rank_ids[i] = static_cast<int64_t>(i);

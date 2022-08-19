@@ -23,7 +23,9 @@
 #include "plugin/device/gpu/hal/device/gpu_memory_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
 #include "plugin/device/gpu/hal/device/gpu_stream_assign.h"
+#ifndef _MSC_VER
 #include "plugin/device/gpu/hal/device/distribution/collective_init.h"
+#endif
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/hardware/gpu_somas.h"
 #include "runtime/data_queue/data_queue_mgr.h"
@@ -91,6 +93,7 @@ void GPUDeviceContext::Initialize() {
 }
 
 void GPUDeviceResManager::Initialize() {
+#ifndef _MSC_VER
   // Set device id
   if (CollectiveInitializer::instance().collective_inited()) {
     DeviceContextKey old_key = device_context_->device_context_key();
@@ -102,6 +105,7 @@ void GPUDeviceResManager::Initialize() {
     MS_EXCEPTION_IF_NULL(ms_context);
     ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_context_->device_context_key().device_id_);
   }
+#endif
 
   MS_LOG(INFO) << "Set GPU device id index " << device_context_->device_context_key().device_id_;
   // Set device id and initialize device resource.
@@ -113,7 +117,7 @@ void GPUDeviceResManager::Initialize() {
   mem_manager_ = std::make_shared<GPUMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->Initialize();
-
+#ifndef _MSC_VER
   // Initialize NCCL.
   if (CollectiveInitializer::instance().collective_inited()) {
     auto collective_handle = CollectiveInitializer::instance().collective_handle();
@@ -127,6 +131,7 @@ void GPUDeviceResManager::Initialize() {
       MS_LOG(INFO) << "End initializing NCCL communicator.";
     }
   }
+#endif
 }
 
 bool GPUDeviceResManager::InitDevice() {
@@ -719,13 +724,15 @@ bool GPUDeviceResManager::DestroyStream(void *stream) const {
 }
 
 uint32_t GPUKernelExecutor::GetRankID() const {
-  bool collective_inited = CollectiveInitializer::instance().collective_inited();
   uint32_t rank_id = 0;
+#ifndef _MSC_VER
+  bool collective_inited = CollectiveInitializer::instance().collective_inited();
   if (collective_inited) {
     if (!CommManager::GetInstance().GetRankID(kNcclWorldGroup, &rank_id)) {
       MS_LOG(EXCEPTION) << "Failed to get rank id.";
     }
   }
+#endif
   return rank_id;
 }
 

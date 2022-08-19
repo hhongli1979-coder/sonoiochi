@@ -25,14 +25,18 @@
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
+#ifndef _MSC_VER
 #include "distributed/recovery/recovery_context.h"
+#endif
 #ifdef WITH_BACKEND
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
 
 namespace mindspore {
 namespace runtime {
+#ifndef _MSC_VER
 using distributed::recovery::RecoveryContext;
+#endif
 namespace {
 void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_tensor, const AnfNodePtr &node,
                     const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
@@ -238,10 +242,12 @@ void UpdateGraphsRefNodeAddress(const std::vector<KernelGraphPtr> &graphs) {
 }
 
 bool IsNeedSync(const TensorPtr &tensor) {
+#ifndef _MSC_VER
   if (RecoveryContext::GetInstance()->enable_recovery() &&
       RecoveryContext::GetInstance()->need_sync_weight_to_device()) {
     return true;
   }
+#endif
 
   if (tensor == nullptr) {
     return false;
@@ -509,10 +515,12 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
       }
     }
   }
+#ifndef _MSC_VER
   if (RecoveryContext::GetInstance()->enable_recovery() &&
       RecoveryContext::GetInstance()->need_sync_weight_to_device()) {
     RecoveryContext::GetInstance()->set_need_sync_weight_to_device(false);
   }
+#endif
 
   PrepareDeviceTensorStoreForControlNode(graph_compiler_info_->control_node_parser_, input_tensors.back(), context);
 }

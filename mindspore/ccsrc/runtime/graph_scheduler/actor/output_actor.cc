@@ -17,14 +17,17 @@
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/log_adapter.h"
+#ifndef _MSC_VER
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
+#ifndef _MSC_VER
 using distributed::collective::CollectiveManager;
 using distributed::recovery::RecoveryContext;
-
+#endif
 bool IsOutputAddressPersisted(const DeviceTensor *output_device_tensor, const AnfNodePtr &output_node) {
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(output_device_tensor);
@@ -105,12 +108,14 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
   ++current_count_;
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op control and current count:" << current_count_;
 
+#ifndef _MSC_VER
   // Trigger disaster recovery and return empty output.
   if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
     FreeOutputNodeMem();
     ClearOutputCache();
     SET_OPCONTEXT_SUCCESS_RET((*context));
   }
+#endif
 
   // The last loop.
   if (loop_count_ == current_count_) {

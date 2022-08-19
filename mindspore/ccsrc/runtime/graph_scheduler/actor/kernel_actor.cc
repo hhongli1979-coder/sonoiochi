@@ -21,14 +21,18 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#ifndef _MSC_VER
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
+#endif
 #include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace runtime {
+#ifndef _MSC_VER
 using distributed::collective::CollectiveManager;
 using distributed::recovery::RecoveryContext;
+#endif
 
 void KernelActor::Init() {
   // Check device contexts number.
@@ -239,6 +243,7 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   PreLaunchKernel(context);
 
   try {
+#ifndef _MSC_VER
     if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
       // In disaster recovery scenarios, run dag in this step failed, the rest operators of graph do not need launch,
       // especially the collective communication operators.
@@ -251,6 +256,13 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
       }
     }
+#else
+    auto ret = LaunchKernel(context);
+    if (!ret) {
+      std::string error_info = "Launch kernel failed: " + kernel_->fullname_with_scope();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
+    }
+#endif
   } catch (const std::exception &e) {
     if (strategy_ == GraphExecutionStrategy::kPipeline) {
       MsException::Instance().SetException();

@@ -64,7 +64,9 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/stream_synchronizer.h"
+#ifndef _MSC_VER
 #include "distributed/collective/collective_manager.h"
+#endif
 
 #ifdef WITH_BACKEND
 #include "ps/constants.h"
@@ -1760,8 +1762,9 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start Finalize StreamSynchronizer...";
   device::StreamSynchronizer::GetInstance()->Finalize();
   MS_LOG(INFO) << "End Finalize StreamSynchronizer...";
-
+#ifndef _MSC_VER
   (void)distributed::collective::CollectiveManager::instance()->Finalize();
+#endif
 
   PrimitivePy::ClearHookRes();
   ad::g_k_prims.clear();
