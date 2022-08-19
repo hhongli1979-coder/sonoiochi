@@ -231,7 +231,8 @@ set(MSLITE_GE_LITERT_SRC
     # ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/converters.cc
     )
 
-set(LITE_SRC ${LITE_SRC} ${MSLITE_GE_LITERT_SRC})
+# set(LITE_SRC ${LITE_SRC} ${MSLITE_GE_LITERT_SRC})
+set(LITE_SRC ${MSLITE_GE_LITERT_SRC})
 
 add_library(msplugin_infer_lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(msplugin_infer_lite_src_mid fbs_src)
@@ -241,79 +242,79 @@ add_library(msplugin-ge-litert SHARED $<TARGET_OBJECTS:msplugin_infer_lite_src_m
 # add_dependencies(msplugin-ge-litert mindspore_converter)
 # target_link_libraries(msplugin-ge-litert mindspore_converter)
 
-if(MSVC)
-    set_target_properties(msplugin-ge-litert PROPERTIES PREFIX lib)
-    set_target_properties(msplugin-ge-litert PROPERTIES IMPORT_PREFIX lib)
-    set_target_properties(msplugin-ge-litert PROPERTIES IMPORT_SUFFIX .dll.lib)
-endif()
+# if(MSVC)
+#     set_target_properties(msplugin-ge-litert PROPERTIES PREFIX lib)
+#     set_target_properties(msplugin-ge-litert PROPERTIES IMPORT_PREFIX lib)
+#     set_target_properties(msplugin-ge-litert PROPERTIES IMPORT_SUFFIX .dll.lib)
+# endif()
 
-target_link_libraries(msplugin-ge-litert cpu_kernel_mid nnacl_mid cpu_ops_mid)
+# target_link_libraries(msplugin-ge-litert cpu_kernel_mid nnacl_mid cpu_ops_mid)
 
-if(SUPPORT_TRAIN)
-    target_link_libraries(msplugin-ge-litert train_cpu_kernel_mid)
-endif()
+# if(SUPPORT_TRAIN)
+#     target_link_libraries(msplugin-ge-litert train_cpu_kernel_mid)
+# endif()
 
-if(MSLITE_ENABLE_MINDRT)
-    target_link_libraries(msplugin-ge-litert mindrt_mid)
-endif()
+# if(MSLITE_ENABLE_MINDRT)
+#     target_link_libraries(msplugin-ge-litert mindrt_mid)
+# endif()
 
-if(SUPPORT_TENSORRT)
-    target_link_libraries(msplugin-ge-litert tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
-endif()
+# if(SUPPORT_TENSORRT)
+#     target_link_libraries(msplugin-ge-litert tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
+# endif()
 
-if(MSLITE_GPU_BACKEND STREQUAL opencl)
-    target_link_libraries(msplugin-ge-litert opencl_kernel_mid)
-endif()
+# if(MSLITE_GPU_BACKEND STREQUAL opencl)
+#     target_link_libraries(msplugin-ge-litert opencl_kernel_mid)
+# endif()
 
-if(SUPPORT_NPU)
-    target_link_libraries(msplugin-ge-litert npu_kernel_mid)
-endif()
-if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX
-        AND NOT TARGET_MIX210 AND NOT TARGET_OHOS_LITE AND NOT MACHINE_LINUX_ARM64)
-    target_link_libraries(msplugin-ge-litert log)
-endif()
-if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
-    target_link_libraries(msplugin-ge-litert minddata_eager_mid minddata-lite)
-endif()
+# if(SUPPORT_NPU)
+#     target_link_libraries(msplugin-ge-litert npu_kernel_mid)
+# endif()
+# if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX
+#         AND NOT TARGET_MIX210 AND NOT TARGET_OHOS_LITE AND NOT MACHINE_LINUX_ARM64)
+#     target_link_libraries(msplugin-ge-litert log)
+# endif()
+# if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
+#     target_link_libraries(msplugin-ge-litert minddata_eager_mid minddata-lite)
+# endif()
 
-########################## build optimize and float16 library #################################
-if(PLATFORM_ARM)
-    if(PLATFORM_ARM64 AND NOT TARGET_HIMIX AND NOT TARGET_MIX210 AND NOT MACHINE_LINUX_ARM64)
-        target_link_libraries(msplugin-ge-litert cpu_opt_kernel_mid nnacl_optimize_mid)
-    endif()
-    if(MSLITE_ENABLE_FP16)
-        target_link_libraries(msplugin-ge-litert cpu_fp16_kernel_mid nnacl_fp16_mid)
-    endif()
-endif()
+# ########################## build optimize and float16 library #################################
+# if(PLATFORM_ARM)
+#     if(PLATFORM_ARM64 AND NOT TARGET_HIMIX AND NOT TARGET_MIX210 AND NOT MACHINE_LINUX_ARM64)
+#         target_link_libraries(msplugin-ge-litert cpu_opt_kernel_mid nnacl_optimize_mid)
+#     endif()
+#     if(MSLITE_ENABLE_FP16)
+#         target_link_libraries(msplugin-ge-litert cpu_fp16_kernel_mid nnacl_fp16_mid)
+#     endif()
+# endif()
 
-if(MSLITE_ENABLE_RUNTIME_CONVERT)
-    target_link_libraries(msplugin-ge-litert
-            quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
-            cpu_kernel_mid ccsrc_src_mid converter_src_mid lite_exporter_mid
-            config_parser_mid mslite_converter_plugin mindspore_core coder_mid
-            mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
-    target_link_libraries(msplugin-ge-litert
-            ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
-    if(MSLITE_ENABLE_ACL)
-        target_link_libraries(msplugin-ge-litert lite_acl_mid
-                mindspore_shared_lib)
-    endif()
-endif()
+# if(MSLITE_ENABLE_RUNTIME_CONVERT)
+#     target_link_libraries(msplugin-ge-litert
+#             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
+#             cpu_kernel_mid ccsrc_src_mid converter_src_mid lite_exporter_mid
+#             config_parser_mid mslite_converter_plugin mindspore_core coder_mid
+#             mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
+#     target_link_libraries(msplugin-ge-litert
+#             ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+#     if(MSLITE_ENABLE_ACL)
+#         target_link_libraries(msplugin-ge-litert lite_acl_mid
+#                 mindspore_shared_lib)
+#     endif()
+# endif()
 
-if(SUPPORT_CUDA AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-    target_link_libraries(msplugin-ge-litert cuda_lite_kernel_mid cuda_ops mindspore_core)
-endif()
+# if(SUPPORT_CUDA AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+#     target_link_libraries(msplugin-ge-litert cuda_lite_kernel_mid cuda_ops mindspore_core)
+# endif()
 
-target_link_libraries(msplugin-ge-litert mindspore::protobuf)
+# target_link_libraries(msplugin-ge-litert mindspore::protobuf)
 
-if(MSLITE_ENABLE_RUNTIME_GLOG)
-    target_link_libraries(msplugin-ge-litert mindspore::glog)
-endif()
+# if(MSLITE_ENABLE_RUNTIME_GLOG)
+#     target_link_libraries(msplugin-ge-litert mindspore::glog)
+# endif()
 
-if(NOT WIN32)
-    target_link_libraries(msplugin-ge-litert dl)
-endif()
+# if(NOT WIN32)
+#     target_link_libraries(msplugin-ge-litert dl)
+# endif()
 
-if(ENABLE_MODEL_OBF)
-    target_link_libraries(msplugin-ge-litert ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
-endif()
+# if(ENABLE_MODEL_OBF)
+#     target_link_libraries(msplugin-ge-litert ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+# endif()

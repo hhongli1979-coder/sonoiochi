@@ -24,7 +24,7 @@
 #include "runtime/hardware/device_context.h"
 #include "include/api/context.h"
 #include "include/model.h"
-#include "src/litert/lite_session.h"
+// #include "src/litert/lite_session.h"
 
 namespace mindspore {
 using GraphExecutor = mindspore::device::GraphExecutor;
@@ -38,17 +38,17 @@ class LiteRTGraphExecutor : public GraphExecutor {
                 std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) override;
 //   bool Resize(const std::vector<tensor::Tensor> &inputs, const std::vector<std::vector<int64_t>> &dims) override;
 //   std::vector<tensor::TensorPtr> GetInputs();
-  std::shared_ptr<lite::LiteSession> CreateLiteSession(lite::InnerContext *context);
+//   std::shared_ptr<lite::LiteSession> CreateLiteSession(lite::InnerContext *context);
   std::vector<MSTensor> GetLiteSessionInputs();
   std::vector<MSTensor> GetLiteSessionOutputs();
-  void ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors);
+//   void ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors);
   std::vector<int32_t> TruncateShape(const std::vector<int64_t> &shape, enum TypeId type, size_t data_len,
                                      bool verify_size);
 
  private:
   const std::shared_ptr<mindspore::Context> context_;
-  lite::LiteGraph lite_graph_;
-  std::shared_ptr<lite::LiteSession> lite_session_;
+//   lite::LiteGraph lite_graph_;
+//   std::shared_ptr<lite::LiteSession> lite_session_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_GRAPH_EXECUTOR_LITERT_GRAPH_EXECUTOR_H_

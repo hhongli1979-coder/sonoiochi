@@ -27,13 +27,13 @@
 #include "flatbuffers/flatbuffers.h"
 
 // #include "extendrt/delegate/graph_executor/litert/converters.h"
-#include "litert/cxx_api/converters.h"
+// #include "litert/cxx_api/converters.h"
 #include "extendrt/delegate/graph_executor/litert/graph_executor.h"
 #include "extendrt/delegate/graph_executor/factory.h"
 
-#include "tools/common/meta_graph_serializer.h"
-#include "extendrt/utils/tensor_utils.h"
-#include "backend/common/session/kernel_graph.h"
+// #include "tools/common/meta_graph_serializer.h"
+// #include "extendrt/utils/tensor_utils.h"
+// #include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
 namespace {
@@ -42,7 +42,7 @@ const int64_t kBufferSize = 1024;
 const char litert_provider[] = "litert";
 
 LiteRTGraphExecutor::LiteRTGraphExecutor(const std::shared_ptr<mindspore::Context> &context) : context_(context) {
-  lite_session_ = CreateLiteSession(ContextUtils::Convert(context_.get()));
+//   lite_session_ = CreateLiteSession(ContextUtils::Convert(context_.get()));
 }
 
 bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
@@ -189,122 +189,124 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
 //   return TensorUtils::MSTensorToTensorPtr(input_tensors);
 // }
 
-void LiteRTGraphExecutor::ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors) {
-  for (size_t j = 0; j < old_data.size(); j++) {
-    tensors.at(j)->set_data(old_data.at(j));
-  }
-}
+// void LiteRTGraphExecutor::ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors) {
+//   for (size_t j = 0; j < old_data.size(); j++) {
+//     tensors.at(j)->set_data(old_data.at(j));
+//   }
+// }
 
 std::vector<MSTensor> LiteRTGraphExecutor::GetLiteSessionInputs() {
-  std::vector<MSTensor> empty;
-  if (lite_session_ == nullptr) {
-    MS_LOG(ERROR) << "Session is null.";
-    return empty;
-  }
-  auto inputs = lite_session_->GetInputs();
-  if (inputs.empty()) {
-    MS_LOG(ERROR) << "The input of model is empty";
-    return empty;
-  }
-  std::vector<MSTensor> input_tensors;
-  input_tensors.resize(inputs.size());
-  for (size_t i = 0; i < input_tensors.size(); ++i) {
-    auto impl = std::make_shared<LiteTensorImpl>(inputs[i]);
-    if (impl == nullptr || impl->lite_tensor() == nullptr) {
-      MS_LOG(ERROR) << "Create tensor failed";
-      return empty;
-    }
-    auto tensor = MSTensor(impl);
-    if (tensor == nullptr) {
-      MS_LOG(ERROR) << "Create tensor failed";
-      return empty;
-    }
-    input_tensors[i] = tensor;
-  }
-  return input_tensors;
+//   std::vector<MSTensor> empty;
+//   if (lite_session_ == nullptr) {
+//     MS_LOG(ERROR) << "Session is null.";
+//     return empty;
+//   }
+//   auto inputs = lite_session_->GetInputs();
+//   if (inputs.empty()) {
+//     MS_LOG(ERROR) << "The input of model is empty";
+//     return empty;
+//   }
+//   std::vector<MSTensor> input_tensors;
+//   input_tensors.resize(inputs.size());
+//   for (size_t i = 0; i < input_tensors.size(); ++i) {
+//     auto impl = std::make_shared<LiteTensorImpl>(inputs[i]);
+//     if (impl == nullptr || impl->lite_tensor() == nullptr) {
+//       MS_LOG(ERROR) << "Create tensor failed";
+//       return empty;
+//     }
+//     auto tensor = MSTensor(impl);
+//     if (tensor == nullptr) {
+//       MS_LOG(ERROR) << "Create tensor failed";
+//       return empty;
+//     }
+//     input_tensors[i] = tensor;
+//   }
+//   return input_tensors;
+    return std::vector<MSTensor>{};
 }
 
 std::vector<MSTensor> LiteRTGraphExecutor::GetLiteSessionOutputs() {
-  std::vector<MSTensor> empty;
-  if (lite_session_ == nullptr) {
-    MS_LOG(ERROR) << "Session is null.";
-    return empty;
-  }
-  std::vector<MSTensor> res;
-  auto names = lite_session_->GetOutputTensorNames();
-  if (names.empty()) {
-    MS_LOG(ERROR) << "The output tensor name of this model is null.";
-    return empty;
-  }
-  auto outputs = lite_session_->GetOutputs();
-  if (outputs.empty()) {
-    MS_LOG(ERROR) << "The outputs of model is null.";
-    return empty;
-  }
-  if (names.size() != outputs.size()) {
-    MS_LOG(ERROR) << "The size of outputs dose not match the size of names.";
-    return empty;
-  }
-  res.resize(names.size());
-  for (size_t i = 0; i < names.size(); i++) {
-    auto impl = std::make_shared<LiteTensorImpl>(outputs[names[i]]);
-    if (impl == nullptr || impl->lite_tensor() == nullptr) {
-      MS_LOG(ERROR) << "Create tensor failed.";
-      return empty;
-    }
-    auto tensor = MSTensor(impl);
-    if (tensor == nullptr) {
-      MS_LOG(ERROR) << "Create tensor failed.";
-      return empty;
-    }
-    res[i] = tensor;
-  }
-  return res;
+//   std::vector<MSTensor> empty;
+//   if (lite_session_ == nullptr) {
+//     MS_LOG(ERROR) << "Session is null.";
+//     return empty;
+//   }
+//   std::vector<MSTensor> res;
+//   auto names = lite_session_->GetOutputTensorNames();
+//   if (names.empty()) {
+//     MS_LOG(ERROR) << "The output tensor name of this model is null.";
+//     return empty;
+//   }
+//   auto outputs = lite_session_->GetOutputs();
+//   if (outputs.empty()) {
+//     MS_LOG(ERROR) << "The outputs of model is null.";
+//     return empty;
+//   }
+//   if (names.size() != outputs.size()) {
+//     MS_LOG(ERROR) << "The size of outputs dose not match the size of names.";
+//     return empty;
+//   }
+//   res.resize(names.size());
+//   for (size_t i = 0; i < names.size(); i++) {
+//     auto impl = std::make_shared<LiteTensorImpl>(outputs[names[i]]);
+//     if (impl == nullptr || impl->lite_tensor() == nullptr) {
+//       MS_LOG(ERROR) << "Create tensor failed.";
+//       return empty;
+//     }
+//     auto tensor = MSTensor(impl);
+//     if (tensor == nullptr) {
+//       MS_LOG(ERROR) << "Create tensor failed.";
+//       return empty;
+//     }
+//     res[i] = tensor;
+//   }
+//   return res;
+return std::vector<MSTensor>{};
 }
 
 std::vector<int32_t> LiteRTGraphExecutor::TruncateShape(const std::vector<int64_t> &shape, TypeId type, size_t data_len,
                                                         bool verify_size) {
-  std::vector<int32_t> empty;
-  if (shape.empty()) {
-    return empty;
-  }
+//   std::vector<int32_t> empty;
+//   if (shape.empty()) {
+//     return empty;
+//   }
   std::vector<int32_t> truncated_shape;
-  truncated_shape.resize(shape.size());
-  size_t element_size = lite::DataTypeSize(type);
-  for (size_t i = 0; i < shape.size(); i++) {
-    auto dim = shape[i];
-    if (dim < 0 || dim > INT_MAX || (dim != 0 && element_size > INT_MAX / static_cast<size_t>(dim))) {
-      MS_LOG(ERROR) << "Invalid shape!dim: " << dim << ", element_size: " << element_size;
-      return empty;
-    } else {
-      element_size *= static_cast<size_t>(dim);
-      truncated_shape[i] = static_cast<int32_t>(dim);
-    }
-  }
-  if (verify_size) {
-    if (element_size != data_len) {
-      MS_LOG(ERROR) << "Invalid data size!element_size: " << element_size << ", data_len: " << data_len;
-      return empty;
-    }
-  }
+//   truncated_shape.resize(shape.size());
+//   size_t element_size = lite::DataTypeSize(type);
+//   for (size_t i = 0; i < shape.size(); i++) {
+//     auto dim = shape[i];
+//     if (dim < 0 || dim > INT_MAX || (dim != 0 && element_size > INT_MAX / static_cast<size_t>(dim))) {
+//       MS_LOG(ERROR) << "Invalid shape!dim: " << dim << ", element_size: " << element_size;
+//       return empty;
+//     } else {
+//       element_size *= static_cast<size_t>(dim);
+//       truncated_shape[i] = static_cast<int32_t>(dim);
+//     }
+//   }
+//   if (verify_size) {
+//     if (element_size != data_len) {
+//       MS_LOG(ERROR) << "Invalid data size!element_size: " << element_size << ", data_len: " << data_len;
+//       return empty;
+//     }
+//   }
   return truncated_shape;
 }
 
-std::shared_ptr<lite::LiteSession> LiteRTGraphExecutor::CreateLiteSession(lite::InnerContext *context) {
-  auto session = std::make_shared<lite::LiteSession>();
-  if (session == nullptr) {
-    MS_LOG(ERROR) << "create session failed";
-    delete context;
-    return nullptr;
-  }
+// std::shared_ptr<lite::LiteSession> LiteRTGraphExecutor::CreateLiteSession(lite::InnerContext *context) {
+//   auto session = std::make_shared<lite::LiteSession>();
+//   if (session == nullptr) {
+//     MS_LOG(ERROR) << "create session failed";
+//     delete context;
+//     return nullptr;
+//   }
 
-  auto ret = session->Init(context);
-  if (ret != mindspore::lite::RET_OK) {
-    MS_LOG(ERROR) << "init session failed";
-    return nullptr;
-  }
-  return session;
-}
+//   auto ret = session->Init(context);
+//   if (ret != mindspore::lite::RET_OK) {
+//     MS_LOG(ERROR) << "init session failed";
+//     return nullptr;
+//   }
+//   return session;
+// }
 
 static std::shared_ptr<device::GraphExecutor> LiteRTGraphExecutorCreator(
   const std::shared_ptr<mindspore::DelegateConfig> &config) {
