@@ -432,6 +432,21 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
   return resolved_node;
 }
 
+bool CheckResolveSymbol(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->func_graph() == nullptr) {
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " graph is nullptr.";
+  }
+  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  auto &obj = name_space->obj();
+  if (py::isinstance<py::none>(obj)) {
+    MS_EXCEPTION(NameError) << "The name \'" << symbol << "\' is not defined.";
+  }
+  const auto &symbol_str = common::SafeCStr(symbol->symbol());
+  py::object has_symbol = python_adapter::CallPyModFn(mod, PYTHON_MOD_CHECK_RESOLVE_SYMBOL, obj, symbol_str);
+  return py::cast<bool>(has_symbol);
+}
+
 // Resolve Cell GetAttr operation.
 AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::object &obj,
                                const AnfNodePtr &resolve_node, const AnfNodePtr &attr,
@@ -545,9 +560,6 @@ AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::
     return nullptr;
   }
   py::object attr_obj = py::getattr(cls_obj, common::SafeCStr(attr));
-  if (py::isinstance<py::none>(attr_obj)) {
-    return nullptr;
-  }
   AnfNodePtr res_node = ResolveObjectAndAddToManager(manager, attr_obj, get_attr_node);
   TraceManager::ClearParseOrResolveDebugInfo();
   return res_node;

@@ -202,6 +202,27 @@ support_fallback_ = os.getenv('MS_DEV_ENABLE_FALLBACK')
 support_modules_ = get_env_support_modules()
 
 
+def check_resolve_symbol(namespace, symbol):
+    """
+    Check whether the namespace contain the symbol.
+
+    Args:
+        namespace (Object): Symbol's namespace.
+        symbol (str): Need resolve symbol.
+
+    Returns:
+        Boolean, whether the namespace contains symbol.
+    """
+    try:
+        namespace[symbol]
+        return True
+    except Exception as e:
+        logger.debug("Resolve exception occurred, value: %r", e)
+        logger.debug("Resolve type is invalid, namespace: %s, symbol: %s",
+                     namespace.__str__(), symbol)
+        return False
+
+
 def resolve_symbol(namespace, symbol):
     """
     Resolve a symbol.

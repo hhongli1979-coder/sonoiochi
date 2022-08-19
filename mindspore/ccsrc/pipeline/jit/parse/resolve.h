@@ -155,6 +155,7 @@ using ClassTypePtr = std::shared_ptr<ClassType>;
 // Resolve symbol in namespace.
 AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr &name_space, const SymbolPtr &symbol,
                          const AnfNodePtr &node);
+bool CheckResolveSymbol(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node);
 AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNodePtr &object_node,
                                  const AnfNodePtr &attr_node, const AnfNodePtr &node);
 AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::object &cls_obj,
