@@ -28,7 +28,7 @@ class DynamicAicpuOpKernelMod : public AicpuOpKernelMod {
  public:
   DynamicAicpuOpKernelMod() : unknow_type_(device::ascend::UnknowShapeOpType::DEPEND_IN_SHAPE) {}
   explicit DynamicAicpuOpKernelMod(const AnfNodePtr &anf_node_ptr);
-  ~DynamicAicpuOpKernelMod() override;
+  ~DynamicAicpuOpKernelMod() noexcept override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
@@ -43,7 +43,7 @@ class DynamicAicpuOpKernelMod : public AicpuOpKernelMod {
 
  private:
   void AllocateExtInfoDeviceAddr(const CNodePtr &cnode);
-  bool UpdateOutputShapeFromExtInfo(const CNodePtr &cnode);
+  void UpdateOutputShapeFromExtInfo(const CNodePtr &cnode);
 
   std::shared_ptr<device::ascend::AicpuExtInfoHandler> ext_info_handler_ = nullptr;
   size_t ext_info_size_ = 0;

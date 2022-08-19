@@ -29,6 +29,9 @@ using mindspore::schema::PrimitiveType_MatMulFusion;
 
 namespace mindspore::lite::micro::nnacl {
 int MatMulFP32BaseCoder::ReSize() {
+  if (support_parallel_) {
+    thread_num_ = 1;
+  }
   ResizeParameter();
   MS_CHECK_TRUE(params_->col_align_ != 0, "params_->col_align_ = 0");
   thread_count_ = MSMIN(thread_num_, UP_DIV(params_->col_align_, col_tile_));
@@ -52,7 +55,8 @@ int MatMulFP32BaseCoder::InitBiasData() {
       is_bias_broadcast_ = true;
     }
     ori_bias_pack_ptr_size_ = bias_tensor_->ElementsNum() * sizeof(float);
-    bias_ptr_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, kOnlineSize, kOnlinePackWeight));
+    bias_ptr_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, kOnlineSize, kOnlinePackWeight,
+                                                             bias_tensor_->tensor_name() + "_online_pack"));
     MS_CHECK_PTR(bias_ptr_);
   }
   return RET_OK;
@@ -81,7 +85,8 @@ int MatMulFP32BaseCoder::InitBufferA() {
   }
   a_pack_ptr_size_ = static_cast<size_t>(params_->batch * params_->row_align_ * params_->deep_ * sizeof(float));
   if (params_->a_const_) {
-    a_pack_ptr_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, kOnlineSize, kOnlinePackWeight));
+    a_pack_ptr_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, kOnlineSize, kOnlinePackWeight,
+                                                               input_tensors_.at(0)->tensor_name() + "_online_pack"));
   } else {
     a_pack_ptr_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, a_pack_ptr_size_, kWorkspace));
   }
@@ -95,7 +100,8 @@ int MatMulFP32BaseCoder::InitBufferB() {
   }
   b_pack_ptr_size_ = static_cast<size_t>(params_->batch * params_->col_align_ * params_->deep_ * sizeof(float));
   if (params_->b_const_) {
-    b_pack_ptr_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, kOnlineSize, kOnlinePackWeight));
+    b_pack_ptr_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, kOnlineSize, kOnlinePackWeight,
+                                                               input_tensors_.at(1)->tensor_name() + "_online_pack"));
   } else {
     b_pack_ptr_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, b_pack_ptr_size_, kWorkspace));
   }
@@ -175,8 +181,12 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
   CollectFilesForTarget(context);
   NNaclFp32Serializer code, init_code;
   size_t w_buf_size = 0;
+  std::string param_name = "mat_mul_parameter";
 
-  code.CodeStruct("mat_mul_parameter", *params_);
+  code.CodeStruct(param_name, *params_);
+  if (support_parallel_) {
+    code << "    " << param_name << ".op_parameter_.thread_num_ = 1;\n";
+  }
   init_code.CodeStruct("mat_mul_parameter", *params_);
   // do bias packing to init
   if (input_tensors_.size() == DIMENSION_3D) {
@@ -204,10 +214,7 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
   // do const value packing to init
   if (!params_->a_const_) {
     code.CodeFunction("InitMatrixA", input_tensor_, a_pack_ptr_, "&mat_mul_parameter", vec_matmul_);
-    if (!params_->b_const_) {
-      init_code.CodeMallocExpression(b_pack_ptr_, b_pack_ptr_size_);
-      init_code.CodeFunction("memset", b_pack_ptr_, 0, b_pack_ptr_size_);
-    } else {
+    if (params_->b_const_) {
       init_code.CodeBufferOffsetExpression(b_pack_ptr_, context->weight_name(), context->weight_offset_name(),
                                            context->weight_size_name(), b_pack_ptr_size_);
       w_buf_size += b_pack_ptr_size_;
@@ -223,10 +230,7 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
     init_code.CodeFunction("InitMatrixB", b_src_str, b_pack_ptr_, "&mat_mul_parameter", vec_matmul_);
   }
   if (!params_->b_const_) {
-    if (!params_->a_const_) {
-      init_code.CodeMallocExpression(a_pack_str, a_pack_ptr_size_);
-      init_code.CodeFunction("memset", a_pack_ptr_, 0, a_pack_ptr_size_);
-    } else {
+    if (params_->a_const_) {
       init_code.CodeBufferOffsetExpression(a_pack_ptr_, context->weight_name(), context->weight_offset_name(),
                                            context->weight_size_name(), a_pack_ptr_size_);
       w_buf_size += a_pack_ptr_size_;
@@ -250,7 +254,7 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
   if (vec_matmul_) {
     code << "      const float *batch_a_ptr = " << a_pack_str << " + i * " << params_->deep_ << ";\n";
     code << "      const float *batch_b_ptr = " << b_pack_str << " + i * " << params_->deep_ * params_->col_ << ";\n";
-    code << "      float *batch_c_ptr = " << c_str << " + i * " << params_->row_ * params_->col_ << ";\n";
+    code << "      float *batch_c_ptr = " << c_str << " + i * " << params_->row_ * params_->col_ << ";\n  ";
 
     code.CodeFunction("MatVecMulFp32", "batch_a_ptr", "batch_b_ptr", "batch_c_ptr", bias_ptr_, params_->act_type_,
                       params_->deep_, cur_oc);
@@ -259,7 +263,7 @@ int MatMulFP32BaseCoder::DoCode(CoderContext *const context) {
          << ";\n";
     code << "      const float *batch_b_ptr = " << b_pack_str << " + i * " << params_->deep_ * params_->col_align_
          << ";\n";
-    code << "      float *batch_c_ptr = " << c_str << " + i * " << params_->row_ * params_->col_ << ";\n";
+    code << "      float *batch_c_ptr = " << c_str << " + i * " << params_->row_ * params_->col_ << ";\n  ";
 
     code.CodeFunction("MatMulOpt", "batch_a_ptr", "batch_b_ptr", "batch_c_ptr", bias_ptr_, params_->act_type_,
                       params_->deep_, params_->row_, cur_oc, params_->col_, "OutType_Nhwc");

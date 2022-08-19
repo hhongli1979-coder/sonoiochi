@@ -73,9 +73,17 @@ int TensorList::MallocTensorListData(TypeId dtype, const std::vector<std::vector
       return RET_ERROR;
     }
   }
+  if (this->shape().size() == 0) {
+    MS_LOG(INFO) << "tensorlist has no elements, no need malloc data.";
+    return RET_OK;
+  }
   if (this->shape().size() != 1) {
     MS_LOG(ERROR) << "tensorlist shape:" << this->shape().size() << " must be one-dimensional";
     return RET_ERROR;
+  }
+  if (tensor_shape.empty()) {
+    MS_LOG(INFO) << "tensor_shape is empty, no need malloc tensor list data";
+    return RET_OK;
   }
   if (static_cast<size_t>(this->ElementsNum()) != tensor_shape.size()) {
     MS_LOG(ERROR) << "tensorlist ElementsNum():" << this->ElementsNum()

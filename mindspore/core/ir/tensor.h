@@ -47,6 +47,9 @@ enum TensorSyncStatus {
   kNeedSyncDeviceToHost,
   kNeedSyncDeviceToHostImmediately
 };
+
+enum TensorCompressionType { kNoCompression = 0, kIndexing = 1, kSparse = 2, kFSE = 3, kBitPacking = 4, kFSEInt = 5 };
+
 // A sub namespace in ME to support tensor related definition.
 namespace tensor {
 // Tensor data interface.
@@ -171,7 +174,6 @@ class MS_CORE_API Tensor final : public MetaTensor {
   ///
   /// \param[in] tensor [Tensor] The input tensor.
   explicit Tensor(const Tensor &tensor);
-
   /// \brief Create tensor with given data type from another tensor.
   ///
   /// \param[in] tensor [Tensor] The input tensor.
@@ -249,6 +251,15 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \param[in] data_size The tensor chunk data size in number of elements.
   Tensor(TypeId data_type, size_t data_size);
 
+  /// \brief Create a Tensor which shape and size may be inconsistent, such as Tensor with compression data.
+  ///
+  /// \param[in] origin_data_type [TypeId] Data type of the origin tensor.
+  /// \param[in] shape The shape represented by ShapeVector of the tensor.
+  /// \param[in] compression_data_size The compression data buffer size.
+  /// \param[in] TensorCompressionType The tensor compression type.
+  Tensor(TypeId origin_data_type, const ShapeVector &shape, size_t compression_data_size,
+         TensorCompressionType compression_type);
+
   /// Destructor of Tensor.
   ~Tensor() override = default;
 
@@ -317,6 +328,11 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief To synchronize data with the device, you need to wait for the data to be valid.
   ///
   void data_sync(bool need_wait = true) const;
+
+  /// \brief To synchronize data with the device without keeping device address, you need to wait for the data to be
+  /// valid.
+  ///
+  void data_sync_directly(const DeviceSync *const device_sync, bool need_wait = true) const;
 
   /// \brief Get the internal data object.
   ///
@@ -648,6 +664,11 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \return fusion size for the given flat tensors.
   static size_t GetFusionSize(const TensorPtrList &flat_tensors);
 
+  /// \brief Get the tensor compression type.
+  ///
+  /// \return tensor compression type.
+  TensorCompressionType compression_type() const { return compression_type_; }
+
  private:
   void ExecuteLazyTask() const;
 
@@ -673,6 +694,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
   std::function<void(void)> lazy_callback_{nullptr};
   UserData user_data_;
+  TensorCompressionType compression_type_{kNoCompression};
 };
 
 // CSRTensor entity class
@@ -690,6 +712,8 @@ class MS_CORE_API CSRTensor : public MetaSparseTensor {
 
   /// Destructor of CSRTensor.
   ~CSRTensor() override = default;
+
+  MS_DECLARE_PARENT(CSRTensor, MetaSparseTensor)
 
   /// \brief Gets CSRTensor's indptr.
   ///
@@ -759,6 +783,8 @@ class MS_CORE_API COOTensor : public MetaSparseTensor {
   /// Destructor of COOTensor.
   ~COOTensor() override = default;
 
+  MS_DECLARE_PARENT(COOTensor, MetaSparseTensor)
+
   /// \brief Gets COOTensor's indices.
   ///
   /// \return [TensorPtr] The indices.
@@ -770,6 +796,8 @@ class MS_CORE_API COOTensor : public MetaSparseTensor {
   TensorPtr GetValues() { return values_; }
 
   TensorPtr GetTensorAt(size_t index) const;
+
+  const size_t GetTensorLength() const { return kShapeIdx + shape().size(); }
 
   /// \brief Compare two cootensor objects to see if they have same address.
   ///

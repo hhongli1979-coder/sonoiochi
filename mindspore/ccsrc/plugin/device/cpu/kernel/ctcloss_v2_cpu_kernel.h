@@ -18,9 +18,9 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CTCLOSS_V2_CPU_KERNEL_H_
 
 #include <memory>
-#include <vector>
 #include <map>
 #include <utility>
+#include <vector>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -47,44 +47,36 @@ class CTCLossV2CpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelpe
  protected:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
-  std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; };
-
  private:
-  template <typename S>
-  inline S GetBlankPaddedTarget(const S *target, int i) const {
-    if (i % 2 == 0) {
-      return static_cast<S>(blank_);
+  struct SoftParam {
+    int64_t input_length;
+    int64_t target_length;
+    int64_t offset;
+    int64_t batch;
+  };
+  template <typename target_t>
+  inline int64_t GetBlankPaddedTarget(const target_t *target, int64_t offset, int64_t idx) {
+    constexpr int64_t interval = 2;
+    if (idx % interval == 0) {
+      return blank_;
     } else {
-      return target[i / 2];
+      return target[offset + (idx / interval)];
     }
   }
-
-  template <typename S>
-  std::vector<S> IndexProcessing(const S *input_lengths, const S *target_lengths);
-
-  template <typename T, typename S>
-  T DoReduce(T *neg_log_likelihood, const S *target_lengths) const;
-
-  enum ReductionType { None, Mean, Sum };
-
+  template <typename S, typename T>
+  void LossCompute(S *log_probs_p, S *log_alpha_p, T *tar_p, SoftParam params);
+  template <typename T>
+  bool IndexProcessing(T *in_len_p, T *tar_len_p, std::vector<int64_t> *target_offsets);
   // Variables for the operator itself
   int64_t blank_{0};
-  ReductionType reduction_{None};
   // Stands for T
   int64_t time_series_{0};
   // Stands for N
-  int64_t batch_{0};
-  // Stands for number of classes
-  int64_t num_classes_{0};
-  std::vector<int64_t> target_shape_;
-  // If targets are un-padded, all targets are concatenated within 1-d
-  bool padded_targets{false};
-
-  // Dealing with dynamic shapes
-  std::vector<KernelTensorPtr> outputs_{};
-  bool dyamic_shape_{false};
-
-  // Dealing with multiple types
+  int64_t batch_sizes_{0};
+  // Stands for C
+  int64_t num_labels_{0};
+  // Stands for S
+  int64_t max_target_length_{0};
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);

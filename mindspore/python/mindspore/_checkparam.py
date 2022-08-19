@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Check parameters."""
+from __future__ import absolute_import
 
 import re
 import inspect
@@ -23,6 +24,7 @@ from itertools import repeat, zip_longest
 from collections import deque
 from collections.abc import Iterable
 import numpy as np
+
 from mindspore import context
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
@@ -274,7 +276,7 @@ class Validator:
     @staticmethod
     def check_positive_int_sequence(sequence, arg_name=None, prim_name=None):
         """
-        Check argument is positive sequence, which mean all element > 0 in sequence.
+        Check argument is positive int sequence, which mean all element > 0 in sequence.
 
         Usage:
         - sequence = check_positive_int_sequence(sequence)
@@ -365,6 +367,20 @@ class Validator:
         - number = check_positive_float(number, "bias", "bias_class")
         """
         return check_number(arg_value, 0, Rel.GT, float, arg_name, prim_name)
+
+    @staticmethod
+    def check_positive_float_sequence(sequence, arg_name=None, prim_name=None):
+        """
+        Check argument is positive sequence, which mean all element > 0 in sequence.
+
+        Usage:
+        - sequence = check_positive_float_sequence(sequence)
+        - sequence = check_positive_float_sequence(sequence, "dims")
+        """
+        for idx, element in enumerate(sequence):
+            arg_idx = '{}[{}]'.format(arg_name if arg_name else 'arg_name', idx)
+            check_number(element, 0, Rel.GT, float, arg_idx, prim_name)
+        return sequence
 
     @staticmethod
     def check_negative_float(arg_value, arg_name=None, prim_name=None):
@@ -631,6 +647,8 @@ class Validator:
         #         `check_value_type('x', True, [bool, int])` will check pass
         if isinstance(arg_value, bool) and bool not in tuple(valid_types):
             raise_error_msg()
+        if isinstance(arg_value, float) and float not in tuple(valid_types):
+            arg_value = round(arg_value, 6)
         if not isinstance(arg_value, tuple(valid_types)):
             raise_error_msg()
         return arg_value

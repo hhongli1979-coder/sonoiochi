@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/callbacks.h"
 #ifdef ENABLE_D
-#include "include/common/utils/callbacks_ge.h"
+#include "transform/graph_ir/callbacks_ge.h"
 #include "common/ge_inner_error_codes.h"
 #endif
 #include "utils/ms_context.h"
@@ -54,7 +54,7 @@ std::shared_ptr<::ge::Session> GraphRunner::NewSession(const SessionOptions &ses
   }
 #endif
 
-  MS_LOG(WARNING) << "no GE client, return nullptr!";
+  MS_LOG(DEBUG) << "no GE client, return nullptr!";
   return nullptr;
 }
 
@@ -63,29 +63,23 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
   if (ConfigManager::GetInstance().parallel_strategy() == ParallelStrategy::ONE_DEVICE) {
     MS_LOG(INFO) << "ME run in ONE_DEVICE strategy mode";
   }
-
-  if (options.sess_ptr != nullptr) {
-    sess_ = options.sess_ptr;
-  } else {
-    sess_ = NewSession(options.options);
-    if (sess_ == nullptr) {
-      MS_LOG(WARNING) << "graph runner sess_ is nullptr!";
-    }
-  }
 #ifdef ENABLE_D
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() == "ge") {
-    // register the callback function
-    if (sess_->RegisterCallBackFunc(callbacks::kCheckPoint, callbacks::CheckpointSaveCallback) != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "register callback failed!";
-    }
-
-    if (sess_->RegisterCallBackFunc(callbacks::kSummary, callbacks::SummarySaveCallback) != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "register summary callback failed!";
-    }
-  }
 #endif
+  if (options.sess_ptr != nullptr) {
+    sess_ = options.sess_ptr;
+  } else {
+#ifdef ENABLE_D
+    if (ms_context->backend_policy() == "ge") {
+      sess_ = NewSession(options.options);
+      if (sess_ == nullptr) {
+        MS_LOG(EXCEPTION) << "Graph runner sess_ is nullptr!";
+      }
+    }
+#endif
+  }
+
   std::vector<DfGraphWrapperPtr> wrappers = graph_manager_.GetAllGraphs();
   if (wrappers.empty()) {
     MS_LOG(INFO) << "The GraphManager is empty!!";
@@ -95,6 +89,13 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
   if (ms_context->backend_policy() != "ge") {
     return;
   }
+  // register the callback function
+  if (sess_->RegisterCallBackFunc(callbacks::kCheckPoint, callbacks::CheckpointSaveCallback) != ::ge::GRAPH_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Register callback failed!";
+  }
+  if (sess_->RegisterCallBackFunc(callbacks::kSummary, callbacks::SummarySaveCallback) != ::ge::GRAPH_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Register summary callback failed!";
+  }
 
   for (auto &it : wrappers) {
     std::set<string> saved_graph = graph_manager_.GetSavedGraphs();
@@ -102,9 +103,12 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
     if (iter_find != saved_graph.end()) {
       continue;
     }
-    MS_LOG(INFO) << "Add the graph " << (*it).name_ << " to GE, it's id is: " << (*it).id_;
     graph_manager_.AddSavedGraphs(std::to_string(it->id_));
-    (void)sess_->AddGraph(static_cast<uint32_t>(it->id_), *(it->graph_ptr_), it->options_);
+    if (!it->is_added_to_ge_session_) {
+      MS_LOG(INFO) << "Add the graph " << (*it).name_ << " to GE, it's id is: " << (*it).id_;
+      (void)sess_->AddGraph(static_cast<uint32_t>(it->id_), *(it->graph_ptr_), it->options_);
+      it->is_added_to_ge_session_ = true;
+    }
   }
 #endif
 }
@@ -192,10 +196,14 @@ Status GraphRunner::RunGraphAsync(const RunOptions &options, const std::vector<G
 
   // call ge::RunGraphAsync() to exec a graph;
   std::vector<GeTensor> ge_inputs;
-
-  (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(ge_inputs),
-                       [](const GeTensorPtr &i) { return *i; });
-
+#ifdef ENABLE_D
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ConfigManager::GetInstance().dataset_mode() != DS_SINK_MODE) {
+    (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(ge_inputs),
+                         [](const GeTensorPtr &i) { return *i; });
+  }
+#endif
   MS_LOG(INFO) << "Run the graph in GE with " << ge_inputs.size() << " inputs";
 
   struct timeval start_time, end_time;
@@ -211,7 +219,7 @@ Status GraphRunner::RunGraphAsync(const RunOptions &options, const std::vector<G
                                                                    std::vector<ge::Tensor> &ge_outputs) {
     if (ge_status == Status::SUCCESS) {
       for (size_t i = 0; i < ge_outputs.size(); ++i) {
-        outputs->emplace_back(std::make_shared<ge::Tensor>(ge_outputs[i]));
+        (void)outputs->emplace_back(std::make_shared<ge::Tensor>(ge_outputs[i]));
       }
       is_finished = true;
     } else if (ge_status == ge::END_OF_SEQUENCE) {
@@ -223,8 +231,6 @@ Status GraphRunner::RunGraphAsync(const RunOptions &options, const std::vector<G
     condition.notify_all();
     return;
   };
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->backend_policy() == "ge") {
     if (sess_ == nullptr) {
       MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
@@ -272,7 +278,7 @@ Status GraphRunner::RunGraph(const RunOptions &options, const std::vector<MeTens
 
     auto ge_tensor_ptr = TransformUtil::ConvertTensor(it, kOpFormat_NCHW);
     if (ge_tensor_ptr != nullptr) {
-      ge_inputs.emplace_back(ge_tensor_ptr);
+      (void)ge_inputs.emplace_back(ge_tensor_ptr);
     } else {
       MS_LOG(INFO) << "Convert input Me tensor to Ge tensor failed. Abort this graph";
       return Status::FAILED;

@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
@@ -121,7 +122,7 @@ Status Conv2DInfo::GetAttrsBase() {
                << ", mode is " << mode_ << ", pad mode is " << pad_mode_ << ", pad list is " << pad_list_
                << ", stride is " << stride_ << ", dilation is " << dilation_ << ", group is " << group_
                << ", format is " << format_ << ", the kernel size use dilation is " << kernel_size_use_dilation_;
-
+  infer_strategy_mode_ = INDIVIDUAL_MODE;
   return SUCCESS;
 }
 
@@ -936,7 +937,7 @@ std::vector<StrategyPtr> Conv2DInfo::GenerateOpStrategies(int64_t stage_id) {
   auto search_mode = parallel_context->strategy_search_mode();
   // generate data parallel strategy when the search mode is not sharding propagation
   if (parallel_mode == parallel::kAutoParallel && search_mode != parallel::kShardingPropagation) {
-    Strategys strategy = {{stage_device_size_, 1, 1, 1}, {1, 1, 1, 1}};
+    Strategies strategy = {{stage_device_size_, 1, 1, 1}, {1, 1, 1, 1}};
     StrategyPtr data_parallel_sp = std::make_shared<Strategy>(stage_id, strategy);
     sp_vector.push_back(data_parallel_sp);
     return sp_vector;
@@ -960,7 +961,7 @@ std::vector<StrategyPtr> Conv2DInfo::GenerateOpStrategies(int64_t stage_id) {
     if ((sp == nullptr) || sp->GetInputDim().empty()) {
       MS_LOG(EXCEPTION) << name_ << ": The strategy is null or empty";
     }
-    Strategys replace_strategy;
+    Strategies replace_strategy;
     Dimensions tmp_strategy = sp->GetInputDim()[0];
     if (tmp_strategy.size() != 5) {
       MS_LOG(EXCEPTION) << name_ << ": The size of first tmp strategy must be 5, but got " << tmp_strategy.size();
@@ -977,6 +978,66 @@ std::vector<StrategyPtr> Conv2DInfo::GenerateOpStrategies(int64_t stage_id) {
     sp->ResetInputs(replace_strategy);
   }
   return sp_vector;
+}
+
+// conv2d: ((N, C-in, H, W), (C-out, C-in, k1, k2))
+// in_strategy: ((N, C, H, W), ()), return: ((N, C, H, W), (1, C, 1, 1))
+// in_strategy: ((), (C0, C1, 1, 1)), return: ((1, C1, 1, 1), (C0, C1, 1, 1))
+Shapes Conv2DInfo::InferStrategyIndividualMode(const Shapes &in_strategy) {
+  if (in_strategy.size() != 2) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy must be 2, but got " << in_strategy.size();
+  }
+
+  Shape tmp_strategy;
+  if (!in_strategy[0].empty()) {
+    if (in_strategy[0].size() != 4) {
+      MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy[0] must be 4, but got " << in_strategy[0].size();
+    }
+    tmp_strategy = Shape(inputs_shape_[1].size(), 1);
+    tmp_strategy[1] = in_strategy[0][1];
+    return Shapes({in_strategy[0], tmp_strategy});
+  }
+
+  if (!in_strategy[1].empty()) {
+    if (in_strategy[1].size() != 4) {
+      MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy[1] must be 4, but got " << in_strategy[1].size();
+    }
+    tmp_strategy = Shape(inputs_shape_[0].size(), 1);
+    tmp_strategy[1] = in_strategy[1][1];
+    return Shapes({tmp_strategy, in_strategy[1]});
+  }
+
+  MS_LOG(EXCEPTION) << name_ << ": The in_strategy[0] and in_strategy[1] are empty";
+}
+
+// conv2d-transpose: ((N, C-out, H, W), (C-out, C-in, k1, k2))
+// in_strategy: ((N, C, H, W), ()), return: ((N, C, H, W), (C, 1, 1, 1))
+// in_strategy: ((), (C0, C1, 1, 1)), return: ((1, C0, 1, 1), (C0, C1, 1, 1))
+Shapes Conv2DBackpropInputInfo::InferStrategyIndividualMode(const Shapes &in_strategy) {
+  if (in_strategy.size() != 2) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy must be 2, but got " << in_strategy.size();
+  }
+
+  Shape tmp_strategy;
+  if (!in_strategy[0].empty()) {
+    if (in_strategy[0].size() != 4) {
+      MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy[0] must be 4, but got " << in_strategy[0].size();
+    }
+    tmp_strategy = Shape(inputs_shape_[1].size(), 1);
+    tmp_strategy[0] = in_strategy[0][1];
+    return Shapes({in_strategy[0], tmp_strategy});
+  }
+
+  if (!in_strategy[1].empty()) {
+    if (in_strategy[1].size() != 4) {
+      MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy[1] must be 4, but got " << in_strategy[1].size();
+    }
+    tmp_strategy = Shape(inputs_shape_[0].size(), 1);
+    tmp_strategy[1] = in_strategy[1][0];
+    return Shapes({tmp_strategy, in_strategy[1]});
+  }
+
+  MS_LOG(EXCEPTION) << name_ << ": The in_strategy[0] and in_strategy[1] are empty";
 }
 
 Status Conv2DBackpropInputInfo::GetOutShape() {
@@ -1421,5 +1482,9 @@ void Conv2DBackpropInputInfo::InferNewPadList() {
 }
 
 void Conv2DBackpropInputInfo::ReplaceNodeInputOrAttrs() { UpdateOutShape(); }
+
+REGISTER(Conv2DInfo);
+REGISTER(Conv2DBackpropInputInfo);
+REGISTER(Conv2DTransposeInfo);
 }  // namespace parallel
 }  // namespace mindspore

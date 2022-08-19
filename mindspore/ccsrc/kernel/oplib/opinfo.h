@@ -95,7 +95,11 @@ class OpIOInfo {
 class OpInfo {
  public:
   OpInfo() = default;
-  OpInfo(const OpInfo &opinfo) {
+  OpInfo(const OpInfo &opinfo) { *this = opinfo; }
+  OpInfo &operator=(const OpInfo &opinfo) {
+    if (this == &opinfo) {
+      return *this;
+    }
     op_name_ = opinfo.op_name();
     imply_type_ = opinfo.imply_type();
 
@@ -110,6 +114,8 @@ class OpInfo {
     dynamic_compile_static_ = opinfo.dynamic_compile_static_;
     op_pattern_ = opinfo.op_pattern();
     processor_ = opinfo.processor_;
+    input_to_attr_index_ = opinfo.input_to_attr_index_;
+    real_input_index_ = opinfo.real_input_index_;
     need_check_supported_ = opinfo.need_check_supported();
     is_dynamic_format_ = opinfo.is_dynamic_format();
     for (const auto &attr : opinfo.attrs_ptr()) {
@@ -122,6 +128,7 @@ class OpInfo {
       outputs_ptr_.push_back(std::make_shared<OpIOInfo>(*output));
     }
     ref_infos_ = opinfo.ref_infos();
+    return *this;
   }
   ~OpInfo() = default;
   std::string op_name() const { return op_name_; }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -69,6 +69,7 @@ class MS_CORE_API UndeterminedType final : public Object {
   std::string DumpText() const override;
 
   bool operator==(const Type &other) const override;
+  size_t hash() const override;
 
  protected:
   TypePtr element_type_;
@@ -108,6 +109,7 @@ class MS_CORE_API TensorType : public Object {
   std::string ToReprString() const override;
   std::string DumpText() const override;
   bool operator==(const Type &other) const override;
+  size_t hash() const override;
 
  private:
   TypePtr element_type_;
@@ -144,15 +146,18 @@ class MS_CORE_API SparseTensorType : public Object {
   std::string ElementsDtypeStr(const StringType str_type) const;
   TypeId generic_type_id() const override { return kObjectTypeSparseTensorType; }
 
-  const TypePtr operator[](size_t dim) const;
-  bool operator==(const Type &other) const;
+  const TypePtr operator[](std::size_t dim) const;
+  bool operator==(const Type &other) const override;
+  size_t hash() const override;
   TypePtrList elements() const { return elements_; }
 
   std::size_t size() const { return elements_.size(); }
-  std::string ToString() const;
-  std::string ToReprString() const;
-  std::string DumpText() const;
-  TypePtr DeepCopy() const;
+  std::string ToString() const override;
+  std::string ToReprString() const override;
+  std::string DumpText() const override;
+  const TypePtrList ElementsClone() const;
+  const bool ElementsEqual(const SparseTensorType &other) const;
+  TypePtr DeepCopy() const override;
 
  private:
   TypePtrList elements_;
@@ -192,6 +197,7 @@ class MS_CORE_API RowTensorType final : public Object {
   std::string ToReprString() const override;
   std::string DumpText() const override;
   bool operator==(const Type &other) const override;
+  size_t hash() const override;
 
  private:
   TypePtr element_type_;
@@ -207,8 +213,7 @@ class MS_CORE_API COOTensorType final : public SparseTensorType {
   /// \brief Constructor for COOTensorType.
   ///
   /// \param[in] ele The element of COOTensorType.
-  explicit COOTensorType(const TypePtrList &obj)
-      : SparseTensorType(kObjectTypeCOOTensorType, obj), elements_(obj.begin(), obj.end()) {}
+  explicit COOTensorType(const TypePtrList &obj) : SparseTensorType(kObjectTypeCOOTensorType, obj) {}
 
   /// \brief Destructor of COOTensorType.
   ~COOTensorType() override = default;
@@ -219,10 +224,6 @@ class MS_CORE_API COOTensorType final : public SparseTensorType {
 
   TypeId generic_type_id() const override { return kObjectTypeCOOTensorType; }
   TypePtr DeepCopy() const override;
-  bool operator==(const Type &other) const override;
-
- private:
-  TypePtrList elements_;
 };
 using COOTensorTypePtr = std::shared_ptr<COOTensorType>;
 
@@ -235,8 +236,7 @@ class MS_CORE_API CSRTensorType : public SparseTensorType {
   /// \brief Constructor for CSRTensorType.
   ///
   /// \param[in] ele The element of CSRTensorType.
-  explicit CSRTensorType(const TypePtrList &obj)
-      : SparseTensorType(kObjectTypeCSRTensorType, obj), elements_(obj.begin(), obj.end()) {}
+  explicit CSRTensorType(const TypePtrList &obj) : SparseTensorType(kObjectTypeCSRTensorType, obj) {}
 
   /// \brief Destructor of CSRTensorType.
   ~CSRTensorType() override = default;
@@ -246,10 +246,6 @@ class MS_CORE_API CSRTensorType : public SparseTensorType {
   size_t GetElementIndex() override { return 2; }
   TypeId generic_type_id() const override { return kObjectTypeCSRTensorType; }
   TypePtr DeepCopy() const override;
-  bool operator==(const Type &other) const override;
-
- private:
-  TypePtrList elements_;
 };
 using CSRTensorTypePtr = std::shared_ptr<CSRTensorType>;
 }  // namespace mindspore

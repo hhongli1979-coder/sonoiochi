@@ -73,7 +73,7 @@ void MapOp::Print(std::ostream &out, bool show_all) const {
 Status MapOp::FetchNextWork(uint32_t worker_id, TensorRow *row, std::vector<std::shared_ptr<MapJob>> *job_list) {
   std::unique_ptr<MapWorkerJob> worker_job;
   // Fetch the next worker job and TensorRow
-  RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->PopFront(&worker_job));
+  RETURN_IF_NOT_OK(worker_in_queues_[static_cast<const int>(worker_id)]->PopFront(&worker_job));
   // Extract the TensorRow and job list from the map worker job.
   *row = std::move(worker_job->tensor_row);
   *job_list = std::move(worker_job->jobs);
@@ -218,7 +218,7 @@ Status MapOp::WorkerCompute(const TensorRow &in_row, TensorRow *out_row,
 
   // From the current row, select the Tensor that need to be passed to TensorOp
   (void)std::transform(to_process_indices_.begin(), to_process_indices_.end(), std::back_inserter(to_process),
-                       [&in_row](const auto &it) { return std::move(in_row[it]); });
+                       [&in_row](const auto &it) { return in_row[it]; });
   to_process.setId(in_row.getId());
   std::vector<std::string> cur_row_path = in_row.getPath();
   if (cur_row_path.size() > 0) {
@@ -228,7 +228,7 @@ Status MapOp::WorkerCompute(const TensorRow &in_row, TensorRow *out_row,
     to_process.setPath(to_process_path);
   }
   job_input_table.push_back(std::move(to_process));
-  original_table.push_back(std::move(in_row));
+  original_table.push_back(in_row);
 
   // Variable to keep the result after executing the job.
   std::vector<TensorRow> result_table;

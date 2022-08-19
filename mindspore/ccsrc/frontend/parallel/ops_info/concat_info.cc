@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "pipeline/jit/resource.h"
@@ -55,6 +56,7 @@ Status ConcatInfo::GetAttrs() {
   }
 
   axis_ = LongToSize(axis);
+  infer_strategy_mode_ = SAME_MODE;
   return SUCCESS;
 }
 
@@ -172,7 +174,7 @@ std::vector<StrategyPtr> ConcatInfo::GenerateOpStrategies(int64_t stage_id) {
     if ((sp == nullptr) || sp->GetInputDim().empty()) {
       MS_LOG(EXCEPTION) << name_ << ": The strategy is null or empty";
     }
-    Strategys tmp_strategy;
+    Strategies tmp_strategy;
     Dimensions first_input_strategy = sp->GetInputDim()[0];
     for (size_t i = 0; i < inputs_shape_.size(); ++i) {
       tmp_strategy.push_back(first_input_strategy);
@@ -182,5 +184,7 @@ std::vector<StrategyPtr> ConcatInfo::GenerateOpStrategies(int64_t stage_id) {
 
   return sp_vector;
 }
+
+REGISTER(ConcatInfo);
 }  // namespace parallel
 }  // namespace mindspore

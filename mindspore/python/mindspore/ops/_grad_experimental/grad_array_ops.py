@@ -14,7 +14,6 @@
 # ============================================================================
 
 """array_ops"""
-
 from mindspore import Tensor
 from mindspore.ops.primitive import constexpr
 from ...common import dtype as mstype
@@ -27,15 +26,22 @@ from ..operations.array_ops import MatrixDiagV3
 from ..operations.array_ops import MatrixDiagPartV3
 from ..operations.array_ops import ResizeNearestNeighborV2
 from ..operations.array_ops import MatrixSetDiagV3
+from ..operations.array_ops import Mvlgamma
 from ..operations.array_ops import Triu
 from ..operations.array_ops import IdentityN
+from ..operations.array_ops import IndexFill
 from ..operations.array_ops import CheckNumerics
 from ..operations.array_ops import ConjugateTranspose
 from ..operations.array_ops import SegmentMax
 from ..operations.array_ops import SegmentMin
 from ..operations.array_ops import SegmentSum
 from ..operations.array_ops import TensorScatterElements
+from ..operations.array_ops import ScatterAddWithAxis
 from ..operations.array_ops import Expand
+from ..operations.array_ops import SegmentMean
+from ..operations.array_ops import AffineGrid
+from ..operations.array_ops import Im2Col
+from ..operations.array_ops import Col2Im
 from .. import functional as F
 from .. import operations as P
 from .._utils.utils import is_shape_unknown
@@ -89,6 +95,63 @@ def get_bprop_masked_select(self):
     return bprop
 
 
+@bprop_getters.register(Mvlgamma)
+def get_bprop_mvlgamma(self):
+    """Grad definition for Mvlgamma"""
+    input_grad = G.MvlgammaGrad(p=self.p)
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, x)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.TensorScatterDiv)
+def get_bprop_tensor_scatter_div(self):
+    """Generate bprop for TensorScatterDiv"""
+    gather_nd = P.GatherNd()
+    tensor_scatter_div = P.TensorScatterDiv()
+    neg = P.Neg()
+    div = P.Div()
+    mul = P.Mul()
+
+    def bprop(x, indices, update, out, dout):
+        # (input)' / update
+        in_grad = tensor_scatter_div(dout, indices, update)
+
+        # - (input * (update)') / (update * update)
+        gather_update = gather_nd(dout, indices)
+        gather_x = gather_nd(x, indices)
+        mul_result = mul(update, update)
+        neg_result = neg(mul_result)
+        update_grad = gather_update * div(gather_x, neg_result)
+
+        return in_grad, zeros_like(indices), update_grad
+
+    return bprop
+
+
+@bprop_getters.register(IndexFill)
+def get_bprop_index_fill(self):
+    """Generate bprop for IndexFill"""
+    gather = P.Gather()
+    index_fill = IndexFill()
+    shape = P.Shape()
+
+    def bprop(x, dim, indices, value, out, dout):
+        zero_value = zeros_like(value)
+        x_grad = index_fill(dout, dim, indices, zero_value)
+        if shape(x) == ():
+            value_grad = dout
+        else:
+            value_grad = gather(dout, indices, dim).sum()
+        result = (x_grad, zeros_like(dim), zeros_like(indices), value_grad)
+        return result
+
+    return bprop
+
+
 @bprop_getters.register(P.TensorScatterSub)
 def get_bprop_tensor_scatter_sub(self):
     """Generate bprop for TensorScatterSub"""
@@ -98,6 +161,22 @@ def get_bprop_tensor_scatter_sub(self):
     def bprop(x, indices, update, out, dout):
         update_grad = neg(gather_nd(dout, indices))
         return dout, zeros_like(indices), update_grad
+
+    return bprop
+
+
+@bprop_getters.register(P.TensorScatterMul)
+def get_bprop_tensor_scatter_mul(self):
+    """Generate bprop for TensorScatterMul"""
+    gather_nd = P.GatherNd()
+    mul_func = P.TensorScatterMul()
+
+    def bprop(x, indices, update, out, dout):
+        gather_update = gather_nd(dout, indices)
+        gather_x = gather_nd(x, indices)
+        dx = mul_func(dout, indices, update)
+        d_update = gather_x * gather_update
+        return dx, zeros_like(indices), d_update
 
     return bprop
 
@@ -172,7 +251,7 @@ def get_bprop_matrix_set_diag_v3(self):
 
             back = [max_diag_len]
             if index_max != index_min:
-                back = [index_max-index_min+1, max_diag_len]
+                back = [index_max - index_min + 1, max_diag_len]
             diagonal_shape = concat([pre_shape, back])
         x_cal = matrix_set_diag_v3(dout, zeros(diagonal_shape, dout.dtype), k)
 
@@ -202,6 +281,7 @@ def tensor_scatter_possible_replacement(x, indices, updates, out, dout):
 @bprop_getters.register(P.TensorScatterMax)
 def get_bprop_tensor_scatter_max(self):
     """Generate bprop for TensorScatterMax"""
+
     def bprop(x, indices, updates, out, dout):
         return tensor_scatter_possible_replacement(x, indices, updates, out, dout)
 
@@ -211,6 +291,7 @@ def get_bprop_tensor_scatter_max(self):
 @bprop_getters.register(P.TensorScatterMin)
 def get_bprop_tensor_scatter_min(self):
     """Generate bprop for TensorScatterMin"""
+
     def bprop(x, indices, updates, out, dout):
         return tensor_scatter_possible_replacement(x, indices, updates, out, dout)
 
@@ -305,6 +386,22 @@ def get_bprop_resize_nearest_neighbor_v2(self):
     return bprop
 
 
+@bprop_getters.register(Col2Im)
+def get_bprop_col2im(self):
+    """Generate bprop for Col2Im"""
+    ksizes = self.kernel_size
+    dilations = self.dilation
+    strides = self.stride
+    pads = self.padding
+    im2col = Im2Col(ksizes=ksizes, dilations=dilations, strides=strides, padding_mode="CALCULATED", pads=pads)
+
+    def bprop(x, output_size, out, dout):
+        dx = im2col(dout)
+        return dx, zeros_like(output_size)
+
+    return bprop
+
+
 @bprop_getters.register(P.ExtractVolumePatches)
 def get_bprop_extract_volume_patches(self):
     """Generate bprop for ExtractVolumePatches"""
@@ -387,6 +484,120 @@ def get_bprop_segment_sum(self):
     return bprop
 
 
+@bprop_getters.register(AffineGrid)
+def get_bprop_affinegrid(self):
+    """Generate bprop for AffineGrid"""
+
+    align_corners = self.align_corners
+    ones = P.Ones()
+    transpose = P.Transpose()
+    concat = P.Concat(1)
+    tile = P.Tile()
+    reshape = P.Reshape()
+    linspace = P.LinSpace()
+    batmatmul = P.BatchMatMul()
+    expend_dims = P.ExpandDims()
+
+    def bprop(theta, output_size, out, dout):
+        x_shape = P.Shape()(dout)
+        n_value = x_shape[0]
+        h_value = x_shape[1]
+        w_value = x_shape[2]
+        d_value = output_size[2]
+        perm1 = (1, 0)
+        perm2 = (0, 2, 1)
+        output_size_shape = len(output_size)
+        len_output_size = output_size_shape
+        vecx = vecy = vecz = dtheta = dout_ = two = one = tre = []
+        if len_output_size == 5:
+            n_value = output_size[0]
+            d_value = output_size[2]
+            h_value = output_size[3]
+            w_value = output_size[4]
+            start = Tensor(-1, mstype.float32)
+            stop = Tensor(1, mstype.float32)
+            vecx = Tensor([0], dtype=mstype.float32)
+            if w_value != 1:
+                vecx = linspace(start, stop, w_value)
+            vecy = Tensor([0], dtype=mstype.float32)
+            if h_value != 1:
+                vecy = linspace(start, stop, h_value)
+            vecz = Tensor([0], dtype=mstype.float32)
+            if d_value != 1:
+                vecz = linspace(start, stop, d_value)
+            if align_corners is False:
+                vecx = vecx * (w_value - 1) / w_value
+                vecy = vecy * (h_value - 1) / h_value
+                vecz = vecz * (d_value - 1) / d_value
+            out = vecx
+            if h_value*d_value != 1:
+                multiples = (h_value*d_value, 1)
+                out = tile(vecx, multiples)
+            one = reshape(out, (h_value*w_value*d_value, 1))
+            if w_value == 1:
+                out = expend_dims(vecy, 0)
+            elif w_value != 1:
+                multiples = (w_value, 1)
+                out = tile(vecy, multiples)
+            out = transpose(out, perm1)
+            if d_value != 1:
+                multiples = (d_value, 1)
+                out = tile(out, multiples)
+            two = reshape(out, (h_value*w_value*d_value, 1))
+            out = expend_dims(vecz, 0)
+            if w_value*h_value != 1:
+                multiples = (w_value*h_value, 1)
+                out = tile(vecz, multiples)
+            out = transpose(out, perm1)
+            tre = reshape(out, (h_value*w_value*d_value, 1))
+            fou = ones((h_value*w_value*d_value, 1), mstype.float32)
+            output = concat((one, two, tre, fou))
+            output = transpose(output, perm1)
+            if n_value != 1:
+                multiples = (n_value, 1)
+                output = tile(output, multiples)
+            output = output.view(n_value, 4, h_value*w_value*d_value)
+            dout_ = dout.view(n_value, d_value*h_value*w_value, 3).astype("float32")
+            dtheta = batmatmul(output, dout_)
+            dtheta = transpose(dtheta, perm2)
+        elif len_output_size == 4:
+            start = Tensor(-1, mstype.float32)
+            stop = Tensor(1, mstype.float32)
+            vecx = Tensor([0], dtype=mstype.float32)
+            if w_value != 1:
+                vecx = linspace(start, stop, w_value)
+            vecy = Tensor([0], dtype=mstype.float32)
+            if h_value != 1:
+                vecy = linspace(start, stop, h_value)
+            if align_corners is False:
+                vecx = vecx * (w_value - 1) / w_value
+                vecy = vecy * (h_value - 1) / h_value
+            out = vecx
+            if h_value != 1:
+                multiples = (h_value, 1)
+                out = tile(vecx, multiples)
+            one = reshape(out, (h_value*w_value, 1))
+            if w_value == 1:
+                out = expend_dims(vecy, 0)
+            elif w_value != 1:
+                multiples = (w_value, 1)
+                out = tile(vecy, multiples)
+            out = transpose(out, perm1)
+            two = reshape(out, (h_value*w_value, 1))
+            tre = ones((h_value*w_value, 1), mstype.float32)
+            output = concat((one, two, tre))
+            multiples = (n_value, 1)
+            output = transpose(output, perm1)
+            output = tile(output, multiples)
+            output = output.view(n_value, 3, h_value*w_value)
+            dout_ = dout.view(n_value, h_value*w_value, 2).astype("float32")
+            dtheta = batmatmul(output, dout_)
+            dtheta = transpose(dtheta, perm2)
+        return dtheta, tre
+
+    return bprop
+
+
 @bprop_getters.register(SegmentMax)
 def get_bprop_segment_max(self):
     """Generate bprop for SegmentMax"""
@@ -425,6 +636,33 @@ def get_bprop_tensor_scatter_elements(self):
     return bprop
 
 
+@bprop_getters.register(ScatterAddWithAxis)
+def get_bprop_scatter_add_with_axis(self):
+    """Generate bprop for ScatterAddWithAxis"""
+    gather_d = P.GatherD()
+    slice_op = P.Slice()
+    axis = self.axis
+
+    def bprop(x, indices, update, out, dout):
+        dout_shape = dout.shape
+        index_shape = indices.shape
+        if dout_shape != index_shape:
+            pad_list = []
+            slice_list = []
+            for i, pos in enumerate(dout_shape):
+                pad_list.append((0, pos - index_shape[i]))
+                slice_list.append(0)
+            pad_tuple = tuple(pad_list)
+            out_index = P.Pad(pad_tuple)(indices)
+            out_gather = gather_d(dout, axis, out_index)
+            update_grad = slice_op(out_gather, slice_list, index_shape)
+        else:
+            update_grad = gather_d(dout, axis, indices)
+        return dout, zeros_like(indices), update_grad
+
+    return bprop
+
+
 @bprop_getters.register(Expand)
 def get_bprop_expand(self):
     """Generate bprop for Expand"""
@@ -443,11 +681,37 @@ def get_bprop_expand(self):
         for i in range(leading_dims):
             reduce_dims.append(i)
         for j in range(leading_dims, len(dx_shape)):
-            if x_shape[j-leading_dims] == 1 and dx_shape[j] != 1:
+            if x_shape[j - leading_dims] == 1 and dx_shape[j] != 1:
                 reduce_dims.append(j)
         if reduce_dims:
             dout = reducesum(dout, reduce_dims)
         dx = dout.reshape(x_shape) if leading_dims > 0 else dout
         return dx, dshape
+
+    return bprop
+
+
+@bprop_getters.register(SegmentMean)
+def get_bprop_segment_mean(self):
+    """Generate bprop for SegmentMean"""
+    rank = P.Rank()
+    shape = P.Shape()
+    fill = P.Fill()
+    divide = P.Div()
+    segment_sum = SegmentSum()
+    gather = P.Gather()
+    cast = P.Cast()
+
+    def bprop(input_x, segment_ids, output, dout):
+        input_x_type = F.dtype(input_x)
+        input_x = cast(input_x, mstype.float32)
+        dout = cast(dout, mstype.float32)
+        dout_type = F.dtype(dout)
+        input_rank = rank(input_x)
+        ones_shape = shape(segment_ids)
+        ones_shape = ones_shape + (1,) * (input_rank - 1)
+        ones = fill(dout_type, ones_shape, 1)
+        scaled_grad = divide(dout, segment_sum(ones, segment_ids))
+        return cast(gather(scaled_grad, segment_ids, 0), input_x_type), zeros_like(segment_ids)
 
     return bprop

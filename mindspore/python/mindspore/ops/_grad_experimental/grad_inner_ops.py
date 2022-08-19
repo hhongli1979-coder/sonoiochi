@@ -18,6 +18,7 @@ from mindspore import context
 from .._grad.grad_base import bprop_getters
 from ..operations import _inner_ops as inner
 from ..operations import _grad_ops as G
+from ..operations.comm_ops import _VirtualPipelineEnd
 from .. import functional as F
 from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
@@ -59,16 +60,31 @@ def get_bprop_roll(self):
     return bprop
 
 
+@bprop_getters.register(_VirtualPipelineEnd)
+def get_bprop_virtual_pipeline_end(self):
+    """Backpropagator for _VirtualPipelineEnd."""
+    grad = _VirtualPipelineEnd()
+
+    def bprop(x, out, dout):
+        dx = grad(dout)
+        return (dx,)
+    return bprop
+
+
 @bprop_getters.register(inner.DynamicResizeNearestNeighbor)
 def get_bprop_dynamic_resize_nearest_neighbor(self):
     """Generate bprop for DynamicResizeNearestNeighbor"""
     op = G.ResizeNearestNeighborGrad(self.align_corners)
+    tensor_shape = P.TensorShape()
     shape_op = P.Shape()
 
     def bprop(inputs, size, out, dout):
-        shp = shape_op(inputs)
+        if -1 in shape_op(inputs):
+            shp = tensor_shape(inputs)
+        else:
+            shp = shape_op(inputs)
         # 2 and 3 represent the height and width
-        shp = (shp[2], shp[3])
+        shp = (shp[2:])
         return (op(dout, shp), zeros_like(size))
 
     return bprop

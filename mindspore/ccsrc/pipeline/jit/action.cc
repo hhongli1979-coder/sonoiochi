@@ -75,21 +75,33 @@ bool EnableTupleBroaden(const abstract::AbstractBasePtr &abs) {
   return abs->isa<abstract::AbstractTuple>() && abs->cast<abstract::AbstractTuplePtr>()->ContainsAllBroadenTensors();
 }
 
-void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
+void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<ValuePtr> &arguments) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_paras;
-  for (const auto &param : func_graph->parameters()) {
+  for (size_t i = 0; i < func_graph->parameters().size(); ++i) {
+    const auto &param = func_graph->parameters()[i];
     auto param_node = param->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param_node);
     if (param_node->has_default()) {
       new_paras.push_back(param_node);
       continue;
     }
-    AbstractBasePtr par_abs = param_node->abstract();
-    MS_EXCEPTION_IF_NULL(par_abs);
-    if (par_abs->isa<abstract::AbstractUndetermined>() || par_abs->BuildValue() == kAnyValue ||
-        EnableGradForScalar(par_abs) || EnableTupleBroaden(par_abs)) {
+
+    // Handle the Parameter from input arguments.
+    if (i < arguments.size()) {
+      auto param_value = dyn_cast<tensor::MetaTensor>(arguments[i]);
+      if (param_value != nullptr && param_value->is_parameter()) {
+        param_node->set_default_param(param_value);
+      }
+    }
+
+    AbstractBasePtr param_abs = param_node->abstract();
+    MS_EXCEPTION_IF_NULL(param_abs);
+    if (param_abs->isa<abstract::AbstractUndetermined>() || param_abs->BuildValue() == kAnyValue ||
+        EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
       new_paras.push_back(param_node);
+    } else {
+      MS_LOG(INFO) << "Remove the " << i << "th parameter, since it's passed a constant argument.";
     }
   }
   func_graph->set_parameters(new_paras);
@@ -98,8 +110,12 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
 bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
-  return std::any_of(node_list.begin(), node_list.end(),
-                     [](const AnfNodePtr &node) { return common::AnfAlgo::IsDynamicShape(node); });
+  return std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
+    if (common::AnfAlgo::IsCallNode(node)) {
+      return false;
+    }
+    return common::AnfAlgo::IsDynamicShape(node);
+  });
 }
 
 // Disable mindRT in the heterogeneous scenario + dynamic_shape scenario.
@@ -122,10 +138,9 @@ void DisableMindRT(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
   bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-  bool enable_old_runtime = (common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "0");
   bool use_old_vm_for_control_parallel =
     func_graph->exist_multi_target() && ExistControlFlow(func_graph) && is_parallel_mode;
-  if (enable_old_runtime || use_old_vm_for_control_parallel) {
+  if (use_old_vm_for_control_parallel) {
     MS_LOG(INFO) << "Disable mindRT in the heterogeneous + control flow + parallel scenario.";
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     // Async update the backend.
@@ -293,8 +308,8 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
 #ifdef ENABLE_PROFILE
   double t2 = GetTime();
 #endif
-  auto ret = ProgramSpecialize(resource, func_graph, result.context);
-  resource->set_func_graph(ret);
+  auto res = ProgramSpecialize(resource, func_graph, result.context);
+  resource->set_func_graph(res);
 #ifdef ENABLE_PROFILE
   double t3 = GetTime();
   MsProfile::StatTime("renormalize.infer", t2 - t1);
@@ -303,7 +318,7 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
 
   MS_LOG(DEBUG) << "Renormalize end";
 
-  return ret;
+  return res;
 }
 
 const FuncGraphPtr GetLoadedGraph(const ResourcePtr &resource) {
@@ -404,7 +419,7 @@ bool ParseAction(const ResourcePtr &resource) {
   }
 
   FuncGraphPtr top_graph = nullptr;
-  if (py::isinstance<Cell>(input)) {
+  if (py::hasattr(input, parse::PYTHON_PARSE_METHOD)) {
     top_graph = parse::MakeTopGraph(input, converted_ret);
   } else if (converted_ret->isa<FuncGraph>()) {
     top_graph = converted_ret->cast<FuncGraphPtr>();
@@ -430,9 +445,9 @@ bool ParseAction(const ResourcePtr &resource) {
 bool CombineLikeGraphs(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto &obj_map = parse::data_converter::GetObjGraphs();
-  for (auto it : obj_map) {
-    auto &graphs = it.second;
-    MS_LOG(DEBUG) << "Start combine like graph:" << it.first << ", size:" << graphs.size();
+  for (auto it = obj_map.rbegin(); it != obj_map.rend(); ++it) {
+    auto &graphs = it->second;
+    MS_LOG(DEBUG) << "Start combine like graph:" << it->first << ", size:" << graphs.size();
     auto fg = graphs[0];
     FuncGraphVector func_graphs = {fg};
     Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(),
@@ -475,16 +490,85 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
         AnfNodePtr para_after_cast = parse::GetMixedPrecisionCastHelp(g, p);
         new_node_inputs.push_back(para_after_cast);
       }
-      (void)new_node_inputs.insert(new_node_inputs.end(), fvs.begin(), fvs.end());
+      (void)new_node_inputs.insert(new_node_inputs.end(), fvs.cbegin(), fvs.cend());
       AnfNodePtr out = g->NewCNodeBefore(g->get_return(), new_node_inputs);
       g->set_output(out);
       const int recursive_level = 4;
       MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(recursive_level);
     }
-    MS_LOG(DEBUG) << "End combine graph:" << it.first;
+    MS_LOG(DEBUG) << "End combine graph:" << it->first;
   }
   return true;
 }
+
+namespace {
+bool IsSideEffectCNode(const AnfNodePtr &node) {
+  const auto &primitive = GetCNodePrimitiveWithoutDoSignature(node);
+  if (primitive != nullptr) {
+    auto effect_info = GetPrimEffectInfo(primitive);
+    if (effect_info.memory || effect_info.io) {
+      MS_LOG(DEBUG) << "Side Effect Primitive CNode: " << node->DebugString();
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
+  const auto node = func_graph->output();
+  if (!IsPrimitiveCNode(node, prim::kPrimDepend)) {
+    return false;
+  }
+  auto cnode = dyn_cast<CNode>(node);
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto attr_sort_rhs_first = cnode->GetAttr(kAttrTopoSortRhsFirst);
+  auto sort_rhs_first =
+    attr_sort_rhs_first != nullptr && attr_sort_rhs_first->isa<BoolImm>() && GetValue<bool>(attr_sort_rhs_first);
+  if (!sort_rhs_first) {
+    // Return false if it's definitely not isolated Depend CNode.
+    return false;
+  }
+
+  // To check isolated nodes in {Depend -> StopGradient -> MakeTuple(...)}.
+  constexpr size_t stop_gradient_pos = 2;
+  auto stop_gradient_node = cnode->input(stop_gradient_pos);
+  auto stop_gradient_cnode = dyn_cast<CNode>(stop_gradient_node);
+  MS_EXCEPTION_IF_NULL(stop_gradient_cnode);
+  constexpr size_t isolated_node_pos = 1;
+  auto isolated_node = stop_gradient_cnode->input(isolated_node_pos);
+  if (IsPrimitiveCNode(isolated_node, prim::kPrimMakeTuple)) {
+    auto isolated_cnode = dyn_cast<CNode>(isolated_node);
+    MS_EXCEPTION_IF_NULL(isolated_cnode);
+    for (size_t i = 1; i < isolated_cnode->size(); ++i) {
+      if (IsSideEffectCNode(isolated_cnode->input(i))) {
+        MS_LOG(DEBUG) << "Multiple isolated side-effect node[" << i << "]: " << isolated_cnode->input(i)->DebugString();
+        return true;
+      }
+    }
+  } else {
+    if (IsSideEffectCNode(isolated_node)) {
+      MS_LOG(DEBUG) << "Single isolated side-effect node: " << isolated_node->DebugString();
+      return true;
+    }
+  }
+  return false;
+}
+
+void CheckIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
+  if (!HasIsolatedSideEffectNode(func_graph)) {
+    return;
+  }
+
+  auto new_return = func_graph->get_return();
+  new_return->set_has_isolated_side_effect_node(true);
+  func_graph->set_has_isolated_side_effect_node(true);
+  auto output_cnode = dyn_cast<CNode>(func_graph->output());
+  if (output_cnode != nullptr) {
+    output_cnode->set_has_isolated_side_effect_node(true);
+  }
+  MS_LOG(INFO) << "Set isolated side-effect node flag for " << func_graph->ToString();
+}
+}  // namespace
 
 bool SymbolResolveAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -496,12 +580,15 @@ bool SymbolResolveAction(const ResourcePtr &resource) {
     MS_LOG(EXCEPTION) << "SymbolResolve error, graph is null";
   }
   bool ret = parse::ResolveFuncGraph(func_graph, resource);
-  // Remove unused nodes in cnode order list.
-  if (func_graph) {
+  // Remove unused nodes in cnode order list,
+  // and check isolated side-effect nodes.
+  if (func_graph != nullptr) {
     func_graph->EraseUnusedNodeInOrder();
+    CheckIsolatedSideEffectNode(func_graph);
     for (auto fg : func_graph->func_graphs_used_total()) {
-      if (fg) {
+      if (fg != nullptr) {
         fg->EraseUnusedNodeInOrder();
+        CheckIsolatedSideEffectNode(fg);
       }
     }
   }
@@ -534,15 +621,15 @@ bool OrderEnforceAction(const ResourcePtr &resource) {
   return true;
 }
 
-bool InferenceOptPrepareAction(const ResourcePtr &resource) {
+bool MetaUnpackPrepareAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->manager() == nullptr) {
-    MS_LOG(EXCEPTION) << "InferenceOptPrepare error, manager is null.";
+    MS_LOG(EXCEPTION) << "MetaUnpackPrepareAction error, manager is null.";
   }
   if (resource->func_graph() == nullptr) {
-    MS_LOG(EXCEPTION) << "InferenceOptPrepare error, graph is null.";
+    MS_LOG(EXCEPTION) << "MetaUnpackPrepareAction error, graph is null.";
   }
-  return InferenceOptPreparePass(resource);
+  return MetaUnpackPreparePass(resource);
 }
 
 namespace {
@@ -555,8 +642,7 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(parallel::ParallelContext::GetInstance());
   context->ParallelParameterContextInitShape(func_graph);
 
-  // Suppose that there is not KeywordArgument for the top graph
-  // get the hyper parameter
+  // Handle the Parameter from FV inputs.
   for (const auto &param : func_graph->parameters()) {
     auto param_node = std::static_pointer_cast<Parameter>(param);
     MS_EXCEPTION_IF_NULL(param_node);
@@ -567,7 +653,7 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
       auto ref_key = std::make_shared<RefKey>(param_node->name());
       auto abs_ref = std::make_shared<abstract::AbstractRefTensor>(abs_value, ref_key);
       context->ParallelParameterContextRestoreShape(func_graph, param_node, abs_ref);
-      args_abs.push_back(abs_ref);
+      (void)args_abs.emplace_back(abs_ref);
       context->ParallelParameterContextCkptShape(func_graph, param_node, abs_ref);
     }
   }
@@ -585,6 +671,9 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
   auto loaded_graph_ptr = GetLoadedGraph(resource);
 
   // Abstract analyze
+  auto engine = resource->engine();
+  MS_EXCEPTION_IF_NULL(engine);
+  engine->set_check_isolated_side_effect(true);
   AnalysisResult result = AbstractAnalyze(resource, resource->func_graph(), GetArgsAbs(resource));
 
   // The top graph may be replaced by infer, update the top graph when the infer is done
@@ -593,6 +682,7 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
   // Specialize
   FuncGraphPtr new_fg = ProgramSpecialize(resource, result.context->func_graph(), result.context);
   resource->set_func_graph(new_fg);
+  engine->set_check_isolated_side_effect(false);
 
   // Remove unused nodes in cnode order list, this is prepared for auto-monad.
   if (new_fg) {
@@ -608,7 +698,7 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
     CheckRootInputShapeAndType(resource, loaded_graph_ptr);
   }
 
-  UpdateFuncGraphParameter(new_fg);
+  UpdateFuncGraphParameter(new_fg, resource->arguments());
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;
 }
@@ -720,7 +810,7 @@ bool EliminateForwardCNode(const ResourcePtr &resource) {
   auto phase = graph_executor->phase();
   MS_LOG(DEBUG) << "The phase of current pipeline graph is: " << phase;
   // Exporting graph in PyNative mode or only running forward process no need to do this action.
-  auto pynative_exec = pynative::PynativeExecutor::GetInstance();
+  auto pynative_exec = pynative::PyNativeExecutor::GetInstance();
   if (phase.find("export") == 0 || !pynative_exec->grad_flag()) {
     MS_LOG(DEBUG) << "When exporting graph or only running forward process, no need to eliminate forward cnode.";
     auto grad_exec = pynative_exec->grad_executor();
@@ -861,13 +951,6 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
     backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
   };
-  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  // PYNATIVE: no need set any context.
-  if (mode == kPynativeMode) {
-    MS_LOG(INFO) << "Run graph mode with pynative.";
-    set_ctx(false, false, false);
-    return;
-  }
 
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
   // GPU/CPU no need set any context.
@@ -1187,7 +1270,6 @@ bool StartServerAction(const ResourcePtr &resource) {
                                                  executor_threshold);
   } else {
     MS_LOG(EXCEPTION) << "Server mode " << server_mode_ << " is not supported.";
-    return false;
   }
   fl::server::Server::GetInstance().Run();
   return true;
@@ -1425,7 +1507,7 @@ static std::vector<ActionItem> CommonPipeline() {
     (void)actions.emplace_back(std::make_pair("combine_like_graphs", CombineLikeGraphs));
   }
 
-  (void)actions.emplace_back(std::make_pair("inference_opt_prepare", InferenceOptPrepareAction));
+  (void)actions.emplace_back(std::make_pair("meta_unpack_prepare", MetaUnpackPrepareAction));
   // Evaluate type and shape, and specialize.
   (void)actions.emplace_back(std::make_pair("abstract_specialize", AbstractSpecializeAction));
   // Auto-monad for side-effects handling.
@@ -1453,7 +1535,7 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("ge_specialized_prepare", GeSpecializedAction));
   (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
-#ifdef ENABLE_D
+#ifdef WITH_BACKEND
   // Compile the ANF graph
   (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
 

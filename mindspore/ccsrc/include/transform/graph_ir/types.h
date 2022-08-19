@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -55,15 +55,14 @@ using TensorOrderMap = std::map<std::string, std::shared_ptr<tensor::Tensor>>;
 
 struct DfGraphWrapper {
  public:
-  DfGraphWrapper(const std::string &name, const int &id, const DfGraphPtr &graph_ptr,
-                 const std::vector<transform::GeTensorPtr> &inputs, const OptionMap &options);
+  DfGraphWrapper(const std::string &name, const int &id, const DfGraphPtr &graph_ptr, const OptionMap &options);
   ~DfGraphWrapper() {}
 
   std::string name_;
   int id_;
   DfGraphPtr graph_ptr_;
-  std::vector<transform::GeTensorPtr> inputs_ = {};
   OptionMap options_ = {};
+  bool is_added_to_ge_session_ = false;
 };
 
 using DfGraphWrapperPtr = std::shared_ptr<DfGraphWrapper>;

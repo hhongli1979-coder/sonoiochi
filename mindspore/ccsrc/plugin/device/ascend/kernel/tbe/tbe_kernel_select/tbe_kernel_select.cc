@@ -21,22 +21,15 @@
 #include <set>
 #include <utility>
 #include "kernel/common_utils.h"
-#include "kernel/oplib/oplib.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_kernel_build.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_broadcast_selecter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_reduce_selecter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_property_checker.h"
 #include "backend/common/optimizer/helper.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "backend/common/session/kernel_build_client.h"
-#include "nlohmann/json.hpp"
-#include "utils/convert_utils_base.h"
+
 #include "include/common/utils/json_operation_utils.h"
 
 namespace mindspore::kernel {
@@ -48,7 +41,6 @@ constexpr auto kPrefixOutput = "output";
 constexpr char kParamTypeDynamic[] = "dynamic";
 constexpr char kParamTypeRequre[] = "required";
 constexpr char kParamTypeOptional[] = "optional";
-mindspore::HashMap<std::string, std::vector<std::shared_ptr<KernelBuildInfo>>> TbeKernelSelect::select_cache_ = {};
 
 void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
   auto tbe_selecter = TbeKernelSelect(kernel_node, kernel_info_list);
@@ -68,9 +60,7 @@ bool TbeCheckIsKernelInfoEmpty(const CNodePtr &kernel_node) {
 }
 
 TbeKernelSelect::TbeKernelSelect(CNodePtr kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list)
-    : cnode_ptr_(std::move(kernel_node)), kernel_info_list_(kernel_info_list) {
-  check_cnode = CheckCNode();
-}
+    : cnode_ptr_(std::move(kernel_node)), kernel_info_list_(kernel_info_list), check_cnode(CheckCNode()) {}
 
 bool TbeKernelSelect::CheckCNode() {
   MS_EXCEPTION_IF_NULL(cnode_ptr_);
@@ -245,7 +235,7 @@ void TbeKernelSelect::GetAgnosticPatternKernelInfo(const OpInfo &op_info) {
     MS_LOG(EXCEPTION) << "AgnosticPattern only support one input.";
   }
   auto format = AnfAlgo::GetPrevNodeOutputFormat(cnode_ptr_, 0);
-  if (kOpFormatList.find(format) == kOpFormatList.end()) {
+  if (!IsOneOfFormat(format)) {
     MS_LOG(INFO) << "Got the unknown format " << format;
     format = kOpFormat_DEFAULT;
   }
@@ -341,7 +331,7 @@ bool TbeKernelSelect::IsShapeMatchFormat(const ShapeVector &shape, const std::st
   }
   static const std::set<std::string> kServerNotSupportFormat = {kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04};
   // if format is default, it remarkes support all format
-  if (kOpFormatList.find(format) == kOpFormatList.end()) {
+  if (!IsOneOfFormat(format)) {
     MS_LOG(EXCEPTION) << "Got the unknown format " << format;
   }
   // server not support format with C04 suffix
@@ -355,7 +345,7 @@ bool TbeKernelSelect::IsShapeMatchFormat(const ShapeVector &shape, const std::st
   }
   // not support format:
   // 1 3d formats with shape size > 5
-  if (k3DFormatSet.find(format) != k3DFormatSet.end() && shape.size() > kShape5dDims) {
+  if (IsOneOf3DFormat(format) && shape.size() > kShape5dDims) {
     return false;
   }
   return true;

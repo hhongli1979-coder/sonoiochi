@@ -63,10 +63,11 @@ std::vector<std::string> toStringVector(const py::list list) {
   std::vector<std::string> vector;
   if (!list.empty()) {
     for (auto l : list) {
-      if (l.is_none())
+      if (l.is_none()) {
         vector.emplace_back("");
-      else
+      } else {
         vector.push_back(py::str(l));
+      }
     }
   }
   return vector;
@@ -104,10 +105,11 @@ std::vector<std::pair<int, int>> toPairVector(const py::list list) {
   if (list) {
     for (auto data : list) {
       auto l = data.cast<py::tuple>();
-      if (l[1].is_none())
+      if (l[1].is_none()) {
         vector.emplace_back(toInt64(l[0]), 0);
-      else
+      } else {
         vector.emplace_back(toInt64(l[0]), toInt64(l[1]));
+      }
     }
   }
   return vector;
@@ -306,7 +308,15 @@ std::shared_ptr<TensorOp> toPyFuncOp(py::object func, DataType::Type data_type) 
 py::list shapesToListOfShape(std::vector<TensorShape> shapes) {
   py::list shape_list;
   for (const auto &shape : shapes) {
-    shape_list.append(shape.AsVector());
+    py::list per_col_shape;
+    for (auto &elem : shape.AsVector()) {
+      if (elem == -1) {
+        per_col_shape.append(py::none());
+      } else {
+        per_col_shape.append(elem);
+      }
+    }
+    shape_list.append(per_col_shape);
   }
   return shape_list;
 }
@@ -317,6 +327,42 @@ py::list typesToListOfType(std::vector<DataType> types) {
     type_list.append(type.AsNumpyType());
   }
   return type_list;
+}
+
+Status toIntMapTensor(py::dict value, std::unordered_map<std::int16_t, std::shared_ptr<Tensor>> *feature) {
+  RETURN_UNEXPECTED_IF_NULL(feature);
+  for (const auto &p : value) {
+    // do some judge, as whether it is none
+    std::shared_ptr<Tensor> feat_tensor = nullptr;
+    RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(py::reinterpret_borrow<py::array>(p.second), &feat_tensor));
+    (void)feature->insert({toInt(p.first), feat_tensor});
+  }
+  return Status::OK();
+}
+
+Status convertNumpyData(const py::array &edges, const py::dict &node_feat, const py::dict &edge_feat,
+                        const py::dict &graph_feat, const py::array &node_type, const py::array &edge_type,
+                        std::shared_ptr<Tensor> *edge_tensor,
+                        std::unordered_map<std::int16_t, std::shared_ptr<Tensor>> *node_feat_map,
+                        std::unordered_map<std::int16_t, std::shared_ptr<Tensor>> *edge_feat_map,
+                        std::unordered_map<std::int16_t, std::shared_ptr<Tensor>> *graph_feat_map,
+                        std::shared_ptr<Tensor> *node_type_tensor, std::shared_ptr<Tensor> *edge_type_tensor) {
+  RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(edges, edge_tensor));
+  if (!node_feat.empty()) {
+    RETURN_IF_NOT_OK(toIntMapTensor(node_feat, node_feat_map));
+  }
+
+  if (!edge_feat.empty()) {
+    RETURN_IF_NOT_OK(toIntMapTensor(edge_feat, edge_feat_map));
+  }
+
+  if (!graph_feat.empty()) {
+    RETURN_IF_NOT_OK(toIntMapTensor(graph_feat, graph_feat_map));
+  }
+
+  RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(node_type, node_type_tensor));
+  RETURN_IF_NOT_OK(Tensor::CreateFromNpArray(edge_type, edge_type_tensor));
+  return Status::OK();
 }
 }  // namespace dataset
 }  // namespace mindspore

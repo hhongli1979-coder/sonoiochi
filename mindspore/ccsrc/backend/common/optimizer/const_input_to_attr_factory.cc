@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,6 @@
 
 #include "kernel/oplib/oplib.h"
 #include "include/common/utils/utils.h"
-#include "include/common/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore::opt {
@@ -40,8 +39,8 @@ mindspore::HashSet<size_t> ConstInputToAttrRegister::GetConstToAttr(const std::s
     }
     mindspore::HashSet<size_t> ret = {};
     auto input_to_attr_index_info = op_info->input_to_attr_index();
-    std::for_each(input_to_attr_index_info.begin(), input_to_attr_index_info.end(),
-                  [&](auto &index) { ret.insert(index); });
+    (void)std::for_each(input_to_attr_index_info.begin(), input_to_attr_index_info.end(),
+                        [&](auto &index) { ret.insert(index); });
     return ret;
   }
 
@@ -53,8 +52,7 @@ void ConstInputToAttrRegister::RegConstToAttr(const std::string &name, const std
   auto key = GenerateKey(name, backend, is_dynamic_shape);
   auto find = input_to_attr_.find(key);
   if (find != input_to_attr_.end()) {
-    MS_LOG(WARNING) << "This node(" << key << ")"
-                    << " has been registered.";
+    return;
   }
   input_to_attr_[key] = input_to_attr;
 }
@@ -71,11 +69,11 @@ std::string ConstInputToAttrRegister::GenerateKey(const std::string &name, const
 ConstInputToAttrRegister::RegisterHelper::RegisterHelper(const string &name, const string &backend,
                                                          bool is_dynamic_shape, int len, ...) {
   mindspore::HashSet<size_t> input_to_attr;
-  input_to_attr.reserve(len);
+  input_to_attr.reserve(static_cast<size_t>(IntToUint(len)));
   va_list var_ptr;
   va_start(var_ptr, len);
   for (int i = 0; i < len; ++i) {
-    input_to_attr.insert(va_arg(var_ptr, size_t));
+    (void)input_to_attr.insert(static_cast<size_t>(IntToUint(va_arg(var_ptr, int))));
   }
   va_end(var_ptr);
   ConstInputToAttrRegister::GetInstance().RegConstToAttr(name, backend, is_dynamic_shape, input_to_attr);

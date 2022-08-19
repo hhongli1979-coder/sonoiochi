@@ -14,6 +14,7 @@
 # ============================================================================
 
 """Define the grad rules of neural network related operations."""
+import numpy as np
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.operations import nn_ops as nps
 from .grad_base import bprop_getters
@@ -25,7 +26,7 @@ from ..operations import _grad_ops as G
 from ..operations import _inner_ops as inner
 from ..operations import _rl_inner_ops as rl_ops
 from ... import context
-from .._utils.utils import range_op, get_1d_shape
+from .._utils.utils import range_op, get_1d_shape, is_shape_unknown
 
 
 @bprop_getters.register(P.BiasAdd)
@@ -35,6 +36,45 @@ def get_bprop_bias_add(self):
 
     def bprop(x, w, out, dout):
         return dout, bias_grad(dout)
+
+    return bprop
+
+
+@constexpr
+def bias_add_gradgrad_helper(shape, bias_shape, data_format):
+    """Helper function of BiasGradGrad to calculate expanded shape."""
+    shape = np.array(shape).astype(np.int)
+    bias_shape = np.array(bias_shape).astype(np.int)
+    if data_format == "NCHW":
+        expanded_shape = np.concatenate([
+            np.ones_like(shape[:1]),
+            bias_shape,
+            np.ones_like(shape[2:])
+        ], axis=0)
+        tile_mults = np.concatenate([shape[:1], [1], shape[2:]], axis=0)
+    else:
+        expanded_shape = np.concatenate([
+            np.ones_like(shape[:-1]),
+            bias_shape
+        ], axis=0)
+        tile_mults = np.concatenate([shape[:-1], [1]], axis=0)
+    return tuple(expanded_shape), tuple(tile_mults)
+
+
+@bprop_getters.register(G.BiasAddGrad)
+def get_bprop_bias_add_grad(self):
+    """Grad definition for `BiasAddGrad` operation."""
+
+    data_format = self.data_format
+
+    def bprop(dy, out, dout):
+        reshape = P.Reshape()
+        tile = P.Tile()
+
+        expanded_shape, tile_mults = bias_add_gradgrad_helper(dy.shape, dout.shape, data_format)
+        expanded_grad = reshape(dout, expanded_shape)
+        tiled_grad = tile(expanded_grad, tile_mults)
+        return (tiled_grad,)
 
     return bprop
 
@@ -58,9 +98,9 @@ def get_bprop_conv2d(self):
     def bprop(x, w, out, dout):
         x_shape = get_shape(x)
         w_shape = get_shape(w)
-        if -1 in x_shape:
+        if is_shape_unknown(x_shape):
             x_shape = get_dyn_shape(x)
-        if -1 in w_shape:
+        if is_shape_unknown(w_shape):
             w_shape = get_dyn_shape(w)
         dx = input_grad(dout, w, x_shape)
 
@@ -96,13 +136,14 @@ def get_bprop_conv3d_transpose(self):
     """Grad definition for `Conv3DTranspose` operation."""
     stride = (self.stride[2], self.stride[3], self.stride[4])
     dilation = (self.dilation[2], self.dilation[3], self.dilation[4])
+    pad_list = self.get_attr_dict()['pad_list']
     input_grad = nps.Conv3D(
         out_channel=self.in_channel, kernel_size=self.kernel_size, mode=self.mode, pad_mode="pad",
-        pad=self.pad_list, stride=stride, dilation=dilation, group=self.group, data_format=self.data_format
+        pad=pad_list, stride=stride, dilation=dilation, group=self.group, data_format=self.data_format
     )
     filter_grad = G.Conv3DBackpropFilter(
         out_channel=self.in_channel, kernel_size=self.kernel_size, mode=self.mode, pad_mode="pad",
-        pad=self.pad_list, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
+        pad=pad_list, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
     )
 
     def bprop(x, w, out, dout):
@@ -764,6 +805,18 @@ def get_bprop_batch_norm(self):
     return bprop
 
 
+@bprop_getters.register(G.BatchNormGrad)
+def get_bprop_batch_norm_grad(self):
+    """Grad definition for `BatchNorm` operation."""
+    grad_op = G.BatchNormGradGrad(self.is_training, self.epsilon, self.data_format)
+
+    def bprop(dy, x, scale, mean, variance, reserve, out, dout):
+        dx, ddy, dscale = grad_op(x, dy, scale, mean, variance, dout[0], dout[1], dout[2])
+        return ddy, dx, dscale, zeros_like(mean), zeros_like(variance), zeros_like(reserve)
+
+    return bprop
+
+
 @bprop_getters.register(P.LayerNorm)
 def get_bprop_layer_norm(self):
     """Grad definition for `LayerNorm` operation."""
@@ -1164,7 +1217,7 @@ def get_bprop_conv2d_backprop_input(self):
 
     def bprop(x, w, f_sizes, out, dout):
         w_shape = get_shape(w)
-        if -1 in w_shape:
+        if is_shape_unknown(w_shape):
             w_shape = get_dyn_shape(w)
         dx = input_grad(dout, w)
         dw = filter_grad(x, dout, w_shape)
@@ -1273,13 +1326,14 @@ def get_bprop_dropout3d(self):
     keep_prob = self.keep_prob
 
     def bprop(x, out, dout):
-        _, mask = dout
-        y = cast(mask, mstype.float32)
+        _, mask = out
+        dy, _ = dout
+        mask = cast(mask, mstype.float32)
         if keep_prob != 0:
-            y = y * (1 / keep_prob)
-        y = mul(x, y)
-        y = cast(y, dtype(x))
-        return (y,)
+            dy = dy * (1 / keep_prob)
+        dy = mul(mask, dy)
+        dy = cast(dy, dtype(x))
+        return (dy,)
 
     return bprop
 
@@ -1341,4 +1395,58 @@ def get_bprop_lrn(self):
         dx = grad(dout, x, out)
         return (dx,)
 
+    return bprop
+
+
+@bprop_getters.register(G.Conv2DBackpropFilter)
+def get_bprop_conv2d_backprop_filter(self):
+    """Grad definition for `Conv2DBackpropFilter` operation."""
+    input_grad = P.Conv2DBackpropInput(
+        self.out_channel, self.kernel_size, self.pad_mode, self.pad, self.pad_list, mode=self.mode,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    filter_grad = P.Conv2D(
+        self.out_channel, self.kernel_size, pad_mode=self.pad_mode.lower(), pad=self.pad,
+        dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
+    )
+    get_shape = P.Shape()
+    get_dyn_shape = P.TensorShape()
+
+    def bprop(dy, x, filter_size, out, dout):
+        x_shape = get_shape(x)
+        if -1 in x_shape:
+            x_shape = get_dyn_shape(x)
+        dw_dx = input_grad(dy, dout, x_shape)
+        dw_dy = filter_grad(x, dout)
+        return dw_dy, dw_dx, zeros_like(filter_size)
+
+    return bprop
+
+
+@bprop_getters.register(nps.UpsampleNearest3D)
+def get_bprop_upsample_nearest_3d_grad(self):
+    """Grad definition for `UpsampleNearest3D` operation."""
+    get_shape = P.Shape()
+    output_size = self.output_size
+    scales = self.scales
+
+    def bprop(input_x, out, dout):
+        input_grad = G.UpsampleNearest3DGrad(get_shape(input_x), output_size, scales)
+        dx = input_grad(dout)
+        return (dx,)
+    return bprop
+
+
+@bprop_getters.register(nps.UpsampleTrilinear3D)
+def get_bprop_upsample_trilinear_3d_grad(self):
+    """Grad definition for `UpsampleTrilinear3D` operation."""
+    get_shape = P.Shape()
+    output_size = self.output_size
+    scales = self.scales
+    align_corners = self.align_corners
+
+    def bprop(input_x, out, dout):
+        input_grad = G.UpsampleTrilinear3DGrad(get_shape(input_x), output_size, scales, align_corners)
+        dx = input_grad(dout)
+        return (dx,)
     return bprop

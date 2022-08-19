@@ -96,7 +96,7 @@
 #define SIMD_RSQRT_F32 MS_SIMD_INSTRUCTION_F32(MS_RSQRT)
 
 // log (float) op
-#define SIMD_LOG_F32 MS_SIMD_INSTRUCTION_F32(MS_LOG)
+#define SIMD_LOG_F32 MS_SIMD_INSTRUCTION(MS, _LOG_F32)
 
 // cos (float) op
 #define SIMD_COS_F32 MS_SIMD_INSTRUCTION_F32(MS_COS)
@@ -105,10 +105,11 @@
 #define SIMD_SIN_F32 MS_SIMD_INSTRUCTION_F32(MS_SIN)
 
 // erf (float) op
-#define SIMD_ERF_F32 MS_SIMD_INSTRUCTION_F32(MS_ERF)
+#define SIMD_ERF_F32 MS_SIMD_INSTRUCTION(MS, _ERF_F32)
 
-// log (float) op
+// abs (float) op
 #define SIMD_ABS_F32 MS_SIMD_INSTRUCTION_F32(MS_ABS)
+#define SIMD_ABS_EPI32 MS_SIMD_INSTRUCTION_EPI32(MS_ABS)
 
 // round (float) op
 #define SIMD_ROUND_F32 MS_SIMD_INSTRUCTION_F32(MS_ROUND)
@@ -172,6 +173,8 @@
 // exp (float) op
 #define SIMD_EXP_ST_F32 MS_SIMD_INSTRUCTION(simd_exp, )
 #define SIMD_EXP_F32 MS_SIMD_INSTRUCTION(simd_exp, _f32)
+// exp (float) high precision but a little slow op.
+#define SIMD_HEXP_F32 MS_SIMD_INSTRUCTION(simd_hexp, _f32)
 
 // cmp (float/int) op
 #define SIMD_CMPLT_F32 MS_SIMD_INSTRUCTION_F32(MS_CMPLT)
@@ -181,6 +184,8 @@
 
 // logical op
 #define SIMD_AND_MASK MS_SIMD_INSTRUCTION_MASK(MS_AND)
+#define SIMD_OR_F32 MS_SIMD_INSTRUCTION_F32(MS_OR)
+#define SIMD_AND_MASK_F32 MS_SIMD_INSTRUCTION(MS_AND, _MASK_F32)
 
 // int32/float mutual conversion
 #define SIMD_EPI32_TO_F32 MS_SIMD_INSTRUCTION(MS, _INT32_TO_FLOAT32)
@@ -279,7 +284,15 @@ static inline float simd_exp32_f32(float data) {
     int i;
   } fi;
   static float param[] = {0.693147f, 1.0f / 120, 1.0f / 24, 1.0f / 6, 1.0f / 2, 1.0f};  // Approximate calculation param
-  data = MS_MAX32_F32(-88.0f, MS_MIN32_F32(88.0f, data));                               // clamp(-88, 88)
+#ifdef _WIN32
+  if (data < -88.0f) {
+    return 0.0f;
+  } else if (data > 88.0f) {
+    return 1.6516363e+38;  // e^88 = 1.6516363e+38
+  }
+#else
+  data = MS_MAX32_F32(-88.0f, MS_MIN32_F32(88.0f, data));  // clamp(-88, 88)
+#endif
   int integer = data / param[0];
   float decimal = data - integer * param[0];
   fi int_exp;

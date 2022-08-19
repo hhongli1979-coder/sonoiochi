@@ -17,11 +17,9 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_ROLLING_CPU_KERNEL_H_
 
 #include <vector>
-#include <string>
 #include <memory>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-#include "plugin/device/cpu/kernel/nnacl/op_base.h"
 
 namespace mindspore {
 namespace kernel {
@@ -48,9 +46,9 @@ class RollingCpuKernelMod : public DeprecatedNativeCpuKernelMod {
     return func_obj_->RunFunc(inputs, workspace, outputs);
   }
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
+ protected:
   void InitInputOutputSize(const CNodePtr &kernel_node) override {
     DeprecatedNativeCpuKernelMod::InitInputOutputSize(kernel_node);
     func_obj_->InitInputOutputSize(kernel_node, &input_size_list_, &output_size_list_, &workspace_size_list_);

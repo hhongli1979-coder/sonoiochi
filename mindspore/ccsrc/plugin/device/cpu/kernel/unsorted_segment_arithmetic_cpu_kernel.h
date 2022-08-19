@@ -51,13 +51,15 @@ class UnsortedSegmentArithmeticCpuKernelMod : public NativeCpuKernelMod,
 
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
+
+  template <typename T, typename S>
+  bool ComputeFunc(T *input_addr, S *ids_addr, T *output_addr);
 
   size_t comp_size_ = 1;
   size_t loop_size_ = 1;

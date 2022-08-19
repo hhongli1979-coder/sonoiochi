@@ -47,7 +47,7 @@ class UnsortedSegmentOpInfo : public OperatorInfo {
 
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
-  std::shared_ptr<Strategys> GenerateBatchStrategies() override;
+  std::shared_ptr<Strategies> GenerateBatchStrategies() override;
 
  protected:
   std::string reduce_method_;
@@ -57,6 +57,7 @@ class UnsortedSegmentOpInfo : public OperatorInfo {
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status GetAttrs() override;
+  Shapes InferStrategyIndividualMode(const Shapes &in_strategy) override;
 };
 
 class UnsortedSegmentSumInfo : public UnsortedSegmentOpInfo {

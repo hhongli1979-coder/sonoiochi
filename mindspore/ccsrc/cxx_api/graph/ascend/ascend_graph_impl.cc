@@ -20,7 +20,6 @@
 #include "cxx_api/akg_kernel_register.h"
 #include "cxx_api/acl_utils.h"
 #include "utils/log_adapter.h"
-#include "runtime/device/context_extends.h"
 #include "mindspore/core/base/base_ref_utils.h"
 #include "backend/common/session/session_factory.h"
 #include "backend/common/session/executor_manager.h"
@@ -28,6 +27,7 @@
 #include "runtime/dev.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "include/common/utils/python_adapter.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace {
@@ -47,12 +47,15 @@ void InitHccl() {
 #ifndef ENABLE_SECURITY
     runtime_instance->PreInit();
 #endif
-    (void)context::OpenTsd(ms_context);
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+    (void)device_context->GetDeprecatedInterface()->OpenTsd(ms_context);
+
     if (!runtime_instance->Init()) {
       MS_LOG(EXCEPTION) << "Runtime init failed.";
     }
-  } else {
-    (void)context::OpenTsd(ms_context);
   }
 }
 
@@ -322,9 +325,8 @@ Status AscendGraphImpl::Run(const std::vector<MSTensor> &inputs, std::vector<MST
   return kSuccess;
 }
 
-AscendGraphImpl::MsEnvGuard::MsEnvGuard(uint32_t device_id) {
+AscendGraphImpl::MsEnvGuard::MsEnvGuard(uint32_t device_id) : device_id_(device_id) {
   MS_LOG(INFO) << "Start to init device " << device_id;
-  device_id_ = device_id;
   RegAllOp();
   auto ms_context = MsContext::GetInstance();
   if (ms_context == nullptr) {
@@ -370,29 +372,38 @@ AscendGraphImpl::MsEnvGuard::MsEnvGuard(uint32_t device_id) {
 
 AscendGraphImpl::MsEnvGuard::~MsEnvGuard() {
   MS_LOG(INFO) << "Start finalize device " << device_id_;
-  session::ExecutorManager::Instance().Clear();
-  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
+  try {
+    session::ExecutorManager::Instance().Clear();
+    device::KernelRuntimeManager::Instance().ClearRuntimeResource();
 
-  auto ms_context = MsContext::GetInstance();
-  if (ms_context == nullptr) {
-    MS_LOG(ERROR) << "Get Context failed!";
-    return;
-  }
-
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
-    PythonEnvGuard guard;
-    if (!context::CloseTsd(ms_context)) {
-      MS_LOG(ERROR) << "CloseTsd failed!";
+    auto ms_context = MsContext::GetInstance();
+    if (ms_context == nullptr) {
+      MS_LOG(ERROR) << "Get Context failed!";
       return;
     }
-  } else {
-    auto ret = rtDeviceReset(static_cast<int32_t>(device_id_));
-    if (ret != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "Device " << device_id_ << " call rtDeviceReset failed, ret[" << static_cast<int>(ret) << "]";
-      return;
-    }
-  }
 
+    if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
+      PythonEnvGuard guard;
+      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      MS_EXCEPTION_IF_NULL(device_context);
+      MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+      if (!device_context->GetDeprecatedInterface()->CloseTsd(ms_context)) {
+        MS_LOG(ERROR) << "CloseTsd failed!";
+        return;
+      }
+    } else {
+      auto ret = rtDeviceReset(static_cast<int32_t>(device_id_));
+      if (ret != RT_ERROR_NONE) {
+        MS_LOG(ERROR) << "Device " << device_id_ << " call rtDeviceReset failed, ret[" << static_cast<int>(ret) << "]";
+        return;
+      }
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "AscendGraphImpl MsEnvGuard destructor run failed, error message : " << e.what();
+  } catch (...) {
+    MS_LOG(ERROR) << "AscendGraphImpl MsEnvGuard destructor run failed, unknown error occurred.";
+  }
   MS_LOG(INFO) << "End finalize device " << device_id_;
 }
 
@@ -431,15 +442,18 @@ bool AscendGraphImpl::CheckDeviceSupport(mindspore::DeviceType device_type) {
 std::map<uint32_t, std::weak_ptr<AscendGraphImpl::MsEnvGuard>> AscendGraphImpl::MsEnvGuard::global_ms_env_;
 std::mutex AscendGraphImpl::MsEnvGuard::global_ms_env_mutex_;
 
-PythonEnvGuard::PythonEnvGuard() {
-  origin_init_status_ = PythonIsInited();
-  InitPython();
-}
+PythonEnvGuard::PythonEnvGuard() : origin_init_status_(PythonIsInited()) { InitPython(); }
 
 PythonEnvGuard::~PythonEnvGuard() {
   // finalize when init by this
-  if (!origin_init_status_) {
-    FinalizePython();
+  try {
+    if (!origin_init_status_) {
+      FinalizePython();
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "PythonEnvGuard destructor run failed, error message : " << e.what();
+  } catch (...) {
+    MS_LOG(ERROR) << "PythonEnvGuard destructor run failed, unknown error occurred.";
   }
 }
 

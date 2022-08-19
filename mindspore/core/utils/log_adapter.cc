@@ -200,7 +200,7 @@ void LogWriter::RemoveLabelBeforeOutputLog(const std::ostringstream &msg) const 
     auto replace = [&](const std::string &orgStr, const std::string &newStr) {
       std::string::size_type pos;
       while ((pos = str.find(orgStr)) != std::string::npos) {
-        str.replace(pos, orgStr.length(), newStr);
+        (void)str.replace(pos, orgStr.length(), newStr);
       }
       return str;
     };
@@ -255,7 +255,7 @@ void ParseExceptionMessage(const std::string &message, std::ostringstream &oss, 
         } else {
           (void)dmsg->emplace_back(temp[0]);
         }
-        (void)umsg->insert(umsg->end(), temp.begin() + 1, temp.end());
+        (void)umsg->insert(umsg->cend(), temp.cbegin() + 1, temp.cend());
       }
     } else {
       if (i != 0) {
@@ -801,4 +801,10 @@ MS_CORE_API void mindspore_log_init(void) {
 #endif
   common_log_init();
 }
+
+#ifdef _MSC_VER
+typedef void(__cdecl *PF)(void);
+#pragma section(".CRT$XCG", read)
+__declspec(allocate(".CRT$XCG")) PF f[] = {mindspore_log_init};
+#endif
 }

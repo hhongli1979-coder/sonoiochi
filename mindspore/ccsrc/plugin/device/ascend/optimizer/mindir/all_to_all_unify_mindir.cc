@@ -82,7 +82,7 @@ CNodePtr AllToAllUnifyMindIR::CreateSplitNode(const FuncGraphPtr &graph, const C
     MS_LOG(EXCEPTION) << "Invalid split dim " << split_dim << " is over the shape size " << shape.size()
                       << trace::DumpSourceLines(all_to_all);
   }
-  if (split_count == 0 || shape[LongToSize(split_dim)] % static_cast<size_t>(split_count) != 0) {
+  if (split_count == 0 || shape[LongToSize(split_dim)] % split_count != 0) {
     MS_LOG(EXCEPTION) << "Invalid split count " << split_count << " cannot be divisible by shape[" << split_dim
                       << "] = " << shape[LongToSize(split_dim)] << trace::DumpSourceLines(all_to_all);
   }
@@ -147,8 +147,13 @@ CNodePtr AllToAllUnifyMindIR::CreateAllToAllvNode(const FuncGraphPtr &graph, con
   common::AnfAlgo::SetNodeAttr(kAttrRecvRankIds, MakeValue<std::vector<int64_t>>(rank_ids), all_to_all_v);
   common::AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue<std::string>(group), all_to_all_v);
   common::AnfAlgo::SetNodeAttr(kAttrGroupRankIds, MakeValue<std::vector<uint32_t>>(group_rank_ids), all_to_all_v);
-  if (all_to_all->HasAttr(parallel::COMM_REUSE) && GetValue<bool>(all_to_all->GetAttr(parallel::COMM_REUSE))) {
-    all_to_all_v->AddAttr(parallel::COMM_REUSE, MakeValue(true));
+  auto all_to_all_prim = GetCNodePrimitive(all_to_all);
+  MS_EXCEPTION_IF_NULL(all_to_all_prim);
+  if (all_to_all_prim->HasAttr(parallel::COMM_REUSE) &&
+      GetValue<bool>(all_to_all_prim->GetAttr(parallel::COMM_REUSE))) {
+    auto all_to_all_v_prim = GetCNodePrimitive(all_to_all_v);
+    MS_EXCEPTION_IF_NULL(all_to_all_v_prim);
+    (void)all_to_all_v_prim->AddAttr(parallel::COMM_REUSE, MakeValue(true));
   }
   MS_LOG(INFO) << "Create AllToAllv success, split count " << split_count << ", rank size " << rank_size;
   return all_to_all_v;

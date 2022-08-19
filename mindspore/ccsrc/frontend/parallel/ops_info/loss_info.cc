@@ -22,6 +22,7 @@
 
 #include "ir/value.h"
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 
@@ -32,7 +33,7 @@ Status SoftmaxCrossEntropyWithLogitsInfo::CheckStrategy(const mindspore::paralle
     return FAILED;
   }
 
-  Strategys stra = strategy->GetInputDim();
+  Strategies stra = strategy->GetInputDim();
   Dimensions input_strategy = stra.at(0);
   Dimensions label_strategy = stra.at(1);
   if (input_strategy != label_strategy) {
@@ -64,12 +65,12 @@ Status SoftmaxCrossEntropyWithLogitsInfo::GetAttrs() {
     MS_LOG(ERROR) << name_ << " : Inputs shape size or outputs shape size is wrong.";
     return FAILED;
   }
-
+  infer_strategy_mode_ = SAME_MODE;
   return SUCCESS;
 }
 
 Status SoftmaxCrossEntropyWithLogitsInfo::InferDevMatrixShape() {
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   Dimensions input_strategy = stra.at(0);
   dev_matrix_shape_ = input_strategy;
   return SUCCESS;
@@ -80,7 +81,7 @@ Status SoftmaxCrossEntropyWithLogitsInfo::InferTensorMap() {
   size_t size = inputs_shape_[0].size();
   // such as 4: tensor_map_index [3,2,1,0]
   for (size_t i = 0; i < size; ++i) {
-    tensor_map_index.push_back((int64_t)(size - i - 1));
+    tensor_map_index.push_back(static_cast<int64_t>(size - i - 1));
   }
 
   Shape first_output_tensor_map = {tensor_map_index[0]};
@@ -118,7 +119,7 @@ std::vector<StrategyPtr> SoftmaxCrossEntropyWithLogitsInfo::GenerateOpStrategies
   }
 
   Shape input0_split;
-  (void)input0_split.insert(input0_split.begin(), inputs_shape_[0].size(), 1);
+  (void)input0_split.insert(input0_split.cbegin(), inputs_shape_[0].size(), 1);
   input0_split[LongToSize(axis_index)] = 0;
   Shapes splittable_inputs = {input0_split, input0_split};
   std::vector<StrategyPtr> sp_vector;
@@ -132,5 +133,7 @@ std::vector<StrategyPtr> SoftmaxCrossEntropyWithLogitsInfo::GenerateOpStrategies
 Status SoftmaxCrossEntropyWithLogitsInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
   return SetCostUnderStrategyBase(strategy);
 }
+
+REGISTER(SoftmaxCrossEntropyWithLogitsInfo);
 }  // namespace parallel
 }  // namespace mindspore

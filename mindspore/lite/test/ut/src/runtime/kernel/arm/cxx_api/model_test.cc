@@ -21,6 +21,9 @@
 #include "include/api/metrics/accuracy.h"
 
 namespace mindspore {
+namespace {
+constexpr int32_t kNumThreads = 2;
+}
 class TestCxxApiLiteModel : public mindspore::CommonTest {
  public:
   TestCxxApiLiteModel() = default;
@@ -40,6 +43,7 @@ TEST_F(TestCxxApiLiteModel, test_build_graph_uninitialized_FAILED) {
   Model model;
   GraphCell graph_cell;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   context->MutableDeviceInfo().push_back(cpu_context);
 
@@ -50,6 +54,7 @@ TEST_F(TestCxxApiLiteModel, test_build_SUCCES) {
   Model model;
   Graph graph;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   context->MutableDeviceInfo().push_back(cpu_context);
 
@@ -66,6 +71,7 @@ TEST_F(TestCxxApiLiteModel, test_train_mode_SUCCES) {
   Model model;
   Graph graph;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   context->MutableDeviceInfo().push_back(cpu_context);
 
@@ -85,6 +91,7 @@ TEST_F(TestCxxApiLiteModel, test_outputs_SUCCESS) {
   Model model;
   Graph graph;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   context->MutableDeviceInfo().push_back(cpu_context);
 
@@ -106,6 +113,7 @@ TEST_F(TestCxxApiLiteModel, test_metrics_SUCCESS) {
   Model model;
   Graph graph;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   context->MutableDeviceInfo().push_back(cpu_context);
 
@@ -121,6 +129,7 @@ TEST_F(TestCxxApiLiteModel, test_getparams_SUCCESS) {
   Model model;
   Graph graph;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   context->MutableDeviceInfo().push_back(cpu_context);
   auto train_cfg = std::make_shared<TrainCfg>();
@@ -157,6 +166,7 @@ TEST_F(TestCxxApiLiteModel, test_getgrads_SUCCESS) {
   Model model;
   Graph graph;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   context->MutableDeviceInfo().push_back(cpu_context);
   auto train_cfg = std::make_shared<TrainCfg>();
@@ -164,30 +174,32 @@ TEST_F(TestCxxApiLiteModel, test_getgrads_SUCCESS) {
 
   ASSERT_TRUE(Serialization::Load("./nets/conv_train_model.ms", ModelType::kMindIR, &graph) == kSuccess);
   ASSERT_TRUE(model.Build(GraphCell(graph), context, train_cfg) == kSuccess);
-  auto graients = model.GetGradients();
-  ASSERT_EQ(graients.size(), 2);
+  auto gradients = model.GetGradients();
+  ASSERT_EQ(gradients.size(), 2);
   float pi = 3.141592647;
-  for (size_t ix = 0; ix < graients.size(); ix++) {
-    static_cast<float *>(graients[ix].MutableData())[0] = static_cast<float>(ix) + pi;
+  for (size_t ix = 0; ix < gradients.size(); ix++) {
+    static_cast<float *>(gradients[ix].MutableData())[0] = static_cast<float>(ix) + pi;
   }
-  ASSERT_TRUE(model.ApplyGradients(graients) == kSuccess);
-  if (!graients.empty()) {
-    auto &param = graients.at(0);
+  ASSERT_TRUE(model.ApplyGradients(gradients) == kSuccess);
+
+  if (!gradients.empty()) {
+    auto &param = gradients.at(0);
     param.SetShape({20, 20});
   }
+  ASSERT_TRUE(model.ApplyGradients(gradients) != kSuccess);
 
-  ASSERT_TRUE(model.ApplyGradients(graients) != kSuccess);
-  if (!graients.empty()) {
-    auto &param = graients.at(0);
+  if (!gradients.empty()) {
+    auto &param = gradients.at(0);
     param.SetTensorName("failed_name");
   }
-  ASSERT_TRUE(model.ApplyGradients(graients) != kSuccess);
+  ASSERT_TRUE(model.ApplyGradients(gradients) != kSuccess);
 }
 
 TEST_F(TestCxxApiLiteModel, test_fp32_SUCCESS) {
   Model model;
   Graph graph;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   cpu_context->SetEnableFP16(true);
   context->MutableDeviceInfo().push_back(cpu_context);
@@ -201,6 +213,7 @@ TEST_F(TestCxxApiLiteModel, test_fp16_SUCCESS) {
   Model model;
   Graph graph;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   cpu_context->SetEnableFP16(true);
   context->MutableDeviceInfo().push_back(cpu_context);
@@ -216,6 +229,7 @@ TEST_F(TestCxxApiLiteModel, set_weights_FAILURE) {
   Model model;
   Graph graph;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   cpu_context->SetEnableFP16(true);
   context->MutableDeviceInfo().push_back(cpu_context);
@@ -225,13 +239,16 @@ TEST_F(TestCxxApiLiteModel, set_weights_FAILURE) {
   ASSERT_TRUE(model.Build(GraphCell(graph), context, train_cfg) == kSuccess);
   std::vector<mindspore::MSTensor> changes;
   ASSERT_TRUE(model.UpdateWeights(changes) != kSuccess);
-  changes.push_back(
-    *MSTensor::CreateTensor("fc4.weight", mindspore::DataType::kNumberTypeFloat32, {NUM_OF_CLASSES}, nullptr, 0));
+  auto tensor =
+    MSTensor::CreateTensor("fc4.weight", mindspore::DataType::kNumberTypeFloat32, {NUM_OF_CLASSES}, nullptr, 0);
+  changes.push_back(*tensor);
   ASSERT_TRUE(model.UpdateWeights(changes) != kSuccess);
+  delete (tensor);
   changes.clear();
-  changes.push_back(
-    *MSTensor::CreateTensor("fc3.bias", mindspore::DataType::kNumberTypeFloat32, {NUM_OF_CLASSES}, nullptr, 0));
+  tensor = MSTensor::CreateTensor("fc3.bias", mindspore::DataType::kNumberTypeFloat32, {NUM_OF_CLASSES}, nullptr, 0);
+  changes.push_back(*tensor);
   ASSERT_TRUE(model.UpdateWeights(changes) == kSuccess);
+  delete (tensor);
 }
 
 TEST_F(TestCxxApiLiteModel, set_get_lr_SUCCESS) {
@@ -239,6 +256,7 @@ TEST_F(TestCxxApiLiteModel, set_get_lr_SUCCESS) {
   Graph graph;
   float learn_rate = 0.2;
   auto context = std::make_shared<Context>();
+  context->SetThreadNum(kNumThreads);
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   cpu_context->SetEnableFP16(true);
   context->MutableDeviceInfo().push_back(cpu_context);

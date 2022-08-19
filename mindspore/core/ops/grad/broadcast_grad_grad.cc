@@ -26,21 +26,6 @@
 namespace mindspore {
 namespace ops {
 namespace {
-bool ObscureShapeEqual(const ShapeVector &lhs, const ShapeVector &rhs) {
-  if (lhs == rhs) {
-    return true;
-  }
-  if (lhs.size() != rhs.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < lhs.size(); ++i) {
-    if (lhs[i] != rhs[i] && lhs[i] != -1 && rhs[i] != -1) {
-      return false;
-    }
-  }
-  return true;
-}
-
 abstract::TupleShapePtr BroadcastGradGradInferShape(const PrimitivePtr &primitive,
                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -50,7 +35,7 @@ abstract::TupleShapePtr BroadcastGradGradInferShape(const PrimitivePtr &primitiv
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto broadcast = BroadCastInferShape(prim_name, {input_args[kInputIndex0], input_args[kInputIndex0]});
+  auto broadcast = BroadCastInferShape(prim_name, {input_args[kInputIndex0], input_args[kInputIndex1]});
   auto x1 = input_args[kInputIndex0]->BuildShape();
   auto x2 = input_args[kInputIndex1]->BuildShape();
   auto dx1 = input_args[kInputIndex2]->BuildShape();
@@ -66,7 +51,7 @@ abstract::TupleShapePtr BroadcastGradGradInferShape(const PrimitivePtr &primitiv
   }
   MS_EXCEPTION(ValueError)
     << "For '" << prim_name
-    << "', it's input 'grad_x1', 'grad_x2' should have same shape and equal to x1 and x2 shape, but got 'x1' shape:"
+    << "', Its input 'grad_x1', 'grad_x2' should have same shape and equal to x1 and x2 shape, but got 'x1' shape:"
     << x1_shape << " vs 'grad_x1' shape: " << dx1_shape << ", 'x2' shape:" << x2_shape
     << " vs 'grad_x2' shape: " << dx2_shape;
 }
@@ -85,7 +70,8 @@ TuplePtr BroadcastGradGradInferType(const PrimitivePtr &primitive, const std::ve
   (void)abstract::CheckDtypeSame(prim_name, x1, dy1);
   auto x_type = input_args[kInputIndex0]->BuildType();
   MS_EXCEPTION_IF_NULL(x_type);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, common_valid_types, prim_name);
+  const std::set<TypePtr> broadcast_grad_grad_valid_types = {kInt32, kInt64, kFloat16, kFloat32, kFloat64};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, broadcast_grad_grad_valid_types, prim_name);
   std::vector<TypePtr> type_tuple{x_type, x_type, x_type};
   return std::make_shared<Tuple>(type_tuple);
 }

@@ -26,7 +26,7 @@
 #include "abstract/utils.h"
 #include "utils/any.h"
 #include "ir/primitive.h"
-#include "utils/visible.h"
+#include "utils/macros.h"
 
 namespace mindspore {
 namespace abstract {
@@ -46,7 +46,7 @@ void CheckShapeSame(const std::string &op, const AbstractTensorPtr &tensor_base,
 
 TypePtr CheckDtypeSame(const std::string &op, const AbstractTensorPtr &tensor_base, const AbstractTensorPtr &tensor);
 
-MS_CORE_API int64_t CheckAxis(const std::string &op, const std::string &arg_name, const ValuePtr &axis, int64_t min,
+MS_CORE_API int64_t CheckAxis(const std::string &op, const std::string &args_name, const ValuePtr &axis, int64_t min,
                               int64_t max, const std::string &rank_name);
 
 MS_CORE_API void CheckArgsSize(const std::string &op, const AbstractBasePtrList &args_spec_list, size_t size_expect);

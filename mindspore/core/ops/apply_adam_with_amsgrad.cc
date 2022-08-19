@@ -32,21 +32,20 @@ namespace ops {
 namespace {
 abstract::TupleShapePtr ApplyAdamWithAmsgradInferShape(const PrimitivePtr &primitive,
                                                        const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  auto prim_name = primitive->name();
   auto var_shape = input_args[0]->BuildShape();
   auto m_shape = input_args[1]->BuildShape();
   auto v_shape = input_args[2]->BuildShape();
   auto vhat_shape = input_args[3]->BuildShape();
+  auto grad_shape = input_args[7]->BuildShape();
   auto beta1_power_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[4]->BuildShape())[kShape];
   auto beta2_power_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[5]->BuildShape())[kShape];
   auto lr_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[6]->BuildShape())[kShape];
-  auto grad_shape = input_args[7]->BuildShape();
 
-  size_t batch_rank = 0;
+  int64_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
     auto value_ptr = primitive->GetAttr(kBatchRank);
     batch_rank = GetValue<int64_t>(value_ptr);
@@ -83,9 +82,7 @@ abstract::TupleShapePtr ApplyAdamWithAmsgradInferShape(const PrimitivePtr &primi
 }
 
 TuplePtr ApplyAdamWithAmsgradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  // get all input_args' shape
   auto var_type = input_args[0]->BuildType();
   auto m_type = input_args[1]->BuildType();
   auto v_type = input_args[2]->BuildType();
@@ -102,7 +99,7 @@ TuplePtr ApplyAdamWithAmsgradInferType(const PrimitivePtr &prim, const std::vect
   (void)args.insert(std::make_pair("v_type", v_type));
   (void)args.insert(std::make_pair("vhat_type", vhat_type));
   (void)args.insert(std::make_pair("grad_type", grad_type));
-  CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
   // beta1_power, beta2_power, lr type valid
   CheckAndConvertUtils::CheckTensorTypeValid("beta1_power_type", beta1_power_type, valid_types, prim_name);
   CheckAndConvertUtils::CheckTensorTypeValid("beta2_power_type", beta2_power_type, valid_types, prim_name);

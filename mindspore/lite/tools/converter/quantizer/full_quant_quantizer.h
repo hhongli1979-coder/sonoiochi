@@ -34,12 +34,31 @@
 #include "tools/converter/quantizer/data_distribution.h"
 #include "src/common/quant_utils.h"
 #include "tools/converter/quantizer/quant_strategy.h"
+#include "tools/converter/quantizer/fixed_bit_weight_quantization.h"
 
 namespace mindspore::lite::quant {
+struct FullQuantInitParam {
+  // Config
+  TypeId activation_quant_data_type_{kNumberTypeInt8};
+  TypeId activation_target_data_type_{kNumberTypeInt8};
+  // quant and export are same data type.
+  TypeId weight_data_type_{kNumberTypeInt8};
+  size_t bit_num_{k8Bit};
+  int activation_q_min_{INT8_MIN};
+  int activation_q_max_{INT8_MAX};
+  int weight_channel_q_min_{-INT8_MAX};
+  int weight_channel_q_max_{INT8_MAX};
+  int weight_layer_q_min_{INT8_MIN};
+  int weight_layer_q_max_{INT8_MAX};
+  bool activation_symmetric_{false};
+  bool weight_channel_symmetric_{true};
+  bool weight_layer_symmetric_{false};
+};
+
 class FullQuantQuantizer : public Quantizer {
  public:
   explicit FullQuantQuantizer(const std::shared_ptr<ConverterPara> &param) : Quantizer(param) {
-    bit_num_ = param_->commonQuantParam.bit_num;
+    init_param_.bit_num_ = param_->commonQuantParam.bit_num;
   }
 
   ~FullQuantQuantizer() override;
@@ -60,11 +79,14 @@ class FullQuantQuantizer : public Quantizer {
   int SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
                          const PrimitivePtr &primitive, size_t index, bool is_input = true) const;
 
+  int QuantWeight(const CNodePtr &cnode, const PrimitivePtr &primitive, const AnfNodePtr &weight, int input_index,
+                  const tensor::TensorPtr &tensor_info, bool per_channel = true);
+
   int DoParameterWeightQuant(const CNodePtr &cnode, const ParameterPtr &weight, const PrimitivePtr &primitive,
-                             int input_index, bool per_channel = true) const;
+                             int input_index, bool per_channel = true);
 
   int DoValueNodeWeightQuant(const CNodePtr &cnode, const ValueNodePtr &weight, const PrimitivePtr &primitive,
-                             int input_index, bool per_channel = true) const;
+                             int input_index, bool per_channel = true);
 
   int DoParameterNodeQuant(const CNodePtr &cnode, const ParameterPtr &input_node, size_t input_index);
 
@@ -87,21 +109,8 @@ class FullQuantQuantizer : public Quantizer {
   int QuantWithKL();
 
  private:
-  // Config
-  TypeId activation_quant_data_type_{kNumberTypeInt8};
-  TypeId activation_target_data_type_{kNumberTypeInt8};
-  // quant and export are same data type.
-  TypeId weight_data_type_{kNumberTypeInt8};
-  size_t bit_num_{k8Bit};
-  int activation_q_min_{INT8_MIN};
-  int activation_q_max_{INT8_MAX};
-  int weight_channel_q_min_{-INT8_MAX};
-  int weight_channel_q_max_{INT8_MAX};
-  int weight_layer_q_min_{INT8_MIN};
-  int weight_layer_q_max_{INT8_MAX};
-  bool activation_symmetric_{false};
-  bool weight_channel_symmetric_{true};
-  bool weight_layer_symmetric_{false};
+  FullQuantInitParam init_param_;
+
   std::set<PrimitivePtr> support_int8_ops_;
   std::set<PrimitivePtr> skip_check_dtype_ops_;
   std::set<PrimitivePtr> per_channel_ops_;
@@ -113,6 +122,7 @@ class FullQuantQuantizer : public Quantizer {
 
   // key is tensor_name
   std::map<std::string, std::vector<schema::QuantParamT>> weight_quant_params_bak_;
+  FixedBitWeightQuantization fixed_bit_quant_;
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H_

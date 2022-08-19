@@ -23,18 +23,17 @@
 #include <string>
 #include <vector>
 #include <stack>
-#include <unordered_map>
 
+#include "utils/ms_context.h"
 #include "utils/hash_map.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace abstract {
 using EvaluatorCacheMgrPtr = std::shared_ptr<EvaluatorCacheMgr>;
 using EvaluatorAttrMap =
-  std::unordered_map<AbstractBasePtrList, AttrValueMapPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
+  mindspore::HashMap<AbstractBasePtrList, AttrValueMapPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
 using EvaluatorAttrCache = MultiThreadCache<AbstractBasePtrList, AttrValueMapPtr, EvaluatorAttrMap>;
 using EvaluatorAttrCachePtr = std::shared_ptr<EvaluatorAttrCache>;
 
@@ -116,8 +115,7 @@ class TrivialPrimEvaluator : public PrimEvaluator {
       : PrimEvaluator(id), eval_cache_(AnalysisResultCacheMgr::GetInstance().prim_eval_cache()) {}
   ~TrivialPrimEvaluator() override = default;
   MS_DECLARE_PARENT(TrivialPrimEvaluator, PrimEvaluator);
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                    const AnfNodeConfigPtr &out_conf) final;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, const AnfNodeConfigPtr &) final;
   virtual EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list) = 0;
 
  protected:
@@ -141,8 +139,7 @@ class SymbolicPrimEvaluator : public PrimEvaluator {
   explicit SymbolicPrimEvaluator(const std::string &id) : PrimEvaluator(id) {}
   ~SymbolicPrimEvaluator() override = default;
   MS_DECLARE_PARENT(SymbolicPrimEvaluator, PrimEvaluator);
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                    const AnfNodeConfigPtr &out_conf) final;
+  EvalResultPtr Run(AnalysisEnginePtr, const ConfigPtrList &args_conf_list, const AnfNodeConfigPtr &) final;
   virtual EvalResultPtr EvalPrim(const ConfigPtrList &args_conf_list) = 0;
 };
 
@@ -194,7 +191,7 @@ class TrackedEvaluator : public Evaluator {
 };
 
 using FuncGraphCacheMap =
-  std::unordered_map<AbstractBasePtrList, FuncGraphPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
+  mindspore::HashMap<AbstractBasePtrList, FuncGraphPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
 class StackFrame;
 using StackFramePtr = std::shared_ptr<StackFrame>;
 
@@ -223,8 +220,7 @@ class BaseFuncGraphEvaluator : public Evaluator {
     return always_eval_flags_.back();
   }
 
-  void CollectSideEffectNodes(const AnfNodePtr &node, std::vector<AnfNodePtr> *side_effect_nodes);
-  void CheckSideEffectNodes(const AbstractBasePtr &abstract, const std::vector<AnfNodePtr> &side_effect_nodes);
+  virtual void SyncFuncGraphIsolatedSideEffectFlag(const FuncGraphPtr &func_graph) = 0;
 
  protected:
   AnalysisContextPtr parent_context_;
@@ -258,6 +254,12 @@ class FuncGraphEvaluator : public BaseFuncGraphEvaluator {
   AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_abs_list) override;
   std::string ToString() const override { return identifier_ + "_" + func_graph_->ToString(); }
 
+  void SyncFuncGraphIsolatedSideEffectFlag(const FuncGraphPtr &func_graph) override {
+    if (func_graph->has_isolated_side_effect_node()) {
+      func_graph_->set_has_isolated_side_effect_node(true);
+    }
+  }
+
  private:
   FuncGraphPtr func_graph_;
   FuncGraphCacheMap func_graph_cache_;
@@ -280,6 +282,12 @@ class MetaFuncGraphEvaluator : public BaseFuncGraphEvaluator {
     return meta_func_graph_->NormalizeArgs(args_abs_list);
   }
   std::string ToString() const override { return identifier_ + "_" + meta_func_graph_->ToString(); }
+
+  void SyncFuncGraphIsolatedSideEffectFlag(const FuncGraphPtr &func_graph) override {
+    if (func_graph->has_isolated_side_effect_node()) {
+      meta_func_graph_->set_has_isolated_side_effect_node(true);
+    }
+  }
 
  private:
   MetaFuncGraphPtr meta_func_graph_;
@@ -359,8 +367,7 @@ class JEvaluator : public Evaluator {
   EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
     MS_LOG(EXCEPTION) << "Should not be called, Run() method should be called";
   }
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                    const AnfNodeConfigPtr &out_conf) override;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, const AnfNodeConfigPtr &) override;
   std::string ToString() const override { return identifier_ + "_" + evaluator_->ToString(); }
 
  private:
@@ -391,8 +398,7 @@ class TaylorEvaluator : public Evaluator {
   EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
     MS_LOG(EXCEPTION) << "Should not be called, Run() method should be called";
   }
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                    const AnfNodeConfigPtr &out_conf) override;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, const AnfNodeConfigPtr &) override;
   std::string ToString() const override { return identifier_ + "_" + evaluator_->ToString(); }
 
  private:
@@ -425,8 +431,7 @@ class ShardEvaluator : public Evaluator {
     MS_LOG(EXCEPTION) << "Should not be called, Run() method should be called";
   }
 
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                    const AnfNodeConfigPtr &out_conf) override;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, const AnfNodeConfigPtr &) override;
 
   std::string ToString() const override { return identifier_ + "_" + evaluator_->ToString(); }
 
@@ -463,8 +468,7 @@ class VmapEvaluator : public Evaluator {
   EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
     MS_LOG(EXCEPTION) << "Should not be called, Run() method should be called";
   }
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                    const AnfNodeConfigPtr &out_conf) override;
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, const AnfNodeConfigPtr &) override;
   std::string ToString() const override { return identifier_ + "_" + evaluator_->ToString(); }
 
  private:

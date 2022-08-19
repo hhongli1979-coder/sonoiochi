@@ -16,6 +16,7 @@
 # ============================================================================
 """The module of parser python object, called by c++."""
 
+from __future__ import absolute_import
 import os
 import sys
 import ast
@@ -30,14 +31,15 @@ import numpy
 import asttokens
 import astunparse
 
-from mindspore import Tensor
+from mindspore import Tensor, CSRTensor, COOTensor
 from mindspore import log as logger
 from mindspore import nn
 from mindspore import ops
+from mindspore import context
 from mindspore.common.api import _MindsporeFunctionExecutor, _convert_python_data
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
-from .namespace import CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
+from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
 from .jit_fallback_modules import jit_fallback_third_party_modules_whitelist
 
@@ -46,14 +48,15 @@ RET_SUCCESS = 0
 RET_FAILURE = 0xFF
 
 # Define resolve type
-RESOLVE_TYPE_NONE = 0                   # Resolve None
-RESOLVE_TYPE_FUNCTION = 1               # Resolve function
-RESOLVE_TYPE_METHOD = 2                 # Resolve class method
-RESOLVE_TYPE_CLASS_TYPE = 3             # Resolve class type
-RESOLVE_TYPE_CLASS_INSTANCE = 4         # Resolve the class instance of common class
-RESOLVE_TYPE_NUMPY_INT_NUMBER = 5       # Resolve numpy int number
-RESOLVE_TYPE_NUMPY_FLOAT_NUMBER = 6     # Resolve numpy float number
-RESOLVE_TYPE_INVALID = 0xFF
+RESOLVE_TYPE_NONE = 0                   # Resolve None.
+RESOLVE_TYPE_FUNCTION = 1               # Resolve function.
+RESOLVE_TYPE_METHOD = 2                 # Resolve class method.
+RESOLVE_TYPE_CLASS_TYPE = 3             # Resolve class type.
+RESOLVE_TYPE_CLASS_INSTANCE = 4         # Resolve the class instance of common class.
+RESOLVE_TYPE_NAMESPACE_INSTANCE = 5     # Resolve the namespace instance.
+RESOLVE_TYPE_NUMPY_INT_NUMBER = 6       # Resolve numpy int number.
+RESOLVE_TYPE_NUMPY_FLOAT_NUMBER = 7     # Resolve numpy float number.
+RESOLVE_TYPE_INVALID = 0xFF             # Resolve invalid.
 
 # Define the class instance detail type
 # When the type is RESOLVE_TYPE_CLASS_INSTANCE
@@ -89,7 +92,7 @@ SYNTAX_UNSUPPORTED_NAMESPACE = 4       # Unsupported namespace
 # Process expr statement white list
 # Add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
 parse_expr_statement_white_list = (
-    "append", "insert",
+    "append", "insert", "clear", "reverse", "extend",
 )
 
 _builtin_function_or_method_type = type(abs)
@@ -104,12 +107,13 @@ _unsupported_internal_type = (
 )
 
 _hybrid_type = (
-    print, len, enumerate, zip, map, filter,
+    print, enumerate, zip, map, filter, abs, all, any, round, max, min, hasattr
 )
 
 # Unsupported python builtin type in JIT Fallback.
 _fallback_unsupported_python_builtin_type = (
-    compile, delattr, eval, exec, getattr, hasattr, input, issubclass, open, setattr, super, staticmethod, __import__,
+    compile, eval, exec, input, open, delattr, setattr, super, staticmethod, classmethod, __import__,
+    memoryview, property,
 )
 
 
@@ -125,7 +129,7 @@ def parse_cb(func, parse_method=None):
 
 def get_parse_method_of_class(obj, parse_method=None):
     """
-    Het parse method of class.
+    Get parse method of class.
 
     Args:
         obj(Object): Instance of class.
@@ -216,13 +220,13 @@ def resolve_symbol(namespace, symbol):
     try:
         resolve_ = namespace[symbol]
 
-        # list and dict is not hashable ,it can not be key for the map, just return the result
+        # The list and dict is not hashable, it can not be key for the map, just return the result
         if isinstance(resolve_, (tuple, list, dict)):
             return resolve_
         if getattr(resolve_, "__hash__") is None:
             return resolve_
 
-        # Raise a proper error if not using Fallback feature.
+        # Raise a proper error if not using JIT Fallback feature.
         if support_fallback_ == '0':
             # Raise NotImplementedError when parsing the numpy methods, but not the numpy constant.
             if namespace.name == "numpy" and \
@@ -311,12 +315,14 @@ def get_obj_type(obj):
     obj_type = RESOLVE_TYPE_INVALID
     if obj is None:
         obj_type = RESOLVE_TYPE_NONE
-    elif isinstance(obj, types.FunctionType):
+    elif isinstance(obj, types.FunctionType) or type(obj).__name__ == 'cython_function_or_method':
         obj_type = RESOLVE_TYPE_FUNCTION
     elif isinstance(obj, types.MethodType):
         obj_type = RESOLVE_TYPE_METHOD
     elif isinstance(obj, type):
         obj_type = RESOLVE_TYPE_CLASS_TYPE
+    elif isinstance(obj, Namespace):
+        obj_type = RESOLVE_TYPE_NAMESPACE_INSTANCE
     elif _is_class_instance(obj):
         obj_type = RESOLVE_TYPE_CLASS_INSTANCE
     elif _is_numpy_int_number(obj):
@@ -361,7 +367,7 @@ def _is_ms_class(obj):
 
 def _is_class_instance(obj):
     """Confirm the obj is class instance."""
-    return isinstance(obj, (nn.Cell, ops.Primitive)) or _is_ms_class(obj)
+    return isinstance(obj, (nn.Cell, ops.Primitive)) or _is_ms_class(obj) or hasattr(obj, '__parse_method__')
 
 
 def _is_numpy_int_number(obj):
@@ -447,29 +453,6 @@ def ms_isinstance(x, cmp_type):
     return isinstance(x, pytype_to_mstype.get(cmp_type))
 
 
-def is_cell_list(obj):
-    """Check if obj is nn.CellList"""
-    return isinstance(obj, nn.CellList)
-
-
-def convert_cell_list_to_sequence(obj):
-    """Convert nn.CellList to sequence."""
-    if not isinstance(obj, nn.CellList):
-        raise TypeError(f"Obj should be nn.CellList, but got {obj}")
-    if not hasattr(obj, "_cells"):
-        raise AttributeError(f"nn.CellList is missing _cells property.")
-    cells = getattr(obj, "_cells")
-    return list(cells.values())
-
-
-def get_obj_from_sequence(obj, index):
-    """Implement `tuple_getitem`."""
-    if not isinstance(obj, (tuple, list)):
-        raise TypeError(f"Should not get item from a object that not sequence type, obj: {obj}")
-    # Not check index out of range by self.
-    return obj[index]
-
-
 def get_module_namespace(obj):
     """Get the module's namespace."""
     logger.debug("get module namespace, module: %r", obj)
@@ -504,9 +487,6 @@ def is_class_type(cls):
 
 def get_ms_class_name(cls):
     """Get the name of the class instance decorated by ms_class."""
-    # Check if cls is nn.Cell.
-    if isinstance(cls, nn.Cell):
-        raise TypeError(f"ms_class is used for user-defined classes and cannot be used for nn.Cell: {cls}.")
     if isinstance(cls, type):
         return cls.__name__
     return cls.__class__.__name__
@@ -515,6 +495,16 @@ def get_ms_class_name(cls):
 def convert_to_ms_tensor(data):
     """Convert C++ tensor to mindspore tensor."""
     return Tensor(data)
+
+
+def convert_to_ms_csrtensor(data):
+    """Convert C++ csrtensor to mindspore csrtensor."""
+    return CSRTensor(csr_tensor=data)
+
+
+def convert_to_ms_cootensor(data):
+    """Convert C++ cootensor to mindspore cootensor."""
+    return COOTensor(coo_tensor=data)
 
 
 def get_object_description(obj, fname, fline):
@@ -619,7 +609,24 @@ def get_node_type(node):
 
 
 def get_args_default_values(node):
-    """Get the args'default values of parse object."""
+    """
+    Get the args'default values of parse object.
+
+    Examples:
+        - Function:
+        func(a, b, *c, d=0, **e)
+        - The ast is as below:
+        args=arguments(
+            args=[arg(a), arg(b)], vararg=arg(c), kwonlyargs=[arg(d)], kw_defaults=[Num(0)], kwarg=arg(e)
+        )
+
+        - Function:
+        func(a, b, c=1)
+        - The ast is as below:
+        args=arguments(
+            args=[arg(a), arg(b), arg(c)], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[Num(1)]
+        )
+    """
     nondefaults = [None] * (len(node.args.args) - len(node.args.defaults))
     defaults = nondefaults + node.args.defaults + node.args.kw_defaults
     if node.args.vararg:
@@ -638,8 +645,8 @@ def get_args(node):
 
     # Process kwonlyargs: kwonlyargs is append after position args.
     if node.args.kwonlyargs:
-        for kwarg in node.args.kwonlyargs:
-            args.append(kwarg)
+        for kwonlyarg in node.args.kwonlyargs:
+            args.append(kwonlyarg)
     # Process vararg: vararg is append after kwonlyargs.
     if node.args.vararg:
         args.append(node.args.vararg)
@@ -728,17 +735,17 @@ class Parser:
     ast_cache = {}
 
     def __init__(self, fn: (types.FunctionType, types.MethodType), parse_method=None) -> None:
-        self.fn = fn
+        self.fn = inspect.unwrap(fn.__func__ if isinstance(fn, types.MethodType) else fn)
         self.parse_method = parse_method
         self.line_offset = 0
-        self.filename: str = inspect.getfile(inspect.unwrap(self.fn))
+        self.filename: str = self.fn.__code__.co_filename
 
         # Used to resolve the function's globals namespace.
-        self.global_namespace = CellNamespace(fn.__module__)
-        self.function_module = fn.__module__
+        self.global_namespace = CellNamespace(self.fn.__module__)
+        self.function_module = self.fn.__module__
         # Used to resolve the function's nonlocals.
-        self.closure_namespace = ClosureNamespace(inspect.unwrap(self.fn))
-        self.function_name = fn.__name__
+        self.closure_namespace = ClosureNamespace(self.fn)
+        self.function_name = self.fn.__qualname__
         self.col_offset = 0
 
     @staticmethod
@@ -780,14 +787,29 @@ class Parser:
     def parse(self):
         """Parse the function or method."""
         logger.debug("fn: %r", self.fn)
-        if isinstance(self.fn, (types.FunctionType, types.MethodType)):
+        if isinstance(self.fn, (types.FunctionType, types.MethodType)) or \
+           type(self.fn).__name__ == 'cython_function_or_method':
+            attr = 'source'
             try:
-                lines, self.line_offset = inspect.getsourcelines(self.fn)
-            except OSError as e:
-                if e.__str__() == "could not get source code":
-                    raise OSError(f"Mindspore can not compile temporary source code in terminal. "
-                                  f"Please write source code to a python file and run the file.")
-                raise e
+                source = inspect.getsourcelines(self.fn)
+                if context.get_context('support_binary') and '/mindspore/' not in self.filename and \
+                   (not hasattr(self.fn, attr) or getattr(self.fn, attr) != source):
+                    if not os.access(self.filename, os.W_OK):
+                        raise PermissionError(f"Don't have the write permission on the file {self.filename}.")
+                    with open(self.filename, 'a') as f:
+                        f.write(f"\n# Set source attribute for function {self.function_name} "
+                                f"to support run so or pyc file in Graph Mode."
+                                f"\nsetattr({self.function_name}, '{attr}', {source})\n")
+                        setattr(self.fn, attr, source)
+            except (OSError, TypeError) as e:
+                if hasattr(self.fn, attr):
+                    source = getattr(self.fn, attr)
+                else:
+                    if e.__str__() == "could not get source code":
+                        raise OSError(f"Mindspore can not compile temporary source code in terminal. "
+                                      f"Please write source code to a python file and run the file.")
+                    raise e
+            lines, self.line_offset = source
             original_src = ''.join(lines)
             hexstr = hashlib.sha256(original_src.encode()).hexdigest()
             ast_tokens_cache = Parser.ast_cache.get(hexstr)
@@ -802,7 +824,7 @@ class Parser:
                     idt_err.filename = self.filename
                     idt_err.lineno = self.line_offset
                     idt_err.msg = f"There are incorrect indentations in definition or comment of function: " \
-                                  f"'{self.fn.__qualname__}'."
+                                  f"'{self.function_name}'."
                     raise idt_err
                 ast_tokens_cache = (ast_tokens, self.col_offset)
                 Parser.ast_cache[hexstr] = ast_tokens_cache

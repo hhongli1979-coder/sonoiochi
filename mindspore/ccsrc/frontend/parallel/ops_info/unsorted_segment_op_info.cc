@@ -22,6 +22,7 @@
 
 #include "frontend/parallel/auto_parallel/costmodel.h"
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/strategy.h"
 #include "ir/tensor.h"
@@ -53,7 +54,7 @@ Status UnsortedSegmentOpInfo::GetAttrs() {
     MS_LOG(ERROR) << name_ << ": the number of segments should be non negative value.";
     return FAILED;
   }
-
+  infer_strategy_mode_ = INDIVIDUAL_MODE;
   return SUCCESS;
 }
 
@@ -73,7 +74,7 @@ Status UnsortedSegmentOpInfo::CheckStrategy(const StrategyPtr &strategy) {
   if (CheckStrategyValue(strategy, {inputs_shape_.at(0), inputs_shape_.at(1)}) != SUCCESS) {
     return FAILED;
   }
-  Strategys stra = strategy->GetInputDim();
+  Strategies stra = strategy->GetInputDim();
   Dimensions sub_a_strategy = stra.at(0);
   Dimensions sub_b_strategy = stra.at(1);
   Shape input_a_shape = inputs_shape_.at(0);
@@ -91,7 +92,7 @@ Status UnsortedSegmentOpInfo::CheckStrategy(const StrategyPtr &strategy) {
 }
 
 Status UnsortedSegmentOpInfo::InferDevMatrixShape() {
-  Strategys stra = strategy_->GetInputDim();
+  Strategies stra = strategy_->GetInputDim();
   dev_matrix_shape_ = stra.at(0);
   return SUCCESS;
 }
@@ -142,14 +143,14 @@ Status UnsortedSegmentOpInfo::InferTensorMap() {
     tensor_map_out.push_back(SizeToInt(input0_size - i - 1));
   }
 
-  (void)tensor_map_out.erase(tensor_map_out.begin(),
-                             tensor_map_out.begin() + static_cast<different_type>(inputs_shape_.at(1).size() - 1));
+  (void)tensor_map_out.erase(tensor_map_out.cbegin(),
+                             tensor_map_out.cbegin() + static_cast<different_type>(inputs_shape_.at(1).size() - 1));
   // A special case: the input vector (a,) id (a,) or input vector (a,b,c), id(a,b,c)
   // The output vector will be a 1-dim vector,
   // These two kinds of situations as row slice.
   tensor_map_out[0] = -1;
-  (void)tensor_map_in_index.erase(tensor_map_in_index.begin() + static_cast<different_type>(inputs_shape_.at(1).size()),
-                                  tensor_map_in_index.end());
+  (void)tensor_map_in_index.erase(
+    tensor_map_in_index.cbegin() + static_cast<different_type>(inputs_shape_.at(1).size()), tensor_map_in_index.cend());
   if (tensor_map_out.size() != outputs_shape_.at(0).size()) {
     MS_LOG(ERROR) << "Out tensor map size is not equal to output size! Out tensor map size is " << tensor_map_out.size()
                   << " output size is " << outputs_shape_.at(0).size();
@@ -173,7 +174,7 @@ std::vector<StrategyPtr> UnsortedSegmentOpInfo::GenerateOpStrategies(int64_t sta
     MS_LOG(EXCEPTION) << name_ << " : Generate strategies for independent inputs() failed.";
   }
   for (auto &sp : sp_vector) {
-    Strategys tmp_strategy;
+    Strategies tmp_strategy;
     Dimensions first_input_strategy = sp->GetInputDim()[0];
     Dimensions second_input_strategy;
     for (size_t i = 0; i < inputs_shape_[1].size(); ++i) {
@@ -214,7 +215,7 @@ Status UnsortedSegmentOpInfo::SetCostUnderStrategy(const StrategyPtr &strategy) 
   return SetCostUnderStrategyBase(strategy);
 }
 
-std::shared_ptr<Strategys> UnsortedSegmentOpInfo::GenerateBatchStrategies() {
+std::shared_ptr<Strategies> UnsortedSegmentOpInfo::GenerateBatchStrategies() {
   if (inputs_shape_.size() != UNSORTEDSEGMENTOP_INPUTS_SIZE) {
     MS_LOG(EXCEPTION) << name_ << ": inputs shape size must be " << UNSORTEDSEGMENTOP_INPUTS_SIZE << ", but is "
                       << inputs_shape_.size();
@@ -233,8 +234,8 @@ std::shared_ptr<Strategys> UnsortedSegmentOpInfo::GenerateBatchStrategies() {
   for (size_t i = 1; i < inputs_shape_[1].size(); i++) {
     strategy_b.push_back(1);
   }
-  Strategys strategy_v = {strategy_a, strategy_b};
-  return std::make_shared<Strategys>(strategy_v);
+  Strategies strategy_v = {strategy_a, strategy_b};
+  return std::make_shared<Strategies>(strategy_v);
 }
 
 // When the index is splited, the graph should be replaced
@@ -309,5 +310,36 @@ Status UnsortedSegmentMaxInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
 
   return SUCCESS;
 }
+
+// in_strategy: ((A, B, C), ()),  Shapes: ((a, b, c), (a, b)), return: ((A, B, C), (A, B))
+// in_strategy: ((), (A, B)),  Shapes: ((a, b, c), (a, b)), return: ((A, B, 1), (A, B))
+Shapes UnsortedSegmentOpInfo::InferStrategyIndividualMode(const Shapes &in_strategy) {
+  if (in_strategy.size() != 2) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy must be 3, but got " << in_strategy.size();
+  }
+
+  if (!in_strategy[0].empty()) {
+    return Shapes({in_strategy[0], Shape(in_strategy[0].begin(), in_strategy[0].begin() + inputs_shape_[1].size())});
+  }
+
+  if (!in_strategy[1].empty()) {
+    Shape tmp_strategy = in_strategy[1];
+    if (inputs_shape_[0].size() < inputs_shape_[1].size()) {
+      MS_LOG(EXCEPTION) << name_
+                        << ": The size of inputs_shape[0] can not smaller than the size of inputs_shape[1], but the "
+                           "size of inputs_shape[0] is "
+                        << inputs_shape_[0].size() << ", the size of inputs_shape[1] is " << inputs_shape_[1].size();
+    }
+    size_t diff_len = inputs_shape_[0].size() - inputs_shape_[1].size();
+    tmp_strategy.insert(tmp_strategy.end(), diff_len, 1);
+    return Shapes({tmp_strategy, in_strategy[1]});
+  }
+  MS_LOG(EXCEPTION) << name_ << ": The in_strategy[0] and in_strategy[1] are empty";
+}
+
+REGISTER(UnsortedSegmentSumInfo);
+REGISTER(UnsortedSegmentProdInfo);
+REGISTER(UnsortedSegmentMinInfo);
+REGISTER(UnsortedSegmentMaxInfo);
 }  // namespace parallel
 }  // namespace mindspore

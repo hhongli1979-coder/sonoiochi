@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameFusedSparseFtrl = "FusedSparseFtrl";
-/// \brief Softmax operation. Refer to Python API @ref mindspore.ops.Softmax for more details.
+/// \brief FusedSparseFtrl operation. Refer to Python API @ref mindspore.ops.FusedSparseFtrl for more details.
 class MIND_API FusedSparseFtrl : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(FusedSparseFtrl);

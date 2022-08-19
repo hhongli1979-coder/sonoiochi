@@ -20,10 +20,10 @@
 #include <algorithm>
 #include "utils/trace_base.h"
 #include "ir/manager.h"
-#include "utils/flags.h"
 #include "utils/ordered_set.h"
 #include "utils/convert_utils_base.h"
 #include "abstract/abstract_function.h"
+#include "ir/func_graph_cloner.h"
 
 namespace mindspore {
 /*
@@ -574,7 +574,7 @@ AnfNodePtr FuncGraph::GetVariableArgParameter() {
   if (has_kwarg_) {
     min_param_num += 1;
   }
-  min_param_num += kw_only_args_count_;
+  min_param_num += IntToSize(kw_only_args_count_);
   min_param_num += fv_param_count_;
 
   if (parameters_.size() < min_param_num) {
@@ -583,7 +583,7 @@ AnfNodePtr FuncGraph::GetVariableArgParameter() {
                       << ", has_vararg: " << has_vararg_ << ", has_kwarg: " << has_kwarg_
                       << ", kw_only_args_count_: " << kw_only_args_count_;
   }
-  return parameters_[parameters_.size() - min_param_num + kw_only_args_count_];
+  return parameters_[parameters_.size() - min_param_num + IntToSize(kw_only_args_count_)];
 }
 
 std::string FuncGraph::GetVariableArgName() {
@@ -593,7 +593,7 @@ std::string FuncGraph::GetVariableArgName() {
 
   const auto &param_node = GetVariableArgParameter();
   MS_EXCEPTION_IF_NULL(param_node);
-  const auto &parameter = param_node->cast<ParameterPtr>();
+  auto parameter = param_node->cast_ptr<Parameter>();
   MS_EXCEPTION_IF_NULL(parameter);
   return parameter->name();
 }
@@ -615,7 +615,7 @@ std::string FuncGraph::GetVariableKwargName() {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", fv_param_count is " << fv_param_count_
                         << ", parameters is less than 1 + fv_param_count";
     }
-    const auto &parameter = parameters_[(parameters_.size() - fv_param_count_) - 1]->cast<ParameterPtr>();
+    auto parameter = parameters_[(parameters_.size() - fv_param_count_) - 1]->cast_ptr<Parameter>();
     MS_EXCEPTION_IF_NULL(parameter);
     return parameter->name();
   }
@@ -638,7 +638,7 @@ AnfNodePtrList FuncGraph::GetKwOnlyArgsParameters() {
     min_param_num += 1;
     varargs_kwargs_num += 1;
   }
-  min_param_num += kw_only_args_count_;
+  min_param_num += IntToSize(kw_only_args_count_);
   min_param_num += fv_param_count_;
 
   if (parameters_.size() < min_param_num) {
@@ -667,7 +667,7 @@ int FuncGraph::GetPositionalArgsCount() const {
 AnfNodePtr FuncGraph::GetParameterByName(const std::string &name) {
   for (size_t i = 0; i < parameters_.size(); ++i) {
     MS_EXCEPTION_IF_NULL(parameters_[i]);
-    auto param_cast = parameters_[i]->cast<ParameterPtr>();
+    auto param_cast = parameters_[i]->cast_ptr<Parameter>();
     MS_EXCEPTION_IF_NULL(param_cast);
     if (param_cast->name() == name) {
       return parameters_[i];
@@ -765,7 +765,7 @@ CNodePtr FuncGraph::NewCNodeInOrder(const PrimitivePtr &primitive, const std::ve
   return NewCNodeInOrder(std::move(input_node_list));
 }
 
-void FuncGraph::SetMultiTarget() {
+void FuncGraph::SetMultiTarget() const {
   auto graph_manager = manager();
   MS_EXCEPTION_IF_NULL(graph_manager);
   FuncGraphSet graphs = graph_manager->func_graphs();

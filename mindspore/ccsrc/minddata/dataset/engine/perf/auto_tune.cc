@@ -35,31 +35,35 @@ namespace dataset {
 AutoTune::AutoTune(TreeAdapter *tree_adap, ProfilingManager *profiling_mgr)
     : tree_adapter_(tree_adap),
       profiling_manager_(profiling_mgr),
+      tree_modifier_(std::make_unique<TreeModifier>(tree_adapter_)),
       leaf_op_id_(-1),
       cur_epoch_running_(1),
       last_epoch_autotuned_(0),
       cur_step_running_(1),
       last_step_autotuned_(0),
       mode_(0),
+      step_gap_(GlobalContext::config_manager()->autotune_interval()),
       skip_flag_(true),
       AT_phase_(AutoTunePhase::kAutoTunePhaseTime),
+      AT_change_(false),
       phase_1_best_time_(-1),
       phase_1_no_improve_count_(0),
-      AT_change_(false),
-      phase_3_state_(AutoTuneMemPhase::kAutoTuneMemInit) {
-  tree_modifier_ = std::make_unique<TreeModifier>(tree_adapter_);
+      count_down_(0),
+      phase_3_state_(AutoTuneMemPhase::kAutoTuneMemInit),
+      phase_3_ID_(0),
+      avg_batch_time(0.0),
+      phase_3_prev_avg_(0.0),
+      save_autoconfig_(GlobalContext::config_manager()->save_autoconfig()) {
   max_workers_ = GlobalContext::config_manager()->num_cpu_threads();
-  step_gap_ = GlobalContext::config_manager()->autotune_interval();
-  save_autoconfig_ = GlobalContext::config_manager()->save_autoconfig();
   autotune_json_filepath_ = GlobalContext::config_manager()->get_autotune_json_filepath();
 }
 
 Status AutoTune::Main() {
   TaskManager::FindMe()->Post();
   MS_LOG(INFO) << "Dataset AutoTune thread has started.";
-  if (step_gap_) {
+  if (step_gap_ != 0) {
     mode_ = AutoTuneMode::kAutoTuneModeStep;
-  } else if (step_gap_ == 0) {
+  } else {
     mode_ = AutoTuneMode::kAutoTuneModeEpoch;
   }
   const bool nodes_offloaded = !tree_adapter_->GetOffloadJson().empty();
@@ -180,7 +184,7 @@ Status AutoTune::SetAutotuneConfigJson() {
 Status AutoTune::SummarizeTreeConfiguration(std::vector<std::string> *out) {
   constexpr int op_name_width = 20;
   constexpr int val_width = 2;
-  for (int i = ops_.size() - 1; i >= 0; --i) {
+  for (int i = static_cast<int>(ops_.size()) - 1; i >= 0; --i) {
     const auto op = ops_[i];
     if (!op->inlined() && op->Name() != "DeviceQueueOp") {
       std::stringstream s;
@@ -208,7 +212,7 @@ void AutoTune::PostMainLogging() const {
 
 void AutoTune::PrintTreeConfiguration() const {
   ExecutionTree const *tree = tree_adapter_->tree_.get();
-  for (auto itr = tree->begin(); itr != tree->end(); itr++) {
+  for (auto itr = tree->begin(); itr != tree->end(); (void)itr++) {
     if (!itr->inlined() && itr->Name() != "DeviceQueueOp") {
       MS_LOG(INFO) << itr->NameWithID() << " num_parallel_workers: " << itr->NumWorkers()
                    << " prefetch_size: " << itr->ConnectorCapacity();
@@ -243,7 +247,7 @@ Status AutoTune::CollectOpsInfo() {
   }
   // Sort parallel ops in reverse order of IDs (i.e., bottommost op is first)
   std::sort(parallel_ops_ids_.begin(), parallel_ops_ids_.end(), std::greater<>());
-  leaf_op_id_ = ops_.size() - 1;
+  leaf_op_id_ = static_cast<int32_t>(ops_.size()) - 1;
   return Status::OK();
 }
 
@@ -306,7 +310,7 @@ Status AutoTune::GetOpsQueueUtil(std::map<int32_t, double> *out_ops_queue_util,
     // Input queue is the output queue of the child
     (*in_ops_queue_util)[itr->first] = (*out_ops_queue_util)[itr->first + 1];
     // If the child is an inlined op, use the prev known utilization
-    if ((*in_ops_queue_util)[itr->first] == -1) {
+    if ((*in_ops_queue_util)[itr->first] == -1.0) {
       (*in_ops_queue_util)[itr->first] = (*in_ops_queue_util)[itr->first + 1];
     }
   }
@@ -325,13 +329,13 @@ Status AutoTune::GetOpsNumWorker(std::map<int32_t, int32_t> *ops_num_workers) {
   return Status::OK();
 }
 
-bool AutoTune::IsSink() {
+bool AutoTune::IsSink() const {
   std::shared_ptr<Tracing> node;
   return profiling_manager_->GetTracingNode(kDeviceQueueTracingName, &node).IsOk();
 }
 
 template <typename T>
-double AutoTune::Mean(const std::vector<T> &items) {
+double AutoTune::Mean(const std::vector<T> &items) const {
   if (items.size() == 0) {
     return 0;
   }
@@ -390,10 +394,10 @@ Status AutoTune::RunIterationStep() {
 
 Status AutoTune::RegisterWorkersQueue() {
   ExecutionTree *tree = tree_adapter_->tree_.get();
-  for (auto itr = tree->begin(); itr != tree->end(); itr++) {
+  for (auto itr = tree->begin(); itr != tree->end(); (void)itr++) {
     if (!itr->inlined() && itr->Name() != "DeviceQueueOp") {
-      phase_1_best_workers.push_back(itr->NumWorkers());
-      phase_1_best_queue.push_back(itr->ConnectorCapacity());
+      (void)phase_1_best_workers.push_back(itr->NumWorkers());
+      (void)phase_1_best_queue.push_back(itr->ConnectorCapacity());
     }
   }
   return Status::OK();
@@ -405,7 +409,7 @@ Status AutoTune::ResetWorkersQueue() {
   }
   ExecutionTree *tree = tree_adapter_->tree_.get();
   int counter = 0;
-  for (auto itr = tree->begin(); itr != tree->end(); itr++) {
+  for (auto itr = tree->begin(); itr != tree->end(); (void)itr++) {
     if (!itr->inlined() && itr->Name() != "DeviceQueueOp") {
       int32_t target_workers = phase_1_best_workers[counter];
       int32_t target_queue = phase_1_best_queue[counter];
@@ -434,7 +438,7 @@ Status AutoTune::TrackPipelineTime() {
   }
   double avg_time_pipeline = Mean(pipeline_times);
   double avg_time_batch = Mean(batch_times);
-  avg_pipeline_times_.push_back(avg_time_pipeline);
+  (void)avg_pipeline_times_.push_back(avg_time_pipeline);
   MS_LOG(INFO) << "Average Pipeline time is " << avg_time_pipeline << " ms. The avg pipeline time for all epochs is "
                << Mean(avg_pipeline_times_) << "ms";
   // Time phase (phase 1) improvement tracking
@@ -471,7 +475,7 @@ Status AutoTune::RunIteration() {
   return Status::OK();
 }
 
-Status AutoTune::GetConnectorSize(std::vector<int32_t> *sizes) {
+Status AutoTune::GetConnectorSize(std::vector<int32_t> *sizes) const {
   if (mode_ == AutoTuneMode::kAutoTuneModeEpoch) {
     RETURN_IF_NOT_OK(profiling_manager_->GetConnectorSizeByEpoch(cur_epoch_running_, sizes));
   } else if (mode_ == AutoTuneMode::kAutoTuneModeStep) {
@@ -480,7 +484,7 @@ Status AutoTune::GetConnectorSize(std::vector<int32_t> *sizes) {
   return Status::OK();
 }
 
-Status AutoTune::GetConnectorCapacity(std::vector<int32_t> *capacities) {
+Status AutoTune::GetConnectorCapacity(std::vector<int32_t> *capacities) const {
   if (mode_ == AutoTuneMode::kAutoTuneModeEpoch) {
     RETURN_IF_NOT_OK(profiling_manager_->GetConnectorCapacityByEpoch(cur_epoch_running_, capacities));
   } else if (mode_ == AutoTuneMode::kAutoTuneModeStep) {
@@ -497,13 +501,13 @@ Status AutoTune::GetConnectorUtil(double *usage_avg_last, double *avg_size, doub
   std::vector<int32_t> capacities;
   RETURN_IF_NOT_OK(GetConnectorCapacity(&capacities));
   *avg_capacity = Mean(capacities);
-  CHECK_FAIL_RETURN_UNEXPECTED(avg_capacity != 0, "Capacities of connectors should not be 0");
+  CHECK_FAIL_RETURN_UNEXPECTED(*avg_capacity != 0.0, "Capacities of connectors should not be 0.0");
   // size here means size of queue utilized
   *usage_avg_last = (*avg_size / *avg_capacity);
   return Status::OK();
 }
 
-Status AutoTune::GetEmptyQueueFrequency(float *empty_freq) {
+Status AutoTune::GetEmptyQueueFrequency(float *empty_freq) const {
   if (mode_ == AutoTuneMode::kAutoTuneModeEpoch) {
     RETURN_IF_NOT_OK(profiling_manager_->GetEmptyQueueFrequencyByEpoch(cur_epoch_running_, empty_freq));
   } else if (mode_ == AutoTuneMode::kAutoTuneModeStep) {
@@ -687,11 +691,11 @@ Status AutoTune::AnalyseMemory() {
     for (auto op_id : parallel_ops_ids_) {
       if ((SkipOpsCheck(op_id)) || (ops_[op_id]->Name() == "DeviceQueueOp")) {
         // Op not supported - ignore throughout AT
-        OP_values.push_back(-1);
+        (void)OP_values.push_back(-1);
         continue;
       }
       // Op supported - attempt memory reduction on this
-      OP_values.push_back(0);
+      (void)OP_values.push_back(0);
       count_down_++;
     }
     phase_3_state_ = AutoTuneMemPhase::kAutoTuneMemSet;

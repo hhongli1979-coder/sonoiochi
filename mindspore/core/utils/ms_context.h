@@ -20,20 +20,10 @@
 #include <memory>
 #include <map>
 #include <set>
-#include <vector>
 #include <string>
-#include <utility>
 #include <functional>
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
-#ifdef ENABLE_TDTQUE
-#include "pybind11/pybind11.h"
-#include "mindspore/ccsrc/minddata/dataset/engine/tdt/tdt_handle.h"
-using mindspore::dataset::TdtHandle;
-#endif
-#ifndef NO_DLIB
-#include "acl/acl_tdt.h"
-#endif
 
 namespace mindspore {
 enum MsBackendPolicy {
@@ -56,6 +46,8 @@ const char kGpuInferenceDevice[] = "GpuInference";
 const char kDavinciDevice[] = "Davinci";
 const char KNpuLog[] = "_npu_log";
 const unsigned int MAX_CALL_DEPTH_DEFAULT = 1000;
+const int kOptimizeO0 = 0;
+const int kOptimizeO1 = 1;
 
 const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice, kDavinciDevice};
 // The default max available device memory is 1024GB.
@@ -92,11 +84,14 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE,
   MS_CTX_ENABLE_MEM_SCHEDULER,
   MS_CTX_ENABLE_RECOVERY,
+  MS_CTX_ENABLE_GE_HETEROGENOUS,
+  MS_CTX_DISABLE_FORMAT_TRANSFORM,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
   MS_CTX_TYPE_INT_BEGIN = MS_CTX_TYPE_BOOL_END,
   MS_CTX_EXECUTION_MODE = MS_CTX_TYPE_INT_BEGIN,
+  MS_CTX_MEMORY_OPTIMIZE_LEVEL,
   MS_CTX_TYPE_INT_END,
 
   // parameter of type uint32
@@ -142,22 +137,18 @@ enum MsCtxParam : unsigned {
 
 class MS_CORE_API MsContext {
  public:
-  MsContext(const std::string &backend_policy, const std::string &target);
+  MsContext(const std::string &policy, const std::string &target);
   ~MsContext() = default;
   MsContext(const MsContext &) = delete;
   MsContext &operator=(const MsContext &) = delete;
-  using DeviceSeter = std::function<void(const std::string &device_target)>;
-  using DeviceTypeSeter = std::function<void(std::shared_ptr<MsContext> &)>;
+  using DeviceSeter = void (*)(const std::string &device_target);
+  using DeviceTypeSeter = void (*)(std::shared_ptr<MsContext> &);
   static std::shared_ptr<MsContext> GetInstance();
 
   bool enable_dump_ir() const;
   std::string backend_policy() const;
   bool set_backend_policy(const std::string &policy);
-#ifdef ENABLE_TDTQUE
-  using PrintThreadCrt = std::function<std::thread(std::string &, acltdtChannelHandle *)>;
-  void CreateTensorPrintThread(const PrintThreadCrt &ctr);
-  void DestroyTensorPrintThread();
-#endif
+
   static void device_seter(const DeviceSeter &device) { seter_ = device; }
   static void device_type_seter(const DeviceTypeSeter &device_type) { device_type_seter_ = device_type; }
 
@@ -193,10 +184,6 @@ class MS_CORE_API MsContext {
   float float_params_[MsCtxParam::NUM_FLOAT_PARAMS];
   std::string string_params_[MsCtxParam::NUM_STRING_PARAMS];
   MsBackendPolicy backend_policy_;
-#ifdef ENABLE_TDTQUE
-  acltdtChannelHandle *acl_handle_ = nullptr;
-  std::thread acl_tdt_print_;
-#endif
 };
 
 // set method implementation for type bool/int/uint32_t/float/std::string
