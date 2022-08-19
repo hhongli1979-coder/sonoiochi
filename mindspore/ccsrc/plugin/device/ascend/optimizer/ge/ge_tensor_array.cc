@@ -14,33 +14,35 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_GE_TENSOR_ARRAY_H_
-#define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_GE_TENSOR_ARRAY_H_
+#include "plugin/device/ascend/optimizer/ge/ge_tensor_array.h"
 
-#include <vector>
 #include <memory>
-#include <algorithm>
+#include <utility>
+#include <unordered_map>
 
-#include "frontend/optimizer/irpass.h"
-#include "frontend/optimizer/optimizer.h"
-#include "frontend/optimizer/anf_visitor.h"
-#include "frontend/operator/ops.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace opt {
-namespace irpass {
-class GeTensorArrayAddFlow : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-    AnfVisitor::Match(prim::kPrimTensorArrayWrite, {IsNode, IsNode, IsNode, IsNode})(node);
-    AnfVisitor::Match(prim::kPrimTensorArrayGather, {IsNode, IsNode, IsNode})(node);
+const BaseRef GeTensorArrayAddFlowCond1::DefinePattern() const {
+  VarPtr x1 = std::make_shared<SeqVar>();
+  VarPtr x2 = std::make_shared<SeqVar>();
+  VarPtr x3 = std::make_shared<SeqVar>();
+  VarPtr x4 = std::make_shared<SeqVar>();
+  return VectorRef({prim::kPrimTensorArrayWrite, x1, x2, x3, x4});
+}
+const BaseRef GeTensorArrayAddFlowCond2::DefinePattern() const {
+  VarPtr x1 = std::make_shared<SeqVar>();
+  VarPtr x2 = std::make_shared<SeqVar>();
+  VarPtr x3 = std::make_shared<SeqVar>();
+  VarPtr x4 = std::make_shared<SeqVar>();
+  return VectorRef({prim::kPrimTensorArrayGather, x1, x2, x3});
+}
 
-    // Check if the pattern matches.
-    if (!is_match_ || node->func_graph() == nullptr) {
-      return nullptr;
-    }
-
+const AnfNodePtr GeTensorArrayAddFlow::Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(node);
     auto ta_node = node->cast<CNodePtr>();
     float flow_value = 0.0;
     // generate flow input
@@ -59,28 +61,19 @@ class GeTensorArrayAddFlow : public AnfVisitor {
     } else {
       ta_node->add_input(flow_node);
     }
-    return ta_node;
-  }
+  return node;
+}
 
-  void Visit(const AnfNodePtr &node) override { is_match_ = true; }
-
-  void Reset() { is_match_ = false; }
-
- private:
-  bool is_match_{false};
-};
-
-class GeTensorArrayCastIndex : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-    AnfVisitor::Match(prim::kPrimTensorArrayWrite, {IsNode, IsNode, IsNode, IsNode, IsNode})(node);
-
-    // Check if the pattern matches.
-    if (!is_match_ || node->func_graph() == nullptr) {
-      return nullptr;
-    }
-
+const BaseRef GeTensorArrayCastIndex::DefinePattern() const {
+  VarPtr x1 = std::make_shared<SeqVar>();
+  VarPtr x2 = std::make_shared<SeqVar>();
+  VarPtr x3 = std::make_shared<SeqVar>();
+  VarPtr x4 = std::make_shared<SeqVar>();
+  return VectorRef({prim::kPrimTensorArrayWrite, x1, x2, x3, x4});
+}
+const AnfNodePtr GeTensorArrayCastIndex::Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(node);
     const size_t index_input_index = 2;
     auto index_input_node = node->cast<CNodePtr>()->input(index_input_index);
     // Get cast prim
@@ -105,17 +98,7 @@ class GeTensorArrayCastIndex : public AnfVisitor {
 
     auto cnode = node->cast<CNodePtr>();
     cnode->set_input(index_input_index, new_node);
-    return node;
-  }
-
-  void Visit(const AnfNodePtr &node) override { is_match_ = true; }
-
-  void Reset() { is_match_ = false; }
-
- private:
-  bool is_match_{false};
-};
-}  // namespace irpass
+  return node;
+}
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_GE_TENSOR_ARRAY_H_
