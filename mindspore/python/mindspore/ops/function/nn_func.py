@@ -528,24 +528,37 @@ def kl_div(logits, labels, reduction='mean'):
         Otherwise it is a scalar.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` `CPU`` ``GPU``
 
     Raises:
         TypeError: If `reduction` is not a str.
         TypeError: If neither `logits` nor `labels` is a Tensor.
         TypeError: If dtype of `logits` or `labels` is not float32.
 
+    Note:
+        Currently it does not support float64 input on `Ascend`.
+        It behaves the same as the mathematical definition only when `reduction` is set to `batchmean`.
+
     Examples:
         >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
         >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
-        >>> output = mindspore.ops.functional.kl_div(logits, labels, 'mean')
+        >>> output = mindspore.ops.kl_div(logits, labels, 'mean')
         >>> print(output)
         -0.23333333
     """
     if reduction == 'batchmean':
         kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
-        batch_size = logits.shape[0]
+        shape = P.TensorShape()(logits)
+        batch_size = shape[0]
         return kl_div_sum / batch_size
+
+    if reduction == 'mean':
+        kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
+        shape = P.TensorShape()(logits)
+        total_size = 1
+        for dim in shape:
+            total_size = total_size * dim
+        return kl_div_sum / total_size
 
     return P.KLDivLoss(reduction=reduction)(logits, labels)
 
