@@ -23,12 +23,13 @@ from mindspore.common.api import _cell_graph_executor
 from mindspore.common._utils import is_shape_unknown
 from mindspore.dataset.engine import offload
 import mindspore.dataset as ds
-from .. import context, nn
-from ._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
-from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_shapes, _get_pipeline_stages
-from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
+from mindspore import context, nn
+from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
+from mindspore.parallel._utils import _get_device_num, _get_global_rank, _need_to_full, \
+    _to_full_shapes, _get_pipeline_stages
+from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
                                    _enable_distributed_mindrt
-from ..ops import operations as P
+from mindspore.ops import operations as P
 
 
 def _send_data(dataset, epoch_num):
@@ -122,9 +123,14 @@ def _has_dynamic_shape(dataset_shapes):
 
 
 def _generate_network_with_dataset(network, dataset_helper, queue_name):
+    """
+    Generate new network with network and dataset info.
+    """
     dataset_types, dataset_shapes = dataset_helper.types_shapes()
-    (min_shapes, max_shapes) = (None, None) if not _has_dynamic_shape(dataset_shapes) \
-        else dataset_helper.dynamic_min_max_shapes()
+    if not _has_dynamic_shape(dataset_shapes):
+        (min_shapes, max_shapes) = (None, None)
+    else:
+        (min_shapes, max_shapes) = dataset_helper.dynamic_min_max_shapes()
     if network.get_inputs() and None not in network.get_inputs():
         _check_inputs(network, dataset_shapes)
         min_shapes, max_shapes = None, None
@@ -138,12 +144,6 @@ def _check_inputs(network, dataset_shapes):
     Check if set inputs are correct.
     """
     network_shapes = network.get_inputs()
-    dataset_inputs_len = len(dataset_shapes)
-    network_inputs_len = len(network_shapes)
-    if network_inputs_len != dataset_inputs_len:
-        raise ValueError(
-            f"For 'set_inputs', the Length of Tensor must be {dataset_inputs_len}, but got {network_inputs_len}"
-        )
     for tensor_index, ele_dataset_shape in enumerate(dataset_shapes):
         set_inputs_shape = list(network_shapes[tensor_index].shape)
         inputs_shape = list(ele_dataset_shape)
@@ -248,8 +248,10 @@ def connect_network_with_dataset(network, dataset_helper):
 
             network = _generate_dataset_sink_mode_net(
                 network, dataset_shapes, dataset_types, queue_name)
-            aux.__network_manage__ = aux.__network_manage__ if hasattr(
-                aux, '__network_manage__') else dict()
+            if hasattr(aux, '__network_manage__'):
+                aux.__network_manage__ = aux.__network_manage__
+            else:
+                aux.__network_manage__ = dict()
             aux.__network_manage__[key] = network
         return network
 

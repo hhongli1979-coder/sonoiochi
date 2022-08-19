@@ -45,6 +45,7 @@ from .array_func import (
     rank,
     reshape,
     reshape_,
+    reverse_sequence,
     flatten,
     concat,
     stack,
@@ -168,6 +169,7 @@ from .math_func import (
     isnan,
     isclose,
     hypot,
+    heaviside,
     same_type_shape,
     gcd,
     log,
@@ -176,12 +178,15 @@ from .math_func import (
     linspace,
     matrix_solve,
     maximum,
+    median,
     logaddexp,
     logaddexp2,
     logit,
     std,
     ldexp,
     mv,
+    addmv,
+    addr,
     inplace_add,
     inplace_sub,
     inplace_update,
@@ -280,6 +285,7 @@ from .nn_func import (
     hardswish,
     softsign,
     selu,
+    softmax,
     pdist,
     pad,
     mirror_pad,
@@ -289,7 +295,8 @@ from .nn_func import (
     grid_sample,
     ctc_greedy_decoder,
     ctc_loss,
-    dropout
+    dropout,
+    conv2d,
 )
 from .linalg_func import (
     svd,
@@ -325,6 +332,7 @@ from .sparse_func import (
     sparse_concat,
     csr_add,
     csr_softmax,
+    csr_to_dense,
 )
 from .random_func import (
     standard_laplace,
@@ -333,10 +341,12 @@ from .random_func import (
     standard_normal,
     random_gamma,
     uniform_candidate_sampler,
+    random_poisson,
 )
 from .grad import (
     grad_func,
     grad,
+    value_and_grad,
     jet,
     derivative,
     jvp,

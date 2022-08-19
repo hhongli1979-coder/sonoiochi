@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """embedding"""
+from __future__ import absolute_import
+
 import mindspore.common.dtype as mstype
 from mindspore import log as logger
 from mindspore.common.tensor import Tensor
@@ -30,9 +32,9 @@ from mindspore.parallel._ps_context import _insert_hash_table_size, _set_cache_e
 from mindspore._checkparam import Rel
 from mindspore._checkparam import Validator as validator
 from mindspore.ops.primitive import constexpr
-from .basic import ClipByNorm
-from .math import Range
-from ..cell import Cell
+from mindspore.nn.layer.basic import ClipByNorm
+from mindspore.nn.layer.math import Range
+from mindspore.nn.cell import Cell
 
 __all__ = ['Embedding', 'EmbeddingLookup', 'MultiFieldEmbeddingLookup']
 
@@ -81,7 +83,7 @@ class Embedding(Cell):
     Raises:
         TypeError: If `vocab_size` or `embedding_size` is not an int.
         TypeError: If `use_one_hot` is not a bool.
-        ValueError: If `padding_idx` is an int which not in range [0, `vocab_size`].
+        ValueError: If `padding_idx` is an int which not in range [0, `vocab_size`).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -109,7 +111,7 @@ class Embedding(Cell):
         self.init_tensor = initializer(embedding_table, [vocab_size, embedding_size])
         self.padding_idx = padding_idx
         if padding_idx is not None:
-            self.padding_idx = validator.check_int_range(padding_idx, 0, vocab_size, Rel.INC_BOTH,
+            self.padding_idx = validator.check_int_range(padding_idx, 0, vocab_size, Rel.INC_LEFT,
                                                          "padding_idx", self.cls_name)
             if isinstance(self.init_tensor, Tensor) and self.init_tensor.init is not None:
                 self.init_tensor = self.init_tensor.init_data()
@@ -117,7 +119,6 @@ class Embedding(Cell):
             self.init_tensor[self.padding_idx] = 0
             self.init_tensor = Tensor(self.init_tensor)
         self.embedding_table = Parameter(self.init_tensor, name='embedding_table')
-        self.expand = P.ExpandDims()
         self.reshape_flat = P.Reshape()
         self.shp_flat = (-1,)
         self.gather = P.Gather()
@@ -129,9 +130,8 @@ class Embedding(Cell):
         self.get_shp = P.Shape()
 
     def construct(self, ids):
-        extended_ids = self.expand(ids, -1)
         out_shape = self.get_shp(ids) + (self.embedding_size,)
-        flat_ids = self.reshape_flat(extended_ids, self.shp_flat)
+        flat_ids = self.reshape_flat(ids, self.shp_flat)
 
         if self.use_one_hot:
             one_hot_ids = self.one_hot(flat_ids, self.vocab_size, self.on_value, self.off_value)

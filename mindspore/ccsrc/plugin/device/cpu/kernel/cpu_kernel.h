@@ -43,6 +43,7 @@ using CTask = std::function<void(size_t, size_t)>;
 namespace mindspore {
 namespace kernel {
 constexpr char KERNEL_SIZE[] = "kernel_size";
+constexpr char VALIDATE_INDICES[] = "validate_indices";
 constexpr char STRIDE[] = "stride";
 constexpr char STRIDES[] = "strides";
 constexpr char DILATION[] = "dilation";
@@ -168,7 +169,7 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
  private:
   std::vector<KernelAttr> GetAllSupportedList(const std::string &kernel_name);
   std::vector<KernelAttr> GetSupportFromOpLib(const std::string &kernel_name) const;
-  static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
+  inline static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
 };
 
 class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {

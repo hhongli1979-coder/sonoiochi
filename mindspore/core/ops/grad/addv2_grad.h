@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,19 +14,25 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_TRAIN_H_
-#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_TRAIN_H_
-
-#include <memory>
+#ifndef MINDSPORE_CORE_OPS_ADDV2_GRAD_H_
+#define MINDSPORE_CORE_OPS_ADDV2_GRAD_H_
+#include <map>
 #include <vector>
-#include "coder/context.h"
-#include "coder/opcoders/op_coder.h"
+#include <string>
+#include <memory>
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
-namespace mindspore::lite::micro {
-class Train {
+namespace mindspore {
+namespace ops {
+constexpr auto kNameAddV2Grad = "AddV2Grad";
+class MIND_API AddV2Grad : public BaseOperator {
  public:
-  static int TransformGraphForTrain(CoderContext *context, const std::vector<std::unique_ptr<OperatorCoder>> &op_coders,
-                                    int schema_version);
+  MIND_API_BASE_MEMBER(AddV2Grad);
+  AddV2Grad() : BaseOperator(kNameAddV2Grad) {}
+  void Init() const {}
 };
-}  // namespace mindspore::lite::micro
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_TRAIN_H_
+}  // namespace ops
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CORE_OPS_ADDV2_GRAD_H_

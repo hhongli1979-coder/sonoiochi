@@ -23,6 +23,7 @@
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task_factory.h"
 #include "mindspore/core/utils/log_adapter.h"
+#include "include/common/utils/utils.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
@@ -206,6 +207,9 @@ void RuntimeModel::DistributeTask() {
         MS_LOG(EXCEPTION) << "Task name exist: " << task->task_name();
       }
     }
+    if (task->task_name() == kEndGraph) {
+      end_graph_info_map_.emplace(task_id, stream_id);
+    }
   }
   if (task_list_.empty()) {
     MS_LOG(EXCEPTION) << "Task list is empty";
@@ -288,6 +292,8 @@ void RuntimeModel::RtEventDestory() noexcept {
 }
 
 const std::vector<uint32_t> &RuntimeModel::GetTaskIdList() const { return task_id_list_; }
+
+const std::vector<std::shared_ptr<Task>> &RuntimeModel::GetTaskList() const { return task_list_; }
 
 const std::vector<uint32_t> &RuntimeModel::GetStreamIdList() const { return stream_id_list_; }
 }  // namespace mindspore::ge::model_runner

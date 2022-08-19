@@ -195,7 +195,7 @@ void IntHandler(int, siginfo_t *, void *) {
 #endif
 
 #ifdef WITH_BACKEND
-bool SendFinishTransform(const std::string &actor_set_name) {
+void SendFinishTransform(const std::string &actor_set_name) {
   auto node = ClusterContext::instance()->node();
   MS_EXCEPTION_IF_NULL(node);
   auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node);
@@ -213,7 +213,6 @@ bool SendFinishTransform(const std::string &actor_set_name) {
   }
   MS_LOG(INFO) << "The transform finish info has been reported to the meta server for rank: " << cgn->rank_id()
                << " sub graph: " << actor_set_name;
-  return true;
 }
 
 bool QueryFinishTransform(const std::string &actor_set_name) {
@@ -256,7 +255,8 @@ void DoDisasterRecovery(const std::string &actor_set_name) {
 
       RecoveryContext::GetInstance()->ObtainGlobalLatestCkptInfo();
 
-      ret = (SendFinishTransform(actor_set_name) && QueryFinishTransform(actor_set_name));
+      SendFinishTransform(actor_set_name);
+      ret = QueryFinishTransform(actor_set_name);
       if (!ret) {
         CollectiveManager::instance()->set_need_reinit(true);
         (void)CollectiveManager::instance()->Finalize();
@@ -517,12 +517,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
 
 #ifdef WITH_BACKEND
   if (ClusterContext::instance()->initialized() && RecoveryContext::GetInstance()->enable_recovery()) {
-    while (!SendFinishTransform(graph_compiler_info.name_)) {
-      MS_LOG(WARNING) << "Send finish transform graph failed.";
-      // The time interval for sending finish transform graph to scheduler.
-      constexpr uint32_t kWaitDuration = 10;
-      std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
-    }
+    SendFinishTransform(graph_compiler_info.name_);
   }
 #endif
 
@@ -1174,20 +1169,19 @@ KernelActorPtr GraphScheduler::GenerateRpcActor(const CNodePtr &kernel, const De
 void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const GraphCompilerInfo &graph_compiler_info,
                                              std::vector<AbstractActor *> *const auto_monad_actors) {
   MS_EXCEPTION_IF_NULL(graph);
-  // The data arrow linking is taken over by the control flow.
-  if (graph_compiler_info.control_node_parser_ != nullptr &&
-      graph_compiler_info.control_node_parser_->IsControlFlowDataArrow(graph, nullptr)) {
-    return;
-  }
-
   auto to_actor_name = graph->ToString() + kSuperKernelActorNameSuffix;
   auto to_actor = FetchActor(to_actor_name);
   MS_EXCEPTION_IF_NULL(to_actor);
+  const auto &parser = graph_compiler_info.control_node_parser_;
+  MS_EXCEPTION_IF_NULL(parser);
 
   auto &input_nodes = graph->input_nodes();
   for (size_t node_index = 0; node_index < input_nodes.size(); ++node_index) {
     auto &input_node = input_nodes[node_index];
     MS_EXCEPTION_IF_NULL(input_node);
+    if (parser->IsControlFlowDataArrow(graph, input_node)) {
+      continue;
+    }
     if (HasAbstractMonad(input_node)) {
       MS_LOG(INFO) << "The graph:" << graph->graph_id()
                    << " has abstract monad input node:" << input_node->DebugString() << ", input index:" << node_index;
@@ -1883,7 +1877,7 @@ void GraphScheduler::LinkControlArrowByExecutionOrder(const KernelGraphPtr &grap
 }
 
 void GraphScheduler::LinkControlArrowByCommunicationNode(const std::vector<CNodePtr> &communication_nodes,
-                                                         const std::vector<KernelGraphPtr> &graphs) {
+                                                         const std::vector<KernelGraphPtr> &graphs) const {
   const size_t kCommunicationNodesMinNum = 2;
   if (communication_nodes.size() < kCommunicationNodesMinNum) {
     return;
@@ -2166,7 +2160,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
   }
 }
 
-void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) {
+void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) const {
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {

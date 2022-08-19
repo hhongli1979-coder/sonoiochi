@@ -56,7 +56,7 @@ void usage() {
     "args[3]: loop count for performance test\n"
     "args[4]: calibration file\n"
     "args[5]: runtime thread num, default is 1\n"
-    "args[6]: runtime thread bind mode, 0: No bind, 1: Bind hign cpu, 2: Bind mid cpu, default is 1\n"
+    "args[6]: runtime thread bind mode, 0: No bind, 1: Bind high cpu, 2: Bind mid cpu, default is 1\n"
     "args[7]: warm up loop count, default is 3\n\n");
 }
 
@@ -218,7 +218,7 @@ int main(int argc, const char **argv) {
     ret = MSModelPredict(model_handle, inputs_handle, &outputs_handle, NULL, NULL);
     if (ret != kMSStatusSuccess) {
       MSModelDestroy(&model_handle);
-      printf("MSModelPredict failed, ret: %d", kMSStatusSuccess);
+      printf("MSModelPredict failed, ret: %d", ret);
       return ret;
     }
   }
@@ -231,7 +231,7 @@ int main(int argc, const char **argv) {
       ret = MSModelPredict(model_handle, inputs_handle, &outputs_handle, NULL, NULL);
       if (ret != kMSStatusSuccess) {
         MSModelDestroy(&model_handle);
-        printf("MSModelPredict failed, ret: %d", kMSStatusSuccess);
+        printf("MSModelPredict failed, ret: %d", ret);
         return ret;
       }
     }

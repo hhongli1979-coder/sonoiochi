@@ -14,21 +14,39 @@
 # ============================================================================
 """Auto mixed precision."""
 from __future__ import absolute_import
-from .. import nn
-from .._checkparam import Validator as validator
-from .._checkparam import Rel
-from ..common import dtype as mstype
-from ..nn.wrap.cell_wrapper import _TrainPipelineAccuStepCell
-from ..nn.wrap.loss_scale import _TrainPipelineWithLossScaleCell
-from ..ops import functional as F
-from ..parallel._utils import _get_pipeline_stages
-from .loss_scale_manager import DynamicLossScaleManager, LossScaleManager
-from .. import boost
-from .. import context
+
+from mindspore import nn
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.common import dtype as mstype
+from mindspore.nn.wrap.cell_wrapper import _TrainPipelineAccuStepCell
+from mindspore.nn.wrap.loss_scale import _TrainPipelineWithLossScaleCell
+from mindspore.ops import functional as F
+from mindspore.parallel._utils import _get_pipeline_stages
+from mindspore.train.loss_scale_manager import DynamicLossScaleManager, LossScaleManager
+from mindspore import boost, context
+
+
+AMP_WHITE_LIST = (
+    nn.Dense,
+    nn.Conv1d,
+    nn.Conv2d,
+    nn.Conv3d,
+    nn.Conv1dTranspose,
+    nn.Conv2dTranspose,
+    nn.Conv3dTranspose
+)
+
+AMP_BLACK_LIST = (
+    nn.BatchNorm1d,
+    nn.BatchNorm2d,
+    nn.BatchNorm3d,
+    nn.LayerNorm
+)
 
 
 class _OutputTo16(nn.Cell):
-    "Wrap cell for amp. Cast network output back to float16"
+    """Wrap cell for amp. Cast network output back to float16."""
 
     def __init__(self, op):
         super(_OutputTo16, self).__init__(auto_prefix=False)
@@ -36,6 +54,83 @@ class _OutputTo16(nn.Cell):
 
     def construct(self, x):
         return F.cast(self._op(x), mstype.float16)
+
+
+class _OutputTo32(nn.Cell):
+    "Wrap cell for amp. Cast network output back to float32"
+
+    def __init__(self, op):
+        super(_OutputTo32, self).__init__(auto_prefix=False)
+        self._op = op
+
+    def construct(self, x):
+        return F.cast(self._op(x), mstype.float32)
+
+
+def _auto_white_list(network, white_list=None):
+    """process the white list of network."""
+    if white_list is None:
+        white_list = AMP_WHITE_LIST
+    cells = network.name_cells()
+    change = False
+    for name in cells:
+        subcell = cells[name]
+        if subcell == network:
+            continue
+        if isinstance(subcell, white_list):
+            network._cells[name] = _OutputTo32(subcell.to_float(mstype.float16))
+            change = True
+        else:
+            _auto_white_list(subcell, white_list)
+    if isinstance(network, nn.SequentialCell) and change:
+        network.cell_list = list(network.cells())
+
+
+def _auto_black_list(network, black_list=None):
+    """process the black list of network."""
+    if black_list is None:
+        black_list = AMP_BLACK_LIST
+    network.to_float(mstype.float16)
+    cells = network.name_cells()
+    change = False
+    for name in cells:
+        subcell = cells[name]
+        if subcell == network:
+            continue
+        if isinstance(subcell, black_list):
+            network._cells[name] = _OutputTo16(subcell.to_float(mstype.float32))
+            change = True
+        else:
+            _auto_black_list(subcell, black_list)
+    if isinstance(network, nn.SequentialCell) and change:
+        network.cell_list = list(network.cells())
+
+
+def auto_mixed_precision(network, amp_level="O0"):
+    """
+    auto mixed precision function.
+    Args:
+        network (Cell): Definition of the network.
+        amp_level (str): Supports ["O0", "O1", "O2", "O3"]. Default: "O0".
+
+            - "O0": Do not change.
+            - "O1": Cast the operators in white_list to float16, the remaining operators are kept in float32.
+            - "O2": Cast network to float16, keep operators in black_list run in float32,
+            - "O3": Cast network to float16.
+
+    Raises:
+        ValueError: If amp level is not supported.
+    """
+    if amp_level == "O0":
+        pass
+    elif amp_level == "O1":
+        _auto_white_list(network)
+    elif amp_level == "O2":
+        _auto_black_list(network)
+    elif amp_level == "O3":
+        network.to_float(mstype.float16)
+    else:
+        raise ValueError("The amp level {} is not supported".format(amp_level))
 
 
 def _do_keep_batchnorm_fp32(network):
@@ -46,7 +141,7 @@ def _do_keep_batchnorm_fp32(network):
         subcell = cells[name]
         if subcell == network:
             continue
-        elif isinstance(subcell, (nn.BatchNorm2d, nn.BatchNorm1d)):
+        elif isinstance(subcell, AMP_BLACK_LIST):
             network._cells[name] = _OutputTo16(subcell.to_float(mstype.float32))
             change = True
         else:
@@ -57,6 +152,10 @@ def _do_keep_batchnorm_fp32(network):
 
 _config_level = {
     "O0": {
+        "keep_batchnorm_fp32": False,
+        "cast_model_type": mstype.float32,
+        "loss_scale_manager": None},
+    "O1": {
         "keep_batchnorm_fp32": False,
         "cast_model_type": mstype.float32,
         "loss_scale_manager": None},
@@ -91,9 +190,9 @@ def _check_kwargs(key_words):
 def _check_level(level, boost_level):
     """Check level."""
     if not isinstance(level, str):
-        raise TypeError("The argument `level` must be a string in ['O0', 'O2', 'O3', 'auto'], \
+        raise TypeError("The argument `level` must be a string in ['O0', 'O1', 'O2', 'O3', 'auto'], \
                          but got type {}.".format(type(level)))
-    validator.check('level', level, "", ['O0', 'O2', 'O3', 'auto'], Rel.IN)
+    validator.check('level', level, "", ['O0', 'O1', 'O2', 'O3', 'auto'], Rel.IN)
     validator.check('boost_level', boost_level, "", ['O0', 'O1', 'O2'], Rel.IN)
 
     if level == "auto":
@@ -145,9 +244,10 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
         loss_fn (Union[None, Cell]): Define the loss function. If None, the `network` should have the loss inside.
             Default: None.
         optimizer (Optimizer): Define the optimizer to update the Parameter.
-        level (str): Supports ["O0", "O2", "O3", "auto"]. Default: "O0".
+        level (str): Supports ["O0", "O1", "O2", "O3", "auto"]. Default: "O0".
 
             - "O0": Do not change.
+            - "O1": Cast the operators in white_list to float16, the remaining operators are kept in float32.
             - "O2": Cast network to float16, keep batchnorm and `loss_fn` (if set) run in float32,
               using dynamic loss scale.
             - "O3": Cast network to float16, with additional property `keep_batchnorm_fp32=False` .
@@ -191,11 +291,12 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
     _check_kwargs(kwargs)
     config = dict(_config_level.get(level), **kwargs)
 
-    if config["cast_model_type"] == mstype.float16:
+    if config["keep_batchnorm_fp32"] and level == "O3":
+        _do_keep_batchnorm_fp32(network)
+    elif not config["keep_batchnorm_fp32"] and level == "O2":
         network.to_float(mstype.float16)
-
-        if config["keep_batchnorm_fp32"]:
-            _do_keep_batchnorm_fp32(network)
+    else:
+        auto_mixed_precision(network, level)
 
     if loss_fn:
         network = _add_loss_network(network, loss_fn, config["cast_model_type"])

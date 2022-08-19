@@ -390,7 +390,7 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
 
   auto dynamic_compile_static = op_info_ptr->dynamic_compile_static();
   auto is_dynamic = op_info_ptr->dynamic_shape() && tbe::TbeDynamicShapeUtil::GetDynamicShapeAttr(anf_node);
-  auto is_dynamic_impl = is_dynamic || dynamic_compile_static;
+  auto is_dynamic_impl = is_dynamic || dynamic_compile_static || common::AnfAlgo::IsKernelDynamicImpl(anf_node);
   auto iter = tbe::opTypeAdapter.find(op_name);
   (*compute_json)[kJType] = (iter != tbe::opTypeAdapter.end()) ? iter->second : op_name;
   (*compute_json)[kJPyModulePath] = python_module_path;
@@ -426,8 +426,7 @@ void TbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx
   auto format = AnfAlgo::GetOutputFormat(anf_node, node_out_idx);
   format = tbe::TbeAdapter::FormatPass(format, ori_shape.size());
   auto def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
-  format =
-    (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) ? kOpFormat_NCDHW : format;
+  format = (def_format == kOpFormat_NCDHW && !IsOneOf3DFormat(format)) ? kOpFormat_NCDHW : format;
 
   (*output_desc)[kJDataType] = tbe::TypeIdToString(AnfAlgo::GetOutputDeviceDataType(anf_node, node_out_idx));
   (*output_desc)[kJDtype] = GetJsonValue<std::string>(*output_desc, kJDataType);

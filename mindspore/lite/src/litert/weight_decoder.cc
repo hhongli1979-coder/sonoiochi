@@ -22,14 +22,6 @@
 
 namespace mindspore::lite {
 #ifndef WEIGHT_DECODE_CLIP
-namespace {
-constexpr int kBit8 = 8;
-constexpr int kBit32 = 32;
-}  // namespace
-#endif
-
-#ifndef WEIGHT_DECODE_CLIP
-
 int WeightDecoder::DequantWeight(lite::Tensor *input_tensor, int preferred_dim, TypeId dst_data_type) {
   MS_ASSERT(input_tensor != nullptr);
   if (input_tensor->quant_params().empty()) {
@@ -86,6 +78,32 @@ int WeightDecoder::DequantWeight(lite::Tensor *input_tensor, int preferred_dim, 
                   << dst_data_type << ")";
     return RET_NOT_SUPPORT;
   }
+  return RET_OK;
+}
+
+int WeightDecoder::DecodeKMeansWeight(lite::Tensor *tensor, TypeId dst_data_type = kNumberTypeFloat32) {
+  void *dequant_data = nullptr;
+  if (dst_data_type == kNumberTypeFloat32) {
+    auto dequant_data_ptr = static_cast<float *>(dequant_data);
+    DecodeKMeansData(tensor, &dequant_data_ptr);
+    dequant_data = dequant_data_ptr;
+  } else if (dst_data_type == kNumberTypeFloat16) {
+#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
+    auto dequant_data_ptr = static_cast<float16_t *>(dequant_data);
+    DecodeKMeansData(tensor, &dequant_data_ptr);
+    dequant_data = dequant_data_ptr;
+#else
+    MS_LOG(ERROR) << "Current library or hardware don't support FP16.";
+    return RET_ERROR;
+#endif
+  } else {
+    MS_LOG(ERROR) << dst_data_type << " data type is not support KMeans.";
+    return RET_ERROR;
+  }
+  tensor->FreeData();
+  tensor->set_data(dequant_data);
+  tensor->set_own_data(true);
+  tensor->set_data_type(dst_data_type);
   return RET_OK;
 }
 
@@ -189,15 +207,15 @@ STATUS WeightDecoder::SparseDecompress(const SchemaTensorWrapper &src_tensor, Te
   size_t index = 0;
   // parse coor_best_bit
   size_t coor_best_bit = 0;
-  for (size_t i = 0; i < kBit8; i++) {
+  for (size_t i = 0; i < kBitNum8; i++) {
     bool bit = bit_vec[index++];
-    coor_best_bit |= bit << static_cast<size_t>((kBit8 - i - 1));
+    coor_best_bit |= bit << static_cast<size_t>((kBitNum8 - i - 1));
   }
   // parse nz_cnt
   size_t nz_cnt = 0;
-  for (size_t i = 0; i < kBit32; i++) {
+  for (size_t i = 0; i < kBitNum32; i++) {
     bool bit = bit_vec[index++];
-    nz_cnt |= bit << static_cast<size_t>((kBit32 - i - 1));
+    nz_cnt |= bit << static_cast<size_t>((kBitNum32 - i - 1));
   }
   // parse unique_value cnt
   size_t unique_value_cnt = 0;
@@ -254,7 +272,7 @@ STATUS WeightDecoder::SparseDecompress(const SchemaTensorWrapper &src_tensor, Te
   }
   auto dst_data = dst_tensor->data();
 
-  if (bit_num <= kBit8) {
+  if (bit_num <= kBitNum8) {
     ret =
       UnSparseTensorData<int8_t>(unique_values, unique_value_index_vec, coor_vec, src_tensor.handler()->quantParams(),
                                  elem_cnt, coor_best_bit, dst_data, dst_tensor->Size());
@@ -271,10 +289,10 @@ STATUS WeightDecoder::SparseDecompress(const SchemaTensorWrapper &src_tensor, Te
 }
 
 std::vector<bool> WeightDecoder::StringToBitVector(const std::string &str) {
-  std::vector<bool> vec(str.size() * kBit8);
+  std::vector<bool> vec(str.size() * kBitNum8);
   size_t index = 0;
   for (auto ch : str) {
-    for (size_t shift = kBit8; shift > 0; shift--) {
+    for (size_t shift = kBitNum8; shift > 0; shift--) {
       vec[index++] = (static_cast<unsigned char>(ch) >> static_cast<size_t>(shift - 1)) & 0x1;
     }
   }
@@ -327,17 +345,14 @@ STATUS WeightDecoder::IndexingDecompress(const SchemaTensorWrapper &src_tensor, 
     unique_value_index_vec.push_back(unique_value_index);
   }
 
-  if (dst_tensor->data() != nullptr) {
-    MS_LOG(ERROR) << "data_c not null";
-    return RET_ERROR;
-  }
-  auto ret = dst_tensor->MallocData();
-  if (ret != RET_OK) {
+  MS_CHECK_FALSE_MSG(dst_tensor->data() != nullptr, RET_ERROR, "data_c not null");
+  if (dst_tensor->MallocData() != RET_OK) {
     MS_LOG(ERROR) << "Malloc tensor data failed";
     return RET_NULL_PTR;
   }
   auto dst_data = dst_tensor->data();
-  if (bit_num <= kBit8) {
+  int ret;
+  if (bit_num <= kBitNum8) {
     ret = UnIndexTensorData<int8_t>(unique_values, unique_value_index_vec, dst_data, dst_tensor->Size());
   } else {
     ret = UnIndexTensorData<int16_t>(unique_values, unique_value_index_vec, dst_data, dst_tensor->Size());
@@ -355,16 +370,24 @@ int WeightDecoder::DequantTensor(Tensor *tensor, int preferred_dim, TypeId dst_d
       !(dst_data_type == TypeId::kNumberTypeFloat32 || dst_data_type == TypeId::kNumberTypeFloat16)) {
     return RET_NO_CHANGE;
   }
-  bool need_dequant = !tensor->quant_params().empty() && tensor->quant_params().front().inited &&
-                      (tensor->data_type() == kNumberTypeInt8 || tensor->data_type() == kNumberTypeInt16 ||
-                       tensor->data_type() == kNumberTypeInt32);
-  if (!need_dequant) {
-    return RET_NO_CHANGE;
-  }
-  auto ret = WeightDecoder::DequantWeight(tensor, preferred_dim, dst_data_type);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Dequant data failed: " << ret;
-    return ret;
+  if (!tensor->quant_params().empty()) {
+    bool need_dequant = tensor->quant_params().front().inited &&
+                        (tensor->data_type() == kNumberTypeInt8 || tensor->data_type() == kNumberTypeInt16 ||
+                         tensor->data_type() == kNumberTypeInt32);
+    if (!need_dequant) {
+      return RET_NO_CHANGE;
+    }
+    auto ret = WeightDecoder::DequantWeight(tensor, preferred_dim, dst_data_type);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << tensor->tensor_name() << " Dequant data failed: " << ret;
+      return ret;
+    }
+  } else if (!tensor->quant_clusters().empty()) {
+    auto ret = DecodeKMeansWeight(tensor, dst_data_type);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << tensor->tensor_name() << " Decode KMeans weight failed: " << ret;
+      return ret;
+    }
   }
   return RET_OK;
 }
@@ -489,8 +512,9 @@ int WeightDecoder::DecompressTensor(const SchemaTensorWrapper &src_tensor, lite:
   MS_ASSERT(src_tensor.handler() != nullptr);
   MS_ASSERT(dst_tensor != nullptr);
 #ifndef WEIGHT_DECODE_CLIP
-  if (src_tensor.handler()->weightQuantCompressType() == schema::WeightQuantCompressType_FSE) {
-    return quant::FSEDecoder::DeCompress(src_tensor, dst_tensor);
+  if (src_tensor.handler()->weightQuantCompressType() == schema::WeightQuantCompressType_FSE ||
+      src_tensor.handler()->weightQuantCompressType() == schema::WeightQuantCompressType_FSE_INT) {
+    return quant::FSEDecoder::DeCompress(src_tensor, dst_tensor, src_tensor.handler()->weightQuantCompressType());
   } else if (src_tensor.handler()->weightQuantCompressType() == schema::WeightQuantCompressType_INDEXING) {
     return IndexingDecompress(src_tensor, dst_tensor);
   } else if (src_tensor.handler()->weightQuantCompressType() == schema::WeightQuantCompressType_SPARSE) {

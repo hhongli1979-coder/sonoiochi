@@ -471,7 +471,7 @@ void AscendStreamAssign::UpdateEventsToExecutionOrder(
   MS_LOG(DEBUG) << "Finish UpdateEventsToExecutionOrder.";
 }
 
-void AscendStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) {
+void AscendStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) const {
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> kernel_send;
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> kernel_recv;
   AnfAlgo::SetStreamId(kDefaultStreamIndex, kernel_graph->output().get());
@@ -481,7 +481,7 @@ void AscendStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr>
 }
 
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) {
-  if (graph_ptr->has_flag(kFlagPyNativeRunInGraph)) {
+  if (graph_ptr->has_flag(kFlagPyNativeRunInGraph) && !graph_ptr->is_graph_run_mode()) {
     AssignStreamForPynativeGraph(graph_ptr.get());
     return;
   }
@@ -827,7 +827,7 @@ bool AscendStreamAssign::FinetuneSubgraphExecOrder(vector<CNodePtr> *cnodes) con
 
 // performance optimization for trailing time in distribute mode
 // allreduce of the last batch of gradients and the optimizer can be done parallel
-void AscendStreamAssign::TrailingTimeOptimizationByReorder(const NotNull<KernelGraphPtr> &graph_ptr) {
+void AscendStreamAssign::TrailingTimeOptimizationByReorder(const NotNull<KernelGraphPtr> &graph_ptr) const {
   vector<CNodePtr> last_grad_and_status;
   CheckScenario(graph_ptr, &last_grad_and_status);
   if (last_grad_and_status.empty()) {
@@ -2475,11 +2475,7 @@ vector<CNodePtr>::iterator AscendStreamAssign::FindFirstUserInExecutionOrder(vec
   return end;
 }
 
-bool AscendStreamAssign::IsTaskSink() const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-}
+bool AscendStreamAssign::IsTaskSink() const { return KernelAdjust::GetInstance().IsTaskSink(); }
 
 void AscendStreamAssign::GetWaitStreams(vector<uint32_t> *wait_active_stream_list) {
   MS_EXCEPTION_IF_NULL(wait_active_stream_list);

@@ -25,7 +25,6 @@
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 #include "utils/ms_context.h"
-#include "runtime/device/context_extends.h"
 #include "include/common/utils/mpi/mpi_config.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/rt.h"
@@ -259,6 +258,8 @@ void AscendKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   } else {
     MS_LOG(DEBUG) << "GraphId:" << graph_id << " not found";
   }
+
+  rt_model_zero_copy_.Release(graph_id);
 }
 
 void *AscendKernelRuntime::GetModelStream(uint32_t graph_id) const {
@@ -576,6 +577,11 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
     MS_LOG(EXCEPTION) << "Distribute Task Failed, \nerror msg: " << e.what();
   }
 
+  if (!rt_model_zero_copy_.GenerateZeroCopyTasks(graph)) {
+    MS_LOG(ERROR) << "Generate ZeroCopyTask failed, graph id " << graph.graph_id();
+    return false;
+  }
+
 #ifndef ENABLE_SECURITY
   if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
     auto task_ids = ModelRunner::Instance().GetTaskIdList(model_iter->first);
@@ -627,10 +633,12 @@ void AscendKernelRuntime::LaunchDataDump(GraphId graph_id) {
   }
   MS_LOG(INFO) << "Start Launch Dump Data";
   auto runtime_info_map = ModelRunner::Instance().GetRuntimeInfoMap(graph_id);
+  auto end_graph_info_map = ModelRunner::Instance().GetEndGraphInfoMap(graph_id);
   if (auto dumper_iter = graph_data_dumper_.find(graph_id); dumper_iter != graph_data_dumper_.end()) {
     auto &data_dumper = dumper_iter->second;
     MS_EXCEPTION_IF_NULL(data_dumper);
     data_dumper->set_runtime_info(runtime_info_map);
+    data_dumper->set_end_graph(end_graph_info_map);
     data_dumper->LoadDumpInfo();
   } else {
     MS_LOG(EXCEPTION) << "GraphId:" << graph_id << " not found";
@@ -1064,6 +1072,11 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
     return false;
   }
 
+  if (!rt_model_zero_copy_.UpdateTaskArgs(graph, compute_stream())) {
+    MS_LOG(ERROR) << "Update rtModel task args failed, graph id " << graph.graph_id();
+    return false;
+  }
+
   try {
     ModelRunner::Instance().RunModel(graph.graph_id());
   } catch (const std::exception &) {
@@ -1275,9 +1288,6 @@ bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
 bool AscendKernelRuntime::HcclInit() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!context::IsTsdOpened(context_ptr)) {
-    MS_LOG(EXCEPTION) << "Hccl dependent tsd is not open";
-  }
   MS_LOG(INFO) << "Do hcom init.";
   auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   std::string rank_id_str = GetRankIdStr();

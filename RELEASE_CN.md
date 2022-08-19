@@ -10,7 +10,7 @@
 
 #### FrontEnd
 
-- [BETA]  提供`mindspore.Model.fit` API，增加两种callback方法 `mindspore.callback.EarlyStopping` 和 `mindspore.callback.ReduceLROnPlateau`。
+- [BETA]  提供`mindspore.Model.fit` API，增加两种callback方法 `mindspore.train.callback.EarlyStopping` 和 `mindspore.train.callback.ReduceLROnPlateau`。
 - [BETA] 自定义算子支持Julia算子。
 - [BETA] 自定义算子支持Hybrid DSL算子。
 - [STABLE] export()接口支持自定义加密算法导出模型，load()接口支持自定义解密算法导入模型。
@@ -173,10 +173,10 @@ mindspore.context、mindspore.parallel、mindspore.profiler、mindspore.train模
 
 例如：
 
--`mindspore.context.set_context`可简化为`mindspore.set_context`。
--`mindspore.parallel.set_algo_parameters`可简化为`mindspore.set_algo_parameters`。
--`mindspore.profiler.Profiler`可简化为`mindspore.Profiler`。
--`mindspore.train.callback.Callback`可简化为`mindspore.Callback`。
+- `mindspore.context.set_context`可简化为`mindspore.set_context`。
+- `mindspore.parallel.set_algo_parameters`可简化为`mindspore.set_algo_parameters`。
+- `mindspore.profiler.Profiler`可简化为`mindspore.Profiler`。
+- `mindspore.train.callback.Callback`可简化为`mindspore.Callback`。
 
 API页面统一汇总至：<https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore.html>。
 

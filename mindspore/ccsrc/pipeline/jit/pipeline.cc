@@ -45,7 +45,6 @@
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "runtime/device/context_extends.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
@@ -104,7 +103,7 @@ const char IR_TYPE_MINDIR[] = "mind_ir";
 GraphExecutorPyPtr GraphExecutorPy::executor_ = nullptr;
 std::mutex GraphExecutorPy::instance_lock_;
 
-std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
+mindspore::HashMap<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
                    abstract::AbstractBasePtrListEqual>
   g_args_cache;
 
@@ -214,7 +213,7 @@ void SetValueMutable(const abstract::AbstractBasePtr &abs) {
     return;
   }
 
-  auto abs_sequence = abs->cast<abstract::AbstractSequencePtr>();
+  auto abs_sequence = abs->cast_ptr<abstract::AbstractSequence>();
   if (abs_sequence != nullptr) {
     const auto &elements = abs_sequence->elements();
     for (auto &ele : elements) {
@@ -223,7 +222,7 @@ void SetValueMutable(const abstract::AbstractBasePtr &abs) {
     return;
   }
 
-  auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+  auto abs_dict = abs->cast_ptr<abstract::AbstractDictionary>();
   if (abs_dict != nullptr) {
     const auto &elements = abs_dict->elements();
     for (auto &ele : elements) {
@@ -279,7 +278,8 @@ void CheckArgsValid(const py::object &source_obj, const py::tuple &args) {
 }
 
 py::object GraphExecutorPy::GenerateArgumentsKey(const py::tuple &args, bool enable_tuple_broaden) {
-  MS_LOG(DEBUG) << "GenerateArgumentsKey args size:" << args.size();
+  MS_LOG(DEBUG) << "GenerateArgumentsKey args size: " << args.size()
+                << ", enable_tuple_broaden: " << enable_tuple_broaden;
 
   abstract::AbstractBasePtrList args_abs;
   cur_convert_input_.clear();
@@ -590,16 +590,15 @@ void GraphExecutorPy::GetWeightInfo(
   auto x = root_node->input(1);
   MS_EXCEPTION_IF_NULL(x);
   if (IsPrimitiveCNode(weight_node, prim::kPrimLoad)) {
-    weight_name = weight_node->cast<CNodePtr>()->input(1)->cast<ParameterPtr>()->name();
+    weight_name = weight_node->cast_ptr<CNode>()->input(1)->cast_ptr<Parameter>()->name();
   } else {
-    auto para = weight_node->cast<ParameterPtr>();
+    auto para = weight_node->cast_ptr<Parameter>();
     MS_EXCEPTION_IF_NULL(para);
     weight_name = para->name();
   }
   // find the fakequant from input
   int64_t count = 0;
   const int64_t max_depth = 5;
-  CNodePtr cnode = nullptr;
   auto is_quant_cnode = [](const AnfNodePtr &node) {
     return IsPrimitiveCNode(node, prim::kPrimFakeQuantPerLayer) ||
            IsPrimitiveCNode(node, prim::kPrimFakeQuantPerChannel) ||
@@ -610,7 +609,7 @@ void GraphExecutorPy::GetWeightInfo(
     if (count >= max_depth) {
       break;
     }
-    cnode = x->cast<CNodePtr>();
+    auto cnode = x->cast_ptr<CNode>();
     if (cnode == nullptr || cnode->size() <= 1) {
       break;
     }
@@ -624,9 +623,9 @@ void GraphExecutorPy::GetWeightInfo(
   if (!is_quant_cnode(x)) {
     return;
   }
-  cnode = x->cast<CNodePtr>();
+  auto cnode = x->cast_ptr<CNode>();
   constexpr size_t expect_input_size = 4;
-  if (cnode == nullptr || IsPrimitiveCNode(cnode, prim::kPrimLoad) || cnode->size() != expect_input_size) {
+  if (cnode == nullptr || cnode->IsApply(prim::kPrimLoad) || cnode->size() != expect_input_size) {
     return;
   }
   const size_t fakequant_index = 2;
@@ -636,18 +635,18 @@ void GraphExecutorPy::GetWeightInfo(
   }
   std::string fakequant_min_node_name;
   if (IsPrimitiveCNode(fakequant_min_node, prim::kPrimLoad)) {
-    fakequant_min_node_name = fakequant_min_node->cast<CNodePtr>()->input(1)->cast<ParameterPtr>()->name();
+    fakequant_min_node_name = fakequant_min_node->cast_ptr<CNode>()->input(1)->cast_ptr<Parameter>()->name();
   } else {
-    auto param = fakequant_min_node->cast<ParameterPtr>();
+    auto param = fakequant_min_node->cast_ptr<Parameter>();
     MS_EXCEPTION_IF_NULL(param);
     fakequant_min_node_name = param->name();
   }
-  auto quant_op_value = cnode->input(0)->cast<ValueNodePtr>()->value();
+  const auto &quant_op_value = cnode->input(0)->cast_ptr<ValueNode>()->value();
   MS_EXCEPTION_IF_NULL(quant_op_value);
   if (!quant_op_value->isa<PrimitivePy>()) {
     return;
   }
-  auto quant_op = quant_op_value->cast<PrimitivePyPtr>();
+  auto quant_op = quant_op_value->cast_ptr<PrimitivePy>();
   (*fake_quant_table)[weight_name] = std::make_pair(quant_op->adapter(), fakequant_min_node_name);
 }
 
@@ -677,7 +676,7 @@ std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> GraphExecut
     }
     auto weight = root_node->input(weight_index);
     if (!is_quant_cnode(weight)) {
-      auto tuple_node = weight->cast<CNodePtr>();
+      auto tuple_node = weight->cast_ptr<CNode>();
       if (tuple_node != nullptr) {
         auto fake_node = tuple_node->input(1);
         if (!is_quant_cnode(fake_node)) {
@@ -688,7 +687,7 @@ std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> GraphExecut
       }
     }
     // get parameter weight's name
-    auto cnode = weight->cast<CNodePtr>();
+    auto cnode = weight->cast_ptr<CNode>();
     MS_EXCEPTION_IF_NULL(cnode);
     auto weight_node = cnode->input(weight_index);
     if (!weight_node->isa<Parameter>() && !IsPrimitiveCNode(weight_node, prim::kPrimLoad)) {
@@ -852,6 +851,11 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   abstract::AbstractBasePtrList args_abs;
   std::vector<ValuePtr> arguments;
   std::size_t size = args.size();
+  MS_EXCEPTION_IF_NULL(parallel::ParallelContext::GetInstance());
+  bool is_auto_parallel = (parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kSemiAutoParallel ||
+                           parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kAutoParallel) &&
+                          !py::hasattr(source_obj, parallel::kSkipAutoParallelCompile) &&
+                          !py::hasattr(source_obj, parallel::kKeepInputUnchanged);
   for (std::size_t i = 0; i < size; i++) {
     ValuePtr converted = nullptr;
     // In some parallel mode need full_tensor which cause the args of GenerateArgumentsKey not same to compile,
@@ -859,6 +863,12 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
     auto iter = cur_convert_input_.find(args[i].ptr());
     if (iter != cur_convert_input_.end()) {
       (void)arguments.emplace_back(iter->second.first);
+      if (is_auto_parallel) {
+        auto abs_item = iter->second.second->Clone();
+        (void)parallel::ExtendInputArgsAbstractShape(abs_item, i);
+        (void)args_abs.emplace_back(abs_item);
+        continue;
+      }
       (void)args_abs.emplace_back(iter->second.second);
       continue;
     }
@@ -867,7 +877,11 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
       MS_LOG(EXCEPTION) << "Fail to convert the " << i << "th argument, args[" << i << "]: " << py::str(args[i]);
     }
     (void)arguments.emplace_back(converted);
-    (void)args_abs.emplace_back(ArgsToAbstract(converted, enable_tuple_broaden_));
+    auto args_abstract_item = ArgsToAbstract(converted, enable_tuple_broaden_);
+    if (is_auto_parallel) {
+      (void)parallel::ExtendInputArgsAbstractShape(args_abstract_item, i);
+    }
+    (void)args_abs.emplace_back(args_abstract_item);
   }
   resource->set_arguments(arguments);
   resource->set_args_abs(args_abs);
@@ -1207,7 +1221,7 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
     // Maybe some default parameter
     for (std::size_t i = (*arg_list).size(); i < graph_params_size; i++) {
       MS_EXCEPTION_IF_NULL(graph_params[i]);
-      auto param_ptr = (graph_params[i])->cast<ParameterPtr>();
+      auto param_ptr = (graph_params[i])->cast_ptr<Parameter>();
       MS_EXCEPTION_IF_NULL(param_ptr);
       if (!param_ptr->has_default()) {
         MS_LOG(EXCEPTION) << "Parameter[" << i << "] has no default param";
@@ -1346,7 +1360,7 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
   auto &params = func_graph->parameters();
   for (const auto &param : params) {
     MS_EXCEPTION_IF_NULL(param);
-    auto param_cast = param->cast<ParameterPtr>();
+    auto param_cast = param->cast_ptr<Parameter>();
     MS_EXCEPTION_IF_NULL(param_cast);
     auto iter = params_value.find(param_cast->name());
     if (iter != params_value.end()) {
@@ -1379,10 +1393,17 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
   std::string name = MsContext::GetInstance()->backend_policy();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-#ifndef NO_DLIB
-  if (!context::IsTsdOpened(ms_context)) {
-    InitPipeline();
+#ifdef WITH_BACKEND
+  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+    if (!device_context->GetDeprecatedInterface()->IsTsdOpened(ms_context)) {
+      InitPipeline();
+    }
   }
+
 #endif
   if (iter_num == -1) {
     iter_num = INT32_MAX;
@@ -1393,10 +1414,8 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
   std::string backend = ms_context->backend_policy();
 #ifdef WITH_BACKEND
   if (backend == "ge") {
-    MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET),
-       MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
 
@@ -1537,15 +1556,15 @@ void InitHccl() {
 #endif
 
   mindspore::python_adapter::set_python_env_flag(true);
+  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  if (common::UseMPI() && ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (common::UseMPI() && device_name == kAscendDevice) {
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
     device_id = device_context->GetDeprecatedInterface()->InitCollective();
   }
-  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
   if (ms_context->backend_policy() == "ms" &&
       ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
@@ -1554,12 +1573,14 @@ void InitHccl() {
 #ifndef ENABLE_SECURITY
     runtime_instance->PreInit();
 #endif
-    (void)context::OpenTsd(ms_context);
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+    (void)device_context->GetDeprecatedInterface()->OpenTsd(ms_context);
     if (!runtime_instance->Init()) {
       MS_LOG(EXCEPTION) << "Runtime init failed.";
     }
-  } else {
-    (void)context::OpenTsd(ms_context);
   }
 }
 
@@ -1636,11 +1657,18 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const
   return func_graph;
 }
 
-void ReleaseGeTsd() {
+void CloseTsd(bool force) {
+#ifdef WITH_BACKEND
   auto context_ptr = MsContext::GetInstance();
-  if (context_ptr != nullptr) {
-    (void)context::CloseTsd(context_ptr, true);
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {kAscendDevice, context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+    (void)device_context->GetDeprecatedInterface()->CloseTsd(context_ptr, force);
   }
+#endif
 }
 
 void InitPipeline() {
@@ -1651,22 +1679,26 @@ void InitPipeline() {
   MS_EXCEPTION_IF_NULL(ms_context);
 #ifdef WITH_BACKEND
   auto backend = ms_context->backend_policy();
+  auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (backend == "ge") {
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
   }
-#endif
-  if (!context::OpenTsd(ms_context)) {
-    MS_LOG(EXCEPTION) << "Open tsd failed";
+  if (device_name == kAscendDevice) {
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+    if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
+      MS_LOG(EXCEPTION) << "Open tsd failed";
+    }
   }
+#endif
 }
 
-void FinalizeBackend() {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  (void)context::CloseTsd(context_ptr);
-}
+void FinalizeBackend() { CloseTsd(); }
 
 void MemoryRecycle() {
 #ifdef ENABLE_DUMP_IR
@@ -1685,6 +1717,9 @@ void MemoryRecycle() {
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
   trace::ClearTraceStack();
+  pynative::PyNativeExecutor::GetInstance()->ClearRes();
+  ConfigManager::GetInstance().ResetConfig();
+  ScopeManager::GetInstance().ClearScope();
   FuncGraphLoopBreaker::Inst().BreakLoop();
 }
 
@@ -1739,9 +1774,9 @@ void ClearResAtexit() {
   pipeline::GraphExecutorPy::ClearRes();
   pipeline::ReclaimOptimizer();
 
-  MS_LOG(INFO) << "Start clear PynativeExecutor...";
-  pynative::PynativeExecutor::GetInstance()->ClearRes();
-  MS_LOG(INFO) << "End clear PynativeExecutor.";
+  MS_LOG(INFO) << "Start clear PyNativeExecutor...";
+  pynative::PyNativeExecutor::GetInstance()->ClearRes();
+  MS_LOG(INFO) << "End clear PyNativeExecutor.";
 
   MS_LOG(INFO) << "Start clear PyPassManager...";
   opt::python_pass::PyPassManager::GetInstance()->ClearRes();
@@ -1770,8 +1805,6 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear device context...";
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   MS_LOG(INFO) << "End clear device context.";
-
-  ReleaseGeTsd();
 
   MS_LOG(INFO) << "Start clear AnalysisResultCacheMgr...";
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();

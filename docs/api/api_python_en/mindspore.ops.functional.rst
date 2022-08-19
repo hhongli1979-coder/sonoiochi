@@ -91,6 +91,7 @@ Activation Functions
     mindspore.ops.selu
     mindspore.ops.softsign
     mindspore.ops.soft_shrink
+    mindspore.ops.softmax
     mindspore.ops.tanh
 
 Sampling Functions
@@ -240,9 +241,12 @@ Reduction Functions
     mindspore.ops.amax
     mindspore.ops.amin
     mindspore.ops.argmin
+    mindspore.ops.cummax
+    mindspore.ops.cummin
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
+    mindspore.ops.median
     mindspore.ops.min
     mindspore.ops.norm
     mindspore.ops.prod
@@ -265,8 +269,6 @@ Comparison Functions
     :template: classtemplate.rst
 
     mindspore.ops.approximate_equal
-    mindspore.ops.cummax
-    mindspore.ops.cummin
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.gt
@@ -353,6 +355,7 @@ Randomly Generating Functions
     mindspore.ops.laplace
     mindspore.ops.multinomial
     mindspore.ops.poisson
+    mindspore.ops.random_poisson
     mindspore.ops.random_categorical
     mindspore.ops.random_gamma
     mindspore.ops.standard_laplace
@@ -399,6 +402,7 @@ Array Operation
     mindspore.ops.rank
     mindspore.ops.repeat_elements
     mindspore.ops.reshape
+    mindspore.ops.reverse_sequence
     mindspore.ops.scatter_nd
     mindspore.ops.select
     mindspore.ops.sequence_mask
@@ -476,6 +480,7 @@ Sparse Functions
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
     mindspore.ops.csr_to_coo
+    mindspore.ops.csr_softmax
     mindspore.ops.sparse_add
 
 Gradient Clipping
@@ -504,6 +509,7 @@ Parameter Operation Functions
     mindspore.ops.scatter_div
     mindspore.ops.scatter_min
     mindspore.ops.scatter_max
+    mindspore.ops.scatter_mul
     mindspore.ops.scatter_nd_add
     mindspore.ops.scatter_nd_div
     mindspore.ops.scatter_nd_max
@@ -513,7 +519,7 @@ Parameter Operation Functions
     mindspore.ops.scatter_update
 
 Differential Functions
-----------------
+----------------------
 
 .. msplatformautosummary::
     :toctree: ops
@@ -522,6 +528,7 @@ Differential Functions
 
     mindspore.ops.derivative
     mindspore.ops.grad
+    mindspore.ops.value_and_grad
     mindspore.ops.jet
     mindspore.ops.jvp
     mindspore.ops.vjp

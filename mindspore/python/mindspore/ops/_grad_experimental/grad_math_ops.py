@@ -16,6 +16,7 @@
 """Define the grad rules of math related operations."""
 
 from mindspore.common import dtype as mstype
+from mindspore.scipy.ops import SolveTriangular
 from mindspore import nn
 import mindspore.numpy as mnp
 import numpy as np
@@ -32,7 +33,7 @@ from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..operations import math_ops as math
-from ..operations.math_ops import Igamma, Igammac
+from ..operations.math_ops import Igamma, Igammac, Cholesky
 from ..primitive import constexpr
 from ..operations.math_ops import NextAfter
 from ..operations.math_ops import Hypot
@@ -46,13 +47,27 @@ from ..operations.math_ops import AddV2
 from ..operations.math_ops import TridiagonalMatMul
 from ..operations.math_ops import Logit
 
+
 transpose = P.Transpose()
+_conj = P.Conj()
 
 
 @constexpr
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
     return perm
+
+
+def _adjoint(a):
+    return cholesky_transpose(_conj(a))
+
+
+def cholesky_transpose(a):
+    n = len(a.shape)
+    l = list(range(0, n))
+    l[-1] = n - 2
+    l[-2] = n - 1
+    return transpose(a, tuple(l))
 
 
 @bprop_getters.register(P.ACos)
@@ -230,16 +245,15 @@ def get_bprop_index_addcdiv(self):
         dx2 = neg_op(mul_op(mul_op(mul_op(x1, value), pow_op(x2, -2)), dinput_data))
         dx1 = mul_op(dinput_data, div_op(value, x2))
         dvalue = mul_op(dinput_data, div_op(x1, x2))
-        _, dinput_data = binop_grad_common(inner_out, input_data, dinput_data, dinput_data)
-        _, dx1 = binop_grad_common(inner_out, x1, dinput_data, dx1)
-        _, dx2 = binop_grad_common(inner_out, x2, dinput_data, dx2)
-        _, dvalue = binop_grad_common(inner_out, value, dinput_data, dvalue)
+        _, dinput_data = binop_grad_common(inner_out, input_data, dout, dinput_data)
+        _, dx1 = binop_grad_common(inner_out, x1, dout, dx1)
+        _, dx2 = binop_grad_common(inner_out, x2, dout, dx2)
+        _, dvalue = binop_grad_common(inner_out, value, dout, dvalue)
         if dout.dtype in [mstype.float16, mstype.int64, mstype.float64]:
             dinput_data = F.cast(dinput_data, dout.dtype)
             dx1 = F.cast(dx1, dout.dtype)
             dx2 = F.cast(dx2, dout.dtype)
             dvalue = F.cast(dvalue, dout.dtype)
-
         return dinput_data, dx1, dx2, dvalue
 
     return bprop
@@ -251,7 +265,7 @@ def get_bprop_index_addcmul(self):
     mul_op = P.Mul()
 
     def bprop(input_data, x1, x2, value, out, dout):
-        if dout.dtype in [mstype.float16, mstype.float64, mstype.uint8, mstype.int8]:
+        if dout.dtype in [mstype.float16, mstype.float64, mstype.uint8, mstype.int8, mstype.int32, mstype.int64]:
             input_data = F.cast(input_data, mstype.float32)
             x1 = F.cast(x1, mstype.float32)
             x2 = F.cast(x2, mstype.float32)
@@ -265,7 +279,7 @@ def get_bprop_index_addcmul(self):
         _, dx1 = binop_grad_common(inner_out, x1, dout, dx1)
         _, dx2 = binop_grad_common(inner_out, x2, dout, dx2)
         _, dvalue = binop_grad_common(inner_out, value, dout, dvalue)
-        if dout.dtype in [mstype.float16, mstype.uint8, mstype.int8, mstype.float64]:
+        if dout.dtype in [mstype.float16, mstype.uint8, mstype.int8, mstype.float64, mstype.int32, mstype.int64]:
             dinput_data = F.cast(dinput_data, dout.dtype)
             dx1 = F.cast(dx1, dout.dtype)
             dx2 = F.cast(dx2, dout.dtype)
@@ -1057,5 +1071,32 @@ def get_bprop_nextafter(self):
         dx1 = reshape(partial_x1 * dout, s_x1)
         dx2 = reshape(partial_x2 * dout, s_x2)
         return cast(dx1, dtype(dout)), cast(dx2, dtype(dout))
+
+    return bprop
+
+
+@bprop_getters.register(Cholesky)
+def get_bprop_cholesky(self):
+    """Grad definition for `Cholesky` operation."""
+    batchmatmul = P.BatchMatMul()
+    upper = self.upper
+    solve_triangular_upper = SolveTriangular(lower=False, unit_diagonal=False, trans='N')
+    matmul = P.MatMul()
+
+    def bprop(x, out, dout):
+        if len(out.shape) > 2:
+            op = batchmatmul
+        else:
+            op = matmul
+        out = _adjoint(out) if upper else out
+        dout = _adjoint(dout) if upper else dout
+        gl = op(_adjoint(out), dout)
+        gl = F.matrix_band_part(gl, -1, 0)
+        diag = F.matrix_band_part(gl, 0, 0)
+        gl = 0.5 * (gl + _adjoint(gl) - diag)
+        gl = solve_triangular_upper(_adjoint(out), gl)
+        grad_a = solve_triangular_upper(cholesky_transpose(out), cholesky_transpose(gl))
+        grad_a = cholesky_transpose(grad_a)
+        return (grad_a,)
 
     return bprop

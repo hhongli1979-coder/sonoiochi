@@ -235,7 +235,26 @@ def check_five_crop(method):
     return new_method
 
 
-def check_posterize(method):
+def check_erase(method):
+    """Wrapper method to check the parameters of erase operation."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [top, left, height, width, value, inplace], _ = parse_user_args(
+            method, *args, **kwargs)
+        check_non_negative_int32(top, "top")
+        check_non_negative_int32(left, "left")
+        check_pos_int32(height, "height")
+        check_pos_int32(width, "width")
+        type_check(inplace, (bool,), "inplace")
+        check_fill_value(value)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_random_posterize(method):
     """A wrapper that wraps a parameter checker around the original function(posterize operation)."""
 
     @wraps(method)
@@ -252,6 +271,19 @@ def check_posterize(method):
                 check_uint8(item, "bits")
             # also checks if min <= max
             check_range(bits, [1, 8])
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_posterize(method):
+    """A wrapper that wraps a parameter checker around the original function(posterize operation)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [bits], _ = parse_user_args(method, *args, **kwargs)
+        type_check(bits, (int,), "bits")
+        check_value(bits, [0, 8], "bits")
         return method(self, *args, **kwargs)
 
     return new_method
@@ -976,6 +1008,32 @@ def check_bounding_box_augment_cpp(method):
     return new_method
 
 
+def check_adjust_brightness(method):
+    """Wrapper method to check the parameters of AdjustBrightness ops (Python and C++)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [brightness_factor], _ = parse_user_args(method, *args, **kwargs)
+        type_check(brightness_factor, (float, int), "brightness_factor")
+        check_value(brightness_factor, (0, FLOAT_MAX_INTEGER), "brightness_factor")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_adjust_contrast(method):
+    """Wrapper method to check the parameters of AdjustContrast ops (Python and C++)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [contrast_factor], _ = parse_user_args(method, *args, **kwargs)
+        type_check(contrast_factor, (float, int), "contrast_factor")
+        check_value(contrast_factor, (0, FLOAT_MAX_INTEGER), "contrast_factor")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_adjust_gamma(method):
     """Wrapper method to check the parameters of AdjustGamma ops (Python and C++)."""
 
@@ -987,6 +1045,45 @@ def check_adjust_gamma(method):
         if gain is not None:
             type_check(gain, (float, int), "gain")
             check_value(gain, (FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER))
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_adjust_hue(method):
+    """Wrapper method to check the parameters of AdjustHue ops (Python and C++)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [hue_factor], _ = parse_user_args(method, *args, **kwargs)
+        type_check(hue_factor, (float, int), "hue_factor")
+        check_value(hue_factor, (-0.5, 0.5), "hue_factor")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_adjust_saturation(method):
+    """Wrapper method to check the parameters of AdjustSaturation ops (Python and C++)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [saturation_factor], _ = parse_user_args(method, *args, **kwargs)
+        type_check(saturation_factor, (float, int), "saturation_factor")
+        check_value(saturation_factor, (0, FLOAT_MAX_INTEGER))
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_adjust_sharpness(method):
+    """Wrapper method to check the parameters of AdjustSharpness ops (Python and C++)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [sharpness_factor], _ = parse_user_args(method, *args, **kwargs)
+        type_check(sharpness_factor, (float, int), "sharpness_factor")
+        check_value(sharpness_factor, (0, FLOAT_MAX_INTEGER))
         return method(self, *args, **kwargs)
 
     return new_method
@@ -1236,6 +1333,21 @@ def check_solarize(method):
         if threshold[1] < threshold[0]:
             raise ValueError("threshold must be in order of (min, max).")
 
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_trivial_augment_wide(method):
+    """Wrapper method to check the parameters of TrivialAugmentWide."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [num_magnitude_bins, interpolation, fill_value], _ = parse_user_args(method, *args, **kwargs)
+        type_check(num_magnitude_bins, (int,), "num_magnitude_bins")
+        check_value(num_magnitude_bins, (2, FLOAT_MAX_INTEGER), "num_magnitude_bins")
+        type_check(interpolation, (Inter,), "interpolation")
+        check_fill_value(fill_value)
         return method(self, *args, **kwargs)
 
     return new_method

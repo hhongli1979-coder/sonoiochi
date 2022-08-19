@@ -23,8 +23,7 @@
 #include <memory>
 #include <sstream>
 #include <algorithm>
-#include <unordered_set>
-#include <unordered_map>
+#include <stack>
 #include "utils/hash_map.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -87,6 +86,7 @@ void Parser::BuildMethodMap() {
   stmt_method_map_["Pass"] = &Parser::ParsePass;
   stmt_method_map_["Raise"] = &Parser::ParseRaise;
   stmt_method_map_["Assert"] = &Parser::ParseAssert;
+  stmt_method_map_["With"] = &Parser::ParseWith;
   expr_method_map_["NoneType"] = &Parser::ParseNone;
   expr_method_map_["BinOp"] = &Parser::ParseBinOp;
   expr_method_map_["Name"] = &Parser::ParseName;
@@ -397,7 +397,7 @@ bool CheckMiddleGraphOutputPyInterpret(
 
 // Transform tail call to parallel call.
 void Parser::TransformParallelCall() {
-  std::unordered_set<FuncGraphPtr> latter_call_graphs_set;
+  mindspore::HashSet<FuncGraphPtr> latter_call_graphs_set;
   for (auto &parallel_call_vec : parallel_call_graphs_) {
     bool all_middle_graphs_output_scalar = CheckMiddleGraphOutputContainScalar(parallel_call_vec);
     if (all_middle_graphs_output_scalar) {
@@ -929,7 +929,7 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
     auto symbol = GetValueNode<parse::SymbolPtr>(mod_node);
     // Only support the pattern (string % xxx) by fallback.
     if (symbol != nullptr && symbol->symbol() == "mod") {
-      if (IsPrimitiveCNode(left_node, prim::kPrimMakeTuple)) {
+      if (IsPrimitiveCNode(left_node, prim::kPrimJoinedStr)) {
         // left_node created by ParseJoinedStr
         auto inputs = left_node->cast<CNodePtr>()->inputs();
         if (inputs.size() <= 1) {
@@ -1911,7 +1911,7 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   AnfNodePtr while_condition_node = header_block->ForceToWhileCond(condition_node);
   UpdateInterpretForUserNode(while_condition_node, condition_node);
   while_condition_node = HandleInterpret(header_block, while_condition_node, test_node);
-  header_block->ConditionalJump(while_condition_node, body_block, after_block);
+  (void)header_block->ConditionalJump(while_condition_node, body_block, after_block);
 
   body_block->Mature();
   // Parse loop body statements with loop context.
@@ -1993,6 +1993,24 @@ AnfNodePtr Parser::ConvertInterpretIterNodeToList(const FunctionBlockPtr &block,
   return block->func_graph()->NewCNodeInOrder(iter_cnode_inputs);
 }
 
+CNodePtr GenerateInterpretGetItem(const FuncGraphPtr &fg, const AnfNodePtr &iter_node, const AnfNodePtr &loop_var) {
+  // Construct global dict node.
+  auto global_dict_key = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple)});
+  auto global_dict_value = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple)});
+  auto global_dict_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), global_dict_key, global_dict_value});
+
+  // Construct local dict node.
+  auto local_dict_key = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), NewValueNode("x"), NewValueNode("i")});
+  auto local_dict_value = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), iter_node, loop_var});
+  auto local_dict_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), local_dict_key, local_dict_value});
+
+  // Construct script text node.
+  parse::ScriptPtr script = std::make_shared<parse::Script>("x[i]");
+  auto script_node = NewValueNode(script);
+
+  return fg->NewCNodeInOrder({NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
+}
+
 // Implement unroll for statement with tuple/getitem.
 FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast For by loop variable";
@@ -2007,12 +2025,10 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   py::object iter_obj = python_adapter::GetPyObjAttr(node, "iter");
   AnfNodePtr iter_node = ParseExprNode(block, iter_obj);
   MS_EXCEPTION_IF_NULL(iter_node);
-  bool interpret_without_internal =
-    IsPrimitiveCNode(iter_node, prim::kPrimPyInterpret) && !iter_node->interpret_internal_type();
-  if (iter_node->interpret() || interpret_without_internal) {
-    iter_node = ConvertInterpretIterNodeToList(block, iter_node, iter_obj);
-  }
   // Generate node for loop count and convert it to tensor, to make the loop not unroll
+  if (iter_node->interpret() && !IsPrimitiveCNode(iter_node, prim::kPrimPyInterpret)) {
+    iter_node = HandleInterpret(block, iter_node, iter_obj);
+  }
   CNodePtr scalar_len = block->func_graph()->NewCNodeInOrder({op_len, iter_node});
   FunctionBlockPtr header_block = GenerateBlock(std::make_shared<TraceForHeader>(block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(header_block);
@@ -2029,7 +2045,14 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   body_block->AddPrevBlock(header_block);
   // Create 'x = xs[i]'
   auto body_func_graph = body_block->func_graph();
-  CNodePtr target_var = body_func_graph->NewCNodeInOrder({op_getitem, iter_node, loop_var});
+  bool interpret_without_internal =
+    IsPrimitiveCNode(iter_node, prim::kPrimPyInterpret) && !iter_node->interpret_internal_type();
+  CNodePtr target_var = nullptr;
+  if (iter_node->interpret() || interpret_without_internal) {
+    target_var = GenerateInterpretGetItem(body_func_graph, iter_node, loop_var);
+  } else {
+    target_var = body_func_graph->NewCNodeInOrder({op_getitem, iter_node, loop_var});
+  }
   static const auto use_fallback = (support_fallback() != "0");
   if (use_fallback) {
     header_block->UpdateGlobalPyParam(block->global_py_params());
@@ -2435,11 +2458,16 @@ AnfNodePtr Parser::ParseListComp(const FunctionBlockPtr &block, const py::object
 AnfNodePtr Parser::ParseJoinedStr(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast JoinedStr.";
   MS_EXCEPTION_IF_NULL(block);
+  const auto script_text = py::cast<std::string>(ast()->GetAstNodeText(node));
   py::list py_values = python_adapter::GetPyObjAttr(node, "values");
-  std::vector<AnfNodePtr> value_nodes{NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AnfNodePtr> value_nodes{NewValueNode(prim::kPrimJoinedStr)};
   for (size_t i = 0; i < py_values.size(); ++i) {
     AnfNodePtr str_value = ParseExprNode(block, py_values[i]);
     str_value = HandleInterpret(block, str_value, py_values[i]);
+    // If exist interpret node in JoinedStr, all object in py_values will convert to interpret node.
+    if (IsPrimitiveCNode(str_value, prim::kPrimPyInterpret)) {
+      return MakeInterpretNode(block, str_value, script_text);
+    }
     (void)value_nodes.emplace_back(str_value);
   }
   auto func_graph = block->func_graph();
@@ -2617,7 +2645,7 @@ void Parser::UpdateInterpretForUserNode(const AnfNodePtr &user_node, const AnfNo
   }
 }
 
-void Parser::UpdateInterpretForUserNode(const AnfNodePtr &user_node, const std::vector<AnfNodePtr> &nodes) {
+void Parser::UpdateInterpretForUserNode(const AnfNodePtr &user_node, const std::vector<AnfNodePtr> &nodes) const {
   for (auto &node : nodes) {
     UpdateInterpretForUserNode(user_node, node);
   }
@@ -2654,22 +2682,10 @@ AnfNodePtr Parser::HandleInterpret(const FunctionBlockPtr &block, const AnfNodeP
   return MakeInterpretNode(block, value_node, script_text);
 }
 
-bool Parser::IsTensorType(const AnfNodePtr &node, const std::string &script_text) const {
-  if (node->interpret_internal_type() && script_text.find("(") == std::string::npos) {
-    MS_LOG(DEBUG) << "The Tensor is present as type.";
-    return true;
-  }
-  return false;
-}
-
 bool Parser::CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfNodePtr &node,
-                                       const string &script_text) {
+                                       const string &script_text) const {
   MS_EXCEPTION_IF_NULL(block);
   MS_EXCEPTION_IF_NULL(node);
-  // If the Tensor is present as type, should not convert Interpret node.
-  if (IsTensorType(node, script_text)) {
-    return false;
-  }
   // Check if script_text is in global/local params.
   py::dict global_dict = block->global_py_params();
   auto keys = std::get<0>(block->local_py_params());
@@ -2896,6 +2912,70 @@ FunctionBlockPtr Parser::ParseAssert(const FunctionBlockPtr &block, const py::ob
   false_block = MakeAssertErrorBlock(false_block, node);
   (void)block->ConditionalJump(bool_node, true_block, false_block);
 
+  after_block->Mature();
+  return after_block;
+}
+
+AnfNodePtr Parser::ParseWithitem(const FunctionBlockPtr &block, const py::object &node,
+                                 const AnfNodePtr &context_expr_node) {
+  MS_LOG(DEBUG) << "Process ast Withitem";
+  // Handle __enter__(self)
+  std::vector<AnfNodePtr> enter_inputs{NewValueNode(prim::kPrimWithEnter), context_expr_node};
+  auto func_graph = block->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  AnfNodePtr enter_node = func_graph->NewCNodeInOrder(enter_inputs);
+  py::object optional_vars_obj = python_adapter::GetPyObjAttr(node, "optional_vars");
+  if (!py::isinstance<py::none>(optional_vars_obj)) {
+    // with Sample() as sample: mean that sample = Sample()
+    WriteAssignVars(block, optional_vars_obj, enter_node);
+  }
+  return enter_node;
+}
+
+// with expression [as variable]:
+//      with-block
+FunctionBlockPtr Parser::ParseWith(const FunctionBlockPtr &block, const py::object &node) {
+  MS_LOG(DEBUG) << "Process ast With";
+  py::list items_objs = python_adapter::GetPyObjAttr(node, "items");
+  if (items_objs.empty()) {
+    MS_LOG(EXCEPTION) << "Unexpected 'with'.";
+  }
+  std::stack<AnfNodePtr> context_expr_nodes;
+  std::stack<AnfNodePtr> entered_nodes;
+  for (size_t i = 0; i < items_objs.size(); ++i) {
+    auto items_obj = items_objs[i];
+    // with Sample() as sample:
+    // mean context_expr is Sample(), sample is optional_vars
+    py::object context_expr_obj = python_adapter::GetPyObjAttr(items_obj, "context_expr");
+    AnfNodePtr context_expr_node = ParseExprNode(block, context_expr_obj);
+    context_expr_nodes.push(context_expr_node);
+    auto enter_node = ParseWithitem(block, items_obj, context_expr_node);
+    entered_nodes.push(enter_node);
+  }
+  auto func_graph = block->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  py::object body_node = python_adapter::GetPyObjAttr(node, "body");
+  FunctionBlockPtr body_block = ParseStatements(block, body_node);
+  auto body_func = body_block->func_graph();
+  MS_EXCEPTION_IF_NULL(body_func);
+
+  while (!context_expr_nodes.empty()) {
+    auto context_expr_node = context_expr_nodes.top();
+    auto entered_node = entered_nodes.top();
+    context_expr_nodes.pop();
+    entered_nodes.pop();
+    // Use the depend node to ensure the execution order of enter and exit node.
+    std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), context_expr_node, entered_node};
+    context_expr_node = func_graph->NewCNodeInOrder(depend_inputs);
+    // Handle __exit__(self, type, value, trace)
+    std::vector<AnfNodePtr> exit_inputs{NewValueNode(prim::kPrimWithExit), context_expr_node};
+    AnfNodePtr exit_node = func_graph->NewCNodeInOrder(exit_inputs);
+    block->AddIsolatedNode(exit_node);
+  }
+  FunctionBlockPtr after_block = MakeFunctionBlock(*this);
+  if (body_func->get_return() == nullptr) {
+    body_block->Jump(after_block, {});
+  }
   after_block->Mature();
   return after_block;
 }

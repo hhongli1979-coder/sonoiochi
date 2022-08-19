@@ -158,7 +158,11 @@ class Parser {
   FunctionBlockPtr ParseRaise(const FunctionBlockPtr &block, const py::object &node);
   // Process assert statement
   FunctionBlockPtr ParseAssert(const FunctionBlockPtr &block, const py::object &node);
+  // Process with statement
+  FunctionBlockPtr ParseWith(const FunctionBlockPtr &block, const py::object &node);
 
+  // Process withitem
+  AnfNodePtr ParseWithitem(const FunctionBlockPtr &block, const py::object &node, const AnfNodePtr &context_expr_node);
   // Process the expr and slice node method list
   AnfNodePtr ParseBinOp(const FunctionBlockPtr &block, const py::object &node);
   // Process a variable name
@@ -226,15 +230,12 @@ class Parser {
   void LiftRolledBodyGraphFV();
   void LiftIfBranchGraphFV();
 
-  // If Tensor is present as type, not Tensor(xxx), should not make InterpretNode.
-  bool IsTensorType(const AnfNodePtr &node, const std::string &script_text) const;
-
   // Check if script_text is in global/local params.
   bool IsScriptInParams(const std::string &script_text, const py::dict &global_dict,
                         const std::map<std::string, AnfNodePtr> &local_keys, const FuncGraphPtr &func_graph) const;
   // Set the interpret flag for the node calling the interpret node.
   void UpdateInterpretForUserNode(const AnfNodePtr &user_node, const AnfNodePtr &node) const;
-  void UpdateInterpretForUserNode(const AnfNodePtr &user_node, const std::vector<AnfNodePtr> &nodes);
+  void UpdateInterpretForUserNode(const AnfNodePtr &user_node, const std::vector<AnfNodePtr> &nodes) const;
   // Make interpret node.
   AnfNodePtr MakeInterpretNode(const FunctionBlockPtr &block, const AnfNodePtr &value_node, const string &script_text);
   // Convert interpret iter node to list.
@@ -243,7 +244,8 @@ class Parser {
   // Check if the node need interpreting.
   AnfNodePtr HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
                              const py::object &value_object);
-  bool CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfNodePtr &node, const string &script_text);
+  bool CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfNodePtr &node,
+                                 const string &script_text) const;
   // Handle interpret for augassign expression.
   AnfNodePtr HandleInterpretForAugassign(const FunctionBlockPtr &block, const AnfNodePtr &augassign_node,
                                          const py::object &op_object, const py::object &target_object,

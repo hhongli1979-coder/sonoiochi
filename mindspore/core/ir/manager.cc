@@ -298,7 +298,7 @@ bool FuncGraphManager::recursive(const FuncGraphPtr &fg) const {
 std::shared_ptr<std::list<FuncGraphPtr>> FuncGraphManager::recursive_graphs(const FuncGraphPtr &fg) const {
   MS_EXCEPTION_IF_NULL(fg);
   if (recursive(fg)) {
-    if (!recursive_->recursive_map().count(fg)) {
+    if (recursive_->recursive_map().count(fg) == 0) {
       auto trace = std::list<FuncGraphPtr>();
       recursive_->CheckRecursiveGraphs(fg, &trace);
     }
@@ -661,7 +661,7 @@ void FuncGraphManager::MoveAllCNodeDropGraph(const FuncGraphPtr &source, const F
                                              const ScopePtr &scope) {
   AnfNodePtr source_return = source->get_return();
   AnfNodePtr source_output = source->output();
-  AnfNodePtr source_prim = source_return->cast<CNodePtr>()->input(0);
+  AnfNodePtr source_prim = source_return->cast_ptr<CNode>()->input(0);
 
   int index = 0;
   (void)node_users_[source_prim].erase(make_pair(source_return, index));
@@ -851,10 +851,9 @@ void FuncGraphTransaction::AddEdge(const AnfNodePtr &src_node, const AnfNodePtr 
 
 void FuncGraphTransaction::Commit() { manager_->CommitChanges(std::move(changes_)); }
 
-DepComputer::DepComputer(const FuncGraphManager *const manager) : manager_(manager) {
+DepComputer::DepComputer(const FuncGraphManager *const manager) : manager_(manager), validate_(false) {
   MS_EXCEPTION_IF_NULL(manager_);
   manager_->signals()->InvalidateComputer.connect(this, &DepComputer::OnInvalidateComputer);
-  validate_ = false;
 }
 
 void DepComputer::Recompute() {
@@ -939,7 +938,7 @@ void ParentComputer::RealRecompute(FuncGraphPtr fg) {
     for (auto &dep : deps) {
       auto parent_deps = this->manager_->func_graph_parents_total(dep);
       for (auto &p_d : parent_deps) {
-        if (deps_copy.count(p_d)) {
+        if (deps_copy.count(p_d) > 0) {
           (void)deps_copy.erase(p_d);
         }
       }
@@ -1085,7 +1084,7 @@ void RecursiveComputer::CheckRecursiveGraphs(const FuncGraphPtr &fg, std::list<F
       CheckRecursiveGraphs(iter->first, trace);
     }
     trace->pop_back();
-    if (!recursive_map_.count(fg)) {
+    if (recursive_map_.count(fg) == 0) {
       recursive_map_[fg] = nullptr;
     }
   }
@@ -1105,7 +1104,7 @@ bool FuncGraphMetaFgPrimTotalComputer::SeekMetaFgPrim(const FuncGraphPtr &fg, Se
       std::find_if(meta_fg_prim_values.begin(), meta_fg_prim_values.end(), [seen_num](const auto &iter) {
         // Check g1->MetaFgPrim(fg)->g2->g cycle.
         if (IsValueNode<FuncGraph>(iter.first)) {
-          auto func_graph = GetValueNode<FuncGraphPtr>(iter.first);
+          auto func_graph = GetValuePtr<FuncGraph>(iter.first);
           return func_graph->seen_ != seen_num;
         }
         if (IsValueNode<Primitive>(iter.first)) {

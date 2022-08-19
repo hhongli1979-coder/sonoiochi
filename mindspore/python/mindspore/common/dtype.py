@@ -20,8 +20,8 @@ from __future__ import absolute_import
 from inspect import isfunction
 import numpy as np
 from mindspore import log as logger
-from .._c_expression import typing
-from .._c_expression.typing import Type
+from mindspore._c_expression import typing
+from mindspore._c_expression.typing import Type
 
 __dtype__ = [
     "int8", "byte",
@@ -141,8 +141,8 @@ int_type = (int8, int16, int32, int64,)
 uint_type = (uint8, uint16, uint32, uint64,)
 float_type = (float16, float32, float64,)
 
-implicit_conversion_seq = {t: idx for idx, t in enumerate((
-    bool_, int8, uint8, int16, int32, int64, float16, float32, float64, complex64, complex128))}
+all_types = (bool_, int8, uint8, int16, int32, int64, float16, float32, float64, complex64, complex128)
+implicit_conversion_seq = {t: idx for idx, t in enumerate(all_types)}
 
 _simple_types = {
     list: list_,
@@ -190,7 +190,7 @@ def pytype_to_dtype(obj):
     if not isinstance(obj, type):
         raise TypeError("For 'pytype_to_dtype', the argument 'obj' must be a python type object,"
                         "such as int, float, str, etc. But got type {}.".format(type(obj)))
-    elif obj in _simple_types:
+    if obj in _simple_types:
         return _simple_types[obj]
     raise NotImplementedError(f"The python type {obj} cannot be converted to MindSpore type.")
 

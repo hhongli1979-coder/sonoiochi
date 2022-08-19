@@ -25,6 +25,7 @@ extern "C" {
 #endif
 int FillFp32(float *output, int size, float data);
 int FillInt32(int *output, int size, int data);
+int FillBool(bool *output, int size, bool data);
 #ifdef __cplusplus
 }
 #endif

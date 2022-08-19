@@ -23,17 +23,19 @@
 #include "backend/common/optimizer/optimizer.h"
 
 #include "backend/common/pass/getitem_tuple.h"
-#include "common/graph_kernel/core/graph_kernel_splitter.h"
+#include "common/graph_kernel/core/arithmetic_simplify.h"
 #include "common/graph_kernel/core/eliminate_redundant_output.h"
 #include "common/graph_kernel/core/shape_ops_splitter.h"
 #include "common/graph_kernel/core/update_state_formatter.h"
 #include "common/graph_kernel/core/transform_op_optimizer.h"
 
 #include "tools/graph_kernel/converter/akg/kernel_builder.h"
+#include "tools/graph_kernel/converter/conv_tune.h"
 #include "tools/graph_kernel/converter/format_recognition.h"
 #include "tools/graph_kernel/converter/graph_kernel_cluster_lite.h"
 #include "tools/graph_kernel/converter/graph_kernel_expander_lite.h"
 #include "tools/graph_kernel/converter/insert_abstract.h"
+#include "tools/graph_kernel/converter/graph_kernel_splitter_lite.h"
 
 namespace mindspore::graphkernel {
 using opt::GetitemTuple;
@@ -54,6 +56,10 @@ GkPassManagerPtr GraphKernelOptimizer::PreProcess() const {
 
 GkPassManagerPtr GraphKernelOptimizer::Cluster() const {
   auto pm = std::make_shared<GraphKernelPassManagerLite>(kStageCluster, "cluster");
+  auto &flags = GraphKernelFlags::GetInstance();
+  if (flags.enable_lite_conv_tuning) {
+    pm->Add(std::make_shared<ConvTune>(), OptLevel_1);
+  }
   // Expand complex basic kernels to composite kernels
   pm->Add(std::make_shared<GraphKernelExpanderLite>(), OptLevel_1);
 
@@ -67,6 +73,7 @@ GkPassManagerPtr GraphKernelOptimizer::Cluster() const {
 
 GkPassManagerPtr GraphKernelOptimizer::HighLevelOpt1() const {
   auto pm = std::make_shared<GraphKernelPassManagerLite>(kStageHLO1, "highlevelopt1");
+  pm->Add(std::make_shared<ArithmeticSimplify>(), OptLevel_2);
   // Eliminate redundant transform ops
   pm->Add(std::make_shared<TransformOpOptimizer>(), OptLevel_2);
   return pm;
@@ -82,7 +89,7 @@ GkPassManagerPtr GraphKernelOptimizer::Split() const {
   pm->Add(std::make_shared<ShapeOpsSplitter>(duplicated_ops), OptLevel_1);
 
   // Split kernel according to costmodel
-  pm->Add(std::make_shared<GraphKernelSplitter>(), OptLevel_1);
+  pm->Add(std::make_shared<GraphKernelSplitterWithTuning>(), OptLevel_1);
 
   // After Simplify and Splitter, a lot of redundant getitem/maketuple
   // will be exposed, use GetitemTuple Pass to delete them.

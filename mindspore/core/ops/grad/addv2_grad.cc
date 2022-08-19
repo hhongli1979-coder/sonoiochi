@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,15 +14,20 @@
  * limitations under the License.
  */
 
-#include "src/extendrt/delegate/tensorrt/distribution/distribution_base.h"
-#include <unistd.h>
-#include <thread>
+#include "ops/grad/addv2_grad.h"
 #include <string>
-#include "plugin/device/gpu/hal/device/distribution/collective_wrapper.h"
-#include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
+#include <algorithm>
+#include <memory>
+#include <set>
+#include <vector>
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
-namespace mindspore::lite {
-int GetGPUGroupSize() { return GetGroupSize(NCCL_WORLD_GROUP); }
-
-int GetRankID() { return GetRankIDByGroup(NCCL_WORLD_GROUP); }
-}  // namespace mindspore::lite
+namespace mindspore {
+namespace ops {
+MIND_API_OPERATOR_IMPL(AddV2Grad, BaseOperator);
+REGISTER_PRIMITIVE_C(kNameAddV2Grad, AddV2Grad);
+}  // namespace ops
+}  // namespace mindspore

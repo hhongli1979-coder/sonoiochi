@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """loss"""
+from __future__ import absolute_import
+
 import mindspore
 import mindspore.common.dtype as mstype
 from mindspore import log
@@ -29,7 +31,7 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
-from ... import context
+from mindspore import context
 
 
 class LossBase(Cell):
@@ -481,7 +483,7 @@ class SmoothL1Loss(LossBase):
         \end{cases}
 
     .. note::
-        For Ascend platform, the 'reduction' is not support set to 'sum' or 'mean'.
+        For Ascend platform, the float64 data type of `logits` is not support now.
         SmoothL1Loss can be regarded as modified version of L1Loss or a combination of L1Loss and L2Loss.
         L1Loss computes the element-wise absolute difference between two input tensors while L2Loss computes the
         squared difference between two input tensors. L2Loss often leads to faster convergence but it is less
@@ -510,6 +512,7 @@ class SmoothL1Loss(LossBase):
         TypeError: If dtype of `logits` is not the same as `labels`.
         ValueError: If `beta` is less than or equal to 0.
         ValueError: If shape of `logits` is not the same as `labels`.
+        TypeError: The float64 data type of `logits` is support on Ascend platform.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -526,17 +529,11 @@ class SmoothL1Loss(LossBase):
     def __init__(self, beta=1.0, reduction='none'):
         """Initialize SmoothL1Loss."""
         super(SmoothL1Loss, self).__init__(reduction)
-        target = context.get_context("device_target")
-        if reduction != 'none' and target.lower() == "ascend":
-            raise ValueError(f"Currently Ascend device_target only support `reduction`='none', "
-                             f"but got {reduction}")
         self.beta = beta
         self.reduction = reduction
         self.smooth_l1_loss = P.SmoothL1Loss(self.beta, self.reduction)
 
     def construct(self, logits, labels):
-        _check_is_tensor('logits', logits, self.cls_name)
-        _check_is_tensor('labels', labels, self.cls_name)
         return self.smooth_l1_loss(logits, labels)
 
 
@@ -1560,7 +1557,7 @@ class FocalLoss(LossBase):
     Supported Platforms:
         ``Ascend``
 
-    Example:
+    Examples:
         >>> logits = Tensor([[0.8, 1.4], [0.5, 0.9], [1.2, 0.9]], mstype.float32)
         >>> labels = Tensor([[1], [1], [0]], mstype.int32)
         >>> focalloss = nn.FocalLoss(weight=Tensor([1, 2]), gamma=2.0, reduction='mean')
@@ -1917,6 +1914,41 @@ class NLLLoss(LossBase):
         return F.nll_loss(logits, labels, self.weight, self.ignore_index, self.reduction)
 
 
+@constexpr
+def _check_cross_entropy_inputs(logits_shape, label_shape, \
+                                logits_rank, label_rank, \
+                                logits_dtype, label_dtype, \
+                                prim_name=None):
+    """Internal function, used to check whether the shape of logits and labels meets the requirements."""
+    validator.check_type_name('logits', logits_dtype, [mstype.float16, mstype.float32], prim_name)
+
+    msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
+    if logits_rank == label_rank:
+        validator.check_type_name('labels', label_dtype, [mstype.float16, mstype.float32], prim_name)
+        if logits_shape != label_shape:
+            raise ValueError(f"{msg_prefix} shape of 'logits' should be (N, C, d_0, d_1, ...), "
+                             f"and the shape of 'labels' should be (N, C, d_0, d_1, ...), "
+                             f"but get 'logits' shape: {logits_shape} and 'labels' shape: {label_shape}.")
+    elif label_rank == logits_rank - 1:
+        validator.check_type_name('labels', label_dtype, [mstype.int32], prim_name)
+        logits_shape_new = (logits_shape[0], *logits_shape[2:])
+        if logits_shape_new != label_shape:
+            raise ValueError(f"{msg_prefix} shape of 'logits' should be (N, C, d_0, d_1, ...), "
+                             f"and the shape of 'labels' should be (N, d_0, d_1, ...), "
+                             f"but get 'logits' shape: {logits_shape} and 'labels' shape: {label_shape}.")
+    else:
+        raise ValueError(f"{msg_prefix} rank of 'logits' and 'labels' should be:\n"
+                         f"1. 'logits.ndim == labels.ndim' for probabilities, \n"
+                         f"2. 'logits.ndim - 1 == labels.ndim' for class indices, \n"
+                         f"but get 'logits' rank: {logits_rank} and 'labels' rank: {label_rank}.")
+
+
+@constexpr
+def _cross_entropy_ignore_index_warning(prim_name):
+    """Internal function, used to warrning when ignore_index > 0 for probabilities."""
+    log.warning(f"For \'{prim_name}\', 'ignore_index' does not work when 'labels' is Probability.")
+
+
 class CrossEntropyLoss(LossBase):
     r"""
     The cross entropy loss between input and target.
@@ -1979,9 +2011,12 @@ class CrossEntropyLoss(LossBase):
             from overfitting when calculating Loss. The value range is [0.0, 1.0]. Default value: 0.0.
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape :math:`(N, C)` where `C = number of classes` or :math:`(N, C, H, W)`
-          in case of 2D Loss, or :math:`(N, C, d_1, d_2, ..., d_K)`. Data type must be float16 or float32.
-        - **labels** (Tensor) -:math:`(N)` or :math:`(N, d_1, d_2, ..., d_K)` for high-dimensional data.
+        - **logits** (Tensor) - Tensor of shape :math:`(C,)` :math:`(N, C)` or :math:`(N, C, d_1, d_2, ..., d_K)`,
+          where `C = number of classes`. Data type must be float16 or float32.
+        - **labels** (Tensor) - For class indices, tensor of shape :math:`()`, :math:`(N)` or
+          :math:`(N, d_1, d_2, ..., d_K)` , data type must be int32.
+          For probabilities, tensor of shape :math:`(C,)` :math:`(N, C)` or :math:`(N, C, d_1, d_2, ..., d_K)` ,
+          data type must be float16 or float32.
 
     Returns:
         Tensor, the computed cross entropy loss value.
@@ -2031,4 +2066,10 @@ class CrossEntropyLoss(LossBase):
     def construct(self, logits, labels):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
+        _check_cross_entropy_inputs(logits.shape, labels.shape, \
+                                    logits.ndim, labels.ndim, \
+                                    logits.dtype, labels.dtype, \
+                                    self.cls_name)
+        if logits.ndim == labels.ndim and self.ignore_index > 0:
+            _cross_entropy_ignore_index_warning(self.cls_name)
         return F.cross_entropy(logits, labels, self.weight, self.ignore_index, self.reduction, self.label_smoothing)

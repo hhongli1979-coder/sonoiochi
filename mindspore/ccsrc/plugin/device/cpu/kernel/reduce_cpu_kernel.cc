@@ -52,10 +52,9 @@ class ReduceCpuKernelFunc : public CpuKernelFunc {
                 const std::vector<KernelTensorPtr> &outputs) override;
   bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                const std::vector<AddressPtr> &outputs) override;
-  int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override;
 
  private:
   void AccelerateLongVector(T *input_addr, T *output_addr, size_t input_size);
@@ -151,14 +150,14 @@ template <typename T>
 void ReduceAll(const T *in, T *out, size_t start, size_t end, TransposeIterator *iter) {
   if (iter != nullptr) {
     for (size_t i = start; i < end; i++) {
-      *out &= in[iter->GetPos()];
+      *out = *out && in[iter->GetPos()];
       iter->GenNextPos();
     }
     return;
   }
 
   for (size_t i = start; i < end; i++) {
-    *out &= in[i];
+    *out = *out && in[i];
   }
 }
 
@@ -166,14 +165,14 @@ template <typename T>
 void ReduceAny(const T *in, T *out, size_t start, size_t end, TransposeIterator *iter) {
   if (iter != nullptr) {
     for (size_t i = start; i < end; i++) {
-      *out |= in[iter->GetPos()];
+      *out = *out || in[iter->GetPos()];
       iter->GenNextPos();
     }
     return;
   }
 
   for (size_t i = start; i < end; i++) {
-    *out |= in[i];
+    *out = *out || in[i];
   }
 }
 
@@ -294,7 +293,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
         axes[k] = i;
         ++k;
       } else {
-        stride *= static_cast<size_t>(input_shape_[i]);
+        stride *= LongToSize(input_shape_[IntToSize(i)]);
         ++j;
       }
     }

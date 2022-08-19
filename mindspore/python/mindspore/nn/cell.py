@@ -30,17 +30,17 @@ from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common.hook_handle import HookHandle
 from mindspore.context import ParallelMode
 from mindspore.ops.composite import Shard
-from .. import context
-from .._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
-from .._checkparam import Validator
-from ..common import dtype as mstype
-from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor, cells_compile_cache
-from ..common.parameter import Parameter, ParameterTuple
-from ..common.tensor import Tensor, CSRTensor, COOTensor
-from ..ops.operations import Cast
-from ..ops.primitive import Primitive
-from ..ops.operations import _inner_ops as inner
-from ..parallel._tensor import _load_tensor_by_layout
+from mindspore import context
+from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
+from mindspore._checkparam import Validator
+from mindspore.common import dtype as mstype
+from mindspore.common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor, cells_compile_cache
+from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.common.tensor import Tensor, CSRTensor, COOTensor
+from mindspore.ops.operations import Cast
+from mindspore.ops.primitive import Primitive
+from mindspore.ops.operations import _inner_ops as inner
+from mindspore.parallel._tensor import _load_tensor_by_layout
 
 
 class Cell(Cell_):
@@ -419,8 +419,9 @@ class Cell(Cell_):
     def _check_construct_args(self, *inputs, **kwargs):
         """Check the args needed by the function construct"""
         if kwargs:
-            raise ValueError(f"For 'Cell', expect no kwargs here, "
-                             "maybe you pass wrong arguments, args: {inputs}, kwargs: {kwargs}")
+            raise ValueError(f"For 'Cell', expect no kwargs here, maybe you pass wrong arguments, "
+                             f"or there is a key in kwargs that is not used as a function argument. "
+                             f"args: {inputs}, kwargs: {kwargs}")
         positional_args = 0
         default_args = 0
         for value in inspect.signature(self.construct).parameters.values():
@@ -434,7 +435,7 @@ class Cell(Cell_):
 
         if len(inputs) < positional_args:
             raise TypeError(f"For 'Cell', the function construct need {positional_args} positional argument, "
-                            f"but got {len(inputs)}. When using set_inputs, please make sure that all networks"
+                            f"but got {len(inputs)}. When using set_inputs, please make sure that all networks "
                             f"and loss functions are configured with set_inputs.")
 
         if len(inputs) > positional_args + default_args:
@@ -898,11 +899,11 @@ class Cell(Cell_):
         if self.grad_ops_label:
             logger.warning(f'For Cell, set_inputs must be set before the gradient function of the network is'
                            f'generated.')
+        for ele in inputs:
+            if isinstance(ele, str):
+                raise TypeError(f"For element in 'set_inputs', the type must not be str.")
         self._dynamic_shape_inputs = inputs
         self._check_construct_args(*inputs)
-        for ele in self._dynamic_shape_inputs:
-            if isinstance(ele, (str, int, dict)):
-                raise TypeError(f"For element in 'set_inputs', the type must be Tensor, but got {type(ele)}.")
         if self._dynamic_shape_inputs:
             ds.config.set_dynamic_shape(True)
         if context._get_mode() == context.PYNATIVE_MODE:
@@ -913,8 +914,9 @@ class Cell(Cell_):
         Returns the dynamic_inputs of a cell object in one network.
 
         Returns:
-            inputs (tuple): Inputs of the Cell object.
-        NOTE:
+            inputs (tuple), Inputs of the Cell object.
+
+        Note:
             This is an experimental interface that is subject to change or deletion.
         """
 
@@ -947,7 +949,8 @@ class Cell(Cell_):
         """
         Compile and run Cell, the input must be consistent with the input defined in construct.
 
-        Note: It is not recommended to call directly.
+        Note:
+            It is not recommended to call directly.
 
         Args:
             inputs (tuple): Inputs of the Cell object.
@@ -974,13 +977,6 @@ class Cell(Cell_):
                     _check_all_tensor(i):
                 new_inputs.append(i)
 
-        if self._auto_parallel_mode:
-            if new_inputs and isinstance(new_inputs[0], Tensor) and inputs[0].virtual_flag:
-                # get parallel inputs in sink mode, parallel inputs set in _cell_graph_executor.compile
-                parallel_inputs_run = self._parallel_inputs_run
-            else:
-                parallel_inputs_run = new_inputs
-            return _cell_graph_executor(self, *parallel_inputs_run, phase=self.phase)
         return _cell_graph_executor(self, *new_inputs, phase=self.phase)
 
     def auto_parallel_compile_and_run(self):
@@ -1080,7 +1076,8 @@ class Cell(Cell_):
         """
         Defines the computation to be performed. This method must be overridden by all subclasses.
 
-        Note: It is not supported currently that inputs contain both tuple and non-tuple types at same time.
+        Note:
+            It is not supported currently that inputs contain both tuple and non-tuple types at same time.
 
         Args:
             inputs (tuple): Tuple of variable parameters.
@@ -1415,13 +1412,12 @@ class Cell(Cell_):
         reserve_class_name_in_scope = context.get_context("reserve_class_name_in_scope")
 
         for name, cell in self.name_cells().items():
-            yield parent_prefix + "/" + name + (("-" + cell.__class__.__name__)
-                                                if reserve_class_name_in_scope else ""), cell
+            class_name = ("-" + cell.__class__.__name__) if reserve_class_name_in_scope else ""
+            yield parent_prefix + "/" + name + class_name, cell
 
         for name, cell in self.name_cells().items():
-            for key, value in cell._children_scope_recursive(parent_prefix + "/" + name +
-                                                             (("-" + cell.__class__.__name__)
-                                                              if reserve_class_name_in_scope else "")):
+            class_name = ("-" + cell.__class__.__name__) if reserve_class_name_in_scope else ""
+            for key, value in cell._children_scope_recursive(parent_prefix + "/" + name + class_name):
                 yield key, value
 
     def get_scope(self):
@@ -1544,6 +1540,9 @@ class Cell(Cell_):
             >>>
             >>> net = nn.Conv2d(120, 240, 4, has_bias=False, weight_init='normal')
             >>> net.to_float(mstype.float16)
+
+        Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
         """
         if dst_type not in (mstype.float16, mstype.float32):
             raise ValueError("For 'to_float', the argument 'dst_type' must be float32 or float16, "
@@ -2008,7 +2007,7 @@ class Cell(Cell_):
     def set_comm_fusion(self, fusion_type, recurse=True):
         """
         Set `comm_fusion` for all the parameters in this cell. Please refer to the description of
-         :class:`mindspore.Parameter.comm_fusion`.
+        :class:`mindspore.Parameter.comm_fusion`.
 
         Note:
             The value of attribute will be overwritten when the function is called multiply.
@@ -2180,31 +2179,30 @@ class Cell(Cell_):
         for tensor_index in range(len_dynamic_shape_inputs):
             i_dynamic_shape_inputs = self._dynamic_shape_inputs[tensor_index]
             i_inputs = inputs[tensor_index]
-            if i_dynamic_shape_inputs is None:
-                break
-            if i_dynamic_shape_inputs.dtype is not i_inputs.dtype:
-                raise TypeError(
-                    f"For 'set_inputs', the DataType of Tensor must be {i_inputs.dtype}, but got "
-                    f"{i_dynamic_shape_inputs.dtype}."
-                )
-            set_inputs_shape = list(i_dynamic_shape_inputs.shape)
-            if i_inputs.shape == ():
-                inputs_shape = i_inputs
-            else:
-                inputs_shape = list(i_inputs.shape)
-                if len(inputs_shape) != len(set_inputs_shape):
-                    raise ValueError(
-                        f"For 'set_inputs' the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
-                        f"{len(set_inputs_shape)}."
+            if isinstance(i_dynamic_shape_inputs, Tensor):
+                if i_dynamic_shape_inputs.dtype is not i_inputs.dtype:
+                    raise TypeError(
+                        f"For 'set_inputs', the DataType of Tensor must be {i_inputs.dtype}, but got "
+                        f"{i_dynamic_shape_inputs.dtype}."
                     )
-            for shape_index in i_dynamic_shape_inputs.shape:
-                if shape_index != -1:
-                    dynamic_index = i_dynamic_shape_inputs.shape.index(shape_index)
-                    if set_inputs_shape[dynamic_index] != inputs_shape[dynamic_index]:
+                set_inputs_shape = list(i_dynamic_shape_inputs.shape)
+                if i_inputs.shape == ():
+                    inputs_shape = i_inputs
+                else:
+                    inputs_shape = list(i_inputs.shape)
+                    if len(inputs_shape) != len(set_inputs_shape):
                         raise ValueError(
-                            f"For 'Length of Tensor shape', the value must be the same with that of inputs, but"
-                            f" got {i_dynamic_shape_inputs.shape}."
+                            f"For 'set_inputs' the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
+                            f"{len(set_inputs_shape)}."
                         )
+                for shape_index in i_dynamic_shape_inputs.shape:
+                    if shape_index != -1:
+                        dynamic_index = i_dynamic_shape_inputs.shape.index(shape_index)
+                        if set_inputs_shape[dynamic_index] != inputs_shape[dynamic_index]:
+                            raise ValueError(
+                                f"For 'Length of Tensor shape', the value must be the same with that of inputs, but"
+                                f" got {i_dynamic_shape_inputs.shape}."
+                            )
 
 
 class GraphCell(Cell):

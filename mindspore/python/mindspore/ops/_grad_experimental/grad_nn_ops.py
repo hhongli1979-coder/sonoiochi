@@ -36,6 +36,8 @@ from ..operations._grad_ops import FractionalAvgPoolGrad
 from ..operations.nn_ops import MultiMarginLoss
 from ..operations.nn_ops import MultilabelMarginLoss
 from ..operations.nn_ops import NthElement
+from ..operations.nn_ops import UpsampleTrilinear3D
+from ..operations._grad_ops import UpsampleTrilinear3DGrad
 from ..operations.nn_ops import PSROIPooling
 from ..operations._grad_ops import PSROIPoolingGrad
 from ..operations.nn_ops import AvgPoolV1
@@ -50,6 +52,7 @@ from ..operations.image_ops import ResizeLinear1D
 from ..operations.nn_ops import MaxPool3DWithArgmax
 from ..operations.nn_ops import FractionalMaxPoolWithFixedKsize
 from ..operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
+from ..operations.nn_ops import AdaptiveAvgPool3D
 
 
 @bprop_getters.register(P.CTCLossV2)
@@ -172,6 +175,21 @@ def get_bprop_upsample_nearest_3d(self):
     return bprop
 
 
+@bprop_getters.register(UpsampleTrilinear3D)
+def get_bprop_upsample_trilinear_3d(self):
+    """Grad definition for `UpsampleTrilinear3D` operation."""
+    output_size = self.output_size
+    scales = self.scales
+    align_corners = self.align_corners
+    def bprop(x, out, dout):
+        input_size = P.Shape()(x)
+        grad_op = UpsampleTrilinear3DGrad(input_size, output_size, scales, align_corners)
+        dx = grad_op(dout)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(GridSampler3D)
 def get_bprop_grid_sampler_3d(self):
     """Grad definition for `GridSampler3D` operation."""
@@ -244,6 +262,20 @@ def get_bprop_nth_element(self):
         dout = expand_dims(dout, -1)
         num_select = expand_dims(reduce_sum(indicators, -1), -1)
         return divide(indicators, num_select) * dout, None
+
+    return bprop
+
+
+@bprop_getters.register(AdaptiveAvgPool3D)
+def get_bprop_adaptiveavgpool3d(self):
+    """Grad definition for `AdaptiveAvgPool3D` operation."""
+    grad = G.AdaptiveAvgPool3DGrad()
+
+    def bprop(x, out, dout):
+        get_x_shape = P.TensorShape()
+        x_shape = get_x_shape(x).astype(mstype.int32)
+        dx = grad(dout, x_shape)
+        return (dx,)
 
     return bprop
 

@@ -35,10 +35,11 @@ AscendKernelPlugin::AscendKernelPlugin() : handle_(nullptr), create_kernel_map_(
 void AscendKernelPlugin::Register() {
 #if !defined(_WIN32)
   if (is_registered_) {
+    MS_LOG(INFO) << "Create kernel map has been created.";
     return;
   }
   std::string ascend_kernel_plugin_path;
-  auto ret = DLSoPath("libmindspore-extendrt.so", "libascend_kernel_plugin.so", &ascend_kernel_plugin_path);
+  auto ret = DLSoPath("libmindspore-lite.so", "libascend_kernel_plugin.so", &ascend_kernel_plugin_path);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Get real path of libascend_kernel_plugin.so failed.";
     return;
@@ -82,6 +83,7 @@ void AscendKernelPlugin::DestroyAscendKernelMap() {
     return;
   }
   destroy_map_func(create_kernel_map_);
+  is_registered_ = false;
 #endif
 }
 

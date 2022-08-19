@@ -1173,7 +1173,11 @@ inline S GetValueNode(const AnfNodePtr &node) {
 
 template <typename S, typename std::enable_if<std::is_base_of<Value, S>::value, S>::type * = nullptr>
 inline S *GetValuePtr(const AnfNodePtr &node) {
-  auto value = GetValuePtr(node);
+  auto value_node = dyn_cast_ptr<ValueNode>(node);
+  if (value_node == nullptr) {
+    return nullptr;
+  }
+  const auto &value = value_node->value();
   return (value == nullptr) ? nullptr : value->cast_ptr<S>();
 }
 
@@ -1187,8 +1191,6 @@ MS_CORE_API void reset_id_with_offset();
 using TaggedNodeMap = mindspore::HashMap<AnfNodePtr, size_t>;
 using TaggedGraph = std::pair<FuncGraphPtr, TaggedNodeMap>;
 MS_CORE_API std::string GetCNodeTarget(const AnfNodePtr &node);
-// mark Cnode as not support for specify device
-MS_CORE_API void SetCNodeNotSupported(const CNodePtr &node, std::string device_name);
 std::string GetOriginNodeTarget(const AnfNodePtr &node);
 MS_CORE_API bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes);
 struct GraphSegment {
