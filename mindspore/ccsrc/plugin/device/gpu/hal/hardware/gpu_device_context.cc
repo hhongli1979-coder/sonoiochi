@@ -747,7 +747,6 @@ std::shared_ptr<Bucket> GPUKernelExecutor::CreateBucket(uint32_t bucket_id, uint
 }
 
 bool GPUDeviceResManager::LoadCollectiveCommLib() {
-#ifdef ENABLE_MPI
   std::string nvidia_comm_lib_name = "libnvidia_collective.so";
   auto loader = std::make_shared<CollectiveCommLibLoader>(nvidia_comm_lib_name);
   MS_EXCEPTION_IF_NULL(loader);
@@ -762,9 +761,6 @@ bool GPUDeviceResManager::LoadCollectiveCommLib() {
   collective_comm_lib_ = instance_func();
   MS_EXCEPTION_IF_NULL(collective_comm_lib_);
   return true;
-#else
-  return false;
-#endif
 }
 
 bool GPUDeviceResManager::BindDeviceToCurrentThread() const {

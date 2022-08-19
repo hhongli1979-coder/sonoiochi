@@ -68,9 +68,6 @@ process_options()
         echo "enable make clean" ;;
       e)
         export DEVICE=$OPTARG ;;
-      M)
-        check_on_off $OPTARG M
-        export ENABLE_MPI="$OPTARG" ;;
       V)
         export DEVICE_VERSION=$OPTARG ;;
       P)

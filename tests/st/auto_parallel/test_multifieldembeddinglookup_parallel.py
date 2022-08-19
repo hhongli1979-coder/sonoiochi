@@ -13,12 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import os
-import pytest
 
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_single
 def test_sit_multifieldembeddinglookup_parallel():
     cmd = "mpirun -n 8 pytest -s multifieldembeddinglookup_parallel.py > multifieldembeddinglookup.log 2>&1"
     ret = os.system(cmd)
