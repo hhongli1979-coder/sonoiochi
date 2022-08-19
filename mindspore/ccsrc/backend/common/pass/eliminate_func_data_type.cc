@@ -26,6 +26,9 @@ namespace mindspore::opt {
 namespace {
 bool FuncDataTypeExistsInAbstractTuple(const AbstractBasePtr &node_abs) {
   MS_EXCEPTION_IF_NULL(node_abs);
+  if (node_abs->isa<abstract::AbstractSparseTensor>()) {
+    return false;
+  }
   auto abs_tuple = dyn_cast<abstract::AbstractTuple>(node_abs);
   MS_EXCEPTION_IF_NULL(abs_tuple);
   for (const auto &abs : abs_tuple->elements()) {
@@ -65,7 +68,7 @@ abstract::AbstractBasePtrList EliminateFuncDataTypeForAbstractTuple(const abstra
   const auto &elements = abs_tuple->elements();
   for (const auto &abs : elements) {
     MS_EXCEPTION_IF_NULL(abs);
-    if (abs->isa<abstract::AbstractTuple>()) {
+    if (abs->isa<abstract::AbstractTuple>() && !abs->isa<abstract::AbstractSparseTensor>()) {
       new_abs.emplace_back(std::make_shared<abstract::AbstractTuple>(
         EliminateFuncDataTypeForAbstractTuple(dyn_cast<abstract::AbstractTuple>(abs))));
       continue;
@@ -123,7 +126,7 @@ const AnfNodePtr EliminateFuncDataType::Process(const FuncGraphPtr &func_graph, 
   MS_EXCEPTION_IF_NULL(node);
   const auto &abs = node->abstract();
   if (abs != nullptr) {
-    if (abs->isa<abstract::AbstractTuple>()) {
+    if (abs->isa<abstract::AbstractTuple>() && !abs->isa<abstract::AbstractSparseTensor>()) {
       auto abs_tuple = dyn_cast<abstract::AbstractTuple>(abs);
       node->set_abstract(std::make_shared<abstract::AbstractTuple>(EliminateFuncDataTypeForAbstractTuple(abs_tuple)));
     } else if (common::AnfAlgo::GetOutputInferDataType(node, 0) == kObjectTypeFunction) {

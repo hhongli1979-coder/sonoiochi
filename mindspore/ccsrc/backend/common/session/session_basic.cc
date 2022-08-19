@@ -1666,6 +1666,10 @@ TensorPtr SessionBasic::GetValueNodeOutputTensor(const AnfNodePtr &node, size_t 
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_sync_status(kNeedSyncHostToDevice);
     return tensor;
+  } else if (value->isa<tensor::CSRTensor>()) {
+    return value->cast<tensor::CSRTensorPtr>()->GetTensorAt(output_index);
+  } else if (value->isa<tensor::COOTensor>()) {
+    return value->cast<tensor::COOTensorPtr>()->GetTensorAt(output_index);
   }
   return nullptr;
 }
@@ -1769,6 +1773,12 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
                   << real_input->fullname_with_scope() << "-" << kernel_with_index.second;
     BaseShapePtr base_shape = nullptr;
     auto real_input_abs = real_input->abstract();
+    if (real_input_abs == nullptr && real_input->isa<ValueNode>()) {
+      MS_LOG(INFO)
+        << "real_input_abs is nullptr and real_input is a valuenode, use real_input->value()->ToAbstract() instead.";
+      MS_EXCEPTION_IF_NULL(dyn_cast<ValueNode>(real_input)->value());
+      real_input_abs = dyn_cast<ValueNode>(real_input)->value()->ToAbstract();
+    }
     MS_EXCEPTION_IF_NULL(real_input_abs);
     if (real_input_abs->isa<abstract::AbstractTuple>()) {
       auto tuple_abs = real_input_abs->cast<abstract::AbstractTuplePtr>();

@@ -146,6 +146,9 @@ class OptimizeIRPassLib {
   // SparseTensor Eliminate
   SubstitutionPtr sparse_tensor_eliminate_;
 
+  // SparsProcess Subsititution
+  SubstitutionPtr sparse_process_;
+
   // Value_Based Eliminate
   SubstitutionPtr value_based_eliminate_;
 

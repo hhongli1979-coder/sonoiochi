@@ -665,7 +665,7 @@ ValueNodePtr KernelGraph::NewValueNode(const tensor::TensorPtr &input_tensor) {
 AnfNodePtr KernelGraph::TransValueNodeTuple(const AbstractBasePtr &abstract, const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(abstract);
   MS_EXCEPTION_IF_NULL(value);
-  if (!abstract->isa<abstract::AbstractTuple>()) {
+  if (!abstract->isa<abstract::AbstractTuple>() || abstract->isa<abstract::AbstractSparseTensor>()) {
     auto new_value_node = NewValueNode(abstract, value);
     AddValueNodeToGraph(new_value_node);
     return new_value_node;

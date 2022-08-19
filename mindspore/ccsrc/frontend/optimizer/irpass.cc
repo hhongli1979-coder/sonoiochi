@@ -45,6 +45,7 @@
 #include "frontend/optimizer/irpass/pynative_no_grad_eliminate.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/irpass/row_tensor_eliminate.h"
+#include "frontend/optimizer/irpass/sparse_process.h"
 #include "frontend/optimizer/irpass/sparse_tensor_eliminate.h"
 #include "frontend/optimizer/irpass/make_sparse_tensor_to_make_tuple.h"
 #include "frontend/optimizer/irpass/stack_unstack_eliminate.h"
@@ -239,7 +240,15 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // RowTensorAddZerosLike Eliminate
   row_tensor_add_zeros_like_ =
+
     MakeSubstitution(std::make_shared<RowTensorAddZerosLike>(), "row_tensor_add_zeros_like", prim::kPrimRowTensorAdd);
+
+  // Sparse Process
+  sparse_process_ = MakeSubstitution(
+    std::make_shared<SparseProcess>(), "sparse_process",
+    {prim::kPrimMakeRowTensor, prim::kPrimMakeCOOTensor, prim::kPrimMakeCSRTensor, prim::kPrimCSRTensorGetIndptr,
+     prim::kPrimCSRTensorGetIndices, prim::kPrimCSRTensorGetDenseShape, prim::kPrimCSRTensorGetValues,
+     prim::kPrimCOOTensorGetIndices, prim::kPrimCOOTensorGetValues, prim::kPrimCOOTensorGetDenseShape});
 
   // SparseTensor Eliminate
   sparse_tensor_eliminate_ = MakeSubstitution(
