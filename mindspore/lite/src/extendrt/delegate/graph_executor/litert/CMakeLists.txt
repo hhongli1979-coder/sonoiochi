@@ -232,7 +232,19 @@ set(MSLITE_GE_LITERT_SRC
     )
 
 # set(LITE_SRC ${LITE_SRC} ${MSLITE_GE_LITERT_SRC})
-set(LITE_SRC ${MSLITE_GE_LITERT_SRC})
+set(LITE_SRC ${MSLITE_GE_LITERT_SRC}
+    ${LITE_DIR}/src/litert/tensor_category.cc
+    ${LITE_DIR}/src/litert/executor.cc
+    ${LITE_DIR}/src/litert/inner_context.cc
+    ${LITE_DIR}/src/litert/lite_model.cc
+    ${LITE_DIR}/src/litert/kernel_registry.cc
+    ${LITE_DIR}/src/litert/lite_kernel.cc
+    ${LITE_DIR}/src/litert/kernel_exec.cc
+    ${LITE_DIR}/src/litert/kernel_exec_util.cc
+    ${LITE_DIR}/src/litert/sub_graph_kernel.cc
+    ${LITE_DIR}/src/litert/scheduler.cc
+    ${LITE_DIR}/src/litert/lite_session.cc
+    )
 
 add_library(msplugin_infer_lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(msplugin_infer_lite_src_mid fbs_src)
