@@ -62,6 +62,7 @@ constexpr size_t kAfterIndexInCache = 2;
 constexpr size_t kMergeInputSize = 2;
 constexpr size_t kMergeInputIndex = 1;
 constexpr size_t kDataInputIndex = 1;
+constexpr size_t kReturnInputSize = 2;
 
 namespace {
 std::vector<AnfNodePtr> GetOrderedCNodes(const FuncGraphPtr fg, const AnfNodePtr node = nullptr) {
@@ -2474,7 +2475,6 @@ void CheckAndAddScopeAttrString(const OperatorPtr op, const PrimitivePtr primiti
 
 void DfGraphConvertor::SetNodeAbstract(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-
   if (node->abstract() != nullptr) {
     return;
   }
@@ -2487,7 +2487,7 @@ void DfGraphConvertor::SetNodeAbstract(const CNodePtr &node) {
   }
   if (IsPrimitiveCNode(node, prim::kPrimReturn)) {
     auto inputs = node->inputs();
-    if (inputs.size() < 2) {
+    if (inputs.size() < kReturnInputSize) {
       MS_LOG(EXCEPTION) << "Return node input size " << inputs.size()
                         << " less than 2, node: " << node->fullname_with_scope();
     }
