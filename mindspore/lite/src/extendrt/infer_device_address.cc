@@ -24,7 +24,7 @@ void InferDeviceAddress::ClearDeviceMemory() {
   if (ptr_ == nullptr) {
     return;
   }
-  free(ptr_);
+  // free(ptr_);
   ptr_ = nullptr;
 }
 

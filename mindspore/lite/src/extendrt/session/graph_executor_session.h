@@ -51,6 +51,8 @@ class GraphExecutorSession : public DelegateSession {
   std::map<std::string, std::string> options_;
   KernelGraphUtilsPtr kernel_graph_utils_;
   KernelGraphPtr kernel_graph_;
+  bool is_use_kernel_graph_ = true;
+  FuncGraphPtr func_graph_;
   std::vector<tensor::TensorPtr> inputs_;
   std::vector<std::string> input_names_;
   std::vector<tensor::TensorPtr> outputs_;
