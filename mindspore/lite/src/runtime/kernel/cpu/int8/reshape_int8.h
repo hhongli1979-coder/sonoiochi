@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "src/runtime/lite_kernel.h"
-#include "include/context.h"
 #include "nnacl/reshape_parameter.h"
 
 using mindspore::lite::InnerContext;

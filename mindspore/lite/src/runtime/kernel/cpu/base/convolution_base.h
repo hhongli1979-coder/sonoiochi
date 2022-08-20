@@ -29,7 +29,6 @@
 #endif
 #include "src/runtime/lite_kernel.h"
 #include "src/runtime/pack_weight_manager.h"
-#include "include/context.h"
 #include "src/runtime/kernel/cpu/base/layout_transform.h"
 #include "src/runtime/weight_decoder.h"
 #include "include/errorcode.h"

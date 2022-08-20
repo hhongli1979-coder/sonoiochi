@@ -19,7 +19,7 @@
 
 namespace mindspore::kernel {
 ConvolutionCPUFp32::ConvolutionCPUFp32(OpParameter *parameter, std::vector<lite::Tensor *> in_tensors,
-                                       std::vector<lite::Tensor *> out_tensors, const lite::Context *ctx)
+                                       std::vector<lite::Tensor *> out_tensors, const lite::InnerContext *ctx)
     : LiteKernel(parameter, in_tensors, out_tensors, ctx) {
   for (size_t i = 0; i < in_tensors.size(); i++) {
     Tensor2TensorC(in_tensors[i], &(in[i]));

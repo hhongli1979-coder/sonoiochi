@@ -751,8 +751,8 @@ int LiteSession::ContextInit(InnerContext *context) {
   }
 
 #ifdef MS_COMPILE_IOS
-  context_->thread_pool()->SetMaxSpinCount(kDefaulLiteIosSpinCount);
-  context_->thread_pool()->SetMinSpinCount(kDefaulLiteIosSpinCount);
+  context_->thread_pool_->SetMaxSpinCount(kDefaulLiteIosSpinCount);
+  context_->thread_pool_->SetMinSpinCount(kDefaulLiteIosSpinCount);
 #endif
   return RET_OK;
 }
@@ -1467,7 +1467,7 @@ int LiteSession::RuntimeAllocatorSetData() {
 int LiteSession::InitGPURuntime() {
   if (context_->IsDeviceTypeEnabled(DT_CPU)) {
     CpuBindMode cpu_bind_mode = context_->GetDeviceInfo(DT_CPU).cpu_device_info_.cpu_bind_mode_;
-    ThreadPool *thread_pool = this->context_->thread_pool();
+    ThreadPool *thread_pool = this->context_->thread_pool_;
     if (thread_pool == nullptr) {
       MS_LOG(ERROR) << "thread pool is nullptr";
       is_running_.store(false);
@@ -1509,31 +1509,20 @@ int LiteSession::InitGPURuntime() {
 #endif
   // Setting the binding core will affect the opencl drive scheduling.
   if (context_->IsDeviceTypeEnabled(DT_CPU)) {
-    ThreadPool *thread_pool = this->context_->thread_pool();
+    ThreadPool *thread_pool = this->context_->thread_pool_;
     thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
   }
   return RET_OK;
 }
 }  // namespace lite
 
-lite::LiteSession *lite::LiteSession::CreateSession(const lite::Context *context) {
-  if (context == nullptr) {
-    return nullptr;
-  }
-
+lite::LiteSession *lite::LiteSession::CreateSession(InnerContext *context) {
   auto session = new (std::nothrow) lite::LiteSession();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
-
-  mindspore::lite::InnerContext *inner_context = new (std::nothrow) mindspore::lite::InnerContext(context);
-  if (inner_context == nullptr) {
-    MS_LOG(ERROR) << "new inner context failed";
-    delete session;
-    return nullptr;
-  }
-  auto ret = session->Init(inner_context);
+  auto ret = session->Init(context);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
     delete session;
@@ -1542,7 +1531,7 @@ lite::LiteSession *lite::LiteSession::CreateSession(const lite::Context *context
   return session;
 }
 
-lite::LiteSession *lite::LiteSession::CreateSession(const char *model_buf, size_t size, const lite::Context *context) {
+lite::LiteSession *lite::LiteSession::CreateSession(const char *model_buf, size_t size, InnerContext *context) {
   auto *session = lite::LiteSession::CreateSession(context);
   if (session == nullptr) {
     MS_LOG(ERROR) << "Create session failed";
@@ -1550,22 +1539,6 @@ lite::LiteSession *lite::LiteSession::CreateSession(const char *model_buf, size_
   }
   auto ret = reinterpret_cast<lite::LiteSession *>(session)->LoadModelAndCompileByBuf(
     model_buf, mindspore::ModelType::kMindIR_Lite, size);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init session failed";
-    delete session;
-    return nullptr;
-  }
-  return session;
-}
-
-lite::LiteSession *lite::LiteSession::CreateSession(const std::string &model_path, const lite::Context *context) {
-  auto *session = lite::LiteSession::CreateSession(context);
-  if (session == nullptr) {
-    MS_LOG(ERROR) << "Create session failed";
-    return nullptr;
-  }
-  auto ret = reinterpret_cast<lite::LiteSession *>(session)->LoadModelAndCompileByPath(
-    model_path, mindspore::ModelType::kMindIR_Lite);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     delete session;

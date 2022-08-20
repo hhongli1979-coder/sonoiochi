@@ -20,7 +20,6 @@
 #include <vector>
 #include <map>
 #include "include/api/delegate.h"
-#include "include/context.h"
 #include "src/runtime/delegate/npu/npu_manager.h"
 #include "src/runtime/delegate/npu/pass/npu_pass_manager.h"
 #include "src/runtime/delegate/npu/op/npu_op.h"

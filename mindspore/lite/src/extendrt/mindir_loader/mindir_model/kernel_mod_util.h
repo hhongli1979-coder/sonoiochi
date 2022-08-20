@@ -23,7 +23,6 @@
 #include "extendrt/mindir_loader/mindir_model/inner_kernel.h"
 #include "src/tensor.h"
 #include "include/model.h"
-#include "include/context.h"
 
 namespace mindspore::kernel {
 class KernelModUtil {

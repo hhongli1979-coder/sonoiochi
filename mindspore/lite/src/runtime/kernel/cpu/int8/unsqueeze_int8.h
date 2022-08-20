@@ -18,7 +18,6 @@
 
 #include <vector>
 #include "src/runtime/lite_kernel.h"
-#include "include/context.h"
 #include "nnacl/int8/unsqueeze_int8.h"
 #include "src/runtime/kernel/cpu/base/layout_transform.h"
 
