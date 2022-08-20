@@ -34,13 +34,15 @@ class ScaleFP32Coder final : public OperatorCoder {
 
  private:
   int ReSize();
-  int CalculateParameter();
   int InitScaleOffset();
+  int ComputeThreadCuttingInfo();
 
  private:
   ScaleParameter *scale_param_{nullptr};
   float *scale_{nullptr};
   float *offset_{nullptr};
+  std::vector<int> split_points_;
+  int *split_points_bak_{nullptr};
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MICRO_CODER_OPCODERS_FP32__CODER_H_
