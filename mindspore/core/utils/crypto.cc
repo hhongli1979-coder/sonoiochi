@@ -110,7 +110,7 @@ bool ParseEncryptData(const Byte *encrypt_data, size_t encrypt_len, std::vector<
 
 bool ParseMode(const std::string &mode, std::string *alg_mode, std::string *work_mode) {
   std::smatch results;
-  std::regex re("([A-Z]{3})-([A-Z]{3})");
+  std::regex re("([A-Z]{3}|[A-Z]{2}\\d)-([A-Z]{3})");
   if (!(std::regex_match(mode.c_str(), re) && std::regex_search(mode, results, re))) {
     MS_LOG(ERROR) << "Mode " << mode << " is invalid.";
     return false;
@@ -120,110 +120,154 @@ bool ParseMode(const std::string &mode, std::string *alg_mode, std::string *work
   return true;
 }
 
-int InitCipherCtx(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *(*funcPtr)(), const std::string &work_mode, const Byte *key,
+int InitCipherCtx(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *(*funcPtr)(), const std::string &alg_mode, const std::string &work_mode, const Byte *key,
                   int32_t, const Byte *iv, int iv_len, bool is_encrypt) {
   int32_t ret = 0;
 
-  if (work_mode == "GCM") {
-    if (is_encrypt) {
-      ret = EVP_EncryptInit_ex(ctx, funcPtr(), nullptr, nullptr, nullptr);
-      if (ret != 1) {
-        MS_LOG(ERROR) << "EVP_EncryptInit_ex failed";
-        EVP_CIPHER_CTX_free(ctx);
-        return 1;
+  if(alg_mode == "AES"){
+      if (work_mode == "GCM") {
+        if (is_encrypt) {
+          ret = EVP_EncryptInit_ex(ctx, funcPtr(), NULL, NULL, NULL);
+          if (ret != 1) {
+            MS_LOG(ERROR) << "EVP_EncryptInit_ex failed";
+            EVP_CIPHER_CTX_free(ctx);
+            return 1;
+          }
+          if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, iv_len, NULL) != 1) {
+            MS_LOG(ERROR) << "EVP_EncryptInit_ex failed";
+            EVP_CIPHER_CTX_free(ctx);
+            return 1;
+          }
+          ret = EVP_EncryptInit_ex(ctx, funcPtr(), NULL, key, iv);
+          if (ret != 1) {
+            MS_LOG(ERROR) << "EVP_EncryptInit_ex failed";
+            EVP_CIPHER_CTX_free(ctx);
+            return 1;
+          }
+        } else {
+          ret = EVP_DecryptInit_ex(ctx, funcPtr(), NULL, NULL, NULL);
+          if (ret != 1) {
+            MS_LOG(ERROR) << "EVP_DecryptInit_ex failed";
+            EVP_CIPHER_CTX_free(ctx);
+            return 1;
+          }
+          if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, iv_len, NULL) != 1) {
+            MS_LOG(ERROR) << "EVP_DecryptInit_ex failed";
+            EVP_CIPHER_CTX_free(ctx);
+            return 1;
+          }
+          ret = EVP_DecryptInit_ex(ctx, funcPtr(), NULL, key, iv);
+        }
+      } else if (work_mode == "CBC") {
+        if (is_encrypt) {
+          ret = EVP_EncryptInit_ex(ctx, funcPtr(), NULL, key, iv);
+        } else {
+          ret = EVP_DecryptInit_ex(ctx, funcPtr(), NULL, key, iv);
+        }
       }
-      if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, iv_len, nullptr) != 1) {
-        MS_LOG(ERROR) << "EVP_EncryptInit_ex failed";
-        EVP_CIPHER_CTX_free(ctx);
-        return 1;
-      }
-      ret = EVP_EncryptInit_ex(ctx, funcPtr(), nullptr, key, iv);
-      if (ret != 1) {
-        MS_LOG(ERROR) << "EVP_EncryptInit_ex failed";
-        EVP_CIPHER_CTX_free(ctx);
-        return 1;
-      }
-    } else {
-      ret = EVP_DecryptInit_ex(ctx, funcPtr(), nullptr, nullptr, nullptr);
-      if (ret != 1) {
-        MS_LOG(ERROR) << "EVP_DecryptInit_ex failed";
-        EVP_CIPHER_CTX_free(ctx);
-        return 1;
-      }
-      if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, iv_len, nullptr) != 1) {
-        MS_LOG(ERROR) << "EVP_DecryptInit_ex failed";
-        EVP_CIPHER_CTX_free(ctx);
-        return 1;
-      }
-      ret = EVP_DecryptInit_ex(ctx, funcPtr(), nullptr, key, iv);
-    }
-  } else if (work_mode == "CBC") {
-    if (is_encrypt) {
-      ret = EVP_EncryptInit_ex(ctx, funcPtr(), nullptr, key, iv);
-    } else {
-      ret = EVP_DecryptInit_ex(ctx, funcPtr(), nullptr, key, iv);
-    }
-  }
 
-  if (ret != 1) {
-    MS_LOG(ERROR) << "EVP_EncryptInit_ex/EVP_DecryptInit_ex failed";
-    EVP_CIPHER_CTX_free(ctx);
-    return 1;
-  }
-  if (work_mode == "CBC") {
-    ret = EVP_CIPHER_CTX_set_padding(ctx, 1);
-    if (ret != 1) {
-      MS_LOG(ERROR) << "EVP_CIPHER_CTX_set_padding failed";
-      EVP_CIPHER_CTX_free(ctx);
-      return 1;
-    }
+      if (ret != 1) {
+        MS_LOG(ERROR) << "EVP_EncryptInit_ex/EVP_DecryptInit_ex failed";
+        EVP_CIPHER_CTX_free(ctx);
+        return 1;
+      }
+      if (work_mode == "CBC") {
+        ret = EVP_CIPHER_CTX_set_padding(ctx, 1);
+        if (ret != 1) {
+          MS_LOG(ERROR) << "EVP_CIPHER_CTX_set_padding failed";
+          EVP_CIPHER_CTX_free(ctx);
+          return 1;
+        }
+      }
+  }else if(alg_mode == "SM4"){
+      if (work_mode == "CBC") {
+        if (is_encrypt) {
+          ret = EVP_EncryptInit_ex(ctx, funcPtr(), NULL, key, iv);
+        } else {
+          ret = EVP_DecryptInit_ex(ctx, funcPtr(), NULL, key, iv);
+        }
+      }
+
+      if (ret != 1) {
+        MS_LOG(ERROR) << "EVP_EncryptInit_ex/EVP_DecryptInit_ex failed";
+        EVP_CIPHER_CTX_free(ctx);
+        return 1;
+      }
+      if (work_mode == "CBC") {
+        ret = EVP_CIPHER_CTX_set_padding(ctx, 1);
+        if (ret != 1) {
+          MS_LOG(ERROR) << "EVP_CIPHER_CTX_set_padding failed";
+          EVP_CIPHER_CTX_free(ctx);
+          return 1;
+        }
+      }
   }
   return 0;
 }
 
-EVP_CIPHER_CTX *GetEvpCipherCtx(const std::string &work_mode, const Byte *key, int32_t key_len, const Byte *iv,
+EVP_CIPHER_CTX *GetEvpCipherCtx(const std::string &alg_mode, const std::string &work_mode, const Byte *key, int32_t key_len, const Byte *iv,
                                 int iv_len, bool is_encrypt) {
   constexpr int32_t key_length_16 = 16;
   constexpr int32_t key_length_24 = 24;
   constexpr int32_t key_length_32 = 32;
   const EVP_CIPHER *(*funcPtr)() = nullptr;
-  if (work_mode == "GCM") {
-    switch (key_len) {
-      case key_length_16:
-        funcPtr = EVP_aes_128_gcm;
-        break;
-      case key_length_24:
-        funcPtr = EVP_aes_192_gcm;
-        break;
-      case key_length_32:
-        funcPtr = EVP_aes_256_gcm;
-        break;
-      default:
-        MS_LOG(ERROR) << "The key length must be 16, 24 or 32, but got key length is " << key_len << ".";
-        return nullptr;
+
+  if(alg_mode == "AES"){
+    if (work_mode == "GCM") {
+      switch (key_len) {
+        case key_length_16:
+          funcPtr = EVP_aes_128_gcm;
+          break;
+        case key_length_24:
+          funcPtr = EVP_aes_192_gcm;
+          break;
+        case key_length_32:
+          funcPtr = EVP_aes_256_gcm;
+          break;
+        default:
+          MS_LOG(ERROR) << "The key length must be 16, 24 or 32, but got key length is " << key_len << ".";
+          return nullptr;
+        }
+    } else if (work_mode == "CBC") {
+        switch (key_len) {
+          case key_length_16:
+            funcPtr = EVP_aes_128_cbc;
+            break;
+          case key_length_24:
+            funcPtr = EVP_aes_192_cbc;
+            break;
+          case key_length_32:
+            funcPtr = EVP_aes_256_cbc;
+            break;
+          default:
+            MS_LOG(ERROR) << "The key length must be 16, 24 or 32, but got key length is " << key_len << ".";
+            return nullptr;
+        }
+    } else {
+      MS_LOG(ERROR) << "Work mode " << work_mode << " is invalid.";
+      return nullptr;
     }
-  } else if (work_mode == "CBC") {
-    switch (key_len) {
-      case key_length_16:
-        funcPtr = EVP_aes_128_cbc;
-        break;
-      case key_length_24:
-        funcPtr = EVP_aes_192_cbc;
-        break;
-      case key_length_32:
-        funcPtr = EVP_aes_256_cbc;
-        break;
-      default:
-        MS_LOG(ERROR) << "The key length must be 16, 24 or 32, but got key length is " << key_len << ".";
-        return nullptr;
+  }else if(alg_mode == "SM4"){
+    if (work_mode == "CBC") {
+      switch (key_len) {
+        case key_length_16:
+          funcPtr = EVP_sm4_cbc;
+          break;
+        default:
+          MS_LOG(ERROR) << "The key length must be 16, but got key length is " << key_len << ".";
+          return nullptr;
+      }
+    } else {
+      MS_LOG(ERROR) << "Work mode " << work_mode << " is invalid.";
+      return nullptr;
     }
-  } else {
-    MS_LOG(ERROR) << "Work mode " << work_mode << " is invalid.";
+  }else{
+    MS_LOG(ERROR) << "Alg mode " << alg_mode << " is invalid.";
     return nullptr;
   }
 
   auto ctx = EVP_CIPHER_CTX_new();
-  if (InitCipherCtx(ctx, funcPtr, work_mode, key, key_len, iv, iv_len, is_encrypt) != 0) {
+  if (InitCipherCtx(ctx, funcPtr, alg_mode, work_mode, key, key_len, iv, iv_len, is_encrypt) != 0) {
     MS_LOG(ERROR) << "InitCipherCtx failed.";
     EVP_CIPHER_CTX_free(ctx);
     return nullptr;
@@ -250,12 +294,12 @@ bool BlockEncrypt(Byte *encrypt_data, size_t *encrypt_data_len, const std::vecto
     return false;
   }
 
-  auto ctx = GetEvpCipherCtx(work_mode, key, key_len, iv.data(), static_cast<int32_t>(iv.size()), true);
+  auto ctx = GetEvpCipherCtx(alg_mode, work_mode, key, key_len, iv.data(), static_cast<int32_t>(iv.size()), true);
   if (ctx == nullptr) {
     MS_LOG(ERROR) << "Failed to get EVP_CIPHER_CTX.";
     return false;
   }
-
+ 
   std::vector<Byte> cipher_data_buf(plain_data.size() + AES_BLOCK_SIZE);
   auto ret_evp = EVP_EncryptUpdate(ctx, cipher_data_buf.data(), &cipher_len, plain_data.data(),
                                    static_cast<int32_t>(plain_data.size()));
@@ -333,11 +377,13 @@ bool BlockDecrypt(Byte *plain_data, int32_t *plain_len, const Byte *encrypt_data
   if (!ParseEncryptData(encrypt_data, encrypt_len, &iv, &cipher_data)) {
     return false;
   }
-  auto ctx = GetEvpCipherCtx(work_mode, key, key_len, iv.data(), SizeToInt(iv.size()), false);
+
+  auto ctx = GetEvpCipherCtx(alg_mode, work_mode, key, key_len, iv.data(), SizeToInt(iv.size()), false);
   if (ctx == nullptr) {
     MS_LOG(ERROR) << "Failed to get EVP_CIPHER_CTX.";
     return false;
   }
+
   auto ret =
     EVP_DecryptUpdate(ctx, plain_data, plain_len, cipher_data.data(), static_cast<int32_t>(cipher_data.size()));
   if (ret != 1) {
@@ -370,8 +416,8 @@ std::unique_ptr<Byte[]> Encrypt(size_t *encrypt_len, const Byte *plain_data, siz
                                 size_t key_len, const std::string &enc_mode) {
   MS_EXCEPTION_IF_NULL(plain_data);
   MS_EXCEPTION_IF_NULL(key);
-  if (enc_mode != "AES-GCM" && enc_mode != "AES-CBC") {
-    MS_LOG(ERROR) << "mode only support AES-GCM|AES-CBC.";
+  if (enc_mode != "AES-GCM" && enc_mode != "AES-CBC" && enc_mode != "SM4-CBC" ) {
+    MS_LOG(ERROR) << "mode only support AES-GCM|AES-CBC|SM4-CBC.";
     return nullptr;
   }
   size_t block_enc_buf_len = MAX_BLOCK_SIZE + RESERVED_BYTE_PER_BLOCK;
@@ -393,11 +439,13 @@ std::unique_ptr<Byte[]> Encrypt(size_t *encrypt_len, const Byte *plain_data, siz
       MS_LOG(ERROR)
         << "Failed to encrypt data, please check if enc_key or enc_mode is valid or the file has been tempered with.";
       return nullptr;
-    }
+    }        
     if (enc_mode == "AES-GCM") {
       IntToByte(&int_buf, static_cast<int32_t>(GCM_MAGIC_NUM));
-    } else {
+    } else if(enc_mode == "AES-CBC") {
       IntToByte(&int_buf, static_cast<int32_t>(CBC_MAGIC_NUM));
+    }else if(enc_mode == "SM4-CBC"){
+      IntToByte(&int_buf, static_cast<int32_t>(SM4_CBC_MAGIC_NUM));
     }
     size_t capacity = std::min(encrypt_buf_len - *encrypt_len, SECUREC_MEM_MAX_LEN);  // avoid dest size over 2gb
     auto ret = memcpy_s(encrypt_data.get() + *encrypt_len, capacity, int_buf.data(), sizeof(int32_t));
@@ -429,8 +477,9 @@ std::unique_ptr<Byte[]> Encrypt(size_t *encrypt_len, const Byte *plain_data, siz
 std::unique_ptr<Byte[]> Decrypt(size_t *decrypt_len, const std::string &encrypt_data_path, const Byte *key,
                                 size_t key_len, const std::string &dec_mode) {
   MS_EXCEPTION_IF_NULL(key);
-  if (dec_mode != "AES-GCM" && dec_mode != "AES-CBC") {
-    MS_LOG(ERROR) << "mode only support AES-GCM|AES-CBC.";
+ 
+  if (dec_mode != "AES-GCM" && dec_mode != "AES-CBC" && dec_mode != "SM4-CBC" ) {
+    MS_LOG(ERROR) << "mode only support AES-GCM|AES-CBC|SM4-CBC.";
     return nullptr;
   }
   std::ifstream fid(encrypt_data_path, std::ios::in | std::ios::binary);
@@ -458,6 +507,9 @@ std::unique_ptr<Byte[]> Decrypt(size_t *decrypt_len, const std::string &encrypt_
       return nullptr;
     } else if (dec_mode == "AES-CBC" && cipher_flag != CBC_MAGIC_NUM) {
       MS_LOG(ERROR) << "File \"" << encrypt_data_path << "\" is not an encrypted AES-CBC file and cannot be decrypted";
+      return nullptr;
+    } else if (dec_mode == "SM4-CBC" && cipher_flag != SM4_CBC_MAGIC_NUM ){
+      MS_LOG(ERROR) << "File \"" << encrypt_data_path << "\" is not an encrypted SM4-CBC file and cannot be decrypted";
       return nullptr;
     }
 
@@ -493,8 +545,8 @@ std::unique_ptr<Byte[]> Decrypt(size_t *decrypt_len, const Byte *model_data, siz
                                 size_t key_len, const std::string &dec_mode) {
   MS_EXCEPTION_IF_NULL(model_data);
   MS_EXCEPTION_IF_NULL(key);
-  if (dec_mode != "AES-GCM" && dec_mode != "AES-CBC") {
-    MS_LOG(ERROR) << "mode only support AES-GCM|AES-CBC.";
+  if (dec_mode != "AES-GCM" && dec_mode != "AES-CBC" && dec_mode != "SM4-CBC") {
+    MS_LOG(ERROR) << "mode only support AES-GCM|AES-CBC|SM4-CBC.";
     return nullptr;
   }
   std::vector<char> block_buf;
@@ -519,7 +571,10 @@ std::unique_ptr<Byte[]> Decrypt(size_t *decrypt_len, const Byte *model_data, siz
     } else if (dec_mode == "AES-CBC" && cipher_flag != CBC_MAGIC_NUM) {
       MS_LOG(ERROR) << "model_data is not encrypted AES-CBC and therefore cannot be decrypted.";
       return nullptr;
-    }
+    } else if (dec_mode == "SM4-CBC" && cipher_flag != SM4_CBC_MAGIC_NUM ){
+      MS_LOG(ERROR) << "model_data is not encrypted SM4-CBC and therefore cannot be decrypted.";
+      return nullptr;
+    } 
     unsigned char tag[Byte16];
     if (dec_mode == "AES-GCM") {
       if (offset + Byte16 > data_size) {
