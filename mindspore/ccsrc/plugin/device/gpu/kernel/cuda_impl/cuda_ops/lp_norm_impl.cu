@@ -15,81 +15,119 @@
  */
 
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/lp_norm_impl.cuh"
+#include "cub/cub.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
+#include "plugin/device/cpu/kernel/nnacl/op_base.h"
 
-template <typename T>
-__inline__ __device__ void LpNormCoreOp(const T *input, size_t input_index, float *output, size_t output_index,
-                                        float p) {
-  T abs_value = input[input_index] >= static_cast<T>(0) ? input[input_index] : -input[input_index];
-  // We do parallel LpNorm by input elements. So multiple input data will be reduce sum to output, which causes data
-  // competition.
-  (void)MsAtomicAdd(output + output_index, pow(abs_value, p));
-}
+constexpr size_t kTensorMaxShapeDim = 8;
+constexpr size_t kTensorMaxHalfDim = kTensorMaxShapeDim / 2;
+constexpr size_t kLpNormReduceSizeThreshold = 1024;
+using uint = unsigned int;
 
-template <typename T>
-__global__ void LpCalKernel(const T *input, const size_t *input_shape, size_t input_shape_length, size_t input_elements,
-                            const size_t *output_axis, const size_t *output_stride, size_t output_shape_length, float p,
-                            float eps, float *middle_output) {
-  for (size_t index = blockIdx.x * blockDim.x + threadIdx.x; index < (input_elements);
-       index += blockDim.x * gridDim.x) {
-    size_t flatten_index = index;
-    size_t output_index = 0;
-    for (int i = static_cast<int>(input_shape_length - 1); i >= 0; --i) {
-      for (int j = static_cast<int>(output_shape_length - 1); j >= 0; --j) {
-        // 1. Calculate coordinate by input shape.
-        size_t coordinate = flatten_index % input_shape[i];
-        // 2. Map input coordinate to output coordinate by axis.
-        if (i == output_axis[j]) {
-          // 3. Calculate output index by output coordinate.
-          output_index += coordinate * output_stride[j];
-          break;
-        }
-      }
-      flatten_index = flatten_index / input_shape[i];
+struct TensorInfos {
+  uint shape[kTensorMaxHalfDim];
+  uint stride[kTensorMaxHalfDim];
+  uint size{0};
+  explicit TensorInfos(const std::vector<std::pair<size_t, size_t>> &info) {
+    size = static_cast<uint>(info.size());
+    assert(size <= kTensorMaxHalfDim);
+    for (size_t i = 0; i < info.size(); i++) {
+      stride[i] = static_cast<uint>(info[i].first);
+      shape[i] = static_cast<uint>(info[i].second);
     }
-    LpNormCoreOp(input, index, middle_output, output_index, p);
+  }
+};
+
+__device__ __forceinline__ uint GetMapIdx(size_t idx, const struct TensorInfos &info) {
+  uint map_idx = 0;
+  for (uint i = 0; i < kTensorMaxHalfDim; i++) {
+    if (i >= info.size) {
+      break;
+    }
+    uint div = idx / info.shape[i];
+    uint mod = idx % info.shape[i];
+    map_idx += mod * info.stride[i];
+    idx = div;
+  }
+  return map_idx;
+}
+
+template <typename T>
+__device__ __forceinline__ T BeforeReduce(T x, float p) {
+  T abs_x = x >= T(0) ? x : -x;
+  return pow(abs_x, p);
+}
+
+template <typename T>
+__device__ __forceinline__ T AfterReduce(T x, float p_inv) {
+  return pow(x, p_inv);
+}
+
+template <typename T, uint BlockSize, uint WarpSize>
+__global__ void WarpReduceKernel(const T *input, T *output, size_t batch_size, size_t reduce_size, float p, float p_inv,
+                                 struct TensorInfos batch, struct TensorInfos reduce) {
+  typedef cub::WarpReduce<T> WarpReduce;
+  __shared__ typename WarpReduce::TempStorage temp_storage[BlockSize / WarpSize];
+  for (size_t bid = blockIdx.x; bid < batch_size; bid += gridDim.x) {
+    uint batch_idx = bid * blockDim.y + threadIdx.y;
+    bool is_x_valid = batch_idx < batch_size;
+    uint reduce_times = UP_DIV(reduce_size, WarpSize);
+    T reduce_result = 0;
+    for (uint i = 0; i < reduce_times; i++) {
+      uint reduce_idx = threadIdx.x + i * WarpSize;
+      bool is_y_valid = reduce_idx < reduce_size;
+      uint physical_idx = is_x_valid && is_y_valid ? GetMapIdx(batch_idx, batch) + GetMapIdx(reduce_idx, reduce) : 0;
+      T thread_data = is_x_valid && is_y_valid ? BeforeReduce(input[physical_idx], p) : T(0);
+      T aggregate = is_x_valid ? WarpReduce(temp_storage[threadIdx.y]).Sum(thread_data) : T(0);
+      if (is_x_valid && threadIdx.x == 0) {
+        reduce_result += aggregate;
+      }
+    }
+    if (is_x_valid && threadIdx.x == 0) {
+      output[batch_idx] = AfterReduce(reduce_result, p_inv);
+    }
   }
 }
 
 template <typename T>
-__global__ void NormCalKernel(T *output, size_t output_elements, float p, float eps) {
-  for (size_t index = blockIdx.x * blockDim.x + threadIdx.x; index < (output_elements);
-       index += blockDim.x * gridDim.x) {
-    output[index] = pow(output[index], 1 / p);
+CUDA_LIB_EXPORT void LpNorm(const T *input, size_t input_num, T *output, size_t output_num, float p, float eps,
+                            const std::vector<std::pair<size_t, size_t>> &batch_info,
+                            const std::vector<std::pair<size_t, size_t>> &reduce_info, const uint32_t &device_id,
+                            cudaStream_t cuda_stream) {
+  struct TensorInfos bi(batch_info);
+  struct TensorInfos ri(reduce_info);
+  constexpr uint block_size = 512;
+  constexpr uint wrap_size = 32;
+  constexpr uint input_vec_threshold = 128;
+  constexpr uint input_vec_size = 4;
+  constexpr uint output_vec_size = 4;
+  float p_inv = 1 / p;
+  uint reduce_size = static_cast<uint>(input_num / output_num);
+  uint batch_size = static_cast<uint>(output_num);
+
+  // There are two vectorized cases:
+  // case 1: vectorized input when:
+  //         (1) number of reduce dimension is innermost and contiguous;
+  //         (2) reduce size is greater than fixed threshold;
+  // case 2: vectorized output when output can be vectorized.
+
+  if ((reduce_info.empty() || (reduce_info.size() == 1 && reduce_info[0].first == 1)) &&
+      reduce_size > input_vec_threshold) {
+    // case 1
+  } else {
+
   }
+  dim3 block = {wrap_size, block_size / wrap_size};
+  dim3 grid = {UP_DIV(batch_size, block.y)};
+  WarpReduceKernel<T, block_size, wrap_size>
+    <<<grid, block, 0, cuda_stream>>>(input, output, batch_size, reduce_size, p, p_inv, bi, ri);
 }
 
-template <typename T>
-__global__ void NormCalHighPrecisionKernel(const float *middle_output, T *output, size_t output_elements, float p,
-                                           float eps) {
-  for (size_t index = blockIdx.x * blockDim.x + threadIdx.x; index < (output_elements);
-       index += blockDim.x * gridDim.x) {
-    output[index] = pow(middle_output[index], 1 / p);
-  }
-}
-
-template <>
-CUDA_LIB_EXPORT void CalLpNorm<float>(const float *input, const size_t *input_shape, size_t input_shape_length,
-                                      size_t input_elements, const size_t *output_axis, const size_t *output_stride,
-                                      size_t output_shape_length, size_t output_elements, float p, float eps,
-                                      float *middle_output, float *output, const uint32_t &device_id,
-                                      cudaStream_t cuda_stream) {
-  LpCalKernel<<<CUDA_BLOCKS(device_id, input_elements), CUDA_THREADS(device_id), 0, cuda_stream>>>(
-    input, input_shape, input_shape_length, input_elements, output_axis, output_stride, output_shape_length, p, eps,
-    output);
-  NormCalKernel<<<CUDA_BLOCKS(device_id, output_elements), CUDA_THREADS(device_id), 0, cuda_stream>>>(
-    output, output_elements, p, eps);
-}
-
-template <>
-CUDA_LIB_EXPORT void CalLpNorm<half>(const half *input, const size_t *input_shape, size_t input_shape_length,
-                                     size_t input_elements, const size_t *output_axis, const size_t *output_stride,
-                                     size_t output_shape_length, size_t output_elements, float p, float eps,
-                                     float *middle_output, half *output, const uint32_t &device_id,
-                                     cudaStream_t cuda_stream) {
-  LpCalKernel<<<CUDA_BLOCKS(device_id, input_elements), CUDA_THREADS(device_id), 0, cuda_stream>>>(
-    input, input_shape, input_shape_length, input_elements, output_axis, output_stride, output_shape_length, p, eps,
-    middle_output);
-  NormCalHighPrecisionKernel<<<CUDA_BLOCKS(device_id, output_elements), CUDA_THREADS(device_id), 0, cuda_stream>>>(
-    middle_output, output, output_elements, p, eps);
-}
+template CUDA_LIB_EXPORT void LpNorm<float>(const float *input, size_t input_num, float *output, size_t output_num,
+                                            float p, float eps, const std::vector<std::pair<size_t, size_t>> &batch,
+                                            const std::vector<std::pair<size_t, size_t>> &reduce,
+                                            const uint32_t &device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void LpNorm<half>(const half *input, size_t input_num, half *output, size_t output_num,
+                                           float p, float eps, const std::vector<std::pair<size_t, size_t>> &batch,
+                                           const std::vector<std::pair<size_t, size_t>> &reduce,
+                                           const uint32_t &device_id, cudaStream_t cuda_stream);

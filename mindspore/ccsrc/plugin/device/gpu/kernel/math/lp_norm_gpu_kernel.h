@@ -74,6 +74,8 @@ class LpNormGpuKernelMod : public NativeGpuKernelMod {
   size_t input_elements_{};
   size_t output_elements_{};
   LpNormFunc kernel_func_;
+  std::vector<std::pair<size_t, size_t>> batch_;
+  std::vector<std::pair<size_t, size_t>> reduce_;
   static std::vector<std::pair<KernelAttr, LpNormFunc>> func_list_;
 };
 }  // namespace kernel
