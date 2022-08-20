@@ -53,10 +53,12 @@ asm_function ConvDwAVX512Fp32Row
     movq %r9, %rcx // num_pixels
     movq 40(%rsp), %r8 // output_channel
     movq 48(%rsp), %r9 // input_step
-#endif
-
+    movq 56(%rsp), %r11 // first_calc_flag
+    movq 64(%rsp), %r10 // bias
+#else
     movq 8(%rsp), %r11 // first_calc_flag
     movq 16(%rsp), %r10 // bias
+#endif
 
     movq $4, %r13
     imul %r13, %r9
