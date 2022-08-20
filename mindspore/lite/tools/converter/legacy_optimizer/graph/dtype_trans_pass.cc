@@ -30,24 +30,6 @@ constexpr int kMinInputNum = 1;
 
 STATUS DTypeTransPass::Run(schema::MetaGraphT *graph) {
   CHECK_NULL_RETURN(graph);
-
-  auto status = DoModelInputDTypeTrans(graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "DoModelInputDTypeTrans error: " << status;
-    return status;
-  }
-
-  status = DoModelOutputDTypeTrans(graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "DoModelOutputDTypeTrans error: " << status;
-    return status;
-  }
-
-  status = DoNodeInoutDTypeTrans(graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "DoNodeInoutDTypeTrans error: " << status;
-    return status;
-  }
   return RET_OK;
 }
 
