@@ -13,6 +13,7 @@
 # limitations under the License.
 
 """aicpu ops"""
+import imp
 from .fractional_max_pool_with_fixed_ksize import _fractional_max_pool_with_fixed_ksize_aicpu
 from .fractional_max_pool_grad_with_fixed_ksize import _fractional_max_pool_grad_with_fixed_ksize_aicpu
 from .extract_glimpse import _extract_glimpse_aicpu
@@ -329,3 +330,5 @@ from .reservoir_replay_buffer import _rrb_push_op_cpu
 from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
 from .sparse_reshape import _sparse_reshape_aicpu
+from .diag import _diag_aicpu
+from .diag_part import _diag_part_aicpu
