@@ -178,7 +178,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   int GetPositionalArgsCount() const;
   AnfNodePtr GetParameterByName(const std::string &name);
   bool NeedGenerate(const std::vector<abstract::AbstractKeywordArgPtr> &kwarg_list);
-  FuncGraphPtr GenerateGraph(const AbstractBasePtrList &args_spec_list);
+  FuncGraphPtr GenerateGraph(const abstract::ArgSpecList &args_spec_list);
   void set_is_generate(bool generated) { is_generated_ = generated; }
   bool is_generated() const { return is_generated_; }
 
@@ -449,8 +449,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   std::shared_ptr<bool> switch_input_;
   std::shared_ptr<bool> switch_layer_input_;
   int64_t stage_;
-  mindspore::HashMap<AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
-                     abstract::AbstractBasePtrListEqual>
+  mindspore::HashMap<abstract::ArgSpecList, FuncGraphPtr, abstract::ArgSpecListHash, abstract::ArgSpecListEqual>
     func_graph_cache_;
 
   // If the graph was changed, it should be dropped in cache data_converter::object_map_

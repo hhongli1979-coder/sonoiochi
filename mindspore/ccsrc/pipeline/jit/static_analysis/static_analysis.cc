@@ -80,7 +80,7 @@ void DecreaseStackFrameDepth() {
 size_t StackFrameDepth() { return stack_frame_depth; }
 size_t StackFrameMaxDepth() { return stack_frame_max_depth; }
 
-EvalResultPtr PrimitiveEvalCache::Get(const PrimitivePtr &prim, const AbstractBasePtrList &args) const {
+EvalResultPtr PrimitiveEvalCache::Get(const PrimitivePtr &prim, const ArgSpecList &args) const {
   std::lock_guard<std::mutex> guard(mutex_);
   auto cache_iter = prim_cache_.find(prim->name());
   if (cache_iter == prim_cache_.end()) {
@@ -94,7 +94,7 @@ EvalResultPtr PrimitiveEvalCache::Get(const PrimitivePtr &prim, const AbstractBa
   return iter->second;
 }
 
-void PrimitiveEvalCache::Put(const PrimitivePtr &prim, AttrValueMap &&attrs, const AbstractBasePtrList &args,
+void PrimitiveEvalCache::Put(const PrimitivePtr &prim, AttrValueMap &&attrs, const ArgSpecList &args,
                              const EvalResultPtr &result) {
   std::lock_guard<std::mutex> guard(mutex_);
   (void)prim_cache_[prim->name()].emplace(PrimitiveEvalCacheKey{std::move(attrs), args}, result);
@@ -105,7 +105,7 @@ void PrimitiveEvalCache::Clear() {
   prim_cache_.clear();
 }
 
-AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
+AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const ArgSpecList &args_spec_list) {
   StaticAnalysisException::Instance().ClearException();
   AnalysisResult result;
   try {
@@ -412,7 +412,7 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   return eval_result;
 }
 
-EvalResultPtr AnalysisEngine::Execute(const AbstractFunctionPtr &func, const AbstractBasePtrList &args_spec_list) {
+EvalResultPtr AnalysisEngine::Execute(const AbstractFunctionPtr &func, const ArgSpecList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(func);
   ConfigPtrList args_conf_list;
   (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(args_conf_list),
@@ -727,7 +727,7 @@ void AnalysisEngine::SetUndeterminedFlag(const FuncGraphPtr &possible_parent_fg)
 }
 
 EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators,
-                                                   const EvaluatorPtr &eval, const AbstractBasePtrList &args_spec_list,
+                                                   const EvaluatorPtr &eval, const ArgSpecList &args_spec_list,
                                                    const EvalTraceRevIter &it, bool *continue_flag) {
   MS_EXCEPTION_IF_NULL(continue_flag);
   MS_EXCEPTION_IF_NULL(eval);
@@ -814,7 +814,7 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBa
   return buffer.str();
 }
 
-EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_specs, const AnfNodePtr &node) {
+EvalResultPtr AnalysisEngine::ProcessEvalResults(const ArgSpecList &out_specs, const AnfNodePtr &node) {
   if (out_specs.empty()) {
     MS_LOG(EXCEPTION) << "There is an endless loop for evaluator.";
   }
@@ -924,7 +924,7 @@ AbstractBasePtr BuildAsyncAbstractRecursively(const AbstractBasePtr &orig_abs,
   auto sequence_abs = dyn_cast_ptr<AbstractSequence>(orig_abs);
   if (sequence_abs != nullptr) {
     const auto &orig_elements = sequence_abs->elements();
-    AbstractBasePtrList new_elements;
+    ArgSpecList new_elements;
     for (size_t i = 0; i < orig_elements.size(); ++i) {
       if (orig_elements[i]->isa<AbstractFuncAtom>()) {
         AbstractFuncAtomPtrList abs_func_list{orig_elements[i]->cast<AbstractFuncAtomPtr>()};
@@ -960,8 +960,7 @@ AbstractBasePtr BuildAsyncAbstractRecursively(const AbstractBasePtr &orig_abs,
 }
 
 void BuildPossibleSpecs(const AbstractBasePtr &first_result,
-                        const std::vector<AsyncAbstractPtr> &branch_async_abstract_list,
-                        AbstractBasePtrList *out_specs) {
+                        const std::vector<AsyncAbstractPtr> &branch_async_abstract_list, ArgSpecList *out_specs) {
   std::vector<AsyncAbstractPtr> pending_async_abstract_list;
   std::size_t len = branch_async_abstract_list.size();
 
@@ -1050,7 +1049,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   MS_LOG(DEBUG) << GetInferThread() << "async main thread result of " << out_conf->node()->ToString() << " = "
                 << first_result->ToString();
 
-  AbstractBasePtrList out_specs;
+  ArgSpecList out_specs;
   size_t len = evaluators.size();
   if (NeedWaitForBranches(first_result)) {
     BuildPossibleSpecs(first_result, async_result_branches, &out_specs);
@@ -1078,14 +1077,14 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
 EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<EvaluatorPtr> &evaluators,
                                                         const AnfNodeConfigPtr &out_conf,
                                                         const ConfigPtrList &args_conf_list) {
-  AbstractBasePtrList out_specs;
+  ArgSpecList out_specs;
   const size_t evaluators_size = 2;
   if (evaluators.size() < evaluators_size) {
     MS_LOG(EXCEPTION) << "Evaluators size is less than 2.";
   }
   multi_poss_[evaluators[0]] = evaluators[1];
   multi_poss_[evaluators[1]] = evaluators[0];
-  AbstractBasePtrList args_spec_list;
+  ArgSpecList args_spec_list;
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
                        [](const ConfigPtr &conf) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(conf);
@@ -1207,7 +1206,7 @@ AbstractBasePtr FromValueInside(const ValuePtr &value, bool broaden) {
   return a;
 }
 
-EvalResultPtr EvalOnePrim(const PrimitivePtr &primitive, const AbstractBasePtrList &arg_specs) {
+EvalResultPtr EvalOnePrim(const PrimitivePtr &primitive, const ArgSpecList &arg_specs) {
   auto evaluator = GetPrimEvaluator(primitive, nullptr);
   if (evaluator == nullptr) {
     MS_LOG(EXCEPTION) << "The evaluator of the primitive is not defined (" << primitive->name() << ").";

@@ -124,8 +124,8 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   }
 
   inline AnalysisContextPtr MakeContext(const AnalysisEnginePtr &engine, const BaseFuncGraphEvaluatorPtr &evaluator,
-                                        const AbstractBasePtrList &args_spec_list) const {
-    AbstractBasePtrList normalized_args_spec_list = evaluator->NormalizeArgs(args_spec_list);
+                                        const ArgSpecList &args_spec_list) const {
+    ArgSpecList normalized_args_spec_list{evaluator->NormalizeArgs(args_spec_list)};
     FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
     MS_EXCEPTION_IF_NULL(evaluator->parent_context());
     AnalysisContextPtr new_context = evaluator->parent_context()->NewContext(fg, normalized_args_spec_list);
@@ -156,19 +156,18 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   AnfNodePtr BuildReplacedNode(const AnfNodeConfigPtr &conf);
   // Build a specialized node from given argvals;
   AnfNodePtr BuildSpecializedNode(const CNodePtr &cnode, const AnfNodePtr &func, const AbstractBasePtr &abs,
-                                  const AbstractBasePtrList &argvals);
+                                  const ArgSpecList &argvals);
   AnfNodePtr BuildSpecializedNodeInner(const CNodePtr &cnode, const AnfNodePtr &func, const AbstractBasePtr &abs,
-                                       const AbstractFunctionPtr &func_abs, const AbstractBasePtrList &args,
+                                       const AbstractFunctionPtr &func_abs, const ArgSpecList &args,
                                        SpecializeStatusCode *errcode);
 
   // Find the unique argument values which can be used to specialize a primitive or graph function.
   SpecializeStatusCode AcquireUniqueEvalVal(const AbstractFunctionPtr &func, const EvaluatorPtr &eval,
-                                            const AbstractBasePtrList &argvals,
-                                            std::pair<AbstractBasePtrList, AbstractBasePtr> *res);
+                                            const ArgSpecList &argvals, std::pair<ArgSpecList, AbstractBasePtr> *res);
   // Get cache, it may be eval's cache or cache built from broaded argument values.
   const EvaluatorCacheMgrPtr GetEvalCache(const EvaluatorPtr &eval);
   // Try to build unique argvals from the broaded arg vals if it is unique.
-  std::pair<AbstractBasePtrList, AbstractBasePtr> BuildFromBroadedArgsVal(const EvaluatorPtr &eval);
+  std::pair<ArgSpecList, AbstractBasePtr> BuildFromBroadedArgsVal(const EvaluatorPtr &eval);
   void UpdateNewCNodeInputs(const AnfNodePtr &node, const AnfNodePtr &new_node);
 };
 }  // namespace abstract

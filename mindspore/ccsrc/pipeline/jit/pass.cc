@@ -729,7 +729,7 @@ bool AddCacheEmbeddingPass(const ResourcePtr &resource) {
   parallel::AddCacheEmbedding(func_graph);
   if (func_graph->has_flag(GRAPH_FLAG_CACHE_ENABLE)) {
     auto params = func_graph->parameters();
-    AbstractBasePtrList args_spec_list;
+    abstract::ArgSpecList args_spec_list;
     std::for_each(params.begin(), params.end(),
                   [&args_spec_list](const AnfNodePtr &node) { args_spec_list.push_back(node->abstract()); });
     func_graph = pipeline::Renormalize(resource, func_graph, args_spec_list);
@@ -907,7 +907,7 @@ bool AddEmbeddingCachePass(const ResourcePtr &resource) {
   }
 
   // 2. Renomalize: Infer shape and Set abstract for all nodes in graph.
-  abstract::AbstractBasePtrList args_abs;
+  abstract::ArgSpecList args_abs;
   auto parameters = func_graph->parameters();
   (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
                        [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });

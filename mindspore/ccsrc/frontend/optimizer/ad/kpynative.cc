@@ -22,7 +22,6 @@
 #include <utility>
 #include <vector>
 #include <algorithm>
-#include <unordered_map>
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -39,6 +38,8 @@
 namespace mindspore {
 namespace ad {
 using CacheKey = std::pair<std::string, size_t>;
+using ArgsToGraphMap =
+  mindspore::HashMap<abstract::ArgSpecList, FuncGraphPtr, abstract::ArgSpecListHash, abstract::ArgSpecListEqual>;
 
 static KPrim g_k_prims_pynative;
 static ValuePtr add_ops;
@@ -46,12 +47,8 @@ static ValuePtr ones_like_ops;
 static ValuePtr zeros_like_ops;
 static std::shared_ptr<const opt::irpass::OptimizeIRPassLib> irpass;
 static std::map<CacheKey, FuncGraphPtr> bprop_func_graph_cache;
-static std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
-                          abstract::AbstractBasePtrListEqual>
-  zeros_like_funcgraph_cache;
-static std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
-                          abstract::AbstractBasePtrListEqual>
-  ones_like_funcgraph_cache;
+static ArgsToGraphMap zeros_like_funcgraph_cache;
+static ArgsToGraphMap ones_like_funcgraph_cache;
 
 namespace {
 FuncGraphPtr ZerosLikePrimOptPass(const pipeline::ResourcePtr &res) {
@@ -72,7 +69,7 @@ FuncGraphPtr ZerosLikePrimOptPass(const pipeline::ResourcePtr &res) {
   return func_graph;
 }
 
-FuncGraphPtr GetZerosLike(const abstract::AbstractBasePtrList &args_abs) {
+FuncGraphPtr GetZerosLike(const abstract::ArgSpecList &args_abs) {
   if (zeros_like_ops == nullptr) {
     zeros_like_ops = prim::GetPythonOps("zeros_like");
   }
@@ -99,7 +96,7 @@ FuncGraphPtr GetZerosLike(const abstract::AbstractBasePtrList &args_abs) {
   return opted_zeros_like_fg;
 }
 
-FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_abs) {
+FuncGraphPtr GetHyperAdd(const abstract::ArgSpecList &args_abs) {
   if (add_ops == nullptr) {
     add_ops = prim::GetPythonOps("hyper_add");
   }
@@ -117,7 +114,7 @@ FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_abs) {
 
 AnfNodePtr BuildZerosLikeNode(const FuncGraphPtr &tape, const AnfNodePtr &node) {
   // Build zeros_like(node) as dout
-  abstract::AbstractBasePtrList args_abs{node->abstract()->Broaden()};
+  abstract::ArgSpecList args_abs{node->abstract()->Broaden()};
   auto zeros_like_fg = GetZerosLike(args_abs);
   auto zeros_like_node = tape->NewCNode({NewValueNode(zeros_like_fg), node});
   zeros_like_node->set_abstract(zeros_like_fg->output()->abstract());
@@ -126,14 +123,14 @@ AnfNodePtr BuildZerosLikeNode(const FuncGraphPtr &tape, const AnfNodePtr &node) 
 
 AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
   // Build zeros_like(out) as dout
-  abstract::AbstractBasePtrList args_abs{out->ToAbstract()->Broaden()};
+  abstract::ArgSpecList args_abs{out->ToAbstract()->Broaden()};
   auto zeros_like_fg = GetZerosLike(args_abs);
   auto zeros_like_value = tape->NewCNode({NewValueNode(zeros_like_fg), NewValueNode(out)});
   zeros_like_value->set_abstract(zeros_like_fg->output()->abstract());
   return zeros_like_value;
 }
 
-FuncGraphPtr GetOnesLike(const abstract::AbstractBasePtrList &args_abs) {
+FuncGraphPtr GetOnesLike(const abstract::ArgSpecList &args_abs) {
   if (ones_like_ops == nullptr) {
     ones_like_ops = prim::GetPythonOps("ones_like");
   }
@@ -184,7 +181,7 @@ AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &out, con
     ones_like_value->set_abstract(value_node_abs);
     return ones_like_value;
   }
-  abstract::AbstractBasePtrList args_abs{out->ToAbstract()->Broaden()};
+  abstract::ArgSpecList args_abs{out->ToAbstract()->Broaden()};
   auto ones_like_fg = GetOnesLike(args_abs);
   auto ones_like_value = tape->NewCNode({NewValueNode(ones_like_fg), NewValueNode(out)});
   ones_like_value->set_abstract(ones_like_fg->output()->abstract());
@@ -242,7 +239,7 @@ class PynativeAdjoint {
     if (dout_ != nullptr) {
       MS_LOG(DEBUG) << "Update dout " << dout_->ToString() << " with dout_factor " << dout_factor->ToString();
       auto arg = out_->ToAbstract()->Broaden();
-      abstract::AbstractBasePtrList args_abs{arg, arg};
+      abstract::ArgSpecList args_abs{arg, arg};
       auto add_fg = GetHyperAdd(args_abs);
       MS_EXCEPTION_IF_NULL(add_fg);
       dout_ = tape_->NewCNode({NewValueNode(add_fg), dout_, dout_factor});

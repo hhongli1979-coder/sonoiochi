@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,12 +33,12 @@ namespace abstract {
 class AnalysisContext;
 using AnalysisContextWeakPtr = std::weak_ptr<AnalysisContext>;
 using ArgsSpecToAnalysisContextMap =
-  mindspore::HashMap<AbstractBasePtrList, AnalysisContextWeakPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
+  mindspore::HashMap<ArgSpecList, AnalysisContextWeakPtr, ArgSpecListHash, ArgSpecListEqual>;
 
 // AnalysisContext will be stored in Config in AnalysisCache.
 class MS_CORE_API AnalysisContext {
  public:
-  AnalysisContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg, const AbstractBasePtrList &args_spec_list)
+  AnalysisContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg, const ArgSpecList &args_spec_list)
       : parent_(parent), func_graph_(fg), args_spec_list_(args_spec_list) {
     if (parent_ != nullptr) {
       extant_context_cache_ = parent_->extant_context_cache_;
@@ -47,7 +47,7 @@ class MS_CORE_API AnalysisContext {
   ~AnalysisContext() = default;
 
   // Extend this context with values for another graph.
-  AnalysisContextPtr NewContext(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list);
+  AnalysisContextPtr NewContext(const FuncGraphPtr &func_graph, const ArgSpecList &args_spec_list);
 
   // Return a context restricted to a graph and its parent.
   AnalysisContextPtr FindOwnOrParentContext(const FuncGraphPtr &func_graph);
@@ -59,16 +59,16 @@ class MS_CORE_API AnalysisContext {
   const AnalysisContextPtr &parent() const { return parent_; }
   std::string ToString() const;
   AnalysisContextPtr SpecializeKey() const;
-  const AbstractBasePtrList &args_spec_list() const { return args_spec_list_; }
+  const ArgSpecList &args_spec_list() const { return args_spec_list_; }
   static void ClearContext();
   static AnalysisContextPtr CreateContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg,
-                                          const AbstractBasePtrList &args_spec_list);
+                                          const ArgSpecList &args_spec_list);
 
  private:
   void Clear();
   AnalysisContextPtr parent_;
   FuncGraphPtr func_graph_;
-  AbstractBasePtrList args_spec_list_;
+  ArgSpecList args_spec_list_;
   // Record all created context for each func graph.
   // `extant_context_cache_` is copied from its parent context.
   mindspore::HashMap<FuncGraphPtr, AnalysisContextWeakPtr> extant_context_cache_;

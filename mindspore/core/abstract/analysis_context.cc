@@ -28,8 +28,7 @@
 namespace mindspore {
 namespace abstract {
 std::vector<AnalysisContextPtr> AnalysisContext::all_context_;
-AnalysisContextPtr AnalysisContext::NewContext(const FuncGraphPtr &func_graph,
-                                               const AbstractBasePtrList &args_spec_list) {
+AnalysisContextPtr AnalysisContext::NewContext(const FuncGraphPtr &func_graph, const ArgSpecList &args_spec_list) {
   // Find func graph's parent and its parent context firstly.
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphPtr parent_graph = func_graph->parent();
@@ -107,13 +106,12 @@ AnalysisContextPtr AnalysisContext::FindOwnOrParentContext(const FuncGraphPtr &f
 }
 
 AnalysisContextPtr AnalysisContext::DummyContext() {
-  AnalysisContextPtr dummy_context = CreateContext(nullptr, nullptr, AbstractBasePtrList());
+  AnalysisContextPtr dummy_context = CreateContext(nullptr, nullptr, ArgSpecList());
   dummy_context->extant_context_cache_[nullptr] = std::weak_ptr<AnalysisContext>(dummy_context);
   return dummy_context;
 }
 
-const AnalysisContextPtr kDummyAnalysisContext =
-  AnalysisContext::CreateContext(nullptr, nullptr, AbstractBasePtrList());
+const AnalysisContextPtr kDummyAnalysisContext = AnalysisContext::CreateContext(nullptr, nullptr, ArgSpecList());
 
 static inline bool IsEqualExceptTrackingId(const AbstractBasePtr &a1, const AbstractBasePtr &a2) {
   auto f1 = dyn_cast_ptr<abstract::FuncGraphAbstractClosure>(a1);
@@ -124,7 +122,7 @@ static inline bool IsEqualExceptTrackingId(const AbstractBasePtr &a1, const Abst
   return common::IsEqual(a1, a2);
 }
 
-static inline bool AbstractListEqualExceptTrackingId(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs) {
+static inline bool AbstractListEqualExceptTrackingId(const ArgSpecList &lhs, const ArgSpecList &rhs) {
   const std::size_t size = lhs.size();
   if (size != rhs.size()) {
     return false;
@@ -155,7 +153,7 @@ bool AnalysisContext::operator==(const AnalysisContext &other) const {
     // Ignore tracking_id when checking equality of FuncGraphAbstractClosure objects.
     return AbstractListEqualExceptTrackingId(args_spec_list_, other.args_spec_list_);
   }
-  return AbstractBasePtrListDeepEqual(args_spec_list_, other.args_spec_list_);
+  return common::IsListEqual(args_spec_list_, other.args_spec_list_);
 }
 
 // brief The key which controls the graph cloning in Specialize.
@@ -166,7 +164,7 @@ bool AnalysisContext::operator==(const AnalysisContext &other) const {
 // The graph called with different shape should not be reused, because the combination of `shape` and `Fill` relies
 // on correct shape to specialize a tensor constant.
 AnalysisContextPtr AnalysisContext::SpecializeKey() const {
-  AbstractBasePtrList args_broad_shp;
+  ArgSpecList args_broad_shp;
   (void)std::transform(args_spec_list_.begin(), args_spec_list_.end(), std::back_inserter(args_broad_shp),
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
@@ -233,7 +231,7 @@ void AnalysisContext::ClearContext() {
 }
 
 AnalysisContextPtr AnalysisContext::CreateContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg,
-                                                  const AbstractBasePtrList &args_spec_list) {
+                                                  const ArgSpecList &args_spec_list) {
   auto context = std::make_shared<AnalysisContext>(parent, fg, args_spec_list);
   (void)all_context_.emplace_back(context);
   return context;

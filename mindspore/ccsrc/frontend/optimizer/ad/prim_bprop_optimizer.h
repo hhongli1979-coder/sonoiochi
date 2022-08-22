@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include <string>
 #include "utils/hash_map.h"
+#include "utils/ms_utils.h"
 #include "frontend/optimizer/irpass.h"
 #include "ir/func_graph.h"
 #include "pipeline/jit/resource.h"
@@ -45,41 +46,31 @@ using PrimBpropOptGraphLevel2InfoPtr = std::shared_ptr<PrimBpropOptGraphLevel2In
 
 using PrimBpropCache = std::unordered_map<PrimitivePtr, PrimBpropOptGraphInfoPtr, PrimitiveHasher, PrimitiveTotalEqual>;
 
-using TupleListKey = std::pair<PrimitivePtr, abstract::AbstractBasePtrList>;
+using TupleListKey = std::pair<PrimitivePtr, abstract::ArgSpecList>;
 
-using PrimBpropLevel2Cache =
-  std::unordered_map<abstract::AbstractBasePtrList, PrimBpropOptGraphLevel2InfoPtr, abstract::AbstractBasePtrListHasher,
-                     abstract::AbstractBasePtrListEqual>;
+using PrimBpropLevel2Cache = mindspore::HashMap<abstract::ArgSpecList, PrimBpropOptGraphLevel2InfoPtr,
+                                                abstract::ArgSpecListHash, abstract::ArgSpecListEqual>;
 
 using PrimTupleListCache =
   std::unordered_map<TupleListKey, FuncGraphPtr, PrimitiveTupleListHasher, PrimitiveTupleListEqual>;
 
 struct PrimitiveTupleListHasher {
   std::size_t operator()(const TupleListKey &key) const {
-    abstract::AbstractBasePtrListHasher hasher;
-    return hasher(key.second);
+    return hash_combine((key.first == nullptr ? 0 : key.first->hash()), key.second.hash());
   }
 };
 
 struct PrimitiveTupleListEqual {
   bool operator()(TupleListKey const &t1, TupleListKey const &t2) const {
-    MS_EXCEPTION_IF_NULL(t1.first);
-    MS_EXCEPTION_IF_NULL(t2.first);
-
-    if (!(*t1.first == *t2.first)) {
+    if (!common::IsEqual(t1.first, t2.first)) {
       return false;
     }
-    abstract::AbstractBasePtrListEqual cmp;
-    return cmp(t1.second, t2.second);
+    return common::IsListEqual(t1.second, t2.second);
   }
 };
 
 struct PrimitiveTotalEqual {
-  bool operator()(PrimitivePtr const &t1, PrimitivePtr const &t2) const {
-    MS_EXCEPTION_IF_NULL(t1);
-    MS_EXCEPTION_IF_NULL(t2);
-    return *t1 == *t2;
-  }
+  bool operator()(const PrimitivePtr &t1, const PrimitivePtr &t2) const { return common::IsEqual(t1, t2); }
 };
 
 enum ECacheQrtRes { E_NOT_FOUND, E_LEVEL_1, E_LEVEL_2 };
@@ -149,7 +140,7 @@ class PrimBpropOptimizer {
  private:
   PrimBpropOptimizer() = default;
 
-  ECacheQrtRes GetOptBpfgFromCache(const PrimitivePtr &prim, const abstract::AbstractBasePtrList &abs_list,
+  ECacheQrtRes GetOptBpfgFromCache(const PrimitivePtr &prim, const abstract::ArgSpecList &abs_list,
                                    PrimBpropOptGraphLevel2InfoPtr *level_2_graph_info,
                                    PrimBpropOptGraphInfoPtr *level_1_graph_info);
 

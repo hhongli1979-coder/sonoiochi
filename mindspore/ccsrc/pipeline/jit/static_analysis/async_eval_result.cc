@@ -270,7 +270,7 @@ void AnalysisResultCacheMgr::SetCacheValue(const AnfNodeConfigPtr &conf, const A
     cache->set(conf, async_eval_result);
   } else {
     auto previous_abs = async_eval_result->TryGetResult();
-    AbstractBasePtrList abstract_list;
+    ArgSpecList abstract_list;
     if (previous_abs != nullptr) {
       abstract_list.push_back(previous_abs);
       abstract_list.push_back(current_abs);

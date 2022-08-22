@@ -176,7 +176,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
               if (resource != nullptr) {
                 // StepParallel may replace the AbstractValue of the parameters of func_graph,
                 // So generate the args_abs from parameters.
-                abstract::AbstractBasePtrList maybe_new_args_spec;
+                abstract::ArgSpecList maybe_new_args_spec;
                 if (is_watch_renormalize_) {
                   if (is_untyped_generated_) {
                     std::transform(func_graph->parameters().begin(), func_graph->parameters().end(),

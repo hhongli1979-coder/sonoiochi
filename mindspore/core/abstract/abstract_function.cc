@@ -406,13 +406,13 @@ bool VirtualAbstractClosure::operator==(const AbstractFunction &other) const {
   if (!common::IsEqual(output_, other_virtual.output_)) {
     return false;
   }
-  return AbstractBasePtrListDeepEqual(args_spec_list_, other_virtual.args_spec_list_);
+  return common::IsListEqual(args_spec_list_, other_virtual.args_spec_list_);
 }
 
 std::size_t VirtualAbstractClosure::hash() const {
   MS_EXCEPTION_IF_NULL(output_);
   auto hash_value = hash_combine(tid(), output_->hash());
-  return hash_combine(hash_value, AbstractBasePtrListHash(args_spec_list_));
+  return hash_combine(hash_value, args_spec_list_.hash());
 }
 
 std::string VirtualAbstractClosure::ToString() const {
@@ -451,7 +451,7 @@ bool TypedPrimitiveAbstractClosure::operator==(const AbstractFunction &other) co
   if (!common::IsEqual(output_, other_typed.output_)) {
     return false;
   }
-  return AbstractBasePtrListDeepEqual(args_spec_list_, other_typed.args_spec_list_);
+  return common::IsListEqual(args_spec_list_, other_typed.args_spec_list_);
 }
 
 std::size_t TypedPrimitiveAbstractClosure::hash() const {
@@ -464,7 +464,7 @@ std::size_t TypedPrimitiveAbstractClosure::hash() const {
   if (output_ != nullptr) {
     hash_value = hash_combine(hash_value, output_->hash());
   }
-  hash_value = hash_combine(hash_value, AbstractBasePtrListHash(args_spec_list_));
+  hash_value = hash_combine(hash_value, args_spec_list_.hash());
   return hash_value;
 }
 

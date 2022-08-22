@@ -21,6 +21,7 @@
 #include <functional>
 #include <utility>
 #include <string>
+#include "abstract/abstract_value.h"
 #include "pipeline/jit/resource.h"
 #include "backend/graph_compiler/segment_runner.h"
 #include "backend/graph_compiler/backend.h"
@@ -56,11 +57,11 @@ std::vector<ActionItem> PServerPipeline(const ResourcePtr &resource);
 std::vector<ActionItem> ServerPipeline(const ResourcePtr &resource);
 std::vector<ActionItem> PSchedulerPipeline(const ResourcePtr &resource);
 abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
-                                         const abstract::AbstractBasePtrList &args_abs, bool clear = false);
+                                         const abstract::ArgSpecList &args_abs, bool clear = false);
 FuncGraphPtr ProgramSpecialize(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
                                const abstract::AnalysisContextPtr &context);
 FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
-                         const abstract::AbstractBasePtrList &args_abs);
+                         const abstract::ArgSpecList &args_abs);
 void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr);
 }  // namespace pipeline
 }  // namespace mindspore

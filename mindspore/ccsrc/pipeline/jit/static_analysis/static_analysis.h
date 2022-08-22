@@ -215,7 +215,7 @@ struct AnalysisResult {
 };
 
 struct PartialAppHasher {
-  std::size_t operator()(const std::pair<AbstractFunctionPtr, AbstractBasePtrList> &p) const {
+  std::size_t operator()(const std::pair<AbstractFunctionPtr, ArgSpecList> &p) const {
     auto hash_value = PointerHash<AbstractFunctionPtr>{}(p.first);
     for (const auto &abs : p.second) {
       hash_value = hash_combine(hash_value, PointerHash<AbstractBasePtr>{}(abs));
@@ -226,19 +226,19 @@ struct PartialAppHasher {
 
 // Should compare Args based on value other than pointer;
 struct EvaluatorArgs {
-  EvaluatorArgs(const EvaluatorPtr &eval, const AbstractBasePtrList &args) : evaluator_(eval), args_(args) {}
+  EvaluatorArgs(const EvaluatorPtr &eval, const ArgSpecList &args) : evaluator_(eval), args_(args) {}
   bool operator==(const EvaluatorArgs &other) const {
-    return (this == &other) || ((evaluator_ == other.evaluator_) && AbstractBasePtrListDeepEqual(args_, other.args_));
+    return (this == &other) || ((evaluator_ == other.evaluator_) && common::IsListEqual(args_, other.args_));
   }
   bool operator!=(const EvaluatorArgs &other) const { return !(*this == other); }
 
   EvaluatorPtr evaluator_;
-  AbstractBasePtrList args_;
+  ArgSpecList args_;
 };
 using EvalTraceRevIter = std::list<EvaluatorArgs>::const_reverse_iterator;
 struct EvaluatorArgsHasher {
   std::size_t operator()(const EvaluatorArgs &eval_args) const {
-    return hash_combine(PointerHash<EvaluatorPtr>{}(eval_args.evaluator_), AbstractBasePtrListHash(eval_args.args_));
+    return hash_combine(PointerHash<EvaluatorPtr>{}(eval_args.evaluator_), eval_args.args_.hash());
   }
 };
 struct EvaluatorArgsEqual {
@@ -247,7 +247,7 @@ struct EvaluatorArgsEqual {
 
 struct PrimitiveEvalCacheKey {
   AttrValueMap attrs;
-  AbstractBasePtrList args;
+  ArgSpecList args;
 };
 
 struct PrimitiveEvalCacheHash {
@@ -259,7 +259,7 @@ struct PrimitiveEvalCacheHash {
         hash_value = hash_combine(hash_value, attr.second->hash());
       }
     }
-    return hash_combine(hash_value, AbstractBasePtrListHash(key.args));
+    return hash_combine(hash_value, key.args.hash());
   }
 };
 
@@ -268,7 +268,7 @@ struct PrimitiveEvalCacheEqual {
     if (!common::IsAttrsEqual(a.attrs, b.attrs)) {
       return false;
     }
-    return AbstractBasePtrListDeepEqual(a.args, b.args);
+    return common::IsListEqual(a.args, b.args);
   }
 };
 
@@ -277,9 +277,8 @@ class PrimitiveEvalCache {
   using EvalCache =
     mindspore::HashMap<PrimitiveEvalCacheKey, EvalResultPtr, PrimitiveEvalCacheHash, PrimitiveEvalCacheEqual>;
   using PrimToEvalCache = mindspore::HashMap<std::string, EvalCache>;
-  EvalResultPtr Get(const PrimitivePtr &prim, const AbstractBasePtrList &args) const;
-  void Put(const PrimitivePtr &prim, AttrValueMap &&attrs, const AbstractBasePtrList &args,
-           const EvalResultPtr &result);
+  EvalResultPtr Get(const PrimitivePtr &prim, const ArgSpecList &args) const;
+  void Put(const PrimitivePtr &prim, AttrValueMap &&attrs, const ArgSpecList &args, const EvalResultPtr &result);
   void Clear();
 
  private:
@@ -301,7 +300,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
 
   // func_graph: The func_graph to analyze.
   // args_spec_list: The abstracted arguments for the func_graph. Must be a tuple of AbstractBase.
-  AnalysisResult Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list);
+  AnalysisResult Run(const FuncGraphPtr &func_graph, const ArgSpecList &args_spec_list);
   void SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const EvalResultPtr &result) const;
   EvalResultPtr ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf);
   // Evaluate a CNode without look up cache.
@@ -314,7 +313,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   AbstractBasePtr EvalValueNode(const ValueNodePtr &value_node, const AnfNodeConfigPtr &conf) const;
   EvalResultPtr EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf);
   // Infer the result of fn(args).
-  EvalResultPtr Execute(const AbstractFunctionPtr &func, const AbstractBasePtrList &args_spec_list);
+  EvalResultPtr Execute(const AbstractFunctionPtr &func, const ArgSpecList &args_spec_list);
   void Clear();
   void ClearEvaluatorCache();
   AnfNodeConfigPtr MakeConfig(const AnfNodePtr &node, const AnalysisContextPtr &context,
@@ -348,7 +347,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   mindspore::HashMap<PrimitivePyPtr, EvaluatorPtr> prim_py_evaluators_;
 
   bool enable_recursive_eval() const { return enable_recursive_eval_; }
-  static EvalResultPtr ProcessEvalResults(const AbstractBasePtrList &out_specs, const AnfNodePtr &node);
+  static EvalResultPtr ProcessEvalResults(const ArgSpecList &out_specs, const AnfNodePtr &node);
 
   bool check_isolated_side_effect() const { return check_isolated_side_effect_; }
   void set_check_isolated_side_effect(bool check_isolated_side_effect) {
@@ -358,14 +357,13 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
  private:
   void SetUndeterminedFlag(const FuncGraphPtr &possible_parent_fg) const;
   EvaluatorPtr HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators, const EvaluatorPtr &eval,
-                                     const AbstractBasePtrList &args_spec_list, const EvalTraceRevIter &it,
+                                     const ArgSpecList &args_spec_list, const EvalTraceRevIter &it,
                                      bool *continue_flag);
 
   const PrimEvaluatorMap &prim_constructors_;
   FuncGraphManagerPtr func_graph_manager_;
   mindspore::HashMap<AbstractFunctionPtr, EvaluatorPtr, AbstractFunctionHasher, AbstractFunctionEqual> evaluators_;
-  mindspore::HashMap<std::pair<AbstractFunctionPtr, AbstractBasePtrList>, EvaluatorPtr, PartialAppHasher>
-    constructors_app_;
+  mindspore::HashMap<std::pair<AbstractFunctionPtr, ArgSpecList>, EvaluatorPtr, PartialAppHasher> constructors_app_;
 
   AnfNodeConfigMap anfnode_config_map_;
   // Use a list to trace multiple evaluators.
@@ -420,7 +418,7 @@ AbstractBasePtr FromValue(const T &value, bool broaden = false) {
   return FromValueInside(MakeValue(value), broaden);
 }
 EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &engine);
-EvalResultPtr EvalOnePrim(const PrimitivePtr &primitive, const AbstractBasePtrList &arg_specs);
+EvalResultPtr EvalOnePrim(const PrimitivePtr &primitive, const ArgSpecList &arg_specs);
 }  // namespace abstract
 }  // namespace mindspore
 

@@ -25,6 +25,7 @@
 #include "utils/ms_utils.h"
 #include "ir/anf.h"
 #include "ir/signature.h"
+#include "abstract/abstract_value.h"
 
 namespace mindspore::pynative {
 struct AbsCacheKey {
@@ -51,8 +52,8 @@ struct PrimAbsInfo {
   bool is_dynamic_shape = false;
   mindspore::HashMap<std::string, ValuePtr> attrs;
 };
-using AbstractListMap = std::unordered_map<abstract::AbstractBasePtrList, PrimAbsInfo,
-                                           abstract::AbstractBasePtrListHasher, abstract::AbstractBasePtrListEqual>;
+using AbstractListMap =
+  mindspore::HashMap<abstract::ArgSpecList, PrimAbsInfo, abstract::ArgSpecListHash, abstract::ArgSpecListEqual>;
 using PrimAbsCache = std::unordered_map<AbsCacheKey, AbstractListMap, AbsCacheKeyHasher, AbsCacheKeyEqual>;
 
 // Used for id

@@ -53,10 +53,13 @@ namespace mindspore {
 namespace abstract {
 class BaseShape;
 class AbstractBase;
-}  // namespace abstract
-using BaseShapePtr = std::shared_ptr<abstract::BaseShape>;
-using AbstractBasePtr = std::shared_ptr<abstract::AbstractBase>;
+using AbstractBasePtr = std::shared_ptr<AbstractBase>;
 using AbstractBasePtrList = std::vector<AbstractBasePtr>;
+}  // namespace abstract
+
+using BaseShapePtr = std::shared_ptr<abstract::BaseShape>;
+using AbstractBasePtr = abstract::AbstractBasePtr;
+using AbstractBasePtrList = abstract::AbstractBasePtrList;
 using NodeDebugInfoSet = std::set<NodeDebugInfoPtr, DebugInfoCompare>;
 using SeenNum = uint32_t;
 

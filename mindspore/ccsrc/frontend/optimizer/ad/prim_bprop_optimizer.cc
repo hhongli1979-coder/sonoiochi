@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#include "ir/func_graph_cloner.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
+#include "abstract/abstract_value.h"
+#include "ir/func_graph_cloner.h"
 #include "pipeline/jit/pass.h"
 
 namespace mindspore {
@@ -212,7 +213,7 @@ FuncGraphPtr PrimBpropOptimizer::GetOptBpropFromCache(const FuncGraphPtr &bprop_
                                                       const ValuePtr &out, const PrimitivePtr &prim,
                                                       const std::vector<bool> &need_grad_flags) {
   MS_EXCEPTION_IF_NULL(bprop_fg);
-  abstract::AbstractBasePtrList abs_list;
+  abstract::ArgSpecList abs_list;
   ArgsToAbs(prim, op_args, &abs_list);
 
   PrimBpropOptGraphLevel2InfoPtr level_2_graph_info;
@@ -260,7 +261,7 @@ FuncGraphPtr PrimBpropOptimizer::GetOptBpropFromCache(const FuncGraphPtr &bprop_
 FuncGraphPtr PrimBpropOptimizer::GenSpecOptBprop(const FuncGraphPtr &bprop_fg, const ValuePtrList &op_args,
                                                  const ValuePtr &out, const PrimitivePtr &prim, bool hook_flg) {
   MS_EXCEPTION_IF_NULL(bprop_fg);
-  abstract::AbstractBasePtrList abs_list;
+  abstract::ArgSpecList abs_list;
   ArgsToAbs(prim, op_args, &abs_list);
   if (!hook_flg) {
     auto iter = tuple_list_bprop_cache_.find(std::pair(prim, abs_list));
@@ -349,8 +350,7 @@ FuncGraphPtr PrimBpropOptimizer::BpropGraphFinalOpt(const pipeline::ResourcePtr 
   return after_opt_bg;
 }
 
-ECacheQrtRes PrimBpropOptimizer::GetOptBpfgFromCache(const PrimitivePtr &prim,
-                                                     const abstract::AbstractBasePtrList &abs_list,
+ECacheQrtRes PrimBpropOptimizer::GetOptBpfgFromCache(const PrimitivePtr &prim, const abstract::ArgSpecList &abs_list,
                                                      PrimBpropOptGraphLevel2InfoPtr *level_2_graph_info,
                                                      PrimBpropOptGraphInfoPtr *level_1_graph_info) {
   MS_EXCEPTION_IF_NULL(prim);

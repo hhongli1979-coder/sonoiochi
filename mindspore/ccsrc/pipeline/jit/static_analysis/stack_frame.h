@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "abstract/abstract_value.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
 
 namespace mindspore {
@@ -91,8 +92,8 @@ class StackFrame final : public Base {
   AnalysisContextPtr current_context() const { return current_context_; }
   AnalysisContextPtr parent_context() const { return parent_context_; }
 
-  const AbstractBasePtrList &args_abs_list() const { return args_abs_list_; }
-  void set_args_abs_list(const AbstractBasePtrList &&args_abs_list) { args_abs_list_ = args_abs_list; }
+  const ArgSpecList &args_abs_list() const { return args_abs_list_; }
+  void set_args_abs_list(const ArgSpecList &&args_abs_list) { args_abs_list_ = args_abs_list; }
 
   std::string ToString() const override {
     MS_EXCEPTION_IF_NULL(func_graph_);
@@ -121,8 +122,8 @@ class StackFrame final : public Base {
   }
 
  private:
-  AbstractBasePtrList GenerateArgsAbsList(const AnalysisEnginePtr &engine, const EvaluatorPtr &evaluator,
-                                          const CNodePtr current_cnode);
+  ArgSpecList GenerateArgsAbsList(const AnalysisEnginePtr &engine, const EvaluatorPtr &evaluator,
+                                  const CNodePtr current_cnode);
   AnalysisContextPtr GetParentContext(const BaseFuncGraphEvaluatorPtr &fg_evaluator,
                                       const AbstractFunctionPtr &graph_func) const;
   StackFramePtr DoJump(const AnalysisEnginePtr &engine, const CNodePtr current_cnode,
@@ -132,7 +133,7 @@ class StackFrame final : public Base {
   FuncGraphPtr func_graph_;
   AnalysisContextPtr current_context_;
   AnalysisContextPtr parent_context_;
-  AbstractBasePtrList args_abs_list_;
+  ArgSpecList args_abs_list_;
   std::vector<AnfNodePtr> node_slots_;
   size_t slot_index_;
   bool done_;
