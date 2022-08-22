@@ -17,6 +17,7 @@ import ray
 import mindspore.pandas as mpd
 import mindspore.pandas.dist.eager_executor as ex
 import mindspore.pandas.dist.stream_executor as strm
+import mindspore.pandas.dist.multichain_stream_executor as mstrm
 from mindspore.pandas.compiler.query_plan import Operator, Function
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
@@ -215,10 +216,16 @@ class RegionCoordinator:
             
             func = node['func']
             name = node['name']
+            args = node['args']
             #print('physical graph node id', node_id, ' func', func, ' name', name)
             
             if name in [Operator.MAP1, Operator.GROUPBY, Operator.REDUCEBYKEY]:
-                for i in range(self.cfg_stream_parallelism):
+                if 'parallelism' in args:
+                    parallelism = args['parallelism']
+                else:
+                    parallelism = self.cfg_stream_parallelism
+
+                for i in range(parallelism):
                     new_node_id = self.exec_plan.clone_node(node)
                     res = plan.result(node_id)
                     if res is not None:
@@ -253,66 +260,127 @@ class RegionCoordinator:
                         #print('edge ', u,' --- ', v)
                         self.exec_plan.add_edge(new_src_nodes[i], new_dest_nodes[j])
 
-        self.create_single_chain_executors()
-
         if self.debug:
             print("=== Execution Plan (add parallelism) ===")
             print(self.exec_plan.print(self.exec_plan.root, self.pr_stats, self.pr_details))
 
+        #add other Graph Partitioning algorithms here, return list of partitions
+        if mpd.config.stream_graph_partitioning == 'longest_path':
+            graph_partitions = self.exec_plan.longest_paths()
+        else:
+            graph_partitions = []
+            print('No graph parititions. will use single chain executor')
+
+        if graph_partitions:
+            print('graph_partitions', graph_partitions)
+            self.create_multi_chain_executors(graph_partitions)
+        else:
+            self.create_single_chain_executors()
+
+
+    def create_chain_graph(self, node_id):
+        node = self.exec_plan.graph.nodes[node_id]
+        func = node['func']
+        name = node['name']
+        args = node['args']
+        #print('execution graph node id', node_id, ' func', func, ' name', name, ' args', args)
+        
+        chain_graph = None
+        if func == Function.TASKCHAIN:
+            chain_graph = args['_graph']
+        elif name == Operator.SOURCE and func == Function.UDF:
+            chain_graph = PhysicalPlan()
+            chain_graph.clone_node(node)
+            self.source_node = node_id
+        elif name == Operator.SOURCEREP and func == Function.UDF:
+            chain_graph = PhysicalPlan()
+            chain_graph.clone_node(node)
+            self.source_node = node_id
+        elif name == Operator.SOURCE and func != Function.NODE:
+            chain_graph = PhysicalPlan()
+            inner_node = chain_graph.clone_node(node)
+            self.source_node = node_id
+            res = self.exec_plan.result(node_id)
+            if res is not None:
+                chain_graph.cache(inner_node, res)
+        
+        if chain_graph is None:
+            raise NotImplementedError("RegionCoordinator: unexpected node ", name)
+        return chain_graph
 
     def create_single_chain_executors(self):
         # create executor actors 
         exec_nodes = self.exec_plan.preorder_nodes(self.exec_plan.root)
         for node_id in exec_nodes:
-            node = self.exec_plan.graph.nodes[node_id]
-            func = node['func']
-            name = node['name']
-            args = node['args']
-            #print('execution graph node id', node_id, ' func', func, ' name', name, ' args', args)
-            
-            chain_graph = None
-            if func == Function.TASKCHAIN:
-                chain_graph = args['_graph']
-            elif name == Operator.SOURCE and func == Function.UDF:
-                chain_graph = PhysicalPlan()
-                chain_graph.clone_node(node)
-                self.source_node = node_id
-            elif name == Operator.SOURCEREP and func == Function.UDF:
-                chain_graph = PhysicalPlan()
-                chain_graph.clone_node(node)
-                self.source_node = node_id
-            elif name == Operator.SOURCE and func != Function.NODE:
-                chain_graph = PhysicalPlan()
-                inner_node = chain_graph.clone_node(node)
-                self.source_node = node_id
-                res = self.exec_plan.result(node_id)
-                if res is not None:
-                    chain_graph.cache(inner_node, res)
-            
-            if chain_graph is None:
-                raise NotImplementedError("RegionCoordinator: unexpected node ", name)
-            
+            chain_graph = self.create_chain_graph(node_id)
             executor = strm.StreamExecutor.options(max_concurrency=5).remote(node_id, chain_graph)
             self.executors.append(executor)
-            self.exec_plan.add_executor(node_id, executor)
+            self.exec_plan.add_executor(node_id, executor, node_id)
         
         #link downstream (parent) executors
         exec_nodes = self.exec_plan.preorder_nodes(self.exec_plan.root)
         for node_id in exec_nodes:
-            executor = self.exec_plan.get_executor(node_id)
+            executor, _ = self.exec_plan.get_executor(node_id)
             parent_id_list = self.exec_plan.parents(node_id)
             child_id_list = self.exec_plan.children(node_id)
             ray.get(executor.set_num_children.remote(len(child_id_list)))
             #print('execution graph node id', node_id, ' parent_id_list', parent_id_list)
+            dest_list = []
             for parent_id in parent_id_list:
-                parent_executor = self.exec_plan.get_executor(parent_id)
-                #print('parent_executor', parent_executor)
-                rc = ray.get(executor.add_dest_executor.remote(parent_id, parent_executor))
-                if rc == 0:
-                    print('parent_executor added')
-                else:
-                    print('parent_executor failed to add')
+                parent_executor, parent_exid = self.exec_plan.get_executor(parent_id)
+                dest = Destination(parent_id, parent_executor, parent_exid)
+                dest_list.append(dest)
+            dest_dict = {node_id:dest_list}
+            rc = ray.get(executor.add_destinations.remote(dest_dict))
+            if rc == 0:
+                print('parent_executor added')
+            else:
+                print('parent_executor failed to add')
         
+        for executor in self.executors:
+            rc = ray.get(executor.build_chain.remote())
+            if rc == 0:
+                print('executor plan built')
+            else:
+                print('error in building executor plan')
+        print('num_executor', len(self.executors))
+
+
+    def create_multi_chain_executors(self, graph_partitions):
+        exec_nodes = self.exec_plan.preorder_nodes(self.exec_plan.root)
+        chain_groups_list = []
+        exid = 0
+        for gpartition in graph_partitions:
+            chain_group = []
+            for node_id in gpartition:
+                chain_graph = self.create_chain_graph(node_id)
+                chain_group.append((node_id, chain_graph))
+            #print('exid=', exid, ' chain_group=', chain_group)
+            num_thread = len(chain_group)*3 + 3
+            executor = mstrm.MultichainStreamExecutor.options(max_concurrency=num_thread).remote(exid, chain_group)
+            self.executors.append(executor)
+            for node_id in gpartition:
+                self.exec_plan.add_executor(node_id, executor, exid)
+            chain_groups_list.append((executor, chain_group))
+            exid += 1
+
+        #link downstream (parent) executors and chain ids
+        for executor, chain_group in chain_groups_list:
+            dest_dict = {}
+            for node_id, chain_graph in chain_group:
+                dest_list = []
+                parent_id_list = self.exec_plan.parents(node_id)
+                for parent_id in parent_id_list:
+                    parent_executor, parent_exid = self.exec_plan.get_executor(parent_id)
+                    dest = Destination(parent_id, parent_executor, parent_exid)
+                    dest_list.append(dest)
+                dest_dict[node_id] = dest_list
+            rc = ray.get(executor.add_destinations.remote(dest_dict))
+            if rc == 0:
+                print('destinations added')
+            else:
+                print('destinations failed to add')
+
         for executor in self.executors:
             rc = ray.get(executor.build_chain.remote())
             if rc == 0:
@@ -321,26 +389,22 @@ class RegionCoordinator:
                 print('error in building executor plan')
 
 
-    def create_multi_chain_executors(self):
-        pass
-
-
     def run(self):
         pending_fids = []
         ready_fids = []
         exec_nodes = self.exec_plan.preorder_nodes(self.exec_plan.root)
         for node_id in exec_nodes:
             if node_id != self.source_node:
-                executor = self.exec_plan.get_executor(node_id)
-                run_fid = executor.run.remote()
+                executor, _ = self.exec_plan.get_executor(node_id)
+                run_fid = executor.run.remote(node_id)
                 pending_fids.append(run_fid)
-        executor = self.exec_plan.get_executor(self.source_node)
+        executor, _ = self.exec_plan.get_executor(self.source_node)
 
         #timing execution time, excluding setup time.
         #import time
         #t1 = time.time()
 
-        run_fid = executor.run.remote()
+        run_fid = executor.run.remote(self.source_node)
         pending_fids.append(run_fid)
         while pending_fids:
             #print('pending_fids', pending_fids)
@@ -351,9 +415,17 @@ class RegionCoordinator:
         #for debugging ray, slow down program termination so get all outputs
         #time.sleep(2)
 
-
         #print('all done')
-        sink_executor = self.exec_plan.get_executor(self.exec_plan.root)
+        sink_executor, _ = self.exec_plan.get_executor(self.exec_plan.root)
         final_result = ray.get(sink_executor.get.remote())
         return final_result
 
+
+class Destination:
+    def __init__(self, chain_id, executor_handle, executor_id):
+        self.chain_id = chain_id
+        self.executor_handle = executor_handle
+        self.executor_id = executor_id
+
+    def __repr__(self):
+        return 'Destination(chain_id='+str(self.chain_id)+' executor_id='+str(self.executor_id)+')'

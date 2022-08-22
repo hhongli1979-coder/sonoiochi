@@ -77,14 +77,15 @@ class KeyedData:
 
 
 class KeyByOp:
-    def __init__(self, keyby_fn, dest_executors):
+    def __init__(self, keyby_fn, dest_list, local_executor=None):
         self.keyby_fn = keyby_fn
-        self.dest_executors = dest_executors
-        self.dest_executors.sort(key=self.sort_by_exid)
-        self.num_dests = len(dest_executors)
+        self.dest_list = dest_list
+        self.dest_list.sort(key=self.sort_by_chain_id)
+        self.num_dests = len(dest_list)
+        self.local_executor = local_executor
 
-    def sort_by_exid(self, dest):
-        return dest[0]
+    def sort_by_chain_id(self, dest):
+        return dest.chain_id
 
     def key_to_dest(self, key):
         if isinstance(key, str):
@@ -94,17 +95,18 @@ class KeyByOp:
         else:
             print('hashing key type', type(key), 'not supported')
             hashed_key = 1
-        return self.dest_executors[hashed_key]
+        return self.dest_list[hashed_key]
 
     def __call__(self, data):
-        #print('keyby input', data)
         keyed_data = self.keyby_fn(data)
-        #print('keyby keyed_data', keyed_data)
         for key, value in keyed_data:
-            dest_id, dest = self.key_to_dest(key)
-            #print(' dest=', dest, 'key= ', key, ' value=', value)
             kdata = KeyedData(key, value)
-            dest.put.remote(kdata)
+            dest = self.key_to_dest(key)
+            #print('keyby from', self.local_executor.exid,' dest',dest)
+            if self.local_executor is not None and dest.executor_id == self.local_executor.exid:
+                self.local_executor.op_chains[dest.chain_id].put(kdata)
+            else:
+                dest.executor_handle.put.remote(dest.chain_id, kdata)
         return None
 
 class KeyReduceOp:
