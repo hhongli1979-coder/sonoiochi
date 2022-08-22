@@ -407,7 +407,7 @@ bool PsCacheManager::ProcessData() {
   auto batch_ids_len = data_size / sizeof(int);
   std::unique_ptr<int[]> hash_index = std::make_unique<int[]>(batch_ids_len);
   MS_ERROR_IF_NULL_W_RET_VAL(hash_index, false);
-  if (memset_s(&statistics_info_, sizeof(statistics_info_), 0, sizeof(statistics_info_))) {
+  if (memset_s(&statistics_info_, sizeof(statistics_info_), 0, sizeof(statistics_info_)) != EOK) {
     MS_LOG(ERROR) << "Process data memset failed.";
     return false;
   }
@@ -537,10 +537,10 @@ bool PsCacheManager::ParseData(const int *batch_ids, const size_t batch_ids_len,
   statistics_info_.batch_id_count_ = batch_ids_len;
   std::unique_ptr<bool[]> in_device = std::make_unique<bool[]>(batch_ids_len);
   std::unique_ptr<bool[]> out_range = std::make_unique<bool[]>(batch_ids_len);
-  if (memset_s(in_device.get(), batch_ids_len * sizeof(bool), 0, batch_ids_len * sizeof(bool))) {
+  if (memset_s(in_device.get(), batch_ids_len * sizeof(bool), 0, batch_ids_len * sizeof(bool)) != EOK) {
     MS_LOG(EXCEPTION) << "Initialize in_device array failed.";
   }
-  if (memset_s(out_range.get(), batch_ids_len * sizeof(bool), 0, batch_ids_len * sizeof(bool))) {
+  if (memset_s(out_range.get(), batch_ids_len * sizeof(bool), 0, batch_ids_len * sizeof(bool)) != EOK) {
     MS_LOG(EXCEPTION) << "Initialize out_range array failed.";
   }
   RETURN_IF_FALSE(CheckCacheHitOrOutRange(batch_ids, batch_ids_len, hash_index, in_device.get(), out_range.get()));

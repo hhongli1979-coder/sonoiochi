@@ -82,7 +82,7 @@ bool CipherReconStruct::CombineMask(std::vector<Share *> *shares_tmp,
         if (GetSuvNoise(clients_share_list, record_public_keys, client_ivs, fl_id, &noise, secret, length) == false) {
           MS_LOG(ERROR) << "GetSuvNoise failed";
           BN_clear_free(prime);
-          if (memset_s(secret, SECRET_MAX_LEN, 0, length) != 0) {
+          if (memset_s(secret, SECRET_MAX_LEN, 0, length) != EOK) {
             MS_LOG(EXCEPTION) << "Memset failed.";
           }
           return false;
@@ -98,7 +98,7 @@ bool CipherReconStruct::CombineMask(std::vector<Share *> *shares_tmp,
         if (Masking::GetMasking(&noise, SizeToInt(cipher_init_->featuremap_), (const uint8_t *)secret, SECRET_MAX_LEN,
                                 ind_iv.data(), SizeToInt(ind_iv.size())) < 0) {
           MS_LOG(ERROR) << "Get Masking failed";
-          if (memset_s(secret, SECRET_MAX_LEN, 0, length) != 0) {
+          if (memset_s(secret, SECRET_MAX_LEN, 0, length) != EOK) {
             MS_LOG(EXCEPTION) << "Memset failed.";
           }
           BN_clear_free(prime);
@@ -110,7 +110,7 @@ bool CipherReconStruct::CombineMask(std::vector<Share *> *shares_tmp,
         (void)client_noise->emplace(std::pair<std::string, std::vector<float>>(fl_id, noise));
       }
       BN_clear_free(prime);
-      if (memset_s(secret, SECRET_MAX_LEN, 0, length) != 0) {
+      if (memset_s(secret, SECRET_MAX_LEN, 0, length) != EOK) {
         MS_LOG(EXCEPTION) << "Memset failed.";
       }
     } else {
