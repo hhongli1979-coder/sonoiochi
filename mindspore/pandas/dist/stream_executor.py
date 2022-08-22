@@ -170,7 +170,7 @@ class StreamExecutor:
             ## Output final output values ONLYL
             ##if we want to output a reduce for every partition then remove this code
             elif output is not None and isinstance(self.op_chain[0], ops.ReduceOp):
-                self.sink_outputs=output
+                self.sink_outputs=[output]
         except Exception as e:
             print("Caught execption in StreamExecutor while processing data", e)
 
