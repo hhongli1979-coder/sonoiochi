@@ -26,6 +26,9 @@
 #include "extendrt/utils/kernel_graph_utils.h"
 
 namespace mindspore {
+
+using ActorInfo = std::string;
+
 class GraphExecutorSession : public DelegateSession {
  public:
   GraphExecutorSession() = default;
@@ -45,6 +48,14 @@ class GraphExecutorSession : public DelegateSession {
   std::vector<std::string> GetInputNames() override;
   tensor::TensorPtr GetOutputByTensorName(const std::string &tensorName) override;
   tensor::TensorPtr GetInputByTensorName(const std::string &name) override;
+
+#if 0
+/// zxt
+  // The parameter root_graph is a root graph, and the root graph maybe contain multiple sub graphs, It will traverse
+  // all sub graphs to call CompileGraph.
+  const ActorInfo &CompileGraphs(const FuncGraphPtr &func_graph);
+
+#endif
 
  private:
   std::shared_ptr<mindspore::device::GraphExecutor> graph_executor_;

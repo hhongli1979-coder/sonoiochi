@@ -22,6 +22,8 @@
 #include "extendrt/utils/tensor_utils.h"
 #include "src/extendrt/utils/kernel_build_utils.h"
 
+#include "extendrt/session/transform.h"
+
 namespace mindspore {
 Status GraphExecutorSession::Init(const std::shared_ptr<Context> context) {
   MS_LOG(INFO) << "GraphExecutorSession::Init";
@@ -86,4 +88,169 @@ tensor::TensorPtr GraphExecutorSession::GetInputByTensorName(const std::string &
   }
   return nullptr;
 }
+
+
+
+
+#if 0
+
+
+
+
+
+/// zxt
+
+
+void MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(graph_partition_);
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
+
+  bool contain_multi_target = false;
+  // Split graph to segments.
+  const auto &segments = graph_partition_->Partition(func_graph, &contain_multi_target);
+  MS_LOG(INFO) << "Compile graph: " << func_graph->ToString() << ", Split segments size:" << segments.size();
+
+  // Foreach the segments to compile graph.
+  for (const auto &segment : segments) {
+    CompileGraph(segment, run_mode);
+  }
+}
+
+void MindRTBackend::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
+  auto root_graph = WrapPrimitives(func_graph);
+  MS_EXCEPTION_IF_NULL(root_graph);
+  CompileGraph(root_graph, run_mode);
+
+  MS_EXCEPTION_IF_NULL(root_graph->manager());
+  FuncGraphSet sub_graphs = root_graph->manager()->func_graphs();
+  for (const auto &sub_graph : sub_graphs) {
+    if (sub_graph != func_graph && sub_graph != nullptr) {
+      CompileGraph(sub_graph, run_mode);
+    }
+  }
+}
+
+
+void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, device::RunMode run_mode) {
+  MS_EXCEPTION_IF_NULL(segment);
+  // Compile the normal nodes, which doesn't contain the cut node.
+  if (segment->nodes_.size() == 0) {
+    MS_LOG(EXCEPTION) << "The segments size is 0.";
+  }
+  if (!segment->is_cut_) {
+    MS_EXCEPTION_IF_NULL(segment->nodes_[0]);
+    MS_LOG(INFO) << "Compile normal segment, the first node: " << segment->nodes_[0]->DebugString();
+
+    // Get the device context.
+    const auto &cur_device_name = GetCNodeTarget(segment->nodes_[0]);
+    const auto &device_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_device_name, device_id_});
+    MS_EXCEPTION_IF_NULL(device_context);
+    device_context->Initialize();
+
+    // Transform nodes to inputs and outputs.
+    FuncGraphPtr fg;
+    AnfNodePtrList inputs;
+    AnfNodePtrList outputs;
+    std::tie(fg, inputs, outputs) = TransformSegmentToAnfGraph(segment->nodes_);
+
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    // Compile graph.
+    auto graph_id =
+      graph_compiler_->CompileGraph(segment, outputs, device_context, run_mode, real_execution_mode_ == kPynativeMode);
+
+    graph_id_to_device_context_[graph_id] = device_context;
+
+    const auto &func_graph = segment->nodes_[0]->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    if (func_graph_to_kernel_graph_ids_.find(func_graph) == func_graph_to_kernel_graph_ids_.end()) {
+      (void)func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>{graph_id});
+    } else {
+      (void)func_graph_to_kernel_graph_ids_[func_graph].back().emplace_back(graph_id);
+    }
+  } else {
+    // Compile the cut node.
+    auto cut_node = segment->nodes_[0];
+    MS_EXCEPTION_IF_NULL(cut_node);
+    MS_LOG(INFO) << "Compile cut segment, the cut node: " << cut_node->DebugString();
+    control_nodes_.push_back(cut_node);
+    if (common::AnfAlgo::IsCallNode(cut_node) || common::AnfAlgo::CheckPrimitiveType(cut_node, prim::kPrimSwitch) ||
+        common::AnfAlgo::CheckPrimitiveType(cut_node, prim::kPrimSwitchLayer)) {
+      const auto &func_graph = cut_node->func_graph();
+      MS_EXCEPTION_IF_NULL(func_graph);
+      (void)func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>());
+    }
+  }
+}
+
+const ActorInfo &GraphExecutorSession::CompileGraphs(const FuncGraphPtr &func_graph) {
+  auto cut_list = GetMsNonlinearOps();
+  graph_partition_ = std::make_shared<GraphPartition>(cut_list, backend_name);
+  graph_compiler_ = std::make_shared<GraphCompiler>();
+
+
+
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
+  PROF_START(compile_func_graph);
+  auto root_graph = WrapPrimitives(func_graph);
+  MS_EXCEPTION_IF_NULL(root_graph);
+  root_graph_ = root_graph;
+  // Register a summary callback function, which is called in the final stages of summary.
+  // graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  ms_execution_mode_ = kGraphMode;
+  real_execution_mode_ = kGraphMode;
+  func_graph->set_flag(kFlagPyNativeRunInGraph, real_execution_mode_ == kPynativeMode);
+
+  // Compile root graph.
+  graph_id_to_device_context_.clear();
+  func_graph_to_kernel_graph_ids_.clear();
+  control_nodes_.clear();
+
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  //bool all_support = device_context->PartitionGraph(func_graph);
+
+  //  ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
+    CompileSubGraph(func_graph);
+
+  // Construct the graph compiler info.
+  auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
+  MS_EXCEPTION_IF_NULL(graph_compiler_info);
+  if (real_execution_mode_ == kGraphMode &&
+      ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
+    // Transform graph to actor DAG, and schedule the actor DAG.
+    ParseControlNodes(*graph_compiler_info);
+    const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
+    runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+  }
+  const ActorInfo &actor_info = graph_compiler_info->name_;
+  (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->name_, std::move(graph_compiler_info));
+  PROF_END(compile_func_graph);
+
+  if (ms_execution_mode_ != real_execution_mode_) {
+    context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, ms_execution_mode_);
+  }
+
+  MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
+               << ", produce actor: " << actor_info;
+  return actor_info;
+}
+
+
+
+
+
+#endif
+
+
+
 }  // namespace mindspore
