@@ -17,9 +17,12 @@ def myreduce(r1, r2):
 
 files = ['test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt']
 
+mpd.config.process_mode = "batch"
 mpd.config.mode = 'lazy'
-mpd.config.concurrency = 'multithread'
+mpd.config.mode = 'lazy'
+## Need to run in dist mode.. failing.. will loook inti it in next PR
 mpd.config.runtime = 'notdist'
+#mpd.config.concurrency = 'multithread'
 
 df1 = mpd.DataFrame(np.arange(20).reshape(4,5))
 df2 = df1.sum()
@@ -29,6 +32,9 @@ f = mpd.debug(df2, pr_details=True)
 #f = mpd.run(pp, debug=True)
 #print(f)
 print('df after reduce *******', f)
+df1 = pd.DataFrame(np.arange(20).reshape(4,5))
+df2 = df1.sum()
+print('expected result*******', df2)
 #par3 = mpd.run(par2)
 #par3 = mpd.run(par2)
 #mpd.explain_detail(par2)

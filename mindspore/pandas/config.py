@@ -14,8 +14,8 @@
 # ============================================================================
 functions = "pandas"
 mode = "lazy"
+##note this should always be dist
 runtime = "dist"            #dist or local
-process_mode = "stream"      #batch or stream
 backend = "python"
 concurrency = "ray"
 partition_shape = (2, 1)
@@ -26,4 +26,8 @@ mblock_size = 1
 num_op_actors = 16
 use_shuffle_actor = True
 
-stream_parallelism = 3
+##New configs for lazy mode
+#process_mode = "batch"      #batch or stream
+process_mode = "stream"      #batch or stream
+stream_parallelism = 3     # this is how many workers per task chain
+ops_per_chain = 100   # limit on # ops per task chain

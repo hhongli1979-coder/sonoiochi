@@ -356,8 +356,8 @@ class LogicalPlanBuilder:
         return df
 
     @classmethod
-    def stream_source(cls, fn):
-        kwargs: dict = {'fn': fn}
+    def stream_source(cls, fn, is_row=True):
+        kwargs: dict = {'fn': fn, 'is_row': is_row}
         t = Function.UDF
         node_id = cls.dag.add_source_node(name=Operator.SOURCE, func=t, **kwargs)
         df = mpd.Parallel()

@@ -22,7 +22,7 @@ class StreamExecutor:
 
     def build_source(self, node_id, **kwargs):
         fn = kwargs.pop('fn')
-        op = ops.SourceOp(fn)
+        op = ops.SourceOp(fn, **kwargs)
         self.op_chain.append(op)
         self.is_source = True
 
@@ -109,6 +109,10 @@ class StreamExecutor:
         self.dest_executors.append((exid, executor))
         return 0
 
+    def set_num_children(self, num_children):
+        self.num_children = num_children
+        return 0
+
     def put(self, data):
         #hack: wrap data with list. pandas dataframe has a bug with queue.get
         if type(data) == str and data == 'STOP':
@@ -120,58 +124,56 @@ class StreamExecutor:
         return self.sink_outputs
 
     def run(self):
-        print('start executor', self.exid, 'is_source', self.is_source, ' dest=', self.dest_executors)
-        output=None
-        if self.is_source:
-            num_dest = len(self.dest_executors)
-            cur_dest_idx = 0
-            source_op = self.op_chain[0]
-            for data in source_op:
-                #print('source data', data)
-                if self.need_get:
-                   data = data.item().get()
-                if self.dest_executors:
-                    dest_id, dest = self.dest_executors[cur_dest_idx]
-                    dest.put.remote(data)
-                    cur_dest_idx += 1
-                    if cur_dest_idx >= num_dest:
-                        cur_dest_idx = 0
-                else:
-                    self.sink_outputs.append(data)
-        else:
-            # STOP message may come in wrong order. After received STOP, check if queue is empty.
-            received_stop = False
-            while (not self.input_queue.empty()) or (not received_stop):
-                data = self.input_queue.get()
-                if data == 'STOP':
-                    received_stop = True
-                    continue
-
-                data = data[0]
-                output = data
-                for op in self.op_chain:
-                    output = op(output)
-                if output is not None:
+        try:
+            print('start executor', self.exid, 'is_source', self.is_source, ' dest=', self.dest_executors)
+            output=None
+            if self.is_source:
+                num_dest = len(self.dest_executors)
+                cur_dest_idx = 0
+                source_op = self.op_chain[0]
+                for data in source_op:
+                    #print('source data', data)
+                    if self.need_get:
+                        data = data.item().get()
                     if self.dest_executors:
-                        for dest_id, dest in self.dest_executors:
-                            #put function wraps output in list
-                            dest.put.remote(output)
+                        dest_id, dest = self.dest_executors[cur_dest_idx]
+                        dest.put.remote(data)
+                        cur_dest_idx += 1
+                        if cur_dest_idx >= num_dest:
+                            cur_dest_idx = 0
                     else:
-                        #output_id = ray.put(output)
-                        #self.sink_outputs.append(output_id)
-                        #print('sink output', output)
-                        self.sink_outputs.append(output)
-                        #print('sink output list', self.sink_outputs)
+                        self.sink_outputs.append(data)
+                        output = data
+            else:
+                # STOP message may come in wrong order. After received STOP, check if queue is empty.
+                stops = self.num_children
+                if stops <= 1:
+                    stops = 1
+                for i in range(stops):
+                    for data in iter(self.input_queue.get, 'STOP'):
+                        data = data[0]
+                        output = data
+                        for op in self.op_chain:
+                            output = op(output)
+                        if output is not None:
+                            if self.dest_executors:
+                                for dest_id, dest in self.dest_executors:
+                                    #put function wraps output in list
+                                    ray.get(dest.put.remote(output))
+                            else:
+                                self.sink_outputs.append(output)
         
-        #process loop has stopped
-        if self.dest_executors:
-            for dest_id, dest in self.dest_executors:
-                dest.put.remote('STOP')
-        ## Output final output values ONLYL
-        ##if we want to output a reduce for every partition then remove this code
-        elif output is not None and isinstance(self.op_chain[0], ops.ReduceOp):
-            self.sink_outputs=[]
-            self.sink_outputs.append(output)
+            #process loop has stopped
+            if self.dest_executors:
+                for dest_id, dest in self.dest_executors:
+                    ray.get(dest.put.remote('STOP'))
+            ## Output final output values ONLYL
+            ##if we want to output a reduce for every partition then remove this code
+            elif output is not None and isinstance(self.op_chain[0], ops.ReduceOp):
+                self.sink_outputs=output
+        except Exception as e:
+            print("Caught execption in StreamExecutor while processing data", e)
+
         
         print('executor ', self.exid, ' stopped')
         return self.exid

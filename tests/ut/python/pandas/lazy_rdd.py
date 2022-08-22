@@ -11,9 +11,9 @@ def read_csv_udf(name):
     df = pd.read_csv(name).values.tolist()
     return df
 def myreduce(r1, r2):
-    ##return sum of variables
     for i in range(len(r1)):
-        r1[i] += r2[i]
+        if (isinstance(r1[i], (float, int))):
+           r1[i] += r2[i]
     return r1
 def ff(r):
     return True
@@ -26,7 +26,8 @@ par2 = par1.flat_map(read_csv_udf)
 pp = par2.reduce(myreduce)
 f = mpd.debug(pp, pr_details=True, pr_stats=True)
 print('df case 1 output *************', f)
-
+import time
+print(time.time())
 if mpd.config.process_mode != 'stream':
     ##reduceByKey not supported in stream yet
     print("============ case 2, map and reduceByKey and filter ops ========")

@@ -277,6 +277,8 @@ class RegionCoordinator:
         for node_id in exec_nodes:
             executor = self.exec_plan.get_executor(node_id)
             parent_id_list = self.exec_plan.parents(node_id)
+            child_id_list = self.exec_plan.children(node_id)
+            ray.get(executor.set_num_children.remote(len(child_id_list)))
             #print('execution graph node id', node_id, ' parent_id_list', parent_id_list)
             for parent_id in parent_id_list:
                 parent_executor = self.exec_plan.get_executor(parent_id)

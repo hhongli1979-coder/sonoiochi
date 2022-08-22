@@ -15,9 +15,11 @@
 import math
 import pandas
 
+import mindspore.pandas as mpd
 from .graph import LogicalPlan, PhysicalPlan
 from .statistics import Statistics
 from .query_plan import Function, Operator, fn_op_map
+
 
 
 class Optimizer:
@@ -722,10 +724,11 @@ class Optimizer:
                 cond1 = True
         ##rule2, if only 1 parent
         cond2 = len(parent_ids) <= 1
-        if cond1 and cond2:
-            return True
-        else: 
-            return False
+
+        ##rule3, limit size of task chains
+        dfs_nodes = self.phys_plan.postorder_nodes(self.phys_plan.root)
+        cond3 = len(dfs_nodes) <= mpd.config.ops_per_chain
+        return cond1 and cond2 and cond3
 
 
     def task_chain_new_check(self,node_id):

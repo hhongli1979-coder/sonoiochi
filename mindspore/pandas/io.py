@@ -139,8 +139,9 @@ def from_numpy(input_array):
     return qc_.from_numpy(input_array)
 
 
-def stream_source(iter_fn):
+def stream_source(iter_fn, is_row=True):
     if config.mode == 'lazy':
         from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
         qc_ = qc
-    return qc_.stream_source(iter_fn)
+    return qc_.stream_source(iter_fn, is_row)
+

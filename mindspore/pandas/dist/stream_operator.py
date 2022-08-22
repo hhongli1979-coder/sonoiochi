@@ -38,8 +38,9 @@ class ReduceOp:
 
 
 class SourceOp:
-    def __init__(self, fn):
+    def __init__(self, fn, is_row=True):
         self.fn = fn
+        self.is_row = is_row
 
     def __iter__(self):
         return self
@@ -48,8 +49,10 @@ class SourceOp:
         data = next(self.fn)
         if isinstance(data, pandas.DataFrame) or isinstance(data, pandas.Series):
             return data
-        return [data]
-
+        ##send as a partition
+        if self.is_row:
+            return [data]
+        return data
 
 class KeyedData:
     def __init__(self, key, value):
@@ -87,7 +90,6 @@ class KeyByOp:
             kdata = KeyedData(key, value)
             dest.put.remote(kdata)
         return None
-
 
 class KeyReduceOp:
     def __init__(self, fn):
