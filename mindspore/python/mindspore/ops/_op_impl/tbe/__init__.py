@@ -29,6 +29,7 @@ from .inplace_index_add import _inplace_index_add_tbe  # check support failed if
 from .scatter_nd_update_ds import _scatter_nd_update_ds_tbe  # not support int8 in op json
 from .scatter_nd_add import _scatter_nd_add_tbe  # not support int8 in op json
 from .cast_ds import _cast_ds_tbe  # Accuracy issues
+from .avg_pool_3d_ds import _avg_pool_3d_ds_tbe  # Second input format must be {DHWCN,NDHWC}, but now it's NCDHW.
 from .avg_pool_3d_grad import _avg_pool_3d_grad_tbe  # Second device format is facz_3d, but in json, the key is ndhwc
 from .data_format_dim_map_ds import _data_format_dim_map_ds_tbe  # attr order swap
 from .depthwise_conv2d import _depthwise_conv2d_tbe  # Accuracy issues(second format is error in python)

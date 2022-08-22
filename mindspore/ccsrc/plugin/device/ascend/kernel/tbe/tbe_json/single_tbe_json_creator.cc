@@ -165,6 +165,9 @@ void SingleTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t r
 
   std::string def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
   def_format = AnfAlgo::HasOriginFormat(anf_node) ? AnfAlgo::GetOriginFormat(anf_node) : def_format;
+  if (common::AnfAlgo::CheckPrimitiveType(anf_node, prim::kPrimAvgPool3D) && real_input_index == 1) {
+    def_format = kOpFormat_DHWCN;  // Hardcode AvgPool3D's second input format to support dynamic shape
+  }
   auto format = AnfAlgo::GetInputFormat(anf_node, real_input_index);
   format = TbeAdapter::FormatPass(format, ori_shape.size());
   format = (def_format == kOpFormat_NCDHW && !IsOneOf3DFormat(format)) ? kOpFormat_NCDHW : format;

@@ -679,6 +679,30 @@ def get_adaptive_avgpool2d_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(NN.AvgPool3D)
+def get_avgpool3d_vmap_rule(prim, axis_size):
+    """VmapRule for `AvgPool3D`."""
+    chw_reverse_index = -4
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+        x_shape = F.shape(x)
+        input_shape = (-1,) + x_shape[chw_reverse_index:]
+        x = F.reshape(x, input_shape)
+        out = prim(x)
+        out_shape = F.shape(out)
+        real_out_shape = x_shape[:chw_reverse_index] + out_shape[chw_reverse_index:]
+        out = F.reshape(out, real_out_shape)
+        return out, 0
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(NN.AdaptiveAvgPool3D)
 def get_adaptive_avgpool3d_vmap_rule(prim, axis_size):
     """VmapRule for `AdaptiveAvgPool3D` operation."""

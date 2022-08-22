@@ -239,7 +239,7 @@ AnfNodePtr ConstructFilterValueNode(const FuncGraphPtr &func_graph, float val, c
 
 const BaseRef AvgPool3DFusion::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();
-  return VectorRef({prim::kPrimAvgPool3DD, Xs});
+  return VectorRef({prim::kPrimAvgPool3D, Xs});
 }
 
 const AnfNodePtr AvgPool3DFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
@@ -248,10 +248,6 @@ const AnfNodePtr AvgPool3DFusion::Process(const FuncGraphPtr &func_graph, const 
   MS_EXCEPTION_IF_NULL(node);
   auto avg_pool_3d_node = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(avg_pool_3d_node);
-  if (common::AnfAlgo::IsDynamicShape(avg_pool_3d_node)) {
-    MS_LOG(EXCEPTION) << "AvgPool3D don't support dynamic shape in ascend yet, node: "
-                      << avg_pool_3d_node->fullname_with_scope();
-  }
   if (avg_pool_3d_node->size() != kAvgPool3DInputNum + 1) {
     MS_LOG(INFO) << "The node " << avg_pool_3d_node->DebugString() << " is not equal to " << kAvgPool3DInputNum
                  << " inputs. Can not do fusion.";
@@ -295,7 +291,14 @@ const AnfNodePtr AvgPool3DFusion::Process(const FuncGraphPtr &func_graph, const 
     MS_LOG(INFO) << "No need fusion";
     return nullptr;
   }
-  std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimAvgPool3DD->name()))};
+  ValueNodePtr value_node;
+  if (common::AnfAlgo::IsDynamicShape(avg_pool_3d_node)) {
+    value_node = NewValueNode(std::make_shared<Primitive>(prim::kPrimAvgPool3D->name()));
+  } else {
+    value_node = NewValueNode(std::make_shared<Primitive>(prim::kPrimAvgPool3DD->name()));
+  }
+  MS_EXCEPTION_IF_NULL(value_node);
+  std::vector<AnfNodePtr> new_inputs{value_node};
   (void)new_inputs.insert(new_inputs.cend(), avg_pool_3d_node->inputs().cbegin() + 1,
                           avg_pool_3d_node->inputs().cend());
   // assist node 1
