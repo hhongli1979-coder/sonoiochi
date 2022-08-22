@@ -1771,18 +1771,17 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
   MS_EXCEPTION_IF_NULL(adpt);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input);
-  // subgraph's partial node do not convert in while case.
-  if (Convert(input) == nullptr && IsSubGraph()) {
-    MS_LOG(INFO) << "Convert input node failed, input node: " << input->fullname_with_scope()
-                 << ", node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString();
-  }
   auto handles = std::make_shared<std::vector<OutHandler>>();
   if (tuple_out_handle_cache_.find(input.get()) != tuple_out_handle_cache_.end()) {
     handles = tuple_out_handle_cache_[input.get()];
   } else {
     auto pred_adpt = FindAdapter(input, training_);
     MS_EXCEPTION_IF_NULL(pred_adpt);
-    if (pred_adpt->IsDyOutputOp(0)) {
+    if (IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
+      // TODO(jiaorui): delete after identity optimization
+      // skip redundant maketuple (const folding)
+      *handles = GetAllInputHandle(input->cast<CNodePtr>());
+    } else if (pred_adpt->IsDyOutputOp(0)) {
       MS_EXCEPTION_IF_NULL(Convert(input));
       *handles = pred_adpt->getOutputs(Convert(input));
     } else {
@@ -1831,10 +1830,9 @@ void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePt
   auto node_users = manager->node_users()[node];
   // TODO(jiaorui): delete after v1 is deprecated
   // MakeTuple's node user is merge
-  if (node_users.size() == 1 &&
-      std::find_if(node_users.begin(), node_users.end(), [](const std::pair<AnfNodePtr, size_t> &item) {
-        return IsPrimitiveCNode(item.first, prim::kPrimMerge);
-      }) != node_users.end()) {
+  // MakeTuple only have one user and the user is not TupleGetItem skip.
+  if (node_users.size() == 1 && !IsPrimitiveCNode(node_users.begin()->first, prim::kPrimTupleGetItem)) {
+    MS_LOG(ERROR) << "Skip set MakeTuple input handle, node: " << node->fullname_with_scope();
     return;
   }
   auto handles = GetAllInputHandle(node);
