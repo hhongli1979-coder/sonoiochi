@@ -16,6 +16,7 @@
 #include "plugin/device/ascend/optimizer/ir_fission/diag_fission.h"
 #include <algorithm>
 #include <memory>
+#include <complex>
 #include <vector>
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
