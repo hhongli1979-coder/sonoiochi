@@ -434,6 +434,33 @@ int LiteModel::ConstructModel(const char *model_buf, size_t size, bool take_buf)
   return RET_OK;
 }
 
+int LiteModel::ConstructModelByMetaGraph(const schema::MetaGraph *meta_graph, size_t size, bool take_buf) {
+  buf_size_ = size;
+  auto status = GenerateModel<schema::MetaGraph, schema::CNode>(*meta_graph);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "fail to generate model";
+    if (take_buf) {
+      this->buf = nullptr;
+    }
+    return status;
+  }
+  if (!ModelVerify()) {
+    MS_LOG(ERROR) << "ModelVerify failed.";
+    if (take_buf) {
+      this->buf = nullptr;
+    }
+    return RET_ERROR;
+  }
+  if (!PrepareInnerTensors()) {
+    MS_LOG(ERROR) << "PrepareInnerTensors failed.";
+    if (take_buf) {
+      this->buf = nullptr;
+    }
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 bool LiteModel::PrepareInnerTensors() {
   if (!this->inner_all_tensors_.empty()) {
     MS_LOG(ERROR) << "Already prepared tensors";
@@ -522,6 +549,23 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf, minds
     return nullptr;
   }
   auto status = model->ConstructModel(model_buf, size, take_buf);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "construct model failed.";
+    delete model;
+    return nullptr;
+  }
+  return model;
+}
+
+Model *ImportFromMetaGraphBuf(const schema::MetaGraph *meta_graph, size_t size, bool take_buf,
+                              mindspore::ModelType model_type, const std::string &path) {
+  MS_LOG(INFO) << "import model from meta graph buf";
+  auto *model = new (std::nothrow) LiteModel(path);
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "new model fail!";
+    return nullptr;
+  }
+  auto status = model->ConstructModelByMetaGraph(meta_graph, size, take_buf);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "construct model failed.";
     delete model;
