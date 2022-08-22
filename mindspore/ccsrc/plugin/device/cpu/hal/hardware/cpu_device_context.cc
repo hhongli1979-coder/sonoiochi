@@ -361,6 +361,10 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
 }
 
 bool CPUDeviceResManager::LoadCollectiveCommLib() {
+#ifdef _MSC_VER
+  MS_LOG(ERROR) << "CPUDeviceResManager::LoadCollectiveCommLib not supported on windows.";
+  return false;
+#else
   bool using_mpi = common::UseMPI();
   if (using_mpi) {
     std::string mpi_comm_lib_name = "libmpi_collective.so";
@@ -383,6 +387,7 @@ bool CPUDeviceResManager::LoadCollectiveCommLib() {
 #endif
   }
   return true;
+#endif
 }
 
 bool CPUKernelExecutor::LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,

@@ -19,7 +19,9 @@
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
+#ifndef _MSC_VER
 #include "ps/ps_context.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
@@ -370,7 +372,12 @@ std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &cnode, const Kern
 }
 
 bool is_embedding_cache_server() {
+#ifndef _MSC_VER
   return ps::PSContext::instance()->cache_enable() && ps::PSContext::instance()->is_server();
+#else
+  MS_LOG(ERROR) << "is_embedding_cache_server not suppoted on windows.";
+  return false;
+#endif
 }
 }  // namespace runtime
 }  // namespace mindspore

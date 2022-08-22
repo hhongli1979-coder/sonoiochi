@@ -82,7 +82,10 @@ endif()
 
 if(ENABLE_GPU)
     set(ENABLE_GPUQUE ON)
+    # windows not support GPU Collective
+    if(NOT MSVC)
     add_compile_definitions(ENABLE_GPU_COLLECTIVE)
+    endif()
 endif()
 
 if(ENABLE_CPU)

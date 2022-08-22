@@ -252,10 +252,17 @@ target_link_libraries(_c_dataengine PUBLIC mindspore::jpeg_turbo mindspore::turb
                                           mindspore::sentencepiece_train ${ICU_LIB})
 
 if(ENABLE_GPUQUE)
+if(MSVC)
+    target_link_libraries(_c_dataengine PRIVATE
+                          ${CUDNN_LIBRARY_PATH}
+                          ${CUDA_PATH}/lib/x64/cudart.lib
+                          ${CUDA_PATH}/lib/x64/cuda.lib)
+else()
     target_link_libraries(_c_dataengine PRIVATE
                           ${CUDNN_LIBRARY_PATH}
                           ${CUDA_PATH}/lib64/libcudart.so
                           ${CUDA_PATH}/lib64/stubs/libcuda.so)
+endif()
 endif()
 
 if(ENABLE_TDTQUE)

@@ -16,22 +16,28 @@
 
 #include "runtime/device/stream_synchronizer.h"
 #include "utils/ms_context.h"
+#ifndef _MSC_VER
 #include "distributed/collective/collective_manager.h"
 #include "distributed/recovery/recovery_context.h"
+#endif
 
 namespace mindspore {
 namespace device {
+#ifndef _MSC_VER
 using distributed::collective::CollectiveManager;
 using distributed::recovery::RecoveryContext;
+#endif
 
 std::mutex StreamSynchronizer::instance_lock_;
 std::shared_ptr<StreamSynchronizer> StreamSynchronizer::instance_ = nullptr;
 
 void StreamSynchronizer::Initialize() {
+#ifndef _MSC_VER
   // Non disaster recovery mode does not need to start thread and timeout mechanisms.
   if (!RecoveryContext::GetInstance()->enable_recovery()) {
     return;
   }
+#endif
 
   worker_thread_ = std::thread(&StreamSynchronizer::DoSyncStreamTask, this);
 }
@@ -58,11 +64,13 @@ bool StreamSynchronizer::SyncStream(const std::string &device_name, uint32_t tim
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
 
+#ifndef _MSC_VER
   // If disable recovery or timeout==0, sync stream directly to improve performance.
   if (!RecoveryContext::GetInstance()->enable_recovery() || timeout == 0) {
     device_context->Initialize();
     return device_context->device_res_manager_->SyncStream();
   }
+#endif
 
   std::unique_lock<std::mutex> lock(task_mutex_);
   if (stop_) {
@@ -77,11 +85,13 @@ bool StreamSynchronizer::SyncStream(const std::string &device_name, uint32_t tim
     }
     return sync_stream_ret_;
   } else {
+#ifndef _MSC_VER
     CollectiveManager::instance()->set_need_reinit(true);
     if (!CollectiveManager::instance()->Finalize()) {
       MS_LOG(ERROR) << "Finalize collective manager failed.";
       return false;
     }
+#endif
     time_out_cv_.wait(lock, [this]() { return device_context_ == nullptr; });
     MS_LOG(WARNING) << "Synchronize stream timeout.";
     return true;

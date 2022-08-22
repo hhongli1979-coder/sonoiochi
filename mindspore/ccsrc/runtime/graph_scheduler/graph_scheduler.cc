@@ -51,8 +51,10 @@
 #endif
 #include "profiler/device/profiling.h"
 #include "include/common/debug/common.h"
+#ifndef _MSC_VER
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
+#endif
 #ifdef WITH_BACKEND
 #include "distributed/cluster/cluster_context.h"
 #else
@@ -73,9 +75,11 @@
 
 namespace mindspore {
 namespace runtime {
+#ifndef _MSC_VER
 using distributed::cluster::ClusterContext;
 using distributed::collective::CollectiveManager;
 using distributed::recovery::RecoveryContext;
+#endif  // _MSC_VER
 namespace {
 constexpr char kNumaEnableEnv[] = "MS_ENABLE_NUMA";
 constexpr char kNumaEnableEnv2[] = "DATASET_ENABLE_NUMA";

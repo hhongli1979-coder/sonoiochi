@@ -164,7 +164,7 @@ if(ENABLE_GPU)
     )
   endif()
   install(
-    TARGETS gpu_queue
+    TARGETS cuda_ops
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
   )

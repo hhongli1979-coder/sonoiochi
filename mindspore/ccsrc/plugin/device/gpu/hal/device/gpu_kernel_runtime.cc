@@ -24,7 +24,9 @@
 #include "runtime/data_queue/data_queue_mgr.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
+#ifndef _MSC_VER
 #include "plugin/device/gpu/hal/device/distribution/collective_init.h"
+#endif
 #include "include/common/utils/convert_utils.h"
 #include "utils/ms_context.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
@@ -96,6 +98,7 @@ bool GPUKernelRuntime::Init() {
   mem_manager_ = std::make_shared<GPUMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->Initialize();
+#ifndef _MSC_VER
   if (CollectiveInitializer::instance().collective_inited()) {
     auto collective_handle = CollectiveInitializer::instance().collective_handle();
     if (collective_handle != nullptr) {
@@ -107,6 +110,7 @@ bool GPUKernelRuntime::Init() {
       MS_LOG(INFO) << "End initializing NCCL communicator.";
     }
   }
+#endif
   device_init_ = true;
 
 #ifdef ENABLE_DEBUGGER

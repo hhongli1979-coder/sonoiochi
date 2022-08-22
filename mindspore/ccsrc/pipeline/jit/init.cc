@@ -40,10 +40,12 @@
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #endif
+#ifndef _MSC_VER
 #include "ps/ps_context.h"
 #include "distributed/init.h"
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
+#endif
 
 #include "pybind_api/gil_scoped_long_running.h"
 
@@ -60,9 +62,11 @@ using OpLib = mindspore::kernel::OpLib;
 using ParallelContext = mindspore::parallel::ParallelContext;
 using CostModelContext = mindspore::parallel::CostModelContext;
 using mindspore::MsCtxParam;
+#ifndef _MSC_VER
 using PSContext = mindspore::ps::PSContext;
 using CollectiveManager = mindspore::distributed::collective::CollectiveManager;
 using RecoveryContext = mindspore::distributed::recovery::RecoveryContext;
+#endif
 
 // Interface with python
 PYBIND11_MODULE(_c_expression, m) {
@@ -170,7 +174,9 @@ PYBIND11_MODULE(_c_expression, m) {
               py::arg("key_len") = py::int_(0), py::arg("dec_mode") = py::str("AES-GCM"),
               py::arg("decrypt") = py::none(), "Load model as Graph.");
 
+#ifndef _MSC_VER
   (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
+#endif
   (void)m.def("get_dyn_shape", &mindspore::pynative::GetDynShape, "Get Dynamic Shape of Tensor");
   (void)m.def("call_constant_folding", &mindspore::pynative::CallConstantFolding, "Call Constant Folding Primitive");
 
@@ -424,11 +430,14 @@ PYBIND11_MODULE(_c_expression, m) {
               "Finalize gpu collective communication mode.");
 #endif
 
+#ifndef _MSC_VER
   (void)py::class_<CollectiveManager, std::shared_ptr<CollectiveManager>>(m, "CollectiveManager")
     .def_static("get_instance", &CollectiveManager::instance, "Get collective manager instance.")
     .def("get_rank_id", &CollectiveManager::GetRankId, "Get the node rank id.")
     .def("get_group_size", &CollectiveManager::GetGroupSize, "Get the nodes number in the collective communication.");
+#endif
 
+#ifndef _MSC_VER
   (void)py::class_<PSContext, std::shared_ptr<PSContext>>(m, "PSContext")
     .def_static("get_instance", &PSContext::instance, "Get PS context instance.")
     .def("set_ps_enable", &PSContext::SetPSEnable, "Set PS mode enabled or disabled.")
@@ -567,10 +576,12 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_continuous_failure_times", &PSContext::set_continuous_failure_times, "Set continuous failure times")
     .def("continuous_failure_times", &PSContext::continuous_failure_times, "Get continuous failure times.")
     .def("enable_distributed_mindrt", &PSContext::enable_distributed_mindrt, "Whether distributed MindRT is enabled.");
+#endif
   (void)m.def("_encrypt", &mindspore::pipeline::PyEncrypt, "Encrypt the data.");
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");
   (void)m.def("_is_cipher_file", &mindspore::pipeline::PyIsCipherFile, "Determine whether the file is encrypted");
 
+#ifndef _MSC_VER
   (void)py::class_<RecoveryContext, std::shared_ptr<RecoveryContext>>(m, "RecoveryContext")
     .def_static("get_instance", &RecoveryContext::GetInstance, "Get recovery context instance.")
     .def("enable_recovery", &RecoveryContext::enable_recovery, "Get whether enable recovery.")
@@ -585,6 +596,7 @@ PYBIND11_MODULE(_c_expression, m) {
          "Get the recovery path used to save that need to be persisted.")
     .def("ckpt_path", &RecoveryContext::GetCkptPath, "Get the recovery path used to save checkpoint.")
     .def("set_ckpt_path", &RecoveryContext::SetCkptPath, "Set the recovery path used to save checkpoint.");
+#endif
 
 #ifndef _WIN32
   (void)m.def("_export_bprop_mindir", &mindspore::ad::KPrim::ExportBpropMindir,

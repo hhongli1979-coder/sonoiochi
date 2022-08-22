@@ -38,7 +38,9 @@
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/run_op_helper.h"
 #include "runtime/pynative/graph_adapter.h"
+#ifndef _MSC_VER
 #include "distributed/recovery/recovery_context.h"
+#endif
 #include "include/common/utils/scoped_long_running.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
@@ -950,8 +952,12 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
 }  // namespace
 
 void MindRTBackend::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph) {
+#ifndef _MSC_VER
   bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
                                 distributed::recovery::RecoveryContext::GetInstance()->need_reset());
+#else
+  bool need_contruct_output = true;
+#endif
   bool is_embedding_cache_server = false;
 #ifdef WITH_BACKEND
   is_embedding_cache_server = ps::PSContext::instance()->cache_enable() && ps::PSContext::instance()->is_server();

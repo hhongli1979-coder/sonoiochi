@@ -25,16 +25,20 @@
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 #include "runtime/device/stream_synchronizer.h"
+#ifndef _MSC_VER
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
+#endif
 #ifdef WITH_BACKEND
 #include "runtime/graph_scheduler/rpc_node_scheduler.h"
 #endif
 
 namespace mindspore {
 namespace runtime {
+#ifndef _MSC_VER
 using distributed::collective::CollectiveManager;
 using distributed::recovery::RecoveryContext;
+#endif
 
 void LoopCountActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
@@ -73,11 +77,12 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
                                           ("Sync stream failed:" + device_context->device_context_key().ToString()));
       }
       (void)sync_stream_device_contexts.insert(device_context);
-
+#ifndef _MSC_VER
       // Trigger disaster recovery and exit loop early.
       if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
         current_count_ = loop_count_;
       }
+#endif
     }
   }
 
