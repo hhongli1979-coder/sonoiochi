@@ -16,17 +16,15 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FISSION_DIAG_FISSION_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FISSION_DIAG_FISSION_H_
 
-#include <vector>
 #include <string>
 #include "backend/common/optimizer/optimizer.h"
-#include "plugin/device/ascend/optimizer/ascend_helper.h"
 
 namespace mindspore {
 namespace opt {
 class DiagFission : public PatternProcessPass {
  public:
   explicit DiagFission(const std::string name = "Diag_fission", bool multigraph = true)
-      : PatternProcessPass(name, multigraph), supported_checker_(std::make_shared<SupportedChecker>()) {}
+      : PatternProcessPass(name, multigraph) {}
   ~DiagFission() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const override;
@@ -34,10 +32,6 @@ class DiagFission : public PatternProcessPass {
  protected:
   ValueNodePtr CreateAssistNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                 const ShapeVector &ori_shape) const;
-  bool CheckOpAICoreSupported(const AnfNodePtr &kernel_node, const TypeId &type) const;
-
- private:
-  SupportedCheckerPtr supported_checker_;
 };
 }  // namespace opt
 }  // namespace mindspore

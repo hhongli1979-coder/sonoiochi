@@ -15,22 +15,18 @@
  */
 #include "plugin/device/ascend/optimizer/ir_fission/diag_fission.h"
 #include <algorithm>
-#include <complex>
 #include <memory>
+#include <vector>
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "frontend/optimizer/opt.h"
 #include "backend/common/optimizer/helper.h"
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
 constexpr size_t kDiagInputNum = 1;
 constexpr size_t kDiagInputMaxDim = 4;
-
-using complex64 = std::complex<float>;
-using complex128 = std::complex<double>;
 
 template <typename T>
 void SetAssistTensorData(void *data, const T &value, int64_t dims_size) {
@@ -40,20 +36,6 @@ void SetAssistTensorData(void *data, const T &value, int64_t dims_size) {
     tensor_data[(1 + static_cast<size_t>(dims_size)) * i] = value;
   }
 }
-
-
-kernel::KernelBuildInfoPtr CreateKernelBuildInfo(const TypeId &type) {
-    kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    builder.SetKernelType(TBE_KERNEL);
-    builder.SetFusionType(kernel::ELEMWISE);
-    builder.SetProcessor(kernel::AICORE);
-    builder.SetInputsFormat({kOpFormat_DEFAULT, kOpFormat_DEFAULT});
-    builder.SetOutputsFormat({kOpFormat_DEFAULT});
-    builder.SetInputsDeviceType({type, type});
-    builder.SetOutputsDeviceType({type});
-    return builder.Build();
-}
-
 }  // namespace
 
 ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
@@ -61,15 +43,13 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
   ShapeVector output_shape(ori_shape);
-  size_t dims = 1;
+  ShapeValueDType dims = 1;
   for (size_t i = 0; i < ori_shape.size(); i++) {
     dims = dims * ori_shape[i];
   }
-  (void)output_shape.insert(output_shape.end(), ori_shape.begin(), ori_shape.end());
+  (void)output_shape.insert(output_shape.cend(), ori_shape.cbegin(), ori_shape.cend());
   auto type = common::AnfAlgo::GetOutputInferDataType(node, 0);
-  std::vector<int64_t> assist_shape;
-  std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(assist_shape), SizeToLong);
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type, assist_shape);
+  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type, output_shape);
   AbstractBasePtr x_abstract;
   if (type == kNumberTypeInt32) {
     SetAssistTensorData<int32_t>(tensor->data_c(), 1, dims);
@@ -125,6 +105,9 @@ const AnfNodePtr DiagFission::Process(const FuncGraphPtr &graph, const AnfNodePt
     return nullptr;
   }
   auto input_shape = common::AnfAlgo::GetOutputInferShape(diag_cnode->inputs()[kIndex1], 0);
+  if (input_shape.size() > kDiagInputMaxDim) {
+    MS_EXCEPTION(ValueError) << "For Diag, rank of input should be less than 5, but got: " << input_shape.size();
+  }
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimDiag->name()))};
   auto assist_const = CreateAssistNode(graph, diag_cnode, input_shape);
   (void)new_inputs.insert(new_inputs.cend(), diag_cnode->inputs().cbegin() + 1, diag_cnode->inputs().cend());
@@ -133,34 +116,11 @@ const AnfNodePtr DiagFission::Process(const FuncGraphPtr &graph, const AnfNodePt
   MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_abstract(diag_cnode->abstract());
   new_cnode->set_scope(diag_cnode->scope());
-
-  auto type = common::AnfAlgo::GetOutputInferDataType(node, kIndex0);
-  if (!CheckOpAICoreSupported(new_cnode, type)) {
-    MS_LOG(INFO) << "Diag fission failed for aicore, check to aicpu.";
-    return nullptr;
-  }
-  if (input_shape.size() > kDiagInputMaxDim) {
-    MS_EXCEPTION(ValueError) << "For Diag, rank of input should be less than 5, but got: " << input_shape.size();
-  }
   if (kernel_graph != nullptr) {
     kernel_graph->AddValueNodeToGraph(assist_const);
     MS_LOG(INFO) << "Add assist tensor for diag op success.";
   }
   return new_cnode;
 }
-
-bool DiagFission::CheckOpAICoreSupported(const AnfNodePtr &kernel_node, const TypeId &type) const {
-  MS_EXCEPTION_IF_NULL(supported_checker_);
-
-  if (type == kNumberTypeInt64) {
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    return context_ptr->get_param<bool>(MS_CTX_ENABLE_REDUCE_PRECISION);
-  }
-
-  const auto builder_info = CreateKernelBuildInfo(type);
-  return supported_checker_->CheckAICoreSupported(kernel_node, builder_info);
-}
-
 }  // namespace opt
 }  // namespace mindspore
