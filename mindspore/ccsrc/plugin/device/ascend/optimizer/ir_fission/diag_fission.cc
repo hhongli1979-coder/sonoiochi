@@ -28,6 +28,9 @@ namespace {
 constexpr size_t kDiagInputNum = 1;
 constexpr size_t kDiagInputMaxDim = 4;
 
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+
 template <typename T>
 void SetAssistTensorData(void *data, const T &value, int64_t dims_size) {
   MS_EXCEPTION_IF_NULL(data);
@@ -53,25 +56,25 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
   AbstractBasePtr x_abstract;
   if (type == kNumberTypeInt32) {
     SetAssistTensorData<int32_t>(tensor->data_c(), 1, dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, output_shape);
   } else if (type == kNumberTypeInt64) {
     SetAssistTensorData<int64_t>(tensor->data_c(), static_cast<int64_t>(1), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kInt64, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kInt64, output_shape);
   } else if (type == kNumberTypeFloat16) {
     SetAssistTensorData<float16>(tensor->data_c(), float16(static_cast<float>(1)), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat16, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat16, output_shape);
   } else if (type == kNumberTypeFloat32) {
     SetAssistTensorData<float>(tensor->data_c(), static_cast<float>(1), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat, output_shape);
   } else if (type == kNumberTypeFloat64) {
     SetAssistTensorData<double>(tensor->data_c(), static_cast<double>(1), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat64, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat64, output_shape);
   } else if (type == kNumberTypeComplex64) {
     SetAssistTensorData<complex64>(tensor->data_c(), static_cast<complex64>(1), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, output_shape);
   } else if (type == kNumberTypeComplex128) {
     SetAssistTensorData<complex128>(tensor->data_c(), static_cast<complex128>(1), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex128, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex128, output_shape);
   } else {
     MS_EXCEPTION(TypeError) << "The type of node [" << node->DebugString()
                             << "] should be int32, int64, float16, float32, float64, complex64 or complex128"
