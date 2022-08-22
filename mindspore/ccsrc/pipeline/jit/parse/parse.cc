@@ -1318,12 +1318,6 @@ AnfNodePtr Parser::ProcessAttributeWithClassMember(const FunctionBlockPtr &block
 // Process call attributes of class type define, eg: x.y()
 AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Attribute";
-  // Process class value, eg: self.xx
-  if (ast_->target_type() == PARSE_TARGET_OBJECT_INSTANCE) {
-    if (ast_->IsClassMember(node)) {
-      return ProcessAttributeWithClassMember(block, node);
-    }
-  }
 
   // Process the get attr
   // Use the Primitive replace the operation resolve node (getattr),
