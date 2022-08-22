@@ -32,7 +32,7 @@ mindspore.ops.kl_div
 
     - **logits** (Tensor) - 数据类型支持float16、float32或float64。
     - **labels** (Tensor) - 标签Tensor，与 `logits` 的shape和数据类型相同。
-    - **reduction** (str) - 指定输出结果的计算方式。默认值: "mean"。
+    - **reduction** (str) - 指定输出结果的计算方式，可选值为"mean"、"batchmean"、"none"或"sum"。默认值: "mean"。
 
       - 在Ascend平台上， `reduction` 的可选值为"batchmean"、"none"或"sum"。
       - 在GPU平台上， `reduction` 的可选值为"mean"、"batchmean"、"none"或"sum"。
