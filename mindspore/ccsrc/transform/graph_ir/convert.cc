@@ -1699,7 +1699,7 @@ bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &inp
     return false;
   }
 
-  // skip input of the None, UpdateSta
+  // skip input of the None, UpdateState
   if (IsValueNode<None>(input) || IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
     return false;
   }
