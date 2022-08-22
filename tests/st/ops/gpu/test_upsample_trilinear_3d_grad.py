@@ -35,7 +35,7 @@ class NetUpsampleTrilinear3DGrad(nn.Cell):
         return self.upsample_trilinear_3d_grad(grad)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type', [np.float16, np.float32])
