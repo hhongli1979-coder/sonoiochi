@@ -29,6 +29,7 @@ typedef struct ScaleParameter {
   int outer_size_;
   int axis_size_;
   int inner_size_;
+  bool offset_align_to_axis_;  // the boolean is to identify whether offset is aligned with axis or inner.
 
   // other parameter
   bool const_scale_;

@@ -101,7 +101,28 @@ int FusedBatchnormCPUKernel::Batchnorm2Scale(const void *scale_data, const void 
       (reinterpret_cast<const float *>(bias_data))[i] - (reinterpret_cast<const float *>(mean_data))[i] * fp32_scale[i];
   }
   is_scale_ = true;
+  ComputeThreadCuttingInfo();
   return RET_OK;
+}
+
+void FusedBatchnormCPUKernel::ComputeThreadCuttingInfo() {
+  split_points_ = {0};
+  auto ele_num = out_tensors_.front()->ElementsNum();
+  thread_num_ = scale_param_->op_parameter_.thread_num_;
+  int64_t block = ele_num / thread_num_;
+  int64_t remain = ele_num - block * thread_num_;
+  int64_t split = 0;
+  while (split < ele_num) {
+    split += block;
+    if (remain > 0) {
+      ++split;
+      --remain;
+    }
+    if (split > ele_num) {
+      split = ele_num;
+    }
+    split_points_.push_back(split);
+  }
 }
 
 int FusedBatchnormCPUKernel::InitConstTensor() {
@@ -234,8 +255,12 @@ int FusedBatchnormCPUKernel::DoExecute(int task_id) {
   CHECK_NULL_RETURN(in_data);
   CHECK_NULL_RETURN(out_data);
   if (is_scale_) {
-    DoScale(in_data, out_data, reinterpret_cast<float *>(scale_), reinterpret_cast<float *>(offset_), task_id,
-            scale_param_);
+    if (task_id + 1 >= static_cast<int>(split_points_.size())) {
+      return RET_OK;
+    }
+    int block[C2NUM] = {static_cast<int>(split_points_[task_id]), static_cast<int>(split_points_[task_id + 1])};
+    DoScaleOpt(in_data, reinterpret_cast<float *>(scale_), reinterpret_cast<float *>(offset_), out_data, scale_param_,
+               block);
   } else {
     FusedBatchNormFp32(in_data, reinterpret_cast<float *>(scale_), reinterpret_cast<float *>(offset_),
                        reinterpret_cast<float *>(mean_), reinterpret_cast<float *>(variance_), param, task_id,

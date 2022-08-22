@@ -41,11 +41,13 @@ class FusedBatchnormCPUKernel : public BatchnormCPUKernel {
  protected:
   void FreeScaleAndOffset();
   int InitScaleParam();
+  void ComputeThreadCuttingInfo();
   void *scale_ = nullptr;
   void *offset_ = nullptr;
   bool trained_ = false;
   bool is_scale_ = false;
   ScaleParameter *scale_param_ = nullptr;
+  std::vector<int64_t> split_points_;
 };
 }  // namespace mindspore::kernel
 
