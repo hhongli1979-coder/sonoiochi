@@ -38,7 +38,7 @@ class Msadvisor:
         Call MSAdvisor by command line.
         """
         output_path = os.path.join(self._output_path, "msadvisor")
-        output_path = os.path.join(output_path, self._rank_id)
+        output_path = os.path.join(output_path, "device_" + self._rank_id)
         output_path = validate_and_normalize_path(output_path)
         logger.info("MSAdvisor is running. Log and result files are saved in %s", output_path)
         try:
