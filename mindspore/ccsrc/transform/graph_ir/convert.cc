@@ -1779,6 +1779,8 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
     auto pred_adpt = FindAdapter(input, training_);
     MS_EXCEPTION_IF_NULL(pred_adpt);
     if (IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
+      MS_LOG(INFO) << "Skip MakeTuple input, node:" << node->fullname_with_scope()
+                   << ", input node: " << input->fullname_with_scope();
       // TODO(jiaorui): delete after identity optimization
       // skip redundant maketuple (const folding)
       *handles = GetAllInputHandle(input->cast<CNodePtr>());
@@ -1833,7 +1835,7 @@ void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePt
   // MakeTuple's node user is merge
   // MakeTuple only have one user and the user is not TupleGetItem skip.
   if (node_users.size() == 1 && !IsPrimitiveCNode(node_users.begin()->first, prim::kPrimTupleGetItem)) {
-    MS_LOG(ERROR) << "Skip set MakeTuple input handle, node: " << node->fullname_with_scope();
+    MS_LOG(INFO) << "Skip set MakeTuple input handle, node: " << node->fullname_with_scope();
     return;
   }
   auto handles = GetAllInputHandle(node);
