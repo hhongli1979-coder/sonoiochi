@@ -183,7 +183,7 @@ bool TensorScatterArithmeticGpuKernelMod::LaunchKernel(const std::vector<Address
                     reinterpret_cast<cudaStream_t>(stream_ptr_)),
     "cudaMemcpy output failed");
 
-  TensorScatterArithmetic(op_func_type_, input, indices, update, output, block_size_, update_size_, output_size_,
+  CallTensorScatterUpdate(input, indices, update, output, block_size_, update_size_, output_size_,
                           indices_dim_0_, indices_dim_1_, reinterpret_cast<S *>(indices_stride_),
                           reinterpret_cast<S *>(work_shape_), device_id_, reinterpret_cast<cudaStream_t>(stream_ptr_));
   return true;
@@ -240,6 +240,8 @@ const TensorScatterArithmeticGpuKernelMod::SupportList &TensorScatterArithmeticG
                                             int)},
     {TENSOR_SCATTER_ARITHMETIC_GPU_REGISTER(kNumberTypeBool, kNumberTypeInt64, kNumberTypeBool, kNumberTypeBool, bool,
                                             int64_t)},
+    {TENSOR_SCATTER_ARITHMETIC_GPU_REGISTER(kNumberTypeComplex64, kNumberTypeInt64, kNumberTypeComplex64,
+                                            kNumberTypeComplex64, cuComplex, int64_t)},
   };
   return func_list;
 }

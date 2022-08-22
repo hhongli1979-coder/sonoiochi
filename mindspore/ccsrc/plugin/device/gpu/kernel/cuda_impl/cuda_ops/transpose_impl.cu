@@ -109,3 +109,11 @@ template CUDA_LIB_EXPORT void CalTranspose<Complex<double>>(const size_t size, c
                                                             const size_t *input_shape, const size_t *input_axis,
                                                             const size_t shape_size, Complex<double> *output,
                                                             cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalTranspose<cuComplex>(const size_t size, const cuComplex *input,
+                                                      const size_t *input_shape, const size_t *input_axis,
+                                                      const size_t shape_size, cuComplex *output,
+                                                      cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalTranspose<cuDoubleComplex>(const size_t size, const cuDoubleComplex *input,
+                                                            const size_t *input_shape, const size_t *input_axis,
+                                                            const size_t shape_size, cuDoubleComplex *output,
+                                                            cudaStream_t cuda_stream);

@@ -50,5 +50,9 @@ MS_REG_GPU_KERNEL_ONE(Transpose, KernelAttr().AddInputAttr(kNumberTypeUInt16).Ad
                       TransposeFwdGpuKernelMod, uint16_t)
 MS_REG_GPU_KERNEL_ONE(Transpose, KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
                       TransposeFwdGpuKernelMod, uint8_t)
+MS_REG_GPU_KERNEL_ONE(Transpose, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+                      TransposeFwdGpuKernelMod, cuComplex)
+MS_REG_GPU_KERNEL_ONE(Transpose, KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+                      TransposeFwdGpuKernelMod, cuDoubleComplex)
 }  // namespace kernel
 }  // namespace mindspore

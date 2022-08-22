@@ -39,5 +39,11 @@ MS_REG_GPU_KERNEL_ONE(Split,
 MS_REG_GPU_KERNEL_ONE(Split,
                       KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
                       SplitFwdGpuKernelMod, bool)
+MS_REG_GPU_KERNEL_ONE(
+  Split, KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+  SplitFwdGpuKernelMod, cuComplex)
+MS_REG_GPU_KERNEL_ONE(
+  Split, KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+  SplitFwdGpuKernelMod, cuDoubleComplex)
 }  // namespace kernel
 }  // namespace mindspore
