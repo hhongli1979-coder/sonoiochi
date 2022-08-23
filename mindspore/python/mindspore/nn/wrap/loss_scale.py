@@ -303,7 +303,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         >>> train_network.set_sense_scale(scaling_sens)
         >>> output = train_network(inputs, label)
     """
-    def __init__(self, network, optimizer, scale_sense):
+    def __init__(self, network, optimizer, scale_sense, drop_overflow_update=True):
         super(TrainOneStepWithLossScaleCell, self).__init__(network, optimizer, sens=None)
         self.hyper_map = C.HyperMap()
         self.base = Tensor(1, mstype.float32)
@@ -313,6 +313,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
         self.gpu_target = (context.get_context("device_target") == "GPU")
         self.loss_scaling_manager = None
+        self.drop_overflow_update = drop_overflow_update
         if isinstance(scale_sense, Cell):
             self.loss_scaling_manager = scale_sense
             self.scale_sense = Parameter(Tensor(scale_sense.get_loss_scale(), dtype=mstype.float32),
@@ -333,6 +334,16 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         weights = self.weights
         loss = self.network(*inputs)
         scaling_sens = self.scale_sense
+
+        if not self.drop_overflow_update:
+            scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
+            grads = self.grad(self.network, weights)(*inputs, scaling_sens_filled)
+            grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads)
+            # apply grad reducer on grads
+            grads = self.grad_reducer(grads)
+            loss = F.depend(loss, self.optimizer(grads))
+            cond = False
+            return loss, cond, scaling_sens
 
         status, scaling_sens = self.start_overflow_check(loss, scaling_sens)
 

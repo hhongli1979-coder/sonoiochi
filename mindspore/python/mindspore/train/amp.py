@@ -307,6 +307,7 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
         loss_scale_manager = config["loss_scale_manager"]
         loss_scale = loss_scale_manager.get_loss_scale()
         update_cell = loss_scale_manager.get_update_cell()
+        drop_overflow_update = loss_scale_manager.get_drop_overflow_update()
         if update_cell is not None:
             # only cpu not support `TrainOneStepWithLossScaleCell` for control flow.
             if not context.get_context("enable_ge") and context.get_context("device_target") == "CPU":
@@ -322,6 +323,12 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
             else:
                 network = nn.TrainOneStepWithLossScaleCell(network, optimizer,
                                                            scale_sense=update_cell).set_train()
+            return network
+        else:
+            loss_scale = Tensor(loss_scale, dtype=mstype.float32)
+            network = nn.TrainOneStepWithLossScaleCell(network, optimizer,
+                                                       scale_sense=loss_scale,
+                                                       drop_overflow_update=drop_overflow_update).set_train()
             return network
     if _get_pipeline_stages() > 1:
         network = _TrainPipelineAccuStepCell(network, optimizer).set_train()
