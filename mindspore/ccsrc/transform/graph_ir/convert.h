@@ -206,6 +206,7 @@ class DfGraphConvertor {
   bool IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, size_t input_index) const;
   void SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &input, uint64_t input_index);
   void SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &node);
+  bool SkipMakeTuple(const CNodePtr node) const;
   void SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &node);
   std::vector<OutHandler> GetAllInputHandle(const CNodePtr &node);
   void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
@@ -269,6 +270,8 @@ class DfGraphConvertor {
   mindspore::HashMap<size_t, OutHandler> bypass_node_prev_handle_cache_;
   mindspore::HashMap<size_t, OutHandler> bypass_node_handle_cache_;
   size_t case_call_input_size_ = 0;
+
+  std::set<AnfNodePtr> skiped_maketuple_;
 };
 }  // namespace transform
 }  // namespace mindspore
