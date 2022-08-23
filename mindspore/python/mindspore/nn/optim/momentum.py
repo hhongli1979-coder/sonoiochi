@@ -215,7 +215,7 @@ class Momentum(Optimizer):
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
-        gradients = self.scale_grad(gradients)
+        # gradients = self.scale_grad(gradients)
         lr = self.get_lr()
         if self.use_dist_optimizer:
             if self.is_group_lr:

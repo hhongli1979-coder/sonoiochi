@@ -69,6 +69,22 @@ def _tensors_cast_datatype(datatype, param):
     return F.cast(param, datatype)
 
 
+_grad_scale = C.MultitypeFuncGraph("grad_scale")
+reciprocal = P.Reciprocal()
+
+
+@_grad_scale.register("Tensor", "Tensor")
+def tensor_grad_scale(scale, grad):
+    return grad * F.cast(reciprocal(scale), F.dtype(grad))
+
+
+@_grad_scale.register("Tensor", "RowTensor")
+def tensor_grad_scale_row_tensor(scale, grad):
+    return RowTensor(grad.indices,
+                     grad.values * F.cast(reciprocal(scale), F.dtype(grad.values)),
+                     grad.dense_shape)
+
+
 class WithLossCell(Cell):
     r"""
     Cell with loss function.
@@ -352,6 +368,7 @@ class TrainOneStepCell(Cell):
         self.weights = self.optimizer.parameters
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
+        self.hyper_map = C.HyperMap()
         self.reducer_flag = False
         self.grad_reducer = F.identity
         self.parallel_mode = _get_parallel_mode()
@@ -376,6 +393,7 @@ class TrainOneStepCell(Cell):
         loss = self.network(*inputs)
         sens = F.fill(loss.dtype, loss.shape, self.sens)
         grads = self.grad(self.network, self.weights)(*inputs, sens)
+        grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads)
         grads = self.grad_reducer(grads)
         loss = F.depend(loss, self.optimizer(grads))
         return loss
