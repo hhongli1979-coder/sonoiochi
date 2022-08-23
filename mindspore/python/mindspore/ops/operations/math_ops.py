@@ -6803,6 +6803,43 @@ class FFTWithSize(Primitive):
         validator.check_value_type('signal_sizes', signal_sizes, [tuple, list], self.name)
 
 
+class Binomial(Primitive):
+    """
+    Creates a Binomial distribution parameterized by count and prob. Count must be broadcastable with prob.
+
+    Inputs:
+        - **count** (Tensor) - The target tensor whose dtype supports float32, float64.
+        - **prob** (Tensor) - The tensor must have the same dtype as count. And the tensor must have 
+        the same shape as count or could be broadcast with count.
+
+    Outputs:
+        - **output** (Tensor) - The output tensor, has the same dtype as count.
+        And the shape of the output tensor is the same shape as count, or the same shape
+        as count and prob after broadcasting.
+
+    Raises:
+        TypeError: If `count` or `prob` has wrong type.
+        TypeError: If `count` or `prob` is not tensor.
+        TypeError: If `count` and `prob` could not be broadcast.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> binomial = ops.Binomial()
+        >>> count = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> prob = Tensor(np.array([0.2, 0.3, 0.5]).astype(np.float32))
+        >>> output = binomial(count, prob)
+        >>> print(output.shape)
+        [1 4 3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Binomial"""
+        self.init_prim_io_names(inputs=['count', 'prob'], outputs=['output'])
+
+
 class NextAfter(Primitive):
     """
     Returns the next representable value after the given first number in the direction of given second number.

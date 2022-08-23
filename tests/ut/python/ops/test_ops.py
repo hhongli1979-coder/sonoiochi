@@ -42,6 +42,7 @@ from mindspore.ops.operations.math_ops import Sinc
 from mindspore.ops.operations.array_ops import ConjugateTranspose
 from mindspore.ops.operations.array_ops import UnravelIndex
 from mindspore.ops.operations.math_ops import Trace
+from mindspore.ops.operations.math_ops import Binomial
 from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations.math_ops import Eig
 from mindspore.ops.operations.math_ops import LuUnpack
@@ -2995,6 +2996,11 @@ test_case_nn_ops = [
                         Tensor(np.array([[0, 0, 0], [0, 1, 0], [1, 0, 0]]).astype(np.int64)),
                         Tensor(np.array([2, 4, 5]).astype(np.float32)),
                         Tensor(np.array([2, 2, 2]).astype(np.int64))],
+        'skip': ['backward']}),
+     ('Binomial', {
+        'block': Binomial(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]), mstype.float32),
+                        Tensor(np.array([0.1, 0.2, 0.5]), mstype.float32)],
         'skip': ['backward']}),
     ('SparseApplyAdagrad', {
         'block': SparseApplyAdagradNet(),
