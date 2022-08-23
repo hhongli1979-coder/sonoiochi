@@ -61,29 +61,31 @@ void AicpuOpKernelMod::SetAnfNode(const mindspore::AnfNodePtr &anf_node) {
 void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs,
                                            const std::vector<AddressPtr> &outputs) {
   MS_LOG(INFO) << "CreateCpuKernelInfoOffline start";
-
+  kernel_name_ = node_name_;
   if (!cust_kernel_) {
     if (kCpuKernelOps.find(node_name_) != kCpuKernelOps.end()) {
       node_so_ = kLibCpuKernelSoName;
-      node_name_ = kCpuRunApi;
+      kernel_name_ = kCpuRunApi;
     } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
       node_so_ = kLibAicpuKernelSoName;
-      node_name_ = kCpuRunApi;
+      kernel_name_ = kCpuRunApi;
     } else {
       if (node_so_ != kLibCpuKernelSoName) {
         node_so_ = kLibAicpuKernelSoName;
       }
     }
   } else if (kCpuKernelBaseOps.find(node_name_) == kCpuKernelBaseOps.end()) {
-    node_name_ = kCpuRunApi;
+    kernel_name_ = kCpuRunApi;
   }
 
   if (node_name_ == kTopK) {
     node_name_ = kTopKV2;
+    kernel_name_ = node_name_;
   }
 
   if (node_name_ == kStack) {
     node_name_ = kPack;
+    kernel_name_ = node_name_;
   }
 
   // InputOutputAddr
@@ -148,12 +150,6 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
     stream_ = stream_ptr;
   }
   CreateCpuKernelInfo(inputs, outputs);
-  if (node_name_ == kTopK) {
-    node_name_ = kTopKV2;
-  }
-  if (node_name_ == kStack) {
-    node_name_ = kPack;
-  }
   auto flag = RT_KERNEL_DEFAULT;
   if (cust_kernel_) {
     flag = RT_KERNEL_CUSTOM_AICPU;
@@ -165,11 +161,9 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   rtArgsEx_t argsInfo = {};
   argsInfo.args = args_.data();
   argsInfo.argsSize = static_cast<uint32_t>(args_.length());
-  if (rtCpuKernelLaunchWithFlag(reinterpret_cast<const void *>(node_so_.c_str()),
-                                reinterpret_cast<const void *>(node_name_.c_str()), 1, &argsInfo, nullptr, stream_,
-                                flag) != RT_ERROR_NONE) {
+  const rtKernelLaunchNames_t launch_name = {node_so_.c_str(), kernel_name_.c_str(), node_name_.c_str()};
+  if (rtAicpuKernelLaunchWithFlag(&launch_name, 1, &argsInfo, nullptr, stream_, flag) != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Aicpu op launch failed!";
-
     return false;
   }
   return true;
@@ -181,13 +175,14 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
   MS_LOG(INFO) << "AicpuOpKernelMod GenTask start";
 
   stream_id_ = stream_id;
+  kernel_name_ = node_name_;
   if (!cust_kernel_) {
     if (kCpuKernelOps.find(node_name_) != kCpuKernelOps.end()) {
       node_so_ = kLibCpuKernelSoName;
-      node_name_ = kCpuRunApi;
+      kernel_name_ = kCpuRunApi;
     } else if (kCacheKernelOps.find(node_name_) != kCacheKernelOps.end()) {
       node_so_ = kLibAicpuKernelSoName;
-      node_name_ = kCpuRunApi;
+      kernel_name_ = kCpuRunApi;
     } else {
       if (node_so_ != kLibCpuKernelSoName) {
         node_so_ = kLibAicpuKernelSoName;
@@ -195,7 +190,7 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
     }
   } else {
     if (kCpuKernelBaseOps.find(node_name_) == kCpuKernelBaseOps.end()) {
-      node_name_ = kCpuRunApi;
+      kernel_name_ = kCpuRunApi;
     }
   }
   std::vector<void *> input_data_addrs;
@@ -208,10 +203,12 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
 
   if (node_name_ == kTopK) {
     node_name_ = kTopKV2;
+    kernel_name_ = node_name_;
   }
 
   if (node_name_ == kStack) {
     node_name_ = kPack;
+    kernel_name_ = node_name_;
   }
 
   AicpuTaskInfoPtr task_info_ptr = std::make_shared<mindspore::ge::model_runner::AicpuTaskInfo>(

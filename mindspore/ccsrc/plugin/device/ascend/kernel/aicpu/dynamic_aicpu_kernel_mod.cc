@@ -34,6 +34,10 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+const std::string kDefaultFunctionName = "RunCpuKernel";
+}
+
 DynamicAicpuOpKernelMod::DynamicAicpuOpKernelMod(const AnfNodePtr &anf_node_ptr) : AicpuOpKernelMod(anf_node_ptr) {
   unknow_type_ = device::ascend::UnknowShapeOpType::DEPEND_IN_SHAPE;
   auto cnode = anf_node_ptr->cast<CNodePtr>();
@@ -163,9 +167,8 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
   rtArgsEx_t argsInfo = {};
   argsInfo.args = args_.data();
   argsInfo.argsSize = static_cast<uint32_t>(args_.length());
-  ret =
-    rtCpuKernelLaunchWithFlag(reinterpret_cast<const void *>(node_so_.c_str()),
-                              reinterpret_cast<const void *>(node_name_.c_str()), 1, &argsInfo, nullptr, stream_, flag);
+  const rtKernelLaunchNames_t launch_name = {node_so_.c_str(), kernel_name_.c_str(), node_name_.c_str()};
+  ret = rtAicpuKernelLaunchWithFlag(&launch_name, 1, &argsInfo, nullptr, stream_, flag);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Aicpu op launch failed!";
     return false;
