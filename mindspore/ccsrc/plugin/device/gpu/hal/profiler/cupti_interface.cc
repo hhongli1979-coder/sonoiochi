@@ -14,29 +14,28 @@
  * limitations under the License.
  */
 #include <cupti.h>
-#include <dlfcn.h>
+#include "include/common/utils/loadlib_utils.h"
 #include "utils/log_adapter.h"
 #include "plugin/device/gpu/hal/profiler/cupti_interface.h"
 
 namespace mindspore {
 namespace profiler {
 namespace gpu {
-inline void *LoadLibrary(const char *name) {
-  auto handle = dlopen(name, RTLD_LAZY | RTLD_LOCAL);
-  if (handle == nullptr) {
-    MS_LOG(EXCEPTION) << "Load lib " << name << " Please check whether configured the path of CUPTI to LD_LIBRARY_PATH";
-  }
-  return handle;
-}
-
-inline void *GetCUPTIHandle() {
-  static void *handle = LoadLibrary("libcupti.so");
-  return handle;
-}
-
 inline void *GetCUPTIFunc(const char *name) {
-  static void *handle = GetCUPTIHandle();
-  void *func = dlsym(handle, name);
+#ifndef _WIN32
+  static std::string lib_name("libcupti.so");
+#else
+  static std::string lib_name("cupti.dll");
+#endif
+  static mindspore::LoadLibUtils load_lib(lib_name);
+#ifndef _WIN32
+  load_lib.SetLoadMode(RTLD_LAZY | RTLD_LOCAL);
+#endif
+  if (!load_lib.LoadLib()) {
+    MS_LOG(EXCEPTION) << "Load lib " << lib_name
+                      << " failde. Please check whether configured the path of CUPTI to LD_LIBRARY_PATH";
+  }
+  void *func = load_lib.GetFuncHandle(name);
   if (func == nullptr) {
     MS_LOG(EXCEPTION) << "Load func " << name << " failed, make sure you have implied it!";
   }
