@@ -23,19 +23,20 @@ list_of_partition_shapes = [(1, 1), (2, 2), (4, 1), (1, 4), (16, 16)]
 testing_mode = 'quick'  # Option is 'quick' or 'full'
 
 
-def helper_testing_mode_manager(mode, concurrency, runtime, helper_op, enable_debug=False):
+def helper_testing_mode_manager(process_mode, concurrency, runtime, helper_op, enable_debug=False):
     if testing_mode == 'full':
-        helper_config_test_setting(mode, concurrency, runtime, helper_op, helper_op_mode='basic',
+        helper_config_test_setting(process_mode, concurrency, runtime, helper_op, helper_op_mode='basic',
                                    enable_debug=enable_debug)
-        helper_config_test_setting(mode, concurrency, runtime, helper_op, helper_op_mode='naexists',
+        helper_config_test_setting(process_mode, concurrency, runtime, helper_op, helper_op_mode='naexists',
                                    enable_debug=enable_debug)
-        helper_config_test_setting(mode, concurrency, runtime, helper_op, helper_op_mode='nonnumeric',
+        helper_config_test_setting(process_mode, concurrency, runtime, helper_op, helper_op_mode='nonnumeric',
                                    enable_debug=enable_debug)
     else:
-        helper_quick_test(mode, concurrency, runtime, helper_op, enable_debug=enable_debug)
+        helper_quick_test(process_mode, concurrency, runtime, helper_op, enable_debug=enable_debug)
 
 
-def helper_config_test_setting(mode, concurrency, runtime, helper_op, helper_op_mode='basic', enable_debug=False):
+def helper_config_test_setting(process_mode, concurrency, runtime, helper_op, helper_op_mode='basic',
+                               enable_debug=False):
     """
     Help set configs for each function to be tested.
     In the future, ops that are being tested should be added in alphabetical order.
@@ -49,7 +50,10 @@ def helper_config_test_setting(mode, concurrency, runtime, helper_op, helper_op_
         'sum': helper_sum
     }
 
-    mpd.config.mode = mode
+    mpd.config.mode = 'lazy'
+    mpd.config.process_mode = process_mode
+    if process_mode == 'stream':
+        mpd.config.stream_parallelism = 3
     mpd.config.concurrency = concurrency
     mpd.config.runtime = runtime
 
@@ -185,10 +189,11 @@ def helper_naexists_data_gen():
 # ========= QUICK TEST ==========
 
 
-def helper_quick_test(mode, concurrency, runtime, op_name, enable_debug):
+def helper_quick_test(process_mode, concurrency, runtime, op_name, enable_debug):
     """
     Help perform quick regression test
     """
+
     def _create_dataframe():
         return pd.DataFrame({'C1': [23, 41, 9, np.NaN, np.NaN, np.NaN, 13, 73, 142, 90, 3],
                              'C2': [65, 32, np.NaN, np.NaN, np.NaN, np.NaN, 54, np.NaN, 50, np.NaN, np.NaN],
@@ -200,7 +205,7 @@ def helper_quick_test(mode, concurrency, runtime, op_name, enable_debug):
                             index=["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11"])
 
     # Note this quick test will generate 1 dataset for all, doesn't cover levels yet
-    mpd.config.mode = mode
+    mpd.config.process_mode = process_mode
     mpd.config.concurrency = concurrency
     mpd.config.runtime = runtime
     mpd.config.partition_shape = (3, 4)  # uneven partition shape
@@ -266,20 +271,32 @@ def helper_count(test_mode='basic', enable_debug=False):
                 'axis': prod[1], 'numeric_only': prod[2]}, enable_debug)
 
 
-def test_multithread_notdist_count():
-    helper_testing_mode_manager(mode='lazy', concurrency='multithread', runtime='notdist', helper_op='count')
+def test_batch_multithread_notdist_count():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multithread', runtime='notdist', helper_op='count')
 
 
-def test_multiprocess_notdist_count():
-    helper_testing_mode_manager(mode='lazy', concurrency='multiprocess', runtime='notdist', helper_op='count')
+def test_batch_multiprocess_notdist_count():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multiprocess', runtime='notdist', helper_op='count')
 
 
-def test_ray_notdist_count():
-    helper_testing_mode_manager(mode='lazy', concurrency='ray', runtime='notdist', helper_op='count')
+def test_batch_ray_notdist_count():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='notdist', helper_op='count')
 
 
-def skip_test_multithread_notdist_debug_count():
-    helper_testing_mode_manager(mode='lazy', concurrency='multithread', runtime='notdist', helper_op='count',
+def skip_test_batch_ray_dist_count():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='dist', helper_op='count')
+
+
+def test_stream_ray_notdist_count():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='notdist', helper_op='count')
+
+
+def skip_test_stream_ray_dist_count():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='dist', helper_op='count')
+
+
+def skip_test_batch_multithread_notdist_debug_count():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multithread', runtime='notdist', helper_op='count',
                                 enable_debug=True)
 
 
@@ -321,16 +338,28 @@ def helper_max(test_mode='basic', enable_debug=False):
                 prod[0], 'max', {'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3]}, enable_debug)
 
 
-def test_multithread_notdist_max():
-    helper_testing_mode_manager(mode='lazy', concurrency='multithread', runtime='notdist', helper_op='max')
+def test_batch_multithread_notdist_max():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multithread', runtime='notdist', helper_op='max')
 
 
-def test_multiprocess_notdist_max():
-    helper_testing_mode_manager(mode='lazy', concurrency='multiprocess', runtime='notdist', helper_op='max')
+def test_batch_multiprocess_notdist_max():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multiprocess', runtime='notdist', helper_op='max')
 
 
-def test_ray_notdist_max():
-    helper_testing_mode_manager(mode='lazy', concurrency='ray', runtime='notdist', helper_op='max')
+def test_batch_ray_notdist_max():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='notdist', helper_op='max')
+
+
+def skip_test_batch_ray_dist_max():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='dist', helper_op='max')
+
+
+def test_stream_ray_notdist_max():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='notdist', helper_op='max')
+
+
+def skip_test_stream_ray_dist_max():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='dist', helper_op='max')
 
 
 # ========== TEST MEAN ==========
@@ -371,16 +400,28 @@ def helper_mean(test_mode='basic', enable_debug=False):
                 prod[0], 'mean', {'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3]}, enable_debug)
 
 
-def test_multithread_notdist_mean():
-    helper_testing_mode_manager(mode='lazy', concurrency='multithread', runtime='notdist', helper_op='mean')
+def test_batch_multithread_notdist_mean():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multithread', runtime='notdist', helper_op='mean')
 
 
-def test_multiprocess_notdist_mean():
-    helper_testing_mode_manager(mode='lazy', concurrency='multiprocess', runtime='notdist', helper_op='mean')
+def test_batch_multiprocess_notdist_mean():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multiprocess', runtime='notdist', helper_op='mean')
 
 
-def test_ray_notdist_mean():
-    helper_testing_mode_manager(mode='lazy', concurrency='ray', runtime='notdist', helper_op='mean')
+def test_batch_ray_notdist_mean():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='notdist', helper_op='mean')
+
+
+def skip_test_batch_ray_dist_mean():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='dist', helper_op='mean')
+
+
+def test_stream_ray_notdist_mean():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='notdist', helper_op='mean')
+
+
+def skip_test_stream_ray_dist_mean():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='dist', helper_op='mean')
 
 
 # ========== TEST MEDIAN ==========
@@ -421,16 +462,28 @@ def helper_median(test_mode='basic', enable_debug=False):
                 'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3]}, enable_debug)
 
 
-def test_multithread_notdist_median():
-    helper_testing_mode_manager(mode='lazy', concurrency='multithread', runtime='notdist', helper_op='median')
+def test_batch_multithread_notdist_median():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multithread', runtime='notdist', helper_op='median')
 
 
-def test_multiprocess_notdist_median():
-    helper_testing_mode_manager(mode='lazy', concurrency='multiprocess', runtime='notdist', helper_op='median')
+def test_batch_multiprocess_notdist_median():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multiprocess', runtime='notdist', helper_op='median')
 
 
-def test_ray_notdist_median():
-    helper_testing_mode_manager(mode='lazy', concurrency='ray', runtime='notdist', helper_op='median')
+def test_batch_ray_notdist_median():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='notdist', helper_op='median')
+
+
+def skip_test_batch_ray_dist_median():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='dist', helper_op='median')
+
+
+def test_stream_ray_notdist_median():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='notdist', helper_op='median')
+
+
+def skip_test_stream_ray_dist_median():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='dist', helper_op='median')
 
 
 # ========= TEST MIN ==========
@@ -471,16 +524,28 @@ def helper_min(test_mode='basic', enable_debug=False):
                 prod[0], 'min', {'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3]}, enable_debug)
 
 
-def test_multithread_notdist_min():
-    helper_testing_mode_manager(mode='lazy', concurrency='multithread', runtime='notdist', helper_op='min')
+def test_batch_multithread_notdist_min():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multithread', runtime='notdist', helper_op='min')
 
 
-def test_multiprocess_notdist_min():
-    helper_testing_mode_manager(mode='lazy', concurrency='multiprocess', runtime='notdist', helper_op='min')
+def test_batch_multiprocess_notdist_min():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multiprocess', runtime='notdist', helper_op='min')
 
 
-def test_ray_notdist_min():
-    helper_testing_mode_manager(mode='lazy', concurrency='ray', runtime='notdist', helper_op='min')
+def test_batch_ray_notdist_min():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='notdist', helper_op='min')
+
+
+def skip_test_batch_ray_dist_min():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='dist', helper_op='min')
+
+
+def test_stream_ray_notdist_min():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='notdist', helper_op='min')
+
+
+def skip_test_stream_ray_dist_min():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='dist', helper_op='min')
 
 
 # ========= TEST SUM ==========
@@ -522,46 +587,76 @@ def helper_sum(test_mode='basic', enable_debug=False):
                 'axis': prod[1], 'skipna': prod[2], 'numeric_only': prod[3], 'min_count': 0}, enable_debug)
 
 
-def test_multithread_notdist_sum():
-    helper_testing_mode_manager(mode='lazy', concurrency='multithread', runtime='notdist', helper_op='sum')
+def test_batch_multithread_notdist_sum():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multithread', runtime='notdist', helper_op='sum')
 
 
-def test_multiprocess_notdist_sum():
-    helper_testing_mode_manager(mode='lazy', concurrency='multiprocess', runtime='notdist', helper_op='sum')
+def test_batch_multiprocess_notdist_sum():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multiprocess', runtime='notdist', helper_op='sum')
 
 
-def test_ray_notdist_sum():
-    helper_testing_mode_manager(mode='lazy', concurrency='ray', runtime='notdist', helper_op='sum')
+def test_batch_ray_notdist_sum():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='notdist', helper_op='sum')
 
 
-def skip_test_multithread_notdist_debug_sum():
-    helper_testing_mode_manager(mode='lazy', concurrency='multithread', runtime='notdist', helper_op='sum',
+def skip_test_batch_ray_dist_sum():
+    helper_testing_mode_manager(process_mode='batch', concurrency='ray', runtime='dist', helper_op='sum')
+
+
+def test_stream_ray_notdist_sum():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='notdist', helper_op='sum')
+
+
+def skip_test_stream_ray_dist_sum():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='dist', helper_op='sum')
+
+
+def skip_test_batch_multithread_notdist_debug_sum():
+    helper_testing_mode_manager(process_mode='batch', concurrency='multithread', runtime='notdist', helper_op='sum',
                                 enable_debug=True)
 
 
 if __name__ == '__main__':
-    test_multithread_notdist_count()
-    test_multiprocess_notdist_count()
-    test_ray_notdist_count()
-    # skip_test_multithread_notdist_debug_count()
+    test_batch_multithread_notdist_count()
+    test_batch_multiprocess_notdist_count()
+    test_batch_ray_notdist_count()
+    # skip_test_batch_ray_dist_count()
+    test_stream_ray_notdist_count()
+    # skip_test_stream_ray_dist_count()
+    # skip_test_batch_multithread_notdist_debug_count()
 
-    test_multithread_notdist_max()
-    test_multiprocess_notdist_max()
-    test_ray_notdist_max()
+    test_batch_multithread_notdist_max()
+    test_batch_multiprocess_notdist_max()
+    test_batch_ray_notdist_max()
+    # skip_test_batch_ray_dist_max()
+    test_stream_ray_notdist_max()
+    # skip_test_stream_ray_dist_max()
 
-    test_multithread_notdist_mean()
-    test_multiprocess_notdist_mean()
-    test_ray_notdist_mean()
+    test_batch_multithread_notdist_mean()
+    test_batch_multiprocess_notdist_mean()
+    test_batch_ray_notdist_mean()
+    # skip_test_batch_ray_dist_mean()
+    test_stream_ray_notdist_mean()
+    # skip_test_stream_ray_dist_mean()
 
-    test_multithread_notdist_median()
-    test_multiprocess_notdist_median()
-    test_ray_notdist_median()
+    test_batch_multithread_notdist_median()
+    test_batch_multiprocess_notdist_median()
+    test_batch_ray_notdist_median()
+    # skip_test_batch_ray_dist_median()
+    test_stream_ray_notdist_median()
+    # skip_test_stream_ray_dist_median()
 
-    test_multithread_notdist_min()
-    test_multiprocess_notdist_min()
-    test_ray_notdist_min()
+    test_batch_multithread_notdist_min()
+    test_batch_multiprocess_notdist_min()
+    test_batch_ray_notdist_min()
+    # skip_test_batch_ray_dist_min()
+    test_stream_ray_notdist_min()
+    # skip_test_stream_ray_dist_min()
 
-    test_multithread_notdist_sum()
-    test_multiprocess_notdist_sum()
-    test_ray_notdist_sum()
-    # skip_test_multithread_notdist_debug_sum()
+    test_batch_multithread_notdist_sum()
+    test_batch_multiprocess_notdist_sum()
+    test_batch_ray_notdist_sum()
+    # skip_test_batch_ray_dist_sum()
+    test_stream_ray_notdist_sum()
+    # skip_test_stream_ray_dist_sum()
+    # skip_test_batch_multithread_notdist_debug_sum()
