@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#define USE_DEPRECATED_API
 #include "tools/converter/converter.h"
 #include <memory>
 #include <vector>
@@ -46,6 +45,7 @@
 #include "tools/converter/config_parser/quant_param_parser.h"
 #include "tools/common/string_util.h"
 #include "src/common/file_utils.h"
+#include "ops/dynamic_shape.h"
 
 namespace mindspore {
 extern "C" {
@@ -143,7 +143,12 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
   MS_CHECK_TRUE_MSG(graph != nullptr, RET_ERROR, "Transform anf graph return nullptr.");
   // export protobuf
   if (param->export_mindir == kMindIR) {
-    auto status = UpdateFuncGraphInputAndOutputNames(graph);
+    auto status = ReplaceShapeWithDynamicShape(graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Replace shape node with dynamic shape op failed";
+      return RET_ERROR;
+    }
+    status = UpdateFuncGraphInputAndOutputNames(graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Update input and output names of funcgraph failed.";
       return RET_ERROR;
@@ -207,7 +212,12 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
 
   // export protobuf
   if (param->export_mindir == kMindIR) {
-    auto status = UpdateFuncGraphInputAndOutputNames(graph);
+    auto status = ReplaceShapeWithDynamicShape(graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Replace shape node with dynamic shape op failed";
+      return RET_ERROR;
+    }
+    status = UpdateFuncGraphInputAndOutputNames(graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Update input and output names of funcgraph failed.";
       return RET_ERROR;
@@ -222,6 +232,50 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
     }
   }
   *meta_graph = TransferFuncGraph(param, graph);
+  return RET_OK;
+}
+
+int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph,
+                           FuncGraphPtr func_graph) {
+  MindsporeImporter ms_import;
+  auto func_graph_base = api::MakeShared<api::FuncGraph>(ms_import.CheckAndUpdateFuncGraph(param, func_graph));
+  if (func_graph_base == nullptr) {
+    MS_LOG(ERROR) << "Get funcGraph failed for fmk: " << param->fmk_type;
+    return RET_ERROR;
+  }
+  auto func_graph_ptr = ConvertGraph(func_graph_base);
+  if (func_graph_ptr == nullptr) {
+    MS_LOG(ERROR) << "func graph is invalid.";
+    return RET_ERROR;
+  }
+  if (UpdateFuncGraphInputsAndOutputsDtype(func_graph_ptr) != RET_OK) {
+    MS_LOG(ERROR) << "Update graph inputs and outputs dtype failed.";
+    return RET_ERROR;
+  }
+  if (func_graph_ptr == nullptr) {
+    MS_LOG(ERROR) << "Parser/Import model return nullptr";
+    return RET_ERROR;
+  }
+
+  MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, RET_ERROR, "funcgraph_transform init failed");
+  func_graph_ptr = funcgraph_transform_->Transform(func_graph_ptr, param);
+  if (func_graph_ptr == nullptr) {
+    MS_LOG(ERROR) << "Transform anf graph return nullptr";
+    return RET_ERROR;
+  }
+
+  // export protobuf
+  if (param->export_mindir == kMindIR) {
+    auto status = MindIRSerialize(param, func_graph_ptr);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Export to mindir failed";
+      return RET_ERROR;
+    } else {
+      MS_LOG(DEBUG) << "Export to mindir success";
+      return RET_OK;
+    }
+  }
+  *meta_graph = TransferFuncGraph(param, func_graph_ptr);
   return RET_OK;
 }
 
@@ -554,6 +608,54 @@ std::string ConverterImpl::GetStrFromConfigFile(const std::string &file, const s
     }
   }
   return res;
+}
+
+int ConverterImpl::ReplaceShapeWithDynamicShape(FuncGraphPtr &graph) {
+  auto node_list = graph->TopoSort(graph->return_node());
+  for (auto &node : node_list) {
+    if (opt::CheckPrimitiveType(node, prim::kPrimShape)) {
+      if (!utils::isa<CNodePtr>(node)) {
+        continue;
+      }
+      CNodePtr cnode = node->cast<CNodePtr>();
+      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+      if (prim == nullptr) {
+        MS_LOG(ERROR) << cnode->fullname_with_scope() << "get value node failed";
+        return RET_ERROR;
+      }
+      auto value = prim->GetAttr("infer_done");
+      if (value == nullptr) {
+        MS_LOG(ERROR) << cnode->fullname_with_scope() << " get infer_node attr failed";
+        return RET_ERROR;
+      }
+      bool infer_node = GetValue<bool>(value);
+      if (!infer_node) {
+        auto dynamic_shape_prim = std::make_shared<ops::DynamicShape>();
+        if (dynamic_shape_prim == nullptr) {
+          MS_LOG(ERROR) << "Make DynamicShape op failed";
+          return RET_ERROR;
+        }
+        auto dynamic_shape_prim_c = dynamic_shape_prim->GetPrim();
+        if (dynamic_shape_prim_c == nullptr) {
+          MS_LOG(ERROR) << "Get the primitive of dynamic shape op failed";
+          return RET_ERROR;
+        }
+        auto inputs = cnode->inputs();
+        inputs.erase(inputs.begin());
+        auto dynamic_shape_node = graph->NewCNode(dynamic_shape_prim_c, inputs);
+        auto manager = Manage(graph, true);
+        if (manager == nullptr) {
+          MS_LOG(ERROR) << "Replace shape node " << cnode->fullname_with_scope() << " failed";
+          return RET_ERROR;
+        }
+        if (!manager->Replace(cnode, dynamic_shape_node)) {
+          MS_LOG(ERROR) << "Replace shape node " << cnode->fullname_with_scope() << " failed";
+          return RET_ERROR;
+        }
+      }
+    }
+  }
+  return RET_OK;
 }
 
 int CheckFmkType(const std::shared_ptr<ConverterPara> &param) {
