@@ -103,7 +103,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CCSRC_DIR}/backend/common/somas/somas_solver_core.cc
         ${CCSRC_DIR}/backend/common/somas/somas_solver_alg.cc
         ${CCSRC_DIR}/backend/graph_compiler/graph_partition.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/mock/segment_runner.cc
+        ${CCSRC_DIR}/runtime/pynative/graph_adapter.cc
+        # ${CMAKE_CURRENT_SOURCE_DIR}/mock/segment_runner.cc
         ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
         ${CCSRC_DIR}/runtime/device/kernel_info.cc
         ${CCSRC_DIR}/runtime/device/convert_tensor_utils.cc
