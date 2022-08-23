@@ -1778,11 +1778,10 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
   } else {
     auto pred_adpt = FindAdapter(input, training_);
     MS_EXCEPTION_IF_NULL(pred_adpt);
-    if (IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
+    // TODO(jiaorui): delete after identity optimization
+    if (skiped_maketuple_.find(input) != skiped_maketuple_.end()) {
       MS_LOG(INFO) << "Skip MakeTuple input, node:" << node->fullname_with_scope()
                    << ", input node: " << input->fullname_with_scope();
-      // TODO(jiaorui): delete after identity optimization
-      // skip redundant maketuple (const folding)
       *handles = GetAllInputHandle(input->cast<CNodePtr>());
     } else if (pred_adpt->IsDyOutputOp(0)) {
       MS_EXCEPTION_IF_NULL(Convert(input));
@@ -1818,9 +1817,12 @@ std::vector<OutHandler> DfGraphConvertor::GetAllInputHandle(const CNodePtr &node
   return handles;
 }
 
-void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(adpt);
+bool DfGraphConvertor::SkipMakeTuple(const CNodePtr node) const {
   MS_EXCEPTION_IF_NULL(node);
+  if (!IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    MS_LOG(WARNING) << "The input node is not MakeTuple, but is " << node->fullname_with_scope();
+    return false;
+  }
   auto manager = anf_graph_->manager();
   if (manager == nullptr) {
     auto new_manager = MakeManager({anf_graph_});
@@ -1832,12 +1834,38 @@ void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePt
   MS_EXCEPTION_IF_NULL(manager);
   auto node_users = manager->node_users()[node];
   // TODO(jiaorui): delete after v1 is deprecated
+  // TODO(jiaorui): delete after identity optimization
   // MakeTuple's node user is merge
-  // MakeTuple only have one user and the user is not TupleGetItem skip.
+  // MakeTuple only has one user and the user is not TupleGetItem skip.
+  // Skip redundant maketuple (const folding)
   if (node_users.size() == 1 && !IsPrimitiveCNode(node_users.begin()->first, prim::kPrimTupleGetItem)) {
+    auto node_user = node_users.begin()->first;
+    MS_EXCEPTION_IF_NULL(node_user);
+    auto cnode_user = node_user->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode_user);
+    // MakeTuple is the control input, not skip.
+    auto result = std::find(cnode_user->inputs().begin(), cnode_user->inputs().end(), node);
+    if (result == cnode_user->inputs().end()) {
+      MS_LOG(EXCEPTION) << "Can not find " << node->fullname_with_scope() << " from input of node "
+                        << cnode_user->fullname_with_scope();
+    } else {
+      auto index = result - cnode_user->inputs().begin();
+      return IsDataInput(node_user, node, index);
+    }
+  }
+  return false;
+}
+
+void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(adpt);
+  MS_EXCEPTION_IF_NULL(node);
+  // TODO(jiaorui): delete after identity optimization pass
+  if (SkipMakeTuple(node)) {
     MS_LOG(INFO) << "Skip set MakeTuple input handle, node: " << node->fullname_with_scope();
+    skiped_maketuple_.insert(node);
     return;
   }
+
   auto handles = GetAllInputHandle(node);
   auto ret = adpt->setInput(Convert(node), 1, std::make_shared<std::vector<OutHandler>>(handles));
   if (ret != SUCCESS) {
@@ -1876,7 +1904,7 @@ void DfGraphConvertor::SetNodeControlInput(const AnfNodePtr &node, const AnfNode
     return;
   }
   if (input->isa<Parameter>() && HasAbstractMonad(input)) {
-    // TODO(jiaorui): debug
+    // TODO(jiaorui): debug level
     MS_LOG(INFO) << "Node input is monad node, do not add control. node:" << node->fullname_with_scope()
                  << ", input: " << input->ToString();
     return;
@@ -1910,6 +1938,7 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
     return;
   }
 
+  // TODO(jiaorui): delete
   if (IsPrimitiveCNode(node, prim::kPrimMerge)) {
     SetMergeInput(adpt, node);
     return;
