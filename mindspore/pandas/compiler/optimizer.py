@@ -15,10 +15,10 @@
 import math
 import pandas
 
-import mindspore.pandas as mpd
 from .graph import LogicalPlan, PhysicalPlan
 from .statistics import Statistics
 from .query_plan import Function, Operator, fn_op_map
+import mindspore.pandas as mpd
 
 
 
@@ -733,7 +733,7 @@ class Optimizer:
 
     def task_chain_new_check(self,node_id):
         node, op, fn = self.get_node(node_id)
-        return op != Operator.SOURCE #and op != Operator.REDUCEBYKEY
+        return op != Operator.SOURCE and op != Operator.SOURCEREP
 
     def create_task_chain2(self):
         dfs_nodes = self.phys_plan.postorder_nodes(self.phys_plan.root)
@@ -765,18 +765,73 @@ class Optimizer:
                     source_node_id = self.phys_plan.add_node(name=Operator.SOURCE, func=Function.NODE, stats=node['stats'], _offset=0, _id=child_ids[0])
                     self.phys_plan.add_edge(node_id, source_node_id)
                     chain_nodes.append(source_node_id)
-                    
+
 
                 ##OPEN: shoudl we check other nodes here first???
                 task_graph.copy_graph(self.phys_plan, chain_nodes)
                 new_node_id = self.phys_plan.add_node(name=cur_op, func=Function.TASKCHAIN, _graph=task_graph, stats=cur_node['stats'])
                 ##repalce current node with task chain node
                 if source_node_id:
-                   self.phys_plan.remove_edge(node_id, source_node_id)
+                    self.phys_plan.remove_edge(node_id, source_node_id)
                 self.phys_plan.replace_node(node_id, new_node_id)
 
             ##else do nothin to this node
+        
+    def create_repartition(self):
+        """
+        Replace the current source node with a new source node and replicates 
+        the paths from source to other maps. Each path is used to process a partition later.
 
+        In the stream mode, the new source node reads chunk of data and divides it into partitions.
+        number of partitions is set in config->partition_shape[1]
+
+        """
+        in_graph = self.phys_plan.graph
+        in_root = self.phys_plan.root
+        dfs_nodes = self.phys_plan.preorder_nodes(self.phys_plan.root)
+        new_phys_plan = LogicalPlan()
+        old_new_map = dict()
+        for node_id in dfs_nodes:
+            node = in_graph.nodes[node_id]
+            func = node['func']
+            name = node['name']
+            # print('physical graph node id', node_id, ' func', func, ' name', name)
+            
+            # replicate the paths containing maps for each partition
+            # here we only care about the repartitioning on the columns
+            if name == Operator.MAP1:
+                for i in range(mpd.config.partition_shape[1]):
+                        new_node_id = new_phys_plan.clone_node(node)
+                        if not node_id in old_new_map:
+                            old_new_map[node_id] = []
+                        old_new_map[node_id].append(new_node_id)
+            else:
+                # replace the source with new source operation to create partitions later
+                if name == Operator.SOURCE:
+                    node['name'] = Operator.SOURCEREP
+                
+                new_node_id = new_phys_plan.clone_node(node)
+                if not node_id in old_new_map:
+                    old_new_map[node_id] = []
+                old_new_map[node_id].append(new_node_id)
+                
+            if node_id == in_root:
+                new_phys_plan.root = new_node_id
+        
+        # add the edges to the new graph
+        for node_id in dfs_nodes:
+            edges = self.phys_plan.edges(node_id)
+            for edge in edges:
+                src_node = in_graph.nodes[edge[0]]
+                dest_node = in_graph.nodes[edge[1]]
+                new_src_nodes = old_new_map[edge[0]]
+                new_dest_nodes = old_new_map[edge[1]]
+                for i in range(len(new_src_nodes)):
+                    for j in range(len(new_dest_nodes)):
+                        u = new_src_nodes[i]
+                        v = new_dest_nodes[j]
+                        new_phys_plan.add_edge(new_src_nodes[i], new_dest_nodes[j])
+        self.phys_plan = new_phys_plan
 
     def create_subgraph(self):
         # A collection of rewrite rules that work by traversing depth-first-search
@@ -803,10 +858,13 @@ class Optimizer:
             print("=== Physical Plan  ===")
             print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, True))
             #print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, self.pr_details))
+        if mpd.config.stream_repartition:
+            self.create_repartition()
         self.create_task_chain2()
         if self.debug:
             print("=== Task chain  Plan  ===")
             print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, True))
+
         self.create_subgraph()
         if self.debug:
             print("=== subgraph  Plan  ===")

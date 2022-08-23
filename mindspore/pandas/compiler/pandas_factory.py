@@ -418,7 +418,7 @@ class MathOp:
 
     def __call__(self, df, other):
         if isinstance(df, pandas.Series):
-            return self.series_func(df, other)
+            return self.series_func(df, other, fill_value=self.fill_value)
         return self.func(df, other, axis=self.axis, level=self.level, fill_value=self.fill_value)
 
 
@@ -770,7 +770,9 @@ class GetItem:
         self.is_scalar = kwargs.get('is_scalar', False)
         self.kwargs = kwargs
 
-    def __call__(self, df, key, other=None):
+    def __call__(self, df, key=None, other=None):
+        if key is None:
+            key = self.kwargs['column']
         if self.is_scalar:
             key = key.squeeze(1)
         df = df[key]

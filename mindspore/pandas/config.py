@@ -18,7 +18,7 @@ mode = "lazy"
 runtime = "dist"            #dist or local
 backend = "python"
 concurrency = "ray"
-partition_shape = (2, 1)
+partition_shape = (2,1)
 debug_mode = True
 # auto deploy datasystem services, please set DATASYSTEM_PATH
 deploy_datasystem = True
@@ -31,3 +31,4 @@ use_shuffle_actor = True
 process_mode = "stream"      #batch or stream
 stream_parallelism = 3     # this is how many workers per task chain
 ops_per_chain = 100   # limit on # ops per task chain
+stream_repartition = False # repartition on the columns

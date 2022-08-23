@@ -1,9 +1,10 @@
 import ray
 import queue
+import numpy
 from mindspore.pandas.compiler.query_plan import Function, Operator, fn_op_map
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 import mindspore.pandas.dist.stream_operator as ops
-import numpy
+import mindspore.pandas as mpd
 
 @ray.remote
 class StreamExecutor:
@@ -13,6 +14,7 @@ class StreamExecutor:
         self.dest_executors = []
         self.input_queue = queue.Queue()
         self.is_source = False
+        self.is_source_rep = False # if the source node should repartition
         self.container_type = list
         ##flag to say whether we are passing KV ids instead of data itself, ponly used for source op for now, but could be used in Q
         self.need_get = False 
@@ -25,13 +27,23 @@ class StreamExecutor:
         op = ops.SourceOp(fn, **kwargs)
         self.op_chain.append(op)
         self.is_source = True
-
+    
+    def build_source_rep(self, node_id, **kwargs):
+        fn = kwargs.pop('fn')
+        op = ops.SourceRepOp(fn)
+        self.op_chain.append(op)
+        self.is_source_rep = True
+        
     def build_map(self, node_id, fn):
         op = ops.MapOp(fn)
         self.op_chain.append(op)
 
     def build_reduce(self, node_id, fn):
         op = ops.ReduceOp(fn)
+        self.op_chain.append(op)
+
+    def build_reduce_math_op(self, node_id, fn):
+        op = ops.ReduceMathOp(fn)
         self.op_chain.append(op)
 
     def build_source_ref(self, node_id, plan):
@@ -73,10 +85,14 @@ class StreamExecutor:
                 
             elif name == Operator.REDUCE:
                 if func == Function.SUM:
-                    fn = ff.math_op('add')
+                    fill_value = None
+                    if mpd.config.stream_repartition:
+                        fill_value = 0
+                    fn = ff.math_op('add', fill_value=fill_value)
+                    self.build_reduce_math_op(node_id, fn)
                 elif func == Function.UDF:
                     fn = args.pop('fn')
-                self.build_reduce(node_id, fn)
+                    self.build_reduce(node_id, fn)
                 
             elif name == Operator.GROUPBY:
                 if func == Function.GROUPBY:
@@ -95,11 +111,14 @@ class StreamExecutor:
                 
             elif name == Operator.SOURCE and func == Function.UDF:
                 self.build_source(node_id, **args)
-                
+  
             elif name == Operator.SOURCE and func != Function.NODE:
                 ##the frame is included in the graph as a cached result
                 self.build_source_ref(node_id, self.exec_plan)
-                
+
+            elif name == Operator.SOURCEREP and func == Function.UDF:
+                self.build_source_rep(node_id, **args)
+
             else: 
                 pass
                 #print("ignoring as simple refernece... ", node_id, func, name)
@@ -127,20 +146,30 @@ class StreamExecutor:
         try:
             print('start executor', self.exid, 'is_source', self.is_source, ' dest=', self.dest_executors)
             output=None
-            if self.is_source:
+            if self.is_source or self.is_source_rep:
                 num_dest = len(self.dest_executors)
                 cur_dest_idx = 0
                 source_op = self.op_chain[0]
                 for data in source_op:
-                    #print('source data', data)
+                    #print('source data', type(data))
                     if self.need_get:
                         data = data.item().get()
+
                     if self.dest_executors:
-                        dest_id, dest = self.dest_executors[cur_dest_idx]
-                        dest.put.remote(data)
-                        cur_dest_idx += 1
-                        if cur_dest_idx >= num_dest:
-                            cur_dest_idx = 0
+                        if self.is_source:
+                            dest_id, dest = self.dest_executors[cur_dest_idx]
+                            dest.put.remote(data)
+                            cur_dest_idx += 1
+                            if cur_dest_idx >= num_dest:
+                                cur_dest_idx = 0
+                        elif self.is_source_rep:
+                            for j in range(mpd.config.partition_shape[1]):
+                                dest_id, dest = self.dest_executors[cur_dest_idx]
+                                dest.put.remote(data[j])
+                                cur_dest_idx += 1
+                                if cur_dest_idx >= num_dest:
+                                    cur_dest_idx = 0
+                        
                     else:
                         self.sink_outputs.append(data)
                         output = data
@@ -174,7 +203,6 @@ class StreamExecutor:
         except Exception as e:
             print("Caught execption in StreamExecutor while processing data", e)
 
-        
         print('executor ', self.exid, ' stopped')
         return self.exid
 

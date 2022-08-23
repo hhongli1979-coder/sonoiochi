@@ -48,6 +48,7 @@ class Operator(Enum):
     REGION = 15
     TASKCHAIN = 16
     REDUCEBYKEY = 17
+    SOURCEREP = 18
 
     def __str__(self):
         str_map: dict = {
@@ -68,7 +69,8 @@ class Operator(Enum):
             Operator.REDUCE: 'Reduce',
             Operator.REGION: 'Region',
             Operator.TASKCHAIN: 'TaskChain',
-            Operator.REDUCEBYKEY: 'ReduceByKey'
+            Operator.REDUCEBYKEY: 'ReduceByKey',
+            Operator.SOURCEREP: 'ReadRepartition'
         }
         try:
             str = str_map[self]
@@ -129,7 +131,7 @@ class Function(Enum):
             Function.TO_CSV: 'to_csv',
             Function.UDF: 'UDF',
             Function.NODE: 'NODE_REFERENCE',
-            Function.TASKCHAIN: 'TASKCHAIN',
+            Function.TASKCHAIN: 'TASKCHAIN'
         }
         try:
             str = str_map[self]

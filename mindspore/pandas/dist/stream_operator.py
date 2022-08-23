@@ -1,5 +1,9 @@
 import pandas
+import concurrent.futures
+import numpy as np
 import mindspore.pandas as mpd
+
+
 
 class MapOp:
     def __init__(self, fn):
@@ -34,6 +38,18 @@ class ReduceOp:
             self.reduced_data = self.fn(self.reduced_data)
             
         #print('ReduceOp output', self.reduced_data)
+        return self.reduced_data
+
+class ReduceMathOp:
+    def __init__(self, fn):
+        self.fn = fn
+        self.reduced_data = None
+
+    def __call__(self, data):
+        if self.reduced_data is None:
+            self.reduced_data = data
+        else:
+            self.reduced_data = self.fn(self.reduced_data, data)
         return self.reduced_data
 
 
@@ -109,3 +125,100 @@ class KeyReduceOp:
         self.reduced_data_map[key] = reduced_value
         #print('KeyReduceOp output', self.reduced_data_map)
         return self.reduced_data_map
+
+class SourceRepOp:
+    def __init__(self, fn):
+        self.fn = fn
+        self.partition_shape = mpd.config.partition_shape
+        self.mblock_size = mpd.config.mblock_size
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        data = next(self.fn)
+        df = data
+        if isinstance(data, pandas.DataFrame) or isinstance(data, pandas.Series):
+            output_df = self.get_slice(data)
+            return output_df
+        return [data]
+
+    def get_slice(self, df):
+        row_size, col_size = self.partition_shape
+        mblock_size = self.mblock_size
+        
+        is_series = isinstance(df, pandas.Series)
+        if is_series:
+            row_len = len(df.index)
+            col_len = None
+        else:
+            row_len = len(df.index)
+            col_len = len(df.columns)
+        if row_len == 0:
+            # If dataframe is empty, there is no need to repartition it
+            return df
+
+        row_quot = row_len // row_size
+        col_quot = col_len // col_size if not col_len == None else None
+        if row_quot == 0 and (col_quot == 0 or col_quot is None):
+            # small dataframe, there is no need to repartition it
+            return df
+
+        if row_quot != 0:
+            row_remain = row_len % row_size
+            row_block_size = row_quot
+
+            last_row_block_size = row_quot if row_remain == 0 else row_quot + row_remain
+            part_row_size = max(row_block_size, mblock_size)
+            last_part_row_size = max(last_row_block_size, mblock_size)
+            if part_row_size < mblock_size:
+                row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
+                row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
+            else:
+                row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size-1)]]
+                row_slices.append(slice(part_row_size*(row_size-1), part_row_size*(row_size-1)+last_part_row_size))
+        else:
+            row_size = mblock_size
+            row_slices = [slice(0, row_len)]
+
+        if col_quot is not None and col_quot != 0:
+            col_remain = col_len % col_size
+            col_block_size = col_quot
+            last_col_block_size = col_quot if col_remain == 0 else col_quot + col_remain
+            part_col_size = max(col_block_size, mblock_size)
+            last_part_col_size = max(last_col_block_size, mblock_size)
+            if part_col_size < mblock_size:
+                col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
+                col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+            else:
+                col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size-1)]]
+                col_slices.append(slice(part_col_size*(col_size-1), part_col_size*(col_size-1)+last_part_col_size))
+        else:
+            col_size = mblock_size
+            col_slices = [slice(0, col_len)]
+
+        if row_size == 1 and col_size == 1:
+            #No need to repartition if output size will be the same
+            return df
+
+        def slice_task(df, i, j, row_slice, col_slice, is_series=False):
+                if is_series:
+                    raise NotImplementedError
+                elif type(df) == list:
+                    raise NotImplementedError
+                    # return Partition.put(data=df[row_slice].copy(), coord=(i, j))
+                elif row_slice is None:
+                    return df.iloc[:, col_slice].copy()
+        output_parts = np.ndarray((col_size), dtype=object)
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+                future_parts = {}
+                for cs, j in zip(col_slices, range(col_size)):
+                    future_parts[executor.submit(slice_task, df, 0, j, None, cs)] = j
+             
+                for future in concurrent.futures.as_completed(future_parts):
+                    coord = future_parts[future]
+                    output_parts[coord] = future.result()
+
+        return output_parts
+
+

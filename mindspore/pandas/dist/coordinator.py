@@ -257,6 +257,10 @@ class RegionCoordinator:
                 chain_graph = PhysicalPlan()
                 chain_graph.clone_node(node)
                 self.source_node = node_id
+            elif name == Operator.SOURCEREP and func == Function.UDF:
+                chain_graph = PhysicalPlan()
+                chain_graph.clone_node(node)
+                self.source_node = node_id
             elif name == Operator.SOURCE and func != Function.NODE:
                 chain_graph = PhysicalPlan()
                 inner_node = chain_graph.clone_node(node)
@@ -326,6 +330,7 @@ class RegionCoordinator:
         #print('execution time', t2 - t1)
         #for debugging ray, slow down program termination so get all outputs
         #time.sleep(2)
+
 
         #print('all done')
         sink_executor = self.exec_plan.get_executor(self.exec_plan.root)
