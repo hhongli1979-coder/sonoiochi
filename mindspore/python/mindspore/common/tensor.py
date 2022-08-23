@@ -5591,8 +5591,6 @@ class COOTensor(COOTensor_):
             ``CPU`` ``GPU``
 
         Examples:
-            >>> from mindspore import Tensor, COOTensor
-            >>> from mindspore import dtype as mstype
             >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int64)
             >>> values0 = Tensor([1, 2], dtype=mstype.int32)
             >>> shape0 = (3, 4)
