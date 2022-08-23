@@ -15,6 +15,7 @@
 # ============================================================================
 set -e
 BASE_PATH=$(cd "$(dirname $0)"; pwd)
+<<<<<<< HEAD
 rm -rf ${BASE_PATH}/simple_net
 mkdir ${BASE_PATH}/simple_net
 export MS_ENABLE_GE=1
@@ -35,4 +36,12 @@ else
     echo "[INFO] test simple net with ge backend success."
 fi
 
+=======
+export MS_ENABLE_GE=1
+export MS_GE_TRAIN=0
+export PYTHONPATH=${BASE_PATH}/:$PYTHONPATH
+pytest -s -v test_simple_net.py > test_simple_net.log 2>&1 &
+unset MS_ENABLE_GE
+unset MS_GE_TRAIN
+>>>>>>> change default backend in debug graph mode, and set uni folder for ge
 exit 0

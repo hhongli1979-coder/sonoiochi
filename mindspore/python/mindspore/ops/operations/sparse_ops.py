@@ -1126,9 +1126,6 @@ class SparseAdd(Primitive):
         ``CPU`` ``GPU``
 
     Examples:
-        >>> from mindspore import Tensor
-        >>> from mindspore import dtype as mstype
-        >>> from mindspore.ops.operations.sparse_ops import SparseAdd
         >>> indics0 = Tensor([[0, 1], [1, 2]], dtype=mstype.int64)
         >>> values0 = Tensor([1, 2], dtype=mstype.int32)
         >>> shape0 = Tensor([3, 4], dtype=mstype.int64)
