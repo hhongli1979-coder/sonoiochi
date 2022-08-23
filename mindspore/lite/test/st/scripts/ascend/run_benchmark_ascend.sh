@@ -107,7 +107,7 @@ function Run_Benchmark() {
         if [ $? = 0 ]; then
             run_result=${backend}': '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result=${backend}': '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result=${backend}': '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file};
         fi
 
     done < ${models_ascend_config}
