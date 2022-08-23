@@ -26,26 +26,18 @@ from mindspore.ops import operations as P
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
 
-class NetRelu(nn.Cell):
-    def __init__(self):
-        super(NetRelu, self).__init__()
-        self.relu = P.ReLU()
-        self.x = Parameter(initializer(Tensor(np.array([[[[-1, 1, 10],
-                                                          [1, -1, 1],
-                                                          [10, 1, -1]]]]).astype(np.float32)), [1, 1, 3, 3]), name='x')
-
-    def construct(self):
-        return self.relu(self.x)
-
-
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_relu():
-    relu = NetRelu()
-    output = relu()
+@pytest.mark.parametrize('dtype', [np.float32, np.uint16, np.uint32, np.uint64])
+def test_relu(dtype):
+    x = Parameter(initializer(Tensor(np.array([[[[-1, 1, 10],
+                                                 [1, -1, 1],
+                                                 [10, 1, -1]]]]).astype(dtype)), [1, 1, 3, 3]), name='x')
+
+    output = P.ReLU()(x)
     expect = np.array([[[[0, 1, 10,],
                          [1, 0, 1,],
-                         [10, 1, 0.]]]]).astype(np.float32)
+                         [10, 1, 0]]]]).astype(dtype)
     print(output)
     assert (output.asnumpy() == expect).all()
