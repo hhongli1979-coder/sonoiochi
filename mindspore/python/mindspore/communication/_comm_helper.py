@@ -19,7 +19,7 @@ from mindspore import context
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _is_ps_mode, _get_ps_context
 from mindspore import log as logger
 from mindspore.communication._hccl_management import load_lib as hccl_load_lib
-from mindspore._c_expression import get_rank_id, get_rank_size, CollectiveManager
+from mindspore._c_expression import CollectiveManager
 
 _HCCL_AVAILABLE = False
 _HCCL_TEST_AVAILABLE = False
@@ -264,10 +264,7 @@ def _get_rank_helper(group, backend):
             rank_id = hccl.get_rank_id()
         else:
             rank_id = hccl.get_rank_id(group)
-    elif backend == Backend.NCCL:
-        rank_id = get_rank_id(group)
-    elif backend == Backend.MCCL:
-        # Call cluster getting rank function.
+    elif backend in (Backend.NCCL, Backend.MCCL):
         rank_id = CollectiveManager.get_instance().get_rank_id(group)
     else:
         raise ValueError("For '_get_rank_helper', the argument 'backend' {} is not supported, "
@@ -332,10 +329,7 @@ def _get_size_helper(group, backend):
             size = hccl.get_rank_size()
         else:
             size = hccl.get_rank_size(group)
-    elif backend == Backend.NCCL:
-        size = get_rank_size(group)
-    elif backend == Backend.MCCL:
-        # Call cluster getting group size function.
+    elif backend in (Backend.NCCL, Backend.MCCL):
         size = CollectiveManager.get_instance().get_group_size(group)
     else:
         raise ValueError("For '_get_size_helper', the argument 'backend' {} is not supported, "

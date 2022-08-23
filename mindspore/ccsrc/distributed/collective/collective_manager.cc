@@ -143,12 +143,6 @@ bool CollectiveManager::Initialize() {
   device_type_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   MS_LOG(INFO) << "Start initializing collective communication for backend: " << device_type_ << "...";
 
-  if (device_type_ == kAscendDevice) {
-    MS_LOG(WARNING) << "The Ascend backend is not supported by CollectiveManager for now. So the collcetive "
-                       "communication lib will be replaced by library on host side.";
-    device_lib_supported_ = false;
-  }
-
   // Step 1: Initialize host side collective communication.
   if (!InitHostCommlib()) {
     MS_LOG(ERROR) << "Failed to initialize host communication library.";
