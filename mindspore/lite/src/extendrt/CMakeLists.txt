@@ -144,7 +144,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_dependencies(mindspore-extendrt mindspore-kernel-graph)
 
     add_subdirectory(cxx_api)
-    add_subdirectory(delegate/graph_executor/litert)
+    # add_subdirectory(delegate/graph_executor/litert)
 
     # when cpu kernel is need
     #if(NOT MSLITE_ENABLE_ACL)
