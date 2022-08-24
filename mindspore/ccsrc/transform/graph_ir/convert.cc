@@ -1780,8 +1780,8 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
     MS_EXCEPTION_IF_NULL(pred_adpt);
     // TODO(jiaorui): delete after identity optimization
     if (skiped_maketuple_.find(input) != skiped_maketuple_.end()) {
-      MS_LOG(INFO) << "Skip MakeTuple input, node:" << node->fullname_with_scope()
-                   << ", input node: " << input->fullname_with_scope();
+      MS_LOG(WARNING) << "Skip MakeTuple input, node:" << node->fullname_with_scope()
+                      << ", input node: " << input->fullname_with_scope();
       *handles = GetAllInputHandle(input->cast<CNodePtr>());
     } else if (pred_adpt->IsDyOutputOp(0)) {
       MS_EXCEPTION_IF_NULL(Convert(input));
@@ -1819,6 +1819,7 @@ std::vector<OutHandler> DfGraphConvertor::GetAllInputHandle(const CNodePtr &node
 
 bool DfGraphConvertor::SkipMakeTuple(const CNodePtr node) const {
   MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(WARNING) << "start: (skip maketuple)" << node->fullname_with_scope();
   if (!IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
     MS_LOG(WARNING) << "The input node is not MakeTuple, but is " << node->fullname_with_scope();
     return false;
@@ -1850,8 +1851,15 @@ bool DfGraphConvertor::SkipMakeTuple(const CNodePtr node) const {
                         << cnode_user->fullname_with_scope();
     } else {
       auto index = result - cnode_user->inputs().begin();
+      MS_LOG(WARNING) << "Maketuple: " << node->fullname_with_scope()
+                      << ", node user: " << node_user->fullname_with_scope() << ", index: " << index;
       return IsDataInput(node_user, node, index);
     }
+  }
+  MS_LOG(WARNING) << "node user size: " << node_users.size();
+  for (auto item : node_users) {
+    MS_LOG(WARNING) << "node user : " << item.first->fullname_with_scope() << " of maketuple "
+                    << node->fullname_with_scope();
   }
   return false;
 }
@@ -1861,10 +1869,11 @@ void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePt
   MS_EXCEPTION_IF_NULL(node);
   // TODO(jiaorui): delete after identity optimization pass
   if (SkipMakeTuple(node)) {
-    MS_LOG(INFO) << "Skip set MakeTuple input handle, node: " << node->fullname_with_scope();
+    MS_LOG(WARNING) << "Skip set MakeTuple input handle, node: " << node->fullname_with_scope();
     skiped_maketuple_.insert(node);
     return;
   }
+  MS_LOG(WARNING) << "set maketuple input handle: " << node->fullname_with_scope();
 
   auto handles = GetAllInputHandle(node);
   auto ret = adpt->setInput(Convert(node), 1, std::make_shared<std::vector<OutHandler>>(handles));
