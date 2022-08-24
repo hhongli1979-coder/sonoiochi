@@ -406,8 +406,6 @@ size_t GetSliceNumFromSgtSliceInfo(const ThreadSliceInfo &slice_info) {
 void CopyBasicSgtSliceInfo(const ThreadSliceInfo &src, ThreadSliceInfo *dst) {
   dst->thread_scope_id = src.thread_scope_id;
   dst->thread_mode = src.thread_mode;
-  dst->is_first_node = src.is_first_node;
-  dst->is_last_node = src.is_last_node;
   dst->orig_node = src.orig_node;
   dst->slice_num = src.slice_num;
   dst->window_size = src.window_size;

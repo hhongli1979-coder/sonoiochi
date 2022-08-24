@@ -48,8 +48,6 @@ bool CheckDirPath(char *dir_path) {
 void from_json(const nlohmann::json &json, ThreadSliceInfo &value) {
   json.at("thread_mode").get_to(value.thread_mode);
   json.at("thread_scope_id").get_to(value.thread_scope_id);
-  json.at("is_first_node").get_to(value.is_first_node);
-  json.at("is_last_node").get_to(value.is_last_node);
   json.at("orig_node").get_to(value.orig_node);
   json.at("slice_num").get_to(value.slice_num);
   json.at("window_size").get_to(value.window_size);
@@ -67,8 +65,6 @@ void from_json(const nlohmann::json &json, ThreadSliceInfo &value) {
 void to_json(nlohmann::json &json, const ThreadSliceInfo &value) {
   json = nlohmann::json{{"thread_mode", value.thread_mode},
                         {"thread_scope_id", value.thread_scope_id},
-                        {"is_first_node", value.is_first_node},
-                        {"is_last_node", value.is_last_node},
                         {"orig_node", value.orig_node},
                         {"slice_num", value.slice_num},
                         {"window_size", value.window_size},
@@ -137,13 +133,6 @@ void GetNodesBuildInfo(const AnfNodePtrList &nodes, std::vector<std::string> *fo
     device_types->push_back(build_info->GetOutputDeviceType(node_with_idx.second));
     reshape_types->push_back(build_info->GetOutputReshapeType(node_with_idx.second));
   }
-}
-
-AnfNodePtr CopyPrimNodeWithAttrs(const CNodePtr &node) {
-  auto prim = GetCNodePrimitive(node);
-  auto new_prim = std::make_shared<Primitive>(prim->name());
-  new_prim->SetAttrs(prim->attrs());
-  return NewValueNode(new_prim);
 }
 
 std::optional<std::string> GetDefaultLibDirPath() {
