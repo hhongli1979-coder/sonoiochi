@@ -144,7 +144,9 @@ void SetInternalOutputAttr(const AnfNodePtr &node) {
     return;
   }
   auto p = GetCNodePrimitive(node);
-  if (p == nullptr) return;
+  if (p == nullptr) {
+    return;
+  }
   auto prim_node = NewValueNode(p->Clone());
   node->cast<CNodePtr>()->set_input(kAnfPrimitiveIndex, prim_node);
   common::AnfAlgo::SetNodeAttr(kAttrIsInternalOutputNopNode, MakeValue(true), node);
@@ -332,7 +334,7 @@ std::vector<CNodePtr> KernelGraph::SortStartLabelAndEndGoto() {
     // This prevent Mul be skipped.
     //
     if (IsPrimitiveCNode(node, prim::kPrimLabelSet) && (re_order.back() != node->input(1))) {
-      auto iter = std::find(re_order.rbegin() + 1, re_order.rend(), node->input(1));
+      auto iter = std::find(re_order.crbegin() + 1, re_order.crend(), node->input(1));
       if (iter != re_order.rend()) {
         re_order.insert(iter.base(), node);
         continue;
@@ -449,7 +451,7 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   return cnode;
 }
 
-void KernelGraph::PostNewCNode(const CNodePtr &cnode) {
+void KernelGraph::PostNewCNode(const CNodePtr &cnode) const {
   MS_EXCEPTION_IF_NULL(cnode);
   cnode->set_abstract(std::make_shared<abstract::AbstractNone>());
   if (common::AnfAlgo::IsGraphKernel(cnode)) {
@@ -472,7 +474,7 @@ CNodePtr KernelGraph::NewCNodeWithInfos(const std::vector<AnfNodePtr> &inputs, c
   return cnode;
 }
 
-void KernelGraph::CreateKernelInfoFromNewParameter(const CNodePtr &cnode) {
+void KernelGraph::CreateKernelInfoFromNewParameter(const CNodePtr &cnode) const {
   auto func_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(cnode);
   MS_EXCEPTION_IF_NULL(func_graph);
 
@@ -619,7 +621,7 @@ ParameterPtr KernelGraph::NewParameter(const abstract::AbstractBasePtr &abstract
   return new_parameter;
 }
 
-ValueNodePtr KernelGraph::NewValueNode(const ValueNodePtr &value_node) {
+ValueNodePtr KernelGraph::NewValueNode(const ValueNodePtr &value_node) const {
   MS_EXCEPTION_IF_NULL(value_node);
   auto new_value_node = MakeValueNode(value_node)->cast<ValueNodePtr>();
   AnfAlgo::SetGraphId(graph_id_, new_value_node.get());
@@ -642,7 +644,7 @@ ValueNodePtr KernelGraph::NewValueNode(const tensor::TensorPtr &input_tensor) {
   ValueNodePtr value_node = nullptr;
   if (input_tensor->data_type() == kObjectTypeString) {
     std::string value_string;
-    value_string.assign(reinterpret_cast<char *>(input_tensor->data_c()), LongToSize(input_tensor->data().size()));
+    value_string.assign(static_cast<char *>(input_tensor->data_c()), LongToSize(input_tensor->data().size()));
     StringImmPtr string_imm_value = std::make_shared<StringImm>(value_string);
     value_node = std::make_shared<ValueNode>(string_imm_value);
   } else {
@@ -768,7 +770,15 @@ void KernelGraph::FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodeP
   if (front_backend_anf_map_.find(front_anf) != front_backend_anf_map_.end()) {
     MS_LOG(EXCEPTION) << "Anf " << front_anf->DebugString() << " has been exist in the front_backend_anf_map_";
   }
+  front_backend_anf_map_[front_anf] = backend_anf;
   if (backend_front_anf_map_.find(backend_anf) != backend_front_anf_map_.end()) {
+    // If def func(x, y) and call as func(arg, arg) ,then the parameter x and y share same param_info "arg".
+    // In this case, parameter is get from param_info and has been exist in the map. So can't add it to map again.
+    if (backend_anf->isa<Parameter>()) {
+      MS_LOG(INFO) << "Backend parameter already exist, backend parameter:" << backend_anf->DebugString()
+                   << ", exist front parameter:" << backend_front_anf_map_[backend_anf]->DebugString();
+      return;
+    }
     auto front_node = front_anf->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(front_node);
     auto attr_input = front_node->input(kAnfPrimitiveIndex);
@@ -777,7 +787,6 @@ void KernelGraph::FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodeP
       MS_LOG(EXCEPTION) << "Kernel " << backend_anf->DebugString() << "has been exist in the backend_front_anf_map_";
     }
   }
-  front_backend_anf_map_[front_anf] = backend_anf;
   backend_front_anf_map_[backend_anf] = front_anf;
 }
 
@@ -1158,7 +1167,7 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
   SetInternalOutputAttr(new_node);
 }
 
-void KernelGraph::EnableRuntimeCache() {
+void KernelGraph::EnableRuntimeCache() const {
   auto node_list = TopoSort(get_return());
   for (auto &node : node_list) {
     auto kernel_info = node->kernel_info();
@@ -1170,7 +1179,7 @@ void KernelGraph::EnableRuntimeCache() {
   }
 }
 
-void KernelGraph::DisableRuntimeCache() {
+void KernelGraph::DisableRuntimeCache() const {
   auto node_list = TopoSort(get_return());
   for (auto &node : node_list) {
     auto kernel_info = node->kernel_info();
@@ -1267,21 +1276,20 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
   std::vector<KernelWithIndex> backend_output_nodes;
   for (auto &backend_output : backend_outputs) {
     auto temp_backend_outputs = common::AnfAlgo::GetAllOutputWithIndex(backend_output);
-    (void)backend_output_nodes.insert(backend_output_nodes.end(), temp_backend_outputs.begin(),
-                                      temp_backend_outputs.end());
+    (void)backend_output_nodes.insert(backend_output_nodes.end(), temp_backend_outputs.cbegin(),
+                                      temp_backend_outputs.cend());
   }
 
   MS_LOG(INFO) << "Get graph front output nodes.";
   std::vector<KernelWithIndex> front_output_nodes;
   for (auto &front_output : front_outputs) {
     auto temp_front_outputs = common::AnfAlgo::GetAllOutputWithIndex(front_output);
-    (void)front_output_nodes.insert(front_output_nodes.end(), temp_front_outputs.begin(), temp_front_outputs.end());
+    (void)front_output_nodes.insert(front_output_nodes.cend(), temp_front_outputs.cbegin(), temp_front_outputs.cend());
   }
 
   if (backend_output_nodes.size() != front_output_nodes.size()) {
-    MS_LOG(WARNING) << "The size(" << backend_output_nodes.size() << ") of backend outputs: "
-                    << " is not equal to the size(" << front_output_nodes.size()
-                    << ") of front outputs for graph:" << ToString();
+    MS_LOG(WARNING) << "The size(" << backend_output_nodes.size() << ") of backend outputs is not equal to the size("
+                    << front_output_nodes.size() << ") of front outputs for graph:" << ToString();
     return;
   }
 
@@ -1479,7 +1487,7 @@ bool KernelGraph::IsChildGraphResult(const AnfNodePtr &node) {
   for (const auto &child_graph_result : child_graph_result_) {
     MS_EXCEPTION_IF_NULL(child_graph_result);
     auto outputs = common::AnfAlgo::GetAllOutput(child_graph_result);
-    (void)child_graph_results.insert(child_graph_results.end(), outputs.begin(), outputs.end());
+    (void)child_graph_results.insert(child_graph_results.cend(), outputs.cbegin(), outputs.cend());
   }
 
   return find(child_graph_results.begin(), child_graph_results.end(), node) != child_graph_results.end();

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,6 +51,11 @@ class MS_CORE_API Primitive : public Named {
   ///
   /// \param[in] prim The input primitive.
   Primitive(const Primitive &prim);
+  /// \brief The copy assignment operator for Primitive.
+  ///
+  /// \param[in] other An existing Primitive object.
+  /// \return A Primitive object set with the same members as other.
+  virtual Primitive &operator=(const Primitive &other);
   MS_DECLARE_PARENT(Primitive, Named);
   abstract::AbstractBasePtr ToAbstract() override;
   abstract::AbstractBasePtr ToPrimAbstract(const AnfNodePtr &anf_node);
@@ -81,7 +86,7 @@ class MS_CORE_API Primitive : public Named {
   /// \param[in] name The name of attribute to be delete.
   /// \return The primitive to which attribute has been added.
   Primitive &DelAttr(const std::string &name) {
-    attrs_.erase(name);
+    (void)attrs_.erase(name);
     return *this;
   }
   /// \brief Use add attribute by using a map,all elements of the map will be added in the primitive's attribute map.

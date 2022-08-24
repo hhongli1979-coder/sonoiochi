@@ -53,7 +53,11 @@ namespace dataset {
 constexpr char kTensorOp[] = "TensorOp";
 
 // image
+constexpr char kAdjustBrightnessOp[] = "AdjustBrightnessOp";
+constexpr char kAdjustContrastOp[] = "AdjustContrastOp";
 constexpr char kAdjustGammaOp[] = "AdjustGammaOp";
+constexpr char kAdjustHueOp[] = "AdjustHueOp";
+constexpr char kAdjustSaturationOp[] = "AdjustSaturationOp";
 constexpr char kAffineOp[] = "AffineOp";
 constexpr char kAutoAugmentOp[] = "AutoAugmentOp";
 constexpr char kAutoContrastOp[] = "AutoContrastOp";
@@ -72,6 +76,7 @@ constexpr char kDvppDecodePngOp[] = "DvppDecodePngOp";
 constexpr char kDvppNormalizeOp[] = "DvppNormalizeOp";
 constexpr char kDvppResizeJpegOp[] = "DvppResizeJpegOp";
 constexpr char kEqualizeOp[] = "EqualizeOp";
+constexpr char kEraseOp[] = "EraseOp";
 constexpr char kGaussianBlurOp[] = "GaussianBlurOp";
 constexpr char kHorizontalFlipOp[] = "HorizontalFlipOp";
 constexpr char kHwcToChwOp[] = "HWC2CHWOp";
@@ -105,6 +110,7 @@ constexpr char kRandomVerticalFlipOp[] = "RandomVerticalFlipOp";
 constexpr char kRandomVerticalFlipWithBBoxOp[] = "RandomVerticalFlipWithBBoxOp";
 constexpr char kRescaleOp[] = "RescaleOp";
 constexpr char kResizeBilinearOp[] = "ResizeBilinearOp";
+constexpr char kResizedCropOp[] = "ResizedCropOp";
 constexpr char kResizeOp[] = "ResizeOp";
 constexpr char kResizePreserveAROp[] = "ResizePreserveAROp";
 constexpr char kResizeWithBBoxOp[] = "ResizeWithBBoxOp";
@@ -168,6 +174,7 @@ constexpr char kDetectPitchFrequencyOp[] = "DetectPitchFrequencyOp";
 constexpr char kDitherOp[] = "DitherOp";
 constexpr char kEqualizerBiquadOp[] = "EqualizerBiquadOp";
 constexpr char kFadeOp[] = "FadeOp";
+constexpr char kFiltfiltOp[] = "FiltfiltOp";
 constexpr char kFlangerOp[] = "FlangerOp";
 constexpr char kFrequencyMaskingOp[] = "FrequencyMaskingOp";
 constexpr char kGainOp[] = "GainOp";

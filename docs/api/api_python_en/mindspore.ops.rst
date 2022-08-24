@@ -75,7 +75,6 @@ Neural Network
     mindspore.ops.Pad
     mindspore.ops.EmbeddingLookup
     mindspore.ops.Padding
-    mindspore.ops.PSROIPooling
     mindspore.ops.ResizeNearestNeighbor
     mindspore.ops.ResizeBilinear
 
@@ -291,6 +290,7 @@ Element-wise Operator
     mindspore.ops.SquareSumAll
     mindspore.ops.Sub
     mindspore.ops.Tan
+    mindspore.ops.Trunc
     mindspore.ops.TruncateDiv
     mindspore.ops.TruncateMod
     mindspore.ops.Xdivy

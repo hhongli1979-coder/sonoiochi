@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,6 +45,7 @@ class ModelInfer {
   std::set<uint64_t> GetDynamicBatch();
   // need to be called after model load
   std::set<std::pair<uint64_t, uint64_t>> GetDynamicImage();
+  std::vector<Format> GetInputFormat();
 
  private:
   STATUS LoadAclModel(const Buffer &om_data);

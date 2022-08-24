@@ -26,7 +26,7 @@
 #include <fstream>
 #include "runtime/device/kernel_runtime.h"
 #include "ir/anf.h"
-#include "kernel/ascend_kernel_mod.h"
+#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
 
 namespace mindspore {
@@ -62,6 +62,10 @@ class TaskGenerator {
                 uint32_t graph_id);
   std::vector<TaskDebugInfoPtr> GetTaskDebugInfo() const { return task_debug_info_list_; }
   static void DumpTaskInfo(const string &real_filename, const std::vector<TaskDebugInfoPtr> &task_debug_info_list);
+
+  static AddressPtrList GetTaskInput(const CNodePtr &node);
+  static AddressPtrList GetTaskOutput(const CNodePtr &node);
+  static AddressPtrList GetTaskWorkspace(const CNodePtr &node);
 
  private:
   std::vector<TaskDebugInfoPtr> task_debug_info_list_;

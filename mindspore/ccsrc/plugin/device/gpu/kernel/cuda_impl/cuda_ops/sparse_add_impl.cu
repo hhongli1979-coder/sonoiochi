@@ -212,14 +212,14 @@ __global__ void SparseAddKernel(const T *a_indices, const S *a_values, const T *
 }
 
 template <typename T, typename S, typename K>
-CUDA_LIB_EXPORT void SparseAdd(const T *a_indices, const S *a_values, const T *b_indices, const S *b_values,
-                      T *sum_indices, S *sum_values,
-                      size_t *a_value_index, size_t *b_value_index, bool *is_from_a, S* whole_values,
-                      size_t *place_holder_index, int64_t *indices, bool *threshold_valid,
-                      const size_t a_indices_num, const size_t b_indices_num,
-                      S *res_store_mem, int64_t *sum_count,
-                      const K *threshold,  const uint32_t &device_id,
-                      cudaStream_t cuda_stream) {
+void SparseAdd(const T *a_indices, const S *a_values, const T *b_indices, const S *b_values,
+               T *sum_indices, S *sum_values,
+               size_t *a_value_index, size_t *b_value_index, bool *is_from_a, S* whole_values,
+               size_t *place_holder_index, int64_t *indices, bool *threshold_valid,
+               const size_t a_indices_num, const size_t b_indices_num,
+               S *res_store_mem, int64_t *sum_count,
+               const K *threshold,  const uint32_t &device_id,
+               cudaStream_t cuda_stream) {
   SparseAddKernel<<<GET_BLOCKS(1), 1, 0, cuda_stream>>>(
                       a_indices, a_values, b_indices, b_values,
                       sum_indices, sum_values,
@@ -239,24 +239,6 @@ CUDA_LIB_EXPORT void SparseAdd(const T *a_indices, const S *a_values, const T *b
     val_type *res_store_mem, int64_t *sum_count,                                               \
     const thr_type* threshold,  const uint32_t &device_id,                                     \
     cudaStream_t cuda_stream);
-
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int16_t, int8_t, int8_t)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int16_t, int16_t, int16_t)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int16_t, int32_t, int32_t)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int16_t, int64_t, int64_t)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int16_t, float, float)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int16_t, double, double)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int16_t, cuComplex, float)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int16_t, cuDoubleComplex, double)
-
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int32_t, int8_t, int8_t)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int32_t, int16_t, int16_t)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int32_t, int32_t, int32_t)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int32_t, int64_t, int64_t)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int32_t, float, float)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int32_t, double, double)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int32_t, cuComplex, float)
-GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int32_t, cuDoubleComplex, double)
 
 GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int64_t, int8_t, int8_t)
 GPU_SPARSE_ADD_GRAD_EXPORT_REGISTER(int64_t, int16_t, int16_t)

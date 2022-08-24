@@ -20,8 +20,6 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 
-const float kFloatEplison = 1e-37;
-
 enum BroadcastOpType {
   BROADCAST_TYPE_GREATER = 0,
   BROADCAST_TYPE_LESS = 1,
@@ -55,6 +53,7 @@ enum BroadcastOpType {
   BROADCAST_TYPE_BITWISEXOR = 29,
   BROADCAST_TYPE_MULNONAN = 30,
   BROADCAST_TYPE_INVALID = 0xffffffff,
+  BROADCAST_TYPE_XLOGY = 31,
 };
 
 template <typename T>
@@ -70,11 +69,6 @@ CUDA_LIB_EXPORT void ElewiseComplexArith(const int &nums, enum BroadcastOpType o
                                          Complex<T3> *y, cudaStream_t stream);
 
 template <typename T>
-CUDA_LIB_EXPORT void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const Complex<T> *x0,
-                                         const Complex<T> *x1, Complex<T> *y, cudaStream_t stream);
-
-
-template <typename T>
 CUDA_LIB_EXPORT void BroadcastCmp(const std::vector<size_t> &x0_dims, const std::vector<size_t> &x1_dims,
                                   const std::vector<size_t> &y_dims, enum BroadcastOpType op, const T *x0, const T *x1,
                                   bool *y, cudaStream_t stream);
@@ -88,15 +82,6 @@ template <typename T1, typename T2, typename T3>
 CUDA_LIB_EXPORT void BroadcastComplexArith(const std::vector<size_t> &x0_dims, const std::vector<size_t> &x1_dims,
                                            const std::vector<size_t> &y_dims, enum BroadcastOpType op, const T1 *x0,
                                            const T2 *x1, Complex<T3> *y, cudaStream_t stream);
-template <typename T>
-CUDA_LIB_EXPORT void BroadcastComplexArith(const std::vector<size_t> &x0_dims, const std::vector<size_t> &x1_dims,
-                                           const std::vector<size_t> &y_dims, enum BroadcastOpType op, const T *x0,
-                                           const T *x1, Complex<T> *y, cudaStream_t stream);
-template <typename T>
-CUDA_LIB_EXPORT void BroadcastComplexArith(const std::vector<size_t> &x0_dims, const std::vector<size_t> &x1_dims,
-                                           const std::vector<size_t> &y_dims, enum BroadcastOpType op,
-                                           const Complex<T> *x0, const Complex<T> *x1, Complex<T> *y,
-                                           cudaStream_t stream);
 
 template <typename T>
 CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,

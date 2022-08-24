@@ -25,7 +25,6 @@
 #include <queue>
 #include <string>
 #include <thread>
-#include <utility>
 #include <vector>
 #include "backend/common/session/session_basic.h"
 #include "ir/anf.h"
@@ -119,7 +118,7 @@ class RunOpTask : public Task {
     input_tensors_ = nullptr;
   }
   void Run() override;
-  OpRunInfo *op_run_info_{nullptr};
+  BackendOpRunInfoPtr op_run_info_{nullptr};
   GraphInfo graph_info_;
   std::vector<tensor::TensorPtr> *input_tensors_{nullptr};
   VectorRef outputs_;
@@ -155,7 +154,9 @@ enum class ExecutorEvent { kClear, kRunGraphFinished, kException };
 
 class BACKEND_EXPORT Executor {
  public:
-  Executor(const std::string &device_name, uint32_t device_id);
+  Executor(const std::string &device_name, uint32_t device_id) : device_name_(device_name), device_id_(device_id) {
+    worker_ = std::make_shared<std::thread>(&Executor::WorkerLoop, this);
+  }
   ~Executor();
   void WorkerLoop();
   void WorkerJoin();
@@ -166,7 +167,7 @@ class BACKEND_EXPORT Executor {
                 VectorRef *outputs);
   void RunGraphAsync(const SessionPtr &session, const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                      VectorRef *outputs);
-  void RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
+  void RunOp(const SessionPtr &session, const BackendOpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
              std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
              const std::vector<int64_t> &tensors_mask);
   void RunOpsInGraph(const SessionPtr &session, const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
@@ -184,8 +185,8 @@ class BACKEND_EXPORT Executor {
   void OnRunGraphFinished();
   void OnException();
 
-  uint32_t device_id_;
   std::string device_name_;
+  uint32_t device_id_;
   std::mutex task_mutex_;
   std::mutex done_task_mutex_;
   std::mutex pending_task_mutex_;

@@ -35,6 +35,8 @@ constexpr auto kInitData = "InitData";
 constexpr auto kGetNext = "GetNext";
 constexpr auto kPrint = "Print";
 constexpr auto kPack = "Pack";
+constexpr auto kCumSum = "CumSum";
+constexpr auto kCumProd = "CumProd";
 constexpr auto kMeshgrid = "Meshgrid";
 constexpr auto kOutputTypes = "output_types";
 constexpr auto kOutputShapes = "output_shapes";
@@ -67,6 +69,8 @@ constexpr auto kGatherDGradV2 = "GatherDGradV2";
 constexpr auto kResizeNearestNeighborV2 = "ResizeNearestNeighborV2";
 constexpr auto kResizeNearestNeighborV2Grad = "ResizeNearestNeighborV2Grad";
 constexpr auto kUpdateCache = "UpdateCache";
+constexpr auto kIm2Col = "Im2Col";
+constexpr auto kCol2Im = "Col2Im";
 constexpr auto kCacheSwapTable = "CacheSwapTable";
 constexpr auto kSubAndFilter = "SubAndFilter";
 constexpr auto kPadAndShift = "PadAndShift";
@@ -82,16 +86,28 @@ constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kTensorScatterElements = "TensorScatterElements";
 constexpr auto kExtractGlimpse = "ExtractGlimpse";
+constexpr auto kUpsampleNearest3D = "UpsampleNearest3D";
+constexpr auto kUpsampleNearest3DGrad = "UpsampleNearest3DGrad";
+constexpr auto kUpsampleTrilinear3D = "UpsampleTrilinear3D";
+constexpr auto kUpsampleTrilinear3DGrad = "UpsampleTrilinear3DGrad";
 constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
+constexpr auto kKLDivLoss = "KLDivLoss";
+constexpr auto kKLDivLossGrad = "KLDivLossGrad";
 constexpr auto kSampleDistortedBoundingBoxV2 = "SampleDistortedBoundingBoxV2";
+constexpr auto kSparseToDenseV2 = "SparseToDenseV2";
 constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
+constexpr auto kReservoirReplayBufferCreate = "ReservoirReplayBufferCreate";
+constexpr auto kReservoirReplayBufferPush = "ReservoirReplayBufferPush";
+constexpr auto kReservoirReplayBufferSample = "ReservoirReplayBufferSample";
+constexpr auto kReservoirReplayBufferDestroy = "ReservoirReplayBufferDestroy";
+constexpr auto kSparseConcat = "SparseConcat";
 constexpr auto kReLUV3 = "ReLUV3";
 constexpr auto kNonZero = "NonZero";
 constexpr auto kMaxPoolV1 = "MaxPoolV1";
@@ -99,6 +115,8 @@ constexpr auto kMaxPoolGradV1 = "MaxPoolGradV1";
 constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
 constexpr auto kUniqueConsecutive = "UniqueConsecutive";
+constexpr auto kRandomShuffle = "RandomShuffle";
+
 const std::set<std::string> kCpuKernelOps{kIdentity,           kMaskedSelect,          kMaskedSelectGrad,
                                           kDynamicStitch,      kSearchSorted,          kResizeBilinear,
                                           kResizeBilinearGrad, kTensorScatterElements, kUniqueConsecutive};
@@ -114,21 +132,47 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
                                               kPriorityReplayBufferSample,
                                               kPriorityReplayBufferUpdate,
                                               kPriorityReplayBufferDestroy,
-                                              kGatherDGradV2};
-const std::set<std::string> kDynamicInputOps{
-  kPrint,           kPack,           kMeshgrid,      kStackInitOpName,          kStackDestroyOpName,
-  kStackPushOpName, kStackPopOpName, kDynamicStitch, kPriorityReplayBufferPush, kPriorityReplayBufferSample,
-  kIdentityN};
+                                              kReservoirReplayBufferCreate,
+                                              kReservoirReplayBufferPush,
+                                              kReservoirReplayBufferSample,
+                                              kReservoirReplayBufferDestroy,
+                                              kGatherDGradV2,
+                                              kRandomShuffle};
+const std::set<std::string> kDynamicInputOps{kPrint,
+                                             kPack,
+                                             kMeshgrid,
+                                             kStackInitOpName,
+                                             kStackDestroyOpName,
+                                             kStackPushOpName,
+                                             kStackPopOpName,
+                                             kDynamicStitch,
+                                             kPriorityReplayBufferPush,
+                                             kPriorityReplayBufferSample,
+                                             kReservoirReplayBufferPush,
+                                             kReservoirReplayBufferSample,
+                                             kIdentityN,
+                                             kSparseConcat};
 const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
+  {kKLDivLoss, "KLDiv"},
+  {kKLDivLossGrad, "KlDivLossGrad"},
   {kHistogram, "HistogramD"},
   {kMaxPoolV1, "MaxPool"},
+  {kCol2Im, "Col2im"},
+  {kIm2Col, "Im2col"},
   {kMaxPoolGradV1, "MaxPoolGrad"},
+  {kUpsampleNearest3D, "UpsampleNearest3d"},
+  {kUpsampleNearest3DGrad, "UpsampleNearest3dGrad"},
   {kNameRangeV2, "Range"},
   {kReLUV3, "Relu"},
+  {kUpsampleTrilinear3D, "UpsampleTrilinear3d"},
+  {kUpsampleTrilinear3DGrad, "UpsampleTrilinear3dGrad"},
   {kStack, "Pack"},
   {kUnstack, "Unpack"},
   {kGather, "GatherV2"},
+  {kCumSum, "Cumsum"},
+  {kCumProd, "Cumprod"},
   {kSampleDistortedBoundingBoxV2, "SampleDistortedBoundingBoxExt2"},
+  {kSparseToDenseV2, "SparseToDense"},
   {kAvgPoolV1, "AvgPool"},
   {kNonZero, "Where"},
   {kAvgPoolGradV1, "AvgPoolGrad"},
@@ -187,7 +231,7 @@ class OpKernelBin {
   ~OpKernelBin() = default;
 
   const std::string &GetName() const { return name_; }
-  const uint8_t *GetBinData() const { return (const uint8_t *)data_.data(); }
+  const uint8_t *GetBinData() const { return reinterpret_cast<const uint8_t *>(data_.data()); }
   size_t GetBinDataSize() const { return data_.size(); }
   OpKernelBin(const OpKernelBin &) = delete;
   const OpKernelBin &operator=(const OpKernelBin &) = delete;

@@ -15,14 +15,14 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
-#include "runtime/data_queue/data_queue_mgr.h"
+#include "include/backend/data_queue/data_queue_mgr.h"
 #include "runtime/rt.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
 void AscendDeviceResManager::Initialize() {
-  MS_LOG(INFO) << "Status record: Device resource manager Initialize start...";
+  MS_LOG(INFO) << "Device resource manager Initialize start...";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -46,11 +46,11 @@ void AscendDeviceResManager::Initialize() {
   communication_stream_ = runtime_instance_->communication_stream();
   MS_EXCEPTION_IF_NULL(communication_stream_);
 
-  MS_LOG(INFO) << "Status record: Device resource manager Initialize success.";
+  MS_LOG(INFO) << "Device resource manager Initialize success.";
 }
 
 void AscendDeviceResManager::Destroy() {
-  MS_LOG(INFO) << "Status record: Device resource manager Destroy start...";
+  MS_LOG(INFO) << "Device resource manager Destroy start...";
   if (DataQueueMgr::GetInstance().IsInit()) {
     MS_EXCEPTION_IF_CHECK_FAIL(DataQueueMgr::GetInstance().Destroy(), "Could not destroy ascend data queue.");
   }
@@ -59,7 +59,7 @@ void AscendDeviceResManager::Destroy() {
   if (runtime_instance_) {
     runtime_instance_ = nullptr;
   }
-  MS_LOG(INFO) << "Status record: Device resource manager Destroy success.";
+  MS_LOG(INFO) << "Device resource manager Destroy success.";
 }
 
 bool AscendDeviceResManager::BindDeviceToCurrentThread() const {
@@ -142,8 +142,11 @@ bool AscendDeviceResManager::SyncStream(size_t stream_id) const {
     return true;
   }
 
-  MS_EXCEPTION_IF_NULL(runtime_instance_);
-  return runtime_instance_->SyncStream();
+  if (runtime_instance_ != nullptr) {
+    return runtime_instance_->SyncStream();
+  }
+
+  return true;
 }
 
 bool AscendDeviceResManager::CreateStream(void **stream) const {

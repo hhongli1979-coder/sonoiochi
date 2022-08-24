@@ -148,6 +148,7 @@ class Profiler:
         self._filt_optype_names = ''
         self._output_path = ''
         self._rank_size = 0
+        self._ascend_profiler = None
         _environment_check()
         # get device_id and device_target
         self._get_devid_rankid_and_devtarget()
@@ -457,13 +458,13 @@ class Profiler:
         else:
             self._ascend_graph_analyse()
 
-        # Call msadvisor function
+        # Call MSAdvisor function
         try:
             msadvisor = Msadvisor(self._get_profiling_job_id(), self._rank_id, self._output_path)
-            logger.info("Msadvisor is running")
+            logger.info("MSAdvisor starts running.")
             msadvisor.analyse()
-        except (ProfilerFileNotFoundException, ValueError) as err:
-            logger.warning("Running Msadvisor failed. %s", err)
+        except (ProfilerFileNotFoundException, ValueError, FileNotFoundError, OSError) as err:
+            logger.warning("MSAdvisor running failed. %s", err)
         finally:
             pass
 
@@ -572,11 +573,7 @@ class Profiler:
         self._check_output_path(output_path=self._output_path)
         source_path = os.path.join(self._output_path, job_id)
         op_parser_obj = self._ascend_graph_op_analyse(source_path)
-        framework_parser = op_parser_obj[0]
-        aicpu_data_parser = op_parser_obj[1]
-        optime_parser = op_parser_obj[2]
-        op_task_dict = op_parser_obj[3]
-
+        framework_parser, aicpu_data_parser, optime_parser, op_task_dict = op_parser_obj
         self._ascend_graph_minddata_analyse(source_path)
 
         # analyse op compute time info
@@ -840,8 +837,8 @@ class Profiler:
     def _cpu_analyse(self):
         """Collect and analyse cpu performance data."""
 
+        size_limit = 100 * 1024 * 1024  # 100MB
         try:
-            size_limit = 100 * 1024 * 1024  # 100MB
             timeline_generator = CpuTimelineGenerator(self._output_path, context.get_context("mode"))
             timeline_generator.init_timeline()
             timeline_generator.write_timeline(size_limit)

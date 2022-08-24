@@ -568,7 +568,7 @@ void TbeKernelCompileManager::UpdateFusionTypeAndOutputDataDesc(const std::vecto
   MS_LOG(INFO) << "End update fusion type after pre build";
 }
 
-void TbeKernelCompileManager::PrintInitResult(const nlohmann::json &json) {
+void TbeKernelCompileManager::PrintInitResult(const nlohmann::json &json) const {
   if (json.at(kStatus) == kFailed) {
     PrintProcessLog(json);
     MS_LOG(EXCEPTION) << "TbeInitialize running failed.";
@@ -576,7 +576,7 @@ void TbeKernelCompileManager::PrintInitResult(const nlohmann::json &json) {
   MS_LOG(INFO) << "TbeInitialize running success.";
 }
 
-std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::json &json, const CNodePtr &node) {
+std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::json &json, const CNodePtr &node) const {
   // for check supported and format select
   MS_EXCEPTION_IF_NULL(node);
   auto job_type = GetJsonValue<std::string>(json, kJobType);
@@ -787,7 +787,7 @@ JsonNameMap TbeKernelCompileManager::TbeFusionOpCompile(const std::vector<Fusion
   return GetAllSuccessFusion();
 }
 
-std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) {
+std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
   auto full_name = node->fullname_with_scope();
   MS_LOG(DEBUG) << "Op select format start for op [" << full_name << "]";
@@ -804,7 +804,7 @@ std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) {
   return ParseSelectAndCheckResult(json_ret, node);
 }
 
-bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node, nlohmann::json *kernel_json) {
+bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node, nlohmann::json *kernel_json) const {
   MS_EXCEPTION_IF_NULL(node);
   auto full_name = node->fullname_with_scope();
   MS_LOG(DEBUG) << "Check supported for op [" << full_name << "]";

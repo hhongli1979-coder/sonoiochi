@@ -14,6 +14,7 @@
 # ============================================================================
 """grad freeze"""
 from __future__ import absolute_import
+from __future__ import division
 
 import numpy as np
 from mindspore.nn.cell import Cell
@@ -24,8 +25,8 @@ from mindspore.nn.optim import LARS
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.ops import functional as F
 
-from .base import ParameterProcess
-from .grad_accumulation import GradientAccumulation
+from mindspore.boost.base import ParameterProcess
+from mindspore.boost.grad_accumulation import GradientAccumulation
 
 __all__ = ['GradientFreeze', 'FreezeOpt', 'freeze_cell']
 

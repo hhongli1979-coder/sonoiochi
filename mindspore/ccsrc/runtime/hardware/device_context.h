@@ -30,6 +30,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
+#include "runtime/hardware/deprecated_interface.h"
 
 namespace mindspore {
 namespace device {
@@ -78,6 +79,9 @@ class DeviceContext {
   // Get device address type according different device type, such GPU, Ascend.
   DeviceType GetDeviceType() const { return GetDeviceTypeByName(device_context_key_.device_name_); }
 
+  // todo: delete
+  virtual DeprecatedInterface *GetDeprecatedInterface() { return nullptr; }
+
   DeviceContextKey device_context_key_;
   std::unique_ptr<DeviceResManager> device_res_manager_;
   std::unique_ptr<GraphExecutor> graph_executor_;
@@ -87,7 +91,7 @@ using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 
 class DeviceResManager {
  public:
-  DeviceResManager() : collective_comm_lib_(nullptr) {}
+  DeviceResManager() : collective_comm_lib_(nullptr), device_context_(nullptr) {}
   virtual ~DeviceResManager() = default;
 
   // Initialize the device resource manager.
@@ -159,7 +163,7 @@ class DeviceResManager {
   // The collective communication library.
   CollectiveCommunicationLib *collective_comm_lib_;
 
-  DeviceContext *device_context_;
+  DeviceContext *device_context_{nullptr};
 
  private:
   template <class... Args>
@@ -178,7 +182,7 @@ class GraphExecutor {
   }
 
  protected:
-  DeviceContext *device_context_;
+  DeviceContext *device_context_{nullptr};
 
  private:
   template <class... Args>
@@ -208,7 +212,7 @@ class KernelExecutor {
   }
 
  protected:
-  DeviceContext *device_context_;
+  DeviceContext *device_context_{nullptr};
 
  private:
   template <class... Args>
@@ -242,7 +246,7 @@ class DeviceInterface<> : public DeviceContext {
   explicit DeviceInterface(const DeviceContextKey &key) : DeviceContext(key) {}
 
  protected:
-  void CheckUnset(void *ptr, const std::string &error_msg) {
+  void CheckUnset(const void *ptr, const std::string &error_msg) const {
     if (ptr != nullptr) {
       MS_LOG(EXCEPTION) << error_msg;
     }
@@ -274,7 +278,7 @@ class DeviceInterface<T, Args...> : public DeviceInterface<Args...> {
  private:
   template <typename = std::enable_if_t<std::is_base_of_v<DeviceResManager, T> || std::is_base_of_v<GraphExecutor, T> ||
                                         std::is_base_of_v<KernelExecutor, T>>>
-  void Assert() {}
+  void Assert() const {}
 };
 }  // namespace device
 }  // namespace mindspore

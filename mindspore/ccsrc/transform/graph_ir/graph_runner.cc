@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/callbacks.h"
 #ifdef ENABLE_D
-#include "include/common/utils/callbacks_ge.h"
+#include "transform/graph_ir/callbacks_ge.h"
 #include "common/ge_inner_error_codes.h"
 #endif
 #include "utils/ms_context.h"
@@ -103,9 +103,12 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
     if (iter_find != saved_graph.end()) {
       continue;
     }
-    MS_LOG(INFO) << "Add the graph " << (*it).name_ << " to GE, it's id is: " << (*it).id_;
     graph_manager_.AddSavedGraphs(std::to_string(it->id_));
-    (void)sess_->AddGraph(static_cast<uint32_t>(it->id_), *(it->graph_ptr_), it->options_);
+    if (!it->is_added_to_ge_session_) {
+      MS_LOG(INFO) << "Add the graph " << (*it).name_ << " to GE, it's id is: " << (*it).id_;
+      (void)sess_->AddGraph(static_cast<uint32_t>(it->id_), *(it->graph_ptr_), it->options_);
+      it->is_added_to_ge_session_ = true;
+    }
   }
 #endif
 }
@@ -216,7 +219,7 @@ Status GraphRunner::RunGraphAsync(const RunOptions &options, const std::vector<G
                                                                    std::vector<ge::Tensor> &ge_outputs) {
     if (ge_status == Status::SUCCESS) {
       for (size_t i = 0; i < ge_outputs.size(); ++i) {
-        outputs->emplace_back(std::make_shared<ge::Tensor>(ge_outputs[i]));
+        (void)outputs->emplace_back(std::make_shared<ge::Tensor>(ge_outputs[i]));
       }
       is_finished = true;
     } else if (ge_status == ge::END_OF_SEQUENCE) {
@@ -275,7 +278,7 @@ Status GraphRunner::RunGraph(const RunOptions &options, const std::vector<MeTens
 
     auto ge_tensor_ptr = TransformUtil::ConvertTensor(it, kOpFormat_NCHW);
     if (ge_tensor_ptr != nullptr) {
-      ge_inputs.emplace_back(ge_tensor_ptr);
+      (void)ge_inputs.emplace_back(ge_tensor_ptr);
     } else {
       MS_LOG(INFO) << "Convert input Me tensor to Ge tensor failed. Abort this graph";
       return Status::FAILED;

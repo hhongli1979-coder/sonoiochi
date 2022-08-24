@@ -56,12 +56,12 @@ Cloner::Cloner(const FuncGraphVector &func_graphs, bool clone_all_valuenodes, bo
       clone_all_child_graphs_(clone_all_child_graphs),
       clone_all_used_graphs_(clone_all_used_graphs),
       relation_(relation),
-      target_relation_(target_relation == nullptr ? relation : target_relation) {
+      target_relation_(target_relation == nullptr ? relation : target_relation),
+      scope_(kDefaultScope),
+      type_(kBasic) {
   for (auto &func_graph : func_graphs) {
     AddClone(func_graph);
   }
-  scope_ = kDefaultScope;
-  type_ = kBasic;
 }
 
 void Cloner::AddClone(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph,
@@ -87,7 +87,7 @@ void Cloner::CloneNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
 void Cloner::CloneParameter(const AnfNodePtr &node, const FuncGraphPtr &target, bool is_add) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(target);
-  auto old_param = node->cast<ParameterPtr>();
+  auto old_param = node->cast_ptr<Parameter>();
   MS_EXCEPTION_IF_NULL(old_param);
   auto debug_info = CloneNodeDebugInfo(node->debug_info(), relation_);
   auto new_param = (is_add ? target->add_parameter(std::move(debug_info))
@@ -136,7 +136,7 @@ void Cloner::CloneValueNode(const AnfNodePtr &node) {
   ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
-  new_const->set_has_new_value(node->cast<ValueNodePtr>()->has_new_value());
+  new_const->set_has_new_value(node->cast_ptr<ValueNode>()->has_new_value());
   repl_node_[node] = std::move(new_const);
 }
 
@@ -148,13 +148,12 @@ void Cloner::CloneFuncGraphValueNode(const AnfNodePtr &node, const FuncGraphPtr 
   ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
-  new_const->set_has_new_value(node->cast<ValueNodePtr>()->has_new_value());
+  new_const->set_has_new_value(node->cast_ptr<ValueNode>()->has_new_value());
   repl_node_[node] = std::move(new_const);
 }
 
 void Cloner::CloneValueNodes(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(manager_);
   if (!clone_all_valuenodes_) {
     return;
   }
@@ -183,7 +182,6 @@ void Cloner::AddChildGraphs(const FuncGraphPtr &func_graph) {
 
 void Cloner::AddTotalGraphs(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(manager_);
   if (!clone_all_used_graphs_) {
     return;
   }
@@ -212,7 +210,6 @@ void Cloner::CloneFuncGraphDefaultValues(const FuncGraphPtr &func_graph, const F
 void Cloner::CloneFuncGraphValueNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(target_func_graph);
-  MS_EXCEPTION_IF_NULL(manager_);
 
   target_func_graph->set_stage(func_graph->stage());
   auto &old_return = func_graph->return_node();
@@ -229,7 +226,9 @@ void Cloner::CloneFuncGraphValueNodes(const FuncGraphPtr &func_graph, const Func
 
   auto &cnodes = func_graph->func_graph_cnodes_index();
   for (auto &cnode : cnodes) {
-    auto parent = cnode.first->first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode.first);
+    MS_EXCEPTION_IF_NULL(cnode.first->first);
+    auto parent = cnode.first->first->cast_ptr<CNode>();
     MS_EXCEPTION_IF_NULL(parent);
     const auto &valuenode = parent->input(IntToSize(cnode.first->second));
     CloneFuncGraphValueNode(valuenode, target_func_graph);
@@ -248,7 +247,7 @@ void Cloner::InlineCloneParameters(const FuncGraphPtr &func_graph, const AnfNode
   }
 }
 
-void Cloner::SetFuncGraphInfo(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
+void Cloner::SetFuncGraphInfo(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(target_func_graph);
   target_func_graph->set_attrs(func_graph->attrs());
@@ -291,7 +290,7 @@ void Cloner::GenParameters(const FuncGraphPtr &func_graph) {
     auto free_var_node = utils::cast<AnfNodePtr>(free_var);
     // Don't lift weight parameter to top func_graph.
     if (IsLiftTopFuncGraph(func_graph) && free_var_node->isa<Parameter>()) {
-      auto free_var_param = free_var_node->cast<ParameterPtr>();
+      auto free_var_param = free_var_node->cast_ptr<Parameter>();
       if (free_var_param->has_default()) {
         MS_LOG(DEBUG) << "Bypass weight param: " << free_var_param->DebugString()
                       << " for top_func_graph: " << lift_top_func_graph->ToString();
@@ -306,17 +305,19 @@ void Cloner::GenParameters(const FuncGraphPtr &func_graph) {
     }
 
     MS_LOG(DEBUG) << "Gen param: " << free_var_node->ToString() << " for func_graph: " << func_graph->ToString();
-    auto fv_parameter = AddParameter(func_graph, utils::cast<AnfNodePtr>(free_var));
+    auto fv_parameter = AddParameter(func_graph, free_var_node);
     fv_parameter->set_user_data<bool>("lifted_from_fv", std::make_shared<bool>(true));
     auto &fg_params = repl_func_graph_params_[func_graph];
     (void)fg_params.emplace_back(fv_parameter);
   }
 }
 
-void Cloner::CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) {
+void Cloner::CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(param);
+  MS_EXCEPTION_IF_NULL(node);
   param->set_abstract(node->abstract());
   if (node->isa<Parameter>()) {
-    ParameterPtr old_param = node->cast<ParameterPtr>();
+    auto old_param = node->cast_ptr<Parameter>();
     if (old_param->has_default()) {
       // Default parameter can be shared since it is readonly.
       param->set_default_param(old_param->default_param());
@@ -331,6 +332,8 @@ void Cloner::CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) {
 }
 
 ParameterPtr Cloner::AddParameter(const FuncGraphPtr &func_graph, const AnfNodePtr &node, bool is_add) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(node);
   auto debug_info = CloneNodeDebugInfo(node->debug_info());
   ParameterPtr param = std::make_shared<Parameter>(func_graph, std::move(debug_info));
   CloneParameter(param, node);
@@ -344,6 +347,9 @@ ParameterPtr Cloner::AddParameter(const FuncGraphPtr &func_graph, const AnfNodeP
 
 void Cloner::AddParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList &params,
                            AnfNodePtrList *const lift_params, AnfNodePtrList *const input_params) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(lift_params);
+  MS_EXCEPTION_IF_NULL(input_params);
   AnfNodePtrList parameters;
   mindspore::HashSet<AnfNodePtr> old_params;
   for (auto &param : func_graph->parameters()) {
@@ -502,12 +508,14 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
   AbstractBasePtrList args_spec_list;
   (void)std::for_each(inputs.begin() + caller_first_arg_index, inputs.end(),
                       [&args_spec_list](const AnfNodePtr &node) { args_spec_list.push_back(node->abstract()); });
+  MS_EXCEPTION_IF_NULL(func_graph->ToAbstract());
   auto abs = std::make_shared<abstract::PartialAbstractClosure>(
     func_graph->ToAbstract()->cast<abstract::AbstractFuncAtomPtr>(), args_spec_list, cnode);
   cnode->set_abstract(abs);
 }
 
 void Cloner::OrderParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList &inputs, size_t arg_start_index) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   mindspore::HashSet<AnfNodePtr> old_params;
   for (auto &param : func_graph->parameters()) {
     (void)old_params.insert(repl_node_[param]);
@@ -534,6 +542,7 @@ void Cloner::OrderParameters(const FuncGraphPtr &func_graph, const AnfNodePtrLis
 
 void Cloner::SetEdges(const FuncGraphPtr &func_graph, FuncGraphTransaction *tx) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(tx);
   for (auto &node : func_graph->nodes()) {
     auto cnode = dyn_cast<CNode>(node);
     // Only cnode needed to be handled
@@ -561,6 +570,7 @@ void Cloner::SetEdges(const FuncGraphPtr &func_graph, FuncGraphTransaction *tx) 
 
 void Cloner::LiftParameters(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &func_graph,
                             const AnfNodePtrList &params) {
+  MS_EXCEPTION_IF_NULL(func_graph_user);
   AnfNodePtrList lift_params;
   AnfNodePtrList input_params;
   AddParameters(func_graph_user, params, &lift_params, &input_params);
@@ -569,6 +579,8 @@ void Cloner::LiftParameters(const FuncGraphPtr &func_graph_user, const FuncGraph
     return;
   }
   for (auto &cnode : func_graph_user->func_graph_cnodes_index()) {
+    MS_EXCEPTION_IF_NULL(cnode.first);
+    MS_EXCEPTION_IF_NULL(cnode.first->first);
     LiftParameters(cnode.first->first->func_graph(), func_graph_user, lift_params);
   }
 }
@@ -581,6 +593,8 @@ void Cloner::Lift(const std::vector<FuncGraphPtr> &sorted) {
     if (iter != repl_func_graph_params_.end()) {
       auto &params = iter->second;
       for (auto &cnode : func_graph->func_graph_cnodes_index()) {
+        MS_EXCEPTION_IF_NULL(cnode.first);
+        MS_EXCEPTION_IF_NULL(cnode.first->first);
         LiftParameters(cnode.first->first->func_graph(), func_graph, params);
       }
     }
@@ -638,7 +652,6 @@ bool Cloner::CheckStatus(const FuncGraphPtr &func_graph, bool is_inline) {
 void Cloner::CloneAllNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(target_func_graph);
-  MS_EXCEPTION_IF_NULL(manager_);
   const AnfNodeSet &nodes = func_graph->nodes();
   repl_node_.reserve(repl_node_.size() + nodes.size());
   for (auto &node : nodes) {
@@ -728,11 +741,12 @@ void Cloner::CloneNodes() {
 
 void Cloner::LinkEdges() {
   for (auto &repl : repl_node_) {
-    CNodePtr old_node = dyn_cast<CNode>(repl.first);
+    auto old_node = dyn_cast_ptr<CNode>(repl.first);
     if (old_node == nullptr) {
       continue;
     }
-    CNodePtr new_node = repl.second->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(repl.second);
+    auto new_node = repl.second->cast_ptr<CNode>();
     MS_EXCEPTION_IF_NULL(new_node);
     for (auto &input : old_node->inputs()) {
       auto iter = repl_node_.find(input);
@@ -764,6 +778,7 @@ AnfNodePtr Cloner::CloneDisconnected(const AnfNodePtr &root) {
   MS_EXCEPTION_IF_NULL(root);
   auto fg_iter = repl_func_graph_.find(root->func_graph());
   if (fg_iter == repl_func_graph_.end()) {
+    MS_EXCEPTION_IF_NULL(root->func_graph());
     MS_LOG(EXCEPTION) << "Cannot find func graph " << root->func_graph()->ToString() << " in cloner.";
   }
   CloneNode(root, fg_iter->second);
@@ -787,6 +802,7 @@ AnfNodePtr Cloner::operator[](const AnfNodePtr &node) {
 }
 
 FuncGraphPtr Cloner::operator[](const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
 #ifdef ENABLE_PROFILE
   double time = GetTime();
 #endif
@@ -840,6 +856,7 @@ FuncGraphVector LiftingCloneMulti(const FuncGraphVector &func_graphs) {
   for (const auto &func_graph : func_graphs) {
     auto iter = repl_func_graphs.find(func_graph);
     auto ret = ((iter == repl_func_graphs.end()) ? func_graph : iter->second);
+    MS_EXCEPTION_IF_NULL(ret);
     ret->set_python_obj(func_graph->python_obj());
     lifted_func_graphs.push_back(ret);
   }

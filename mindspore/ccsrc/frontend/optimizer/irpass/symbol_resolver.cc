@@ -18,7 +18,6 @@
 
 #include <string>
 #include <memory>
-#include <vector>
 
 namespace mindspore {
 namespace opt {
@@ -31,13 +30,9 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
     auto object_node = object.GetNode(node);
     auto attr_node = attr.GetNode(node);
 
-    // {prim::kPrimGetAttr, {getitem, {prim::kPrimResolve, namespace, symbol}, index}, attr}
-    // {prim::kPrimGetAttr, {getitem, {prim::kPrimGetAttr, ResolveNode, member}, index}, attr}
-    if (parse::IsGetItemCNode(object_node)) {
-      return parse::ResolveGetItemWithAttr(optimizer->manager(), object_node, attr_node, node);
-    }
     // {prim::kPrimGetAttr, {prim::kPrimResolve, namespace, symbol}, attr}
     if (IsPrimitiveCNode(object_node, prim::kPrimResolve)) {
+      // node is get_attr node
       return parse::ResolveSymbolWithAttr(optimizer->manager(), object_node, attr_node, node);
     }
     // {prim::kPrimGetAttr, namespace, attr}
@@ -51,7 +46,11 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
     if (IsValueNode<parse::MsClassObject>(object_node)) {
       auto ms_class = GetValueNode<parse::MsClassObjectPtr>(object_node)->obj();
       auto attr_str = GetValue<std::string>(GetValueNode(attr_node));
-      return parse::ResolveMsClassWithAttr(optimizer->manager(), ms_class, attr_str, node);
+      auto new_node = parse::ResolveMsClassWithAttr(optimizer->manager(), ms_class, attr_str, node);
+      if (new_node == nullptr || IsValueNode<None>(new_node)) {
+        MS_EXCEPTION(AttributeError) << py::str(ms_class) << " object has no attribute: " << attr_str << ".";
+      }
+      return new_node;
     }
     // {prim::kPrimGetAttr, bool, attr}
     if (IsValueNode<BoolImm>(object_node)) {

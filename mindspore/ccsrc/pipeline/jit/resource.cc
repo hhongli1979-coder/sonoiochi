@@ -24,6 +24,7 @@
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/step_parallel_utils.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -132,20 +133,27 @@ BuiltInTypeMap &GetMethodMap() {
        {"__setitem__", prim::kPrimListSetItem},    // P.list_setitem,
        {"__ms_iter__", prim::kPrimIdentity},       // P.identity
        {"__ms_next__", std::string("list_next")},  // C.list_next
-       {"append", std::string("list_append")},     // C.list_next
+       {"append", std::string("list_append")},     // C.list_append
        {"__bool__", std::string("list_bool")},     // C.list_bool
        {"__ms_hasnext__", std::string("list_hasnext")},
-       {"insert", std::string("list_insert")},
+       {"insert", std::string("list_insert")},    // C.list_insert
+       {"pop", std::string("list_pop")},          // C.list_pop
+       {"clear", std::string("list_clear")},      // C.list_clear
+       {"reverse", std::string("list_reverse")},  // C.list_reverse
+       {"extend", std::string("list_extend")},    // C.list_extend
+       {"count", std::string("list_count")}       // C.list_count
      }},
     {kObjectTypeDictionary,
      {
        {"__len__", prim::kPrimDictLen},          // P.dict_len
        {"__getitem__", prim::kPrimDictGetItem},  // P.dict_getitem
        {"__setitem__", prim::kPrimDictSetItem},  // P.dict_setitem,
+       {"__ms_iter__", prim::kPrimDictGetKeys},  // P.dict_getkeys,
        {"keys", prim::kPrimDictGetKeys},         // P.dict_getkeys,
        {"values", prim::kPrimDictGetValues},     // P.dict_getvalues,
        {"items", prim::kPrimDictItems},          // P.dict_items
-       {"__bool__", std::string("dict_bool")}    // C.dict_bool
+       {"__bool__", std::string("dict_bool")},   // C.dict_bool
+       {"get", std::string("dict_get")}          // C.dict_get
      }},
     {kObjectTypeTensorType,
      {
@@ -189,6 +197,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"transpose", std::string("transpose")},                            // P.transpose
        {"flatten", std::string("flatten")},                                // P.reshape(,-1)
        {"reshape", std::string("reshape")},                                // P.reshape()
+       {"reverse_sequence", std::string("reverse_sequence")},              // P.ReverseSequence()
        {"bitwise_and", std::string("bitwise_and")},                        // P.BitwiseAnd()
        {"bitwise_or", std::string("bitwise_or")},                          // P.BitwiseOr()
        {"bitwise_xor", std::string("bitwise_xor")},                        // P.BitwiseXor()
@@ -203,6 +212,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"expand_dims", std::string("expand_dims")},                        // P.expand_dims()
        {"squeeze", std::string("squeeze")},                                // P.squeeze()
        {"astype", std::string("astype")},                                  // P.cast()
+       {"median", std::string("median")},                                  // P.median()
        {"cumsum", std::string("cumsum")},                                  // P.cumsum()
        {"cummin", std::string("cummin")},                                  // cummin()
        {"cummax", std::string("cummax")},                                  // cummax()
@@ -211,13 +221,17 @@ BuiltInTypeMap &GetMethodMap() {
        {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdate
        {"lerp", std::string("lerp")},                                      // lerp()
        {"log1p", std::string("log1p")},                                    // P.Log1p()
+       {"logit", std::string("logit")},                                    // Logit()
        {"log_matrix_determinant", std::string("log_matrix_determinant")},  // log_matrix_determinant()
        {"matrix_determinant", std::string("matrix_determinant")},          // log_matrix_determinant()
        {"max", std::string("max")},                                        // P.reduce_max()
        {"min", std::string("min")},                                        // P.reduce_min()
        {"pow", std::string("pow")},                                        // P.Pow()
+       {"log", std::string("log")},                                        // P.Log()
+       {"minimum", std::string("minimum")},                                // P.Minimum()
        {"cosh", std::string("cosh")},                                      // P.Cosh()
-       {"round", std::string("round")},                                    // P.Round()
+       {"tanh", std::string("tanh")},                                      // P.Tanh()
+       {"round", std::string("round_")},                                   // P.Round()
        {"fill", std::string("fill")},                                      // P.fill()
        {"fills", std::string("fills")},                                    // P.fills
        {"ptp", std::string("ptp")},                                        // P.reduce_max() - P.reduce_min()
@@ -268,7 +282,12 @@ BuiltInTypeMap &GetMethodMap() {
        {"xlogy", std::string("xlogy")},                                    // P.Xlogy()
        {"erf", std::string("erf")},                                        // P.Erf()
        {"erfc", std::string("erfc")},                                      // P.Erfc()
-       {"arg_min_with_value", std::string("arg_min_with_value")},          // P.ArgMinWithValue
+       {"argmin_with_value", std::string("argmin_with_value")},            // P.ArgMinWithValue
+       {"top_k", std::string("top_k")},                                    // P.TopK()
+       {"isfinite", std::string("isfinite")},                              // P.isfinite()
+       {"cos", std::string("cos")},                                        // cos()
+       {"acos", std::string("acos")},                                      // acos()
+       {"acosh", std::string("acosh")},                                    // acosh()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -284,6 +303,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_coo", std::string("csr_to_coo")},      // C.csr_to_coo
        {"to_dense", std::string("csr_to_dense")},  // C.csr_to_dense
        {"mm", std::string("csr_mm")},              // C.csr_mm
+       {"add", std::string("csr_add")},            // C.csr_add
+       {"softmax", std::string("csr_softmax")},    // C.csr_softmax
      }},
     {kObjectTypeCOOTensorType,
      {
@@ -293,6 +314,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_csr", std::string("coo_to_csr")},      // C.coo_to_csr
        {"to_dense", std::string("coo_to_dense")},  // C.coo_to_dense
        {"coalesce", std::string("coo_coalesce")},  // C.coo_coalesce
+       {"add", std::string("coo_add")},            // C.coo_add
      }},
     {kObjectTypeJTagged, {}},
     {kObjectTypeSymbolicKeyType, {}},
@@ -439,9 +461,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
 
 void Resource::CacheFuncGraph() const {
   FuncGraphPtr layout_fg = nullptr;
-  std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  if (func_graph_->has_flag(parallel::kAutoParallel) &&
-      ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel))) {
+  if (parallel::IsAutoParallelCareGraph(func_graph_)) {
     layout_fg = GetResult(kStepParallelGraph).cast<FuncGraphPtr>();
   }
   compile_cache_manager_->CacheFuncGraph(func_graph_, layout_fg);

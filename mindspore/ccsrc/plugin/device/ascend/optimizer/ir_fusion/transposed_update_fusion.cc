@@ -15,6 +15,7 @@
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/transposed_update_fusion.h"
 #include <set>
+#include <vector>
 #include <algorithm>
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
@@ -92,7 +93,7 @@ const AnfNodePtr TransposedUpdateFusion::Process(const FuncGraphPtr &func_graph,
   transpose->set_scope(transposed->scope());
   transpose->set_abstract(transposed->abstract());
 
-  if (tbe_kernel_query_->TbeCheckIsKernelInfoEmpty(transpose)) {
+  if (!CheckAICoreSupportedAny(transpose)) {
     return nullptr;
   }
 

@@ -19,6 +19,7 @@
 #include <dirent.h>
 #include <algorithm>
 #include <utility>
+#include <map>
 
 #include "nlohmann/json.hpp"
 #include "ps/ps_context.h"
@@ -73,6 +74,10 @@ void RemoveAllCkptFiles(const std::string &directory, const std::vector<std::str
   }
 }
 }  // namespace
+
+bool IsEnableRecovery() { return common::GetEnv(kEnvEnableRecovery) == std::string("1"); }
+
+std::string RecoveryPath() { return common::GetEnv(kEnvRecoveryPath); }
 
 void RecoveryContext::Initialize() {
   if (initialized_) {
@@ -148,10 +153,9 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
                       << global_rank_size_;
   }
 
-  const uint32_t kRecvBufferLen = kSendBufferLen * global_rank_size_;
+  const std::size_t kRecvBufferLen = kSendBufferLen * global_rank_size_;
 
-  int recv_buffer[kRecvBufferLen];
-  (void)std::fill_n(recv_buffer, kRecvBufferLen, 0);
+  std::vector<int> recv_buffer(kRecvBufferLen, 0);
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   // Synchronize the checkpoint information between all the other nodes to ensure the accuracy of training.
@@ -165,8 +169,8 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
   const std::string biz = "sync_ckpt";
 
   std::vector<std::string> names_prefix;
-  names_prefix.push_back(kCkptEpochInfoPrefix);
-  names_prefix.push_back(kCkptStepInfoPrefix);
+  (void)names_prefix.emplace_back(kCkptEpochInfoPrefix);
+  (void)names_prefix.emplace_back(kCkptStepInfoPrefix);
 
   std::vector<std::string> values;
   values.push_back(std::to_string(latest_ckpt_epoch_));
@@ -209,11 +213,11 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
   }
 
   // 4. Parse latest epoch and step info.
-  ParseLatestCkptInfo(recv_buffer, kRecvBufferLen);
+  ParseLatestCkptInfo(recv_buffer);
 
   // 5. Remove useless ckpt
   for (int i = SizeToInt(ckpt_files_.size()) - 1; i >= 0; i--) {
-    const auto &last_ckpt_name = ckpt_files_[i];
+    const auto &last_ckpt_name = ckpt_files_[IntToSize(i)];
     const auto &last_ckpt_file = GetCkptPath() + "/" + last_ckpt_name;
     if (last_ckpt_file != latest_ckpt_file_) {
       (void)remove(last_ckpt_file.c_str());
@@ -233,7 +237,6 @@ void RecoveryContext::ObtainLocalLatestCkptInfo() {
   DIR *dir = opendir(ckpt_save_dir.c_str());
   if (dir == nullptr) {
     MS_LOG(EXCEPTION) << "The file path [" << ckpt_save_dir << "] is not exist";
-    return;
   }
 
   if (!ckpt_files_.empty()) {
@@ -277,10 +280,10 @@ void RecoveryContext::ObtainLocalLatestCkptInfo() {
   latest_ckpt_step_ = ckpt_epoch_step.second;
 }
 
-void RecoveryContext::ParseLatestCkptInfo(const int *recv_buffer, const uint32_t buffer_len) {
+void RecoveryContext::ParseLatestCkptInfo(const std::vector<int> &recv_buffer) {
   std::vector<std::pair<int, int>> ckpts_epoch_step;
-  for (uint32_t i = 0; i < buffer_len; i += kSendBufferLen) {
-    ckpts_epoch_step.emplace_back(recv_buffer[i], recv_buffer[i + 1]);
+  for (std::size_t i = 0; i < recv_buffer.size(); i += kSendBufferLen) {
+    (void)ckpts_epoch_step.emplace_back(recv_buffer[i], recv_buffer[i + 1]);
   }
   sort(ckpts_epoch_step.begin(), ckpts_epoch_step.end(),
        [](const std::pair<int, int> &a, const std::pair<int, int> &b) {
@@ -340,12 +343,12 @@ void RecoveryContext::CreateConfigFile(const std::string &config_file_path) {
     std::string config_content = recovery_js.dump();
     auto ret_size = write(fd, config_content.c_str(), config_content.size());
     if (ret_size != SizeToLong(config_content.size())) {
-      close(fd);
+      (void)close(fd);
       errno_t err = (ret_size == 0) ? EOF : errno;
       MS_LOG(EXCEPTION) << "Write config file: [" << config_file_path << "] failed, errno: " << err << ", "
                         << strerror(err);
     }
-    close(fd);
+    (void)close(fd);
   }
 }
 

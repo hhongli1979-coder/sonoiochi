@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """activation"""
+from __future__ import absolute_import
+
 import numpy as np
 
 from mindspore._checkparam import Rel, Validator as validator
@@ -24,7 +26,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN_OPS
 from mindspore.ops.primitive import constexpr
-from ..cell import Cell
+from mindspore.nn.cell import Cell
 
 __all__ = ['Softmin',
            'Softmax',
@@ -88,7 +90,7 @@ class CELU(Cell):
         TypeError: If the dtype of 'input_x' is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-2.0, -1.0, 1.0, 2.0]), mindspore.float32)
@@ -539,9 +541,6 @@ class SeLU(Cell):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
-    Raises:
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
-
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> selu = nn.SeLU()
@@ -553,7 +552,7 @@ class SeLU(Cell):
 
     def __init__(self):
         """Initialize SeLU"""
-        super(SeLU).__init__()
+        super(SeLU, self).__init__()
         self.selu = P.SeLU()
 
     def construct(self, input_x):
@@ -595,6 +594,8 @@ class SiLU(Cell):
         >>> x = Tensor(np.array([-1, 2, -3, 2, -1]), mindspore.float16)
         >>> silu = nn.SiLU()
         >>> output = silu(x)
+        >>> print(output)
+        [-0.269  1.762  -0.1423  1.762  -0.269]
     """
 
     def __init__(self):
@@ -718,6 +719,9 @@ class Hardtanh(Cell):
         \end{cases}
 
     Linear region range :math:`[-1, 1]` can be adjusted using `min_val` and `max_val`.
+
+    Note:
+        On Ascend, data type of float16 might lead to accidental accuracy problem.
 
     Args:
         min_val (Union[int, float]): Minimum value of the linear region range. Default: -1.0.
@@ -963,7 +967,7 @@ class Softsign(Cell):
     Refer to :func:`mindspore.ops.softsign` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
@@ -1103,7 +1107,7 @@ class HSwish(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
@@ -1315,12 +1319,12 @@ class HShrink(Cell):
     Outputs:
         Tensor, the same shape and data type as the input.
 
-    Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
-
     Raises:
         TypeError: If `lambd` is not a float.
         TypeError: If dtype of `input_x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> import mindspore
@@ -1364,12 +1368,12 @@ class Threshold(Cell):
     Outputs:
         Tensor, the same shape and data type as the input.
 
-    Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
-
     Raises:
         TypeError: If `threshold` is not a float or an int.
         TypeError: If `value` is not a float or an int.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> import mindspore
@@ -1405,14 +1409,11 @@ class Mish(Cell):
     Refer to :func:`mindspore.ops.mish` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> mish = ops.Mish()
+        >>> mish = nn.Mish()
         >>> output = mish(x)
         >>> print(output)
         [[-0.3034014  3.9974129 -0.00026832]

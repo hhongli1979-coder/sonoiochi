@@ -19,10 +19,12 @@
 #include <memory>
 #include <stack>
 #include <set>
+#include <string>
 #include <vector>
 #include <map>
 #include <utility>
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_dtype_record.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
@@ -95,12 +97,15 @@ bool InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
   return true;
 }
 
-tensor::TensorPtr GetDependValueTensor(size_t i, const AnfNodePtr &real_input, size_t real_input_index,
-                                       bool skip_nop_node, void *args) {
+tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
+                                       const std::pair<AnfNodePtr, size_t> &input_node_with_index, bool skip_nop_node,
+                                       void *args) {
+  auto real_input = input_node_with_index.first;
+  MS_EXCEPTION_IF_NULL(real_input);
+  auto real_input_index = input_node_with_index.second;
   auto shapes = trans::GetRuntimePaddingShape(real_input, real_input_index);
   auto host_type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
   auto out_tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
-  MS_EXCEPTION_IF_NULL(out_tensor);
 
   auto output_addr = AnfAlgo::GetMutableOutputAddr(real_input, real_input_index, skip_nop_node);
   if (output_addr != nullptr && output_addr->GetPtr() != nullptr) {
@@ -111,11 +116,12 @@ tensor::TensorPtr GetDependValueTensor(size_t i, const AnfNodePtr &real_input, s
   } else {
     // If real_input is parameter and is control flow's output, the device address stored in AnfNode is useless.
     if (args == nullptr) {
-      MS_LOG(EXCEPTION) << "Address is nullptr, something error";
+      MS_LOG(EXCEPTION) << "Address is nullptr, and no valid address args is passed!";
     }
     auto input_device_address = reinterpret_cast<std::vector<device::DeviceAddress *> *>(args);
     if (i >= input_device_address->size() || input_device_address->at(i) == nullptr) {
-      MS_LOG(EXCEPTION) << "i is nullptr, something error";
+      MS_EXCEPTION_IF_NULL(node);
+      MS_LOG(EXCEPTION) << "There is no valid address for " << i << " input of " << node->fullname_with_scope();
     }
 
     out_tensor->data_sync_directly(input_device_address->at(i));
@@ -128,7 +134,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(depend_tensor_map);
   MS_LOG(INFO) << "InferShape start, node:" << cnode->fullname_with_scope();
-  std::set<int64_t> depend_list = abstract::GetDependsFormMap(cnode);
+  std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(cnode);
   auto ret = InferShapeForDefiniteOutputNode(cnode);
   if (ret) {
     return;
@@ -149,12 +155,40 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
     auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, i, false);
     auto real_input = input_node_with_index.first;
     auto real_input_index = input_node_with_index.second;
+
+    bool abstract_in_cache = DynamicShapeDtypeManager::GetInstance().CheckDeviceType(real_input);
+    AbstractBasePtr cached_abstract;
+    AbstractBasePtr real_input_abs = real_input->abstract();
+
+    if (abstract_in_cache) {
+      auto cached_type_list = DynamicShapeDtypeManager::GetInstance().GetDeviceType(real_input);
+      if (real_input_abs->isa<abstract::AbstractTensor>()) {
+        auto shape_ptr = real_input_abs->BuildShape();
+        cached_abstract = std::make_shared<abstract::AbstractTensor>(cached_type_list[0], shape_ptr);
+      } else if (real_input_abs->isa<abstract::AbstractTuple>()) {
+        auto abstract_tuple = real_input_abs->cast<abstract::AbstractTuplePtr>();
+        MS_EXCEPTION_IF_NULL(abstract_tuple);
+        AbstractBasePtrList abstract_list;
+
+        for (size_t output_index = 0; output_index < cached_type_list.size(); ++output_index) {
+          auto cur_element = abstract_tuple->elements()[output_index];
+          MS_EXCEPTION_IF_NULL(cur_element);
+          auto shape_ptr = cur_element->BuildShape();
+          auto new_abstract = std::make_shared<abstract::AbstractTensor>(cached_type_list[output_index], shape_ptr);
+          abstract_list.push_back(new_abstract);
+        }
+        cached_abstract = std::make_shared<abstract::AbstractTuple>(abstract_list);
+      } else {
+        MS_LOG(EXCEPTION) << "Output of " << real_input->fullname_with_scope()
+                          << " is neither a Tensor nor a Tuple of Tensor, but " << real_input_abs->ToString();
+      }
+    }
     MS_EXCEPTION_IF_NULL(real_input);
     if (skip_nop_node) {
       InferShapeForNopNode(real_input);
     }
     if (depend_list.find(i) != depend_list.end()) {
-      auto out_tensor = GetDependValueTensor(i, real_input, real_input_index, skip_nop_node, args);
+      auto out_tensor = GetDependValueTensor(cnode, i, input_node_with_index, skip_nop_node, args);
       auto ret2 = depend_tensor_map->try_emplace(i, out_tensor);
       if (!ret2.second) {
         MS_LOG(EXCEPTION) << "Insert map failed.";
@@ -162,7 +196,12 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
 
       // cppcheck-suppress unreadVariable
       auto lock = AnfUtils::GetAbstractLock(real_input.get());
-      auto real_abs = real_input->abstract();
+      AbstractBasePtr real_abs;
+      if (abstract_in_cache) {
+        real_abs = cached_abstract;
+      } else {
+        real_abs = real_input->abstract();
+      }
       if (real_abs->isa<abstract::AbstractTensor>()) {
         real_abs->set_value(out_tensor);
       } else if (real_abs->isa<abstract::AbstractTuple>()) {
@@ -173,10 +212,30 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
         tuple_elements->set_value(out_tensor);
       }
     }
-    common::AnfAlgo::AddArgList(&args_spec_list, real_input, real_input_index);
+    if (abstract_in_cache) {
+      if (cached_abstract->isa<abstract::AbstractTuple>()) {
+        auto abs_tuple = cached_abstract->Clone()->cast<abstract::AbstractTuplePtr>();
+        MS_EXCEPTION_IF_NULL(abs_tuple);
+        MS_EXCEPTION_IF_CHECK_FAIL((real_input_index < abs_tuple->elements().size()), "Index is out of range.");
+        auto abs_index = abs_tuple->elements()[real_input_index];
+        (void)args_spec_list.emplace_back(abs_index);
+      } else {
+        (void)args_spec_list.emplace_back(cached_abstract->Clone());
+      }
+    } else {
+      common::AnfAlgo::AddArgList(&args_spec_list, real_input, real_input_index);
+    }
   }
-  auto eval_result = opt::CppInferShape(primitive, args_spec_list);
-  cnode->set_abstract(eval_result);
+
+  // Pynative mode is rely on the origin abstract of cnode, so cannot modify the abstract inplace, clone from old
+  // abstract instead.
+  auto old_abs = cnode->abstract();
+  MS_EXCEPTION_IF_NULL(old_abs);
+  auto new_abs = old_abs->Clone();
+  opt::CppInferShape(primitive, args_spec_list, new_abs);
+  MS_LOG(DEBUG) << "The abstract of " << cnode->fullname_with_scope() << " changes from " << old_abs << " to "
+                << new_abs;
+  cnode->set_abstract(new_abs);
 }
 }  // namespace
 bool IsRealCNode(const BaseRef &n) {

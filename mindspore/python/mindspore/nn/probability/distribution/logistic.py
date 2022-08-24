@@ -41,20 +41,6 @@ class Logistic(Distribution):
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.
         name (str): The name of the distribution. Default: 'Logistic'.
 
-    Inputs and Outputs of APIs:
-        The accessible APIs of the Logistic distribution are defined in the base class, including:
-
-        - `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`
-        - `mean`, `sd`, `mode`, `var`, and `entropy`
-        - `kl_loss` and `cross_entropy`
-        - `sample`
-
-        For more details of all APIs, including the inputs and outputs of all APIs of the Logistic distribution,
-        please refer to :class:`mindspore.nn.probability.distribution.Distribution`, and examples below.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
     Note:
         `scale` must be greater than zero.
         `dist_spec_args` are `loc` and `scale`.
@@ -63,6 +49,9 @@ class Logistic(Distribution):
     Raises:
         ValueError: When scale <= 0.
         TypeError: When the input `dtype` is not a subclass of float.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import mindspore

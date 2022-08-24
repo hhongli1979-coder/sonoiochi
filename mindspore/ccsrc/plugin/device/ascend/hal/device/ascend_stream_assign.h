@@ -87,18 +87,18 @@ class AscendStreamAssign {
   ~AscendStreamAssign() = default;
 
   void AssignAllNodesStream(const NotNull<KernelGraphPtr> &graph_ptr);
-  std::set<uint32_t> AssignNodeStreamInOrder(const std::vector<CNodePtr> node_list);
+  std::set<uint32_t> AssignNodeStreamInOrder(const std::vector<CNodePtr> node_list) const;
   void ClassifyNodeByKernel(const NotNull<KernelGraphPtr> &graph_ptr, std::vector<CNodePtr> *common_list,
                             std::vector<CNodePtr> *hcom_list, std::vector<CNodePtr> *independent_list,
-                            std::vector<CNodePtr> *comm_sub_graph_list);
-  void ClassifyNodeByGroupAndGraph(const std::vector<CNodePtr> hcom_list, GroupGraphMap *group_graph_map);
+                            std::vector<CNodePtr> *comm_sub_graph_list) const;
+  void ClassifyNodeByGroupAndGraph(const std::vector<CNodePtr> hcom_list, GroupGraphMap *group_graph_map) const;
   void ClassifyNodeByGraph(const std::vector<CNodePtr> indepent_list,
                            std::map<uint32_t, std::vector<CNodePtr>> *graph_nodes_map) const;
-  uint32_t GetNodeTaskNum(const CNodePtr &cnode);
+  uint32_t GetNodeTaskNum(const CNodePtr &cnode) const;
 
   CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id) const;
   CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id) const;
-  void CheckResourceAssign(const NotNull<KernelGraphPtr> &graph_ptr);
+  void CheckResourceAssign(const NotNull<KernelGraphPtr> &graph_ptr) const;
   void CheckStreamAssign(const NotNull<KernelGraphPtr> &graph_ptr) const;
   void CheckEventAssign(const NotNull<KernelGraphPtr> &graph_ptr) const;
 
@@ -118,23 +118,24 @@ class AscendStreamAssign {
   void InsertEventForHcomParallel(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventForIndependentHcom(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventCommonDependHcom(const NotNull<KernelGraphPtr> &graph_ptr);
-  void InsertEventHcomDependCommon(const NotNull<KernelGraphPtr> &graph_ptr);
-  void InsertEventHcomDependCommonBak(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventHcomDependCommon(const NotNull<KernelGraphPtr> &graph_ptr) const;
+  void InsertEventHcomDependCommonBak(const NotNull<KernelGraphPtr> &graph_ptr) const;
   void InsertEventHcomDependHcom(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &graph_ptr,
-                              const std::vector<std::pair<uint32_t, vector<size_t>>> &hcom_index);
-  void InsertEventForCallCommSubGraph(const NotNull<KernelGraphPtr> &graph_ptr);
-  void InsertEventHcomDependHcomAtSameGroup(const NotNull<KernelGraphPtr> &graph_ptr,
-                                            std::pair<std::string, std::map<uint32_t, std::set<uint32_t>>> group_item);
+                              const std::vector<std::pair<uint32_t, vector<size_t>>> &hcom_index) const;
+  void InsertEventForCallCommSubGraph(const NotNull<KernelGraphPtr> &graph_ptr) const;
+  void InsertEventHcomDependHcomAtSameGroup(
+    const NotNull<KernelGraphPtr> &graph_ptr,
+    std::pair<std::string, std::map<uint32_t, std::set<uint32_t>>> group_item) const;
   void InsertRecvForLoopSink(const NotNull<KernelGraphPtr> &root_graph, std::vector<CNodePtr> *cnodes,
-                             uint32_t cur_event_id, uint32_t graph_id);
+                             uint32_t cur_event_id, uint32_t graph_id) const;
   void InsertRecvForNotLoopSink(const NotNull<KernelGraphPtr> &root_graph, std::vector<CNodePtr> *cnodes,
-                                uint32_t cur_event_id, uint32_t graph_id);
+                                uint32_t cur_event_id, uint32_t graph_id) const;
   std::vector<std::pair<uint32_t, vector<size_t>>> GetStreamIDHcomMap(std::vector<CNodePtr> cnode_ptr_list,
-                                                                      const std::string group, size_t graph_id);
+                                                                      const std::string group, size_t graph_id) const;
 
-  void AdjustAtomicAddrCleanOrder(const NotNull<KernelGraphPtr> &graph_ptr);
-  vector<CNodePtr> GetLastInputCnode(const NotNull<KernelGraphPtr> &graph_ptr, const CNodePtr &cur_cnode_ptr);
+  void AdjustAtomicAddrCleanOrder(const NotNull<KernelGraphPtr> &graph_ptr) const;
+  vector<CNodePtr> GetLastInputCnode(const NotNull<KernelGraphPtr> &graph_ptr, const CNodePtr &cur_cnode_ptr) const;
   vector<CNodePtr> GetIndependentNodesNeedsInsertActive(const std::vector<CNodePtr> exe_orders,
                                                         const uint32_t graph_id) const;
   bool IsSatisfiedHcom(const std::vector<std::pair<uint32_t, vector<size_t>>> &hcom_index, const CNodePtr &node_ptr,
@@ -144,13 +145,14 @@ class AscendStreamAssign {
   void GetNeedActiveStreams(const NotNull<KernelGraphPtr> &graph_ptr);
   void ReorderIndependentOrders(const NotNull<KernelGraphPtr> &graph_ptr);
 
-  void CheckScenario(const NotNull<KernelGraphPtr> &graph_ptr, vector<CNodePtr> *last_grad_and_status);
+  void CheckScenario(const NotNull<KernelGraphPtr> &graph_ptr, vector<CNodePtr> *last_grad_and_status) const;
   CNodePtr GetCNodesNeededMoved(vector<CNodePtr> *moved_backward_cnodes, vector<CNodePtr> *moved_forward_cnodes,
-                                const vector<CNodePtr> &last_grad_and_status, const NotNull<KernelGraphPtr> &graph_ptr);
+                                const vector<CNodePtr> &last_grad_and_status,
+                                const NotNull<KernelGraphPtr> &graph_ptr) const;
   CNodePtr GetTargetOutputNode(const vector<CNodePtr> &moved_backward_cnodes, const CNodePtr first_node,
-                               const NotNull<KernelGraphPtr> &graph_ptr);
-  bool FinetuneSubgraphExecOrder(vector<CNodePtr> *cnodes);
-  void TrailingTimeOptimizationByReorder(const NotNull<KernelGraphPtr> &graph_ptr);
+                               const NotNull<KernelGraphPtr> &graph_ptr) const;
+  bool FinetuneSubgraphExecOrder(vector<CNodePtr> *cnodes) const;
+  void TrailingTimeOptimizationByReorder(const NotNull<KernelGraphPtr> &graph_ptr) const;
 
   uint32_t GetMaxIndexTarget(const NotNull<KernelGraphPtr> &graph_ptr);
   uint32_t GetIndexByKey(const NotNull<KernelGraphPtr> &graph_ptr, const CNodeKey &key) const;
@@ -181,13 +183,13 @@ class AscendStreamAssign {
   void PrintStreamGroups();
   void FindEventRelations(const NotNull<KernelGraphPtr> &graph_ptr);
   bool IsSatisfiedEvent(uint32_t send_stream_id, uint32_t recv_stream_id) const;
-  vector<CNodePtr> GetInputKernels(const CNodePtr &cnode);
+  vector<CNodePtr> GetInputKernels(const CNodePtr &cnode) const;
 
-  bool ExistStreamSendAfterLastHcomNode(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t graph_id);
+  bool ExistStreamSendAfterLastHcomNode(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t graph_id) const;
   void GetAllGraphID(const NotNull<KernelGraphPtr> &graph_ptr, std::vector<uint32_t> *graphs_id);
-  void GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph, uint32_t graph_id);
+  void GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph, uint32_t graph_id) const;
 
-  void InsertEventForMicroBatchIndependent(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventForMicroBatchIndependent(const NotNull<KernelGraphPtr> &graph_ptr) const;
 
   bool independent_stream_activated_{false};
   bool hcom_stream_activated_{false};
@@ -221,25 +223,25 @@ class AscendStreamAssign {
   uint32_t max_task_count_ = 0;
 
   // insert event for kernel by kernel
-  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph);
+  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) const;
   void GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
                               HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_send,
-                              HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv);
+                              HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv) const;
   void UpdateEventsToExecutionOrder(const NotNull<KernelGraphPtr> &kernel_graph,
                                     const HashMap<AnfNodePtr, vector<CNodePtr>> &send_after_node,
                                     const HashMap<AnfNodePtr, vector<CNodePtr>> &recv_before_node) const;
 
   void InsertEventsForInputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                              const NodeIoExecInfoPtr &io_exec_info, HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_send,
-                             HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv);
+                             HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv) const;
 
   void InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                               const NodeIoExecInfoPtr &io_exec_info, HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_send,
-                              HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv);
+                              HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv) const;
 
   void InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &parallel_cnode,
                     const AnfNodePtr &node_before_send, HashMap<mindspore::AnfNodePtr, vector<CNodePtr>> *kernel_send,
-                    HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv, const AnfNodePtr &node_after_recv);
+                    HashMap<AnfNodePtr, vector<CNodePtr>> *kernel_recv, const AnfNodePtr &node_after_recv) const;
 };
 }  // namespace ascend
 }  // namespace device

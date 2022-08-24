@@ -39,7 +39,8 @@ abstract::ShapePtr DynamicBroadcastToInferShape(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 2, prim_name);
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto input_y = input_args[1];
   MS_EXCEPTION_IF_NULL(input_y);
@@ -49,6 +50,7 @@ abstract::ShapePtr DynamicBroadcastToInferShape(const PrimitivePtr &primitive,
   if (input_y->isa<abstract::AbstractTensor>()) {
     if (y_value->isa<tensor::Tensor>()) {
       auto shape_value = CheckAndConvertUtils::CheckTensorIntValue("shape", y_value, prim_name);
+      CheckShapeValid(x_shape, shape_value);
       return std::make_shared<abstract::Shape>(shape_value);
     }
     y_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
@@ -58,41 +60,18 @@ abstract::ShapePtr DynamicBroadcastToInferShape(const PrimitivePtr &primitive,
                               << ".";
     }
     std::vector<int64_t> output_shape;
-    std::vector<int64_t> max_shape;
-    std::vector<int64_t> min_shape;
-
     if (y_shape->IsDynamic()) {
       output_shape.push_back(-2);
     } else {
-      auto out_dims = LongToSize(y_shape->shape()[0]);
-      auto min_value = input_y->cast<abstract::AbstractTensorPtr>()->get_min_value();
-      auto max_value = input_y->cast<abstract::AbstractTensorPtr>()->get_max_value();
-      min_shape = min_value ? GetValue<std::vector<int64_t>>(min_value) : ShapeVector();
-      max_shape = max_value ? GetValue<std::vector<int64_t>>(max_value) : ShapeVector();
-      if (min_shape.empty() || max_shape.empty()) {
-        for (size_t i = 0; i < out_dims; i++) {
-          output_shape.push_back(-1);
-        }
-      } else {
-        if (min_shape.size() != out_dims || max_shape.size() != out_dims) {
-          MS_EXCEPTION(ValueError)
-            << "For 'BroadcastTo', inputs['shape'] min or max must have the same size as output's"
-               ". But got min shape size: "
-            << min_shape.size() << ", max shape size: " << max_shape.size() << ", output size: " << out_dims << ".";
-        }
-        for (size_t i = 0; i < out_dims; i++) {
-          auto value = min_shape[i] == max_shape[i] ? max_shape[i] : -1;
-          output_shape.push_back(value);
-        }
-      }
-
+      output_shape = GetShapeValue(primitive, input_y);
       CheckAndConvertUtils::Check("x shape", SizeToLong(x_shape.size()), kLessEqual, SizeToLong(output_shape.size()),
                                   prim_name);
       CheckShapeValid(x_shape, output_shape);
     }
-    return std::make_shared<abstract::Shape>(output_shape, min_shape, max_shape);
+    return std::make_shared<abstract::Shape>(output_shape);
   } else if (input_y->isa<abstract::AbstractTuple>()) {
     auto out_shape = GetValue<std::vector<int64_t>>(y_value);
+    CheckShapeValid(x_shape, out_shape);
     return std::make_shared<abstract::Shape>(out_shape);
   }
   MS_EXCEPTION(TypeError) << "For 'BroadcastTo', input args must be tensor or tuple.";
@@ -104,7 +83,7 @@ TypePtr DynamicBroadcastToInferType(const PrimitivePtr &prim, const std::vector<
   }
   auto x_dtype = input_args[0]->BuildType()->cast<TensorTypePtr>();
   std::set<TypePtr> template_types = {kTensorType};
-  CheckAndConvertUtils::CheckSubClass("x_dtype", x_dtype, template_types, prim->name());
+  (void)CheckAndConvertUtils::CheckSubClass("x_dtype", x_dtype, template_types, prim->name());
   return x_dtype->element();
 }
 }  // namespace

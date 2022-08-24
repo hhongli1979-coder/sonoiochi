@@ -23,6 +23,7 @@
 #include "mindspore/ccsrc/include/common/debug/dump_proto.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 #include "src/common/file_utils.h"
+#include "src/common/common.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "mindspore/core/utils/file_utils.h"
 
@@ -104,7 +105,6 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
     MS_LOG(ERROR) << "parse path failed.";
     return ret;
   }
-
   ret = RemoveQuantParameterHolder(func_graph);
   if (ret != RET_OK && ret != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "remove quant parameter holder failed.";
@@ -379,6 +379,14 @@ int MindIRSerializer::IfSaveTogether(bool *save_together) {
 }
 
 int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const std::string &output_file) {
+  mind_ir::GraphProto *graph_proto = model_proto->mutable_graph();
+  mind_ir::AttributeProto *attr_proto = graph_proto->add_attribute();
+  if (attr_proto != nullptr) {
+    attr_proto->set_name(kIsOptimized);
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_BOOL);
+    attr_proto->set_i(1);
+  }
+
   auto realpath = Common::CreatePrefixPath(output_file, true);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path of file " << output_file << " failed.";
@@ -403,9 +411,6 @@ int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const st
 }
 
 int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph) {
-  if (!param->export_mindir) {
-    return RET_OK;
-  }
   mindspore::lite::MindIRSerializer serializer;
   return serializer.Save(param, func_graph);
 }

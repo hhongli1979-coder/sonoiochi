@@ -21,11 +21,13 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
+size_t ActorThreadPool::actor_queue_size_ = kMaxHqueueSize;
+
 void ActorWorker::CreateThread() { thread_ = std::thread(&ActorWorker::RunWithSpin, this); }
 
 void ActorWorker::RunWithSpin() {
   SetAffinity();
-#if !defined(__APPLE__) && !defined(SUPPORT_MSVC)
+#if !defined(__APPLE__) && !defined(_MSC_VER)
   static std::atomic_int index = {0};
   (void)pthread_setname_np(pthread_self(), ("ActorThread_" + std::to_string(index++)).c_str());
 #endif
@@ -143,7 +145,7 @@ void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
 
 int ActorThreadPool::ActorQueueInit() {
 #ifdef USE_HQUEUE
-  if (actor_queue_.Init(kMaxHqueueSize) != true) {
+  if (actor_queue_.Init(actor_queue_size_) != true) {
     THREAD_ERROR("init actor queue failed.");
     return THREAD_ERROR;
   }

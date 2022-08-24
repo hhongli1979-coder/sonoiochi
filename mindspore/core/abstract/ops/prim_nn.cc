@@ -137,7 +137,6 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
   ShapeVector x_shape = input_x->shape()->shape();
   ShapeVector x_min_shape = input_x->shape()->min_shape();
   ShapeVector x_max_shape = input_x->shape()->max_shape();
-  CheckMinMaxShape(x_shape, &x_min_shape, &x_max_shape);
 
   auto input_tensor = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   (void)CheckTensorDType(input_tensor, {kFloat16, kFloat32}, "For 'BatchNorm', input argument \'input_x\'");
@@ -179,7 +178,6 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
   ShapeVector gamma_shape = input_gamma->shape()->shape();
   ShapeVector gamma_min_shape = input_gamma->shape()->min_shape();
   ShapeVector gamma_max_shape = input_gamma->shape()->max_shape();
-  CheckMinMaxShape(gamma_shape, &gamma_min_shape, &gamma_max_shape);
   ShapePtr output_shape_ptr = std::make_shared<Shape>(x_shape, x_min_shape, x_max_shape);
   AbstractTensorPtr output = std::make_shared<AbstractTensor>(input_x->element(), output_shape_ptr);
   ShapePtr gamma_shape_ptr = std::make_shared<Shape>(gamma_shape, gamma_min_shape, gamma_max_shape);
@@ -234,7 +232,7 @@ AbstractBasePtr InferImplHSigmoidGrad(const AnalysisEnginePtr &, const Primitive
   return args_spec_list[1]->Broaden();
 }
 
-AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr &,
                                   const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tensor.
   AbstractBasePtrList args_list;
@@ -243,16 +241,6 @@ AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr 
     args_list.push_back(args_spec_list[i]->Broaden());
   }
   return std::make_shared<AbstractTuple>(args_list);
-}
-
-AbstractBasePtr InferImplSparseApplyFtrl(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                         const AbstractBasePtrList &args_spec_list) {
-  CheckRequiredArgsSize(primitive->name(), args_spec_list, 5);
-  AbstractBasePtrList elements;
-  for (size_t i = 0; i < 3; ++i) {
-    elements.push_back(args_spec_list[i]->Clone()->Broaden());
-  }
-  return std::make_shared<AbstractTuple>(elements);
 }
 
 AbstractBasePtr InferImplSparseApplyProximalAdagrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -271,43 +259,6 @@ AbstractBasePtr InferImplSGD(const AnalysisEnginePtr &, const PrimitivePtr &prim
   CheckRequiredArgsSize(primitive->name(), args_spec_list, 6);
   AbstractBasePtrList elements;
   elements.push_back(args_spec_list[0]->Clone()->Broaden());
-  return std::make_shared<AbstractTuple>(elements);
-}
-
-AbstractBasePtr InferImplCTCGreedyDecoder(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                          const AbstractBasePtrList &args_spec_list) {
-  // inputs: inputs, sequence_length
-  const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
-  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-
-  constexpr size_t size_expected = 3;
-  auto shape = input->shape();
-  if (shape->shape().size() != size_expected) {
-    MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 3.";
-  }
-
-  ShapeVector indices_shape = {Shape::SHP_ANY, 2};
-  ShapeVector min_shape = {1, 2};
-  ShapeVector max_shape = {shape->shape()[0] * shape->shape()[1], 2};
-  auto decoded_indices =
-    std::make_shared<AbstractTensor>(kInt64, std::make_shared<Shape>(indices_shape, min_shape, max_shape));
-
-  ShapeVector values_shape = {Shape::SHP_ANY};
-  ShapeVector values_min_shape = {1};
-  ShapeVector values_max_shape = {shape->shape()[0] * shape->shape()[1]};
-  ShapePtr values_shapes = std::make_shared<Shape>(values_shape, values_min_shape, values_max_shape);
-  auto decoded_values = std::make_shared<AbstractTensor>(kInt64, values_shapes);
-
-  ShapeVector decoded_shape_shape = {2};
-  auto decoded_shape = std::make_shared<AbstractTensor>(kInt64, decoded_shape_shape);
-
-  ShapeVector log_probability_shape = {shape->shape()[1], 1};
-  auto log_probability =
-    std::make_shared<AbstractTensor>(input->element(), std::make_shared<Shape>(log_probability_shape));
-
-  // outputs: decoded_indices, decoded_values, decoded_shape, log_probability
-  AbstractBasePtrList elements = {decoded_indices, decoded_values, decoded_shape, log_probability};
   return std::make_shared<AbstractTuple>(elements);
 }
 
@@ -343,6 +294,22 @@ AbstractBasePtr InferImplPad(const AnalysisEnginePtr &, const PrimitivePtr &prim
     result_shp.push_back(input_shp[i] + paddings_vec[i][0] + paddings_vec[i][1]);
   }
   return std::make_shared<AbstractTensor>(arg->element(), std::make_shared<Shape>(result_shp));
+}
+
+AbstractBasePtr InferImplBiasDropoutAdd(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                        const AbstractBasePtrList &args_spec_list) {
+  size_t kInputSize = 3;
+  auto op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, kInputSize);
+  auto x = abstract::CheckArg<abstract::AbstractTensor>(op_name, args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(x->shape());
+
+  ShapeVector shape = x->shape()->shape();
+  auto output_shape =
+    std::make_shared<abstract::AbstractTensor>(x->element(), std::make_shared<abstract::Shape>(shape));
+  AbstractBasePtrList ret = {output_shape, output_shape};
+  return std::make_shared<abstract::AbstractTuple>(ret);
 }
 
 AbstractBasePtr InferImplComputeAccidentalHits(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

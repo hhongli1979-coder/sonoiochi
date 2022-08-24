@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/arrays/index_fill_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 
 namespace mindspore {
 namespace kernel {
@@ -22,6 +23,9 @@ namespace {
 constexpr size_t kIndexFillInputsNum = 4;
 constexpr size_t kIndexFillOutputsNum = 1;
 }  // namespace
+
+template <typename T>
+using Complex = mindspore::utils::Complex<T>;
 
 bool IndexFillGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs) {
@@ -58,19 +62,23 @@ int IndexFillGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
 }
 
 bool IndexFillGpuKernelMod::GetSizeInfo(const AddressPtr &address_ptr, int64_t &outer_size, int64_t &dim_size,
-                                        int64_t &inner_size) {
+                                        int64_t &inner_size, cudaStream_t cuda_stream) {
   // Initialize and check 'dim'.
   auto dim_ptr = address_ptr->addr;
   MS_EXCEPTION_IF_NULL(dim_ptr);
   int rank = static_cast<int>(x_shape_.size());
   int dim;
+  // Here we can not use cudaMemcpy, since cudaMemcpy is asynchronous to host,
+  // and when memory is pageable, cudaMemcpyAsync is synchronous to host.
   if (address_ptr->size == sizeof(int)) {
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&dim, dim_ptr, address_ptr->size, cudaMemcpyDeviceToHost),
-                                       "In IndexFill kernel, cudaMemcpy input 'dim' device to host failed.");
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(&dim, dim_ptr, address_ptr->size, cudaMemcpyDeviceToHost, cuda_stream),
+      "In IndexFill kernel, cudaMemcpyAsync input 'dim' device to host failed.");
   } else {
     int64_t dim_tmp;
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&dim_tmp, dim_ptr, address_ptr->size, cudaMemcpyDeviceToHost),
-                                       "In IndexFill kernel, cudaMemcpy input 'dim' device to host failed.");
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(&dim_tmp, dim_ptr, address_ptr->size, cudaMemcpyDeviceToHost, cuda_stream),
+      "In IndexFill kernel, cudaMemcpyAsync input 'dim' device to host failed.");
     dim = static_cast<int>(dim_tmp);
   }
   if (dim < -rank || dim >= rank) {
@@ -123,7 +131,7 @@ bool IndexFillGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                      "In IndexFill kernel, cudaMemsetAsync out_bound variable failed.");
   // Prepare dim_size, outer_size, inner_size
   int64_t dim_size, outer_size, inner_size;
-  if (!GetSizeInfo(inputs[kIndex1], outer_size, dim_size, inner_size)) {
+  if (!GetSizeInfo(inputs[kIndex1], outer_size, dim_size, inner_size, cuda_stream)) {
     return false;
   }
 
@@ -228,6 +236,20 @@ std::vector<std::pair<KernelAttr, IndexFillGpuKernelMod::IndexFillLaunchFunc>> I
      .AddInputAttr(kNumberTypeFloat64)
      .AddOutputAttr(kNumberTypeFloat64),
    &IndexFillGpuKernelMod::LaunchKernel<double, int>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeComplex64)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeComplex64)
+     .AddOutputAttr(kNumberTypeComplex64),
+   &IndexFillGpuKernelMod::LaunchKernel<Complex<float>, int>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeComplex128)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeComplex128)
+     .AddOutputAttr(kNumberTypeComplex128),
+   &IndexFillGpuKernelMod::LaunchKernel<Complex<double>, int>},
 };
 
 std::vector<KernelAttr> IndexFillGpuKernelMod::GetOpSupport() {

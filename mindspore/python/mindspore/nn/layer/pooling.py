@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """pooling"""
+from __future__ import absolute_import
+
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore._checkparam import Rel, Validator as validator
@@ -22,7 +24,7 @@ import mindspore.context as context
 from mindspore.common import dtype as mstype
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool3D
-from ..cell import Cell
+from mindspore.nn.cell import Cell
 
 __all__ = ['AvgPool2d', 'MaxPool2d', 'AvgPool1d', 'MaxPool1d', 'AdaptiveAvgPool1d', 'AdaptiveMaxPool1d',
            'AdaptiveMaxPool2d', 'AdaptiveMaxPool3d', 'AdaptiveAvgPool2d']
@@ -541,9 +543,9 @@ class AdaptiveAvgPool2d(Cell):
 
     Raises:
         ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is not float16, float32 or float64.
-        ValueError: If the dimension of `input_x` is less than or equal to the dimension of `output_size`.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+        ValueError: If the dimension of `x` is less than or equal to the dimension of `output_size`.
 
     Supported Platforms:
         ``GPU``

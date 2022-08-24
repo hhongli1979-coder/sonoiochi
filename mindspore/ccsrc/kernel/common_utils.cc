@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <thread>
 #include <tuple>
+#include <cmath>
 #include "nlohmann/json.hpp"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -564,16 +565,12 @@ std::string GetProcessor(const AnfNodePtr &anf_node) {
   return device;
 }
 
-bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b) {
-  if (shape_a.size() != shape_b.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < shape_a.size(); ++i) {
-    if (shape_a[i] != shape_b[i]) {
-      return false;
-    }
-  }
-  return true;
+bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b) { return shape_a == shape_b; }
+
+bool CheckShapesSame(const ShapeArray &shape_array) {
+  auto first_shape = shape_array[0];
+  return std::all_of(shape_array.begin() + 1, shape_array.end(),
+                     [&first_shape](const ShapeVector &shape) { return IsSameShape(shape, first_shape); });
 }
 
 std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfNodePtr> &node_list,
@@ -628,7 +625,7 @@ void GetValidKernelNodes(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr>
   GetValidKernelNodes(func_graph, node_list);
 
   auto parameters = func_graph->parameters();
-  input_list->insert(input_list->cbegin(), parameters.begin(), parameters.end());
+  (void)input_list->insert(input_list->cbegin(), parameters.begin(), parameters.end());
 
   GetFuncGraphOutputNodes(func_graph, output_list);
 }
@@ -803,8 +800,8 @@ void ComputNewAxisMask(const CNodePtr &kernel_node, std::vector<int64_t> *begin,
   }
 }
 
-void ComputShrinkAxisMask(const CNodePtr &kernel_node, const std::vector<int64_t> &begin, std::vector<int64_t> *end,
-                          std::vector<int64_t> *stride) {
+void ComputeShrinkAxisMask(const CNodePtr &kernel_node, const std::vector<int64_t> &begin, std::vector<int64_t> *end,
+                           std::vector<int64_t> *stride) {
   std::vector<int64_t> &_end = *end;
   std::vector<int64_t> &_stride = *stride;
   auto shrink_axis_mask_int = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrShrinkAxisMask);
@@ -823,7 +820,7 @@ void ParseStrideSliceMasks(const CNodePtr &kernel_node, std::vector<int64_t> *be
   ComputeEndMask(kernel_node, end, *stride, input_shape);
   ComputeEllipsisMask(kernel_node, begin, end, stride, input_shape);
   ComputNewAxisMask(kernel_node, begin, end, stride, input_shape);
-  ComputShrinkAxisMask(kernel_node, *begin, end, stride);
+  ComputeShrinkAxisMask(kernel_node, *begin, end, stride);
 }
 
 std::string GetProcessorStr(const AnfNodePtr &anf_node) {
@@ -1353,22 +1350,10 @@ void SyncOutInRef(const KernelAttr &from_kernel_attr, KernelAttr *to_kernel_attr
   for (const auto &ref : out_in_ref) {
     (void)to_kernel_attr->AddOutInRef(ref.first, ref.second);
   }
-  to_kernel_attr->AddAllOutInRef(all_out_in_ref);
+  (void)to_kernel_attr->AddAllOutInRef(all_out_in_ref);
 }
 
 namespace broadcast_utils {
-bool IsBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs) {
-  if (lhs.size() != rhs.size()) {
-    return true;
-  }
-  for (size_t i = 0; i < lhs.size(); i++) {
-    if (lhs[i] != rhs[i]) {
-      return true;
-    }
-  }
-  return false;
-}
-
 bool AlignedBroadCastShape(size_t align_rank, std::vector<size_t> *broadcast, std::vector<size_t> *lhs,
                            std::vector<size_t> *rhs) {
   if (broadcast == nullptr || lhs == nullptr || rhs == nullptr) {
@@ -1403,5 +1388,12 @@ bool AlignedBroadCastShape(size_t align_rank, std::vector<size_t> *broadcast, st
   return true;
 }
 }  // namespace broadcast_utils
+
+namespace math {
+void SinCosf(float x, float *sinv, float *cosv) {
+  *sinv = sinf(x);
+  *cosv = cosf(x);
+}
+}  // namespace math
 }  // namespace kernel
 }  // namespace mindspore

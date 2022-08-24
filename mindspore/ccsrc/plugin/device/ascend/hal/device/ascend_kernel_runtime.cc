@@ -25,7 +25,6 @@
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 #include "utils/ms_context.h"
-#include "runtime/device/context_extends.h"
 #include "include/common/utils/mpi/mpi_config.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/rt.h"
@@ -39,6 +38,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
+#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
@@ -46,6 +46,7 @@
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #ifndef ENABLE_SECURITY
+#include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "debug/data_dump/e2e_dump.h"
 #endif
@@ -63,15 +64,11 @@
 #endif
 #include "include/common/utils/config_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#ifdef ENABLE_TDTQUE
-#include "minddata/dataset/engine/device_queue_impl/tdt/tdt_handle.h"
-using mindspore::dataset::TdtHandle;
-#endif
+#include "plugin/device/ascend/hal/device/ascend_data_queue.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
-#include "backend/common/session/pynative_task_manager.h"
 #include "profiler/device/profiling.h"
 #include "kernel/common_utils.h"
 
@@ -130,6 +127,38 @@ void AscendEnableDynamicRuntimeCache(const session::KernelGraph *graph) {
   }
 }
 }  // namespace
+
+struct TbeLaunchKernelModRegister {
+  TbeLaunchKernelModRegister() {
+    KernelRuntime::tbe_call_setter(
+      [](const AnfNodePtr &kernel, const kernel::KernelMod *kernel_mod, std::vector<AddressPtr> *workspace_addr) {
+        MS_EXCEPTION_IF_NULL(kernel);
+        MS_EXCEPTION_IF_NULL(kernel_mod);
+        MS_EXCEPTION_IF_NULL(workspace_addr);
+        auto workspace_size_list = kernel_mod->GetWorkspaceSizeList();
+        auto ms_context = MsContext::GetInstance();
+        MS_EXCEPTION_IF_NULL(ms_context);
+        auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+        auto runtime_instance = KernelRuntimeManager::Instance().GetSingleKernelRuntime(kAscendDevice, device_id);
+        MS_EXCEPTION_IF_NULL(runtime_instance);
+        for (auto size : workspace_size_list) {
+          auto device_address_ptr =
+            std::make_shared<ascend::AscendDeviceAddress>(nullptr, size, kAscendDevice, device_id);
+          device_address_ptr->set_is_ptr_persisted(true);
+          auto ret = runtime_instance->GetMemoryManager()->MallocMemFromMemPool(device_address_ptr, size);
+          if (!ret) {
+            MS_LOG(EXCEPTION) << "MallocMem from memory pool failed. Node info :" << kernel->fullname_with_scope();
+          }
+          AddressPtr workspace_addr_ptr =
+            std::make_shared<kernel::Address>(device_address_ptr->GetMutablePtr(), device_address_ptr->GetSize());
+          workspace_addr->emplace_back(workspace_addr_ptr);
+        }
+      });
+  }
+  TbeLaunchKernelModRegister(const TbeLaunchKernelModRegister &) = delete;
+  TbeLaunchKernelModRegister &operator=(const TbeLaunchKernelModRegister &) = delete;
+  ~TbeLaunchKernelModRegister() = default;
+} tbe_launch_kernel_mod_register;
 
 std::vector<rtExceptionInfo> AscendKernelRuntime::task_fail_infoes_ = {};
 const session::KernelGraph *current_graph_ = nullptr;
@@ -227,6 +256,8 @@ void AscendKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   } else {
     MS_LOG(DEBUG) << "GraphId:" << graph_id << " not found";
   }
+
+  rt_model_zero_copy_.Release(graph_id);
 }
 
 void *AscendKernelRuntime::GetModelStream(uint32_t graph_id) const {
@@ -259,7 +290,7 @@ void AsyncDataDumpUninit() {
     if (device_type == kAscendDevice) {
       // When it is A+M dump mode, wait until file save is finished.
       if (DumpJsonParser::GetInstance().FileFormatIsNpy()) {
-        Debugger::GetInstance()->WaitForWriteFileFinished();
+        mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();
       }
     }
     if (AdxDataDumpServerUnInit() != 0) {
@@ -358,6 +389,7 @@ bool AscendKernelRuntime::Init() {
     if (rt_ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Reg SetTaskFailCallback failed, error: " << rt_ret;
     }
+    PlatformInfoInitialization();
   } catch (const std::exception &e) {
     const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
     if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
@@ -497,7 +529,7 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
                << ", wait_active_stream_list size:" << wait_active_stream_list.size()
                << ", force_copy_stream_list size:" << force_copy_stream_list.size();
   auto model = std::make_shared<ge::model_runner::DavinciModel>(
-    task_info_list, wait_active_stream_list, force_copy_stream_list, 0, 0, 0, 0, 0, 0,
+    task_info_list, wait_active_stream_list, force_copy_stream_list, stream_, 0, 0, 0, 0, 0, 0,
     resource_manager.cur_stream_num(), graph.label_num(), resource_manager.cur_event_num(), 0);
   auto ret = graph_model_map_.insert(std::make_pair(graph.graph_id(), model));
   if (!ret.second) {
@@ -542,6 +574,11 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
     mindspore::RDR::TriggerAll();
 #endif
     MS_LOG(EXCEPTION) << "Distribute Task Failed, \nerror msg: " << e.what();
+  }
+
+  if (!rt_model_zero_copy_.GenerateZeroCopyTasks(graph)) {
+    MS_LOG(ERROR) << "Generate ZeroCopyTask failed, graph id " << graph.graph_id();
+    return false;
   }
 
 #ifndef ENABLE_SECURITY
@@ -595,10 +632,12 @@ void AscendKernelRuntime::LaunchDataDump(GraphId graph_id) {
   }
   MS_LOG(INFO) << "Start Launch Dump Data";
   auto runtime_info_map = ModelRunner::Instance().GetRuntimeInfoMap(graph_id);
+  auto end_graph_info_map = ModelRunner::Instance().GetEndGraphInfoMap(graph_id);
   if (auto dumper_iter = graph_data_dumper_.find(graph_id); dumper_iter != graph_data_dumper_.end()) {
     auto &data_dumper = dumper_iter->second;
     MS_EXCEPTION_IF_NULL(data_dumper);
     data_dumper->set_runtime_info(runtime_info_map);
+    data_dumper->set_end_graph(end_graph_info_map);
     data_dumper->LoadDumpInfo();
   } else {
     MS_LOG(EXCEPTION) << "GraphId:" << graph_id << " not found";
@@ -950,7 +989,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
     }
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto depends = abstract::GetDependsFormMap(kernel);
+    auto depends = abstract::GetValueDependArgIndices(kernel);
     if (!depends.empty() || AnfAlgo::GetKernelType(kernel) == KernelType::HCCL_KERNEL) {
       MS_LOG(INFO) << "Match Dynamic Kernel, Start SyncStream";
       if (!SyncStream()) {
@@ -1032,6 +1071,11 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
     return false;
   }
 
+  if (!rt_model_zero_copy_.UpdateTaskArgs(graph, compute_stream())) {
+    MS_LOG(ERROR) << "Update rtModel task args failed, graph id " << graph.graph_id();
+    return false;
+  }
+
   try {
     ModelRunner::Instance().RunModel(graph.graph_id());
   } catch (const std::exception &) {
@@ -1057,10 +1101,10 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
 #ifndef ENABLE_SECURITY
     DumpTaskExceptionInfo(graph);
 #endif
-#ifdef ENABLE_TDTQUE
+#ifdef WITH_BACKEND
     // Run task error, we should call TdtHostDestroy to release tdt to avoid DeviceQueueOp hostPush hung
     // case1: cpu usage 100% cause thread/process exit, but some tdt thread remain in backend
-    if (!TdtHandle::DestroyHandle()) {
+    if (!tdt_handle::DestroyHandle()) {
       MS_LOG(WARNING) << "Destroy tdt channel failed.";
     } else {
       MS_LOG(INFO) << "Destroy tdt channel success.";
@@ -1074,7 +1118,6 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
 
 bool AscendKernelRuntime::SyncStream() {
   SetCurrentContext();
-  session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
   for (const auto &iter : stream_id_map_) {
     // cppcheck-suppress unreadVariable
     auto lock = device::KernelRuntime::LockRuntime(iter.second);
@@ -1243,9 +1286,6 @@ bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
 bool AscendKernelRuntime::HcclInit() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!context::IsTsdOpened(context_ptr)) {
-    MS_LOG(EXCEPTION) << "Hccl dependent tsd is not open";
-  }
   MS_LOG(INFO) << "Do hcom init.";
   auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   std::string rank_id_str = GetRankIdStr();

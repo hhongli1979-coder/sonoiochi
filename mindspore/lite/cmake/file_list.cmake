@@ -4,6 +4,7 @@ set(API_HEADER
         ${TOP_DIR}/include/api/format.h
         ${TOP_DIR}/include/api/status.h
         ${TOP_DIR}/include/api/types.h
+        ${TOP_DIR}/include/api/visible.h
         )
 set(ABSTRACT_HEADER
         ${CORE_DIR}/abstract/abstract_value.h
@@ -65,5 +66,5 @@ set(UTILS_HEADER
         ${CORE_DIR}/utils/shape_utils.h
         ${CORE_DIR}/utils/signal.h
         ${CORE_DIR}/utils/trace_info.h
-        ${CORE_DIR}/utils/visible.h
+        ${CORE_DIR}/utils/macros.h
         )

@@ -22,7 +22,6 @@ import random
 import time
 from enum import IntEnum
 import numpy as np
-import pandas as pd
 from mindspore._c_dataengine import GraphDataClient
 from mindspore._c_dataengine import GraphDataServer
 from mindspore._c_dataengine import Tensor
@@ -121,9 +120,9 @@ class GraphData:
 
     Examples:
         >>> graph_dataset_dir = "/path/to/graph_dataset_file"
-        >>> graph_dataset = ds.GraphData(dataset_file=graph_dataset_dir, num_parallel_workers=2)
-        >>> nodes = graph_dataset.get_all_nodes(node_type=1)
-        >>> features = graph_dataset.get_node_feature(node_list=nodes, feature_types=[1])
+        >>> graph_data = ds.GraphData(dataset_file=graph_dataset_dir, num_parallel_workers=2)
+        >>> nodes = graph_data.get_all_nodes(node_type=1)
+        >>> features = graph_data.get_node_feature(node_list=nodes, feature_types=[1])
     """
 
     @check_gnn_graphdata
@@ -138,21 +137,17 @@ class GraphData:
         if working_mode in ['local', 'client']:
             self._graph_data = GraphDataClient(self.data_format, dataset_file, num_parallel_workers, working_mode,
                                                hostname, port)
-            atexit.register(self.stop)
+            atexit.register(self._stop)
 
         if working_mode == 'server':
             self._graph_data = GraphDataServer(
                 self.data_format, dataset_file, num_parallel_workers, hostname, port, num_client, auto_shutdown)
-            atexit.register(self.stop)
+            atexit.register(self._stop)
             try:
                 while self._graph_data.is_stopped() is not True:
                     time.sleep(1)
             except KeyboardInterrupt:
                 raise Exception("Graph data server receives KeyboardInterrupt.")
-
-    def stop(self):
-        """Stop GraphDataClient or GraphDataServer."""
-        self._graph_data.stop()
 
     @check_gnn_get_all_nodes
     def get_all_nodes(self, node_type):
@@ -166,7 +161,7 @@ class GraphData:
             numpy.ndarray, array of nodes.
 
         Examples:
-            >>> nodes = graph_dataset.get_all_nodes(node_type=1)
+            >>> nodes = graph_data.get_all_nodes(node_type=1)
 
         Raises:
             TypeError: If `node_type` is not integer.
@@ -187,7 +182,7 @@ class GraphData:
             numpy.ndarray, array of edges.
 
         Examples:
-            >>> edges = graph_dataset.get_all_edges(edge_type=0)
+            >>> edges = graph_data.get_all_edges(edge_type=0)
 
         Raises:
             TypeError: If `edge_type` is not integer.
@@ -226,7 +221,7 @@ class GraphData:
             numpy.ndarray, array of edges ID.
 
         Examples:
-            >>> edges = graph_dataset.get_edges_from_nodes(node_list=[(101, 201), (103, 207)])
+            >>> edges = graph_data.get_edges_from_nodes(node_list=[(101, 201), (103, 207)])
 
         Raises:
             TypeError: If `edge_list` is not list or ndarray.
@@ -340,12 +335,12 @@ class GraphData:
 
         Examples:
             >>> from mindspore.dataset.engine import OutputFormat
-            >>> nodes = graph_dataset.get_all_nodes(node_type=1)
-            >>> neighbors = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2)
-            >>> neighbors_coo = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2,
-            ...                                                 output_format=OutputFormat.COO)
-            >>> offset_table, neighbors_csr = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2,
-            ...                                                               output_format=OutputFormat.CSR)
+            >>> nodes = graph_data.get_all_nodes(node_type=1)
+            >>> neighbors = graph_data.get_all_neighbors(node_list=nodes, neighbor_type=2)
+            >>> neighbors_coo = graph_data.get_all_neighbors(node_list=nodes, neighbor_type=2,
+            ...                                              output_format=OutputFormat.COO)
+            >>> offset_table, neighbors_csr = graph_data.get_all_neighbors(node_list=nodes, neighbor_type=2,
+            ...                                                            output_format=OutputFormat.CSR)
 
         Raises:
             TypeError: If `node_list` is not list or ndarray.
@@ -375,7 +370,8 @@ class GraphData:
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
             neighbor_nums (Union[list, numpy.ndarray]): Number of neighbors sampled per hop.
-            neighbor_types (Union[list, numpy.ndarray]): Neighbor type sampled per hop.
+            neighbor_types (Union[list, numpy.ndarray]): Neighbor type sampled per hop, type of each element in
+                neighbor_types should be int.
             strategy (SamplingStrategy, optional): Sampling strategy (default=SamplingStrategy.RANDOM).
                 It can be any of [SamplingStrategy.RANDOM, SamplingStrategy.EDGE_WEIGHT].
 
@@ -386,9 +382,9 @@ class GraphData:
             numpy.ndarray, array of neighbors.
 
         Examples:
-            >>> nodes = graph_dataset.get_all_nodes(node_type=1)
-            >>> neighbors = graph_dataset.get_sampled_neighbors(node_list=nodes, neighbor_nums=[2, 2],
-            ...                                                 neighbor_types=[2, 1])
+            >>> nodes = graph_data.get_all_nodes(node_type=1)
+            >>> neighbors = graph_data.get_sampled_neighbors(node_list=nodes, neighbor_nums=[2, 2],
+            ...                                              neighbor_types=[2, 1])
 
         Raises:
             TypeError: If `node_list` is not list or ndarray.
@@ -416,9 +412,9 @@ class GraphData:
             numpy.ndarray, array of neighbors.
 
         Examples:
-            >>> nodes = graph_dataset.get_all_nodes(node_type=1)
-            >>> neg_neighbors = graph_dataset.get_neg_sampled_neighbors(node_list=nodes, neg_neighbor_num=5,
-            ...                                                         neg_neighbor_type=2)
+            >>> nodes = graph_data.get_all_nodes(node_type=1)
+            >>> neg_neighbors = graph_data.get_neg_sampled_neighbors(node_list=nodes, neg_neighbor_num=5,
+            ...                                                      neg_neighbor_type=2)
 
         Raises:
             TypeError: If `node_list` is not list or ndarray.
@@ -443,8 +439,8 @@ class GraphData:
             numpy.ndarray, array of features.
 
         Examples:
-            >>> nodes = graph_dataset.get_all_nodes(node_type=1)
-            >>> features = graph_dataset.get_node_feature(node_list=nodes, feature_types=[2, 3])
+            >>> nodes = graph_data.get_all_nodes(node_type=1)
+            >>> features = graph_data.get_node_feature(node_list=nodes, feature_types=[2, 3])
 
         Raises:
             TypeError: If `node_list` is not list or ndarray.
@@ -472,8 +468,8 @@ class GraphData:
             numpy.ndarray, array of features.
 
         Examples:
-            >>> edges = graph_dataset.get_all_edges(edge_type=0)
-            >>> features = graph_dataset.get_edge_feature(edge_list=edges, feature_types=[1])
+            >>> edges = graph_data.get_all_edges(edge_type=0)
+            >>> features = graph_data.get_edge_feature(edge_list=edges, feature_types=[1])
 
         Raises:
             TypeError: If `edge_list` is not list or ndarray.
@@ -518,8 +514,8 @@ class GraphData:
             numpy.ndarray, array of nodes.
 
         Examples:
-            >>> nodes = graph_dataset.get_all_nodes(node_type=1)
-            >>> walks = graph_dataset.random_walk(target_nodes=nodes, meta_path=[2, 1, 2])
+            >>> nodes = graph_data.get_all_nodes(node_type=1)
+            >>> walks = graph_data.random_walk(target_nodes=nodes, meta_path=[2, 1, 2])
 
         Raises:
             TypeError: If `target_nodes` is not list or ndarray.
@@ -530,27 +526,34 @@ class GraphData:
         return self._graph_data.random_walk(target_nodes, meta_path, step_home_param, step_away_param,
                                             default_node).as_array()
 
+    def _stop(self):
+        """Stop GraphDataClient or GraphDataServer."""
+        self._graph_data.stop()
+
 
 class Graph(GraphData):
     """
-    A graph object for storing Graph structure and feature data.
+    A graph object for storing Graph structure and feature data, and provide capabilities such as graph sampling.
 
-    This class supports init graph With input numpy array data, which represent edge, node and its features.
+    This class supports init graph With input numpy array data, which represent node, edge and its features.
     If working mode is `local`, there is no need to specify input arguments like `working_mode`, `hostname`, `port`,
     `num_client`, `auto_shutdown`.
 
     Args:
         edges(Union[list, numpy.ndarray]): edges of graph in COO format with shape [2, num_edges].
-        node_feat(dict, optional): feature of nodes, key is feature type, value should be numpy.array with shape
-            [num_nodes, num_node_features], feature type should be string, like 'weight' etc.
-        edge_feat(dict, optional): feature of edges, key is feature type, value should be numpy.array with shape
-            [num_edges, num_edge_features], feature type should be string, like 'weight' etc.
-        graph_feat(dict, optional): additional feature, which can not be assigned to node_feat or edge_feat, key is
-            feature type, value should be numpy.array.
+        node_feat(dict, optional): feature of nodes, input data format should be dict, key is feature type, which is
+            represented with string like 'weight' etc, value should be numpy.array with shape
+            [num_nodes, num_node_features].
+        edge_feat(dict, optional): feature of edges, input data format should be dict, key is feature type, which is
+            represented with string like 'weight' etc, value should be numpy.array with shape
+            [num_edges, num_edge_features].
+        graph_feat(dict, optional): additional feature, which can not be assigned to node_feat or edge_feat, input data
+            format should be dict, key is feature type, which is represented with string, value should be numpy.array,
+            its shape is not restricted.
         node_type(Union[list, numpy.ndarray], optional): type of nodes, each element should be string which represent
-            type of corresponding node. If not provided, default type for each node is '0'.
+            type of corresponding node. If not provided, default type for each node is "0".
         edge_type(Union[list, numpy.ndarray], optional): type of edges, each element should be string which represent
-            type of corresponding edge. If not provided, default type for each edge is '0'.
+            type of corresponding edge. If not provided, default type for each edge is "0".
         num_parallel_workers (int, optional): Number of workers to process the dataset in parallel (default=None).
         working_mode (str, optional): Set working mode, now supports 'local'/'client'/'server' (default='local').
 
@@ -573,23 +576,42 @@ class Graph(GraphData):
             when the number of connected clients reaches num_client and no client is being connected,
             the server automatically exits (default=True).
 
+    Raises:
+        TypeError: If `edges` not list or NumPy array.
+        TypeError: If `node_feat` provided but not dict, or key in dict is not string type, or value in dict not NumPy
+            array.
+        TypeError: If `edge_feat` provided but not dict, or key in dict is not string type, or value in dict not NumPy
+            array.
+        TypeError: If `graph_feat` provided but not dict, or key in dict is not string type, or value in dict not NumPy
+            array.
+        TypeError: If `node_type` provided but its type not list or NumPy array.
+        TypeError: If `edge_type` provided but its type not list or NumPy array.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        ValueError: If `working_mode` is not 'local', 'client' or 'server'.
+        TypeError: If `hostname` is illegal.
+        ValueError: If `port` is not in range [1024, 65535].
+        ValueError: If `num_client` is not in range [1, 255].
+
     Examples:
-        >> # 1) Only provide edges for creating graph, as this is the only required input parameter
-        >> edges = np.array([[1, 2], [0, 1]], dtype=np.int32)
-        >> g = Graph(edges)
-        >> graph_info = g.graph_info()
-        >>
-        >> # 2) Setting node_feat and edge_feat for corresponding node and edge
-        >> #    first dimension of feature shape should be corrsponding node num or edge num.
-        >> edges = np.array([[1, 2], [0, 1]], dtype=np.int32)
-        >> node_feat = {"node_feature_1": np.array([[0], [1], [2]], dtype=np.int32)}
-        >> edge_feat = {"edge_feature_1": np.array([[1, 2], [3, 4]], dtype=np.int32)}
-        >> g = Graph(edges, node_feat, edge_feat)
-        >>
-        >> # 3) Setting graph feature for graph, there is shape limit for graph feature
-        >> edges = np.array([[1, 2], [0, 1]], dtype=np.int32)
-        >> graph_feature = {"graph_feature_1": np.array([1, 2, 3, 4, 5, 6], dtype=np.int32)}
-        >> g = Graph(edges, graph_feat=graph_feature)
+        >>> import numpy as np
+        >>> from mindspore.dataset import Graph
+        >>>
+        >>> # 1) Only provide edges for creating graph, as this is the only required input parameter
+        >>> edges = np.array([[1, 2], [0, 1]], dtype=np.int32)
+        >>> graph = Graph(edges)
+        >>> graph_info = graph.graph_info()
+        >>>
+        >>> # 2) Setting node_feat and edge_feat for corresponding node and edge
+        >>> #    first dimension of feature shape should be corresponding node num or edge num.
+        >>> edges = np.array([[1, 2], [0, 1]], dtype=np.int32)
+        >>> node_feat = {"node_feature_1": np.array([[0], [1], [2]], dtype=np.int32)}
+        >>> edge_feat = {"edge_feature_1": np.array([[1, 2], [3, 4]], dtype=np.int32)}
+        >>> graph = Graph(edges, node_feat, edge_feat)
+        >>>
+        >>> # 3) Setting graph feature for graph, there is no shape limit for graph feature
+        >>> edges = np.array([[1, 2], [0, 1]], dtype=np.int32)
+        >>> graph_feature = {"graph_feature_1": np.array([1, 2, 3, 4, 5, 6], dtype=np.int32)}
+        >>> graph = Graph(edges, graph_feat=graph_feature)
     """
 
     @check_gnn_graph
@@ -599,16 +621,21 @@ class Graph(GraphData):
         node_feat = replace_none(node_feat, {})
         edge_feat = replace_none(edge_feat, {})
         graph_feat = replace_none(graph_feat, {})
-        edges = np.array(edges, dtype=np.int32)
+        edges = np.asarray(edges, dtype=np.int32)
         # infer num_nodes
         num_nodes = np.max(edges) + 1
-        if node_feat != dict():
-            num_nodes = node_feat.get(list(node_feat.keys())[0]).shape[0]
 
-        node_type = replace_none(node_type, np.array(['0'] * num_nodes))
-        node_type = np.array(node_type)
-        edge_type = replace_none(edge_type, np.array(['0'] * edges.shape[1]))
-        edge_type = np.array(edge_type)
+        if node_type is not None:
+            node_type = np.asarray(node_type)
+            if len(node_type.shape) != 1 or node_type.shape[0] != num_nodes:
+                raise ValueError(
+                    "Input 'node_type' should be of 1 dimension, and its length should be {}, but got {}.".format(
+                        num_nodes, len(node_type)))
+        else:
+            node_type = np.array(["0"] * num_nodes)
+
+        edge_type = replace_none(edge_type, np.array(["0"] * edges.shape[1]))
+        edge_type = np.asarray(edge_type)
 
         self._working_mode = working_mode
         self.data_format = "array"
@@ -630,22 +657,18 @@ class Graph(GraphData):
             self._graph_data = GraphDataClient(self.data_format, num_nodes, edges, node_feat, edge_feat, graph_feat,
                                                node_type, edge_type, num_parallel_workers, working_mode, hostname,
                                                port)
-            atexit.register(self.stop)
+            atexit.register(self._stop)
 
         if working_mode == 'server':
             self._graph_data = GraphDataServer(self.data_format, num_nodes, edges, node_feat, edge_feat, graph_feat,
                                                node_type, edge_type, num_parallel_workers, hostname, port, num_client,
                                                auto_shutdown)
-            atexit.register(self.stop)
+            atexit.register(self._stop)
             try:
                 while self._graph_data.is_stopped() is not True:
                     time.sleep(1)
             except KeyboardInterrupt:
                 raise Exception("Graph data server receives KeyboardInterrupt.")
-
-    def stop(self):
-        """Stop GraphDataClient or GraphDataServer."""
-        self._graph_data.stop()
 
     @check_gnn_get_all_nodes
     def get_all_nodes(self, node_type):
@@ -659,7 +682,7 @@ class Graph(GraphData):
             numpy.ndarray, array of nodes.
 
         Examples:
-            >>> nodes = graph_dataset.get_all_nodes(node_type="0")
+            >>> nodes = graph.get_all_nodes(node_type="0")
 
         Raises:
             TypeError: If `node_type` is not string.
@@ -679,13 +702,14 @@ class Graph(GraphData):
         Get all edges in the graph.
 
         Args:
-            edge_type (int): Specify the type of edge.
+            edge_type (str): Specify the type of edge, default edge_type is "0" when init graph without specify
+                edge_type.
 
         Returns:
             numpy.ndarray, array of edges.
 
         Examples:
-            >>> edges = graph_dataset.get_all_edges(edge_type='0')
+            >>> edges = graph.get_all_edges(edge_type="0")
 
         Raises:
             TypeError: If `edge_type` is not string.
@@ -804,12 +828,12 @@ class Graph(GraphData):
 
         Examples:
             >>> from mindspore.dataset.engine import OutputFormat
-            >>> nodes = graph_dataset.get_all_nodes(node_type=1)
-            >>> neighbors = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type='0')
-            >>> neighbors_coo = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type='0',
-            ...                                                 output_format=OutputFormat.COO)
-            >>> offset_table, neighbors_csr = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type='0',
-            ...                                                               output_format=OutputFormat.CSR)
+            >>> nodes = graph.get_all_nodes(node_type="0")
+            >>> neighbors = graph.get_all_neighbors(node_list=nodes, neighbor_type="0")
+            >>> neighbors_coo = graph.get_all_neighbors(node_list=nodes, neighbor_type="0",
+            ...                                         output_format=OutputFormat.COO)
+            >>> offset_table, neighbors_csr = graph.get_all_neighbors(node_list=nodes, neighbor_type="0",
+            ...                                                       output_format=OutputFormat.CSR)
 
         Raises:
             TypeError: If `node_list` is not list or ndarray.
@@ -843,7 +867,8 @@ class Graph(GraphData):
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
             neighbor_nums (Union[list, numpy.ndarray]): Number of neighbors sampled per hop.
-            neighbor_types (Union[list, numpy.ndarray]): Neighbor type sampled per hop.
+            neighbor_types (Union[list, numpy.ndarray]): Neighbor type sampled per hop, type of each element in
+                neighbor_types should be str.
             strategy (SamplingStrategy, optional): Sampling strategy (default=SamplingStrategy.RANDOM).
                 It can be any of [SamplingStrategy.RANDOM, SamplingStrategy.EDGE_WEIGHT].
 
@@ -854,9 +879,9 @@ class Graph(GraphData):
             numpy.ndarray, array of neighbors.
 
         Examples:
-            >>> nodes = graph_dataset.get_all_nodes(node_type=1)
-            >>> neighbors = graph_dataset.get_sampled_neighbors(node_list=nodes, neighbor_nums=[2, 2],
-            ...                                                 neighbor_types=[2, 1])
+            >>> nodes = graph.get_all_nodes(node_type="0")
+            >>> neighbors = graph.get_sampled_neighbors(node_list=nodes, neighbor_nums=[2, 2],
+            ...                                         neighbor_types=["0", "0"])
 
         Raises:
             TypeError: If `node_list` is not list or ndarray.
@@ -891,9 +916,9 @@ class Graph(GraphData):
             numpy.ndarray, array of neighbors.
 
         Examples:
-            >>> nodes = graph_dataset.get_all_nodes(node_type=1)
-            >>> neg_neighbors = graph_dataset.get_neg_sampled_neighbors(node_list=nodes, neg_neighbor_num=5,
-            ...                                                         neg_neighbor_type='0')
+            >>> nodes = graph.get_all_nodes(node_type="0")
+            >>> neg_neighbors = graph.get_neg_sampled_neighbors(node_list=nodes, neg_neighbor_num=3,
+            ...                                                 neg_neighbor_type="0")
 
         Raises:
             TypeError: If `node_list` is not list or ndarray.
@@ -922,8 +947,8 @@ class Graph(GraphData):
             numpy.ndarray, array of features.
 
         Examples:
-            >>> nodes = graph_dataset.get_all_nodes(node_type='0')
-            >>> features = graph_dataset.get_node_feature(node_list=nodes, feature_types=["feature_1", "feature_2"])
+            >>> nodes = graph.get_all_nodes(node_type="0")
+            >>> features = graph.get_node_feature(node_list=nodes, feature_types=["node_feature_1"])
 
         Raises:
             TypeError: If `node_list` is not list or ndarray.
@@ -958,8 +983,8 @@ class Graph(GraphData):
             numpy.ndarray, array of features.
 
         Examples:
-            >>> edges = graph_dataset.get_all_edges(edge_type='0')
-            >>> features = graph_dataset.get_edge_feature(edge_list=edges, feature_types=["feature_1"])
+            >>> edges = graph.get_all_edges(edge_type="0")
+            >>> features = graph.get_edge_feature(edge_list=edges, feature_types=["edge_feature_1"])
 
         Raises:
             TypeError: If `edge_list` is not list or ndarray.
@@ -984,7 +1009,7 @@ class Graph(GraphData):
     @check_gnn_get_graph_feature
     def get_graph_feature(self, feature_types):
         """
-        Get `feature_types` feature of the nodes in `node_list`.
+        Get `feature_types` feature that stored in Graph feature level.
 
         Args:
             feature_types (Union[list, numpy.ndarray]): The given list of feature types, each element should be string.
@@ -993,10 +1018,9 @@ class Graph(GraphData):
             numpy.ndarray, array of features.
 
         Examples:
-            >>> features = graph_dataset.get_graph_feature(feature_types=['feature_1', 'feature_2'])
+            >>> features = graph.get_graph_feature(feature_types=['graph_feature_1'])
 
         Raises:
-            TypeError: If `node_list` is not list or ndarray.
             TypeError: If `feature_types` is not list or ndarray.
         """
         if self._working_mode in ['server']:
@@ -1037,7 +1061,7 @@ class Graph(GraphData):
 
         Returns:
             dict, meta information of the graph. The key is node_type, edge_type, node_num, edge_num,
-            node_feature_type and edge_feature_type.
+            node_feature_type, edge_feature_type and graph_feature_type.
         """
         if self._working_mode == 'server':
             raise Exception("This method is not supported when working mode is server.")
@@ -1208,6 +1232,22 @@ class _UsersDatasetTemplate:
     Template for guiding user to create corresponding dataset(should inherit InMemoryGraphDataset when implemented).
     """
 
+    class _ReInitTemplate:
+        """
+        Internal class _ReInitTemplate.
+        """
+
+        def __init__(self):
+            pass
+
+    def __new__(cls):
+        # Before we overwrite '__init__' to user-defined '__init__',
+        # we need make sure the '__init__' should be the basic version(_ReInitTemplate.__init__).
+        basic_init_class = _UsersDatasetTemplate._ReInitTemplate()
+        cls = object.__new__(cls)  # pylint: disable=W0642
+        setattr(cls.__class__, "__init__", getattr(basic_init_class.__class__, "__init__"))
+        return cls
+
     def __init__(self):
         pass
 
@@ -1223,11 +1263,65 @@ class _UsersDatasetTemplate:
 
 class InMemoryGraphDataset(GeneratorDataset):
     """
-    The basic Dataset for loading graph into memory.
-    Recommended to inherit this class, and implement your own method like 'process', 'save' and 'load'.
+    Basic Dataset for loading graph into memory.
+
+    Recommended to Implement your own dataset with inheriting this class, and implement your own method like `process`,
+    `save` and `load`, refer source code of `ArgoverseDataset` for how to implement your own dataset. When init your own
+    dataset like ArgoverseDataset, The executed process like follows. Check if there are already processed data under
+    given `data_dir`, if so will call `load` method to load it directly, otherwise it will call `process` method to
+    create graphs and call `save` method to save the graphs into `save_dir`.
+
+    You can access graph in created dataset using `graphs = my_dataset.graphs` and also you can iterate dataset
+    and get data using `my_dataset.create_tuple_iterator()` (in this way you need to implement methods like
+    `__getitem__` and `__len__`), referring to the following example for detail. Note: we have overwritten the
+    `__new__` method to reinitialize `__init__` internally, which means the user-defined `__new__` method won't work.
+
+    Args:
+        data_dir (str): directory for loading dataset, here contains origin format data and will be loaded in
+            `process` method.
+        save_dir (str): relative directory for saving processed dataset, this directory is under `data_dir`
+            (default="./processed").
+        column_names (Union[str, list[str]], optional): single column name or list of column names of the dataset,
+            num of column name should be equal to num of item in return data when implement method like `__getitem__`,
+            (default="graph").
+        num_samples (int, optional): The number of samples to be included in the dataset (default=None, all samples).
+        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
+            (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            Random accessible input is required. When this argument is specified, `num_samples` reflects the max
+            sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument must be specified only
+            when num_shards is also specified. Random accessible input is required.
+        python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
+            option could be beneficial if the Python operation is computational heavy (default=True).
+        max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
+            data between processes.  This is only used if python_multiprocessing is set to True (default 6 MB).
+
+    Examples:
+        >>> from mindspore.dataset import InMemoryGraphDataset, Graph
+        >>>
+        >>> class MyDataset(InMemoryGraphDataset):
+        ...     def __init__(self, data_dir):
+        ...         super().__init__(data_dir)
+        ...
+        ...     def process(self):
+        ...         # create graph with loading data in given data_dir
+        ...         # here create graph with numpy array directly instead
+        ...         edges = np.array([[0, 1], [1, 2]])
+        ...         graph = Graph(edges=edges)
+        ...         self.graphs.append(graph)
+        ...
+        ...     def __getitem__(self, index):
+        ...         # this method and '__len__' method are required when iterating created dataset
+        ...         graph = self.graphs[index]
+        ...         return graph.get_all_edges("0")
+        ...
+        ...     def __len__(self):
+        ...         return len(self.graphs)
     """
 
-    def __init__(self, data_dir, column_names="graph", save_dir="./processed", num_parallel_workers=1,
+    def __init__(self, data_dir, save_dir="./processed", column_names="graph", num_samples=None, num_parallel_workers=1,
                  shuffle=None, num_shards=None, shard_id=None, python_multiprocessing=True, max_rowsize=6):
         self.graphs = []
         self.data_dir = data_dir
@@ -1243,26 +1337,29 @@ class InMemoryGraphDataset(GeneratorDataset):
         for k, v in self.__dict__.items():
             setattr(source, k, v)
         for k, v in self.__class__.__dict__.items():
+            if k == "__new__":
+                # The user-defined '__new__' is skipped.
+                continue
             setattr(source.__class__, k, getattr(self.__class__, k))
-        super().__init__(source, column_names=column_names, num_parallel_workers=num_parallel_workers, shuffle=shuffle,
-                         num_shards=num_shards, shard_id=shard_id, python_multiprocessing=python_multiprocessing,
-                         max_rowsize=max_rowsize)
+        super().__init__(source, column_names=column_names, num_samples=num_samples,
+                         num_parallel_workers=num_parallel_workers, shuffle=shuffle, num_shards=num_shards,
+                         shard_id=shard_id, python_multiprocessing=python_multiprocessing, max_rowsize=max_rowsize)
 
     def process(self):
         """
-        Override this method in your our dataset class.
+        Process method based on origin dataset, override this method in your our dataset class.
         """
         raise NotImplementedError("'process' method should be implemented in your own logic.")
 
     def save(self):
         """
-        Override this method in your our dataset class.
+        Save processed data into disk in numpy.npz format, you can also override this method in your dataset class.
         """
         save_graphs(self.processed_path, self.graphs)
 
     def load(self):
         """
-        Override this method in your our dataset class.
+        Load data from given(processed) path, you can also override this method in your dataset class.
         """
         self.graphs = load_graphs(self.processed_path, num_parallel_workers=1)
 
@@ -1280,20 +1377,52 @@ class InMemoryGraphDataset(GeneratorDataset):
 class ArgoverseDataset(InMemoryGraphDataset):
     """
     Load argoverse dataset and create graph.
+
+    Here argoverse dataset is public dataset for autonomous driving, current implement `ArgoverseDataset` is mainly for
+    loading Motion Forecasting Dataset in argoverse dataset, recommend to visit official website for more detail:
+    https://www.argoverse.org/av1.html#download-link.
+
+    Args:
+        data_dir (str): directory for loading dataset, here contains origin format data and will be loaded in
+            `process` method.
+        column_names (Union[str, list[str]], optional): single column name or list of column names of the dataset,
+            num of column name should be equal to num of item in return data when implement method like `__getitem__`,
+            recommend to specify it with
+            `column_names=["edge_index", "x", "y", "cluster", "valid_len", "time_step_len"]` like the following example.
+        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
+            (default=None, expected order behavior shown in the table).
+        python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
+            option could be beneficial if the Python operation is computational heavy (default=True).
+        perf_mode(bool, optional): mode for obtaining higher performance when iterate created dataset(will call
+            `__getitem__` method in this process). Default True, will save all the data in graph
+            (like edge index, node feature and graph feature) into graph feature.
+
+    Examples:
+        >>> from mindspore.dataset import ArgoverseDataset
+        >>>
+        >>> argoverse_dataset_dir = "/path/to/argoverse_dataset_directory"
+        >>> graph_dataset = ArgoverseDataset(data_dir=argoverse_dataset_dir,
+        ...                                  column_names=["edge_index", "x", "y", "cluster", "valid_len",
+        ...                                                "time_step_len"])
+        >>> for item in graph_dataset.create_dict_iterator(output_numpy=True, num_epochs=1):
+        ...     pass
     """
 
-    def __init__(self, data_dir, column_names="graph", shuffle=None, num_parallel_workers=1,
+    def __init__(self, data_dir, column_names="graph", num_parallel_workers=1, shuffle=None,
                  python_multiprocessing=True, perf_mode=True):
         # For high performance, here we store edge_index into graph_feature directly
+        if not isinstance(perf_mode, bool):
+            raise TypeError("Type of 'perf_mode' should be bool, but got {}.".format(type(perf_mode)))
         self.perf_mode = perf_mode
-        super().__init__(data_dir, column_names, shuffle=shuffle, num_parallel_workers=num_parallel_workers,
-                         python_multiprocessing=python_multiprocessing)
+        super().__init__(data_dir=data_dir, column_names=column_names, shuffle=shuffle,
+                         num_parallel_workers=num_parallel_workers, python_multiprocessing=python_multiprocessing)
 
     def __getitem__(self, index):
         graph = self.graphs[index]
         if self.perf_mode:
-            return graph.get_graph_feature(
-                feature_types=["edge_index", "x", "y", "cluster", "valid_len", "time_step_len"])
+            return tuple(graph.get_graph_feature(
+                feature_types=["edge_index", "x", "y", "cluster", "valid_len", "time_step_len"]))
 
         graph_info = graph.graph_info()
         all_nodes = graph.get_all_nodes(graph_info["node_type"][0])
@@ -1310,8 +1439,13 @@ class ArgoverseDataset(InMemoryGraphDataset):
 
     def process(self):
         """
-        process method mainly refers to: https://github.com/xk-huang/yet-another-vectornet/blob/master/dataset.py
+        Process method for argoverse dataset, here we load original dataset and create a lot of graphs based on it.
+        Pre-processed method mainly refers to: https://github.com/xk-huang/yet-another-vectornet/blob/master/dataset.py.
         """
+        try:
+            import pandas as pd
+        except ImportError:
+            raise ImportError("Import pandas failed, recommend to install pandas with pip.")
 
         def get_edge_full_connection(node_num, start_index=0):
             """

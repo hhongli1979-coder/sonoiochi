@@ -36,7 +36,7 @@ class OpLib {
                                         bool is_dynamic_shape = false);
 
  protected:
-  static std::multimap<std::string, std::shared_ptr<OpInfo>> op_info_;
+  BACKEND_EXPORT inline static std::multimap<std::string, std::shared_ptr<OpInfo>> op_info_;
 
  private:
   static bool RegOpFromLocalInfo();

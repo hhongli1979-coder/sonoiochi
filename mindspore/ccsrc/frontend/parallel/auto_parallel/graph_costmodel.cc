@@ -180,7 +180,7 @@ void CheckConfiguredPrevEdgeConsistency(const EdgePtr &edge,
 
 void CostGraph::BFS(const OperatorInfoPtr &op, const StrategyPtr &op_stra,
                     const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops,
-                    std::map<OperatorInfoPtr, bool> *visited) {
+                    std::map<OperatorInfoPtr, bool> *visited) const {
   std::queue<std::pair<std::pair<OperatorInfoPtr, std::pair<StrategyPtr, int64_t>>, int64_t>> next_level;
   (void)next_level.emplace(std::make_pair(op, std::make_pair(op_stra, -1)), 0);
   while (!next_level.empty()) {
@@ -303,7 +303,7 @@ void CostGraph::DFS(const OperatorInfoPtr &current_op, std::map<OperatorInfoPtr,
 
 // Create final cost list for the graph: u --> v
 CostPtrList CostGraph::CreateFinalCostList(const OperatorInfoPtr &u, const std::shared_ptr<Edge> &e,
-                                           const OperatorInfoPtr &v) {
+                                           const OperatorInfoPtr &v) const {
   MS_EXCEPTION_IF_NULL(u);
   MS_EXCEPTION_IF_NULL(v);
   MS_EXCEPTION_IF_NULL(e);
@@ -353,7 +353,7 @@ CostPtrList CostGraph::CreateFinalCostList(const OperatorInfoPtr &u, const std::
 }
 
 // Create final cost list for the graph containing a single node: u
-CostPtrList CostGraph::CreateFinalSingleCostList(const OperatorInfoPtr &u) {
+CostPtrList CostGraph::CreateFinalSingleCostList(const OperatorInfoPtr &u) const {
   MS_EXCEPTION_IF_NULL(u);
   CostPtrList ret;
   for (const auto &u_strategy : u->GetStrategyCost()) {
@@ -380,7 +380,7 @@ CostPtrList CostGraph::CreateFinalSingleCostList(const OperatorInfoPtr &u) {
   return ret;
 }
 
-CostPtr CostGraph::SelectCostWithMinInferenceTime(const CostPtrList &cost_list, double memory) {
+CostPtr CostGraph::SelectCostWithMinInferenceTime(const CostPtrList &cost_list, double memory) const {
   // Select the cost with minimum inference time. Currently, the inference time is modeled as =
   // costmodel_alpha_ * computation_cost + costmodel_beta_ * communication_forward_
   if (cost_list.empty()) {
@@ -392,7 +392,7 @@ CostPtr CostGraph::SelectCostWithMinInferenceTime(const CostPtrList &cost_list, 
   // Filter out the valid costs.
   for (auto &a_cost : cost_list) {
     if (a_cost->memory_with_reuse_ <= memory) {
-      after_mem_filter.emplace_back(std::move(a_cost));
+      after_mem_filter.push_back(a_cost);
     } else if (a_cost->memory_with_reuse_ < minimum_memory) {
       minimum_memory = a_cost->memory_with_reuse_;
     }
@@ -435,7 +435,7 @@ CostPtr CostGraph::SelectCostWithMinInferenceTime(const CostPtrList &cost_list, 
   return ret;
 }
 
-CostPtr CostGraph::SelectCostWithMinTrainingTime(const CostPtrList &cost_list, double memory) {
+CostPtr CostGraph::SelectCostWithMinTrainingTime(const CostPtrList &cost_list, double memory) const {
   // Select the cost with minimum training time. Currently, the training time is modeled as =
   // costmodel_alpha_ * computation_cost + costmodel_beta_ * communication_with_partial_para_
   if (cost_list.empty()) {
@@ -447,7 +447,7 @@ CostPtr CostGraph::SelectCostWithMinTrainingTime(const CostPtrList &cost_list, d
   // Filter out the valid costs.
   for (auto &a_cost : cost_list) {
     if (a_cost->memory_with_reuse_ <= memory) {
-      after_mem_filter.emplace_back(std::move(a_cost));
+      after_mem_filter.push_back(a_cost);
     } else if (a_cost->memory_with_reuse_ < minimum_memory) {
       minimum_memory = a_cost->memory_with_reuse_;
     }
@@ -793,7 +793,9 @@ OperatorInfoPtr CostGraph::CheckOpElimination() const {
 std::vector<std::shared_ptr<Edge>> CostGraph::CheckEdgeElimination() const {
   for (auto &op : ops_) {
     MS_EXCEPTION_IF_NULL(op);
-    if (!op->is_alive()) continue;
+    if (!op->is_alive()) {
+      continue;
+    }
     std::map<void *, int64_t> count;
     for (auto &edge_su : op->GetAliveSuccEdges()) {
       MS_EXCEPTION_IF_NULL(edge_su);
@@ -870,7 +872,7 @@ std::pair<OperatorInfoPtr, OperatorInfoPtr> CostGraph::CheckSourceElimination() 
 
 void CostGraph::CreateSourceEliminationSubCostList(StrategyPtr op1_old_stra, const CostPtrList &op1_old_clist,
                                                    StrategyPtr op2_old_stra, const CostPtrList &op2_old_clist,
-                                                   CostPtrList *op1_new_clist) {
+                                                   CostPtrList *op1_new_clist) const {
   for (auto &op1_cost : op1_old_clist) {
     for (auto &op2_cost : op2_old_clist) {
       double computation = op1_cost->computation_cost_ + op2_cost->computation_cost_;
@@ -889,7 +891,7 @@ void CostGraph::CreateSourceEliminationSubCostList(StrategyPtr op1_old_stra, con
       new_cost->memory_with_reuse_ = memory;
       new_cost->communication_forward_ = communication_forward;
       MS_EXCEPTION_IF_NULL(op1_new_clist);
-      op1_new_clist->emplace_back(std::move(new_cost));
+      op1_new_clist->push_back(std::move(new_cost));
     }
   }
 }
@@ -922,7 +924,7 @@ std::pair<std::vector<EdgePtr>, std::vector<EdgePtr>> UpdateEdgesIncidentToNodes
     // replace the old successive edges with the new ones.
     op1->ReplaceSuccEdge(ith_edge->next_operator(), new_edge);
     ith_edge->next_operator()->ReplacePreEdge(op1, new_edge);
-    (void)op1_new_succ_edges->erase(op1_new_succ_edges->begin() + SizeToLong(i));
+    (void)op1_new_succ_edges->erase(op1_new_succ_edges->cbegin() + SizeToLong(i));
     (void)op1_new_succ_edges->emplace(op1_new_succ_edges->begin() + SizeToLong(i), new_edge);
   }
   for (size_t i = 0; i < op2_old_succ_edges->size(); ++i) {
@@ -947,14 +949,14 @@ std::pair<std::vector<EdgePtr>, std::vector<EdgePtr>> UpdateEdgesIncidentToNodes
     // replace the old successive edges with the new ones.
     destination->ReplacePreEdge(op2, new_edge);
     op1->AddSuccEdge(new_edge);
-    (void)op2_new_succ_edges->erase(op2_new_succ_edges->begin() + SizeToLong(i));
+    (void)op2_new_succ_edges->erase(op2_new_succ_edges->cbegin() + SizeToLong(i));
     (void)op2_new_succ_edges->emplace(op2_new_succ_edges->begin() + SizeToLong(i), new_edge);
   }
   return std::make_pair(*op1_new_succ_edges, *op2_new_succ_edges);
 }
 
 std::pair<std::vector<std::shared_ptr<Edge>>, std::vector<std::shared_ptr<Edge>>> CostGraph::EliminationSources(
-  const OperatorInfoPtr op1, const OperatorInfoPtr op2) {
+  const OperatorInfoPtr op1, const OperatorInfoPtr op2) const {
   MS_EXCEPTION_IF_NULL(op1);
   MS_EXCEPTION_IF_NULL(op2);
   MS_LOG(INFO) << "Now source eliminating node: " << op2->name() << " to node: " << op1->name();
@@ -978,7 +980,7 @@ std::pair<std::vector<std::shared_ptr<Edge>>, std::vector<std::shared_ptr<Edge>>
     for (const auto &key_value : op1_cost_map) {
       const auto &from_to_strategies = key_value.first;
       const auto &costlist = key_value.second;
-      from_tocost[from_to_strategies.first].emplace_back(std::make_pair(from_to_strategies.second, costlist));
+      from_tocost[from_to_strategies.first].push_back(std::make_pair(from_to_strategies.second, costlist));
     }
     op1_edges_reorganised_cost[i] = from_tocost;
   }
@@ -989,7 +991,7 @@ std::pair<std::vector<std::shared_ptr<Edge>>, std::vector<std::shared_ptr<Edge>>
     for (const auto &key_value : op2_cost_map) {
       const auto &from_to_strategies = key_value.first;
       const auto &costlist = key_value.second;
-      from_tocost[from_to_strategies.first].emplace_back(std::make_pair(from_to_strategies.second, costlist));
+      from_tocost[from_to_strategies.first].push_back(std::make_pair(from_to_strategies.second, costlist));
     }
     op2_edges_reorganised_cost[i] = from_tocost;
   }
@@ -1013,7 +1015,7 @@ std::pair<std::vector<std::shared_ptr<Edge>>, std::vector<std::shared_ptr<Edge>>
       // Calculate new cost for 'op1_new_costlist'
       CreateSourceEliminationSubCostList(op1_old_stra, op1_old_costlist, op2_stra, op2_costlist, &op1_new_costlist);
       std::shared_ptr<StrategyWithCost> swc = std::make_shared<StrategyWithCost>(op1_new_stra, op1_new_costlist);
-      op1_new_stra_cost.emplace_back(swc);
+      op1_new_stra_cost.push_back(swc);
 
       // Set cost for new successive edges of op1 and op2
       for (size_t i = 0; i < op1_old_succ_edges.size(); ++i) {
@@ -1093,7 +1095,7 @@ OperatorInfoPtr CostGraph::CheckStarElimination() const {
 
 // This method is for 'eliminating operator' operation in the DP algorithm. It creates a new edge to replace
 // 'lefe_edge', 'op' and 'right_edge'. As a consequence, it creates new costlist for the new edge.
-std::shared_ptr<Edge> CostGraph::EliminationOp(const OperatorInfoPtr &op) {
+std::shared_ptr<Edge> CostGraph::EliminationOp(const OperatorInfoPtr &op) const {
   // in this case, the operators are organised in the form of u-->op-->v, and the goal
   // is to eliminate 'op'.
   MS_EXCEPTION_IF_NULL(op);
@@ -1141,7 +1143,7 @@ std::shared_ptr<Edge> CostGraph::EliminationOp(const OperatorInfoPtr &op) {
 
 // This method is for 'eliminating edges' operation in the DP algorithm. It creates a new edge to replace the 'edges',
 // and sets new costlist for the new edge.
-std::shared_ptr<Edge> CostGraph::EliminationEdges(const std::vector<std::shared_ptr<Edge>> &edges) {
+std::shared_ptr<Edge> CostGraph::EliminationEdges(const std::vector<std::shared_ptr<Edge>> &edges) const {
   MS_LOG(INFO) << "Now eliminating " << edges.size() << " edges.";
   MS_EXCEPTION_IF_NULL(edges[0]);
   auto u = edges[0]->prev_operator();
@@ -1182,7 +1184,7 @@ std::shared_ptr<Edge> CostGraph::EliminationEdges(const std::vector<std::shared_
 void CostGraph::CreateMergeEliminationSubCostList(StrategyPtr op_strategy, const CostPtrList &op_cost_list,
                                                   const CostPtrList &edge_cost_list, StrategyPtr tar_op_strategy,
                                                   const CostPtrList &tar_cost_list,
-                                                  CostPtrList *const tar_cost_list_new) {
+                                                  CostPtrList *const tar_cost_list_new) const {
   for (size_t i = 0; i < op_cost_list.size(); ++i) {
     auto &op_cost = op_cost_list[i];
     MS_EXCEPTION_IF_NULL(op_cost);
@@ -1213,7 +1215,7 @@ void CostGraph::CreateMergeEliminationSubCostList(StrategyPtr op_strategy, const
         new_cost->memory_with_reuse_ = memory;
         new_cost->communication_forward_ = communication_forward;
         MS_EXCEPTION_IF_NULL(tar_cost_list_new);
-        tar_cost_list_new->emplace_back(std::move(new_cost));
+        tar_cost_list_new->push_back(std::move(new_cost));
       }
     }
   }
@@ -1221,7 +1223,7 @@ void CostGraph::CreateMergeEliminationSubCostList(StrategyPtr op_strategy, const
 
 // This method is for the 'Merge' operation in DP algorithm. It creates new costlist for each strategy in the
 // target_op
-OperatorInfoPtr CostGraph::EliminationMerge(const OperatorInfoPtr &op) {
+OperatorInfoPtr CostGraph::EliminationMerge(const OperatorInfoPtr &op) const {
   MS_EXCEPTION_IF_NULL(op);
   auto target_op = op->GetAliveSuccEdges()[0]->next_operator();
   auto edge_ptr = op->GetAliveSuccEdges()[0];
@@ -1265,7 +1267,8 @@ OperatorInfoPtr CostGraph::EliminationMerge(const OperatorInfoPtr &op) {
 void CostGraph::CreateContractEliminationSubCostList(StrategyPtr contract_op_stra,
                                                      const CostPtrList &contract_op_cost_list,
                                                      const CostPtrList &edge_cost_list, StrategyPtr target_op_stra,
-                                                     const CostPtrList &tar_cost_list, CostPtrList *tar_cost_list_new) {
+                                                     const CostPtrList &tar_cost_list,
+                                                     CostPtrList *tar_cost_list_new) const {
   for (size_t i = 0; i < contract_op_cost_list.size(); ++i) {
     auto &contract_op_cost = contract_op_cost_list[i];
     MS_EXCEPTION_IF_NULL(contract_op_cost);
@@ -1296,7 +1299,7 @@ void CostGraph::CreateContractEliminationSubCostList(StrategyPtr contract_op_str
           communication_without_para + gamma * (communication - communication_without_para);
         new_cost->memory_with_reuse_ = memory;
         new_cost->communication_forward_ = communication_forward;
-        tar_cost_list_new->emplace_back(std::move(new_cost));
+        tar_cost_list_new->push_back(std::move(new_cost));
       }
     }
   }
@@ -1304,7 +1307,7 @@ void CostGraph::CreateContractEliminationSubCostList(StrategyPtr contract_op_str
 
 // This method is for the 'Contract' operation in DP algorithm. It creates new costlist for each strategy in the
 // target_op
-OperatorInfoPtr CostGraph::EliminationContract(const OperatorInfoPtr &op) {
+OperatorInfoPtr CostGraph::EliminationContract(const OperatorInfoPtr &op) const {
   MS_EXCEPTION_IF_NULL(op);
   auto target_op = op->GetAlivePrevEdges()[0]->prev_operator();
   auto edge_ptr = op->GetAlivePrevEdges()[0];
@@ -1345,7 +1348,7 @@ void CostGraph::CreateTriangleEliminationSubCostList(StrategyPtr elimi_op_stra, 
                                                      const CostPtrList &elimi_op_clist,
                                                      const CostPtrList &left_edge_clist, const CostPtr &right_edge_cost,
                                                      const CostPtrList &left_node_clist_origin,
-                                                     CostPtrList *left_node_clist_new) {
+                                                     CostPtrList *left_node_clist_new) const {
   MS_EXCEPTION_IF_NULL(right_edge_cost);
   MS_EXCEPTION_IF_NULL(right_op_cost);
   MS_EXCEPTION_IF_NULL(left_node_clist_new);
@@ -1385,7 +1388,7 @@ void CostGraph::CreateTriangleEliminationSubCostList(StrategyPtr elimi_op_stra, 
         new_cost->communication_with_partial_para_ = new_commu_without + gamma * (new_commu_cost - new_commu_without);
         new_cost->memory_with_reuse_ = new_memory;
         new_cost->communication_forward_ = new_commu_forward;
-        left_node_clist_new->emplace_back(std::move(new_cost));
+        left_node_clist_new->push_back(std::move(new_cost));
       }
     }
   }
@@ -1396,7 +1399,7 @@ void CostGraph::CreateTriangleEliminationCostList(const OperatorInfoPtr &elimi_o
                                                   const StrategyPtr &left_node_stra, const StrategyPtr &right_node_stra,
                                                   const CostPtrList &elimi_op_clist, const CostPtrList &left_edge_clist,
                                                   const CostPtrList &left_node_clist_origin,
-                                                  CostPtrList *left_node_clist_new) {
+                                                  CostPtrList *left_node_clist_new) const {
   MS_EXCEPTION_IF_NULL(elimi_op);
   for (auto &right_node_cost : right_node_clist) {
     MS_EXCEPTION_IF_NULL(right_node_cost);
@@ -1479,7 +1482,7 @@ void CostGraph::CreateStarEliminationSubCostList(const StrategyPtr &first_succ_n
                                                  const StrategyPtr &merged_op_stra, const CostPtrList &merged_op_clist,
                                                  std::vector<StrategyPtr> succ_nodes_stras,
                                                  CostPtrList &succ_edges_costs, CostPtrList &succ_nodes_costs,
-                                                 CostPtrList *first_succ_node_clist_new) {
+                                                 CostPtrList *first_succ_node_clist_new) const {
   for (auto &first_succ_node_cost : first_succ_node_clist) {
     for (auto &first_succ_edge_cost : first_succ_edge_clist) {
       for (auto &merged_node_cost : merged_op_clist) {
@@ -1526,7 +1529,7 @@ void CostGraph::CreateStarEliminationSubCostList(const StrategyPtr &first_succ_n
         new_cost->communication_with_partial_para_ = commu_without + gamma * (commu_cost - commu_without);
         new_cost->memory_with_reuse_ = memory_cost;
         new_cost->communication_forward_ = commu_forward;
-        first_succ_node_clist_new->emplace_back(std::move(new_cost));
+        first_succ_node_clist_new->push_back(std::move(new_cost));
       }
     }
   }
@@ -1537,7 +1540,7 @@ void CostGraph::CreateStarEliminationCostList(std::vector<std::shared_ptr<Edge>>
                                               const CostPtrList &first_succ_node_clist,
                                               const CostPtrList &first_succ_edge_clist,
                                               const StrategyPtr &merged_op_stra, const CostPtrList &merged_op_clist,
-                                              CostPtrList *first_succ_node_clist_new) {
+                                              CostPtrList *first_succ_node_clist_new) const {
   std::vector<StrategyPtr> succ_nodes_stras(succ_edges.size(), nullptr);
   CostPtrList succ_edges_costs(succ_edges.size(), nullptr), succ_nodes_costs(succ_edges.size(), nullptr);
   std::function<void(size_t)> recursive = [&first_succ_node_stra, &first_succ_node_clist, &first_succ_edge_clist,
@@ -1654,7 +1657,7 @@ Status CostGraph::InitReshapeStrategy() {
       });
       bool reshape_is_first_op = reshape_info->pre_operator_name() == reshape_info->name();
       if (reshape_is_first_op) {
-        reshape_info->InitSelectedStrategy(reshape_info->selected_strategy());
+        (void)reshape_info->InitSelectedStrategy(reshape_info->selected_strategy());
       }
       if (pre_iter != in_edges.end() || reshape_is_first_op) {
         MS_LOG(DEBUG) << "Set reshape input layout by " << reshape_info->pre_operator_name();
@@ -1803,7 +1806,7 @@ Status CostGraph::DetermineCriticalOps(const std::vector<OperatorInfoPtr> &topo_
         MS_LOG(ERROR) << "Failure: " << prev_op->name() << "'s current output count: " << curr_memory_state[prev_op];
         return FAILED;
       } else if (curr_memory_state[prev_op] == 0) {
-        curr_memory_state.erase(prev_op);
+        (void)curr_memory_state.erase(prev_op);
         curr_memory_size -= prev_op->GetOutputsTotalSize();
       }
     }
@@ -1860,7 +1863,7 @@ Status CostGraph::CalculateOpsMemoryCostForInference() {
 }
 
 Status CostGraph::CalculateEdgesMemoryCost() {
-  for (auto &edge_pair : edges_) {
+  for (const auto &edge_pair : edges_) {
     const auto &edges = edge_pair.second;
     for (auto &one_edge : edges) {
       if (one_edge->CalculateMemoryCost() != SUCCESS) {
@@ -1873,7 +1876,7 @@ Status CostGraph::CalculateEdgesMemoryCost() {
 }
 
 Status CostGraph::CalculateEdgesMemoryCostForInference() {
-  for (auto &edge_pair : edges_) {
+  for (const auto &edge_pair : edges_) {
     const auto &edges = edge_pair.second;
     for (auto &one_edge : edges) {
       if (one_edge->CalculateMemoryCostForInference() != SUCCESS) {
@@ -1885,7 +1888,7 @@ Status CostGraph::CalculateEdgesMemoryCostForInference() {
   return SUCCESS;
 }
 
-OperatorInfoPtr CostGraph::FindTmpIdentityByParameterName(std::string &p_name) const {
+OperatorInfoPtr CostGraph::FindTmpIdentityByParameterName(const std::string &p_name) const {
   for (auto one_op : ops_) {
     if (one_op->name().find(IDENTITY_INFO) != std::string::npos) {
       if (one_op->refkey_parameter_name() == p_name) {
@@ -1976,7 +1979,7 @@ void CostGraph::CheckApproximateCostGraphEdges() {
   if (!approximation) {
     return;
   }
-  for (auto &s_edge : edges_) {
+  for (const auto &s_edge : edges_) {
     auto &edges_vector = s_edge.second;
     for (auto &edge_ptr : edges_vector) {
       MS_EXCEPTION_IF_NULL(edge_ptr);

@@ -36,8 +36,8 @@ class BatchNormInfo : public OperatorInfo {
       : OperatorInfo(operator_name, inputs_shape, outputs_shape, attrs, std::make_shared<BatchNormCost>()) {}
   ~BatchNormInfo() override = default;
 
-  std::vector<StrategyPtr> GenerateOpStrategies(int64_t) override;
-  Status SetCostUnderStrategy(const StrategyPtr &) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
+  Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
 
  protected:
   Status GetAttrs() override;
@@ -47,6 +47,7 @@ class BatchNormInfo : public OperatorInfo {
   Status InferTensorMap() override;
   void InferReplaceOps() override;
   Status InferAsLossDivisor() override;
+  Shapes InferStrategyIndividualMode(const Shapes &in_strategy) override;
 
  private:
   bool is_training_ = false;

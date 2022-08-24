@@ -19,12 +19,13 @@
 #include <map>
 #include <utility>
 #include <algorithm>
+#include "common/util/platform_info.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "utils/ms_context.h"
 #include "runtime/dev.h"
 #include "utils/ms_utils.h"
@@ -34,6 +35,8 @@
 
 namespace mindspore::kernel {
 namespace {
+constexpr auto kAICORE = "AiCore";
+constexpr auto kVectorCore = "VectorCore";
 static std::unordered_map<std::string, ATTR_DTYPE> type_attr_dtype_map = {
   {kVTypeInt, ATTR_DTYPE::ATTR_INT32},
   {kVTypeInt64, ATTR_DTYPE::ATTR_INT64},
@@ -228,6 +231,26 @@ bool ParseAttrDefaultValue(const std::string &type, const std::string &value, nl
 }
 }  // namespace
 
+std::string TbeJsonCreator::GetCoreType(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  std::string core_type;
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  if (kernel_info != nullptr && kernel_info->select_kernel_build_info() != nullptr) {
+    core_type = kernel_info->select_kernel_build_info()->core_type();
+  }
+  if (core_type.empty()) {
+    fe::PlatformInfo platform_info;
+    fe::OptionalInfo optional_info;
+    if (fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_info, optional_info) != 0) {
+      MS_LOG(WARNING) << "Get platform info failed.";
+      core_type = kAICORE;
+    } else {
+      core_type = (platform_info.ai_core_spec.cube_vector_split == 1) ? kVectorCore : kAICORE;
+    }
+  }
+  return core_type;
+}
+
 bool TbeJsonCreator::GenComputeJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);
@@ -279,7 +302,7 @@ void TbeJsonCreator::DeleteDescName(nlohmann::json *desc_jsons) const {
   }
 }
 
-size_t TbeJsonCreator::GenJsonHash(nlohmann::json tbe_json) {
+size_t TbeJsonCreator::GenJsonHash(nlohmann::json tbe_json) const {
   auto &op_lists = tbe_json.at(kJOpList);
   for (auto &op : op_lists) {
     (void)op.erase(kJName);
@@ -390,7 +413,7 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
 
   auto dynamic_compile_static = op_info_ptr->dynamic_compile_static();
   auto is_dynamic = op_info_ptr->dynamic_shape() && tbe::TbeDynamicShapeUtil::GetDynamicShapeAttr(anf_node);
-  auto is_dynamic_impl = is_dynamic || dynamic_compile_static;
+  auto is_dynamic_impl = is_dynamic || dynamic_compile_static || common::AnfAlgo::IsKernelDynamicImpl(anf_node);
   auto iter = tbe::opTypeAdapter.find(op_name);
   (*compute_json)[kJType] = (iter != tbe::opTypeAdapter.end()) ? iter->second : op_name;
   (*compute_json)[kJPyModulePath] = python_module_path;
@@ -426,8 +449,7 @@ void TbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx
   auto format = AnfAlgo::GetOutputFormat(anf_node, node_out_idx);
   format = tbe::TbeAdapter::FormatPass(format, ori_shape.size());
   auto def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
-  format =
-    (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) ? kOpFormat_NCDHW : format;
+  format = (def_format == kOpFormat_NCDHW && !IsOneOf3DFormat(format)) ? kOpFormat_NCDHW : format;
 
   (*output_desc)[kJDataType] = tbe::TypeIdToString(AnfAlgo::GetOutputDeviceDataType(anf_node, node_out_idx));
   (*output_desc)[kJDtype] = GetJsonValue<std::string>(*output_desc, kJDataType);
@@ -543,7 +565,7 @@ void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, size_t real_
       ParseConstValue(value, input_desc);
     }
   } else {
-    MS_LOG(ERROR) << "The operator " << anf_node->fullname_with_scope() << "'s input" << real_input_index
+    MS_LOG(DEBUG) << "The operator " << anf_node->fullname_with_scope() << "'s input" << real_input_index
                   << "'s value depend is " << value_depend << ", but its input node is a " << input_node->type_name()
                   << ", not a value node.";
   }

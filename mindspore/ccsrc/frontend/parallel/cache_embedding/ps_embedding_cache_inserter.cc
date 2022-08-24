@@ -343,6 +343,10 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructUpdateEmbeddingSubGraph(const Pa
   ShapeVector update_values_shape = {-1, emb_dim};
   ShapeVector update_values_min_shape = {1, emb_dim};
   ShapeVector update_values_max_shape = {1, emb_dim};
+  if (emb_dim < 0) {
+    update_values_max_shape.clear();
+    update_values_min_shape.clear();
+  }
   update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(
     kFloat32,
     std::make_shared<abstract::Shape>(update_values_shape, update_values_min_shape, update_values_max_shape)));
@@ -516,8 +520,7 @@ bool PsEmbeddingCacheInserter::ConstructEmbeddingCacheGraph() const {
 
   auto graph_manager = root_graph_->manager();
   MS_EXCEPTION_IF_NULL(graph_manager);
-  graph_manager->Replace(root_graph_->output(), final_output_node);
-  return true;
+  return graph_manager->Replace(root_graph_->output(), final_output_node);
 }
 
 bool PsEmbeddingCacheInserter::Run() {

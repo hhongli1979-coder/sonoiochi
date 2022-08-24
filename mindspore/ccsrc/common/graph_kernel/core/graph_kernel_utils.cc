@@ -279,7 +279,11 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph, 
 
 inner::LiteGraphPtr GkUtils::AnfGraph2LiteGraph(const FuncGraphPtr &func_graph,
                                                 HashMap<inner::NodePtr, AnfNodePtr> *op_node_map) {
-  inner::GraphBuilder gb(GetValue<std::string>(func_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)));
+  std::string name = "Default";
+  if (func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
+    name = GetValue<std::string>(func_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
+  }
+  inner::GraphBuilder gb(name);
   std::map<AnfNodePtr, inner::NodePtr> node_map;
   auto todos = TopoSort(func_graph->output());
   const auto &params = func_graph->parameters();
@@ -359,5 +363,37 @@ PrimitivePtr GkUtils::GetOpsPrim(const std::string &name) {
     return nullptr;
   }
   return iter->second();
+}
+
+void GkUtils::GetValidKernelNodes(const FuncGraphPtr &func_graph, AnfNodePtrList *node_list, AnfNodePtrList *input_list,
+                                  AnfNodePtrList *output_list) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(node_list);
+  AnfNodePtrList todos = TopoSort(func_graph->output());
+  (void)std::copy_if(todos.cbegin(), todos.cend(), std::back_inserter(*node_list), AnfUtils::IsRealCNodeKernel);
+
+  if (input_list != nullptr) {
+    const auto &parameters = func_graph->parameters();
+    (void)input_list->insert(input_list->cend(), parameters.cbegin(), parameters.cend());
+  }
+  if (output_list != nullptr) {
+    if (IsPrimitiveCNode(todos.back(), prim::kPrimMakeTuple)) {
+      auto fg_output = todos.back()->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(fg_output);
+      (void)output_list->insert(output_list->cend(), fg_output->inputs().cbegin() + 1, fg_output->inputs().cend());
+    } else {
+      (void)output_list->emplace_back(func_graph->output());
+    }
+  }
+}
+
+int64_t GkUtils::GetChannelInConvFormat(const std::string &format_string) {
+  constexpr size_t nchwc_len = 5;
+  if (format_string.size() <= nchwc_len || format_string.find("NCHW") != 0) {
+    MS_LOG(EXCEPTION) << "Format must be NCHWnc, but got [" << format_string << "]";
+  }
+  constexpr size_t n_pos = 4;
+  auto channel = format_string.substr(n_pos, format_string.size() - nchwc_len);
+  return std::stol(channel);
 }
 }  // namespace mindspore::graphkernel

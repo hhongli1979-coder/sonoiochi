@@ -14,6 +14,7 @@
 # ============================================================================
 """Operators for random."""
 
+from mindspore.common._decorator import deprecated
 from ..._checkparam import Validator, Rel
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
@@ -98,13 +99,13 @@ class TruncatedNormal(Primitive):
     Raises:
         TypeError: If `shape` is not a Tensor.
         TypeError: If `dtype` and input tensor type are not allowed.
+        TypeError: If `Seed` is not an integer.
         ValueError: If `shape` elements are not positive.
-        ValueError: If `shape` has less than 2 elements.
         ValueError: If `shape` is not a 1-D tensor.
         ValueError: If the number of elements of output is more than 1000000.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = Tensor(np.array([2, 2]), mstype.int32)
@@ -139,6 +140,7 @@ class StandardNormal(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import ops
         >>> shape = (3, 4)
         >>> stdnormal = ops.StandardNormal(seed=2)
         >>> output = stdnormal(shape)
@@ -176,25 +178,27 @@ class StandardLaplace(PrimitiveWithInfer):
     It is defined as:
 
     .. math::
-        \text{f}(x;0,1) = \frac{1}{2}\exp(-|x|),
+        \text{f}(x) = \frac{1}{2}\exp(-|x|),
 
     Args:
         seed (int): Random seed. Default: 0.
         seed2 (int): Random seed2. Default: 0.
 
     Inputs:
-        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
+        - **shape** (Union[tuple, Tensor]) - The shape of random tensor to be generated. Only constant value is allowed
+          when the input type is tuple. And the operator supports dynamic shape only when the input type is Tensor.
 
     Outputs:
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.
 
     Raises:
-        TypeError: If neither `seed` nor `seed2` is an int.
-        TypeError: If `shape` is not a tuple.
-        ValueError: If `shape` is not a constant value.
+        TypeError: If seed or seed2 is not an int.
+        TypeError: If shape is neither a tuple nor a Tensor.
+        ValueError: If seed or seed2 is not a non-negative int.
+        ValueError: If shape is a tuple containing non-positive items.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> shape = (4, 16)
@@ -448,7 +452,7 @@ class Poisson(PrimitiveWithInfer):
         TypeError: If `mean` is not a Tensor whose dtype is not float32.
 
     Supported Platforms:
-        ``Ascend``
+        deprecated
 
     Examples:
         >>> shape = (4, 1)
@@ -460,6 +464,7 @@ class Poisson(PrimitiveWithInfer):
         (4, 2)
     """
 
+    @deprecated("2.0", "mindspore.ops.operations.Poisson", False)
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize Poisson"""
@@ -498,41 +503,37 @@ class RandomPoisson(Primitive):
          dtype (mindspore.dtype): The type of output. Default: mindspore.int64.
 
     Inputs:
-        - **shape** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
-          mindspore.int32 and mindspore.int64.
+        - **shape** (Tensor) - The shape of random tensor to be generated, 1-D Tensor, whose dtype must be in
+                               [int32, int64]
         - **rate** (Tensor) - μ parameter the distribution was constructed with. The parameter defines mean number
-          of occurrences of the event. Its type must be one of the following types:
-          mindspore.float16, mindspore.float32 mindspore.float64,mindspore.int32 and mindspore.int64.
+          of occurrences of the event. Its type must be in [float16, float32, float64, int32, int64]
 
     Outputs:
-        Tensor. Its shape is spcified by the input `shape`. Its type is spcified by `rate`.
+        Tensor. Its shape is (*shape, *rate.shape). Its type is spcified by `dtype`.
 
     Raises:
-        TypeError: If `shape` is not a Tensor.
-        TypeError: If `dtype` and input tensor type are not allowed.
-        ValueError: If `shape` elements are not positive.
-        ValueError: If `shape` has less than 2 elements.
+        TypeError: If `shape` is not a Tensor or its dtype is not int32 or int64.
+        TypeError: If `dtype` is not int32 or int64.
         ValueError: If `shape` is not a 1-D tensor.
-        ValueError: If the number of elements of output is more than 1000000.
+        ValueError: If `shape` elements are negative.
 
     Supported Platforms:
-        ``Ascend````CPU``
+        ``Ascend````GPU````CPU``
 
     Examples:
         >>> shape = Tensor(np.array([2, 3]), mstype.int32)
-        >>> rate = Tensor(np.array([2]), mstype.int32)
+        >>> rate = Tensor(np.array([2, 2]), mstype.int32)
         >>> seed = 0
         >>> seed2 = 0
         >>> random_poisson = ops.RandomPoisson(seed=seed, seed2=seed2)
         >>> output = random_poisson(shape,rate)
         >>> print(output.shape)
-        (2, 3)
+        (2, 3, 2)
     """
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0, dtype=mstype.int64):
         """Initialize Poisson"""
-        self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['shape', 'rate'], outputs=['output'])
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
@@ -565,14 +566,14 @@ class UniformInt(Primitive):
         - **maxval** (Tensor) - The distribution parameter, b.
           It defines the maximum possibly generated value, with int32 data type. Only one number is supported.
 
+    Outputs:
+        Tensor. The shape is the same as the input 'shape', and the data type is int32.
+
     Raises:
         TypeError: If neither `seed` nor `seed2` is an int.
         TypeError: If `shape` is not a tuple.
         TypeError: If neither `minval` nor `maxval` is a Tensor.
         ValueError: If `shape` is not a constant value.
-
-    Outputs:
-        Tensor. The shape is the same as the input 'shape', and the data type is int32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -811,47 +812,21 @@ class UniformCandidateSampler(PrimitiveWithInfer):
     Uniform candidate sampler.
 
     This function samples a set of classes(sampled_candidates) from [0, range_max-1] based on uniform distribution.
-    If unique=True, candidates are drawn without replacement, else unique=False with replacement.
 
-    Args:
-        num_true (int): The number of target classes in each training example.
-        num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape
-            of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
-        unique (bool): Whether all sampled classes in a batch are unique.
-        range_max (int): The number of possible classes, must be non-negative.
-        seed (int): Used for random number generation, must be non-negative. If seed has a value of 0,
-            the seed will be replaced with a randomly generated value. Default: 0.
-        remove_accidental_hits (bool): Whether accidental hit is removed. Default: False.
-
-    Inputs:
-        - **true_classes** (Tensor) - A Tensor. The target classes with a Tensor shape of (batch_size, num_true).
-
-    Outputs:
-        - **sampled_candidates** (Tensor) - The sampled_candidates is independent of the true classes.
-          Shape: (num_sampled, ).
-        - **true_expected_count** (Tensor) - The expected counts under the sampling distribution of each
-          of true_classes. Shape: (batch_size, num_true).
-        - **sampled_expected_count** (Tensor) - The expected counts under the sampling distribution of
-          each of sampled_candidates. Shape: (num_sampled, ).
-
-    Raises:
-        TypeError: If neither `num_true` nor `num_sampled` is an int.
-        TypeError: If neither `unique` nor `remove_accidental_hits` is a bool.
-        TypeError: If neither `range_max` nor `seed` is an int.
-        TypeError: If `true_classes` is not a Tensor.
+    Refer to :func:`mindspore.ops.uniform_candidate_sampler` for more detail.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> sampler = ops.UniformCandidateSampler(1, 3, False, 4)
+        >>> sampler = ops.UniformCandidateSampler(1, 3, False, 4, 1)
         >>> output1, output2, output3 = sampler(Tensor(np.array([[1], [3], [4], [6], [3]], dtype=np.int32)))
         >>> print(output1)
+        [0 0 3]
         >>> print(output2)
+        [[0.75] [0.75] [0.75] [0.75] [0.75]]
         >>> print(output3)
-        [1, 1, 3]
-        [[0.75], [0.75], [0.75], [0.75], [0.75]]
-        [0.75, 0.75, 0.75]
+        [0.75 0.75 0.75]
     """
 
     @prim_attr_register
@@ -863,6 +838,7 @@ class UniformCandidateSampler(PrimitiveWithInfer):
         Validator.check_value_type("range_max", range_max, [int], self.name)
         Validator.check_value_type("seed", seed, [int], self.name)
         Validator.check_value_type("remove_accidental_hits", remove_accidental_hits, [bool], self.name)
+        Validator.check("value of num_true", num_true, '', 0, Rel.GT, self.name)
         Validator.check("value of num_sampled", num_sampled, '', 0, Rel.GT, self.name)
         Validator.check("value of range_max", range_max, '', 0, Rel.GT, self.name)
         self.num_true = num_true

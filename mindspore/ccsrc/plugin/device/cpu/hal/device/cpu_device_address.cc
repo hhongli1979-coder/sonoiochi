@@ -26,7 +26,7 @@ namespace mindspore {
 namespace device {
 namespace cpu {
 namespace {
-bool CopySameTypeMem(void *dst_ptr, size_t dst_size, void *src_ptr, size_t src_size, TypeId type) {
+bool CopySameTypeMem(void *dst_ptr, size_t dst_size, const void *src_ptr, size_t src_size, TypeId type) {
   if (src_size != dst_size) {
     MS_LOG(ERROR) << "The src device size is not equal of the dst device size, src device size: " << src_size
                   << ", dst device size: " << dst_size;
@@ -107,6 +107,8 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     FloatToHalf(host_ptr, ptr_, size >> 1);
   } else if (type == kNumberTypeFloat64 && type_id_ == kNumberTypeFloat32) {
     FloatToDouble(host_ptr, ptr_, size / sizeof(double));
+  } else if (type == kNumberTypeFloat32 && type_id_ == kNumberTypeFloat64) {
+    DoubleToFloat(host_ptr, ptr_, size >> 1);
   } else if (type == kNumberTypeInt16 && type_id_ == kNumberTypeInt32) {
     IntToShort(host_ptr, ptr_, size >> 1);
   } else if (type == kNumberTypeInt64 && type_id_ == kNumberTypeInt32) {

@@ -63,10 +63,11 @@ std::vector<std::string> toStringVector(const py::list list) {
   std::vector<std::string> vector;
   if (!list.empty()) {
     for (auto l : list) {
-      if (l.is_none())
+      if (l.is_none()) {
         vector.emplace_back("");
-      else
+      } else {
         vector.push_back(py::str(l));
+      }
     }
   }
   return vector;
@@ -104,10 +105,11 @@ std::vector<std::pair<int, int>> toPairVector(const py::list list) {
   if (list) {
     for (auto data : list) {
       auto l = data.cast<py::tuple>();
-      if (l[1].is_none())
+      if (l[1].is_none()) {
         vector.emplace_back(toInt64(l[0]), 0);
-      else
+      } else {
         vector.emplace_back(toInt64(l[0]), toInt64(l[1]));
+      }
     }
   }
   return vector;
@@ -306,7 +308,15 @@ std::shared_ptr<TensorOp> toPyFuncOp(py::object func, DataType::Type data_type) 
 py::list shapesToListOfShape(std::vector<TensorShape> shapes) {
   py::list shape_list;
   for (const auto &shape : shapes) {
-    shape_list.append(shape.AsVector());
+    py::list per_col_shape;
+    for (auto &elem : shape.AsVector()) {
+      if (elem == -1) {
+        per_col_shape.append(py::none());
+      } else {
+        per_col_shape.append(elem);
+      }
+    }
+    shape_list.append(per_col_shape);
   }
   return shape_list;
 }

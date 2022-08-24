@@ -35,6 +35,7 @@
 #include "backend/graph_compiler/transform.h"
 #include "pipeline/jit/base.h"
 #include "frontend/parallel/strategy.h"
+#include "include/api/visible.h"
 
 namespace mindspore {
 extern const char kMsConvert[];
@@ -79,9 +80,9 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   const std::map<std::string, std::string> &jit_config() const { return jit_config_; }
   void SaveCompiledGraph(const std::string &phase);
   bool CompileInner(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj, bool use_vm);
-  bool Compile(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj, bool use_vm);
+  bool Compile(const py::object &source_obj, const py::tuple &args, const py::object &phase, bool use_vm);
 
-  void ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *arg_list);
+  void ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *const arg_list);
 
   // for pynative mode when use_vm is on
   py::object Run(const py::tuple &args, const py::object &phase_obj);
@@ -89,7 +90,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   FuncGraphPtr GetFuncGraph(const std::string &phase);
   FuncGraphPtr GetGradGraph(const std::string &phase);
   void SetGradGraph(const FuncGraphPtr &grad_graph, const std::string &phase);
-  py::bytes GetFuncGraphProto(const std::string &phase, const std::string &type);
+  py::bytes GetFuncGraphProto(const std::string &phase, const std::string &ir_type);
 #ifndef ENABLE_SECURITY
   py::bytes GetOptimizeGraphProto(const std::string &phase);
 #endif
@@ -99,10 +100,13 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
 
   FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase,
                           const py::object &broadcast_params = {}) const;
+  void ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
+                   const py::object encrypt = py::none(), char *key = nullptr);
+
   void UpdataParamNodeDefaultInput(const std::string &phase,
-                                   const std::unordered_map<std::string, tensor::TensorPtr> &params);
-  void PyExePath(const py::object &py_exe_path);
-  void KernelBuildServerDir(const py::object &kernel_build_server_dir);
+                                   const std::unordered_map<std::string, tensor::TensorPtr> &params_value);
+  void PyExePath(const py::object &py_exe_path) const;
+  void KernelBuildServerDir(const py::object &kernel_build_server_dir) const;
   py::dict GetParameterLayout(const std::string &phase);
   // Get CNode name, input node name and attribute from each graph
   py::dict GetParallelGraphInfo(const std::string &phase);
@@ -110,10 +114,10 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   py::list GetParallelParameterNameList(const std::string &phase);
   void SetCNodeStrategy(const std::string &name, const parallel::Strategies &strategy);
   size_t GetNumOpsInfo(const std::string &phase);
-  void SetNumOpsInfo(size_t);
+  void SetNumOpsInfo(size_t num_ops);
   py::dict GetAllreduceFusion(const std::string &phase);
   void DelNetRes(const py::set &id);
-  void ReleaseResource(const py::object &phase_obj);
+  void ReleaseResource(const py::object &phase);
   static void ClearRes();
   void set_queue_name(const std::string &queue_name) { queue_name_ = queue_name; }
   void set_enable_tuple_broaden(bool enable_tuple_broaden) { enable_tuple_broaden_ = enable_tuple_broaden; }
@@ -134,7 +138,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
  private:
   GraphExecutorPy() = default;
   void GetWeightInfo(const CNodePtr &root_node, const AnfNodePtr &weight_node,
-                     std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> *fake_quant_table);
+                     std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> *fake_quant_table) const;
   void GetGeBackendPolicy() const;
   // filter some pipeline actions according to phase, e.g. when exporting onnx, it is no need to execute actions after
   // 'validate' stage
@@ -156,7 +160,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   py::list compile_cache_dep_files_;
   bool compile_cache_consistent_{true};
   py::dict weights_;
-  std::map<PyObject *, AbstractBasePtr> cur_convert_input_;
+  std::map<PyObject *, std::pair<ValuePtr, AbstractBasePtr>> cur_convert_input_;
 };
 using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 
@@ -175,20 +179,17 @@ uint32_t GetHcclRankId();
 uint32_t GetHcclRankSize();
 void InitPipeline();
 void FinalizeBackend();
-void ClearResAtexit();
-void ReleaseGeTsd();
+void MS_API ClearResAtexit();
+void CloseTsd(bool force = false);
 void MemoryRecycle();
 
-void ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
-                 const py::object encrypt = py::none(), char *key = nullptr);
-
-FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len, const std::string &dec_mode,
-                        const py::object decrypt = py::none());
+FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,
+                        const std::string &dec_mode, const py::object decrypt = py::none());
 
 // init and exec dataset sub graph
-bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
-                     const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
-                     const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run);
+bool MS_API InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
+                            const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
+                            const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run);
 
 // Build and run dataset subgraph for ms backend
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,

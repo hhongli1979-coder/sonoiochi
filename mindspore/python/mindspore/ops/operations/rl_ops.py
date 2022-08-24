@@ -44,9 +44,9 @@ class BufferSample(PrimitiveWithInfer):
 
     Inputs:
         - **data** (tuple(Parameter(Tensor))) - The tuple(Tensor) represents replaybuffer,
-         each tensor is described by the `buffer_shape` and `buffer_type`.
+          each tensor is described by the `buffer_shape` and `buffer_type`.
         - **count** (Parameter) - The count means the real available size of the buffer,
-         data type: int32.
+          data type: int32.
         - **head** (Parameter) - The position of the first data in buffer, data type: int32.
 
     Outputs:
@@ -151,11 +151,11 @@ class BufferAppend(PrimitiveWithInfer):
 
     Inputs:
         - **data** (tuple(Parameter(Tensor))) - The tuple(Tensor) represents replaybuffer,
-         each tensor is described by the `buffer_shape` and `buffer_type`.
+          each tensor is described by the `buffer_shape` and `buffer_type`.
         - **exp** (tuple(Parameter(Tensor))) - The tuple(Tensor) represents one list of experience data,
-         each tensor is described by the `buffer_shape` and `buffer_type`.
+          each tensor is described by the `buffer_shape` and `buffer_type`.
         - **count** (Parameter) - The count means the real available size of the buffer,
-         data type: int32.
+          data type: int32.
         - **head** (Parameter) - The position of the first data in buffer, data type: int32.
 
     Outputs:
@@ -176,6 +176,8 @@ class BufferAppend(PrimitiveWithInfer):
         >>> capacity = 100
         >>> count = Parameter(Tensor(5, ms.int32), name="count")
         >>> head = Parameter(Tensor(0, ms.int32), name="head")
+        >>> shapes = [(4,), (2,), (1,), (4,)]
+        >>> types = [ms.float32, ms.int32, ms.int32, ms.float32]
         >>> buffer = [Parameter(Tensor(np.arange(100 * 4).reshape(100, 4).astype(np.float32)), name="states"),
         ...           Parameter(Tensor(np.arange(100 * 2).reshape(100, 2).astype(np.int32)), name="action"),
         ...           Parameter(Tensor(np.ones((100, 1)).astype(np.int32)), name="reward"),
@@ -183,7 +185,7 @@ class BufferAppend(PrimitiveWithInfer):
         >>> exp = [Tensor(np.array([2, 2, 2, 2]), ms.float32), Tensor(np.array([0, 0]), ms.int32),
         ...        Tensor(np.array([0]), ms.int32), Tensor(np.array([3, 3, 3, 3]), ms.float32)]
         >>> batch_exp = [Tensor(np.array([[2, 2, 2, 2], [2, 2, 2, 2]]), ms.float32),
-        ...              Tensor(np.array([[0, 0], [0, 0]), ms.int32),
+        ...              Tensor(np.array([[0, 0], [0, 0]]), ms.int32),
         ...              Tensor(np.array([[0], [0]]), ms.int32),
         ...              Tensor(np.array([[3, 3, 3, 3], [3, 3, 3, 3]]), ms.float32)]
         >>> buffer_append = ops.BufferAppend(capacity, shapes, types)
@@ -251,9 +253,9 @@ class BufferGetItem(PrimitiveWithInfer):
 
     Inputs:
         - **data** (tuple(Parameter(Tensor))) - The tuple(Tensor) represents replaybuffer,
-         each tensor is described by the `buffer_shape` and `buffer_type`.
+          each tensor is described by the `buffer_shape` and `buffer_type`.
         - **count** (Parameter) - The count means the real available size of the buffer,
-         data type: int32.
+          data type: int32.
         - **head** (Parameter) - The position of the first data in buffer, data type: int32.
         - **index** (int64) - The position of the data in buffer.
 
@@ -273,6 +275,8 @@ class BufferGetItem(PrimitiveWithInfer):
         >>> index = 3
         >>> count = Parameter(Tensor(5, ms.int32), name="count")
         >>> head = Parameter(Tensor(0, ms.int32), name="head")
+        >>> shapes = [(4,), (2,), (1,), (4,)]
+        >>> types = [ms.float32, ms.int32, ms.int32, ms.float32]
         >>> buffer = [Parameter(Tensor(np.arange(100 * 4).reshape(100, 4).astype(np.float32)), name="states"),
         ...           Parameter(Tensor(np.arange(100 * 2).reshape(100, 2).astype(np.int32)), name="action"),
         ...           Parameter(Tensor(np.ones((100, 1)).astype(np.int32)), name="reward"),

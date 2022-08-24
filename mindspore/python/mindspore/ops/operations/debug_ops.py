@@ -94,6 +94,9 @@ class ScalarSummary(Primitive):
 
         self.add_prim_attr("side_effect_io", True)
 
+    def __call__(self, *args):
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+
 
 class ImageSummary(PrimitiveWithInfer):
     """
@@ -149,6 +152,9 @@ class ImageSummary(PrimitiveWithInfer):
 
         return SUMMARY_RETURN_VALUE
 
+    def __call__(self, *args):
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+
 
 class TensorSummary(Primitive):
     """
@@ -192,6 +198,9 @@ class TensorSummary(Primitive):
             raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
 
         self.add_prim_attr("side_effect_io", True)
+
+    def __call__(self, *args):
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
 
 
 class HistogramSummary(PrimitiveWithInfer):
@@ -247,6 +256,9 @@ class HistogramSummary(PrimitiveWithInfer):
                              f"its shape should not be [], but got {v_shape}.")
 
         return SUMMARY_RETURN_VALUE
+
+    def __call__(self, *args):
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
 
 
 class InsertGradientOf(PrimitiveWithInfer):
@@ -421,7 +433,7 @@ class Print(PrimitiveWithInfer):
         str remains unchanged.
         This function is used for debugging. When too much data is printed at the same time,
         in order not to affect the main process, the framework may discard some data. At this time,
-        if you need to record the data completely, you can recommended to use the `Summary` function. Please check
+        if you need to record the data completely, you can recommended to use the `Summary` function, and can check
         `Summary <https://www.mindspore.cn/mindinsight/docs/zh-CN/master/summary_record.html?highlight=summary#>`_.
 
     Inputs:

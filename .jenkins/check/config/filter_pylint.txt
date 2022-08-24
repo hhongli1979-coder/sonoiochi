@@ -60,6 +60,10 @@
 "mindspore/mindspore/python/mindspore/ops/functional.py"                                                                 "redefined-builtin"
 "mindspore/mindspore/python/mindspore/ops/functional.py"                                                                 "wildcard-import"
 "mindspore/mindspore/python/mindspore/ops/functional.py"                                                                 "unused-wildcard-import"
+"mindspore/mindspore/python/mindspore/_extends/parse/standard_method.py"                                                 "redefined-builtin"
+"mindspore/mindspore/python/mindspore/common/tensor.py"                                                                  "redefined-builtin"
+"mindspore/mindspore/python/mindspore/ops/function/array_func.py"                                                        "redefined-builtin"
+"mindspore/mindspore/python/mindspore/ops/operations/array_ops.py"                                                       "redefined-builtin"
 
 # MindData
 "mindspore/mindspore/python/mindspore/dataset/__init__.py"                                                               "redefined-builtin"
@@ -124,6 +128,7 @@
 "mindspore/tests/ut/python/rewrite/test_node.py"                                                        "syntax-error"
 "mindspore/tests/ut/python/rewrite/test_node.py"                                                        "protected-access"
 "mindspore/tests/ut/python/rewrite/test_for.py"                                                         "protected-access"
+"mindspore/tests/ut/python/python_builtin/test_list_tuple.py"                                           "len-as-condition"
 "mindspore/tests/ut/python/rewrite/test_symbol_tree.py"                                                 "len-as-condition"
 "mindspore/tests/ut/python/rewrite/test_lenet.py"                                                       "protected-access"
 "mindspore/tests/ut/python/rewrite/test_if.py"                                                          "protected-access"
@@ -149,6 +154,7 @@
 "mindspore/tests/ut/python/optimizer/test_auto_grad.py"                                                 "broad-except"
 "mindspore/tests/st/fallback/control_flow/test_fallback_100_if_after_if.py"                             "unused-variable"
 "mindspore/tests/st/numpy_native/test_array_ops.py"                                                     "useless-super-delegation"
+"mindspore/tests/ut/python/mindir/test_mindir_export.py"                                                "no-else-return"
 
 #MindSpore Lite
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/experimental/HPC-generator/generator.py"                                         "redefined-builtin"

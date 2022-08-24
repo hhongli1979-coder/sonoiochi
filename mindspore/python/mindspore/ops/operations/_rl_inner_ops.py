@@ -21,7 +21,7 @@ from mindspore.common.dtype import type_size_in_bytes
 import mindspore.context as context
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ..primitive import prim_attr_register, PrimitiveWithInfer
+from ..primitive import prim_attr_register, PrimitiveWithInfer, Primitive
 from ..._checkparam import Rel
 
 
@@ -209,6 +209,115 @@ class DiscountedReturn(PrimitiveWithInfer):
         return reward_dtype
 
 
+class GRUV2(PrimitiveWithInfer):
+    """
+    Performs the Stacked GRU (Gated Recurrent Unit) on the input.
+
+    For detailed information, please refer to :class:`mindspore.nn.GRU`.
+
+    Args:
+        input_size (int): Number of features of input.
+        hidden_size (int):  Number of features of hidden layer.
+        num_layers (int): Number of layers of stacked GRU.
+        has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`.
+        bidirectional (bool): Specifies whether it is a bidirectional GRU.
+        dropout (float): If not 0, append `Dropout` layer on the outputs of each
+            GRU layer except the last layer. The range of dropout is [0.0, 1.0].
+        is_train (bool): Specifies whether it is training mode or inference mode.
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape (seq_len, batch_size, `input_size`).
+        - **h** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).
+        - **w** (Tensor) - The input tensor which states for weights.
+        - **seq_lengths** (Tensor) - The Tensor of shape (batch_size, ), indicates the seq_length of each batch dim.
+
+    Outputs:
+        Tuple, a tuple contains (`output`, `h_n`, `reserve`, `state`).
+
+        - **output** (Tensor) - Tensor of shape (seq_len, batch_size, num_directions * `hidden_size`).
+        - **h_n** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).
+        - **reserve** (Tensor) - Tensor of shape (r, 1).
+        - **state** (Tensor) - Random number generator state and its shape is (s, 1).
+
+    Raises:
+        TypeError: If `input_size`, `hidden_size` or `num_layers` is not an int.
+        TypeError: If `has_bias` or `bidirectional` is not a bool.
+        TypeError: If `dropout` is not a float.
+        ValueError: If `dropout` is not in range [0.0, 1.0].
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> input_size = 10
+        >>> hidden_size = 2
+        >>> num_layers = 1
+        >>> max_seq_len = 5
+        >>> batch_size = 2
+        >>>
+        >>> import mindspore.ops.operations._rl_inner_ops as rl_ops
+        >>> net = rl_ops.GRUV2(input_size, hidden_size, num_layers, True, False, 0.0)
+        >>> input_tensor = Tensor(np.ones([max_seq_len, batch_size, input_size]).astype(np.float32))
+        >>> h0 = Tensor(np.ones([num_layers, batch_size, hidden_size]).astype(np.float32))
+        >>> w = Tensor(np.ones([84, 1, 1]).astype(np.float32))
+        >>> seq_lengths = Tensor(np.array([4, 3]))
+        >>> output, hn,  _, _ = net(input_tensor, h0, w, seq_lengths)
+        >>> print(output)
+        [[[1.  1. ]
+          [1.  1. ]]
+         [[1.  1. ]
+          [1.  1. ]]
+         [[1.  1.]
+          [1.  1.]]
+         [[1.  1. ]
+          [1.  1. ]]
+         [[1.  1. ]
+          [1.  1. ]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, input_size, hidden_size, num_layers, has_bias, bidirectional, dropout, is_train=True):
+        """Initialize GRU."""
+        self.input_size = validator.check_positive_int(input_size, "input_size", self.name)
+        self.hidden_size = validator.check_positive_int(hidden_size, "hidden_size", self.name)
+        self.num_layers = validator.check_positive_int(num_layers, "num_layers", self.name)
+        self.has_bias = validator.check_value_type("has_bias", has_bias, (bool,), self.name)
+        self.bidirectional = validator.check_value_type("bidirectional", bidirectional, (bool,), self.name)
+        self.dropout = validator.check_value_type("dropout", dropout, [float], self.name)
+        self.dropout = validator.check_float_range(dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
+        self.is_train = validator.check_value_type("is_train", is_train, (bool,), self.name)
+
+        if bidirectional:
+            self.num_directions = 2
+        else:
+            self.num_directions = 1
+
+    def infer_shape(self, x_shape, h_shape, w_shape, seq_lengths_shape):
+        validator.check_equal_int(len(x_shape), 3, "x rank", self.name)
+        validator.check_equal_int(x_shape[2], self.input_size, "x[2]", self.name)
+
+        validator.check_equal_int(len(h_shape), 3, "h rank", self.name)
+        validator.check_int(h_shape[0], self.num_layers * self.num_directions, Rel.EQ, "h[0]", self.name)
+        validator.check_equal_int(h_shape[1], x_shape[1], "h[1]", self.name)
+        validator.check_int(h_shape[2], self.hidden_size, Rel.EQ, "h[2]", self.name)
+
+        validator.check_equal_int(len(seq_lengths_shape), 1, "seq_lengths rank", self.name)
+        validator.check_equal_int(seq_lengths_shape[0], x_shape[1], "seq_lengths_shape[0]", self.name)
+
+        y_shape = (x_shape[0], x_shape[1], self.hidden_size * self.num_directions)
+
+        # set arbitrary shape for reserved space
+        reserved_shape = (1, 1)
+        state_shape = (1, 1)
+        return y_shape, h_shape, reserved_shape, state_shape
+
+    def infer_dtype(self, x_dtype, h_dtype, w_dtype, seq_lengths_dtype):
+        args = {'x': x_dtype, 'h': h_dtype, 'w': w_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float32, mstype.float16), self.name)
+        validator.check_tensor_dtype_valid('seq_lengths_dtype', seq_lengths_dtype, [mstype.int32], self.name)
+        return x_dtype, x_dtype, x_dtype, x_dtype
+
+
 class CudnnGRU(PrimitiveWithInfer):
     """
     Performs the Stacked GRU (Gated Recurrent Unit) on the input.
@@ -251,12 +360,15 @@ class CudnnGRU(PrimitiveWithInfer):
         >>> input_size = 10
         >>> hidden_size = 2
         >>> num_layers = 1
-        >>> seq_len = 5
+        >>> max_seq_len = 5
         >>> batch_size = 2
-        >>>
+        >>> seq_len = Tensor(np.array([3, 4], np.int32))
         >>> import mindspore.ops.operations._rl_inner_ops as rl_ops
         >>> net = rl_ops.CudnnGRU(input_size, hidden_size, num_layers, True, False, 0.0)
-        >>> input_tensor = Tensor(np.ones([seq_len, batch_size, input_size]).astype(np.float32))
+        >>> input_np = np.ones([batch_size, max_seq_len, input_size]).astype(np.float32)
+        >>> input_np[0, 3:, :] = 0
+        >>> input_np[1, 4:, :] = 0
+        >>> input_tensor = Tensor(input_np)
         >>> h0 = Tensor(np.ones([num_layers, batch_size, hidden_size]).astype(np.float32))
         >>> w = Tensor(np.ones([84, 1, 1]).astype(np.float32))
         >>> output, hn,  _, _ = net(input_tensor, h0, w)
@@ -339,11 +451,10 @@ class PriorityReplayBufferCreate(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, capacity, alpha, beta, shapes, dtypes, seed0, seed1):
+    def __init__(self, capacity, alpha, shapes, dtypes, seed0, seed1):
         """Initialize PriorityReplaBufferCreate."""
         validator.check_int(capacity, 1, Rel.GE, "capacity", self.name)
         validator.check_float_range(alpha, 0.0, 1.0, Rel.INC_BOTH)
-        validator.check_float_range(beta, 0.0, 1.0, Rel.INC_BOTH)
         validator.check_value_type("shape of init data", shapes, [tuple, list], self.name)
         validator.check_value_type("dtypes of init data", dtypes, [tuple, list], self.name)
         validator.check_non_negative_int(seed0, "seed0", self.name)
@@ -428,14 +539,14 @@ class PriorityReplayBufferSample(PrimitiveWithInfer):
             schema.append(num_element * type_size_in_bytes(dtype))
         self.add_prim_attr("schema", schema)
 
-    def infer_shape(self):
+    def infer_shape(self, beta):
         output_shape = [(self.batch_size,), (self.batch_size,)]
         for shape in self.shapes:
             output_shape.append((self.batch_size,) + shape)
         # indices, weights, transitions
         return tuple(output_shape)
 
-    def infer_dtype(self):
+    def infer_dtype(self, beta):
         return (mstype.int64, mstype.float32) + self.dtypes
 
 
@@ -499,6 +610,131 @@ class PriorityReplayBufferDestroy(PrimitiveWithInfer):
 
     def infer_dtype(self):
         return mstype.int64
+
+
+class ReservoirReplayBufferCreate(Primitive):
+    r"""
+    ReservoirReplayBufferCreate is experience container used in reinforcement learning.
+    The algorithm is proposed in `Random sampling with a reservoir <https://dl.acm.org/doi/pdf/10.1145/3147.3165>`
+    which used in `Deep Counterfactual Regret Minimization <https://arxiv.org/abs/1811.00164>`.
+    It lets the reinforcement learning agents remember and reuse experiences from the past. Besides, It keeps an
+    'unbiased' sample of previous iterations.
+
+    Args:
+        capcity (int64): Capacity of the buffer.
+        shapes (list[tuple[int]]): The dimensionality of the transition.
+        dtypes (list[:class:`mindspore.dtype`]): The type of the transition.
+        seed0 (int): Random seed0, must be non-negative. Default: 0.
+        seed1 (int): Random seed1, must be non-negative. Default: 0.
+
+    Outputs:
+        handle(Tensor): Handle of created replay buffer instance with dtype int64 and shape (1,).
+
+    Raises:
+        TypeError: The args not provided.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, capacity, shapes, dtypes, seed0, seed1):
+        """Initialize ReservoirReplayBufferCreate."""
+        validator.check_int(capacity, 1, Rel.GE, "capacity", self.name)
+        validator.check_value_type("shape of init data", shapes, [tuple, list], self.name)
+        validator.check_value_type("dtypes of init data", dtypes, [tuple, list], self.name)
+        validator.check_non_negative_int(seed0, "seed0", self.name)
+        validator.check_non_negative_int(seed1, "seed1", self.name)
+
+        schema = []
+        for shape, dtype in zip(shapes, dtypes):
+            num_element = functools.reduce(lambda x, y: x * y, shape)
+            schema.append(num_element * type_size_in_bytes(dtype))
+        self.add_prim_attr("schema", schema)
+
+
+class ReservoirReplayBufferPush(Primitive):
+    r"""
+    Push a transition to the replay buffer.
+
+    Args:
+        handle(Tensor): The replay buffer instance handle with dtype int64 and shape (1,).
+
+    Outputs:
+        handle(Tensor): The replay buffer instance handle with dtype int64 and shape (1,).
+
+    Raises:
+        TypeError: The replay buffer not created before.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, handle):
+        """Initialize ReservoirReplayBufferPush."""
+        validator.check_int(handle, 0, Rel.GE, "handle", self.name)
+
+
+class ReservoirReplayBufferSample(Primitive):
+    r"""
+    Sample a transition to the replay buffer.
+
+    .. warning::
+            This is an experimental prototype that is subject to change and/or deletion.
+
+    Args:
+        handle(Tensor): Priority replay buffer instance handle with dtype int64 and shape (1,).
+        batch_size (int): The size of the sampled transitions.
+        shapes (list[tuple[int]]): The dimensionality of the transition.
+        dtypes (list[:class:`mindspore.dtype`]): The type of the transition.
+
+    Outputs:
+        tuple(Tensor): Transition with its indices and bias correction weights.
+
+    Raises:
+        TypeError: The replay buffer not created before.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, handle, batch_size, shapes, dtypes):
+        """Initialize PriorityReplaBufferSample."""
+        validator.check_int(handle, 0, Rel.GE, "capacity", self.name)
+        validator.check_int(batch_size, 1, Rel.GE, "batch_size", self.name)
+        validator.check_value_type("shape of init data", shapes, [tuple, list], self.name)
+        validator.check_value_type("dtypes of init data", dtypes, [tuple, list], self.name)
+
+        schema = []
+        for shape, dtype in zip(shapes, dtypes):
+            num_element = functools.reduce(lambda x, y: x * y, shape)
+            schema.append(num_element * type_size_in_bytes(dtype))
+        self.add_prim_attr("schema", schema)
+
+
+class ReservoirReplayBufferDestroy(PrimitiveWithInfer):
+    r"""
+    Destroy the replay buffer.
+
+    Args:
+        handle(Tensor): The Replay buffer instance handle with dtype int64 and shape (1,).
+
+    Outputs:
+        Replay buffer instance handle with dtype int64 and shape (1,).
+
+    Raises:
+        TypeError: The replay buffer not created before.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, handle):
+        """Initialize ReservoirReplayBufferDestroy."""
+        validator.check_int(handle, 0, Rel.GE, "handle", self.name)
 
 
 class BatchAssign(PrimitiveWithInfer):

@@ -45,50 +45,6 @@ std::string GetStackActorNameByExitName(const std::string &exit_name) {
   return exit_name.substr(0, pos) + kStackActorNameSuffix;
 }
 
-// Fetch the depend nodes according to the monad node.
-void FetchRealDependNodeByAutoMonad(const AnfNodePtr &node, std::set<AnfNodePtr> *const depend_nodes) {
-  // Find the real input node, include the monad node and make tuple node.
-  const std::vector<PrimitivePtr> return_types = {prim::kPrimDepend, prim::kPrimUpdateState, prim::kPrimLoad,
-                                                  prim::kPrimMakeTuple};
-  const auto &node_with_index = common::AnfAlgo::VisitKernelWithReturnType(node, 0, false, return_types);
-  auto real_node = node_with_index.first;
-  MS_EXCEPTION_IF_NULL(real_node);
-  if (!real_node->isa<CNode>()) {
-    return;
-  }
-
-  const auto &real_cnode = real_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(real_cnode);
-  const auto &real_inputs = real_cnode->inputs();
-
-  // Make tuple node needs to be expanded.
-  if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimMakeTuple)) {
-    for (size_t i = 1; i < real_inputs.size(); ++i) {
-      MS_EXCEPTION_IF_NULL(real_inputs[i]);
-      FetchRealDependNodeByAutoMonad(real_inputs[i], depend_nodes);
-    }
-    return;
-  }
-
-  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> recursion_prims = {
-    prim::kPrimDepend, prim::kPrimUpdateState, prim::kPrimLoad, prim::kPrimMakeTuple};
-  if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimDepend) ||
-      common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimLoad)) {
-    FetchRealDependNodeByAutoMonad(real_inputs[kDependAttachNodeIndex], depend_nodes);
-    // The real input may be this scene:  depend/load --> load/depend, so need add the control arrow for real input
-    // node in this scene.
-    if (IsOneOfPrimitiveCNode(real_inputs[kRealInputIndexInDepend], recursion_prims)) {
-      FetchRealDependNodeByAutoMonad(real_inputs[kRealInputIndexInDepend], depend_nodes);
-    }
-  } else if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimUpdateState)) {
-    for (size_t i = kUpdateStateRealInput; i < real_inputs.size(); ++i) {
-      FetchRealDependNodeByAutoMonad(real_inputs[i], depend_nodes);
-    }
-  } else {
-    (void)depend_nodes->emplace(real_node);
-  }
-}
-
 // Parameter and ref node can not copy the device tensor.
 bool is_need_copy_device_tensor(const AnfNodePtr &backend_node, size_t index) {
   MS_EXCEPTION_IF_NULL(backend_node);
@@ -102,34 +58,11 @@ bool is_need_copy_device_tensor(const AnfNodePtr &backend_node, size_t index) {
 
   auto kernel_graph = AnfAlgo::FetchKernelGraph(backend_node);
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (kernel_graph->IsInRefOutputMap({backend_node, index})) {
+  if ((!kernel_graph->is_graph_run_mode()) && kernel_graph->IsInRefOutputMap({backend_node, index})) {
     return false;
   }
 
   return true;
-}
-
-std::vector<AnfNodePtr> FetchAllMonadNodeByNode(const AnfNodePtr &node) {
-  if (!node->isa<CNode>()) {
-    return {};
-  }
-  if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState) ||
-      common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend) ||
-      common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimLoad)) {
-    return {node};
-  }
-
-  std::vector<AnfNodePtr> results;
-  if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
-    const auto &cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    for (const auto &input : cnode->inputs()) {
-      MS_EXCEPTION_IF_NULL(input);
-      const auto &result = FetchAllMonadNodeByNode(input);
-      (void)results.insert(results.end(), result.begin(), result.end());
-    }
-  }
-  return results;
 }
 
 // Check whether the exit actor corresponding to the call node to the to actor already exists control arrow.
@@ -1085,13 +1018,13 @@ void ControlNodeScheduler::LinkControlArrowForControlActor(ActorSet *const actor
       continue;
     }
 
-    auto from_actor = control_actor;
+    auto to_actor = control_actor;
     if (parser->IsNeedStackControlNode(node)) {
       const auto &stack_actor_name = GetActorName(node) + kStackActorNameSuffix;
       auto actor = FetchActor(stack_actor_name);
       MS_EXCEPTION_IF_NULL(actor);
-      from_actor = dynamic_cast<ControlActor *>(actor);
-      MS_EXCEPTION_IF_NULL(from_actor);
+      to_actor = dynamic_cast<ControlActor *>(actor);
+      MS_EXCEPTION_IF_NULL(to_actor);
     }
 
     const auto &cnode = node->cast<CNodePtr>();
@@ -1102,7 +1035,7 @@ void ControlNodeScheduler::LinkControlArrowForControlActor(ActorSet *const actor
       std::vector<AnfNodePtr> monad_nodes = FetchAllMonadNodeByNode(input);
       for (const auto &monad_node : monad_nodes) {
         MS_EXCEPTION_IF_NULL(monad_node);
-        LinkControlArrowByAutoMonad(from_actor, monad_node, parser);
+        LinkControlArrowByAutoMonad(to_actor, monad_node, parser);
       }
     }
   }
@@ -1289,7 +1222,7 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
   for (const auto &depend_node : depend_nodes) {
     MS_EXCEPTION_IF_NULL(depend_node);
     MS_LOG(DEBUG) << "Add depend node:" << depend_node->DebugString() << " for actor:" << to_actor->GetAID();
-    auto from_actor = FetchActor(depend_node->DebugString());
+    auto from_actor = FetchActor(GetActorName(depend_node));
     auto graph = parser->FetchKernelGraphByFrontNode(depend_node);
 
     std::vector<AbstractActor *> from_actors;
@@ -1348,6 +1281,7 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
     for (const auto &actor : from_actors) {
       MS_LOG(DEBUG) << "Add stack control aid:" << actor->GetAID() << " for actor:" << stack_actor->GetAID();
       (void)stack_actor->stack_control_aids_.emplace(actor->GetAID());
+      stack_actor->control_aid_to_indexs_[actor->GetAID()] = stack_actor->input_stack_controls_num_;
     }
   }
   MS_LOG(DEBUG) << "Link auto monad control arrow from node:" << from_node->DebugString()
@@ -1461,7 +1395,7 @@ void ControlNodeScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set
     // Kernel in depends form map should link data arrow for infer shape.
     auto base_node = AnfUtils::GetCustomActorBaseNode(kernel);
     MS_EXCEPTION_IF_NULL(base_node);
-    auto dynamic_shape_depends = abstract::GetDependsFormMap(base_node);
+    auto dynamic_shape_depends = abstract::GetValueDependArgIndices(base_node);
     for (auto iter = dynamic_shape_depends.begin(); iter != dynamic_shape_depends.end(); ++iter) {
       auto input_node = common::AnfAlgo::GetInputNode(base_node, *iter);
       MS_EXCEPTION_IF_NULL(input_node);
@@ -1506,6 +1440,35 @@ void ControlNodeScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set
   }
 }
 
+void ControlNodeScheduler::LinkDataArrowByKernelGraphInSinkMode(const KernelGraphPtr &graph,
+                                                                ControlActor *const from_actor,
+                                                                const ControlNodeParserPtr &parser) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(from_actor);
+  MS_EXCEPTION_IF_NULL(parser);
+  MS_LOG(DEBUG) << "Link data arrow in sink mode by kernel graph:" << graph->ToString();
+  auto to_actor = FetchActor(KernelTransformType::kSuperKernelActor, "", nullptr, graph);
+  MS_EXCEPTION_IF_NULL(to_actor);
+  auto super_kernel_actor = dynamic_cast<SuperKernelActor *>(to_actor);
+  MS_EXCEPTION_IF_NULL(super_kernel_actor);
+
+  auto &input_nodes = graph->input_nodes();
+  for (size_t i = 0; i < input_nodes.size(); ++i) {
+    const auto &input_node = input_nodes[i];
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (HasAbstractMonad(input_node) || (!parser->IsControlFlowDataArrow(graph, input_node))) {
+      continue;
+    }
+    size_t to_index = super_kernel_actor->FetchInputNodePosition(input_node);
+    const auto &front_node_with_index = GetFrontNodeByKernelGraph(input_node, graph.get());
+    MS_EXCEPTION_IF_NULL(front_node_with_index.first);
+    size_t from_index = from_actor->FetchNodePosition(front_node_with_index);
+    SchedulerHelper::AddFormalParameterDeviceTensor(from_actor, from_index, input_node, graph);
+    SchedulerHelper::AddDataArrow(from_actor, to_actor, from_index, to_index);
+  }
+  return;
+}
+
 void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &graph, ControlActor *const entrance_actor,
                                                       const ControlNodeParserPtr &parser) const {
   MS_EXCEPTION_IF_NULL(graph);
@@ -1520,7 +1483,12 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
     from_actor = dynamic_cast<ControlActor *>(actor);
   }
 
-  std::set<AnfNodePtr> sink_input_node_linked;
+  if (graph->is_graph_run_mode()) {
+    // Link data arrow in graph mode.
+    LinkDataArrowByKernelGraphInSinkMode(graph, from_actor, parser);
+    return;
+  }
+
   auto &execution_order = graph->execution_order();
   for (const auto &kernel : execution_order) {
     MS_EXCEPTION_IF_NULL(kernel);
@@ -1533,19 +1501,12 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
       auto input_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
       auto input = input_with_index.first;
       MS_EXCEPTION_IF_NULL(input);
-      if (sink_input_node_linked.count(input) > 0 || HasAbstractMonad(input) || parser == nullptr ||
-          (!parser->IsControlFlowDataArrow(graph, input))) {
+      if (HasAbstractMonad(input) || (!parser->IsControlFlowDataArrow(graph, input))) {
         continue;
       }
-      auto front_node = graph->GetFrontAnfByBackendAnf(input);
-      auto internal_node_with_index = graph->GetFrontNodeByInternalParameter(input);
-      auto tuple_node_with_index = graph->GetElementInTupleBackendFrontIndexMap(input);
-      KernelWithIndex from_node_with_index =
-        (front_node == nullptr) ? internal_node_with_index : KernelWithIndex(front_node, 0);
-      if (from_node_with_index.first == nullptr) {
-        from_node_with_index = tuple_node_with_index;
-      }
 
+      auto from_node_with_index = GetFrontNodeByKernelGraph(input, graph.get());
+      MS_EXCEPTION_IF_NULL(from_node_with_index.first);
       if (common::AnfAlgo::CheckPrimitiveType(from_node_with_index.first, prim::kPrimTupleGetItem)) {
         MS_LOG(WARNING) << "Input node:" << from_node_with_index.first->DebugString()
                         << " for graph:" << graph->ToString() << " is a tuple get item";
@@ -1577,15 +1538,8 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
       }
 
       MS_EXCEPTION_IF_NULL(from_actor);
-      auto to_index = i;
-      if (type == KernelTransformType::kSuperKernelActor) {
-        auto super_kernel_actor = dynamic_cast<SuperKernelActor *>(to_actor);
-        MS_EXCEPTION_IF_NULL(super_kernel_actor);
-        to_index = super_kernel_actor->FetchInputNodePosition(input);
-        (void)sink_input_node_linked.insert(input);
-      }
       SchedulerHelper::AddFormalParameterDeviceTensor(from_actor, from_index, input, graph);
-      SchedulerHelper::AddDataArrow(from_actor, to_actor, from_index, to_index);
+      SchedulerHelper::AddDataArrow(from_actor, to_actor, from_index, i);
     }
   }
 }
@@ -1655,8 +1609,8 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompile
       SchedulerHelper::AddDataArrow(host_ds_actor, to_actor, parameter_with_index.second, i,
                                     parameter_with_index.first);
     } else {
-      MS_LOG(WARNING) << "Invalid formal parameter:" << formal_parameter.first->DebugString()
-                      << " index:" << formal_parameter.second << " for actor:" << to_actor->GetAID();
+      MS_LOG(INFO) << "Invalid formal parameter:" << formal_parameter.first->DebugString()
+                   << " index:" << formal_parameter.second << " for actor:" << to_actor->GetAID();
     }
   }
 }

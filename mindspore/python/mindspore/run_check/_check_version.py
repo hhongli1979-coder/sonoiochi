@@ -46,7 +46,7 @@ class GPUEnvChecker(EnvChecker):
     """GPU environment check."""
 
     def __init__(self):
-        self.version = ["10.1", "11.1"]
+        self.version = ["10.1", "11.1", "11.6"]
         self.lib_key_to_lib_name = {'libcu': 'libcuda.so'}
         # env
         self.path = os.getenv("PATH")
@@ -139,8 +139,9 @@ class GPUEnvChecker(EnvChecker):
                                "installation guidelines: https://www.mindspore.cn/install")
             else:
                 logger.warning(f"MindSpore version {__version__} and cuda version {self.v} does not match, "
-                               "please refer to the installation guide for version matching "
-                               "information: https://www.mindspore.cn/install")
+                               "CUDA version [{self.version}] are supported by MindSpore officially. "
+                               "Please refer to the installation guide for version matching "
+                               "information: https://www.mindspore.cn/install.")
         nvcc_version = self._get_nvcc_version(False)
         if nvcc_version and (nvcc_version not in self.version):
             logger.warning(f"MindSpore version {__version__} and nvcc(cuda bin) version {nvcc_version} "
@@ -186,9 +187,11 @@ class GPUEnvChecker(EnvChecker):
             for i in result.split('\n'):
                 path = i.partition("=>")[2]
                 if path.lower().find("not found") > 0:
-                    logger.warning(f"Cuda {self.version} version(need by mindspore-gpu) is not found, please confirm "
-                                   "that the path of cuda is set to the env LD_LIBRARY_PATH, please refer to the "
-                                   "installation guidelines: https://www.mindspore.cn/install")
+                    logger.error(f"Cuda {self.version} version({lib_name}*.so need by mindspore-gpu) is not found, "
+                                 "please confirm that the path of cuda is set to the env LD_LIBRARY_PATH, or check "
+                                 "whether the CUDA version in wheel package and the CUDA runtime in current device "
+                                 "matches, please refer to the installation guidelines: "
+                                 "https://www.mindspore.cn/install")
                     continue
                 path = path.partition(lib_name)[0]
                 if path:
@@ -215,7 +218,7 @@ class AscendEnvChecker(EnvChecker):
     """ascend environment check"""
 
     def __init__(self):
-        self.version = ["1.82"]
+        self.version = ["1.83"]
         atlas_nnae_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
         atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib/version.info"
         hisi_fwk_version = "/usr/local/Ascend/latest/fwkacllib/version.info"

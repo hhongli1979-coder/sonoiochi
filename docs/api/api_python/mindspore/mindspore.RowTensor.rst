@@ -11,19 +11,25 @@ mindspore.RowTensor
 
     由 `RowTensor` 切片表示的稠密张量具有以下属性： `dense[slices.indices[i], :, :, :, ...] = slices.values[i, :, :, :, ...]` 。
 
+    如果 `indices` 是[0]， `values` 是[[1, 2]]， `shape` 是(3, 2)，那么它对应的稠密Tensor如下：
+
+    .. code-block::
+
+        [[1, 2],
+         [0, 0],
+         [0, 0]]
+
     .. note::
         这是一个实验特性，在未来可能会发生API的变化。
 
-    **参数：**
+    参数：
+        - **indices** (Tensor) - 形状为[D0]的一维整数张量。默认值：None。
+        - **values** (Tensor) - 形状为[D0, D1, ..., Dn]中任意类型的张量。默认值：None。
+        - **dense_shape** (tuple(int)) - 包含相应稠密张量形状的整数元组。默认值：None。
+        - **row_tensor** (RowTensor) - RowTensor对象，用来初始化新的RowTensor。默认值：None。
 
-    - **indices** (Tensor) - 形状为[D0]的一维整数张量。默认值：None。
-    - **values** (Tensor) - 形状为[D0, D1, ..., Dn]中任意类型的张量。默认值：None。
-    - **dense_shape** (tuple(int)) - 包含相应稠密张量形状的整数元组。默认值：None。
-    - **row_tensor** (RowTensor) - RowTensor对象，用来初始化新的RowTensor。默认值：None。
-
-    **返回：**
-
-    RowTensor，由 `indices` 、 `values` 和 `dense_shape` 组成。
+    返回：
+        RowTensor，由 `indices` 、 `values` 和 `dense_shape` 组成。
 
     .. py:method:: indices
         :property:

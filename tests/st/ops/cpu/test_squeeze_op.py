@@ -19,6 +19,7 @@ import mindspore.context as context
 from mindspore import Tensor
 from mindspore.nn import Cell
 import mindspore.ops as P
+from mindspore.ops.functional import vmap
 
 
 class SqueezeNet(Cell):
@@ -48,4 +49,63 @@ def test_squeeze(data_type):
     x = np.random.randn(1, 16, 1, 1).astype(data_type)
     net = SqueezeNet()
     output = net(Tensor(x))
+    assert np.all(output.asnumpy() == x.squeeze())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_func():
+    """
+    Feature: Test Squeeze CPU.
+    Description: Test functional api.
+    Expectation: match to np benchmark.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    np.random.seed(0)
+    x = np.random.randn(1, 16, 1, 1).astype(np.int32)
+
+    output = P.squeeze(Tensor(x))
+    assert np.all(output.asnumpy() == x.squeeze())
+
+    output = P.squeeze(Tensor(x), 0)
+    assert np.all(output.asnumpy() == x.squeeze(0))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_tensor():
+    """
+    Feature: Test Squeeze CPU.
+    Description: Test Tensor api.
+    Expectation: match to np benchmark.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    np.random.seed(0)
+    x = np.random.randn(1, 16, 1, 1).astype(np.int32)
+
+    output = Tensor(x).squeeze()
+    assert np.all(output.asnumpy() == x.squeeze())
+
+    output = Tensor(x).squeeze(0)
+    assert np.all(output.asnumpy() == x.squeeze(0))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_squeeze_vmap():
+    """
+    Feature: Test Squeeze CPU vmap.
+    Description: test vmap for squeeze.
+    Expectation: match to np benchmark.
+    """
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+
+    np.random.seed(0)
+    x = np.random.randn(1, 16, 1, 16)
+    net = SqueezeNet()
+    output = vmap(net, in_axes=-1, out_axes=-1)(Tensor(x))
     assert np.all(output.asnumpy() == x.squeeze())

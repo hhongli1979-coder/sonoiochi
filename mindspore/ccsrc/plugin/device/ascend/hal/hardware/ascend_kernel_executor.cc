@@ -25,7 +25,7 @@
 #include "plugin/device/ascend/hal/device/ascend_bucket.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
 #include "include/common/utils/parallel_context.h"
-#include "kernel/ascend_kernel_mod.h"
+#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "acl/acl_rt.h"
 
 #ifndef ENABLE_SECURITY
@@ -41,6 +41,7 @@
 #include "utils/anf_utils.h"
 #include "plugin/device/ascend/hal/profiler/pynative_profiling.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
+#include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
@@ -70,7 +71,7 @@ void DumpInit(uint32_t device_id) {
 #if !(defined(ENABLE_TEST) || defined(ENABLE_TESTCASES))
     // register callback to adx
     if (json_parser.FileFormatIsNpy()) {
-      AdxRegDumpProcessCallBack(DumpDataCallBack);
+      AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
     }
 #endif
     if (AdxDataDumpServerInit() != 0) {
@@ -218,6 +219,22 @@ void AscendKernelExecutor::PreprocessBeforeRunGraph(const KernelGraphPtr &graph)
   MS_LOG(INFO) << "Status record: end preprocess before run graph. graph id: " << graph->graph_id();
 }
 
+void AscendKernelExecutor::DoSomas(const KernelGraphPtr &graph) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+    auto somas = std::make_shared<AscendSomas>();
+    bool ret = somas->Assign(graph);
+    if (ret) {
+      MS_LOG(INFO) << "Somas allocate success for graph " << graph->graph_id()
+                   << " somas size: " << graph->somas_whole_block_size();
+    } else {
+      MS_LOG(WARNING) << "Somas allocate failed for graph " << graph->graph_id();
+    }
+  }
+  MS_LOG(INFO) << "Status record: end preprocess before run graph. graph id: " << graph->graph_id();
+}
+
 void AscendKernelExecutor::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   const auto &nodes = graph->execution_order();
@@ -273,6 +290,7 @@ void AscendKernelExecutor::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr
   SetAtomicCleanToNodes(graph, node_atomics_persistent_cache_);
   CreateKernel(atomic_nodes);
   LaunchDeviceLibrary();
+  DoSomas(graph);
 }
 
 std::shared_ptr<Bucket> AscendKernelExecutor::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {
@@ -302,7 +320,7 @@ bool AscendKernelExecutor::PySyncRuning() const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
-      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !res_manager_->SyncStream()) {
+      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !res_manager_->SyncStream(0)) {
     return false;
   }
   return true;
@@ -414,12 +432,12 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     auto profiler_inst = profiler::ascend::PynativeProfiler::GetInstance();
     MS_EXCEPTION_IF_NULL(profiler_inst);
     std::thread::id t_id = std::this_thread::get_id();
-    (void)profiler_inst->OpDataProducerBegin(res_manager_->runtime_instance_, stream, t_id,
-                                             kernel->fullname_with_scope(), is_dynamic_shape);
+    profiler_inst->OpDataProducerBegin(res_manager_->runtime_instance_, stream, t_id, kernel->fullname_with_scope(),
+                                       is_dynamic_shape);
 #endif
     ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
 #ifndef ENABLE_SECURITY
-    (void)profiler_inst->OpDataProducerEnd(t_id, is_dynamic_shape);
+    profiler_inst->OpDataProducerEnd(t_id, is_dynamic_shape);
 #endif
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
@@ -433,7 +451,7 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
   if ((profiler_manage_instance->GetNetDynamicShapeStatus() ||
        ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) &&
       ascend_instance->GetEnableFlag()) {
-    ascend_instance->GetNodeTaskIdStreamId(kernel, graph_id, device_id, kernel_type);
+    ascend_instance->GetNodeTaskIdStreamId(kernel, graph_id, UintToInt(device_id), kernel_type);
   }
 
   return PySyncRuning();

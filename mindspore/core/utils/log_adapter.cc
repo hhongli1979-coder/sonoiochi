@@ -39,7 +39,6 @@ constexpr auto kSplitLine = "\n-------------------------------------------------
 #if defined(__ANDROID__) || defined(ANDROID)
 constexpr const char *ANDROID_LOG_TAG = "MS_LITE";
 #endif
-std::map<void **, std::thread *> acl_handle_map;
 // set default log level to WARNING for all sub modules
 int g_ms_submodule_log_levels[NUM_SUBMODUES] = {WARNING};
 #if defined(_WIN32) || defined(_WIN64)
@@ -200,7 +199,7 @@ void LogWriter::RemoveLabelBeforeOutputLog(const std::ostringstream &msg) const 
     auto replace = [&](const std::string &orgStr, const std::string &newStr) {
       std::string::size_type pos;
       while ((pos = str.find(orgStr)) != std::string::npos) {
-        str.replace(pos, orgStr.length(), newStr);
+        (void)str.replace(pos, orgStr.length(), newStr);
       }
       return str;
     };
@@ -255,7 +254,7 @@ void ParseExceptionMessage(const std::string &message, std::ostringstream &oss, 
         } else {
           (void)dmsg->emplace_back(temp[0]);
         }
-        (void)umsg->insert(umsg->end(), temp.begin() + 1, temp.end());
+        (void)umsg->insert(umsg->cend(), temp.cbegin() + 1, temp.cend());
       }
     } else {
       if (i != 0) {
@@ -754,7 +753,7 @@ MS_CORE_API void common_log_init(void) {
     } else {
       FLAGS_logtostderr = false;
       // Set log dir from GLOG_log_dir with RANK_ID or OMPI_COMM_WORLD_RANK.
-#ifndef BUILD_LITE_INFERENCE
+#ifndef BUILD_LITE
       const std::string rank_id = mindspore::GetEnv("RANK_ID");
       const std::string gpu_rank_id = mindspore::GetEnv("OMPI_COMM_WORLD_RANK");
       std::string rank = "0";
@@ -780,8 +779,8 @@ MS_CORE_API void common_log_init(void) {
 
 // shared lib init hook
 #if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
-#ifdef _MSC_VER
-void mindspore_log_init(void) {
+#if defined(_MSC_VER) || defined(BUILD_LITE)
+MS_CORE_API void mindspore_log_init(void) {
 #else
 __attribute__((constructor)) void mindspore_log_init(void) {
 #endif
@@ -792,13 +791,17 @@ MS_CORE_API void mindspore_log_init(void) {
 #define google mindspore_private
   static bool is_glog_initialzed = false;
   if (!is_glog_initialzed) {
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
     google::InitGoogleLogging("mindspore");
-#endif
     is_glog_initialzed = true;
   }
 #undef google
 #endif
   common_log_init();
 }
+
+#ifdef _MSC_VER
+typedef void(__cdecl *PF)(void);
+#pragma section(".CRT$XCG", read)
+__declspec(allocate(".CRT$XCG")) PF f[] = {mindspore_log_init};
+#endif
 }

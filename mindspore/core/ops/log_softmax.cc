@@ -44,14 +44,9 @@ abstract::ShapePtr LogSoftmaxInferShape(const PrimitivePtr &primitive, const std
     return std::make_shared<abstract::Shape>(std::vector<int64_t>());
   }
   const auto in_shape = shape_map[kShape];
-  const auto min_shape = shape_map[kMinShape];
-  const auto max_shape = shape_map[kMaxShape];
   const auto rank = SizeToLong(in_shape.size());
   (void)CheckAndConvertUtils::CheckValue<int64_t>("dimension of 'logits'", rank, kGreaterEqual, 1, op_name);
   CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeLeft, {-rank, rank}, op_name);
-  if (min_shape.size() != 0 && max_shape.size() != 0) {
-    return std::make_shared<abstract::Shape>(in_shape, min_shape, max_shape);
-  }
   return std::make_shared<abstract::Shape>(in_shape);
 }
 
@@ -65,7 +60,7 @@ TypePtr LogSoftmaxInferType(const PrimitivePtr &prim, const std::vector<Abstract
 
 AbstractBasePtr LogSoftmaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, 1, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, 1, primitive->name());
   auto type = LogSoftmaxInferType(primitive, input_args);
   auto shape = LogSoftmaxInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);

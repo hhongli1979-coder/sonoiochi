@@ -21,8 +21,11 @@
 namespace mindspore {
 namespace kernel {
 namespace {
+using complex64 = __complex__ float;
+using complex128 = __complex__ double;
 constexpr size_t kDepthToSpaceInputsNum = 1;
 constexpr size_t kDepthToSpaceOutputsNum = 1;
+constexpr size_t kDepthToSpaceInputDimension = 4;
 }  // namespace
 
 void DepthToSpaceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
@@ -46,6 +49,11 @@ bool DepthToSpaceCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
                                             const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDepthToSpaceInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDepthToSpaceOutputsNum, kernel_name_);
+  auto input_rank = input_shape_.size();
+  if (input_rank != kDepthToSpaceInputDimension) {
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", the input should have a rank of 4, but got input of rank "
+                      << input_rank;
+  }
   auto input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   size_t size = inputs[0]->size / sizeof(T);
@@ -105,7 +113,11 @@ std::vector<std::pair<KernelAttr, DepthToSpaceCpuKernelMod::DepthToSpaceFunc>> D
   {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
    &DepthToSpaceCpuKernelMod::LaunchKernel<uint32_t>},
   {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-   &DepthToSpaceCpuKernelMod::LaunchKernel<uint64_t>}};
+   &DepthToSpaceCpuKernelMod::LaunchKernel<uint64_t>},
+  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+   &DepthToSpaceCpuKernelMod::LaunchKernel<complex64>},
+  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+   &DepthToSpaceCpuKernelMod::LaunchKernel<complex128>}};
 
 std::vector<KernelAttr> DepthToSpaceCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

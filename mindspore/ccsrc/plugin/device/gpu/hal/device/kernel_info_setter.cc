@@ -89,7 +89,6 @@ std::string GetSupportedTypesStr(const CNodePtr &kernel_node, KernelType kernel_
   // Custom op gets reg info from OpLib instead of NativeGpuKernelMod.
   if (!IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    // TODO(tronzhang): When old kernel has been rectified, remove the condition and keep the true branch.
     if (kernel::Factory<kernel::NativeGpuKernelMod>::Instance().IsRegistered(kernel_name)) {
       auto kernel_attr_list = kernel::NativeGpuKernelMod::GetGpuSupportedList(kernel_name);
       if (!kernel_attr_list.empty()) {
@@ -194,7 +193,7 @@ bool SelectCustomKernel(const CNodePtr &kernel_node, const std::shared_ptr<Kerne
       kernel::Factory<kernel::NativeGpuKernelMod>::Instance().Register(
         op_name, []() { return std::make_shared<kernel::CustomAOTGpuKernelMod>(); });
     }
-  } else if (kCustomTypeAkg.find(func_type) != kCustomTypeAkg.end()) {
+  } else if (IsOneOfCustomAkgType(func_type)) {
     *kernel_type = KernelType::AKG_KERNEL;
   } else {
     MS_LOG(EXCEPTION) << "Unsupported func type [" << func_type << "] for Custom op [" << op_name << "] on GPU";
@@ -257,7 +256,6 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
       std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
       builder->SetOutputsFormat(output_format);
       std::vector<TypeId> output_type;
-      // TODO(tronzhang): When old kernel has been rectified, remove the condition and keep the false branch.
       auto reduce_flag = kernel::NativeGpuKernelModFactory::GetInstance().reduce_flag_;
       if (std::find(reduce_flag.first.begin(), reduce_flag.first.end(), input_index) != reduce_flag.first.end()) {
         output_type = {reduce_flag.second};
@@ -276,7 +274,6 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
       AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     }
   }
-  // TODO(tronzhang): When old kernel has been rectified, remove the call of NativeGpuKernelModFactory.
   kernel::NativeGpuKernelModFactory::GetInstance().reduce_flag_.first.clear();
 }
 
@@ -395,12 +392,13 @@ void SetGraphKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_gr
   }
 
   // set graph kernel innner nodes kernel info.
+  auto kernel_info_setter = GraphKernelInfoManager::Instance().GetGraphKernelInfo(kGPUDevice);
   for (size_t i = 0; i < node_list.size(); ++i) {
     const auto &anf_node = node_list[i];
     MS_EXCEPTION_IF_NULL(anf_node);
     auto cnode = anf_node->cast<CNodePtr>();
     cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
-    SetKernelInfo(cnode, KernelType::AKG_KERNEL);
+    kernel_info_setter->SetKernelInfo(cnode, KernelType::AKG_KERNEL);
   }
 
   // set graph kernel node kernel info.
@@ -509,12 +507,6 @@ void FormatTransformChecker::CheckSupportFormatTransform(const std::shared_ptr<s
   format_transform_ = false;
 }
 
-void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
-  auto [msg, etype] = SetKernelInfoWithMsg(kernel_node, kernel_type);
-  if (msg.empty()) return;
-  MS_EXCEPTION(etype) << msg;
-}
-
 std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kernel_node, KernelType kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   if (common::AnfAlgo::IsGraphKernel(kernel_node)) {
@@ -555,7 +547,6 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
     result = SelectCustomKernel(kernel_node, builder->Build(), &kernel_type);
   } else if (kernel_type == UNKNOWN_KERNEL_TYPE) {
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    // TODO(tronzhang): When old kernel has been rectified, remove the condition and keep the true branch.
     if (kernel::Factory<kernel::NativeGpuKernelMod>::Instance().IsRegistered(kernel_name)) {
       result = kernel::NativeGpuKernelMod::GpuCheckSupport(kernel_name, GetKernelAttrFromBuildInfo(builder->Build()));
       if (!result) {
@@ -599,6 +590,14 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
   SetTensorDeviceInfo(*(builder->Build()), kernel_node, input_reduce_index);
   return {};
+}
+
+void GPUGraphKernelInfo::SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
+  auto [msg, etype] = SetKernelInfoWithMsg(kernel_node, kernel_type);
+  if (msg.empty()) {
+    return;
+  }
+  MS_EXCEPTION(etype) << msg;
 }
 }  // namespace gpu
 }  // namespace device

@@ -16,6 +16,7 @@
 
 #include "ir/dtype/tensor_type.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 TypePtr UndeterminedType::DeepCopy() const {
@@ -51,13 +52,16 @@ bool UndeterminedType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  auto other_elem_type = static_cast<const UndeterminedType &>(other).element_type_;
-  if (element_type_ == nullptr && other_elem_type == nullptr) {
-    return true;
-  } else if (element_type_ == nullptr || other_elem_type == nullptr) {
-    return false;
+  const auto &other_type = static_cast<const UndeterminedType &>(other);
+  return common::IsEqual(element_type_, other_type.element_type_);
+}
+
+size_t UndeterminedType::hash() const {
+  size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
+  if (element_type_ != nullptr) {
+    hash_value = hash_combine(hash_value, element_type_->hash());
   }
-  return *element_type_ == *other_elem_type;
+  return hash_value;
 }
 
 TypePtr TensorType::DeepCopy() const {
@@ -95,14 +99,16 @@ bool TensorType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  auto other_elem_type = static_cast<const TensorType &>(other).element_type_;
-  // When element_type_ = nullptr, which means any type of Array.
-  if (element_type_ == nullptr && other_elem_type == nullptr) {
-    return true;
-  } else if (element_type_ == nullptr || other_elem_type == nullptr) {
-    return false;
+  const auto &other_type = static_cast<const TensorType &>(other);
+  return common::IsEqual(element_type_, other_type.element_type_);
+}
+
+size_t TensorType::hash() const {
+  size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
+  if (element_type_ != nullptr) {
+    hash_value = hash_combine(hash_value, element_type_->hash());
   }
-  return *element_type_ == *other_elem_type;
+  return hash_value;
 }
 
 std::string SparseTensorType::ElementsDtypeStr(const StringType str_type) const {
@@ -141,15 +147,18 @@ std::string SparseTensorType::ToReprString() const {
   return GetSparseTensorTypeName() + "[" + ElementsDtypeStr(kReprString) + "]";
 }
 
+const TypePtrList SparseTensorType::ElementsClone() const {
+  TypePtrList elems;
+  (void)std::transform(elements_.begin(), elements_.end(), std::back_inserter(elems),
+                       [](const TypePtr &ele) { return ele->DeepCopy(); });
+  return elems;
+}
+
 TypePtr SparseTensorType::DeepCopy() const {
   if (IsGeneric()) {
     return std::make_shared<SparseTensorType>();
   }
-  TypePtrList new_elements;
-  (void)std::transform(elements_.begin(), elements_.end(), std::back_inserter(new_elements),
-                       [](const TypePtr &ele) { return ele->DeepCopy(); });
-  auto copy = std::make_shared<SparseTensorType>(new_elements);
-  return copy;
+  return std::make_shared<SparseTensorType>(ElementsClone());
 }
 
 const TypePtr SparseTensorType::operator[](std::size_t dim) const {
@@ -159,22 +168,32 @@ const TypePtr SparseTensorType::operator[](std::size_t dim) const {
   return elements_[dim];
 }
 
+const bool SparseTensorType::ElementsEqual(const SparseTensorType &other) const {
+  if (size() != other.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < elements_.size(); ++i) {
+    if (!common::IsEqual(elements_[i], other.elements()[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool SparseTensorType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  const SparseTensorType &other_sparse = static_cast<const SparseTensorType &>(other);
-  if (!other_sparse.elements().empty()) {
-    if (elements_.size() != other_sparse.size()) {
-      return false;
-    }
-    for (size_t i = 0; i < elements_.size(); ++i) {
-      if (*elements_[i] != *other_sparse.elements()[i]) {
-        return false;
-      }
-    }
+  return ElementsEqual(static_cast<const SparseTensorType &>(other));
+}
+
+size_t SparseTensorType::hash() const {
+  size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
+  hash_value = hash_combine(hash_value, elements_.size());
+  for (auto &e : elements_) {
+    hash_value = hash_combine(hash_value, (e == nullptr ? 0 : e->hash()));
   }
-  return true;
+  return hash_value;
 }
 
 TypePtr RowTensorType::DeepCopy() const {
@@ -210,66 +229,29 @@ bool RowTensorType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  auto other_elem_type = static_cast<const RowTensorType &>(other).element_type_;
-  if (element_type_ == nullptr && other_elem_type == nullptr) {
-    return true;
-  } else if (element_type_ == nullptr || other_elem_type == nullptr) {
-    return false;
+  const auto &other_type = static_cast<const RowTensorType &>(other);
+  return common::IsEqual(element_type_, other_type.element_type_);
+}
+
+size_t RowTensorType::hash() const {
+  size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
+  if (element_type_ != nullptr) {
+    hash_value = hash_combine(hash_value, element_type_->hash());
   }
-  return *element_type_ == *other_elem_type;
+  return hash_value;
 }
 
 TypePtr COOTensorType::DeepCopy() const {
   if (IsGeneric()) {
     return std::make_shared<COOTensorType>();
   }
-  TypePtrList elements;
-  (void)std::transform(elements_.begin(), elements_.end(), std::back_inserter(elements),
-                       [](const TypePtr &ele) { return ele->DeepCopy(); });
-  auto copy = std::make_shared<COOTensorType>(elements);
-  return copy;
-}
-
-bool COOTensorType::operator==(const Type &other) const {
-  if (!IsSameObjectType(*this, other)) {
-    return false;
-  }
-  const COOTensorType &other_coo = static_cast<const COOTensorType &>(other);
-  if (elements_.size() != other_coo.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < elements_.size(); ++i) {
-    if (*elements_[i] != *other_coo.elements()[i]) {
-      return false;
-    }
-  }
-  return true;
+  return std::make_shared<COOTensorType>(ElementsClone());
 }
 
 TypePtr CSRTensorType::DeepCopy() const {
   if (IsGeneric()) {
     return std::make_shared<CSRTensorType>();
   }
-  TypePtrList elements;
-  (void)std::transform(elements_.begin(), elements_.end(), std::back_inserter(elements),
-                       [](const TypePtr &ele) { return ele->DeepCopy(); });
-  auto copy = std::make_shared<CSRTensorType>(elements);
-  return copy;
-}
-
-bool CSRTensorType::operator==(const Type &other) const {
-  if (!IsSameObjectType(*this, other)) {
-    return false;
-  }
-  const CSRTensorType &other_csr = static_cast<const CSRTensorType &>(other);
-  if (elements_.size() != other_csr.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < elements_.size(); ++i) {
-    if (*elements_[i] != *other_csr.elements()[i]) {
-      return false;
-    }
-  }
-  return true;
+  return std::make_shared<CSRTensorType>(ElementsClone());
 }
 }  // namespace mindspore

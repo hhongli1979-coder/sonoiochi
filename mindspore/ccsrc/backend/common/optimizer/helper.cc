@@ -40,6 +40,7 @@ namespace opt {
 namespace {
 constexpr size_t kType32Len = 4;
 constexpr size_t kType64Len = 8;
+constexpr auto kNopNodeRealInputIndex = 1;
 
 void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodePtr> &orig_nodes) {
   std::vector<AnfNodePtr> orig_real_cnodes;
@@ -281,6 +282,74 @@ tensor::TensorPtr CreateTupleTensor(const ValueTuplePtr &value_tuple) {
     return nullptr;
   }
   return tensor;
+}
+
+AnfNodePtr CreateTensorMoveOp(const FuncGraphPtr &graph, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(node);
+  auto prim = std::make_shared<Primitive>(kTensorMoveOpName);
+  std::vector<AnfNodePtr> new_node_inputs = {NewValueNode(prim), node};
+  auto new_node = graph->NewCNode(new_node_inputs);
+  MS_EXCEPTION_IF_NULL(new_node);
+  new_node->set_abstract(node->abstract());
+  new_node->set_scope(node->scope());
+  common::AnfAlgo::SetNodeAttr(kAttrDatadumpOriginalNames, MakeValue<std::vector<std::string>>({}), new_node);
+  return new_node;
+}
+
+std::vector<AnfNodePtr> InsertTensorMoveForGraphOutput(const FuncGraphPtr &graph, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+
+  std::vector<AnfNodePtr> ret;
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto &node_users = manager->node_users();
+  auto iter = node_users.find(node);
+  if (iter == node_users.end()) {
+    return ret;
+  }
+  for (auto &item : iter->second) {
+    MS_EXCEPTION_IF_NULL(item.first);
+    auto next_node = item.first->cast<CNodePtr>();
+    bool find = false;
+    auto graph_outputs_pair =
+      common::AnfAlgo::GetAllOutputIndexByReturnTypes(graph->output(), {prim::kPrimTupleGetItem});
+    for (auto output_pair : graph_outputs_pair) {
+      while (AnfUtils::IsRealCNodeKernel(output_pair.first)) {
+        auto output_kernel = output_pair.first;
+        MS_EXCEPTION_IF_NULL(output_kernel);
+        auto cnode = output_kernel->cast<CNodePtr>();
+        // nop node
+        if (common::AnfAlgo::IsNopNode(cnode)) {
+          output_pair = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, true);
+          continue;
+        }
+        // ref node
+        if (kernel_graph->IsInRefOutputMap(output_pair)) {
+          output_pair = kernel_graph->GetRefCorrespondOutput(output_pair);
+          continue;
+        }
+        break;
+      }
+      if (next_node == output_pair.first->cast<CNodePtr>()) {
+        find = true;
+        break;
+      }
+    }
+    if (!find) {
+      continue;
+    }
+    auto tensor_move = CreateTensorMoveOp(graph, next_node);
+    auto kernel_info = std::make_shared<device::KernelInfo>();
+    tensor_move->set_kernel_info(kernel_info);
+    (void)manager->Replace(next_node, tensor_move);
+    ret.push_back(tensor_move);
+    MS_LOG(DEBUG) << "Insert Output TensorMove for op " << node->fullname_with_scope();
+  }
+  return ret;
 }
 
 bool IsAllNopNode(const session::KernelGraph *const graph) {
@@ -558,6 +627,22 @@ CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, cons
   return new_cast;
 }
 
+AnfNodePtr CreateNodeBase(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &new_node_inputs,
+                          const AnfNodePtr &node) {
+  auto new_node = graph->NewCNode(new_node_inputs);
+  MS_EXCEPTION_IF_NULL(new_node);
+
+  new_node->set_kernel_info(std::make_shared<device::KernelInfo>());
+  new_node->set_scope(node->scope());
+  new_node->set_abstract(node->abstract());
+
+  auto types = {common::AnfAlgo::GetOutputInferDataType(node, 0)};
+  auto shapes = {common::AnfAlgo::GetOutputInferShape(node, 0)};
+  common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, new_node.get());
+
+  return new_node;
+}
+
 bool AnfEqual(const BaseRef &a, const BaseRef &b) {
   if (utils::isa<AnfNodePtr>(a) && utils::isa<AnfNodePtr>(b)) {
     auto a_node = utils::cast<AnfNodePtr>(a);
@@ -705,10 +790,10 @@ AbstractBasePtrList RectifyAbstractFromRegAttr(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (device == kGPUDevice) {
-    if (DynamicShapeConstInputToAttrGPU.find(primitive->name()) != DynamicShapeConstInputToAttrGPU.end()) {
+    if (IsOneOfDynamicShapeConstInputToAttrGPU(primitive->name())) {
       return input_abstract;
     }
-  } else if (DynamicShapeConstInputToAttr.find(primitive->name()) != DynamicShapeConstInputToAttr.end()) {
+  } else if (IsOneOfDynamicShapeConstInputToAttr(primitive->name())) {
     return input_abstract;
   }
   auto convert_input_list = reg.GetConstInputAttrInfo();
@@ -926,26 +1011,68 @@ void TransferDependOrUpdateState(const CNodePtr &old_node, const FuncGraphPtr &g
   }
 }
 
-AbstractBasePtr CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spec_list) {
+void CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spec_list,
+                   const AbstractBasePtr &out_abs) {
   MS_EXCEPTION_IF_NULL(prim);
+  MS_EXCEPTION_IF_NULL(out_abs);
   auto &prim_eval_implement_map = abstract::GetPrimitiveToEvalImplMap();
   auto ret = prim_eval_implement_map.find(prim);
   if (ret != prim_eval_implement_map.end()) {
     // fing infer function in the front infer map and restore input abastract form dynamic inputs and reg attr
-    MS_EXCEPTION_IF_NULL(ret->second.infer_shape_impl_);
+    MS_EXCEPTION_IF_CHECK_FAIL(ret->second.IsImplInferShapeAndType(),
+                               "There is no infer-shape implement for frontend!");
     auto infer_spec_list = RectifyAbstract(prim, args_spec_list);
-    return ret->second.infer_shape_impl_(nullptr, prim, infer_spec_list);
+    auto shape = ret->second.InferShape(prim, infer_spec_list);
+    if (shape == nullptr) {
+      MS_LOG(EXCEPTION) << "Infer shape with frontend function failed.";
+    }
+    out_abs->set_shape(shape);
+    return;
   } else {
     // if the infer function has been not founded in the front infer map find it in the backend infer map instead
     auto &prim_backend_eval_impl_map = abstract::GetPrimitiveToBackendEvalImplMap();
     auto ret_backend = prim_backend_eval_impl_map.find(prim);
     if (ret_backend != prim_backend_eval_impl_map.end()) {
-      MS_EXCEPTION_IF_NULL(ret_backend->second.infer_shape_impl_);
+      MS_EXCEPTION_IF_CHECK_FAIL(ret_backend->second.IsImplInferShapeAndType(),
+                                 "There is no infer-shape implement for backend!");
       auto infer_spec_list = args_spec_list;
-      if (!ret_backend->second.in_white_list_) {
+      if (!ret_backend->second.IsInWhileList()) {
         infer_spec_list = RectifyAbstract(prim, args_spec_list);
       }
-      return ret_backend->second.infer_shape_impl_(nullptr, prim, infer_spec_list);
+      auto shape = ret_backend->second.InferShape(prim, infer_spec_list);
+      if (shape == nullptr) {
+        MS_LOG(EXCEPTION) << "Infer shape with backend function failed";
+      }
+      out_abs->set_shape(shape);
+      return;
+    }
+  }
+
+  MS_LOG(EXCEPTION) << "Get infer functions failed, the operator is not support dynamic shape yet, primitive name:"
+                    << prim->name() << " primitive type:" << prim->type_name();
+}
+
+AbstractBasePtr CppInferShapeAndType(const PrimitivePtr &prim, const AbstractBasePtrList &args_spec_list) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto &prim_eval_implement_map = abstract::GetPrimitiveToEvalImplMap();
+  auto ret = prim_eval_implement_map.find(prim);
+  if (ret != prim_eval_implement_map.end()) {
+    // fing infer function in the front infer map and restore input abastract form dynamic inputs and reg attr
+    MS_EXCEPTION_IF_CHECK_FAIL(ret->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
+    auto infer_spec_list = RectifyAbstract(prim, args_spec_list);
+    return ret->second.InferShapeAndType(nullptr, prim, infer_spec_list);
+  } else {
+    // if the infer function has been not founded in the front infer map find it in the backend infer map instead
+    auto &prim_backend_eval_impl_map = abstract::GetPrimitiveToBackendEvalImplMap();
+    auto ret_backend = prim_backend_eval_impl_map.find(prim);
+    if (ret_backend != prim_backend_eval_impl_map.end()) {
+      MS_EXCEPTION_IF_CHECK_FAIL(ret_backend->second.IsImplInferShapeAndType(),
+                                 "There is no infer-abstract implement!");
+      auto infer_spec_list = args_spec_list;
+      if (!ret_backend->second.IsInWhileList()) {
+        infer_spec_list = RectifyAbstract(prim, args_spec_list);
+      }
+      return ret_backend->second.InferShapeAndType(nullptr, prim, infer_spec_list);
     }
   }
   MS_LOG(EXCEPTION) << "Get infer shape function failed, the operator is not support dynamic shape yet, primitive name:"

@@ -16,10 +16,9 @@
 
 #include "frontend/parallel/step_parallel.h"
 
-#include <inttypes.h>
-#include <sys/time.h>
+#include <cinttypes>
 #include <algorithm>
-
+#include <chrono>
 #include <map>
 #include <memory>
 #include <set>
@@ -34,7 +33,8 @@
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/device_manager.h"
-#include "frontend/parallel/ops_info/ops_info_head_files.h"
+#include "frontend/parallel/ops_info/gather_info.h"
+#include "frontend/parallel/ops_info/reshape_info.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/graph_util/node_info.h"
@@ -59,7 +59,8 @@ using mindspore::tensor::Tensor;
 
 namespace mindspore {
 namespace parallel {
-static const std::set<std::string> COMMUNICATION_OPS = {ALL_REDUCE, ALL_GATHER, ALL_TO_ALL, REDUCE_SCATTER};
+static const std::set<std::string> COMMUNICATION_OPS = {
+  ALL_REDUCE, ALL_GATHER, ALL_TO_ALL, REDUCE_SCATTER, BROADCAST, NEIGHBOREXCHANGE, NEIGHBOREXCHANGEV2, SYNC_BATCH_NORM};
 static const std::set<std::string> INVALID_LOSS_OPS = {GET_NEXT, VIRTUALLOSS, LOAD, UPDATESTATE};
 static const std::set<std::string> NO_INPUT_TENSOR_OPS = {UNIFORM_REAL};
 const uint32_t MAX_BFS_DEPTH = 7;
@@ -75,7 +76,7 @@ void SetMiniStepOpDoMirrorLabel(std::vector<AnfNodePtr> new_node_input, bool do_
   auto attrs = prim->attrs();
   attrs[DO_MIRROR] = MakeValue<bool>(do_mirror);
   attrs[ADD_ACCU] = MakeValue<bool>(accu_flag);
-  prim->SetAttrs(attrs);
+  (void)prim->SetAttrs(attrs);
 }
 
 void SetAllReduceRecomputeFlag(const std::vector<AnfNodePtr> &new_node_input, const CNodePtr &node) {
@@ -94,7 +95,7 @@ void SetAllReduceRecomputeFlag(const std::vector<AnfNodePtr> &new_node_input, co
   auto node_attrs = prim_node->attrs();
   if (node_attrs.find(RECOMPUTE_COMM_OP) != node_attrs.end() && !GetValue<bool>(node_attrs[RECOMPUTE_COMM_OP])) {
     attrs[RECOMPUTE] = MakeValue<bool>(false);
-    prim->SetAttrs(attrs);
+    (void)prim->SetAttrs(attrs);
     MS_LOG(INFO) << "Do not recompute the forward communication operator of " << prim_node->ToString();
   }
 }
@@ -112,7 +113,7 @@ std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &node, 
       AnfNodePtr val = NewValueNode(param.first.second);
       MS_EXCEPTION_IF_NULL(val);
       int64_t position = param.second;
-      (void)new_node_input.insert(new_node_input.begin() + position, val);
+      (void)new_node_input.insert(new_node_input.cbegin() + position, val);
     }
   }
 
@@ -183,7 +184,7 @@ std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operat
       AnfNodePtr val = NewValueNode(param.first.second);
       MS_EXCEPTION_IF_NULL(val);
       int64_t position = param.second;
-      (void)new_node_input.insert(new_node_input.begin() + position, val);
+      (void)new_node_input.insert(new_node_input.cbegin() + position, val);
     }
   }
 
@@ -259,7 +260,7 @@ static CNodePtr ReplaceNode(const Operator &op, const AnfNodePtr &pre_node, cons
   }
   new_node->set_scope(scope);
   node_input[0]->set_scope(scope);
-  manager->Replace(pre_node, new_node);
+  (void)manager->Replace(pre_node, new_node);
   MS_LOG(INFO) << "Insert " << instance_name << " success";
   return new_node;
 }
@@ -303,6 +304,10 @@ void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node) {
     MS_EXCEPTION_IF_NULL(scope);
     forward_node->set_scope(scope);
     forward_node->set_in_forward_flag(true);
+    forward_node->AddPrimalAttr(FORWARD_NODE_UNIQUE_ID, MakeValue<std::string>(forward_node->UniqueId()));
+    if (node_to_insert->HasPrimalAttr(MICRO)) {
+      forward_node->AddPrimalAttr(MICRO, node_to_insert->GetPrimalAttr(MICRO));
+    }
     forward_input[0]->set_scope(scope);
     (void)manager->Replace(node_to_insert, forward_node);  // using Replace function to insert node
   }
@@ -402,7 +407,7 @@ TensorLayout GetTensorInLayout(const AnfNodePtr &pre_node, int get_item_index) {
       MS_LOG(EXCEPTION) << "The index out of range. Node: " << pre_node->DebugString() << " index: " << get_item_index
                         << " outputs_tensor_info's size: " << distribute_operator->outputs_tensor_info().size();
     }
-    tensorinfo_in = distribute_operator->outputs_tensor_info()[get_item_index];
+    tensorinfo_in = distribute_operator->outputs_tensor_info()[IntToSize(get_item_index)];
   } else {
     if (distribute_operator->outputs_tensor_info().empty()) {
       MS_LOG(EXCEPTION) << "The outputs tensor info is empty."
@@ -509,7 +514,7 @@ bool IsCommunicationOp(const PrimitivePtr &prim) {
   return (COMMUNICATION_OPS.find(prim->name()) != COMMUNICATION_OPS.end());
 }
 
-bool FindCommunicationOp(const std::vector<AnfNodePtr> &all_nodes) {
+void ExceptionIfHasCommunicationOp(const std::vector<AnfNodePtr> &all_nodes) {
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {
@@ -526,15 +531,18 @@ bool FindCommunicationOp(const std::vector<AnfNodePtr> &all_nodes) {
 
     if (IsCommunicationOp(prim) && cnode->in_forward_flag()) {
       MS_EXCEPTION_IF_NULL(prim_value_node->scope());
-      MS_LOG(INFO) << "The graph contain communication op: " << prim->name() << ", scope name is "
-                   << prim_value_node->scope()->name();
-      return true;
+      MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+      std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+      MS_LOG(EXCEPTION) << "If the parallel mode is semi_auto_parallel or auto_parallel, the graph can not contain "
+                           "communication op, the parallel mode is "
+                        << parallel_mode << ", and the graph has communication op : " << prim->name()
+                        << ", scope name is " << prim_value_node->scope()->name();
     }
   }
-  return false;
 }
 
-void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tensor_redistribution) {
+void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tensor_redistribution,
+                        const NodeUsersMap &node_users_map) {
   MS_EXCEPTION_IF_NULL(cnode->func_graph());
   FuncGraphManagerPtr manager = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -551,9 +559,8 @@ void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tenso
   }
 
   // Find Redistribution next_nodes
-  auto node_users_map = manager->node_users();
   std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> next_nodes;
-  RedistributionNextNode(cnode, manager, &node_users_map, -1, &next_nodes);
+  RedistributionNextNode(cnode, manager, node_users_map, -1, &next_nodes);
 
   // Insert Redistribution nodes between pre_nodes and next_nodes
   for (auto &pre_node : pre_nodes) {
@@ -657,7 +664,7 @@ void SplitTensorList(const AnfNodePtr &node, const CNodePtr &next_node, int inde
     make_tuple_inputs.push_back(new_node);
   }
   CNodePtr make_tuple = func_graph->NewCNode(make_tuple_inputs);
-  manager->Replace(node, make_tuple);
+  (void)manager->Replace(node, make_tuple);
 }
 
 void StepSplitTensor(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
@@ -706,10 +713,10 @@ void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimReshape) && reshape_type_str.find(BOOL) != std::string::npos) {
     auto cast_int = CreateCastOp(kInt32);
     auto cast_bool = CreateCastOp(kBool);
-    (void)replace_op.insert(replace_op.begin(), cast_int);
-    (void)replace_op.insert(replace_op.end(), cast_bool);
-    (void)replace_op_info.insert(replace_op_info.begin(), {false, 1});
-    (void)replace_op_info.insert(replace_op_info.end(), {false, 1});
+    (void)replace_op.insert(replace_op.cbegin(), cast_int);
+    (void)replace_op.insert(replace_op.cend(), cast_bool);
+    (void)replace_op_info.insert(replace_op_info.cbegin(), {false, 1});
+    (void)replace_op_info.insert(replace_op_info.cend(), {false, 1});
   }
 
   // step2:traverse op_list and insert node
@@ -843,7 +850,7 @@ void InsertRealDivOpToNodeInput(const CNodePtr &node, int64_t scale, const strin
   FuncGraphPtr func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   // instance the real div operator
-  Operator div_op = CreateDivOp(scale);
+  Operator div_op = CreateDivOp(LongToFloat(scale));
 
   // Insert it as the input of the node
   for (size_t index = 1; index < node_size; ++index) {
@@ -1166,10 +1173,11 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
       InsertNode(op, load_node, 1, load_node->input(1), func_graph, mirror_op_name, param_name, root);
       auto comm_op = load_node->input(1)->cast<CNodePtr>();
       // add fusion flag
-      AddCommOpFusionType(comm_op, param_node_pair.first);
+      auto fusion_id = AddCommOpFusionType(comm_op, param_node_pair.first);
       MS_LOG(INFO) << "Find parameter " << param_name << " for node " << GetPrimName(node->cast<CNodePtr>())
                    << " and insert mirror before Load";
       AddCommOpParamFlag(comm_op);
+      AddNodeFusionInfo(node, comm_op, "all_reduce", fusion_id);
       continue;
     }
     InsertNode(op, node, index, pre_node, func_graph, mirror_op_name, param_name, root);
@@ -1178,8 +1186,9 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
     auto comm_op = node->input(index)->cast<CNodePtr>();
     // add fusion flag
     // pipeline mirror would not be set, which should be supported later
-    AddCommOpFusionType(comm_op, param_node_pair.first);
+    auto fusion_id = AddCommOpFusionType(comm_op, param_node_pair.first);
     AddCommOpParamFlag(comm_op);
+    AddNodeFusionInfo(node, comm_op, "all_reduce", fusion_id);
   }
 }
 
@@ -1223,15 +1232,6 @@ void BackwardCommunication(const FuncGraphPtr &root, const OperatorInfoPtr &dist
     MS_LOG(INFO) << "insert virtual div op for " << distribute_operator->name();
     InsertVirtualDivOp(virtual_div_op, node);
   }
-}
-
-OperatorInfoPtr NewOperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs &attrs,
-                                    std::vector<Shapes> shape_list) {
-  OperatorInfoPtr operator_ = OperatorInstance(prim, attrs, shape_list);
-  for (size_t i = 0; i < shape_list[0].size(); ++i) {
-    MS_LOG(INFO) << "No:  " << i << "  input's shape: " << ShapeToString(shape_list[0][i]);
-  }
-  return operator_;
 }
 
 StrategyPtr ExtractStrategy(const ValuePtr &stra) {
@@ -1424,7 +1424,8 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
     MS_LOG(INFO) << "Parallel optimizer is applied before " << GetPrimName(cnode) << " for " << param_name;
   }
   // add fusion flag
-  AddCommOpFusionType(allgather, node);
+  auto fusion_id = AddCommOpFusionType(allgather, node);
+  AddNodeFusionInfo(cnode, allgather, "reduce_scatter", fusion_id);
   // add gradients mean
   AddCommOpMeanFlag(allgather);
   if (op_name == MICRO_STEP_ALL_GATHER) {
@@ -1514,7 +1515,9 @@ void SetSharedParameterFlag(const FuncGraphPtr &root, const AnfNodePtr &paramete
   for (auto &param_pair : user_set) {
     CNodePtr cnode = param_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    if (cnode->in_forward_flag()) user_count++;
+    if (cnode->in_forward_flag()) {
+      user_count++;
+    }
   }
   if (user_count > 1) {
     auto tensor_layout = parameter_ptr->user_data<TensorLayout>();
@@ -1588,7 +1591,7 @@ void CoverSliceShape(const FuncGraphPtr &root) {
     MS_EXCEPTION_IF_NULL(parameter->Shape());
 
     auto iter = g_RefMap.find(parameter);
-    if (iter != g_RefMap.end()) {
+    if (iter != g_RefMap.cend()) {
       std::string group = SetParallelShape(parameter, g_RefMap[parameter], root);
       // find all forward nodes that use parameter in graphs and insert allgather if group is not empty
       SetSharedParameterFlag(root, parameter);
@@ -1808,29 +1811,9 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
     ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
 
-    auto attrs = prim->attrs();
-    MS_LOG(INFO) << "extract information: node: " << node->ToString() << " prim " << prim->name();
-
-    std::vector<Shapes> shape_list = ExtractShape(cnode);
-    if (shape_list.empty()) {
-      MS_LOG(EXCEPTION) << "Failure:node " << node->ToString() << " failed to extract shape";
-    }
-    OperatorInfoPtr operator_ = OperatorInstance(prim, attrs, shape_list);
+    OperatorInfoPtr operator_ = CreateOperatorInfo(cnode);
     MS_EXCEPTION_IF_NULL(operator_);
 
-    auto &inputs = cnode->inputs();
-    std::vector<ValuePtr> input_value;
-    for (size_t index = 1; index < inputs.size(); ++index) {
-      if (inputs[index]->isa<ValueNode>()) {
-        input_value.push_back(GetValueNode(inputs[index]));
-        continue;
-      }
-      input_value.emplace_back(nullptr);
-    }
-
-    (*operator_).set_input_value(input_value);
-    (*operator_).set_outputs_dtype(cnode->Type());
-    (*operator_).set_cnode(cnode);
     if (prim->name() == RESHAPE) {
       cnode->set_user_data<OperatorInfo>(operator_);
       continue;
@@ -1983,7 +1966,7 @@ std::shared_ptr<TensorLayout> CreateParameterLayout(const AnfNodePtr &node) {
   // create tensor_map
   size_t shape_size = input_shape_array.size();
   TensorMap input_tensor_map_array(SizeToLong(shape_size) - 1, -1);
-  input_tensor_map_array.insert(input_tensor_map_array.begin(), 0);
+  (void)input_tensor_map_array.insert(input_tensor_map_array.cbegin(), 0);
   // create dev_matrix
   Shape dev_matrix_array = {dev_num};
   if (input_tensor_layout.InitFromVector(dev_matrix_array, input_tensor_map_array, input_shape_array) != SUCCESS) {
@@ -2369,12 +2352,12 @@ std::set<FuncGraphPtr> FindForwardGraphByRootNodes(const AnfNodeSet &root_all_no
     if (IsValueNode<FuncGraph>(cnode->input(1))) {
       auto graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
       MS_LOG(DEBUG) << "Find the forward graph success";
-      graph_set.insert(graph);
+      (void)graph_set.insert(graph);
       auto manager = graph->manager();
       MS_EXCEPTION_IF_NULL(manager);
       auto graph_used = manager->func_graphs_used_total(graph);
-      for (auto &sub_graph : graph_used) {
-        graph_set.insert(sub_graph);
+      for (auto iter = graph_used.cbegin(); iter != graph_used.cend(); ++iter) {
+        (void)graph_set.insert(*iter);
       }
     }
   }
@@ -2388,12 +2371,6 @@ void StepSplitSens(const std::pair<CNodePtr, LossNodeInfo> &sens_loss_pair) {
   if (!loss_grad_layout.empty()) {
     SplitSens(sens_node, loss_grad_layout[0]);
   }
-}
-
-bool IsPynativeParallel() {
-  auto parallel_mode = ParallelContext::GetInstance()->parallel_mode();
-  auto execution_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
-  return (execution_mode == kPynativeMode) && (parallel_mode == kSemiAutoParallel || parallel_mode == kAutoParallel);
 }
 
 // Sens node satisfies the following conditions: cnode(sens)-->cnode(tuple_getitem)-->cnode-->cnode(J)
@@ -2469,12 +2446,13 @@ void ParallelCommunication(const FuncGraphPtr &root, const std::vector<AnfNodePt
     }
   }
 
+  auto node_users_map = manager->node_users();
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
       if (IsValueNode<FuncGraph>(cnode->input(0))) {
-        StepRedistribution(cnode, tensor_redistribution);
+        StepRedistribution(cnode, tensor_redistribution, node_users_map);
         continue;
       }
       // the make_tuple is parallel care node, but it may have not operator info
@@ -2495,7 +2473,7 @@ void ParallelCommunication(const FuncGraphPtr &root, const std::vector<AnfNodePt
         }
 
         // insert redistribution ops
-        StepRedistribution(cnode, tensor_redistribution);
+        StepRedistribution(cnode, tensor_redistribution, node_users_map);
       }
       // insert backward ops
       if (!IsControlFlowNode(cnode) && (has_backward || IsPynativeParallel())) {
@@ -2541,7 +2519,7 @@ ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_
       }
       if (IsCohesiveNode(cnode) && cnode->inputs().size() >= 1) {
         auto input_param_names = NodeParameterName(cnode, idx, 0);
-        param_names.insert(param_names.end(), input_param_names.begin(), input_param_names.end());
+        (void)param_names.insert(param_names.cend(), input_param_names.cbegin(), input_param_names.cend());
       }
     }
   }
@@ -2769,17 +2747,17 @@ void MarkForwardCNode(const FuncGraphPtr &root) {
   if (graph_set.empty()) {
     MS_LOG(INFO) << "Can not find the forward graph, so mark the ops in root graph";
     auto fgs = root->manager()->func_graphs();
-    for (auto &fg : fgs) {
-      SetForwardFlag(fg->nodes());
+    for (auto fg = fgs.cbegin(); fg != fgs.cend(); ++fg) {
+      SetForwardFlag((*fg)->nodes());
     }
   } else {
-    for (auto &func_graph : graph_set) {
+    for (auto func_graph = graph_set.cbegin(); func_graph != graph_set.cend(); ++func_graph) {
       MS_LOG(INFO) << "The sub graph size of root is " << root->func_graphs_used().size();
-      auto return_node = func_graph->get_return();
+      auto return_node = (*func_graph)->get_return();
       MS_EXCEPTION_IF_NULL(return_node);
       auto all_dfs_nodes = DeepLinkedGraphSearch(return_node);
       SetForwardFlag(all_dfs_nodes);
-      auto root_forward_nodes = FindRootForwardCNode(func_graph, all_nodes);
+      auto root_forward_nodes = FindRootForwardCNode(*func_graph, all_nodes);
       if (root_forward_nodes.empty()) {
         continue;
       }
@@ -2787,53 +2765,6 @@ void MarkForwardCNode(const FuncGraphPtr &root) {
       SetForwardFlag(root_forward_nodes);
     }
   }
-}
-
-CommInfo GetCommInfo() {
-  int64_t device_num = ParallelContext::GetInstance()->device_num();
-  int64_t global_rank = ParallelContext::GetInstance()->global_rank();
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  std::string world_group;
-  std::string communication_backend;
-  if (backend == kAscendDevice || backend == kDavinciDevice) {
-    world_group = HCCL_WORLD_GROUP;
-    communication_backend = HCCL_BACKEND;
-  } else if (backend == kGPUDevice) {
-    world_group = NCCL_WORLD_GROUP;
-    communication_backend = NCCL_BACKEND;
-  } else {
-    MS_LOG(EXCEPTION) << "Invalid communication backend: " << backend;
-  }
-  uint32_t world_rank_size = 0;
-  if (!CommManager::GetInstance().GetRankSize(world_group, &world_rank_size)) {
-    MS_LOG(EXCEPTION) << "Get rank size failed";
-  }
-
-  if (!ParallelContext::GetInstance()->device_num_is_set()) {
-    device_num = UintToInt(world_rank_size);
-    MS_LOG(INFO) << "Get device num from communication model, the device num is  " << device_num;
-  }
-#if (!defined(_WIN32) && !defined(__APPLE__) && !(defined(ENABLE_TESTCASES) || defined(ENABLE_TEST)))
-  if (ParallelContext::GetInstance()->device_num_is_set() && world_rank_size != device_num &&
-      !ParallelContext::GetInstance()->hccl_test_available()) {
-    // hccl_test_available is used when we compile graphs in real ascend card environment, but with hccl_test.
-    MS_LOG(EXCEPTION) << "The device_num " << device_num << " set in the context is not consist with "
-                      << world_rank_size << " devices you have"
-                      << ". Please check your rank_table file(for Ascend) or host file(for GPU).";
-  }
-#endif
-  uint32_t rank_id = 0;
-  if (!ParallelContext::GetInstance()->global_rank_is_set()) {
-    if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
-      MS_LOG(EXCEPTION) << "Get rank id failed";
-    }
-    global_rank = UintToInt(rank_id);
-    MS_LOG(INFO) << "Get global rank from communication model, the global rank is  " << global_rank;
-  }
-  CommInfo comm_info{device_num, global_rank, world_group, communication_backend};
-  return comm_info;
 }
 
 Status ParallelInit() {
@@ -3034,7 +2965,9 @@ static void InsertAllReduceForNormValue(const AnfNodePtr &res_node) {
   uint32_t limits = 0;
   while (!IsSomePrimitive(find_node->cast<CNodePtr>(), SQRT) && limits < MAX_BFS_DEPTH) {
     auto users = node_user_map.at(find_node);
-    if (users.empty()) return;
+    if (users.empty()) {
+      return;
+    }
     find_node = users.front().first;
     ++limits;
   }
@@ -3059,7 +2992,7 @@ static void InsertAllReduceForNormValue(const AnfNodePtr &res_node) {
     MS_LOG(INFO) << "Insert the AllReduce for global norm value between stages succeed.";
     auto ranks_between_stages = g_device_manager->GetDeviceListBetweenStage();
     Group group_between_stages;
-    if (g_device_manager->CreateGroup(ranks_between_stages, &group_between_stages)) {
+    if (g_device_manager->CreateGroup(ranks_between_stages, &group_between_stages) != SUCCESS) {
       MS_LOG(EXCEPTION) << "Create the communication group for allreduce in calculating global norm "
                            "with pipeline parallel failed, the rank_list is: "
                         << cur_stage_rank_list;
@@ -3117,9 +3050,13 @@ static void InsertDivAndAllReduceForNorm(const NodeUsersMap &node_user_map, cons
       continue;
     }
     auto expand_dims_node = FindExpanDimsWIthGradScale(cnode, node_user_map, MAX_BFS_DEPTH);
-    if (!expand_dims_node) continue;
+    if (!expand_dims_node) {
+      continue;
+    }
     auto value = GetAttrsFromAnfNode(expand_dims_node, GRAD_SCALE);
-    if (!value || !GetValue<bool>(value)) continue;
+    if (!value || !GetValue<bool>(value)) {
+      continue;
+    }
     if (dev_num > 0) {
       InsertRealDivOpToNodeInput(expand_dims_node->cast<CNodePtr>(), dev_num, PARALLEL_GLOBALNORM_DIV);
       MS_LOG(INFO) << "Insert the realdiv with " << dev_num << " for the parameter " << parameter->fullname_with_scope()
@@ -3140,8 +3077,8 @@ static AnfNodePtr GetMirrorOp(const NodeUsersMap &node_user_map, const AnfNodePt
     }
     if (IsInTrivialNodeList(cnode) || IsSomePrimitive(cnode, LOAD)) {
       auto load_users = node_user_map.at(param_pair.first);
-      std::transform(load_users.begin(), load_users.end(), std::back_inserter(candidate),
-                     [](const auto &v) { return v.first; });
+      (void)std::transform(load_users.begin(), load_users.end(), std::back_inserter(candidate),
+                           [](const auto &v) { return v.first; });
     }
     for (auto &node : candidate) {
       auto local_cnode = node->cast<CNodePtr>();
@@ -3156,21 +3093,22 @@ static AnfNodePtr GetMirrorOp(const NodeUsersMap &node_user_map, const AnfNodePt
   return nullptr;
 }
 
-static void HandlGlobalNormScale(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
-                                 const FuncGraphManagerPtr &manager) {
+static void HandlGlobalNormScale(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
   auto parameters = root->parameters();
   auto node_user_map = manager->node_users();
   MS_LOG(INFO) << "Start to process the global norm";
 
   for (auto &parameter : parameters) {
     int64_t dev_num = 0;
-    if (!ParameterRequireGrad(parameter)) continue;
+    if (!ParameterRequireGrad(parameter)) {
+      continue;
+    }
     auto mirror_node = GetMirrorOp(node_user_map, parameter);
     auto device_num_ptr = GetAttrsFromAnfNode(mirror_node, DEV_NUM);
     if (device_num_ptr && device_num_ptr->isa<Int64Imm>()) {
       dev_num = GetValue<int64_t>(device_num_ptr);
     }
-    InsertDivAndAllReduceForNorm(node_user_map, parameter, dev_num);
+    InsertDivAndAllReduceForNorm(node_user_map, parameter, LongToUint(dev_num));
   }
 }
 
@@ -3193,8 +3131,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   // assume no change to graph
   bool changes = false;
   // control whether use model_parallel mode
-  if (!root->has_flag(kAutoParallel) || ((parallel_mode != kAutoParallel) && (parallel_mode != kSemiAutoParallel)) ||
-      (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY))) {
+  if (!IsAutoParallelCareGraph(root) || (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY))) {
     if (!root->has_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY)) {
       MS_LOG(INFO) << "Strategies would be ignored in " << parallel_mode
                    << ", shard() only valid in [semi_]auto_parallel.";
@@ -3205,8 +3142,8 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     return changes;
   }
 
-  struct timeval start_time, end_time;
-  (void)gettimeofday(&start_time, nullptr);
+  MSLogTime msTime;
+  msTime.Start();
 
   MS_LOG(INFO) << "Now entering step parallel";
   DumpGraph(root, std::string(STEP_PARALLEL_BEGIN));
@@ -3223,9 +3160,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     // mark the forward cnodes, parallel only care these nodes
     MarkForwardCNode(root);
 
-    if (FindCommunicationOp(all_nodes)) {
-      MS_LOG(EXCEPTION) << "The graph contain communication op";
-    }
+    ExceptionIfHasCommunicationOp(all_nodes);
 
     if (IsInsertVirtualOutput(root)) {
       InsertVirtualOutput(root, all_nodes);
@@ -3282,7 +3217,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   // handle full split parammeters in grad accumulation, do not contain optimizer-sharding's parameter
   HandleFullySplitParameters(root);
 
-  HandlGlobalNormScale(root, all_nodes, manager);
+  HandlGlobalNormScale(root, manager);
 
   DumpGraph(root, std::string(STEP_PARALLEL_END));
 
@@ -3293,10 +3228,8 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   // in auto parallel mode, no need to check if stategies set
   root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
 
-  (void)gettimeofday(&end_time, nullptr);
-  uint64_t time = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
-  time += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
-
+  msTime.End();
+  uint64_t time = msTime.GetRunTimeUS();
   MS_LOG(INFO) << "Now leaving step parallel, used time: " << time << " us";
   return changes;
 }

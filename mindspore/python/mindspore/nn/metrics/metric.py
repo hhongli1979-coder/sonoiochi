@@ -13,9 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """Metric base class."""
+from __future__ import absolute_import
+
 from abc import ABCMeta, abstractmethod
 import functools
 import numpy as np
+
 from mindspore.common.tensor import Tensor
 
 _eval_types = {'classification', 'multilabel'}
@@ -26,6 +29,15 @@ def rearrange_inputs(func):
     This decorator is used to rearrange the inputs according to its `indexes` attribute of the class.
 
     This decorator is currently applied on the `update` of :class:`mindspore.nn.Metric`.
+
+    Args:
+        func (Callable): A candidate function to be wrapped whose input will be rearranged.
+
+    Returns:
+        Callable, used to exchange metadata between functions.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore.nn import rearrange_inputs
@@ -49,15 +61,6 @@ def rearrange_inputs(func):
         >>> outs = rearrange_inputs_example.update(5, 9)
         >>> print(outs)
         (9, 5)
-
-    Args:
-        func (Callable): A candidate function to be wrapped whose input will be rearranged.
-
-    Returns:
-        Callable, used to exchange metadata between functions.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
     """
     @functools.wraps(func)
     def wrapper(self, *inputs):

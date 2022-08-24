@@ -30,10 +30,7 @@ using mindspore::profiler::ascend::MemoryProfiling;
 namespace mindspore {
 namespace device {
 namespace ascend {
-void AscendMemoryManager::Initialize() {
-  (void)AscendMemAdapter::GetInstance().Initialize();
-  AscendMemoryPool::GetInstance().Init();
-}
+void AscendMemoryManager::Initialize() { (void)AscendMemAdapter::GetInstance().Initialize(); }
 
 void AscendMemoryManager::Finalize() {
   AscendMemoryPool::GetInstance().ReleaseDeviceRes();
@@ -105,16 +102,6 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   MS_EXCEPTION_IF_NULL(alloc_address);
   // create protect area [kMemAlignSize -- data -- kMemAlignSize] for communication node memory
   return communication_mem ? alloc_address + kMemAlignSize : alloc_address;
-}
-
-void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
-  MemoryManager::MallocSomasDynamicMem(graph);
-#ifndef ENABLE_SECURITY
-  if (MemoryProfiling::GetInstance().IsMemoryProfilingInitialized()) {
-    MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
-    somas_reuse_util_ptr_->ConvertToProfilingNode(graph.graph_id());
-  }
-#endif
 }
 
 // communication memory: [512align_size + data + 512align_size]

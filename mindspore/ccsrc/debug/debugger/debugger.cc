@@ -510,9 +510,10 @@ void Debugger::DumpParamsAndConstAndHistory() {
       DumpConstantDataAscend(graph);
     }
   }
-  for (auto kernel_graph : executed_graph_ptr_set_) {
+  for (auto kernel_graph = executed_graph_ptr_set_.cbegin(); kernel_graph != executed_graph_ptr_set_.cend();
+       ++kernel_graph) {
     // Dump graph run hisotry for each graph.
-    E2eDump::DumpRunIter(kernel_graph, GetRankID());
+    E2eDump::DumpRunIter(*kernel_graph, GetRankID());
   }
   if (!cur_root_graph_checked) {
     visited_root_graph_ids_.push_back(cur_root_graph_id_);
@@ -1077,17 +1078,17 @@ void Debugger::ViewValueLevel(const EventReply &reply) {
   MS_LOG(INFO) << "Sending tensors";
   std::list<TensorProto> tensors = LoadTensors(GetTensors(reply));
   // print view cmd reply
-  for (auto tensor : tensors) {
-    MS_LOG(INFO) << "tensor node name: " << tensor.node_name();
-    MS_LOG(INFO) << "tensor slot: " << tensor.slot();
-    MS_LOG(INFO) << "tensor finished: " << std::boolalpha << tensor.finished() << std::noboolalpha;
-    MS_LOG(INFO) << "tensor iter: " << tensor.iter();
-    MS_LOG(INFO) << "tensor truncate: " << std::boolalpha << tensor.truncate() << std::noboolalpha;
+  for (auto tensor = tensors.cbegin(); tensor != tensors.cend(); ++tensor) {
+    MS_LOG(INFO) << "tensor node name: " << tensor->node_name();
+    MS_LOG(INFO) << "tensor slot: " << tensor->slot();
+    MS_LOG(INFO) << "tensor finished: " << std::boolalpha << tensor->finished() << std::noboolalpha;
+    MS_LOG(INFO) << "tensor iter: " << tensor->iter();
+    MS_LOG(INFO) << "tensor truncate: " << std::boolalpha << tensor->truncate() << std::noboolalpha;
     MS_LOG(INFO) << "tensor dims: ";
-    for (auto dim : tensor.dims()) {
-      MS_LOG(INFO) << dim << ",";
+    for (auto dim = tensor->dims().cbegin(); dim != tensor->dims().cend(); dim++) {
+      MS_LOG(INFO) << *dim << ",";
     }
-    MS_LOG(INFO) << "tensor dtype: " << tensor.data_type();
+    MS_LOG(INFO) << "tensor dtype: " << tensor->data_type();
   }
   MS_EXCEPTION_IF_NULL(grpc_client_);
   EventReply send_tensors_reply = grpc_client_->SendTensors(tensors);
@@ -1131,7 +1132,7 @@ void AddTensorStatInfo(const DebugServices::TensorStat &tensor_stat,
   TensorSummary tensor_summary_item;
   TensorBase *tensor_base = tensor_summary_item.mutable_tensor_base();
   tensor_base->set_data_type(tensor_stat.dtype);
-  tensor_base->set_data_size((int64_t)tensor_stat.data_size);
+  tensor_base->set_data_size(static_cast<int64_t>(tensor_stat.data_size));
   for (auto elem : tensor_stat.shape) {
     tensor_base->add_shape(elem);
   }
@@ -1141,13 +1142,13 @@ void AddTensorStatInfo(const DebugServices::TensorStat &tensor_stat,
   tensor_statistics->set_max_value(static_cast<float>(tensor_stat.max_value));
   tensor_statistics->set_min_value(static_cast<float>(tensor_stat.min_value));
   tensor_statistics->set_avg_value(static_cast<float>(tensor_stat.avg_value));
-  tensor_statistics->set_count(SizeToInt(tensor_stat.count));
-  tensor_statistics->set_neg_zero_count(SizeToInt(tensor_stat.neg_zero_count));
-  tensor_statistics->set_pos_zero_count(SizeToInt(tensor_stat.pos_zero_count));
-  tensor_statistics->set_nan_count(SizeToInt(tensor_stat.nan_count));
-  tensor_statistics->set_neg_inf_count(SizeToInt(tensor_stat.neg_inf_count));
-  tensor_statistics->set_pos_inf_count(SizeToInt(tensor_stat.pos_inf_count));
-  tensor_statistics->set_zero_count(SizeToInt(tensor_stat.zero_count));
+  tensor_statistics->set_count(tensor_stat.count);
+  tensor_statistics->set_neg_zero_count(tensor_stat.neg_zero_count);
+  tensor_statistics->set_pos_zero_count(tensor_stat.pos_zero_count);
+  tensor_statistics->set_nan_count(tensor_stat.nan_count);
+  tensor_statistics->set_neg_inf_count(tensor_stat.neg_inf_count);
+  tensor_statistics->set_pos_inf_count(tensor_stat.pos_inf_count);
+  tensor_statistics->set_zero_count(tensor_stat.zero_count);
 
   tensor_summary_list->push_back(tensor_summary_item);
 }
@@ -1167,7 +1168,8 @@ void Debugger::SetWatchpoint(const ProtoVector<WatchNode> &nodes, const WatchCon
     [](const WatchCondition_Parameter &parameter) -> DebugServices::parameter_t {
       return DebugServices::parameter_t{parameter.name(), parameter.disabled(), parameter.value(), parameter.hit()};
     });
-  debug_services_->AddWatchpoint(id, condition.condition(), condition.value(), check_node_list, parameter_list);
+  debug_services_->AddWatchpoint(id, static_cast<int>(condition.condition()), condition.value(), check_node_list,
+                                 parameter_list);
 }
 
 void Debugger::RemoveWatchpoint(const int32_t id) { debug_services_->RemoveWatchpoint(id); }
@@ -1211,7 +1213,7 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
 
       tensor_item.set_tensor_content(data_ptr[result_index] + size_iter, chunk_size);
 
-      tensor_item.set_data_type((debugger::DataType)dtype[result_index]);
+      tensor_item.set_data_type(static_cast<debugger::DataType>(dtype[result_index]));
       for (auto &elem : shape[result_index]) {
         tensor_item.add_dims(elem);
       }
@@ -1296,7 +1298,6 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
   std::vector<std::string> slot;
   std::vector<int> condition;
   std::vector<unsigned int> watchpoint_id;
-  std::vector<std::string> overflow_ops;
   std::vector<std::vector<DebugServices::parameter_t>> parameters;
   std::vector<int32_t> error_codes;
   std::vector<std::shared_ptr<TensorData>> tensor_list;
@@ -1307,7 +1308,7 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
   }
   DebugServices::ProcessedNPYFiles processed_npy_files;
   MS_LOG(INFO) << "checkwatchpoints call for step " << num_step_;
-  debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
+  debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes,
                                     &processed_npy_files, &tensor_list, initial_suspend_, watchnode.empty(), recheck);
   std::list<WatchpointHit> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
@@ -1490,7 +1491,7 @@ bool Debugger::CheckPort(const std::string &port) const {
   if (port[0] == '0' && port[1] != '\0') {
     return false;
   }
-  int i = 0;
+  size_t i = 0;
   while (port[i] != '\0') {
     if (port[i] < '0' || port[i] > '9') {
       return false;
@@ -1608,7 +1609,9 @@ void Debugger::LoadSingleParameterMindRT(const AnfNodePtr &node) {
  * Description: Load all the parameters and value nodes for the last loaded graph.
  */
 void Debugger::LoadParametersAndConst() {
-  if (!(debugger_enabled_ || CheckDebuggerDumpEnabled())) return;
+  if (!(debugger_enabled_ || CheckDebuggerDumpEnabled())) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(graph_ptr_);
   // load parameters
   MS_LOG(INFO) << "Start to load Parameters for graph " << graph_ptr_->graph_id() << ".";
@@ -1633,7 +1636,9 @@ void Debugger::LoadParametersAndConst() {
  * Description: Load all the parameters and value nodes for the given graph.
  */
 void Debugger::LoadParametersAndConst(const KernelGraphPtr &graph) {
-  if (!(debugger_enabled_ || CheckDebuggerDumpEnabled())) return;
+  if (!(debugger_enabled_ || CheckDebuggerDumpEnabled())) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(graph);
   // load parameters
   MS_LOG(INFO) << "Start to load Parameters for graph " << graph->graph_id() << ".";
@@ -1786,43 +1791,4 @@ bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
   }
   return false;
 }
-
-/*
- * Feature group: Dump.
- * Target device group: Ascend.
- * Runtime category: Old runtime, MindRT.
- * Description: Load DumpDataBuilder object from dump_data_construct_map_ for tracking data chunks of node_name. It's
- * for Ascend a + m dump. If not found, create a new one for it and add to dump_data_construct_map_.
- */
-std::shared_ptr<DumpDataBuilder> Debugger::LoadDumpDataBuilder(const std::string &node_name) {
-  const auto iter = dump_data_construct_map_.find(node_name);
-  if (iter == dump_data_construct_map_.end()) {
-    dump_data_construct_map_[node_name] = std::make_shared<DumpDataBuilder>();
-  }
-  return dump_data_construct_map_[node_name];
-}
-
-void Debugger::ClearDumpDataBuilder(const std::string &node_name) { (void)dump_data_construct_map_.erase(node_name); }
-
-/*
- * Feature group: Dump.
- * Target device group: Ascend.
- * Runtime category: MindRT.
- * Description: This function is used for A+M dump to make sure training processing ends after tensor data have been
- * dumped to disk completely. Check if dump_data_construct_map_ is empty to see if no dump task is alive. If not, sleep
- * for 500ms and check again.
- */
-void Debugger::WaitForWriteFileFinished() {
-  const int kRetryTimeInMilliseconds = 500;
-  const int kMaxRecheckCount = 10;
-  int recheck_cnt = 0;
-  while (recheck_cnt < kMaxRecheckCount && !dump_data_construct_map_.empty()) {
-    MS_LOG(INFO) << "Sleep for " << std::to_string(kRetryTimeInMilliseconds)
-                 << " ms to wait for dumping files to finish. Retry count: " << std::to_string(recheck_cnt + 1) << "/"
-                 << std::to_string(kMaxRecheckCount);
-    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryTimeInMilliseconds));
-    recheck_cnt++;
-  }
-}
-
 }  // namespace mindspore

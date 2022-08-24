@@ -21,14 +21,15 @@
 #include <set>
 #include <vector>
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
-#include "kernel/kernel_query.h"
+#include "plugin/device/ascend/kernel/kernel_query.h"
 #include "kernel/oplib/oplib.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_select.h"
 
 namespace mindspore {
+const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 namespace opt {
 class KernelSelect {
  public:
@@ -38,20 +39,10 @@ class KernelSelect {
 };
 using KernelSelectPtr = std::shared_ptr<KernelSelect>;
 
-class SupportedChecker {
- public:
-  SupportedChecker() = default;
-  virtual ~SupportedChecker() = default;
-  virtual bool CheckAICoreSupported(const AnfNodePtr &anf_node,
-                                    const kernel::KernelBuildInfoPtr &select_kernel_build_info) {
-    return kernel::IsSupportedByAICore(anf_node, select_kernel_build_info);
-  }
-  virtual bool CheckAICPUSupported(const AnfNodePtr &anf_node,
-                                   const kernel::KernelBuildInfoPtr &select_kernel_build_info) {
-    return kernel::IsSupportedByAICPU(anf_node, select_kernel_build_info);
-  }
-};
-using SupportedCheckerPtr = std::shared_ptr<SupportedChecker>;
+bool CheckAICoreSupported(const AnfNodePtr &anf_node);
+bool CheckAICoreSupportedAny(const AnfNodePtr &anf_node);
+bool CheckAICoreSupportedSpec(const AnfNodePtr &anf_node, const kernel::KernelBuildInfoPtr &select_kernel_build_info);
+bool CheckAICPUSupportedSpec(const AnfNodePtr &anf_node, const kernel::KernelBuildInfoPtr &select_kernel_build_info);
 
 class KernelQuery {
  public:
@@ -74,16 +65,6 @@ class KernelQuery {
   }
 };
 using KernelQueryPtr = std::shared_ptr<KernelQuery>;
-
-class TbeKernelQuery {
- public:
-  TbeKernelQuery() = default;
-  virtual ~TbeKernelQuery() = default;
-  virtual bool TbeCheckIsKernelInfoEmpty(const CNodePtr &kernel_node) {
-    return kernel::TbeCheckIsKernelInfoEmpty(kernel_node);
-  }
-};
-using TbeKernelQueryPtr = std::shared_ptr<TbeKernelQuery>;
 
 class OpFinder {
  public:
@@ -120,15 +101,14 @@ AnfNodePtr InsertTransOpForOutput(const FuncGraphPtr &func_graph, const AnfNodeP
 
 CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
 
-AnfNodePtr CreateTensorMoveOp(const FuncGraphPtr &graph, const AnfNodePtr &node);
-
 AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                  const KernelSelectPtr &kernel_select, size_t insert_index, bool is_insert_input);
 
 AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
                                            const AnfNodePtr &node, const KernelSelectPtr &kernel_select,
                                            const std::string &input_format, const std::string &dst_format,
-                                           const std::string &reshape_type, const TypeId &type_id = kTypeUnknown);
+                                           const std::string &reshape_type, const TypeId &type_id = kTypeUnknown,
+                                           int64_t groups = 1);
 
 const std::set<std::string> kCommonFormatSet = {kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NCDHW};
 }  // namespace opt

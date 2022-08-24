@@ -43,6 +43,7 @@ using CTask = std::function<void(size_t, size_t)>;
 namespace mindspore {
 namespace kernel {
 constexpr char KERNEL_SIZE[] = "kernel_size";
+constexpr char VALIDATE_INDICES[] = "validate_indices";
 constexpr char STRIDE[] = "stride";
 constexpr char STRIDES[] = "strides";
 constexpr char DILATION[] = "dilation";
@@ -167,8 +168,8 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
 
  private:
   std::vector<KernelAttr> GetAllSupportedList(const std::string &kernel_name);
-  std::vector<KernelAttr> GetSupportFromOpLib(const std::string &kernel_name);
-  static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
+  std::vector<KernelAttr> GetSupportFromOpLib(const std::string &kernel_name) const;
+  inline static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
 };
 
 class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
@@ -208,8 +209,8 @@ class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
   }
 
  private:
-  std::vector<TypeId> GetInputDtypes(const CNodePtr &kernel_node);
-  std::vector<TypeId> GetOutputDtypes(const CNodePtr &kernel_node);
+  std::vector<TypeId> GetInputDtypes(const CNodePtr &kernel_node) const;
+  std::vector<TypeId> GetOutputDtypes(const CNodePtr &kernel_node) const;
 };
 
 class DeprecatedCpuKernelFunc {
@@ -251,7 +252,11 @@ class CPUKernelUtils {
   static ShapeVector FlatShapeByAxis(const ShapeVector &shape, int axis);
   static ShapeVector GetBroadcastShape(const std::vector<int64_t> &x, const std::vector<int64_t> &y);
   static void ParallelForAutoSearch(const CTask &task, size_t count, ParallelSearchInfo *parallel_search_info);
-  static size_t CalcElementNum(const std::vector<size_t> &shape);
+  template <typename T>
+  inline static T CalcElementNum(const std::vector<T> &shape) {
+    T total = std::accumulate(shape.begin(), shape.end(), T(1), std::multiplies<T>());
+    return total;
+  }
 };
 
 class BroadcastIterator {

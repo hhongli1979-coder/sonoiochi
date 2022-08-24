@@ -45,6 +45,7 @@ from .array_func import (
     rank,
     reshape,
     reshape_,
+    reverse_sequence,
     flatten,
     concat,
     stack,
@@ -55,6 +56,7 @@ from .array_func import (
     scalar_to_tensor,
     tuple_to_array,
     expand_dims,
+    squeeze,
     transpose,
     scatter_nd,
     scatter_nd_add,
@@ -78,6 +80,7 @@ from .array_func import (
     tensor_scatter_min,
     tensor_scatter_elements,
     scatter_add,
+    scatter_mul,
     scatter_max,
     scatter_min,
     scatter_div,
@@ -107,6 +110,8 @@ from .array_func import (
     index_fill,
     max,
     min,
+    population_count,
+    top_k,
 )
 from .parameter_func import (
     assign,
@@ -145,7 +150,6 @@ from .math_func import (
     tensor_floordiv,
     floor_div,
     floordiv,
-    tensor_xdivy,
     xdivy,
     tensor_pow,
     pow,
@@ -165,6 +169,7 @@ from .math_func import (
     isnan,
     isclose,
     hypot,
+    heaviside,
     same_type_shape,
     gcd,
     log,
@@ -173,11 +178,15 @@ from .math_func import (
     linspace,
     matrix_solve,
     maximum,
+    median,
     logaddexp,
     logaddexp2,
+    logit,
     std,
     ldexp,
     mv,
+    addmv,
+    addr,
     inplace_add,
     inplace_sub,
     inplace_update,
@@ -231,6 +240,7 @@ from .math_func import (
     rad2deg,
     truncate_div,
     truncate_mod,
+    trunc,
     gumbel_softmax,
     matmul,
     baddbmm,
@@ -249,7 +259,9 @@ from .math_func import (
     log1p,
     approximate_equal,
     frac,
-    kron
+    kron,
+    rot90,
+    remainder
 )
 from .nn_func import (
     adaptive_avg_pool2d,
@@ -273,13 +285,18 @@ from .nn_func import (
     hardswish,
     softsign,
     selu,
+    softmax,
     pdist,
     pad,
+    mirror_pad,
     nll_loss,
     smooth_l1_loss,
     cross_entropy,
     grid_sample,
     ctc_greedy_decoder,
+    ctc_loss,
+    dropout,
+    conv2d,
 )
 from .linalg_func import (
     svd,
@@ -313,6 +330,9 @@ from .sparse_func import (
     row_tensor_add,
     sparse_add,
     sparse_concat,
+    csr_add,
+    csr_softmax,
+    csr_to_dense,
 )
 from .random_func import (
     standard_laplace,
@@ -320,6 +340,18 @@ from .random_func import (
     uniform,
     standard_normal,
     random_gamma,
+    uniform_candidate_sampler,
+    random_poisson,
+)
+from .grad import (
+    grad_func,
+    grad,
+    value_and_grad,
+    jet,
+    derivative,
+    jvp,
+    vjp,
+    linearize
 )
 
 __all__ = []
@@ -330,4 +362,5 @@ __all__.extend(nn_func.__all__)
 __all__.extend(linalg_func.__all__)
 __all__.extend(sparse_func.__all__)
 __all__.extend(random_func.__all__)
+__all__.extend(grad_func.__all__)
 __all__.sort()

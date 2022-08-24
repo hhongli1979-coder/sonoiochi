@@ -24,6 +24,7 @@
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
+#include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 
 using HcclTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::HcclTaskInfo>;
 using mindspore::ge::model_runner::HcclTaskInfo;
@@ -143,6 +144,7 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
     common::AnfAlgo::SetNodeAttr(kAttrComm, MakeValue<int64_t>((int64_t)comm), anf_node);
   }
   anf_node_ = anf_node;
+  CalLoopSize();
   return true;
 }
 
@@ -170,14 +172,10 @@ const std::vector<size_t> &HcclKernel::GetInputSizeList() const {
   return mutable_input_size_list_;
 }
 
-const std::vector<size_t> &HcclKernel::GetOutputSizeList() const {
+void HcclKernel::CalLoopSize() {
   auto anf_node = anf_node_.lock();
   if (!anf_node) {
     MS_LOG(EXCEPTION) << "anf_node pointer is expired.";
-  }
-  size_t size = 0;
-  if (!mutable_output_size_list_.empty()) {
-    return mutable_output_size_list_;
   }
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
@@ -186,6 +184,7 @@ const std::vector<size_t> &HcclKernel::GetOutputSizeList() const {
   if (common::AnfAlgo::HasNodeAttr(kAttrRankSize, cnode)) {
     rank_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrRankSize);
   }
+
   int64_t fusion = 0;
   if (common::AnfAlgo::HasNodeAttr(kAttrFusion, cnode)) {
     fusion = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion);
@@ -194,14 +193,22 @@ const std::vector<size_t> &HcclKernel::GetOutputSizeList() const {
     MS_LOG(EXCEPTION) << "Invalid data type size " << hccl_data_type_list_.size() << " diff shape size "
                       << hccl_kernel_input_shape_list_.size();
   }
-  ulong loop_size = hccl_data_type_list_.size();
+  loop_size_ = hccl_data_type_list_.size();
   if (common::AnfAlgo::GetInputTensorNum(anf_node) > 1 && op_name == kAllGatherOpName && fusion >= 1) {
-    loop_size *= static_cast<ulong>(rank_size);
+    loop_size_ *= static_cast<ulong>(rank_size);
   }
   if (op_name == kReduceScatterOpName && fusion >= 1) {
-    loop_size = common::AnfAlgo::GetOutputTensorNum(anf_node);
+    loop_size_ = common::AnfAlgo::GetOutputTensorNum(anf_node);
   }
-  for (ulong i = 0; i < loop_size; ++i) {
+}
+
+const std::vector<size_t> &HcclKernel::GetOutputSizeList() const {
+  size_t size = 0;
+  if (!mutable_output_size_list_.empty()) {
+    return mutable_output_size_list_;
+  }
+
+  for (ulong i = 0; i < loop_size_; ++i) {
     if (!HcomUtil::GetHcclOpSize(hccl_data_type_list_[0], hccl_kernel_output_shape_list_[i], &size)) {
       MS_LOG(ERROR) << "GetHcclOpOutputSize failed";
     }
@@ -213,12 +220,21 @@ const std::vector<size_t> &HcclKernel::GetOutputSizeList() const {
 const std::vector<size_t> &HcclKernel::GetWorkspaceSizeList() const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  auto hccl_node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(hccl_node);
+  auto func_graph = hccl_node->func_graph();
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto graph_run_mode = kernel_graph->is_graph_run_mode();
+
   bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  // Not task sink mode.
   if (!mutable_workspace_size_list_.empty() || hccl_data_type_list_.empty() || (!is_task_sink && mode == kGraphMode) ||
-      mode == kPynativeMode) {
+      (mode == kPynativeMode && !graph_run_mode)) {
     return mutable_workspace_size_list_;
   }
+  // Task sink mode.
   mutable_workspace_size_list_.emplace_back(
     hccl::HcclAdapter::GetInstance().CalcWorkspaceSize(anf_node_.lock(), hccl_data_type_list_[0]));
   return mutable_workspace_size_list_;
@@ -280,11 +296,19 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
       workspace_addr = workspace.at(0)->addr;
     }
 
-    results.emplace_back(
+    std::vector<void *> global_workspace_addr;
+    auto overflow_memory_ptr =
+      device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem(anf_node_.lock()->cast<CNodePtr>());
+    MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
+    global_workspace_addr.push_back(reinterpret_cast<void *>(overflow_memory_ptr));
+
+    HcclTaskInfoPtr hcclTaskInfo =
       std::make_shared<HcclTaskInfo>(unique_name_, stream_id, hccl::HcclAdapter::GetHcclType(anf_node), input_data_addr,
                                      output_data_addr, workspace_addr, task.workspace_size, task.stream_num,
                                      private_def, hccl::HcclAdapter::GetInstance().GetHcclOpsKernelInfoStore(),
-                                     hccl_count_, root_id_, op_type_, data_type, group_, NeedDump()));
+                                     hccl_count_, root_id_, op_type_, data_type, group_, NeedDump());
+    hcclTaskInfo->SetGlobalWorkspaceAddr(global_workspace_addr);
+    results.emplace_back(hcclTaskInfo);
   }
 
   return results;
@@ -344,6 +368,26 @@ bool HcclKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector
   return true;
 }
 
+void HcclKernel::UpdateOutputSizeList() {
+  auto anf_node = anf_node_.lock();
+  if (!anf_node) {
+    MS_LOG(EXCEPTION) << "anf_node pointer is expired.";
+  }
+  size_t size = 0;
+  hccl_kernel_output_shape_list_.clear();
+  mutable_output_size_list_.clear();
+  if (!HcomUtil::GetKernelOutputShape(anf_node, &hccl_kernel_output_shape_list_)) {
+    MS_LOG(EXCEPTION) << "GetKernelOutputShape fail!";
+  }
+
+  for (ulong i = 0; i < loop_size_; ++i) {
+    if (!HcomUtil::GetHcclOpSize(hccl_data_type_list_[0], hccl_kernel_output_shape_list_[i], &size)) {
+      MS_LOG(EXCEPTION) << "GetHcclOpOutputSize failed";
+    }
+    mutable_output_size_list_.push_back(size);
+  }
+}
+
 int HcclKernel::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                        const std::vector<KernelTensorPtr> &outputs,
                        const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
@@ -358,7 +402,7 @@ int HcclKernel::Resize(const BaseOperatorPtr &base_operator, const std::vector<K
   }
 
   MS_LOG(INFO) << "Start to InitOp. Node info: " << cnode->DebugString();
-
+  UpdateOutputSizeList();
   std::vector<ShapeVector> hccl_kernel_input_shape_list;
   if (!HcomUtil::GetKernelInputShape(cnode, &hccl_kernel_input_shape_list)) {
     MS_LOG(EXCEPTION) << "GetKernelInputShape fail! Node info: " << cnode->DebugString();
