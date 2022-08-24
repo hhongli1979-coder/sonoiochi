@@ -1427,23 +1427,6 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
   if (new_node == nullptr) {
     MS_LOG(EXCEPTION) << "Resolve node failed";
   }
-  if (IsValueNode<None>(new_node)) {
-    // Do not find the attribute.
-    constexpr auto max_args_len = 3;
-    bool has_default = (args_spec_list.size() == max_args_len);
-    if (!has_default) {
-      MS_EXCEPTION(AttributeError) << data << " object has no attribute " << symbol->symbol();
-    }
-    auto out_cnode = out_node->cast_ptr<CNode>();
-    MS_EXCEPTION_IF_NULL(out_cnode);
-    constexpr auto default_index = 3;
-    auto default_node = out_cnode->inputs()[default_index];
-    func_graph->ReplaceInOrder(out_node, default_node);
-    auto eng = out_conf->engine();
-    MS_EXCEPTION_IF_NULL(eng);
-    auto fn_conf = eng->MakeConfig(default_node, out_conf->context(), out_conf->func_graph());
-    return eng->ForwardConfig(out_conf, fn_conf);
-  }
   if (pipeline::GetJitLevel() == "O0" && IsValueNode<FuncGraph>(new_node)) {
     UpdateDebugInfo(GetValueNode<FuncGraphPtr>(new_node), out_node->scope(), out_node->debug_info());
   }
@@ -1675,7 +1658,7 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   if (data_args->isa<abstract::AbstractScalar>()) {
     ValuePtr data_value = data_args->BuildValue();
     if (data_value->isa<parse::InterpretedObject>()) {
-      MS_EXCEPTION(TypeError) << "Do not support to get attribute from interpret object.";
+      MS_EXCEPTION(TypeError) << "Do not support to get attribute from interpreted object.";
     }
   }
 

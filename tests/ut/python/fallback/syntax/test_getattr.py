@@ -632,6 +632,7 @@ def test_getattr_cell_obj_concate_input():
     assert out == 6
 
 
+@pytest.mark.skip(reason='Not support cell object getattr')
 def test_getattr_cell_obj_concate_input_and_default_value():
     """
     Feature: Syntax getattr.
@@ -652,6 +653,7 @@ def test_getattr_cell_obj_concate_input_and_default_value():
     assert out == 10
 
 
+@pytest.mark.skip(reason='Not support cell object getattr')
 def test_getattr_cell_obj_with_wrong_attr():
     """
     Feature: Syntax getattr.
