@@ -35,6 +35,7 @@ struct Common {
   static TypePtr GetTypeFromAbstract(const abstract::AbstractBasePtr &abs);
   static bool IsDynamicShape(const FrontendOpRunInfoPtr &op_run_info);
   static bool ValueHasDynamicShape(const ValuePtr &value);
+  static bool IsTensor(const ValuePtr &v);
   static PyNativeExecutorPtr GetPyNativeExecutor();
 };
 
@@ -42,10 +43,11 @@ struct Common {
 struct PyParser {
   static std::string GetPyObjId(const py::handle &obj);
   static std::string GetIdByPyObj(const py::object &obj);
-  static size_t GetTupleSize(const py::tuple &args);
-  static py::list FilterTensorArgs(const py::args &args, bool has_sens = false);
   static void SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object &prim_arg);
   static void ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs);
+  static std::string GetCellId(const py::object &cell, const py::args &args,
+                               const InputArgsInfoPtr &input_args_info = nullptr);
+  static InputArgsInfoPtr GetInputArgsInfo(const py::object &cell, const py::args &args, bool is_first_cell);
 };
 
 // Data convert
@@ -53,8 +55,8 @@ struct DataConvert {
   static ValuePtr PyObjToValue(const py::object &obj);
   static ValuePtr BaseRefToValue(const BaseRef &value);
   static ValuePtr VectorRefToValue(const VectorRef &vec_ref);
-  static void ConvertTupleArg(py::tuple *res, size_t *const index, const py::tuple &arg);
-  static py::tuple ConvertArgs(const py::tuple &args);
+  static void FlattenTupleArg(const ValuePtr &v, std::vector<ValuePtr> *flatten_v);
+  static void FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<ValuePtr> *flatten_v);
   static void GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target);
   static void ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_run_info,
                                            const tensor::CSRTensorPtr &csr_tensor, const PrimitivePtr &op_prim);

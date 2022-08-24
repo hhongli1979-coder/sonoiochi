@@ -62,6 +62,7 @@ struct FrontendOpRunInfo {
   int mix_type{0};
   PrimitivePyPtr op_prim;
   std::string op_info;
+  ValuePtr out_value;
   // Tensor id with Shape info
   mindspore::HashMap<std::string, abstract::ShapePtr> id_with_dynamic_shape;
   // Tensor input and with its value
@@ -71,6 +72,29 @@ struct FrontendOpRunInfo {
   py::list op_inputs;
 };
 using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
+
+struct InputArgsInfo {
+  InputArgsInfo() = default;
+  ~InputArgsInfo() = default;
+  InputArgsInfo(bool has_custom_bprop, size_t input_size, std::string obj_id)
+      : has_custom_bprop(has_custom_bprop), input_size(input_size), obj_id(std::move(obj_id)) {}
+
+  bool has_custom_bprop;
+  size_t input_size;
+  std::string obj_id;
+
+  std::string cell_id;
+  bool has_dynamic_sens{false};
+  PrimitivePyPtr custom_bprp_prim{nullptr};
+  ValuePtr out_value{nullptr};
+  std::string obj_str;
+  std::string input_args_id;
+  std::vector<std::string> input_arg_id_vec;
+  std::vector<ValuePtr> input_arg_value_vec;
+  std::vector<abstract::ShapePtr> input_arg_shape_vec;
+  std::vector<TypePtr> input_arg_type_vec;
+};
+using InputArgsInfoPtr = std::shared_ptr<InputArgsInfo>;
 }  // namespace pynative
 }  // namespace mindspore
 

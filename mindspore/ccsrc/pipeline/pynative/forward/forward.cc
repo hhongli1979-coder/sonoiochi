@@ -367,16 +367,10 @@ bool ForwardExecutor::GetOutputAbstract(const FrontendOpRunInfoPtr &op_run_info)
   return prim_cache_hit;
 }
 
-void ForwardExecutor::RunOpInner(py::object *ret, const FrontendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(ret);
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  Init();
-  *ret = ValueToPyData(RunOpForward(op_run_info));
-}
-
-ValuePtr ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
+void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+  Init();
   // 1.Set cast for inputs
   SetCastForInputs(op_run_info);
   // 2. Get input abstract
@@ -384,10 +378,9 @@ ValuePtr ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) 
   // 3.Get output abstract
   bool prim_cache_hit = GetOutputAbstract(op_run_info);
   // 4.Get output
-  const auto &out_value = GetOutput(op_run_info, prim_cache_hit);
+  GetOutput(op_run_info, prim_cache_hit);
   // 5. Do op grad
-  grad()->ProcessOpGradInfo(op_run_info, out_value);
-  return out_value;
+  grad()->ProcessOpGradInfo(op_run_info);
 }
 
 FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) {
@@ -427,7 +420,7 @@ ValuePtr ForwardExecutor::DoNopOutput(const FrontendOpRunInfoPtr &op_run_info) c
   return v;
 }
 
-ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info, bool prim_cache_hit) {
+void ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info, bool prim_cache_hit) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   const auto &prim = op_run_info->op_prim;
   MS_EXCEPTION_IF_NULL(prim);
@@ -436,11 +429,13 @@ ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info, boo
   if (!output[ATTR_VALUE].is_none()) {
     MS_LOG(DEBUG) << "Get output by constant folding, output is " << py::str(output[ATTR_VALUE]);
     op_run_info->output_get_by_infer_value = true;
-    return PyNativeAlgo::DataConvert::PyObjToValue(output[ATTR_VALUE]);
+    op_run_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(output[ATTR_VALUE]);
+    return;
   } else if (prim->is_const_prim()) {
     MS_LOG(DEBUG) << "Get const prim";
     op_run_info->output_get_by_infer_value = true;
-    return MakeValue("");
+    op_run_info->out_value = MakeValue("");
+    return;
   }
 
   // Add output abstract info into cache, the const value needs to infer evert step
@@ -452,20 +447,18 @@ ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info, boo
   }
 
   // Run op with selected backend, nop is no need run backend
-  ValuePtr out_real_value = nullptr;
   if (op_run_info->is_nop_prim) {
-    out_real_value = DoNopOutput(op_run_info);
+    op_run_info->out_value = DoNopOutput(op_run_info);
   } else {
-    out_real_value = RunOpWithBackendPolicy(op_run_info);
-    if (out_real_value->isa<ValueSequence>()) {
-      const auto &result_v_list = out_real_value->cast<ValueSequencePtr>();
+    op_run_info->out_value = RunOpWithBackendPolicy(op_run_info);
+    if (op_run_info->out_value->isa<ValueSequence>()) {
+      const auto &result_v_list = op_run_info->out_value->cast<ValueSequencePtr>();
       if (result_v_list->size() == 1 && op_run_info->base_op_run_info.abstract != nullptr &&
           !op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>()) {
-        out_real_value = result_v_list->value().front();
+        op_run_info->out_value = result_v_list->value().front();
       }
     }
   }
-  return out_real_value;
 }
 
 session::SessionPtr ForwardExecutor::GetCurrentSession(const std::string &device_target) {
@@ -593,10 +586,17 @@ void ForwardExecutor::ProcessBeforeNewGraph(const py::object &cell, const py::ar
   if (py::isinstance<Cell>(cell)) {
     PushForwardCell(cell);
   }
-  dynamic_shape()->SetFeedDynamicInputAbs(cell, args);
+
+  if (IsFirstCell()) {
+    if (dynamic_shape()->HasFeedDynamicInput()) {
+      const auto &input_args_info = PyNativeAlgo::PyParser::GetInputArgsInfo(cell, args, true);
+      dynamic_shape()->SetFeedDynamicInputAbs(input_args_info);
+    }
+    pipeline::CheckArgsValid(cell, args);
+  }
 }
 
-void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::args &args) {
+void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell) {
   if (py::isinstance<Cell>(cell)) {
     PopForwardCell();
   }

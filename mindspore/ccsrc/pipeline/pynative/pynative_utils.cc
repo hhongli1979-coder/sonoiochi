@@ -55,14 +55,16 @@ std::string Common::GetIdByValue(const ValuePtr &v) {
     return "Ellipsis";
   } else if (v->isa<ValueSequence>()) {
     auto p_list = v->cast<ValueSequencePtr>();
-    string prefix = v->isa<ValueTuple>() ? "Tuple" : "List";
+    string prefix = v->isa<ValueTuple>() ? "Tuple(" : "List(";
     if (p_list->size() == 0) {
       prefix = "Empty:";
     } else {
       for (size_t i = 0; i < p_list->size(); ++i) {
-        prefix += ":" + GetIdByValue(p_list->value()[i]);
+        prefix += GetIdByValue(p_list->value()[i]) + ":";
       }
     }
+    prefix.pop_back();
+    prefix += ")";
     return prefix;
   }
   MS_LOG(DEBUG) << "Get type " << v->ToString();
@@ -94,6 +96,16 @@ bool Common::ValueHasDynamicShape(const ValuePtr &value) {
                        [](const ValuePtr &elem) { return ValueHasDynamicShape(elem); });
   }
   return false;
+}
+
+bool Common::IsTensor(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  if (v->isa<ValueSequence>()) {
+    auto v_tuple = v->cast<ValueSequencePtr>();
+    return std::all_of(v_tuple->value().begin(), v_tuple->value().end(),
+                       [](const ValuePtr &elem) { return IsTensor(elem); });
+  }
+  return v->isa<tensor::Tensor>() || v->isa<tensor::MetaSparseTensor>();
 }
 
 PyNativeExecutorPtr Common::GetPyNativeExecutor() {
@@ -132,14 +144,16 @@ std::string PyParser::GetIdByPyObj(const py::object &obj) {
     return "Ellipsis";
   } else if (py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj)) {
     auto p_list = py::cast<py::tuple>(obj);
-    string prefix = py::isinstance<py::tuple>(obj) ? "Tuple" : "List";
+    string prefix = py::isinstance<py::tuple>(obj) ? "Tuple(" : "List(";
     if (p_list.empty()) {
       prefix = "Empty:";
     } else {
       for (size_t i = 0; i < p_list.size(); ++i) {
-        prefix += ":" + PyParser::GetIdByPyObj(p_list[i]);
+        prefix += PyParser::GetIdByPyObj(p_list[i]) + ":";
       }
     }
+    prefix.pop_back();
+    prefix += ")";
     return prefix;
   }
   // For id with value and obj can be the same
@@ -148,37 +162,6 @@ std::string PyParser::GetIdByPyObj(const py::object &obj) {
     return DataConvert::PyObjToValue(obj)->ToString();
   }
   return GetPyObjId(obj);
-}
-
-size_t PyParser::GetTupleSize(const py::tuple &args) {
-  size_t count = 0;
-  for (size_t i = 0; i < args.size(); i++) {
-    if (py::isinstance<py::tuple>(args[i])) {
-      count += GetTupleSize(args[i]);
-    } else {
-      count += 1;
-    }
-  }
-  return count;
-}
-
-py::list PyParser::FilterTensorArgs(const py::args &args, bool has_sens) {
-  size_t size = args.size();
-  if (size == 0 && has_sens) {
-    MS_LOG(EXCEPTION) << "The size of args is 0, when the flag of sens is set to True";
-  }
-  py::list only_tensors;
-  size_t forward_args_size = has_sens ? size - 1 : size;
-  for (size_t i = 0; i < forward_args_size; ++i) {
-    if (py::isinstance<tensor::Tensor>(args[i]) || py::isinstance<tensor::CSRTensor>(args[i]) ||
-        py::isinstance<tensor::COOTensor>(args[i])) {
-      only_tensors.append(args[i]);
-    }
-  }
-  if (has_sens) {
-    only_tensors.append(args[forward_args_size]);
-  }
-  return only_tensors;
 }
 
 void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object &prim_arg) {
@@ -203,6 +186,71 @@ void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, 
     const auto &obj = op_inputs[i];
     (void)op_run_info->input_value.emplace_back(PyNativeAlgo::DataConvert::PyObjToValue(op_inputs[i]));
   }
+}
+
+std::string PyParser::GetCellId(const py::object &cell, const py::args &args, const InputArgsInfoPtr &input_args_info) {
+  auto cell_id = GetIdByPyObj(cell);
+  auto fn = [&cell_id](const abstract::AbstractBasePtr &abs) {
+    MS_EXCEPTION_IF_NULL(abs);
+    auto shape = abs->BuildShape();
+    auto type = abs->BuildType();
+    cell_id += "_" + shape->ToString();
+    cell_id += type->ToString();
+  };
+
+  const auto &forward_executor = Common::GetPyNativeExecutor()->forward_executor();
+  for (size_t i = 0; i < args.size(); i++) {
+    std::string arg_id;
+    if (input_args_info == nullptr) {
+      arg_id = PyNativeAlgo::PyParser::GetIdByPyObj(args[i]);
+    } else {
+      arg_id = input_args_info->input_arg_id_vec[i];
+    }
+    // Get dynamic input, like data sink
+    const auto item = forward_executor->dynamic_shape()->id_with_dynamic_abs().find(arg_id);
+    if (item != forward_executor->dynamic_shape()->id_with_dynamic_abs().end()) {
+      MS_LOG(DEBUG) << "Input " << i << " get dynamic input";
+      fn(item->second);
+      continue;
+    }
+
+    // Find in step process
+    const auto it = forward_executor->node_abs_map().find(arg_id);
+    if (it != forward_executor->node_abs_map().end()) {
+      fn(it->second);
+    } else {
+      const auto &value = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
+      auto abs = value->ToAbstract();
+      MS_EXCEPTION_IF_NULL(abs);
+      if (abs->isa<abstract::AbstractTensor>()) {
+        abs->set_value(kAnyValue);
+      }
+      forward_executor->SetNodeAbsMap(arg_id, abs);
+      fn(abs);
+    }
+  }
+  return cell_id;
+}
+
+InputArgsInfoPtr PyParser::GetInputArgsInfo(const py::object &cell, const py::args &args, bool is_first_cell) {
+  bool has_custom_bprop = py::hasattr(cell, parse::CUSTOM_BPROP_NAME);
+  const auto &obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(cell);
+  const auto &input_args_info = std::make_shared<InputArgsInfo>(has_custom_bprop, args.size(), obj_id);
+  for (size_t i = 0; i < args.size(); i++) {
+    const auto &id = PyNativeAlgo::PyParser::GetIdByPyObj(args[i]);
+    input_args_info->input_arg_id_vec.emplace_back(id);
+  }
+  if (is_first_cell) {
+    input_args_info->obj_str = string(py::str(cell));
+    for (size_t i = 0; i < args.size(); i++) {
+      input_args_info->input_args_id += input_args_info->input_arg_id_vec[i] + "_";
+      input_args_info->input_arg_value_vec.emplace_back(PyNativeAlgo::DataConvert::PyObjToValue(args[i]));
+    }
+  }
+  input_args_info->cell_id = GetCellId(cell, args, input_args_info);
+  MS_LOG(DEBUG) << "cell_id is " << obj_id << ", is first grad cell " << is_first_cell << ", input args info ptr "
+                << input_args_info;
+  return input_args_info;
 }
 
 ValuePtr DataConvert::PyObjToValue(const py::object &obj) {
@@ -247,39 +295,32 @@ ValuePtr DataConvert::VectorRefToValue(const VectorRef &vec_ref) {
   return std::make_shared<ValueTuple>(v_list);
 }
 
-void DataConvert::ConvertTupleArg(py::tuple *res, size_t *const index, const py::tuple &arg) {
-  MS_EXCEPTION_IF_NULL(res);
-  MS_EXCEPTION_IF_NULL(index);
-  auto res_size = res->size();
-  for (size_t i = 0; i < arg.size(); i++) {
-    if (py::isinstance<py::tuple>(arg[i])) {
-      ConvertTupleArg(res, index, arg[i]);
-    } else {
-      if (*index >= res_size) {
-        MS_LOG(EXCEPTION) << "Convert tuple error, index is greater than tuple size, index " << (*index)
-                          << ", tuple size " << res_size;
-      }
-      (*res)[(*index)++] = arg[i];
+void DataConvert::FlattenTupleArg(const ValuePtr &v, std::vector<ValuePtr> *flatten_v) {
+  MS_EXCEPTION_IF_NULL(v);
+  MS_EXCEPTION_IF_NULL(flatten_v);
+  const auto &v_vec = v->cast<ValueSequencePtr>();
+  size_t v_vec_size = v_vec->size();
+  for (size_t i = 0; i < v_vec_size; ++i) {
+    const auto &elem_v = v_vec->value()[i];
+    if (elem_v->isa<ValueSequence>()) {
+      FlattenTupleArg(elem_v, flatten_v);
+    } else if (PyNativeAlgo::Common::IsTensor(elem_v)) {
+      flatten_v->emplace_back(elem_v);
     }
   }
 }
 
-py::tuple DataConvert::ConvertArgs(const py::tuple &args) {
-  size_t tuple_size = PyParser::GetTupleSize(args);
-  py::tuple res(tuple_size);
-  size_t index = 0;
-  for (size_t i = 0; i < args.size(); i++) {
-    if (py::isinstance<py::tuple>(args[i])) {
-      ConvertTupleArg(&res, &index, args[i]);
-    } else {
-      if (index >= tuple_size) {
-        MS_LOG(EXCEPTION) << "Convert error, index is greater than tuple size, index " << index << ", tuple size "
-                          << tuple_size;
-      }
-      res[index++] = args[i];
+void DataConvert::FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<ValuePtr> *flatten_v) {
+  MS_EXCEPTION_IF_NULL(flatten_v);
+  for (size_t i = 0; i < v_vec.size(); ++i) {
+    const auto &v = v_vec[i];
+    MS_EXCEPTION_IF_NULL(v);
+    if (v->isa<ValueSequence>()) {
+      FlattenTupleArg(v, flatten_v);
+    } else if (PyNativeAlgo::Common::IsTensor(v)) {
+      flatten_v->emplace_back(v);
     }
   }
-  return res;
 }
 
 bool DataConvert::RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
@@ -299,7 +340,7 @@ bool DataConvert::RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_ru
   if (input_index >= input_names_vec.size()) {
     MS_LOG(EXCEPTION) << "The input index: " << input_index << " is larger than the input names vector size!";
   }
-  auto input_name = input_names_vec[input_index];
+  const auto &input_name = input_names_vec[input_index];
   if (v->isa<tensor::Tensor>()) {
     auto tensor = v->cast<tensor::TensorPtr>();
     if (tensor->data().const_data() == nullptr) {
@@ -374,7 +415,7 @@ void DataConvert::ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_ru
   MS_EXCEPTION_IF_NULL(op_prim);
   MS_EXCEPTION_IF_NULL(csr_tensor);
   constexpr int input_num = 3;
-  auto input_names = op_prim->GetAttr(kAttrInputNames);
+  const auto input_names = op_prim->GetAttr(kAttrInputNames);
   if (input_names == nullptr) {
     MS_LOG(DEBUG) << "input_names are nullptr";
     return;

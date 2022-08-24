@@ -381,9 +381,7 @@ class GradOperation(GradOperation_):
             @_wrap_func
             def after_grad(*args, **kwargs):
                 self._pynative_forward_run(fn, grad_, args, kwargs)
-                _pynative_executor.grad(fn, grad_, weights, self.grad_position, *args, **kwargs)
-                out = _pynative_executor(fn, grad_.sens_param, *args, **kwargs)
-                _pynative_executor.clear_grad(fn, *args, **kwargs)
+                out = _pynative_executor(fn, grad_, weights, self.grad_position, *args, **kwargs)
                 return out
         else:
             grad_.pynative_ = True
@@ -528,9 +526,7 @@ class _Grad(GradOperation_):
             def after_grad(*args, **kwargs):
                 forward_flag = self.get_value or self.has_aux
                 res = self._pynative_forward_run(fn, grad_, forward_flag, args, kwargs)
-                _pynative_executor.grad(fn, grad_, weights, grad_position, *args, **kwargs)
-                out = _pynative_executor(fn, grad_.sens_param, *args, **kwargs)
-                _pynative_executor.clear_grad(fn, *args, **kwargs)
+                out = _pynative_executor(fn, grad_, weights, grad_position, *args, **kwargs)
                 if self.get_value:
                     return res, out
                 if self.has_aux:

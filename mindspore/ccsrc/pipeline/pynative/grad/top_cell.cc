@@ -14,31 +14,31 @@
  * limitations under the License.
  */
 #include "pipeline/pynative/grad/top_cell.h"
+#include <sstream>
+#include <iostream>
 #include "pipeline/pynative/pynative_utils.h"
 #include "ir/tensor.h"
 #include "runtime/device/device_address.h"
 
 namespace mindspore {
 namespace pynative {
-void TopCellInfo::SetCellSelfInfoForTopCell(const py::object &cell, const py::args &args) {
-  std::vector<std::string> args_id;
-  std::vector<abstract::ShapePtr> args_shape;
-  std::vector<TypePtr> args_type;
-  for (size_t i = 0; i < args.size(); ++i) {
-    auto value = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
-    MS_EXCEPTION_IF_NULL(value);
-    auto abs = value->ToAbstract();
-    auto shape_ptr = abs->BuildShape()->cast<abstract::ShapePtr>();
-    if (shape_ptr == nullptr) {
-      return;
-    }
-    (void)args_id.emplace_back(PyNativeAlgo::PyParser::GetIdByPyObj(args[i]));
-    (void)args_shape.emplace_back(shape_ptr);
-    (void)args_type.emplace_back(abs->BuildType());
+namespace {
+void SplitString(const std::string &str, std::vector<std::string> *id_vec) {
+  MS_EXCEPTION_IF_NULL(id_vec);
+  auto first_paren = str.find_first_of('(');
+  if (first_paren == std::string::npos) {
+    MS_LOG(EXCEPTION) << "Get wrong str " << str;
   }
-  set_cell_self_info(
-    std::make_shared<CellSelfInfo>(PyNativeAlgo::PyParser::GetIdByPyObj(cell), args_id, args_shape, args_type));
+  size_t str_size = str.size();
+  const auto &sub_str = str.substr(first_paren, str_size - first_paren - 1);
+  MS_LOG(DEBUG) << "Get sub str " << sub_str;
+  std::stringstream ss(sub_str);
+  std::string t;
+  while (getline(ss, t, ':')) {
+    id_vec->emplace_back(t);
+  }
 }
+}  // namespace
 
 bool TopCellInfo::IsSubCell(const std::string &cell_id) const {
   if (sub_cell_list_.empty()) {
@@ -128,14 +128,10 @@ void TopCellInfo::Clear() {
   op_info_with_ms_func_forward_tensors_.clear();
 }
 
-void TopCellInfo::ResetTopCellInfo(const py::args &args) {
+void TopCellInfo::ResetTopCellInfo(const std::string &input_args_id) {
   op_num_ = 0;
   all_op_info_.clear();
   set_forward_already_run(true);
-  std::string input_args_id;
-  for (size_t i = 0; i < args.size(); ++i) {
-    input_args_id += PyNativeAlgo::PyParser::GetIdByPyObj(args[i]) + "_";
-  }
   set_input_args_id(input_args_id);
 }
 
@@ -212,48 +208,46 @@ void TopCellInfo::SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::str
   graph_info->node_map[id] = std::make_pair(node, index);
 }
 
-void TopCellInfo::SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const ValuePtr &v, const AnfNodePtr &node,
+void TopCellInfo::SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const string &id, const AnfNodePtr &node,
                                              bool is_param) {
-  MS_EXCEPTION_IF_NULL(v);
-  if (!v->isa<ValueSequence>()) {
+  if (id.find("Tuple") == std::string::npos && id.find("List") == std::string::npos) {
     return;
   }
-  auto tuple = v->cast<ValueSequencePtr>()->value();
-  auto tuple_size = static_cast<int64_t>(tuple.size());
+  std::vector<std::string> id_vec;
+  SplitString(id, &id_vec);
+  auto tuple_size = static_cast<int64_t>(id_vec.size());
   for (int64_t i = 0; i < tuple_size; ++i) {
     // tuple slice used size_t
-    auto id = PyNativeAlgo::Common::GetIdByValue(tuple[static_cast<size_t>(i)]);
     if (is_param && node->isa<Parameter>()) {
       auto param = node->cast<ParameterPtr>();
       MS_EXCEPTION_IF_NULL(param);
       SetParamNodeMapInGraphInfoMap(g, id, param);
     }
     SetNodeMapInGraphInfoMap(g, id, node, i);
-    SetTupleItemArgsToGraphInfoMap(g, tuple[i], node, std::vector<int64_t>{i}, is_param);
+    SetTupleItemArgsToGraphInfoMap(g, id_vec[i], node, std::vector<int64_t>{i}, is_param);
   }
 }
 
-void TopCellInfo::SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const ValuePtr &v, const AnfNodePtr &node,
+void TopCellInfo::SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const string &id, const AnfNodePtr &node,
                                                  const std::vector<int64_t> &index_sequence, bool is_param) {
-  MS_EXCEPTION_IF_NULL(v);
-  if (!v->isa<ValueSequence>()) {
+  if (id.find("Tuple") == std::string::npos && id.find("List") == std::string::npos) {
     return;
   }
   MS_EXCEPTION_IF_NULL(node);
-  auto tuple = v->cast<ValueSequencePtr>()->value();
-  auto tuple_size = static_cast<int64_t>(tuple.size());
+  std::vector<std::string> id_vec;
+  SplitString(id, &id_vec);
+  auto tuple_size = static_cast<int64_t>(id_vec.size());
   for (int64_t i = 0; i < tuple_size; ++i) {
     std::vector<int64_t> tmp = index_sequence;
     (void)tmp.emplace_back(i);
     // tuple slice used size_t
-    auto id = PyNativeAlgo::Common::GetIdByValue(tuple[static_cast<size_t>(i)]);
     if (is_param && node->isa<Parameter>()) {
       auto param = node->cast<ParameterPtr>();
       MS_EXCEPTION_IF_NULL(param);
-      SetParamNodeMapInGraphInfoMap(g, id, param);
+      SetParamNodeMapInGraphInfoMap(g, id_vec[i], param);
     }
     SetNodeMapInGraphInfoMap(g, id, node, tmp);
-    SetTupleItemArgsToGraphInfoMap(g, tuple[i], node, tmp, is_param);
+    SetTupleItemArgsToGraphInfoMap(g, id_vec[i], node, tmp, is_param);
   }
 }
 
@@ -267,10 +261,10 @@ std::string TopCellInfo::GetAlreadyRunCellId(const std::string &cell_id) const {
 }
 
 void TopCellInfo::ChangeTopCellInfo(size_t args_size) {
-  std::string new_cell_id = this->cell_self_info()->cell_self_id;
+  std::string new_cell_id = input_args_info_->obj_id;
   for (size_t i = 0; i < args_size; ++i) {
-    new_cell_id += "_" + this->cell_self_info()->args_shape[i]->ToString();
-    new_cell_id += this->cell_self_info()->args_type[i]->ToString();
+    new_cell_id += "_" + input_args_info_->input_arg_shape_vec[i]->ToString();
+    new_cell_id += input_args_info_->input_arg_type_vec[i]->ToString();
   }
   MS_LOG(DEBUG) << "Change top cell " << this->cell_id() << " to be dynamic " << new_cell_id;
   set_cell_id(new_cell_id);
