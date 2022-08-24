@@ -38,6 +38,7 @@
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/run_op_helper.h"
 #include "runtime/pynative/graph_adapter.h"
+#include "runtime/pynative/op_compile_cache.h"
 #include "distributed/recovery/recovery_context.h"
 #include "include/common/utils/scoped_long_running.h"
 #ifdef ENABLE_DEBUGGER
@@ -1397,7 +1398,7 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
   size_t position = 0;
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   for (const auto &graph_info_to_context : graph_info_to_device_context_) {
-    const auto &graph = graph_compiler_->Fetch(graph_info_to_context.first);
+    const auto &graph = pynative::OpCompileCache::GetInstance().GetGraph(graph_info_to_context.first);
     MS_EXCEPTION_IF_NULL(graph);
     (void)graphs.emplace_back(graph);
     (void)device_contexts.emplace_back(graph_info_to_context.second);
@@ -1426,7 +1427,7 @@ void MindRTBackend::EraseSingleOpCache(const ActorInfo &actor_info, const std::s
                                        const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
-  graph_compiler_->EraseSingleOpCache(graph_info, graph->graph_id());
+  pynative::OpCompileCache::GetInstance().Erase(graph_info, graph->graph_id());
   actor_to_graph_compiler_info_.erase(actor_info);
   (void)graph_info_to_device_context_.erase(graph_info);
 }
@@ -1533,10 +1534,9 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
   }
   const auto &graph = graph_compiler_info->graphs_.front();
   MS_EXCEPTION_IF_NULL(graph);
-  const auto &output_nodes = graph_compiler_->GetGraphOutputNodes(graph->graph_id());
-
   runtime::UpdateDeviceAddress(graph, GetTensorWithoutValueMask(op_run_info),
                                graph_compiler_info->device_contexts_.front());
+  const auto &output_nodes = pynative::OpCompileCache::GetInstance().GetGraphOutput(graph->graph_id());
   UpdateOutput(output_nodes, outputs);
 
   auto ms_context = MsContext::GetInstance();
@@ -1572,8 +1572,6 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
   // Fetch outputs.
   const auto &graph = graph_compiler_info->graphs_.front();
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(graph_compiler_);
-  const auto &output_nodes = graph_compiler_->GetGraphOutputNodes(graph->graph_id());
   MS_EXCEPTION_IF_NULL(outputs);
 
   auto device_context = graph_compiler_info->device_contexts_.front();
@@ -1603,6 +1601,7 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
   if (!op_run_info->is_infer) {
     ReleaseForwardOutput(op_run_info->base_op_run_info.input_tensor);
   }
+  const auto &output_nodes = pynative::OpCompileCache::GetInstance().GetGraphOutput(graph->graph_id());
   UpdateOutput(output_nodes, outputs);
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddress(graph, device_context);
@@ -1647,7 +1646,7 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
     bool is_dynamic_shape =
       op_run_info->base_op_run_info.has_dynamic_output || op_run_info->base_op_run_info.has_dynamic_input;
     if (is_dynamic_shape) {
-      const auto &graph = graph_compiler_->Fetch(op_run_info->base_op_run_info.graph_info);
+      const auto &graph = pynative::OpCompileCache::GetInstance().GetGraph(op_run_info->base_op_run_info.graph_info);
       MS_EXCEPTION_IF_NULL(graph);
       graph->UpdateGraphDynamicAttr();
       // Dynamic shape but select static op, must no cache

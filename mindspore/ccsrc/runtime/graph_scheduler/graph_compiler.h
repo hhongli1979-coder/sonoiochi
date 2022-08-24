@@ -30,6 +30,7 @@
 #include "backend/common/session/session_factory.h"
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
+#include "runtime/pynative/op_compile_cache.h"
 
 namespace mindspore {
 using device::DeviceContext;
@@ -115,9 +116,6 @@ class GraphCompiler {
   // Get graph by graph id, if not exist return nullptr, used in Graph mode.
   KernelGraphPtr Fetch(GraphId graph_id) const;
 
-  // Get graph by graph info, if not exist return nullptr, used in PyNative mode.
-  KernelGraphPtr Fetch(const GraphInfo &graph_info) const;
-
   // The following four methods used in PyNative back propagation to split complete kernel graph to single
   // op graph, and these methods will be removed to class MindRTBackend after deleting session module.
 
@@ -177,15 +175,10 @@ class GraphCompiler {
   // operator.
   void ClearAllBucket(const GraphId &graph_id);
 
-  const std::vector<KernelWithIndex> &GetGraphOutputNodes(GraphId graph_id) const;
-
   // Register a summary callback function, which is called in the final stages of summary.
   void RegisterSummaryCallBackFunc(const CallBackFunc &callback) const;
   // Execute graph summary.
   void Summary(const std::vector<KernelGraphPtr> &graphs) const;
-
-  // Remove single op kernel graph cache and output nodes cache.
-  void EraseSingleOpCache(const GraphInfo &graph_info, const GraphId &graph_id);
 
   // The implementation of compiling graph in Graph Mode, including optimizing graph,
   // setting operator info, creating kernel and transforming kernel graph to ActorSet.
@@ -211,11 +204,6 @@ class GraphCompiler {
 
   // Set Graph's dependencies for pre_graph and post_graph.
   void SetGraphDependency(const KernelGraphPtr &graph, const GraphSegmentPtr &segment) const;
-
-  // Single op kernel graph cache for PyNative mode.
-  mindspore::HashMap<GraphInfo, KernelGraphPtr> run_op_graphs_;
-  // Single op kernel graph output nodes cache for PyNative mode.
-  mindspore::HashMap<GraphId, std::vector<KernelWithIndex>> run_op_graph_output_nodes_;
 
   // The member variable 'session_' will be removed after removing session module.
   // Now all the GraphCompiler share the same 'session_'.
