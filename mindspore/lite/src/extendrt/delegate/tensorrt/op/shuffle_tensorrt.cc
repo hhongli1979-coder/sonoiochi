@@ -123,9 +123,11 @@ int ShuffleTensorRT::AddInnerOp(TensorRTContext *ctx) {
     MS_LOG(ERROR) << "Unsupported op type for " << op_name_;
     return RET_ERROR;
   }
-  auto output_helper = ITensorHelper{shuffler_output_, out_format_, true};
-  ctx->RegisterTensor(output_helper, out_tensors_[0].Name());
-  MS_LOG(DEBUG) << "output " << GetTensorFormat(output_helper);
+  if (ret == RET_OK) {
+    auto output_helper = ITensorHelper{shuffler_output_, out_format_, true};
+    ctx->RegisterTensor(output_helper, out_tensors_[0].Name());
+    MS_LOG(DEBUG) << "output " << GetTensorFormat(output_helper);
+  }
   return ret;
 }
 
@@ -256,11 +258,17 @@ int ShuffleTensorRT::AddFlattenOp(nvinfer1::IShuffleLayer *shuffle_layer) {
 }
 
 int ShuffleTensorRT::AddExpandDimsOp(nvinfer1::IShuffleLayer *shuffle_layer) {
-  if (in_tensors_[1].DataType() != DataType::kNumberTypeInt32) {
+  int axis;
+  if (in_tensors_[1].DataType() == DataType::kNumberTypeInt64) {
+    auto axis_data = static_cast<const int64_t *>(in_tensors_[1].Data());
+    axis = axis_data[0];
+  } else if (in_tensors_[1].DataType() == DataType::kNumberTypeInt32) {
+    auto axis_data = static_cast<const int32_t *>(in_tensors_[1].Data());
+    axis = axis_data[0];
+  } else {
     MS_LOG(WARNING) << op_name_ << " axis tensor data type is " << static_cast<int>(in_tensors_[1].DataType());
+    return RET_ERROR;
   }
-  auto axis_data = static_cast<const int *>(in_tensors_[1].Data());
-  int axis = axis_data[0];
   shuffler_output_ = ExpandDim(shuffle_layer, shuffler_input_, axis);
   return shuffler_output_ == nullptr ? RET_ERROR : RET_OK;
 }
