@@ -25,11 +25,14 @@ from mindspore.pandas.compiler.graph import ExecutionPlan, PhysicalPlan
 
 @ray.remote
 class CoordinatorActor:
-    def __init__(self, plan, debug, pr_stats, pr_details):
-        if mpd.config.process_mode == 'batch':
-            self.coordinator = BatchCoordinator(plan, debug, pr_stats, pr_details)
+    def __init__(self, plan, debug, pr_stats, pr_details,
+                 cfg_process_mode, cfg_concurrency, cfg_runtime, cfg_stream_parallelism, cfg_stream_repartition):
+        if cfg_process_mode == 'batch':
+            self.coordinator = BatchCoordinator(plan, debug, pr_stats, pr_details, cfg_concurrency, cfg_runtime)
         else:
-            self.coordinator = StreamCoordinator(plan, debug, pr_stats, pr_details)
+            self.coordinator = StreamCoordinator(plan, debug, pr_stats, pr_details,
+                                                 cfg_concurrency, cfg_runtime, cfg_stream_parallelism,
+                                                 cfg_stream_repartition)
 
     def run(self):
         return self.coordinator.run()
@@ -38,13 +41,16 @@ class CoordinatorActor:
 ## Coordinators access Eager frames which has partition list of all partitions.  
 ## Coordinator will loop over partitions and execute target function in parallel 
 class BatchCoordinator:
-    def __init__(self, plan, debug, pr_stats, pr_details):
+    def __init__(self, plan, debug, pr_stats, pr_details, cfg_concurrency, cfg_runtime):
+        # TODO: Does BatchCoordinator need cfg_concurrency and cfg_runtime? if no, then do not add
         self.plan = plan.create_copy()
         self.graph = plan.graph
         self.root = plan.root
         self.debug = debug
         self.pr_stats = pr_stats
         self.pr_details = pr_details
+        self.cfg_concurrency = cfg_concurrency
+        self.cfg_runtime = cfg_runtime
 
 
     def run_task_chain(self, node_id, **kwargs):
@@ -94,7 +100,8 @@ class BatchCoordinator:
 
                 if name == Operator.REGION:
                     #TODO: anyway to get rid of the recursive call?
-                    temp_exec = BatchCoordinator(func, self.debug, self.pr_stats, self.pr_details)
+                    temp_exec = BatchCoordinator(func, self.debug, self.pr_stats, self.pr_details,
+                                                 self.cfg_concurrency, self.cfg_runtime)
                     result = temp_exec.run()
                     result.node_id = node_id
                     self.plan.cache(node_id, result)
@@ -127,13 +134,18 @@ class BatchCoordinator:
 
 
 class StreamCoordinator:
-    def __init__(self, plan, debug, pr_stats, pr_details):
+    def __init__(self, plan, debug, pr_stats, pr_details, cfg_concurrency, cfg_runtime, cfg_stream_parallelism,
+                 cfg_stream_repartition):
         self.plan = plan
         self.graph = plan.graph
         self.root = plan.root
         self.debug = debug
         self.pr_stats = pr_stats
         self.pr_details = pr_details
+        self.cfg_concurrency = cfg_concurrency
+        self.cfg_runtime = cfg_runtime
+        self.cfg_stream_parallelism = cfg_stream_parallelism
+        self.cfg_stream_repartition = cfg_stream_repartition
 
 
     def run(self):
@@ -152,7 +164,9 @@ class StreamCoordinator:
                 kwargs = copy.deepcopy(args)
 
                 if name == Operator.REGION:
-                    temp_exec = RegionCoordinator(func, self.debug, self.pr_stats, self.pr_details)
+                    temp_exec = RegionCoordinator(func, self.debug, self.pr_stats, self.pr_details,
+                                                  self.cfg_concurrency, self.cfg_runtime, self.cfg_stream_parallelism,
+                                                  self.cfg_stream_repartition)
                     output = temp_exec.run()
                     result = mpd.Parallel(output)
                     result.node_id = node_id
@@ -171,13 +185,19 @@ class StreamCoordinator:
 
 
 class RegionCoordinator:
-    def __init__(self, plan, debug, pr_stats, pr_details):
+    def __init__(self, plan, debug, pr_stats, pr_details, cfg_concurrency, cfg_runtime, cfg_stream_parallelism,
+                 cfg_stream_repartition):
         self.plan = plan
         self.graph = plan.graph
         self.root = plan.root
         self.debug = debug
         self.pr_stats = pr_stats
         self.pr_details = pr_details
+        self.cfg_concurrency = cfg_concurrency
+        self.cfg_runtime = cfg_runtime
+        self.cfg_stream_parallelism = cfg_stream_parallelism
+        self.cfg_stream_repartition = cfg_stream_repartition
+
 
         # Create Parallelized execution plan
         self.exec_plan = ExecutionPlan()
@@ -198,7 +218,7 @@ class RegionCoordinator:
             #print('physical graph node id', node_id, ' func', func, ' name', name)
             
             if name in [Operator.MAP1, Operator.GROUPBY, Operator.REDUCEBYKEY]:
-                for i in range(mpd.config.stream_parallelism):
+                for i in range(self.cfg_stream_parallelism):
                     new_node_id = self.exec_plan.clone_node(node)
                     res = plan.result(node_id)
                     if res is not None:

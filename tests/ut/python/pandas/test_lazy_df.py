@@ -295,7 +295,7 @@ def skip_test_stream_ray_dist_count():
     helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='dist', helper_op='count')
 
 
-def skip_test_batch_multithread_notdist_debug_count():
+def test_batch_multithread_notdist_debug_count():
     helper_testing_mode_manager(process_mode='batch', concurrency='multithread', runtime='notdist', helper_op='count',
                                 enable_debug=True)
 
@@ -623,7 +623,7 @@ if __name__ == '__main__':
     # skip_test_batch_ray_dist_count()
     test_stream_ray_notdist_count()
     # skip_test_stream_ray_dist_count()
-    # skip_test_batch_multithread_notdist_debug_count()
+    test_batch_multithread_notdist_debug_count()
 
     test_batch_multithread_notdist_max()
     test_batch_multiprocess_notdist_max()
