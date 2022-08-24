@@ -86,6 +86,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     child_graph_result_ = graph.child_graph_result_;
     execution_order_ = graph.execution_order_;
     mem_reuse_exec_order_ = graph.mem_reuse_exec_order_;
+    somas_device_address_list_ = graph.somas_device_address_list_;
     graph_id_ = graph.graph_id_;
     device_target_ = graph.device_target_;
     stream_distinction_label_ = graph.stream_distinction_label_;
@@ -470,6 +471,10 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   SomasInfo *MutableSomasInfo() const { return somas_info_.get(); }
   size_t somas_whole_block_size() const { return somas_info_->whole_block_size_; }
   const std::map<size_t, size_t> &somas_merged_blocks_map() const { return somas_info_->merged_blocks_map_; }
+  // somas tensor address list operation
+  device::DeviceAddressPtrList GetSomasDeviceMemoryList() const { return somas_device_address_list_; }
+  void ReleaseSomasDeviceMemory() { somas_device_address_list_.clear(); }
+  void AddToSomasDeviceMemoryList(const device::DeviceAddressPtr &addr) { somas_device_address_list_.push_back(addr); }
 
  private:
   // remove value node form graph
@@ -500,6 +505,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;
   std::vector<CNodePtr> mem_reuse_exec_order_;
+  device::DeviceAddressPtrList somas_device_address_list_;
   uint32_t graph_id_;
   uint32_t stream_distinction_label_;
   DeviceType device_target_;
