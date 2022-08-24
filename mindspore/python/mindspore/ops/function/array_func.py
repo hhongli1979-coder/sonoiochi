@@ -174,9 +174,8 @@ def matrix_band_part(x, lower, upper):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
         >>> x = Tensor(np.ones([2, 4, 4]).astype(np.float32))
-        >>> output = F.matrix_band_part(x, 2, 1)
+        >>> output = ops.matrix_band_part(x, 2, 1)
         >>> print(output)
         [[[1. 1. 0. 0.]
           [1. 1. 1. 0.]
@@ -211,10 +210,9 @@ def padding(x, pad_dim_size=8):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
         >>> x = Tensor(np.array([[8], [10]]), mindspore.float32)
         >>> pad_dim_size = 4
-        >>> output = F.padding(x, pad_dim_size)
+        >>> output = ops.padding(x, pad_dim_size)
         >>> print(output)
         [[ 8.  0.  0.  0.]
          [10.  0.  0.  0.]]
@@ -2725,23 +2723,13 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
-        >>> input_x = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32), name="input_x")
-        >>> indices = Tensor(np.array([[1, 0, 2], [0, 2, 1]]), mindspore.int32)
-        >>> updates = Tensor(np.array([[1, 1, 1], [1, 1, 1]]), mindspore.float32)
-        >>> axis = 0
-        >>> reduction = "add"
-        >>> output = F.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
-        >>> print(output)
-        [[ 2.0  3.0  3.0]
-         [ 5.0  5.0  7.0]
-         [ 7.0  9.0  10.0]]
+        >>> from mindspore import ops
         >>> input_x = Parameter(Tensor(np.array([[1, 2, 3, 4, 5]]), mindspore.float32), name="x")
         >>> indices = Tensor(np.array([[2, 4]]), mindspore.int32)
         >>> updates = Tensor(np.array([[8, 8]]), mindspore.float32)
         >>> axis = 1
         >>> reduction = "none"
-        >>> output = F.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
+        >>> output = ops.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
         >>> print(output)
         [[ 1  2  8  4  8]]
     """
@@ -3500,7 +3488,7 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
         >>> input_x = Tensor(np.array([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
         ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
         ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]]), mindspore.float32)
-        >>> output = F.adaptive_max_pool2d(input_x, (None, 2))
+        >>> output = ops.adaptive_max_pool2d(input_x, (None, 2))
         >>> print(output)
         [[[[2. 3.]
            [5. 6.]
@@ -3512,7 +3500,7 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
            [5. 6.]
            [8. 9.]]]]
         >>> # case 2: output_size=2
-        >>> output = F.adaptive_max_pool2d(input_x, 2)
+        >>> output = ops.adaptive_max_pool2d(input_x, 2)
         >>> print(output)
         [[[[5. 6.]
            [8. 9.]]
@@ -3521,7 +3509,7 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
           [[5. 6.]
            [8. 9.]]]]
         >>> # case 3: output_size=(1, 2)
-        >>> output = F.adaptive_max_pool2d(input_x, (1, 2))
+        >>> output = ops.adaptive_max_pool2d(input_x, (1, 2))
         >>> print(output)
         [[[[8. 9.]]
           [[8. 9.]]
@@ -3971,9 +3959,6 @@ def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
         ``GPU``
 
     Examples:
-        >>> import numpy as np
-        >>> import mindspore.ops as ops
-        >>> from mindspore import Tensor
         >>> x = Tensor(input_data=np.random.rand(16, 16, 4, 25), dtype=mstype.float32)
         >>> output_size = Tensor(input_data=[8, 8], dtype=mstype.int32)
         >>> output = ops.col2im(x, output_size, [2, 2], [2, 2], [2, 2], [2, 2])

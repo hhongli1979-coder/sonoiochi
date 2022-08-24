@@ -561,7 +561,7 @@ def kl_div(logits, labels, reduction='mean'):
 
     Returns:
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
-        Otherwise it is a scalar.
+        Otherwise, it is a scalar.
 
     Raises:
         TypeError: If `reduction` is not a str.
@@ -569,28 +569,32 @@ def kl_div(logits, labels, reduction='mean'):
         TypeError: If dtype of `logits` or `labels` is not float32.
 
     Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Note:
+        Currently it does not support float64 input on `Ascend`.
+        It behaves the same as the mathematical definition only when `reduction` is set to `batchmean`.
 
     Examples:
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...
-        ...     def construct(self, logits, labels):
-        ...         result = mindspore.ops.functional.kl_div(logits, labels, 'mean')
-        ...         return result
-        ...
-        >>> net = Net()
         >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
         >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
-        >>> output = net(logits, labels)
+        >>> output = mindspore.ops.kl_div(logits, labels, 'mean')
         >>> print(output)
         -0.23333333
     """
     if reduction == 'batchmean':
         kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
-        batch_size = logits.shape[0]
+        shape = P.TensorShape()(logits)
+        batch_size = shape[0]
         return kl_div_sum / batch_size
+
+    if reduction == 'mean':
+        kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
+        shape = P.TensorShape()(logits)
+        total_size = 1
+        for dim in shape:
+            total_size = total_size * dim
+        return kl_div_sum / total_size
 
     return P.KLDivLoss(reduction=reduction)(logits, labels)
 
@@ -851,12 +855,11 @@ def softsign(x):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
         >>> x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
-        >>> output = F.softsign(x)
+        >>> output = ops.softsign(x)
         >>> print(output)
         [ 0.        -0.5         0.6666667  0.9677419 -0.9677419]
     """
@@ -1573,10 +1576,10 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore import ops
         >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> labels = Tensor(np.array([1, 2, 2]), mindspore.float32)
-        >>> output = F.smooth_l1_loss(logits, labels)
+        >>> output = ops.smooth_l1_loss(logits, labels)
         >>> print(output)
         [0.  0.  0.5]
     """
@@ -1729,7 +1732,7 @@ def mish(x):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
@@ -1790,7 +1793,7 @@ def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=Fal
 
     Examples:
         >>> x = Tensor(np.arange(2 * 1 * 2 * 2 * 2).reshape((2, 1, 2, 2, 2)), mindspore.float32)
-        >>> output_tensor, argmax = F.max_pool3d(x, kernel_size=2, stride=1, padding=1, return_indices=True)
+        >>> output_tensor, argmax = ops.max_pool3d(x, kernel_size=2, stride=1, padding=1, return_indices=True)
         >>> print(output_tensor.shape)
         (2, 1, 3, 3, 3)
         >>> print(argmax.shape)

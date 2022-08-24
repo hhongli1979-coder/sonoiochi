@@ -1405,13 +1405,13 @@ class DataFormatVecPermute(Primitive):
         ValueError: If input_x shape is not (4, ) or (4, 2).
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
         ...     def __init__(self, src_format="NHWC", dst_format="NCHW"):
         ...         super().__init__()
-        ...         self.op = P.DataFormatVecPermute(src_format, dst_format)
+        ...         self.op = P.nn_ops.DataFormatVecPermute(src_format, dst_format)
         ...     def construct(self, x):
         ...         return self.op(x)
         ...
@@ -3089,21 +3089,21 @@ class L2Loss(Primitive):
         loss = \frac{\sum x ^ 2}{2}
 
     Inputs:
-        - **input_x** (Tensor) - Tensor for computing the L2 norm. Data type must be float16 or float32.
+        - **input_x** (Tensor) - Tensor for computing the L2 norm. Data type must be float16, float32 or float64.
 
     Outputs:
         Tensor, has a Scalar Tensor with the same data type as `input_x`.
 
     Raises:
         TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
+        TypeError: If dtype of `input_x` is not float16, float32 or float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float16)
-        >>> l2_loss = ops.L2Loss()
+        >>> l2_loss = L2Loss()
         >>> output = l2_loss(input_x)
         >>> print(output)
         7.0
@@ -4414,8 +4414,8 @@ class PadV3(Primitive):
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions.
-        - **paddings** (Tensor) - The paddings tensor of type int32 or int64. The value of `paddings` is a tuple.
-        - **constant_value** (Union[Number, Tensor], optional) - Padding value in 'constant' mode.
+        - **paddings** (Tensor) - Only constant value is allowed. A 1D tensor of type int32 or int64.
+        - **constant_value** (Tensor, optional) - A tensor with the same type as `x`, padding value in 'constant' mode.
 
     Outputs:
         Tensor, the tensor after padding.
@@ -4424,13 +4424,19 @@ class PadV3(Primitive):
         TypeError: If `x` or `paddings` is not a Tensor.
         TypeError: If `padding_contiguous` is not a bool.
         ValueError: If `mode` is not a str or not in support modes.
-        ValueError: If the element's number of paddings not be even.
-        ValueError: If the element's number of paddings is more than 6.
-        ValueError: If `mode` is constant or edge, input dims bigger than 5.
-        ValueError: If `mode` is reflect, input dims bigger than 4.
+        ValueError: If `mode` is constant, the element's number of paddings not be even.
+        ValueError: If `mode` is constant, the element's number of paddings large than input dim * 2.
+        ValueError: If `mode` is edge or reflect, the element's number of paddings is not 2, 4 or 6.
+        ValueError: If `mode` is edge or reflect, x dims equal 3, the element's number of paddings is 2.
+        ValueError: If `mode` is edge or reflect, x dims equal 4, the element's number of paddings is 4.
+        ValueError: If `mode` is edge or reflect, x dims smaller than 3.
+        ValueError: If `mode` is edge, x dims bigger than 5.
+        ValueError: If `mode` is reflect, x dims bigger than 4.
+        ValueError: If `mode` is reflect, padding size bigger than the corresponding x dimension.
+        ValueError: After padding, output's shape number must be greater than 0.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # case1: mode="reflect", paddings_contiguous=True
@@ -4453,7 +4459,7 @@ class PadV3(Primitive):
         ...        super(Net, self).__init__()
         ...        self.pad = ops.PadV3(mode=mode, paddings_contiguous=paddings_contiguous)
         ...        self.paddings = Tensor([1, 0, 1, 0])
-        ...        self.value = 1.5
+        ...        self.value = Tensor(1.5)
         ...    def construct(self, x):
         ...        return self.pad(x, self.paddings, self.value)
         ...
@@ -5506,7 +5512,7 @@ class KLDivLoss(Primitive):
         reduction (str): Specifies the reduction to be applied to the output.
             Default: 'mean'.
 
-            - On Ascend, the value of `reduction` must be one of 'batchmean', 'none' or 'sum'.
+            - On Ascend, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
             - On GPU, the value of `reduction` must be one of 'mean', 'none' or 'sum'.
             - On CPU, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
 
@@ -5522,6 +5528,7 @@ class KLDivLoss(Primitive):
         TypeError: If `reduction` is not a str.
         TypeError: If neither `logits` nor `labels` is a Tensor.
         TypeError: If dtype of `logits` or `labels` is not currently supported.
+        ValueError: If shape of `logits` is not the same as `labels`.
         RuntimeError: If `logits` or `labels` is a scalar when `reduction` is 'batchmean'.
 
     Supported Platforms:
@@ -5553,7 +5560,7 @@ class KLDivLoss(Primitive):
         elif device_target == "GPU":
             support_mode = ['none', 'mean', 'sum']
         elif device_target == "Ascend":
-            support_mode = ['none', 'batchmean', 'sum']
+            support_mode = ['none', 'mean', 'batchmean', 'sum']
         else:
             raise ValueError(f"'{self.name}' unknown device target: '{device_target}'")
 
@@ -7252,6 +7259,9 @@ class CTCGreedyDecoder(Primitive):
     Performs greedy decoding on the logits given in inputs.
 
     Refer to :func:`mindspore.ops.ctc_greedy_decoder` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
     """
 
     @prim_attr_register
@@ -8584,7 +8594,7 @@ class Conv3DTranspose(Primitive):
         ValueError: If bias is not none. The rank of dout and weight is not 5.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> dout = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float16)

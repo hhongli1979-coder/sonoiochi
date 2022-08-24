@@ -38,6 +38,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
+#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
@@ -45,6 +46,7 @@
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #ifndef ENABLE_SECURITY
+#include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "debug/data_dump/e2e_dump.h"
 #endif
@@ -62,15 +64,11 @@
 #endif
 #include "include/common/utils/config_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#ifdef ENABLE_TDTQUE
-#include "minddata/dataset/engine/device_queue_impl/tdt/tdt_handle.h"
-using mindspore::dataset::TdtHandle;
-#endif
+#include "plugin/device/ascend/hal/device/ascend_data_queue.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
-#include "backend/common/session/pynative_task_manager.h"
 #include "profiler/device/profiling.h"
 #include "kernel/common_utils.h"
 
@@ -292,7 +290,7 @@ void AsyncDataDumpUninit() {
     if (device_type == kAscendDevice) {
       // When it is A+M dump mode, wait until file save is finished.
       if (DumpJsonParser::GetInstance().FileFormatIsNpy()) {
-        Debugger::GetInstance()->WaitForWriteFileFinished();
+        mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();
       }
     }
     if (AdxDataDumpServerUnInit() != 0) {
@@ -391,6 +389,7 @@ bool AscendKernelRuntime::Init() {
     if (rt_ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Reg SetTaskFailCallback failed, error: " << rt_ret;
     }
+    PlatformInfoInitialization();
   } catch (const std::exception &e) {
     const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
     if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
@@ -1102,10 +1101,10 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
 #ifndef ENABLE_SECURITY
     DumpTaskExceptionInfo(graph);
 #endif
-#ifdef ENABLE_TDTQUE
+#ifdef WITH_BACKEND
     // Run task error, we should call TdtHostDestroy to release tdt to avoid DeviceQueueOp hostPush hung
     // case1: cpu usage 100% cause thread/process exit, but some tdt thread remain in backend
-    if (!TdtHandle::DestroyHandle()) {
+    if (!tdt_handle::DestroyHandle()) {
       MS_LOG(WARNING) << "Destroy tdt channel failed.";
     } else {
       MS_LOG(INFO) << "Destroy tdt channel success.";
@@ -1119,7 +1118,6 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
 
 bool AscendKernelRuntime::SyncStream() {
   SetCurrentContext();
-  session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
   for (const auto &iter : stream_id_map_) {
     // cppcheck-suppress unreadVariable
     auto lock = device::KernelRuntime::LockRuntime(iter.second);

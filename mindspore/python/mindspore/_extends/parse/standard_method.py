@@ -19,6 +19,7 @@
 from __future__ import absolute_import
 from mindspore import Tensor, CSRTensor, COOTensor, RowTensor, ms_class
 from mindspore import dtype as mstype
+from mindspore._c_expression import Tensor as Tensor_
 
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
@@ -1857,14 +1858,58 @@ def ms_round(*data):
     len_data = len(data)
     if len_data <= 0 or len_data > 2:
         const_utils.raise_type_error("round() requires 1 or 2 arguments.")
-    if len_data == 1:
+    if len_data == 1 or data[1] is None:
         x = data[0]
         if isinstance(x, Tensor):
             return round_(x)
-        return constant_round(*data)
+        return constant_round(x)
     if isinstance(data[0], Tensor) or isinstance(data[1], Tensor):
         const_utils.raise_type_error("When applying round() to tensor, only one tensor is supported as input.")
     return constant_round(*data)
+
+
+@constexpr
+def cast_to_int(data):
+    if isinstance(data, Tensor_):
+        data = Tensor(data, internal=True)
+    return int(data)
+
+
+def int_func(*data):
+    """Implementation of `int`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("int() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return 0
+    data = data[0]
+    if not F.isconstant(data):
+        const_utils.raise_type_error("int() does not support non-constant input.")
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("int() does not support sparse tensor input.")
+    return cast_to_int(data)
+
+
+@constexpr
+def cast_to_float(data):
+    if isinstance(data, Tensor_):
+        data = Tensor(data, internal=True)
+    return float(data)
+
+
+def float_func(*data):
+    """Implementation of `float`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("float() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return 0.0
+    data = data[0]
+    if not F.isconstant(data):
+        const_utils.raise_type_error("float() does not support non-constant input.")
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("float() does not support sparse tensor input.")
+    return cast_to_float(data)
 
 
 def list_func(*data):
@@ -1983,15 +2028,9 @@ def python_len(data):
     return len(data)
 
 
-@constexpr
-def is_constant(data):
-    """Return whether data is constant"""
-    return data is not None
-
-
 def ms_len(data):
     """Implementation of `len`."""
-    if not isinstance(data, Tensor) and is_constant(data):
+    if not isinstance(data, Tensor) and F.isconstant(data):
         return python_len(data)
     return data.__len__()
 

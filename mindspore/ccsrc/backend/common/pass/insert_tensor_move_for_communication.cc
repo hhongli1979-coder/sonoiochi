@@ -16,9 +16,12 @@
 
 #include "backend/common/pass/insert_tensor_move_for_communication.h"
 #include "include/common/utils/anfalgo.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
+constexpr auto kSingleOutput = 1;
+
 bool InsertTensorMoveForCommunication::Run(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(graph);
@@ -46,9 +49,32 @@ bool InsertTensorMoveForCommunication::Run(const FuncGraphPtr &graph) {
         FuncGraphManagerPtr manager = graph->manager();
         MS_EXCEPTION_IF_NULL(manager);
         manager->SetEdge(communication_op, SizeToInt(i) + 1, tensor_move);
-        MS_LOG(DEBUG) << "Insert TensorMove for op " << communication_op->fullname_with_scope();
+        MS_LOG(DEBUG) << "Insert Input TensorMove for op " << communication_op->fullname_with_scope();
       }
     }
+  }
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0) {
+    // not use somas
+    return true;
+  }
+
+  // Need to insert TensorMove if the output of FusedCommunicationOp is GraphOutput
+  std::set<AnfNodePtr> candidate_set;
+  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+  for (const auto &output_with_index : outputs) {
+    if (!common::AnfAlgo::IsFusedCommunicationOp(output_with_index.first) ||
+        common::AnfAlgo::GetOutputTensorNum(output_with_index.first) == kSingleOutput) {
+      continue;
+    }
+    candidate_set.insert(output_with_index.first);
+    break;
+  }
+
+  for (const auto &node : candidate_set) {
+    (void)InsertTensorMoveForGraphOutput(graph, node);
   }
   return true;
 }
