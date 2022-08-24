@@ -601,6 +601,9 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
   auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
   MS_EXCEPTION_IF_NULL(thread_pool);
+  if (thread_pool->GetActorThreadNum() <= 2) {
+    actor_set->is_multi_thread_execution_ = false;
+  }
   if (actor_set->is_multi_thread_execution_) {
     thread_pool->SetSpinCountMaxValue();
   }
