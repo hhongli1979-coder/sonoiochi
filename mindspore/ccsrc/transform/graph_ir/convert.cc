@@ -1470,6 +1470,7 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
   // set up dependencies
   MS_LOG(DEBUG) << "set up dependencies";
   nodes = GetOrderedCNodes(anf_graph_);
+  SetMakeTupleUsers(nodes);
   for (auto &it : nodes) {
     SetNodeInput(it);
     SetSubgraph(it);
@@ -1817,6 +1818,22 @@ std::vector<OutHandler> DfGraphConvertor::GetAllInputHandle(const CNodePtr &node
   return handles;
 }
 
+void DfGraphConvertor::SetMakeTupleUsers(std::vector<AnfNodePtr> nodes) {
+  for (const auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto inputs = cnode->inputs();
+    auto ret = std::find_if(inputs.begin(), inputs.end(),
+                            [](const auto &input) { return IsPrimitiveCNode(input, prim::kPrimMakeTuple); });
+    if (ret != inputs.end()) {
+      make_tuple_users_[*ret].emplace_back(cnode);
+    }
+  }
+}
+
 bool DfGraphConvertor::SkipMakeTuple(const CNodePtr node) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(WARNING) << "start: (skip maketuple)" << node->fullname_with_scope();
@@ -1824,23 +1841,14 @@ bool DfGraphConvertor::SkipMakeTuple(const CNodePtr node) const {
     MS_LOG(WARNING) << "The input node is not MakeTuple, but is " << node->fullname_with_scope();
     return false;
   }
-  auto manager = anf_graph_->manager();
-  if (manager == nullptr) {
-    auto new_manager = MakeManager({anf_graph_});
-    MS_EXCEPTION_IF_NULL(new_manager);
-    new_manager->AddFuncGraph(anf_graph_);
-    anf_graph_->set_manager(new_manager);
-    manager = new_manager;
-  }
-  MS_EXCEPTION_IF_NULL(manager);
-  auto node_users = manager->node_users()[node];
+  auto node_users = make_tuple_users_.at(node);
   // TODO(jiaorui): delete after v1 is deprecated
   // TODO(jiaorui): delete after identity optimization
   // MakeTuple's node user is merge
   // MakeTuple only has one user and the user is not TupleGetItem skip.
   // Skip redundant maketuple (const folding)
-  if (node_users.size() == 1 && !IsPrimitiveCNode(node_users.begin()->first, prim::kPrimTupleGetItem)) {
-    auto node_user = node_users.begin()->first;
+  if (node_users.size() == 1 && !IsPrimitiveCNode(*node_users.begin(), prim::kPrimTupleGetItem)) {
+    auto node_user = *node_users.begin();
     MS_EXCEPTION_IF_NULL(node_user);
     auto cnode_user = node_user->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode_user);
@@ -1857,10 +1865,6 @@ bool DfGraphConvertor::SkipMakeTuple(const CNodePtr node) const {
     }
   }
   MS_LOG(WARNING) << "node user size: " << node_users.size();
-  for (auto item : node_users) {
-    MS_LOG(WARNING) << "node user : " << item.first->fullname_with_scope() << " of maketuple "
-                    << node->fullname_with_scope();
-  }
   return false;
 }
 
