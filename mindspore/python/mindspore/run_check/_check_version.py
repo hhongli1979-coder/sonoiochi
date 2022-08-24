@@ -221,7 +221,9 @@ class AscendEnvChecker(EnvChecker):
         self.version = ["1.83"]
         atlas_nnae_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
         atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib/version.info"
-        hisi_fwk_version = "/usr/local/Ascend/latest/fwkacllib/version.info"
+        hisi_fwk_version = "/usr/local/Ascend/latest/fwkacllib/version.info" 
+        ascend_home_path = os.getenv("ASCEND_HOME_PATH", "/usr/local/Ascend/ascend-toolkit/latest")
+        atlas_ascend_version = ascend_home_path + "/fwkacllib/version.info"
         if os.path.exists(atlas_nnae_version):
             # atlas default path
             self.fwk_path = "/usr/local/Ascend/nnae/latest/fwkacllib"
@@ -231,6 +233,15 @@ class AscendEnvChecker(EnvChecker):
             self.fwk_version = atlas_nnae_version
             self.op_path = "/usr/local/Ascend/nnae/latest/opp"
             self.aicpu_path = "/usr/local/Ascend/nnae/latest"
+        elif os.path.exists(atlas_ascend_version):
+            # atlas ascend default path
+            self.fwk_path = ascend_home_path + "/fwkacllib"
+            self.op_impl_path = ascend_home_path + "/opp/op_impl/built-in/ai_core/tbe"
+            self.tbe_path = self.fwk_path + "/lib64"
+            self.cce_path = self.fwk_path + "/ccec_compiler/bin"
+            self.fwk_version = atlas_ascend_version
+            self.op_path = ascend_home_path + "/opp"
+            self.aicpu_path = ascend_home_path
         elif os.path.exists(atlas_toolkit_version):
             # atlas default path
             self.fwk_path = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib"
