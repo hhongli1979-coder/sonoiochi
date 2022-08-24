@@ -24,15 +24,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-constexpr int64_t kConstantMaxDims = 5;
-constexpr int64_t kReflectMaxDims = 4;
 constexpr int64_t nTwo = 2;
-constexpr int64_t nFour = 4;
-constexpr int64_t nSix = 6;
-constexpr int64_t padding_pos_1 = 1;
-constexpr int64_t padding_pos_2 = 2;
-constexpr int64_t padding_pos_3 = 3;
-constexpr int64_t padding_pos_4 = 4;
 abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
@@ -41,51 +33,55 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
   std::vector<int64_t> paddings_arg;
   if (paddings->isa<tensor::Tensor>()) {
     paddings_arg = CheckAndConvertUtils::CheckTensorIntValue("paddings value", paddings, prim_name);
+  } else if (paddings->isa<Int64Imm>() || paddings->isa<Int32Imm>()) {
+    auto paddings_int = GetValue<int64_t>(paddings);
+    paddings_arg.push_back(int64_t(paddings_int));
   } else {
     paddings_arg = CheckAndConvertUtils::CheckTupleInt("paddings tuple value", paddings, prim_name);
   }
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   int64_t size = SizeToLong(x_shape.size());
   int64_t paddings_size = SizeToLong(paddings_arg.size());
-  if (paddings_size % nTwo == 1) {
-    MS_EXCEPTION(ValueError) << "For 'PadV3', the length of 'paddings' should be even, but got " << paddings_size;
-  }
-  int64_t paddings_dim = paddings_size / 2;
-  (void)CheckAndConvertUtils::CheckInteger("length of padding", paddings_size, kLessEqual, nSix, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("pad dims", paddings_dim, kLessEqual, size, prim_name);
-  auto mode = GetValue<string>(primitive->GetAttr("mode"));
-  if (mode != kReflect) {
-    (void)CheckAndConvertUtils::CheckInteger("input dims for constant or edge mode", size, kLessEqual, kConstantMaxDims,
-                                             prim_name);
-  } else {
-    (void)CheckAndConvertUtils::CheckInteger("input dims for reflect mode", size, kLessEqual, kReflectMaxDims,
-                                             prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("length of padding for reflect mode", paddings_size, kLessEqual, nFour,
-                                             prim_name);
-  }
-
+  bool flag = true;
   std::vector<int64_t> paddings_val;
-  for (int64_t i = 0; i < paddings_size; ++i) {
-    paddings_val.push_back(int64_t(paddings_arg[LongToSize(i)]));
+  if (paddings_size == 1) {
+    auto mode_str = GetValue<std::string>(primitive->GetAttr("mode"));
+    if (mode_str == "constant") {
+      MS_EXCEPTION(ValueError) << "For" << prim_name << "'s "
+                               << "constant mode not support paddings size 1";
+    }
+    paddings_size = (size - nTwo) * nTwo;
+    if (paddings_size <= 0) {
+      MS_EXCEPTION(ValueError) << "For" << prim_name << "'s "
+                               << "Input dimension too small";
+    }
+    for (int64_t i = 0; i < paddings_size; ++i) {
+      paddings_val.push_back(int64_t(paddings_arg[LongToSize(0)]));
+    }
+    flag = false;
+  }
+  if (paddings_size % nTwo == 1) {
+    MS_EXCEPTION(ValueError) << "For" << prim_name << "'s "
+                             << "Padding length must be divisible by 2 or equal to 1";
+  }
+  if (paddings_size / nTwo > size) {
+    MS_EXCEPTION(ValueError) << "For" << prim_name << "'s "
+                             << "Padding length too large";
+  }
+  if (flag) {
+    for (int64_t i = 0; i < paddings_size; ++i) {
+      paddings_val.push_back(int64_t(paddings_arg[LongToSize(i)]));
+    }
   }
   auto paddings_contiguous = GetValue<bool>(primitive->GetAttr("paddings_contiguous"));
   if (paddings_contiguous == false) {
     std::vector<int64_t> tmp = paddings_val;
-    switch (paddings_size) {
-      case nTwo:
-        break;
-      case nFour:
-        paddings_val[padding_pos_1] = tmp[padding_pos_2];
-        paddings_val[padding_pos_2] = tmp[padding_pos_1];
-        break;
-      case nSix:
-        paddings_val[padding_pos_1] = tmp[padding_pos_3];
-        paddings_val[padding_pos_2] = tmp[padding_pos_1];
-        paddings_val[padding_pos_3] = tmp[padding_pos_4];
-        paddings_val[padding_pos_4] = tmp[padding_pos_2];
-        break;
-      default:
-        break;
+    for (int64_t i = 0; i < paddings_size; ++i) {
+      if (i % nTwo == 0) {
+        paddings_val[i] = tmp[i / nTwo];
+      } else {
+        paddings_val[i] = tmp[(i + paddings_size) / nTwo];
+      }
     }
   }
   primitive->set_attr("padding_switched", MakeValue(paddings_val));
@@ -103,7 +99,8 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
     int64_t now_dim_size = x_shape[LongToSize(i)] + paddings_attr[LongToSize(size - i - 1)].first +
                            paddings_attr[LongToSize(size - i - 1)].second;
     if (now_dim_size < 0) {
-      (void)CheckAndConvertUtils::CheckInteger("output size", now_dim_size, kGreaterEqual, 0, prim_name);
+      MS_EXCEPTION(ValueError) << "For" << prim_name << "'s "
+                               << "Output size should be larger than 0";
     }
     (void)out_shape.emplace_back(now_dim_size);
   }
@@ -116,10 +113,7 @@ TypePtr PadV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  std::map<std::string, TypePtr> padding = {{"padding", input_args[1]->BuildType()}};
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(padding, {kInt32, kInt64}, prim->name());
-
-  std::map<std::string, TypePtr> args = {{"x", input_args[0]->BuildType()}};
+  std::map<std::string, TypePtr> args = {{"infer", input_args[0]->BuildType()}};
   return CheckAndConvertUtils::CheckTensorTypeSame(args,
                                                    {kInt, kInt8, kInt16, kInt32, kInt64, kUInt, kUInt8, kUInt16, kFloat,
                                                     kFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
@@ -129,15 +123,8 @@ TypePtr PadV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
 
 AbstractBasePtr PadV3Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
-  constexpr int64_t kConstantInput = 3;
-  constexpr int64_t kOtherInput = 2;
-  auto mode = GetValue<string>(primitive->GetAttr("mode"));
-  if (mode == kConstant) {
-    CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kConstantInput, primitive->name());
-  } else {
-    CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kOtherInput, primitive->name());
-  }
-
+  const int64_t kInputNum = 2;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
   auto infer_type = PadV3InferType(primitive, input_args);
   auto infer_shape = PadV3InferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
@@ -146,8 +133,8 @@ AbstractBasePtr PadV3Infer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 bool PadV3::get_paddings_contiguous() const { return GetValue<bool>(GetAttr("paddings_contiguous")); }
 std::string PadV3::get_mode() const { return GetValue<string>(GetAttr("mode")); }
 std::vector<int64_t> PadV3::get_paddings() const { return GetValue<std::vector<int64_t>>(GetAttr("padding_switched")); }
-
-MIND_API_OPERATOR_NAME_IMPL(PadV3, kNamePadV3, BaseOperator);
+// MIND_API_BASE_IMPL(PadV3, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(PadV3, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(PadV3, prim::kPrimPadV3, PadV3Infer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

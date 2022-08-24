@@ -4406,34 +4406,34 @@ class PadV3(Primitive):
 
     Args:
         mode (str): An optional string, Defaults to "constant", indicates padding mode,
-            support "constant", "reflect", "edge", Defaults to "constant".
-        paddings_contiguous (bool): An optional bool value, Defaults to True.
+            support "constant", "reflect", "edge"
+        paddings_contiguous (bool): An optional bool value, Defaults to true.
             If true, paddings is arranged as [begin0, end0, begin1, end1, ...]
             If false, paddings is arranged as [begin0, begin1, ..., end1, end2, ...]
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions.
-        - **paddings** (Tensor) - The paddings tensor of type int32 or int64. The value of `paddings` is a tuple.
-        - **constant_value** (Union[Number, Tensor], optional) - Padding value in 'constant' mode.
+        - **paddings** (Tensor) - The paddings tensor of type int32 or int64. The value of `paddings` is a tuples.
+        - **paddings_contiguous** (Tensor) - A optional tensor.
 
     Outputs:
-        Tensor, the tensor after padding.
+        Tensor, the tensor after folding.
 
     Raises:
         TypeError: If `x` or `paddings` is not a Tensor.
+        TypeError: If `mode` is not a str.
         TypeError: If `padding_contiguous` is not a bool.
-        ValueError: If `mode` is not a str or not in support modes.
+        TypeError: If `x` and `y` types are different.
         ValueError: If the element's number of paddings not be even.
         ValueError: If the element's number of paddings is more than 6.
-        ValueError: If `mode` is constant or edge, input dims bigger than 5.
-        ValueError: If `mode` is reflect, input dims bigger than 4.
+        ValueError: If the value of paddings is negative.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> # case1: mode="reflect", paddings_contiguous=True
+        >>> # case1: mode="reflect", paddings_contiguous="true"
         >>> class Net(nn.Cell):
         ...    def __init__(self, mode, paddings_contiguous):
         ...        super(Net, self).__init__()
@@ -4443,31 +4443,31 @@ class PadV3(Primitive):
         ...        return self.pad(x, self.paddings)
         ...
         >>> x = Tensor([[[0., 1.]]])
-        >>> pad = Net(mode="reflect", paddings_contiguous=True)
+        >>> pad = Net(mode="reflect", paddings_contiguous="true")
         >>> output = pad(x)
         >>> print(output)
-        [[[1., 0., 1., 0.]]]
-        >>> # case2: mode="constant", padding_contigous=False
+        tensor([[[1., 0., 1., 0.]]])
+        >>> # case2: mode="constant", padding_contigous="false"
         >>> class Net(nn.Cell):
         ...    def __init__(self, mode, paddings_contiguous):
         ...        super(Net, self).__init__()
         ...        self.pad = ops.PadV3(mode=mode, paddings_contiguous=paddings_contiguous)
         ...        self.paddings = Tensor([1, 0, 1, 0])
-        ...        self.value = 1.5
         ...    def construct(self, x):
-        ...        return self.pad(x, self.paddings, self.value)
+        ...        return self.pad(x, self.paddings)
         ...
         >>> x = Tensor([[0., 1., 2.]])
-        >>> pad = Net(mode="constant", paddings_contiguous=False)
+        >>> pad = Net(mode="constant", padding_contigous="false")
         >>> output = pad(x)
         >>> print(output)
-        [[[1.5, 0., 1., 2., 1.5]]])
+        tensor([[[0., 0., 1., 2., 0.]]])
     """
 
     @prim_attr_register
     def __init__(self, mode='constant', paddings_contiguous=True):
         """Initialize PadV3"""
-        self.init_prim_io_names(inputs=['x', 'paddings', 'constant_value'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'paddings', 'constant_values'], outputs=['y'])
         validator.check_string(mode, ['constant', 'reflect', 'edge'], 'mode', self.name)
         validator.check_bool(paddings_contiguous, "paddings_contiguous", self.name)
         self.mode = mode
