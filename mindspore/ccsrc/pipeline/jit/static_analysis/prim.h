@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "ir/anf.h"
 #include "utils/hash_map.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -36,15 +37,15 @@ class StandardPrimEvaluator final : public TrivialPrimEvaluator {
       : TrivialPrimEvaluator("StandardPrimEvaluator"), prim_(primitive), eval_impl_(eval_impl) {}
   ~StandardPrimEvaluator() override = default;
   MS_DECLARE_PARENT(StandardPrimEvaluator, TrivialPrimEvaluator);
-  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) override;
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const ArgSpecList &args) override;
   PrimitivePtr prim() { return prim_; }
 
   std::string ToString() const override { return identifier_ + prim_->name(); }
 
  private:
-  EvalResultPtr EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args);
+  EvalResultPtr EvalPyCheckPrim(const AnalysisEnginePtr &engine, const ArgSpecList &args);
   EvalResultPtr RunPyInferValue(const AnalysisEnginePtr &engine, const AbstractBasePtr &abs_base,
-                                const AbstractBasePtrList &args);
+                                const ArgSpecList &args);
   PrimitivePtr prim_;
   const StandardPrimitiveImplReg eval_impl_;
 };
@@ -57,7 +58,7 @@ class PythonPrimEvaluator final : public TrivialPrimEvaluator {
       : TrivialPrimEvaluator("PythonPrimEvaluator"), prim_py_(primitive) {}
   ~PythonPrimEvaluator() override = default;
   MS_DECLARE_PARENT(PythonPrimEvaluator, TrivialPrimEvaluator);
-  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) override;
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const ArgSpecList &args) override;
   PrimitivePtr prim() { return dyn_cast<Primitive>(prim_py_); }
 
   std::string ToString() const override { return identifier_ + prim_py_->name(); }
@@ -87,7 +88,7 @@ class UniformPrimEvaluator final : public TrivialPrimEvaluator {
   ~UniformPrimEvaluator() override { impl_ = nullptr; };
   MS_DECLARE_PARENT(UniformPrimEvaluator, TrivialPrimEvaluator);
 
-  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args) override;
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const ArgSpecList &args) override;
   ValuePtr RunImpl(const ValuePtrList &args) const;
 
   // If eval_value_ is False, return broadened arguments.
@@ -119,7 +120,7 @@ class DoSignatureEvaluator final : public Evaluator {
   EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                     const AnfNodeConfigPtr &out_conf) override;
 
-  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
+  EvalResultPtr Eval(AnalysisEnginePtr, const ArgSpecList &, const AnfNodeConfigPtr &) override {
     MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
   }
 
@@ -135,7 +136,7 @@ class UnpackGraphEvaluator final : public Evaluator {
   EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                     const AnfNodeConfigPtr &out_conf) override;
 
-  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
+  EvalResultPtr Eval(AnalysisEnginePtr, const ArgSpecList &, const AnfNodeConfigPtr &) override {
     MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
   }
 
@@ -152,7 +153,7 @@ class MixedPrecisionCastEvaluator final : public Evaluator {
   EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                     const AnfNodeConfigPtr &out_conf) override;
 
-  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
+  EvalResultPtr Eval(AnalysisEnginePtr, const ArgSpecList &, const AnfNodeConfigPtr &) override {
     MS_LOG(EXCEPTION) << "Eval() should not be called, Run() method should be called";
   }
 
@@ -165,7 +166,7 @@ class MakeTupleEvaluator : public TransitionPrimEvaluator {
   MakeTupleEvaluator() : TransitionPrimEvaluator("MakeTupleEvaluator") {}
   ~MakeTupleEvaluator() override = default;
   MS_DECLARE_PARENT(MakeTupleEvaluator, TransitionPrimEvaluator);
-  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_spec_list, const ConfigPtr &,
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const ArgSpecList &args_spec_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override;
 };
 
@@ -174,7 +175,7 @@ class MakeListEvaluator : public TransitionPrimEvaluator {
   MakeListEvaluator() : TransitionPrimEvaluator("MakeListEvaluator") {}
   ~MakeListEvaluator() override = default;
   MS_DECLARE_PARENT(MakeListEvaluator, TransitionPrimEvaluator);
-  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_spec_list, const ConfigPtr &,
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const ArgSpecList &args_spec_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override;
 };
 

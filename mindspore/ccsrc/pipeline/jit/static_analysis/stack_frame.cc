@@ -20,11 +20,11 @@
 
 namespace mindspore {
 namespace abstract {
-AbstractBasePtrList StackFrame::GenerateArgsAbsList(const AnalysisEnginePtr &engine, const EvaluatorPtr &evaluator,
-                                                    const CNodePtr current_cnode) {
+ArgSpecList StackFrame::GenerateArgsAbsList(const AnalysisEnginePtr &engine, const EvaluatorPtr &evaluator,
+                                            const CNodePtr current_cnode) {
   MS_EXCEPTION_IF_NULL(current_cnode);
   MS_EXCEPTION_IF_NULL(evaluator);
-  AbstractBasePtrList args_abs_list;
+  ArgSpecList args_abs_list;
   auto &inputs = current_cnode->inputs();
   for (std::size_t i = 1; i < inputs.size(); i++) {
     auto config = engine->MakeConfig(inputs[i], current_context_, current_context_->func_graph());
@@ -71,7 +71,7 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
   }
 
   // Evaluate the inputs firstly. Build arguments for the func graph.
-  AbstractBasePtrList args_abs_list = GenerateArgsAbsList(engine, evaluator, current_cnode);
+  ArgSpecList args_abs_list = GenerateArgsAbsList(engine, evaluator, current_cnode);
   // Check if already evaluated before.
   auto &cache = evaluator->evaluator_cache_mgr()->GetCache();
   auto iter = cache.find(args_abs_list);

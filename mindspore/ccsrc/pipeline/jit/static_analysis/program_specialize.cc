@@ -880,7 +880,7 @@ AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf)
 }
 
 AnfNodePtr FuncGraphSpecializer::BuildSpecializedNode(const CNodePtr &cnode, const AnfNodePtr &func,
-                                                      const AbstractBasePtr &abs, const AbstractBasePtrList &argvals) {
+                                                      const AbstractBasePtr &abs, const ArgSpecList &argvals) {
   MS_EXCEPTION_IF_NULL(abs);
   MS_EXCEPTION_IF_NULL(func);
   auto real_a = dyn_cast_ptr<AbstractFunction>(abs);
@@ -921,8 +921,7 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNode(const CNodePtr &cnode, con
 
 AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode, const AnfNodePtr &func,
                                                            const AbstractBasePtr &abs,
-                                                           const AbstractFunctionPtr &func_abs,
-                                                           const AbstractBasePtrList &args,
+                                                           const AbstractFunctionPtr &func_abs, const ArgSpecList &args,
                                                            SpecializeStatusCode *errcode) {
   MS_EXCEPTION_IF_NULL(abs);
   MS_EXCEPTION_IF_NULL(func_abs);
@@ -936,9 +935,9 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode
 
   EvaluatorPtr eval = engine_->GetEvaluatorFor(func_abs);
   MS_EXCEPTION_IF_NULL(eval);
-  AbstractBasePtrList argvals = eval->NormalizeArgs(args);
+  ArgSpecList argvals{eval->NormalizeArgs(args)};
 
-  std::pair<AbstractBasePtrList, AbstractBasePtr> result;
+  std::pair<ArgSpecList, AbstractBasePtr> result;
   SpecializeStatusCode status = AcquireUniqueEvalVal(func_abs, eval, argvals, &result);
   if (status != kSpecializeSuccess) {
     *errcode = status;
@@ -995,7 +994,7 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedParameterNode(const CNodePtr &c
   MS_EXCEPTION_IF_NULL(func);
   AbstractBasePtr fnval = func->abstract();
 
-  AbstractBasePtrList args;
+  ArgSpecList args;
   auto backed_fnval = fnval;
   if (fnval->isa<PartialAbstractClosure>()) {
     auto partial_closure = dyn_cast_ptr<PartialAbstractClosure>(fnval);
@@ -1052,13 +1051,12 @@ const EvaluatorCacheMgrPtr FuncGraphSpecializer::GetEvalCache(const EvaluatorPtr
   return cache_iter->second;
 }
 
-std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromBroadedArgsVal(
-  const EvaluatorPtr &eval) {
+std::pair<ArgSpecList, AbstractBasePtr> FuncGraphSpecializer::BuildFromBroadedArgsVal(const EvaluatorPtr &eval) {
   MS_EXCEPTION_IF_NULL(eval);
-  mindspore::HashSet<AbstractBasePtrList, AbstractBasePtrListHasher, AbstractBasePtrListEqual> choices;
+  mindspore::HashSet<ArgSpecList, ArgSpecListHash, ArgSpecListEqual> choices;
   EvalResultPtr res = nullptr;
-  AbstractBasePtrList broaded_argvals;
-  std::vector<AbstractBasePtrList> args_vector;
+  ArgSpecList broaded_argvals;
+  std::vector<ArgSpecList> args_vector;
   auto eval_cache_iter = eval_cache_.find(eval);
   if (eval_cache_iter == eval_cache_.end()) {
     MS_LOG(EXCEPTION) << "Evaluator: " << eval->ToString() << " not exist in cache.";
@@ -1073,7 +1071,7 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
   if (args_vector.size() < args_size) {
     MS_LOG(EXCEPTION) << "Should have " << args_size << " or more choices, but: " << args_vector.size();
   }
-  AbstractBasePtrList joined_argvals = args_vector[0];
+  ArgSpecList joined_argvals = args_vector[0];
   for (size_t i = 1; i < args_vector.size(); ++i) {
     // The args may be not joinable (AbstractScalar join with AbstractTensor), just ignore that case.
     try {
@@ -1082,7 +1080,7 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
     } catch (const std::exception &e) {
       MS_LOG(DEBUG) << "Cannot join, args1: " << ::mindspore::ToString(joined_argvals)
                     << ", args2: " << ::mindspore::ToString(args_vector[i]);
-      return std::make_pair(AbstractBasePtrList(), nullptr);
+      return std::make_pair(ArgSpecList(), nullptr);
     }
   }
   MS_LOG(DEBUG) << "Joined argvals: " << joined_argvals.size() << ", " << ::mindspore::ToString(joined_argvals);
@@ -1114,7 +1112,7 @@ std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromB
     return std::make_pair(broaded_argvals, res->abstract());
   }
   MS_LOG(DEBUG) << "Choices.size: " << choices.size();
-  return std::make_pair(AbstractBasePtrList(), nullptr);
+  return std::make_pair(ArgSpecList(), nullptr);
 }
 
 void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
@@ -1151,8 +1149,8 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
       !func->abstract()->isa<AbstractFuncUnion>()) {
     auto func_abs = func->abstract()->cast<AbstractFunctionPtr>();
     EvaluatorPtr eval = engine_->GetEvaluatorFor(func_abs);
-    std::pair<AbstractBasePtrList, AbstractBasePtr> result;
-    AbstractBasePtrList empty_args;
+    std::pair<ArgSpecList, AbstractBasePtr> result;
+    ArgSpecList empty_args;
     auto status = AcquireUniqueEvalVal(func_abs, eval, empty_args, &result);
     MS_LOG(DEBUG) << "Poly: " << (status == kSpecializePoly) << ", func: " << func->ToString() << ", "
                   << ", abstract: " << func_abs->ToString() << ", "
@@ -1174,7 +1172,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
     if (IsValueNode<Primitive>(func)) {
       new_inputs[0] = func;
     } else {
-      AbstractBasePtrList argvals;
+      ArgSpecList argvals;
       AbstractBasePtr fnval = new_inputs[0]->abstract();
       // First element is function, so the arguments start from 1.
       for (size_t i = 1; i < new_inputs.size(); ++i) {
@@ -1190,7 +1188,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
   for (size_t i = 1; i < new_inputs.size(); ++i) {
     auto &old_node = new_inputs[i];
     if (CanSpecializeValueNode(old_node)) {
-      auto new_node = BuildSpecializedNode(cnode, old_node, old_node->abstract(), std::vector<AbstractBasePtr>{});
+      auto new_node = BuildSpecializedNode(cnode, old_node, old_node->abstract(), ArgSpecList{});
       MS_EXCEPTION_IF_NULL(new_node);
       MS_LOG(DEBUG) << "Specalize arg[" << i << "]: " << old_node->DebugString(recursive_level)
                     << ", new_node: " << new_node->DebugString(recursive_level);
@@ -1210,7 +1208,7 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
 }
 
 namespace {
-void DumpEvaluatorCache(const EvaluatorCacheMgrPtr &evaluator_cache_mgr, const AbstractBasePtrList &argvals) {
+void DumpEvaluatorCache(const EvaluatorCacheMgrPtr &evaluator_cache_mgr, const ArgSpecList &argvals) {
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr);
   MS_LOG(DEBUG) << "Find unique argvals failed: " << argvals.size() << ", " << argvals << ". Check cache all items.";
   int64_t i = 0;
@@ -1220,7 +1218,7 @@ void DumpEvaluatorCache(const EvaluatorCacheMgrPtr &evaluator_cache_mgr, const A
   }
 }
 
-bool IsPolyFunc(const AbstractFunctionPtr &func, const AbstractBasePtrList &argvals) {
+bool IsPolyFunc(const AbstractFunctionPtr &func, const ArgSpecList &argvals) {
   MS_EXCEPTION_IF_NULL(func);
   if (func->isa<PrimitiveAbstractClosure>() && argvals.empty()) {
     MS_LOG(DEBUG) << "High order primitive return POLY.";
@@ -1242,9 +1240,8 @@ bool IsPolyFunc(const AbstractFunctionPtr &func, const AbstractBasePtrList &argv
 }  // namespace
 
 SpecializeStatusCode FuncGraphSpecializer::AcquireUniqueEvalVal(const AbstractFunctionPtr &func,
-                                                                const EvaluatorPtr &eval,
-                                                                const AbstractBasePtrList &argvals,
-                                                                std::pair<AbstractBasePtrList, AbstractBasePtr> *res) {
+                                                                const EvaluatorPtr &eval, const ArgSpecList &argvals,
+                                                                std::pair<ArgSpecList, AbstractBasePtr> *res) {
   MS_EXCEPTION_IF_NULL(func);
   MS_EXCEPTION_IF_NULL(eval);
   MS_EXCEPTION_IF_NULL(res);

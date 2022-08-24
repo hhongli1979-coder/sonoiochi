@@ -24,7 +24,12 @@
 #include <memory>
 #include <string>
 #include <functional>
-#include "abstract/abstract_value.h"
+#include <numeric>
+
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/monad_type.h"
+#include "abstract/dshape.h"
 #include "utils/any.h"
 #include "utils/misc.h"
 #include "utils/shape_utils.h"

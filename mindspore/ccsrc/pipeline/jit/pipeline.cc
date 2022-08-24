@@ -91,6 +91,9 @@ using MetaTensor = mindspore::tensor::MetaTensor;
 using MetaSparseTensor = mindspore::tensor::MetaSparseTensor;
 using CSRTensor = mindspore::tensor::CSRTensor;
 using COOTensor = mindspore::tensor::COOTensor;
+using abstract::ArgSpecList;
+using abstract::ArgSpecListEqual;
+using abstract::ArgSpecListHash;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;
 using mindspore::abstract::AbstractTuple;
@@ -103,9 +106,7 @@ const char IR_TYPE_MINDIR[] = "mind_ir";
 GraphExecutorPyPtr GraphExecutorPy::executor_ = nullptr;
 std::mutex GraphExecutorPy::instance_lock_;
 
-mindspore::HashMap<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
-                   abstract::AbstractBasePtrListEqual>
-  g_args_cache;
+mindspore::HashMap<ArgSpecList, uint64_t, ArgSpecListHash, ArgSpecListEqual> g_args_cache;
 
 namespace {
 #ifdef ENABLE_DUMP_IR
@@ -281,7 +282,7 @@ py::object GraphExecutorPy::GenerateArgumentsKey(const py::tuple &args, bool ena
   MS_LOG(DEBUG) << "GenerateArgumentsKey args size: " << args.size()
                 << ", enable_tuple_broaden: " << enable_tuple_broaden;
 
-  abstract::AbstractBasePtrList args_abs;
+  ArgSpecList args_abs;
   cur_convert_input_.clear();
   std::size_t size = args.size();
   for (std::size_t i = 0; i < size; i++) {

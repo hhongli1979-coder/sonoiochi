@@ -138,6 +138,20 @@ bool IsEqual(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) {
 }
 
 template <typename T>
+bool IsListEqual(const std::vector<std::shared_ptr<T>> &a, const std::vector<std::shared_ptr<T>> &b) {
+  const std::size_t size = a.size();
+  if (size != b.size()) {
+    return false;
+  }
+  for (std::size_t i = 0; i < size; ++i) {
+    if (!common::IsEqual(a[i], b[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+template <typename T>
 bool IsAttrsEqual(const T &a, const T &b) {
   if (&a == &b) {
     return true;

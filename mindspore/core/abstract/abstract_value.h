@@ -29,18 +29,18 @@
 #include "utils/hashing.h"
 #include "utils/any.h"
 #include "utils/hash_map.h"
+#include "utils/ms_utils.h"
+#include "utils/shape_utils.h"
+#include "utils/hashable_vector.h"
 #include "base/base.h"
 #include "ir/dtype.h"
 #include "ir/value.h"
 #include "ir/tensor.h"
 #include "abstract/dshape.h"
 #include "abstract/utils.h"
-#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace abstract {
-class AbstractBase;
-using AbstractBasePtrList = std::vector<AbstractBasePtr>;
 /// \brief The base class for abstract value of an anf node.
 ///
 /// The abstract value is used in evaluator to express
@@ -225,6 +225,13 @@ class MS_CORE_API AbstractBase : public Base {
   std::string value_desc_;  // store initial value description for error report
   bool value_mutable_{false};
 };
+
+struct AbstractBasePtrHash {
+  std::size_t operator()(const AbstractBasePtr &abs) const { return abs == nullptr ? 0 : abs->hash(); }
+};
+
+// ArgSpecList cache hash code to prevent repeat compute hash for the list.
+using ArgSpecList = HashableVector<AbstractBasePtr, AbstractBasePtrHash>;
 
 /// \brief Class AbstractScalar describes a scalar's type and value.
 class MS_CORE_API AbstractScalar final : public AbstractBase {
@@ -813,7 +820,7 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   /// \brief Get the stored elements.
   ///
   /// \return A vector of elements.
-  const AbstractBasePtrList &elements() const { return elements_; }
+  const ArgSpecList &elements() const { return elements_; }
 
   /// \brief Purify the elements list, and clean unused elements.
   ///
@@ -868,7 +875,7 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   virtual bool operator==(const AbstractSequence &other) const;
 
  protected:
-  AbstractBasePtrList elements_;
+  ArgSpecList elements_;
   // Since there're not too many nodes, we just use vector here.
   std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes_;
 };
@@ -883,7 +890,7 @@ class MS_CORE_API AbstractTuple : public AbstractSequence {
   /// \param[in] tuple_nodes The nodes of tuple, usually are MakeTuple CNodes or tuple ValueNodes.
   explicit AbstractTuple(AbstractBasePtrList &&elements,
                          const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
-      : AbstractSequence(std::move(elements), tuple_nodes) {}
+      : AbstractSequence(AbstractBasePtrList(std::move(elements)), tuple_nodes) {}
 
   /// \brief Constructor of AbstractTuple.
   ///
@@ -891,7 +898,7 @@ class MS_CORE_API AbstractTuple : public AbstractSequence {
   /// \param[in] tuple_nodes The nodes of tuple, usually are MakeTuple CNodes or tuple ValueNodes.
   explicit AbstractTuple(const AbstractBasePtrList &elements,
                          const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
-      : AbstractSequence(elements, tuple_nodes) {}
+      : AbstractSequence(AbstractBasePtrList(elements), tuple_nodes) {}
 
   /// \brief Destructor of AbstractTuple.
   ~AbstractTuple() override = default;
@@ -1321,32 +1328,14 @@ class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
 };
 using AbstractRefPtr = std::shared_ptr<AbstractRefTensor>;
 
-/// \brief Compute the hash of a list of abstracts.
-///
-/// \param[in] args_spec_list A list of abstracts.
-/// \return A hash number.
-MS_CORE_API std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list);
-
-/// \brief Determine whether a list of abstracts is equal to another.
-///
-/// \param[in] lhs The first list of abstracts.
-/// \param[in] rhs The second list of abstracts.
-/// \return A boolean.
-MS_CORE_API bool AbstractBasePtrListDeepEqual(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs);
-
-/// \brief Struct AbstractBasePtrListHasher provides a function to compute the hash of a list of abstracts.
-struct AbstractBasePtrListHasher {
-  std::size_t operator()(const AbstractBasePtrList &args_spec_list) const {
-    return AbstractBasePtrListHash(args_spec_list);
-  }
+/// \brief ArgSpecListHash provides a function to compute the hash of a list of abstracts.
+struct ArgSpecListHash {
+  std::size_t operator()(const ArgSpecList &args_spec_list) const { return args_spec_list.hash(); }
 };
 
-/// \brief Struct AbstractBasePtrListEqual provides a function to determine whether a list of abstracts is equal to
-///        another.
-struct AbstractBasePtrListEqual {
-  bool operator()(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs) const {
-    return AbstractBasePtrListDeepEqual(lhs, rhs);
-  }
+/// \brief ArgSpecListEqual provides a function to determine whether a list of abstracts is equal to another.
+struct ArgSpecListEqual {
+  bool operator()(const ArgSpecList &lhs, const ArgSpecList &rhs) const { return common::IsListEqual(lhs, rhs); }
 };
 
 class MS_CORE_API AbstractSparseTensor : public AbstractTuple {

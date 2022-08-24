@@ -31,6 +31,7 @@
 #include <chrono>
 #include <mutex>
 
+#include "base/base.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "utils/hash_map.h"
 
@@ -390,9 +391,8 @@ class AsyncInferTask {
   size_t ready_{0};  // 0: not ready, bit 1 = 1: ready, bit 2 = 1: exception, bit 3 = 1: endless loop
 };
 
-using EvaluatorCacheMap =
-  mindspore::HashMap<AbstractBasePtrList, EvalResultPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
-using EvalResultCache = NormalCache<AbstractBasePtrList, EvalResultPtr, EvaluatorCacheMap>;
+using EvaluatorCacheMap = mindspore::HashMap<ArgSpecList, EvalResultPtr, ArgSpecListHash, ArgSpecListEqual>;
+using EvalResultCache = NormalCache<ArgSpecList, EvalResultPtr, EvaluatorCacheMap>;
 
 class EvaluatorCacheMgr {
  public:
@@ -401,8 +401,8 @@ class EvaluatorCacheMgr {
 
   void Clear() { eval_result_cache_.clear(); }
   const EvalResultCache &GetCache() const { return eval_result_cache_; }
-  EvalResultPtr GetValue(const AbstractBasePtrList &key) { return eval_result_cache_.get(key); }
-  void SetValue(const AbstractBasePtrList &key, const EvalResultPtr &arg) { eval_result_cache_.set(key, arg); }
+  EvalResultPtr GetValue(const ArgSpecList &key) { return eval_result_cache_.get(key); }
+  void SetValue(const ArgSpecList &key, const EvalResultPtr &arg) { eval_result_cache_.set(key, arg); }
   size_t GetSize() const { return eval_result_cache_.size(); }
 
  private:

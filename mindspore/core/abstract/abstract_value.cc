@@ -736,7 +736,7 @@ AbstractBasePtr AbstractSequence::ElementsJoin(const AbstractBasePtr &other) {
 template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractList>(const AbstractBasePtr &);
 template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractTuple>(const AbstractBasePtr &);
 
-std::size_t AbstractSequence::hash() const { return hash_combine(tid(), AbstractBasePtrListHash(elements_)); }
+std::size_t AbstractSequence::hash() const { return hash_combine(tid(), elements_.hash()); }
 
 bool AbstractSequence::operator==(const AbstractSequence &other) const {
   if (this == &other) {
@@ -1375,27 +1375,6 @@ ValuePtr AbstractKeywordArg::RealBuildValue() const {
     return kAnyValue;
   }
   return std::make_shared<KeywordArg>(arg_name_, value);
-}
-
-std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list) {
-  std::size_t hash_value = args_spec_list.size();
-  for (const auto &arg : args_spec_list) {
-    hash_value = hash_combine(hash_value, (arg == nullptr ? 0 : arg->hash()));
-  }
-  return hash_value;
-}
-
-bool AbstractBasePtrListDeepEqual(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs) {
-  const std::size_t size = lhs.size();
-  if (size != rhs.size()) {
-    return false;
-  }
-  for (std::size_t i = 0; i < size; ++i) {
-    if (!IsEqual(lhs[i], rhs[i])) {
-      return false;
-    }
-  }
-  return true;
 }
 
 // SparseTensor

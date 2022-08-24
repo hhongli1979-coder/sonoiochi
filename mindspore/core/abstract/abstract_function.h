@@ -296,7 +296,7 @@ class MS_CORE_API PartialAbstractClosure final : public AbstractFuncAtom {
   /// \brief Get the pre-provided arguments.
   ///
   /// \return The pre-provided arguments.
-  const AbstractBasePtrList &args() const { return args_spec_list_; }
+  const ArgSpecList &args() const { return args_spec_list_; }
 
   /// \brief Get the CNode this PartialAbstractClosure evaluated from.
   ///
@@ -325,7 +325,7 @@ class MS_CORE_API PartialAbstractClosure final : public AbstractFuncAtom {
 
  private:
   AbstractFuncAtomPtr fn_;
-  AbstractBasePtrList args_spec_list_;
+  ArgSpecList args_spec_list_;
   // The CNode which this PartialAbstractClosure evaluated from.
   AnfNodeWeakPtr node_;
 };
@@ -486,7 +486,7 @@ class MS_CORE_API VirtualAbstractClosure final : public AbstractFuncAtom {
   /// \brief Get the abstract values of arguments.
   ///
   /// \return The abstract values of arguments.
-  const AbstractBasePtrList &args_spec_list() const { return args_spec_list_; }
+  const ArgSpecList &args_spec_list() const { return args_spec_list_; }
 
   /// \brief Get the abstract value of output.
   ///
@@ -504,7 +504,7 @@ class MS_CORE_API VirtualAbstractClosure final : public AbstractFuncAtom {
   std::string ToString() const override;
 
  private:
-  AbstractBasePtrList args_spec_list_;
+  ArgSpecList args_spec_list_;
   AbstractBasePtr output_;
 };
 using VirtualAbstractClosurePtr = std::shared_ptr<VirtualAbstractClosure>;
@@ -534,7 +534,7 @@ class MS_CORE_API TypedPrimitiveAbstractClosure final : public AbstractFuncAtom 
   /// \brief Get the abstract values of arguments this TypedPrimitiveAbstractClosure corresponding to.
   ///
   /// \return The abstract values of arguments this TypedPrimitiveAbstractClosure corresponding to.
-  const AbstractBasePtrList &args_spec_list() const { return args_spec_list_; }
+  const ArgSpecList &args_spec_list() const { return args_spec_list_; }
 
   /// \brief Get the abstract value of output this TypedPrimitiveAbstractClosure corresponding to.
   ///
@@ -553,7 +553,7 @@ class MS_CORE_API TypedPrimitiveAbstractClosure final : public AbstractFuncAtom 
 
  private:
   PrimitivePtr prim_;
-  AbstractBasePtrList args_spec_list_;
+  ArgSpecList args_spec_list_;
   AbstractBasePtr output_;
 };
 

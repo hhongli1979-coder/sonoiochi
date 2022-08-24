@@ -106,7 +106,7 @@ py::object CallConstantFolding(const py::args &args) {
     MS_LOG(EXCEPTION) << "Pyobj is empty";
   }
   const auto &v = PyNativeAlgo::DataConvert::PyObjToValue(args[1]);
-  std::vector<AbstractBasePtr> input_abs;
+  abstract::ArgSpecList input_abs;
   input_abs.push_back(v->ToAbstract());
   prim->BeginRecordAddAttr();
   auto eval_ret = EvalOnePrim(prim, input_abs);

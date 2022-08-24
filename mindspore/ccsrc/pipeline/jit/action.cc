@@ -238,7 +238,7 @@ using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
 
 abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
-                                         const abstract::AbstractBasePtrList &args_abs, bool clear) {
+                                         const abstract::ArgSpecList &args_abs, bool clear) {
   MS_LOG(DEBUG) << "AbstractAnalyze start";
   auto engine = resource->engine();
   MS_EXCEPTION_IF_NULL(engine);
@@ -298,7 +298,7 @@ FuncGraphPtr ProgramSpecialize(const ResourcePtr &resource, const FuncGraphPtr &
 }
 
 FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
-                         const abstract::AbstractBasePtrList &args_abs) {
+                         const abstract::ArgSpecList &args_abs) {
   MS_EXCEPTION_IF_NULL(resource);
   MS_LOG(DEBUG) << "Renormalize start";
 #ifdef ENABLE_PROFILE
@@ -633,9 +633,9 @@ bool MetaUnpackPrepareAction(const ResourcePtr &resource) {
 }
 
 namespace {
-abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
+abstract::ArgSpecList GetArgsAbs(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
-  abstract::AbstractBasePtrList args_abs = resource->args_abs();
+  abstract::ArgSpecList args_abs(resource->args_abs());
 
   // Parallel checking.
   auto context = parallel::ParallelContext::GetInstance();
@@ -1310,7 +1310,7 @@ bool DistributedSplitAction(const ResourcePtr &resource) {
 
   // Renomalize: Infer shape and Set abstract for all nodes in graph.
   if (func_graph->has_flag(kFlagNeedRenormalize)) {
-    abstract::AbstractBasePtrList args_abs;
+    abstract::ArgSpecList args_abs;
     auto parameters = func_graph->parameters();
     (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
                          [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
@@ -1422,7 +1422,7 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
                        });
 
   bool is_equal_input_args = true;
-  if (!AbstractBasePtrListDeepEqual(func_args, broaded_args)) {
+  if (!common::IsListEqual(func_args, broaded_args)) {
     MS_LOG(INFO) << "The input arguments is not compatible with the function graph which has been exported before."
                  << "Please check the args is same with export.\n"
                  << "The export input argument size: " << func_args.size() << "\n"
@@ -1460,7 +1460,7 @@ bool OptActionVmPyStub(const ResourcePtr &resource) {
       // Renomalize
       FuncGraphPtr func_graph = resource->func_graph();
       MS_EXCEPTION_IF_NULL(func_graph);
-      abstract::AbstractBasePtrList args_abs;
+      abstract::ArgSpecList args_abs;
       auto parameters = func_graph->parameters();
       (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
                            [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
@@ -1481,7 +1481,7 @@ bool OptActionGePyStub(const ResourcePtr &resource) {
       // Renomalize
       FuncGraphPtr func_graph = resource->func_graph();
       MS_EXCEPTION_IF_NULL(func_graph);
-      abstract::AbstractBasePtrList args_abs;
+      abstract::ArgSpecList args_abs;
       auto parameters = func_graph->parameters();
       (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
                            [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
