@@ -53,7 +53,7 @@ bool FFTSPlusGraphOptimizer::QueryKnowledgeLib(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
-    DumpIR("ffts_optimization/hwopt_d_ffts_knowledge_lib_query_" + std::to_string(graph->graph_id()) + ".ir", graph,
+    DumpIR("verbose_ir_files/hwopt_d_ffts_knowledge_lib_query_" + std::to_string(graph->graph_id()) + ".ir", graph,
            true);
   }
 #endif
@@ -175,7 +175,7 @@ void FFTSPlusGraphOptimizer::ModifyGraph(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
-    DumpIR("ffts_optimization/hwopt_d_ffts_after_slice_node_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
+    DumpIR("verbose_ir_files/hwopt_d_ffts_after_slice_node_" + std::to_string(graph->graph_id()) + ".ir", graph, true);
   }
 #endif
 
@@ -202,7 +202,7 @@ void FFTSPlusGraphOptimizer::GenerateFFTSNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
-    DumpIR("ffts_optimization/hwopt_d_ffts_after_genarate_fftsop_" + std::to_string(graph->graph_id()) + ".ir", graph,
+    DumpIR("verbose_ir_files/hwopt_d_ffts_after_genarate_fftsop_" + std::to_string(graph->graph_id()) + ".ir", graph,
            true);
   }
 #endif

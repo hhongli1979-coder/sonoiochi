@@ -97,7 +97,6 @@ super_bar_config = {
         "ReduceAll": "ReduceAllD",
         "ReduceAny": "ReduceAnyD",
         "ReduceMax": "ReduceMaxD",
-        "ReduceMean": "ReduceMeanD",
         "ReduceMin": "ReduceMinD",
         "ReduceProd": "ReduceProdD",
         "ReduceSum": "ReduceSumD",
@@ -150,7 +149,6 @@ super_bar_config = {
         "HSwish": "HardSwish",
         "HSwishGrad": "HardSwishGrad",
         "OneHot": "OneHot",
-        "ReduceMean": "ReduceMean",
         "ReduceSum": "ReduceSum",
         "ResizeBilinearGrad": "ResizeBilinearV2Grad",
         "ResizeNearestNeighborGrad": "ResizeNearestNeighborV2Grad",
@@ -340,7 +338,7 @@ super_bar_config = {
     },
     "SkipNodes": ["Reshape", "Identity", "ScatterNd", "DynamicGRUV2", "DynamicRNN", "Squeeze", "SpaceToBatch",
                   "BatchToSpace", "BiasAddGrad", "Cast", "ScatterAdd", "KLDivLoss", "KLDivLossGrad",
-                  "UnsortedSegmentMin", "UnsortedSegmentMax"]
+                  "UnsortedSegmentMin", "UnsortedSegmentMax", "ReduceMean"]
 }
 
 

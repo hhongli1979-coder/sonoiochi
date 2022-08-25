@@ -46,7 +46,7 @@ std::vector<KernelGraphPtr> GraphPartition::Partition(const KernelGraphPtr &root
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
     std::ostringstream oss;
-    oss << "ffts_optimization/hwopt_d_ffts_before_graph_partition_" + std::to_string(root_graph->graph_id()) + ".ir";
+    oss << "verbose_ir_files/hwopt_d_ffts_before_graph_partition_" + std::to_string(root_graph->graph_id()) + ".ir";
     DumpIR(oss.str(), root_graph, true);
   }
 #endif
@@ -452,7 +452,7 @@ bool GraphPartition::MergeSubGraph(const KernelGraphPtr &root_graph) {
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
     std::ostringstream oss;
-    oss << "ffts_optimization/hwopt_d_ffts_after_graph_merge_" + std::to_string(root_graph->graph_id()) + ".ir";
+    oss << "verbose_ir_files/hwopt_d_ffts_after_graph_merge_" + std::to_string(root_graph->graph_id()) + ".ir";
     DumpIR(oss.str(), root_graph, true);
   }
 #endif
@@ -562,7 +562,7 @@ void GraphPartition::DumpAllGraph(const KernelGraphPtr &root_graph) const {
     bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
     if (save_graphs) {
       std::ostringstream oss;
-      oss << "ffts_optimization/hwopt_d_ffts_after_graph_partition_" + std::to_string(root_graph->graph_id()) + "_" +
+      oss << "verbose_ir_files/hwopt_d_ffts_after_graph_partition_" + std::to_string(root_graph->graph_id()) + "_" +
                std::to_string(graph->graph_id()) + ".ir";
       DumpIR(oss.str(), graph, true);
     }
