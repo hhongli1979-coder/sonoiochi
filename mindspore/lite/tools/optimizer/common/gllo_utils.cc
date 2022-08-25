@@ -1102,6 +1102,34 @@ void UpdateManager(const FuncGraphPtr &func_graph) {
   }
 }
 
+int UpdateConstTensorShape(const AnfNodePtr &node, const ShapeVector &shape) {
+  if (node == nullptr || utils::isa<CNode>(node)) {
+    return RET_ERROR;
+  }
+  auto abstract = node->abstract();
+  if (abstract != nullptr) {
+    auto shape_ptr = std::make_shared<abstract::Shape>(shape);
+    MS_CHECK_TRUE_RET(shape_ptr != nullptr, lite::RET_NULL_PTR);
+    abstract->set_shape(shape_ptr);
+  }
+  tensor::TensorPtr tensor{nullptr};
+  if (utils::isa<Parameter>(node)) {
+    auto param_node = node->cast<ParameterPtr>();
+    if (param_node->default_param() == nullptr || !utils::isa<tensor::Tensor>(param_node->default_param())) {
+      return lite::RET_OK;
+    }
+    tensor = param_node->default_param()->cast<tensor::TensorPtr>();
+  }
+  if (utils::isa<ValueNode>(node)) {
+    tensor = GetValueNode<tensor::TensorPtr>(node);
+  }
+  if (tensor == nullptr) {
+    return lite::RET_OK;
+  }
+  (void)tensor->set_shape(shape);
+  return lite::RET_OK;
+}
+
 std::pair<CNodePtr, int> GetRealCertainVarInput(const CNodePtr &cnode, size_t index) {
   MS_CHECK_TRUE_MSG(cnode != nullptr, {}, "function's parameter is nullptr.");
   MS_CHECK_TRUE_MSG(cnode->input(index) != nullptr, {}, "required input is nullptr");

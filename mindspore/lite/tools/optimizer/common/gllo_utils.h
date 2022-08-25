@@ -138,6 +138,8 @@ bool IsQuantParameterNode(const PrimitiveCPtr &prim);
 
 void UpdateManager(const FuncGraphPtr &func_graph);
 
+int UpdateConstTensorShape(const AnfNodePtr &node, const ShapeVector &shape);
+
 std::pair<CNodePtr, int> GetRealCertainVarInput(const CNodePtr &cnode, size_t index);
 
 int DetermineCertainVarInputHasInferred(const CNodePtr &cnode, size_t index, bool *infer_succ);

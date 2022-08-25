@@ -28,34 +28,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore::opt {
-VectorRef MulAddFusion::DefineMulFirstPattern() const {
-  auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
-  auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
-  auto is_const = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
-  MS_CHECK_TRUE_RET(is_const != nullptr, {});
-  return VectorRef({is_add, is_mul, is_const});
-}
-
-VectorRef MulAddFusion::DefineMulSecondPattern() const {
-  auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
-  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
-  auto is_const = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
-  MS_CHECK_TRUE_RET(is_const != nullptr, {});
-  auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
-  return VectorRef({is_add, is_const, is_mul});
-}
-
-std::unordered_map<std::string, VectorRef> MulAddFusion::DefinePatterns() const {
-  std::unordered_map<std::string, VectorRef> patterns;
-  patterns["MulFirstPatternName"] = DefineMulFirstPattern();
-  patterns["MulSecondPatternName"] = DefineMulSecondPattern();
-  return patterns;
-}
-
-bool MulAddFusion::CheckAddNode(const mindspore::CNodePtr &cnode) const {
+bool CheckAddNode(const mindspore::CNodePtr &cnode, ActivationType *act_type) {
   MS_ASSERT(cnode != nullptr);
   if (cnode->size() != kInputSizeThree) {
     MS_LOG(DEBUG) << "Add op is null or has error input size";
@@ -90,11 +63,11 @@ bool MulAddFusion::CheckAddNode(const mindspore::CNodePtr &cnode) const {
       return false;
     }
   }
-  scale_act_type_ = add_act_type;
+  *act_type = add_act_type;
   return true;
 }
 
-bool MulAddFusion::CheckMulNode(const mindspore::FuncGraphPtr &func_graph, const mindspore::CNodePtr &cnode) const {
+bool CheckMulNode(const mindspore::FuncGraphPtr &func_graph, const mindspore::CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   if (IsMultiOutputTensors(func_graph, cnode)) {
     MS_LOG(DEBUG) << "Mul op has multi-output";
@@ -130,6 +103,33 @@ bool MulAddFusion::CheckMulNode(const mindspore::FuncGraphPtr &func_graph, const
     return false;
   }
   return true;
+}
+
+VectorRef MulAddFusion::DefineMulFirstPattern() const {
+  auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
+  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
+  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  auto is_const = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
+  MS_CHECK_TRUE_RET(is_const != nullptr, {});
+  return VectorRef({is_add, is_mul, is_const});
+}
+
+VectorRef MulAddFusion::DefineMulSecondPattern() const {
+  auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
+  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  auto is_const = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
+  MS_CHECK_TRUE_RET(is_const != nullptr, {});
+  auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
+  MS_CHECK_TRUE_RET(is_add != nullptr, {});
+  return VectorRef({is_add, is_const, is_mul});
+}
+
+std::unordered_map<std::string, VectorRef> MulAddFusion::DefinePatterns() const {
+  std::unordered_map<std::string, VectorRef> patterns;
+  patterns["MulFirstPatternName"] = DefineMulFirstPattern();
+  patterns["MulSecondPatternName"] = DefineMulSecondPattern();
+  return patterns;
 }
 
 bool MulAddFusion::AdjustScaleBiasTensorShape(size_t *axis_offset) const {
@@ -197,10 +197,12 @@ AnfNodePtr MulAddFusion::Process(const std::string &pattern_name, const mindspor
   }
   auto add_cnode = node->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(add_cnode != nullptr, nullptr);
-  if (!CheckAddNode(add_cnode)) {
+  ActivationType act_type{ActivationType::NO_ACTIVATION};
+  if (!CheckAddNode(add_cnode, &act_type)) {
     MS_LOG(DEBUG) << "Add op is not suit for mul-add-fusion: " << node->fullname_with_scope();
     return nullptr;
   }
+  scale_act_type_ = act_type;
 
   auto mul_node = utils::isa<CNodePtr>(add_cnode->input(SECOND_INPUT)) ? add_cnode->input(SECOND_INPUT)
                                                                        : add_cnode->input(THIRD_INPUT);

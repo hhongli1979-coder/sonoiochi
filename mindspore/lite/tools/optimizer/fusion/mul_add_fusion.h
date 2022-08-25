@@ -28,6 +28,9 @@
 
 namespace mindspore {
 namespace opt {
+bool CheckAddNode(const mindspore::CNodePtr &cnode, ActivationType *act_type);
+bool CheckMulNode(const mindspore::FuncGraphPtr &func_graph, const mindspore::CNodePtr &cnode);
+
 class MulAddFusion : public MultiplePatternProcessPass {
  public:
   explicit MulAddFusion(const std::string &name = "MulAddFusion", bool multigraph = true)
@@ -42,8 +45,6 @@ class MulAddFusion : public MultiplePatternProcessPass {
   AnfNodePtr Process(const std::string &pattern_name, const FuncGraphPtr &, const AnfNodePtr &,
                      const EquivPtr &) const override;
 
-  bool CheckAddNode(const mindspore::CNodePtr &cnode) const;
-  bool CheckMulNode(const mindspore::FuncGraphPtr &func_graph, const mindspore::CNodePtr &cnode) const;
   bool ScaleInputShapeValid(size_t *axis_offset) const;
   bool AdjustScaleBiasTensorShape(size_t *axis_offset) const;
 
