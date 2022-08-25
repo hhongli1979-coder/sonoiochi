@@ -22,6 +22,7 @@
 #include <map>
 #include <utility>
 #include <stack>
+#include <future>
 #include "pipeline/pynative/forward/do_cast.h"
 #include "pipeline/pynative/grad/grad.h"
 #include "pipeline/pynative/dynamic_shape.h"
@@ -99,6 +100,7 @@ class ForwardExecutor {
   }
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
+  ValuePtr RunOpInMsAsync(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr GetOutput(const FrontendOpRunInfoPtr &op_run_info, bool prim_cache_hit);
   ValuePtr DoNopOutput(const FrontendOpRunInfoPtr &op_run_info) const;
@@ -121,6 +123,7 @@ class ForwardExecutor {
   SessionBackendMap session_backends_;
   MindrtBackendMap mindrt_backends_;
   mindspore::HashMap<std::string, abstract::AbstractBasePtr> node_abs_map_;
+  std::future<void> future_;
 };
 }  // namespace pynative
 }  // namespace mindspore
