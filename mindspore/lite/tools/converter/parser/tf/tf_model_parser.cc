@@ -45,6 +45,7 @@ using mindspore::converter::kFmkTypeTf;
 namespace mindspore {
 namespace lite {
 namespace {
+const int64_t ShapeDimZero = 0;
 bool IsTensorListOp(const AnfNodePtr &anf_node) {
   return opt::CheckPrimitiveType(anf_node, prim::kPrimTensorListFromTensor) ||
          opt::CheckPrimitiveType(anf_node, prim::kPrimTensorListSetItem) ||
@@ -429,6 +430,10 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::NodeDef &node_def, co
   shape_vector->clear();
   for (int i = 0; i < tensor_shape.dim_size(); i++) {
     shape_vector->push_back(tensor_shape.dim(i).size());
+  }
+  if (std::any_of(shape_vector->begin(), shape_vector->end(), [](int64_t dim) { return dim == ShapeDimZero; })) {
+    MS_LOG(WARNING) << "The shape dim is zero, the tensor will be removed";
+    return RET_OK;
   }
   auto tensor_info = std::make_shared<tensor::Tensor>(type, *shape_vector);
   if (tensor_info == nullptr) {
