@@ -2167,6 +2167,34 @@ class Cell(Cell_):
                 params.append(param)
         return params
 
+    def _check_input_and_dynamic_shape_input_same_shape(self, single_input, dynamic_shape_input):
+        """
+        Check if same shape between dynamic_shape_input and input.
+        """
+        if dynamic_shape_input.dtype is not single_input.dtype:
+            raise TypeError(
+                f"For 'set_inputs', the DataType of Tensor must be {single_input.dtype}, but got "
+                f"{dynamic_shape_input.dtype}."
+            )
+        set_inputs_shape = list(dynamic_shape_input.shape)
+        if single_input.shape == ():
+            inputs_shape = single_input
+        else:
+            inputs_shape = list(single_input.shape)
+            if len(inputs_shape) != len(set_inputs_shape):
+                raise ValueError(
+                    f"For 'set_inputs' the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
+                    f"{len(set_inputs_shape)}."
+                )
+        for shape_index in dynamic_shape_input.shape:
+            if shape_index != -1:
+                dynamic_index = dynamic_shape_input.shape.index(shape_index)
+                if set_inputs_shape[dynamic_index] != inputs_shape[dynamic_index]:
+                    raise ValueError(
+                        f"For 'Length of Tensor shape', the value must be the same with that of inputs, but"
+                        f" got {dynamic_shape_input.shape}."
+                    )
+
     def _check_compile_dynamic_shape(self, *inputs):
         """
         Check if graph has been compiled with dynamic shape.
@@ -2183,30 +2211,23 @@ class Cell(Cell_):
         for tensor_index in range(len_dynamic_shape_inputs):
             i_dynamic_shape_inputs = self._dynamic_shape_inputs[tensor_index]
             i_inputs = inputs[tensor_index]
-            if isinstance(i_dynamic_shape_inputs, Tensor):
-                if i_dynamic_shape_inputs.dtype is not i_inputs.dtype:
-                    raise TypeError(
-                        f"For 'set_inputs', the DataType of Tensor must be {i_inputs.dtype}, but got "
-                        f"{i_dynamic_shape_inputs.dtype}."
+            if i_dynamic_shape_inputs is None:
+                break
+            if isinstance(i_inputs, tuple):
+                if not isinstance(i_dynamic_shape_inputs, tuple):
+                    raise ValueError(
+                        f"For 'set_inputs', the Type of input{tensor_index} must be tuple, but got {type(i_dynamic_shape_inputs)}."
                     )
-                set_inputs_shape = list(i_dynamic_shape_inputs.shape)
-                if i_inputs.shape == ():
-                    inputs_shape = i_inputs
-                else:
-                    inputs_shape = list(i_inputs.shape)
-                    if len(inputs_shape) != len(set_inputs_shape):
-                        raise ValueError(
-                            f"For 'set_inputs' the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
-                            f"{len(set_inputs_shape)}."
-                        )
-                for shape_index in i_dynamic_shape_inputs.shape:
-                    if shape_index != -1:
-                        dynamic_index = i_dynamic_shape_inputs.shape.index(shape_index)
-                        if set_inputs_shape[dynamic_index] != inputs_shape[dynamic_index]:
-                            raise ValueError(
-                                f"For 'Length of Tensor shape', the value must be the same with that of inputs, but"
-                                f" got {i_dynamic_shape_inputs.shape}."
-                            )
+                if len(i_inputs) != len(i_dynamic_shape_inputs):
+                    raise ValueError(
+                        f"For 'set_inputs', the number of tuple in input{tensor_index} must be {len(i_inputs)}, but"
+                        f" got {len(i_dynamic_shape_inputs)}."
+                    )
+                len_i_inputs = len(i_inputs)
+                for tuple_index in range(len_i_inputs):
+                    self._check_input_and_dynamic_shape_input_same_shape(i_inputs[tuple_index], i_dynamic_shape_inputs[tuple_index])
+            elif isinstance(i_dynamic_shape_inputs, Tensor):
+                self._check_input_and_dynamic_shape_input_same_shape(i_inputs, i_dynamic_shape_inputs)
 
 
 class GraphCell(Cell):
