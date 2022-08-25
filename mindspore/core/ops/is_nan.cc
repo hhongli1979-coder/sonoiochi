@@ -15,6 +15,7 @@
  */
 
 #include <map>
+#include <set>
 #include <string>
 
 #include "ops/is_nan.h"
@@ -26,23 +27,27 @@
 namespace mindspore {
 namespace ops {
 namespace {
+constexpr int64_t kIsNanInputNum = 1;
+
 abstract::ShapePtr IsNanInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kIsNanInputNum, primitive->name());
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
-TypePtr IsNanInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr IsNanInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  CheckAndConvertUtils::CheckTensorTypeValid(
-    "x", input_args[0]->BuildType(),
-    {kBool, kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64, kUInt8, kUInt16, kUInt32, kUInt64},
-    primitive->name());
+  const std::set<TypePtr> valid_types = {kBool, kInt8, kInt16, kInt32, kInt64, kUInt8,
+                                kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat64};
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kIsNanInputNum, prim->name());
+  CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types,
+                                             prim->name());
   return std::make_shared<TensorType>(kBool);
 }
 }  // namespace
@@ -51,8 +56,7 @@ MIND_API_OPERATOR_IMPL(IsNan, BaseOperator);
 AbstractBasePtr IsNanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t input_num = 1;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kIsNanInputNum, primitive->name());
   auto infertype = IsNanInferType(primitive, input_args);
   auto infershape = IsNanInferShape(primitive, input_args);
   return abstract::MakeAbstract(infershape, infertype);

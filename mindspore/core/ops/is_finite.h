@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CORE_OPS_IS_FINITE_H_
 #define MINDSPORE_CORE_OPS_IS_FINITE_H_
 
+#include <vector>
+#include <memory>
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 
@@ -29,10 +31,15 @@ class MIND_API IsFinite : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(IsFinite);
   /// \brief Constructor.
-  IsFinite() : BaseOperator(kNameIsFinite) {}
+  IsFinite() : BaseOperator(kNameIsFinite) { InitIOName({"x"}, {"output"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.IsFinite for the inputs.
   void Init() const {}
 };
+
+abstract::AbstractBasePtr IsFiniteInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<abstract::AbstractBasePtr> &input_args);
+using PrimIsFinitePtr = std::shared_ptr<IsFinite>;
+
 }  // namespace ops
 }  // namespace mindspore
 
