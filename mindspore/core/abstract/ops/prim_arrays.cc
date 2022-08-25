@@ -696,7 +696,7 @@ AbstractBasePtr InferImplTranspose(const AnalysisEnginePtr &, const PrimitivePtr
   auto input_shp = input->shape()->shape();
   ValuePtr perm = primitive->GetAttr("perm");
   MS_EXCEPTION_IF_NULL(perm);
-  auto perm_val = perm->cast<ValueTuplePtr>();
+  auto perm_val = perm->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(perm_val);
   auto perm_val_data = perm_val->value();
   ShapeVector perm_vec;
