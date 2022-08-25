@@ -68,9 +68,14 @@ class Randperm(Primitive):
         max_length (int): Number of items expected to get and the number must be greater than 0. Default: 1.
         pad (int): The pad value to be filled. Default: -1.
         dtype (mindspore.dtype): The type of output. Default: mindspore.int32.
+        seed (int): An optional int. Defaults to 0. If `seed` is set to be non-zero and must be non-negative,
+            the seed is set by the given seed. Otherwise, it is seeded by a random seed. (Only used)
+            GPU's seed does not take effect temporarily.
 
     Inputs:
-        - **n** (Tensor[int32]) - The input tensor with shape: (1,) and the number must be in [0, `max_length`].
+        - **n** (Tensor[int32]) - The input tensor with shape: (1,) and the number must be in [0, `max_length`] for GPU.
+          The input tensor with shape: (1,) or () and with type: int32, int64 for CPU and Ascend,
+          and the number also must be in [0, `max_length`].
 
     Outputs:
         - **output** (Tensor) - The output Tensor with shape: (`max_length`,) and type: `dtype`.
@@ -82,7 +87,7 @@ class Randperm(Primitive):
         TypeError: If `n` has negative elements.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # The result of every execution is different because this operator will generate n random samples.
@@ -95,14 +100,22 @@ class Randperm(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, max_length=1, pad=-1, dtype=mstype.int32):
+    def __init__(self, max_length=1, pad=-1, dtype=mstype.int32, seed=0):
         """Initialize Randperm"""
         validator.check_value_type("pad", pad, [int], self.name)
         validator.check_value_type("max_length", max_length, [int], self.name)
+        validator.check_value_type("seed", seed, [int], self.name)
         validator.check_int(max_length, 1, Rel.GE, "max_length", self.name)
+        validator.check_non_negative_int(seed, 'seed', self.name)
         self.dtype = dtype
         self.max_length = max_length
-        self.init_prim_io_names(inputs=[], outputs=['output'])
+        self.pad = pad
+        self.seed = seed
+        self.init_prim_io_names(inputs=['n'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
+        valid_values = (mstype.int32, mstype.int64, mstype.int16, mstype.int8, mstype.uint8, mstype.float64
+                        , mstype.float32, mstype.float16, mstype.uint32, mstype.uint64, mstype.uint16)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
 
 
 class NoRepeatNGram(PrimitiveWithInfer):

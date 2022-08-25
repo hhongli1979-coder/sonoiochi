@@ -68,12 +68,12 @@ class RandpermInfer : public abstract::OpInferBase {
       return shape_ptr;
     }
 
-    if (x_shape.size() != kInputShape0Dim) {
-      MS_EXCEPTION(ValueError) << "For 'Randperm', the rank of input tensor must be equal 1. But got "
+    if (x_shape.size() > kInputShape0Dim) {
+      MS_EXCEPTION(ValueError) << "For 'Randperm', the rank of input tensor must be equal 1 or 0. But got "
                                << x_shape.size();
     }
-    if (x_shape.front() != kInputShape0Shape) {
-      MS_EXCEPTION(ValueError) << "For 'Randperm', the shape value of input tensor must be equal 1. But got "
+    if (x_shape.front() > kInputShape0Shape) {
+      MS_EXCEPTION(ValueError) << "For 'Randperm', the shape value of input tensor must be equal 1 or 0. But got "
                                << x_shape.front();
     }
     auto value_ptr = primitive->GetAttr("max_length");
@@ -86,13 +86,16 @@ class RandpermInfer : public abstract::OpInferBase {
     (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
     MS_EXCEPTION_IF_NULL(input_args[0]);
     auto x_type = input_args[0]->BuildType();
-    std::set<TypePtr> input_valid_types{kInt32};
+    std::set<TypePtr> input_valid_types{kInt32, kInt64};
     (void)CheckAndConvertUtils::CheckTypeValid("input_x", x_type, input_valid_types, prim_name);
     auto dtype_attr = prim->GetAttr("dtype");
     MS_EXCEPTION_IF_NULL(dtype_attr);
     auto infer_type = dtype_attr->cast<TypePtr>();
     MS_EXCEPTION_IF_NULL(infer_type);
-    const std::set<TypePtr> valid_types = {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64};
+    const std::set<TypePtr> valid_attr_types = {kInt32, kInt64, kInt16, kInt8, kUInt8, kFloat16, kFloat32, kFloat64};
+    CheckAndConvertUtils::CheckSubClass("dtype", infer_type, valid_attr_types, prim_name);
+    const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
+                                           kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
     (void)CheckAndConvertUtils::CheckTypeValid("output", infer_type, valid_types, prim_name);
     return infer_type;
   }
