@@ -415,7 +415,19 @@ from .math_func import (
     triu_indices,
     nextafter,
     trace,
-    histc
+    histc,
+    fft,
+    fft2,
+    fftn,
+    ifft,
+    ifft2,
+    ifftn,
+    rfft,
+    rfft2,
+    rfftn,
+    irfft,
+    irfft2,
+    irfftn,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
