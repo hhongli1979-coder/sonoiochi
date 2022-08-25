@@ -233,7 +233,7 @@ bool TransformUint8Pass::CheckNeedDTypeTrans(const CNodePtr &cnode) {
 
   TypeId cnode_dtype = kTypeUnknown;
   if (opt::GetDataTypeFromAnfNode(cnode, &cnode_dtype) != RET_OK) {
-    MS_LOG(ERROR) << "Get data type failed, cnode name: " << cnode->fullname_with_scope();
+    MS_LOG(WARNING) << "Get data type failed, cnode name: " << cnode->fullname_with_scope();
     return false;
   }
   bool is_fp32_output =

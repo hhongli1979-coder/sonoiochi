@@ -297,8 +297,8 @@ int InsertQuantNodeManager::InsertFP32DtypeCastNode(const FuncGraphPtr &graph) {
   for (auto &cnode : cnodes) {
     schema::QuantType curr_quant_type;
     if (GetQuantType(cnode, &curr_quant_type) != RET_OK) {
-      MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
-      return RET_ERROR;
+      MS_LOG(INFO) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
+      continue;
     }
     if (curr_quant_type != schema::QuantType_QUANT_ALL) {
       MS_LOG(INFO) << "Invalid cnode quant type, cnode name: " << cnode->fullname_with_scope()

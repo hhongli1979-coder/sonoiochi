@@ -349,12 +349,12 @@ int PropagateQuantParamPass::BackwardPerNode(const CNodePtr &post_cnode, const C
   MS_CHECK_TRUE_RET(input_quant_holder != nullptr, RET_ERROR);
   auto input_quant_params = input_quant_holder->get_input_quant_params();
   if (input_quant_params.size() <= input_index) {
-    MS_LOG(ERROR) << "Post cnode input quant param not exist, post node name: " << post_cnode->fullname_with_scope()
-                  << " index: " << input_index;
+    MS_LOG(WARNING) << "Post cnode input quant param not exist, post node name: " << post_cnode->fullname_with_scope()
+                    << " index: " << input_index;
     return RET_ERROR;
   }
   if (CheckValidQuantParams(input_quant_params.at(input_index))) {
-    MS_LOG(DEBUG) << post_cnode->fullname_with_scope() << " backward propagate to " << cnode->fullname_with_scope();
+    MS_LOG(INFO) << post_cnode->fullname_with_scope() << " backward propagate to " << cnode->fullname_with_scope();
     curr_quant_holder->set_output_quant_param(curr_index, input_quant_params.at(input_index));
   }
   return RET_OK;
