@@ -33,7 +33,7 @@ class FixedBitWeightQuantization {
   int QuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
                   schema::QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
                   WeightQuantType weight_quant_type, TypeId quant_data_type, int index, int preferred_dim,
-                  bool symmetric = false, bool narrow_range = false);
+                  bool symmetric = false, bool narrow_range = false, bool update_data = true);
 
   int QuantBias(const ParameterPtr &bias, const PrimitivePtr &primitive);
 
@@ -45,7 +45,8 @@ class FixedBitWeightQuantization {
   int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
                           const PrimitivePtr &primitive, schema::QuantType quant_type, int quant_max, int quant_min,
                           size_t bit_num, WeightQuantType weight_quant_type, TypeId quant_data_type, int index,
-                          int preferred_dim, bool symmetric = false, bool narrow_range = false) {
+                          int preferred_dim, bool symmetric = false, bool narrow_range = false,
+                          bool update_data = true) {
     MS_ASSERT(weight != nullptr);
     MS_ASSERT(primitive != nullptr);
     auto dims = weight->shape();
@@ -88,11 +89,13 @@ class FixedBitWeightQuantization {
       MS_LOG(ERROR) << "Unsupported weight quant type:" << weight_quant_type;
       return RET_ERROR;
     }
-    auto status = UpdateTensorDataAndSize(parameter_node, weight, quant_data.data(), quant_data.size() * sizeof(T),
-                                          quant_data_type);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
-      return RET_ERROR;
+    if (update_data) {
+      auto status = UpdateTensorDataAndSize(parameter_node, weight, quant_data.data(), quant_data.size() * sizeof(T),
+                                            quant_data_type);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
+        return RET_ERROR;
+      }
     }
     if (quant_params.empty()) {
       MS_LOG(ERROR) << "quant_params empty";
