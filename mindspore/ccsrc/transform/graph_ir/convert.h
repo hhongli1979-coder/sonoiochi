@@ -154,7 +154,7 @@ class DfGraphConvertor {
   OperatorPtr Convert(AnfNodePtr node);
   OperatorPtr ConvertCNode(CNodePtr node);
   OperatorPtr ConvertParameter(AnfNodePtr node);
-  void SetNodeAbstract(const CNodePtr &node);
+  void SetNodeAbstract(const CNodePtr &node) const;
   Status TryConvertValueNodeToMultiConst(const ValueNodePtr node);
   OperatorPtr ConvertValueNode(ValueNodePtr node);
   void SaveParamFormat(CNodePtr node);
@@ -206,8 +206,7 @@ class DfGraphConvertor {
   bool IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, size_t input_index) const;
   void SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &input, uint64_t input_index);
   void SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &node);
-  bool SkipMakeTuple(const CNodePtr node) const;
-  void SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &node);
+  bool SkipMakeTuple(const CNodePtr &node) const;
   std::vector<OutHandler> GetAllInputHandle(const CNodePtr &node);
   void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
   void SetGraphOutputs();
@@ -272,7 +271,7 @@ class DfGraphConvertor {
   mindspore::HashMap<size_t, OutHandler> bypass_node_handle_cache_;
   size_t case_call_input_size_ = 0;
 
-  // TODO(jiaorui): delete
+  // TODO(jiaorui): delete after identity optimization
   std::set<AnfNodePtr> skiped_maketuple_;
   std::map<AnfNodePtr, std::vector<AnfNodePtr>> make_tuple_users_;
 };
