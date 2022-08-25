@@ -335,3 +335,4 @@ from .reservoir_replay_buffer import _rrb_push_op_cpu
 from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
 from .sparse_reshape import _sparse_reshape_aicpu
+from .sparse_to_sparse_set_operation import _sparse_to_sparse_set_operation_aicpu

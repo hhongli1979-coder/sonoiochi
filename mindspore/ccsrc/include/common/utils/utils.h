@@ -414,6 +414,8 @@ constexpr auto kCSR2COOOpName = "CSR2COO";
 constexpr auto kCOO2CSROpName = "COO2CSR";
 constexpr auto kRandomShuffle = "RandomShuffle";
 
+constexpr auto kSparseToSparseSetOperationName = "SparseToSparseSetOperation";
+
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
 constexpr auto kHcclWorldGroup = "hccl_world_group";
@@ -807,6 +809,115 @@ constexpr auto kOpFormat_ND_RNN_BIAS = "ND_RNN_BIAS";
 constexpr auto kSliceStart = "start";
 constexpr auto kSliceStop = "stop";
 constexpr auto kSliceStep = "step";
+const std::map<std::string, size_t> kSliceAttrToIndex = {{kSliceStart, 1}, {kSliceStop, 2}, {kSliceStep, 3}};
+
+const std::set<std::string> kDefaultCompatibleFormat = {kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
+                                                        kOpFormat_NCDHW};
+
+const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
+                                               kApplyMomentumOpName,
+                                               kApplyAdadeltaOpName,
+                                               kApplyAdagradOpName,
+                                               kApplyAdagradDAName,
+                                               kApplyAdamOpName,
+                                               kApplyAdaMaxOpName,
+                                               kApplyAddSignOpName,
+                                               kApplyCenteredRMSPOpName,
+                                               kApplyFtrlOpName,
+                                               kApplyFtrlV2OpName,
+                                               kApplyGradientDescentOpName,
+                                               kApplyPowerSignOpName,
+                                               kApplyProximalAdagradOpName,
+                                               kApplyProximalGradientDescentOpName,
+                                               kApplyRMSPropOpName,
+                                               kAdamApplyOneWithDecayOpName,
+                                               kAdamApplyOneWithDecayAssignOpName,
+                                               kFusedAdamWeightDecayName,
+                                               kAdamWeightDecayName,
+                                               kFusedCastAdamWeightDecayName,
+                                               kFusedAdamName,
+                                               kFusedAdaFactorName,
+                                               kFusedAdaFactorWithGlobalNormName,
+                                               kFusedSparseAdamName,
+                                               kFusedMulApplyMomentumOpName,
+                                               kFusedWeightScaleApplyMomentum,
+                                               kFusedScaleApplyMomentum,
+                                               kApplyCenteredRMSPropOpName,
+                                               kFusedSparseFtrlName,
+                                               kFusedSparseProximalAdagradName,
+                                               kFusedSparseLazyAdamName,
+                                               kSparseApplyFtrlName,
+                                               kSparseApplyFtrlV2Name,
+                                               kSGDName,
+                                               kLARSUpdateName,
+                                               kCombineMomentumWeightOpName,
+                                               kCombineMomentumOpName,
+                                               kScatterAddOpName,
+                                               kScatterUpdateOpName,
+                                               kSparseApplyProximalAdagradOpName};
+
+const std::set<std::string> kNodeWithSeedOperators = {kGammaOpName,          kPoissonOpName,    kStandardLaplaceOpName,
+                                                      kStandardNormalOpName, kUniformIntOpName, kUniformRealOpName};
+const std::set<std::string> kPosteriorOperatorSet = {kPullOpName};
+
+const std::set<std::string> kOpCacheBlackList = {kUniformCandidateSamplerOpName, kInitDatasetQueueOpName,
+                                                 kGetNextOpName};
+
+const std::set<std::string> kOpNotSupportMultiThreadExecList = {kAvgPoolOpName, kAvgPoolGradOpName, kMaxPoolOpName,
+                                                                kBatchNorm, kBatchNormGradOpName};
+
+const std::set<std::string> kHWSpecialFormatSet = {
+  kOpFormat_FRACTAL_Z_3D,   kOpFormat_NC1KHKWHWC0, kOpFormat_NC1HWC0,       kOpFormat_FRAC_NZ,
+  kOpFormat_C1HWNCoC0,      kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04, kOpFormat_FRACTAL_ZN_LSTM,
+  kOpFormat_FRACTAL_ZN_RNN, kOpFormat_NDC1HWC0,    kOpFormat_FRAC_Z};
+
+const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
+
+const std::set<std::string> kComputeDepend = {kUniqueOpName,
+                                              kUniqueConsecutiveOpName,
+                                              kComputeAccidentalHitsOpName,
+                                              kSubAndFilterOpName,
+                                              kPadAndShiftOpName,
+                                              kCTCGreedyDecoderOpName,
+                                              kMaskedSelectOpName,
+                                              kDynamicStitchOpName,
+                                              kGetNextOpName,
+                                              kListDiffOpName,
+                                              kNonMaxSuppressionV3OpName,
+                                              kNonMaxSuppressionWithOverlapsOpName,
+                                              kCoalesceOpName,
+                                              kTruncatedNormal,
+                                              kNonDeterministicInts,
+                                              kFractionalAvgPoolGradOpName,
+                                              kDenseToDenseSetOperation,
+                                              kSegmentMaxOpName,
+                                              kCSRSparseMatrixToSparseTensorOpName,
+                                              kSegmentMinOpName,
+                                              kLuUnpackOpName,
+                                              kSegmentSumOpName,
+                                              kResizeBicubicOpName,
+                                              kResizeAreaOpName,
+                                              kSegmentMeanOpName,
+                                              kSegmentProdOpName,
+                                              kNonZeroOpName,
+                                              kSparseSparseMinimumOpName,
+                                              kRpcRecvOpName,
+                                              kAdaptiveMaxPool3DGradOpName,
+                                              kSparseToSparseSetOperationName};
+
+const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
+                                            kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
+
+const std::set<std::string> kNoPaddingFormatSet = {kOpFormat_ChannelLast, kOpFormat_FRAC_NZ, kOpFormat_FRACTAL_ZN_RNN,
+                                                   kOpFormat_ND_RNN_BIAS};
+
+const std::set<std::string> DynamicShapeConstInputToAttr = {
+  kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
+  kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kTransposeOpName};
+
+const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
+  kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
+  kReduceAllOpName, kReduceAnyOpName,  kConcatOpName,          kReduceSumOpName, kTransposeOpName};
 
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);
 COMMON_EXPORT bool IsOneOfOperator(const std::string &name);
