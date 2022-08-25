@@ -338,7 +338,7 @@ int InsertQuantNodeManager::InserQuantCastNode(const FuncGraphPtr &graph, const 
 int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode,
                                                       TypeId cast_dtype, size_t index) {
   if (cast_dtype != kNumberTypeUInt8 && cast_dtype != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "Invalie cast dtype: " << cast_dtype;
+    MS_LOG(ERROR) << "Invalid cast dtype: " << cast_dtype;
     return RET_NOT_SUPPORT;
   }
 
@@ -349,10 +349,7 @@ int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph,
     return RET_ERROR;
   }
   auto ret = CheckDataType(input_node, cast_dtype);
-  if (ret == RET_NO_CHANGE) {
-    MS_LOG(DEBUG) << "input node not dtype: " << cast_dtype;
-    return RET_OK;
-  } else if (ret != RET_OK) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Check data type failed, input node name: " << input_node->fullname_with_scope();
     return ret;
   }
@@ -400,16 +397,17 @@ int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &gra
                                                          TypeId cast_dtype, size_t index,
                                                          const AnfNodePtr &output_node) {
   if (cast_dtype != kNumberTypeUInt8 && cast_dtype != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "Invalie cast dtype: " << cast_dtype;
+    MS_LOG(ERROR) << "Invalid cast dtype: " << cast_dtype;
     return RET_NOT_SUPPORT;
+  }
+  // If cnode is QuantDTypeCast, do nothint.
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+    return RET_NO_CHANGE;
   }
   CHECK_NULL_RETURN(output_node);
   auto ret = CheckDataType(output_node, cast_dtype);
-  if (ret == RET_NO_CHANGE) {
-    MS_LOG(DEBUG) << "input node not dtype: " << cast_dtype;
-    return RET_OK;
-  } else if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Check data type failed, output node name: " << output_node->fullname_with_scope();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Check data type failed, cnode name: " << output_node->fullname_with_scope();
     return ret;
   }
   auto manager = graph->manager();
@@ -482,11 +480,10 @@ int InsertQuantNodeManager::InsertForwardCastNode(const FuncGraphPtr &graph, con
     }
     if (pre_quant_type == schema::QuantType_QUANT_NONE && curr_quant_type == schema::QuantType_QUANT_ALL) {
       auto status = InserQuantCastNode(graph, cnode, FORWARD, cast_dtype, kQuant, index, nullptr);
-      if (status != RET_OK) {
+      if (status != RET_OK && status != RET_NO_CHANGE) {
         MS_LOG(ERROR) << "InserQuantCastNode failed, cnode name: " << cnode->fullname_with_scope();
         return status;
       }
-      MS_LOG(INFO) << "InserQuantCastNode forward Uint8toInt8, cnode name: " << cnode->fullname_with_scope();
     }
   }
   return RET_OK;
@@ -510,11 +507,10 @@ int InsertQuantNodeManager::InsertBackwardCastNode(const FuncGraphPtr &graph, co
     }
     if (curr_quant_type == schema::QuantType_QUANT_ALL && post_quant_type == schema::QuantType_QUANT_NONE) {
       auto status = InserQuantCastNode(graph, cnode, BACKWARD, cast_dtype, kDeQuant, node_user.second, node_user.first);
-      if (status != RET_OK) {
+      if (status != RET_OK && status != RET_NO_CHANGE) {
         MS_LOG(ERROR) << "InserQuantCastNode dequant failed, cnode name: " << cnode->fullname_with_scope();
         return status;
       }
-      MS_LOG(INFO) << "InserQuantCastNode backward Int8toUint8, cnode name: " << cnode->fullname_with_scope();
     }
   }  // node_users
   return RET_OK;
