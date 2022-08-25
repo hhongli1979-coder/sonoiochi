@@ -38,7 +38,8 @@ try:
 except RuntimeError:
     _HCCL_AVAILABLE = False
 
-if _HCCL_AVAILABLE:
+# if _HCCL_AVAILABLE:
+if False:
     from . import _hccl_management as hccl
     try:
         import mindspore._ascend_mpi as mpi

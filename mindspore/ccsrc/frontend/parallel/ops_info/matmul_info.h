@@ -41,7 +41,7 @@ class MatMulBase : public OperatorInfo {
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   Status SwapLastTwoElements(Shape *const input);
   Shapes InferParamStrategy(const Shapes &default_strategy) override;
-
+  
  protected:
   Status InferForwardCommunication() override;
   Status InferTensorInfo() override;  // the forward_reduce_scatter mode need to override this function
@@ -51,6 +51,7 @@ class MatMulBase : public OperatorInfo {
   Status GetAttrs() override;
   Shapes InferStrategyIndividualMode(const Shapes &in_strategy) override;
 
+  bool candidate_flag_ = false; 
   bool transpose_a_ = false;
   bool transpose_b_ = false;
   bool forward_reduce_scatter_ = false;
@@ -65,8 +66,9 @@ class MatMul : public MatMulBase {
   MatMul(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape, const PrimitiveAttrs &attrs)
       : MatMulBase(name, inputs_shape, outputs_shape, attrs) {}
   ~MatMul() override = default;
-
+  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
  protected:
+
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status CheckOutputStrategy(const StrategyPtr &out_strategy) override;
 };
