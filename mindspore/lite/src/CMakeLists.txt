@@ -480,7 +480,7 @@ if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(mindspore-lite_static mindrt_mid)
 endif()
 
-if(SUPPORT_TENSORRT)
+if(SUPPORT_TENSORRT AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_compile_definitions(GPU_TENSORRT)
     set(TENSORRT_PATH $ENV{TENSORRT_PATH})
     set(CUDA_PATH $ENV{CUDA_HOME})

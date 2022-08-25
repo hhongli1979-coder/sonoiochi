@@ -46,9 +46,9 @@ nvinfer1::Dims ConvertCudaDims(const void *data, int64_t size) {
     return dims;
   }
   dims.nbDims = size;
-  const int *dims_data = static_cast<const int *>(data);
+  auto *dims_data = static_cast<const int64_t *>(data);
   for (int i = 0; i < size; i++) {
-    dims.d[i] = *(dims_data + i);
+    dims.d[i] = static_cast<const int>(*(dims_data + i));
   }
   return dims;
 }

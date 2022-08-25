@@ -26,6 +26,7 @@
 #include "src/extendrt/delegate/delegate_utils.h"
 #include "src/extendrt/delegate/graph_executor/factory.h"
 #include "ccsrc/kernel/common_utils.h"
+#include "backend/common/optimizer/helper.h"
 
 namespace mindspore::lite {
 namespace {
@@ -74,6 +75,7 @@ tensor::TensorPtr GetConstNodeValue(AnfNodePtr input_node) {
   if (IsPrimitiveCNode(input_node, prim::kPrimDepend)) {
     input_node = AnfUtils::VisitKernel(input_node, 0).first;
   }
+
   ValuePtr value = nullptr;
   if (input_node->isa<ValueNode>() && !HasAbstractMonad(input_node)) {
     auto value_node = input_node->cast<ValueNodePtr>();
@@ -86,12 +88,24 @@ tensor::TensorPtr GetConstNodeValue(AnfNodePtr input_node) {
       value = parameter->default_param();
     }
   }
-  if (value && value->isa<tensor::Tensor>()) {
-    auto tensor = value->cast<tensor::TensorPtr>();
-    if (tensor->data().const_data() == nullptr) {
-      return nullptr;
+
+  if (value) {
+    tensor::TensorPtr tensor = nullptr;
+    if (value->isa<tensor::Tensor>()) {
+      tensor = value->cast<tensor::TensorPtr>();
     }
-    return tensor;
+    if (value->isa<ValueTuple>()) {
+      tensor = opt::CreateTupleTensor(value->cast<ValueTuplePtr>());
+    }
+    if (value->isa<Int64Imm>()) {
+      auto int64imm = value->cast<Int64ImmPtr>();
+      MS_EXCEPTION_IF_NULL(int64imm);
+      tensor = std::make_shared<tensor::Tensor>(static_cast<int64_t>(int64imm->value()), int64imm->type());
+    }
+
+    if (tensor != nullptr && tensor->data().const_data() != nullptr) {
+      return tensor;
+    }
   }
   return nullptr;
 }
@@ -102,6 +116,8 @@ abstract::BaseShapePtr GetValidShapeFromAbstract(const abstract::AbstractBasePtr
   if (abs->isa<abstract::AbstractTensor>()) {
     res_shape = abs->BuildShape();
   } else if (abs->isa<abstract::AbstractScalar>()) {
+    res_shape = std::make_shared<abstract::Shape>(ShapeVector{});
+  } else if (abs->isa<abstract::AbstractType>()) {
     res_shape = std::make_shared<abstract::Shape>(ShapeVector{});
   } else {
     MS_EXCEPTION(TypeError) << "The abstract must be a Scalar or Tensor, but got " << abs->ToString();
@@ -145,8 +161,9 @@ TensorInfo KernelTensorAsTensorInfo(const session::KernelWithIndex &tensor_id,
   if (tensor_val) {
     data = tensor_val->data_c();
     data_len = tensor_val->Size();
+    shape = tensor_val->shape_c();
   }
-  TensorInfo tensor_info(name, datatype, shape, format, data, data_len);
+  TensorInfo tensor_info(name, datatype, shape, format, data, data_len, tensor_val);
   return tensor_info;
 }
 
@@ -270,7 +287,7 @@ Status GetModelInputsInfo(KernelGraphPtr kernel_graph, std::vector<NodeWithOutpu
     node_index.kernel_index.second = 0;
 
     TensorInfo tensor_info =
-      TensorInfo(parameter->name(), static_cast<enum DataType>(data_type), input_shape, format, nullptr, 0);
+      TensorInfo(parameter->name(), static_cast<enum DataType>(data_type), input_shape, format, nullptr, 0, nullptr);
     inputs->push_back(tensor_info);
 
     node_index.tensor_info = tensor_info;
