@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_GPU_AKG_GPU_KERNEL_BUILD_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_GPU_AKG_GPU_KERNEL_BUILD_H_
 #include <string>
-#include "kernel/akg/akg_kernel_build.h"
+#include <vector>
 #include "kernel/akg/akg_kernel_build_manager.h"
 #include "base/base.h"
 
@@ -31,6 +31,7 @@ class AkgGpuKernelBuilder : public AkgKernelBuilder {
   kernel::KernelBuildClient *GetClient() override { return &(kernel::AkgKernelBuildClient::Instance()); }
   void AkgSetKernelMod(const KernelPackPtr &kernel_pack, const AkgKernelJsonGenerator &json_generator,
                        const AnfNodePtr &anf_node) override;
+  void AkgSetCudaGraphKernelMod(const std::vector<AnfNodePtr> &anf_nodes);
   void AkgSaveJsonInfo(const string &kernel_name, const string &kernel_json) override;
 };
 

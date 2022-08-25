@@ -21,8 +21,10 @@
 #include <vector>
 #include <unordered_map>
 #include <memory>
+#include <tuple>
 #include "kernel/kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_mod.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace kernel {
@@ -63,14 +65,76 @@ class AkgGpuKernelMod : public GpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
-
   static AkgGpuKernelManagerPtr kernel_manager_;
+  std::string GetKernelName() { return kernel_name_; }
+  KernelPackPtr GetKernelPack() { return kernel_pack_; }
 
  private:
   KernelPackPtr kernel_pack_;
   std::vector<uint32_t> thread_info_;
   CUfunction kernel_addr_{nullptr};
 };
+
+struct CudaGraphInfo {
+  CUgraph graph_;
+  CUgraphExec graph_exec_;
+  std::vector<CUstream> stream_list_;
+  bool is_build_{false};
+  size_t count_{0};
+  size_t node_number_;
+  CudaGraphInfo(CUgraph graph, CUgraphExec graph_exec, size_t node_number)
+      : graph_(graph), graph_exec_(graph_exec), node_number_(node_number) {}
+  void CudaGraphLaunch();
+};
+using CudaGraphInfoPtr = std::shared_ptr<CudaGraphInfo>;
+
+struct CudaGraphNodeInfo {
+  CUgraphNode graph_node_;
+  CUDA_KERNEL_NODE_PARAMS parameter_;
+  std::vector<size_t> dependent_nodes_index_;
+  size_t belong_graph_;
+  CudaGraphNodeInfo(CUgraphNode graph_node, CUDA_KERNEL_NODE_PARAMS parameter,
+                    std::vector<size_t> dependent_nodes_index, size_t belong_graph)
+      : graph_node_(graph_node),
+        parameter_(parameter),
+        dependent_nodes_index_(dependent_nodes_index),
+        belong_graph_(belong_graph) {}
+};
+using CudaGraphNodeInfoPtr = std::shared_ptr<CudaGraphNodeInfo>;
+
+class AkgCudaGraphManager {
+ public:
+  AkgCudaGraphManager() {}
+  virtual ~AkgCudaGraphManager() {}
+  void AddGraphNodeInfo(const std::vector<AnfNodePtr> &nodes);
+  std::tuple<CudaGraphInfoPtr, CudaGraphNodeInfoPtr, std::vector<CUgraphNode>> GetGraphAndNodeInfo(
+    const std::string &kernel_name);
+
+ private:
+  std::unordered_map<std::string, int> kernel_name_to_kernel_node_id_;
+  std::vector<CudaGraphInfoPtr> graph_list_;
+  std::vector<CudaGraphNodeInfoPtr> kernel_node_list_;
+  std::vector<bool> cuda_graph_is_build_list_;
+};
+using AkgCudaGraphManagerPtr = std::shared_ptr<AkgCudaGraphManager>;
+
+class AkgGpuCudaGraphKernelMod : public GpuKernelMod {
+ public:
+  explicit AkgGpuCudaGraphKernelMod(const KernelPackPtr &kernel_pack);
+  virtual ~AkgGpuCudaGraphKernelMod() {}
+
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+  static void AddGraphNodeInfo(const std::vector<AnfNodePtr> &nodes) { cuda_graph_manager_->AddGraphNodeInfo(nodes); }
+  static AkgGpuKernelManagerPtr kernel_manager_;
+  static AkgCudaGraphManagerPtr cuda_graph_manager_;
+
+ private:
+  KernelPackPtr kernel_pack_;
+  std::vector<uint32_t> thread_info_;
+  CUfunction kernel_addr_{nullptr};
+};
+
 class AkgGpuKernelModDebug : public AkgGpuKernelMod {
  public:
   explicit AkgGpuKernelModDebug(const KernelPackPtr &kernel_pack) : AkgGpuKernelMod(kernel_pack) {}
