@@ -449,8 +449,7 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
       auto it = output_map_.find(i);
       if (it != output_map_.end()) {
         it->second.update_out_desc(op, *desc);
-      }
-      if (!dyn_output_map_.empty()) {
+      } else if (!dyn_output_map_.empty()) {
         dyn_output_map_.begin()->second.update_dyn_output_desc(op, i, *desc);
       }
     }
