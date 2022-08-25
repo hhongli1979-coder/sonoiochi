@@ -50,7 +50,9 @@ class GraphExecutorSession : public DelegateSession {
   std::shared_ptr<mindspore::device::GraphExecutor> graph_executor_;
   std::map<std::string, std::string> options_;
   KernelGraphUtilsPtr kernel_graph_utils_;
+  bool is_use_kernel_graph_ = true;
   KernelGraphPtr kernel_graph_;
+  FuncGraphPtr func_graph_;
   std::vector<tensor::TensorPtr> inputs_;
   std::vector<std::string> input_names_;
   std::vector<tensor::TensorPtr> outputs_;

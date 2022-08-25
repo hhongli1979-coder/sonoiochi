@@ -20,6 +20,7 @@
 #include "mindspore/core/ir/api_tensor_impl.h"
 #include "mindspore/core/utils/convert_utils_base.h"
 #include "utils/file_utils.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 class Buffer::Impl {
@@ -104,6 +105,7 @@ class MutableTensorImpl : public MSTensor::Impl {
   std::vector<int64_t> shape_;
   std::shared_ptr<Allocator> allocator_ = nullptr;
   std::vector<QuantParam> quant_param_;
+  // Buffer buffer_;
 };
 
 class TensorDefaultImpl : public MutableTensorImpl {
