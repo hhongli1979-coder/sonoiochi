@@ -33,7 +33,8 @@ using std::vector;
 
 namespace mindspore {
 namespace somas {
-constexpr char const *sortingNames[6] = {"size(>), index(<)",
+constexpr char const *sortingNames[7] = {"index(<)",
+                                         "size(>), index(<)",
                                          "size(>), index(>)",
                                          "size(>), constraints(<), index(<)",
                                          "size(>), constraints(<), index(>)",
@@ -45,7 +46,8 @@ constexpr auto kParallelComputeSizeThreshold = 2000;
 enum Status { FAILED, SUCCESS };
 enum AlgorithmType { kManyObjects = 0, kSingleObject, kNumAlgorithmTypes };
 enum SortingType {
-  kGreaterSizeSmallerIndex = 0,
+  kSmallerIndex = 0,
+  kGreaterSizeSmallerIndex,
 #ifdef SOMAS_DEBUG
   kGreaterSizeGreaterIndex,
   kGreaterSizeSmallerConstraintsSmallerIndex,
@@ -188,7 +190,7 @@ class SomasSolverPre {
                  const std::vector<DynamicBitSet> *pConstraints, const vector<vector<size_t>> &continuous_v,
                  bool bVerifySolution,  // true -> Check continuous and non overlapping constraints solution
                  bool ball = true,      // true -> run full set of heuristics, false -> run single heuristic specified
-                 SortingType sorting = kGreaterSizeSmallerIndex, FittingType fitting = kBest,
+                 SortingType sorting = kSmallerIndex, FittingType fitting = kBest,
                  AlgorithmType algorithm = kManyObjects);
 
   void Log(const session::KernelGraph &graph, const TensorsDescMap &tensors,
