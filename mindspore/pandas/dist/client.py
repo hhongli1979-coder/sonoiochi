@@ -1,4 +1,5 @@
 import ray
+import mindspore.pandas as mpd
 import mindspore.pandas.dist.coordinator as co
 
 
@@ -15,6 +16,9 @@ class Client:
 
 
     def run(self):
-        coordinator = co.CoordinatorActor.remote(self.plan, self.debug, self.pr_stats, self.pr_details)
+        # Pass needed configuration parameter values to remote coordinator actor
+        coordinator = co.CoordinatorActor.remote(self.plan, self.debug, self.pr_stats, self.pr_details,
+                                                 mpd.config.process_mode, mpd.config.concurrency, mpd.config.runtime,
+                                                 mpd.config.stream_parallelism, mpd.config.stream_repartition)
         result = ray.get(coordinator.run.remote())
         return result
