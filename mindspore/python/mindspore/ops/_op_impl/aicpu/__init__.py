@@ -335,3 +335,5 @@ from .reservoir_replay_buffer import _rrb_push_op_cpu
 from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
 from .sparse_reshape import _sparse_reshape_aicpu
+from .adaptive_avg_pool_2d_v1 import _adaptive_avg_pool_2d_v1_aicpu
+from .adaptive_avg_pool_2d_grad_v1 import _adaptive_avg_pool_2d_grad_v1_aicpu
