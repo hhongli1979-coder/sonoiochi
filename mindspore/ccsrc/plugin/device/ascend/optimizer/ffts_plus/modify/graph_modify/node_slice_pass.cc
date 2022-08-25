@@ -60,7 +60,8 @@ std::vector<AnfNodePtrList> NodeSlicePass::GetInputSliceNodesWithPhonySplit(cons
         if (knowledge_lib_->GetNodeInfo(node->fullname_with_scope(), &node_info)) {
           scope_id = node_info.scope_id;
         }
-        input_slices = CreatePhonySplitWithGetItemList(input, graph, input_tensor_slice, slice_num, scope_id);
+        input_slices =
+          CreatePhonySplitWithGetItemList(input, {node, input_idx}, graph, input_tensor_slice, slice_num, scope_id);
       } else {
         MS_LOG(EXCEPTION) << "Slice num [" << slice_num << "] of node " << node->fullname_with_scope()
                           << " is not equal to input cut num [" << input_cut_num << "] of input " << input_idx

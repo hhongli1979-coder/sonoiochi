@@ -33,9 +33,9 @@ using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 
 void AssignPhonySplitAttr(const AnfNodePtr &node);
 
-AnfNodePtrList CreatePhonySplitWithGetItemList(const AnfNodePtr &input, const KernelGraphPtr &graph,
-                                               const TensorSliceInfoPtr &tensor_slice_info, size_t slice_num,
-                                               uint32_t scope_id);
+AnfNodePtrList CreatePhonySplitWithGetItemList(const AnfNodePtr &input, const KernelWithIndex &orig_node_with_input,
+                                               const KernelGraphPtr &graph, const TensorSliceInfoPtr &tensor_slice_info,
+                                               size_t slice_num, uint32_t scope_id);
 
 AnfNodePtr CreatePhonyConcat(const KernelWithIndex &real_input, const KernelGraphPtr &graph,
                              const NodeSliceInfoPtr &innode_slice_info, const AnfNodePtrList &innode_slice_nodes);

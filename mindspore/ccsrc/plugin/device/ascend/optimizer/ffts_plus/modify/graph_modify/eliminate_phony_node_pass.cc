@@ -64,18 +64,9 @@ const AnfNodePtr EliminatePhonyNode::Process(const FuncGraphPtr &graph, const An
     return nullptr;
   }
 
-  auto manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  auto node_users = manager->node_users()[phony_split];
-  for (const auto &node_index : node_users) {
-    AnfNodePtr user_node = node_index.first;
-    MS_EXCEPTION_IF_NULL(user_node);
-    if (common::AnfAlgo::CheckPrimitiveType(user_node, prim::kPrimTupleGetItem)) {
-      size_t index = LongToSize(GetGetitemIndex(user_node));
-      manager->Replace(user_node, phony_concat->input(index + 1));
-    }
-  }
-  return nullptr;
+  auto phony_concat_inputs = phony_concat->inputs();
+  phony_concat_inputs.erase(phony_concat_inputs.begin());
+  return CreateMakeTupleNode(graph, phony_concat_inputs);
 }
 }  // namespace opt
 }  // namespace mindspore

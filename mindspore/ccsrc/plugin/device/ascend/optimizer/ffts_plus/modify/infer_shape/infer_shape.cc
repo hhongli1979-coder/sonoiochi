@@ -46,6 +46,26 @@ bool GetUsedTensorSliceIdx(const std::vector<ShapeSliceInfo> &input_shape_slices
   }
   return false;
 }
+
+std::vector<std::vector<int64_t>> GetSliceRangeInKernel(const std::vector<std::vector<int64_t>> &graph_slice_range) {
+  auto kernel_slice_range = graph_slice_range;
+  for (auto &range : kernel_slice_range) {
+    if (range.size() > 1) {
+      --range[1];
+    }
+  }
+  return kernel_slice_range;
+}
+
+std::vector<std::vector<int64_t>> GetSliceRangeInGraph(const std::vector<std::vector<int64_t>> &kernel_slice_range) {
+  auto graph_slice_range = kernel_slice_range;
+  for (auto &range : graph_slice_range) {
+    if (range.size() > 1) {
+      ++range[1];
+    }
+  }
+  return graph_slice_range;
+}
 }  // namespace
 
 InferNodeShape::InferNodeShape(const CNodePtr &node, const NodeCutPlanInfoPtr &node_cut_plan_info) {
@@ -237,7 +257,7 @@ bool InferNodeShape::CallInferDataSliceFromCANN(const SliceTensorMap &output_sli
     size_t real_index = AnfAlgo::GetInputIndexInKernel(node_, index_with_slice_shape.first);
     auto output_tensor_desc = op_desc->MutableOutputDesc(real_index);
     if (!::ge::AttrUtils::SetListListInt(output_tensor_desc, ::ge::ATTR_NAME_DATA_SLICE,
-                                         index_with_slice_shape.second)) {
+                                         GetSliceRangeInKernel(index_with_slice_shape.second))) {
       MS_LOG(INFO) << "Set output tensor slice shape attr failed, node: " << node_->fullname_with_scope();
       return false;
     }
@@ -262,7 +282,7 @@ bool InferNodeShape::CallInferDataSliceFromCANN(const SliceTensorMap &output_sli
     std::vector<std::vector<int64_t>> input_shape_slice;
     if (::ge::AttrUtils::GetListListInt(input_tensor_desc, ::ge::ATTR_NAME_DATA_SLICE, input_shape_slice)) {
       size_t graph_index = AnfAlgo::GetInputIndexInGraph(node_, i);
-      (*input_slices)[graph_index] = input_shape_slice;
+      (*input_slices)[graph_index] = GetSliceRangeInGraph(input_shape_slice);
     }
   }
 
@@ -351,7 +371,7 @@ bool InferNodeShape::CallOpInferShape(const std::vector<ShapeSliceInfo> &output_
       // TODO(ycj): Axis slice method
     } else {
       if (!CallInferDataSlice(output_cut_slice, &input_cut_slice)) {
-        MS_LOG(WARNING) << "CallInferDataSlice failed!";
+        MS_LOG(WARNING) << "CallInferDataSlice failed for node " << node_->fullname_with_scope() << "!";
         if (output_cut_slice.find(0) != output_cut_slice.end()) {
           MS_LOG(WARNING) << "Try to set first input slice with first output slice, node: "
                           << node_->fullname_with_scope();

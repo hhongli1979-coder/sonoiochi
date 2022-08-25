@@ -91,7 +91,7 @@ void GetPhonySplitOutputInfo(const AnfNodePtr &node, std::vector<std::tuple<size
   }
 }
 
-void SetAbstractAndScopeForPhonySplit(const AnfNodePtr &orig_node, const AnfNodePtr &phony_split, size_t output_idx,
+void SetAbstractAndScopeForPhonySplit(const AnfNodePtr &orig_node, size_t input_idx, const AnfNodePtr &phony_split,
                                       const TensorSliceInfoPtr &tensor_slice_info, size_t slice_num) {
   MS_EXCEPTION_IF_NULL(orig_node);
   MS_EXCEPTION_IF_NULL(phony_split);
@@ -103,16 +103,16 @@ void SetAbstractAndScopeForPhonySplit(const AnfNodePtr &orig_node, const AnfNode
   std::string new_scope_name = orig_scope_name + "/" + node_name + "-phonysplit";
   phony_split->set_scope(std::make_shared<Scope>(new_scope_name));
   // set abstract
-  std::vector<TypeId> output_types(slice_num, common::AnfAlgo::GetOutputInferDataType(orig_node, output_idx));
+  std::vector<TypeId> output_types(slice_num, common::AnfAlgo::GetPrevNodeOutputInferDataType(orig_node, input_idx));
   std::vector<std::vector<int64_t>> output_shapes;
-  auto ori_outshape = common::AnfAlgo::GetOutputInferShape(orig_node, output_idx);
-  auto format = AnfAlgo::GetOutputFormat(orig_node, output_idx);
+  auto ori_outshape = common::AnfAlgo::GetPrevNodeOutputInferShape(orig_node, input_idx);
+  auto format = AnfAlgo::GetInputFormat(orig_node, input_idx);
   for (size_t slice_idx = 0; slice_idx < slice_num; ++slice_idx) {
     auto device_shape = tensor_slice_info->GetShapeBySliceIdx(slice_idx);
     auto shape_transform = ShapeTransform{format, kOpFormat_DEFAULT, device_shape, ori_outshape};
     if (!TuneShapeTransform::GetInstance().Progress(&shape_transform)) {
       MS_LOG(EXCEPTION) << "Call TuneShapeTransform Progress failed for node " << orig_node->fullname_with_scope()
-                        << ", output index: " << output_idx;
+                        << ", input index: " << input_idx;
     }
     output_shapes.push_back(std::move(shape_transform.dst_shape));
   }
@@ -120,22 +120,22 @@ void SetAbstractAndScopeForPhonySplit(const AnfNodePtr &orig_node, const AnfNode
   common::AnfAlgo::SetNodeAttr(kAttrNonTask, MakeValue(true), phony_split);
 }
 
-void SetKernelInfoForPhonySplit(const AnfNodePtr &phony_split, const AnfNodePtr &input, size_t slice_num) {
+void SetKernelInfoForPhonySplit(const AnfNodePtr &phony_split, const KernelWithIndex &orig_node_with_input,
+                                size_t slice_num) {
   MS_EXCEPTION_IF_NULL(phony_split);
-  auto node_with_idx = common::AnfAlgo::VisitKernel(input, 0);
-  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(node_with_idx.first);
+  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(orig_node_with_input.first);
   MS_EXCEPTION_IF_NULL(build_info);
-  auto input_format = build_info->GetOutputFormat(node_with_idx.second);
-  auto input_device_type = build_info->GetOutputDeviceType(node_with_idx.second);
-  auto input_reshape_type = build_info->GetOutputReshapeType(node_with_idx.second);
+  auto format = build_info->GetInputFormat(orig_node_with_input.second);
+  auto device_type = build_info->GetInputDeviceType(orig_node_with_input.second);
+  auto reshape_type = build_info->GetInputReshapeType(orig_node_with_input.second);
   // set kernel info
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-  builder->SetInputsFormat({input_format});
-  builder->SetInputsDeviceType({input_device_type});
-  builder->SetInputsReshapeType({input_reshape_type});
-  builder->SetOutputsFormat(std::vector<std::string>(slice_num, input_format));
-  builder->SetOutputsDeviceType(std::vector<TypeId>(slice_num, input_device_type));
-  builder->SetOutputsReshapeType(std::vector<std::string>(slice_num, input_reshape_type));
+  builder->SetInputsFormat({format});
+  builder->SetInputsDeviceType({device_type});
+  builder->SetInputsReshapeType({reshape_type});
+  builder->SetOutputsFormat(std::vector<std::string>(slice_num, format));
+  builder->SetOutputsDeviceType(std::vector<TypeId>(slice_num, device_type));
+  builder->SetOutputsReshapeType(std::vector<std::string>(slice_num, reshape_type));
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), phony_split.get());
 }
 
@@ -205,15 +205,15 @@ void AssignPhonySplitAttr(const AnfNodePtr &node) {
   common::AnfAlgo::SetNodeAttr(kAttrSplitInfoOffset, MakeValue(offset_list), node);
 }
 
-AnfNodePtrList CreatePhonySplitWithGetItemList(const AnfNodePtr &input, const KernelGraphPtr &graph,
-                                               const TensorSliceInfoPtr &tensor_slice_info, size_t slice_num,
-                                               uint32_t scope_id) {
+AnfNodePtrList CreatePhonySplitWithGetItemList(const AnfNodePtr &input, const KernelWithIndex &orig_node_with_input,
+                                               const KernelGraphPtr &graph, const TensorSliceInfoPtr &tensor_slice_info,
+                                               size_t slice_num, uint32_t scope_id) {
   std::vector<AnfNodePtr> split_inputs = {NewValueNode(std::make_shared<Primitive>(kPhonySplitOpName)), input};
   auto phony_split = graph->NewCNode(split_inputs);
   MS_EXCEPTION_IF_NULL(phony_split);
-  auto real_input = common::AnfAlgo::VisitKernelWithReturnType(input, 0);
-  SetAbstractAndScopeForPhonySplit(real_input.first, phony_split, real_input.second, tensor_slice_info, slice_num);
-  SetKernelInfoForPhonySplit(phony_split, input, slice_num);
+  SetAbstractAndScopeForPhonySplit(orig_node_with_input.first, orig_node_with_input.second, phony_split,
+                                   tensor_slice_info, slice_num);
+  SetKernelInfoForPhonySplit(phony_split, orig_node_with_input, slice_num);
   common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), phony_split);
   AnfNodePtrList get_item_list;
   CreateMultipleOutputsOfAnfNode(graph, phony_split, slice_num, &get_item_list);

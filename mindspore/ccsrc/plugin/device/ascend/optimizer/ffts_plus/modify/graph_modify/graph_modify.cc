@@ -103,6 +103,7 @@ void GraphModify::SliceGraphNodes(const KernelGraphPtr &graph, const FFTSKnowled
   ffts_modify_pm->AddPass(std::make_shared<NodeSlicePass>(knowledge_lib_, node_slice_info_map_));
   ffts_modify_pm->AddPass(std::make_shared<GetitemTuple>());
   ffts_modify_pm->AddPass(std::make_shared<EliminatePhonyNode>());
+  ffts_modify_pm->AddPass(std::make_shared<GetitemTuple>());
   optimizer->AddPassManager(ffts_modify_pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();
