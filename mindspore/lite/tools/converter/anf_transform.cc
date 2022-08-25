@@ -188,6 +188,9 @@ STATUS AnfTransform::MarkTrainOp(const FuncGraphPtr &func_graph) {
 }
 
 int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+  if (param->no_fusion) {
+    return RET_OK;
+  }
   auto status = MarkTrainOp(old_graph);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "MarkTrainOp failed.";
@@ -553,12 +556,10 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     return nullptr;
   }
 
-  if (!param->no_fusion) {
-    status = RunFusionPass(old_graph, param);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Run fusion pass failed.";
-      return nullptr;
-    }
+  status = RunFusionPass(old_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Run fusion pass failed.";
+    return nullptr;
   }
 
   if (!RunExternalPass(old_graph, registry::POSITION_END)) {
@@ -595,13 +596,11 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     MS_LOG(ERROR) << "Unsupported external extension with quantization.";
     return nullptr;
   }
-
   status = QATTransform(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do QATTransform failed.";
     return nullptr;
   }
-
   status = DoQuantize(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do Quantize failed.";
@@ -609,6 +608,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
   }
   status = DoFormatForMindIR(old_graph, param);
   if (status != RET_OK) {
+    return nullptr;
+  }
+  auto graph_inout_transform_pass = quant::GraphInoutTransformPass(old_graph, param);
+  status = graph_inout_transform_pass.Transform();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Do graph input output Transform failed.";
     return nullptr;
   }
   return old_graph;
