@@ -30,185 +30,340 @@
 namespace mindspore {
 namespace opt {
 namespace {
-AnfNodePtr RemoveNodeFromUpdateState(const FuncGraphPtr &graph, const AnfNodePtr &node, const AnfNodePtr &updatestate) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(updatestate);
-  auto updatestate_cnode = updatestate->cast<CNodePtr>();
-  auto inputs = updatestate_cnode->inputs();
-  std::vector<AnfNodePtr> new_inputs;
-  (void)std::copy_if(inputs.begin(), inputs.end(), std::back_inserter(new_inputs),
-                     [node](const AnfNodePtr &input) { return node != input; });
-  auto new_updatestate = graph->NewCNode(new_inputs);
-  MS_EXCEPTION_IF_NULL(new_updatestate);
-  new_updatestate->set_scope(updatestate->scope());
-  new_updatestate->set_abstract(updatestate->abstract());
-  return new_updatestate;
+constexpr auto kAttrGraphOutputIdx = "graph_output_idx";
+constexpr auto kFFTSStubOutputOpName = "FFTSStubOutput";
+
+std::string PrintNodesName(const AnfNodePtrList &nodes) {
+  std::ostringstream oss;
+  for (const auto &node : nodes) {
+    oss << "\n" << node->fullname_with_scope();
+  }
+  return oss.str();
+}
+
+bool CheckUpdateStateInputHasOtherNode(const AnfNodePtr &update_state, const AnfNodePtrList &scope_nodes) {
+  auto update_state_cnode = update_state->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(update_state_cnode);
+  for (size_t i = 2; i < update_state_cnode->size(); ++i) {
+    if (std::find(scope_nodes.begin(), scope_nodes.end(), update_state_cnode->input(i)) == scope_nodes.end()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::tuple<AnfNodePtrList, AnfNodePtrList> GetInputsInAndOutScope(const CNodePtr &update_state,
+                                                                  const AnfNodePtrList &scope_nodes) {
+  AnfNodePtrList inputs_in_scope;
+  AnfNodePtrList inputs_not_in_scope;
+  for (size_t i = 2; i < update_state->size(); ++i) {
+    auto input_node = update_state->input(i);
+    if (std::find(scope_nodes.begin(), scope_nodes.end(), input_node) == scope_nodes.end()) {
+      inputs_not_in_scope.push_back(input_node);
+    } else {
+      inputs_in_scope.push_back(input_node);
+    }
+  }
+  return {inputs_in_scope, inputs_not_in_scope};
+}
+
+CNodePtr CreateUpdateState(const FuncGraphPtr &graph, const AnfNodePtr &umonad, const AnfNodePtrList &real_inputs) {
+  AnfNodePtrList update_state_inputs = {NewValueNode(prim::kPrimUpdateState), umonad};
+  (void)update_state_inputs.insert(update_state_inputs.end(), real_inputs.begin(), real_inputs.end());
+  auto update_state_cnode = graph->NewCNode(update_state_inputs);
+  update_state_cnode->set_abstract(kUMonad->ToAbstract());
+  return update_state_cnode;
 }
 }  // namespace
 
-AnfNodePtr FFTSNodeModify::CreateSubGraphInputNode(const KernelGraphPtr &sub_graph, const AnfNodePtr &orig_node,
+AnfNodePtr FFTSNodeModify::CreateSubGraphInputNode(const KernelGraphPtr &graph, const AnfNodePtr &orig_node,
                                                    size_t input_idx) {
-  auto input_node = sub_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(kSubGraphInputOpName))});
+  auto input_node = graph->NewCNode({NewValueNode(std::make_shared<Primitive>(kSubGraphInputOpName))});
   MS_EXCEPTION_IF_NULL(input_node);
   input_node->set_abstract(orig_node->abstract());
   common::AnfAlgo::SetNodeAttr(kAttrGraphInputIdx, MakeValue(input_idx), input_node);
   return input_node;
 }
 
-AnfNodePtr FFTSNodeModify::RefSubGraphNodeInput(const AnfNodePtr &input_node, const KernelGraphPtr &sub_graph,
-                                                AnfNodePtrList *orig_inputs) {
-  MS_EXCEPTION_IF_NULL(input_node);
-  MS_EXCEPTION_IF_NULL(sub_graph);
-  MS_EXCEPTION_IF_NULL(orig_inputs);
-
-  // TODO(ycj): Don't skip monad node.
-  if (HasAbstractMonad(input_node)) {
-    return nullptr;
-  }
-
-  auto real_input = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0);
-  if (subgraph_node_representation_.find(input_node) != subgraph_node_representation_.end()) {
-    return subgraph_node_representation_.at(input_node);
-  } else if (subgraph_node_representation_.find(real_input.first) != subgraph_node_representation_.end()) {
-    if (common::AnfAlgo::IsTupleOutput(real_input.first)) {
-      subgraph_node_representation_[input_node] =
-        CreatTupleGetItemNode(sub_graph, subgraph_node_representation_[real_input.first], real_input.second);
-    } else {
-      subgraph_node_representation_[input_node] = subgraph_node_representation_[real_input.first];
-    }
-    return subgraph_node_representation_.at(input_node);
-  }
-
-  if (input_node->isa<ValueNode>() || input_node->isa<Parameter>()) {
-    subgraph_node_representation_[input_node] = input_node;
-  }
-  subgraph_node_representation_[input_node] = CreateSubGraphInputNode(sub_graph, input_node, orig_inputs->size());
-  orig_inputs->push_back(input_node);
-  return subgraph_node_representation_.at(input_node);
+AnfNodePtr FFTSNodeModify::CreateFFTSStubOutput(const KernelGraphPtr &graph, const AnfNodePtr &orig_node,
+                                                size_t output_idx) {
+  auto output_node = graph->NewCNode({NewValueNode(std::make_shared<Primitive>(kFFTSStubOutputOpName))});
+  MS_EXCEPTION_IF_NULL(output_node);
+  output_node->set_abstract(orig_node->abstract());
+  common::AnfAlgo::SetNodeAttr(kAttrGraphOutputIdx, MakeValue(output_idx), output_node);
+  return output_node;
 }
 
-AnfNodePtrList FFTSNodeModify::CreateSubGraphInputListAndNodeList(const KernelGraphPtr &sub_graph) {
-  MS_EXCEPTION_IF_NULL(sub_graph);
-  AnfNodePtrList orig_inputs;
-  for (size_t node_idx = 0; node_idx < scope_nodes_.size(); ++node_idx) {
-    const auto &node = scope_nodes_[node_idx];
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    std::vector<AnfNodePtr> new_node_inputs{cnode->input(0)};
-    for (size_t idx = 1; idx < cnode->inputs().size(); ++idx) {
-      auto input_node = cnode->input(idx);
-      auto new_input = RefSubGraphNodeInput(input_node, sub_graph, &orig_inputs);
-      if (new_input != nullptr) {
-        new_node_inputs.push_back(new_input);
+void FFTSNodeModify::ExtendDepend(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
+                                  AnfNodePtrList *scope_nodes) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto depend = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(depend);
+  size_t input_num_in_scope = 0;
+  for (size_t i = 1; i < depend->size(); ++i) {
+    if (std::find(scope_nodes_.begin(), scope_nodes_.end(), depend->input(i)) != scope_nodes_.end()) {
+      ++input_num_in_scope;
+    }
+  }
+  if (input_num_in_scope == 0) {
+    // no input of depend is scope node, don't extend depend into scope
+    return;
+  }
+  if (input_num_in_scope == 1) {
+    // only one input of depend is scope node, extend depend into scope when depend user nodes have scope node,
+    // there will be an ring after FFTSOp if not extend
+    auto used_node_indexes = manager->node_users()[node];
+    for (const auto &node_index : used_node_indexes) {
+      if (std::find(scope_nodes_.begin(), scope_nodes_.end(), node_index.first) != scope_nodes_.end()) {
+        scope_nodes->push_back(node);
+        return;
       }
     }
-    auto new_cnode = NewCNode(new_node_inputs, sub_graph, {node});
-    new_cnode->set_abstract(node->abstract());
-    new_cnode->set_scope(node->scope());
-    new_cnode->set_kernel_info(node->kernel_info_ptr());
-    subgraph_node_representation_.emplace(node, new_cnode);
+  } else {
+    // both input of depend is scope node, extend depend into scope
+    scope_nodes->push_back(node);
   }
-
-  AnfNodePtrList subgraph_inputs;
-  std::transform(orig_inputs.begin(), orig_inputs.end(), std::back_inserter(subgraph_inputs),
-                 [this](AnfNodePtr node) { return subgraph_node_representation_.at(node); });
-  sub_graph->SetGraphInputs(subgraph_inputs);
-  return orig_inputs;
 }
 
-AnfNodePtrList FFTSNodeModify::GetSubGraphOutputList(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-
-  AnfNodePtrList orig_outputs;
-  for (size_t node_idx = 0; node_idx < scope_nodes_.size(); ++node_idx) {
-    const auto &node = scope_nodes_[node_idx];
-    if (common::AnfAlgo::GetOutputTensorNum(node) == 1) {
-      auto use_nodes = manager->node_users()[node];
-      for (auto use_node : use_nodes) {
-        // Do not think of updatestate as real output,
-        // Ensuring normal fusion requires eliminating the node of the updatestate
-        // TODO(ycj): keep updatestate?
-        if (common::AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimUpdateState)) {
-          auto new_updatestate = RemoveNodeFromUpdateState(graph, node, use_node.first);
-          (void)manager->Replace(use_node.first, new_updatestate);
-          continue;
-        }
-        if (std::find(scope_nodes_.begin(), scope_nodes_.end(), use_node.first) == scope_nodes_.end()) {
-          orig_outputs.push_back(node);
-          break;
-        }
+AnfNodePtrList FFTSNodeModify::CheckAndReorderUpdateStates(const AnfNodePtrList &update_state_nodes) {
+  const size_t update_state_size = update_state_nodes.size();
+  AnfNodePtrList reorder_update_states;
+  std::vector<size_t> output_index_in_orig_list(update_state_nodes.size(), update_state_size);
+  size_t start_index = update_state_size;
+  for (size_t i = 0; i < update_state_size; ++i) {
+    auto update_state = update_state_nodes[i]->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(update_state);
+    auto input_node = update_state->input(1);
+    auto input_iter = std::find_if(update_state_nodes.begin(), update_state_nodes.end(),
+                                   [input_node](const AnfNodePtr &node) { return input_node == node; });
+    if (input_iter == update_state_nodes.end()) {
+      if (start_index != update_state_size) {
+        MS_LOG(EXCEPTION) << "UpdateStates not continuous!" << PrintNodesName(update_state_nodes);
       }
+      start_index = i;
     } else {
-      // for multi-output node, add every output into list with getitem
-      std::vector<AnfNodePtr> output_getitem_nodes;
-      auto use_nodes = manager->node_users()[node];
-      for (auto &use_node : use_nodes) {
-        if (common::AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimUpdateState)) {
-          auto new_updatestate = RemoveNodeFromUpdateState(graph, node, use_node.first);
-          (void)manager->Replace(use_node.first, new_updatestate);
-          continue;
-        }
-        if (common::AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimTupleGetItem)) {
-          (void)output_getitem_nodes.emplace_back(use_node.first);
-        }
+      size_t input_index = LongToSize(std::distance(input_iter, update_state_nodes.begin()));
+      if (output_index_in_orig_list[input_index] != update_state_size) {
+        MS_LOG(EXCEPTION) << "UpdateStates not continuous!" << PrintNodesName(update_state_nodes);
       }
-      std::sort(output_getitem_nodes.begin(), output_getitem_nodes.end(), CompareTupleGetitem);
-      for (const auto &getitem : output_getitem_nodes) {
-        MS_EXCEPTION_IF_NULL(getitem);
-        for (auto &item_use_node : manager->node_users()[getitem]) {
-          if (std::find(scope_nodes_.begin(), scope_nodes_.end(), item_use_node.first) == scope_nodes_.end()) {
-            orig_outputs.push_back(getitem);
-            if (subgraph_node_representation_.find(getitem) == subgraph_node_representation_.end()) {
-              // some getitem of output is not traversed in CreateInput
-              if (subgraph_node_representation_.find(node) == subgraph_node_representation_.end()) {
-                MS_LOG(EXCEPTION) << "Cannot find subgraph representation for node " << node->fullname_with_scope();
-              }
-              auto new_getitem = CreatTupleGetItemNode(sub_graph, subgraph_node_representation_[node],
-                                                       SizeToLong(GetGetitemIndex(getitem)));
-              subgraph_node_representation_[getitem] = new_getitem;
-            }
+      output_index_in_orig_list[input_index] = i;
+    }
+  }
+  if (start_index == update_state_size) {
+    MS_LOG(EXCEPTION) << "UpdateStates form an ring!" << PrintNodesName(update_state_nodes);
+  }
+  size_t next_index = start_index;
+  for (size_t i = 0; i < update_state_size; i++) {
+    reorder_update_states.push_back(update_state_nodes[next_index]);
+    next_index = output_index_in_orig_list[next_index];
+  }
+  return reorder_update_states;
+}
+
+void FFTSNodeModify::CheckIntermediateUpdateStateInput(const AnfNodePtrList &reorder_update_states) {
+  for (const auto &update_state : reorder_update_states) {
+    if (update_state != reorder_update_states.front() && update_state != reorder_update_states.back()) {
+      if (CheckUpdateStateInputHasOtherNode(update_state, scope_nodes_)) {
+        MS_LOG(EXCEPTION) << "Intermediate UpdateState has other input  in addition to scope nodes!"
+                          << PrintNodesName(reorder_update_states);
+      }
+    }
+  }
+}
+
+void FFTSNodeModify::ConstructUpdateStatesInOutScope(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager,
+                                                     const AnfNodePtrList &reorder_update_states,
+                                                     AnfNodePtrList *scope_nodes) {
+  // 1.before
+  // u2 = UpdateState1(u1, A_scope, B);
+  // u3 = UpdateState2(u2, C_scope);
+  // u4 = UpdateState3(u3, D_scope, E);
+  // 2.after, split UpdateState that some in scope and some not
+  // UpdateState in scope:
+  // u2_ = UpdateState1_(u1, A_scope);
+  // u3 = UpdateState2(u2_, C_scope);
+  // u4_ = UpdateState3_(u3, D_scope);
+  // UpdateState not in scope:
+  // u2 = UpdateState1(u1, B);           // B is in front of FFTSOp(C_scope)
+  // u4 = UpdateState3(u2, FFTSOp, E);   // E is parallel with FFTSOp(D_scope)
+  AnfNodePtr last_us_umonad_input = nullptr;
+  for (const auto &node : reorder_update_states) {
+    auto orig_update_state = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(orig_update_state);
+    if (orig_update_state == reorder_update_states.front()) {
+      if (CheckUpdateStateInputHasOtherNode(orig_update_state, scope_nodes_)) {
+        auto [inputs_in_scope, inputs_not_in_scope] = GetInputsInAndOutScope(orig_update_state, scope_nodes_);
+        auto us_in_scope = CreateUpdateState(graph, orig_update_state->input(1), inputs_in_scope);
+        auto us_not_in_scope = CreateUpdateState(graph, orig_update_state->input(1), inputs_not_in_scope);
+        scope_nodes->push_back(us_in_scope);
+        manager->Replace(orig_update_state, us_in_scope);
+        last_us_umonad_input = us_not_in_scope;
+      } else {
+        scope_nodes->push_back(orig_update_state);
+        last_us_umonad_input = orig_update_state->input(1);
+      }
+    } else if (orig_update_state == reorder_update_states.back()) {
+      if (CheckUpdateStateInputHasOtherNode(orig_update_state, scope_nodes_)) {
+        auto [inputs_in_scope, inputs_not_in_scope] = GetInputsInAndOutScope(orig_update_state, scope_nodes_);
+        auto us_in_scope = CreateUpdateState(graph, orig_update_state->input(1), inputs_in_scope);
+        auto us_not_in_scope = CreateUpdateState(graph, last_us_umonad_input, inputs_not_in_scope);
+        scope_nodes->push_back(us_in_scope);
+        last_us_in_scope_ = us_in_scope;
+        next_us_not_in_scope_ = us_not_in_scope;
+        manager->Replace(orig_update_state, us_not_in_scope);
+      } else {
+        scope_nodes->push_back(orig_update_state);
+        last_us_in_scope_ = orig_update_state;
+        for (auto node_user : manager->node_users()[orig_update_state]) {
+          if (IsPrimitiveCNode(node_user.first, prim::kPrimUpdateState)) {
+            next_us_not_in_scope_ = node_user.first;
             break;
           }
         }
+        manager->Replace(orig_update_state, last_us_umonad_input);
+      }
+    } else {
+      scope_nodes->push_back(orig_update_state);
+    }
+  }
+}
+
+void FFTSNodeModify::ExtendUpdateStates(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager,
+                                        const AnfNodePtrList &update_state_nodes, AnfNodePtrList *scope_nodes) {
+  const size_t update_state_size = update_state_nodes.size();
+  if (update_state_size == 0 || update_state_size == 1) {
+    return;
+  }
+  // check if update_state_nodes is continuous and reorder update states
+  AnfNodePtrList reorder_update_states = CheckAndReorderUpdateStates(update_state_nodes);
+
+  // check if other update state(except start/end) has input in addition to scope nodes,
+  // if so, there will be an ring after FFTSOp
+  CheckIntermediateUpdateStateInput(reorder_update_states);
+
+  // extend update_state_nodes into scope, and process start/end updatestate if it has input in addition to scope nodes
+  ConstructUpdateStatesInOutScope(graph, manager, reorder_update_states, scope_nodes);
+}
+
+void FFTSNodeModify::ExtendScopeNodes(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager) {
+  const auto &node_users = manager->node_users();
+  auto scope_nodes = scope_nodes_;
+  std::vector<AnfNodePtr> update_state_nodes;
+  for (const auto &scope_node : scope_nodes_) {
+    auto used_node_indexes = node_users.at(scope_node);
+    for (auto node_index : used_node_indexes) {
+      const auto &node = node_index.first;
+      auto node_name = common::AnfAlgo::GetCNodeName(node);
+      if (node_name == prim::kPrimTupleGetItem->name()) {
+        scope_nodes.push_back(node);
+      } else if (node_name == prim::kPrimDepend->name()) {
+        ExtendDepend(node, manager, &scope_nodes);
+      } else if (node_name == prim::kPrimUpdateState->name()) {
+        update_state_nodes.push_back(node);
+      }
+    }
+  }
+  ExtendUpdateStates(graph, manager, update_state_nodes, &scope_nodes);
+  // extend updatestates in the end of scope_nodes or reorder later to keep updatestate in the end of inputs
+  scope_nodes_ = scope_nodes;
+}
+
+bool FFTSNodeModify::CheckCircle(const FuncGraphPtr &orig_graph, const AnfNodePtrList &orig_inputs) {
+  HashSet<AnfNodePtr> visited_nodes;
+  bool has_circle = false;
+  for (const auto &input_node : orig_inputs) {
+    if (IsDepend(*orig_graph, input_node, scope_nodes_, &visited_nodes)) {
+      has_circle = true;
+      break;
+    }
+  }
+  return has_circle;
+}
+
+// check loop formation, create SubGraphInputs/StubFFTSOutput and return (orig_inputs, orig_outputs, stub_outputs),
+// in ffts subgraph we have SubGraphInput->scope_nodes (include orig_outputs as graph output),
+// in orig graph we have orig_inputs->FFTSOp->... (StubFFTSOutput is used to be replaced by FFTSOp later)
+std::tuple<AnfNodePtrList, AnfNodePtrList, AnfNodePtrList, AnfNodePtrList> FFTSNodeModify::GetInputOutputList(
+  const KernelGraphPtr &orig_graph, const FuncGraphManagerPtr &manager) {
+  AnfNodePtrList orig_inputs;
+  AnfNodePtrList orig_outputs;
+  AnfNodePtrList subgraph_inputs;
+  AnfNodePtrList stub_outputs;
+  HashMap<AnfNodePtr, AnfNodePtr> subgraph_input_ref_map;
+  const auto scope_nodes = scope_nodes_;
+  for (const auto &scope_node : scope_nodes) {
+    auto scope_cnode = scope_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(scope_cnode);
+    // get orig inputs and create SubGraphInputst, note that since updatestates are in the end of scope_nodes_,
+    // so the updatestate will be in the end of orig_inputs naturally
+    for (size_t i = 1; i < scope_cnode->size(); ++i) {
+      auto input_node = scope_cnode->input(i);
+      if (input_node->isa<CNode>() &&
+          std::find(scope_nodes.begin(), scope_nodes.end(), input_node) == scope_nodes.end()) {
+        AnfNodePtr sub_graph_input;
+        if (subgraph_input_ref_map.find(input_node) == subgraph_input_ref_map.end()) {
+          sub_graph_input = CreateSubGraphInputNode(orig_graph, input_node, orig_inputs.size());
+          subgraph_input_ref_map[input_node] = sub_graph_input;
+          scope_nodes_.push_back(sub_graph_input);
+          subgraph_inputs.push_back(sub_graph_input);
+          orig_inputs.push_back(input_node);
+        } else {
+          sub_graph_input = subgraph_input_ref_map[input_node];
+        }
+        manager->SetEdge(scope_cnode, i, sub_graph_input);
+      }
+    }
+    // get orig outputs and create tmp StubFFTSOutput
+    bool has_output = false;
+    auto use_nodes = manager->node_users()[scope_node];
+    for (const auto &use_node : use_nodes) {
+      if (std::find(scope_nodes.begin(), scope_nodes.end(), use_node.first) == scope_nodes.end()) {
+        if (!has_output) {
+          stub_outputs.push_back(CreateFFTSStubOutput(orig_graph, scope_node, orig_outputs.size()));
+          orig_outputs.push_back(scope_node);
+          has_output = true;
+        }
+        manager->SetEdge(use_node.first, use_node.second, stub_outputs.back());
       }
     }
   }
 
-  return orig_outputs;
+  if (CheckCircle(orig_graph, orig_inputs)) {
+    MS_LOG(EXCEPTION) << "Circle exists when generate FFTSOp!";
+  }
+  return {orig_inputs, orig_outputs, subgraph_inputs, stub_outputs};
 }
 
-std::tuple<KernelGraphPtr, AnfNodePtrList, AnfNodePtrList> FFTSNodeModify::BuildFFTSSubGraphWithNodes(
-  const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
+FuncGraphPtr FFTSNodeModify::BuildFFTSSubGraph(const AnfNodePtrList &subgraph_inputs,
+                                               const AnfNodePtrList &orig_outputs, const FuncGraphManagerPtr &manager) {
   auto sub_graph = std::make_shared<session::KernelGraph>();
-  auto orig_inputs = CreateSubGraphInputListAndNodeList(sub_graph);
-  auto orig_outputs = GetSubGraphOutputList(graph, sub_graph);
-
-  AnfNodePtr graph_output;
-  for (const auto &orig_output : orig_outputs) {
-    if (subgraph_node_representation_.find(orig_output) == subgraph_node_representation_.end()) {
-      MS_LOG(EXCEPTION) << "Can not find represent node for orig output " << orig_output->fullname_with_scope();
-    }
+  // TODO(ycj): graph id
+  static size_t graph_id = 1000;
+  sub_graph->set_graph_id(graph_id++);
+  for (const auto &scope_node : scope_nodes_) {
+    scope_node->set_func_graph(sub_graph);
+    AnfAlgo::SetGraphId(sub_graph->graph_id(), scope_node.get());
   }
+  sub_graph->SetGraphInputs(subgraph_inputs);
+  AnfNodePtr graph_output;
   if (orig_outputs.size() > 1) {
     // insert make_tuple for graph output when output size > 1
-    AnfNodePtrList tuple_input_list;
-    std::transform(std::begin(orig_outputs), std::end(orig_outputs), std::back_inserter(tuple_input_list),
-                   [this](const AnfNodePtr &orig) -> AnfNodePtr { return subgraph_node_representation_[orig]; });
-    graph_output = CreateMakeTupleNode(sub_graph, tuple_input_list);
+    graph_output = CreateMakeTupleNode(sub_graph, orig_outputs);
   } else if (orig_outputs.size() == 1) {
-    graph_output = subgraph_node_representation_[orig_outputs[0]];
+    graph_output = orig_outputs[0];
   } else {
     MS_LOG(EXCEPTION) << "Graph output size should not be 0.";
   }
+  if (last_us_in_scope_ != nullptr) {
+    AnfNodePtrList depend_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())), graph_output,
+                                    last_us_in_scope_};
+    auto depend = sub_graph->NewCNode(depend_inputs);
+    depend->set_abstract(graph_output->abstract());
+    graph_output = depend;
+  }
   sub_graph->set_output(graph_output);
-  auto manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(sub_graph);
-  return {sub_graph, orig_inputs, orig_outputs};
+  return sub_graph;
 }
 
 void FFTSNodeModify::SetKernelBuildInfoForFFTSNode(const AnfNodePtr &node, const AnfNodePtrList &orig_inputs,
@@ -237,8 +392,8 @@ void FFTSNodeModify::SetKernelBuildInfoForFFTSNode(const AnfNodePtr &node, const
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
 }
 
-AnfNodePtr FFTSNodeModify::CreateFFTSNode(const FuncGraphPtr &orig_graph, const FuncGraphPtr &sub_graph,
-                                          const AnfNodePtrList &orig_inputs, const AnfNodePtrList &orig_outputs) {
+CNodePtr FFTSNodeModify::CreateFFTSNode(const KernelGraphPtr &orig_graph, const FuncGraphPtr &sub_graph,
+                                        const AnfNodePtrList &orig_inputs, const AnfNodePtrList &orig_outputs) {
   std::vector<AnfNodePtr> ffts_inputs{NewValueNode(std::make_shared<Primitive>(kFFTSOpName))};
   ffts_inputs.insert(ffts_inputs.end(), orig_inputs.begin(), orig_inputs.end());
   auto ffts_node = orig_graph->NewCNode(ffts_inputs);
@@ -251,29 +406,35 @@ AnfNodePtr FFTSNodeModify::CreateFFTSNode(const FuncGraphPtr &orig_graph, const 
   return ffts_node;
 }
 
-void FFTSNodeModify::ReplaceWithFFTSNode(const FuncGraphPtr &orig_graph, const AnfNodePtr &ffts_node,
-                                         const AnfNodePtrList &orig_outputs) {
+void FFTSNodeModify::ReplaceWithFFTSNode(const FuncGraphPtr &orig_graph, const FuncGraphManagerPtr &manager,
+                                         const AnfNodePtr &ffts_node, const AnfNodePtrList &stub_outputs) {
   MS_EXCEPTION_IF_NULL(orig_graph);
-  auto manager = orig_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
+  if (next_us_not_in_scope_ != nullptr) {
+    manager->AddEdge(next_us_not_in_scope_, ffts_node);
+  }
   // single output
-  if (orig_outputs.size() == 1) {
-    (void)manager->Replace(orig_outputs[0], ffts_node);
+  if (stub_outputs.size() == 1) {
+    (void)manager->Replace(stub_outputs[0], ffts_node);
     return;
   }
   // multi output
-  for (size_t out_idx = 0; out_idx < orig_outputs.size(); out_idx++) {
+  for (size_t out_idx = 0; out_idx < stub_outputs.size(); out_idx++) {
     auto getitem = CreatTupleGetItemNode(orig_graph, ffts_node, out_idx);
-    (void)manager->Replace(orig_outputs[out_idx], getitem);
+    (void)manager->Replace(stub_outputs[out_idx], getitem);
   }
 }
 
 void FFTSNodeModify::BuildAndReplaceWithFFTSNode(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "FFTSPlus BuildAndReplaceWithFFTSNode start for graph " << std::to_string(graph->graph_id())
                << " , scope " << scope_id_;
-  auto [sub_graph, orig_inputs, orig_outputs] = BuildFFTSSubGraphWithNodes(graph);
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  ExtendScopeNodes(graph, manager);
+  auto [orig_inputs, orig_outputs, subgraph_inputs, stub_outputs] = GetInputOutputList(graph, manager);
+  auto sub_graph = BuildFFTSSubGraph(subgraph_inputs, orig_outputs, manager);
   auto ffts_node = CreateFFTSNode(graph, sub_graph, orig_inputs, orig_outputs);
-  ReplaceWithFFTSNode(graph, ffts_node, orig_outputs);
+  ReplaceWithFFTSNode(graph, manager, ffts_node, stub_outputs);
   MS_LOG(INFO) << "FFTSPlus BuildAndReplaceWithFFTSNode end for graph " << std::to_string(graph->graph_id())
                << " , scope " << scope_id_;
 }
