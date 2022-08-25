@@ -54,7 +54,9 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
 }
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
-  return kSuccess;
+  MS_EXCEPTION_IF_NULL(session_);
+  auto graph_inputs = TensorUtils::MSTensorToTensorPtr(inputs);
+  return session_->Resize(graph_inputs, dims);
 }
 
 std::vector<MSTensor> ModelImpl::GetInputs() {
