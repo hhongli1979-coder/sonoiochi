@@ -28,12 +28,13 @@
 
 #include "include/api/dual_abi_helper.h"
 #include "include/api/status.h"
+#include "include/dataset/dataset_common_macro_def.h"
 
 namespace mindspore {
 namespace dataset {
 
 /// \brief Simple class to do data manipulation, contains helper function to update json files in dataset
-class MS_API DataHelper {
+class DATASET_API DataHelper {
  public:
   /// \brief constructor
   DataHelper() = default;
