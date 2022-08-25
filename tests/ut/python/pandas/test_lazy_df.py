@@ -205,6 +205,7 @@ def helper_quick_test(process_mode, concurrency, runtime, op_name, enable_debug)
                             index=["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11"])
 
     # Note this quick test will generate 1 dataset for all, doesn't cover levels yet
+    mpd.config.mode = 'lazy'
     mpd.config.process_mode = process_mode
     mpd.config.concurrency = concurrency
     mpd.config.runtime = runtime
@@ -360,6 +361,11 @@ def test_stream_ray_notdist_max():
 
 def skip_test_stream_ray_dist_max():
     helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='dist', helper_op='max')
+
+
+def test_stream_ray_notdist_debug_max():
+    helper_testing_mode_manager(process_mode='stream', concurrency='ray', runtime='notdist', helper_op='max',
+                                enable_debug=True)
 
 
 # ========== TEST MEAN ==========
@@ -631,6 +637,7 @@ if __name__ == '__main__':
     # skip_test_batch_ray_dist_max()
     test_stream_ray_notdist_max()
     # skip_test_stream_ray_dist_max()
+    test_stream_ray_notdist_debug_max()
 
     test_batch_multithread_notdist_mean()
     test_batch_multiprocess_notdist_mean()
