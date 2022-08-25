@@ -586,3 +586,172 @@ class TopkRouter(Cell):
         # bad performance
         dispatch_tensor = self.not_equal(accum_combine_tensor, 0.0)
         return dispatch_tensor, accum_combine_tensor, loss
+
+
+class NtlbRouter(Cell):
+    r"""
+        A router implementation which iteratively routes tokens to experts.
+
+        Args:
+            d_model (int): The hidden size of each token.
+            moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).
+            training (bool): The value indicating whether is in training phase.
+            config: The parallel-related configuration.
+        Inputs:
+            - **input_tensor** (Tensor) - Tensor of shape :math:`(expert\_parallel, tokens\_per\_device,
+            hidden\_size)`.
+
+        Outputs:
+            Tensor of shape :math:`(expert\_parallel, tokens\_per\_device, expert\_dim, expert\_capacity)`,
+            Tensor of shape :math:`(expert\_parallel, tokens\_per\_device, expert\_dim, expert\_capacity)`,
+            Tensor of shape :math:`(1)`.
+    """
+    def __init__(self,
+                 d_model,
+                 moe_config,
+                 training=True,
+                 parallel_config=None):
+        super(TopkRouter, self).__init__()
+        if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
+            dp = parallel_config.data_parallel
+            self.d_model = d_model
+            self.expert_dim = moe_config.expert_num
+            self.capacity_factor = moe_config.capacity_factor
+            self.training = training
+            self.dp_group = dp
+            self.noisy_policy = None
+            self.cast = P.Cast()
+            self.reshape = P.Reshape()
+            self.shape = P.Shape()
+            self.softmax = P.Softmax(axis=-1)
+            self.argmax = P.ArgMaxWithValue(axis=-1, keep_dims=False)
+            self.num_experts_chosen = moe_config.num_experts_chosen
+            self.onehot = P.OneHot()
+            self.onehot2 = P.OneHot()
+            self.onehot3 = P.OneHot()
+            self.on_value = Tensor(1.0, mstype.float32)
+            self.off_value = Tensor(0.0, mstype.float32)
+
+            self.reduce_mean = P.ReduceMean(keep_dims=False)
+            self.reduce_mean2 = P.ReduceMean(keep_dims=False)
+            self.reduce_mean3 = P.ReduceMean(keep_dims=False)
+            self.mul = P.Mul()
+            self.mul2 = P.Mul()
+            self.mul3 = P.Mul()
+            self.mul4 = P.Mul()
+            self.mul5 = P.Mul()
+            self.mul6 = P.Mul()
+            self.mul7 = P.Mul()
+            self.mul8 = P.Mul().shard(((dp, 1, 1), (dp, 1, 1)))
+            self.mul9 = P.Mul().shard(((dp, 1, 1, 1), (dp, 1, 1, 1)))
+            self.not_equal = P.NotEqual()
+            self.div1 = P.RealDiv()
+            self.div2 = P.RealDiv()
+            self.add = P.Add()
+            self.add1 = P.Add()
+            self.add2 = P.Add()
+            self.add3 = P.Add()
+            self.add4 = P.Add()
+            self.sub = P.Sub()
+
+            self.cumsum = P.CumSum(exclusive=True)
+            self.less = P.Less()
+            self.reduce_sum = P.ReduceSum(keep_dims=False)
+            self.reduce_sum_keep = P.ReduceSum(keep_dims=True)
+            self.reduce_sum_keep2 = P.ReduceSum(keep_dims=True)
+            self.expand = P.ExpandDims()
+            self.expand2 = P.ExpandDims()
+            self.add_scala = P.Add()
+            self.init_loss = Tensor(0.0, mstype.float32)
+        else:
+            dp = parallel_config.data_parallel
+            self.d_model = d_model
+            self.expert_dim = moe_config.expert_num
+            self.capacity_factor = moe_config.capacity_factor
+            self.training = training
+            self.dp_group = dp
+            self.noisy_policy = None
+            self.cast = P.Cast()
+            self.reshape = P.Reshape()
+            self.shape = P.Shape()
+            self.softmax = P.Softmax(axis=-1).shard(((dp, 1, 1,),))
+            self.argmax = P.ArgMaxWithValue(axis=-1, keep_dims=False).shard(((dp, 1, 1),))
+            self.num_experts_chosen = moe_config.num_experts_chosen
+            self.onehot = P.OneHot().shard(((dp, 1, 1), (), ()))
+            self.onehot2 = P.OneHot().shard(((dp, 1, 1), (), ()))
+            self.onehot3 = P.OneHot().shard(((dp, 1, 1, 1), (), ()))
+            self.on_value = Tensor(1.0, mstype.float32)
+            self.off_value = Tensor(0.0, mstype.float32)
+
+            self.reduce_mean = P.ReduceMean(keep_dims=False).shard(((dp, 1, 1),))
+            self.reduce_mean2 = P.ReduceMean(keep_dims=False).shard(((dp, 1, 1),))
+            self.reduce_mean3 = P.ReduceMean(keep_dims=False).shard(((dp, 1),))
+            self.mul = P.Mul().shard(((dp, 1), (dp, 1)))
+            self.mul2 = P.Mul().shard(((), ()))
+            self.mul3 = P.Mul().shard(((), ()))
+            self.mul4 = P.Mul().shard(((dp, 1, 1), (dp, 1, 1)))
+            self.mul5 = P.Mul().shard(((dp, 1, 1), (dp, 1, 1)))
+            self.mul6 = P.Mul().shard(((dp, 1), (dp, 1)))
+            self.mul7 = P.Mul().shard(((dp, 1), (dp, 1)))
+            self.mul8 = P.Mul().shard(((dp, 1, 1), (dp, 1, 1)))
+            self.mul9 = P.Mul().shard(((dp, 1, 1, 1), (dp, 1, 1, 1)))
+            self.not_equal = P.NotEqual().shard(((dp, 1, 1, 1), ()))
+            self.div1 = P.RealDiv().shard(((dp, 1, 1), (dp, 1, 1)))
+            self.div2 = P.RealDiv().shard(((dp, 1, 1, 1), (dp, 1, 1, 1)))
+            self.add = P.Add().shard(((dp, 1, 1), (dp, 1, 1)))
+            self.add1 = P.Add().shard(((dp, 1, 1), ()))
+            self.add2 = P.Add().shard(((dp, 1, 1, 1), (dp, 1, 1, 1)))
+            self.add3 = P.Add().shard(((dp, 1), (dp, 1)))
+            self.add4 = P.Add().shard(((dp, 1, 1, 1), ()))
+            self.sub = P.Sub().shard(((), (dp, 1, 1)))
+
+            self.cumsum = P.CumSum(exclusive=True).shard(((dp, 1, 1),))
+            self.less = P.Less().shard(((dp, 1, 1), ()))
+            self.reduce_sum = P.ReduceSum(keep_dims=False).shard(((dp, 1, 1),))
+            self.reduce_sum_keep = P.ReduceSum(keep_dims=True).shard(((dp, 1, 1),))
+            self.reduce_sum_keep2 = P.ReduceSum(keep_dims=True).shard(((dp, 1, 1, 1),))
+            self.expand = P.ExpandDims().shard(((dp, 1),))
+            self.expand2 = P.ExpandDims().shard(((dp, 1, 1),))
+            self.add_scala = P.Add().shard(((), ()))
+            self.init_loss = Tensor(0.0, mstype.float32)
+
+
+
+    def _auxiliary_loss(self, expert_mask, router_prob):
+        """
+        Computing the load balance loss.
+        """
+        # density_1's shape: (dp_group, self.expert_dim)
+        density_1 = self.reduce_mean(expert_mask, 1)
+        # density_1_proxy's shape: (dp_group, self.expert_dim)
+        density_1_proxy = self.reduce_mean2(router_prob, 1)
+        loss = self.mul(density_1, density_1_proxy)
+        loss = self.reduce_mean3(loss)
+        loss = self.mul3(self.mul2(loss, self.expert_dim), self.expert_dim)
+        return loss
+    
+
+    def _maskout_overflowed_tokens(self, expert_mask, expert_capacity, expert_gate, last_num, expert_chosen_index):
+        """
+        Keeping only the tokens that fit within expert_capacity.
+        """
+        cumsum = self.cumsum(expert_mask, 1)
+        if expert_chosen_index > 0:
+            cumsum = self.add(cumsum, last_num)
+        # position_in_expert's shape: (dp_group, tokens_per_group, self.expert_dim)
+        position_in_expert = self.mul4(cumsum, expert_mask)
+        less_result = self.less(position_in_expert, expert_capacity)
+        # expert_mask's shape: (dp_group, tokens_per_group, self.expert_dim)
+        expert_mask = self.mul5(less_result, expert_mask)
+        # expert_mask_flat's shape: (dp_group, tokens_per_group)
+        expert_mask_flat = self.reduce_sum(expert_mask, -1)
+
+        # Mask out the experts that have overflowed the expert_capacity.
+        # expert_gate's shape: (dp_group, tokens_per_group)
+        expert_gate = self.mul6(expert_gate, expert_mask_flat)
+        output = (expert_mask, expert_gate, expert_mask_flat, position_in_expert)
+        return output
+    
+    def construct(self, router_logits):
+        # TODO: @Currycurrycurry
+        pass
