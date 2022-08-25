@@ -1741,7 +1741,7 @@ void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set,
 
   // Link arrows for custom actor.
   LinkControlArrowForCustomActor(actor_set, graph_compiler_info);
-  LinkDataArrowForCustomActor(actor_set, graph_compiler_info);
+  LinkControlArrowForHeadCustomActor(actor_set, graph_compiler_info);
 
   LinkControlArrowForLoopCountActor(actor_set->loop_count_actor_.get(), actor_set,
                                     graph_compiler_info.control_node_parser_);
@@ -1817,8 +1817,8 @@ void GraphScheduler::LinkControlArrowForCustomActor(const ActorSet *actor_set,
   }
 }
 
-void GraphScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set,
-                                                 const GraphCompilerInfo &graph_compiler_info) const {
+void GraphScheduler::LinkControlArrowForHeadCustomActor(const ActorSet *actor_set,
+                                                        const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
   const auto &parser = graph_compiler_info.control_node_parser_;
@@ -1826,9 +1826,6 @@ void GraphScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set,
   // Handle the no input custom actor.
   for (const auto &custom_actor : actor_set->custom_actors_) {
     MS_EXCEPTION_IF_NULL(custom_actor);
-    if (custom_actor->input_controls_num_ > 0) {
-      continue;
-    }
     auto kernel = custom_actor->kernel().lock();
     MS_EXCEPTION_IF_NULL(kernel);
     auto base_node = AnfUtils::GetCustomActorBaseNode(kernel);
@@ -1851,15 +1848,15 @@ void GraphScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set,
       auto kernel_type =
         FetchKernelTransformType(from_kernel_with_output_idx.first, graph, graph_compiler_info.origin_parameters_order_,
                                  graph_compiler_info.strategy_);
-      auto from_actor = FetchActor(kernel_type, graph_compiler_info.name_, from_kernel_with_output_idx.first, graph);
-      // The input_node maybe a data(Tensor) and the from_actor is nullptr
-      if (from_actor != nullptr) {
-        SchedulerHelper::AddDataArrow(from_actor, custom_actor.get(), from_kernel_with_output_idx.second,
-                                      LongToSize(*iter), from_kernel_with_output_idx.first);
+      auto from_actor_ptr =
+        FetchActor(kernel_type, graph_compiler_info.name_, from_kernel_with_output_idx.first, graph);
+      // The input_node maybe a data(Tensor) and the from_actor_ptr is nullptr
+      if (from_actor_ptr != nullptr) {
+        SchedulerHelper::AddControlArrow(from_actor_ptr, custom_actor.get());
       }
     }
     // In control flow, no input actors should be linked to entrance actors.
-    if (!parser->IsInited()) {
+    if (!parser->IsInited() && custom_actor->input_controls_num_ == 0) {
       SchedulerHelper::AddControlArrow(actor_set->data_prepare_actor_.get(), custom_actor.get());
     }
   }
