@@ -19,6 +19,7 @@ from functools import partial
 from mindspore.common import ms_function
 from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
+from mindspore.nn.cell import Cell
 from mindspore.nn.grad.cell_grad import _JvpInner
 from mindspore.nn.grad.cell_grad import _VjpInner
 from mindspore.nn.grad.cell_grad import _LinearizeInner
@@ -725,6 +726,71 @@ def vjp(fn, inputs, v):
     return wrap_container(inputs, v)
 
 
+def custom_vjp(fn=None):
+    """
+    Support vjp to custom bprop for function.
+
+    Args:
+        fn (function): The `fn` that need to define custom bprop. Default: None.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore.ops import custom_vjp
+        >>> from mindspore.ops import vjp
+        >>> from mindspore import Tensor
+        >>>  def bprop_fn(x, y, out, dout):
+        ...     dx = x + 1
+        ...     dy = y + 2
+        ...     return dx, dy
+        >>> @custom_vjp
+        ... def fn(x, y):
+        ...     return x**3 + y
+        >>> fn.defbwd(bprop_fn)
+        >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
+        >>> output, grad_fn = vjp(fn, x, y)
+        >>> print(output)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 2.00000000e+00,  1.00000000e+01],
+         [ 3.00000000e+01,  6.80000000e+01]])
+        >>> grads = grad_fn(v)
+        >>> print(grads)
+        (Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 2.00000000e+00,  3.00000000e+00],
+         [ 4.00000000e+00,  5.00000000e+00]]), Tensor(shape=[2, 2], dtype=Float32, value=
+        [[ 3.00000000e+00,  4.00000000e+00],
+         [ 5.00000000e+00,  6.00000000e+00]]))
+    """
+
+    def deco(fn):
+        class CustomVjp(Cell):
+            def __init__(self, fwd):
+                super(CustomVjp, self).__init__()
+                self.fwd = fwd
+                self.bwd = None
+                self.add_flags(custom_vjp = True)
+
+            def construct(self, *args):
+                return self.fwd(*args)
+
+            def defbwd(self, bwd):
+                self.bwd = bwd
+
+            def bprop(self, *args):
+                return self.bwd(*args)
+
+        return CustomVjp(fn)
+
+    if fn is not None:
+        return deco(fn)
+    return deco
+
+
+
 __all__ = [
     'grad',
     'value_and_grad',
@@ -732,6 +798,7 @@ __all__ = [
     'derivative',
     'jvp',
     'vjp',
-    'linearize'
+    'linearize',
+    'custom_vjp'
 ]
 __all__.sort()

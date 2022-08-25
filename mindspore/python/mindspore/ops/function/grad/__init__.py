@@ -22,7 +22,8 @@ from .grad_func import (
     derivative,
     jvp,
     vjp,
-    linearize
+    linearize,
+    custom_vjp
 )
 
 __all__ = []
