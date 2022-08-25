@@ -314,6 +314,11 @@ constexpr auto kMergeRepeated = "merge_repeated";
 constexpr auto kCount = "count";
 constexpr auto kDim = "dim";
 constexpr auto kLinearSumAssignment = "linear_sum_assignment";
+constexpr auto kMinPercentile = "min_percentile";
+constexpr auto kMaxPercentile = "max_percentile";
+constexpr auto kSearchRange = "search_range";
+constexpr auto kSearchStep = "search_step";
+constexpr auto kWithOffset = "with_offset";
 
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;
