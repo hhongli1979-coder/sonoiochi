@@ -503,7 +503,7 @@ ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_
     if (kVmOperators.find(op_run_info->base_op_run_info.op_name) != kVmOperators.end()) {
       result = RunOpInVM(op_run_info);
     } else {
-      result = RunOpInMs(op_run_info);
+      result = RunOpInMsAsync(op_run_info);
     }
 #else
     result = RunOpInVM(op_run_info);
@@ -651,6 +651,73 @@ void ForwardExecutor::Sync() {
   }
 }
 
+void CreateTensorsByAbstract(const AbstractBasePtr &abs, VectorRef *output) {
+  if (abs->isa<abstract::AbstractTensor>()) {
+    auto type = abs->BuildType();
+    MS_EXCEPTION_IF_NULL(type);
+    auto base_shape = abs->BuildShape();
+    MS_EXCEPTION_IF_NULL(base_shape);
+    auto shape = base_shape->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape);
+    output->emplace_back(std::make_shared<tensor::Tensor>(type->type_id(), shape->shape()));
+  } else if (abs->isa<abstract::AbstractTuple>()) {
+    auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abs_tuple);
+    const auto &elements = abs_tuple->elements();
+    VectorRef tuple_output;
+    for (const auto &element : elements) {
+      CreateTensorsByAbstract(element, &tuple_output);
+    }
+    output->emplace_back(tuple_output);
+  } else {
+    MS_LOG(EXCEPTION) << "Abstract type not support now, " << abs->ToString();
+  }
+}
+
+ValuePtr ForwardExecutor::RunOpInMsAsync(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(DEBUG) << "RunOpInMs start";
+  mindspore::ScopedLongRunning long_running;
+
+  // Create output Tensors by output abstract
+  auto abs = op_run_info->base_op_run_info.abstract;
+  VectorRef pre_create_outputs;
+  CreateTensorsByAbstract(abs, &pre_create_outputs);
+
+  auto async_func = [this](const FrontendOpRunInfoPtr &op_run_info, const VectorRef &pre_create_outputs){
+    const auto &cur_target = GetCurrentDeviceTarget(op_run_info->op_prim);
+    op_run_info->base_op_run_info.device_target = cur_target;
+    CheckIfNeedSyncForHeterogeneous(cur_target);
+    PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
+    dynamic_shape()->UpdateInputTensorToDynamicShape(op_run_info);
+    // get graph info for checking it whether existing in the cache
+    GetSingleOpGraphInfo(op_run_info);
+    VectorRef outputs;
+    auto backend_op_run_info =
+      std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), pre_create_outputs, true, false);
+#if defined(__APPLE__)
+    backend_op_run_info->base_op_run_info.lazy_build = false;
+#endif
+
+    if (enable_mind_rt_) {
+      const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target);
+      MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
+      cur_mind_rt_backend->RunOp(backend_op_run_info, &outputs);
+    } else {
+      auto cur_session = GetCurrentSession(cur_target);
+      MS_EXCEPTION_IF_NULL(cur_session);
+      cur_session->RunOp(backend_op_run_info, &outputs);
+    }
+  };
+
+  // Run Op Async
+  future_ = std::async(async_func, op_run_info, pre_create_outputs);
+  future_.wait();
+
+  // Return tensors
+  return PyNativeAlgo::DataConvert::VectorRefToValue(pre_create_outputs);
+}
+
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOpInMs start";
@@ -665,13 +732,13 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   dynamic_shape()->UpdateInputTensorToDynamicShape(op_run_info);
   // get graph info for checking it whether existing in the cache
   GetSingleOpGraphInfo(op_run_info);
+  VectorRef outputs;
   auto backend_op_run_info =
-    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), true, false);
+    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), outputs, true, false);
 #if defined(__APPLE__)
   backend_op_run_info->base_op_run_info.lazy_build = false;
 #endif
 
-  VectorRef outputs;
   if (enable_mind_rt_) {
     const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target);
     MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);

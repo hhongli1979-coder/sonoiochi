@@ -1550,6 +1550,27 @@ void MindRTBackend::BatchBuildCallback() {
   }
 }
 
+void AssignOutputTensorAddress(const VectorRef &pre_create_outputs, const VectorRef &outputs) {
+  if (pre_create_outputs.empty()) {
+    return;
+  }
+  auto size = outputs.size();
+  if (size == 0) {
+    MS_LOG(WARNING) << "emtpy outputs";
+    return;
+  }
+  if (outputs.size() != pre_create_outputs.size()) {
+    MS_LOG(EXCEPTION) << "outputs.size " << outputs.size() << " pre_create_outputs.size " << pre_create_outputs.size();
+  }
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    auto cur_output = outputs[i];
+    auto pre_output = pre_create_outputs[i];
+    auto cur_tensor = cur_output.cast<TensorPtr>();
+    auto pre_tensor = pre_output.cast<TensorPtr>();
+    pre_tensor->set_device_address(cur_tensor->device_address());
+  }
+}
+
 void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, GraphCompilerInfo *graph_compiler_info,
                                    const session::BackendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
@@ -1564,6 +1585,8 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
   runtime::UpdateDeviceAddress(graph, GetTensorWithoutValueMask(op_run_info),
                                graph_compiler_info->device_contexts_.front());
   UpdateOutput(output_nodes, outputs);
+
+  AssignOutputTensorAddress(op_run_info->outputs, *outputs);
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
