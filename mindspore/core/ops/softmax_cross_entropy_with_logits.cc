@@ -40,8 +40,8 @@ abstract::TupleShapePtr SoftmaxCrossEntropyWithLogitsInferShape(const PrimitiveP
                                            prim_name);
   (void)CheckAndConvertUtils::CheckInteger("dimension of labels", SizeToLong(label_map.size()), kEqual, input_rank,
                                            prim_name);
-  auto logits_shape_ptr = logits_shape->cast<abstract::ShapePtr>();
-  auto label_shape_ptr = label_shape->cast<abstract::ShapePtr>();
+  auto logits_shape_ptr = logits_shape->cast<abstract::TensorShapePtr>();
+  auto label_shape_ptr = label_shape->cast<abstract::TensorShapePtr>();
   // logits and label must have the same shape when is not dynamic
   if (!logits_shape_ptr->IsDynamic() && !label_shape_ptr->IsDynamic()) {
     if (*logits_shape != *label_shape) {
@@ -54,7 +54,7 @@ abstract::TupleShapePtr SoftmaxCrossEntropyWithLogitsInferShape(const PrimitiveP
   auto logits_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(logits_shape);
   auto logits_shp = logits_shape_map[kShape];
   ShapeVector loss_shape = {logits_shp[0]};
-  abstract::ShapePtr loss_shape_ptr = std::make_shared<abstract::Shape>(loss_shape);
+  abstract::TensorShapePtr loss_shape_ptr = std::make_shared<abstract::TensorShape>(loss_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{loss_shape_ptr, logits_shape_ptr});
 }
 

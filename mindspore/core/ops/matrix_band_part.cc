@@ -56,8 +56,8 @@ TypePtr MatrixBandPartInferType(const PrimitivePtr &prim, const std::vector<Abst
   return x_type;
 }
 
-abstract::ShapePtr MatrixBandPartInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MatrixBandPartInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
@@ -69,7 +69,7 @@ abstract::ShapePtr MatrixBandPartInferShape(const PrimitivePtr &primitive,
   auto upper_shape_ptr = input_args[kInputIndex2]->BuildShape();
   MS_EXCEPTION_IF_NULL(upper_shape_ptr);
   if (x_shape_ptr->IsDynamic() || lower_shape_ptr->IsDynamic() || upper_shape_ptr->IsDynamic()) {
-    return x_shape_ptr->cast<abstract::ShapePtr>();
+    return x_shape_ptr->cast<abstract::TensorShapePtr>();
   }
 
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
@@ -96,7 +96,7 @@ abstract::ShapePtr MatrixBandPartInferShape(const PrimitivePtr &primitive,
   bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
   // Ascend will use the batch_rank to implement vmap feature.
   if (!is_gpu && !is_cpu) {
-    return std::make_shared<abstract::Shape>(x_shape);
+    return std::make_shared<abstract::TensorShape>(x_shape);
   }
 
   auto broadcast_shape = x_shape;
@@ -114,7 +114,7 @@ abstract::ShapePtr MatrixBandPartInferShape(const PrimitivePtr &primitive,
     // Get broadcast shape
     broadcast_shape = CalBroadCastShape(broadcast_shape, expanded_upper_shape, prim_name);
   }
-  return std::make_shared<abstract::Shape>(broadcast_shape);
+  return std::make_shared<abstract::TensorShape>(broadcast_shape);
 }
 }  // namespace
 

@@ -50,7 +50,7 @@ abstract::BaseShapePtr AdaptiveMaxPool2DInferShape(const PrimitivePtr &primitive
 
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   if (shape_map.empty()) {
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>());
+    return std::make_shared<abstract::TensorShape>(std::vector<int64_t>());
   }
 
   auto in_shape_vector = shape_map[kShape];
@@ -85,7 +85,7 @@ abstract::BaseShapePtr AdaptiveMaxPool2DInferShape(const PrimitivePtr &primitive
   const auto &return_indices_ptr = primitive->GetAttr("return_indices");
   MS_EXCEPTION_IF_NULL(return_indices_ptr);
   const auto &return_indices = GetValue<bool>(return_indices_ptr);
-  auto in_shape = std::make_shared<abstract::Shape>(in_shape_vector);
+  auto in_shape = std::make_shared<abstract::TensorShape>(in_shape_vector);
 
   // If return indices is true, need to output the indices corresponding to the max value, whose shape is the same
   // as the max value.

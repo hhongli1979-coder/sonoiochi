@@ -48,8 +48,8 @@ std::string SmoothL1Loss::get_reduction() const {
 }
 
 namespace {
-abstract::ShapePtr SmoothL1LossInferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SmoothL1LossInferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 2;
@@ -59,14 +59,14 @@ abstract::ShapePtr SmoothL1LossInferShape(const PrimitivePtr &primitive,
   abstract::CheckShapeSame(prim_name, prediction, target);
   auto x = input_args[kInputIndex0]->BuildShape();
   MS_EXCEPTION_IF_NULL(x);
-  auto shape_element = x->cast<abstract::ShapePtr>();
+  auto shape_element = x->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   std::string reduction = GetValue<std::string>(primitive->GetAttr(kReduction));
   if (reduction == kNone) {
     return shape_element;
   } else {
     ShapeVector shape_out{1};
-    return std::make_shared<abstract::Shape>(shape_out);
+    return std::make_shared<abstract::TensorShape>(shape_out);
   }
 }
 

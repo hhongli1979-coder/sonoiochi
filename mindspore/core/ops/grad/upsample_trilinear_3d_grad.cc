@@ -34,8 +34,8 @@ void check_dims_grad(string check_dim_name, string op_name, std::vector<T> check
   }
 }
 
-abstract::ShapePtr UpsampleTrilinear3DGradInferShape(const PrimitivePtr &primitive,
-                                                     const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr UpsampleTrilinear3DGradInferShape(const PrimitivePtr &primitive,
+                                                           const std::vector<AbstractBasePtr> &input_args) {
   string op_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
@@ -87,7 +87,7 @@ abstract::ShapePtr UpsampleTrilinear3DGradInferShape(const PrimitivePtr &primiti
   }
 
   if (grad_shape_ptr->IsDynamic()) {
-    return std::make_shared<abstract::Shape>(input_size);
+    return std::make_shared<abstract::TensorShape>(input_size);
   }
 
   bool shape_error = false;
@@ -110,7 +110,7 @@ abstract::ShapePtr UpsampleTrilinear3DGradInferShape(const PrimitivePtr &primiti
   }
 
   // Return the dinput shape
-  return std::make_shared<abstract::Shape>(input_size);
+  return std::make_shared<abstract::TensorShape>(input_size);
 }
 
 TypePtr UpsampleTrilinear3DGradInferType(const PrimitivePtr &primitive,

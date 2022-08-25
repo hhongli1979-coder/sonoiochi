@@ -39,7 +39,7 @@ void BatchMatMulMakeShape(ShapeVector *output, const ShapeVector xshp, const Sha
     ShapeVector broadcast_input = xshp.size() > yshp.size() ? xshp : yshp;
     for (size_t i = 0; i < broadcast_input.size() - offset; i++) {
       if (broadcast_input[i] < 0) {
-        output->push_back(abstract::Shape::SHP_ANY);
+        output->push_back(abstract::TensorShape::SHP_ANY);
       } else {
         output->push_back(broadcast_input[i]);
       }
@@ -47,7 +47,7 @@ void BatchMatMulMakeShape(ShapeVector *output, const ShapeVector xshp, const Sha
   } else {
     for (size_t i = 0; i < xshp.size() - offset; i++) {
       if (xshp[i] < 0 || yshp[i] < 0) {
-        output->push_back(abstract::Shape::SHP_ANY);
+        output->push_back(abstract::TensorShape::SHP_ANY);
       } else {
         output->push_back(xshp[i] > yshp[i] ? xshp[i] : yshp[i]);
       }
@@ -60,8 +60,8 @@ void BatchMatMulMakeShape(ShapeVector *output, const ShapeVector xshp, const Sha
   return;
 }
 
-abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
@@ -100,9 +100,9 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
   // Additional check for dynamic shape
   // Last infer will be real shape values
   bool x_not_dyn =
-    std::all_of(x_shp.begin(), x_shp.end(), [](int64_t value) { return value != abstract::Shape::SHP_ANY; });
+    std::all_of(x_shp.begin(), x_shp.end(), [](int64_t value) { return value != abstract::TensorShape::SHP_ANY; });
   bool y_not_dyn =
-    std::all_of(y_shp.begin(), y_shp.end(), [](int64_t value) { return value != abstract::Shape::SHP_ANY; });
+    std::all_of(y_shp.begin(), y_shp.end(), [](int64_t value) { return value != abstract::TensorShape::SHP_ANY; });
   if (x_not_dyn && y_not_dyn) {
     size_t x_offset = x_shp.size() - offset;
     size_t y_offset = y_shp.size() - offset;
@@ -116,7 +116,7 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
 
   ShapeVector ret_shape;
   BatchMatMulMakeShape(&ret_shape, x_shp, y_shp, transpose_a, transpose_b, offset);
-  return std::make_shared<abstract::Shape>(ret_shape);
+  return std::make_shared<abstract::TensorShape>(ret_shape);
 }
 
 TypePtr BatchMatmulInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

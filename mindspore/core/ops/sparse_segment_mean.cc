@@ -22,8 +22,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SparseSegmentMeanInferShape(const PrimitivePtr &prim,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseSegmentMeanInferShape(const PrimitivePtr &prim,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
   auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto indices_shape_ptr = input_args[kInputIndex1]->BuildShape();
@@ -40,7 +40,7 @@ abstract::ShapePtr SparseSegmentMeanInferShape(const PrimitivePtr &prim,
 
   if (x_shape_ptr->IsDimUnknown()) {
     constexpr int64_t unknown_shape = -2;
-    return std::make_shared<abstract::Shape>(ShapeVector{unknown_shape});
+    return std::make_shared<abstract::TensorShape>(ShapeVector{unknown_shape});
   }
 
   constexpr int64_t number_one = 1;
@@ -60,8 +60,8 @@ abstract::ShapePtr SparseSegmentMeanInferShape(const PrimitivePtr &prim,
   if (!input_args[kInputIndex2]->BuildValue()->isa<tensor::Tensor>()) {
     // The real output shape relies on the last value of 'segment_ids', we have already added dependency map.
     // The framework ensures the `else` branch will be executed, so min/max shape are not necessary to set.
-    out_shape[LongToSize(batch_rank)] = abstract::Shape::SHP_ANY;
-    return std::make_shared<abstract::Shape>(out_shape);
+    out_shape[LongToSize(batch_rank)] = abstract::TensorShape::SHP_ANY;
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     auto segment_ids = input_args[kInputIndex2]->cast<abstract::AbstractTensorPtr>();
     MS_EXCEPTION_IF_NULL(segment_ids);
@@ -86,7 +86,7 @@ abstract::ShapePtr SparseSegmentMeanInferShape(const PrimitivePtr &prim,
       MS_LOG(EXCEPTION) << "For '" << prim_name << "', the input 'segment_ids' must be non-negative.";
     }
     out_shape[LongToSize(batch_rank)] = segment_num;
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
 }
 

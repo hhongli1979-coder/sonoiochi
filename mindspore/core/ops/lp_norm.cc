@@ -27,7 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr LpNormInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LpNormInferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   for (const auto &item : input_args) {
@@ -40,7 +41,7 @@ abstract::ShapePtr LpNormInferShape(const PrimitivePtr &primitive, const std::ve
   auto keep_dims = GetValue<bool>(primitive->GetAttr("keep_dims"));
   if (input_rank == 0) {
     (void)CheckAndConvertUtils::CheckInteger("axis size", SizeToLong(axis.size()), kEqual, input_rank + 1, prim_name);
-    return std::make_shared<abstract::Shape>(input_shape);
+    return std::make_shared<abstract::TensorShape>(input_shape);
   } else {
     CheckAndConvertUtils::CheckInRange("axis size", axis.size(), kIncludeNeither, {0, input_rank + 1}, prim_name);
   }
@@ -86,7 +87,7 @@ abstract::ShapePtr LpNormInferShape(const PrimitivePtr &primitive, const std::ve
       output_shape[LongToSize(axis[0])] = 1;
     }
   }
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr LpNormInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

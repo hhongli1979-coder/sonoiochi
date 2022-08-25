@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr BartlettWindowInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BartlettWindowInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto max_length_ptr = primitive->GetAttr("max_length");
   MS_EXCEPTION_IF_NULL(max_length_ptr);
@@ -71,7 +71,7 @@ abstract::ShapePtr BartlettWindowInferShape(const PrimitivePtr &primitive,
 
     if (window_length_value >= 0 && window_length_value <= max_length) {
       out_shape.push_back(window_length_value);
-      return std::make_shared<abstract::Shape>(out_shape);
+      return std::make_shared<abstract::TensorShape>(out_shape);
     } else {
       MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the value range of window_length must be [0, "
                                << max_length << "], but got: " << window_length_value << ".";
@@ -87,10 +87,10 @@ abstract::ShapePtr BartlettWindowInferShape(const PrimitivePtr &primitive,
                                  << "', the dim of window_length must be 0, but got: " << x_size << ".";
       }
     }
-    std::vector<int64_t> out_shape = {abstract::Shape::SHP_ANY};
+    std::vector<int64_t> out_shape = {abstract::TensorShape::SHP_ANY};
     std::vector<int64_t> infer_shape_min = {0};
     std::vector<int64_t> infer_shape_max = {max_length};
-    return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::TensorShape>(out_shape, infer_shape_min, infer_shape_max);
   }
 }
 

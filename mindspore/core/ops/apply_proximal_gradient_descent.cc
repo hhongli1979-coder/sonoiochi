@@ -30,8 +30,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ApplyProximalGradientDescentInferShape(const PrimitivePtr &primitive,
-                                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ApplyProximalGradientDescentInferShape(const PrimitivePtr &primitive,
+                                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto var_shape = input_args[kInputIndex0]->BuildShape();
@@ -54,8 +54,8 @@ abstract::ShapePtr ApplyProximalGradientDescentInferShape(const PrimitivePtr &pr
                                            prim_name);
 
   // var and delta must have the same shape
-  auto var_shape_ptr = var_shape->cast<abstract::ShapePtr>();
-  auto delta_shape_ptr = delta_shape->cast<abstract::ShapePtr>();
+  auto var_shape_ptr = var_shape->cast<abstract::TensorShapePtr>();
+  auto delta_shape_ptr = delta_shape->cast<abstract::TensorShapePtr>();
   if (!var_shape_ptr->IsDynamic() && !delta_shape_ptr->IsDynamic()) {
     if (*var_shape != *delta_shape) {
       MS_EXCEPTION(ValueError) << "For '" << primitive->name()
@@ -63,7 +63,7 @@ abstract::ShapePtr ApplyProximalGradientDescentInferShape(const PrimitivePtr &pr
                                << delta_shape->ToString() << ", 'var' shape: " << var_shape->ToString() << ".";
     }
   }
-  auto shape_element = var_shape->cast<abstract::ShapePtr>();
+  auto shape_element = var_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;
 }

@@ -32,7 +32,8 @@ TypePtr HSwishInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   return x_dtype;
 }
 
-abstract::ShapePtr HSwishInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr HSwishInferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   constexpr int64_t kInputSize = 1;
@@ -42,7 +43,7 @@ abstract::ShapePtr HSwishInferShape(const PrimitivePtr &primitive, const std::ve
   auto shape = input_shape[kShape];
   auto out_shape = shape;
 
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 }  // namespace
 

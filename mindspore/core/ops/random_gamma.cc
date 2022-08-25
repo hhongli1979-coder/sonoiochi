@@ -27,7 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr GammaInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr GammaInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("Gamma input numbers", SizeToLong(input_args.size()), kGreaterEqual, 2,
@@ -57,7 +58,7 @@ abstract::ShapePtr GammaInferShape(const PrimitivePtr &primitive, const std::vec
     ShapeVector infer_shape_min;
     ShapeVector infer_shape_max;
     infer_shape_min = infer_shape_max = {1};
-    return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::TensorShape>(out_shape, infer_shape_min, infer_shape_max);
   }
 
   auto shape_type_element = input_args[kInputIndex0]->BuildType()->cast<TensorTypePtr>()->element();
@@ -93,7 +94,7 @@ abstract::ShapePtr GammaInferShape(const PrimitivePtr &primitive, const std::vec
     shape_vec.push_back(alpha_beta_shape[i]);
   }
 
-  return std::make_shared<abstract::Shape>(shape_vec);
+  return std::make_shared<abstract::TensorShape>(shape_vec);
 }
 
 TypePtr GammaInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

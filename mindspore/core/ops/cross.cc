@@ -28,7 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr CrossInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr CrossInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   auto x1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto x2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto dim = GetValue<int64_t>(primitive->GetAttr("dim"));
@@ -76,7 +77,7 @@ abstract::ShapePtr CrossInferShape(const PrimitivePtr &primitive, const std::vec
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the size of inputs dim must be 3, but got "
                              << x1_shape[dim] << ".";
   }
-  return std::make_shared<abstract::Shape>(x1_shape);
+  return std::make_shared<abstract::TensorShape>(x1_shape);
 }
 
 TypePtr CrossInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

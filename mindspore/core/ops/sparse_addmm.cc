@@ -27,8 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SparseAddmmInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseAddmmInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
@@ -74,7 +74,7 @@ abstract::ShapePtr SparseAddmmInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the input shape should "
                              << "have rank 1, but got " << beta_shape.size() << ".";
   }
-  return std::make_shared<abstract::Shape>(x3_shape);
+  return std::make_shared<abstract::TensorShape>(x3_shape);
 }
 TypePtr SparseAddmmInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   std::map<std::string, TypePtr> types;

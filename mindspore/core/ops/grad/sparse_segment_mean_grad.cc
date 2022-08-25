@@ -25,8 +25,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SparseSegmentMeanGradInferShape(const PrimitivePtr &prim,
-                                                   const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseSegmentMeanGradInferShape(const PrimitivePtr &prim,
+                                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   constexpr size_t kRankNum0 = 0;
@@ -62,13 +62,13 @@ abstract::ShapePtr SparseSegmentMeanGradInferShape(const PrimitivePtr &prim,
     } else {
       ShapeVector y_shape = x_shape;
       y_shape[kShapeNum0] = dim_zero;
-      return std::make_shared<abstract::Shape>(y_shape);
+      return std::make_shared<abstract::TensorShape>(y_shape);
     }
   } else {
     std::vector<int64_t> output_shape = {-2};
     std::vector<int64_t> min_shape = {1};
     std::vector<int64_t> max_shape = {1};
-    return std::make_shared<abstract::Shape>(output_shape, min_shape, max_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape, min_shape, max_shape);
   }
 }
 

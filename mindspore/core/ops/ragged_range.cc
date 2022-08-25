@@ -132,19 +132,20 @@ abstract::TupleShapePtr RaggedRangeInferShape(const PrimitivePtr &primitive,
                                << ", but got " << rt_nested_splits_shape_vec[0]
                                << "! The shape of output must be reduced or max_length must be increased.";
     }
-    abstract::ShapePtr rt_dense_values_shape = std::make_shared<abstract::Shape>(rt_dense_values_shape_vec);
-    abstract::ShapePtr rt_nested_splits_shape = std::make_shared<abstract::Shape>(rt_nested_splits_shape_vec);
+    abstract::TensorShapePtr rt_dense_values_shape = std::make_shared<abstract::TensorShape>(rt_dense_values_shape_vec);
+    abstract::TensorShapePtr rt_nested_splits_shape =
+      std::make_shared<abstract::TensorShape>(rt_nested_splits_shape_vec);
     return (std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{rt_nested_splits_shape, rt_dense_values_shape}));
   }
-  std::vector<int64_t> rt_nested_splits_shape_vec = {abstract::Shape::SHP_ANY};
-  std::vector<int64_t> rt_dense_values_shape_vec = {abstract::Shape::SHP_ANY};
+  std::vector<int64_t> rt_nested_splits_shape_vec = {abstract::TensorShape::SHP_ANY};
+  std::vector<int64_t> rt_dense_values_shape_vec = {abstract::TensorShape::SHP_ANY};
   std::vector<int64_t> infer_shape_min = {0};
   std::vector<int64_t> infer_shape_max = {max_length};
-  abstract::ShapePtr rt_nested_splits_shape =
-    std::make_shared<abstract::Shape>(rt_nested_splits_shape_vec, infer_shape_min, infer_shape_max);
-  abstract::ShapePtr rt_dense_values_shape =
-    std::make_shared<abstract::Shape>(rt_dense_values_shape_vec, infer_shape_min, infer_shape_max);
+  abstract::TensorShapePtr rt_nested_splits_shape =
+    std::make_shared<abstract::TensorShape>(rt_nested_splits_shape_vec, infer_shape_min, infer_shape_max);
+  abstract::TensorShapePtr rt_dense_values_shape =
+    std::make_shared<abstract::TensorShape>(rt_dense_values_shape_vec, infer_shape_min, infer_shape_max);
   return (std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{rt_nested_splits_shape, rt_dense_values_shape}));
 }

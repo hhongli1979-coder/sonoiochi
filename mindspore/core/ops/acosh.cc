@@ -23,7 +23,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr AcoshInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AcoshInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   auto x = input_args[kInputIndex0]->BuildShape();
@@ -32,7 +33,7 @@ abstract::ShapePtr AcoshInferShape(const PrimitivePtr &primitive, const std::vec
   const int64_t max_dim = 8;
   (void)CheckAndConvertUtils::CheckInteger("The dimension of Acosh input", SizeToLong(in_shape.size()), kLessThan,
                                            max_dim, prim_name);
-  auto shape_element = x->cast<abstract::ShapePtr>();
+  auto shape_element = x->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;
 }

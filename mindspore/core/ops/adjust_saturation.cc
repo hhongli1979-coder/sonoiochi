@@ -27,8 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr AdjustSaturationInferShape(const PrimitivePtr &primitive,
-                                              const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AdjustSaturationInferShape(const PrimitivePtr &primitive,
+                                                    const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto input_image_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto input_scale_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
@@ -42,7 +42,7 @@ abstract::ShapePtr AdjustSaturationInferShape(const PrimitivePtr &primitive,
                                            prim_name);
   (void)CheckAndConvertUtils::CheckInteger("dimension of AdjustSaturation input scale",
                                            SizeToLong(input_scale_shape.size()), kEqual, scale_dim, prim_name);
-  return std::make_shared<abstract::Shape>(input_image_shape);
+  return std::make_shared<abstract::TensorShape>(input_image_shape);
 }
 
 TypePtr AdjustSaturationInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

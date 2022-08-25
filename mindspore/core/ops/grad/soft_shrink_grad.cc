@@ -45,8 +45,8 @@ float SoftShrinkGrad::get_lambd() const {
 }
 
 namespace {
-abstract::ShapePtr SoftShrinkGradInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SoftShrinkGradInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 2;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
@@ -55,7 +55,7 @@ abstract::ShapePtr SoftShrinkGradInferShape(const PrimitivePtr &primitive,
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto prim_name = primitive->name();
   CheckAndConvertUtils::Check("input_grad_shape", input_grad_shape, kEqual, input_x_shape, prim_name, TypeError);
-  return std::make_shared<abstract::Shape>(input_grad_shape);
+  return std::make_shared<abstract::TensorShape>(input_grad_shape);
 }
 
 TypePtr SoftShrinkGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

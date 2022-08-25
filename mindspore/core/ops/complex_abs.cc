@@ -26,7 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ComplexAbsInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ComplexAbsInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   return CheckAndConvertUtils::GetTensorInputShape(primitive->name(), input_args, 0);
 }
 

@@ -26,7 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr LrnGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LrnGradInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
@@ -43,7 +44,7 @@ abstract::ShapePtr LrnGradInferShape(const PrimitivePtr &primitive, const std::v
   (void)CheckAndConvertUtils::CheckValue<int64_t>("rank of input ", SizeToLong(input_shape.size()), kEqual, input_rank,
                                                   primitive->name());
   if (input_shape == grad_out_shape) {
-    return std::make_shared<abstract::Shape>(input_shape);
+    return std::make_shared<abstract::TensorShape>(input_shape);
   }
   MS_EXCEPTION(ValueError) << "For '" << op_name
                            << "', it's input 'input_x', 'grad_output' should have same shape , but got 'x' shape:"

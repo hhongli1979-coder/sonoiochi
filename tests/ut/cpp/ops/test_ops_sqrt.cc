@@ -39,8 +39,8 @@ TEST_F(TestSqrt, test_ops_sqrt) {
   EXPECT_EQ(sqrt_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = sqrt_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto sqrt_shape = shape_ptr->cast<abstract::ShapePtr>();
+  EXPECT_EQ(shape_ptr->isa<abstract::TensorShape>(), true);
+  auto sqrt_shape = shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(sqrt_shape);
   auto shape_vec = sqrt_shape->shape();
   auto type = sqrt_abstract->BuildType();

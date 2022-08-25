@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr CSRSparseMatrixToDenseInferShape(const PrimitivePtr &primitive,
-                                                    const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr CSRSparseMatrixToDenseInferShape(const PrimitivePtr &primitive,
+                                                          const std::vector<AbstractBasePtr> &input_args) {
   auto d_shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto b_ptrs_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto r_ptrs_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
@@ -80,13 +80,13 @@ abstract::ShapePtr CSRSparseMatrixToDenseInferShape(const PrimitivePtr &primitiv
                                << ", shape of 'x_row_pointers' should be (" << batch_size * (row_num + kOne) << "), "
                                << "but got (" << r_ptrs_shape[kZero] << ").";
     }
-    return std::make_shared<abstract::Shape>(y_shape);
+    return std::make_shared<abstract::TensorShape>(y_shape);
   } else {
     ShapeVector dense_shape = {-2};
     ShapeVector infer_shape_min;
     ShapeVector infer_shape_max;
     infer_shape_min = infer_shape_max = {1};
-    return std::make_shared<abstract::Shape>(dense_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::TensorShape>(dense_shape, infer_shape_min, infer_shape_max);
   }
 }
 

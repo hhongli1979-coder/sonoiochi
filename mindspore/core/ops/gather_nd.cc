@@ -28,7 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr GatherNdInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr GatherNdInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
@@ -43,7 +44,7 @@ abstract::ShapePtr GatherNdInferShape(const PrimitivePtr &primitive, const std::
   for (size_t i = LongToSize(indices_shape[indices_rank - 1]); i < input_rank; ++i) {
     output_shape.push_back(input_shape[i]);
   }
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr GatherNdInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

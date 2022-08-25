@@ -28,8 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ExtractGlimpseInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ExtractGlimpseInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto size_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto offsets_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
@@ -84,18 +84,18 @@ abstract::ShapePtr ExtractGlimpseInferShape(const PrimitivePtr &primitive,
                                << "! The shape of  output should be reduced or max_length should be increased";
     }
     std::vector<int64_t> output_shape{batch_cnt, g_height, g_width, channels};
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape);
   } else {
     const int64_t image_size = max_length / (batch_cnt * channels);
     const int64_t dim_size = static_cast<int64_t>(std::pow(image_size, 0.5));
-    ShapeVector output_shape{batch_cnt, abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY, channels};
+    ShapeVector output_shape{batch_cnt, abstract::TensorShape::SHP_ANY, abstract::TensorShape::SHP_ANY, channels};
     ShapeVector shape_min(output_shape);
     ShapeVector shape_max(output_shape);
     shape_min[1] = 0;
     shape_min[kDimensionTwo] = 0;
     shape_max[1] = dim_size;
     shape_max[kDimensionTwo] = dim_size;
-    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
+    return std::make_shared<abstract::TensorShape>(output_shape, shape_min, shape_max);
   }
 }
 TypePtr ExtractGlimpseInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

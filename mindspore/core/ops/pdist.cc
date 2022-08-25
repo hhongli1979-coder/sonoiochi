@@ -24,7 +24,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr PdistInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr PdistInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
@@ -41,7 +42,7 @@ abstract::ShapePtr PdistInferShape(const PrimitivePtr &primitive, const std::vec
     out_shape.push_back(x_shape[i]);
   }
   out_shape.push_back(dim_R);
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr PdistInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

@@ -102,7 +102,7 @@ abstract::BaseShapePtr GetValidShapeFromAbstract(const abstract::AbstractBasePtr
   if (abs->isa<abstract::AbstractTensor>()) {
     res_shape = abs->BuildShape();
   } else if (abs->isa<abstract::AbstractScalar>()) {
-    res_shape = std::make_shared<abstract::Shape>(ShapeVector{});
+    res_shape = std::make_shared<abstract::TensorShape>(ShapeVector{});
   } else {
     MS_EXCEPTION(TypeError) << "The abstract must be a Scalar or Tensor, but got " << abs->ToString();
   }

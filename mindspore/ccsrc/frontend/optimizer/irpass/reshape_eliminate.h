@@ -30,8 +30,7 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-using abstract::Shape;
-using abstract::ShapePtr;
+using abstract::TensorShapePtr;
 
 // {reshape_op, X, Shape}
 class ReshapeSameShapeEliminater : public AnfVisitor {
@@ -56,9 +55,10 @@ class ReshapeSameShapeEliminater : public AnfVisitor {
       return nullptr;
     }
     auto tgt_shape = tgt_shape_abs->GetShapeTrack();
-    if (src_shape != nullptr && tgt_shape != nullptr && src_shape->isa<Shape>() && tgt_shape->isa<Shape>()) {
-      auto elements = tgt_shape->cast<ShapePtr>();
-      auto shape = src_shape->cast<ShapePtr>();
+    if (src_shape != nullptr && tgt_shape != nullptr && src_shape->isa<TensorShape>() &&
+        tgt_shape->isa<TensorShape>()) {
+      auto elements = tgt_shape->cast<TensorShapePtr>();
+      auto shape = src_shape->cast<TensorShapePtr>();
       if (shape->shape() == elements->shape()) {
         return x_;
       }

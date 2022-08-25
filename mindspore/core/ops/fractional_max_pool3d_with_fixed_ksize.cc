@@ -159,8 +159,8 @@ abstract::TupleShapePtr FractionalMaxPool3DWithFixedKsizeInferShape(const Primit
         << "', if 'x' is 5 dimensional, the second dimension size of 'random_samples' must be equal to 3.";
     }
   }
-  abstract::ShapePtr output0_shape = std::make_shared<abstract::Shape>(output_size);
-  abstract::ShapePtr output1_shape = std::make_shared<abstract::Shape>(output_size);
+  abstract::TensorShapePtr output0_shape = std::make_shared<abstract::TensorShape>(output_size);
+  abstract::TensorShapePtr output1_shape = std::make_shared<abstract::TensorShape>(output_size);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{output0_shape, output1_shape});
 }
 

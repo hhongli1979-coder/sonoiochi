@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr TridiagonalMatMulInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr TridiagonalMatMulInferShape(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto superdiag_shape_ptr = input_args[0]->BuildShape();
@@ -87,7 +87,7 @@ abstract::ShapePtr TridiagonalMatMulInferShape(const PrimitivePtr &primitive,
     (void)CheckAndConvertUtils::CheckValue(std::to_string(i) + "th dimension of 'subdiag'", subdiag_shape.at(i), kEqual,
                                            std::to_string(i) + "th dimension of 'rhs'", rhs_shape.at(i), prim_name);
   }
-  return std::make_shared<abstract::Shape>(rhs_shape);
+  return std::make_shared<abstract::TensorShape>(rhs_shape);
 }
 
 TypePtr TridiagonalMatMulInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

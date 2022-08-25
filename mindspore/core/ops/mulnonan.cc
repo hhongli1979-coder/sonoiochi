@@ -28,7 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr MulNoNanInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MulNoNanInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   return BroadCastInferShape(prim_name, input_args);

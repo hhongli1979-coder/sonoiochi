@@ -35,7 +35,7 @@ bool IsDepthwiseCase(const CNodePtr &node, size_t index, const std::string &form
                                                : common::AnfAlgo::GetOutputDetailShape(node, index);
   MS_EXCEPTION_IF_NULL(base_shape);
   if (base_shape->isa<abstract::Shape>()) {
-    auto shape_ptr = base_shape->cast<abstract::ShapePtr>();
+    auto shape_ptr = base_shape->cast<abstract::TensorShapePtr>();
     auto shape_vec = shape_ptr->shape();
     return shape_vec.size() == kNchwDimNum && shape_vec[kDimC] == 1;
   }

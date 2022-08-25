@@ -29,12 +29,12 @@ namespace {
 constexpr size_t kConv2DBackpropFilterDoutIndex = 0;
 constexpr size_t kConv2DBackpropFilterInputIndex = 1;
 
-abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
-                                                  const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
+                                                        const std::vector<AbstractBasePtr> &input_args) {
   constexpr size_t kFilterSizeIndex = 2;
   auto filter_size = input_args[kFilterSizeIndex];
   auto out_shape = GetShapeValue(primitive, filter_size);
-  auto ret_shape = std::make_shared<abstract::Shape>(out_shape);
+  auto ret_shape = std::make_shared<abstract::TensorShape>(out_shape);
   return ret_shape;
 }
 

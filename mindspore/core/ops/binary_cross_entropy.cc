@@ -30,8 +30,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr BinaryCrossEntropyInferShape(const PrimitivePtr &primitive,
-                                                const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BinaryCrossEntropyInferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputNum = 3;
   auto prim_name = primitive->name();
@@ -42,9 +42,9 @@ abstract::ShapePtr BinaryCrossEntropyInferShape(const PrimitivePtr &primitive,
   auto x_shape_BaseShapePtr = input_args[kInputIndex0]->BuildShape();
   auto y_shape_BaseShapePtr = input_args[kInputIndex1]->BuildShape();
   auto weight_shape_BaseShapePtr = input_args[kInputIndex2]->BuildShape();
-  auto x_shape_ptr = x_shape_BaseShapePtr->cast<abstract::ShapePtr>();
-  auto y_shape_ptr = y_shape_BaseShapePtr->cast<abstract::ShapePtr>();
-  auto weight_shape_ptr = weight_shape_BaseShapePtr->cast<abstract::ShapePtr>();
+  auto x_shape_ptr = x_shape_BaseShapePtr->cast<abstract::TensorShapePtr>();
+  auto y_shape_ptr = y_shape_BaseShapePtr->cast<abstract::TensorShapePtr>();
+  auto weight_shape_ptr = weight_shape_BaseShapePtr->cast<abstract::TensorShapePtr>();
   if (!x_shape_ptr->IsDynamic() && !y_shape_ptr->IsDynamic())
     CheckAndConvertUtils::Check("logits shape", x_shape, kEqual, y_shape, prim_name, ValueError);
   if (weight_shape.size() > 0) {
@@ -56,7 +56,7 @@ abstract::ShapePtr BinaryCrossEntropyInferShape(const PrimitivePtr &primitive,
   CheckAndConvertUtils::GetReductionEnumValue(primitive->GetAttr(kReduction), &reduction);
   if (reduction == REDUCTION_SUM || reduction == MEAN) {
     out_shape.resize(0);
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
   return x_shape_ptr;
 }

@@ -27,8 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr TruncatedNormalInferShape(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr TruncatedNormalInferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
   if (!input_args[0]->isa<abstract::AbstractTensor>()) {
     MS_EXCEPTION(TypeError) << "Input[0] only support tensor!";
   }
@@ -48,7 +48,7 @@ abstract::ShapePtr TruncatedNormalInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(input_type_id);
   auto input_type_element = input_type_id->element();
   MS_EXCEPTION_IF_NULL(input_type_element);
-  auto shape_ptr = std::make_shared<abstract::Shape>(
+  auto shape_ptr = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape]);
   auto shape_v = shape_ptr->shape();
   if (shape_v.size() != kInpuDims) {
@@ -88,18 +88,18 @@ abstract::ShapePtr TruncatedNormalInferShape(const PrimitivePtr &primitive,
                                << ", but got " << shape_m
                                << "! The shape of  output must be reduced or max_length must be increased";
     }
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     const uint32_t input_shapes = static_cast<uint32_t>(std::pow(max_length, 1.0 / shape_v[0]));
     std::vector<int64_t> output_shape;
     ShapeVector shape_min;
     ShapeVector shape_max;
     for (int i = 0; i < shape_v[0]; i++) {
-      output_shape.push_back(abstract::Shape::SHP_ANY);
+      output_shape.push_back(abstract::TensorShape::SHP_ANY);
       shape_min.push_back(0);
       shape_max.push_back(input_shapes);
     }
-    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
+    return std::make_shared<abstract::TensorShape>(output_shape, shape_min, shape_max);
   }
 }
 

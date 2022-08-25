@@ -29,14 +29,14 @@
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(Assign, BaseOperator);
-abstract::ShapePtr AssignInferShape(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AssignInferShape(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   auto variable_shape_ptr = input_args[0]->BuildShape();
   auto value_shape_ptr = input_args[1]->BuildShape();
   auto variable_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(variable_shape_ptr)[kShape];
   auto value_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(value_shape_ptr)[kShape];
-  auto shape_element = variable_shape_ptr->cast<abstract::ShapePtr>();
+  auto shape_element = variable_shape_ptr->cast<abstract::TensorShapePtr>();
   if (variable_shape.size() != value_shape.size()) {
     if (variable_shape.size() == 1 && variable_shape[0] == 1 && value_shape.empty()) {
       return shape_element;

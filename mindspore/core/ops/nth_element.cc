@@ -27,8 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr NthElementInferShape(const PrimitivePtr &primitive,
-                                        const std::vector<abstract::AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr NthElementInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<abstract::AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
@@ -71,7 +71,7 @@ abstract::ShapePtr NthElementInferShape(const PrimitivePtr &primitive,
     out_shape.emplace_back(input_shape[i]);
   }
   auto return_shape = out_shape;
-  return std::make_shared<abstract::Shape>(return_shape);
+  return std::make_shared<abstract::TensorShape>(return_shape);
 }
 TypePtr NthElementInferType(const PrimitivePtr &primitive, const std::vector<abstract::AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

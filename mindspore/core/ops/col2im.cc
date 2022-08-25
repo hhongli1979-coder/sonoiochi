@@ -91,7 +91,8 @@ void Col2ImShapeCheck(const ShapeVector &x_shape, const std::vector<int64_t> &ke
   }
 }
 
-abstract::ShapePtr Col2ImInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr Col2ImInferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto output_size_shape =
@@ -142,11 +143,11 @@ abstract::ShapePtr Col2ImInferShape(const PrimitivePtr &primitive, const std::ve
   ShapeVector y_shape = {batch, channel};
   if (is_compile) {
     int64_t max_len = x_shape[kInputIndex2] * x_shape[kInputIndex3];
-    (void)y_shape.emplace_back(abstract::Shape::SHP_ANY);
-    (void)y_shape.emplace_back(abstract::Shape::SHP_ANY);
+    (void)y_shape.emplace_back(abstract::TensorShape::SHP_ANY);
+    (void)y_shape.emplace_back(abstract::TensorShape::SHP_ANY);
     ShapeVector y_shape_min = {batch, channel, 0, 0};
     ShapeVector y_shape_max = {batch, channel, max_len, max_len};
-    return std::make_shared<abstract::Shape>(y_shape, y_shape_min, y_shape_max);
+    return std::make_shared<abstract::TensorShape>(y_shape, y_shape_min, y_shape_max);
   } else {
     MS_EXCEPTION_IF_NULL(output_size_value);
     auto output_size_tensor_ptr = output_size_value->cast<tensor::TensorPtr>();
@@ -156,7 +157,7 @@ abstract::ShapePtr Col2ImInferShape(const PrimitivePtr &primitive, const std::ve
     Col2ImShapeCheck(x_shape, kernel_size, dilation, padding, stride, static_cast<int64_t>(output_size[kInputIndex0]),
                      static_cast<int64_t>(output_size[kInputIndex1]));
   }
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(y_shape);
 }
 
 TypePtr Col2ImInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

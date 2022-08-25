@@ -67,9 +67,9 @@ int64_t RangeV2CalculateShape(tensor::TensorPtr start_ptr, tensor::TensorPtr lim
   return shape_size;
 }
 
-abstract::ShapePtr RangeV2CheckAndInferShape(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) {
-  int64_t shape_size = abstract::Shape::SHP_ANY;
+abstract::TensorShapePtr RangeV2CheckAndInferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
+  int64_t shape_size = abstract::TensorShape::SHP_ANY;
   MS_EXCEPTION_IF_NULL(primitive->GetAttr(kMaxLen));
   auto start_value = input_args[kInputIndex0]->BuildValue();
   auto limit_value = input_args[kInputIndex1]->BuildValue();
@@ -104,12 +104,12 @@ abstract::ShapePtr RangeV2CheckAndInferShape(const PrimitivePtr &primitive,
 
   ShapeVector out_shape = {};
   if (is_compile) {
-    out_shape.emplace_back(abstract::Shape::SHP_ANY);
-    return std::make_shared<abstract::Shape>(out_shape);
+    out_shape.emplace_back(abstract::TensorShape::SHP_ANY);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
 
   out_shape.emplace_back(shape_size);
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr RangeV2CheckAndInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

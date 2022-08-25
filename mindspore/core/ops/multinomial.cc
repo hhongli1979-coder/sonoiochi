@@ -31,8 +31,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr MultinomialInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MultinomialInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
@@ -72,7 +72,7 @@ abstract::ShapePtr MultinomialInferShape(const PrimitivePtr &primitive,
     output_shape.push_back(x_shape[0]);
   }
   output_shape.push_back(num_samples_val);
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr MultinomialInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

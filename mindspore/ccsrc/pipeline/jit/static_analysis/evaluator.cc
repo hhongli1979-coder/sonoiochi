@@ -625,7 +625,7 @@ AbstractBasePtr ReduceDim(int *axis, const AbstractBasePtr &orig_abs, int *axis_
     MS_LOG(EXCEPTION) << "The orig_abs should be AbstractTensor when axis is " << *axis << ", but got a "
                       << orig_abs->ToString() << ".";
   }
-  ShapeVector orig_shape = dyn_cast_ptr<abstract::Shape>(orig_abs->BuildShape())->shape();
+  ShapeVector orig_shape = dyn_cast_ptr<abstract::TensorShape>(orig_abs->BuildShape())->shape();
   int shape_len = SizeToInt(orig_shape.size());
   if (*axis < -shape_len || *axis >= shape_len) {
     MS_LOG(EXCEPTION) << "The axis: " << *axis << " in 'in_axes' is out of bounds for array of dimension ["
@@ -640,7 +640,7 @@ AbstractBasePtr ReduceDim(int *axis, const AbstractBasePtr &orig_abs, int *axis_
                       << *axis_size << " and " << temp_axes_size << ".";
   }
   (void)orig_shape.erase(orig_shape.begin() + *axis);
-  BaseShapePtr new_shape = std::make_shared<abstract::Shape>(orig_shape);
+  BaseShapePtr new_shape = std::make_shared<abstract::TensorShape>(orig_shape);
   AbstractBasePtr abs_clone = orig_abs->Clone()->Broaden();
   abs_clone->set_shape(new_shape);
   return abs_clone;
@@ -688,7 +688,7 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
   AbstractBasePtr out_abs = nullptr;
   ShapeVector orig_shape;
   if (orig_abs->isa<abstract::AbstractTensor>()) {
-    orig_shape = dyn_cast_ptr<abstract::Shape>(orig_abs->BuildShape())->shape();
+    orig_shape = dyn_cast_ptr<abstract::TensorShape>(orig_abs->BuildShape())->shape();
   }
   int shape_len = SizeToInt(orig_shape.size() + 1);
   if (*axis < -shape_len || *axis >= shape_len) {
@@ -697,7 +697,7 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
   }
   *axis = *axis < 0 ? shape_len + *axis : *axis;
   (void)orig_shape.insert(orig_shape.begin() + *axis, axis_size);
-  BaseShapePtr new_shape = std::make_shared<abstract::Shape>(orig_shape);
+  BaseShapePtr new_shape = std::make_shared<abstract::TensorShape>(orig_shape);
   if (orig_abs->isa<abstract::AbstractTensor>()) {
     out_abs = orig_abs->Clone()->Broaden();
     out_abs->set_shape(new_shape);

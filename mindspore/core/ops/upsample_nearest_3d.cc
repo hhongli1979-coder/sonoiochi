@@ -28,8 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr UpsampleNearest3DInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr UpsampleNearest3DInferShape(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
@@ -69,12 +69,12 @@ abstract::ShapePtr UpsampleNearest3DInferShape(const PrimitivePtr &primitive,
   }
 
   if (x_shape_ptr->IsDynamic()) {
-    return std::make_shared<abstract::Shape>(y_shape);
+    return std::make_shared<abstract::TensorShape>(y_shape);
   }
   for (size_t i = 0; i < y_shape.size(); i++) {
     (void)CheckAndConvertUtils::CheckInteger("output shape", y_shape[i], kGreaterThan, 0, prim_name);
   }
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(y_shape);
 }
 
 TypePtr UpsampleNearest3DInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

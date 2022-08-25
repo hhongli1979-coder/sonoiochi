@@ -62,8 +62,8 @@ using GraphInfoPtr = std::shared_ptr<GraphInfo>;
 struct CellSelfInfo {
   CellSelfInfo() = default;
   ~CellSelfInfo() = default;
-  CellSelfInfo(std::string cell_self_id, std::vector<std::string> args_id, std::vector<abstract::ShapePtr> args_shape,
-               std::vector<TypePtr> args_type)
+  CellSelfInfo(std::string cell_self_id, std::vector<std::string> args_id,
+               std::vector<abstract::TensorShapePtr> args_shape, std::vector<TypePtr> args_type)
       : cell_self_id(std::move(cell_self_id)),
         args_id(std::move(args_id)),
         args_shape(std::move(args_shape)),
@@ -71,7 +71,7 @@ struct CellSelfInfo {
 
   std::string cell_self_id;
   std::vector<std::string> args_id;
-  std::vector<abstract::ShapePtr> args_shape;
+  std::vector<abstract::TensorShapePtr> args_shape;
   std::vector<TypePtr> args_type;
 };
 using CellSelfInfoPtr = std::shared_ptr<CellSelfInfo>;

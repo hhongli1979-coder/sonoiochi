@@ -46,8 +46,8 @@ void TrueValueCalAndCheck(const std::vector<AbstractBasePtr> &input_args, int64_
   }
 }
 
-abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   const int64_t kNumber2 = 2;
   const int64_t kNumber1 = 1;
@@ -128,7 +128,7 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
                                << " in this case, but got diagonal.shape[-1]: " << last_shape_diagonal
                                << " in this case.";
     }
-    return std::make_shared<abstract::Shape>(x_shape);
+    return std::make_shared<abstract::TensorShape>(x_shape);
   }
   ShapeVector out_shape;
   ShapeVector infer_shape_min;
@@ -138,7 +138,7 @@ abstract::ShapePtr MatrixSetDiagV3InferShape(const PrimitivePtr &primitive,
     out_shape.push_back(-1);
     infer_shape_min.push_back(0);
   }
-  return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+  return std::make_shared<abstract::TensorShape>(out_shape, infer_shape_min, infer_shape_max);
 }
 
 TypePtr MatrixSetDiagV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

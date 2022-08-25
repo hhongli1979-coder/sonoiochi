@@ -50,8 +50,8 @@ constexpr size_t kDim5FormatNDHWCIndexH = 2;
 constexpr size_t kDim5FormatNDHWCIndexW = 3;
 constexpr size_t kDim5FormatNDHWCIndexC = 4;
 
-abstract::ShapePtr FractionalMaxPool3DGradWithFixedKsizeInferShape(const PrimitivePtr &primitive,
-                                                                   const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr FractionalMaxPool3DGradWithFixedKsizeInferShape(
+  const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto data_format = GetValue<std::string>(primitive->GetAttr(kFormat));
@@ -134,7 +134,7 @@ abstract::ShapePtr FractionalMaxPool3DGradWithFixedKsizeInferShape(const Primiti
       output_size.push_back(c_dim_);
     }
   }
-  return std::make_shared<abstract::Shape>(output_size);
+  return std::make_shared<abstract::TensorShape>(output_size);
 }
 
 TypePtr FractionalMaxPool3DGradWithFixedKsizeInferType(const PrimitivePtr &primitive,

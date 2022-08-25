@@ -24,8 +24,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr UpsampleNearest3DGradInferShape(const PrimitivePtr &primitive,
-                                                   const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr UpsampleNearest3DGradInferShape(const PrimitivePtr &primitive,
+                                                         const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
@@ -62,7 +62,7 @@ abstract::ShapePtr UpsampleNearest3DGradInferShape(const PrimitivePtr &primitive
   }
 
   if (grad_shape_ptr->IsDynamic()) {
-    return std::make_shared<abstract::Shape>(input_size);
+    return std::make_shared<abstract::TensorShape>(input_size);
   }
 
   (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 0", grad_shape[kInputIndex0], kEqual,
@@ -84,7 +84,7 @@ abstract::ShapePtr UpsampleNearest3DGradInferShape(const PrimitivePtr &primitive
     (void)CheckAndConvertUtils::CheckInteger("grad tensor dim 4", grad_shape[kInputIndex4], kEqual,
                                              floor(input_size[kInputIndex4] * scales[kInputIndex2]), prim_name);
   }
-  return std::make_shared<abstract::Shape>(input_size);
+  return std::make_shared<abstract::TensorShape>(input_size);
 }
 
 TypePtr UpsampleNearest3DGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

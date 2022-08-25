@@ -22,7 +22,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr LARSUpdateInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LARSUpdateInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   MS_LOG(INFO) << "For '" << op_name << "', it's now doing infer shape.";
@@ -77,7 +78,8 @@ abstract::ShapePtr LARSUpdateInferShape(const PrimitivePtr &primitive, const std
     (void)CheckAndConvertUtils::CheckInteger(para_name, learning_rate_shape[kShape][0], kEqual, 1);
   }
 
-  return std::make_shared<abstract::Shape>(weight_shape[kShape], weight_shape[kMinShape], weight_shape[kMaxShape]);
+  return std::make_shared<abstract::TensorShape>(weight_shape[kShape], weight_shape[kMinShape],
+                                                 weight_shape[kMaxShape]);
 }
 
 TypePtr LARSUpdateInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

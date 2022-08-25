@@ -30,7 +30,8 @@ constexpr size_t kNonZeroInputMinDim = 1;
 constexpr size_t kNonZeroInputMaxDim = 7;
 constexpr int64_t kNonZeroInputNum = 1;
 
-abstract::ShapePtr NonZeroInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr NonZeroInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto x_shape = x_shape_map[kMaxShape].empty() ? x_shape_map[kShape] : x_shape_map[kMaxShape];
@@ -39,10 +40,10 @@ abstract::ShapePtr NonZeroInferShape(const PrimitivePtr &primitive, const std::v
   (void)CheckAndConvertUtils::CheckInteger("dimension of 'x'", x_rank, kLessEqual, kNonZeroInputMaxDim, prim_name);
 
   auto x_num = std::accumulate(x_shape.begin(), x_shape.end(), int64_t(1), std::multiplies{});
-  ShapeVector output_shape = {abstract::Shape::SHP_ANY, x_rank};
+  ShapeVector output_shape = {abstract::TensorShape::SHP_ANY, x_rank};
   ShapeVector min_shape = {0, x_rank};
   ShapeVector max_shape = {x_num, x_rank};
-  return std::make_shared<abstract::Shape>(output_shape, min_shape, max_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape, min_shape, max_shape);
 }
 
 TypePtr NonZeroInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

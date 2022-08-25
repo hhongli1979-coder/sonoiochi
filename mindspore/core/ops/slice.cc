@@ -45,7 +45,8 @@ std::vector<int64_t> InferImplSliceFuncCalInputValue(const PrimitivePtr &primiti
   return tmp_input;
 }
 
-abstract::ShapePtr SliceInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SliceInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto input_x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
@@ -77,12 +78,12 @@ abstract::ShapePtr SliceInferShape(const PrimitivePtr &primitive, const std::vec
     for (size_t i = 0; i < tmp_input.size(); i++) {
       out_shape.push_back(-1);
     }
-    return std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max);
+    return std::make_shared<abstract::TensorShape>(out_shape, out_shape_min, out_shape_max);
   }
   if (input_size_value_ptr->isa<AnyValue>()) {
     if (input_begin_value_ptr->isa<AnyValue>() || input_size_shape.size() == 0) {
       out_shape.push_back(kDynamicOutValue);
-      return std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max);
+      return std::make_shared<abstract::TensorShape>(out_shape, out_shape_min, out_shape_max);
     }
     if (input_size_shape[0] < 0) {
       MS_EXCEPTION(ValueError) << "For Slice, the size shape haven't support dynamic yet.";
@@ -90,7 +91,7 @@ abstract::ShapePtr SliceInferShape(const PrimitivePtr &primitive, const std::vec
     for (int64_t i = 0; i < input_size_shape[0]; i++) {
       out_shape.push_back(-1);
     }
-    return std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max);
+    return std::make_shared<abstract::TensorShape>(out_shape, out_shape_min, out_shape_max);
   }
 
   auto input_begin_value = InferImplSliceFuncCalInputValue(primitive, input_args[kInputIndex1]->BuildValue());
@@ -111,7 +112,7 @@ abstract::ShapePtr SliceInferShape(const PrimitivePtr &primitive, const std::vec
     out_shape_min[i] = input_size_value[i];
     out_shape_max[i] = input_size_value[i];
   }
-  return std::make_shared<abstract::Shape>(input_size_value);
+  return std::make_shared<abstract::TensorShape>(input_size_value);
 }
 
 TypePtr SliceInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

@@ -215,7 +215,7 @@ void RecvActor::AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const Sh
   out_tensor->data_sync();
 
   auto real_abs = real_input->abstract();
-  auto updated_shape = std::make_shared<abstract::Shape>(shapes);
+  auto updated_shape = std::make_shared<abstract::TensorShape>(shapes);
   if (real_abs->isa<abstract::AbstractTensor>()) {
     real_abs->set_value(out_tensor);
     real_abs->set_shape(updated_shape);

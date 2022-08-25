@@ -23,8 +23,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
@@ -53,7 +53,7 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
       }
     }
   }
-  auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
+  auto x_shape_ptr = std::make_shared<abstract::TensorShape>(input_x);
   (void)primitive->AddAttr("shape", MakeValue(input_x));
   for (size_t i = 0; i < x_shape.size(); i++) {
     if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {

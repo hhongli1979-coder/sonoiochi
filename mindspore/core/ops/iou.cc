@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr IOUInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr IOUInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, 2, prim_name);
@@ -48,7 +48,7 @@ abstract::ShapePtr IOUInferShape(const PrimitivePtr &primitive, const std::vecto
   ShapeVector ret_shape;
   ret_shape.push_back(y_shp[0]);
   ret_shape.push_back(x_shp[0]);
-  return std::make_shared<abstract::Shape>(ret_shape);
+  return std::make_shared<abstract::TensorShape>(ret_shape);
 }
 
 TypePtr IOUInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

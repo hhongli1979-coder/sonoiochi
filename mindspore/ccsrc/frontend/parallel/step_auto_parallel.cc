@@ -800,7 +800,7 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
       if (abstract == nullptr) {
         MS_LOG(EXCEPTION) << "Failure: abstract is nullptr";
       }
-      auto input_shape = dyn_cast<abstract::Shape>(abstract->GetShapeTrack());
+      auto input_shape = dyn_cast<abstract::TensorShape>(abstract->GetShapeTrack());
       if (input_shape == nullptr) {
         MS_LOG(EXCEPTION) << "Failure: input_shape is nullptr";
       }

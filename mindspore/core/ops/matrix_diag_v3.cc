@@ -106,8 +106,8 @@ ShapeVector GetOutputShape(const std::vector<int64_t> &x_shape, int64_t lower_di
   return out_shape;
 }
 
-abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto k_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
@@ -148,7 +148,7 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
     (void)GetTensorValue(input_args[kInputIndex4], prim_name, "padding_value");
 
     auto out_shape = GetOutputShape(x_shape, lower_diag_index, upper_diag_index, row_val, col_val, prim_name);
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     // Since the real output shape relies on the value of 'k', 'num_cols' and 'num_rows',
     // the out_shape is set to {-2} meaning that even the dimension can not be determined.
@@ -158,7 +158,7 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
     ShapeVector infer_shape_min;
     ShapeVector infer_shape_max;
     infer_shape_min = infer_shape_max = {1};
-    return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::TensorShape>(out_shape, infer_shape_min, infer_shape_max);
   }
 }
 

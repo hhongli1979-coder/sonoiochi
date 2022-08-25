@@ -57,8 +57,8 @@ PadMode MaxPoolGradGrad::get_pad_mode() const {
 }
 
 namespace {
-abstract::ShapePtr MaxPoolGradGradInferShape(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MaxPoolGradGradInferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
   const int64_t input_dim = 4;
   auto origin_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   (void)CheckAndConvertUtils::CheckInteger("origin input shape size", SizeToLong(origin_input_shape.size()), kEqual,
@@ -74,7 +74,7 @@ abstract::ShapePtr MaxPoolGradGradInferShape(const PrimitivePtr &primitive,
                                            primitive->name());
 
   CheckAndConvertUtils::Check("grad_shape", origin_input_shape, kEqual, grad_shape, primitive->name(), ValueError);
-  return std::make_shared<abstract::Shape>(origin_output_shape);
+  return std::make_shared<abstract::TensorShape>(origin_output_shape);
 }
 
 TypePtr MaxPoolGradGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

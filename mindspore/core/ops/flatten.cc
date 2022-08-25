@@ -30,7 +30,8 @@ int64_t Flatten::get_axis() const {
   return GetValue<int64_t>(value_ptr);
 }
 namespace {
-abstract::ShapePtr FlattenInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr FlattenInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input args size", SizeToLong(input_args.size()), kGreaterEqual, 1,
@@ -47,7 +48,7 @@ abstract::ShapePtr FlattenInferShape(const PrimitivePtr &primitive, const std::v
     prod = prod * x_shape[i];
   }
   ShapeVector out_shape = {x_shape[0], prod};
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr FlattenInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

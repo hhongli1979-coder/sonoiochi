@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr GridSampler2DInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr GridSampler2DInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto grid_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   const int64_t normal_shape_size = 4;
@@ -46,7 +46,7 @@ abstract::ShapePtr GridSampler2DInferShape(const PrimitivePtr &, const std::vect
     MS_EXCEPTION(ValueError) << "The forth dimension of grid must be 2, but got " << std::to_string(grid_shape[label3]);
   }
   std::vector<int64_t> output_shape = {input_x_shape[0], input_x_shape[1], grid_shape[1], grid_shape[2]};
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr GridSampler2DInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

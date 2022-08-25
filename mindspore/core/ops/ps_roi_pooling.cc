@@ -25,8 +25,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr PSROIPoolingInferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr PSROIPoolingInferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
 
   auto prim_name = primitive->name();
@@ -70,7 +70,7 @@ abstract::ShapePtr PSROIPoolingInferShape(const PrimitivePtr &primitive,
 
   std::vector<int64_t> ret_shape({rois_shape[0] * rois_shape[2], output_dim, group_size, group_size});
 
-  return std::make_shared<abstract::Shape>(ret_shape);
+  return std::make_shared<abstract::TensorShape>(ret_shape);
 }
 
 TypePtr PSROIPoolingInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr CholeskySolveInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr CholeskySolveInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const size_t kDefalutRank = 2;
   const size_t kBatchRank = 3;
@@ -79,7 +79,7 @@ abstract::ShapePtr CholeskySolveInferShape(const PrimitivePtr &primitive,
                                << x2_shape[rank - kColIndex] << " matrices.";
     }
   }
-  return std::make_shared<abstract::Shape>(x1_shape);
+  return std::make_shared<abstract::TensorShape>(x1_shape);
 }
 
 TypePtr CholeskySolveInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

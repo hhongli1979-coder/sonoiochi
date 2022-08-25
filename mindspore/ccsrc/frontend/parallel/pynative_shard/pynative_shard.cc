@@ -185,7 +185,7 @@ static Shapes GenerateDefaultStrategyForParam(const CNodePtr &cnode, const std::
       auto index = GetValue<int64_t>(value_node->value());
       elements.push_back(input_strategy[index]);
     } else {
-      auto shape = current_input->Shape()->cast<abstract::ShapePtr>();
+      auto shape = current_input->Shape()->cast<abstract::TensorShapePtr>();
       auto dimension = shape->shape().size();
       std::vector<int64_t> default_strategy(dimension, 1);
       elements.push_back(default_strategy);

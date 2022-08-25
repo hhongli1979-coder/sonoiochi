@@ -19,7 +19,7 @@
 #include "abstract/dshape.h"
 
 namespace mindspore::api {
-using ShapeImpl = mindspore::abstract::Shape;
+using ShapeImpl = mindspore::abstract::TensorShape;
 
 MIND_API_BASE_IMPL(Shape, ShapeImpl, Base);
 

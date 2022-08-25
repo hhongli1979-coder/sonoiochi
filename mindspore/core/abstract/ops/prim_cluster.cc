@@ -79,11 +79,11 @@ AbstractBasePtr InferImplKMeansCentroids(const AnalysisEnginePtr &, const Primit
   ShapeVector kmean_total_distance_shape = {1};
 
   auto segment_sum_shape_tensor =
-    std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(segment_sum_shape));
+    std::make_shared<AbstractTensor>(x->element(), std::make_shared<TensorShape>(segment_sum_shape));
   auto segment_count_shape_tensor =
-    std::make_shared<AbstractTensor>(y->element(), std::make_shared<Shape>(segment_count_shape));
+    std::make_shared<AbstractTensor>(y->element(), std::make_shared<TensorShape>(segment_count_shape));
   auto kmean_total_distance_shape_tensor =
-    std::make_shared<AbstractTensor>(y->element(), std::make_shared<Shape>(kmean_total_distance_shape));
+    std::make_shared<AbstractTensor>(y->element(), std::make_shared<TensorShape>(kmean_total_distance_shape));
   AbstractBasePtrList result = {segment_sum_shape_tensor, segment_count_shape_tensor,
                                 kmean_total_distance_shape_tensor};
   return std::make_shared<AbstractTuple>(result);

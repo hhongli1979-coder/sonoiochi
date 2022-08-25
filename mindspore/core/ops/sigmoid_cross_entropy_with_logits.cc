@@ -22,8 +22,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SigmoidCrossEntropyWithLogitsInferShape(const PrimitivePtr &primitive,
-                                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SigmoidCrossEntropyWithLogitsInferShape(const PrimitivePtr &primitive,
+                                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   MS_LOG(INFO) << "For '" << op_name << "', it's now doing infer shape.";
@@ -31,8 +31,8 @@ abstract::ShapePtr SigmoidCrossEntropyWithLogitsInferShape(const PrimitivePtr &p
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, op_name);
   auto logits_shape = input_args[0]->BuildShape();
   auto label_shape = input_args[1]->BuildShape();
-  auto logits_shape_ptr = logits_shape->cast<abstract::ShapePtr>();
-  auto label_shape_ptr = label_shape->cast<abstract::ShapePtr>();
+  auto logits_shape_ptr = logits_shape->cast<abstract::TensorShapePtr>();
+  auto label_shape_ptr = label_shape->cast<abstract::TensorShapePtr>();
   // logits and label must have the same shape when is not dynamic
   if (!logits_shape_ptr->IsDynamic() && !label_shape_ptr->IsDynamic()) {
     if (*logits_shape != *label_shape) {
@@ -42,7 +42,7 @@ abstract::ShapePtr SigmoidCrossEntropyWithLogitsInferShape(const PrimitivePtr &p
         << label_shape->ToString() << ", 'logits' shape: " << logits_shape->ToString() << ".";
     }
   }
-  auto logits_element = logits_shape->cast<abstract::ShapePtr>();
+  auto logits_element = logits_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(logits_element);
   return logits_element;
 }

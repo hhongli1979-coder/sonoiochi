@@ -41,8 +41,8 @@ TEST_F(TestMul, test_ops_mul) {
   EXPECT_EQ(mul_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = mul_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto mul_shape = shape_ptr->cast<abstract::ShapePtr>();
+  EXPECT_EQ(shape_ptr->isa<abstract::TensorShape>(), true);
+  auto mul_shape = shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(mul_shape);
   auto shape_vec = mul_shape->shape();
   auto type = mul_abstract->BuildType();

@@ -39,8 +39,8 @@ TEST_F(TestSin, test_ops_sin) {
   EXPECT_EQ(sin_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = sin_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto sin_shape = shape_ptr->cast<abstract::ShapePtr>();
+  EXPECT_EQ(shape_ptr->isa<abstract::TensorShape>(), true);
+  auto sin_shape = shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(sin_shape);
   auto shape_vec = sin_shape->shape();
   auto type = sin_abstract->BuildType();

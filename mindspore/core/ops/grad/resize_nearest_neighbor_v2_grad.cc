@@ -30,8 +30,8 @@ namespace mindspore {
 namespace ops {
 namespace {
 #define IsNoneOrAnyValue(value_ptr) ((value_ptr->isa<None>()) || (value_ptr->isa<AnyValue>()))
-abstract::ShapePtr ResizeNearestNeighborV2GradInferShape(const PrimitivePtr &primitive,
-                                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ResizeNearestNeighborV2GradInferShape(const PrimitivePtr &primitive,
+                                                               const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto grads_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto size_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
@@ -68,13 +68,13 @@ abstract::ShapePtr ResizeNearestNeighborV2GradInferShape(const PrimitivePtr &pri
   if (is_compile) {
     y_shape[dim_idx_map['N']] = grads_shape[dim_idx_map['N']];
     y_shape[dim_idx_map['C']] = grads_shape[dim_idx_map['C']];
-    y_shape[dim_idx_map['H']] = abstract::Shape::SHP_ANY;
-    y_shape[dim_idx_map['W']] = abstract::Shape::SHP_ANY;
+    y_shape[dim_idx_map['H']] = abstract::TensorShape::SHP_ANY;
+    y_shape[dim_idx_map['W']] = abstract::TensorShape::SHP_ANY;
     ShapeVector y_shape_min(y_shape);
     y_shape_min[dim_idx_map['H']] = 0;
     y_shape_min[dim_idx_map['W']] = 0;
     ShapeVector y_shape_max(grads_shape);
-    return std::make_shared<abstract::Shape>(y_shape, y_shape_min, y_shape_max);
+    return std::make_shared<abstract::TensorShape>(y_shape, y_shape_min, y_shape_max);
   } else {
     MS_EXCEPTION_IF_NULL(size_ptr);
     auto size_value = CheckAndConvertUtils::CheckTensorIntValue("input size", size_ptr, prim_name);
@@ -87,7 +87,7 @@ abstract::ShapePtr ResizeNearestNeighborV2GradInferShape(const PrimitivePtr &pri
     y_shape[dim_idx_map['H']] = size_value.front();
     y_shape[dim_idx_map['W']] = size_value.back();
   }
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(y_shape);
 }
 
 TypePtr ResizeNearestNeighborV2GradInferType(const PrimitivePtr &primitive,

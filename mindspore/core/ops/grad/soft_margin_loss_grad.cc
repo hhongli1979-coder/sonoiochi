@@ -25,8 +25,8 @@ namespace mindspore {
 namespace ops {
 namespace {
 constexpr int64_t kSoftMarginLossGradInputSize = 3;
-abstract::ShapePtr SoftMarginLossGradInferShape(const PrimitivePtr &primitive,
-                                                const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SoftMarginLossGradInferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual,
@@ -38,7 +38,7 @@ abstract::ShapePtr SoftMarginLossGradInferShape(const PrimitivePtr &primitive,
   if (dout.size() > 1) {
     CheckAndConvertUtils::Check("logits shape", predict, kEqual, dout, op_name, ValueError);
   }
-  return std::make_shared<abstract::Shape>(predict);
+  return std::make_shared<abstract::TensorShape>(predict);
 }
 
 TypePtr SoftMarginLossGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

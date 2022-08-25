@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr DiagInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr DiagInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
   std::vector<int64_t> out_shape;
@@ -53,7 +53,7 @@ abstract::ShapePtr DiagInferShape(const PrimitivePtr &primitive, const std::vect
     (void)out_shape.insert(out_shape.end(), input_shape.begin(), input_shape.end());
   }
 
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr DiagInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

@@ -28,7 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ApplyFtrlInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ApplyFtrlInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kInputNum = 8;
@@ -56,7 +57,7 @@ abstract::ShapePtr ApplyFtrlInferShape(const PrimitivePtr &primitive, const std:
                                            batch_rank, prim_name);
 
   if (var_shape->IsDynamic() || accum_shape->IsDynamic() || linear_shape->IsDynamic() || grad_shape->IsDynamic()) {
-    return var_shape->cast<abstract::ShapePtr>();
+    return var_shape->cast<abstract::TensorShapePtr>();
   }
   std::map<std::string, abstract::BaseShapePtr> same_shape_args_map;
   (void)same_shape_args_map.insert(std::make_pair("accum", accum_shape));
@@ -70,7 +71,7 @@ abstract::ShapePtr ApplyFtrlInferShape(const PrimitivePtr &primitive, const std:
                                << ".";
     }
   }
-  auto shape_ptr = var_shape->cast<abstract::ShapePtr>();
+  auto shape_ptr = var_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_ptr);
   return shape_ptr;
 }

@@ -95,12 +95,12 @@ abstract::TupleShapePtr DenseToDenseSetOperationInferShape(const PrimitivePtr &p
   ShapeVector min_output_shape_vec = {output_rank_dim};
 
   std::vector<abstract::BaseShapePtr> shape_tuple;
-  abstract::ShapePtr output_indices_shape =
-    std::make_shared<abstract::Shape>(output_indices_vec, min_output_indices_vec, max_output_indices_vec);
-  abstract::ShapePtr output_values_shape =
-    std::make_shared<abstract::Shape>(output_values_vec, min_output_values_vec, max_output_values_vec);
-  abstract::ShapePtr output_shape =
-    std::make_shared<abstract::Shape>(output_shape_vec, min_output_shape_vec, max_output_shape_vec);
+  abstract::TensorShapePtr output_indices_shape =
+    std::make_shared<abstract::TensorShape>(output_indices_vec, min_output_indices_vec, max_output_indices_vec);
+  abstract::TensorShapePtr output_values_shape =
+    std::make_shared<abstract::TensorShape>(output_values_vec, min_output_values_vec, max_output_values_vec);
+  abstract::TensorShapePtr output_shape =
+    std::make_shared<abstract::TensorShape>(output_shape_vec, min_output_shape_vec, max_output_shape_vec);
 
   shape_tuple.push_back(output_indices_shape);
   shape_tuple.push_back(output_values_shape);

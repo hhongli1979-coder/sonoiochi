@@ -28,8 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr PSROIPoolingGradInferShape(const PrimitivePtr &primitive,
-                                              const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr PSROIPoolingGradInferShape(const PrimitivePtr &primitive,
+                                                    const std::vector<AbstractBasePtr> &input_args) {
   auto rois_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
 
@@ -61,7 +61,7 @@ abstract::ShapePtr PSROIPoolingGradInferShape(const PrimitivePtr &primitive,
 
   std::vector<int64_t> ret_shape({rois_batch, output_c, output_h, output_w});
 
-  return std::make_shared<abstract::Shape>(ret_shape);
+  return std::make_shared<abstract::TensorShape>(ret_shape);
 }
 
 TypePtr PSROIPoolingGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

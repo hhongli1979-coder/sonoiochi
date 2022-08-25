@@ -54,8 +54,8 @@ bool CheckShape(const std::vector<int64_t> &updates_shape, const std::vector<int
   return true;
 }
 
-abstract::ShapePtr TensorScatterArithmeticInferShape(const PrimitivePtr &primitive,
-                                                     const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr TensorScatterArithmeticInferShape(const PrimitivePtr &primitive,
+                                                           const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto input_x_shape_ptr = input_args[kInputIndex0]->BuildShape();
   MS_EXCEPTION_IF_NULL(input_x_shape_ptr);
@@ -64,7 +64,7 @@ abstract::ShapePtr TensorScatterArithmeticInferShape(const PrimitivePtr &primiti
   auto updates_shape_ptr = input_args[kInputIndex2]->BuildShape();
   MS_EXCEPTION_IF_NULL(updates_shape_ptr);
   if (input_x_shape_ptr->IsDynamic() || indices_shape_ptr->IsDynamic() || updates_shape_ptr->IsDynamic()) {
-    return input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+    return input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   }
 
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
@@ -89,7 +89,7 @@ abstract::ShapePtr TensorScatterArithmeticInferShape(const PrimitivePtr &primiti
                              << input_x_shape_ptr->ToString() << ", indices_shape: " << indices_shape_ptr->ToString()
                              << ", updates_shape: " << updates_shape_ptr->ToString() << ".";
   }
-  auto output_shape = input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+  auto output_shape = input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   return output_shape;
 }
 

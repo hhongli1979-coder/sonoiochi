@@ -92,7 +92,7 @@ abstract::TupleShapePtr MedianInferShape(const PrimitivePtr &primitive,
       }
     }
   }
-  abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(out);
+  abstract::TensorShapePtr out_shape = std::make_shared<abstract::TensorShape>(out);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape, out_shape});
 }
 

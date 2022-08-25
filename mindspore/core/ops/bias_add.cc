@@ -29,7 +29,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BiasAddInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
@@ -63,7 +64,7 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
   }
   auto x_channel = data_format == Format::NHWC ? input_shape[input_shape.size() - 1] : input_shape[1];
   bool x_not_dyn = std::all_of(input_shape.begin(), input_shape.end(),
-                               [](int64_t value) { return value != abstract::Shape::SHP_ANY; });
+                               [](int64_t value) { return value != abstract::TensorShape::SHP_ANY; });
   if (x_not_dyn && bias_shape[0] != x_channel) {
     auto input_shape_channel = input_shape.size() - 1;
     MS_EXCEPTION(ValueError) << "For '" << prim_name << "', bias[0] shape must be equal to input_x["
@@ -72,7 +73,7 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
                              << bias_shape[0] << ", input_x[" << input_shape_channel
                              << "] or input_x[1] shape: " << x_channel << ".";
   }
-  return std::make_shared<abstract::Shape>(input_shape);
+  return std::make_shared<abstract::TensorShape>(input_shape);
 }
 TypePtr BiasAddInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);

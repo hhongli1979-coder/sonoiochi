@@ -45,7 +45,7 @@ std::vector<int64_t> GetInferShape(const PrimitivePtr &prim, const std::vector<i
       << multiples_v.size() << ", 'input_x' dimension length: " << input_shape.size() << ".";
   }
   for (size_t i = 0; i < multiples_w.size(); i++) {
-    if (infer_shape[i] == abstract::Shape::SHP_ANY) {
+    if (infer_shape[i] == abstract::TensorShape::SHP_ANY) {
       continue;
     }
     infer_shape[i] *= multiples_w[i];
@@ -53,7 +53,7 @@ std::vector<int64_t> GetInferShape(const PrimitivePtr &prim, const std::vector<i
   return infer_shape;
 }
 
-abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int INDEX = 2;
@@ -80,7 +80,7 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
   }
 
   auto infer_shape = GetInferShape(primitive, input_shape, multiples_v);
-  return std::make_shared<abstract::Shape>(infer_shape);
+  return std::make_shared<abstract::TensorShape>(infer_shape);
 }
 
 TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

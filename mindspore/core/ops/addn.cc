@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr AddNInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AddNInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
                     : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
@@ -39,9 +39,9 @@ abstract::ShapePtr AddNInferShape(const PrimitivePtr &primitive, const std::vect
   auto element0_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(shape_0);
   for (size_t i = 0; i < elements.size(); ++i) {
     auto shape = elements[i]->BuildShape();
-    if (shape->isa<abstract::Shape>() && shape_0->isa<abstract::Shape>()) {
-      const auto &shape_vec = shape->cast<abstract::ShapePtr>()->shape();
-      const auto &shape_0_vec = shape_0->cast<abstract::ShapePtr>()->shape();
+    if (shape->isa<abstract::TensorShape>() && shape_0->isa<abstract::TensorShape>()) {
+      const auto &shape_vec = shape->cast<abstract::TensorShapePtr>()->shape();
+      const auto &shape_0_vec = shape_0->cast<abstract::TensorShapePtr>()->shape();
       if ((shape_vec == ShapeVector({1}) && shape_0_vec == ShapeVector()) ||
           (shape_vec == ShapeVector() && shape_0_vec == ShapeVector({1}))) {
         MS_LOG(DEBUG) << "For '" << primitive->name() << "', shape of input[" << i
@@ -59,7 +59,7 @@ abstract::ShapePtr AddNInferShape(const PrimitivePtr &primitive, const std::vect
     }
   }
   auto in_shape = element0_shape_map[kShape];
-  return std::make_shared<abstract::Shape>(in_shape);
+  return std::make_shared<abstract::TensorShape>(in_shape);
 }
 
 TypePtr AddNInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

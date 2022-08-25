@@ -554,7 +554,8 @@ class MS_CORE_API AbstractUndetermined : public AbstractBase {
   ///
   /// \param[in] element The abstract which is undetermined.
   /// \param[in] shape The dimension of value.
-  explicit AbstractUndetermined(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
+  explicit AbstractUndetermined(const AbstractBasePtr &element,
+                                const BaseShapePtr &shape = std::make_shared<TensorShape>())
       : AbstractBase(kAnyValue), element_(element) {
     if (element == nullptr) {
       MS_LOG(EXCEPTION) << "element is nullptr";
@@ -578,14 +579,15 @@ class MS_CORE_API AbstractUndetermined : public AbstractBase {
     if (element_type == nullptr) {
       MS_LOG(EXCEPTION) << "element_type is nullptr";
     }
-    AbstractBase::set_shape(std::make_shared<Shape>(shape));
+    AbstractBase::set_shape(std::make_shared<TensorShape>(shape));
   }
 
   /// \brief Constructor of AbstractUndetermined.
   ///
   /// \param[in] element_type A type of the undetermined abstract.
   /// \param[in] shape A shape of the undetermined abstract.
-  explicit AbstractUndetermined(const TypePtr &element_type, const BaseShapePtr &shape = std::make_shared<Shape>())
+  explicit AbstractUndetermined(const TypePtr &element_type,
+                                const BaseShapePtr &shape = std::make_shared<TensorShape>())
       : AbstractBase(kAnyValue), element_(std::make_shared<AbstractScalar>(kAnyValue, element_type)) {
     if (element_type == nullptr) {
       MS_LOG(EXCEPTION) << "element_type is nullptr";
@@ -613,7 +615,7 @@ class MS_CORE_API AbstractUndetermined : public AbstractBase {
   /// \brief Get the shape of the undetermined abstract.
   ///
   /// \return A pointer to the shape.
-  ShapePtr shape() const;
+  TensorShapePtr shape() const;
 
   void set_shape(const BaseShapePtr &shape) override;
 
@@ -628,7 +630,7 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
   ///
   /// \param[in] element The abstract to be wrapper as a abstract tensor.
   /// \param[in] shape The dimension of abstract tensor.
-  explicit AbstractTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
+  explicit AbstractTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<TensorShape>())
       : AbstractUndetermined(element, shape) {}
 
   /// \brief Constructor of AbstractTensor.
@@ -646,7 +648,7 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
   ///
   /// \param[in] element_type The type of a tensor.
   /// \param[in] shape The dimension of a tensor.
-  explicit AbstractTensor(const TypePtr &element_type, const BaseShapePtr &shape = std::make_shared<Shape>())
+  explicit AbstractTensor(const TypePtr &element_type, const BaseShapePtr &shape = std::make_shared<TensorShape>())
       : AbstractUndetermined(element_type, shape) {}
 
   /// \brief Destructor of AbstractTensor.
@@ -1392,7 +1394,8 @@ class MS_CORE_API AbstractRowTensor final : public AbstractUndetermined {
   ///
   /// \param[in] element The abstract which is wrapped to a RowTensor's abstract value.
   /// \param[in] shape A dimension of the abstract.
-  explicit AbstractRowTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
+  explicit AbstractRowTensor(const AbstractBasePtr &element,
+                             const BaseShapePtr &shape = std::make_shared<TensorShape>())
       : AbstractUndetermined(element, shape) {}
 
   /// \brief Constructor of AbstractRowTensor.

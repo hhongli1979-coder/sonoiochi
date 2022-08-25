@@ -55,7 +55,7 @@ abstract::TupleShapePtr LuUnpackGradInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
                              << "', U_grad's data dim[-2] and LU_data's minimum dim should be same.";
   }
-  auto LU_data_ouput = std::make_shared<abstract::Shape>(LU_data_shape);
+  auto LU_data_ouput = std::make_shared<abstract::TensorShape>(LU_data_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{LU_data_ouput, LU_data_ouput});
 }
 

@@ -35,8 +35,8 @@ bool EditDistance::normalize() const {
 }
 
 namespace {
-abstract::ShapePtr EditDistanceInferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr EditDistanceInferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   constexpr int64_t kInputNum = 6;
@@ -122,7 +122,7 @@ abstract::ShapePtr EditDistanceInferShape(const PrimitivePtr &primitive,
     hypothesis_shape_ptr++;
     truth_shape_ptr++;
   }
-  return std::make_shared<abstract::Shape>(infer_shape);
+  return std::make_shared<abstract::TensorShape>(infer_shape);
 }
 
 TypePtr EditDistanceInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

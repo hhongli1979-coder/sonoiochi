@@ -313,16 +313,16 @@ AbstractBasePtr InferImplAllSwap(const AnalysisEnginePtr &, const PrimitivePtr &
     infer_max_size += *(data_pos + i);
   }
 
-  ShapeVector tensor_out_shape = {Shape::SHP_ANY, tensor_in_shape[1]};
+  ShapeVector tensor_out_shape = {TensorShape::SHP_ANY, tensor_in_shape[1]};
   ShapeVector min_shape = {1, tensor_in_shape[1]};
 
   ShapeVector max_shape = {infer_max_size / tensor_in_shape[1], tensor_in_shape[1]};
 
-  auto tensor_out = std::make_shared<AbstractTensor>(tensor_in->element(),
-                                                     std::make_shared<Shape>(tensor_out_shape, min_shape, max_shape));
+  auto tensor_out = std::make_shared<AbstractTensor>(
+    tensor_in->element(), std::make_shared<TensorShape>(tensor_out_shape, min_shape, max_shape));
 
   AbstractTensorPtr ret = std::make_shared<AbstractTensor>(
-    tensor_out->element(), std::make_shared<Shape>(tensor_out_shape, min_shape, max_shape));
+    tensor_out->element(), std::make_shared<TensorShape>(tensor_out_shape, min_shape, max_shape));
   return ret;
 }
 
@@ -333,7 +333,7 @@ AbstractBasePtr InferImplAllReduce(const AnalysisEnginePtr &, const PrimitivePtr
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(x->shape());
-  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(x->shape()->shape()));
+  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<TensorShape>(x->shape()->shape()));
 }
 
 AbstractBasePtr InferImplBroadcast(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -343,7 +343,7 @@ AbstractBasePtr InferImplBroadcast(const AnalysisEnginePtr &, const PrimitivePtr
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(x->shape());
-  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(x->shape()->shape()));
+  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<TensorShape>(x->shape()->shape()));
 }
 
 AbstractBasePtr InferImplAllGather(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -367,7 +367,7 @@ AbstractBasePtr InferImplAllGather(const AnalysisEnginePtr &, const PrimitivePtr
   if (tmp_shape[0] > 0) {
     tmp_shape[0] = tmp_shape[0] * rank_size;
   }
-  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(tmp_shape));
+  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<TensorShape>(tmp_shape));
 }
 
 AbstractBasePtr InferImplReduceScatter(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -386,7 +386,7 @@ AbstractBasePtr InferImplReduceScatter(const AnalysisEnginePtr &, const Primitiv
     MS_LOG(EXCEPTION) << "shape size is 0";
   }
   tmp_shape[0] = LongMulWithOverflowCheck(tmp_shape[0], rank_size);
-  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(tmp_shape));
+  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<TensorShape>(tmp_shape));
 }
 
 AbstractBasePtr InferImplMemCpyAsync(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -396,7 +396,7 @@ AbstractBasePtr InferImplMemCpyAsync(const AnalysisEnginePtr &, const PrimitiveP
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(x->shape());
-  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(x->shape()->shape()));
+  return std::make_shared<AbstractTensor>(x->element(), std::make_shared<TensorShape>(x->shape()->shape()));
 }
 
 AbstractBasePtr InferImplCast(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -425,11 +425,11 @@ AbstractBasePtr InferImplGpuConvertToDynamicShape(const AnalysisEnginePtr &, con
 
   ShapeVector input_shape = input->shape()->shape();
   int32_t input_rank = SizeToInt(input_shape.size());
-  ShapeVector inferred_shape(input_rank, Shape::SHP_ANY);
+  ShapeVector inferred_shape(input_rank, TensorShape::SHP_ANY);
   ShapeVector min_shape(input_rank, 1);
   ShapeVector max_shape = input_shape;
 
-  ShapePtr shape = std::make_shared<Shape>(inferred_shape, min_shape, max_shape);
+  TensorShapePtr shape = std::make_shared<TensorShape>(inferred_shape, min_shape, max_shape);
   return std::make_shared<AbstractTensor>(input->element(), shape);
 }
 

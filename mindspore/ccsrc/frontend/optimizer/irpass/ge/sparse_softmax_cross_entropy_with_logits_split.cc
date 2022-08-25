@@ -129,7 +129,7 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
       max_shape.emplace_back(depth);
     }
     common::AnfAlgo::SetOutputTypeAndDetailShape(
-      {kNumberTypeFloat32}, {std::make_shared<abstract::Shape>(labels_shape, min_shape, max_shape)},
+      {kNumberTypeFloat32}, {std::make_shared<abstract::TensorShape>(labels_shape, min_shape, max_shape)},
       one_hot_node.get());
   } else {
     common::AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat32}, {labels_shape}, one_hot_node.get());
@@ -164,11 +164,11 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
     auto max_shape = common::AnfAlgo::GetOutputMaxShape(one_hot_node, 0);
     std::vector<BaseShapePtr> shapes;
     if (!min_shape.empty() && !max_shape.empty()) {
-      shapes = {std::make_shared<abstract::Shape>(ShapeVector({labels_shape[0]}), ShapeVector(min_shape[0]),
-                                                  ShapeVector(max_shape[0])),
+      shapes = {std::make_shared<abstract::TensorShape>(ShapeVector({labels_shape[0]}), ShapeVector(min_shape[0]),
+                                                        ShapeVector(max_shape[0])),
                 common::AnfAlgo::GetOutputDetailShape(one_hot_node, 0)};
     } else {
-      shapes = {std::make_shared<abstract::Shape>(ShapeVector({labels_shape[0]})),
+      shapes = {std::make_shared<abstract::TensorShape>(ShapeVector({labels_shape[0]})),
                 common::AnfAlgo::GetOutputDetailShape(one_hot_node, 0)};
     }
     common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, softmax_node.get());
@@ -249,7 +249,7 @@ CNodePtr CreateReduceMean(const FuncGraphPtr &graph, const CNodePtr &sparse_soft
   MS_EXCEPTION_IF_NULL(reduce_node);
   reduce_node->set_scope(sparse_softmax_node->scope());
   auto reduce_abstract = softmax_output_node->abstract();
-  reduce_abstract->set_shape(std::make_shared<abstract::Shape>());
+  reduce_abstract->set_shape(std::make_shared<abstract::TensorShape>());
   reduce_node->set_abstract(reduce_abstract);
   return reduce_node;
 }
@@ -396,9 +396,9 @@ CNodePtr CreateExpandDims(const FuncGraphPtr &graph, const CNodePtr &real_div_no
     auto max_shape = common::AnfAlgo::GetOutputMaxShape(real_div_node, 0);
     (void)min_shape.emplace_back(1);
     (void)max_shape.emplace_back(1);
-    common::AnfAlgo::SetOutputTypeAndDetailShape({common::AnfAlgo::GetOutputInferDataType(real_div_node, 0)},
-                                                 {std::make_shared<abstract::Shape>(y_shape, min_shape, max_shape)},
-                                                 expand_dims_node.get());
+    common::AnfAlgo::SetOutputTypeAndDetailShape(
+      {common::AnfAlgo::GetOutputInferDataType(real_div_node, 0)},
+      {std::make_shared<abstract::TensorShape>(y_shape, min_shape, max_shape)}, expand_dims_node.get());
   } else {
     common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(real_div_node, 0)}, {y_shape},
                                                 expand_dims_node.get());

@@ -27,14 +27,15 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SqrtGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SqrtGradInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
   auto dout = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex1);
   abstract::CheckShapeSame(prim_name, x, dout);
   auto x_shape = input_args[kInputIndex0]->BuildShape();
   MS_EXCEPTION_IF_NULL(x_shape);
-  auto shape_element = x_shape->cast<abstract::ShapePtr>();
+  auto shape_element = x_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;
 }

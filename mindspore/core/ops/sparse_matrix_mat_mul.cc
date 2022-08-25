@@ -89,8 +89,8 @@ void SparseMatrixMatMulCheckShape(const PrimitivePtr &primitive, const std::vect
   }
 }
 
-abstract::ShapePtr SparseMatrixMatMulInferShape(const PrimitivePtr &primitive,
-                                                const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseMatrixMatMulInferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args) {
   SparseMatrixMatMulCheckShape(primitive, input_args);
   std::vector<int64_t> x1_dense_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
@@ -154,13 +154,13 @@ abstract::ShapePtr SparseMatrixMatMulInferShape(const PrimitivePtr &primitive,
     }
     y_dense_shape.push_back(row_y);
     y_dense_shape.push_back(col_y);
-    return std::make_shared<abstract::Shape>(y_dense_shape);
+    return std::make_shared<abstract::TensorShape>(y_dense_shape);
   } else {
     ShapeVector dense_shape = {-2};
     ShapeVector infer_shape_min;
     ShapeVector infer_shape_max;
     infer_shape_min = infer_shape_max = {1};
-    return std::make_shared<abstract::Shape>(dense_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::TensorShape>(dense_shape, infer_shape_min, infer_shape_max);
   }
 }
 

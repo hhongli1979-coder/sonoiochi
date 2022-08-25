@@ -28,11 +28,11 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr DataFormatVecPermuteInferShape(const PrimitivePtr &primitive,
-                                                  const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr DataFormatVecPermuteInferShape(const PrimitivePtr &primitive,
+                                                        const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  auto x_shape_ptr = input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+  auto x_shape_ptr = input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   if (input_args[kInputIndex0]->isa<abstract::AbstractTensor>() &&
       !input_args[kInputIndex0]->BuildValue()->isa<AnyValue>() &&
       !input_args[kInputIndex0]->BuildValue()->isa<None>()) {

@@ -30,7 +30,7 @@ int64_t GetElemNum(const AnfNodePtr &input_node) {
   int64_t elem_num = 1;
   auto base_shape_ptr = input_node->Shape();
   MS_EXCEPTION_IF_NULL(base_shape_ptr);
-  auto input_shape_ptr = base_shape_ptr->cast<abstract::ShapePtr>();
+  auto input_shape_ptr = base_shape_ptr->cast<abstract::TensorShapePtr>();
   if (input_shape_ptr != nullptr) {
     auto input_shape = input_shape_ptr->shape();
     elem_num = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<int64_t>());

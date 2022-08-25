@@ -951,7 +951,7 @@ void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr>
       InsertNode(op, cnode, last_indexs[last_node_index], pre_node, func_graph, VIRTUAL_OUTPUT);
       auto virtual_output_node = cnode->input(last_indexs[last_node_index]);
       AbstractBasePtr virtual_output_abstract = pre_node->abstract()->Clone();
-      std::shared_ptr<abstract::BaseShape> virtual_output_shape = std::make_shared<abstract::Shape>(shape_outputs[0]);
+      auto virtual_output_shape = std::make_shared<abstract::TensorShape>(shape_outputs[0]);
       virtual_output_abstract->set_shape(virtual_output_shape);
       virtual_output_node->set_abstract(virtual_output_abstract);
     }
@@ -1576,7 +1576,7 @@ std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNod
     MS_LOG(EXCEPTION) << "parameter " << parameter->ToString() << ": abstract clone failed";
   }
 
-  cloned_abstract->set_shape(std::make_shared<abstract::Shape>(slice_shape));
+  cloned_abstract->set_shape(std::make_shared<abstract::TensorShape>(slice_shape));
   parameter->set_abstract(cloned_abstract);
   ParameterPtr parameter_ptr = parameter->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(parameter_ptr);
@@ -2255,7 +2255,7 @@ void SplitSens(const CNodePtr &grad_sens_node, const TensorLayout &loss_grad_lay
       AbstractBasePtr abstract = sens_tensor_node->abstract();
       MS_EXCEPTION_IF_NULL(abstract);
       auto slice_shape = loss_grad_layout.slice_shape().array();
-      std::shared_ptr<abstract::BaseShape> parallel_shape = std::make_shared<abstract::Shape>(slice_shape);
+      std::shared_ptr<abstract::BaseShape> parallel_shape = std::make_shared<abstract::TensorShape>(slice_shape);
       MS_EXCEPTION_IF_NULL(parallel_shape);
       auto cloned_abstract = abstract->Clone();
       MS_EXCEPTION_IF_NULL(cloned_abstract);

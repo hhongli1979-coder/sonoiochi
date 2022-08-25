@@ -36,15 +36,15 @@ Reduction BinaryCrossEntropyGrad::get_reduction() const {
   return Reduction(GetValue<int64_t>(value_ptr));
 }
 
-abstract::ShapePtr BinaryCrossEntropyGradInferShape(const PrimitivePtr &primitive,
-                                                    const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BinaryCrossEntropyGradInferShape(const PrimitivePtr &primitive,
+                                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputNum = 4;
   auto prim_name = primitive->name();
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto input_shape = shape_map[kShape];
-  return std::make_shared<abstract::Shape>(input_shape);
+  return std::make_shared<abstract::TensorShape>(input_shape);
 }
 
 TypePtr BinaryCrossEntropyGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

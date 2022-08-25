@@ -49,7 +49,7 @@ void ReduceSuitForDynamicShape(const FuncGraphPtr &func_graph, const CNodePtr &r
     MS_LOG(EXCEPTION) << "Can not support the case that input is dim unknown and axis is empty. node: "
                       << trace::DumpSourceLines(reduce_node);
   }
-  auto x_shape = x_base_shape->cast<abstract::ShapePtr>();
+  auto x_shape = x_base_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(x_shape);
   std::vector<int64_t> axis_vec;
   for (size_t i = 0; i < x_shape->shape().size(); ++i) {

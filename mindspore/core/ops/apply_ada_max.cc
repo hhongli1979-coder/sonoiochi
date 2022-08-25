@@ -40,9 +40,9 @@ abstract::TupleShapePtr ApplyAdaMaxInferShape(const PrimitivePtr &primitive,
   auto var_shape = input_args[kInputIndex0]->BuildShape();
   auto m_shape = input_args[kInputIndex1]->BuildShape();
   auto v_shape = input_args[kInputIndex2]->BuildShape();
-  auto var_shape_ptr = var_shape->cast<abstract::ShapePtr>();
-  auto m_shape_ptr = m_shape->cast<abstract::ShapePtr>();
-  auto v_shape_ptr = v_shape->cast<abstract::ShapePtr>();
+  auto var_shape_ptr = var_shape->cast<abstract::TensorShapePtr>();
+  auto m_shape_ptr = m_shape->cast<abstract::TensorShapePtr>();
+  auto v_shape_ptr = v_shape->cast<abstract::TensorShapePtr>();
   auto beta1_power_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape];
   auto lr_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex4]->BuildShape())[kShape];
@@ -50,7 +50,7 @@ abstract::TupleShapePtr ApplyAdaMaxInferShape(const PrimitivePtr &primitive,
   auto beta2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex6]->BuildShape())[kShape];
   auto epsilon_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex7]->BuildShape())[kShape];
   auto grad_shape = input_args[kInputIndex8]->BuildShape();
-  auto grad_shape_ptr = grad_shape->cast<abstract::ShapePtr>();
+  auto grad_shape_ptr = grad_shape->cast<abstract::TensorShapePtr>();
 
   int64_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {

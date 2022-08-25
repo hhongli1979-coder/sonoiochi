@@ -33,7 +33,8 @@ int64_t InTopK::get_k() const {
 }
 
 namespace {
-abstract::ShapePtr InTopKInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr InTopKInferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   const int64_t kInputx1ShapeSize = 2;
   const int64_t kInputx2ShapeSize = 1;
   auto prim_name = primitive->name();
@@ -50,7 +51,7 @@ abstract::ShapePtr InTopKInferShape(const PrimitivePtr &primitive, const std::ve
   }
   auto x2 = input_args[kInputIndex1]->BuildShape();
   MS_EXCEPTION_IF_NULL(x2);
-  auto shape_element = x2->cast<abstract::ShapePtr>();
+  auto shape_element = x2->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;
 }

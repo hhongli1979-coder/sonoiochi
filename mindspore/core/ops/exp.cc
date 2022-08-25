@@ -55,7 +55,7 @@ void ImpleComplexExp(void *origin, void *target, size_t size) {
   }
 }
 
-abstract::ShapePtr ExpInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ExpInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", int64_t(input_args.size()), kEqual, 1, prim_name);
@@ -64,7 +64,7 @@ abstract::ShapePtr ExpInferShape(const PrimitivePtr &primitive, const std::vecto
   }
   auto x = input_args[0]->BuildShape();
   MS_EXCEPTION_IF_NULL(x);
-  auto shape_ptr = x->cast<abstract::ShapePtr>();
+  auto shape_ptr = x->cast<abstract::TensorShapePtr>();
   if (shape_ptr == nullptr) {
     MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', the input x only support tensor!";
   }

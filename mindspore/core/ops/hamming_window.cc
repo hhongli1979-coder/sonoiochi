@@ -32,8 +32,8 @@ const int64_t MAX_WINDOW_LEN = 1024 * 1024;
     break;                                                                                   \
   }
 
-abstract::ShapePtr HammingWindowInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr HammingWindowInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
@@ -76,12 +76,12 @@ abstract::ShapePtr HammingWindowInferShape(const PrimitivePtr &primitive,
     }
     CheckAndConvertUtils::CheckInteger("length value", length_value, kGreaterEqual, 0, primitive->name());
     out_shape.push_back(length_value);
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
-    std::vector<int64_t> out_shape = {abstract::Shape::SHP_ANY};
+    std::vector<int64_t> out_shape = {abstract::TensorShape::SHP_ANY};
     std::vector<int64_t> infer_shape_min = {0};
     std::vector<int64_t> infer_shape_max = {MAX_WINDOW_LEN};
-    return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::TensorShape>(out_shape, infer_shape_min, infer_shape_max);
   }
 }
 

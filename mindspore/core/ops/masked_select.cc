@@ -33,8 +33,8 @@ namespace {
 constexpr size_t kMaskedSelectInputMinDim = 1;
 constexpr int64_t kMaskedSelectInputNum = 2;
 
-abstract::ShapePtr MaskedSelectInferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MaskedSelectInferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kMaskedSelectInputNum, op_name);
@@ -47,10 +47,10 @@ abstract::ShapePtr MaskedSelectInferShape(const PrimitivePtr &primitive,
   auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name, "input", "mask");
 
   auto num = std::accumulate(broadcast_shape.begin(), broadcast_shape.end(), 1, std::multiplies<int64_t>());
-  ShapeVector output_shape = {abstract::Shape::SHP_ANY};
+  ShapeVector output_shape = {abstract::TensorShape::SHP_ANY};
   ShapeVector min_shape = {0};
   ShapeVector max_shape = {num};
-  return std::make_shared<abstract::Shape>(output_shape, min_shape, max_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape, min_shape, max_shape);
 }
 
 TypePtr MaskedSelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

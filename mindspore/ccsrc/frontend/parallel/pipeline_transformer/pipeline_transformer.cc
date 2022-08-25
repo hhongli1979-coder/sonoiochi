@@ -741,7 +741,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   MS_EXCEPTION_IF_NULL(node_abstract);
   recv->set_abstract(node_abstract);
   if (node->isa<Parameter>()) {
-    BaseShapePtr parallel_shape = std::make_shared<abstract::Shape>(slice_shape);
+    BaseShapePtr parallel_shape = std::make_shared<abstract::TensorShape>(slice_shape);
     auto abstract_clone = node->abstract()->Clone();
     MS_EXCEPTION_IF_NULL(abstract_clone);
     abstract_clone->set_shape(parallel_shape);

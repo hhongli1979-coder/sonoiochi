@@ -74,7 +74,7 @@ abstract::TupleShapePtr NMSWithMaskInferShape(const PrimitivePtr &primitive,
   }
 
   // output_idx, selected_mask output shape
-  abstract::ShapePtr output_idx_shape;
+  abstract::TensorShapePtr output_idx_shape;
   ShapeVector output_idx_shape_real = {bboxes_shape[0]};
   if (!bboxes_shape_min.empty() && !bboxes_shape_max.empty()) {
     if (bboxes_shape_min[1] == kBboxesShapeIn2ndDimAscendAfterPad) {
@@ -86,13 +86,13 @@ abstract::TupleShapePtr NMSWithMaskInferShape(const PrimitivePtr &primitive,
     ShapeVector output_idx_shape_min = {bboxes_shape_min[0]};
     ShapeVector output_idx_shape_max = {bboxes_shape_max[0]};
     output_idx_shape =
-      std::make_shared<abstract::Shape>(output_idx_shape_real, output_idx_shape_min, output_idx_shape_max);
+      std::make_shared<abstract::TensorShape>(output_idx_shape_real, output_idx_shape_min, output_idx_shape_max);
   } else {
-    output_idx_shape = std::make_shared<abstract::Shape>(output_idx_shape_real);
+    output_idx_shape = std::make_shared<abstract::TensorShape>(output_idx_shape_real);
   }
 
-  abstract::ShapePtr output_boxes_shape =
-    std::make_shared<abstract::Shape>(bboxes_shape, bboxes_shape_min, bboxes_shape_max);
+  abstract::TensorShapePtr output_boxes_shape =
+    std::make_shared<abstract::TensorShape>(bboxes_shape, bboxes_shape_min, bboxes_shape_max);
 
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{output_boxes_shape, output_idx_shape, output_idx_shape});

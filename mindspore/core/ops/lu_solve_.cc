@@ -48,7 +48,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr LuSolveInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LuSolveInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t kDimNum = 2;
@@ -128,10 +129,10 @@ abstract::ShapePtr LuSolveInferShape(const PrimitivePtr &primitive, const std::v
   }
   auto dim_vector = lu_data_shape;
   if (x_shape.size() >= lu_data_shape.size()) {
-    return std::make_shared<abstract::Shape>(x_shape);
+    return std::make_shared<abstract::TensorShape>(x_shape);
   } else {
     dim_vector[lu_data_shape.size() - 1] = x_shape[x_shape.size() - 1];
-    return std::make_shared<abstract::Shape>(dim_vector);
+    return std::make_shared<abstract::TensorShape>(dim_vector);
   }
 }
 

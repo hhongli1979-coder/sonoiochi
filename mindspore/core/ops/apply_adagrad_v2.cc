@@ -36,7 +36,7 @@ abstract::TupleShapePtr ApplyAdagradV2InferShape(const PrimitivePtr &primitive,
   auto accum_shape = input_args[kInputIndex1]->BuildShape();
   auto lr_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto grad_shape = input_args[kInputIndex3]->BuildShape();
-  auto grad_shape_ptr = grad_shape->cast<abstract::ShapePtr>();
+  auto grad_shape_ptr = grad_shape->cast<abstract::TensorShapePtr>();
   int64_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
     batch_rank = GetValue<int64_t>(primitive->GetAttr(kBatchRank));

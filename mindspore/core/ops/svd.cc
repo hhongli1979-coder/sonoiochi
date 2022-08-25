@@ -62,9 +62,9 @@ abstract::BaseShapePtr SvdInferShape(const PrimitivePtr &prim, const std::vector
   }
 
   std::vector<abstract::BaseShapePtr> shape_tuple;
-  (void)shape_tuple.emplace_back(std::make_shared<abstract::Shape>(s_shape));
-  (void)shape_tuple.emplace_back(std::make_shared<abstract::Shape>(u_shape));
-  (void)shape_tuple.emplace_back(std::make_shared<abstract::Shape>(v_shape));
+  (void)shape_tuple.emplace_back(std::make_shared<abstract::TensorShape>(s_shape));
+  (void)shape_tuple.emplace_back(std::make_shared<abstract::TensorShape>(u_shape));
+  (void)shape_tuple.emplace_back(std::make_shared<abstract::TensorShape>(v_shape));
   return std::make_shared<abstract::TupleShape>(shape_tuple);
 }
 

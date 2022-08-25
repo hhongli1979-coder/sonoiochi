@@ -40,8 +40,8 @@ void CheckSliceType(const AbstractBasePtr &input_arg, const std::string &arg_nam
   MS_EXCEPTION(TypeError) << "For 'StridedSlice',  'begin', 'end' and 'stride' must be a tuple or Tensor.";
 }
 
-abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
-                                              const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
+                                                    const std::vector<AbstractBasePtr> &input_args) {
   const size_t shape_index = 1;
   auto prim_name = primitive->name();
   auto shapex = input_args[shape_index];
@@ -53,7 +53,7 @@ abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
 
   if (shapex->isa<abstract::AbstractTuple>()) {
     out_shape = CheckAndConvertUtils::CheckTupleInt("input[shapex]", shape_value, prim_name);
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
 
   if (!shapex->isa<abstract::AbstractTensor>()) {
@@ -62,7 +62,7 @@ abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
 
   if (shape_value->isa<tensor::Tensor>()) {
     out_shape = CheckAndConvertUtils::CheckTensorIntValue("shapex", shape_value, prim_name);
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
 
   // shape_value is AnyValue
@@ -77,9 +77,9 @@ abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
   auto shape_max_value = abstract_tensor->get_max_value();
   if (shape_min_value == nullptr || shape_max_value == nullptr) {
     for (size_t i = 0; i < shapex_len; i++) {
-      out_shape.push_back(abstract::Shape::SHP_ANY);
+      out_shape.push_back(abstract::TensorShape::SHP_ANY);
     }
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
 
   auto shape_max = GetValue<std::vector<int64_t>>(shape_max_value);
@@ -94,10 +94,10 @@ abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
     if (shape_min[i] == shape_max[i]) {
       out_shape.push_back(shape_min[i]);
     } else {
-      out_shape.push_back(abstract::Shape::SHP_ANY);
+      out_shape.push_back(abstract::TensorShape::SHP_ANY);
     }
   }
-  return std::make_shared<abstract::Shape>(out_shape, shape_min, shape_max);
+  return std::make_shared<abstract::TensorShape>(out_shape, shape_min, shape_max);
 }
 
 TypePtr StridedSliceGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

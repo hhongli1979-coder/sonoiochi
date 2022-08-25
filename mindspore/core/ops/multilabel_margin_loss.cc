@@ -49,8 +49,8 @@ abstract::TupleShapePtr MultilabelMarginLossInferShape(const PrimitivePtr &primi
   if (x.size() == xsizemin) {
     out_shape0.resize(0);
   }
-  abstract::ShapePtr y_shape = std::make_shared<abstract::Shape>(out_shape0);
-  abstract::ShapePtr istarget_shape = std::make_shared<abstract::Shape>(out_shape1);
+  abstract::TensorShapePtr y_shape = std::make_shared<abstract::TensorShape>(out_shape0);
+  abstract::TensorShapePtr istarget_shape = std::make_shared<abstract::TensorShape>(out_shape1);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{y_shape, istarget_shape});
 }
 

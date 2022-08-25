@@ -28,7 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ResizeAreaInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ResizeAreaInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   constexpr int64_t size_num = 2;
   constexpr int64_t indexid2 = 2;
   constexpr int64_t indexid3 = 3;
@@ -72,7 +73,7 @@ abstract::ShapePtr ResizeAreaInferShape(const PrimitivePtr &primitive, const std
         output_shape.push_back(input1_shape_ptr[i - 1]);
       }
     }
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape);
   } else {
     auto prim_name = primitive->name();
     auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
@@ -84,13 +85,13 @@ abstract::ShapePtr ResizeAreaInferShape(const PrimitivePtr &primitive, const std
       x_min_shape[indexid2] = 0;
       x_max_shape[1] = 1;
       x_max_shape[indexid2] = 1;
-      return std::make_shared<abstract::Shape>(x_shape, x_min_shape, x_max_shape);
+      return std::make_shared<abstract::TensorShape>(x_shape, x_min_shape, x_max_shape);
     }
-    ShapeVector out_shape = {images_shape[0], abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY,
+    ShapeVector out_shape = {images_shape[0], abstract::TensorShape::SHP_ANY, abstract::TensorShape::SHP_ANY,
                              images_shape[indexid3]};
     ShapeVector shape_min = {images_shape[0], 0, 0, images_shape[indexid3]};
     ShapeVector shape_max = {images_shape[0], 1, 1, images_shape[indexid3]};
-    return std::make_shared<abstract::Shape>(out_shape, shape_min, shape_max);
+    return std::make_shared<abstract::TensorShape>(out_shape, shape_min, shape_max);
   }
 }
 TypePtr ResizeAreaInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

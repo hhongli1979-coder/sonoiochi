@@ -84,7 +84,7 @@ tensor::TensorPtr InferValueWithAbstract(const PrimitivePtr &prim, const Abstrac
 NodeBase ExtractAbstract(const AbstractBasePtr &abs) {
   NodeBase node;
   if (abs->isa<abstract::AbstractTensor>()) {
-    auto shape_ptr = abs->BuildShape()->cast<abstract::ShapePtr>();
+    auto shape_ptr = abs->BuildShape()->cast<abstract::TensorShapePtr>();
     if (shape_ptr != nullptr) {
       node.shape = shape_ptr->shape();
     }

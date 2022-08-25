@@ -119,8 +119,8 @@ void SetTensorType(const TypePtr &type, const BaseShapePtr &shape, irpb::TypePro
   TypePtr elem_type = dyn_cast<TensorType>(type)->element();
   type_proto->mutable_tensor_type()->set_elem_type(GetNumberDataType(elem_type));
   type_proto->set_data_type(irpb::DT_TENSOR);
-  if (shape != nullptr && shape->isa<abstract::Shape>()) {
-    abstract::ShapePtr shape_info = dyn_cast<abstract::Shape>(shape);
+  if (shape != nullptr && shape->isa<abstract::TensorShape>()) {
+    abstract::TensorShapePtr shape_info = dyn_cast<abstract::TensorShape>(shape);
     for (const auto &elem : shape_info->shape()) {
       type_proto->mutable_tensor_type()->mutable_shape()->add_dim()->set_size(elem);
     }

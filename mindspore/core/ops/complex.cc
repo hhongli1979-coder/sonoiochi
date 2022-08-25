@@ -43,10 +43,10 @@ void ImpleComplex(void *real, void *imag, void *target, size_t size) {
   }
 }
 
-abstract::ShapePtr ComplexInferShape(const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ComplexInferShape(const std::vector<AbstractBasePtr> &input_args) {
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto in_shape = shape_map[kShape];
-  return std::make_shared<abstract::Shape>(in_shape);
+  return std::make_shared<abstract::TensorShape>(in_shape);
 }
 
 TypePtr ComplexInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

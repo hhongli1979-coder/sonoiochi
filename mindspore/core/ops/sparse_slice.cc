@@ -156,27 +156,27 @@ abstract::TupleShapePtr SparseSliceInferShape(const PrimitivePtr &primitive,
       }
     }
     std::vector<int64_t> output_indices_shape = {count, kInputIndex2};
-    abstract::ShapePtr output_indices_shape_list =
-      std::make_shared<abstract::Shape>(output_indices_shape, output_indices_shape, output_indices_shape);
+    abstract::TensorShapePtr output_indices_shape_list =
+      std::make_shared<abstract::TensorShape>(output_indices_shape, output_indices_shape, output_indices_shape);
     std::vector<int64_t> output_values_shape = {count};
-    abstract::ShapePtr output_values_shape_list =
-      std::make_shared<abstract::Shape>(output_values_shape, output_values_shape, output_values_shape);
+    abstract::TensorShapePtr output_values_shape_list =
+      std::make_shared<abstract::TensorShape>(output_values_shape, output_values_shape, output_values_shape);
     // std::vector<int64_t> output_size_shape = {size_left, size_right};
     std::vector<int64_t> output_size_shape = {kInputIndex2};
-    abstract::ShapePtr output_size_shape_list =
-      std::make_shared<abstract::Shape>(output_size_shape, output_size_shape, output_size_shape);
+    abstract::TensorShapePtr output_size_shape_list =
+      std::make_shared<abstract::TensorShape>(output_size_shape, output_size_shape, output_size_shape);
     return std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{output_indices_shape_list, output_values_shape_list, output_size_shape_list});
   } else {
-    std::vector<int64_t> output_indices_shape = {abstract::Shape::SHP_ANY, 2};
-    abstract::ShapePtr output_indices_shape_list =
-      std::make_shared<abstract::Shape>(output_indices_shape, output_indices_shape, output_indices_shape);
-    std::vector<int64_t> output_values_shape = {abstract::Shape::SHP_ANY};
-    abstract::ShapePtr output_values_shape_list =
-      std::make_shared<abstract::Shape>(output_values_shape, output_values_shape, output_values_shape);
-    std::vector<int64_t> output_size_shape = {abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY};
-    abstract::ShapePtr output_size_shape_list =
-      std::make_shared<abstract::Shape>(output_size_shape, output_size_shape, output_size_shape);
+    std::vector<int64_t> output_indices_shape = {abstract::TensorShape::SHP_ANY, 2};
+    abstract::TensorShapePtr output_indices_shape_list =
+      std::make_shared<abstract::TensorShape>(output_indices_shape, output_indices_shape, output_indices_shape);
+    std::vector<int64_t> output_values_shape = {abstract::TensorShape::SHP_ANY};
+    abstract::TensorShapePtr output_values_shape_list =
+      std::make_shared<abstract::TensorShape>(output_values_shape, output_values_shape, output_values_shape);
+    std::vector<int64_t> output_size_shape = {abstract::TensorShape::SHP_ANY, abstract::TensorShape::SHP_ANY};
+    abstract::TensorShapePtr output_size_shape_list =
+      std::make_shared<abstract::TensorShape>(output_size_shape, output_size_shape, output_size_shape);
     return std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{output_indices_shape_list, output_values_shape_list, output_size_shape_list});
   }

@@ -62,11 +62,11 @@ abstract::TupleShapePtr DenseToCSRSparseMatrixInferShape(const PrimitivePtr &pri
   ShapeVector y_col_indices_shape{indices_shape[kZero]};
   ShapeVector y_values_shape{indices_shape[kZero]};
   std::vector<BaseShapePtr> shapes_list;
-  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(y_dense_shape_shape));
-  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(y_batch_pointers_shape));
-  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(y_row_pointers_shape));
-  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(y_col_indices_shape));
-  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(y_values_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(y_dense_shape_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(y_batch_pointers_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(y_row_pointers_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(y_col_indices_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(y_values_shape));
   return std::make_shared<abstract::TupleShape>(shapes_list);
 }
 

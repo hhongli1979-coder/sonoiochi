@@ -23,7 +23,7 @@
 namespace mindspore::api {
 using TypeImpl = mindspore::Type;
 using ValueImpl = mindspore::Value;
-using ShapeImpl = mindspore::abstract::Shape;
+using ShapeImpl = mindspore::abstract::TensorShape;
 using AbstractBaseImpl = mindspore::abstract::AbstractBase;
 
 MIND_API_BASE_IMPL(AbstractBase, AbstractBaseImpl, Base);

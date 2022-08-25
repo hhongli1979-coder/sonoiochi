@@ -195,8 +195,8 @@ abstract::TupleShapePtr MaxPool3DWithArgmaxInferShape(const PrimitivePtr &prim,
   }
   ShapeVector output_shape = {x_shape[0], x_shape[1], D_out, H_out, W_out};
   ShapeVector argmax_shape = output_shape;
-  std::vector<abstract::BaseShapePtr> shape_list = {std::make_shared<abstract::Shape>(output_shape),
-                                                    std::make_shared<abstract::Shape>(argmax_shape)};
+  std::vector<abstract::BaseShapePtr> shape_list = {std::make_shared<abstract::TensorShape>(output_shape),
+                                                    std::make_shared<abstract::TensorShape>(argmax_shape)};
   return std::make_shared<abstract::TupleShape>(shape_list);
 }
 

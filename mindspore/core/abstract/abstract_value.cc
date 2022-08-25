@@ -881,8 +881,8 @@ std::size_t AbstractSlice::hash() const {
   return hash_combine({tid(), start_->hash(), stop_->hash(), step_->hash()});
 }
 
-ShapePtr AbstractUndetermined::shape() const {
-  auto shp = dyn_cast<Shape>(GetShapeTrack());
+TensorShapePtr AbstractUndetermined::shape() const {
+  auto shp = dyn_cast<TensorShape>(GetShapeTrack());
   if (shp == nullptr) {
     MS_LOG(EXCEPTION) << "Tensor should have a shape.";
   }
@@ -999,7 +999,7 @@ bool AbstractTensor::operator==(const AbstractBase &other) const {
 AbstractBasePtr AbstractTensor::Clone() const {
   MS_EXCEPTION_IF_NULL(element_);
   auto clone = std::make_shared<AbstractTensor>(element_->Clone());
-  ShapePtr shp = shape();
+  TensorShapePtr shp = shape();
   clone->set_shape(shp->Clone());
   clone->set_value(GetValueTrack());
   clone->set_value_range(get_min_value(), get_max_value());
@@ -1466,7 +1466,7 @@ TypePtr AbstractRowTensor::BuildType() const {
 AbstractBasePtr AbstractRowTensor::Clone() const {
   MS_EXCEPTION_IF_NULL(element());
   auto clone = std::make_shared<AbstractRowTensor>(element()->Clone());
-  ShapePtr shp = shape();
+  TensorShapePtr shp = shape();
   MS_EXCEPTION_IF_NULL(shp);
   clone->set_shape(shp->Clone());
   clone->set_value(GetValueTrack());

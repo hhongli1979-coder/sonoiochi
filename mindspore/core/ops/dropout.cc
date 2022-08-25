@@ -48,7 +48,7 @@ AbstractBasePtr InferImplDropout(const abstract::AnalysisEnginePtr &, const Prim
   MS_EXCEPTION_IF_NULL(x->shape());
   ShapeVector shape = x->shape()->shape();
   auto output_shape =
-    std::make_shared<abstract::AbstractTensor>(x->element(), std::make_shared<abstract::Shape>(shape));
+    std::make_shared<abstract::AbstractTensor>(x->element(), std::make_shared<abstract::TensorShape>(shape));
   AbstractBasePtrList ret = {output_shape, output_shape};
   return std::make_shared<abstract::AbstractTuple>(ret);
 }

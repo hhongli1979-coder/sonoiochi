@@ -27,8 +27,8 @@ namespace mindspore {
 namespace ops {
 namespace {
 constexpr int64_t kMaxShapeAdaptiveAvgPool3DGrap = 100;
-abstract::ShapePtr InferShapeAdaptiveAvgPool3DGrad(const PrimitivePtr &primitive,
-                                                   const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr InferShapeAdaptiveAvgPool3DGrad(const PrimitivePtr &primitive,
+                                                         const std::vector<AbstractBasePtr> &input_args) {
   auto input_grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto orig_input_shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
 
@@ -61,17 +61,17 @@ abstract::ShapePtr InferShapeAdaptiveAvgPool3DGrad(const PrimitivePtr &primitive
     MS_LOG(WARNING) << "Output_size tensor is not a const tensor";
     ShapeVector dynamic_shape(input_grad_shape), min_shape(input_grad_shape), max_shape(input_grad_shape);
     for (int64_t i = 1; i <= input_grad_dims; ++i) {
-      dynamic_shape.end()[-i] = abstract::Shape::SHP_ANY;
+      dynamic_shape.end()[-i] = abstract::TensorShape::SHP_ANY;
       min_shape.end()[-i] = 0;
       max_shape.end()[-i] = kMaxShapeAdaptiveAvgPool3DGrap;
     }
-    return std::make_shared<abstract::Shape>(dynamic_shape, min_shape, max_shape);
+    return std::make_shared<abstract::TensorShape>(dynamic_shape, min_shape, max_shape);
   } else {
     std::vector<int64_t> output_shape = input_grad_shape;
     for (int i = 1; i <= orig_input_shape_shape[0]; i++) {
       output_shape.end()[-i] = orig_input_shape_value_vec.end()[-i];
     }
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape);
   }
   MS_EXCEPTION(ValueError) << "AdaptiveAvgPool3D generate shape value failed";
 }

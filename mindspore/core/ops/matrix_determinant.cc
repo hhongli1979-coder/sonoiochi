@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr MatrixDeterminantInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MatrixDeterminantInferShape(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto x_rank = SizeToLong(x_shape.size());
@@ -38,7 +38,7 @@ abstract::ShapePtr MatrixDeterminantInferShape(const PrimitivePtr &primitive,
   std::vector<int64_t> out_shape(x_shape.begin(), (x_shape.end() - number2));
   if (x_shape[LongToSize(x_rank - number1)] == dy_shape_placeholder ||
       x_shape[LongToSize(x_rank - number2)] == dy_shape_placeholder) {
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
   CheckAndConvertUtils::Check("row size", x_shape[LongToSize(x_rank - number1)], kEqual,
                               x_shape[LongToSize(x_rank - number2)], prim_name);
@@ -46,7 +46,7 @@ abstract::ShapePtr MatrixDeterminantInferShape(const PrimitivePtr &primitive,
                                            prim_name);
   (void)CheckAndConvertUtils::CheckInteger("column size", x_shape[LongToSize(x_rank - number2)], kGreaterEqual, number2,
                                            prim_name);
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr MatrixDeterminantInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

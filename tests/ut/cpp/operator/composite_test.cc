@@ -25,7 +25,7 @@
 #include "pipeline/jit/debug/trace.h"
 
 namespace mindspore {
-using Shape = abstract::Shape;
+using Shape = abstract::TensorShape;
 
 using AbstractScalar = abstract::AbstractScalar;
 using AbstractScalarPtr = abstract::AbstractScalarPtr;
@@ -531,8 +531,8 @@ TEST_F(TestComposite, test_shard) {
   ASSERT_NE(ret, nullptr);
   ASSERT_TRUE(ret->isa<abstract::AbstractTensor>());
   auto build_shape = ret->BuildShape();
-  EXPECT_TRUE(build_shape->isa<abstract::Shape>());
-  auto shape = build_shape->cast<abstract::ShapePtr>();
+  EXPECT_TRUE(build_shape->isa<abstract::TensorShape>());
+  auto shape = build_shape->cast<abstract::TensorShapePtr>();
   ASSERT_EQ(shape->shape(), std::vector<int64_t>({2, 3, 4}));
 }
 }  // namespace mindspore

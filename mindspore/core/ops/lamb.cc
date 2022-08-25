@@ -57,7 +57,7 @@ TypePtr LambInferType(const PrimitivePtr &primitive, const std::vector<AbstractB
 
   return var_type;
 }
-abstract::ShapePtr LambInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LambInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto var_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto m_shape_ptr = input_args[kInputIndex1]->BuildShape();
@@ -67,7 +67,7 @@ abstract::ShapePtr LambInferShape(const PrimitivePtr &primitive, const std::vect
       grad_shape_ptr->IsDynamic()) {
     MS_LOG(WARNING) << "var is dynamic" << var_shape_ptr->IsDynamic() << "m is dynamic" << m_shape_ptr->IsDynamic()
                     << "v is dynamic" << v_shape_ptr->IsDynamic() << "grad is dynamic" << grad_shape_ptr->IsDynamic();
-    auto var_shape_output = var_shape_ptr->cast<abstract::ShapePtr>();
+    auto var_shape_output = var_shape_ptr->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(var_shape_output);
     return var_shape_output;
   }
@@ -79,7 +79,7 @@ abstract::ShapePtr LambInferShape(const PrimitivePtr &primitive, const std::vect
   CheckAndConvertUtils::Check("var_shape", var_shape, kEqual, v_shape, prim_name);
   CheckAndConvertUtils::Check("var_shape", var_shape, kEqual, grad_shape, prim_name);
 
-  auto var_shape_output = var_shape_ptr->cast<abstract::ShapePtr>();
+  auto var_shape_output = var_shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(var_shape_output);
   return var_shape_output;
 }

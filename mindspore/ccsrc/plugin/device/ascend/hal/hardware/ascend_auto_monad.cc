@@ -211,8 +211,8 @@ bool IsCompatible(const abstract::AbstractBasePtr &a1, const abstract::AbstractB
     return true;
   }
   if (shape1->isa<abstract::Shape>() && shape2->isa<abstract::Shape>()) {
-    const auto &shape1_vec = shape1->cast<abstract::ShapePtr>()->shape();
-    const auto &shape2_vec = shape2->cast<abstract::ShapePtr>()->shape();
+    const auto &shape1_vec = shape1->cast<abstract::TensorShapePtr>()->shape();
+    const auto &shape2_vec = shape2->cast<abstract::TensorShapePtr>()->shape();
     if ((shape1_vec == ShapeVector({1}) && shape2_vec == ShapeVector()) ||
         (shape1_vec == ShapeVector() && shape2_vec == ShapeVector({1}))) {
       return true;

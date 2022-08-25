@@ -24,8 +24,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr GatherDGradInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr GatherDGradInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
@@ -38,7 +38,7 @@ abstract::ShapePtr GatherDGradInferShape(const PrimitivePtr &primitive,
 
   auto shape_attr = primitive->GetAttr(kShape);
   auto shape = CheckAndConvertUtils::CheckIntOrTupleInt("shape", shape_attr, prim_name);
-  return std::make_shared<abstract::Shape>(shape);
+  return std::make_shared<abstract::TensorShape>(shape);
 }
 
 TypePtr GatherDGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

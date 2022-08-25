@@ -26,7 +26,8 @@ namespace ops {
 namespace {
 constexpr size_t kCdistGradInputDimsMin = 2;
 
-abstract::ShapePtr CdistGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr CdistGradInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   for (const auto &item : input_args) {
@@ -70,7 +71,7 @@ abstract::ShapePtr CdistGradInferShape(const PrimitivePtr &primitive, const std:
   }
 
   auto out_shape = x_shape;
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr CdistGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

@@ -22,11 +22,11 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr RandomShuffleInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr RandomShuffleInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto input_shape = input_args[0]->BuildShape();
   MS_EXCEPTION_IF_NULL(input_shape);
-  auto input_shape_ptr = input_shape->cast<abstract::ShapePtr>();
+  auto input_shape_ptr = input_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(input_shape_ptr);
   return input_shape_ptr;
 }

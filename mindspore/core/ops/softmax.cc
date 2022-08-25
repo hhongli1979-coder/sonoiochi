@@ -46,7 +46,8 @@ void Softmax::Init(const int64_t axis) {
 }
 
 namespace {
-abstract::ShapePtr SoftMaxInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SoftMaxInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAxis));
@@ -54,14 +55,14 @@ abstract::ShapePtr SoftMaxInferShape(const PrimitivePtr &primitive, const std::v
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   if (shape_map.empty()) {
     // Scalar input, has no shape
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>());
+    return std::make_shared<abstract::TensorShape>(std::vector<int64_t>());
   }
   auto in_shape = shape_map[kShape];
   auto rank = SizeToLong(in_shape.size());
   for (auto &item : axis) {
     CheckAndConvertUtils::CheckInRange<int64_t>("axis", item, kIncludeLeft, {-rank, rank}, op_name);
   }
-  return std::make_shared<abstract::Shape>(in_shape);
+  return std::make_shared<abstract::TensorShape>(in_shape);
 }
 
 TypePtr SoftMaxInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

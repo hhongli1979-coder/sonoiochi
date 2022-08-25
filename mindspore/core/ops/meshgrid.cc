@@ -55,7 +55,7 @@ abstract::TupleShapePtr MeshgridInferShape(const PrimitivePtr &primitive,
   if (indexing == "xy") {
     std::swap(output_shape[0], output_shape[1]);
   }
-  auto shape_ptr = std::make_shared<abstract::Shape>(output_shape);
+  auto shape_ptr = std::make_shared<abstract::TensorShape>(output_shape);
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>(SizeToLong(elements.size()), shape_ptr));
 }

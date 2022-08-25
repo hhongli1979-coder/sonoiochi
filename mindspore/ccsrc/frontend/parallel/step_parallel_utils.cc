@@ -354,7 +354,7 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
       if (cnode->inputs().size() < 2) {
         MS_LOG(EXCEPTION) << "GetNodeShape: " << node->ToString() << " size is smaller than 2";
       }
-      base_shape_ptr = cnode->input(1)->Shape();
+      base_shape_ptr = cnode->input(1)->TensorShape();
     }
   }
   if (base_shape_ptr == nullptr) {
@@ -365,12 +365,12 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
   if (tuple_shape_ptr != nullptr) {
     auto tuple_shape = tuple_shape_ptr->shape();
     for (auto &shape : tuple_shape) {
-      auto each_shape = dyn_cast<abstract::Shape>(shape);
+      auto each_shape = dyn_cast<abstract::TensorShape>(shape);
       MS_EXCEPTION_IF_NULL(each_shape);
       shapes.push_back(each_shape->shape());
     }
   } else {
-    auto shape_ptr = dyn_cast<abstract::Shape>(base_shape_ptr);
+    auto shape_ptr = dyn_cast<abstract::TensorShape>(base_shape_ptr);
     MS_EXCEPTION_IF_NULL(shape_ptr);
     shapes.push_back(shape_ptr->shape());
   }
@@ -921,13 +921,13 @@ OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
 
 void ExtendInputArgsAbstractShape(const AbstractBasePtr &args_abstract_item, size_t index) {
   auto args_abstract_item_shape = args_abstract_item->BuildShape();
-  auto shape_ptr = dyn_cast<abstract::Shape>(args_abstract_item_shape);
+  auto shape_ptr = dyn_cast<abstract::TensorShape>(args_abstract_item_shape);
   if (shape_ptr == nullptr) {
     MS_LOG(WARNING) << "The input " << index << " is not a tensor.";
     return;
   }
   auto shape_value = parallel::ToFullShape(shape_ptr->shape(), index);
-  auto new_shape_item = std::make_shared<abstract::Shape>(shape_value);
+  auto new_shape_item = std::make_shared<abstract::TensorShape>(shape_value);
   args_abstract_item->set_shape(new_shape_item);
 }
 

@@ -278,7 +278,7 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructEmbeddingLookupSubGraph(const An
   ParameterPtr input_indices = graph->add_parameter();
   MS_EXCEPTION_IF_NULL(input_indices);
   input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(
-    kInt32, std::make_shared<abstract::Shape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
+    kInt32, std::make_shared<abstract::TensorShape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
 
   // 2. Create EmbeddingLookup node.
   PrimitivePtr emb_lookup_primitive = std::make_shared<Primitive>(kEmbeddingLookupOpName);
@@ -330,7 +330,7 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructUpdateEmbeddingSubGraph(const Pa
   ParameterPtr input_indices = graph->add_parameter();
   MS_EXCEPTION_IF_NULL(input_indices);
   input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(
-    kInt32, std::make_shared<abstract::Shape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
+    kInt32, std::make_shared<abstract::TensorShape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
 
   ParameterPtr update_values = graph->add_parameter();
   MS_EXCEPTION_IF_NULL(update_values);
@@ -349,7 +349,7 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructUpdateEmbeddingSubGraph(const Pa
   }
   update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(
     kFloat32,
-    std::make_shared<abstract::Shape>(update_values_shape, update_values_min_shape, update_values_max_shape)));
+    std::make_shared<abstract::TensorShape>(update_values_shape, update_values_min_shape, update_values_max_shape)));
 
   // 2. Create ScatterUpdate node.
   PrimitivePtr embedding_cache_update_primitive = std::make_shared<Primitive>(kScatterUpdateOpName);
@@ -378,7 +378,7 @@ CNodePtr PsEmbeddingCacheInserter::CreateRecvNode() const {
   ParameterPtr input_indices = root_graph_->add_parameter();
   MS_EXCEPTION_IF_NULL(input_indices);
   input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(
-    kInt32, std::make_shared<abstract::Shape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
+    kInt32, std::make_shared<abstract::TensorShape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
   auto fake_input_indices_tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, kOneDimShape);
   input_indices->set_default_param(fake_input_indices_tensor);
 
@@ -386,7 +386,7 @@ CNodePtr PsEmbeddingCacheInserter::CreateRecvNode() const {
   ParameterPtr update_values = root_graph_->add_parameter();
   MS_EXCEPTION_IF_NULL(update_values);
   update_values->set_abstract(std::make_shared<abstract::AbstractTensor>(
-    kFloat32, std::make_shared<abstract::Shape>(kTwoDimsDynamicShape, kTwoDimsShape, kTwoDimsShape)));
+    kFloat32, std::make_shared<abstract::TensorShape>(kTwoDimsDynamicShape, kTwoDimsShape, kTwoDimsShape)));
   auto fake_update_values_tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, kTwoDimsShape);
   update_values->set_default_param(fake_update_values_tensor);
 

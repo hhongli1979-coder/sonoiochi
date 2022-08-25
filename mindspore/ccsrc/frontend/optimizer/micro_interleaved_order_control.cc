@@ -226,8 +226,8 @@ bool CheckCommNodeEqual(const CNodePtr comm_node1, const CNodePtr comm_node2) {
     MS_LOG(INFO) << "Group of two comm node is not euqal.";
     return false;
   }
-  auto shape1 = dyn_cast<abstract::Shape>(comm_node1->Shape());
-  auto shape2 = dyn_cast<abstract::Shape>(comm_node2->Shape());
+  auto shape1 = dyn_cast<abstract::TensorShape>(comm_node1->Shape());
+  auto shape2 = dyn_cast<abstract::TensorShape>(comm_node2->Shape());
   if (shape1 == nullptr || shape2 == nullptr) {
     return false;
   }

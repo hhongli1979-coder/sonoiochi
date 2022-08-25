@@ -43,8 +43,8 @@ int64_t RandomStandardNormal::get_seed2() const {
 }
 
 namespace {
-abstract::ShapePtr RandomStandardNormalInferShape(const PrimitivePtr &primitive,
-                                                  const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr RandomStandardNormalInferShape(const PrimitivePtr &primitive,
+                                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
@@ -53,15 +53,15 @@ abstract::ShapePtr RandomStandardNormalInferShape(const PrimitivePtr &primitive,
   if (input_args[kInputIndex0]->isa<abstract::AbstractTuple>()) {
     std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
     (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else if (input_args[kInputIndex0]->isa<abstract::AbstractTensor>()) {
     if (!shape_value->isa<AnyValue>() && !shape_value->isa<None>()) {
       ShapeVector input_shape = CheckAndConvertUtils::CheckTensorIntValue("input[shape]", shape_value, prim_name);
-      return std::make_shared<abstract::Shape>(input_shape);
+      return std::make_shared<abstract::TensorShape>(input_shape);
     } else {
       constexpr int dynamic_rank_value = -2;
       ShapeVector shape = {dynamic_rank_value};
-      return std::make_shared<abstract::Shape>(shape);
+      return std::make_shared<abstract::TensorShape>(shape);
     }
   } else {
     MS_EXCEPTION(TypeError) << "For '" << prim_name

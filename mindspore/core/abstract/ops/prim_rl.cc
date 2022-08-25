@@ -63,12 +63,12 @@ AbstractBasePtr InferImplTensorArrayStack(const AnalysisEnginePtr &, const Primi
     ShapeVector out_shape = out_shape_;
     ShapeVector min_shape = min_shape_;
     ShapeVector max_shape = max_shape_;
-    output = std::make_shared<AbstractTensor>(type, std::make_shared<Shape>(out_shape, min_shape, max_shape));
+    output = std::make_shared<AbstractTensor>(type, std::make_shared<TensorShape>(out_shape, min_shape, max_shape));
   } else {
     auto out_shape_ = ele_shape;
     (void)out_shape_.insert(out_shape_.cbegin(), size);
     ShapeVector out_shape = out_shape_;
-    output = std::make_shared<AbstractTensor>(type, std::make_shared<Shape>(out_shape));
+    output = std::make_shared<AbstractTensor>(type, std::make_shared<TensorShape>(out_shape));
   }
   return output;
 }

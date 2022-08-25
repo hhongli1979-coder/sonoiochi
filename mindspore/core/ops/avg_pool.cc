@@ -81,8 +81,8 @@ void AvgPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<in
 }
 
 namespace {
-abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive,
-                                     const std::vector<abstract::AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AvgPoolInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<abstract::AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto in_shape = shape_map[kShape];
@@ -117,8 +117,8 @@ abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive,
   auto kernel_w = kernel_size[3];
   auto stride_h = strides[2];
   auto stride_w = strides[3];
-  int64_t out_h = abstract::Shape::SHP_ANY;
-  int64_t out_w = abstract::Shape::SHP_ANY;
+  int64_t out_h = abstract::TensorShape::SHP_ANY;
+  int64_t out_w = abstract::TensorShape::SHP_ANY;
 
   if (pad_mode == VALID) {
     out_h = static_cast<int64_t>(std::ceil((in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
@@ -134,14 +134,14 @@ abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive,
   }
 
   auto var_shape = input_args[kInputIndex0]->BuildShape();
-  auto var_shape_ptr = var_shape->cast<abstract::ShapePtr>();
+  auto var_shape_ptr = var_shape->cast<abstract::TensorShapePtr>();
   if (!var_shape_ptr->IsDynamic()) {
     if (std::any_of(out_shape.begin(), out_shape.end(), [](int64_t a) { return a <= 0; })) {
       MS_LOG(EXCEPTION) << "For Out_Shape values must be positive, but it's " << out_shape << ".";
     }
   }
 
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr AvgPoolInferType(const PrimitivePtr &prim, const std::vector<abstract::AbstractBasePtr> &input_args) {

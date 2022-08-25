@@ -29,8 +29,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ClipByNormNoDivSumInferShape(const PrimitivePtr &primitive,
-                                                const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ClipByNormNoDivSumInferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kIndex4, prim_name);

@@ -142,7 +142,7 @@ TEST_F(TestPynativeExecute, TestInferOperator) {
   // Check shape.
   auto base_shape = abs_tensor->BuildShape();
   ASSERT_NE(base_shape, nullptr);
-  auto shape = base_shape->cast<abstract::ShapePtr>();
+  auto shape = base_shape->cast<abstract::TensorShapePtr>();
   ASSERT_NE(shape, nullptr);
   auto shape_v = shape->shape();
   ASSERT_EQ(shape_v.size(), 2);

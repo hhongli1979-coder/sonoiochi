@@ -109,14 +109,14 @@ TypePtr MaxPool3DGradWithArgmaxInferType(const PrimitivePtr &prim,
   return input_args[0]->BuildType();
 }
 
-abstract::ShapePtr MaxPool3DGradWithArgmaxInferShape(const PrimitivePtr &prim,
-                                                     const std::vector<abstract::AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MaxPool3DGradWithArgmaxInferShape(const PrimitivePtr &prim,
+                                                           const std::vector<abstract::AbstractBasePtr> &input_args) {
   const int64_t kInputDims = 5;
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto argmax_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   (void)CheckAndConvertUtils::CheckInteger("x_shape", x_shape.size(), kEqual, kInputDims, prim->name());
   (void)CheckAndConvertUtils::CheckInteger("argmax_shape", argmax_shape.size(), kEqual, kInputDims, prim->name());
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 }  // namespace
 

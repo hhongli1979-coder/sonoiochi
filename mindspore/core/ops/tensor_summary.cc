@@ -25,15 +25,15 @@ namespace mindspore {
 namespace ops {
 // scalar_summary
 namespace {
-abstract::ShapePtr TensorSummaryInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr TensorSummaryInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   // check
   MS_EXCEPTION_IF_NULL(input_args[1]);
   auto v_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   (void)CheckAndConvertUtils::CheckInteger("v rank", int64_t(v_shape.size()), kGreaterEqual, 1, prim_name);
-  return std::make_shared<abstract::Shape>(ShapeVector(1));
+  return std::make_shared<abstract::TensorShape>(ShapeVector(1));
 }
 }  // namespace
 

@@ -168,11 +168,12 @@ AbstractBasePtr SparseAddInfer(const abstract::AnalysisEnginePtr &, const Primit
 
   auto out_indices = std::make_shared<AbstractTensor>(
     a_indices->element()->BuildType(),
-    std::make_shared<mindspore::abstract::Shape>(out_indices_shape, min_indices_shape, max_indices_shape));
+    std::make_shared<mindspore::abstract::TensorShape>(out_indices_shape, min_indices_shape, max_indices_shape));
   auto out_values = std::make_shared<AbstractTensor>(
-    a_value_type, std::make_shared<mindspore::abstract::Shape>(out_value_shape, min_value_shape, max_value_shape));
+    a_value_type,
+    std::make_shared<mindspore::abstract::TensorShape>(out_value_shape, min_value_shape, max_value_shape));
   auto out_shape =
-    std::make_shared<AbstractTensor>(a_shape_type, std::make_shared<mindspore::abstract::Shape>(a_shape_shape));
+    std::make_shared<AbstractTensor>(a_shape_type, std::make_shared<mindspore::abstract::TensorShape>(a_shape_shape));
 
   AbstractBasePtrList ret = {out_indices, out_values, out_shape};
   return std::make_shared<AbstractTuple>(ret);

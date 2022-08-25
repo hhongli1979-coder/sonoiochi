@@ -62,7 +62,8 @@ TypePtr IndexFillInferType(const PrimitivePtr &primitive, const std::vector<Abst
   return x_type;
 }
 
-abstract::ShapePtr IndexFillInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr IndexFillInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
@@ -88,7 +89,7 @@ abstract::ShapePtr IndexFillInferShape(const PrimitivePtr &primitive, const std:
   }
 
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 }  // namespace
 

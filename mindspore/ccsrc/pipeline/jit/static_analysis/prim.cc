@@ -956,7 +956,7 @@ AbstractBasePtr MakePyInferRes2AbstractTensor(const py::object &shape_obj, const
     max_shape_vec = GetShapeVectorByAttr(ATTR_MAX_SHAPE, output);
   }
 
-  auto ret_shape = std::make_shared<abstract::Shape>(ret_vec, min_shape_vec, max_shape_vec);
+  auto ret_shape = std::make_shared<abstract::TensorShape>(ret_vec, min_shape_vec, max_shape_vec);
   AbstractBasePtr tensor = MakeAbstractTensor(ret_shape, ret_dtype);
 
   SetShapeValue(tensor, output);

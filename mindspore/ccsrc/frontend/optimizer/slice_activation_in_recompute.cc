@@ -100,7 +100,7 @@ void InsertSliceAllGatherNode(const std::vector<std::pair<std::shared_ptr<AnfNod
   auto manager = node->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto output_shape = node->abstract()->BuildShape();
-  std::vector<int64_t> out_shape_element = output_shape->cast<abstract::ShapePtr>()->shape();
+  std::vector<int64_t> out_shape_element = output_shape->cast<abstract::TensorShapePtr>()->shape();
   if (out_shape_element.empty()) {
     return;
   }
@@ -133,7 +133,7 @@ void InsertSliceAllGatherNode(const std::vector<std::pair<std::shared_ptr<AnfNod
   slice_cnode->set_abstract(node->abstract()->Clone());
   std::vector<int64_t> slice_shape = out_shape_element;
   slice_shape[0] = out_shape_element[0] / group_deivce_num;
-  std::shared_ptr<abstract::BaseShape> slice_base_shape = std::make_shared<abstract::Shape>(slice_shape);
+  std::shared_ptr<abstract::BaseShape> slice_base_shape = std::make_shared<abstract::TensorShape>(slice_shape);
   slice_cnode->abstract()->set_shape(slice_base_shape);
   for (auto &node_user : node_users) {
     manager->SetEdge(node_user.first, node_user.second, slice_cnode);

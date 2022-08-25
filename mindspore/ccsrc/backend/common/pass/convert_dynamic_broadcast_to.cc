@@ -36,7 +36,7 @@ const AnfNodePtr ConvertDynamicBroadcastTo::Process(const FuncGraphPtr &func_gra
     CNodePtr broadcast_to_node =
       opt::NewCNode({NewValueNode(std::make_shared<Primitive>(broadcast_to_op_name)), input_x}, func_graph, {node});
     broadcast_to_node->set_abstract(node->abstract());
-    auto shape_ptr = node->abstract()->BuildShape()->cast<abstract::ShapePtr>();
+    auto shape_ptr = node->abstract()->BuildShape()->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(shape_ptr);
     common::AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(shape_ptr->shape()), broadcast_to_node);
     return broadcast_to_node;

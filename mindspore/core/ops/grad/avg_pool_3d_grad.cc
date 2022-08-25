@@ -66,8 +66,8 @@ bool AvgPool3DGrad::get_count_include_pad() const { return GetValue<bool>(GetAtt
 
 int64_t AvgPool3DGrad::get_divisor_override() const { return GetValue<int64_t>(GetAttr(kDivisorOverride)); }
 
-abstract::ShapePtr AvgPool3DGradInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AvgPool3DGradInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t input_num = 1;
@@ -93,7 +93,7 @@ abstract::ShapePtr AvgPool3DGradInferShape(const PrimitivePtr &primitive,
                         << input_args[0]->BuildShape()->ToString() << ".";
     }
   }
-  return std::make_shared<abstract::Shape>(origin_input_size);
+  return std::make_shared<abstract::TensorShape>(origin_input_size);
 }
 
 TypePtr AvgPool3DGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

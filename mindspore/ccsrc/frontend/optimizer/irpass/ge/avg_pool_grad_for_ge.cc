@@ -70,11 +70,11 @@ AnfNodePtr AvgPoolGradForGE::operator()(const OptimizerPtr &opt, const AnfNodePt
   } else {
     pad_mode = GetValue<std::string>(pad_mode_value);
   }
-  auto origin_shape = avg_pool_grad_node->input(kAvgPoolGradInputXIndex)->Shape();
+  auto origin_shape = avg_pool_grad_node->input(kAvgPoolGradInputXIndex)->TensorShape();
   if (origin_shape->IsDynamic()) {
     MS_LOG(EXCEPTION) << "Do not support dynamic AvgPoolGrad in GE backend";
   }
-  auto shape_vector = origin_shape->cast<abstract::ShapePtr>()->shape();
+  auto shape_vector = origin_shape->cast<abstract::TensorShapePtr>()->shape();
   std::vector<int32_t> value_node_data;
   (void)std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(value_node_data), LongToInt);
   auto origin_shape_value = MakeValue(value_node_data);

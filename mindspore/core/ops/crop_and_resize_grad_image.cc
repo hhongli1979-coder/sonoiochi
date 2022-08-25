@@ -56,8 +56,8 @@ constexpr size_t ImagekOutputSizeD = 1;
 constexpr int64_t ImagekOutputSizeLen = 4;
 constexpr int64_t ImageKMaxshapeDim0 = 16;
 constexpr int64_t ImageKMaxshapeNum = 2;
-abstract::ShapePtr CropAndResizeGradImageInferShape(const PrimitivePtr &primitive,
-                                                    const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr CropAndResizeGradImageInferShape(const PrimitivePtr &primitive,
+                                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[ImagekGrads]);
@@ -147,13 +147,13 @@ abstract::ShapePtr CropAndResizeGradImageInferShape(const PrimitivePtr &primitiv
     }
     maxshape_dim2 = sqrt(kMaxLen / maxshape_dim0);
     maxshape_dim1 = maxshape_dim2 / input_shape0[ImagekDepth];
-    ShapeVector output_shape = {abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY,
-                                input_shape0[ImagekDepth]};
+    ShapeVector output_shape = {abstract::TensorShape::SHP_ANY, abstract::TensorShape::SHP_ANY,
+                                abstract::TensorShape::SHP_ANY, input_shape0[ImagekDepth]};
     ShapeVector shape_min = {1, 1, 1, input_shape0[ImagekDepth]};
     ShapeVector shape_max = {maxshape_dim0, maxshape_dim1, maxshape_dim2, input_shape0[ImagekDepth]};
-    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
+    return std::make_shared<abstract::TensorShape>(output_shape, shape_min, shape_max);
   } else {
-    return std::make_shared<abstract::Shape>(output_size_value_vec);
+    return std::make_shared<abstract::TensorShape>(output_size_value_vec);
   }
   MS_EXCEPTION(ValueError) << "CropAndResizeGradImage generate shape value failed";
 }

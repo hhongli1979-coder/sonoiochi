@@ -178,7 +178,7 @@ void AclModelMulti::SetInputs() {
       }
       auto shape_ptr = tensor_abs->BuildShape();
       MS_EXCEPTION_IF_NULL(shape_ptr);
-      auto tensor_shape = shape_ptr->cast<abstract::ShapePtr>();
+      auto tensor_shape = shape_ptr->cast<abstract::TensorShapePtr>();
       MS_EXCEPTION_IF_NULL(tensor_shape);
       auto elem = tensor_abs->element();
       MS_EXCEPTION_IF_NULL(elem);
@@ -222,7 +222,7 @@ void AclModelMulti::SetOutput() {
     MS_EXCEPTION_IF_NULL(shape_track);
     std::vector<int64_t> shape = {};
     if (shape_track->isa<abstract::Shape>()) {
-      auto shapeptr = shape_track->cast<abstract::ShapePtr>();
+      auto shapeptr = shape_track->cast<abstract::TensorShapePtr>();
       shape = static_cast<std::vector<int64_t>>(shapeptr->shape());
     }
     // Size

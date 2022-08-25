@@ -29,8 +29,8 @@ namespace ops {
 namespace {
 constexpr size_t index3 = 3;
 constexpr size_t num4 = 4;
-abstract::ShapePtr ResizeBicubicGradInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ResizeBicubicGradInferShape(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   auto grads_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto original_image_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   if (grads_shape.size() != num4) {
@@ -54,7 +54,7 @@ abstract::ShapePtr ResizeBicubicGradInferShape(const PrimitivePtr &primitive,
                              << original_image_shape[index3] << ". The third dimension of the shape of grads_shape "
                              << "must be equal to that of original_image_shape.";
   }
-  return std::make_shared<abstract::Shape>(original_image_shape);
+  return std::make_shared<abstract::TensorShape>(original_image_shape);
 }
 
 TypePtr ResizeBicubicGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

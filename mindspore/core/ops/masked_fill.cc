@@ -26,7 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr MaskedFillInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MaskedFillInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t input_num = 3;
@@ -62,7 +63,7 @@ abstract::ShapePtr MaskedFillInferShape(const PrimitivePtr &primitive, const std
     }
   }
 
-  return std::make_shared<abstract::Shape>(broadcast_shape);
+  return std::make_shared<abstract::TensorShape>(broadcast_shape);
 }
 
 TypePtr MaskedFillInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

@@ -67,7 +67,7 @@ class KernelGraphUtils : public std::enable_shared_from_this<KernelGraphUtils> {
   CNodePtr CreateNewCNode(const CNodePtr &cnode, KernelGraph *graph);
   void SetReturnNode(const AnfNodePtr &node, KernelGraph *graph);
   bool IsUsedByRealKernel(const FuncGraphManagerPtr &manager, const AnfNodePtr &node, const uint32_t graph_id);
-  bool IsShapeDynamic(const abstract::ShapePtr &shape);
+  bool IsShapeDynamic(const abstract::TensorShapePtr &shape);
   std::vector<AnfNodePtr> CreateValueNode(const CNodePtr &cnode, KernelGraph *graph);
   std::vector<AnfNodePtr> CreateSwitchOrPartialNode(const CNodePtr &cnode, KernelGraph *graph);
   void CreateCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, std::vector<AnfNodePtr> *cnode_inputs);

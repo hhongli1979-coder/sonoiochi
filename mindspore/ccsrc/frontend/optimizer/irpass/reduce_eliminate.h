@@ -31,8 +31,7 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-using abstract::Shape;
-using abstract::ShapePtr;
+using abstract::TensorShapePtr;
 
 // {ReduceLike, X, axis}
 class ReduceOneEliminater : public AnfVisitor {
@@ -94,7 +93,7 @@ class ReduceOneEliminater : public AnfVisitor {
       auto node_abstract = node->abstract();
       // handle auto_parallel get nullptr abstract
       if (node_abstract != nullptr) {
-        auto new_base_shape = std::make_shared<abstract::Shape>(GetValue<std::vector<int64_t>>(new_shape));
+        auto new_base_shape = std::make_shared<abstract::TensorShape>(GetValue<std::vector<int64_t>>(new_shape));
         node_abstract->set_shape(new_base_shape);
         auto new_node = node->func_graph()->NewCNode({NewValueNode(reshape_op), x_, NewValueNode(new_shape)});
         new_node->set_abstract(node_abstract);
@@ -118,7 +117,7 @@ class ReduceOneEliminater : public AnfVisitor {
       // get X's shape
       auto x_shape_abs = node->abstract();
       if (x_shape_abs != nullptr) {
-        auto x_track = x_shape_abs->GetShapeTrack()->cast<ShapePtr>();
+        auto x_track = x_shape_abs->GetShapeTrack()->cast<TensorShapePtr>();
         if (x_track == nullptr) {
           return;
         }

@@ -377,8 +377,9 @@ void CheckRootInputShapeAndType(const ResourcePtr &resource, const FuncGraphPtr 
     MS_LOG(DEBUG) << "loaded_input abstract [" << index
                   << "]: " << (loaded_input->abstract() ? loaded_input->abstract()->ToString() : "NULL");
 
-    auto root_shape = root_input->Shape() == nullptr ? nullptr : dyn_cast<abstract::Shape>(root_input->Shape());
-    auto loaded_shape = loaded_input->Shape() == nullptr ? nullptr : dyn_cast<abstract::Shape>(loaded_input->Shape());
+    auto root_shape = root_input->Shape() == nullptr ? nullptr : dyn_cast<abstract::TensorShape>(root_input->Shape());
+    auto loaded_shape =
+      loaded_input->Shape() == nullptr ? nullptr : dyn_cast<abstract::TensorShape>(loaded_input->Shape());
     auto root_type = root_input->Type() == nullptr ? nullptr : dyn_cast<Type>(root_input->Type());
     auto loaded_type = loaded_input->Type() == nullptr ? nullptr : dyn_cast<Type>(loaded_input->Type());
 

@@ -71,7 +71,7 @@ std::vector<int64_t> HostCheck::GetFinalInferShape(const AnfNodePtr &node, size_
                          : common::AnfAlgo::GetPrevNodeOutputDetailShape(node, index);
   std::vector<int64_t> infer_shape;
   if (shape->isa<abstract::Shape>()) {
-    auto shape_ptr = shape->cast<abstract::ShapePtr>();
+    auto shape_ptr = shape->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(shape_ptr);
     infer_shape = shape_ptr->shape();
   }

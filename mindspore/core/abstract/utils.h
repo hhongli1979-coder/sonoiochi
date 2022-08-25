@@ -34,7 +34,7 @@ namespace mindspore {
 namespace abstract {
 ValuePtr ValueJoin(const ValuePtr &value1, const ValuePtr &value2);
 MS_CORE_API TypePtr TypeJoin(const TypePtr &type1, const TypePtr &type2);
-ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2);
+TensorShapePtr ShapeJoin(const TensorShapePtr &shape1, const TensorShapePtr &shape2);
 
 MS_CORE_API AbstractBasePtr AbstractJoin(const AbstractBasePtrList &args_spec_list);
 MS_CORE_API AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const AbstractBasePtrList &spec2);
@@ -57,7 +57,7 @@ void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVec
 
 AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type);
 MS_CORE_API AbstractBasePtr MakeMonadAbstract(const MonadTypePtr &type);
-MS_CORE_API AbstractBasePtr MakeAbstractTensor(const ShapePtr &shape, const TypePtr &type);
+MS_CORE_API AbstractBasePtr MakeAbstractTensor(const TensorShapePtr &shape, const TypePtr &type);
 
 class MS_CORE_API EnvSetSparseResultMgr {
  public:

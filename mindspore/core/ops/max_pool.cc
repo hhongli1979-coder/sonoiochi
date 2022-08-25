@@ -96,7 +96,8 @@ void CheckDataFormat(const PrimitivePtr &primitive, int64_t data_format) {
   }
 }
 
-abstract::ShapePtr MaxPoolInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MaxPoolInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   std::vector<int64_t> kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
@@ -133,14 +134,14 @@ abstract::ShapePtr MaxPoolInferShape(const PrimitivePtr &primitive, const std::v
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the pad_mode should be same or valid, but got "
                              << pad_mode << ".";
   }
-  abstract::ShapePtr shape;
+  abstract::TensorShapePtr shape;
   std::vector<int64_t> out_shape;
   if (data_format == NHWC) {
     out_shape = {in_shape[kIndex0], out_h, out_w, in_shape[kIndex1]};
-    shape = std::make_shared<abstract::Shape>(out_shape);
+    shape = std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     out_shape = {in_shape[kIndex0], in_shape[kIndex1], out_h, out_w};
-    shape = std::make_shared<abstract::Shape>(out_shape);
+    shape = std::make_shared<abstract::TensorShape>(out_shape);
   }
 
   CheckOutshapeValid(primitive, out_shape, in_shape, kernel_size, strides);
@@ -218,7 +219,7 @@ MIND_API_OPERATOR_IMPL(MaxPool, BaseOperator);
 abstract::AbstractBasePtr MaxPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<abstract::AbstractBasePtr> &input_args) {
   TypePtr type = MaxPoolInferType(primitive, input_args);
-  abstract::ShapePtr shape = MaxPoolInferShape(primitive, input_args);
+  abstract::TensorShapePtr shape = MaxPoolInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(MaxPool, prim::kPrimMaxPool, MaxPoolInfer, nullptr, true);

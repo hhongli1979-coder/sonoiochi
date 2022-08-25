@@ -501,7 +501,7 @@ bool IrExportBuilder::SetValueInfoProto(const AnfNodePtr &node, mind_ir::ValueIn
   if (type == nullptr || shape == nullptr) {
     return true;
   }
-  if (type->isa<TensorType>() && shape->isa<abstract::Shape>()) {
+  if (type->isa<TensorType>() && shape->isa<abstract::TensorShape>()) {
     mind_ir::TensorProto *tensor_proto = value_proto->add_tensor();
     if (!SetTensorProto(node->abstract(), tensor_proto)) {
       return false;
@@ -574,12 +574,12 @@ bool IrExportBuilder::SetCOOTensorToProto(const AbstractBasePtr &abstract, mind_
 bool IrExportBuilder::SetTensorProto(const AbstractBasePtr &abstract, mind_ir::TensorProto *const tensor_proto) {
   auto type = abstract->BuildType();
   auto shape = abstract->BuildShape();
-  if (!type->isa<TensorType>() || !shape->isa<abstract::Shape>()) {
+  if (!type->isa<TensorType>() || !shape->isa<abstract::TensorShape>()) {
     MS_LOG(ERROR) << "Type or shape is not supported! " << type->ToString();
     return false;
   }
   auto tensor = type->cast<TensorTypePtr>();
-  auto tensor_shape = shape->cast<abstract::ShapePtr>();
+  auto tensor_shape = shape->cast<abstract::TensorShapePtr>();
   const auto &dims = tensor_shape->shape();
   auto data_type = GetMindirDataType(tensor->element()->type_id());
   if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
@@ -710,7 +710,7 @@ bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir
         return false;
       }
     }
-  } else if (type->isa<TensorType>() && shape->isa<abstract::Shape>()) {
+  } else if (type->isa<TensorType>() && shape->isa<abstract::TensorShape>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
     mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
     return SetTensorProto(abs, tensor_proto);

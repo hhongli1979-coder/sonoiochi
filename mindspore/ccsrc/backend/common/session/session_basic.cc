@@ -1322,8 +1322,8 @@ void SessionBasic::SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGrap
       if (!IsUsedByRealKernel(manager, input_node, graph->graph_id())) {
         node_ptr->SetNotUsedByRealKernelInGraph(graph->graph_id());
       }
-      auto shape = node_ptr->Shape();
-      if (AnfUtils::IsShapeDynamic(shape->cast<abstract::ShapePtr>())) {
+      auto shape = node_ptr->TensorShape();
+      if (AnfUtils::IsShapeDynamic(shape->cast<abstract::TensorShapePtr>())) {
         node_ptr->set_has_dynamic_shape(true);
       }
     }

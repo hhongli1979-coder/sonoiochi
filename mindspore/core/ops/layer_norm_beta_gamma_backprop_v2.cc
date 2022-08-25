@@ -31,7 +31,7 @@ abstract::TupleShapePtr LayerNormBetaGammaBackpropV2InferShape(const PrimitivePt
   ValuePtr gamma_value_ptr = primitive->GetAttr(kShapeGamma);
   MS_EXCEPTION_IF_NULL(gamma_value_ptr);
   auto gamma_shape = GetValue<ShapeVector>(gamma_value_ptr);
-  auto gamma_shape_ptr = std::make_shared<abstract::Shape>(gamma_shape);
+  auto gamma_shape_ptr = std::make_shared<abstract::TensorShape>(gamma_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{gamma_shape_ptr, gamma_shape_ptr});
 }
 

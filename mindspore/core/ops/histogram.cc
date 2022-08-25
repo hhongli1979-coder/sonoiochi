@@ -29,7 +29,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr HistogramInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr HistogramInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   auto bins_ptr = primitive->GetAttr(kBins);
   MS_EXCEPTION_IF_NULL(bins_ptr);
   auto min_ptr = primitive->GetAttr(kMin);
@@ -47,7 +48,7 @@ abstract::ShapePtr HistogramInferShape(const PrimitivePtr &primitive, const std:
     MS_EXCEPTION(ValueError) << "For Histogram, attr 'bins' value should greater than 0. but get " << y_size;
   }
   ShapeVector y_shape = {y_size};
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(y_shape);
 }
 
 TypePtr HistogramInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

@@ -27,8 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr BCEWithLogitsLossInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BCEWithLogitsLossInferShape(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t input_num = 4;
@@ -62,9 +62,9 @@ abstract::ShapePtr BCEWithLogitsLossInferShape(const PrimitivePtr &primitive,
   // For BCEWithLogitsLoss, if reduction in ('mean', 'sum'), output will be a scalar.
   if (reduction_value != "none") {
     std::vector<int64_t> broadcast_shape;
-    return std::make_shared<abstract::Shape>(broadcast_shape);
+    return std::make_shared<abstract::TensorShape>(broadcast_shape);
   }
-  return std::make_shared<abstract::Shape>(broadcast_pos_weight_shape);
+  return std::make_shared<abstract::TensorShape>(broadcast_pos_weight_shape);
 }
 
 TypePtr BCEWithLogitsLossInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -105,7 +105,7 @@ MIND_API_OPERATOR_IMPL(BCEWithLogitsLoss, BaseOperator);
 AbstractBasePtr BCEWithLogitsLossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) {
   TypePtr output_type = BCEWithLogitsLossInferType(primitive, input_args);
-  abstract::ShapePtr output_shape = BCEWithLogitsLossInferShape(primitive, input_args);
+  abstract::TensorShapePtr output_shape = BCEWithLogitsLossInferShape(primitive, input_args);
   return std::make_shared<abstract::AbstractTensor>(output_type, output_shape->shape());
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(BCEWithLogitsLoss, prim::kPrimBCEWithLogitsLoss, BCEWithLogitsLossInfer, nullptr, true);

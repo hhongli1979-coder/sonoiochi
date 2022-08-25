@@ -36,7 +36,7 @@ abstract::TupleShapePtr UnstackInferShape(const PrimitivePtr &primitive,
   (void)temp_shape.erase(temp_shape.begin() + axis);
   std::vector<abstract::BaseShapePtr> shape_tuple;
   for (int64_t i = 0; i < output_num; ++i) {
-    abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(temp_shape);
+    abstract::TensorShapePtr out_shape = std::make_shared<abstract::TensorShape>(temp_shape);
     (void)shape_tuple.push_back(out_shape);
   }
   return std::make_shared<abstract::TupleShape>(shape_tuple);

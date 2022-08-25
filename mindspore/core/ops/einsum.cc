@@ -224,7 +224,8 @@ std::string Einsum::get_equation() const {
   return GetValue<std::string>(value_ptr);
 }
 
-abstract::ShapePtr EinsumInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr EinsumInferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto equation = GetValue<std::string>(primitive->GetAttr(kEquation));
   (void)equation.erase(std::remove(equation.begin(), equation.end(), ' '), equation.end());
@@ -257,7 +258,7 @@ abstract::ShapePtr EinsumInferShape(const PrimitivePtr &primitive, const std::ve
       MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the dim of inputs' shape can not be zero, but got input["
                                << idx << "] shape: " << shape->ToString() << ".";
     }
-    auto &shape_vec = shape->cast<abstract::ShapePtr>()->shape();
+    auto &shape_vec = shape->cast<abstract::TensorShapePtr>()->shape();
     for (auto &val : shape_vec) {
       if (val == 0) {
         MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the shape can not contain zero, but got input[" << idx
@@ -281,7 +282,7 @@ abstract::ShapePtr EinsumInferShape(const PrimitivePtr &primitive, const std::ve
     auto right_equation = equation.substr(seg_pos + 2, equation.length() - seg_pos - 2);
     seg_right_equation_with_arrow(left_equation, right_equation, prim_name, &element_shape_map, &out_shape);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 TypePtr EinsumInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()

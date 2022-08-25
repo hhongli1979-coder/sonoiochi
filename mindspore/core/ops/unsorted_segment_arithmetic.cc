@@ -28,8 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primitive,
-                                                       const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primitive,
+                                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
@@ -52,7 +52,7 @@ abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primi
   }
 
   if (x_shape_ptr->IsDynamic() || segment_ids_shape_ptr->IsDynamic() || num_segments_shape_ptr->IsDynamic()) {
-    return x_shape_ptr->cast<abstract::ShapePtr>();
+    return x_shape_ptr->cast<abstract::TensorShapePtr>();
   }
 
   if (num_segments == nullptr || num_segments->BuildValue() == kAnyValue) {
@@ -60,7 +60,7 @@ abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primi
     if (value_ptr != nullptr) {
       num_segments_value = GetValue<int64_t>(value_ptr);
     } else {
-      return x_shape_ptr->cast<abstract::ShapePtr>();
+      return x_shape_ptr->cast<abstract::TensorShapePtr>();
     }
   }
   if (num_segments_value <= 0) {
@@ -105,7 +105,7 @@ abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primi
   for (size_t i = ids_shape.size(); i < x_shape.size(); i++) {
     out_shape.push_back(x_shape.at(i));
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr UnsortedSegmentArithmeticInferType(const PrimitivePtr &primitive,

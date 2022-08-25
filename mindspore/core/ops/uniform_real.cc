@@ -58,16 +58,16 @@ abstract::AbstractBasePtr UniformRealInfer(const abstract::AnalysisEnginePtr &, 
                                            op_name);
 
   ShapeVector shape;
-  abstract::ShapePtr output_shape;
+  abstract::TensorShapePtr output_shape;
   auto shape_value = input_args[0]->BuildValue();
   if (!shape_value->isa<AnyValue>() && !shape_value->isa<None>()) {
     shape = shape_value->isa<tensor::Tensor>()
               ? CheckAndConvertUtils::CheckTensorIntValue("input[shape]", shape_value, op_name)
               : CheckAndConvertUtils::CheckTupleInt("input[shape]", shape_value, op_name);
-    output_shape = std::make_shared<abstract::Shape>(shape);
+    output_shape = std::make_shared<abstract::TensorShape>(shape);
   } else {
     shape = {-2};  // unknown dimension.
-    output_shape = std::make_shared<abstract::Shape>(shape);
+    output_shape = std::make_shared<abstract::TensorShape>(shape);
   }
   return abstract::MakeAbstract(output_shape, kFloat32);
 }

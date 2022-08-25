@@ -32,7 +32,8 @@ void KLDivLoss::set_reduction(const std::string &reduction) {
 
 std::string KLDivLoss::get_reduction() const { return GetValue<std::string>(GetAttr(ops::kReduction)); }
 
-abstract::ShapePtr KLDivLossInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr KLDivLossInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto input_x_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto input_x_shape = input_x_map[kShape];
@@ -42,7 +43,7 @@ abstract::ShapePtr KLDivLossInferShape(const PrimitivePtr &primitive, const std:
 
   auto reduction = GetValue<std::string>(primitive->GetAttr(kReduction));
   if (reduction == kNone) {
-    return std::make_shared<abstract::Shape>(input_x_shape);
+    return std::make_shared<abstract::TensorShape>(input_x_shape);
   }
 
   if (reduction == kBatchMean && input_x_shape.size() == 0) {
@@ -51,7 +52,7 @@ abstract::ShapePtr KLDivLossInferShape(const PrimitivePtr &primitive, const std:
 
   std::vector<std::int64_t> y_shape;
   y_shape.resize(0);
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(y_shape);
 }
 
 TypePtr KLDivLossInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

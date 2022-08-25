@@ -42,8 +42,8 @@ T GetAndCheckKeepProp(const tensor::TensorPtr &keep_prop) {
   return *value;
 }
 
-abstract::ShapePtr DropoutDoMaskInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr DropoutDoMaskInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::GetTensorInputShape(op_name, input_args, 0);
   auto mask_shape = CheckAndConvertUtils::GetTensorInputShape(op_name, input_args, 1);

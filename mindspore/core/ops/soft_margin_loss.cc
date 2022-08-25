@@ -25,8 +25,8 @@ namespace mindspore {
 namespace ops {
 namespace {
 constexpr int64_t kSoftMarginLossInputSize = 2;
-abstract::ShapePtr SoftMarginLossInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SoftMarginLossInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual,
@@ -40,7 +40,7 @@ abstract::ShapePtr SoftMarginLossInferShape(const PrimitivePtr &primitive,
   if (reduction == REDUCTION_SUM || reduction == MEAN) {
     out_shape.resize(0);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr SoftMarginLossInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

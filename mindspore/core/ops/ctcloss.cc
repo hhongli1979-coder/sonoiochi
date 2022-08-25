@@ -77,10 +77,10 @@ abstract::TupleShapePtr CTCLossInferShape(const PrimitivePtr &primitive,
   auto shape = input_shape[kShape];
 
   ShapeVector batch = {shape[1]};
-  abstract::ShapePtr loss_shape;
-  abstract::ShapePtr gradient_shape;
-  loss_shape = std::make_shared<abstract::Shape>(batch);
-  gradient_shape = std::make_shared<abstract::Shape>(shape);
+  abstract::TensorShapePtr loss_shape;
+  abstract::TensorShapePtr gradient_shape;
+  loss_shape = std::make_shared<abstract::TensorShape>(batch);
+  gradient_shape = std::make_shared<abstract::TensorShape>(shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{loss_shape, gradient_shape});
 }
 

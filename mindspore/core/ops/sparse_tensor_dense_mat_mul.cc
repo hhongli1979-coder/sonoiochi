@@ -60,8 +60,8 @@ bool checkContainer(const PrimitivePtr &primitive, const std::vector<AbstractBas
   }
   return true;
 }
-abstract::ShapePtr SparseTensorDenseMatmulInferShape(const PrimitivePtr &primitive,
-                                                     const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseTensorDenseMatmulInferShape(const PrimitivePtr &primitive,
+                                                           const std::vector<AbstractBasePtr> &input_args) {
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
@@ -128,7 +128,7 @@ abstract::ShapePtr SparseTensorDenseMatmulInferShape(const PrimitivePtr &primiti
     }
     int64_t y_row = x1_row, y_col = x2_col;
     std::vector<int64_t> y_shape{y_row, y_col};
-    return std::make_shared<abstract::Shape>(y_shape);
+    return std::make_shared<abstract::TensorShape>(y_shape);
   }
   auto x1_shape_tensor = x1_shape_value->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(x1_shape_tensor);
@@ -146,7 +146,7 @@ abstract::ShapePtr SparseTensorDenseMatmulInferShape(const PrimitivePtr &primiti
   }
   int64_t y_row = x1_row, y_col = x2_col;
   std::vector<int64_t> y_shape{y_row, y_col};
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(y_shape);
 }
 TypePtr SparseTensorDenseMatmulInferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {

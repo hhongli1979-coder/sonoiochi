@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr CompareAndBitpackInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr CompareAndBitpackInferShape(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto threshold_shape =
@@ -55,7 +55,7 @@ abstract::ShapePtr CompareAndBitpackInferShape(const PrimitivePtr &primitive,
 
   (void)out_shape.emplace_back(x_shape[x_rank - 1] / divisible_num);
   auto return_shape = out_shape;
-  return std::make_shared<abstract::Shape>(return_shape);
+  return std::make_shared<abstract::TensorShape>(return_shape);
 }
 
 TypePtr CompareAndBitpackInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

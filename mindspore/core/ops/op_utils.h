@@ -49,12 +49,12 @@ const std::set<TypePtr> all_types = {
 std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector<int64_t> y_shape,
                                        const std::string &op_name, const std::string &op_x_name = "input1",
                                        const std::string &op_y_name = "input2");
-abstract::ShapePtr BroadCastInferShape(const std::string &op_name,
-                                       const std::vector<abstract::AbstractBasePtr> &input_args);
+abstract::TensorShapePtr BroadCastInferShape(const std::string &op_name,
+                                             const std::vector<abstract::AbstractBasePtr> &input_args);
 int64_t ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, const int64_t &axis, const size_t dim);
-abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
-                                        const std::vector<abstract::AbstractBasePtr> &input_args,
-                                        const std::string &prim_name);
+abstract::TensorShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<abstract::AbstractBasePtr> &input_args,
+                                              const std::string &prim_name);
 TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract::AbstractBasePtr> &input_args);
 
 template <typename T>

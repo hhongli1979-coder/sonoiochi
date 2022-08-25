@@ -57,8 +57,8 @@ float ApplyMomentum::get_gradient_scale() const {
   return GetValue<float>(value_ptr);
 }
 namespace {
-abstract::ShapePtr ApplyMomentumInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ApplyMomentumInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kInputNum = 5;
@@ -69,7 +69,7 @@ abstract::ShapePtr ApplyMomentumInferShape(const PrimitivePtr &primitive,
   }
   // Infer shape
   auto v_shape = input_args[0]->BuildShape();
-  auto shape_element = v_shape->cast<abstract::ShapePtr>();
+  auto shape_element = v_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;
 }

@@ -29,7 +29,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr Im2ColInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr Im2ColInferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   constexpr size_t size_2 = 2;
   constexpr size_t size_4 = 4;
@@ -38,7 +39,7 @@ abstract::ShapePtr Im2ColInferShape(const PrimitivePtr &primitive, const std::ve
   (void)CheckAndConvertUtils::CheckInteger("dimension of input x", SizeToLong(in_shape.size()), kEqual,
                                            SizeToLong(size_4), op_name);
   if (input_args[kInputIndex0]->BuildShape()->IsDynamic()) {
-    return std::make_shared<abstract::Shape>(in_shape);
+    return std::make_shared<abstract::TensorShape>(in_shape);
   }
   (void)CheckAndConvertUtils::CheckPositiveVectorExcludeZero("spatial size of input", in_shape, op_name);
   auto ksizes_ptr = primitive->GetAttr(kKsizes);
@@ -132,7 +133,7 @@ abstract::ShapePtr Im2ColInferShape(const PrimitivePtr &primitive, const std::ve
   // current only support NCHW
   std::vector<int64_t> out_dim = {in_n, out_c, out_h, out_w};
   ShapeVector out_shape = out_dim;
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr Im2ColInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

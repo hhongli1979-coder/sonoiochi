@@ -26,7 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr CholeskyInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr CholeskyInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto input_x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, kInputIndex0);
@@ -47,7 +48,7 @@ abstract::ShapePtr CholeskyInferShape(const PrimitivePtr &primitive, const std::
                              << ", but got batch " << x_shape_list[x_dim - kRowIndex] << " × "
                              << x_shape_list[x_dim - kColIndex] << " matrices.";
   }
-  return std::make_shared<abstract::Shape>(x_shape_list);
+  return std::make_shared<abstract::TensorShape>(x_shape_list);
 }
 
 TypePtr CholeskyInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

@@ -347,15 +347,15 @@ bool CheckAndGetDynamicSlice(const AbstractBasePtr &input_arg, const std::string
   return is_dynamic;
 }
 
-abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const size_t x_index = 0;
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[x_index]->BuildShape());
   auto x_shape = shape_map[kShape];
   bool x_is_dyn =
-    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t value) { return value == abstract::Shape::SHP_ANY; });
+    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t value) { return value == abstract::TensorShape::SHP_ANY; });
 
   ShapeVector begin_v;
   ShapeVector end_v;
@@ -381,12 +381,12 @@ abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
   }
   if (!slice_dynamic) {
     ret_in_shape = ComputeInferShape(primitive, begin_v, end_v, strides_v, x_shape);
-    return std::make_shared<abstract::Shape>(ret_in_shape);
+    return std::make_shared<abstract::TensorShape>(ret_in_shape);
   }
   auto ret_shape_map = DynamicComputeInferShape(primitive, x_shape, begin_len);
   ret_in_shape = ret_shape_map[kShape];
 
-  return std::make_shared<abstract::Shape>(ret_in_shape);
+  return std::make_shared<abstract::TensorShape>(ret_in_shape);
 }
 
 TypePtr StridedSliceInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

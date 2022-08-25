@@ -52,7 +52,7 @@ AnfNodePtr ConcatFission::CreateNewConcat(const FuncGraphPtr &func_graph, const 
   }
   auto output_shape_ptr = common::AnfAlgo::GetOutputDetailShape(origin_concat_cnode, 0);
   MS_EXCEPTION_IF_NULL(output_shape_ptr);
-  auto output_shapeptr = output_shape_ptr->cast<abstract::ShapePtr>();
+  auto output_shapeptr = output_shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(output_shapeptr);
   auto output_shape = output_shapeptr->shape();
   auto output_shape_min = output_shapeptr->min_shape();
@@ -71,7 +71,7 @@ AnfNodePtr ConcatFission::CreateNewConcat(const FuncGraphPtr &func_graph, const 
   for (size_t i = begin_index; i < begin_index + offset; ++i) {
     auto last_input_shape_ptr = common::AnfAlgo::GetPrevNodeOutputDetailShape(origin_concat_cnode, i - 1);
     MS_EXCEPTION_IF_NULL(last_input_shape_ptr);
-    auto last_input_shapeptr = last_input_shape_ptr->cast<abstract::ShapePtr>();
+    auto last_input_shapeptr = last_input_shape_ptr->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(last_input_shapeptr);
     auto last_input_shape = last_input_shapeptr->shape();
     auto last_input_shape_min = last_input_shapeptr->min_shape();

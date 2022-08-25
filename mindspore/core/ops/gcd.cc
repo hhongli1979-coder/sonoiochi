@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr GcdInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr GcdInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   return BroadCastInferShape(primitive->name(), input_args);
 }
 

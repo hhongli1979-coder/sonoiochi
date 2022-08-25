@@ -26,14 +26,15 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr BetaincInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BetaincInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto a_shape = input_args[kInputIndex0]->BuildShape();
-  auto a_shape_ptr = a_shape->cast<abstract::ShapePtr>();
+  auto a_shape_ptr = a_shape->cast<abstract::TensorShapePtr>();
   auto b_shape = input_args[kInputIndex1]->BuildShape();
-  auto b_shape_ptr = b_shape->cast<abstract::ShapePtr>();
+  auto b_shape_ptr = b_shape->cast<abstract::TensorShapePtr>();
   auto x_shape = input_args[kInputIndex2]->BuildShape();
-  auto x_shape_ptr = x_shape->cast<abstract::ShapePtr>();
+  auto x_shape_ptr = x_shape->cast<abstract::TensorShapePtr>();
   if (*a_shape_ptr != *b_shape_ptr) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name << ", shape of b " << b_shape->ToString()
                              << " are not consistent with the shape a " << a_shape->ToString() << " .";

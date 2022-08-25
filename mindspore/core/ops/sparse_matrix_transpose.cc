@@ -69,19 +69,20 @@ abstract::TupleShapePtr SparseMatrixTransposeInferShape(const PrimitivePtr &prim
   }
   auto transpose_shape_shape = input_args[kInputIndex0]->BuildShape();
   MS_EXCEPTION_IF_NULL(transpose_shape_shape);
-  abstract::ShapePtr transpose_shape_shape_list = transpose_shape_shape->cast<abstract::ShapePtr>();
+  abstract::TensorShapePtr transpose_shape_shape_list = transpose_shape_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(transpose_shape_shape_list);
   auto transpose_batch_shape = input_args[kInputIndex1]->BuildShape();
   MS_EXCEPTION_IF_NULL(transpose_batch_shape);
-  abstract::ShapePtr transpose_batch_shape_list = transpose_batch_shape->cast<abstract::ShapePtr>();
+  abstract::TensorShapePtr transpose_batch_shape_list = transpose_batch_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(transpose_batch_shape_list);
   auto transpose_col_indices_shape = input_args[kInputIndex3]->BuildShape();
   MS_EXCEPTION_IF_NULL(transpose_col_indices_shape);
-  abstract::ShapePtr transpose_col_indices_shape_list = transpose_col_indices_shape->cast<abstract::ShapePtr>();
+  abstract::TensorShapePtr transpose_col_indices_shape_list =
+    transpose_col_indices_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(transpose_col_indices_shape_list);
   auto transpose_values_shape = input_args[kInputIndex4]->BuildShape();
   MS_EXCEPTION_IF_NULL(transpose_values_shape);
-  abstract::ShapePtr transpose_values_shape_list = transpose_values_shape->cast<abstract::ShapePtr>();
+  abstract::TensorShapePtr transpose_values_shape_list = transpose_values_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(transpose_values_shape_list);
   if (input_args[kInputIndex0]->isa<abstract::AbstractTensor>() &&
       !input_args[kInputIndex0]->BuildValue()->isa<AnyValue>() &&
@@ -106,16 +107,16 @@ abstract::TupleShapePtr SparseMatrixTransposeInferShape(const PrimitivePtr &prim
     }
     ShapeVector transpose_row_pointer_min_shape = {0};
     ShapeVector transpose_row_pointer_max_shape = {max_length};
-    abstract::ShapePtr transpose_row_pointers_shape_list = std::make_shared<abstract::Shape>(
+    abstract::TensorShapePtr transpose_row_pointers_shape_list = std::make_shared<abstract::TensorShape>(
       transpose_row_pointers_shape, transpose_row_pointer_min_shape, transpose_row_pointer_max_shape);
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{
       transpose_shape_shape_list, transpose_batch_shape_list, transpose_row_pointers_shape_list,
       transpose_col_indices_shape_list, transpose_values_shape_list});
   } else {
-    ShapeVector transpose_row_pointers_shape = {abstract::Shape::SHP_ANY};
+    ShapeVector transpose_row_pointers_shape = {abstract::TensorShape::SHP_ANY};
     ShapeVector transpose_row_pointer_min_shape = {0};
     ShapeVector transpose_row_pointer_max_shape = {max_length};
-    abstract::ShapePtr transpose_row_pointers_shape_list = std::make_shared<abstract::Shape>(
+    abstract::TensorShapePtr transpose_row_pointers_shape_list = std::make_shared<abstract::TensorShape>(
       transpose_row_pointers_shape, transpose_row_pointer_min_shape, transpose_row_pointer_max_shape);
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{
       transpose_shape_shape_list, transpose_batch_shape_list, transpose_row_pointers_shape_list,
