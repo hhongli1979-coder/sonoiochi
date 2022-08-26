@@ -39,7 +39,6 @@ print('=== after reduce')
 #test reduce_by_key failing as it is all in one taskchain now
 test_reduce_by_key = False
 if test_reduce_by_key:
-    ##reduceByKey not supported in stream yet
     print("============ case 2, map and reduceByKey and filter ops ========")
     par1 = mpd.Parallel(files)
     par2 = par1.flat_map(read_csv_udf)
