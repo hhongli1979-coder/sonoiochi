@@ -100,7 +100,6 @@ class ForwardExecutor {
   }
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
-  ValuePtr RunOpInMsAsync(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr GetOutput(const FrontendOpRunInfoPtr &op_run_info, bool prim_cache_hit);
   ValuePtr DoNopOutput(const FrontendOpRunInfoPtr &op_run_info) const;

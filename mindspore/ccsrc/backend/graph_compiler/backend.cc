@@ -1550,8 +1550,9 @@ void MindRTBackend::BatchBuildCallback() {
   }
 }
 
-void AssignOutputTensorAddress(const VectorRef &pre_create_outputs, const VectorRef &outputs) {
-  if (pre_create_outputs.empty()) {
+void AssignOutputTensorAddress(VectorRef *pre_create_outputs, const VectorRef &outputs) {
+  MS_EXCEPTION_IF_NULL(pre_create_outputs);
+  if (pre_create_outputs->empty()) {
     return;
   }
   auto size = outputs.size();
@@ -1559,12 +1560,12 @@ void AssignOutputTensorAddress(const VectorRef &pre_create_outputs, const Vector
     MS_LOG(WARNING) << "emtpy outputs";
     return;
   }
-  if (outputs.size() != pre_create_outputs.size()) {
-    MS_LOG(EXCEPTION) << "outputs.size " << outputs.size() << " pre_create_outputs.size " << pre_create_outputs.size();
+  if (outputs.size() != pre_create_outputs->size()) {
+    MS_LOG(EXCEPTION) << "outputs.size " << outputs.size() << " pre_create_outputs.size " << pre_create_outputs->size();
   }
   for (size_t i = 0; i < outputs.size(); ++i) {
     auto cur_output = outputs[i];
-    auto pre_output = pre_create_outputs[i];
+    auto pre_output = pre_create_outputs->operator[](i);
     if (!utils::isa<TensorPtr>(cur_output) || !utils::isa<TensorPtr>(pre_output)) {
       MS_LOG(EXCEPTION) << "Not tensor";
     }
@@ -1590,7 +1591,7 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
                                graph_compiler_info->device_contexts_.front());
   UpdateOutput(output_nodes, outputs);
 
-  AssignOutputTensorAddress(op_run_info->outputs, *outputs);
+  AssignOutputTensorAddress(op_run_info->pre_outputs, *outputs);
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -1658,7 +1659,7 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
   }
   UpdateOutput(output_nodes, outputs);
 
-  AssignOutputTensorAddress(op_run_info->outputs, *outputs);
+  AssignOutputTensorAddress(op_run_info->pre_outputs, *outputs);
 
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddress(graph, device_context);

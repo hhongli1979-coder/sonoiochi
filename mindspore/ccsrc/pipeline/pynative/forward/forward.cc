@@ -678,57 +678,6 @@ void CreateTensorsByAbstract(const AbstractBasePtr &abs, VectorRef *output) {
   }
 }
 
-ValuePtr ForwardExecutor::RunOpInMsAsync(const FrontendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  MS_LOG(DEBUG) << "RunOpInMs start";
-  mindspore::ScopedLongRunning long_running;
-
-  // Create output Tensors by output abstract
-  auto abs = op_run_info->base_op_run_info.abstract;
-  VectorRef pre_create_outputs;
-  CreateTensorsByAbstract(abs, &pre_create_outputs);
-
-  auto async_func = [this, pre_create_outputs](const FrontendOpRunInfoPtr &op_run_info) {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-    const auto &cur_target = GetCurrentDeviceTarget(op_run_info->op_prim);
-    op_run_info->base_op_run_info.device_target = cur_target;
-    CheckIfNeedSyncForHeterogeneous(cur_target);
-    PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
-    dynamic_shape()->UpdateInputTensorToDynamicShape(op_run_info);
-    // get graph info for checking it whether existing in the cache
-    GetSingleOpGraphInfo(op_run_info);
-    VectorRef outputs;
-    auto backend_op_run_info =
-      std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), pre_create_outputs, true, false);
-#if defined(__APPLE__)
-    backend_op_run_info->base_op_run_info.lazy_build = false;
-#endif
-
-    if (enable_mind_rt_) {
-      const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target);
-      MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-      cur_mind_rt_backend->RunOp(backend_op_run_info, &outputs);
-    } else {
-      auto cur_session = GetCurrentSession(cur_target);
-      MS_EXCEPTION_IF_NULL(cur_session);
-      cur_session->RunOp(backend_op_run_info, &outputs);
-    }
-
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
-  };
-
-  // Run Op Async
-  /// future_ = std::async(async_func, op_run_info);
-  /// future_.wait();
-  
-  async_func(op_run_info);
-
-  // Return tensors
-  return PyNativeAlgo::DataConvert::VectorRefToValue(pre_create_outputs);
-}
-
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOpInMs start";
@@ -751,7 +700,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   GetSingleOpGraphInfo(op_run_info);
   VectorRef outputs;
   auto backend_op_run_info =
-    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), pre_create_outputs, true, false);
+    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), &pre_create_outputs, true, false);
 #if defined(__APPLE__)
   backend_op_run_info->base_op_run_info.lazy_build = false;
 #endif
