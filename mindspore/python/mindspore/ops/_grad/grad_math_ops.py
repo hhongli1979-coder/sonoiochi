@@ -510,12 +510,11 @@ def get_bprop_mod(self):
 def get_bprop_square(self):
     """Grad definition for `Square` operation."""
     mul_func = P.Mul()
-    fill_func = P.Fill()
     dtype = P.DType()
 
     def bprop(x, out, dout):
         temp = mul_func(dout, x)
-        dx = mul_func(fill_func(dtype(temp), shape_op(x), 2.0), temp)
+        dx = mul_func(F.cast(2.0, dtype(temp)), temp)
         return (dx,)
 
     return bprop
@@ -946,14 +945,19 @@ def get_bprop_reduce_mean(self):
     cast = P.Cast()
     dtype = P.DType()
 
+    def _get_num_elements(x):
+        x_flat = reshape(x, (-1,))
+        num_elements = dyn_shape_op(x_flat)
+        return num_elements
+
     def bprop(x, axis, out, dout):
         grad = _sum_grad(x, axis, dout)
         shape_x = shape_op(x)
         shape_out = shape_op(out)
         if is_shape_unknown(shape_x):
-            shape_x = dyn_shape_op(x)
-            shape_out = dyn_shape_op(out)
-            div_shape = reduce_prod(shape_x) / reduce_prod(shape_out)
+            x_num_elements = _get_num_elements(x)
+            out_num_elements = _get_num_elements(out)
+            div_shape = x_num_elements / out_num_elements
             dx = div_op(grad, cast(div_shape, dtype(grad)))
         else:
             div_shape = F.shape_mul(shape_x) / F.shape_mul(shape_out)

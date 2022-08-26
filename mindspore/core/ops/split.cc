@@ -63,13 +63,9 @@ abstract::TupleShapePtr SplitInferShape(const PrimitivePtr &primitive, const std
   if (!x_shape_ptr->IsDynamic() || output_shape[pos] > 0) {
     output_shape[pos] = x_shape[pos] / output_num_value;
   }
-  auto output_shape_min = x_shape_min;
-  output_shape_min[pos] = x_shape_min[pos] / output_num_value;
-  auto output_shape_max = x_shape_max;
-  output_shape_max[pos] = x_shape_max[pos] / output_num_value;
   std::vector<abstract::BaseShapePtr> output_list;
   for (int64_t i = 0; i < output_num_value; ++i) {
-    abstract::ShapePtr output = std::make_shared<abstract::Shape>(output_shape, output_shape_min, output_shape_max);
+    abstract::ShapePtr output = std::make_shared<abstract::Shape>(output_shape);
     output_list.push_back(output);
   }
   return std::make_shared<abstract::TupleShape>(output_list);
