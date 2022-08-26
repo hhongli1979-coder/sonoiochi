@@ -98,6 +98,9 @@ ValueNodePtr CreateKeepPorbValueNode(const FuncGraphPtr &func_graph, const AnfNo
 }
 
 std::vector<int64_t> CalGenMaskOutputShape(const std::vector<int64_t> &shape) {
+  if (mindspore::IsDynamic(shape)) {
+    return {abstract::Shape::SHP_ANY};
+  }
   auto output_size = std::accumulate(shape.begin(), shape.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
   auto output_count = output_size / kMaskAlignNum;
   if (output_size % kMaskAlignNum != 0) {
@@ -199,10 +202,8 @@ CNodePtr CreateDropoutGenMaskCNode(const FuncGraphPtr &func_graph, const CNodePt
 
   std::shared_ptr<abstract::AbstractTensor> gen_mask_abstract;
   if (input_shape->IsDynamic()) {
-    ShapeVector mask_shp = {abstract::Shape::SHP_ANY};
-    ShapeVector mask_min_shp = CalGenMaskOutputShape(input_shape->min_shape());
-    ShapeVector mask_max_shp = CalGenMaskOutputShape(input_shape->max_shape());
-    auto gen_mask_shape = std::make_shared<abstract::Shape>(mask_shp, mask_min_shp, mask_max_shp);
+    ShapeVector mask_shp = CalGenMaskOutputShape(input_shape->shape());
+    auto gen_mask_shape = std::make_shared<abstract::Shape>(mask_shp);
     MS_EXCEPTION_IF_NULL(gen_mask_shape);
     gen_mask_abstract = std::make_shared<abstract::AbstractTensor>(kUInt8, gen_mask_shape);
   } else {
