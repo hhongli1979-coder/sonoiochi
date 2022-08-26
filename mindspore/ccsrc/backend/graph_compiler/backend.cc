@@ -1565,8 +1565,12 @@ void AssignOutputTensorAddress(const VectorRef &pre_create_outputs, const Vector
   for (size_t i = 0; i < outputs.size(); ++i) {
     auto cur_output = outputs[i];
     auto pre_output = pre_create_outputs[i];
-    auto cur_tensor = cur_output.cast<TensorPtr>();
-    auto pre_tensor = pre_output.cast<TensorPtr>();
+    if (!utils::isa<TensorPtr>(cur_output) || !utils::isa<TensorPtr>(pre_output)) {
+      MS_LOG(EXCEPTION) << "Not tensor";
+    }
+
+    auto cur_tensor = utils::cast<TensorPtr>(cur_output);
+    auto pre_tensor = utils::cast<TensorPtr>(pre_output);
     pre_tensor->set_device_address(cur_tensor->device_address());
   }
 }

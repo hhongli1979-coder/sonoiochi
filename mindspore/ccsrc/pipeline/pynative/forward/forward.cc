@@ -503,7 +503,11 @@ ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_
     if (kVmOperators.find(op_run_info->base_op_run_info.op_name) != kVmOperators.end()) {
       result = RunOpInVM(op_run_info);
     } else {
-      result = RunOpInMsAsync(op_run_info);
+      if (op_run_info->base_op_run_info.op_name == prim::kPrimGetNext->name()) {
+        result = RunOpInMs(op_run_info);
+      } else {
+        result = RunOpInMsAsync(op_run_info);
+      }
     }
 #else
     result = RunOpInVM(op_run_info);
@@ -655,20 +659,24 @@ void CreateTensorsByAbstract(const AbstractBasePtr &abs, VectorRef *output) {
   if (abs->isa<abstract::AbstractTensor>()) {
     auto type = abs->BuildType();
     MS_EXCEPTION_IF_NULL(type);
+    auto tensor_type = type->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_type);
+    auto element = tensor_type->element();
+    MS_EXCEPTION_IF_NULL(element);
     auto base_shape = abs->BuildShape();
     MS_EXCEPTION_IF_NULL(base_shape);
     auto shape = base_shape->cast<abstract::ShapePtr>();
     MS_EXCEPTION_IF_NULL(shape);
-    output->emplace_back(std::make_shared<tensor::Tensor>(type->type_id(), shape->shape()));
+    output->emplace_back(std::make_shared<tensor::Tensor>(element->type_id(), shape->shape()));
   } else if (abs->isa<abstract::AbstractTuple>()) {
     auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
     MS_EXCEPTION_IF_NULL(abs_tuple);
     const auto &elements = abs_tuple->elements();
-    VectorRef tuple_output;
+    //VectorRef tuple_output;
     for (const auto &element : elements) {
-      CreateTensorsByAbstract(element, &tuple_output);
+      CreateTensorsByAbstract(element, output);
     }
-    output->emplace_back(tuple_output);
+    //output->emplace_back(tuple_output);
   } else {
     MS_LOG(EXCEPTION) << "Abstract type not support now, " << abs->ToString();
   }
@@ -684,7 +692,7 @@ ValuePtr ForwardExecutor::RunOpInMsAsync(const FrontendOpRunInfoPtr &op_run_info
   VectorRef pre_create_outputs;
   CreateTensorsByAbstract(abs, &pre_create_outputs);
 
-  auto async_func = [this](const FrontendOpRunInfoPtr &op_run_info, const VectorRef &pre_create_outputs){
+  auto async_func = [this, pre_create_outputs](const FrontendOpRunInfoPtr &op_run_info) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
@@ -716,8 +724,10 @@ ValuePtr ForwardExecutor::RunOpInMsAsync(const FrontendOpRunInfoPtr &op_run_info
   };
 
   // Run Op Async
-  future_ = std::async(async_func, op_run_info, pre_create_outputs);
-  future_.wait();
+  /// future_ = std::async(async_func, op_run_info);
+  /// future_.wait();
+  
+  async_func(op_run_info);
 
   // Return tensors
   return PyNativeAlgo::DataConvert::VectorRefToValue(pre_create_outputs);
