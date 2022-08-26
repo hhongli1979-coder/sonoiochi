@@ -21,7 +21,8 @@ class DirectedGraph:
     This class holds the nodes of all the pandas objects in the session.
     """
     def __init__(self):
-        self.graph = nx.MultiDiGraph()
+        #self.graph = nx.MultiDiGraph()
+        self.graph = nx.DiGraph()
         self._node_id = 0
         self._edge_id = 0
 
@@ -247,7 +248,15 @@ class DirectedGraph:
         inner_plan.add_edge(node_id, inner_plan.root)
         inner_plan.root = node_id
         self.delete_node(node_id)
-        
+
+    def longest_paths(self):
+        SG = self.graph.copy()
+        paths = []
+        while len(SG.nodes) > 0:
+            longest = nx.dag_longest_path(SG)
+            paths.append(longest)
+            SG.remove_nodes_from(longest)
+        return paths
 
 class ValidatedPlan(DirectedGraph):
     """
@@ -288,18 +297,15 @@ class ExecutionPlan(DirectedGraph):
         super().__init__()
         self.root = None
 
-
-    def add_executor(self, node_id, executor):
-        self.graph.nodes[node_id]['executor'] = executor
-
+    def add_executor(self, node_id, executor_handle, executor_id):
+        self.graph.nodes[node_id]['executor'] = (executor_handle, executor_id)
 
     def get_executor(self, node_id):
         try:
-            result = self.graph.nodes[node_id]['executor']
+            executor_handle, executor_id = self.graph.nodes[node_id]['executor']
         except KeyError:
             return None
         else:
-            return result
+            return executor_handle, executor_id
 
 
-    

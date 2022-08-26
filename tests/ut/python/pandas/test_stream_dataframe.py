@@ -6,18 +6,25 @@ from collections.abc import Iterable
 import time
 
 
+def test_gb():
+    df = mpd.read_csv('test_gb.csv', chunksize=1)
+    g = df.groupby('a')
+    df = g.sum(parallelism=2)
+    df = df.file_sink('output_gb.csv', chunksize=1)
+    t1 = time.time()
+    result = mpd.debug(df, pr_details=True, pr_stats=True)
+    t2 = time.time()
+    print('total time', t2-t1)
 
-df = mpd.read_csv('test_gb.csv', chunksize=1)
-g = df.groupby('a')
-df = g.sum()
-df = df.file_sink('output_gb.csv', chunksize=1)
-t1 = time.time()
-result = mpd.debug(df, pr_details=True, pr_stats=True)
-t2 = time.time()
-print('total time', t2-t1)
-#time.sleep(5)
-#print('result', result)
-#last = result.backend_frame.values()[0]
-#for key, value in last.items():
-#    print(value)
+def test_gb_large():
+    df = mpd.read_csv('test_gb_large.csv', chunksize=1000000)
+    g = df.groupby('a')
+    df = g.sum(parallelism=5)
+    df = df.file_sink('output_gb_large2.csv', chunksize=1000)
+    t1 = time.time()
+    result = mpd.debug(df, pr_details=True, pr_stats=True)
+    t2 = time.time()
+    print('total time', t2-t1)
 
+#test_gb()
+test_gb_large()

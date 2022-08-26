@@ -11,7 +11,7 @@ class StreamExecutor:
     def __init__(self, exid, plan):
         self.exid = exid
         self.op_chain = []
-        self.dest_executors = []
+        self.dest_list = []
         self.input_queue = queue.Queue()
         self.is_source = False
         self.is_source_rep = False # if the source node should repartition
@@ -55,11 +55,7 @@ class StreamExecutor:
         self.need_get=True
 
     def build_keyby(self, node_id, fn):
-        op = ops.KeyByOp(fn, self.dest_executors)
-        self.op_chain.append(op)
-
-    def build_key_reduce(self, node_id, fn):
-        op = ops.KeyReduceOp(fn)
+        op = ops.KeyByOp(fn, self.dest_list)
         self.op_chain.append(op)
 
     def build_key_reduce(self, node_id, fn):
@@ -124,15 +120,16 @@ class StreamExecutor:
                 #print("ignoring as simple refernece... ", node_id, func, name)
         return 0
 
-    def add_dest_executor(self, exid, executor):
-        self.dest_executors.append((exid, executor))
+    def add_destinations(self, dest_dict):
+        keys = list(dest_dict.keys())
+        self.dest_list = dest_dict[keys[0]]
         return 0
 
     def set_num_children(self, num_children):
         self.num_children = num_children
         return 0
 
-    def put(self, data):
+    def put(self, chain_id, data):
         #hack: wrap data with list. pandas dataframe has a bug with queue.get
         if type(data) == str and data == 'STOP':
             self.input_queue.put(data)
@@ -142,12 +139,12 @@ class StreamExecutor:
     def get(self):
         return self.sink_outputs
 
-    def run(self):
+    def run(self, chain_id):
         try:
-            print('start executor', self.exid, 'is_source', self.is_source, ' dest=', self.dest_executors)
+            print('start executor', self.exid, 'is_source', self.is_source, ' dest=', self.dest_list)
             output=None
             if self.is_source or self.is_source_rep:
-                num_dest = len(self.dest_executors)
+                num_dest = len(self.dest_list)
                 cur_dest_idx = 0
                 source_op = self.op_chain[0]
                 for data in source_op:
@@ -155,17 +152,17 @@ class StreamExecutor:
                     if self.need_get:
                         data = data.item().get()
 
-                    if self.dest_executors:
+                    if self.dest_list:
                         if self.is_source:
-                            dest_id, dest = self.dest_executors[cur_dest_idx]
-                            dest.put.remote(data)
+                            dest = self.dest_list[cur_dest_idx]
+                            dest.executor_handle.put.remote(dest.chain_id, data)
                             cur_dest_idx += 1
                             if cur_dest_idx >= num_dest:
                                 cur_dest_idx = 0
                         elif self.is_source_rep:
                             for j in range(mpd.config.partition_shape[1]):
-                                dest_id, dest = self.dest_executors[cur_dest_idx]
-                                dest.put.remote(data[j])
+                                dest = self.dest_list[cur_dest_idx]
+                                dest.executor_handle.put.remote(dest.chain_id, data[j])
                                 cur_dest_idx += 1
                                 if cur_dest_idx >= num_dest:
                                     cur_dest_idx = 0
@@ -185,17 +182,16 @@ class StreamExecutor:
                         for op in self.op_chain:
                             output = op(output)
                         if output is not None:
-                            if self.dest_executors:
-                                for dest_id, dest in self.dest_executors:
-                                    #put function wraps output in list
-                                    ray.get(dest.put.remote(output))
+                            if self.dest_list:
+                                for dest in self.dest_list:
+                                    ray.get(dest.executor_handle.put.remote(dest.chain_id, output))
                             else:
                                 self.sink_outputs.append(output)
-        
+
             #process loop has stopped
-            if self.dest_executors:
-                for dest_id, dest in self.dest_executors:
-                    ray.get(dest.put.remote('STOP'))
+            if self.dest_list:
+                for dest in self.dest_list:
+                    ray.get(dest.executor_handle.put.remote(dest.chain_id, 'STOP'))
             ## Output final output values ONLYL
             ##if we want to output a reduce for every partition then remove this code
             elif output is not None and isinstance(self.op_chain[0], ops.ReduceOp):
@@ -205,4 +201,3 @@ class StreamExecutor:
 
         print('executor ', self.exid, ' stopped')
         return self.exid
-

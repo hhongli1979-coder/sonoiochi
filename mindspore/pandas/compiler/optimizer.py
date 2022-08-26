@@ -14,7 +14,7 @@
 # ============================================================================
 import math
 import pandas
-
+import mindspore.pandas as mpd
 from .graph import LogicalPlan, PhysicalPlan
 from .statistics import Statistics
 from .query_plan import Function, Operator, fn_op_map
@@ -767,9 +767,15 @@ class Optimizer:
                     chain_nodes.append(source_node_id)
 
 
+                ##get first node parallelism
+                node, op, fn = self.get_node(node_id)
+                args = node['args']
+                kwargs = {}
+                if 'parallelism' in args:
+                    kwargs['parallelism'] = args['parallelism']
                 ##OPEN: shoudl we check other nodes here first???
                 task_graph.copy_graph(self.phys_plan, chain_nodes)
-                new_node_id = self.phys_plan.add_node(name=cur_op, func=Function.TASKCHAIN, _graph=task_graph, stats=cur_node['stats'])
+                new_node_id = self.phys_plan.add_node(name=cur_op, func=Function.TASKCHAIN, _graph=task_graph, stats=cur_node['stats'], **kwargs)
                 ##repalce current node with task chain node
                 if source_node_id:
                     self.phys_plan.remove_edge(node_id, source_node_id)

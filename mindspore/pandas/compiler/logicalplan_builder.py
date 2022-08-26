@@ -196,7 +196,7 @@ class LogicalPlanBuilder:
         else:
             raise NotImplementedError(f"Aggregate function '{op_name}' is not yet supported in lazy mode.")
 
-        node_id = cls.dag.add_1op_node(name=Operator.REDUCEBYKEY, func=func, child=input_dataframe.node_id)
+        node_id = cls.dag.add_1op_node(name=Operator.REDUCEBYKEY, func=func, child=input_dataframe.node_id, **kwargs)
         if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy):
             df = mpd.Series()
         else:
