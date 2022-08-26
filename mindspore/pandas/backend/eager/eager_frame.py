@@ -34,7 +34,7 @@ class EagerFrame(BaseFrame):
         # create an empty frame
         if partitions is None:
             part = Partition.put(pandas.DataFrame())
-            self.partitions = np.array([part])
+            self.partitions = np.array([[part]])
         else:
             self.partitions = partitions
 

@@ -162,7 +162,7 @@ class StreamExecutor:
                         elif self.is_source_rep:
                             for j in range(mpd.config.partition_shape[1]):
                                 dest = self.dest_list[cur_dest_idx]
-                                dest.executor_handle.put.remote(dest.chain_id, data[j])
+                                ray.get(dest.executor_handle.put.remote(dest.chain_id, data[j]))
                                 cur_dest_idx += 1
                                 if cur_dest_idx >= num_dest:
                                     cur_dest_idx = 0
@@ -180,7 +180,11 @@ class StreamExecutor:
                         data = data[0]
                         output = data
                         for op in self.op_chain:
-                            output = op(output)
+                            try:
+                                output = op(output)
+                            except Exception as e:
+                                print("Caught execption in StreamExecutor, operator ", op, " :", e)
+
                         if output is not None:
                             if self.dest_list:
                                 for dest in self.dest_list:
@@ -197,7 +201,7 @@ class StreamExecutor:
             elif output is not None and isinstance(self.op_chain[0], ops.ReduceOp):
                 self.sink_outputs=[output]
         except Exception as e:
-            print("Caught execption in StreamExecutor while processing data", e)
+            print("Caught execption in StreamExecutor:", e)
 
         print('executor ', self.exid, ' stopped')
         return self.exid

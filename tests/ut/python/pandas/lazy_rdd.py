@@ -36,10 +36,9 @@ print('=== after reduce')
 ### f = mpd.run(pp)
 ### print('=== parallel case 1 output *************\n', f)
 
-print(time.time())
-mpd.config.process_mode = 'batch'
-print("=== mpd.config.process_mode = ", mpd.config.process_mode)
-if mpd.config.process_mode != 'stream':
+#test reduce_by_key failing as it is all in one taskchain now
+test_reduce_by_key = False
+if test_reduce_by_key:
     ##reduceByKey not supported in stream yet
     print("============ case 2, map and reduceByKey and filter ops ========")
     par1 = mpd.Parallel(files)

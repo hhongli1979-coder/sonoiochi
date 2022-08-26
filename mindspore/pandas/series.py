@@ -46,6 +46,8 @@ class Series(PlanOpMixin):
             if data is not None:
                 # Build a leaf node for this DataFrame object
                 self = self._qc.leaf_series(self, self._index)
+            else:
+                self.backend_frame = BaseFrame.create()
         else:
             from .compiler.query_compiler import QueryCompiler as qc
             self._qc = qc
@@ -111,6 +113,14 @@ class Series(PlanOpMixin):
     @property
     def values(self):
         return self.to_numpy()
+
+    @property
+    def node_id(self):
+        return self.backend_frame._node_id
+
+    @node_id.setter
+    def node_id(self, node_id):
+        self.backend_frame._node_id = node_id
 
     def groupby(
             self,
