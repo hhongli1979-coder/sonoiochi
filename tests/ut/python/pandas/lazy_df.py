@@ -1,7 +1,7 @@
-import mindspore.pandas as mpd
-from mindspore.pandas.compiler.query_plan import Operator
-import pandas as pd
+""" Temp - Test mindspore pandas DataFrame in lazy mode """
 import numpy as np
+import pandas as pd
+import mindspore.pandas as mpd
 
 
 def println():
@@ -11,32 +11,29 @@ def println():
 def read_csv_udf(name):
     df = pd.read_csv(name).values
     return df
-def myreduce(r1, r2):
-    ##jsut return first variable... this is fist lnie of file
+
+
+def myreduce(r1):
+    ## just return first variable... this is first line of file
     return r1
+
 
 files = ['test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt']
 
 mpd.config.process_mode = "batch"
 mpd.config.mode = 'lazy'
-mpd.config.mode = 'lazy'
-## Need to run in dist mode.. failing.. will loook inti it in next PR
+## Need to run in dist mode.. failing.. will look into in near future
 mpd.config.runtime = 'notdist'
-#mpd.config.concurrency = 'multithread'
+# mpd.config.concurrency = 'multithread'
 
-df1 = mpd.DataFrame(np.arange(20).reshape(4,5))
+df1 = mpd.DataFrame(np.arange(20).reshape(4, 5))
 df2 = df1.sum()
 
-#mpd.explain(pp)
+# mpd.explain(df2)
 f = mpd.debug(df2, pr_details=True)
-#f = mpd.run(pp, debug=True)
-#print(f)
-print('df after reduce *******', f)
-df1 = pd.DataFrame(np.arange(20).reshape(4,5))
-df2 = df1.sum()
-print('expected result*******', df2)
-#par3 = mpd.run(par2)
-#par3 = mpd.run(par2)
-#mpd.explain_detail(par2)
-#print("part3" , par3)
+# f = mpd.run(df2, debug=True)
+print('=== df2 after debug or run *******\n', f)
 
+df1 = pd.DataFrame(np.arange(20).reshape(4, 5))
+df2 = df1.sum()
+print('=== expected result *******\n', df2)
