@@ -1638,13 +1638,13 @@ class Fill(PrimitiveWithInfer):
             out = {
                 'value': Tensor(ret),
                 'shape': dims['value'],
-                'dtype': x['dtype'],
+                'dtype': dtype['value'],
             }
         else:
             out = {
                 'value': None,
                 'shape': dims['value'],
-                'dtype': x['dtype'],
+                'dtype': dtype['value'],
             }
         return out
 

@@ -468,7 +468,8 @@ class Dense(Cell):
         if self.activation_flag:
             x = self.activation(x)
         if len(x_shape) != 2:
-            out_shape = x_shape[:-1] + (-1,)
+            output_last_dim = self.shape_op(self.weight)[0]
+            out_shape = x_shape[:-1] + (output_last_dim,)
             x = self.reshape(x, out_shape)
         return x
 

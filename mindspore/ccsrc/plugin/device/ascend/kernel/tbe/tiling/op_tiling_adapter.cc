@@ -124,13 +124,10 @@ void OpTilingCalculateAdapter::ConvertInputShapeAndType(const CNodePtr &node, ::
   for (size_t i = 0; i < input_size; i++) {
     // ms info
     auto real_index = AnfAlgo::GetInputIndexInGraph(node, i);
-    auto input_node_with_idx = common::AnfAlgo::GetPrevNodeOutput(node, real_index);
-    auto input_node = input_node_with_idx.first;
-    auto input_index = input_node_with_idx.second;
-    auto ms_ori_shape = common::AnfAlgo::GetOutputInferShape(input_node, input_index);
-    auto ms_shape = AnfAlgo::GetOutputDeviceShape(input_node, input_index);
-    auto ms_format = AnfAlgo::GetOutputFormat(input_node, input_index);
-    auto ms_dtype = AnfAlgo::GetOutputDeviceDataType(input_node, input_index);
+    auto ms_ori_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, real_index);
+    auto ms_shape = AnfAlgo::GetInputDeviceShape(node, real_index);
+    auto ms_format = AnfAlgo::GetInputFormat(node, real_index);
+    auto ms_dtype = AnfAlgo::GetOutputDeviceDataType(node, real_index);
 
     // ge info
     ::ge::DataType ge_dtype = ascend::GeTypesConvert::TransTypeIdToGeDataType(ms_dtype);
