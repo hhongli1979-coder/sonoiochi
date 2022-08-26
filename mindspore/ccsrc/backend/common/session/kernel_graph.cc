@@ -987,22 +987,9 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
 }
 
 void KernelGraph::ReplaceNode(const AnfNodePtr &old_anf_node, const AnfNodePtr &new_anf_node) {
-  MS_EXCEPTION_IF_NULL(inputs_);
-  auto it = node_output_edges_.find(old_anf_node);
-  if (it == node_output_edges_.end()) {
-    MS_LOG(WARNING) << "Old node not found " << old_anf_node->DebugString();
-    return;
-  }
-  for (auto &user : it->second) {
-    auto user_cnode = dyn_cast<CNode>(user.first);
-    MS_EXCEPTION_IF_NULL(user_cnode);
-    auto &inputs = user_cnode->inputs();
-    for (size_t i = 1; i < inputs.size(); i++) {
-      if (inputs[i] == old_anf_node) {
-        user_cnode->set_input(i, new_anf_node);
-      }
-    }
-  }
+  auto manager = this->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  manager->Replace(old_anf_node, new_anf_node);
 }
 
 void KernelGraph::UpdateExecuteKernelStreamLabel() {
