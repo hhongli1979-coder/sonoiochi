@@ -22,8 +22,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ApplyRMSPropInferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ApplyRMSPropInferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   MS_LOG(INFO) << "For '" << op_name << "', it's now doing infer shape.";
@@ -33,10 +33,10 @@ abstract::ShapePtr ApplyRMSPropInferShape(const PrimitivePtr &primitive,
   auto ms_shape = input_args[1]->BuildShape();
   auto mom_shape = input_args[2]->BuildShape();
   auto grad_shape = input_args[4]->BuildShape();
-  auto var_shape_ptr = var_shape->cast<abstract::ShapePtr>();
-  auto ms_shape_ptr = ms_shape->cast<abstract::ShapePtr>();
-  auto mom_shape_ptr = mom_shape->cast<abstract::ShapePtr>();
-  auto grad_shape_ptr = grad_shape->cast<abstract::ShapePtr>();
+  auto var_shape_ptr = var_shape->cast<abstract::TensorShapePtr>();
+  auto ms_shape_ptr = ms_shape->cast<abstract::TensorShapePtr>();
+  auto mom_shape_ptr = mom_shape->cast<abstract::TensorShapePtr>();
+  auto grad_shape_ptr = grad_shape->cast<abstract::TensorShapePtr>();
   // var and ms must have the same shape when is not dynamic
   if (!var_shape_ptr->IsDynamic() && !ms_shape_ptr->IsDynamic()) {
     if (*var_shape != *ms_shape) {
@@ -61,7 +61,7 @@ abstract::ShapePtr ApplyRMSPropInferShape(const PrimitivePtr &primitive,
                                << grad_shape->ToString() << ", 'var' shape: " << var_shape->ToString() << ".";
     }
   }
-  auto shape_element = var_shape->cast<abstract::ShapePtr>();
+  auto shape_element = var_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;
 }

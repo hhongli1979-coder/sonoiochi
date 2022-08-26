@@ -285,7 +285,7 @@ ShapeVector GetShape(const AnfNodePtr &node) {
     MS_LOG(EXCEPTION) << "The shape of node " << node->fullname_with_scope() << " should be of type Shape, but got "
                       << shape->ToString();
   }
-  auto shape_vec = shape->cast<abstract::ShapePtr>()->shape();
+  auto shape_vec = shape->cast<abstract::TensorShapePtr>()->shape();
   if (shape_vec.empty()) {
     shape_vec.push_back(1);
   }

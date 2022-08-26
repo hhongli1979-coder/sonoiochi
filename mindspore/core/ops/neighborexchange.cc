@@ -139,7 +139,7 @@ void NeighborExchangeCheck(const PrimitivePtr &primitive, const std::vector<Abst
     MS_EXCEPTION_IF_NULL(abstract_element[i]);
     auto arg_base_shape = abstract_element[i]->BuildShape();
     MS_EXCEPTION_IF_NULL(arg_base_shape);
-    auto shape = arg_base_shape->cast<abstract::ShapePtr>();
+    auto shape = arg_base_shape->cast<abstract::TensorShapePtr>();
     if (shape == nullptr) {
       MS_EXCEPTION(ArgumentError) << "For '" << prim_name << "', input[" << i << "] must be a tensor.";
     }
@@ -166,12 +166,12 @@ abstract::BaseShapePtr NeighborExchangeInferShape(const PrimitivePtr &primitive)
     auto each_shape_value = value->cast<ValueSequencePtr>();
     MS_EXCEPTION_IF_NULL(each_shape_value);
     std::vector<int64_t> each_shape = GetValue<std::vector<int64_t>>(each_shape_value);
-    BaseShapePtr base_shape = std::make_shared<abstract::Shape>(each_shape);
+    BaseShapePtr base_shape = std::make_shared<abstract::TensorShape>(each_shape);
     MS_EXCEPTION_IF_NULL(base_shape);
     base_shape_list.push_back(base_shape);
   }
   if (base_shape_list.empty()) {
-    return std::make_shared<abstract::Shape>();
+    return std::make_shared<abstract::TensorShape>();
   }
   return std::make_shared<abstract::TupleShape>(base_shape_list);
 }

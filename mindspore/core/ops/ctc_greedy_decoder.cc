@@ -68,11 +68,11 @@ AbstractBasePtr CTCGreedyDecoderInfer(const abstract::AnalysisEnginePtr &, const
   ShapeVector log_probability_shape = {inputs_x_shape[1], 1};
 
   auto decoded_indices = std::make_shared<abstract::AbstractTensor>(
-    kInt64, std::make_shared<mindspore::abstract::Shape>(decoded_indices_shape, decoded_indices_min_shape,
-                                                         decoded_indices_max_shape));
+    kInt64, std::make_shared<mindspore::abstract::TensorShape>(decoded_indices_shape, decoded_indices_min_shape,
+                                                               decoded_indices_max_shape));
   auto decoded_values = std::make_shared<abstract::AbstractTensor>(
-    kInt64, std::make_shared<mindspore::abstract::Shape>(decoded_values_shape, decoded_values_min_shape,
-                                                         decoded_values_max_shape));
+    kInt64, std::make_shared<mindspore::abstract::TensorShape>(decoded_values_shape, decoded_values_min_shape,
+                                                               decoded_values_max_shape));
   auto decoded_shape = std::make_shared<abstract::AbstractTensor>(kInt64, decoded_shape_shape);
   auto log_probability =
     std::make_shared<abstract::AbstractTensor>(inputs_x_ptr->element()->BuildType(), log_probability_shape);

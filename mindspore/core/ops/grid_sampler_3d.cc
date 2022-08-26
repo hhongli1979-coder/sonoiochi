@@ -23,8 +23,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr GridSampler3DInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr GridSampler3DInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto grid_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   const size_t kFive = 5;
@@ -49,7 +49,7 @@ abstract::ShapePtr GridSampler3DInferShape(const PrimitivePtr &primitive,
   }
   std::vector<int64_t> output_shape = {input_x_shape[kInputIndex0], input_x_shape[kInputIndex1],
                                        grid_shape[kInputIndex1], grid_shape[kInputIndex2], grid_shape[kInputIndex3]};
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr GridSampler3DInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

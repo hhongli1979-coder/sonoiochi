@@ -1366,17 +1366,17 @@ void OnnxExporter::SetValueInfoType(const AnfNodePtr &node, onnx::ValueInfoProto
   auto dtype = GetOutputType(node, output_index);
   auto shape = node->Shape();
 
-  abstract::ShapePtr output_shape;
+  abstract::TensorShapePtr output_shape;
   if (shape->isa<abstract::TupleShape>()) {
     auto tuple_shape = dyn_cast<abstract::TupleShape>(shape);
     auto base_shape = tuple_shape->shape().at(static_cast<size_t>(output_index));
-    output_shape = dyn_cast<abstract::Shape>(base_shape);
+    output_shape = dyn_cast<abstract::TensorShape>(base_shape);
     if (output_shape == nullptr) {
       MS_LOG(EXCEPTION) << "Expected " << node->ToString() << " to output a tuple of tensors. Instead got "
                         << base_shape->ToString() << " from output " << output_index;
     }
-  } else if (shape->isa<abstract::Shape>()) {
-    output_shape = dyn_cast<abstract::Shape>(shape);
+  } else if (shape->isa<abstract::TensorShape>()) {
+    output_shape = dyn_cast<abstract::TensorShape>(shape);
   } else {
     MS_LOG(EXCEPTION) << "Unsupported shape: " << shape->ToString();
   }
@@ -1674,7 +1674,7 @@ void OnnxExporter::ExportPrimStridedSlice(const FuncGraphPtr &, const CNodePtr &
   }
   auto end_value_node = dyn_cast<ValueNode>(end);
   auto end_value = GetValue<std::vector<int64_t>>(end_value_node->value());
-  const auto &x_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape())->shape();
+  const auto &x_shape = dyn_cast<abstract::TensorShape>(node->input(kOneNum)->Shape())->shape();
   auto end_ignore_mask = GetOpAttribute<int64_t>(node, "end_mask");
   for (size_t i = 0; i < end_value.size(); ++i) {
     if ((static_cast<uint64_t>(end_ignore_mask) & (1 << i)) != 0) {
@@ -1730,7 +1730,7 @@ onnx::NodeProto *OnnxExporter::PrimResizeExportHelper(const FuncGraphPtr &, cons
                                                       std::map<AnfNodePtr, std::string> *node_map_ptr,
                                                       onnx::GraphProto *const graph_proto) {
   auto input_data = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
-  auto x_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape());
+  auto x_shape = dyn_cast<abstract::TensorShape>(node->input(kOneNum)->Shape());
 
   AnfNodePtr op = node->input(kZeroNum);
   auto op_value = dyn_cast<ValueNode>(op);
@@ -1835,7 +1835,7 @@ void OnnxExporter::ExportPrimExpandDims(const FuncGraphPtr &, const CNodePtr &no
                                         onnx::GraphProto *const graph_proto) {
   auto input_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto axis = GetInt64Value(node->input(kTwoNum));
-  auto x_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape());
+  auto x_shape = dyn_cast<abstract::TensorShape>(node->input(kOneNum)->Shape());
   auto name = prim::kPrimExpandDims->name();
 
   std::vector<int64_t> new_shape;
@@ -1922,7 +1922,7 @@ void OnnxExporter::ExportPrimBatchMatMul(const FuncGraphPtr &, const CNodePtr &n
   std::string transpose_input_y_name = "";
 
   if (transpose_a) {
-    auto input_x_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape());
+    auto input_x_shape = dyn_cast<abstract::TensorShape>(node->input(kOneNum)->Shape());
     // Add Transpose node after input_x of BatchMatMul
     transpose_input_x_name = GenerateUniqueName();
     onnx::NodeProto *transpose_inputx_node_proto = graph_proto->add_node();
@@ -1939,7 +1939,7 @@ void OnnxExporter::ExportPrimBatchMatMul(const FuncGraphPtr &, const CNodePtr &n
     attr_proto->add_ints(SizeToLong(input_x_shape->shape().size()) - IntToLong(kTwoNum));
   }
   if (transpose_b) {
-    auto input_y_shape = dyn_cast<abstract::Shape>(node->input(kTwoNum)->Shape());
+    auto input_y_shape = dyn_cast<abstract::TensorShape>(node->input(kTwoNum)->Shape());
     // Add Transpose node after input_y of BatchMatMul
     transpose_input_y_name = GenerateUniqueName();
     onnx::NodeProto *transpose_inputy_node_proto = graph_proto->add_node();
@@ -2075,8 +2075,8 @@ void OnnxExporter::ExportPrimPReLU(const FuncGraphPtr &, const CNodePtr &node,
   auto input_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_slope = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
 
-  auto x_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape());
-  auto slope_shape = dyn_cast<abstract::Shape>(node->input(kTwoNum)->Shape());
+  auto x_shape = dyn_cast<abstract::TensorShape>(node->input(kOneNum)->Shape());
+  auto slope_shape = dyn_cast<abstract::TensorShape>(node->input(kTwoNum)->Shape());
   MS_EXCEPTION_IF_NULL(x_shape);
   MS_EXCEPTION_IF_NULL(slope_shape);
 
@@ -2120,8 +2120,8 @@ void OnnxExporter::ExportPrimDepthwiseConv2d(const FuncGraphPtr &, const CNodePt
                                              onnx::GraphProto *const graph_proto) {
   auto input_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_w = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
-  auto x_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape());
-  auto w_shape = dyn_cast<abstract::Shape>(node->input(kTwoNum)->Shape());
+  auto x_shape = dyn_cast<abstract::TensorShape>(node->input(kOneNum)->Shape());
+  auto w_shape = dyn_cast<abstract::TensorShape>(node->input(kTwoNum)->Shape());
   MS_EXCEPTION_IF_NULL(x_shape);
   MS_EXCEPTION_IF_NULL(w_shape);
   if (x_shape->shape().size() != kFourNum || w_shape->shape().size() != kFourNum) {
@@ -2522,7 +2522,7 @@ void OnnxExporter::ExportPrimSplit(const FuncGraphPtr &, const CNodePtr &node,
   if (output_num == 0) {
     MS_LOG(EXCEPTION) << "output_num must be > 0";
   }
-  const auto &input_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape())->shape();
+  const auto &input_shape = dyn_cast<abstract::TensorShape>(node->input(kOneNum)->Shape())->shape();
 
   if (axis < 0 || static_cast<size_t>(axis) >= input_shape.size()) {
     MS_LOG(EXCEPTION) << "`axis` is out of range";
@@ -2942,7 +2942,7 @@ void OnnxExporter::ExportPrimLSTM(const FuncGraphPtr &, const CNodePtr &node,
   auto has_bias = GetOpAttribute<bool>(node, "has_bias");
   auto bidirectional = GetOpAttribute<bool>(node, "bidirectional");
   std::string direction = bidirectional ? "bidirectional" : "forward";
-  auto x_input_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape())->shape();
+  auto x_input_shape = dyn_cast<abstract::TensorShape>(node->input(kOneNum)->Shape())->shape();
   auto seq_len = x_input_shape[0];
   auto batch_size = x_input_shape[1];
   auto num_dir = 1 + static_cast<int>(bidirectional);
@@ -3012,7 +3012,7 @@ void OnnxExporter::ExportPrimReverseV2(const FuncGraphPtr &, const CNodePtr &nod
   auto axes_ptr = GetOpAttributePtr<ValueSequeue>(node, "axis");
   auto axes_vec = GetValue<std::vector<int64_t>>(axes_ptr);
   size_t n_axes = axes_vec.size();
-  auto shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape())->shape();
+  auto shape = dyn_cast<abstract::TensorShape>(node->input(kOneNum)->Shape())->shape();
 
   std::vector<int64_t> starts_vec(n_axes, -1);
   std::vector<int64_t> ends_vec(n_axes);
@@ -3034,8 +3034,8 @@ void OnnxExporter::ExportPrimTensorCopySlices(const FuncGraphPtr &, const CNodeP
   auto x_input_name = GetNodeInputName(x_input, node_map_ptr, graph_proto);
   auto value_input_name = GetNodeInputName(value_input, node_map_ptr, graph_proto);
 
-  const auto &x_shape = dyn_cast<abstract::Shape>(x_input->Shape())->shape();
-  const auto &value_shape = dyn_cast<abstract::Shape>(value_input->Shape())->shape();
+  const auto &x_shape = dyn_cast<abstract::TensorShape>(x_input->Shape())->shape();
+  const auto &value_shape = dyn_cast<abstract::TensorShape>(value_input->Shape())->shape();
 
   auto begin_node = dyn_cast<ValueNode>(node->input(kThreeNum));
   MS_EXCEPTION_IF_NULL(begin_node);
@@ -3471,7 +3471,7 @@ void OnnxExporter::ExportMergeBatchNorm(const FuncGraphPtr &func_graph, const CN
     auto output_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
     auto input_shape_ptr = batch_norm_node->input(kOneNum)->Shape();
-    auto input_shape = input_shape_ptr->cast<abstract::ShapePtr>()->shape();
+    auto input_shape = input_shape_ptr->cast<abstract::TensorShapePtr>()->shape();
 
     std::vector<int64_t> normalize_axes = {0};
     for (size_t i = kTwoNum; i < input_shape.size(); ++i) {
@@ -3528,7 +3528,7 @@ void OnnxExporter::ExportMergeLayerNorm(const FuncGraphPtr &, const CNodePtr &no
   }
 
   auto onnx_type = GetOutputType(LayerNormNode->input(kOneNum));
-  auto input_shape = dyn_cast<abstract::Shape>(LayerNormNode->input(kOneNum)->Shape())->shape();
+  auto input_shape = dyn_cast<abstract::TensorShape>(LayerNormNode->input(kOneNum)->Shape())->shape();
   auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   auto epsilon = GetOpAttribute<float>(LayerNormNode, "epsilon");
   std::vector<int64_t> reduce_axes = {static_cast<int64_t>(input_shape.size()) - 1};

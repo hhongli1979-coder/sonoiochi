@@ -27,7 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr LstsqInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LstsqInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t x_dim_num = 2;
   const int64_t a_dim_num_1 = 1;
@@ -58,7 +59,7 @@ abstract::ShapePtr LstsqInferShape(const PrimitivePtr &primitive, const std::vec
     y_shape.push_back(x_shape[1]);
     y_shape.push_back(a_shape[1]);
   }
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(y_shape);
 }
 
 TypePtr LstsqInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

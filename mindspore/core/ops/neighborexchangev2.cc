@@ -228,9 +228,9 @@ abstract::BaseShapePtr NeighborExchangeV2InferShape(const PrimitivePtr &primitiv
   if (recv_rank_ids_v[kNeighborExchangeV2Idx2] != kNeighborExchangeV2InvalidIds) {
     input_shape[kNeighborExchangeV2Idx3] += recv_lens_v[kNeighborExchangeV2Idx3];
   }
-  BaseShapePtr output_shape = std::make_shared<abstract::Shape>(input_shape);
+  BaseShapePtr output_shape = std::make_shared<abstract::TensorShape>(input_shape);
   if (input_shape.empty()) {
-    return std::make_shared<abstract::Shape>();
+    return std::make_shared<abstract::TensorShape>();
   }
   return output_shape;
 }

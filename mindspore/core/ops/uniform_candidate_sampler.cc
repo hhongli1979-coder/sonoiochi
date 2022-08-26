@@ -71,7 +71,7 @@ abstract::TupleShapePtr UCSInferShape(const PrimitivePtr &primitive, const std::
   }
   (void)batch_lists.emplace_back(num_sampled);
 
-  abstract::ShapePtr sampled_shape_ptr = std::make_shared<abstract::Shape>(batch_lists);
+  abstract::TensorShapePtr sampled_shape_ptr = std::make_shared<abstract::TensorShape>(batch_lists);
   auto output_shapes = std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{sampled_shape_ptr, true_expected_count_shape, sampled_shape_ptr});
   return output_shapes;

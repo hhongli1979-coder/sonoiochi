@@ -56,17 +56,17 @@ abstract::TupleShapePtr SparseSplitInferShape(const PrimitivePtr &prim,
 
   std::vector<abstract::BaseShapePtr> shape_tuple;
   for (auto i = 0; i < num_splits; i++) {
-    abstract::ShapePtr output_indices_shape =
-      std::make_shared<abstract::Shape>(output_indices_vec, min_output_indices_vec, indices_shape_vec);
+    abstract::TensorShapePtr output_indices_shape =
+      std::make_shared<abstract::TensorShape>(output_indices_vec, min_output_indices_vec, indices_shape_vec);
     shape_tuple.push_back(output_indices_shape);
   }
   for (auto i = 0; i < num_splits; i++) {
-    abstract::ShapePtr output_values_shape =
-      std::make_shared<abstract::Shape>(output_values_vec, min_output_values_vec, values_shape_vec);
+    abstract::TensorShapePtr output_values_shape =
+      std::make_shared<abstract::TensorShape>(output_values_vec, min_output_values_vec, values_shape_vec);
     shape_tuple.push_back(output_values_shape);
   }
   for (auto i = 0; i < num_splits; i++) {
-    abstract::ShapePtr output_shape_shape = std::make_shared<abstract::Shape>(shape_shape_vec);
+    abstract::TensorShapePtr output_shape_shape = std::make_shared<abstract::TensorShape>(shape_shape_vec);
     shape_tuple.push_back(output_shape_shape);
   }
   return std::make_shared<abstract::TupleShape>(shape_tuple);

@@ -22,8 +22,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr LogSoftmaxGradInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LogSoftmaxGradInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto axis = GetValue<int64_t>(primitive->GetAttr(kAxis));
 
@@ -31,7 +31,7 @@ abstract::ShapePtr LogSoftmaxGradInferShape(const PrimitivePtr &primitive,
   auto in_shape = shape_map[kShape];
   auto rank = SizeToLong(in_shape.size());
   (void)CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeLeft, {-rank, rank}, primitive->name());
-  return std::make_shared<abstract::Shape>(in_shape);
+  return std::make_shared<abstract::TensorShape>(in_shape);
 }
 
 TypePtr LogSoftmaxGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

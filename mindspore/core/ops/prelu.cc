@@ -31,13 +31,14 @@ bool IsAscend() {
   return context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice;
 }
 
-abstract::ShapePtr PReLUInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr PReLUInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto weight_shape_ptr = input_args[kInputIndex1]->BuildShape();
   // Dynamic rank.
   if (x_shape_ptr->IsDimUnknown() || weight_shape_ptr->IsDimUnknown()) {
-    return x_shape_ptr->cast<abstract::ShapePtr>();
+    return x_shape_ptr->cast<abstract::TensorShapePtr>();
   }
 
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
@@ -58,7 +59,7 @@ abstract::ShapePtr PReLUInferShape(const PrimitivePtr &primitive, const std::vec
       << "', the first dimension of 'weight' must be (1,) or it must be equal to number of channels: " << channel_num
       << ", but got " << weight_shape << ".";
   }
-  return x_shape_ptr->cast<abstract::ShapePtr>();
+  return x_shape_ptr->cast<abstract::TensorShapePtr>();
 }
 
 TypePtr PReLUInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

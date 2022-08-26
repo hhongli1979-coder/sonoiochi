@@ -51,9 +51,9 @@ TEST_F(TestHashtableLookup, test_ops_hashtable_lookup1) {
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
   EXPECT_EQ(shape_vec.size(), 2);
-  auto shape1 = shape_vec[0]->cast<abstract::ShapePtr>()->shape();
+  auto shape1 = shape_vec[0]->cast<abstract::TensorShapePtr>()->shape();
   EXPECT_EQ(shape1.size(), 0);
-  auto shape2 = shape_vec[1]->cast<abstract::ShapePtr>()->shape();
+  auto shape2 = shape_vec[1]->cast<abstract::TensorShapePtr>()->shape();
   EXPECT_EQ(shape2.size(), 1);
   EXPECT_EQ(shape2[0], 4);
   auto type_ptr = abstract->BuildType();

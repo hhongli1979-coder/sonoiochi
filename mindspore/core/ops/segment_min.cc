@@ -25,7 +25,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SegmentMinInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   auto max_length_ptr = primitive->GetAttr("max_length");
   MS_EXCEPTION_IF_NULL(max_length_ptr);
   int64_t max_length = GetValue<int64_t>(max_length_ptr);
@@ -90,7 +91,7 @@ abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive, const std
                                << ", but got " << length
                                << "! The shape of output should be reduced or max_length should be increased";
     }
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     uint32_t length = 1;
     for (size_t i = 1; i < x_shape.size(); ++i) {
@@ -99,10 +100,10 @@ abstract::ShapePtr SegmentMinInferShape(const PrimitivePtr &primitive, const std
     const uint32_t max_shape_value = static_cast<uint32_t>(max_length) / length;
     ShapeVector min_shape(x_shape);
     ShapeVector max_shape(x_shape);
-    out_shape[0] = abstract::Shape::SHP_ANY;
+    out_shape[0] = abstract::TensorShape::SHP_ANY;
     min_shape[0] = 1;
     max_shape[0] = max_shape_value;
-    return std::make_shared<abstract::Shape>(out_shape, min_shape, max_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape, min_shape, max_shape);
   }
 }
 

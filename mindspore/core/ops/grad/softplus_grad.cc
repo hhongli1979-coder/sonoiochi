@@ -28,8 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SoftplusGradInfershape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SoftplusGradInfershape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 2;
@@ -41,8 +41,8 @@ abstract::ShapePtr SoftplusGradInfershape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(x_shape);
   auto output_shape = input_args[1]->BuildShape();
   MS_EXCEPTION_IF_NULL(output_shape);
-  auto x_shape_ptr = x_shape->cast<abstract::ShapePtr>();
-  auto output_shape_ptr = output_shape->cast<abstract::ShapePtr>();
+  auto x_shape_ptr = x_shape->cast<abstract::TensorShapePtr>();
+  auto output_shape_ptr = output_shape->cast<abstract::TensorShapePtr>();
   if (!x_shape_ptr->IsDynamic() && !output_shape_ptr->IsDynamic()) {
     if (*x_shape != *output_shape) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name

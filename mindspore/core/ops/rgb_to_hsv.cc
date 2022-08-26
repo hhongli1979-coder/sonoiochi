@@ -22,7 +22,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr RGBToHSVInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr RGBToHSVInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
 
   const int64_t input_dims = SizeToLong(input_shape.size());
@@ -33,7 +34,7 @@ abstract::ShapePtr RGBToHSVInferShape(const PrimitivePtr &primitive, const std::
   if (input_dims < 1) {
     MS_LOG(EXCEPTION) << "For " << primitive->name() << ", the dimension of input 'images' must be 1-D or higher rank.";
   }
-  return std::make_shared<abstract::Shape>(input_shape);
+  return std::make_shared<abstract::TensorShape>(input_shape);
 }
 
 TypePtr RGBToHSVInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

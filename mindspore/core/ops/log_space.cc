@@ -25,7 +25,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr LogSpaceInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LogSpaceInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   auto start_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto start_shape = start_shape_map[kShape];
   if (start_shape.size() != 0) {
@@ -40,7 +41,7 @@ abstract::ShapePtr LogSpaceInferShape(const PrimitivePtr &primitive, const std::
   }
   int64_t shape_value = GetValue<int64_t>(primitive->GetAttr("steps"));
   std::vector<int64_t> state_shape = {shape_value};
-  return std::make_shared<abstract::Shape>(state_shape);
+  return std::make_shared<abstract::TensorShape>(state_shape);
 }
 
 TypePtr LogSpaceInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

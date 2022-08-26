@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SparseApplyAdagradDAInferShape(const PrimitivePtr &primitive,
-                                                  const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseApplyAdagradDAInferShape(const PrimitivePtr &primitive,
+                                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto var_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
@@ -78,7 +78,7 @@ abstract::ShapePtr SparseApplyAdagradDAInferShape(const PrimitivePtr &primitive,
                              << grad_shape[0] << " indices_shape[0]: " << indices_shape[0] << ".";
   }
 
-  return std::make_shared<abstract::Shape>(var_shape);
+  return std::make_shared<abstract::TensorShape>(var_shape);
 }
 
 TypePtr SparseApplyAdagradDAInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

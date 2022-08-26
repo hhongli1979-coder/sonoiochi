@@ -29,7 +29,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr InplaceOpInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr InplaceOpInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
 
   auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
@@ -37,7 +38,7 @@ abstract::ShapePtr InplaceOpInferShape(const PrimitivePtr &primitive, const std:
   auto v_shape_ptr = input_args[kInputIndex1]->BuildShape();
   MS_EXCEPTION_IF_NULL(v_shape_ptr);
   if (x_shape_ptr->IsDynamic() || v_shape_ptr->IsDynamic()) {
-    return x_shape_ptr->cast<abstract::ShapePtr>();
+    return x_shape_ptr->cast<abstract::TensorShapePtr>();
   }
 
   auto x_in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
@@ -74,7 +75,7 @@ abstract::ShapePtr InplaceOpInferShape(const PrimitivePtr &primitive, const std:
     }
   }
 
-  return x_shape_ptr->cast<abstract::ShapePtr>();
+  return x_shape_ptr->cast<abstract::TensorShapePtr>();
 }
 
 TypePtr InplaceOpInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

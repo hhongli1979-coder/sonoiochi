@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 // ones
 namespace {
-abstract::ShapePtr OnesInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr OnesInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   // check
   auto shape_value = input_args[0]->BuildValue();
@@ -39,7 +39,7 @@ abstract::ShapePtr OnesInferShape(const PrimitivePtr &primitive, const std::vect
   }
   std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
   (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr OnesInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

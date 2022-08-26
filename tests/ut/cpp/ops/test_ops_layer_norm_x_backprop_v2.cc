@@ -55,12 +55,12 @@ TEST_F(TestLayerNormXBackpropV2, test_ops_layer_norm_x_backprop_v2_1) {
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
   EXPECT_EQ(shape_vec.size(), 2);
-  auto shape1 = shape_vec[0]->cast<abstract::ShapePtr>()->shape();
+  auto shape1 = shape_vec[0]->cast<abstract::TensorShapePtr>()->shape();
   EXPECT_EQ(shape1.size(), 3);
   EXPECT_EQ(shape1[0], 1);
   EXPECT_EQ(shape1[1], 128);
   EXPECT_EQ(shape1[2], 1024);
-  auto shape2 = shape_vec[1]->cast<abstract::ShapePtr>()->shape();
+  auto shape2 = shape_vec[1]->cast<abstract::TensorShapePtr>()->shape();
   EXPECT_EQ(shape2.size(), 3);
   EXPECT_EQ(shape2[0], 1);
   EXPECT_EQ(shape2[1], 128);

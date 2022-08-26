@@ -63,7 +63,7 @@ bool CheckHostCacheParamSize(const ParamSet &parameter_cache_enable_set) {
   int64_t host_size = 0;
   int64_t cache_size = 0;
   for (auto &host_param : parameter_cache_enable_set) {
-    auto tmp_host_size = host_param->abstract()->GetShapeTrack()->cast<abstract::ShapePtr>()->shape()[0];
+    auto tmp_host_size = host_param->abstract()->GetShapeTrack()->cast<abstract::TensorShapePtr>()->shape()[0];
     auto host_param_info = host_param->param_info();
     auto cache_shape = host_param_info->cache_shape();
     if (cache_shape.empty()) {
@@ -276,8 +276,8 @@ AnfNodePtr InitStep(const FuncGraphPtr &func_graph, TypeId type_id) {
 AnfNodePtr CreateMapCacheIdx(const FuncGraphPtr &func_graph, const AnfNodePtr &indices,
                              const ParamMap &cache_host_params_map) {
   auto iter = cache_host_params_map.begin();
-  int64_t cache_size = iter->first->abstract()->GetShapeTrack()->cast<abstract::ShapePtr>()->shape()[0];
-  int64_t host_size = iter->second->abstract()->GetShapeTrack()->cast<abstract::ShapePtr>()->shape()[0];
+  int64_t cache_size = iter->first->abstract()->GetShapeTrack()->cast<abstract::TensorShapePtr>()->shape()[0];
+  int64_t host_size = iter->second->abstract()->GetShapeTrack()->cast<abstract::TensorShapePtr>()->shape()[0];
   auto indices_type = indices->Type();
   auto indices_element_type = indices_type->cast<mindspore::TensorTypePtr>()->element();
   auto indices_type_id = indices_element_type->type_id();
@@ -307,18 +307,18 @@ AnfNodePtr CreateMapCacheIdx(const FuncGraphPtr &func_graph, const AnfNodePtr &i
   auto map_cache_idx = func_graph->NewCNode(map_cache_nodes);
 
   auto indices_ori_shp = indices->Shape();
-  auto indices_shp = indices_ori_shp->cast<abstract::ShapePtr>();
+  auto indices_shp = indices_ori_shp->cast<abstract::TensorShapePtr>();
   ShapeVector shape(indices_shp->shape().size(), -1);
   ShapeVector min_shape = indices_shp->min_shape();
   ShapeVector max_shape = indices_shp->max_shape();
 
   auto cache_idx = std::make_shared<abstract::AbstractTensor>(indices_element_type, indices_shp);
   auto old_emb_idx = std::make_shared<abstract::AbstractTensor>(
-    indices_element_type, std::make_shared<abstract::Shape>(shape, min_shape, max_shape));
+    indices_element_type, std::make_shared<abstract::TensorShape>(shape, min_shape, max_shape));
   auto miss_emb_idx = std::make_shared<abstract::AbstractTensor>(
-    indices_element_type, std::make_shared<abstract::Shape>(shape, min_shape, max_shape));
+    indices_element_type, std::make_shared<abstract::TensorShape>(shape, min_shape, max_shape));
   auto swap_emb_idx = std::make_shared<abstract::AbstractTensor>(
-    indices_element_type, std::make_shared<abstract::Shape>(shape, min_shape, max_shape));
+    indices_element_type, std::make_shared<abstract::TensorShape>(shape, min_shape, max_shape));
 
   std::vector<std::shared_ptr<abstract::AbstractBase>> elements = {cache_idx, old_emb_idx, miss_emb_idx, swap_emb_idx};
   auto abstract = std::make_shared<abstract::AbstractTuple>(elements);
@@ -377,7 +377,7 @@ AnfNodePtr CreateUpdateCache(const FuncGraphPtr &graph, ParameterPtr params, Anf
 
   auto params_ori_shp = params->Shape();
   MS_EXCEPTION_IF_NULL(params_ori_shp);
-  auto params_shp = params_ori_shp->cast<abstract::ShapePtr>();
+  auto params_shp = params_ori_shp->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(params_shp);
   auto params_shape = params_shp->shape();
   auto max_size = params_shape[0];
@@ -518,7 +518,7 @@ AnfNodePtr CreateOutputNodeParam(const FuncGraphPtr &graph, const AnfNodePtr &or
   auto ori_input_element_type = ori_input_type->cast<mindspore::TensorTypePtr>()->element();
   auto ori_input_type_id = ori_input_element_type->type_id();
   auto ori_input_shp = ori_input->Shape();
-  auto input_shp = ori_input_shp->cast<abstract::ShapePtr>();
+  auto input_shp = ori_input_shp->cast<abstract::TensorShapePtr>();
   auto input_shape = input_shp->shape();
   auto new_tensor = std::make_shared<tensor::Tensor>(ori_input_type_id, input_shape);
   ParamInfoPtr new_param_info = std::make_shared<ParamInfo>();

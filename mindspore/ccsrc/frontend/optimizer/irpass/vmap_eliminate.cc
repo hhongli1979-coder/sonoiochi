@@ -191,7 +191,7 @@ int GetAxisSizeByAbs(const AbstractBasePtr &abs, ValuePtr *const in_axes) {
   auto in_axes_int = dyn_cast<Int64Imm>(*in_axes);
   if (in_axes_int != nullptr) {
     int64_t axis = in_axes_int->value();
-    ShapeVector orig_shape = dyn_cast<abstract::Shape>(abs->BuildShape())->shape();
+    ShapeVector orig_shape = dyn_cast<abstract::TensorShape>(abs->BuildShape())->shape();
     int64_t shape_len = SizeToLong(orig_shape.size());
     if (axis < -shape_len || axis >= shape_len) {
       MS_LOG(EXCEPTION) << "ValueError: axis " << axis << " is out of bounds for array of dimension [" << -shape_len

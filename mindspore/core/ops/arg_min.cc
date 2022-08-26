@@ -70,7 +70,8 @@ int64_t InferImplArgMinFuncCheckAxis(const PrimitivePtr &prim, const std::vector
   return ret_axis;
 }
 
-abstract::ShapePtr ArgMinInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ArgMinInferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("Argmin", input_args, 0);
   MS_EXCEPTION_IF_NULL(shape_ptr);
@@ -78,7 +79,7 @@ abstract::ShapePtr ArgMinInferShape(const PrimitivePtr &primitive, const std::ve
   ShapeVector out_shape = {};
   int64_t axis_value = InferImplArgMinFuncCheckAxis(primitive, input_args);
   InferImplReduceFuncCalShape(input_shape, axis_value, &out_shape);
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TensorTypePtr ArgMinInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

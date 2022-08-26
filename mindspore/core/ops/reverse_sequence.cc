@@ -41,8 +41,8 @@ int64_t ReverseSequence::get_batch_dim() const {
 }
 
 namespace {
-abstract::ShapePtr ReverseSequenceInferShape(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ReverseSequenceInferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape("ReverseSequence", input_args, 0);
   MS_EXCEPTION_IF_NULL(x_shape_ptr);
@@ -79,7 +79,7 @@ abstract::ShapePtr ReverseSequenceInferShape(const PrimitivePtr &primitive,
       << "For 'ReverseSequence', the 'seq_lengths' vector size should be = input size along batch_dim: "
       << x_shape[batch_dim] << ", but got " << seq_lengths_shape[0] << ".";
   }
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 
 TypePtr ReverseSequenceInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

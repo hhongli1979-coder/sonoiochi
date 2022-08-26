@@ -71,9 +71,9 @@ abstract::TupleShapePtr FractionalMaxPoolInferShape(const PrimitivePtr &primitiv
   int64_t col = out_shape[kInputIndex2] + 1;
   std::vector<int64_t> row_dim = {row};
   std::vector<int64_t> col_dim = {col};
-  abstract::ShapePtr output0_shape = std::make_shared<abstract::Shape>(out_shape);
-  abstract::ShapePtr output1_shape = std::make_shared<abstract::Shape>(row_dim);
-  abstract::ShapePtr output2_shape = std::make_shared<abstract::Shape>(col_dim);
+  abstract::TensorShapePtr output0_shape = std::make_shared<abstract::TensorShape>(out_shape);
+  abstract::TensorShapePtr output1_shape = std::make_shared<abstract::TensorShape>(row_dim);
+  abstract::TensorShapePtr output2_shape = std::make_shared<abstract::TensorShape>(col_dim);
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{output0_shape, output1_shape, output2_shape});
 }

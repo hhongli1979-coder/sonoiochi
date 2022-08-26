@@ -29,7 +29,7 @@ const BaseRef InsertTransposeForSort::DefinePattern() const {
 
 abstract::BaseShapePtr InferTransposeOutputShape(const abstract::BaseShapePtr &shape,
                                                  const std::vector<int64_t> &perm) {
-  auto shapeptr = shape->cast<abstract::ShapePtr>();
+  auto shapeptr = shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shapeptr);
   if (shapeptr->shape().size() != perm.size()) {
     MS_LOG(EXCEPTION) << "Length of input shape and perm must be same, bug got input shape: " << shape
@@ -50,7 +50,7 @@ abstract::BaseShapePtr InferTransposeOutputShape(const abstract::BaseShapePtr &s
     }
   }
 
-  abstract::ShapePtr out_shape_ptr = std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max);
+  abstract::TensorShapePtr out_shape_ptr = std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max);
   return out_shape_ptr;
 }
 

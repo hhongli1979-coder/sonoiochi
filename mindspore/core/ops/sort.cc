@@ -40,7 +40,7 @@ abstract::TupleShapePtr SortInferShape(const PrimitivePtr &primitive, const std:
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   auto x = input_args[0]->BuildShape();
   MS_EXCEPTION_IF_NULL(x);
-  auto shape_element = x->cast<abstract::ShapePtr>();
+  auto shape_element = x->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{shape_element, shape_element});
 }

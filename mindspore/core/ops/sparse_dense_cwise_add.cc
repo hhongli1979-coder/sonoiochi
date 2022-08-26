@@ -28,8 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SparseDenseCwiseAddInferShape(const PrimitivePtr &primitive,
-                                                 const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseDenseCwiseAddInferShape(const PrimitivePtr &primitive,
+                                                       const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto indices_shape_ptr = input_args[kInputIndex0]->BuildShape();
   MS_EXCEPTION_IF_NULL(indices_shape_ptr);
@@ -71,7 +71,7 @@ abstract::ShapePtr SparseDenseCwiseAddInferShape(const PrimitivePtr &primitive,
                              << "',  the dims of `x2` should be less or equal to the shape[0] of `x1_shape`, but got "
                              << dense_shape.size() << " vs " << shape_shape[0] << ".";
   }
-  auto output_shape = input_args[kInputIndex1]->BuildShape()->cast<abstract::ShapePtr>();
+  auto output_shape = input_args[kInputIndex1]->BuildShape()->cast<abstract::TensorShapePtr>();
   return output_shape;
 }
 

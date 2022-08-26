@@ -30,7 +30,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ExpandDimsInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ExpandDimsInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto shape_ptr = input_args[kInputIndex0]->BuildShape();
 
@@ -39,7 +40,7 @@ abstract::ShapePtr ExpandDimsInferShape(const PrimitivePtr &primitive, const std
 
   // ExpandDims could handle -1, but could not handle -2
   if (IsDynamicRank(x_shape)) {
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+    return std::make_shared<abstract::TensorShape>(std::vector<int64_t>{-2});
   }
 
   const int64_t rank = SizeToLong(x_shape.size());
@@ -60,7 +61,7 @@ abstract::ShapePtr ExpandDimsInferShape(const PrimitivePtr &primitive, const std
   }
 
   (void)x_shape.insert(x_shape.begin() + axis, 1);
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 
 TypePtr ExpandDimsInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

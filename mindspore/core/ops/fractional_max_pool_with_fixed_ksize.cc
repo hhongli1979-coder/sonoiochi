@@ -123,7 +123,7 @@ abstract::TupleShapePtr FractionalMaxPoolWithFixedKsizeInferShape(const Primitiv
   }
 
   ShapeVector out_shape_vector = {x_shape[kInputsDimIndex0], x_shape[kInputsDimIndex1], output_h, output_w};
-  abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(out_shape_vector);
+  abstract::TensorShapePtr out_shape = std::make_shared<abstract::TensorShape>(out_shape_vector);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape, out_shape});
 }
 

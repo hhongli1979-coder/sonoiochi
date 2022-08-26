@@ -35,8 +35,8 @@ inline void CheckShapeValid(const ShapeVector &x_shape, const ShapeVector &outpu
     }
   }
 }
-abstract::ShapePtr DynamicBroadcastToInferShape(const PrimitivePtr &primitive,
-                                                const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr DynamicBroadcastToInferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 2;
@@ -44,14 +44,14 @@ abstract::ShapePtr DynamicBroadcastToInferShape(const PrimitivePtr &primitive,
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto input_y = input_args[1];
   MS_EXCEPTION_IF_NULL(input_y);
-  abstract::ShapePtr y_shape;
+  abstract::TensorShapePtr y_shape;
   auto y_value = input_y->BuildValue();
   MS_EXCEPTION_IF_NULL(y_value);
   if (input_y->isa<abstract::AbstractTensor>()) {
     if (y_value->isa<tensor::Tensor>()) {
       auto shape_value = CheckAndConvertUtils::CheckTensorIntValue("shape", y_value, prim_name);
       CheckShapeValid(x_shape, shape_value);
-      return std::make_shared<abstract::Shape>(shape_value);
+      return std::make_shared<abstract::TensorShape>(shape_value);
     }
     y_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
     auto shape_value = y_shape->shape();
@@ -68,11 +68,11 @@ abstract::ShapePtr DynamicBroadcastToInferShape(const PrimitivePtr &primitive,
                                   prim_name);
       CheckShapeValid(x_shape, output_shape);
     }
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape);
   } else if (input_y->isa<abstract::AbstractTuple>()) {
     auto out_shape = GetValue<std::vector<int64_t>>(y_value);
     CheckShapeValid(x_shape, out_shape);
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
   MS_EXCEPTION(TypeError) << "For 'BroadcastTo', input args must be tensor or tuple.";
 }

@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr AtanInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AtanInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
@@ -39,7 +39,7 @@ abstract::ShapePtr AtanInferShape(const PrimitivePtr &primitive, const std::vect
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   (void)CheckAndConvertUtils::CheckInteger("The dimension of Atan input", SizeToLong(in_shape.size()), kLessThan,
                                            max_dim, prim_name);
-  auto shape_element = x->cast<abstract::ShapePtr>();
+  auto shape_element = x->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;
 }

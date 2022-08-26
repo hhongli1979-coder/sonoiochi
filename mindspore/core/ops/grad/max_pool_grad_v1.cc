@@ -22,8 +22,8 @@
 
 namespace mindspore {
 namespace ops {
-abstract::ShapePtr MaxPoolGradV1InferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MaxPoolGradV1InferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
 
@@ -48,7 +48,7 @@ abstract::ShapePtr MaxPoolGradV1InferShape(const PrimitivePtr &primitive,
   }
 
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  return std::make_shared<abstract::Shape>(in_shape);
+  return std::make_shared<abstract::TensorShape>(in_shape);
 }
 TypePtr MaxPoolGradV1InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto name = prim->name();

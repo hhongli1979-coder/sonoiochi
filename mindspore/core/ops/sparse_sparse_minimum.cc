@@ -117,10 +117,10 @@ abstract::TupleShapePtr SparseSparseMinimumInferShape(const PrimitivePtr &primit
   ShapeVector y_values_shape = {-1};
   ShapeVector y_values_min_shape = {0};
   ShapeVector y_values_max_shape = {x1_indices_shape[0] + x2_indices_shape[0]};
-  abstract::ShapePtr y_indices_shape_list =
-    std::make_shared<abstract::Shape>(y_indices_shape, y_indices_min_shape, y_indices_max_shape);
-  abstract::ShapePtr y_values_shape_list =
-    std::make_shared<abstract::Shape>(y_values_shape, y_values_min_shape, y_values_max_shape);
+  abstract::TensorShapePtr y_indices_shape_list =
+    std::make_shared<abstract::TensorShape>(y_indices_shape, y_indices_min_shape, y_indices_max_shape);
+  abstract::TensorShapePtr y_values_shape_list =
+    std::make_shared<abstract::TensorShape>(y_values_shape, y_values_min_shape, y_values_max_shape);
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{y_indices_shape_list, y_values_shape_list});
 }

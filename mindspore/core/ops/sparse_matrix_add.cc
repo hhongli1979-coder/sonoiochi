@@ -133,8 +133,8 @@ AbstractBasePtr SparseMatrixAddInfer(const abstract::AnalysisEnginePtr &, const 
   // Indices must be int16, int32 or int64.
   CheckSparseIndicesDtype(a_indices->element()->BuildType(), op_name);
   CheckSparseIndicesDtype(b_indices->element()->BuildType(), op_name);
-  abstract::ShapePtr out_batch_shape;
-  abstract::ShapePtr out_indptr_shape;
+  abstract::TensorShapePtr out_batch_shape;
+  abstract::TensorShapePtr out_indptr_shape;
   if (input_args[kADenseShapeIdx]->isa<abstract::AbstractTensor>() &&
       !input_args[kADenseShapeIdx]->BuildValue()->isa<AnyValue>() &&
       !input_args[kADenseShapeIdx]->BuildValue()->isa<None>()) {
@@ -146,20 +146,21 @@ AbstractBasePtr SparseMatrixAddInfer(const abstract::AnalysisEnginePtr &, const 
     auto row = dense_shape_ptr_tensor[(rank_a == kBatchedRank) ? 1 : 0];
     auto batch_size = (rank_a == kBatchedRank) ? dense_shape_ptr_tensor[0] : 1;
     out_batch_ptr_shape.emplace_back(batch_size + 1);
-    out_batch_shape = std::make_shared<abstract::Shape>(out_batch_ptr_shape);
+    out_batch_shape = std::make_shared<abstract::TensorShape>(out_batch_ptr_shape);
     out_index_ptr_shape.emplace_back((row + 1) * batch_size);
-    out_indptr_shape = std::make_shared<abstract::Shape>(out_index_ptr_shape);
+    out_indptr_shape = std::make_shared<abstract::TensorShape>(out_index_ptr_shape);
   } else {
     ShapeVector out_shape{-2};
-    out_batch_shape = std::make_shared<abstract::Shape>(out_shape);
-    out_indptr_shape = std::make_shared<abstract::Shape>(out_shape);
+    out_batch_shape = std::make_shared<abstract::TensorShape>(out_shape);
+    out_indptr_shape = std::make_shared<abstract::TensorShape>(out_shape);
   }
   // Make output a csr(dense_shape, batch, indptr, indices, values)
   // Indices maybe dynamic, max_shape = min(a_idx + b_idx, m * n); min_shape = max(a_idx, b_idx)
   ShapeVector out_shape{-1};
   auto out_indices = std::make_shared<AbstractTensor>(a_indices->element()->BuildType(),
-                                                      std::make_shared<mindspore::abstract::Shape>(out_shape));
-  auto out_values = std::make_shared<AbstractTensor>(a_type, std::make_shared<mindspore::abstract::Shape>(out_shape));
+                                                      std::make_shared<mindspore::abstract::TensorShape>(out_shape));
+  auto out_values =
+    std::make_shared<AbstractTensor>(a_type, std::make_shared<mindspore::abstract::TensorShape>(out_shape));
   auto out_batch = std::make_shared<AbstractTensor>(a_batch->element()->BuildType(), out_batch_shape);
   auto out_indptr = std::make_shared<AbstractTensor>(a_indptr->element()->BuildType(), out_indptr_shape);
   AbstractBasePtrList ret = {a_dense_shape, out_batch, out_indptr, out_indices, out_values};

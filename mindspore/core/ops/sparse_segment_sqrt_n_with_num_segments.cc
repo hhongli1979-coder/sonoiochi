@@ -32,8 +32,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SparseSegmentSqrtNWithNumSegmentsInferShape(const PrimitivePtr &prim,
-                                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseSegmentSqrtNWithNumSegmentsInferShape(const PrimitivePtr &prim,
+                                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
@@ -74,11 +74,11 @@ abstract::ShapePtr SparseSegmentSqrtNWithNumSegmentsInferShape(const PrimitivePt
     } else {
       ShapeVector y_shape = x_shape;
       y_shape[kInputIndex0] = dim_zero;
-      return std::make_shared<abstract::Shape>(y_shape);
+      return std::make_shared<abstract::TensorShape>(y_shape);
     }
   } else {
     std::vector<int64_t> output_shape = {-2};
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape);
   }
 }
 

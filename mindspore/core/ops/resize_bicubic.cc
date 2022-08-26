@@ -34,8 +34,8 @@ void AttrTest(bool a, bool b) {
   }
 }
 
-abstract::ShapePtr ResizeBicubicInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ResizeBicubicInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   const int64_t shape0_dim = 4;
   const int64_t shape1_dim = 1;
   constexpr int64_t indexid3 = 3;
@@ -71,9 +71,9 @@ abstract::ShapePtr ResizeBicubicInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(input1_type_id);
   auto input1_type_element = input1_type_id->element();
   MS_EXCEPTION_IF_NULL(input1_type_element);
-  auto shape0_ptr = std::make_shared<abstract::Shape>(
+  auto shape0_ptr = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape]);
-  auto shape1_ptr = std::make_shared<abstract::Shape>(
+  auto shape1_ptr = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape]);
   auto shape0_v = shape0_ptr->shape();
   auto shape1_v = shape1_ptr->shape();
@@ -112,16 +112,17 @@ abstract::ShapePtr ResizeBicubicInferShape(const PrimitivePtr &primitive,
                                << ", but got " << shape_m
                                << "! The shape of  output should be reduced or max_length should be increased";
     }
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape);
   } else {
     auto prim_name = primitive->name();
     auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
     auto x_shape = x_shape_ptr->shape();
     if (x_shape_ptr->IsDynamic()) {
-      return std::make_shared<abstract::Shape>(x_shape);
+      return std::make_shared<abstract::TensorShape>(x_shape);
     }
-    ShapeVector shape_out = {shape0_v[0], abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY, shape0_v[indexid3]};
-    return std::make_shared<abstract::Shape>(shape_out);
+    ShapeVector shape_out = {shape0_v[0], abstract::TensorShape::SHP_ANY, abstract::TensorShape::SHP_ANY,
+                             shape0_v[indexid3]};
+    return std::make_shared<abstract::TensorShape>(shape_out);
   }
 }
 TypePtr ResizeBicubicInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

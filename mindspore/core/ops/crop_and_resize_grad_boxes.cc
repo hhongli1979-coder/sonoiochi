@@ -52,8 +52,8 @@ constexpr size_t kBoxesShapeLen = 2;
 constexpr size_t kCoordinateLen = 4;
 constexpr size_t kBoxIndex = 3;
 constexpr size_t kBoxIndShapeLen = 1;
-abstract::ShapePtr CropAndResizeGradBoxesInferShape(const PrimitivePtr &primitive,
-                                                    const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr CropAndResizeGradBoxesInferShape(const PrimitivePtr &primitive,
+                                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   // Infer shape
@@ -96,7 +96,7 @@ abstract::ShapePtr CropAndResizeGradBoxesInferShape(const PrimitivePtr &primitiv
                              << "', the depth of grads and images must be equal. But grads depth: "
                              << input_shape0[kDepth] << ", images depth: " << input_shape1[kDepth] << ".";
   }
-  return std::make_shared<abstract::Shape>(input_shape2);
+  return std::make_shared<abstract::TensorShape>(input_shape2);
 }
 
 TypePtr CropAndResizeGradBoxesInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

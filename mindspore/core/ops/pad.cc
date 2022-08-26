@@ -41,7 +41,7 @@ void CheckPaddings(size_t x_rank, const std::vector<std::vector<int64_t>> &paddi
   }
 }
 
-abstract::ShapePtr PadInferShape(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr PadInferShape(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   ShapeVector out_shape;
   auto prim_name = prim->name();
@@ -49,7 +49,7 @@ abstract::ShapePtr PadInferShape(const PrimitivePtr &prim, const std::vector<Abs
   auto x_shape = x_shape_ptr->shape();
   // Rank of input x is unknown
   if (std::any_of(x_shape.begin(), x_shape.end(), [](int64_t val) { return val < -1; })) {
-    return std::make_shared<abstract::Shape>(x_shape);
+    return std::make_shared<abstract::TensorShape>(x_shape);
   }
   // Rank of input x is known, but may has unknown dimension on some axes
   auto x_rank = x_shape.size();
@@ -62,7 +62,7 @@ abstract::ShapePtr PadInferShape(const PrimitivePtr &prim, const std::vector<Abs
     }
     out_shape.push_back(sh);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr PadInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

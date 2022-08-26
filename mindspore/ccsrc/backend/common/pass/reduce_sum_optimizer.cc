@@ -116,7 +116,7 @@ AnfNodePtr ReduceSumOptimizer::NewAssistValueNode(const CNodePtr &cnode, const K
     if (value->isa<ValueTuple>()) {
       auto value_tuple = value->cast<ValueTuplePtr>();
       MS_EXCEPTION_IF_NULL(value_tuple);
-      auto x_shape = dyn_cast<abstract::Shape>(cnode->input(1)->Shape());
+      auto x_shape = dyn_cast<abstract::TensorShape>(cnode->input(1)->Shape());
       MS_EXCEPTION_IF_NULL(x_shape);
       std::vector<int64_t> axes_value;
       ValuePtr valuePtr = nullptr;

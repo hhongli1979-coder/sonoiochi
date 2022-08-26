@@ -27,7 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr AddcmulInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AddcmulInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   for (const auto &item : input_args) {
@@ -48,7 +49,7 @@ abstract::ShapePtr AddcmulInferShape(const PrimitivePtr &primitive, const std::v
     broadcast_shape = CalBroadCastShape(broadcast_shape, value_shape, op_name);
   }
   broadcast_shape = CalBroadCastShape(broadcast_shape, input_data, op_name);
-  return std::make_shared<abstract::Shape>(broadcast_shape);
+  return std::make_shared<abstract::TensorShape>(broadcast_shape);
 }
 
 TypePtr AddcmulInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

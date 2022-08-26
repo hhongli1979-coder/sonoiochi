@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr LayerNormXBackpropInferShape(const PrimitivePtr &primitive,
-                                                const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LayerNormXBackpropInferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_shape = CheckAndConvertUtils::GetTensorInputShape(primitive->name(), input_args, 1);
   return x_shape;

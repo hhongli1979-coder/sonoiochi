@@ -38,8 +38,8 @@ std::vector<int64_t> GetFormatShape(const int64_t &format, const std::vector<int
   }
   return output_shape;
 }
-abstract::ShapePtr BiasAddGradInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BiasAddGradInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
@@ -50,7 +50,7 @@ abstract::ShapePtr BiasAddGradInferShape(const PrimitivePtr &primitive,
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto input_shape = shape_map[kShape];
   auto input_shape_ = GetFormatShape(format, input_shape);
-  return std::make_shared<abstract::Shape>(input_shape_);
+  return std::make_shared<abstract::TensorShape>(input_shape_);
 }
 TypePtr BiasAddGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);

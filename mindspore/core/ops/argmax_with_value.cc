@@ -74,7 +74,7 @@ abstract::TupleShapePtr ArgMaxWithValueInferShape(const PrimitivePtr &primitive,
   ShapeVector output_shape;
   cal_shape(output_shape, x_shape);
 
-  auto index_and_value_shape = std::make_shared<abstract::Shape>(output_shape);
+  auto index_and_value_shape = std::make_shared<abstract::TensorShape>(output_shape);
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{index_and_value_shape, index_and_value_shape});
 }

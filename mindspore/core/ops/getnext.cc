@@ -76,8 +76,8 @@ abstract::AbstractBasePtr GetnextInferShape(const PrimitivePtr &primitive) {
   AbstractBasePtrList output;
   for (size_t i = 0; i < shape.size(); ++i) {
     auto ret_shape = !min_shape.empty() && !max_shape.empty() && is_dynamic
-                       ? std::make_shared<abstract::Shape>(shape[i], min_shape[i], max_shape[i])
-                       : std::make_shared<abstract::Shape>(shape[i]);
+                       ? std::make_shared<abstract::TensorShape>(shape[i], min_shape[i], max_shape[i])
+                       : std::make_shared<abstract::TensorShape>(shape[i]);
     auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, types[i]);
     auto tensor = std::make_shared<abstract::AbstractTensor>(element, ret_shape);
     output.push_back(tensor);

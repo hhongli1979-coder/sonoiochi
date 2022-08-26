@@ -62,9 +62,9 @@ CNodePtr Make_Node(Shape x, Shape y, Shape out, int64_t condition = 0) {
   ParameterPtr param2 = func_graph->add_parameter();
   param1->set_name("x");
   param2->set_name("y");
-  BaseShapePtr shape1 = std::make_shared<abstract::Shape>(x);
-  BaseShapePtr shape2 = std::make_shared<abstract::Shape>(y);
-  BaseShapePtr shape3 = std::make_shared<abstract::Shape>(out);
+  BaseShapePtr shape1 = std::make_shared<abstract::TensorShape>(x);
+  BaseShapePtr shape2 = std::make_shared<abstract::TensorShape>(y);
+  BaseShapePtr shape3 = std::make_shared<abstract::TensorShape>(out);
   std::shared_ptr<tensor::Tensor> inputs_x = std::make_shared<tensor::Tensor>(kNumberTypeInt32, x);
   std::shared_ptr<tensor::Tensor> inputs_y = std::make_shared<tensor::Tensor>(kNumberTypeInt32, y);
   std::shared_ptr<tensor::Tensor> inputs_out = std::make_shared<tensor::Tensor>(kNumberTypeInt32, out);
@@ -94,7 +94,7 @@ CNodePtr Make_Node(Shape x, Shape y, Shape out, int64_t condition = 0) {
       break;
     }
     case 3: {
-      std::vector<BaseShapePtr> shape_o = {std::make_shared<abstract::Shape>(x), std::make_shared<abstract::Shape>(y)};
+      std::vector<BaseShapePtr> shape_o = {std::make_shared<abstract::TensorShape>(x), std::make_shared<abstract::TensorShape>(y)};
       BaseShapePtr shape4 = std::make_shared<abstract::TupleShape>(shape_o);
       abstract1->set_shape(shape1);
       abstract2->set_shape(shape2);

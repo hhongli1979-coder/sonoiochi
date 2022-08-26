@@ -52,10 +52,10 @@ TEST_F(TestLayerNormBetaGammaBackpropV2, test_ops_layer_norm_beta_gamma_backprop
   MS_EXCEPTION_IF_NULL(shape);
   auto shape_vec = shape->shape();
   EXPECT_EQ(shape_vec.size(), 2);
-  auto shape1 = shape_vec[0]->cast<abstract::ShapePtr>()->shape();
+  auto shape1 = shape_vec[0]->cast<abstract::TensorShapePtr>()->shape();
   EXPECT_EQ(shape1.size(), 1);
   EXPECT_EQ(shape1[0], 1024);
-  auto shape2 = shape_vec[1]->cast<abstract::ShapePtr>()->shape();
+  auto shape2 = shape_vec[1]->cast<abstract::TensorShapePtr>()->shape();
   EXPECT_EQ(shape2.size(), 1);
   EXPECT_EQ(shape2[0], 1024);
   auto type_ptr = abstract->BuildType();

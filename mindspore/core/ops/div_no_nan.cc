@@ -51,7 +51,8 @@ void DivNoNanImpl(void *x1, void *x2, void *result, size_t size) {
   }
 }
 
-abstract::ShapePtr DivNoNanInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr DivNoNanInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
@@ -72,7 +73,7 @@ ValuePtr DivNoNanInferValue(const PrimitivePtr &prim, const std::vector<Abstract
   constexpr auto kX1Index = 0;
   constexpr auto kX2Index = 1;
   auto result_type = DivNoNanInferType(prim, input_args);
-  auto result_shape = DivNoNanInferShape(prim, input_args)->cast<abstract::ShapePtr>();
+  auto result_shape = DivNoNanInferShape(prim, input_args)->cast<abstract::TensorShapePtr>();
   auto x1 = input_args[kX1Index]->BuildValue();
   auto x2 = input_args[kX2Index]->BuildValue();
   if (x1 == nullptr || x2 == nullptr) {

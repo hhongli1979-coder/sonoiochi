@@ -23,8 +23,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr MultilabelMarginLossGradInferShape(const PrimitivePtr &primitive,
-                                                      const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MultilabelMarginLossGradInferShape(const PrimitivePtr &primitive,
+                                                            const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto x = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto target = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
@@ -38,7 +38,7 @@ abstract::ShapePtr MultilabelMarginLossGradInferShape(const PrimitivePtr &primit
   }
   int64_t reduction;
   (void)CheckAndConvertUtils::GetReductionEnumValue(primitive->GetAttr(kReduction), &reduction);
-  return std::make_shared<abstract::Shape>(x);
+  return std::make_shared<abstract::TensorShape>(x);
 }
 
 TypePtr MultilabelMarginLossGradInferType(const PrimitivePtr &primitive,

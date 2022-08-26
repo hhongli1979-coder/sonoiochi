@@ -34,10 +34,10 @@ abstract::TupleShapePtr AdaptiveMaxPool3DInferShape(const PrimitivePtr &primitiv
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto output_size_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   const int64_t input_num_dims = SizeToLong(x_shape.size());
-  std::shared_ptr<mindspore::abstract::Shape> out_shape_ptr;
+  std::shared_ptr<mindspore::abstract::TensorShape> out_shape_ptr;
   if (x_shape.size() == kDynamicRankLen && x_shape[0] == kDynamicRankValue) {
     ShapeVector out_shape = {kDynamicRankValue};
-    out_shape_ptr = std::make_shared<abstract::Shape>(out_shape);
+    out_shape_ptr = std::make_shared<abstract::TensorShape>(out_shape);
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape_ptr, out_shape_ptr});
   }
   const int64_t output_size_dim = SizeToLong(output_size_shape.size());
@@ -64,7 +64,7 @@ abstract::TupleShapePtr AdaptiveMaxPool3DInferShape(const PrimitivePtr &primitiv
       for (int64_t i = 1; i <= kOutputSizeNumElem; ++i) {
         out_shape[input_num_dims - i] = value[kOutputSizeNumElem - i];
       }
-      out_shape_ptr = std::make_shared<abstract::Shape>(out_shape);
+      out_shape_ptr = std::make_shared<abstract::TensorShape>(out_shape);
     }
   } else {
     const size_t kDHWDims = 3;
@@ -72,9 +72,9 @@ abstract::TupleShapePtr AdaptiveMaxPool3DInferShape(const PrimitivePtr &primitiv
     std::vector<int64_t> infer_shape_min = x_shape;
     std::vector<int64_t> infer_shape_max = x_shape;
     for (int64_t i = out_shape.size() - kDHWDims; i < SizeToLong(out_shape.size()); ++i) {
-      out_shape[i] = abstract::Shape::SHP_ANY;
+      out_shape[i] = abstract::TensorShape::SHP_ANY;
     }
-    out_shape_ptr = std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+    out_shape_ptr = std::make_shared<abstract::TensorShape>(out_shape, infer_shape_min, infer_shape_max);
   }
 
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape_ptr, out_shape_ptr});

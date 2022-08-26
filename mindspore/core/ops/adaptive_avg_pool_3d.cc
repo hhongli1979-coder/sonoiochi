@@ -29,8 +29,8 @@ namespace {
 constexpr int64_t kOutputSizeLen = 3;
 constexpr int64_t kPyValueNone = -1;
 
-abstract::ShapePtr InferShapeAdaptiveAvgPool3D(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr InferShapeAdaptiveAvgPool3D(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   const int64_t input_num_dims = SizeToLong(x_shape.size());
@@ -50,7 +50,7 @@ abstract::ShapePtr InferShapeAdaptiveAvgPool3D(const PrimitivePtr &primitive,
       *input_size_iter = *output_size_iter;
     }
   }
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 
 TypePtr InferTypeAdaptiveAvgPool3D(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

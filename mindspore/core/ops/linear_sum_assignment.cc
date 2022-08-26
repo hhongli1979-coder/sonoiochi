@@ -39,8 +39,8 @@ abstract::TupleShapePtr LinearSumAssignmentInferShape(const PrimitivePtr &primit
   int64_t out_dim = std::min(matrix_shape[0], matrix_shape[1]);  // -1 or actual value
   ShapeVector row_ind_shape{1, out_dim};
   ShapeVector col_ind_shape{1, out_dim};
-  std::vector<abstract::BaseShapePtr> shapes{std::make_shared<abstract::Shape>(row_ind_shape),
-                                             std::make_shared<abstract::Shape>(col_ind_shape)};
+  std::vector<abstract::BaseShapePtr> shapes{std::make_shared<abstract::TensorShape>(row_ind_shape),
+                                             std::make_shared<abstract::TensorShape>(col_ind_shape)};
   return std::make_shared<abstract::TupleShape>(shapes);
 }
 

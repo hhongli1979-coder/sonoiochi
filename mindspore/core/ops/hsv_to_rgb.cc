@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr HSVToRGBInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr HSVToRGBInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   const int64_t kNumDims = 4;
   const int64_t kLastDim = 3;
@@ -35,7 +35,7 @@ abstract::ShapePtr HSVToRGBInferShape(const PrimitivePtr &, const std::vector<Ab
   CheckAndConvertUtils::CheckInteger("the last dimension of the shape of [x]", input_last_dims, kEqual, kLastDim,
                                      kNameHSVToRGB);
 
-  return std::make_shared<abstract::Shape>(input_shape);
+  return std::make_shared<abstract::TensorShape>(input_shape);
 }
 
 TypePtr HSVToRGBInferType(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {

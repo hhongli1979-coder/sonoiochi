@@ -85,7 +85,7 @@ void DeformableOffsetsPadFunction(std::vector<int64_t> *output_hw, const std::ve
   constexpr size_t bottom_index = 1;
   constexpr size_t left_index = 2;
   constexpr size_t right_index = 3;
-  if (x_h != abstract::Shape::SHP_ANY) {
+  if (x_h != abstract::TensorShape::SHP_ANY) {
     out_h =
       static_cast<int64_t>(std::floor(1.0 + LongToDouble(x_h + pads[top_index] + pads[bottom_index] - kernel_size[0] -
                                                          (kernel_size[0] - 1) * (dilations[h_axis] - 1)) /
@@ -94,7 +94,7 @@ void DeformableOffsetsPadFunction(std::vector<int64_t> *output_hw, const std::ve
       out_h = 1L;
     }
   }
-  if (x_w != abstract::Shape::SHP_ANY) {
+  if (x_w != abstract::TensorShape::SHP_ANY) {
     out_w =
       static_cast<int64_t>(std::floor(1.0 + LongToDouble(x_w + pads[left_index] + pads[right_index] - kernel_size[1] -
                                                          (kernel_size[1] - 1) * (dilations[w_axis] - 1)) /
@@ -120,8 +120,8 @@ void CheckOutputHeightAndWight(const std::string &prim_name, const std::vector<i
   }
 }
 
-abstract::ShapePtr DeformableOffsetsInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr DeformableOffsetsInferShape(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   for (const auto &arg : input_args) {
@@ -149,7 +149,7 @@ abstract::ShapePtr DeformableOffsetsInferShape(const PrimitivePtr &primitive,
   auto dilations = CheckAttrTupleAndNCDimensions(primitive, kAttrDilations, dilations_num, n_axis, c_axis);
 
   int64_t deformable_groups = CheckAttrInt64Positive(prim_name, primitive->GetAttr(kAttrDfmGroup), kAttrDfmGroup);
-  if (x_shape[c_axis] != abstract::Shape::SHP_ANY && x_shape[c_axis] % deformable_groups != 0) {
+  if (x_shape[c_axis] != abstract::TensorShape::SHP_ANY && x_shape[c_axis] % deformable_groups != 0) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name
                              << "', 'C_in' of input 'x' shape must be divisible by 'deformable_groups'"
                              << ", but got 'C_in' of input 'x' shape: " << x_shape[c_axis]
@@ -159,7 +159,7 @@ abstract::ShapePtr DeformableOffsetsInferShape(const PrimitivePtr &primitive,
   constexpr int64_t offsets_channel_factor = 3;
   constexpr size_t kernel_size_num = 2;
   std::vector<int64_t> kernel_size = CheckAttrTuple(primitive, kAttrKsize, kernel_size_num);
-  if (offsets_shape[c_axis] != abstract::Shape::SHP_ANY &&
+  if (offsets_shape[c_axis] != abstract::TensorShape::SHP_ANY &&
       offsets_shape[c_axis] != deformable_groups * offsets_channel_factor * kernel_size[0] * kernel_size[1]) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name << "', 'C_in' of input 'offsets' shape must be equal to "
                              << offsets_channel_factor << " * kernel_height * kernel_width * deformable_groups"
@@ -182,7 +182,7 @@ abstract::ShapePtr DeformableOffsetsInferShape(const PrimitivePtr &primitive,
   ShapeVector output_shape = {x_shape[n_axis], x_shape[c_axis], output_hw[0] * kernel_size[0],
                               output_hw[1] * kernel_size[1]};
   abstract::CheckShapeAnyAndPositive(prim_name + " output_shape", output_shape);
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr DeformableOffsetsInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

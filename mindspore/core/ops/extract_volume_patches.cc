@@ -23,8 +23,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ExtractVolumePatchesInferShape(const PrimitivePtr &primitive,
-                                                  const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ExtractVolumePatchesInferShape(const PrimitivePtr &primitive,
+                                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int MAX_SHAPE = 2048;
   const int d = 2;
@@ -83,7 +83,7 @@ abstract::ShapePtr ExtractVolumePatchesInferShape(const PrimitivePtr &primitive,
                                              x_shape[4] + padding_needed - kernel_size[4] - strides[4], kGreaterEqual,
                                              0, primitive->name());
   }
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(y_shape);
 }
 
 TypePtr ExtractVolumePatchesInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

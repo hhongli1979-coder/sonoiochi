@@ -74,8 +74,8 @@ Reduction NLLLossGrad::get_reduction() const {
   return Reduction(GetValue<int64_t>(value_ptr));
 }
 
-abstract::ShapePtr NLLLossGradInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr NLLLossGradInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
 
   // Check valid.
@@ -92,16 +92,16 @@ abstract::ShapePtr NLLLossGradInferShape(const PrimitivePtr &primitive,
   auto w = input_args[w_idx]->BuildShape();
   MS_EXCEPTION_IF_NULL(w);
 
-  auto x_shape = x->cast<abstract::ShapePtr>();
+  auto x_shape = x->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(x_shape);
 
   if (x->IsDynamic() || t->IsDynamic() || w->IsDynamic()) {
     return x_shape;
   }
 
-  auto t_shape = t->cast<abstract::ShapePtr>();
+  auto t_shape = t->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(t_shape);
-  auto w_shape = w->cast<abstract::ShapePtr>();
+  auto w_shape = w->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(w_shape);
 
   CheckNLLLossGradShapeValid(prim_name, x_shape->shape(), t_shape->shape(), w_shape->shape());

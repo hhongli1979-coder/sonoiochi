@@ -36,10 +36,10 @@ abstract::TupleShapePtr ApplyAdadeltaInferShape(const PrimitivePtr &primitive,
   auto accum_shape = input_args[kInputIndex1]->BuildShape();
   auto accum_update_shape = input_args[kInputIndex2]->BuildShape();
   auto grad_shape = input_args[kInputIndex6]->BuildShape();
-  auto var_shape_ptr = var_shape->cast<abstract::ShapePtr>();
-  auto accum_shape_ptr = accum_shape->cast<abstract::ShapePtr>();
-  auto accum_update_shape_ptr = accum_update_shape->cast<abstract::ShapePtr>();
-  auto grad_shape_ptr = grad_shape->cast<abstract::ShapePtr>();
+  auto var_shape_ptr = var_shape->cast<abstract::TensorShapePtr>();
+  auto accum_shape_ptr = accum_shape->cast<abstract::TensorShapePtr>();
+  auto accum_update_shape_ptr = accum_update_shape->cast<abstract::TensorShapePtr>();
+  auto grad_shape_ptr = grad_shape->cast<abstract::TensorShapePtr>();
   // var and accum must have the same shape when is not dynamic
   if (!var_shape_ptr->IsDynamic() && !accum_shape_ptr->IsDynamic()) {
     if (*var_shape != *accum_shape) {

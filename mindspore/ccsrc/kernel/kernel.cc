@@ -84,10 +84,10 @@ TypeId KernelTensor::GetDtype() const {
 
 ShapeVector KernelTensor::GetShapeVector() const {
   auto base_shape_ptr = GetBaseShape();
-  if (base_shape_ptr == nullptr || !base_shape_ptr->isa<abstract::Shape>()) {
+  if (base_shape_ptr == nullptr || !base_shape_ptr->isa<abstract::TensorShape>()) {
     return {};
   }
-  auto shape = base_shape_ptr->cast<abstract::ShapePtr>()->shape();
+  auto shape = base_shape_ptr->cast<abstract::TensorShapePtr>()->shape();
   return shape;
 }
 
@@ -129,10 +129,10 @@ ShapeArray KernelTensor::GetListOrTupleShapeVector() const {
   auto base_shape_list = sequence_shape_ptr->shape();
   std::vector<std::vector<int64_t>> shape_vector_list;
   for (auto base_shape : base_shape_list) {
-    if (base_shape == nullptr || !base_shape->isa<abstract::Shape>()) {
+    if (base_shape == nullptr || !base_shape->isa<abstract::TensorShape>()) {
       return {};
     }
-    auto tmp_shape = base_shape->cast<abstract::ShapePtr>()->shape();
+    auto tmp_shape = base_shape->cast<abstract::TensorShapePtr>()->shape();
     shape_vector_list.push_back(tmp_shape);
   }
 
@@ -150,7 +150,7 @@ void KernelTensor::SetShapeVector(const std::vector<int64_t> &shape) {
   if (tensor_info_.abstract_base == nullptr) {
     return;
   }
-  tensor_info_.abstract_base->set_shape(std::make_shared<abstract::Shape>(shape));
+  tensor_info_.abstract_base->set_shape(std::make_shared<abstract::TensorShape>(shape));
 }
 
 abstract::BaseShapePtr KernelTensor::GetBaseShape() const {

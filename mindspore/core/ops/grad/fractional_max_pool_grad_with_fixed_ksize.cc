@@ -36,8 +36,8 @@ constexpr size_t kInputsDimSize = 4;
 constexpr size_t kInputIndexN = 0;
 constexpr size_t kInputIndexC = 1;
 
-abstract::ShapePtr FractionalMaxPoolGradWithFixedKsizeInferShape(const PrimitivePtr &primitive,
-                                                                 const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr FractionalMaxPoolGradWithFixedKsizeInferShape(const PrimitivePtr &primitive,
+                                                                       const std::vector<AbstractBasePtr> &input_args) {
   auto data_format = GetValue<std::string>(primitive->GetAttr(kFormat));
   if (data_format != "NCHW") {
     MS_EXCEPTION(ValueError) << "For FractionalMaxPoolGradWithFixedKsize, attr data_format must be NCHW.";
@@ -75,7 +75,7 @@ abstract::ShapePtr FractionalMaxPoolGradWithFixedKsizeInferShape(const Primitive
                              << "must be equal.";
   }
 
-  return std::make_shared<abstract::Shape>(origin_input_shape);
+  return std::make_shared<abstract::TensorShape>(origin_input_shape);
 }
 
 TypePtr FractionalMaxPoolGradWithFixedKsizeInferType(const PrimitivePtr &primitive,

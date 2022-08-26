@@ -28,8 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ResizeNearestNeighborGradInferShape(const PrimitivePtr &primitive,
-                                                       const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ResizeNearestNeighborGradInferShape(const PrimitivePtr &primitive,
+                                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto grad_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
@@ -63,7 +63,7 @@ abstract::ShapePtr ResizeNearestNeighborGradInferShape(const PrimitivePtr &primi
   ret_shape.push_back(grad_shape[0]);
   ret_shape.push_back(grad_shape[1]);
   ret_shape.insert(ret_shape.end(), size_v.begin(), size_v.end());
-  return std::make_shared<abstract::Shape>(ret_shape);
+  return std::make_shared<abstract::TensorShape>(ret_shape);
 }
 
 TypePtr ResizeNearestNeighborGradInferType(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {

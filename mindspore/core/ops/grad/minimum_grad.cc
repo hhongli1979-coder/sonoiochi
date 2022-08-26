@@ -38,8 +38,8 @@ abstract::TupleShapePtr MinimumGradInferShape(const PrimitivePtr &primitive,
   auto y = input_args[1]->BuildShape();
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(y);
-  auto x_element = x->cast<abstract::ShapePtr>();
-  auto y_element = y->cast<abstract::ShapePtr>();
+  auto x_element = x->cast<abstract::TensorShapePtr>();
+  auto y_element = y->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(x_element);
   MS_EXCEPTION_IF_NULL(y_element);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{x_element, y_element});

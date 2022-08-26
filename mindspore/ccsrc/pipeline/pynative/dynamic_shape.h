@@ -60,7 +60,7 @@ class DynamicShape {
 
  private:
   ShapeVector GetTensorShape(const ValuePtr &v) const;
-  abstract::ShapePtr GetShapeFromAbstract(const abstract::AbstractBasePtr &abs) const;
+  abstract::TensorShapePtr GetShapeFromAbstract(const abstract::AbstractBasePtr &abs) const;
   void SaveIdWithDynamicAbstract(const ValuePtr &v, const AbstractBasePtr &abs);
   ValuePtr SetSensValue(const ValuePtr &value, const TopCellInfoPtr &top_cell) const;
 

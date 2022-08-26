@@ -36,23 +36,26 @@ abstract::TupleShapePtr IFMRInferShape(const PrimitivePtr &primitive, const std:
     MS_EXCEPTION_IF_NULL(item);
   }
   const ShapeVector shape_require{1};
-  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex1]->BuildShape()->isa<abstract::Shape>(), "data_min's shape wrong.");
-  auto data_min_shape_element = input_args[kInputIndex1]->BuildShape()->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex1]->BuildShape()->isa<abstract::TensorShape>(),
+                             "data_min's shape wrong.");
+  auto data_min_shape_element = input_args[kInputIndex1]->BuildShape()->cast<abstract::TensorShapePtr>();
   auto data_min_shape = data_min_shape_element->shape();
   CheckAndConvertUtils::Check("data_min", SizeToLong(data_min_shape.size()), kEqual, 1, prim_name);
   CheckAndConvertUtils::Check("dim_min", data_min_shape.front(), kEqual, 1, prim_name);
-  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex2]->BuildShape()->isa<abstract::Shape>(), "data_max's shape wrong.");
-  auto data_max_shape_element = input_args[kInputIndex2]->BuildShape()->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex2]->BuildShape()->isa<abstract::TensorShape>(),
+                             "data_max's shape wrong.");
+  auto data_max_shape_element = input_args[kInputIndex2]->BuildShape()->cast<abstract::TensorShapePtr>();
   auto data_max_shape = data_max_shape_element->shape();
   CheckAndConvertUtils::Check("data_max", SizeToLong(data_max_shape.size()), kEqual, 1, prim_name);
   CheckAndConvertUtils::Check("dim_max", data_max_shape.front(), kEqual, 1, prim_name);
-  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex3]->BuildShape()->isa<abstract::Shape>(), "cumsum's shape wrong.");
-  auto cumsum_shape_element = input_args[kInputIndex3]->BuildShape()->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex3]->BuildShape()->isa<abstract::TensorShape>(),
+                             "cumsum's shape wrong.");
+  auto cumsum_shape_element = input_args[kInputIndex3]->BuildShape()->cast<abstract::TensorShapePtr>();
   auto cumsum_shape = cumsum_shape_element->shape();
   CheckAndConvertUtils::Check("cumsum", SizeToLong(cumsum_shape.size()), kEqual, 1, prim_name);
 
   ShapeVector out_shape{1};
-  auto out_shape_ptr = std::make_shared<abstract::Shape>(out_shape, out_shape, out_shape);
+  auto out_shape_ptr = std::make_shared<abstract::TensorShape>(out_shape, out_shape, out_shape);
   abstract::BaseShapePtrList out_shape_list = {out_shape_ptr, out_shape_ptr};
   return std::make_shared<abstract::TupleShape>(out_shape_list);
 }

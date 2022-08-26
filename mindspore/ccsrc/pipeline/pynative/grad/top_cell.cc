@@ -22,13 +22,13 @@ namespace mindspore {
 namespace pynative {
 void TopCellInfo::SetCellSelfInfoForTopCell(const py::object &cell, const py::args &args) {
   std::vector<std::string> args_id;
-  std::vector<abstract::ShapePtr> args_shape;
+  std::vector<abstract::TensorShapePtr> args_shape;
   std::vector<TypePtr> args_type;
   for (size_t i = 0; i < args.size(); ++i) {
     auto value = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
     MS_EXCEPTION_IF_NULL(value);
     auto abs = value->ToAbstract();
-    auto shape_ptr = abs->BuildShape()->cast<abstract::ShapePtr>();
+    auto shape_ptr = abs->BuildShape()->cast<abstract::TensorShapePtr>();
     if (shape_ptr == nullptr) {
       return;
     }

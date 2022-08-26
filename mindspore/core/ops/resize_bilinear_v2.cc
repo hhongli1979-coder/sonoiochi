@@ -83,8 +83,8 @@ void GetSizeValue(const abstract::AbstractBasePtr &size, std::vector<int64_t> *s
   }
 }
 
-abstract::ShapePtr ResizeBilinearV2InferShape(const PrimitivePtr &primitive,
-                                              const std::vector<abstract::AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ResizeBilinearV2InferShape(const PrimitivePtr &primitive,
+                                                    const std::vector<abstract::AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
@@ -117,7 +117,7 @@ abstract::ShapePtr ResizeBilinearV2InferShape(const PrimitivePtr &primitive,
   output_shape.push_back(size_value[0]);
   output_shape.push_back(size_value[1]);
 
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr ResizeBilinearV2InferType(const PrimitivePtr &primitive,

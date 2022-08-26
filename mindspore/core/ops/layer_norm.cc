@@ -77,8 +77,8 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   (void)CheckAndConvertUtils::CheckTensorTypeValid("beta_dtype", input_args[beta_index]->BuildType(), valid_types,
                                                    op_name);
 
-  auto gamma_shape = dyn_cast<abstract::Shape>(gamma->BuildShape());
-  auto beta_shape = dyn_cast<abstract::Shape>(beta->BuildShape());
+  auto gamma_shape = dyn_cast<abstract::TensorShape>(gamma->BuildShape());
+  auto beta_shape = dyn_cast<abstract::TensorShape>(beta->BuildShape());
   MS_EXCEPTION_IF_NULL(gamma_shape);
   MS_EXCEPTION_IF_NULL(beta_shape);
 
@@ -114,8 +114,8 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   std::vector<BaseShapePtr> shapes_list = {input_x->BuildShape()};
   std::vector<TypePtr> types_list = {input_x->BuildType(), input_x->BuildType(), input_x->BuildType()};
   auto mean_var_shape = CalLayerNormMeanAndVarShape(begin_norm_axis, input_shape->shape());
-  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(mean_var_shape));
-  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(mean_var_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(mean_var_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(mean_var_shape));
   return abstract::MakeAbstract(std::make_shared<abstract::TupleShape>(shapes_list),
                                 std::make_shared<Tuple>(types_list));
 }

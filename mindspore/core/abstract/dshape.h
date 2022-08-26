@@ -110,39 +110,39 @@ class MS_CORE_API NoShape final : public BaseShape {
 
 GVAR_DEF(std::shared_ptr<NoShape>, kNoShape, std::make_shared<NoShape>());
 
-/// \brief Shape defines dimensions of tensor.
-class MS_CORE_API Shape final : public BaseShape {
+/// \brief TensorShape defines dimensions of tensor.
+class MS_CORE_API TensorShape final : public BaseShape {
  public:
   static const ShapeValueDType SHP_ANY = -1;
 
-  /// \brief Constructor of Shape.
-  Shape() : shape_() {}
+  /// \brief Constructor of TensorShape.
+  TensorShape() : shape_() {}
 
-  /// \brief Constructor of Shape.
+  /// \brief Constructor of TensorShape.
   ///
   /// \param[in] list Initial shape dimensions.
-  Shape(const std::initializer_list<ShapeValueDType> &list) : shape_(list) {}
+  TensorShape(const std::initializer_list<ShapeValueDType> &list) : shape_(list) {}
 
-  /// \brief Constructor of Shape.
+  /// \brief Constructor of TensorShape.
   ///
   /// \param[in] list Initial shape dimensions.
-  explicit Shape(const ShapeVector &list) : shape_(list) {}
+  explicit TensorShape(const ShapeVector &list) : shape_(list) {}
 
-  /// \brief Constructor of Shape.
+  /// \brief Constructor of TensorShape.
   ///
   /// \param[in] list Initial shape dimensions.
   /// \param[in] min_shape Minimum shape dimensions of dynamic shape.
   /// \param[in] max_shape Maximum shape dimensions of dynamic shape.
-  Shape(const ShapeVector &list, const ShapeVector &min_shape, const ShapeVector &max_shape)
+  TensorShape(const ShapeVector &list, const ShapeVector &min_shape, const ShapeVector &max_shape)
       : shape_(list), min_shape_(min_shape), max_shape_(max_shape) {}
 
-  /// \brief Destructor of Shape.
-  ~Shape() override = default;
-  MS_DECLARE_PARENT(Shape, BaseShape)
+  /// \brief Destructor of TensorShape.
+  ~TensorShape() override = default;
+  MS_DECLARE_PARENT(TensorShape, BaseShape)
 
-  /// \brief Calculate the hash value for Shape.
+  /// \brief Calculate the hash value for TensorShape.
   ///
-  /// \return The hash value of Shape.
+  /// \return The hash value of TensorShape.
   std::size_t hash() const override {
     auto hash_code = static_cast<std::size_t>(tid());
     for (auto dim : shape_) {
@@ -151,19 +151,19 @@ class MS_CORE_API Shape final : public BaseShape {
     return hash_code;
   }
 
-  /// \brief Get the description string about the Shape object.
+  /// \brief Get the description string about the TensorShape object.
   ///
-  /// \return The description string about the Shape object.
+  /// \return The description string about the TensorShape object.
   std::string ToString() const override;
 
-  /// \brief Get the debug information about the Shape object.
+  /// \brief Get the debug information about the TensorShape object.
   ///
-  /// \return The debug information about the Shape object.
+  /// \return The debug information about the TensorShape object.
   std::string DumpText() const override;
 
   bool operator==(const BaseShape &other) const override;
 
-  BaseShapePtr Clone() const override { return std::make_shared<Shape>(shape_, min_shape_, max_shape_); }
+  BaseShapePtr Clone() const override { return std::make_shared<TensorShape>(shape_, min_shape_, max_shape_); }
 
   void Broaden() override;
 
@@ -200,8 +200,8 @@ class MS_CORE_API Shape final : public BaseShape {
   ShapeVector min_shape_;  // record minimum length for each dynamic dimension
   ShapeVector max_shape_;  // record maximum length for each dynamic dimension
 };
-using ShapePtr = std::shared_ptr<Shape>;
-using ShapePtrList = std::vector<ShapePtr>;
+using TensorShapePtr = std::shared_ptr<TensorShape>;
+using TensorShapePtrList = std::vector<TensorShapePtr>;
 
 /// \brief SequequeShape defines base class of multiple-shape classes.
 class MS_CORE_API SequenceShape : public BaseShape {

@@ -75,8 +75,8 @@ AnfNodePtr DropoutForGE::operator()(const OptimizerPtr &opt, const AnfNodePtr &n
   auto seed_0 = origin_prim->GetAttr(kSeed0AttrName);
   auto seed_1 = origin_prim->GetAttr(kSeed1AttrName);
 
-  auto shape = dropout_node->input(kInputIndexOne)->Shape();
-  auto input_shape_ptr = shape->cast<abstract::ShapePtr>();
+  auto shape = dropout_node->input(kInputIndexOne)->TensorShape();
+  auto input_shape_ptr = shape->cast<abstract::TensorShapePtr>();
   if (input_shape_ptr->IsDynamic()) {
     MS_LOG(EXCEPTION) << "Dropout does not support dynamic shape in GE backend for now";
   }

@@ -25,8 +25,8 @@ namespace {
 const int64_t InputIndex2 = 2;
 constexpr size_t kNonMaxSuppressionWithOverlapsInputsNum = 5;
 constexpr size_t kOverlapsRank = 2;
-abstract::ShapePtr NonMaxSuppressionWithOverlapsInferShape(const PrimitivePtr &primitive,
-                                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr NonMaxSuppressionWithOverlapsInferShape(const PrimitivePtr &primitive,
+                                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual,
@@ -37,15 +37,15 @@ abstract::ShapePtr NonMaxSuppressionWithOverlapsInferShape(const PrimitivePtr &p
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
 
-  auto overlaps_shape = std::make_shared<abstract::Shape>(
+  auto overlaps_shape = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape]);
-  auto scores_shape = std::make_shared<abstract::Shape>(
+  auto scores_shape = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape]);
-  auto max_output_size_shape = std::make_shared<abstract::Shape>(
+  auto max_output_size_shape = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape]);
-  auto overlap_threshold_shape = std::make_shared<abstract::Shape>(
+  auto overlap_threshold_shape = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[3]->BuildShape())[kShape]);
-  auto score_threshold_shape = std::make_shared<abstract::Shape>(
+  auto score_threshold_shape = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[4]->BuildShape())[kShape]);
 
   auto scores_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
@@ -66,17 +66,17 @@ abstract::ShapePtr NonMaxSuppressionWithOverlapsInferShape(const PrimitivePtr &p
   }
 
   // calculate output shape
-  ShapeVector selected_indices_shape = {abstract::Shape::SHP_ANY};
+  ShapeVector selected_indices_shape = {abstract::TensorShape::SHP_ANY};
   ShapeVector selected_indices_min_shape = {0};
   ShapeVector selected_indices_max_shape;
   if (scores_shape_map[kShape].size() > 0 && scores_shape_map[kShape][0] == -1) {
     selected_indices_max_shape = scores_shape_map[kMaxShape];
-    return std::make_shared<abstract::Shape>(selected_indices_shape, selected_indices_min_shape,
-                                             selected_indices_max_shape);
+    return std::make_shared<abstract::TensorShape>(selected_indices_shape, selected_indices_min_shape,
+                                                   selected_indices_max_shape);
   }
   selected_indices_max_shape = scores_shape_map[kShape];
-  return std::make_shared<abstract::Shape>(selected_indices_shape, selected_indices_min_shape,
-                                           selected_indices_max_shape);
+  return std::make_shared<abstract::TensorShape>(selected_indices_shape, selected_indices_min_shape,
+                                                 selected_indices_max_shape);
 }
 
 TypePtr NonMaxSuppressionWithOverlapsInferType(const PrimitivePtr &prim,

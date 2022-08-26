@@ -27,7 +27,8 @@ namespace ops {
 namespace {
 constexpr size_t kPaddingsSecondDimSize = 2;
 constexpr int64_t MAX_PADDINGS = 5;
-abstract::ShapePtr MirrorPadInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MirrorPadInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto paddings = input_args[1]->BuildValue();
@@ -57,7 +58,7 @@ abstract::ShapePtr MirrorPadInferShape(const PrimitivePtr &primitive, const std:
   auto input_x_shape_ptr = input_args[0]->BuildShape();
   MS_EXCEPTION_IF_NULL(input_x_shape_ptr);
   if (input_x_shape_ptr->IsDynamic()) {
-    return input_args[0]->BuildShape()->cast<abstract::ShapePtr>();
+    return input_args[0]->BuildShape()->cast<abstract::TensorShapePtr>();
   }
   int64_t size = SizeToLong(x_shape.size());
   if (size < 0 || size > MAX_PADDINGS) {
@@ -92,7 +93,7 @@ abstract::ShapePtr MirrorPadInferShape(const PrimitivePtr &primitive, const std:
     (void)out_shape.emplace_back(x_shape[LongToSize(i)] + paddings_attr[LongToSize(i)].first +
                                  paddings_attr[LongToSize(i)].second);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr MirrorPadInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

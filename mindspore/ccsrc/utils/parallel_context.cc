@@ -282,7 +282,7 @@ void ParallelContext::ParallelParameterContextRestoreShape(const FuncGraphPtr &f
     MS_LOG(WARNING) << "The parameter " << param_node->name() << "'s parameter_shape in param_info is empty";
     return;
   }
-  std::shared_ptr<abstract::BaseShape> base_shape = std::make_shared<abstract::Shape>(shape);
+  std::shared_ptr<abstract::BaseShape> base_shape = std::make_shared<abstract::TensorShape>(shape);
   ptr->set_shape(base_shape);
   MS_LOG(INFO) << "The parameter name is " << param_node->name() << ", the shape is " << shape;
 }
@@ -301,7 +301,7 @@ void ParallelContext::ParallelParameterContextCkptShape(const FuncGraphPtr &func
   if (!init_param_shape_) {
     return;
   }
-  std::vector<int64_t> shape = dyn_cast<abstract::Shape>(ptr->GetShapeTrack())->shape();
+  std::vector<int64_t> shape = dyn_cast<abstract::TensorShape>(ptr->GetShapeTrack())->shape();
   auto ret = param_shapes.try_emplace(param_node->name(), shape);
   if (!ret.second) {
     MS_LOG(EXCEPTION) << "The shape for parameter name " << param_node->name() << " is existed";

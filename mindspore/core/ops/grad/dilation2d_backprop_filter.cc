@@ -51,8 +51,8 @@ void CheckDilation2DBackpropFilterWindowAndStrideShape(const std::string &prim_n
   }
 }
 
-abstract::ShapePtr Dilation2DBackpropFilterInferShape(const PrimitivePtr &primitive,
-                                                      const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr Dilation2DBackpropFilterInferShape(const PrimitivePtr &primitive,
+                                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 3;
@@ -142,7 +142,7 @@ abstract::ShapePtr Dilation2DBackpropFilterInferShape(const PrimitivePtr &primit
                              << ", " << out_backprop_shape[shapeIndex3] << "]";
   }
   // Return out_backprop shape
-  return std::make_shared<abstract::Shape>(filter_shape);
+  return std::make_shared<abstract::TensorShape>(filter_shape);
 }
 
 TypePtr Dilation2DBackpropFilterInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

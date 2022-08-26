@@ -24,10 +24,10 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ConjInferShape(const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ConjInferShape(const std::vector<AbstractBasePtr> &input_args) {
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto in_shape = shape_map[kShape];
-  return std::make_shared<abstract::Shape>(in_shape);
+  return std::make_shared<abstract::TensorShape>(in_shape);
 }
 
 TypePtr ConjInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

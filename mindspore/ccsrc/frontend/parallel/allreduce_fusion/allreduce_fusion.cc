@@ -49,7 +49,7 @@ Status AllCommFusion::SetFusionBySize(const CNodePtr &ret, int64_t threshold, co
   std::string name;
   for (auto &node : todo) {
     auto cnode = node->cast<CNodePtr>();
-    if (cnode->input(1)->Shape() == nullptr) {
+    if (cnode->input(1)->TensorShape() == nullptr) {
       continue;
     }
     auto input_shapes = GetNodeShape(cnode->input(1));

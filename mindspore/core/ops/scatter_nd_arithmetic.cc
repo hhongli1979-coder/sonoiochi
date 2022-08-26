@@ -31,8 +31,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ScatterNdArithmeticInferShape(const PrimitivePtr &primitive,
-                                                 const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ScatterNdArithmeticInferShape(const PrimitivePtr &primitive,
+                                                       const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto input_x_shape_ptr = input_args[kInputIndex0]->BuildShape();
   MS_EXCEPTION_IF_NULL(input_x_shape_ptr);
@@ -41,7 +41,7 @@ abstract::ShapePtr ScatterNdArithmeticInferShape(const PrimitivePtr &primitive,
   auto updates_shape_ptr = input_args[kInputIndex2]->BuildShape();
   MS_EXCEPTION_IF_NULL(updates_shape_ptr);
   if (input_x_shape_ptr->IsDynamic() || indices_shape_ptr->IsDynamic() || updates_shape_ptr->IsDynamic()) {
-    return input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+    return input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   }
 
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_x_shape_ptr)[kShape];
@@ -74,7 +74,7 @@ abstract::ShapePtr ScatterNdArithmeticInferShape(const PrimitivePtr &primitive,
       std::to_string(i - (indices_size - 1) + last_dim) + "th dimension of input_x.shape[indices.shape[-1]:]",
       input_x_shape[LongToSize(i - (indices_size - 1) + last_dim)], prim_name);
   }
-  auto output_shape = input_x_shape_ptr->cast<abstract::ShapePtr>();
+  auto output_shape = input_x_shape_ptr->cast<abstract::TensorShapePtr>();
   return output_shape;
 }
 

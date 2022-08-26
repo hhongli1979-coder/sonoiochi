@@ -68,8 +68,8 @@ bool SparseSliceGradIsDynamic(const ShapeVector &shape) {
   return false;
 }
 
-abstract::ShapePtr SparseSliceGradInferShape(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseSliceGradInferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto new_indices_shape_ptr = CheckAndConvertUtils::GetTensorInputShape("SparseSliceGrad", input_args, 3);
   MS_EXCEPTION_IF_NULL(new_indices_shape_ptr);
@@ -79,14 +79,14 @@ abstract::ShapePtr SparseSliceGradInferShape(const PrimitivePtr &primitive,
   if (!(SparseSliceGradIsDynamic(backprop_shape)) && !(SparseSliceGradIsDynamic(new_indices_shape))) {
     SparseSliceGradCheckInputTensor(input_args);
   } else {
-    backprop_shape = {abstract::Shape::SHP_ANY};
-    new_indices_shape = {abstract::Shape::SHP_ANY, 2};
+    backprop_shape = {abstract::TensorShape::SHP_ANY};
+    new_indices_shape = {abstract::TensorShape::SHP_ANY, 2};
   }
   auto indices_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   auto indices_shape = indices_shape_map[kShape];
   int64_t output_shape = indices_shape[0];
   std::vector<int64_t> output_values_shape = {output_shape};
-  return std::make_shared<abstract::Shape>(output_values_shape);
+  return std::make_shared<abstract::TensorShape>(output_values_shape);
 }
 
 TypePtr SparseSliceGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

@@ -83,9 +83,9 @@ abstract::TupleShapePtr LuUnpackInferShape(const PrimitivePtr &primitive,
   if (LU_data_shape[LU_data_shape.size() - kSecondDim] > LU_data_shape[LU_data_shape.size() - kFirstDim]) {
     U_vector[LU_data_shape.size() - kSecondDim] = LU_data_shape[LU_data_shape.size() - kFirstDim];
   }
-  auto pivots_vector_output = std::make_shared<abstract::Shape>(pivots_vector);
-  auto L_vector_output = std::make_shared<abstract::Shape>(L_vector);
-  auto U_vector_output = std::make_shared<abstract::Shape>(U_vector);
+  auto pivots_vector_output = std::make_shared<abstract::TensorShape>(pivots_vector);
+  auto L_vector_output = std::make_shared<abstract::TensorShape>(L_vector);
+  auto U_vector_output = std::make_shared<abstract::TensorShape>(U_vector);
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{pivots_vector_output, L_vector_output, U_vector_output});
 }

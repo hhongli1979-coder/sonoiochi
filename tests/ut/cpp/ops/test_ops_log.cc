@@ -39,8 +39,8 @@ TEST_F(TestLog, test_ops_log) {
   EXPECT_EQ(log_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = log_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto log_shape = shape_ptr->cast<abstract::ShapePtr>();
+  EXPECT_EQ(shape_ptr->isa<abstract::TensorShape>(), true);
+  auto log_shape = shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(log_shape);
   auto shape_vec = log_shape->shape();
   auto type = log_abstract->BuildType();

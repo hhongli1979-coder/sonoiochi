@@ -27,7 +27,8 @@ void Squeeze::set_axis(const std::vector<int64_t> &axis) { (void)AddAttr(kAxis, 
 std::vector<int64_t> Squeeze::get_axis() const { return GetValue<std::vector<int64_t>>(GetAttr(kAxis)); }
 namespace {
 constexpr auto kSqueezedDim = 1;
-abstract::ShapePtr SqueezeInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SqueezeInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAxis));
@@ -37,7 +38,7 @@ abstract::ShapePtr SqueezeInferShape(const PrimitivePtr &primitive, const std::v
   auto in_shape = shape_infos[kShape];
 
   if (IsDynamicRank(in_shape)) {
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+    return std::make_shared<abstract::TensorShape>(std::vector<int64_t>{UNKNOWN_RANK});
   }
 
   if (axis.empty()) {
@@ -67,7 +68,7 @@ abstract::ShapePtr SqueezeInferShape(const PrimitivePtr &primitive, const std::v
       }
     }
   }
-  return std::make_shared<abstract::Shape>(ret_shape);
+  return std::make_shared<abstract::TensorShape>(ret_shape);
 }
 
 TypePtr SqueezeInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

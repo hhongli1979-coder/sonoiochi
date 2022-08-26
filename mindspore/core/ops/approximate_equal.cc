@@ -25,8 +25,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ApproximateEqualInferShape(const PrimitivePtr &primitive,
-                                              const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ApproximateEqualInferShape(const PrimitivePtr &primitive,
+                                                    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
@@ -35,9 +35,9 @@ abstract::ShapePtr ApproximateEqualInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(x1);
   auto x2 = input_args[1]->BuildShape();
   MS_EXCEPTION_IF_NULL(x2);
-  auto shape_ptr_x1 = x1->cast<abstract::ShapePtr>();
+  auto shape_ptr_x1 = x1->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_ptr_x1);
-  auto shape_ptr_x2 = x2->cast<abstract::ShapePtr>();
+  auto shape_ptr_x2 = x2->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_ptr_x2);
   if (!shape_ptr_x1->IsDynamic() && !shape_ptr_x2->IsDynamic()) {
     if (shape_ptr_x1->shape() != shape_ptr_x2->shape()) {

@@ -127,12 +127,12 @@ void AnfUtils::OpenAbstractLock() { AbstractMutexManager::GetInstance().Open(); 
 
 void AnfUtils::CloseAbstractLock() { AbstractMutexManager::GetInstance().Close(); }
 
-bool AnfUtils::IsDimUnknown(const abstract::ShapePtr &shape) {
+bool AnfUtils::IsDimUnknown(const abstract::TensorShapePtr &shape) {
   MS_EXCEPTION_IF_NULL(shape);
   return std::any_of(shape->shape().begin(), shape->shape().end(), [](int64_t s) { return s < -1; });
 }
 
-bool AnfUtils::IsShapeDynamic(const abstract::ShapePtr &shape) {
+bool AnfUtils::IsShapeDynamic(const abstract::TensorShapePtr &shape) {
   if (shape == nullptr) {
     return false;
   }
@@ -146,14 +146,14 @@ bool AnfUtils::IsNodeOutputDynamicShape(const CNodePtr &node) {
     MS_LOG(INFO) << "Invalid base shape, node: " << node->fullname_with_scope();
     return false;
   }
-  if (base_shape->isa<abstract::Shape>() && IsShapeDynamic(base_shape->cast<abstract::ShapePtr>())) {
+  if (base_shape->isa<abstract::TensorShape>() && IsShapeDynamic(base_shape->cast<abstract::TensorShapePtr>())) {
     return true;
   } else if (base_shape->isa<abstract::TupleShape>()) {
     auto tuple_shape = base_shape->cast<abstract::TupleShapePtr>();
     MS_EXCEPTION_IF_NULL(tuple_shape);
     for (size_t i = 0; i < tuple_shape->size(); i++) {
       auto b_shape = (*tuple_shape)[i];
-      if (b_shape->isa<abstract::Shape>() && IsShapeDynamic(b_shape->cast<abstract::ShapePtr>())) {
+      if (b_shape->isa<abstract::TensorShape>() && IsShapeDynamic(b_shape->cast<abstract::TensorShapePtr>())) {
         return true;
       }
     }
@@ -168,8 +168,8 @@ bool AnfUtils::IsDimUnknown(const AnfNodePtr &node) {
     MS_LOG(INFO) << "Invalid base shape, node: " << node->fullname_with_scope();
     return false;
   }
-  if (base_shape->isa<abstract::Shape>()) {
-    auto base_shape_ptr = base_shape->cast<abstract::ShapePtr>();
+  if (base_shape->isa<abstract::TensorShape>()) {
+    auto base_shape_ptr = base_shape->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(base_shape_ptr);
     return base_shape_ptr->IsDimUnknown();
   } else if (base_shape->isa<abstract::TupleShape>()) {

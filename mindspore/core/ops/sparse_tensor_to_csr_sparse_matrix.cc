@@ -86,13 +86,13 @@ abstract::TupleShapePtr SparseTensorToCSRSparseMatrixInferShape(const PrimitiveP
                              << ", x_dense_shape.shape[0] = " << x_dense_shape_shape[0];
   }
   auto y_dense_shape_shape = input_args[kInputIndex2]->BuildShape();
-  abstract::ShapePtr y_dense_shape_shape_list = y_dense_shape_shape->cast<abstract::ShapePtr>();
+  abstract::TensorShapePtr y_dense_shape_shape_list = y_dense_shape_shape->cast<abstract::TensorShapePtr>();
   auto y_col_indices_shape = input_args[kInputIndex1]->BuildShape();
-  abstract::ShapePtr y_col_indices_shape_list = y_col_indices_shape->cast<abstract::ShapePtr>();
+  abstract::TensorShapePtr y_col_indices_shape_list = y_col_indices_shape->cast<abstract::TensorShapePtr>();
   auto y_values_shape = input_args[kInputIndex1]->BuildShape();
-  abstract::ShapePtr y_values_shape_list = y_values_shape->cast<abstract::ShapePtr>();
-  abstract::ShapePtr y_batch_pointers_shape_list;
-  abstract::ShapePtr y_row_pointers_shape_list;
+  abstract::TensorShapePtr y_values_shape_list = y_values_shape->cast<abstract::TensorShapePtr>();
+  abstract::TensorShapePtr y_batch_pointers_shape_list;
+  abstract::TensorShapePtr y_row_pointers_shape_list;
 
   if (input_args[kInputIndex2]->isa<abstract::AbstractTensor>() &&
       !input_args[kInputIndex2]->BuildValue()->isa<AnyValue>() &&
@@ -106,22 +106,22 @@ abstract::TupleShapePtr SparseTensorToCSRSparseMatrixInferShape(const PrimitiveP
     ShapeVector y_row_pointers_shape;
     if (rank_x == kBatchRank) {
       y_batch_pointers_shape.push_back(dense_shape_ptr_tensor[0] + 1);
-      y_batch_pointers_shape_list = std::make_shared<abstract::Shape>(y_batch_pointers_shape);
+      y_batch_pointers_shape_list = std::make_shared<abstract::TensorShape>(y_batch_pointers_shape);
 
       y_row_pointers_shape.push_back(dense_shape_ptr_tensor[1] * dense_shape_ptr_tensor[0] + dense_shape_ptr_tensor[0]);
-      y_row_pointers_shape_list = std::make_shared<abstract::Shape>(y_row_pointers_shape);
+      y_row_pointers_shape_list = std::make_shared<abstract::TensorShape>(y_row_pointers_shape);
     } else {
       y_batch_pointers_shape = {2};
-      y_batch_pointers_shape_list = std::make_shared<abstract::Shape>(y_batch_pointers_shape);
+      y_batch_pointers_shape_list = std::make_shared<abstract::TensorShape>(y_batch_pointers_shape);
 
       y_row_pointers_shape.push_back(dense_shape_ptr_tensor[0] + 1);
-      y_row_pointers_shape_list = std::make_shared<abstract::Shape>(y_row_pointers_shape);
+      y_row_pointers_shape_list = std::make_shared<abstract::TensorShape>(y_row_pointers_shape);
     }
   } else {
     ShapeVector y_batch_pointers_shape = {-2};
     ShapeVector y_row_pointers_shape = {-2};
-    y_batch_pointers_shape_list = std::make_shared<abstract::Shape>(y_batch_pointers_shape);
-    y_row_pointers_shape_list = std::make_shared<abstract::Shape>(y_row_pointers_shape);
+    y_batch_pointers_shape_list = std::make_shared<abstract::TensorShape>(y_batch_pointers_shape);
+    y_row_pointers_shape_list = std::make_shared<abstract::TensorShape>(y_row_pointers_shape);
   }
 
   return std::make_shared<abstract::TupleShape>(

@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   if (input_args[0]->isa<abstract::AbstractTensor>() && input_args[1]->isa<abstract::AbstractTensor>()) {
     auto op_name = primitive->name();
@@ -42,7 +42,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
       int64_t dims_shape_v = dims_shape[0];
       std::vector<int64_t> output_shape;
       output_shape.push_back(dims_shape_v);
-      return std::make_shared<abstract::Shape>(output_shape);
+      return std::make_shared<abstract::TensorShape>(output_shape);
     } else {
       CheckAndConvertUtils::CheckInteger("indices shape", indices_shape_dim, kEqual, 1, op_name);
       int64_t indices_shape_v = indices_shape[0];
@@ -50,7 +50,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
       std::vector<int64_t> output_shape;
       output_shape.push_back(indices_shape_v);
       output_shape.push_back(dims_shape_v);
-      return std::make_shared<abstract::Shape>(output_shape);
+      return std::make_shared<abstract::TensorShape>(output_shape);
     }
   } else {
     MS_EXCEPTION(TypeError) << "Input must be a Tensor.";

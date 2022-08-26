@@ -44,7 +44,8 @@ TypePtr PaddingInferType(const PrimitivePtr &primitive, const std::vector<Abstra
   return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, name);
 }
 
-abstract::ShapePtr PaddingInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr PaddingInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   constexpr int64_t kInputSize = 1;
   constexpr int64_t kNumber1 = 1;
   constexpr int64_t kNumber2 = 2;
@@ -58,7 +59,7 @@ abstract::ShapePtr PaddingInferShape(const PrimitivePtr &primitive, const std::v
   auto input_x_shape_ptr = input_args[0]->BuildShape();
   MS_EXCEPTION_IF_NULL(input_x_shape_ptr);
   if (input_x_shape_ptr->IsDynamic()) {
-    return input_args[0]->BuildShape()->cast<abstract::ShapePtr>();
+    return input_args[0]->BuildShape()->cast<abstract::TensorShapePtr>();
   }
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto x_rank = SizeToLong(x_shape.size());
@@ -73,7 +74,7 @@ abstract::ShapePtr PaddingInferShape(const PrimitivePtr &primitive, const std::v
   (void)CheckAndConvertUtils::CheckInteger("pad_dim_size", pad_dim_size, kGreaterEqual, kNumber1, prim_name);
   // Extends the last dimension of the input tensor from 1 to pad_dim_size.
   x_shape[x_shape.size() - 1] += pad_dim_size - 1;
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 }  // namespace
 
@@ -91,7 +92,7 @@ int64_t Padding::get_pad_dim_size() const {
 AbstractBasePtr PaddingInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   TypePtr output_type = PaddingInferType(primitive, input_args);
-  abstract::ShapePtr output_shape = PaddingInferShape(primitive, input_args);
+  abstract::TensorShapePtr output_shape = PaddingInferShape(primitive, input_args);
   return abstract::MakeAbstract(output_shape, output_type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Padding, prim::kPrimPadding, PaddingInfer, nullptr, true);

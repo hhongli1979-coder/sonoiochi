@@ -26,7 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr DiagPartInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr DiagPartInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   constexpr size_t kScaleNum = 2;
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
@@ -42,7 +43,7 @@ abstract::ShapePtr DiagPartInferShape(const PrimitivePtr &primitive, const std::
                                 input_shape[i], op_name, ValueError);
     (void)out_shape.emplace_back(input_shape[i]);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr DiagPartInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

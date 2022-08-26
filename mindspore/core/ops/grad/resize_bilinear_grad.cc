@@ -45,8 +45,8 @@ bool ResizeBilinearGrad::get_half_pixel_centers() const {
 }
 
 namespace {
-abstract::ShapePtr ResizeBilinearGradInferShape(const PrimitivePtr &primitive,
-                                                const std::vector<abstract::AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ResizeBilinearGradInferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<abstract::AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 2;
@@ -56,7 +56,7 @@ abstract::ShapePtr ResizeBilinearGradInferShape(const PrimitivePtr &primitive,
   }
   auto x = input_args[kOriginalImageIndex]->BuildShape();
   MS_EXCEPTION_IF_NULL(x);
-  auto shape_x = x->cast<abstract::ShapePtr>();
+  auto shape_x = x->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_x);
   return shape_x;
 }

@@ -26,8 +26,8 @@
 
 namespace mindspore {
 namespace ops {
-abstract::ShapePtr SparseTensorDenseAddInferShape(const PrimitivePtr &prim,
-                                                  const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseTensorDenseAddInferShape(const PrimitivePtr &prim,
+                                                        const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
   auto x1_indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto x1_values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
@@ -68,7 +68,7 @@ abstract::ShapePtr SparseTensorDenseAddInferShape(const PrimitivePtr &prim,
                              << "Tensor rank: " << x2_shape.size() << ".";
   }
   ShapeVector output_shape = x2_shape;
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr SparseTensorDenseAddInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

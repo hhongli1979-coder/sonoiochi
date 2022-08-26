@@ -48,17 +48,17 @@ void CheckAxisValid(const PrimitivePtr &primitive, const std::vector<int64_t> &x
   }
 }
 
-abstract::ShapePtr ClipByNormInferShape(const PrimitivePtr &primitive,
-                                        const std::vector<AbstractBasePtr> &input_args_abs) {
+abstract::TensorShapePtr ClipByNormInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args_abs) {
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args_abs[0]->GetShapeTrack());
   auto clip_norm_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args_abs[1]->GetShapeTrack());
   auto x_shape = x_shape_map.at(kShape);
   auto clip_norm_shape = clip_norm_shape_map.at(kShape);
   // Check whether dynamic shape exists.
-  bool is_x_dyn =
-    std::any_of(x_shape.begin(), x_shape.end(), [](const int64_t &value) { return value == abstract::Shape::SHP_ANY; });
+  bool is_x_dyn = std::any_of(x_shape.begin(), x_shape.end(),
+                              [](const int64_t &value) { return value == abstract::TensorShape::SHP_ANY; });
   bool is_clip_norm_dyn = std::any_of(clip_norm_shape.begin(), clip_norm_shape.end(),
-                                      [](const int64_t &value) { return value == abstract::Shape::SHP_ANY; });
+                                      [](const int64_t &value) { return value == abstract::TensorShape::SHP_ANY; });
   if (is_x_dyn || is_clip_norm_dyn) {
     MS_EXCEPTION(ValueError) << "For `" << kNameClipByNorm
                              << "` op, dynamic shape is not supported now, but got `-1` in input args shape.";
@@ -76,7 +76,7 @@ abstract::ShapePtr ClipByNormInferShape(const PrimitivePtr &primitive,
   }
   // Check whether the attribute `axis` is valid.
   CheckAxisValid(primitive, x_shape);
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 
 TypePtr ClipByNormInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args_abs) {

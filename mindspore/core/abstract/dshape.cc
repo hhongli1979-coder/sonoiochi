@@ -54,7 +54,7 @@ bool BaseShape::operator==(const BaseShape &other) const { return tid() == other
 
 bool BaseShape::operator!=(const BaseShape &other) const { return !(*this == other); }
 
-std::string Shape::ToString() const {
+std::string TensorShape::ToString() const {
   std::ostringstream buffer;
   bool has_dyn_shape = IsDynamic();
   if (has_dyn_shape) {
@@ -71,7 +71,7 @@ std::string Shape::ToString() const {
   return buffer.str();
 }
 
-std::string Shape::DumpText() const {
+std::string TensorShape::DumpText() const {
   std::ostringstream buffer;
   buffer << "[";
   for (size_t i = 0; i < shape_.size(); i++) {
@@ -84,11 +84,11 @@ std::string Shape::DumpText() const {
   return buffer.str();
 }
 
-bool Shape::operator==(const BaseShape &other) const {
+bool TensorShape::operator==(const BaseShape &other) const {
   if (tid() != other.tid()) {
     return false;
   }
-  Shape other_shape = static_cast<const Shape &>(other);
+  TensorShape other_shape = static_cast<const TensorShape &>(other);
   if (shape_ != other_shape.shape_) {
     return false;
   }
@@ -98,8 +98,8 @@ bool Shape::operator==(const BaseShape &other) const {
   return (min_shape_ == other_shape.min_shape_) && (max_shape_ == other_shape.max_shape_);
 }
 
-const int64_t Shape::SHP_ANY;
-void Shape::Broaden() {
+const int64_t TensorShape::SHP_ANY;
+void TensorShape::Broaden() {
   for (size_t i = 0; i < shape_.size(); i++) {
     shape_[i] = SHP_ANY;
   }

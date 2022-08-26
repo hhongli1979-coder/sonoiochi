@@ -66,7 +66,7 @@ abstract::TupleShapePtr SparseReshapeInferShape(const PrimitivePtr &primitive,
   out0_shape.push_back(in0_shape[0]);
   out0_shape.push_back(in2_shape[0]);
 
-  abstract::ShapePtr y_indices = std::make_shared<abstract::Shape>(out0_shape);
+  abstract::TensorShapePtr y_indices = std::make_shared<abstract::TensorShape>(out0_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{y_indices, new_shape});
 }
 

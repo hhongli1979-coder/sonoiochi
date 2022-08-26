@@ -25,7 +25,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ScatterSubInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ScatterSubInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   BaseShapePtr input_x_shape_ptr = input_args[kInputIndex0]->BuildShape();
   MS_EXCEPTION_IF_NULL(input_x_shape_ptr);
   BaseShapePtr indices_shape_ptr = input_args[kInputIndex1]->BuildShape();
@@ -34,7 +35,7 @@ abstract::ShapePtr ScatterSubInferShape(const PrimitivePtr &primitive, const std
   MS_EXCEPTION_IF_NULL(updates_shape_ptr);
 
   if (input_x_shape_ptr->IsDynamic() || indices_shape_ptr->IsDynamic() || updates_shape_ptr->IsDynamic()) {
-    return input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+    return input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   }
 
   std::vector<int64_t> input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_x_shape_ptr)[kShape];
@@ -51,7 +52,7 @@ abstract::ShapePtr ScatterSubInferShape(const PrimitivePtr &primitive, const std
                              << ", updates_shape: " << updates_shape_ptr->ToString() << ".";
   }
 
-  auto output_shape = input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+  auto output_shape = input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   return output_shape;
 }
 

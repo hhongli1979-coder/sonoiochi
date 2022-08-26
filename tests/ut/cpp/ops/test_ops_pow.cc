@@ -41,8 +41,8 @@ TEST_F(TestPow, test_ops_pow) {
   EXPECT_EQ(pow_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = pow_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto pow_shape = shape_ptr->cast<abstract::ShapePtr>();
+  EXPECT_EQ(shape_ptr->isa<abstract::TensorShape>(), true);
+  auto pow_shape = shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(pow_shape);
   auto shape_vec = pow_shape->shape();
   auto type = pow_abstract->BuildType();

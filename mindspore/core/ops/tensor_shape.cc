@@ -40,7 +40,8 @@ abstract::AbstractBasePtr TensorShapeInfer(const abstract::AnalysisEnginePtr &, 
   bool has_dyn_shape = std::any_of(shape.begin(), shape.end(), [](int64_t dim) { return dim < 0; });
   if (has_dyn_shape) {
     auto elem = std::make_shared<abstract::AbstractScalar>(std::make_shared<AnyValue>(), std::make_shared<Int>(64));
-    auto abs_tensor = std::make_shared<abstract::AbstractTensor>(elem, std::make_shared<abstract::Shape>(tensor_shp));
+    auto abs_tensor =
+      std::make_shared<abstract::AbstractTensor>(elem, std::make_shared<abstract::TensorShape>(tensor_shp));
     auto shape_value = MakeValue(shape);
     abs_tensor->set_shape_value(shape_value);
     return abs_tensor;

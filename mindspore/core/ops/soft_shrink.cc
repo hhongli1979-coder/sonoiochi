@@ -44,7 +44,8 @@ float SoftShrink::get_lambd() const {
 }
 
 namespace {
-abstract::ShapePtr SoftShrinkInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SoftShrinkInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
@@ -53,7 +54,7 @@ abstract::ShapePtr SoftShrinkInferShape(const PrimitivePtr &primitive, const std
     MS_EXCEPTION_IF_NULL(item);
   }
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  return std::make_shared<abstract::Shape>(in_shape);
+  return std::make_shared<abstract::TensorShape>(in_shape);
 }
 TypePtr SoftShrinkInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);

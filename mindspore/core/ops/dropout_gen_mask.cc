@@ -103,8 +103,8 @@ ShapeVector CalOutputShape(const PrimitivePtr &primitive, const AbstractBasePtrL
   return shape;
 }
 
-abstract::ShapePtr DropoutGenMaskInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr DropoutGenMaskInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   const int64_t input_num = 2;
   (void)CheckAndConvertUtils::CheckInteger("infer shape", SizeToLong(input_args.size()), kGreaterEqual, input_num,
@@ -122,26 +122,26 @@ abstract::ShapePtr DropoutGenMaskInferShape(const PrimitivePtr &primitive,
       (void)std::transform(mask_shape.begin(), mask_shape.end(), std::back_inserter(value_elements),
                            [](int64_t elem) { return MakeValue(elem); });
       out_shape = CalDynamicOutputShape(primitive, value_elements);
-      return std::make_shared<abstract::Shape>(out_shape);
+      return std::make_shared<abstract::TensorShape>(out_shape);
     }
     auto shape_abstract = dyn_cast<abstract::AbstractTensor>(shape_args);
     MS_EXCEPTION_IF_NULL(shape_abstract);
     auto shape_base = shape_abstract->BuildShape();
     MS_EXCEPTION_IF_NULL(shape_base);
-    auto shape = shape_base->cast<abstract::ShapePtr>();
+    auto shape = shape_base->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(shape);
     if (shape->shape().size() != 1) {
       MS_EXCEPTION(TypeError) << "For '" << op_name
                               << "', input 'shape' must be a 1-D Tensor, but got: " << shape->shape().size() << ".";
     }
-    ShapeVector any_shape{abstract::Shape::SHP_ANY};
-    return std::make_shared<abstract::Shape>(any_shape);
+    ShapeVector any_shape{abstract::TensorShape::SHP_ANY};
+    return std::make_shared<abstract::TensorShape>(any_shape);
   }
 
   auto x_shape = dyn_cast<abstract::AbstractTuple>(shape_args);
   auto x_shape_data = x_shape->elements();
   out_shape = CalOutputShape(primitive, x_shape_data);
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 TypePtr DropoutGenMaskInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();

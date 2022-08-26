@@ -45,7 +45,8 @@ void EqualImpl(void *x1, void *x2, void *result, size_t size) {
   }
 }
 
-abstract::ShapePtr EqualInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr EqualInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   return BroadCastInferShape(op_name, input_args);
@@ -69,7 +70,7 @@ ValuePtr EqualInferValue(const PrimitivePtr &prim, const std::vector<AbstractBas
   constexpr auto kX1Index = 0;
   constexpr auto kX2Index = 1;
   auto result_type = EqualInferType(prim, input_args);
-  auto result_shape = EqualInferShape(prim, input_args)->cast<abstract::ShapePtr>();
+  auto result_shape = EqualInferShape(prim, input_args)->cast<abstract::TensorShapePtr>();
   auto x1 = input_args[kX1Index]->BuildValue();
   auto x2 = input_args[kX2Index]->BuildValue();
   if (x1 == nullptr || x2 == nullptr) {

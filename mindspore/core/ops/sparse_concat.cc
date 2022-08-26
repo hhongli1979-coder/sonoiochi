@@ -102,8 +102,8 @@ std::vector<TypePtr> SparseConcatInferType(const PrimitivePtr &primitive,
   return out_type;
 }
 
-std::vector<abstract::ShapePtr> SparseConcatInferShape(const PrimitivePtr &primitive,
-                                                       const std::vector<AbstractBasePtr> &input_args) {
+std::vector<abstract::TensorShapePtr> SparseConcatInferShape(const PrimitivePtr &primitive,
+                                                             const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto inputs_indices = input_args[kSpInputIndicesStart]->isa<abstract::AbstractTuple>()
                           ? input_args[kSpInputIndicesStart]->cast<abstract::AbstractTuplePtr>()->elements()
@@ -171,10 +171,10 @@ std::vector<abstract::ShapePtr> SparseConcatInferShape(const PrimitivePtr &primi
       break;
     }
   }
-  std::vector<abstract::ShapePtr> out_shape = {};
-  out_shape.push_back(std::make_shared<mindspore::abstract::Shape>(out_indices_shape));
-  out_shape.push_back(std::make_shared<mindspore::abstract::Shape>(out_values_shape));
-  out_shape.push_back(std::make_shared<mindspore::abstract::Shape>(out_shape_shape));
+  std::vector<abstract::TensorShapePtr> out_shape = {};
+  out_shape.push_back(std::make_shared<mindspore::abstract::TensorShape>(out_indices_shape));
+  out_shape.push_back(std::make_shared<mindspore::abstract::TensorShape>(out_values_shape));
+  out_shape.push_back(std::make_shared<mindspore::abstract::TensorShape>(out_shape_shape));
   return out_shape;
 }
 

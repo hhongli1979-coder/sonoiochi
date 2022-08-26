@@ -26,11 +26,12 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr MaxUnpool3DInferShapeCompute(const std::string &data_format, const ShapeVector &in_shape,
-                                                const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides,
-                                                const std::vector<int64_t> &pads,
-                                                const std::vector<int64_t> &attr_output_shape,
-                                                const std::string &op_name) {
+abstract::TensorShapePtr MaxUnpool3DInferShapeCompute(const std::string &data_format, const ShapeVector &in_shape,
+                                                      const std::vector<int64_t> &ksize,
+                                                      const std::vector<int64_t> &strides,
+                                                      const std::vector<int64_t> &pads,
+                                                      const std::vector<int64_t> &attr_output_shape,
+                                                      const std::string &op_name) {
   if (data_format == "NCDHW") {
     int64_t out_d = static_cast<int64_t>((in_shape[kInputIndex2] - 1) * strides[kInputIndex2] - 2 * pads[kInputIndex2] +
                                          ksize[kInputIndex2]);
@@ -64,7 +65,7 @@ abstract::ShapePtr MaxUnpool3DInferShapeCompute(const std::string &data_format, 
                                  << std::endl;
       }
     }
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     int64_t out_d = static_cast<int64_t>((in_shape[kInputIndex1] - 1) * strides[kInputIndex1] - 2 * pads[kInputIndex1] +
                                          ksize[kInputIndex1]);
@@ -98,12 +99,12 @@ abstract::ShapePtr MaxUnpool3DInferShapeCompute(const std::string &data_format, 
                                  << std::endl;
       }
     }
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
 }
 
-abstract::ShapePtr MaxUnpool3DInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MaxUnpool3DInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);

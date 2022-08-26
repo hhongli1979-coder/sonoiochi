@@ -96,13 +96,13 @@ abstract::TupleShapePtr GRUV2InferShape(const PrimitivePtr &primitive, const std
     MS_LOG(EXCEPTION) << "For dynamic rnn, the h_shape[2] should equal to hidden_size.";
   }
   ShapeVector reserve_shape = {1, 1};
-  auto reserve_shape_ptr = std::make_shared<abstract::Shape>(reserve_shape);
+  auto reserve_shape_ptr = std::make_shared<abstract::TensorShape>(reserve_shape);
   ShapeVector state_shape = {1, 1};
-  auto state_shape_ptr = std::make_shared<abstract::Shape>(state_shape);
+  auto state_shape_ptr = std::make_shared<abstract::TensorShape>(state_shape);
   ShapeVector output_shape = {max_seq_lengths, batch_size, real_hidden_size};
   ShapeVector hn_shape = {real_num_layers, batch_size, hidden_size};
-  auto output_shape_ptr = std::make_shared<abstract::Shape>(output_shape);
-  auto hn_shape_ptr = std::make_shared<abstract::Shape>(hn_shape);
+  auto output_shape_ptr = std::make_shared<abstract::TensorShape>(output_shape);
+  auto hn_shape_ptr = std::make_shared<abstract::TensorShape>(hn_shape);
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{output_shape_ptr, hn_shape_ptr, reserve_shape_ptr, state_shape_ptr});
 }

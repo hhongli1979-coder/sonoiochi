@@ -316,7 +316,7 @@ AbstractBasePtr InferImplArrayLen(const AnalysisEnginePtr &, const PrimitivePtr 
   constexpr int args_spec_size = 1;
   CheckArgsSize(op_name, args_spec_list, args_spec_size);
   auto arg_abs = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto shape = arg_abs->BuildShape()->cast<ShapePtr>();
+  auto shape = arg_abs->BuildShape()->cast<TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   if (shape->shape().empty()) {
     MS_EXCEPTION(TypeError) << "Not support len of a 0-D tensor.";

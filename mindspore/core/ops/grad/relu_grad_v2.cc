@@ -32,7 +32,8 @@ constexpr const size_t kReluGradV2InputNum = 2;
 constexpr const size_t kGradientIndex = 0;
 constexpr const size_t kMaskIndex = 1;
 constexpr const size_t kReluGradV2GradientDims = 4;
-abstract::ShapePtr ReluGradV2InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ReluGradV2InferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
@@ -53,7 +54,7 @@ abstract::ShapePtr ReluGradV2InferShape(const PrimitivePtr &primitive, const std
   }
   auto gradient_build_shape = input_args[kGradientIndex]->BuildShape();
   MS_EXCEPTION_IF_NULL(gradient_build_shape);
-  auto gradient_shape = gradient_build_shape->cast<abstract::ShapePtr>();
+  auto gradient_shape = gradient_build_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(gradient_shape);
   return gradient_shape;
 }

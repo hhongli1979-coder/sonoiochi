@@ -396,10 +396,10 @@ void CheckAndConvertUtils::CheckInputArgs(const std::vector<AbstractBasePtr> &in
 
 ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &shape) {
   MS_EXCEPTION_IF_NULL(shape);
-  if (!shape->isa<abstract::Shape>()) {
+  if (!shape->isa<abstract::TensorShape>()) {
     return std::map<std::string, std::vector<int64_t>>();
   }
-  auto shape_element = shape->cast<abstract::ShapePtr>();
+  auto shape_element = shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   ShapeMap shape_map;
   shape_map[kShape] = shape_element->shape();
@@ -408,17 +408,17 @@ ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &sha
   return shape_map;
 }
 
-abstract::ShapePtr CheckAndConvertUtils::GetTensorInputShape(const std::string &prim_name,
-                                                             const std::vector<AbstractBasePtr> &input_args,
-                                                             size_t index) {
+abstract::TensorShapePtr CheckAndConvertUtils::GetTensorInputShape(const std::string &prim_name,
+                                                                   const std::vector<AbstractBasePtr> &input_args,
+                                                                   size_t index) {
   auto abstract = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, index);
   MS_EXCEPTION_IF_NULL(abstract);
   auto base_shape = abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(base_shape);
-  if (!base_shape->isa<abstract::Shape>()) {
+  if (!base_shape->isa<abstract::TensorShape>()) {
     MS_LOG(EXCEPTION) << prim_name << " can not get shape for input " << index;
   }
-  auto shape = base_shape->cast<abstract::ShapePtr>();
+  auto shape = base_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   return shape;
 }

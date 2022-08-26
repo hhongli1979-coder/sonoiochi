@@ -58,7 +58,7 @@ void SetTensorTypeProto(const TypePtr &type, const BaseShapePtr &shape, debugger
   TypePtr elem_type = dyn_cast<TensorType>(type)->element();
   type_proto->mutable_tensor_type()->set_elem_type(GetDebuggerNumberDataType(elem_type));
   if (shape != nullptr && shape->isa<abstract::Shape>()) {
-    abstract::ShapePtr shape_info = dyn_cast<abstract::Shape>(shape);
+    auto shape_info = dyn_cast<abstract::Shape>(shape);
     for (const auto &elem : shape_info->shape()) {
       type_proto->mutable_tensor_type()->mutable_shape()->add_dim()->set_size(elem);
     }

@@ -92,7 +92,7 @@ abstract::TupleShapePtr InstanceNormInferShape(const PrimitivePtr &primitive,
   const int64_t batch_channel = SizeToLong(batch * channel);
   std::vector<int64_t> save_mean_vector(input_x_shape.begin(), input_x_shape.begin() + SizeToInt(batch_rank));
   save_mean_vector.push_back(batch_channel);
-  abstract::ShapePtr save_mean_shape = std::make_shared<abstract::Shape>(save_mean_vector);
+  abstract::TensorShapePtr save_mean_shape = std::make_shared<abstract::TensorShape>(save_mean_vector);
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{input_x_shape_ptr, save_mean_shape, save_mean_shape});
 }

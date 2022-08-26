@@ -27,13 +27,13 @@ namespace mindspore {
 namespace ops {
 std::string KLDivLossGrad::get_reduction() const { return GetValue<std::string>(GetAttr(ops::kReduction)); }
 
-abstract::ShapePtr KLDivLossGradInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr KLDivLossGradInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto x_shape = input_args[kInputIndex1]->BuildShape();
   auto target_shape = input_args[kInputIndex2]->BuildShape();
-  auto x_shape_ptr = x_shape->cast<abstract::ShapePtr>();
-  auto target_shape_ptr = target_shape->cast<abstract::ShapePtr>();
+  auto x_shape_ptr = x_shape->cast<abstract::TensorShapePtr>();
+  auto target_shape_ptr = target_shape->cast<abstract::TensorShapePtr>();
   if (!x_shape_ptr->IsDynamic() && !target_shape_ptr->IsDynamic()) {
     if (*x_shape != *target_shape) {
       MS_EXCEPTION(ValueError)

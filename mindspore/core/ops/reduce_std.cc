@@ -73,7 +73,7 @@ abstract::TupleShapePtr ReduceStdInferShape(const PrimitivePtr &primitive,
       }
     }
   }
-  abstract::ShapePtr output_shape = std::make_shared<abstract::Shape>(temp_shape);
+  abstract::TensorShapePtr output_shape = std::make_shared<abstract::TensorShape>(temp_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{output_shape, output_shape});
 }
 

@@ -430,7 +430,7 @@ abstract::AbstractTensorPtr MSANFModelParser::GetAbsTensorFromTensorProto(const 
     MS_LOG(ERROR) << "mind_ir TensorProto data_type: " << tensor_proto.data_type() << " is not support yet!";
     return nullptr;
   }
-  auto tensor_shape = std::make_shared<abstract::Shape>(shape, min_shape, max_shape);
+  auto tensor_shape = std::make_shared<abstract::TensorShape>(shape, min_shape, max_shape);
   auto tensor_info = std::make_shared<abstract::AbstractTensor>(TypeIdToType(iter->second), tensor_shape);
   if (tensor_proto.has_ref_key()) {
     auto ref_key = std::make_shared<RefKey>(tensor_proto.ref_key());

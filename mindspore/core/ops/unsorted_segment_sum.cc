@@ -73,8 +73,8 @@ void GetNumSegmentsValue(const PrimitivePtr &primitive, const std::vector<Abstra
   }
 }
 
-abstract::ShapePtr UnsortedSegmentSumInferShape(const PrimitivePtr &primitive,
-                                                const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr UnsortedSegmentSumInferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const std::string &op_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
@@ -89,14 +89,14 @@ abstract::ShapePtr UnsortedSegmentSumInferShape(const PrimitivePtr &primitive,
   if ((x_shape_rank == dynamic_rank_len && x_shape[0] == dynamic_rank_value) ||
       (segment_ids_shape_rank == dynamic_rank_len && segment_ids_shape[0] == dynamic_rank_value)) {
     output_shape = {dynamic_rank_value};  // unknown dimension
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape);
   }
   (void)CheckAndConvertUtils::CheckValue<size_t>("x rank", x_shape.size(), kGreaterEqual, "segment_ids_shape rank",
                                                  segment_ids_shape.size(), op_name);
   bool x_any_shape =
-    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t dim) { return dim == abstract::Shape::SHP_ANY; });
+    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t dim) { return dim == abstract::TensorShape::SHP_ANY; });
   bool ids_any_shape = std::any_of(segment_ids_shape.begin(), segment_ids_shape.end(),
-                                   [](int64_t dim) { return dim == abstract::Shape::SHP_ANY; });
+                                   [](int64_t dim) { return dim == abstract::TensorShape::SHP_ANY; });
   if (!x_any_shape && !ids_any_shape) {
     for (uint64_t i = 0; i < segment_ids_shape.size(); i++) {
       if (segment_ids_shape[i] != x_shape[i]) {
@@ -129,7 +129,7 @@ abstract::ShapePtr UnsortedSegmentSumInferShape(const PrimitivePtr &primitive,
 
   auto out_vec = calc_shape(num_vec, x_shape);
   (void)copy(out_vec.begin(), out_vec.end(), std::back_inserter(output_shape));
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr UnsortedSegmentSumInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

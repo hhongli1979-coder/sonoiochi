@@ -54,9 +54,9 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
       (void)broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
     } else if (x_shape[x_length + i] == y_shape[LongToSize(y_length + i)]) {
       (void)broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
-    } else if ((x_shape[LongToSize(x_length + i)] == abstract::Shape::SHP_ANY) ||
-               (y_shape[LongToSize(y_length + i)] == abstract::Shape::SHP_ANY)) {
-      broadcast_shape.push_back(abstract::Shape::SHP_ANY);
+    } else if ((x_shape[LongToSize(x_length + i)] == abstract::TensorShape::SHP_ANY) ||
+               (y_shape[LongToSize(y_length + i)] == abstract::TensorShape::SHP_ANY)) {
+      broadcast_shape.push_back(abstract::TensorShape::SHP_ANY);
     } else {
       MS_EXCEPTION(ValueError) << "For '" << op_name << "', the two input '" << op_x_name << "' and '" << op_y_name
                                << "' with shape: " << x_shape << " and " << y_shape << " can not broadcast.";
@@ -64,7 +64,8 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
   }
   return broadcast_shape;
 }
-abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BroadCastInferShape(const std::string &op_name,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_LOG(INFO) << "For '" << op_name << "', it's now doing infer shape.";
   const int64_t input_num = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
@@ -75,14 +76,14 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::ve
 
   // ToSupport Dynamic rank
   if (IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+    return std::make_shared<abstract::TensorShape>(std::vector<int64_t>{-2});
   }
 
   if (x_shape == y_shape) {
-    return std::make_shared<abstract::Shape>(x_shape);
+    return std::make_shared<abstract::TensorShape>(x_shape);
   }
   auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name);
-  return std::make_shared<abstract::Shape>(broadcast_shape);
+  return std::make_shared<abstract::TensorShape>(broadcast_shape);
 }
 int64_t ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, const int64_t &axis, const size_t dim) {
   int64_t dim_ = static_cast<int64_t>(dim);
@@ -149,9 +150,9 @@ bool CheckTensorShapeValid(const std::vector<abstract::AbstractBasePtr> &input_a
          input_args[1]->BuildValue() && input_args[1]->BuildValue()->isa<AnyValue>();
 }
 
-abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
-                                        const std::vector<abstract::AbstractBasePtr> &input_args,
-                                        const std::string &prim_name) {
+abstract::TensorShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<abstract::AbstractBasePtr> &input_args,
+                                              const std::string &prim_name) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
   MS_EXCEPTION_IF_NULL(shape_ptr);
@@ -181,7 +182,7 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
         out_shape.push_back(-1);
       }
     }
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     ValuePtr axis_value;
     ValuePtr axis_ptr;
@@ -221,7 +222,7 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
       axis_value = axis_ptr;
     }
     ReduceFuncCalShapeInferImpl(primitive, &out_shape, input_shape, axis_value, keep_dims);
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
 }
 

@@ -26,9 +26,9 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr BesselK0InferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BesselK0InferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  return std::make_shared<abstract::Shape>(in_shape);
+  return std::make_shared<abstract::TensorShape>(in_shape);
 }
 TypePtr BesselK0InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto x_type = input_args[kInputIndex0]->BuildType();

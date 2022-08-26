@@ -28,7 +28,8 @@ int64_t Stack::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 
 void Stack::Init(const int64_t axis) { this->set_axis(axis); }
 namespace {
-abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr StackInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   if (input_args.size() < 1) {
     MS_LOG(ERROR) << "Invalid input size " << input_args.size();
@@ -52,7 +53,7 @@ abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vec
   MS_EXCEPTION_IF_NULL(element0);
   auto element0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kShape];
   auto element0_rank = element0_shape.size();
-  auto shape_ptr = std::make_shared<abstract::Shape>(
+  auto shape_ptr = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[0]->BuildShape())[kShape]);
   auto shape_v = shape_ptr->shape();
   bool isDynamic = true;
@@ -76,14 +77,14 @@ abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vec
                                                 primitive->name());
     auto axis = axis_temp < 0 ? static_cast<size_t>(axis_temp) + element0_rank + 1 : LongToSize(axis_temp);
     (void)infer_shape.insert(infer_shape.begin() + axis, elements.size());
-    return std::make_shared<abstract::Shape>(infer_shape);
+    return std::make_shared<abstract::TensorShape>(infer_shape);
   }
   std::vector<int64_t> output_shape;
   for (int i = 0; i < SizeToLong(shape_v.size()); i++) {
     output_shape.push_back(-1);
   }
 
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr StackInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

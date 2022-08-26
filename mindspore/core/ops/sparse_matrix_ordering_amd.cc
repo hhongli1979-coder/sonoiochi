@@ -22,8 +22,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SparseMatrixOrderingAMDInferShape(const PrimitivePtr &primitive,
-                                                     const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseMatrixOrderingAMDInferShape(const PrimitivePtr &primitive,
+                                                           const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto d_shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto b_ptrs_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
@@ -57,7 +57,7 @@ abstract::ShapePtr SparseMatrixOrderingAMDInferShape(const PrimitivePtr &primiti
     y_shape.push_back(num_batch);
   }
   y_shape.push_back(num_rows);
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(y_shape);
 }
 
 TypePtr SparseMatrixOrderingAMDInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

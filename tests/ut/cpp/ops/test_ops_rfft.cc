@@ -41,8 +41,8 @@ TEST_F(TestRfft, test_ops_rfft) {
   EXPECT_EQ(rfft_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = rfft_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto rfft_shape = shape_ptr->cast<abstract::ShapePtr>();
+  EXPECT_EQ(shape_ptr->isa<abstract::TensorShape>(), true);
+  auto rfft_shape = shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(rfft_shape);
   auto shape_vec = rfft_shape->shape();
   auto type = rfft_abstract->BuildType();

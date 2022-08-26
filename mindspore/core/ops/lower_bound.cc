@@ -23,7 +23,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr LowerBoundInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LowerBoundInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   size_t size_exp = 2;
@@ -42,7 +43,7 @@ abstract::ShapePtr LowerBoundInferShape(const PrimitivePtr &primitive, const std
                              << input_args[1]->BuildShape()->ToString()
                              << ", shape of 'sorted_x':" << input_args[0]->BuildShape()->ToString() << ".";
   }
-  return std::make_shared<abstract::Shape>(values_shape);
+  return std::make_shared<abstract::TensorShape>(values_shape);
 }
 
 TypePtr LowerBoundInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

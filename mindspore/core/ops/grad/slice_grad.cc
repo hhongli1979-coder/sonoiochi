@@ -23,7 +23,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SliceGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SliceGradInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 4, prim_name);
@@ -32,7 +33,7 @@ abstract::ShapePtr SliceGradInferShape(const PrimitivePtr &primitive, const std:
   }
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   auto input_shape = shape_map[kShape];
-  return std::make_shared<abstract::Shape>(input_shape);
+  return std::make_shared<abstract::TensorShape>(input_shape);
 }
 
 TypePtr SliceGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

@@ -24,10 +24,10 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr AssignAddInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AssignAddInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto x_shape = input_args[kInputIndex1]->BuildShape();
   MS_EXCEPTION_IF_NULL(x_shape);
-  auto output_shape = x_shape->cast<abstract::ShapePtr>();
+  auto output_shape = x_shape->cast<abstract::TensorShapePtr>();
   return output_shape;
 }
 

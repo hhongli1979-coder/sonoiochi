@@ -102,9 +102,9 @@ abstract::TupleShapePtr CSRSparseMatrixToSparseTensorInferShape(const PrimitiveP
   ShapeVector values_shape = {x_values_shape[kZero]};
   ShapeVector dense_shape_shape = {rank_x};
   std::vector<BaseShapePtr> shapes_list;
-  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(indices_shape));
-  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(values_shape));
-  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(dense_shape_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(indices_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(values_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::TensorShape>(dense_shape_shape));
   return std::make_shared<abstract::TupleShape>(shapes_list);
 }
 }  // namespace

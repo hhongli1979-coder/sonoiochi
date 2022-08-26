@@ -70,7 +70,7 @@ class SparseApplyAdamCpuKernelTest : public UT::Common {
   }
 
   KernelTensorPtr CreateKernelTensor(const std::vector<int64_t> &shape, const TypePtr &dtype) {
-    auto shape_ab = std::make_shared<abstract::Shape>(shape);
+    auto shape_ab = std::make_shared<abstract::TensorShape>(shape);
     auto new_abstract = std::make_shared<abstract::AbstractTensor>(dtype, shape_ab);
     TensorInfo tensor_info{mindspore::Format::NCHW, new_abstract, shape};
     KernelTensorPtr res_tensor = std::make_shared<KernelTensor>();

@@ -41,7 +41,7 @@ AbstractBasePtr InferImplPooling(const AnalysisEnginePtr &, const PrimitivePtr &
   AbstractTensorPtr input_tensor = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   (void)CheckTensorDType(input_tensor, {kFloat16, kFloat32}, "Input 0 of Pooling should be %s");
 
-  ShapePtr input_shape = dyn_cast<Shape>(input_tensor->GetShapeTrack());  // NCHW
+  TensorShapePtr input_shape = dyn_cast<TensorShape>(input_tensor->GetShapeTrack());  // NCHW
   MS_EXCEPTION_IF_NULL(input_shape);
   const size_t input_shape_size = 4;
   if (input_shape->shape().size() != input_shape_size) {
@@ -96,7 +96,7 @@ AbstractBasePtr InferImplPooling(const AnalysisEnginePtr &, const PrimitivePtr &
   int64_t w_out = (((w_input + twice * padding - (window - 1)) - 1) / stride) + 1;
   ShapeVector shape_out = {input_shape->shape()[0], input_shape->shape()[1], h_out, w_out};
   AbstractBasePtr ret = input_tensor->Broaden();
-  ret->set_shape(std::make_shared<Shape>(shape_out));
+  ret->set_shape(std::make_shared<TensorShape>(shape_out));
   return ret;
 }
 
@@ -113,7 +113,7 @@ AbstractBasePtr InferImplPoolingGrad(const AnalysisEnginePtr &, const PrimitiveP
                               op_name + "evaluator three inputs should be %s");
 
   AbstractBasePtr ret = d_out->Broaden();
-  auto x_shape = dyn_cast<Shape>(args_spec_list[2]->GetShapeTrack());
+  auto x_shape = dyn_cast<TensorShape>(args_spec_list[2]->GetShapeTrack());
   MS_EXCEPTION_IF_NULL(x_shape);
 
   ret->set_shape(x_shape);
@@ -169,7 +169,7 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
     if (arg_shape.size() != 1) {
       MS_LOG(EXCEPTION) << "Arg " << i << " rank should be 1, but got " << arg_shape.size();
     }
-    if ((x_shape[c_axis] != Shape::SHP_ANY) && (arg_shape[0] != x_shape[c_axis])) {
+    if ((x_shape[c_axis] != TensorShape::SHP_ANY) && (arg_shape[0] != x_shape[c_axis])) {
       MS_EXCEPTION(ValueError) << "Arg " << i << " shape[0] should equal to x_shape[" << c_axis
                                << "]=" << x_shape[c_axis] << ", but got " << arg_shape[0];
     }
@@ -178,9 +178,9 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
   ShapeVector gamma_shape = input_gamma->shape()->shape();
   ShapeVector gamma_min_shape = input_gamma->shape()->min_shape();
   ShapeVector gamma_max_shape = input_gamma->shape()->max_shape();
-  ShapePtr output_shape_ptr = std::make_shared<Shape>(x_shape, x_min_shape, x_max_shape);
+  TensorShapePtr output_shape_ptr = std::make_shared<TensorShape>(x_shape, x_min_shape, x_max_shape);
   AbstractTensorPtr output = std::make_shared<AbstractTensor>(input_x->element(), output_shape_ptr);
-  ShapePtr gamma_shape_ptr = std::make_shared<Shape>(gamma_shape, gamma_min_shape, gamma_max_shape);
+  TensorShapePtr gamma_shape_ptr = std::make_shared<TensorShape>(gamma_shape, gamma_min_shape, gamma_max_shape);
   AbstractTensorPtr output_gamma = std::make_shared<AbstractTensor>(input_gamma->element(), gamma_shape_ptr);
   AbstractBasePtrList rets = {output, output_gamma, output_gamma, output_gamma, output_gamma};
   return std::make_shared<AbstractTuple>(rets);
@@ -196,14 +196,14 @@ AbstractBasePtr InferImplBiasAddGrad(const AnalysisEnginePtr &, const PrimitiveP
   }
 
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  ShapePtr shape_y = dyn_cast<Shape>(args_spec_list[0]->GetShapeTrack());
+  TensorShapePtr shape_y = dyn_cast<TensorShape>(args_spec_list[0]->GetShapeTrack());
   MS_EXCEPTION_IF_NULL(shape_y);
   ShapeVector y_dims = shape_y->shape();
   if (y_dims.size() < 2) {
     MS_LOG(EXCEPTION) << primitive->name() << " input y backprop, dim should >= 2, while " << y_dims.size() << ".";
   }
   ShapeVector bias_dims = {y_dims[1]};
-  ShapePtr ret_shape = std::make_shared<Shape>(bias_dims);
+  TensorShapePtr ret_shape = std::make_shared<TensorShape>(bias_dims);
   AbstractBasePtr ret = args_spec_list[0]->Broaden();
   ret->set_shape(ret_shape);
   return ret;
@@ -293,7 +293,7 @@ AbstractBasePtr InferImplPad(const AnalysisEnginePtr &, const PrimitivePtr &prim
     }
     result_shp.push_back(input_shp[i] + paddings_vec[i][0] + paddings_vec[i][1]);
   }
-  return std::make_shared<AbstractTensor>(arg->element(), std::make_shared<Shape>(result_shp));
+  return std::make_shared<AbstractTensor>(arg->element(), std::make_shared<TensorShape>(result_shp));
 }
 
 AbstractBasePtr InferImplBiasDropoutAdd(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -307,7 +307,7 @@ AbstractBasePtr InferImplBiasDropoutAdd(const abstract::AnalysisEnginePtr &, con
 
   ShapeVector shape = x->shape()->shape();
   auto output_shape =
-    std::make_shared<abstract::AbstractTensor>(x->element(), std::make_shared<abstract::Shape>(shape));
+    std::make_shared<abstract::AbstractTensor>(x->element(), std::make_shared<abstract::TensorShape>(shape));
   AbstractBasePtrList ret = {output_shape, output_shape};
   return std::make_shared<abstract::AbstractTuple>(ret);
 }
@@ -324,15 +324,15 @@ AbstractBasePtr InferImplComputeAccidentalHits(const AnalysisEnginePtr &, const 
   if (shape->shape().size() != size_expected) {
     MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 2.";
   }
-  ShapeVector indices_shape = {Shape::SHP_ANY};
+  ShapeVector indices_shape = {TensorShape::SHP_ANY};
   ShapeVector min_shape = {1};
   ShapeVector max_shape = {shape->shape()[0] * shape->shape()[1]};
 
-  auto indices =
-    std::make_shared<AbstractTensor>(input->element(), std::make_shared<Shape>(indices_shape, min_shape, max_shape));
+  auto indices = std::make_shared<AbstractTensor>(input->element(),
+                                                  std::make_shared<TensorShape>(indices_shape, min_shape, max_shape));
 
   auto weights = std::make_shared<AbstractTensor>(kFloat32, indices_shape);
-  weights->set_shape(std::make_shared<Shape>(indices_shape, min_shape, max_shape));
+  weights->set_shape(std::make_shared<TensorShape>(indices_shape, min_shape, max_shape));
   // outputs: indices, ids, weights
   AbstractBasePtrList elements = {indices, indices, weights};
   return std::make_shared<AbstractTuple>(elements);

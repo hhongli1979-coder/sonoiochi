@@ -88,7 +88,8 @@ void CheckGatherShapeEqual(const std::string &prim_name, const ShapeVector &x_sh
   }
 }
 
-abstract::ShapePtr GatherDInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr GatherDInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
@@ -96,11 +97,12 @@ abstract::ShapePtr GatherDInferShape(const PrimitivePtr &primitive, const std::v
   MS_EXCEPTION_IF_CHECK_FAIL(input_args.size() == gather_d_input_num,
                              "GatherD's input size should be 3 but got " + std::to_string(input_args.size()));
 
-  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex0]->BuildShape()->isa<abstract::Shape>(), "x's shape wrong.");
-  auto shape_element = input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex0]->BuildShape()->isa<abstract::TensorShape>(), "x's shape wrong.");
+  auto shape_element = input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   auto x_shape = shape_element->shape();
-  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex2]->BuildShape()->isa<abstract::Shape>(), "index's shape wrong.");
-  auto index_shape_element = input_args[kInputIndex2]->BuildShape()->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex2]->BuildShape()->isa<abstract::TensorShape>(),
+                             "index's shape wrong.");
+  auto index_shape_element = input_args[kInputIndex2]->BuildShape()->cast<abstract::TensorShapePtr>();
   auto index_shape = index_shape_element->shape();
   int64_t x_rank = SizeToLong(x_shape.size());
   auto dim_v = GetGatherDimValue(input_args[kInputIndex1]);
@@ -113,7 +115,7 @@ abstract::ShapePtr GatherDInferShape(const PrimitivePtr &primitive, const std::v
 
   // For Ascend, only support x.shape[d] == index.shape[d] when d != dim. So limit it.
   CheckGatherShapeEqual(prim_name, x_shape, dim_v, index_shape);
-  return std::make_shared<abstract::Shape>(index_shape);
+  return std::make_shared<abstract::TensorShape>(index_shape);
 }
 
 TypePtr GatherDInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

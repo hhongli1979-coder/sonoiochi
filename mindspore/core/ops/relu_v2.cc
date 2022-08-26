@@ -74,10 +74,10 @@ abstract::TupleShapePtr ReLUV2InferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(input_type);
   auto x_dtype = input_type->element();
   auto mask_shape = ReLUV2GetOutputMaskShape(primitive, input_shape, x_dtype);
-  abstract::ShapePtr inputs_shape;
-  abstract::ShapePtr masks_shape;
-  inputs_shape = std::make_shared<abstract::Shape>(input_shape);
-  masks_shape = std::make_shared<abstract::Shape>(mask_shape);
+  abstract::TensorShapePtr inputs_shape;
+  abstract::TensorShapePtr masks_shape;
+  inputs_shape = std::make_shared<abstract::TensorShape>(input_shape);
+  masks_shape = std::make_shared<abstract::TensorShape>(mask_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{inputs_shape, masks_shape});
 }
 

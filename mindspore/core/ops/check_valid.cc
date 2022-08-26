@@ -46,7 +46,8 @@ TypePtr CheckValidInferType(const PrimitivePtr &primitive, const std::vector<Abs
   return std::make_shared<TensorType>(kBool);
 }
 
-abstract::ShapePtr CheckValidInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr CheckValidInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto bboxes_shape_ptr = input_args[kInputIndex0]->BuildShape();
@@ -55,7 +56,7 @@ abstract::ShapePtr CheckValidInferShape(const PrimitivePtr &primitive, const std
   MS_EXCEPTION_IF_NULL(metas_shape_ptr);
 
   if (bboxes_shape_ptr->IsDynamic() || metas_shape_ptr->IsDynamic()) {
-    return bboxes_shape_ptr->cast<abstract::ShapePtr>();
+    return bboxes_shape_ptr->cast<abstract::TensorShapePtr>();
   }
 
   auto bboxes_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
@@ -77,7 +78,7 @@ abstract::ShapePtr CheckValidInferShape(const PrimitivePtr &primitive, const std
                              << img_metas_first_dim << ".";
   }
   bboxes_shape.pop_back();
-  return std::make_shared<abstract::Shape>(bboxes_shape);
+  return std::make_shared<abstract::TensorShape>(bboxes_shape);
 }
 }  // namespace
 

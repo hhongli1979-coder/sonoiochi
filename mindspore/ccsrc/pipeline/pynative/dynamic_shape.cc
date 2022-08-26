@@ -31,14 +31,14 @@ ShapeVector DynamicShape::GetTensorShape(const ValuePtr &v) const {
   return {};
 }
 
-abstract::ShapePtr DynamicShape::GetShapeFromAbstract(const abstract::AbstractBasePtr &abs) const {
+abstract::TensorShapePtr DynamicShape::GetShapeFromAbstract(const abstract::AbstractBasePtr &abs) const {
   MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractSequence>()) {
     MS_LOG(EXCEPTION) << "Get tuple or list abs";
   }
   const auto &base_shape = abs->BuildShape();
   MS_EXCEPTION_IF_NULL(base_shape);
-  const auto &shape = base_shape->cast<abstract::ShapePtr>();
+  const auto &shape = base_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   return shape;
 }
@@ -338,7 +338,7 @@ TopCellInfoPtr DynamicShape::ChangeTopCellToDynamicShapeBySetInputs(const TopCel
   MS_EXCEPTION_IF_NULL(top_cell);
   // Change args shape
   for (size_t i = 0; i < new_args_shape.size(); ++i) {
-    top_cell->cell_self_info()->args_shape[i] = std::make_shared<abstract::Shape>(new_args_shape[i]);
+    top_cell->cell_self_info()->args_shape[i] = std::make_shared<abstract::TensorShape>(new_args_shape[i]);
   }
   auto it = feed_dynamic_input_.find(PyNativeAlgo::PyParser::GetIdByPyObj(cell));
   if (it != feed_dynamic_input_.end()) {
@@ -365,7 +365,7 @@ TopCellInfoPtr DynamicShape::ChangeTopCellToDynamicShapeByAuto(const TopCellInfo
   MS_EXCEPTION_IF_NULL(top_cell);
   // Change args shape
   for (size_t i = 0; i < args.size(); ++i) {
-    top_cell->cell_self_info()->args_shape[i] = std::make_shared<abstract::Shape>(new_args_shape[i]);
+    top_cell->cell_self_info()->args_shape[i] = std::make_shared<abstract::TensorShape>(new_args_shape[i]);
     if (py::isinstance<tensor::Tensor>(args[i])) {
       auto tensor = args[i].cast<tensor::TensorPtr>();
       tensor->set_base_shape(top_cell->cell_self_info()->args_shape[i]);
@@ -413,7 +413,7 @@ void DynamicShape::UpdateTopCellId(const py::args &args) const {
     for (size_t i = 0; i < id_with_shape.size(); ++i) {
       const auto it = std::next(id_with_shape.begin(), i);
       if (!it->second.empty() && top_cell->cell_self_info()->args_id[i] == it->first) {
-        top_cell->cell_self_info()->args_shape[i] = std::make_shared<abstract::Shape>(it->second);
+        top_cell->cell_self_info()->args_shape[i] = std::make_shared<abstract::TensorShape>(it->second);
       }
     }
     top_cell->ChangeTopCellInfo(top_cell->cell_self_info()->args_id.size());
@@ -472,7 +472,7 @@ py::object DynamicShape::GetDynShape(const py::args &args) const {
   // infer shape
   const auto &base_shape_ptr = obj.cast<tensor::TensorPtr>()->base_shape_ptr();
   if (base_shape_ptr != nullptr) {
-    auto value = MakeValue(base_shape_ptr->cast<abstract::ShapePtr>()->shape());
+    auto value = MakeValue(base_shape_ptr->cast<abstract::TensorShapePtr>()->shape());
     return ValueToPyData(value);
   }
   const auto &arg_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);

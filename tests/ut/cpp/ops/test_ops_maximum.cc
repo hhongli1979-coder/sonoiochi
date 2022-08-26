@@ -41,8 +41,8 @@ TEST_F(TestMaximum, test_ops_maximum) {
   EXPECT_EQ(maximum_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = maximum_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto maximum_shape = shape_ptr->cast<abstract::ShapePtr>();
+  EXPECT_EQ(shape_ptr->isa<abstract::TensorShape>(), true);
+  auto maximum_shape = shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(maximum_shape);
   auto shape_vec = maximum_shape->shape();
   auto type = maximum_abstract->BuildType();

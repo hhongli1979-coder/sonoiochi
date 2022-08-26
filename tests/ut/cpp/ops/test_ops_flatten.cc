@@ -40,8 +40,8 @@ TEST_F(TestFlatten, test_ops_flatten) {
   EXPECT_EQ(flatten_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = flatten_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto flatten_shape = shape_ptr->cast<abstract::ShapePtr>();
+  EXPECT_EQ(shape_ptr->isa<abstract::TensorShape>(), true);
+  auto flatten_shape = shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(flatten_shape);
   auto shape_vec = flatten_shape->shape();
   auto type = flatten_abstract->BuildType();

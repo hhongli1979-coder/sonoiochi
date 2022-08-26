@@ -58,8 +58,8 @@ AnfNodePtr GetOriginNode(bool is_insert_output, const AnfNodePtr &node) {
 }
 
 CNodePtr CreateReshapeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const AnfNodePtr &orig_node,
-                           const KernelSelectPtr &kernel_select, const abstract::ShapePtr &dst_shape, bool is_dynamic,
-                           const std::vector<int> &padding_axis = std::vector<int>{}) {
+                           const KernelSelectPtr &kernel_select, const abstract::TensorShapePtr &dst_shape,
+                           bool is_dynamic, const std::vector<int> &padding_axis = std::vector<int>{}) {
   std::vector<AnfNodePtr> trans_inputs;
   auto prim = std::make_shared<Primitive>(prim::kPrimReshape->name());
   (void)trans_inputs.emplace_back(NewValueNode(prim));
@@ -240,9 +240,9 @@ AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePt
                                          reshape_type);
 }
 
-abstract::ShapePtr GetPadShape(const ShapeVector &padding_shape, const ShapeVector &out_shape_min,
-                               const ShapeVector &out_shape_max, const std::string &dst_format,
-                               const std::string &reshape_type, const AnfNodePtr &node, bool is_dynamic_shape) {
+abstract::TensorShapePtr GetPadShape(const ShapeVector &padding_shape, const ShapeVector &out_shape_min,
+                                     const ShapeVector &out_shape_max, const std::string &dst_format,
+                                     const std::string &reshape_type, const AnfNodePtr &node, bool is_dynamic_shape) {
   if (!is_dynamic_shape || out_shape_min.empty() || out_shape_max.empty()) {
     return std::make_shared<abstract::Shape>(padding_shape);
   }
@@ -266,7 +266,7 @@ AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const
   }
   std::string spec_format = input_format == kOpFormat_DEFAULT ? dst_format : input_format;
   auto input_node_out_shape = common::AnfAlgo::GetOutputDetailShape(input_node, 0);
-  auto out_shape_ptr = input_node_out_shape->cast<abstract::ShapePtr>();
+  auto out_shape_ptr = input_node_out_shape->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(out_shape_ptr);
   ShapeVector out_shape = out_shape_ptr->shape();
   ShapeVector out_shape_min;
@@ -299,7 +299,7 @@ AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const
     if (std::count(padding_shape.begin(), padding_shape.end(), -1) > 1) {
       padding_axis = trans::StringToAxisVector(out_shape, dst_format, reshape_type, node);
     }
-    abstract::ShapePtr pad_shape_ptr =
+    abstract::TensorShapePtr pad_shape_ptr =
       GetPadShape(padding_shape, out_shape_min, out_shape_max, dst_format, reshape_type, node, is_dynamic_shape);
     auto reshape_node = CreateReshapeNode(func_graph, input_node, orig_node, kernel_select, pad_shape_ptr,
                                           is_dynamic_shape, padding_axis);
@@ -310,9 +310,9 @@ AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const
     // if need padding & special to default format
     // device shape -> transdata[padding shape] -> reshape[ori_shape]
     trans_data = NewTransOpNode(func_graph, input_node, orig_node, kernel_select, need_padding, trans_opname);
-    abstract::ShapePtr pad_shape_ptr = is_dynamic_shape
-                                         ? std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max)
-                                         : std::make_shared<abstract::Shape>(out_shape);
+    abstract::TensorShapePtr pad_shape_ptr =
+      is_dynamic_shape ? std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max)
+                       : std::make_shared<abstract::Shape>(out_shape);
     std::vector<int> padding_axis;
     if (std::count(out_shape.begin(), out_shape.end(), -1) > 1) {
       padding_axis = trans::StringToAxisVector(out_shape, dst_format, reshape_type, node);
@@ -371,7 +371,7 @@ CNodePtr NewTransOpNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
   ShapeVector out_shape_max;
   bool is_dynamic_shape = false;
   if (out_shape_base->isa<abstract::Shape>()) {
-    auto out_shape_ptr = out_shape_base->cast<abstract::ShapePtr>();
+    auto out_shape_ptr = out_shape_base->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(out_shape_ptr);
     out_shape = out_shape_ptr->shape();
     if (out_shape_ptr->IsDynamic()) {
@@ -385,7 +385,7 @@ CNodePtr NewTransOpNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
     // if need padding we should set the transdata node's shape to the padding shape
     auto padding_axis = AnfAlgo::GetOutputReshapeType(input, 0);
 
-    abstract::ShapePtr pad_shape_ptr;
+    abstract::TensorShapePtr pad_shape_ptr;
     ShapeVector pad_shape = trans::PaddingShape(out_shape, AnfAlgo::GetOutputFormat(input, 0), padding_axis, input);
     if (is_dynamic_shape) {
       ShapeVector pad_shape_min =

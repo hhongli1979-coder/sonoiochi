@@ -39,7 +39,7 @@ abstract::TupleShapePtr SquareSumAllInferShape(const PrimitivePtr &primitive,
       shape_vec.push_back(input_x_shape[index]);
     }
   }
-  auto output_shape = std::make_shared<abstract::Shape>(shape_vec);
+  auto output_shape = std::make_shared<abstract::TensorShape>(shape_vec);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{output_shape, output_shape});
 }
 

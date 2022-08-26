@@ -55,11 +55,11 @@ abstract::TupleShapePtr BNTrainingReduceInferShape(const PrimitivePtr &primitive
     c_axis = kInputIndex3;
   }
   ShapeVector batch = {shape[c_axis]};
-  abstract::ShapePtr sum_shape;
-  abstract::ShapePtr square_sum_shape;
+  abstract::TensorShapePtr sum_shape;
+  abstract::TensorShapePtr square_sum_shape;
 
-  sum_shape = std::make_shared<abstract::Shape>(batch);
-  square_sum_shape = std::make_shared<abstract::Shape>(batch);
+  sum_shape = std::make_shared<abstract::TensorShape>(batch);
+  square_sum_shape = std::make_shared<abstract::TensorShape>(batch);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{sum_shape, square_sum_shape});
 }
 

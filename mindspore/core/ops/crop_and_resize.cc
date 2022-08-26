@@ -35,17 +35,17 @@ constexpr size_t kCropAndResizeInputSize = 4;
 constexpr size_t kShapeRank2 = 2;
 constexpr size_t kShapeRank4 = 4;
 int64_t ParseNumBoxes(const std::vector<AbstractBasePtr> &input_args, const std::string &prim_name) {
-  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex1]->BuildShape()->isa<abstract::Shape>(),
-                             prim_name + ": boxes has no abstract::Shape.");
-  auto boxes_shape_element = input_args[kInputIndex1]->BuildShape()->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex1]->BuildShape()->isa<abstract::TensorShape>(),
+                             prim_name + ": boxes has no abstract::TensorShape.");
+  auto boxes_shape_element = input_args[kInputIndex1]->BuildShape()->cast<abstract::TensorShapePtr>();
   auto boxes_shape = boxes_shape_element->shape();
   MS_EXCEPTION_IF_CHECK_FAIL(
     SizeToLong(boxes_shape.size()) == kShapeRank2 || (boxes_shape.size() == 1 && boxes_shape[0] == kUnknownDims),
     prim_name + ": the shape rank of boxes should be 2, bug got " + std::to_string(boxes_shape.size()) + ".");
 
-  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex2]->BuildShape()->isa<abstract::Shape>(),
-                             prim_name + ": box_index has no abstract::Shape.");
-  auto box_index_shape_element = input_args[kInputIndex2]->BuildShape()->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex2]->BuildShape()->isa<abstract::TensorShape>(),
+                             prim_name + ": box_index has no abstract::TensorShape.");
+  auto box_index_shape_element = input_args[kInputIndex2]->BuildShape()->cast<abstract::TensorShapePtr>();
   auto box_index_shape = box_index_shape_element->shape();
   if (box_index_shape.size() != 1) {
     std::string log =
@@ -69,8 +69,8 @@ int64_t ParseNumBoxes(const std::vector<AbstractBasePtr> &input_args, const std:
   return num_boxes;
 }
 
-abstract::ShapePtr CropAndResizeInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr CropAndResizeInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   MS_EXCEPTION_IF_CHECK_FAIL(input_args.size() == kCropAndResizeInputSize,
@@ -79,9 +79,9 @@ abstract::ShapePtr CropAndResizeInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION_IF_NULL(item);
   }
 
-  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex0]->BuildShape()->isa<abstract::Shape>(),
+  MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex0]->BuildShape()->isa<abstract::TensorShape>(),
                              prim_name + ": x has no abstract:Shape.");
-  auto x_shape_element = input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+  auto x_shape_element = input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   auto x_shape = x_shape_element->shape();
   MS_EXCEPTION_IF_CHECK_FAIL(
     x_shape.size() == kShapeRank4 || (x_shape.size() == 1 && x_shape[0] == kUnknownDims),
@@ -108,7 +108,7 @@ abstract::ShapePtr CropAndResizeInferShape(const PrimitivePtr &primitive,
   CheckAndConvertUtils::Check("crop_size weight", crop_size.front(), kGreaterThan, 0, prim_name);
   CheckAndConvertUtils::Check("box_index height", crop_size.back(), kGreaterThan, 0, prim_name);
   ShapeVector out_shape = {num_boxes, crop_size.front(), crop_size.back(), out_channel};
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr CropAndResizeInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

@@ -49,8 +49,8 @@ void ParameterizedTruncatedNormalCheckdims(const std::vector<AbstractBasePtr> &i
   }
 }
 
-abstract::ShapePtr ParameterizedTruncatedNormalInferShape(const PrimitivePtr &primitive,
-                                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ParameterizedTruncatedNormalInferShape(const PrimitivePtr &primitive,
+                                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t kShapeSize = 2;
@@ -67,12 +67,12 @@ abstract::ShapePtr ParameterizedTruncatedNormalInferShape(const PrimitivePtr &pr
     (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, op_name);
     (void)ParameterizedTruncatedNormalCheckdims(input_args, out_shape[0]);
 
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     std::vector<int64_t> output_shape = {-2};
     ShapeVector shape_min = {1};
     ShapeVector shape_max = {1};
-    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
+    return std::make_shared<abstract::TensorShape>(output_shape, shape_min, shape_max);
   }
 }
 

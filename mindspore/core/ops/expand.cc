@@ -70,7 +70,8 @@ std::vector<int64_t> ExpandInferOutShape(std::vector<int64_t> output_shape, std:
   return output_shape;
 }
 
-abstract::ShapePtr ExpandInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ExpandInferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   const int64_t shape_dim = 1;
   MS_EXCEPTION_IF_NULL(primitive);
@@ -80,7 +81,7 @@ abstract::ShapePtr ExpandInferShape(const PrimitivePtr &primitive, const std::ve
   auto shape_value_ptr = shape->BuildValue();
   MS_EXCEPTION_IF_NULL(shape_value_ptr);
   auto shape_tensor = shape_value_ptr->cast<tensor::TensorPtr>();
-  auto shape_ptr = std::make_shared<abstract::Shape>(
+  auto shape_ptr = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape]);
   auto shape_v = shape_ptr->shape();
   if (shape_v.size() != shape_dim) {
@@ -109,18 +110,18 @@ abstract::ShapePtr ExpandInferShape(const PrimitivePtr &primitive, const std::ve
       output_shape = ExpandInferOutShape<int64_t>(output_shape, x_shape, x_shape_size, shape_size, shape_tensor,
                                                   max_length, prim_name);
     }
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape);
   } else {
     const uint32_t input_shapes = static_cast<uint32_t>(std::pow(max_length, 1.0 / shape_size));
     std::vector<int64_t> output_shape;
     ShapeVector shape_min;
     ShapeVector shape_max;
     for (int i = 0; i < shape_size; i++) {
-      output_shape.push_back(abstract::Shape::SHP_ANY);
+      output_shape.push_back(abstract::TensorShape::SHP_ANY);
       shape_min.push_back(0);
       shape_max.push_back(input_shapes);
     }
-    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
+    return std::make_shared<abstract::TensorShape>(output_shape, shape_min, shape_max);
   }
 }
 

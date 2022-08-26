@@ -24,14 +24,14 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr RandomCategoricalInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr RandomCategoricalInferShape(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto logits_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto logits_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(logits_shape_ptr);
   auto logits_shape = logits_shape_map[kShape];
   if (logits_shape_ptr->IsDynamic()) {
-    return logits_shape_ptr->cast<abstract::ShapePtr>();
+    return logits_shape_ptr->cast<abstract::TensorShapePtr>();
   }
   if (logits_shape.size() != kDim2) {
     MS_EXCEPTION(ValueError) << "logits shape size only support 2D";
@@ -42,11 +42,11 @@ abstract::ShapePtr RandomCategoricalInferShape(const PrimitivePtr &primitive,
   }
   auto num_sample = primitive->GetAttr(kNumSample);
   if (num_sample == nullptr) {
-    return logits_shape_ptr->cast<abstract::ShapePtr>();
+    return logits_shape_ptr->cast<abstract::TensorShapePtr>();
   }
   output_shape.push_back(GetValue<int64_t>(num_sample));
   MS_LOG(INFO) << output_shape;
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 void AddNumSample(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

@@ -41,8 +41,8 @@ TEST_F(TestSub, test_ops_sub) {
   EXPECT_EQ(sub_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = sub_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto sub_shape = shape_ptr->cast<abstract::ShapePtr>();
+  EXPECT_EQ(shape_ptr->isa<abstract::TensorShape>(), true);
+  auto sub_shape = shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(sub_shape);
   auto shape_vec = sub_shape->shape();
   auto type = sub_abstract->BuildType();

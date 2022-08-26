@@ -100,7 +100,7 @@ std::vector<int64_t> TbeJsonUtils::GetOutputOriShapeForTbeBuild(const AnfNodePtr
   auto out_shape = common::AnfAlgo::GetOutputDetailShape(anf_node, real_idx);
   MS_EXCEPTION_IF_NULL(out_shape);
   if (out_shape->isa<abstract::Shape>()) {
-    auto shape_ptr = out_shape->cast<abstract::ShapePtr>();
+    auto shape_ptr = out_shape->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(shape_ptr);
     shape = shape_ptr->shape();
   }

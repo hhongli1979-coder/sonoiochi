@@ -65,8 +65,8 @@ class MS_CORE_API AbstractScope {
 class MS_CORE_API AnfUtils {
  public:
   using CustomActorCallback = std::function<void(void *args)>;
-  static bool IsDimUnknown(const abstract::ShapePtr &shape);
-  static bool IsShapeDynamic(const abstract::ShapePtr &shape);
+  static bool IsDimUnknown(const abstract::TensorShapePtr &shape);
+  static bool IsShapeDynamic(const abstract::TensorShapePtr &shape);
   static bool IsNodeOutputDynamicShape(const CNodePtr &node);
   static bool IsDimUnknown(const AnfNodePtr &node);
   // check whether the anf node is a real kernel that can run on device,parameter and constant is real kernel too
@@ -117,7 +117,7 @@ class MS_CORE_API AnfUtils {
                                       const AnfNodePtr &initop);
   static AnfNodePtr GetCustomInferopNode(const AnfNodePtr &base_cnode);
   static mindspore::HashMap<size_t, std::pair<AnfNodeWeakPtr, size_t>> &GetRealInputNodes(const CNodePtr &cnode);
-  static std::vector<size_t> TransShapeToSizet(const abstract::ShapePtr &shape);
+  static std::vector<size_t> TransShapeToSizet(const abstract::TensorShapePtr &shape);
 };
 
 //

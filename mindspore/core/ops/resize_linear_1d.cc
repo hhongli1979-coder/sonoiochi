@@ -27,8 +27,8 @@ namespace ops {
 namespace {
 const int64_t kInputShape0Dim = 3;
 const int64_t kInputShape1Dim = 1;
-abstract::ShapePtr ResizeLinear1DInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ResizeLinear1DInferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) {
   auto input_x_arg = input_args[kInputIndex0];
   auto size_arg = input_args[kInputIndex1];
   if (!input_x_arg->isa<abstract::AbstractTensor>()) {
@@ -58,10 +58,10 @@ abstract::ShapePtr ResizeLinear1DInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(size_type_id);
   auto size_type_element = size_type_id->element();
   MS_EXCEPTION_IF_NULL(size_type_element);
-  auto shape0_ptr = std::make_shared<abstract::Shape>(
+  auto shape0_ptr = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_x_arg->BuildShape())[kShape]);
-  auto shape1_ptr =
-    std::make_shared<abstract::Shape>(CheckAndConvertUtils::ConvertShapePtrToShapeMap(size_arg->BuildShape())[kShape]);
+  auto shape1_ptr = std::make_shared<abstract::TensorShape>(
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(size_arg->BuildShape())[kShape]);
   auto shape0_v = shape0_ptr->shape();
   auto shape1_v = shape1_ptr->shape();
   if (shape0_v.size() < kInputShape0Dim) {
@@ -88,16 +88,16 @@ abstract::ShapePtr ResizeLinear1DInferShape(const PrimitivePtr &primitive,
     std::vector<int64_t> output_shape = shape0_v;
     output_shape.pop_back();
     output_shape.push_back(out_width);
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape);
   } else {
     ShapeVector shape_out = shape0_v;
     shape_out.pop_back();
     ShapeVector shape_min = shape_out;
     ShapeVector shape_max = shape_out;
-    shape_out.push_back(abstract::Shape::SHP_ANY);
+    shape_out.push_back(abstract::TensorShape::SHP_ANY);
     shape_min.push_back(0);
     shape_max.push_back(1);
-    return std::make_shared<abstract::Shape>(shape_out, shape_min, shape_max);
+    return std::make_shared<abstract::TensorShape>(shape_out, shape_min, shape_max);
   }
 }
 TypePtr ResizeLinear1DInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

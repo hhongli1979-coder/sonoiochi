@@ -81,7 +81,7 @@ Status ModelImpl::Preprocess(const std::vector<std::vector<MSTensor>> &inputs, s
   // Construct a tensor with batch dim
   output_batched.resize(output_unbatch[0].size());
   for (size_t i = 0; i < output_batched.size(); i++) {
-    std::vector<int64_t> ori_shape = output_unbatch[0][i].Shape();
+    std::vector<int64_t> ori_shape = output_unbatch[0][i].TensorShape();
     ori_shape.insert(ori_shape.begin(), output_unbatch.size());
     output_batched[i] = mindspore::MSTensor("outputs", output_unbatch[0][i].DataType(), ori_shape, nullptr,
                                             output_unbatch[0][i].DataSize() * output_unbatch.size());

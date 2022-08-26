@@ -30,14 +30,15 @@ namespace ops {
 namespace {
 void CheckDilation2DShapeAnyAndPositive(const std::string &op, const ShapeVector &shape) {
   for (size_t i = 0; i < shape.size(); ++i) {
-    if ((shape[i] < 0) && (shape[i] != abstract::Shape::SHP_ANY)) {
+    if ((shape[i] < 0) && (shape[i] != abstract::TensorShape::SHP_ANY)) {
       MS_EXCEPTION(ValueError) << op << " shape element [" << i << "] must be positive integer or SHP_ANY, but got "
                                << shape[i];
     }
   }
 }
 
-abstract::ShapePtr Dilation2DInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr Dilation2DInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 2;
@@ -121,7 +122,7 @@ abstract::ShapePtr Dilation2DInferShape(const PrimitivePtr &primitive, const std
     output_shape = {x_shape[n_axis], depth, output_hw[0], output_hw[1]};
   }
   CheckDilation2DShapeAnyAndPositive(prim_name + " output_shape", output_shape);
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr Dilation2DInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

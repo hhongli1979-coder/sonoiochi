@@ -70,7 +70,8 @@ void InferImplReduceFuncCalShape(const PrimitivePtr &primitive, ShapeVector *sha
   return;
 }
 
-abstract::ShapePtr ArgminV2InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ArgminV2InferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("ArgminV2", input_args, 0);
   MS_EXCEPTION_IF_NULL(shape_ptr);
@@ -109,7 +110,7 @@ abstract::ShapePtr ArgminV2InferShape(const PrimitivePtr &primitive, const std::
     axis_value = axis_ptr;
   }
   InferImplReduceFuncCalShape(primitive, &out_shape, input_shape, axis_value);
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr ArgminV2InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

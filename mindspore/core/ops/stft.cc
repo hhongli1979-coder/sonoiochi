@@ -28,7 +28,7 @@ namespace ops {
 constexpr size_t kSTFTIndex0 = 0;
 constexpr size_t kSTFTIndex1 = 1;
 namespace {
-abstract::ShapePtr STFTInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr STFTInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   int64_t batch_rank = 0;
@@ -89,7 +89,7 @@ abstract::ShapePtr STFTInferShape(const PrimitivePtr &primitive, const std::vect
     constexpr int64_t k2DRealOutput = 2;
     (void)out_shape.emplace_back(k2DRealOutput);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr STFTInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

@@ -117,7 +117,7 @@ std::tuple<std::vector<transform::GeTensorPtr>, std::vector<transform::GeTensorP
       MS_EXCEPTION_IF_NULL(base_shape);
       auto type = undetermined_abstract->element()->BuildType();
       MS_EXCEPTION_IF_NULL(type);
-      auto shape = base_shape->cast<abstract::ShapePtr>();
+      auto shape = base_shape->cast<abstract::TensorShapePtr>();
       compute_input.emplace_back(
         std::make_shared<tensor::Tensor>(type->type_id(), (shape != nullptr ? shape->shape() : ShapeVector{})));
     }

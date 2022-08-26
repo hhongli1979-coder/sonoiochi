@@ -406,21 +406,21 @@ abstract::TupleShapePtr SspaddmmInferShape(const PrimitivePtr &primitive,
     auto x3_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex6]->BuildShape())[kShape];
     int64_t x2_indices_shape_right = x2_indices_unique_size * x3_shape[1] + x1_indices_shape[1];
     std::vector<int64_t> output_indices_shape = {2, x2_indices_shape_right};
-    abstract::ShapePtr output_indices_shape_list =
-      std::make_shared<abstract::Shape>(output_indices_shape, output_indices_shape, output_indices_shape);
+    abstract::TensorShapePtr output_indices_shape_list =
+      std::make_shared<abstract::TensorShape>(output_indices_shape, output_indices_shape, output_indices_shape);
     std::vector<int64_t> output_values_shape = {x2_indices_shape_right};
-    abstract::ShapePtr output_values_shape_list =
-      std::make_shared<abstract::Shape>(output_values_shape, output_values_shape, output_values_shape);
+    abstract::TensorShapePtr output_values_shape_list =
+      std::make_shared<abstract::TensorShape>(output_values_shape, output_values_shape, output_values_shape);
     auto input_shape = input_args[kInputIndex2]->BuildShape();
-    abstract::ShapePtr output_shape_shape_list = input_shape->cast<abstract::ShapePtr>();
+    abstract::TensorShapePtr output_shape_shape_list = input_shape->cast<abstract::TensorShapePtr>();
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{
       output_indices_shape_list, output_values_shape_list, output_shape_shape_list});
   } else {
-    std::vector<int64_t> output_shape = {abstract::Shape::SHP_ANY};
+    std::vector<int64_t> output_shape = {abstract::TensorShape::SHP_ANY};
     std::vector<int64_t> infer_shape_min = {0};
     std::vector<int64_t> infer_shape_max = {MAX_LEN};
-    abstract::ShapePtr output_shape_list =
-      std::make_shared<abstract::Shape>(output_shape, infer_shape_min, infer_shape_max);
+    abstract::TensorShapePtr output_shape_list =
+      std::make_shared<abstract::TensorShape>(output_shape, infer_shape_min, infer_shape_max);
     return std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{output_shape_list, output_shape_list, output_shape_list});
   }

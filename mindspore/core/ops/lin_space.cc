@@ -49,7 +49,8 @@ TypePtr LinSpaceInferType(const PrimitivePtr &primitive, const std::vector<Abstr
   };
   return CheckAndConvertUtils::CheckTensorTypeSame(type_dict, {kFloat32, kFloat64}, prim_name);
 }
-abstract::ShapePtr LinSpaceInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LinSpaceInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
 
   auto start_shape_ptr = input_args[kInputIndex0]->BuildShape();
@@ -59,7 +60,7 @@ abstract::ShapePtr LinSpaceInferShape(const PrimitivePtr &primitive, const std::
 
   // Do it later
   if (start_shape_ptr->IsDynamic() || stop_shape_ptr->IsDynamic()) {
-    return input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+    return input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   }
 
   const auto start_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(start_shape_ptr)[kShape];
@@ -82,12 +83,12 @@ abstract::ShapePtr LinSpaceInferShape(const PrimitivePtr &primitive, const std::
 
   if (batch_rank == 0) {
     ShapeVector out_shape = {num};
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     CheckAndConvertUtils::Check("shape of 'start'", start_shape, kEqual, stop_shape, prim_name);
     ShapeVector out_shape(start_shape.begin(), start_shape.end());
     out_shape.push_back(num);
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
 }
 }  // namespace

@@ -51,8 +51,8 @@ class TileEliminater : public AnfVisitor {
     auto fn = [this]() -> size_t {
       auto x_shape_base = x_->Shape();
       uint64_t x_size = 0;
-      ShapePtr x_shape;
-      if (x_shape_base && (x_shape = x_shape_base->cast<ShapePtr>())) {
+      TensorShapePtr x_shape;
+      if (x_shape_base && (x_shape = x_shape_base->cast<TensorShapePtr>())) {
         x_size = x_shape->shape().size();
       }
       return x_size;

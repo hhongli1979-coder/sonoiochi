@@ -35,7 +35,8 @@ constexpr int N_ROWS_THETA_5D = 3;
 constexpr int N_COLS_THETA_5D = 4;
 constexpr int LEN_IMAGE_SIZE_5D = 5;
 
-abstract::ShapePtr AffineGridInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AffineGridInferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto theta_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto theta_rank = SizeToLong(theta_shape.size());
@@ -48,7 +49,7 @@ abstract::ShapePtr AffineGridInferShape(const PrimitivePtr &primitive, const std
     ShapeVector infer_shape_min;
     ShapeVector infer_shape_max;
     infer_shape_min = infer_shape_max = {1};
-    return std::make_shared<abstract::Shape>(grid_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::TensorShape>(grid_shape, infer_shape_min, infer_shape_max);
   }
   auto output_size_arg = input_args[kInputIndex1];
   auto output_size_value_ptr = output_size_arg->BuildValue();
@@ -97,7 +98,7 @@ abstract::ShapePtr AffineGridInferShape(const PrimitivePtr &primitive, const std
                                << theta_shape[kInputIndex1] << ", " << theta_shape[kInputIndex2] << "] "
                                << "and the size of 'output_size' is " << output_size_val_size << ".";
     }
-    return std::make_shared<abstract::Shape>(grid_shape);
+    return std::make_shared<abstract::TensorShape>(grid_shape);
   } else {
     // Since the real grid shape relies on the value of 'output_size',
     // the grid_shape is set to {-2} meaning that even the dimension can not be determined.
@@ -107,7 +108,7 @@ abstract::ShapePtr AffineGridInferShape(const PrimitivePtr &primitive, const std
     ShapeVector infer_shape_min;
     ShapeVector infer_shape_max;
     infer_shape_min = infer_shape_max = {1};
-    return std::make_shared<abstract::Shape>(grid_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::TensorShape>(grid_shape, infer_shape_min, infer_shape_max);
   }
 }
 

@@ -41,7 +41,7 @@ void ImpleEye(int64_t num_n_, int64_t num_m_, void *target) {
   }
 }
 
-abstract::ShapePtr EyeInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr EyeInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto n_ptr = input_args[0]->BuildValue();
   auto m_ptr = input_args[1]->BuildValue();
   auto n_v = GetValue<int64_t>(n_ptr);
@@ -49,7 +49,7 @@ abstract::ShapePtr EyeInferShape(const PrimitivePtr &primitive, const std::vecto
   std::vector<int64_t> state_shape = {n_v, m_v};
   primitive->AddAttr("num_rows", MakeValue(static_cast<int64_t>(n_v)));
   primitive->AddAttr("num_columns", MakeValue(static_cast<int64_t>(m_v)));
-  return std::make_shared<abstract::Shape>(state_shape);
+  return std::make_shared<abstract::TensorShape>(state_shape);
 }
 
 TypePtr EyeInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

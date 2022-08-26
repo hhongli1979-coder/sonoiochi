@@ -27,8 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr BoundingBoxDecodeInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr BoundingBoxDecodeInferShape(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
@@ -67,7 +67,7 @@ abstract::ShapePtr BoundingBoxDecodeInferShape(const PrimitivePtr &primitive,
                              << "', 'deltas' last dimension must be 4, but got: " << deltas_shape[1] << ".";
   }
 
-  auto x_shape = anchor_box->cast<abstract::ShapePtr>();
+  auto x_shape = anchor_box->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(x_shape);
   return x_shape;
 }

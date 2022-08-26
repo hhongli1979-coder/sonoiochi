@@ -22,7 +22,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr IsFiniteInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr IsFiniteInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
@@ -31,7 +32,7 @@ abstract::ShapePtr IsFiniteInferShape(const PrimitivePtr &primitive, const std::
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 
 TypePtr IsFiniteInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

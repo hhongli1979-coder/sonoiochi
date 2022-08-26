@@ -129,7 +129,8 @@ void GetPadsByPadding(const PrimitivePtr &primitive, int64_t in_d, int64_t in_h,
   }
 }
 
-abstract::ShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   constexpr int64_t k5DInputDims = 5;
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
@@ -171,7 +172,7 @@ abstract::ShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive, const std:
     MS_LOG(EXCEPTION) << "For '" << primitive->name()
                       << "', output shape's all elements must be positive, but got shape: " << out_shape << ".";
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr AvgPool3DInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

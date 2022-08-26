@@ -30,15 +30,15 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ApplyGradientDescentInferShape(const PrimitivePtr &primitive,
-                                                  const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ApplyGradientDescentInferShape(const PrimitivePtr &primitive,
+                                                        const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto var_shape = input_args[kInputIndex0]->BuildShape();
   auto alpha_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto delta_shape = input_args[kInputIndex2]->BuildShape();
   // var and delta must have the same shape when is not dynamic
-  auto var_shape_ptr = var_shape->cast<abstract::ShapePtr>();
-  auto delta_shape_ptr = delta_shape->cast<abstract::ShapePtr>();
+  auto var_shape_ptr = var_shape->cast<abstract::TensorShapePtr>();
+  auto delta_shape_ptr = delta_shape->cast<abstract::TensorShapePtr>();
   if (!var_shape_ptr->IsDynamic() && !delta_shape_ptr->IsDynamic()) {
     if (*var_shape != *delta_shape) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name

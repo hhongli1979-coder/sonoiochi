@@ -28,7 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr TraceGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr TraceGradInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   if (input_args[1]->isa<abstract::AbstractTensor>() && !input_args[1]->BuildValue()->isa<AnyValue>() &&
@@ -67,16 +68,16 @@ abstract::ShapePtr TraceGradInferShape(const PrimitivePtr &primitive, const std:
         MS_EXCEPTION(TypeError) << "For TraceGrad, the type of shape must be int32 or int64";
       }
     }
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
     auto x_shape = shape_map[kShape];
     // TraceGrad x_shape must be 2
     (void)CheckAndConvertUtils::CheckInteger("x shape size", x_shape[0], kEqual, 2, primitive->name());
     auto infer_shape_max = shape_map[kMaxShape];
-    std::vector<int64_t> out_shape = {abstract::Shape::SHP_ANY};
+    std::vector<int64_t> out_shape = {abstract::TensorShape::SHP_ANY};
     std::vector<int64_t> infer_shape_min = {0};
-    return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::TensorShape>(out_shape, infer_shape_min, infer_shape_max);
   }
 }
 

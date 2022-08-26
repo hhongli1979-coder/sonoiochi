@@ -228,7 +228,7 @@ AbstractBasePtr CreateInfer(const abstract::AnalysisEnginePtr &prim, const Primi
     MS_LOG(EXCEPTION) << "For Primitive[" << prim_name << "], the input should be empty.";
   }
   const ShapeVector &shape = {1};
-  BaseShapePtr out_shape = std::make_shared<abstract::Shape>(shape);
+  BaseShapePtr out_shape = std::make_shared<abstract::TensorShape>(shape);
   return abstract::MakeAbstract(out_shape, kInt64);
 }
 
@@ -236,7 +236,7 @@ AbstractBasePtr PushInfer(const abstract::AnalysisEnginePtr &prim, const Primiti
                           const std::vector<AbstractBasePtr> &) {
   MS_EXCEPTION_IF_NULL(primitive);
   const ShapeVector &shape = {1};
-  BaseShapePtr out_shape = std::make_shared<abstract::Shape>(shape);
+  BaseShapePtr out_shape = std::make_shared<abstract::TensorShape>(shape);
   return abstract::MakeAbstract(out_shape, kInt64);
 }
 
@@ -257,7 +257,7 @@ AbstractBasePtr SampleInfer(const abstract::AnalysisEnginePtr &prim, const Primi
     auto shape = shapes[i];
     shape.emplace(shape.begin(), batch_size);
     auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, types[i]);
-    auto tensor = std::make_shared<abstract::AbstractTensor>(element, std::make_shared<abstract::Shape>(shape));
+    auto tensor = std::make_shared<abstract::AbstractTensor>(element, std::make_shared<abstract::TensorShape>(shape));
     output.emplace_back(tensor);
   }
 
@@ -269,7 +269,7 @@ AbstractBasePtr DestroyInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   MS_EXCEPTION_IF_NULL(primitive);
 
   const ShapeVector &shape = {1};
-  BaseShapePtr out_shape = std::make_shared<abstract::Shape>(shape);
+  BaseShapePtr out_shape = std::make_shared<abstract::TensorShape>(shape);
   return abstract::MakeAbstract(out_shape, kInt64);
 }
 }  // namespace

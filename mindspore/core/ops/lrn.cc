@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr LrnInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr LrnInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t input_num = 1;
@@ -41,7 +41,7 @@ abstract::ShapePtr LrnInferShape(const PrimitivePtr &primitive, const std::vecto
   const int64_t input_rank = 4;
   (void)CheckAndConvertUtils::CheckValue<int64_t>("rank of input ", SizeToLong(input_shape.size()), kEqual, input_rank,
                                                   primitive->name());
-  return std::make_shared<abstract::Shape>(input_shape);
+  return std::make_shared<abstract::TensorShape>(input_shape);
 }
 
 TypePtr LrnInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -111,7 +111,7 @@ MIND_API_OPERATOR_IMPL(LRN, BaseOperator);
 AbstractBasePtr LrnInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args) {
   TypePtr output_type = LrnInferType(primitive, input_args);
-  abstract::ShapePtr output_shape = LrnInferShape(primitive, input_args);
+  abstract::TensorShapePtr output_shape = LrnInferShape(primitive, input_args);
   return std::make_shared<abstract::AbstractTensor>(output_type, output_shape->shape());
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(LRN, prim::kPrimLrn, LrnInfer, nullptr, true);

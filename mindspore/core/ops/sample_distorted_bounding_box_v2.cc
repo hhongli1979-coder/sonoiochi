@@ -96,8 +96,8 @@ abstract::TupleShapePtr SampleDistortedBoundingBoxV2InferShape(const PrimitivePt
   shape_box.push_back(kSize1);
   shape_box.push_back(kSize1);
   shape_box.push_back(kSize4);
-  abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(shape);
-  abstract::ShapePtr out_shape_box = std::make_shared<abstract::Shape>(shape_box);
+  abstract::TensorShapePtr out_shape = std::make_shared<abstract::TensorShape>(shape);
+  abstract::TensorShapePtr out_shape_box = std::make_shared<abstract::TensorShape>(shape_box);
   return std::make_shared<abstract::TupleShape>(
     std::vector<abstract::BaseShapePtr>{out_shape, out_shape, out_shape_box});
 }

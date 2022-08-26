@@ -28,7 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr OrgqrInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr OrgqrInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   const int64_t kInputNoBatch = 2;
   const int64_t kInputWithBatch = 3;
   const size_t kBatchIndex = 3;
@@ -65,7 +66,7 @@ abstract::ShapePtr OrgqrInferShape(const PrimitivePtr &primitive, const std::vec
     }
   }
 
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 
 TypePtr OrgqrInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

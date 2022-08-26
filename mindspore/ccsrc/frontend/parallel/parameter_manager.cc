@@ -325,7 +325,7 @@ void HandleNoUsedParameter(const FuncGraphPtr &root) {
       continue;
     }
     slice_shape[0] = slice_shape[0] / dev_num;
-    auto slice_shape_ptr = std::make_shared<abstract::Shape>(slice_shape);
+    auto slice_shape_ptr = std::make_shared<abstract::TensorShape>(slice_shape);
     auto abstract = parameter->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
     auto abstract_cloned = abstract->Clone();
@@ -480,9 +480,9 @@ void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
         std::shared_ptr<abstract::BaseShape> parallel_shape = nullptr;
         // set opt shard shape if the pipeline sharding is set
         if (grad_accumulation_shard && !opt_shard_group.empty()) {
-          parallel_shape = std::make_shared<abstract::Shape>(opt_shard_shape);
+          parallel_shape = std::make_shared<abstract::TensorShape>(opt_shard_shape);
         } else {
-          parallel_shape = std::make_shared<abstract::Shape>(slice_shape);
+          parallel_shape = std::make_shared<abstract::TensorShape>(slice_shape);
         }
         MS_EXCEPTION_IF_NULL(parallel_shape);
         cloned_abstract->set_shape(parallel_shape);
@@ -1201,7 +1201,7 @@ void HandleAdaFactorOpt(const FuncGraphPtr &root) {
 
       auto cloned_abstract = row_col_node->abstract()->Clone();
       MS_EXCEPTION_IF_NULL(cloned_abstract);
-      std::shared_ptr<abstract::BaseShape> parallel_shape = std::make_shared<abstract::Shape>(opt_shard_slice_shape);
+      auto parallel_shape = std::make_shared<abstract::TensorShape>(opt_shard_slice_shape);
       MS_EXCEPTION_IF_NULL(parallel_shape);
       cloned_abstract->set_shape(parallel_shape);
       row_col_param->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(new_tensor_layout));

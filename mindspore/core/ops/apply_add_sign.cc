@@ -43,9 +43,9 @@ abstract::TupleShapePtr ApplyAddSignInferShape(const PrimitivePtr &primitive,
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex4]->BuildShape())[kShape];
   auto beta_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex5]->BuildShape())[kShape];
   auto grad_shape = input_args[kInputIndex6]->BuildShape();
-  auto var_shape_ptr = var_shape->cast<abstract::ShapePtr>();
-  auto m_shape_ptr = m_shape->cast<abstract::ShapePtr>();
-  auto grad_shape_ptr = grad_shape->cast<abstract::ShapePtr>();
+  auto var_shape_ptr = var_shape->cast<abstract::TensorShapePtr>();
+  auto m_shape_ptr = m_shape->cast<abstract::TensorShapePtr>();
+  auto grad_shape_ptr = grad_shape->cast<abstract::TensorShapePtr>();
   if (!m_shape_ptr->IsDynamic() && !var_shape_ptr->IsDynamic()) {
     if (*m_shape != *var_shape) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name

@@ -62,7 +62,7 @@ class OptParamMgrImpl : public OptParamMgr {
 
  private:
   int64_t ComputeShapeSize(const AnfNodePtr &parameter) const {
-    ShapeVector shape(parameter->Shape()->cast<abstract::ShapePtr>()->shape());
+    ShapeVector shape(parameter->Shape()->cast<abstract::TensorShapePtr>()->shape());
     int64_t total_size =
       std::accumulate(shape.begin(), shape.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
     return total_size;

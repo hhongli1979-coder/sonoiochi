@@ -31,8 +31,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SparseMatrixNNZInferShape(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SparseMatrixNNZInferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
   std::vector<int64_t> dense_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   std::vector<int64_t> batch_pointer =
@@ -83,7 +83,7 @@ abstract::ShapePtr SparseMatrixNNZInferShape(const PrimitivePtr &primitive,
 
   int64_t y_shape = batch_shape - 1;
   std::vector<int64_t> inShape = {y_shape};
-  return std::make_shared<abstract::Shape>(inShape);
+  return std::make_shared<abstract::TensorShape>(inShape);
 }
 
 TypePtr SparseMatrixNNZInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

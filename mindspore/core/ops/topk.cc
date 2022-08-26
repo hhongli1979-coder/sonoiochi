@@ -52,13 +52,13 @@ abstract::TupleShapePtr TopKInferShape(const PrimitivePtr &primitive, const std:
     MS_LOG(EXCEPTION) << "Invalid abstract type:" << input_args[kInputIndex1]->type_name();
   }
   auto ndims = x_shape.size() - 1;
-  if (x_shape[ndims] != abstract::Shape::SHP_ANY) {
+  if (x_shape[ndims] != abstract::TensorShape::SHP_ANY) {
     std::pair<int64_t, int64_t> k_range(0, x_shape[ndims]);
     CheckAndConvertUtils::CheckInRange<int64_t>("k", k_v, kIncludeRight, k_range, prim_name);
     x_shape[ndims] = k_v;
   }
 
-  auto out_shape_ptr = std::make_shared<abstract::Shape>(x_shape);
+  auto out_shape_ptr = std::make_shared<abstract::TensorShape>(x_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape_ptr, out_shape_ptr});
 }
 

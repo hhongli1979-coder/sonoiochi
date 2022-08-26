@@ -47,8 +47,8 @@ Format SpaceToDepth::get_format() const {
 }
 
 namespace {
-abstract::ShapePtr SpaceToDepthInferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr SpaceToDepthInferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto shapeMap = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
@@ -76,7 +76,7 @@ abstract::ShapePtr SpaceToDepthInferShape(const PrimitivePtr &primitive,
   out_shape[h_of_nchw] /= block_size;
   out_shape[w_of_nchw] /= block_size;
 
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr SpaceToDepthInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

@@ -42,8 +42,8 @@ TypePtr MultiMarginLossInferType(const PrimitivePtr &prim, const std::vector<Abs
   return input_args[kInputIndex0]->BuildType();
 }
 
-abstract::ShapePtr MultiMarginLossInferShape(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MultiMarginLossInferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
@@ -86,7 +86,7 @@ abstract::ShapePtr MultiMarginLossInferShape(const PrimitivePtr &primitive,
   if (reduction == REDUCTION_SUM || reduction == MEAN) {
     out_shape.resize(kInputIndex0);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 }  // namespace
 

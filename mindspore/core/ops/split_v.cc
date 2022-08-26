@@ -74,7 +74,7 @@ abstract::TupleShapePtr SplitVInferShape(const PrimitivePtr &primitive,
   for (int64_t i = 0; i < num_split; i++) {
     auto shape = x_shape;
     shape[LongToSize(split_dim)] = size_splits[LongToSize(i)];
-    abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(shape);
+    abstract::TensorShapePtr out_shape = std::make_shared<abstract::TensorShape>(shape);
     shape_tuple.push_back(out_shape);
   }
   return std::make_shared<abstract::TupleShape>(shape_tuple);

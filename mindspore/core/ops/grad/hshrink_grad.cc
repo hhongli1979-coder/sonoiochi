@@ -37,8 +37,8 @@ float HShrinkGrad::get_lambd() const {
 }
 
 namespace {
-abstract::ShapePtr HShrinkGradInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr HShrinkGradInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 2;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
@@ -48,7 +48,7 @@ abstract::ShapePtr HShrinkGradInferShape(const PrimitivePtr &primitive,
   auto features_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
 
   CheckAndConvertUtils::Check("gradients_shape", gradients_shape, kEqual, features_shape, prim_name, TypeError);
-  return std::make_shared<abstract::Shape>(gradients_shape);
+  return std::make_shared<abstract::TensorShape>(gradients_shape);
 }
 
 TypePtr HShrinkGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

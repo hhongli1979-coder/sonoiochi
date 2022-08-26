@@ -203,7 +203,7 @@ ValuePtr SelectInferValue(const PrimitivePtr &prim, const std::vector<AbstractBa
   (void)SelectInferType(prim, input_args);
   auto select_shape = SelectInferShape(prim, input_args);
   MS_EXCEPTION_IF_NULL(select_shape);
-  auto result_shape = select_shape->cast<abstract::ShapePtr>();
+  auto result_shape = select_shape->cast<abstract::TensorShapePtr>();
   auto cond_value = input_args[kSelectCondIndex]->BuildValue();
   auto x = input_args[kSelectXIndex]->BuildValue();
   auto y = input_args[kSelectYIndex]->BuildValue();

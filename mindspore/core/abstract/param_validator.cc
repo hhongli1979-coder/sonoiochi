@@ -114,10 +114,10 @@ TypePtr CheckScalarType(const AbstractScalarPtr &scalar, const TypePtrList &acce
 
 void CheckShapeSame(const std::string &op, const AbstractTensorPtr &tensor_base, const AbstractTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor_base);
-  ShapePtr shape_base = tensor_base->shape();
+  TensorShapePtr shape_base = tensor_base->shape();
   MS_EXCEPTION_IF_NULL(shape_base);
   MS_EXCEPTION_IF_NULL(tensor);
-  ShapePtr shape = tensor->shape();
+  TensorShapePtr shape = tensor->shape();
   MS_EXCEPTION_IF_NULL(shape);
   if (shape_base->IsDimUnknown() || shape->IsDimUnknown()) {
     return;
@@ -131,7 +131,7 @@ void CheckShapeSame(const std::string &op, const AbstractTensorPtr &tensor_base,
   }
 
   for (size_t i = 0; i < shape_vector.size(); i++) {
-    if (shape_vector[i] == Shape::SHP_ANY || shape_base_vector[i] == Shape::SHP_ANY) {
+    if (shape_vector[i] == TensorShape::SHP_ANY || shape_base_vector[i] == TensorShape::SHP_ANY) {
       continue;
     }
     if (shape_vector[i] != shape_base_vector[i]) {
@@ -201,7 +201,7 @@ void CheckShapeAllPositive(const std::string &op, const ShapeVector &shape) {
 
 void CheckShapeAnyAndPositive(const std::string &op, const ShapeVector &shape) {
   for (size_t i = 0; i < shape.size(); ++i) {
-    if ((shape[i] < 0) && (shape[i] != Shape::SHP_ANY)) {
+    if ((shape[i] < 0) && (shape[i] != TensorShape::SHP_ANY)) {
       MS_EXCEPTION(ValueError) << op << " shape element [" << i << "] must be positive integer or SHP_ANY, but got "
                                << shape[i];
     }

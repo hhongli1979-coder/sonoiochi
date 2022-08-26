@@ -25,8 +25,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr NonMaxSuppressionV3InferShape(const PrimitivePtr &primitive,
-                                                 const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr NonMaxSuppressionV3InferShape(const PrimitivePtr &primitive,
+                                                       const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   MS_EXCEPTION_IF_NULL(primitive);
   const int input_num = 5;
@@ -36,18 +36,18 @@ abstract::ShapePtr NonMaxSuppressionV3InferShape(const PrimitivePtr &primitive,
   }
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
-  auto boxes_shape = std::make_shared<abstract::Shape>(
+  auto boxes_shape = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape]);
-  auto scores_shape = std::make_shared<abstract::Shape>(
+  auto scores_shape = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->GetShapeTrack())[kShape]);
   auto scores_shape_rank = SizeToLong(scores_shape->shape().size());
-  auto max_output_size_shape = std::make_shared<abstract::Shape>(
+  auto max_output_size_shape = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->GetShapeTrack())[kShape]);
   auto max_output_size_shape_rank = SizeToLong(max_output_size_shape->shape().size());
-  auto iou_threshold_shape = std::make_shared<abstract::Shape>(
+  auto iou_threshold_shape = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[3]->GetShapeTrack())[kShape]);
   auto iou_threshold_shape_rank = SizeToLong(iou_threshold_shape->shape().size());
-  auto score_threshold_shape = std::make_shared<abstract::Shape>(
+  auto score_threshold_shape = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[4]->GetShapeTrack())[kShape]);
   auto score_threshold_shape_rank = SizeToLong(score_threshold_shape->shape().size());
   // boxes second dimension must euqal 4
@@ -65,17 +65,17 @@ abstract::ShapePtr NonMaxSuppressionV3InferShape(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckInteger("score_threshold rank", score_threshold_shape_rank, kEqual, 0, prim_name);
   auto scores_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   // calculate output shape
-  ShapeVector selected_indices_shape = {abstract::Shape::SHP_ANY};
+  ShapeVector selected_indices_shape = {abstract::TensorShape::SHP_ANY};
   ShapeVector selected_indices_min_shape = {0};
   ShapeVector selected_indices_max_shape;
   if (scores_shape_map[kShape].size() > 0 && scores_shape_map[kShape][0] == -1) {
     selected_indices_max_shape = scores_shape_map[kMaxShape];
-    return std::make_shared<abstract::Shape>(selected_indices_shape, selected_indices_min_shape,
-                                             selected_indices_max_shape);
+    return std::make_shared<abstract::TensorShape>(selected_indices_shape, selected_indices_min_shape,
+                                                   selected_indices_max_shape);
   }
   selected_indices_max_shape = scores_shape_map[kShape];
-  return std::make_shared<abstract::Shape>(selected_indices_shape, selected_indices_min_shape,
-                                           selected_indices_max_shape);
+  return std::make_shared<abstract::TensorShape>(selected_indices_shape, selected_indices_min_shape,
+                                                 selected_indices_max_shape);
 }
 
 TypePtr NonMaxSuppressionV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

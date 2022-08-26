@@ -29,8 +29,8 @@ namespace mindspore {
 namespace ops {
 namespace {
 const int64_t x_rank = 4;
-abstract::ShapePtr FractionalMaxPoolGradInferShape(const PrimitivePtr &primitive,
-                                                   const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr FractionalMaxPoolGradInferShape(const PrimitivePtr &primitive,
+                                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   for (const auto &item : input_args) {
@@ -43,7 +43,7 @@ abstract::ShapePtr FractionalMaxPoolGradInferShape(const PrimitivePtr &primitive
   CheckAndConvertUtils::CheckInteger("orig_input_rank", SizeToLong(in_shape.size()), kEqual, x_rank, op_name);
   CheckAndConvertUtils::CheckInteger("orig_output_rank", SizeToLong(out_shape.size()), kEqual, x_rank, op_name);
   CheckAndConvertUtils::CheckInteger("backprop_rank", SizeToLong(backprop_shape.size()), kEqual, x_rank, op_name);
-  auto infer_shape = std::make_shared<abstract::Shape>(in_shape);
+  auto infer_shape = std::make_shared<abstract::TensorShape>(in_shape);
   return infer_shape;
 }
 

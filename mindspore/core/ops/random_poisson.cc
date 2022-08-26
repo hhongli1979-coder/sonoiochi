@@ -29,8 +29,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr RandomPoissonInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr RandomPoissonInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
@@ -51,12 +51,12 @@ abstract::ShapePtr RandomPoissonInferShape(const PrimitivePtr &primitive,
       out_shape.push_back(rate_shape[i]);
     }
 
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     std::vector<int64_t> output_shape = {-2};
     ShapeVector shape_min = {1};
     ShapeVector shape_max = {1};
-    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
+    return std::make_shared<abstract::TensorShape>(output_shape, shape_min, shape_max);
   }
 }
 

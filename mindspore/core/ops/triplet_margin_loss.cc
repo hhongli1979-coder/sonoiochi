@@ -23,8 +23,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr TripletMarginLossInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr TripletMarginLossInferShape(const PrimitivePtr &primitive,
+                                                     const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto x = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto positive = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
@@ -70,7 +70,7 @@ abstract::ShapePtr TripletMarginLossInferShape(const PrimitivePtr &primitive,
   if (reduction == REDUCTION_SUM || reduction == MEAN) {
     out_shape.resize(0);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr TripletMarginLossInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

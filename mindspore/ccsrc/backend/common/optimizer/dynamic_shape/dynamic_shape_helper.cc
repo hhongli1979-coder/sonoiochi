@@ -82,12 +82,12 @@ bool InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
   if (input_size != 1) {
     MS_LOG(EXCEPTION) << "Node only has one input: " << cnode->fullname_with_scope();
   }
-  auto cur_shape = dynamic_cast<mindspore::abstract::Shape *>(cnode->Shape().get())->shape();
+  auto cur_shape = dynamic_cast<mindspore::abstract::TensorShape *>(cnode->Shape().get())->shape();
   if (std::any_of(cur_shape.begin(), cur_shape.end(), [](int64_t x) { return x == kInvalidShape; })) {
     return false;
   }
   std::vector<int64_t> output_shape = {static_cast<int64_t>(cur_shape.size())};
-  mindspore::abstract::BaseShapePtr shape = std::make_shared<mindspore::abstract::Shape>(output_shape);
+  mindspore::abstract::BaseShapePtr shape = std::make_shared<mindspore::abstract::TensorShape>(output_shape);
 
   // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(cnode.get());

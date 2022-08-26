@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr FillDiagonalInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr FillDiagonalInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
   int64_t x_size = x_shape.size();
   const int64_t kDimSize2 = 2;
@@ -41,7 +41,7 @@ abstract::ShapePtr FillDiagonalInferShape(const PrimitivePtr &, const std::vecto
       }
     }
   }
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 
 TypePtr FillDiagonalInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

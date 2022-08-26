@@ -38,8 +38,8 @@ void CheckDims(string check_dim_name, string op_name, std::vector<T> check_vecto
   }
 }
 
-abstract::ShapePtr UpsampleTrilinear3DInferShape(const PrimitivePtr &primitive,
-                                                 const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr UpsampleTrilinear3DInferShape(const PrimitivePtr &primitive,
+                                                       const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
@@ -80,11 +80,11 @@ abstract::ShapePtr UpsampleTrilinear3DInferShape(const PrimitivePtr &primitive,
                              << " But get both.";
   }
   if (x_shape_ptr->IsDynamic()) {
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::TensorShape>(output_shape);
   }
   constexpr auto name_ = "output_shape";
   CheckDims(name_, prim_name, output_shape);
-  return std::make_shared<abstract::Shape>(output_shape);
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr UpsampleTrilinear3DInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

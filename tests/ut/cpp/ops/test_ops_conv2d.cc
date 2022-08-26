@@ -62,8 +62,8 @@ TEST_F(TestConv2d, test_ops_conv2d) {
   EXPECT_EQ(conv_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = conv_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
-  EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto conv_shape = shape_ptr->cast<abstract::ShapePtr>();
+  EXPECT_EQ(shape_ptr->isa<abstract::TensorShape>(), true);
+  auto conv_shape = shape_ptr->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(conv_shape);
   auto shape_vec = conv_shape->shape();
   auto type = conv_abstract->BuildType();

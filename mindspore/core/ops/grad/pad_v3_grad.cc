@@ -23,7 +23,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr PadV3GradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr PadV3GradInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   constexpr size_t kTwo = 2;
   constexpr size_t kThree = 3;
   constexpr size_t kFour = 4;
@@ -93,9 +94,9 @@ abstract::ShapePtr PadV3GradInferShape(const PrimitivePtr &primitive, const std:
                        ? input_args[0]->cast<abstract::AbstractTensorPtr>()->BuildShape()
                        : input_args[0]->cast<abstract::AbstractTuplePtr>()->BuildShape();
   if (!x_shape_ptr->IsDynamic()) {
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr PadV3GradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

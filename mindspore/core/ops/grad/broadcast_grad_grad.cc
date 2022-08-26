@@ -46,7 +46,7 @@ abstract::TupleShapePtr BroadcastGradGradInferShape(const PrimitivePtr &primitiv
   auto dx2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(dx2)[kShape];
   auto broadcast_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(broadcast)[kShape];
   if (ObscureShapeEqual(x1_shape, dx1_shape) && ObscureShapeEqual(x2_shape, dx2_shape)) {
-    auto obscure_broadcast = std::make_shared<abstract::Shape>(broadcast_shape);
+    auto obscure_broadcast = std::make_shared<abstract::TensorShape>(broadcast_shape);
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{x1, x2, obscure_broadcast});
   }
   MS_EXCEPTION(ValueError)

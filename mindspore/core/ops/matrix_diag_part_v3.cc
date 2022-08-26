@@ -40,10 +40,10 @@ int64_t TrueValueCal(const std::vector<AbstractBasePtr> &input_args) {
   }
   return true_value;
 }
-abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
-                                              const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
+                                                    const std::vector<AbstractBasePtr> &input_args) {
   if (input_args[kInputIndex0]->BuildShape()->IsDynamic()) {
-    return input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+    return input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   }
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
@@ -123,7 +123,7 @@ abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
                                << ", but got " << true_value
                                << "! The shape of output must be reduced or max_length must be increased.";
     }
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     ShapeVector out_shape = {-2};
     ShapeVector infer_shape_min = {0};
@@ -132,7 +132,7 @@ abstract::ShapePtr MatrixDiagPartV3InferShape(const PrimitivePtr &primitive,
       max_value *= x_shape[i];
     }
     ShapeVector infer_shape_max = {max_value};
-    return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::TensorShape>(out_shape, infer_shape_min, infer_shape_max);
   }
 }
 

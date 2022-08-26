@@ -27,8 +27,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr AdjustContrastv2InferShape(const PrimitivePtr &primitive,
-                                              const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AdjustContrastv2InferShape(const PrimitivePtr &primitive,
+                                                    const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto input_images_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto input_contrast_factor_shape =
@@ -44,7 +44,7 @@ abstract::ShapePtr AdjustContrastv2InferShape(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckInteger("dimension of AdjustContrastv2 input contrast_factor",
                                            SizeToLong(input_contrast_factor_shape.size()), kEqual, contrast_factor_dim,
                                            prim_name);
-  return std::make_shared<abstract::Shape>(input_images_shape);
+  return std::make_shared<abstract::TensorShape>(input_images_shape);
 }
 
 TypePtr AdjustContrastv2InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

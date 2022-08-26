@@ -51,8 +51,8 @@ std::vector<int64_t> FFTWithSize::get_signal_sizes() const {
 }
 
 namespace {
-abstract::ShapePtr FFTWithSizeInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr FFTWithSizeInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   const int64_t kDimNum = 2;
   const int64_t kSignalRankMin = 1, kSignalRankMax = 3;
@@ -72,7 +72,7 @@ abstract::ShapePtr FFTWithSizeInferShape(const PrimitivePtr &primitive,
   if (std::any_of(x_shape.begin(), x_shape.end(), [](int64_t dim) { return dim < 0; })) {
     // if dynamic shape, we just return vector of -1 with x_shape.size()
     std::vector<int64_t> y_shape(x_shape.size(), -1);
-    return std::make_shared<abstract::Shape>(y_shape);
+    return std::make_shared<abstract::TensorShape>(y_shape);
   }
   auto y_shape = x_shape;
   if ((norm != "forward") && (norm != "backward") && (norm != "ortho")) {
@@ -129,7 +129,7 @@ abstract::ShapePtr FFTWithSizeInferShape(const PrimitivePtr &primitive,
       }
     }
   }
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(y_shape);
 }
 
 TypePtr FFTWithSizeInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

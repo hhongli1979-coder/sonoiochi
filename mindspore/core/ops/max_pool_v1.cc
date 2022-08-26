@@ -36,7 +36,8 @@ constexpr int64_t kFormatNHWCIndexN = 0;
 constexpr int64_t kFormatNHWCIndexH = 1;
 constexpr int64_t kFormatNHWCIndexW = 2;
 constexpr int64_t kFormatNHWCIndexC = 3;
-abstract::ShapePtr MaxPoolV1InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MaxPoolV1InferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
@@ -73,8 +74,8 @@ abstract::ShapePtr MaxPoolV1InferShape(const PrimitivePtr &primitive, const std:
     stride_h = strides[kFormatNCHWIndexH];
     stride_w = strides[kFormatNCHWIndexW];
   }
-  int64_t out_h = abstract::Shape::SHP_ANY;
-  int64_t out_w = abstract::Shape::SHP_ANY;
+  int64_t out_h = abstract::TensorShape::SHP_ANY;
+  int64_t out_w = abstract::TensorShape::SHP_ANY;
   if (pad_mode == VALID) {
     out_h = static_cast<int64_t>(std::ceil((in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
     out_w = static_cast<int64_t>(std::ceil((in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
@@ -106,7 +107,7 @@ abstract::ShapePtr MaxPoolV1InferShape(const PrimitivePtr &primitive, const std:
     out_shape = {batch, out_h, out_w, channel};
   }
 
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr MaxPoolV1InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

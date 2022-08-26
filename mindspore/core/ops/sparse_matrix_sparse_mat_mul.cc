@@ -113,18 +113,18 @@ abstract::TupleShapePtr SparseMatrixSparseMatMulInferShape(const PrimitivePtr &p
 
   ShapeVector dense_shape = {x1_dense_shape[0]};
   ShapeVector batch_shape = {x1_batch_shape[0]};
-  abstract::ShapePtr y_dense_shape = std::make_shared<abstract::Shape>(dense_shape);
-  abstract::ShapePtr y_batch_shape = std::make_shared<abstract::Shape>(batch_shape);
-  abstract::ShapePtr y_row_shape = nullptr;
-  abstract::ShapePtr y_col_shape = nullptr;
-  abstract::ShapePtr y_values_shape = nullptr;
+  abstract::TensorShapePtr y_dense_shape = std::make_shared<abstract::TensorShape>(dense_shape);
+  abstract::TensorShapePtr y_batch_shape = std::make_shared<abstract::TensorShape>(batch_shape);
+  abstract::TensorShapePtr y_row_shape = nullptr;
+  abstract::TensorShapePtr y_col_shape = nullptr;
+  abstract::TensorShapePtr y_values_shape = nullptr;
 
-  ShapeVector col_shape = {abstract::Shape::SHP_ANY};
-  ShapeVector values_shape = {abstract::Shape::SHP_ANY};
+  ShapeVector col_shape = {abstract::TensorShape::SHP_ANY};
+  ShapeVector values_shape = {abstract::TensorShape::SHP_ANY};
   ShapeVector infer_shape_min = {1};
   ShapeVector infer_shape_max = {MAX_LENGTH};
-  y_col_shape = std::make_shared<abstract::Shape>(col_shape, infer_shape_min, infer_shape_max);
-  y_values_shape = std::make_shared<abstract::Shape>(values_shape, infer_shape_min, infer_shape_max);
+  y_col_shape = std::make_shared<abstract::TensorShape>(col_shape, infer_shape_min, infer_shape_max);
+  y_values_shape = std::make_shared<abstract::TensorShape>(values_shape, infer_shape_min, infer_shape_max);
 
   if (input_args[0]->isa<abstract::AbstractTensor>() && !input_args[0]->BuildValue()->isa<AnyValue>() &&
       !input_args[0]->BuildValue()->isa<None>()) {
@@ -157,12 +157,12 @@ abstract::TupleShapePtr SparseMatrixSparseMatMulInferShape(const PrimitivePtr &p
     }
 
     ShapeVector row_shape = {(x1_batch_shape[0] - 1) * (row_value + 1)};
-    y_row_shape = std::make_shared<abstract::Shape>(row_shape);
+    y_row_shape = std::make_shared<abstract::TensorShape>(row_shape);
     return std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{y_dense_shape, y_batch_shape, y_row_shape, y_col_shape, y_values_shape});
   } else {
     ShapeVector row_shape = {-1};
-    y_row_shape = std::make_shared<abstract::Shape>(row_shape, infer_shape_min, infer_shape_max);
+    y_row_shape = std::make_shared<abstract::TensorShape>(row_shape, infer_shape_min, infer_shape_max);
     return std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{y_dense_shape, y_batch_shape, y_row_shape, y_col_shape, y_values_shape});
   }

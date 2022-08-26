@@ -33,8 +33,8 @@ bool AdaptiveMaxPool3DGradIsDynamic(const ShapeVector &shape) {
   return false;
 }
 
-abstract::ShapePtr AdaptiveMaxPool3DGradInferShape(const PrimitivePtr &primitive,
-                                                   const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AdaptiveMaxPool3DGradInferShape(const PrimitivePtr &primitive,
+                                                         const std::vector<AbstractBasePtr> &input_args) {
   auto input_grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto argmax_shape_ptr = CheckAndConvertUtils::GetTensorInputShape("AdaptiveMaxPool3DGrad", input_args, 2);
@@ -56,10 +56,10 @@ abstract::ShapePtr AdaptiveMaxPool3DGradInferShape(const PrimitivePtr &primitive
     }
   } else {
     for (int64_t i = 1; i < x_dims; ++i) {
-      argmax_shape[i] = abstract::Shape::SHP_ANY;
+      argmax_shape[i] = abstract::TensorShape::SHP_ANY;
     }
   }
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 
 TypePtr AdaptiveMaxPool3DGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

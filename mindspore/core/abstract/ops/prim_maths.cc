@@ -146,9 +146,9 @@ AbstractBasePtr InferImplBinaryBase(const AnalysisEnginePtr &, const PrimitivePt
   }
 
   if (x_priority->second >= y_priority->second) {
-    return std::make_shared<AbstractTensor>(input_x->element(), std::make_shared<Shape>(output_shape));
+    return std::make_shared<AbstractTensor>(input_x->element(), std::make_shared<TensorShape>(output_shape));
   } else {
-    return std::make_shared<AbstractTensor>(input_y->element(), std::make_shared<Shape>(output_shape));
+    return std::make_shared<AbstractTensor>(input_y->element(), std::make_shared<TensorShape>(output_shape));
   }
 }
 
@@ -203,7 +203,7 @@ AbstractBasePtr InferImplLinSpace(const AnalysisEnginePtr &, const PrimitivePtr 
   max_shape.emplace_back(num_val);
   min_shape.emplace_back(num_val);
   AbstractTensorPtr ret =
-    std::make_shared<AbstractTensor>(start->element(), std::make_shared<Shape>(shape, min_shape, max_shape));
+    std::make_shared<AbstractTensor>(start->element(), std::make_shared<TensorShape>(shape, min_shape, max_shape));
   return ret;
 }
 
@@ -235,8 +235,8 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   ShapeVector y_max_shape = y->shape()->max_shape();
   // Additional check for dynamic shape
   // Last infer will be real shape values
-  bool x_not_dyn = std::all_of(x_shp.begin(), x_shp.end(), [](int64_t value) { return value != Shape::SHP_ANY; });
-  bool y_not_dyn = std::all_of(y_shp.begin(), y_shp.end(), [](int64_t value) { return value != Shape::SHP_ANY; });
+  bool x_not_dyn = std::all_of(x_shp.begin(), x_shp.end(), [](int64_t value) { return value != TensorShape::SHP_ANY; });
+  bool y_not_dyn = std::all_of(y_shp.begin(), y_shp.end(), [](int64_t value) { return value != TensorShape::SHP_ANY; });
   if (x_not_dyn && y_not_dyn) {
     auto x_col = x_shp[(transpose_a ? 0 : 1)];
     auto y_row = y_shp[(transpose_b ? 1 : 0)];
@@ -271,7 +271,8 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
     }
     x_type = out_type->cast<TypePtr>();
   }
-  return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape, ret_min_shape, ret_max_shape));
+  return std::make_shared<AbstractTensor>(x_type,
+                                          std::make_shared<TensorShape>(ret_shape, ret_min_shape, ret_max_shape));
 }
 
 AbstractBasePtr InferImplLess(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -298,7 +299,7 @@ AbstractBasePtr InferImplLess(const AnalysisEnginePtr &, const PrimitivePtr &pri
   auto out_shape_max = BroadcastShape(x_shape_max, y_shape_max);
   auto output_type = std::make_shared<Bool>();
   return std::make_shared<AbstractTensor>(output_type,
-                                          std::make_shared<Shape>(out_shape, out_shape_min, out_shape_max));
+                                          std::make_shared<TensorShape>(out_shape, out_shape_min, out_shape_max));
 }
 
 AbstractBasePtr InferImplReal(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

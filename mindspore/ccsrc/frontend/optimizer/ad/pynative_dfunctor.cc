@@ -22,7 +22,7 @@ namespace ad {
 tensor::TensorPtr PynativeDFunctor::GenNewTensorInner(const TypePtr &type_elem, const BaseShapePtr &shape_elem) {
   MS_EXCEPTION_IF_NULL(type_elem);
   MS_EXCEPTION_IF_NULL(shape_elem);
-  auto shape = shape_elem->cast<abstract::ShapePtr>();
+  auto shape = shape_elem->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(shape);
   auto tensor_type = type_elem->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(tensor_type);

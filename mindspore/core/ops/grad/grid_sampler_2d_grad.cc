@@ -68,8 +68,8 @@ abstract::TupleShapePtr GridSampler2DGradInferShape(const PrimitivePtr &,
                              << std::to_string(out_shape[KZero]) << ", " << std::to_string(out_shape[KOne]) << ", "
                              << std::to_string(out_shape[KTwo]) << ", " << std::to_string(out_shape[KThree]) << ").";
   }
-  abstract::ShapePtr dx_shape = std::make_shared<abstract::Shape>(input_x_shape);
-  abstract::ShapePtr dgrid_shape = std::make_shared<abstract::Shape>(grid_shape);
+  abstract::TensorShapePtr dx_shape = std::make_shared<abstract::TensorShape>(input_x_shape);
+  abstract::TensorShapePtr dgrid_shape = std::make_shared<abstract::TensorShape>(grid_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{dx_shape, dgrid_shape});
 }
 

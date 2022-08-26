@@ -65,7 +65,7 @@ const AnfNodePtr InsertPadForNMSWithMask::Process(const FuncGraphPtr &func_graph
     auto cur_input = common::AnfAlgo::GetInputNode(cnode, input_idx);
     auto origin_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, input_idx);
     auto origin_shape_base_ptr = common::AnfAlgo::GetPrevNodeOutputDetailShape(cnode, input_idx);
-    auto origin_shape_ptr = origin_shape_base_ptr->cast<abstract::ShapePtr>();
+    auto origin_shape_ptr = origin_shape_base_ptr->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(origin_shape_ptr);
     auto origin_shape = origin_shape_ptr->shape();
     auto origin_shape_min = origin_shape_ptr->min_shape();
@@ -78,7 +78,7 @@ const AnfNodePtr InsertPadForNMSWithMask::Process(const FuncGraphPtr &func_graph
       origin_shape_min[1] = kShapeValue8;
       origin_shape_max[1] = kShapeValue8;
     }
-    abstract::ShapePtr out_shape_ptr =
+    abstract::TensorShapePtr out_shape_ptr =
       std::make_shared<abstract::Shape>(origin_shape, origin_shape_min, origin_shape_max);
     auto pad = InsertPadToGraph(func_graph, cur_input, origin_type, out_shape_ptr);
     MS_EXCEPTION_IF_NULL(pad);

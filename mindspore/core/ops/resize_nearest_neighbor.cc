@@ -47,8 +47,8 @@ bool ResizeNearestNeighbor::get_align_corners() const {
 }
 
 namespace {
-abstract::ShapePtr ResizeNearestNeighborInferShape(const PrimitivePtr &primitive,
-                                                   const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr ResizeNearestNeighborInferShape(const PrimitivePtr &primitive,
+                                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
@@ -69,7 +69,7 @@ abstract::ShapePtr ResizeNearestNeighborInferShape(const PrimitivePtr &primitive
                                            prim_name);
   x_shape.erase(x_shape.begin() + size_size, x_shape.end());
   x_shape.insert(x_shape.end(), size_v.begin(), size_v.end());
-  return std::make_shared<abstract::Shape>(x_shape);
+  return std::make_shared<abstract::TensorShape>(x_shape);
 }
 
 TypePtr ResizeNearestNeighborInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

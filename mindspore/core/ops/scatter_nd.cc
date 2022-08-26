@@ -38,7 +38,7 @@ void ScatterNdCheckShape(const PrimitivePtr &prim, const AbstractBasePtrList &in
   }
 
   // the last dimension of indices_shape, use the same variable 'N' as document.
-  if (indices_shape.back() == abstract::Shape::SHP_ANY) {
+  if (indices_shape.back() == abstract::TensorShape::SHP_ANY) {
     MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', the last dimension of 'indices' can not be dynamic.";
   }
   size_t n = LongToSize(indices_shape.back());
@@ -62,7 +62,8 @@ void ScatterNdCheckShape(const PrimitivePtr &prim, const AbstractBasePtrList &in
   // updates.shape = indices.shape[:-1] + shape[indices.shape[-1]:]
   bool constrain = true;
   for (size_t i = 0; i + 1 < indices_shape.size(); ++i) {
-    auto is_dyn = ((updates_shape[i] == abstract::Shape::SHP_ANY) || (indices_shape[i] == abstract::Shape::SHP_ANY));
+    auto is_dyn =
+      ((updates_shape[i] == abstract::TensorShape::SHP_ANY) || (indices_shape[i] == abstract::TensorShape::SHP_ANY));
     if ((updates_shape[i] != indices_shape[i]) && (!is_dyn)) {
       constrain = false;
       break;
@@ -71,7 +72,8 @@ void ScatterNdCheckShape(const PrimitivePtr &prim, const AbstractBasePtrList &in
   size_t si = n;
   size_t ui = indices_shape.size() - 1;
   for (; si < out_shape.size(); ++si, ++ui) {
-    auto is_dyn = ((updates_shape[ui] == abstract::Shape::SHP_ANY) || (out_shape[si] == abstract::Shape::SHP_ANY));
+    auto is_dyn =
+      ((updates_shape[ui] == abstract::TensorShape::SHP_ANY) || (out_shape[si] == abstract::TensorShape::SHP_ANY));
     if ((updates_shape[ui] != out_shape[si]) && (!is_dyn)) {
       constrain = false;
       break;
@@ -99,7 +101,8 @@ TypePtr ScatterNdInferType(const PrimitivePtr &prim, const std::vector<AbstractB
   return dtype;
 }
 
-abstract::ShapePtr ExtrectScatterNdShape(const PrimitivePtr &prim, const AbstractBasePtrList &inputs, bool *is_dyn) {
+abstract::TensorShapePtr ExtrectScatterNdShape(const PrimitivePtr &prim, const AbstractBasePtrList &inputs,
+                                               bool *is_dyn) {
   ShapeVector out_shape;
   *is_dyn = false;
   if (inputs.size() > static_cast<size_t>(kScatterNdInputNum)) {
@@ -111,7 +114,7 @@ abstract::ShapePtr ExtrectScatterNdShape(const PrimitivePtr &prim, const Abstrac
     MS_EXCEPTION_IF_NULL(shape_attr);
     out_shape = GetValue<ShapeVector>(shape_attr);
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 abstract::BaseShapePtr ScatterNdInferShape(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -119,7 +122,7 @@ abstract::BaseShapePtr ScatterNdInferShape(const PrimitivePtr &prim, const std::
   auto shape = ExtrectScatterNdShape(prim, input_args, &is_dyn_output);
   const auto &out_shape = shape->shape();
   if (!std::all_of(out_shape.begin(), out_shape.end(), [is_dyn_output](int64_t item) {
-        return item >= 1 || (is_dyn_output && (item == abstract::Shape::SHP_ANY));
+        return item >= 1 || (is_dyn_output && (item == abstract::TensorShape::SHP_ANY));
       })) {
     std::ostringstream buffer;
     buffer << "For 'ScatterNd', the input[shape] should be a tuple with all "

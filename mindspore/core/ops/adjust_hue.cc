@@ -26,7 +26,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr AdjustHueInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AdjustHueInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto input_shape_images = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   const int64_t min_dim = 3;
@@ -38,7 +39,7 @@ abstract::ShapePtr AdjustHueInferShape(const PrimitivePtr &primitive, const std:
   const int64_t delta_dim = 0;
   (void)CheckAndConvertUtils::CheckInteger("dimension of delta", SizeToLong(input_shape_delta.size()), kEqual,
                                            delta_dim, prim_name);
-  return std::make_shared<abstract::Shape>(input_shape_images);
+  return std::make_shared<abstract::TensorShape>(input_shape_images);
 }
 
 TypePtr AdjustHueInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

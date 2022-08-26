@@ -39,7 +39,7 @@ ValuePtr ShallowCopyValue(const FrontendOpRunInfoPtr &op_run_info, const ValuePt
   if (tensor_abs->isa<abstract::AbstractRefTensor>()) {
     tensor_abs = tensor_abs->cast<abstract::AbstractRefPtr>()->CloneAsTensor();
   }
-  auto new_shape = tensor_abs->BuildShape()->cast<abstract::ShapePtr>();
+  auto new_shape = tensor_abs->BuildShape()->cast<abstract::TensorShapePtr>();
   MS_EXCEPTION_IF_NULL(new_shape);
   if (value->isa<mindspore::tensor::Tensor>()) {
     auto tensor_value = value->cast<mindspore::tensor::TensorPtr>();

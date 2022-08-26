@@ -54,8 +54,8 @@ abstract::TupleShapePtr CTCLossV2InferShape(const PrimitivePtr &primitive,
 
   std::vector<int64_t> out_dim0 = {N};
   std::vector<int64_t> out_dim1 = {N, T, kMulti * S + 1};
-  abstract::ShapePtr neg_log_shape = std::make_shared<abstract::Shape>(out_dim0);
-  abstract::ShapePtr log_alpha_shape = std::make_shared<abstract::Shape>(out_dim1);
+  abstract::TensorShapePtr neg_log_shape = std::make_shared<abstract::TensorShape>(out_dim0);
+  abstract::TensorShapePtr log_alpha_shape = std::make_shared<abstract::TensorShape>(out_dim1);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{neg_log_shape, log_alpha_shape});
 }
 

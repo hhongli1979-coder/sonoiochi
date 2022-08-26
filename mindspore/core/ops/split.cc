@@ -30,7 +30,7 @@ abstract::TupleShapePtr SplitInferShape(const PrimitivePtr &primitive, const std
   auto prim_name = primitive->name();
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto shape = input_args[0]->BuildShape();
-  auto x_shape_ptr = shape->cast<abstract::ShapePtr>();
+  auto x_shape_ptr = shape->cast<abstract::TensorShapePtr>();
   auto x_shape = shape_map[kShape];
   auto x_shape_min = shape_map[kMinShape];
   if (x_shape_min.empty()) {
@@ -69,7 +69,8 @@ abstract::TupleShapePtr SplitInferShape(const PrimitivePtr &primitive, const std
   output_shape_max[pos] = x_shape_max[pos] / output_num_value;
   std::vector<abstract::BaseShapePtr> output_list;
   for (int64_t i = 0; i < output_num_value; ++i) {
-    abstract::ShapePtr output = std::make_shared<abstract::Shape>(output_shape, output_shape_min, output_shape_max);
+    abstract::TensorShapePtr output =
+      std::make_shared<abstract::TensorShape>(output_shape, output_shape_min, output_shape_max);
     output_list.push_back(output);
   }
   return std::make_shared<abstract::TupleShape>(output_list);

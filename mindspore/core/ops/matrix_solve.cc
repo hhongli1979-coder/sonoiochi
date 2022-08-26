@@ -22,8 +22,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr MatrixSolveInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr MatrixSolveInferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto matrix_shape_ptr = input_args[kInputIndex0]->BuildShape();
@@ -31,7 +31,7 @@ abstract::ShapePtr MatrixSolveInferShape(const PrimitivePtr &primitive,
   auto rhs_shape_ptr = input_args[kInputIndex1]->BuildShape();
   MS_EXCEPTION_IF_NULL(rhs_shape_ptr);
   if (matrix_shape_ptr->IsDynamic() || rhs_shape_ptr->IsDynamic()) {
-    return input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
+    return input_args[kInputIndex0]->BuildShape()->cast<abstract::TensorShapePtr>();
   }
 
   auto matrix_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(matrix_shape_ptr)[kShape];
@@ -59,7 +59,7 @@ abstract::ShapePtr MatrixSolveInferShape(const PrimitivePtr &primitive,
                                            std::to_string(i) + "th dimension of 'rhs'", rhs_shape.at(i), prim_name);
   }
 
-  return rhs_shape_ptr->cast<abstract::ShapePtr>();
+  return rhs_shape_ptr->cast<abstract::TensorShapePtr>();
 }
 
 TypePtr MatrixSolveInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

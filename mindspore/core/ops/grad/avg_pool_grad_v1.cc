@@ -22,8 +22,8 @@
 
 namespace mindspore {
 namespace ops {
-abstract::ShapePtr AvgPoolGradV1InferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr AvgPoolGradV1InferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   std::vector<int64_t> kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
 
@@ -54,7 +54,7 @@ abstract::ShapePtr AvgPoolGradV1InferShape(const PrimitivePtr &primitive,
   std::vector<int64_t> orig_shape = {orig_input_shape_ptr[0], orig_input_shape_ptr[1], orig_input_shape_ptr[2],
                                      orig_input_shape_ptr[3]};
 
-  return std::make_shared<abstract::Shape>(orig_shape);
+  return std::make_shared<abstract::TensorShape>(orig_shape);
 }
 TypePtr AvgPoolGradV1InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto name = prim->name();

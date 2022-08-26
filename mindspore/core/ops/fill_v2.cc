@@ -30,7 +30,8 @@
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(FillV2, BaseOperator);
-abstract::ShapePtr FillV2InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TensorShapePtr FillV2InferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   if (!input_args[0]->isa<abstract::AbstractTensor>()) {
     MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', input[0] must be tensor.";
   }
@@ -60,7 +61,7 @@ abstract::ShapePtr FillV2InferShape(const PrimitivePtr &primitive, const std::ve
   MS_EXCEPTION_IF_NULL(input_type_id);
   auto input_type_element = input_type_id->element();
   MS_EXCEPTION_IF_NULL(input_type_element);
-  auto shape_ptr = std::make_shared<abstract::Shape>(
+  auto shape_ptr = std::make_shared<abstract::TensorShape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape]);
   auto shape_v = shape_ptr->shape();
   if (shape_v.size() != kInputDims) {
@@ -105,18 +106,18 @@ abstract::ShapePtr FillV2InferShape(const PrimitivePtr &primitive, const std::ve
         << "', the number of elements of output must be less than 'max_length', but got number of elements: " << shape_m
         << ", 'max_length': " << max_length << ".";
     }
-    return std::make_shared<abstract::Shape>(out_shape);
+    return std::make_shared<abstract::TensorShape>(out_shape);
   } else {
     const uint32_t input_shapes = static_cast<uint32_t>(std::pow(max_length, 1.0 / shape_v[0]));
     std::vector<int64_t> output_shape;
     ShapeVector shape_min;
     ShapeVector shape_max;
     for (int i = 0; i < shape_v[0]; i++) {
-      output_shape.push_back(abstract::Shape::SHP_ANY);
+      output_shape.push_back(abstract::TensorShape::SHP_ANY);
       shape_min.push_back(0);
       shape_max.push_back(input_shapes);
     }
-    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
+    return std::make_shared<abstract::TensorShape>(output_shape, shape_min, shape_max);
   }
 }
 

@@ -319,8 +319,8 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetOutputDeviceShapeForTbeBuild(const 
                                                                           const std::string &format) {
   auto output_shape = common::AnfAlgo::GetOutputDetailShape(node, output_idx);
   std::vector<int64_t> infer_shape;
-  if (output_shape->isa<abstract::Shape>()) {
-    auto shape_ptr = output_shape->cast<abstract::ShapePtr>();
+  if (output_shape->isa<abstract::TensorShape>()) {
+    auto shape_ptr = output_shape->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(shape_ptr);
     infer_shape = shape_ptr->shape();
   }
@@ -365,8 +365,8 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetInputDeviceShapeForTbeBuild(const A
                                                                          const std::string &format) {
   auto output_shape = common::AnfAlgo::GetPrevNodeOutputDetailShape(node, input_idx);
   std::vector<int64_t> infer_shape;
-  if (output_shape->isa<abstract::Shape>()) {
-    auto shape_ptr = output_shape->cast<abstract::ShapePtr>();
+  if (output_shape->isa<abstract::TensorShape>()) {
+    auto shape_ptr = output_shape->cast<abstract::TensorShapePtr>();
     MS_EXCEPTION_IF_NULL(shape_ptr);
     infer_shape = shape_ptr->shape();
   }
