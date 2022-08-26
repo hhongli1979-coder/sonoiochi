@@ -25,6 +25,7 @@
 #include "src/litert/kernel_registry.h"
 #include "schema/model_generated.h"
 
+extern void InitData();
 namespace mindspore::kernel {
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -101,6 +102,7 @@ int AkgKernel::Prepare() {
   if (handle_ != nullptr || kernel_func_ != nullptr) {
     return RET_OK;
   }
+  InitData();
   handle_ = dlopen(kAkgKernelSo, RTLD_LAZY | RTLD_LOCAL);
   if (handle_ == nullptr) {
     MS_LOG(ERROR) << "Load [" << kAkgKernelSo << "] failed. kernel: [" << kernel_name_ << "]";
