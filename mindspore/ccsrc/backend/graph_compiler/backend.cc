@@ -1657,6 +1657,9 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
     ReleaseForwardOutput(op_run_info->base_op_run_info.input_tensor);
   }
   UpdateOutput(output_nodes, outputs);
+
+  AssignOutputTensorAddress(op_run_info->outputs, *outputs);
+
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddress(graph, device_context);
   if (op_run_info->base_op_run_info.has_dynamic_output) {

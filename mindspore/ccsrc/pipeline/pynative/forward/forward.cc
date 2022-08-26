@@ -503,11 +503,7 @@ ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_
     if (kVmOperators.find(op_run_info->base_op_run_info.op_name) != kVmOperators.end()) {
       result = RunOpInVM(op_run_info);
     } else {
-      if (op_run_info->base_op_run_info.op_name == prim::kPrimGetNext->name()) {
-        result = RunOpInMs(op_run_info);
-      } else {
-        result = RunOpInMsAsync(op_run_info);
-      }
+      result = RunOpInMs(op_run_info);
     }
 #else
     result = RunOpInVM(op_run_info);
@@ -737,6 +733,12 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOpInMs start";
   mindspore::ScopedLongRunning long_running;
+
+  // Create output Tensors by output abstract
+  auto abs = op_run_info->base_op_run_info.abstract;
+  VectorRef pre_create_outputs;
+  CreateTensorsByAbstract(abs, &pre_create_outputs);
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
@@ -749,7 +751,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   GetSingleOpGraphInfo(op_run_info);
   VectorRef outputs;
   auto backend_op_run_info =
-    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), outputs, true, false);
+    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), pre_create_outputs, true, false);
 #if defined(__APPLE__)
   backend_op_run_info->base_op_run_info.lazy_build = false;
 #endif
@@ -763,7 +765,8 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
     MS_EXCEPTION_IF_NULL(cur_session);
     cur_session->RunOp(backend_op_run_info, &outputs);
   }
-  const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(outputs);
+
+  const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(pre_create_outputs);
   dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "RunOpInMs end";
