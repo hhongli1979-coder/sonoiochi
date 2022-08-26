@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "frontend/optimizer/irpass/ge/lamb_split.h"
+#include "frontend/optimizer/ge_irpass/ge/lamb_split.h"
 
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/ir/tensor_py.h"

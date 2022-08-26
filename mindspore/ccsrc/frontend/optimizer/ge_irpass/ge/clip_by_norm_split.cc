@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include "frontend/optimizer/irpass/ge/clip_by_norm_split.h"
+#include "frontend/optimizer/ge_irpass/ge/clip_by_norm_split.h"
 
+#include <memory>
+#include <vector>
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/ir/tensor_py.h"
 #include "pipeline/pynative/base.h"
