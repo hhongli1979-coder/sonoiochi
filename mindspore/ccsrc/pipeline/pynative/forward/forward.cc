@@ -23,6 +23,7 @@
 #include "include/common/utils/scoped_long_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -651,7 +652,7 @@ void ForwardExecutor::Sync() {
   }
 }
 
-void CreateTensorsByAbstract(const AbstractBasePtr &abs, const VectorRefPtr &output) {
+void ForwardExecutor::CreateTensorsByAbstract(const AbstractBasePtr &abs, const VectorRefPtr &output) {
   if (abs->isa<abstract::AbstractTensor>()) {
     auto type = abs->BuildType();
     MS_EXCEPTION_IF_NULL(type);
@@ -663,7 +664,9 @@ void CreateTensorsByAbstract(const AbstractBasePtr &abs, const VectorRefPtr &out
     MS_EXCEPTION_IF_NULL(base_shape);
     auto shape = base_shape->cast<abstract::ShapePtr>();
     MS_EXCEPTION_IF_NULL(shape);
-    output->emplace_back(std::make_shared<tensor::Tensor>(element->type_id(), shape->shape()));
+    auto tensor = std::make_shared<tensor::Tensor>(element->type_id(), shape->shape());
+    output->emplace_back(tensor);
+    tensor->set_lazy_callback([this]() { future_.get(); runtime::OpExecutor::GetInstance().Wait(); });
   } else if (abs->isa<abstract::AbstractTuple>()) {
     auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
     MS_EXCEPTION_IF_NULL(abs_tuple);
@@ -682,6 +685,10 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOpInMs start";
   mindspore::ScopedLongRunning long_running;
+
+  if (future_.valid()) {
+    future_.get();
+  }
 
   // Create output Tensors by output abstract
   auto abs = op_run_info->base_op_run_info.abstract;
@@ -719,8 +726,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
     ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   };
 
-  auto future = std::async(async_function, op_run_info);
-  future.get();
+  future_ = std::async(async_function, op_run_info);
 
   const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(*pre_create_outputs);
   dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);

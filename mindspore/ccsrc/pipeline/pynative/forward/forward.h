@@ -107,6 +107,8 @@ class ForwardExecutor {
   void SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info);
   void CheckIfNeedSyncForHeterogeneous(const std::string &cur_target);
 
+  void CreateTensorsByAbstract(const AbstractBasePtr &abs, const VectorRefPtr &output);
+
  private:
   bool init_{false};
   bool lazy_build_{false};
