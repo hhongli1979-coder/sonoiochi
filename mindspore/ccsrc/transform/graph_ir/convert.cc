@@ -1782,6 +1782,14 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
   auto handles = std::make_shared<std::vector<OutHandler>>();
   if (tuple_out_handle_cache_.find(input.get()) != tuple_out_handle_cache_.end()) {
     handles = tuple_out_handle_cache_[input.get()];
+  } else if (IsWhileNode(input)) {
+    // While node in subgraph does not convert.
+    // Output handle of While node is inconsistent with MS.
+    MS_LOG(WARNING) << "Input node is while node, input node: " << input->fullname_with_scope()
+                    << ", node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString();
+    std::transform(graph_outputs_.begin(), graph_outputs_.end(), std::back_inserter(*handles), [](const auto output) {
+      return OutHandler(std::make_shared<::ge::Operator>(output.first), output.second);
+    });
   } else {
     auto pred_adpt = FindAdapter(input, training_);
     MS_EXCEPTION_IF_NULL(pred_adpt);
@@ -1925,14 +1933,6 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
 
   if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
     SetMakeTupleInput(adpt, node);
-    return;
-  }
-
-  if ((IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimReturn)) &&
-      cur_while_node_ != nullptr) {
-    MS_LOG(INFO) << "The node not set handle after while node , node: " << node->fullname_with_scope()
-                 << ", func_graph: " << anf_graph_->ToString()
-                 << ", while node: " << cur_while_node_->fullname_with_scope();
     return;
   }
 
