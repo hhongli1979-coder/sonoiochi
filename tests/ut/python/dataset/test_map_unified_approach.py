@@ -43,9 +43,9 @@ MIX_OP_INVERT_NAME2 = "InvertOperation"
 MIX_OP_ADJUSTGAMMA_NAME3 = "AdjustGammaOperation"
 
 # Other op constants
-PYFUNC_NAME = "FuncWrapper"
-COMPOSE_NAME = "Compose"
-TONUMPY_NAME = "ToNumpy"
+PYFUNC_NAME = "_PythonCallable"
+COMPOSE_NAME = "_PythonCallable"
+TONUMPY_NAME = "_PythonCallable"
 
 
 def pyfunc(x):

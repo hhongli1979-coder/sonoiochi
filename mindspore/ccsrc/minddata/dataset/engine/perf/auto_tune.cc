@@ -24,6 +24,12 @@
 #include <string>
 #include <sstream>
 #include <iomanip>
+#include "include/api/status.h"
+#include "minddata/dataset/engine/datasetops/batch_op.h"
+#include "minddata/dataset/engine/datasetops/map_op/map_op.h"
+#ifdef ENABLE_PYTHON
+#include "minddata/dataset/engine/datasetops/python_runtime.h"
+#endif
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/engine/datasetops/source/nonmappable_leaf_op.h"
 #include "minddata/dataset/engine/serdes.h"
@@ -44,7 +50,11 @@ AutoTune::AutoTune(TreeAdapter *tree_adap, ProfilingManager *profiling_mgr)
       mode_(0),
       step_gap_(GlobalContext::config_manager()->autotune_interval()),
       skip_flag_(true),
+#ifdef ENABLE_PYTHON
+      AT_phase_(AutoTunePhase::kAutoTunePhasePythonMP),
+#else
       AT_phase_(AutoTunePhase::kAutoTunePhaseTime),
+#endif
       AT_change_(false),
       phase_1_best_time_(-1),
       phase_1_no_improve_count_(0),
@@ -467,7 +477,11 @@ Status AutoTune::TrackPipelineTime() {
 
 Status AutoTune::RunIteration() {
   RETURN_IF_NOT_OK(TrackPipelineTime());
-  if (AT_phase_ == AutoTunePhase::kAutoTunePhaseTime) {
+  if (AT_phase_ == AutoTunePhase::kAutoTunePhasePythonMP) {
+#ifdef ENABLE_PYTHON
+    RETURN_IF_NOT_OK(AnalysePythonMp());
+#endif
+  } else if (AT_phase_ == AutoTunePhase::kAutoTunePhaseTime) {
     RETURN_IF_NOT_OK(AnalyseTime());
   } else if (AT_phase_ == AutoTunePhase::kAutoTunePhaseMemory) {
     RETURN_IF_NOT_OK(AnalyseMemory());
@@ -577,6 +591,18 @@ Status AutoTune::RequestConnectorCapacityChange(int32_t op_id, int32_t old_size,
   return Status::OK();
 }
 
+#ifdef ENABLE_PYTHON
+Status AutoTune::RequestChangePythonMp(int32_t op_id, bool enable_python_mp) {
+  RETURN_IF_NOT_OK(tree_modifier_->AddChangeRequest(op_id, std::make_shared<ChangePythonMpRequest>(enable_python_mp)));
+  if (enable_python_mp) {
+    MS_LOG(INFO) << "Added request to enable Python multiprocessing for Operator: " << ops_[op_id]->NameWithID();
+  } else {
+    MS_LOG(INFO) << "Added request to disable Python multiprocessing for Operator: " << ops_[op_id]->NameWithID();
+  }
+  return Status::OK();
+}
+#endif
+
 bool AutoTune::SkipOpsCheck(int op_id) {
   // Skip Generator op
   if (ops_[op_id]->Name() == "GeneratorOp") {
@@ -612,6 +638,7 @@ Status AutoTune::AnalyseTime() {
       continue;
     }
     // op specifics
+
     double output_queue_util = out_ops_queue_util[op_id];
     double input_queue_util = in_ops_queue_util[op_id];
     double cpu_util = ops_cpu_util[op_id];
@@ -747,5 +774,126 @@ Status AutoTune::AnalyseMemory() {
   }
   return Status::OK();
 }
+
+#ifdef ENABLE_PYTHON
+template <typename T, typename S>
+Status AutoTune::TunePythonMp(const int32_t &op_id, bool *is_finished) {
+  *is_finished = false;
+  auto python_op = std::dynamic_pointer_cast<PythonRuntime<T, S>>(ops_[op_id]);
+  CHECK_FAIL_RETURN_UNEXPECTED(python_op != nullptr, "[Internal] Error in Python op casting!");
+  auto mp_iter = python_mp_info_.find(op_id);
+  PythonOpInfo *mp_info = nullptr;
+  // first time visiting this op, registering it.
+  if (mp_iter == python_mp_info_.end()) {
+    python_mp_info_[op_id] = PythonOpInfo();
+    mp_info = &(python_mp_info_[op_id]);
+  } else {
+    mp_info = &mp_iter->second;
+  }
+  // simply return if we are done with this op
+  if (mp_info->python_mp_state_ == PythonMpTuningState::kFinal) {
+    *is_finished = true;
+    return Status::OK();
+  }
+
+  if (mp_info->python_mp_state_ == PythonMpTuningState::kUnbegun) {
+    MS_LOG(INFO) << "PythonMP Unbegun, initial state: " << python_op->IsPythonMpEnabled();
+    mp_info->python_mp_enabled_first = python_op->IsPythonMpEnabled();
+    // move to the next step based on the initial status of MP (set by user)
+    if (mp_info->python_mp_enabled_first) {
+      mp_info->python_mp_state_ = PythonMpTuningState::kTestEnabled;
+    } else {
+      mp_info->python_mp_state_ = PythonMpTuningState::kTestDisabled;
+    }
+    tree_modifier_->UpdatePythonMpSampleCollection(op_id, true);
+  } else if (mp_info->python_mp_state_ == PythonMpTuningState::kTestDisabled) {
+    bool is_ready = false;
+    RETURN_IF_NOT_OK(tree_modifier_->IsPythonMpSampleReady(op_id, false, &is_ready));
+    if (!is_ready) {
+      return Status::OK();
+    }
+    if (mp_info->python_mp_enabled_first) {  // we are done with testing
+      mp_info->python_mp_state_ = PythonMpTuningState::kFinal;
+    } else {
+      mp_info->python_mp_state_ = PythonMpTuningState::kTestEnabled;
+      RETURN_IF_NOT_OK(RequestChangePythonMp(op_id, true));
+    }
+    MS_LOG(INFO) << "PythonMP kTestDisabled completed. Next state: " << std::to_string(mp_info->python_mp_state_);
+  } else if (mp_info->python_mp_state_ == PythonMpTuningState::kTestEnabled) {
+    bool is_ready = false;
+    RETURN_IF_NOT_OK(tree_modifier_->IsPythonMpSampleReady(op_id, true, &is_ready));
+    if (!is_ready) {
+      return Status::OK();
+    }
+    if (mp_info->python_mp_enabled_first) {
+      mp_info->python_mp_state_ = PythonMpTuningState::kTestDisabled;
+      RETURN_IF_NOT_OK(RequestChangePythonMp(op_id, false));
+    } else {  // we are done with testing
+      mp_info->python_mp_state_ = PythonMpTuningState::kFinal;
+    }
+    MS_LOG(INFO) << "PythonMP kTestEnabled completed. Next state: " << std::to_string(mp_info->python_mp_state_);
+  } else {
+    RETURN_STATUS_UNEXPECTED("[Internal] Undefined state for Python MP in AutoTune!");
+  }
+
+  // we just got our needed information
+  if (mp_info->python_mp_state_ == PythonMpTuningState::kFinal) {
+    tree_modifier_->UpdatePythonMpSampleCollection(op_id, false);
+    RETURN_IF_NOT_OK(FinalizePythonMp(op_id));
+  }
+  return Status::OK();
+}
+
+template Status AutoTune::TunePythonMp<std::unique_ptr<MapWorkerJob>, TensorRow>(const int32_t &op_id,
+                                                                                 bool *is_finished);
+template Status AutoTune::TunePythonMp<std::pair<std::unique_ptr<TensorQTable>, CBatchInfo>, TensorRow>(
+  const int32_t &op_id, bool *is_finished);
+
+Status AutoTune::AnalysePythonMp() {
+  bool tuning_completed = true;
+  for (const auto &op_id : parallel_ops_ids_) {
+    if (SkipOpsCheck(op_id)) {
+      continue;
+    }
+    if (ops_[op_id]->IsPython() &&
+        std::dynamic_pointer_cast<PythonRuntime<std::unique_ptr<MapWorkerJob>, TensorRow>>(ops_[op_id]) != nullptr) {
+      bool is_finished = false;
+      RETURN_IF_NOT_OK((TunePythonMp<std::unique_ptr<MapWorkerJob>, TensorRow>(op_id, &is_finished)));
+      if (!is_finished) {
+        tuning_completed = false;
+      }
+    }
+    if (ops_[op_id]->IsPython() &&
+        std::dynamic_pointer_cast<PythonRuntime<std::pair<std::unique_ptr<TensorQTable>, CBatchInfo>, TensorRow>>(
+          ops_[op_id]) != nullptr) {
+      bool is_finished = false;
+      RETURN_IF_NOT_OK(
+        (TunePythonMp<std::pair<std::unique_ptr<TensorQTable>, CBatchInfo>, TensorRow>(op_id, &is_finished)));
+      if (!is_finished) {
+        tuning_completed = false;
+      }
+    }
+  }
+
+  if (tuning_completed) {
+    MS_LOG(INFO) << "AT Python MP is finished, moving to kAutoTunePhaseTime";
+    AT_phase_ = AutoTunePhase::kAutoTunePhaseTime;
+  }
+  return Status::OK();
+}
+
+Status AutoTune::FinalizePythonMp(const int32_t &op_id) {
+  bool enable_python_mp = false;
+  RETURN_IF_NOT_OK(tree_modifier_->IsPythonMpEfficient(op_id, &enable_python_mp));
+  if (enable_python_mp) {
+    MS_LOG(INFO) << "PythonMp AutoTuning Final Result: Enabling Python MP";
+    RETURN_IF_NOT_OK(RequestChangePythonMp(op_id, true));
+  } else {
+    MS_LOG(INFO) << "Python MP AutoTuning Final Result: Disabling Python MP";
+    RETURN_IF_NOT_OK(RequestChangePythonMp(op_id, false));
+  }
+  return Status::OK();
+}
+#endif
 }  // namespace dataset
 }  // namespace mindspore

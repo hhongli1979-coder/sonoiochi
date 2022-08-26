@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "minddata/dataset/api/python/python_mp.h"
 #include "minddata/dataset/engine/ir/datasetops/dataset_node.h"
 #include "minddata/dataset/engine/opt/pass.h"
 

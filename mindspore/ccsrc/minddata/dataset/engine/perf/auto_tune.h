@@ -32,6 +32,7 @@
 namespace mindspore {
 namespace dataset {
 class TreeModifier;
+class MapOp;
 class AutoTune {
  public:
   /// AutoTune constructor
@@ -146,7 +147,7 @@ class AutoTune {
   const float_t MAP_OP_WORKER_LOW_THRESHOLD = 35;
   // Running mode specifics
   enum AutoTuneMode { kAutoTuneModeEpoch, kAutoTuneModeStep };
-  enum AutoTunePhase { kAutoTunePhaseTime, kAutoTunePhaseMemory, kAutoTuneEnd };
+  enum AutoTunePhase { kAutoTunePhasePythonMP, kAutoTunePhaseTime, kAutoTunePhaseMemory, kAutoTuneEnd };
   enum AutoTuneMemPhase { kAutoTuneMemInit, kAutoTuneMemSet, kAutotTuneMemCompare };
   // Early stop specifics
   const int32_t EARLY_STOP_TRIAL_THRESHOLD_EPOCH = 4;
@@ -192,6 +193,10 @@ class AutoTune {
   /// \return Status code
   Status AnalyseMemory();
 
+  /// AutoTune enabling or disabling Python multiprocessing
+  /// \return Status code
+  Status AnalysePythonMp();
+
   /// Send a ChangeRequest to the operator to update the number of workers
   /// \param op_id operator ID
   /// \param old_workers Old number of workers for logging purposes
@@ -205,6 +210,12 @@ class AutoTune {
   /// \param new_workers new size
   /// \return Status code
   Status RequestConnectorCapacityChange(int32_t op_id, int32_t old_size, int32_t new_size);
+
+  /// Send a ChangeRequest to the operator to enable or disable the Python multiprocessing
+  /// \param op_id operator ID
+  /// \param enable_python_mp whether Python MP should be enabled or disabled
+  /// \return Status code
+  Status RequestChangePythonMp(int32_t op_id, bool enable_python_mp);
 
   /// Track the pipeline time of the current epoch into avg_pipeline_times_
   /// \return Status code
@@ -300,6 +311,30 @@ class AutoTune {
 
   /// Serialized json of the optimized ir tree that holds the updated configuration (workers and queue size)
   nlohmann::json autotune_config_json_;
+
+  /// states for Python MP tuning
+  enum PythonMpTuningState : uint8_t { kUnbegun = 0, kTestDisabled = 1, kTestEnabled = 2, kFinal = 3 };
+
+  struct PythonOpInfo {
+    PythonOpInfo() : python_mp_state_(PythonMpTuningState::kUnbegun) {}
+    PythonMpTuningState python_mp_state_;
+    bool python_mp_enabled_first;
+  };
+
+  // store AT information for multiprocesing of Python ops
+  std::map<int32_t, PythonOpInfo> python_mp_info_;
+
+  /// \brief Main function for tuning multiprocessing of a Python op (Map or Batch)
+  /// \param op_id The Operator ID
+  /// \param is_finished whether tuning for this op is finished or not
+  /// \return Status code
+  template <typename T, typename S>
+  Status TunePythonMp(const int32_t &op_id, bool *is_finished);
+
+  /// \brief Determine if Python MP should be enabled or not and send the request to the op accordingly
+  /// \param op_id The Operator ID
+  /// \return Status code
+  Status FinalizePythonMp(const int32_t &op_id);
 };
 }  // namespace dataset
 }  // namespace mindspore

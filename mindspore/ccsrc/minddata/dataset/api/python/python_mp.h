@@ -34,7 +34,7 @@ namespace mindspore {
 namespace dataset {
 class PythonMultiprocessingRuntime {
  public:
-  virtual void launch(int32_t id) = 0;
+  virtual void launch(int32_t num_parallel_workers, int32_t id) = 0;
   virtual void terminate() = 0;
   virtual bool is_mp_enabled() = 0;
   virtual void add_new_workers(int32_t num_new_workers) = 0;
@@ -53,7 +53,9 @@ class PyPythonMultiprocessingRuntime : public PythonMultiprocessingRuntime {
   //                        PythonMultiprocessingRuntime,  /* Parent class */
   //                        launch                         /* Name of function in C++ (must match Python name) */
 
-  void launch(int32_t id) override { PYBIND11_OVERLOAD_PURE(void, PythonMultiprocessingRuntime, launch, id); }
+  void launch(int32_t num_parallel_workers, int32_t id) override {
+    PYBIND11_OVERLOAD_PURE(void, PythonMultiprocessingRuntime, launch, num_parallel_workers, id);
+  }
   void terminate() override { PYBIND11_OVERLOAD_PURE(void, PythonMultiprocessingRuntime, terminate); }
   bool is_mp_enabled() override { PYBIND11_OVERLOAD_PURE(bool, PythonMultiprocessingRuntime, is_mp_enabled); }
   void add_new_workers(int32_t num_workers) override {
