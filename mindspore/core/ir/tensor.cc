@@ -826,6 +826,8 @@ void Tensor::data_sync(bool need_wait) const {
     return;
   }
 
+  MS_LOG(ERROR) << "data_sync device_address " << device_sync_.get() << " tensor " << (void*)this << " id " << id_;
+
   std::vector<size_t> shape_tmp;
   (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), IntToSize);
   auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
