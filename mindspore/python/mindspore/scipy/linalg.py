@@ -14,10 +14,10 @@
 # ============================================================================
 """Linear algebra submodule"""
 from __future__ import absolute_import
-from .ops import Cholesky
+from ..ops.operations.math_ops import Cholesky
 from .ops import Eigh
 from .ops import LU
-from .ops import SolveTriangular
+from ..ops.operations.math_ops import SolveTriangular
 from .utils import _nd_transpose, _value_check, _type_check, _dtype_check, _mstype_check, _square_check, _solve_check
 from .utils_const import _raise_value_error
 from .. import numpy as mnp

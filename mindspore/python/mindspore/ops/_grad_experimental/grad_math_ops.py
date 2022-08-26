@@ -16,14 +16,13 @@
 """Define the grad rules of math related operations."""
 
 from mindspore.common import dtype as mstype
-from mindspore.scipy.ops import SolveTriangular
 from mindspore import nn
 import mindspore.numpy as mnp
 import numpy as np
 from ...nn import LGamma
 from .. import functional as F
 from .. import operations as P
-from ..operations.math_ops import Trace, Bernoulli, Renorm
+from ..operations.math_ops import Trace, Bernoulli, Renorm, SolveTriangular
 from ..operations.math_ops import Real, Imag, Complex, Angle
 from ..operations.math_ops import ComplexAbs
 from ..operations.math_ops import Sinc
@@ -47,7 +46,7 @@ from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
 from ..operations.math_ops import TridiagonalMatMul
 from ..operations.math_ops import Logit
-
+from ..operations.array_ops import MatrixSetDiagV3
 
 transpose = P.Transpose()
 _conj = P.Conj()
@@ -1120,8 +1119,10 @@ def get_bprop_cholesky(self):
     upper = self.upper
     solve_triangular_upper = SolveTriangular(lower=False, unit_diagonal=False, trans='N')
     matmul = P.MatMul()
-
+    clean = self.clean
     def bprop(x, out, dout):
+        if not clean:
+            out = F.matrix_band_part(out, -1, 0)
         if len(out.shape) > 2:
             op = batchmatmul
         else:
@@ -1136,5 +1137,54 @@ def get_bprop_cholesky(self):
         grad_a = solve_triangular_upper(cholesky_transpose(out), cholesky_transpose(gl))
         grad_a = cholesky_transpose(grad_a)
         return (grad_a,)
+
+    return bprop
+
+
+def _adjointscipy(a):
+    return _conj(a).T
+
+
+def _to_tensor(*args, dtype=None):
+    """Returns each input as Tensor"""
+    res = ()
+    for arg in args:
+        arg = arg.astype(dtype)
+        res += (arg,)
+    if len(res) == 1:
+        return res[0]
+    return res
+
+
+@bprop_getters.register(SolveTriangular)
+def get_bprpo_trsm(self):
+    """Grad definition for `SolveTriangular` operation.
+    Appendix(see trsm) from Matthias Seeger, et al. 'Auto-Differentiating Linear Algebra', 2017, pg. 28-29
+    """
+    is_lower = self.lower
+    is_unit_diagonal = self.unit_diagonal
+    lower = int(is_lower)
+    bp_trans = ("N" if self.trans in ["T", "C"] else "T")
+    solve_triangular = SolveTriangular(is_lower, is_unit_diagonal, bp_trans)
+    matmul = P.MatMul(False, False)
+    matrix_set_diag = MatrixSetDiagV3("RIGHT_LEFT")
+    def bprop(a, b, out, dout):
+        row_size = F.shape(a)[-2]
+        grad_b = solve_triangular(a, dout)
+        grad_b_align = F.reshape(grad_b, (row_size, -1))
+        x_align = F.reshape(out, (row_size, -1))
+        if bp_trans in ["T", "C"]:
+            mmb = _adjointscipy(x_align)
+            grad_a = matmul(grad_b_align, mmb)
+        else:
+            mmb = _adjointscipy(grad_b_align)
+            grad_a = matmul(x_align, mmb)
+
+        grad_a = -1 * F.matrix_band_part(grad_a, 0 - lower, lower - 1)
+        if is_unit_diagonal:
+            k_vec = mnp.zeros((2,), dtype=mstype.int32)
+            k_vec = _to_tensor(k_vec, dtype=mstype.int32)
+            grad_a = matrix_set_diag(grad_a, F.fill(grad_a.dtype, (row_size,), 0), k_vec)
+        return grad_a, grad_b
 
     return bprop
