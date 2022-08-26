@@ -16,6 +16,7 @@
 """Defines gradient related operators with functional form."""
 
 from functools import partial
+import numpy as np
 from mindspore.common import ms_function
 from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
@@ -23,13 +24,14 @@ from mindspore.nn.grad.cell_grad import _JvpInner
 from mindspore.nn.grad.cell_grad import _VjpInner
 from mindspore.nn.grad.cell_grad import _LinearizeInner
 from mindspore.ops.primitive import constexpr
-from mindspore.ops.function import ones, expand_dims
-from mindspore.ops.composite import _Grad, _TaylorOperation
+from mindspore.ops.function.array_func import ones, expand_dims, size, reshape, broadcast_to, transpose
+from mindspore.ops.composite import _Vmap, _Grad, _TaylorOperation, GradOperation
 from mindspore.ops import operations as P
 
 cast = P.Cast()
 dtype = P.DType()
 zeros = P.Zeros()
+oneslike = P.OnesLike()
 
 
 @constexpr
@@ -52,6 +54,16 @@ def _convert_grad_position_type(grad_position):
         grad_position = (grad_position,)
     else:
         raise TypeError(f"For 'F.grad', the 'grad_position' must be int or tuple.")
+    return grad_position
+
+
+@constexpr
+def _check_grad_position(grad_position, args_num):
+    """Check and convert grad position index."""
+    grad_position = _convert_grad_position_type(grad_position)
+    for gp in grad_position:
+        if gp < 0 or gp >= args_num:
+            raise ValueError("The element in grad_position must belong to [0, args_num).")
     return grad_position
 
 
@@ -725,6 +737,123 @@ def vjp(fn, inputs, v):
     return wrap_container(inputs, v)
 
 
+@constexpr
+def _jac_generate_target_dimension(x):
+    """For given length = len(x), this method generates target dimension tuple (1, 2, 3,..., length, 0)."""
+    target_dimension = tuple(index + 1 for index, _ in enumerate(x[1:])) + (0,)
+    return target_dimension
+
+
+def _jac_trans_item(item, inputs_shape, grad_position):
+    """transfer origin item to derivative of single output with respect to all inputs."""
+    output_wrt_all_inputs = ()
+    length = len(inputs_shape) - 1
+    for i in range(length):
+        if i in grad_position:
+            origin_output_wrt_input = item[inputs_shape[i][1]:inputs_shape[i + 1][1]]
+            target_dimension = _jac_generate_target_dimension(origin_output_wrt_input.shape)
+            temp = transpose(origin_output_wrt_input, target_dimension)
+            output_wrt_input = reshape(temp, temp.shape[:-1] + inputs_shape[i + 1][0])
+            output_wrt_all_inputs += (output_wrt_input,)
+    return output_wrt_all_inputs
+
+
+def _jac_postprocess(x, inputs_shape, grad_position):
+    if isinstance(x, tuple):
+        jacobian = ()
+        for item in x:
+            jacobian += _jac_trans_item(item, inputs_shape, grad_position)
+        return jacobian
+    return _jac_trans_item(x, inputs_shape, grad_position)
+
+
+def _jac_construct_vjp_v(inputs, outputs):
+    """
+    For input (x, y), x.shape = (a, b), y.shape = (c, d), this method generates corresponding v (v1, v2),
+    v1.shape = (N, a, b), v2.shape = (N, c, d), while N = a*b + c*d.
+    """
+    if isinstance(outputs, Tensor):
+        outputs = (outputs,)
+    v = ()
+    primals = ()
+    outputs_shape = (((), 0),)
+    num = 0
+    items_num = ()
+    cum_num = (0,)
+    for item in outputs:
+        item_num = size(item)
+        num += item_num
+        outputs_shape += ((item.shape, num),)
+        items_num += (item_num,)
+        cum_num += (num,)
+    for i, element in enumerate(inputs):
+        primal = broadcast_to(element, (num,) + element.shape)
+        primals += (primal,)
+    for i, element in enumerate(outputs):
+        item_size = items_num[i]
+        temp2 = Tensor(np.eye(num, item_size, -cum_num[i], np.float32))
+        output_v = reshape(temp2, (num,) + element.shape)
+        v += (output_v,)
+    if len(inputs) == 1:
+        return primals, v[0], outputs_shape
+    return primals, v, outputs_shape
+
+_vmap = _Vmap()
+_grad = _Grad(get_by_position=True, has_aux=False, sens_param=True)
+
+
+def jacrev(fn, grad_position=0, has_aux=False):
+    """
+    Compute Jacobian via reverse mode.
+    Args:
+        fn (Union(Cell, function)): Function to do GradOperation.
+        grad_position (Union(int, tuple[int])): If int, get the gradient with respect to single input.
+            If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: 0.
+        has_aux (bool): If True, only the first output of `fn` contributes the gradient of `fn`, while the other outputs
+            will be returned straightly. It means the `fn` must return more than one outputs in this case.
+            Default: False.
+
+    Returns:
+        Function, returns the Jacobian function for the input function or cell.
+        For example, as for `out1, out2 = fn(*args)`, when `has_aux` is set True, gradient function will return outputs
+        like `(Jacobian, out2)` and `out2` does not contribute to the differentiation, otherwise `Jacobian` .
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    """
+
+    def aux_fn(*args):
+        outputs = fn(*args)
+        if not isinstance(outputs, tuple) or len(outputs) < 2:
+            raise ValueError("When has_aux is True, origin fn requires more than one outputs.")
+        res = outputs[0]
+        return res
+
+    @ms_function
+    def wrapped(*args):
+        checked_grad_position = _check_grad_position(grad_position, len(args))
+        outputs = fn(*args)
+        primals, v, outputs_shape = _jac_construct_vjp_v(args, outputs)
+
+        def inner_fn(jvp_inputs, vectors):
+            gradient_outputs = _grad(fn, grad_position=checked_grad_position)(*jvp_inputs, vectors)
+            return gradient_outputs
+
+        def inner_aux_fn(jvp_inputs, vectors):
+            gradient_outputs = _grad(aux_fn, grad_position=checked_grad_position)(*jvp_inputs, vectors)
+            return gradient_outputs
+
+        if has_aux:
+            res = _vmap(inner_aux_fn)(primals, v)
+        else:
+            res = _vmap(inner_fn)(primals, v)
+
+        return res
+
+    return wrapped
+
+
 __all__ = [
     'grad',
     'value_and_grad',
@@ -732,6 +861,7 @@ __all__ = [
     'derivative',
     'jvp',
     'vjp',
+    'jacrev',
     'linearize'
 ]
 __all__.sort()

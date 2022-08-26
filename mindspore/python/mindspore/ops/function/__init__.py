@@ -351,6 +351,7 @@ from .grad import (
     derivative,
     jvp,
     vjp,
+    jacrev,
     linearize
 )
 
