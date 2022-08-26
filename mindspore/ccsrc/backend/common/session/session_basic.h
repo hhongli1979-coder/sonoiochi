@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_SESSION_SESSION_BASIC_H
 #define MINDSPORE_CCSRC_BACKEND_SESSION_SESSION_BASIC_H
 
+#include <utility>
 #include <vector>
 #include <string>
 #include <utility>
@@ -62,17 +63,17 @@ using AnyListPtr = std::shared_ptr<AnyList>;
 struct BackendOpRunInfo {
   BackendOpRunInfo() = default;
   ~BackendOpRunInfo() = default;
-  BackendOpRunInfo(pynative::BaseOpRunInfo base_op_run_info, Primitive *prim, VectorRef *pre_outputs,
+  BackendOpRunInfo(pynative::BaseOpRunInfo base_op_run_info, Primitive *prim, VectorRefPtr pre_outputs,
                    bool is_infer, bool is_gradient_out)
       : base_op_run_info(std::move(base_op_run_info)),
         op_prim(prim),
-        pre_outputs(pre_outputs),
+        pre_outputs(std::move(pre_outputs)),
         is_infer(is_infer),
         is_gradient_out(is_gradient_out) {}
 
   pynative::BaseOpRunInfo base_op_run_info;
   Primitive *op_prim;
-  VectorRef *pre_outputs;
+  VectorRefPtr pre_outputs;
   bool is_infer = false;
   bool is_gradient_out = false;
 };

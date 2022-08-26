@@ -1550,7 +1550,7 @@ void MindRTBackend::BatchBuildCallback() {
   }
 }
 
-void AssignOutputTensorAddress(VectorRef *pre_create_outputs, const VectorRef &outputs) {
+void AssignOutputTensorAddress(const VectorRefPtr &pre_create_outputs, const VectorRef &outputs) {
   MS_EXCEPTION_IF_NULL(pre_create_outputs);
   if (pre_create_outputs->empty()) {
     return;

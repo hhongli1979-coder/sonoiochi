@@ -651,7 +651,7 @@ void ForwardExecutor::Sync() {
   }
 }
 
-void CreateTensorsByAbstract(const AbstractBasePtr &abs, VectorRef *output) {
+void CreateTensorsByAbstract(const AbstractBasePtr &abs, const VectorRefPtr &output) {
   if (abs->isa<abstract::AbstractTensor>()) {
     auto type = abs->BuildType();
     MS_EXCEPTION_IF_NULL(type);
@@ -685,8 +685,8 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
 
   // Create output Tensors by output abstract
   auto abs = op_run_info->base_op_run_info.abstract;
-  VectorRef pre_create_outputs;
-  CreateTensorsByAbstract(abs, &pre_create_outputs);
+  auto pre_create_outputs = std::make_shared<VectorRef>();
+  CreateTensorsByAbstract(abs, pre_create_outputs);
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -700,7 +700,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   GetSingleOpGraphInfo(op_run_info);
   VectorRef outputs;
   auto backend_op_run_info =
-    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), &pre_create_outputs, true, false);
+    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), pre_create_outputs, true, false);
 #if defined(__APPLE__)
   backend_op_run_info->base_op_run_info.lazy_build = false;
 #endif
@@ -715,7 +715,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
     cur_session->RunOp(backend_op_run_info, &outputs);
   }
 
-  const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(pre_create_outputs);
+  const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(*pre_create_outputs);
   dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "RunOpInMs end";
