@@ -54,6 +54,7 @@ class AicpuOpKernelMod : public AscendKernelMod {
   std::string args_;
   std::string ext_info_;
   std::string node_name_;
+  std::string kernel_name_;
   std::string node_so_;
   bool cust_kernel_{false};
   std::string node_def_str_;
