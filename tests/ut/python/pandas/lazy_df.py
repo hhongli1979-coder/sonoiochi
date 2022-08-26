@@ -22,11 +22,9 @@ files = ['test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt']
 
 mpd.config.process_mode = "batch"
 mpd.config.mode = 'lazy'
-## Need to run in dist mode.. failing.. will look into in near future
-mpd.config.runtime = 'notdist'
-# mpd.config.concurrency = 'multithread'
 
 df1 = mpd.DataFrame(np.arange(20).reshape(4, 5))
+
 df2 = df1.sum()
 
 # mpd.explain(df2)

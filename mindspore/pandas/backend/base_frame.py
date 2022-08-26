@@ -9,7 +9,9 @@ class BaseFrame(ABC, PlanOpMixin):
             from mindspore.pandas.backend.eager.eager_frame import EagerFrame
             return EagerFrame()
         else:
-            print('unsupported frame type')
+            ## for now lazy also creates EagerFrame backend...  
+            from mindspore.pandas.backend.eager.eager_frame import EagerFrame
+            return EagerFrame()
 
     @abstractmethod
     def map(self, map_func):

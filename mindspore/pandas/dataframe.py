@@ -55,11 +55,11 @@ class DataFrame():
 
     @property
     def node_id(self):
-        return self.backend_frame._node_id
+        return self.backend_frame.node_id
 
     @node_id.setter
     def node_id(self, node_id):
-        self.backend_frame._node_id = node_id
+        self.backend_frame.node_id = node_id
 
     @property
     def _index(self):
@@ -1204,6 +1204,12 @@ class DataFrame():
     def __getattr__(self, item: str):
         return self._qc.getitem_column(self, item)
 
+    def __getstate__(self):
+        return self.__dict__
+
+    def __setstate__(self, i):
+        self.__dict__ = i
+
     def __getitem__(self, key):
         try:
             return self._qc.getitem_column(self, key)
@@ -1377,7 +1383,6 @@ class DataFrame():
             origin=origin,
             offset=offset,
             )
-
 
     def where(self, cond, other=np.nan, inplace=False, axis=None, level=None, errors='raise', try_cast=None):
         axis = self._get_axis_number(axis)
