@@ -25,19 +25,25 @@
 #include "include/api/status.h"
 
 namespace mindspore {
+inline std::string GetCurSoDir(const std::string &so_name) {
+  Dl_info dl_info;
+  dladdr(reinterpret_cast<void *>(GetCurSoDir), &dl_info);
+  std::string full_path = dl_info.dli_fname;
+
+  auto pos = full_path.find(so_name);
+  if (pos == std::string::npos) {
+    MS_LOG(ERROR) << "Could not find so :" << so_name << ", check path: " + full_path;
+    return "";
+  }
+  return full_path.substr(0, pos);
+}
+
 inline Status DLSoPath(const std::string &benchmark_so, const std::string &target_so, std::string *target_so_path) {
   if (target_so_path == nullptr) {
     return Status(kMEFailed, "Input so_path can not be nullptr.");
   }
-  Dl_info dl_info;
-  dladdr(reinterpret_cast<void *>(DLSoPath), &dl_info);
-  std::string cur_so_path = dl_info.dli_fname;
 
-  auto pos = cur_so_path.find(benchmark_so);
-  if (pos == std::string::npos) {
-    return Status(kMEFailed, "Could not find benchmark so " + benchmark_so + " check path " + cur_so_path);
-  }
-  std::string parent_dir = cur_so_path.substr(0, pos);
+  std::string parent_dir = GetCurSoDir(benchmark_so);
   std::string found_target_so;
 
   DIR *dir = opendir(parent_dir.c_str());

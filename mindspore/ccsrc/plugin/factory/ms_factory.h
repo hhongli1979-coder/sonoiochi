@@ -64,7 +64,10 @@ class Factory {
 
  private:
   Factory() = default;
-  ~Factory() = default;
+  ~Factory() {
+    int a = 2;
+    std::cout << "[SSD]" << a << std::endl;
+  };
   std::map<std::string, CreatorFunc> kernel_mod_creators_;
 };
 

@@ -35,7 +35,8 @@ AclPassPlugin::AclPassPlugin() : handle_(nullptr), pass_ptr_(nullptr) {}
 bool AclPassPlugin::HasPluginSo() {
 #if !defined(_WIN32)
   std::string ascend_pass_plugin_path;
-  auto ret = DLSoPath("libmindspore_converter.so", "libascend_pass_plugin.so", &ascend_pass_plugin_path);
+  // auto ret = DLSoPath("libmindspore_converter.so", "libascend_pass_plugin.so", &ascend_pass_plugin_path);
+  auto ret = DLSoPath("libmindspore-lite.so", "libascend_pass_plugin.so", &ascend_pass_plugin_path);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Get real path of libascend_pass_plugin.so failed.";
     return false;
@@ -45,6 +46,15 @@ bool AclPassPlugin::HasPluginSo() {
     MS_LOG(INFO) << "Find ascend pass plugin so success, path = " << real_path_;
     return true;
   }
+
+  // std::string converter_so_dir = GetCurSoDir("libmindspore_converter.so");
+  // if (converter_so_dir.empty()) {
+  //   MS_LOG(ERROR) << "Get real path of libmindspore_converter.so failed.";
+  //   return false;
+  // }
+  // real_path_ = converter_so_dir + "libascend_pass_plugin.so";
+  // MS_LOG(INFO) << "Find ascend pass plugin so success, path = " << real_path_;
+  // return true;
 #endif
   return false;
 }
@@ -58,7 +68,7 @@ Pass *AclPassPlugin::CreateAclPass(const std::shared_ptr<ConverterPara> &param) 
   void *function = nullptr;
   auto ret = DLSoOpen(real_path_, "CreateAclPass", &handle_, &function);
   if (ret != kSuccess) {
-    MS_LOG(ERROR) << "DLSoOpen failed, so path: " << real_path_;
+    MS_LOG(ERROR) << "DLSoOpen failed, so path: " << real_path_ << ", ret: " << ret;
     return nullptr;
   }
   auto create_func = reinterpret_cast<mindspore::opt::Pass *(*)(const std::shared_ptr<ConverterPara> &)>(function);

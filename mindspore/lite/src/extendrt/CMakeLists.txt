@@ -30,6 +30,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend/plugin/ascend_kernel_plugin.cc)
 
     set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model_util.cc
         ${MSLITE_KERNEL_PLUGIN}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/utils.cc
@@ -55,6 +56,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/tensorrt_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/tensorrt/distribution/distribution_base.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/convert/runtime_convert.cc
         )
     # when cpu kernel is need
     #if(NOT MSLITE_ENABLE_ACL)
@@ -186,6 +188,10 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         add_subdirectory(delegate/tensorrt)
     endif()
 
+    if(MSLITE_ENABLE_CONVERTER)
+        add_subdirectory(convert)
+    endif()
+
     set(TEST_CLOUD_INFER on)
 
     if(TEST_CLOUD_INFER)
@@ -203,4 +209,5 @@ else()
     add_dependencies(mindspore-extendrt fbs_inner_src)
 endif()
 
+target_link_libraries(mindspore-extendrt mindspore_converter)
 set_target_properties(mindspore-extendrt PROPERTIES OUTPUT_NAME "mindspore-lite")
