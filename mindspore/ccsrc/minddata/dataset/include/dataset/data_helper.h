@@ -26,6 +26,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "dataset_macro.h"
 #include "include/api/dual_abi_helper.h"
 #include "include/api/status.h"
 

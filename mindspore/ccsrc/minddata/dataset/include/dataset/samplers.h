@@ -20,6 +20,7 @@
 #include <memory>
 #include <vector>
 
+#include "dataset_macro.h"
 #include "include/api/types.h"
 #include "include/api/status.h"
 

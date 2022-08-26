@@ -20,6 +20,7 @@
 #include <limits>
 #include <random>
 
+#include "dataset_macro.h"
 #include "include/api/types.h"
 
 namespace mindspore {
