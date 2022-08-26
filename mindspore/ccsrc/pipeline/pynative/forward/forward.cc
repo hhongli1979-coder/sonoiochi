@@ -719,7 +719,8 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
     ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   };
 
-  async_function(op_run_info);
+  auto future = std::async(async_function, op_run_info);
+  future.get();
 
   const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(*pre_create_outputs);
   dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);
