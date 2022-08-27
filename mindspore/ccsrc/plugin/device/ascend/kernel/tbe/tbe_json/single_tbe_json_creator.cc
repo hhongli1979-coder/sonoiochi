@@ -179,13 +179,7 @@ void SingleTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t r
   (*input_desc)[kJValid] = true;
   (*input_desc)[kJRange] = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(anf_node, real_input_index, format, d_type);
   (*input_desc)[kJSgtSliceShape] = nlohmann::json::array();
-  opt::ThreadSliceInfo slice_info;
-  if (GetThreadSliceInfoFromNode(anf_node, &slice_info)) {
-    auto input_slice_shape = slice_info.input_tensor_slices;
-    if (input_slice_shape.size() == 1) {
-      (*input_desc)[kJSgtSliceShape] = input_slice_shape[0].at(real_input_index);
-    }
-  }
+  // TODO(ffts): kJSgtSliceShape should be set when select-read & select-write is enabled
   GenInputConstValue(anf_node, real_input_index, input_desc);
 }
 
