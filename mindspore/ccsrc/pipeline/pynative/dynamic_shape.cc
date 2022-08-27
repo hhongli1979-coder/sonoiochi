@@ -115,15 +115,15 @@ void DynamicShape::UpdateValueToDynamicShape(const ValuePtr &value) const {
   }
 }
 
-void DynamicShape::UpdateInputTensorToDynamicShape(const FrontendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  if (!op_run_info->base_op_run_info.has_dynamic_input) {
+void DynamicShape::UpdateInputTensorToDynamicShape(const BaseOpRunInfo &base_op_run_info,
+                                                   const mindspore::HashMap<std::string, abstract::ShapePtr> &id_with_dynamic_shape) {
+  if (!base_op_run_info.has_dynamic_input) {
     return;
   }
   // Set tensor dynamic base shape
-  for (auto &input_tensor : op_run_info->base_op_run_info.input_tensor) {
-    auto it = op_run_info->id_with_dynamic_shape.find(input_tensor->id());
-    if (it != op_run_info->id_with_dynamic_shape.end()) {
+  for (auto &input_tensor : base_op_run_info.input_tensor) {
+    auto it = id_with_dynamic_shape.find(input_tensor->id());
+    if (it != id_with_dynamic_shape.end()) {
       input_tensor->set_base_shape(it->second);
     }
   }

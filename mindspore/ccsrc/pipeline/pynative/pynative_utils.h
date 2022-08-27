@@ -33,7 +33,7 @@ namespace PyNativeAlgo {
 struct Common {
   static std::string GetIdByValue(const ValuePtr &v);
   static TypePtr GetTypeFromAbstract(const abstract::AbstractBasePtr &abs);
-  static bool IsDynamicShape(const FrontendOpRunInfoPtr &op_run_info);
+  static bool IsDynamicShape(const BaseOpRunInfo &base_op_run_info);
   static bool ValueHasDynamicShape(const ValuePtr &value);
   static PyNativeExecutorPtr GetPyNativeExecutor();
 };
@@ -61,13 +61,14 @@ struct DataConvert {
   static void ConvertValueTupleToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq);
   static void PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
                                        const PrimitivePtr &op_prim, size_t index);
-  static void ConvertTupleValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
+  static void ConvertTupleValueToTensor(const BaseOpRunInfo &base_op_run_info, const ValueSequencePtr &value_seq,
                                         const PrimitivePtr &op_prim, size_t index);
-  static void ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index,
+  static void ConvertValueToTensor(const BaseOpRunInfo &base_op_run_info, const ValuePtr &v, size_t index,
                                    const PrimitivePtr &op_prim);
-  static bool NeedConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target,
+  static bool NeedConvertConstInputToAttr(const BaseOpRunInfo &base_op_run_info, const PrimitivePtr &op_prim,
+                                          const std::string &device_target,
                                           mindspore::HashSet<size_t> *input_to_attr_ptr);
-  static bool RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
+  static bool RunOpConvertConstInputToAttr(const ValuePtr &v,
                                            size_t input_index, const PrimitivePtr &op_prim,
                                            const mindspore::HashSet<size_t> &input_attrs);
 };

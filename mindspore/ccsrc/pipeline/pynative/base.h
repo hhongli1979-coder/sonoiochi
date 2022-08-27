@@ -63,8 +63,6 @@ struct FrontendOpRunInfo {
   std::string op_info;
   // Tensor id with Shape info
   mindspore::HashMap<std::string, abstract::ShapePtr> id_with_dynamic_shape;
-  // Tensor input and with its value
-  std::vector<std::pair<size_t, ValuePtr>> index_with_value;
   std::vector<AbstractBasePtr> input_abs;
   std::vector<ValuePtr> input_value;
   py::list op_inputs;

@@ -79,9 +79,8 @@ TypePtr Common::GetTypeFromAbstract(const abstract::AbstractBasePtr &abs) {
   return type;
 }
 
-bool Common::IsDynamicShape(const FrontendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  return op_run_info->base_op_run_info.has_dynamic_output || op_run_info->base_op_run_info.has_dynamic_input;
+bool Common::IsDynamicShape(const BaseOpRunInfo &base_op_run_info) {
+  return base_op_run_info.has_dynamic_output || base_op_run_info.has_dynamic_input;
 }
 
 bool Common::ValueHasDynamicShape(const ValuePtr &value) {
@@ -282,10 +281,9 @@ py::tuple DataConvert::ConvertArgs(const py::tuple &args) {
   return res;
 }
 
-bool DataConvert::RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
+bool DataConvert::RunOpConvertConstInputToAttr(const ValuePtr &v,
                                                size_t input_index, const PrimitivePtr &op_prim,
                                                const mindspore::HashSet<size_t> &input_attrs) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(v);
   MS_EXCEPTION_IF_NULL(op_prim);
   if (input_attrs.find(input_index) == input_attrs.end()) {
@@ -307,7 +305,6 @@ bool DataConvert::RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_ru
     }
   }
   op_prim->AddAttr(input_name, v);
-  (void)op_run_info->index_with_value.emplace_back(std::make_pair(input_index, v));
   return true;
 }
 
@@ -449,7 +446,6 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
     ConvertCSRTensorToTensorList(op_run_info, v->cast<tensor::CSRTensorPtr>(), op_prim);
     return;
   } else if (v->isa<None>()) {
-    (void)op_run_info->index_with_value.emplace_back(std::make_pair(index, kNone));
     return;
   } else {
     MS_LOG(EXCEPTION) << "Run op inputs type is invalid!";
@@ -459,21 +455,20 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
   (void)op_run_info->base_op_run_info.input_mask.emplace_back(tensor_mask);
 }
 
-bool DataConvert::NeedConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target,
+bool DataConvert::NeedConvertConstInputToAttr(const BaseOpRunInfo &base_op_run_info, const PrimitivePtr &op_prim,
+                                              const std::string &device_target,
                                               mindspore::HashSet<size_t> *input_to_attr_ptr) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(input_to_attr_ptr);
-  if (op_run_info->base_op_run_info.op_name == prim::kPrimCustom->name()) {
+  if (base_op_run_info.op_name == prim::kPrimCustom->name()) {
     // Custom op needs to set reg dynamically
     mindspore::HashSet<size_t> attr_indexes;
-    const PrimitivePtr &op_prim = op_run_info->op_prim;
     MS_EXCEPTION_IF_NULL(op_prim);
     opt::GetCustomOpAttrIndex(op_prim, input_to_attr_ptr);
     return !input_to_attr_ptr->empty();
   }
 
   auto reg_info = opt::ConvertOpInfoRegister::GetInstance().GetConvertOpInfo(
-    op_run_info->base_op_run_info.op_name, device_target, PyNativeAlgo::Common::IsDynamicShape(op_run_info));
+    base_op_run_info.op_name, device_target, PyNativeAlgo::Common::IsDynamicShape(base_op_run_info));
   if (reg_info == nullptr) {
     return false;
   } else {
@@ -484,29 +479,22 @@ bool DataConvert::NeedConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run
   return !input_to_attr_ptr->empty();
 }
 
-void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
+void DataConvert::GetInputTensor(const BaseOpRunInfo &base_op_run_info, const PrimitivePtr &op_prim,
+                                 const std::vector<ValuePtr> &input_value,
+                                 const std::vector<std::pair<size_t, ValuePtr>> &index_with_value,
+                                 const std::string &device_target) {
   mindspore::HashSet<size_t> input_to_attr = {};
-  bool need_convert_input_to_attr = NeedConvertConstInputToAttr(op_run_info, device_target, &input_to_attr);
+  bool need_convert_input_to_attr = NeedConvertConstInputToAttr(base_op_run_info, device_target, &input_to_attr);
   MS_LOG(DEBUG) << "Need convert input to addr " << need_convert_input_to_attr;
-  if (need_convert_input_to_attr) {
-    // Clone a new prim
-    op_run_info->op_prim = std::make_shared<PrimitivePy>(*(op_run_info->op_prim));
-    MS_EXCEPTION_IF_NULL(op_run_info->op_prim->adapter());
-    if (op_run_info->op_prim->adapter()->attached_primitive() == nullptr) {
-      op_run_info->op_prim->adapter()->set_attached_primitive(op_run_info->op_prim);
-    }
-  }
-  const auto &op_prim = op_run_info->op_prim;
 
   // Get input tensors.
   op_prim->BeginRecordAddAttr();
-  size_t input_size = op_run_info->input_value.size();
+  size_t input_size = input_value.size();
   for (size_t index = 0; index < input_size; ++index) {
-    const ValuePtr &input_object = op_run_info->input_value[index];
+    const ValuePtr &input_object = input_value[index];
     // convert const input to attr
     if (need_convert_input_to_attr &&
-        RunOpConvertConstInputToAttr(op_run_info, input_object, index, op_prim, input_to_attr)) {
+        RunOpConvertConstInputToAttr(input_object, index, op_prim, input_to_attr)) {
       continue;
     }
     // Mark tensors, common tensor data : 0, weight param: 1, valuenode(float_, int_): 2

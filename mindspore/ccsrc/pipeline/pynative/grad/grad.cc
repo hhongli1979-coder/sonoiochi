@@ -1484,28 +1484,11 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
     return;
   }
 
-  ValuePtrList input_args;
-  input_args.resize(op_run_info->input_value.size(), nullptr);
-  // Run in Vm, inputs not convert to tensor object, so need do transform it
-  if (op_run_info->run_in_vm) {
-    input_args = op_run_info->input_value;
-  } else {
-    // Run in Ms, some op input tensor convert into attributes, so add them back
-    for (auto &it : op_run_info->index_with_value) {
-      input_args[it.first] = it.second;
-    }
-    // Add other tensor
-    for (size_t i = 0; i < op_run_info->input_value.size(); ++i) {
-      if (input_args[i] == nullptr) {
-        input_args[i] = op_run_info->input_value[i];
-      }
-    }
-  }
   if (op_run_info->base_op_run_info.has_dynamic_output) {
     dynamic_shape()->UpdateValueToDynamicShape(op_out);
   }
 
-  if (!ad::GradPynativeOp(top_cell()->k_pynative_cell_ptr(), cnode, input_args, op_out)) {
+  if (!ad::GradPynativeOp(top_cell()->k_pynative_cell_ptr(), cnode, op_run_info->input_value, op_out)) {
     MS_LOG(EXCEPTION) << "Failed to run ad grad for op " << op_run_info->base_op_run_info.op_name;
   }
 }

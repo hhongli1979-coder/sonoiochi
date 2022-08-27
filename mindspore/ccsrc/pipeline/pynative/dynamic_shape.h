@@ -44,7 +44,8 @@ class DynamicShape {
   void SaveIdWithDynamicShape(const FrontendOpRunInfoPtr &op_run_info, const std::string &id, const ValuePtr &v,
                               const abstract::AbstractBasePtr &dynamic_abs) const;
   void UpdateValueToDynamicShape(const ValuePtr &value) const;
-  void UpdateInputTensorToDynamicShape(const FrontendOpRunInfoPtr &op_run_info);
+  void UpdateInputTensorToDynamicShape(const BaseOpRunInfo &base_op_run_info,
+                                       const mindspore::HashMap<std::string, abstract::ShapePtr> &id_with_dynamic_shape);
   void SaveDynShapeAbsForMsFunction(const py::args &args, const py::object &out, const FuncGraphPtr &ms_func_graph);
   void SaveOutputDynamicShape(const FrontendOpRunInfoPtr &op_run_info, const AbstractBasePtr &real_abs,
                               const ValuePtr &v);
