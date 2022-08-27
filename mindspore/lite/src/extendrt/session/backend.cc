@@ -207,17 +207,7 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
   input_tensors->push_back(tensor_input);
 }
 
-void UpdateOutputAbstract(const KernelGraphPtr &kernel_graph, const session::BackendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  const auto &kernels = kernel_graph->execution_order();
-  for (const auto &kernel : kernels) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (common::AnfAlgo::GetCNodeName(kernel) == op_run_info->base_op_run_info.op_name) {
-      op_run_info->base_op_run_info.abstract = kernel->abstract();
-    }
-  }
-}
+
 
 TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index) {
   MS_EXCEPTION_IF_NULL(output_node);
@@ -248,82 +238,6 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   return tensor;
 }
 
-device::DeviceAddressPtr CloneEmptyDeviceAddress(const device::DeviceAddressPtr &old_device_address,
-                                                 const DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(old_device_address);
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, old_device_address->GetSize(), old_device_address->format(), old_device_address->type_id(),
-    old_device_address->host_shape());
-  MS_EXCEPTION_IF_NULL(new_device_address);
-  new_device_address->set_original_ref_count(old_device_address->original_ref_count());
-  new_device_address->ResetRefCount();
-  auto node = old_device_address->GetNodeIndex();
-  new_device_address->SetNodeIndex(node.first, node.second);
-  return new_device_address;
-}
-
-void ClearGraphDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context, bool is_gradient_out) {
-  MS_EXCEPTION_IF_NULL(graph);
-  for (const auto &node : graph->execution_order()) {
-    auto output_address_num = AnfAlgo::GetOutputAddressNum(node);
-    // Clear old output device address of kernel
-    for (size_t i = 0; i < output_address_num; ++i) {
-      if (!AnfAlgo::OutputAddrExist(node, i, false)) {
-        continue;
-      }
-      const auto &device_address = AnfAlgo::GetMutableOutputAddr(node, i, false);
-      if (device_address == nullptr) {
-        continue;
-      }
-      MS_EXCEPTION_IF_NULL(device_context);
-      auto new_device_address = CloneEmptyDeviceAddress(device_address, device_context);
-      if (is_gradient_out) {
-        new_device_address->set_from_persistent_mem(true);
-      }
-      AnfAlgo::SetOutputAddr(new_device_address, i, node.get());
-    }
-
-    // Clear old workspace device address of kernel
-    auto kernel_mod = AnfAlgo::GetKernelMod(node);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto workspace_lists = kernel_mod->GetWorkspaceSizeList();
-    for (size_t i = 0; i < workspace_lists.size(); ++i) {
-      if (!AnfAlgo::WorkspaceAddrExist(node, i)) {
-        continue;
-      }
-      const auto &device_address = AnfAlgo::GetMutableWorkspaceAddr(node, i);
-      auto new_device_address = CloneEmptyDeviceAddress(device_address, device_context);
-      AnfAlgo::SetWorkspaceAddr(new_device_address, i, node.get());
-    }
-  }
-}
-
-void ClearInputDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(device_context);
-  for (const auto &node : graph->input_nodes()) {
-    MS_EXCEPTION_IF_NULL(node);
-    if (node->isa<Parameter>()) {
-      auto device_address = AnfAlgo::GetMutableOutputAddr(node, 0, false);
-      if (device_address == nullptr) {
-        continue;
-      }
-      auto new_device_address = CloneEmptyDeviceAddress(device_address, device_context);
-      AnfAlgo::SetOutputAddr(new_device_address, 0, node.get());
-    }
-  }
-}
-
-bool OpInBlackList(const session::BackendOpRunInfoPtr &op_run_info) {
-  return IsOneOfCacheBlackList(op_run_info->base_op_run_info.op_name);
-}
-
-int GetExecutionMode() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-}
 
 
 
@@ -375,7 +289,7 @@ MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string 
   root_graph_ = nullptr;
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  auto &cut_list = pynative_mode ? compile::control_ops : GetMsNonlinearOps();
+  auto &cut_list = pynative_mode ? GetControlOps() : GetMsNonlinearOps();
 
   graph_partition_ = std::make_shared<GraphPartition>(cut_list, backend_name);
   graph_compiler_ = std::make_shared<GraphCompiler>();
@@ -779,8 +693,8 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
 }  // namespace
 
 void MindRTBackend::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph) {
-  bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
-                                distributed::recovery::RecoveryContext::GetInstance()->need_reset());
+  bool need_contruct_output = false;//!(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+                               // distributed::recovery::RecoveryContext::GetInstance()->need_reset());
   bool is_embedding_cache_server = false;
 
   if (need_contruct_output) {
@@ -1004,7 +918,7 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   auto strategy = runtime::GraphExecutionStrategy::kPipeline;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
     strategy = runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
   }
   return std::make_shared<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,
@@ -1057,7 +971,7 @@ void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &ou
     }
     auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
     MS_EXCEPTION_IF_NULL(output_tensor);
-    output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
+    // output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
     outputs->emplace_back(output_tensor);
   }
 }
