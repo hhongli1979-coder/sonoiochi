@@ -54,22 +54,6 @@ Backend::Backend(const std::string &name) : name_(name), is_multi_graph_sink_(fa
 
 
 namespace {
-std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const session::BackendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  std::vector<tensor::TensorPtr> tensors_without_value_node;
-  const auto &input_tensors = op_run_info->base_op_run_info.input_tensor;
-  const auto &tensors_mask = op_run_info->base_op_run_info.input_mask;
-  if (input_tensors.size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
-  }
-  for (size_t index = 0; index < tensors_mask.size(); ++index) {
-    if (tensors_mask.at(index) != kValueNodeTensorMask) {
-      (void)tensors_without_value_node.emplace_back(input_tensors.at(index));
-    }
-  }
-  return tensors_without_value_node;
-}
 
 void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs) {
   MS_EXCEPTION_IF_NULL(inputs);
@@ -472,77 +456,6 @@ void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, device::RunMode
 }
 
 namespace {
-void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, const CNodePtr &front_cnode,
-                       const CNodePtr &backend_cnode, const std::map<KernelWithIndex, tensor::TensorPtr> &op_output_map,
-                       const std::map<AnfNodePtr, size_t> &parameter_index,
-                       const std::vector<tensor::TensorPtr> &graph_inputs, InputTensorInfo *input_tensor_info,
-                       VectorRef *args) {
-  MS_EXCEPTION_IF_NULL(front_cnode);
-  MS_EXCEPTION_IF_NULL(backend_cnode);
-  MS_EXCEPTION_IF_NULL(graph_compiler);
-  MS_EXCEPTION_IF_NULL(args);
-  size_t front_index = 0;     // Point to front end cnode
-  size_t back_index = 0;      // Point to backend end cnode
-  size_t args_tuple_num = 0;  // Record the input num of maketuple cnode
-  std::vector<ValuePtr> args_tuple;
-  auto front_size = front_cnode->inputs().size();
-  auto back_size = backend_cnode->inputs().size();
-  while (front_index + 1 < front_size && back_index + 1 < back_size) {
-    AnfNodePtr input_node = nullptr;
-    if (args_tuple_num != 0) {
-      input_node = backend_cnode->input(back_index + 1);
-    } else {
-      input_node = front_cnode->input(front_index + 1);
-      if (IsPrimitiveCNode(input_node, prim::kPrimMakeTuple)) {
-        // Hook multi-input or multi-output.
-        MS_LOG(DEBUG) << "The input node of hook op: " << input_node->DebugString() << " is a make tuple node.";
-        auto make_tuple = input_node->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(make_tuple);
-        args_tuple_num = make_tuple->inputs().size() - 1;
-        continue;
-      }
-    }
-    // Hook single-input or single-output.
-    auto real_input = common::AnfAlgo::VisitKernel(input_node, 0).first;
-    MS_EXCEPTION_IF_NULL(real_input);
-    ValuePtr value = nullptr;
-    if (!real_input->isa<ValueNode>()) {
-      if (real_input->abstract() != nullptr && real_input->abstract()->isa<abstract::AbstractSparseTensor>()) {
-        value = TensorListToSparseTensor(real_input->abstract(), graph_inputs);
-      } else {
-        value = graph_compiler->GetSingleOpInputTensorByIndex(backend_cnode, op_output_map, parameter_index,
-                                                              graph_inputs, input_tensor_info, back_index);
-      }
-      MS_EXCEPTION_IF_NULL(value);
-      ++back_index;
-    } else {
-      const auto &value_node = real_input->cast<ValueNodePtr>();
-      MS_EXCEPTION_IF_NULL(value_node);
-      value = value_node->value();
-      MS_EXCEPTION_IF_NULL(value);
-      if (value->isa<ValueSequence>()) {
-        const auto &value_sequeue = value->cast<ValueSequencePtr>();
-        MS_EXCEPTION_IF_NULL(value_sequeue);
-        back_index += value_sequeue->size();
-      } else {
-        ++back_index;
-      }
-    }
-    if (args_tuple_num != 0) {
-      (void)args_tuple.emplace_back(value);
-      if (args_tuple.size() == args_tuple_num) {
-        value = std::make_shared<ValueTuple>(args_tuple);
-        args_tuple_num = 0;
-        args_tuple.clear();
-      }
-    }
-    if (args_tuple_num == 0) {
-      args->emplace_back(value);
-      front_index++;
-    }
-  }
-}
-
 
 void TensorValueToVector(const ValuePtr &value, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(value);
@@ -847,40 +760,6 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   return std::make_shared<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,
                                              root_graph->parameters(), parser, outputs_order, outputs_num, name, false,
                                              strategy);
-}
-
-std::shared_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
-  const ActorInfo &actor_info, const std::vector<int64_t> &tensors_mask, const std::vector<TensorPtr> &input_tensors,
-  bool need_erase) {
-  std::vector<KernelGraphPtr> graphs;
-  std::vector<DeviceContext *> device_contexts;
-  runtime::KernelMapPosition outputs_order;
-  size_t position = 0;
-  MS_EXCEPTION_IF_NULL(graph_compiler_);
-  for (const auto &graph_info_to_context : graph_info_to_device_context_) {
-    const auto &graph = graph_compiler_->Fetch(graph_info_to_context.first);
-    MS_EXCEPTION_IF_NULL(graph);
-    (void)graphs.emplace_back(graph);
-    (void)device_contexts.emplace_back(graph_info_to_context.second);
-
-    auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
-    for (const auto &output : outputs) {
-      if (outputs_order.count(output) == 0) {
-        outputs_order[output] = {position++};
-      } else {
-        (void)outputs_order[output].emplace_back(position++);
-      }
-    }
-  }
-
-  std::vector<std::vector<int64_t> *> tensors_mask_list(1, const_cast<std::vector<int64_t> *>(&tensors_mask));
-  std::vector<std::vector<TensorPtr> *> input_tensors_list(
-    1, const_cast<std::vector<tensor::TensorPtr> *>(&input_tensors));
-  auto parser = std::make_shared<ControlNodeParser>();
-  return std::make_shared<GraphCompilerInfo>(graphs, device_contexts, tensors_mask_list, input_tensors_list,
-                                             std::vector<AnfNodePtr>(), std::vector<AnfNodePtr>(), parser,
-                                             outputs_order, 0, actor_info, need_erase,
-                                             runtime::GraphExecutionStrategy::kStep);
 }
 
 
