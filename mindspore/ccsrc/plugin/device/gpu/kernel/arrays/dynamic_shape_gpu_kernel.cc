@@ -13,58 +13,100 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <cstdint>
 
 #include "plugin/device/gpu/kernel/arrays/dynamic_shape_gpu_kernel.h"
-
+#include <utility>
+namespace {
+constexpr size_t kTensorShapeInputsNum = 1;
+constexpr size_t kTensorShapeOutputsNum = 1;
+}  // namespace
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_TWO(TensorShape, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-                      TensorShapeGpuKernelMod, int32_t, int32_t)
+namespace {
+template <typename T>
+std::unique_ptr<cukernel::GpuKernelHelperBase> CreateTensorShapeKernelPtr(const std::string &kernel_name,
+                                                                          const uint32_t &device_id) {
+  return std::make_unique<cukernel::TensorShapeHelperGpuKernel<T>>(kernel_name, device_id);
+}
+using TensorShapePtrCreatorFunc =
+  std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>;
 
-MS_REG_GPU_KERNEL_TWO(TensorShape, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
-                      TensorShapeGpuKernelMod, half, int32_t)
+const std::vector<std::pair<KernelAttr, TensorShapePtrCreatorFunc>> kernel_attr = {
+  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64), CreateTensorShapeKernelPtr<int64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateTensorShapeKernelPtr<int32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt64), CreateTensorShapeKernelPtr<half>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt64), CreateTensorShapeKernelPtr<float>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt64), CreateTensorShapeKernelPtr<double>},
+  {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt64), CreateTensorShapeKernelPtr<bool>},
+};
+}  // namespace
 
-MS_REG_GPU_KERNEL_TWO(TensorShape, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
-                      TensorShapeGpuKernelMod, float, int32_t)
+bool TensorShapeGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  std::vector<void *> input_ptrs = ConvertPtrs(inputs);
+  std::vector<void *> work_ptrs = ConvertPtrs(workspace);
+  std::vector<void *> output_ptrs = ConvertPtrs(outputs);
 
-MS_REG_GPU_KERNEL_TWO(TensorShape, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt32),
-                      TensorShapeGpuKernelMod, bool, int32_t)
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemsetAsync(output_ptrs[0], 0, outputs[0]->size),
+                                     "failed to set cuda memory with zeros.");
 
-MS_REG_GPU_KERNEL_TWO(TensorShape, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
-                      TensorShapeGpuKernelMod, int32_t, int64_t)
+  if (helper_ptr_->Process(input_ptrs, output_ptrs, work_ptrs, stream_ptr) != 0) {
+    return false;
+  }
+  return true;
+}
 
-MS_REG_GPU_KERNEL_TWO(TensorShape, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt64),
-                      TensorShapeGpuKernelMod, half, int64_t)
+bool TensorShapeGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << base_operator;
+    return false;
+  }
 
-MS_REG_GPU_KERNEL_TWO(TensorShape, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt64),
-                      TensorShapeGpuKernelMod, float, int64_t)
+  helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
 
-MS_REG_GPU_KERNEL_TWO(TensorShape, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt64),
-                      TensorShapeGpuKernelMod, bool, int64_t)
+  int ret = Resize(base_operator, inputs, outputs);
+  if (ret == KRET_RESIZE_FAILED) {
+    return false;
+  }
 
-MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-                      TensorShapeGpuKernelMod, int32_t, int32_t)
+  return true;
+}
 
-MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
-                      TensorShapeGpuKernelMod, half, int32_t)
+int TensorShapeGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs,
+                                    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {  // check input size
+  if (inputs.size() != kTensorShapeInputsNum || outputs.size() != kTensorShapeOutputsNum) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', input and output size must be " << kTensorShapeInputsNum << " and "
+                  << kTensorShapeOutputsNum << ", but got " << inputs.size() << " and " << outputs.size();
+    return KRET_RESIZE_FAILED;
+  }
+  std::vector<std::vector<int64_t>> input_shapes;
+  std::vector<std::vector<int64_t>> output_shapes;
+  std::vector<int64_t> input_shape = inputs[kIndex0]->GetShapeVector();
+  (void)input_shapes.emplace_back(input_shape);
 
-MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
-                      TensorShapeGpuKernelMod, float, int32_t)
+  if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
+    return KRET_RESIZE_FAILED;
+  }
 
-MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt32),
-                      TensorShapeGpuKernelMod, bool, int32_t)
+  input_size_list_ = helper_ptr_->GetInputSizeList();
+  output_size_list_ = helper_ptr_->GetOutputSizeList();
+  return KRET_OK;
+}
 
-MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
-                      TensorShapeGpuKernelMod, int32_t, int64_t)
+std::vector<KernelAttr> TensorShapeGpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(kernel_attr.begin(), kernel_attr.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, TensorShapePtrCreatorFunc> &item) { return item.first; });
+  return support_list;
+}
 
-MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt64),
-                      TensorShapeGpuKernelMod, half, int64_t)
-
-MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt64),
-                      TensorShapeGpuKernelMod, float, int64_t)
-
-MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt64),
-                      TensorShapeGpuKernelMod, bool, int64_t)
+MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, TensorShape, TensorShapeGpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, DynamicShape, TensorShapeGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
