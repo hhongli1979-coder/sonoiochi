@@ -608,7 +608,7 @@ void MindRTBackend::AllocateSomasMemory() {
         MS_LOG(WARNING) << "SOMAS can't allocate dynamic shape graph: " << g->graph_id();
       }
     }
-    auto graphs_parallel = true;
+    auto graphs_parallel = false;
     if (graphs_parallel) {
       MS_LOG(INFO) << "SOMAS suppose graph will be run parallel, all graphs using separate memory space.";
       for (size_t index = 0; index < graphs.size(); ++index) {
