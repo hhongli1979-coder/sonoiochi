@@ -17,83 +17,40 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_DYNAMIC_SHAPE_GPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_DYNAMIC_SHAPE_GPU_KERNEL_H_
 
-#include <cuda_runtime.h>
-
 #include <vector>
-
+#include <string>
+#include <map>
+#include <memory>
+#include <algorithm>
+#include <functional>
+#include "mindspore/core/ops/dynamic_shape.h"
+#include "mindspore/core/ops/tensor_shape.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_class/dynamic_shape_helper.h"
 
 namespace mindspore {
 namespace kernel {
-template <typename T, typename S>
-class TensorShapeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
+class TensorShapeGpuKernelMod : public NativeGpuKernelMod {
  public:
-  TensorShapeGpuKernelMod() { ResetResource(); }
-  ~TensorShapeGpuKernelMod() = default;
+  TensorShapeGpuKernelMod() = default;
+  ~TensorShapeGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    if (is_null_input_) {
-      return true;
-    }
-    S *output_device_address = GetDeviceAddress<S>(outputs, 0);
-    size_t prev_node_output_shape_size = prev_node_output_shape_.size() * sizeof(S);
-    CHECK_CUDA_RET_WITH_EXCEPT(
-      kernel_node_,
-      cudaMemcpyAsync(output_device_address, prev_node_output_shape_.data(), prev_node_output_shape_size,
-                      cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
-      "cudaMemcpyAsync prev_node_output_shape failed");
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 
-    return true;
-  }
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
 
-  bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    kernel_node_ = kernel_node;
-    size_t input_count = common::AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_count != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 1, but got " << input_count;
-    }
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
-    auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");
-    if (is_null_input_) {
-      InitSizeLists();
-      return true;
-    }
-    input_size_ = SizeOf(shape);
-    for (auto x : shape) {
-      prev_node_output_shape_.push_back(static_cast<S>(x));
-    }
-    output_size_ = prev_node_output_shape_.size();
-
-    InitSizeLists();
-
-    return true;
-  }
-
-  void ResetResource() noexcept override {
-    input_size_ = 0;
-    output_size_ = 0;
-    is_null_input_ = false;
-    prev_node_output_shape_.clear();
-    input_size_list_.clear();
-    output_size_list_.clear();
-    workspace_size_list_.clear();
-  }
-
- protected:
-  void InitSizeLists() override {
-    input_size_list_.push_back(input_size_ * sizeof(T));
-    output_size_list_.push_back(output_size_ * sizeof(S));
-  }
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  size_t input_size_;
-  size_t output_size_;
-  bool is_null_input_;
-  std::vector<S> prev_node_output_shape_;
+  std::unique_ptr<cukernel::GpuKernelHelperBase> helper_ptr_{nullptr};
 };
 }  // namespace kernel
 }  // namespace mindspore

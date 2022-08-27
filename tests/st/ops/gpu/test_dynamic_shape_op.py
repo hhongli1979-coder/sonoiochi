@@ -22,15 +22,27 @@ from mindspore.ops.operations import _inner_ops as inner
 import mindspore.nn as nn
 import mindspore.context as context
 
+
 class DynamicShapeNet(nn.Cell):
     def __init__(self):
         super(DynamicShapeNet, self).__init__()
         self.convert_to_dynamic_shape_op = inner.GpuConvertToDynamicShape()
-        self.dynamic_shape_op = P.TensorShape()
+        self.dynamic_shape_op = P.DynamicShape()
 
     def construct(self, x):
         x_dynamic_shape = self.convert_to_dynamic_shape_op(x)
         return self.dynamic_shape_op(x_dynamic_shape)
+
+
+class TensorShapeNet(nn.Cell):
+    def __init__(self):
+        super(TensorShapeNet, self).__init__()
+        self.convert_to_tensor_shape_op = inner.GpuConvertToDynamicShape()
+        self.tensor_shape_op = P.TensorShape()
+
+    def construct(self, x):
+        x_tensor_shape = self.convert_to_tensor_shape_op(x)
+        return self.tensor_shape_op(x_tensor_shape)
 
 
 def dynamic_shape(np_type):
@@ -92,26 +104,158 @@ def dynamic_shape(np_type):
     expected = np.array(shape)
     np.testing.assert_array_equal(ms_out, expected)
 
+
+def tensor_shape(np_type):
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+
+    tensor_shape_net = TensorShapeNet()
+
+    shape = (1,)
+    x = Tensor(np.zeros(shape).astype(np_type))
+    ms_out = tensor_shape_net(x).asnumpy()
+    expected = np.array(shape)
+    np.testing.assert_array_equal(ms_out, expected)
+
+    shape = (7,)
+    x = Tensor(np.zeros(shape).astype(np_type))
+    ms_out = tensor_shape_net(x).asnumpy()
+    expected = np.array(shape)
+    np.testing.assert_array_equal(ms_out, expected)
+
+    shape = (1, 1)
+    x = Tensor(np.zeros(shape).astype(np_type))
+    ms_out = tensor_shape_net(x).asnumpy()
+    expected = np.array(shape)
+    np.testing.assert_array_equal(ms_out, expected)
+
+    shape = (1, 7)
+    x = Tensor(np.zeros(shape).astype(np_type))
+    ms_out = tensor_shape_net(x).asnumpy()
+    expected = np.array(shape)
+    np.testing.assert_array_equal(ms_out, expected)
+
+    shape = (3, 1)
+    x = Tensor(np.zeros(shape).astype(np_type))
+    ms_out = tensor_shape_net(x).asnumpy()
+    expected = np.array(shape)
+    np.testing.assert_array_equal(ms_out, expected)
+
+    shape = (2, 4)
+    x = Tensor(np.zeros(shape).astype(np_type))
+    ms_out = tensor_shape_net(x).asnumpy()
+    expected = np.array(shape)
+    np.testing.assert_array_equal(ms_out, expected)
+
+    shape = (1, 1, 1)
+    x = Tensor(np.zeros(shape).astype(np_type))
+    ms_out = tensor_shape_net(x).asnumpy()
+    expected = np.array(shape)
+    np.testing.assert_array_equal(ms_out, expected)
+
+    shape = (1, 5, 3)
+    x = Tensor(np.zeros(shape).astype(np_type))
+    ms_out = tensor_shape_net(x).asnumpy()
+    expected = np.array(shape)
+    np.testing.assert_array_equal(ms_out, expected)
+
+    shape = (2, 3, 1, 3, 1)
+    x = Tensor(np.zeros(shape).astype(np_type))
+    ms_out = tensor_shape_net(x).asnumpy()
+    expected = np.array(shape)
+    np.testing.assert_array_equal(ms_out, expected)
+
+
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_dynamic_shape_int32():
+    """
+    Feature: Test dynamicshape op.
+    Description: return tensor shape
+    Expectation: the result match expected array.
+    """
     dynamic_shape(np.int32)
+
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_dynamic_shape_float16():
+    """
+    Feature: Test dynamicshape op.
+    Description: return tensor shape
+    Expectation: the result match expected array.
+    """
     dynamic_shape(np.float16)
+
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_dynamic_shape_float32():
+    """
+    Feature: Test dynamicshape op.
+    Description: return tensor shape
+    Expectation: the result match expected array.
+    """
     dynamic_shape(np.float32)
+
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_dynamic_shape_bool():
+    """
+    Feature: Test dynamicshape op.
+    Description: return tensor shape
+    Expectation: the result match expected array.
+    """
     dynamic_shape(np.bool)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_tensor_shape_int32():
+    """
+    Feature: Test Tensorshape op.
+    Description: return tensor shape
+    Expectation: the result match expected array.
+    """
+    tensor_shape(np.int32)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_tensor_shape_float16():
+    """
+    Feature: Test Tensorshape op.
+    Description: return tensor shape
+    Expectation: the result match expected array.
+    """
+    tensor_shape(np.float16)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_tensor_shape_float32():
+    """
+    Feature: Test Tensorshape op.
+    Description: return tensor shape
+    Expectation: the result match expected array.
+    """
+    tensor_shape(np.float32)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_tensor_shape_bool():
+    """
+    Feature: Test Tensorshape op.
+    Description: return tensor shape
+    Expectation: the result match expected array.
+    """
+    tensor_shape(np.bool)
