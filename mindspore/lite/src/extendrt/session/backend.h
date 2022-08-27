@@ -25,19 +25,12 @@
 #include <vector>
 
 #include "utils/hash_map.h"
-#include "include/common/utils/contract.h"
 #include "ir/anf.h"
-#include "backend/graph_compiler/segment_runner.h"
-#include "backend/graph_compiler/graph_partition.h"
-#include "backend/graph_compiler/vm.h"
 #include "backend/common/session/session_basic.h"
 #include "runtime/hardware/device_context.h"
-#include "runtime/graph_scheduler/graph_scheduler.h"
-#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace compile {
-using GraphOutputInfo = session::GraphOutputInfo;
 using DeviceContext = device::DeviceContext;
 using ActorInfo = runtime::ActorInfo;
 using GraphCompiler = runtime::GraphCompiler;

@@ -19,20 +19,9 @@
 #include <vector>
 #include <map>
 
-#include "include/common/utils/parallel_context.h"
 #include "backend/graph_compiler/transform.h"
-#include "backend/common/session/session_factory.h"
-#include "backend/common/optimizer/helper.h"
-#include "pipeline/jit/action.h"
-#include "pipeline/jit/parse/data_converter.h"
 #include "ir/anf.h"
-#include "pybind_api/ir/base_ref_py.h"
-#include "pybind_api/pybind_patch.h"
-#include "include/common/utils/callbacks.h"
-#include "include/common/utils/convert_utils.h"
 #include "utils/log_adapter.h"
-#include "utils/ms_utils.h"
-#include "runtime/hardware/device_context_manager.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "include/common/utils/scoped_long_running.h"
 
@@ -78,9 +67,9 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs)
     } else {
       inputs->push_back(value->cast<tensor::TensorPtr>());
     }
-  } else if (utils::isa<PyObjectRef>(arg)) {
-    auto value = utils::cast<PyObjectRef>(arg).object_;
-    inputs->push_back(py::cast<tensor::TensorPtr>(value));
+  // } else if (utils::isa<PyObjectRef>(arg)) {
+  //   auto value = utils::cast<PyObjectRef>(arg).object_;
+  //   inputs->push_back(py::cast<tensor::TensorPtr>(value));
   } else if (utils::isa<VectorRefPtr>(arg)) {
     const auto &args_new = utils::cast<VectorRef>(arg);
     for (const auto &v : args_new) {
