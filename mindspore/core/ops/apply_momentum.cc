@@ -57,7 +57,7 @@ float ApplyMomentum::get_gradient_scale() const {
   return GetValue<float>(value_ptr);
 }
 namespace {
-abstract::ShapePtr ApplyMomentumInferShape(const PrimitivePtr &primitive,
+abstract::TupleShapePtr ApplyMomentumInferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
@@ -69,11 +69,15 @@ abstract::ShapePtr ApplyMomentumInferShape(const PrimitivePtr &primitive,
   }
   // Infer shape
   auto v_shape = input_args[0]->BuildShape();
-  auto shape_element = v_shape->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape_element);
-  return shape_element;
+  auto shape_element_v = v_shape->cast<abstract::ShapePtr>();
+  auto a_shape = input_args[1]->BuildShape();
+  auto shape_element_a = a_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape_element_v);
+  MS_EXCEPTION_IF_NULL(shape_element_a);
+  return std::make_shared<abstract::TupleShape>(
+    std::vector<abstract::BaseShapePtr>{v_shape, a_shape});
 }
-TypePtr ApplyMomentumInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TuplePtr ApplyMomentumInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kInputNum = 5;
@@ -100,7 +104,7 @@ TypePtr ApplyMomentumInferType(const PrimitivePtr &primitive, const std::vector<
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_l, valid_types, prim_name);
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_g, valid_types, prim_name);
   CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_m, valid_types, prim_name);
-  return v_tensor_type;
+  return std::make_shared<Tuple>(std::vector<TypePtr>{v_tensor_type, a_tensor_type});
 }
 }  // namespace
 

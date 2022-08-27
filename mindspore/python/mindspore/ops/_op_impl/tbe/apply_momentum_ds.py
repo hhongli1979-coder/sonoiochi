@@ -19,7 +19,7 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 apply_momentum_ds_op_info = TBERegOp("ApplyMomentum") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("apply_momentum.so") \
+    .binfile_name("apply_momentum_d.so") \
     .compute_cost(10) \
     .kernel_name("apply_momentum_d") \
     .partial_flag(True) \
