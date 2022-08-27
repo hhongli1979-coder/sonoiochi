@@ -172,6 +172,7 @@ class GraphCompiler {
   // Execute graph summary.
   void Summary(const std::vector<KernelGraphPtr> &graphs) const;
 
+
   // The implementation of compiling graph in Graph Mode, including optimizing graph,
   // setting operator info, creating kernel and transforming kernel graph to ActorSet.
   GraphId CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context,

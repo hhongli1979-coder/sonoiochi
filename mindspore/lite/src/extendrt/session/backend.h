@@ -33,7 +33,6 @@
 #include "backend/common/session/session_basic.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
-#include "runtime/pynative/op_task.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
@@ -75,31 +74,6 @@ class BACKEND_EXPORT Backend {
   bool is_multi_graph_sink_;
 };
 
-class BACKEND_EXPORT MsBackend : public Backend {
- public:
-  MsBackend(const std::string &name, const std::string &target, uint32_t device_id);
-  ~MsBackend() override = default;
-
-  LinConvertResult MsConvert(const GraphSegmentPtr &segment, const std::string &target = "");
-  virtual VectorRef MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target = "");
-
-  VectorRef MsSimuRunGraph(const GraphId &g);
-  GraphId CompileGraph(NotNull<FuncGraphPtr> fg) override;
-  VectorRef RunGraph(GraphId graph_id, const VectorRef &args);
-  void ClearSessionGraphs();
-  void CreateOtherSession(const std::string &target);
-
-#ifdef ENABLE_DEBUGGER
-  void SetDebugger() override;
-#endif
-
- protected:
-  session::SessionPtr target_sess_;
-  session::SessionPtr other_sess_;
-  std::string target_device_;
-  std::string other_device_;
-  mindspore::HashMap<GraphId, LinConvertResult> graph_id_map_;
-};
 
 class BACKEND_EXPORT MindRTBackend : public Backend {
  public:
@@ -112,20 +86,11 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
 
   // Run Graph in the graph mode.
   void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
-  // Run single op in the PyNative mode.
-  void RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
-#ifdef ENABLE_DEBUGGER
-  void SetDebuggerInit();
-#endif
 
-  // Execute all tasks in queue when lazy build is enabled in PyNative mode.
-  void WaitTaskFinish() const;
-  // Clear resource when python exit.
-  void ClearOpExecutorResource() const;
+
   // Get the device target.
   std::string GetDeviceTarget() { return device_name_; }
-  // Sync default stream in PyNative mode.
-  void SyncStream();
+
 
  private:
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
@@ -135,12 +100,6 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   // Compile the kernel graph by the segment which is from the function graph partition.
   void CompileGraph(const GraphSegmentPtr &segment, device::RunMode run_mode);
 
-  // CreateKernel, Transform and Schedule have not been finished when LazyBuild is enabled in PyNative mode.
-  void CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
-                            GraphCompilerInfo *graph_compiler_info) const;
-
-  // Get saved OpBuildTask in OpExecutor and build all the kernels together in PyNative mode.
-  void CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpBuildTask>> &build_tasks);
 
   void ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph);
 
@@ -153,43 +112,23 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   // Construct the GraphCompilerInfo by the compilation results of graph, used in Graph mode.
   std::shared_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph);
 
-  // Construct the GraphCompilerInfo by the compilation results of graph, used in PyNative mode.
-  std::shared_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const ActorInfo &actor_info,
-                                                                const std::vector<int64_t> &tensors_mask,
-                                                                const std::vector<TensorPtr> &input_tensors,
-                                                                bool need_erase);
-
   void ParseControlNodes(const GraphCompilerInfo &graph_compile_info);
 
-  // In PyNative mode, the size of single op cache list will be increasing, which lead to memory cost increasing,
-  // so the latest single op cache should be erased when cache list size exceeds threshold value.
-  void EraseSingleOpCache(const ActorInfo &actor_info, const std::string &graph_info, const KernelGraphPtr &graph);
 
-  // Execute OpBuildTask and OpRunTask when the OpExecutor queue is full in PyNative mode.
-  void BatchBuildCallback();
+ 
 
-  // Run op or dispatch  build task and run task.
-  void RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph_compiler_info,
-                 const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
-
-  // Dispatch task and execute the task in another thread.
-  void DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, GraphCompilerInfo *graph_compiler_info,
-                      const session::BackendOpRunInfoPtr &op_run_info);
-
-  void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
-                           const VectorRef &args, VectorRef *outputs);
+  // void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+  //                          const VectorRef &args, VectorRef *outputs);
   // Split complete kernel graph to single op graph in PyNative back
   // propagation, then compile and run single op graph.
-  void RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info, const VectorRef &args, VectorRef *outputs);
+  // void RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info, const VectorRef &args, VectorRef *outputs);
 
-  void RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
-                        const VectorRef &args, VectorRef *outputs);
+  // void RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+  //                       const VectorRef &args, VectorRef *outputs);
 
   void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs);
 
-  void ReleaseForwardOutput(const std::vector<TensorPtr> &input_tensors);
 
-  void OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> &context);
 
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to
@@ -203,11 +142,7 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
 
   mindspore::HashMap<ActorInfo, std::shared_ptr<GraphCompilerInfo>> actor_to_graph_compiler_info_;
 
-  // Cache output tensor ref count of kernels for back propagation graph in PyNative mode.
-  std::map<GraphId, std::map<KernelWithIndex, size_t>> cnode_ref_counts_;
 
-  // Cache forward op output value node tensor ref count of kernels for back propagation graph in PyNative mode.
-  std::map<std::string, size_t> forward_op_output_tensor_id_;
 
   FuncGraphPtr root_graph_;
   GraphPartitionPtr graph_partition_;
