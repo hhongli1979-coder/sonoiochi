@@ -6850,7 +6850,8 @@ class ExtractVolumePatches(Primitive):
         padding (str): A string from: "SAME", "VALID". The type of padding algorithm to use.
 
     Inputs:
-        - **input_x** (Tensor) - A Tensor. Must be one of the following types: float16, float32.
+        - **input_x** (Tensor) - A Tensor. Must be one of the following types: uint8, uint16, uint32, uint64,
+          int8, int16, int32, int64, float16, float32, float64.
           5-D Tensor with shape :math:`(x_n, x_c, x_d, x_h, x_w)`.
 
     Outputs:
@@ -6877,7 +6878,7 @@ class ExtractVolumePatches(Primitive):
         ValueError: If x_d * x_h * x_w is greater than 2048.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Example:
         >>> from mindspore import Tensor
