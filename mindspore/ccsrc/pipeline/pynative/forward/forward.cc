@@ -666,16 +666,21 @@ void ForwardExecutor::CreateTensorsByAbstract(const AbstractBasePtr &abs, const 
     MS_EXCEPTION_IF_NULL(shape);
     auto tensor = std::make_shared<tensor::Tensor>(element->type_id(), shape->shape());
     output->emplace_back(tensor);
-    tensor->set_lazy_callback([this]() { future_.get(); runtime::OpExecutor::GetInstance().Wait(); });
+    tensor->set_lazy_callback([this]() {
+      if (future_.valid()) {
+        future_.get();
+      };
+      runtime::OpExecutor::GetInstance().Wait();
+    });
   } else if (abs->isa<abstract::AbstractTuple>()) {
     auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
     MS_EXCEPTION_IF_NULL(abs_tuple);
     const auto &elements = abs_tuple->elements();
-    //VectorRef tuple_output;
+    // VectorRef tuple_output;
     for (const auto &element : elements) {
       CreateTensorsByAbstract(element, output);
     }
-    //output->emplace_back(tuple_output);
+    // output->emplace_back(tuple_output);
   } else {
     MS_LOG(EXCEPTION) << "Abstract type not support now, " << abs->ToString();
   }
@@ -695,7 +700,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   auto pre_create_outputs = std::make_shared<VectorRef>();
   CreateTensorsByAbstract(abs, pre_create_outputs);
 
-  auto async_function = [this, pre_create_outputs](const FrontendOpRunInfoPtr &op_run_info){
+  auto async_function = [this, pre_create_outputs](const FrontendOpRunInfoPtr &op_run_info) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
@@ -707,8 +712,8 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
     // get graph info for checking it whether existing in the cache
     GetSingleOpGraphInfo(op_run_info);
     VectorRef outputs;
-    auto backend_op_run_info =
-      std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), pre_create_outputs, true, false);
+    auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(
+      op_run_info->base_op_run_info, op_run_info->op_prim.get(), pre_create_outputs, true, false);
 #if defined(__APPLE__)
     backend_op_run_info->base_op_run_info.lazy_build = false;
 #endif
