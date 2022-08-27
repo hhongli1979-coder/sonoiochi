@@ -33,9 +33,12 @@ abstract::AbstractBasePtr TensorShapeInfer(const abstract::AnalysisEnginePtr &, 
     MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "' input must be a Tensor, but got "
                             << input_args[0]->BuildType()->ToString() << ".";
   }
+
+  const std::set<TypePtr> check_types = {kBool, kInt32, kInt64, kFloat16, kFloat32, kFloat64};
+  auto input_type = input_args[0]->BuildType();
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_type, check_types, primitive->name());
   MS_EXCEPTION_IF_NULL(input->shape());
   auto shape = input->shape()->shape();
-
   ShapeVector tensor_shp({static_cast<int64_t>(shape.size())});
   bool has_dyn_shape = std::any_of(shape.begin(), shape.end(), [](int64_t dim) { return dim < 0; });
   if (has_dyn_shape) {
