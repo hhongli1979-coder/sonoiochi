@@ -26,6 +26,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "dataset_macro.h"
 #include "include/api/dual_abi_helper.h"
 #include "include/api/status.h"
 
@@ -33,7 +34,7 @@ namespace mindspore {
 namespace dataset {
 
 /// \brief Simple class to do data manipulation, contains helper function to update json files in dataset
-class MS_API DataHelper {
+class DATASET_API DataHelper {
  public:
   /// \brief constructor
   DataHelper() = default;
