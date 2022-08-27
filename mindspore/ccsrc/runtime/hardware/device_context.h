@@ -165,6 +165,10 @@ class GraphExecutor {
                         std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
+  virtual bool Resize(const std::vector<tensor::Tensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
+    return true;
+  }
+  virtual std::vector<tensor::TensorPtr> GetInputs() { return {}; }
 
  protected:
   DeviceContext *device_context_{nullptr};
