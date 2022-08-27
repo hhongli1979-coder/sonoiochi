@@ -102,8 +102,9 @@
 #include "tools/converter/quantizer/quant_helper/remove_unused_quant_param.h"
 #include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
 #include "tools/converter/quantizer/quant_helper/quant_type_determiner.h"
-#include "tools/converter/quantizer/quant_helper/propagete_quant_param_pass.h"
-#include "tools/converter/quantizer/quant_helper/dtype_transform_pass.h"
+#include "tools/converter/quantizer/quant_helper/propagate_quant_param_pass.h"
+#include "tools/converter/quantizer/quant_helper/supplement_weight_quant_param_pass.h"
+#include "tools/converter/quantizer/quant_helper/transform_uint8_pass.h"
 #include "tools/converter/quantizer/quant_helper/graph_inout_transform_pass.h"
 #include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
@@ -187,6 +188,9 @@ STATUS AnfTransform::MarkTrainOp(const FuncGraphPtr &func_graph) {
 }
 
 int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+  if (param->no_fusion) {
+    return RET_OK;
+  }
   auto status = MarkTrainOp(old_graph);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "MarkTrainOp failed.";
@@ -434,6 +438,12 @@ STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::sha
     MS_LOG(ERROR) << "Run quant type determine failed.";
     return ret;
   }
+  auto supplement_pass = quant::SupplementWeightQuantParamPass(func_graph);
+  ret = supplement_pass.Supplement();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Run supplement weight quant param pass failed.";
+    return ret;
+  }
   auto transform_uint8_pass = quant::TransformUint8Pass(func_graph);
   ret = transform_uint8_pass.Transform();
   if (ret != RET_OK) {
@@ -447,7 +457,7 @@ STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::sha
     return ret;
   }
   quant::InsertQuantNodeManager inset_quant_node_pass;
-  ret = inset_quant_node_pass.InsertQuantDtypeCastNode(func_graph);
+  ret = inset_quant_node_pass.InsertFP32DtypeCastNode(func_graph);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Add QuantCast error";
     return RET_ERROR;
@@ -546,12 +556,10 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     return nullptr;
   }
 
-  if (!param->no_fusion) {
-    status = RunFusionPass(old_graph, param);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Run fusion pass failed.";
-      return nullptr;
-    }
+  status = RunFusionPass(old_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Run fusion pass failed.";
+    return nullptr;
   }
 
   if (!RunExternalPass(old_graph, registry::POSITION_END)) {
@@ -588,13 +596,11 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     MS_LOG(ERROR) << "Unsupported external extension with quantization.";
     return nullptr;
   }
-
   status = QATTransform(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do QATTransform failed.";
     return nullptr;
   }
-
   status = DoQuantize(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do Quantize failed.";
@@ -602,6 +608,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
   }
   status = DoFormatForMindIR(old_graph, param);
   if (status != RET_OK) {
+    return nullptr;
+  }
+  auto graph_inout_transform_pass = quant::GraphInoutTransformPass(old_graph, param);
+  status = graph_inout_transform_pass.Transform();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Do graph input output Transform failed.";
     return nullptr;
   }
   return old_graph;
