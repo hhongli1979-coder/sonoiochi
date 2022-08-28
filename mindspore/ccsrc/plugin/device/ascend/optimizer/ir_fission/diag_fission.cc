@@ -112,7 +112,7 @@ const AnfNodePtr DiagFission::Process(const FuncGraphPtr &graph, const AnfNodePt
   auto diag_cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(diag_cnode);
 
-  if (!CheckInputType(diag_cnode, type)) {
+  if (!CheckInputType(diag_cnode)) {
     MS_LOG(INFO) << "Diag fission failed for aicore, check to aicpu.";
     return nullptr;
   }
