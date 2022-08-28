@@ -141,7 +141,7 @@ std::vector<KernelAttr> ConvGradInputCpuKernelMod::GetOpSupport() {
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Conv2DBackpropInput,
                                  []() { return std::make_shared<ConvGradInputCpuKernelMod>(kConv2DBackpropInput); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Conv3DBackpropInput,
-                                 []() { return std::make_shared<ConvGradInputCpuKernelMod>(kConv3DBackpropInput); });
+// MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Conv3DBackpropInput,
+//                                  []() { return std::make_shared<ConvGradInputCpuKernelMod>(kConv3DBackpropInput); });
 }  // namespace kernel
 }  // namespace mindspore

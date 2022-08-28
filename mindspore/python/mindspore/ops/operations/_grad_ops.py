@@ -247,7 +247,7 @@ class ConcatOffset(PrimitiveWithInfer):
         return out
 
 
-class Conv3DBackpropFilter(PrimitiveWithInfer):
+class Conv3DBackpropFilter(Primitive):
     """
     Computes the gradients of convolution 3D with respect to the filter.
 
@@ -267,10 +267,10 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - The input of the convolution, then the shape is :math:`(C_{out}, C_{in}, D_{in}, K_1, K_2)`.
-          Currently dout data type only support float16 and float32.
+          Currently dout data type only support float16, float32 and float64.
         - **dout** (Tensor) - The gradients w.r.t the output of the convolution. The shape conforms to the default
-          data_format :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. Currently dout data type only support float16
-          and float32.
+          data_format :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. Currently dout data type only support float16,
+          float32 and float64.
         - **w_size** (tuple(int)) - A tuple describes the shape of the weight which conforms to the format
           :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
 

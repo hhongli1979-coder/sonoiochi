@@ -142,7 +142,7 @@ std::vector<KernelAttr> ConvGradFilterCpuKernelMod::GetOpSupport() {
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Conv2DBackpropFilter,
                                  []() { return std::make_shared<ConvGradFilterCpuKernelMod>(kConv2DBackpropFilter); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Conv3DBackpropFilter,
-                                 []() { return std::make_shared<ConvGradFilterCpuKernelMod>(kConv3DBackpropFilter); });
+// MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Conv3DBackpropFilter,
+//                                  []() { return std::make_shared<ConvGradFilterCpuKernelMod>(kConv3DBackpropFilter); });
 }  // namespace kernel
 }  // namespace mindspore
