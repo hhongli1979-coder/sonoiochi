@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_UTILS_H_
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_UTILS_H_
 
-#include <unistd.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/time.h>
