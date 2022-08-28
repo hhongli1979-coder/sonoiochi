@@ -379,13 +379,13 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::ar
 
   // Do some finishing work before end graph
   if (IsFirstCell()) {
+    // Clean up some resources for dynamic shape
+    dynamic_shape()->reset();
     // Reset lazy build
     set_lazy_build(false);
     // Finish lazy task
     ExecuteLazyTask();
     if (!grad()->grad_flag()) {
-      // Clean up some resources for dynamic shape
-      dynamic_shape()->reset();
       ClearNodeAbsMap();
     }
   }
@@ -393,7 +393,6 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::ar
 
 void ForwardExecutor::ProcessAfterEndGraph() {
   if (IsFirstCell()) {
-    dynamic_shape()->reset();
     ClearNodeAbsMap();
   }
 }
