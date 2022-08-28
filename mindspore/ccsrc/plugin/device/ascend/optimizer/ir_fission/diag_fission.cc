@@ -15,13 +15,13 @@
  */
 #include "plugin/device/ascend/optimizer/ir_fission/diag_fission.h"
 #include <algorithm>
-#include <complex>
 #include <memory>
+#include <complex>
+#include <vector>
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "frontend/optimizer/opt.h"
 #include "backend/common/optimizer/helper.h"
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -33,27 +33,13 @@ using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
 
 template <typename T>
-void SetAssistTensorData(void *data, const T &value, size_t dims_size) {
+void SetAssistTensorData(void *data, const T &value, int64_t dims_size) {
   MS_EXCEPTION_IF_NULL(data);
   auto tensor_data = reinterpret_cast<T *>(data);
-  for (size_t i = 0; i < dims_size; ++i) {
-    tensor_data[(1 + dims_size) * i] = value;
+  for (size_t i = 0; i < static_cast<size_t>(dims_size); ++i) {
+    tensor_data[(1 + static_cast<size_t>(dims_size)) * i] = value;
   }
 }
-
-
-kernel::KernelBuildInfoPtr CreateKernelBuildInfo(const TypeId &type) {
-    kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    builder.SetKernelType(TBE_KERNEL);
-    builder.SetFusionType(kernel::ELEMWISE);
-    builder.SetProcessor(kernel::AICORE);
-    builder.SetInputsFormat({kOpFormat_DEFAULT, kOpFormat_DEFAULT});
-    builder.SetOutputsFormat({kOpFormat_DEFAULT});
-    builder.SetInputsDeviceType({type, type});
-    builder.SetOutputsDeviceType({type});
-    return builder.Build();
-}
-
 }  // namespace
 
 ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
@@ -65,33 +51,31 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
   for (size_t i = 0; i < ori_shape.size(); i++) {
     dims = dims * ori_shape[i];
   }
-  (void)output_shape.insert(output_shape.end(), ori_shape.begin(), ori_shape.end());
+  (void)output_shape.insert(output_shape.cend(), ori_shape.cbegin(), ori_shape.cend());
   auto type = common::AnfAlgo::GetOutputInferDataType(node, 0);
-  std::vector<int64_t> assist_shape;
-  std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(assist_shape), SizeToLong);
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type, assist_shape);
+  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type, output_shape);
   AbstractBasePtr x_abstract;
   if (type == kNumberTypeInt32) {
     SetAssistTensorData<int32_t>(tensor->data_c(), 1, dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kInt32, output_shape);
   } else if (type == kNumberTypeInt64) {
     SetAssistTensorData<int64_t>(tensor->data_c(), static_cast<int64_t>(1), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kInt64, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kInt64, output_shape);
   } else if (type == kNumberTypeFloat16) {
     SetAssistTensorData<float16>(tensor->data_c(), float16(static_cast<float>(1)), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat16, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat16, output_shape);
   } else if (type == kNumberTypeFloat32) {
     SetAssistTensorData<float>(tensor->data_c(), static_cast<float>(1), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat, output_shape);
   } else if (type == kNumberTypeFloat64) {
     SetAssistTensorData<double>(tensor->data_c(), static_cast<double>(1), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat64, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat64, output_shape);
   } else if (type == kNumberTypeComplex64) {
     SetAssistTensorData<complex64>(tensor->data_c(), static_cast<complex64>(1), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex64, output_shape);
   } else if (type == kNumberTypeComplex128) {
     SetAssistTensorData<complex128>(tensor->data_c(), static_cast<complex128>(1), dims);
-    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex128, assist_shape);
+    x_abstract = std::make_shared<abstract::AbstractTensor>(kComplex128, output_shape);
   } else {
     MS_EXCEPTION(TypeError) << "The type of node [" << node->DebugString()
                             << "] should be int32, int64, float16, float32, float64, complex64 or complex128"
@@ -103,6 +87,16 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
   kernel_graph->AddValueNodeToGraph(assist_value_node);
   common::AnfAlgo::SetOutputInferTypeAndShape({type}, {output_shape}, assist_value_node.get());
   return assist_value_node;
+}
+
+bool CheckInputType(const AnfNodePtr &node) {
+  auto dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 0);
+  const std::set<TypeId> aicore_supported_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeInt32};
+  if (aicore_supported_types.find(dtype) == aicore_supported_types.end()) {
+    MS_LOG(INFO) << "The input data type of Diag must be float16, float32 or int32";
+    return false;
+  }
+  return true;
 }
 
 const BaseRef DiagFission::DefinePattern() const {
@@ -117,6 +111,11 @@ const AnfNodePtr DiagFission::Process(const FuncGraphPtr &graph, const AnfNodePt
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   auto diag_cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(diag_cnode);
+
+  if (!CheckInputType(diag_cnode, type)) {
+    MS_LOG(INFO) << "Diag fission failed for aicore, check to aicpu.";
+    return nullptr;
+  }
   if (common::AnfAlgo::IsDynamicShape(diag_cnode)) {
     MS_LOG(EXCEPTION) << "Diag don't support dynamic shape, node: " << diag_cnode->fullname_with_scope();
   }
@@ -125,42 +124,22 @@ const AnfNodePtr DiagFission::Process(const FuncGraphPtr &graph, const AnfNodePt
     return nullptr;
   }
   auto input_shape = common::AnfAlgo::GetOutputInferShape(diag_cnode->inputs()[kIndex1], 0);
+  if (input_shape.size() > kDiagInputMaxDim) {
+    MS_EXCEPTION(ValueError) << "For Diag, rank of input should be less than 5, but got: " << input_shape.size();
+  }
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimDiag->name()))};
   auto assist_const = CreateAssistNode(graph, diag_cnode, input_shape);
-  (void)new_inputs.insert(new_inputs.end(), diag_cnode->inputs().begin() + 1, diag_cnode->inputs().end());
+  (void)new_inputs.insert(new_inputs.cend(), diag_cnode->inputs().cbegin() + 1, diag_cnode->inputs().cend());
   new_inputs.push_back(assist_const);
   CNodePtr new_cnode = NewCNode(new_inputs, graph);
   MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_abstract(diag_cnode->abstract());
   new_cnode->set_scope(diag_cnode->scope());
-
-  auto type = common::AnfAlgo::GetOutputInferDataType(node, kIndex0);
-  if (!CheckOpAICoreSupported(new_cnode, type)) {
-    MS_LOG(INFO) << "Diag fission failed for aicore, check to aicpu.";
-    return nullptr;
-  }
-  if (input_shape.size() > kDiagInputMaxDim) {
-    MS_EXCEPTION(ValueError) << "For Diag, rank of input should be less than 5, but got: " << input_shape.size();
-  }
   if (kernel_graph != nullptr) {
     kernel_graph->AddValueNodeToGraph(assist_const);
     MS_LOG(INFO) << "Add assist tensor for diag op success.";
   }
   return new_cnode;
 }
-
-bool DiagFission::CheckOpAICoreSupported(const AnfNodePtr &kernel_node, const TypeId &type) const {
-  MS_EXCEPTION_IF_NULL(supported_checker_);
-
-  if (type == kNumberTypeInt64) {
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    return context_ptr->get_param<bool>(MS_CTX_ENABLE_REDUCE_PRECISION);
-  }
-
-  const auto builder_info = CreateKernelBuildInfo(type);
-  return supported_checker_->CheckAICoreSupported(kernel_node, builder_info);
-}
-
 }  // namespace opt
 }  // namespace mindspore
