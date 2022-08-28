@@ -15,7 +15,9 @@
  */
 
 #include "plugin/device/gpu/hal/hardware/gpu_device_context.h"
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
 #include <utility>
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_build.h"
@@ -26,7 +28,7 @@
 #include "plugin/device/gpu/hal/device/distribution/collective_init.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/hardware/gpu_somas.h"
-#include "runtime/data_queue/data_queue_mgr.h"
+#include "include/backend/data_queue/data_queue_mgr.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
@@ -39,6 +41,7 @@
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
+#include "plugin/device/gpu/optimizer/reg_gpu_const_input_to_attr.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -66,7 +69,7 @@ using KernelGraph = mindspore::session::KernelGraph;
 static thread_local bool cur_thread_device_inited{false};
 
 void GPUDeviceContext::Initialize() {
-  if (initialized_ == true) {
+  if (initialized_) {
     if (!device_res_manager_->BindDeviceToCurrentThread()) {
       MS_LOG(EXCEPTION) << "BindDeviceToCurrentThread failed.";
     }
@@ -118,6 +121,7 @@ void GPUDeviceResManager::Initialize() {
   if (CollectiveInitializer::instance().collective_inited()) {
     auto collective_handle = CollectiveInitializer::instance().collective_handle();
     if (collective_handle != nullptr) {
+#ifndef _WIN32
       MS_LOG(INFO) << "Start initializing NCCL communicator for device "
                    << device_context_->device_context_key().device_id_;
       auto init_nccl_comm_funcptr =
@@ -125,6 +129,9 @@ void GPUDeviceResManager::Initialize() {
       MS_EXCEPTION_IF_NULL(init_nccl_comm_funcptr);
       (*init_nccl_comm_funcptr)();
       MS_LOG(INFO) << "End initializing NCCL communicator.";
+#else
+      MS_LOG(EXCEPTION) << "windows not support nccl.";
+#endif
     }
   }
 }
@@ -155,16 +162,6 @@ bool GPUDeviceResManager::InitDevice() {
 
   // Initialize device resource, such as stream, cudnn and cublas handle.
   GPUDeviceManager::GetInstance().InitDevice();
-
-  auto stream = GPUDeviceManager::GetInstance().default_stream();
-  MS_ERROR_IF_NULL(stream);
-  streams_.push_back(stream);
-
-  void *communication_stream = nullptr;
-  GPUDeviceManager::GetInstance().CreateStream(&communication_stream);
-  MS_ERROR_IF_NULL(communication_stream);
-  streams_.push_back(communication_stream);
-
   return true;
 }
 
@@ -266,7 +263,7 @@ void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
     auto somas = std::make_shared<GPUSomas>();
     bool ret = somas->Assign(kernel_graph);
     if (ret) {
@@ -490,6 +487,7 @@ void GPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
     RunOpHideNopNode(kernel_graph);
     RunOpRemoveNopNode(kernel_graph);
     UpdateKernelRefInfo(kernel_graph);
+    AssignDefaultGpuStream(kernel_graph);
   } else {
     // Optimization pass which is irrelevant to device type or format.
     OptimizeGraphWithoutDeviceInfo(kernel_graph);
@@ -505,7 +503,9 @@ void GPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
 
     // Graph kernel fusion optimization
     if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+#if (defined(ENABLE_AKG) && !defined(_WIN32))
       graphkernel::GraphKernelOptimize(kernel_graph);
+#endif
       kernel_graph->SetExecOrderByDefault();
     }
 
@@ -540,13 +540,16 @@ void GPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
     mng = Manage(graph, true);
     graph->set_manager(mng);
   }
+#if (defined(ENABLE_AKG) && !defined(_WIN32))
   bool do_expand = false;
+#endif
   auto &node_list = graph->execution_order();
   for (auto &node : node_list) {
     auto [msg, etype] = SetKernelInfoWithMsg(node);
     if (msg.empty()) {
       continue;
     }
+#if (defined(ENABLE_AKG) && !defined(_WIN32))
     auto f = [](const CNodePtr &n) {
       auto res = SetKernelInfoWithMsg(n);
       return res.first.empty();
@@ -560,11 +563,14 @@ void GPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
     auto expand_fg = GetCNodeFuncGraph(cnode);
     graphkernel::InlineExpandFuncGraph(cnode, expand_fg);
     do_expand = true;
+#endif
   }
+#if (defined(ENABLE_AKG) && !defined(_WIN32))
   if (do_expand) {
     graphkernel::BindValueToGraph().Run(graph);
     graph->SetExecOrderByDefault();
   }
+#endif
 }
 
 void GPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
@@ -573,16 +579,18 @@ void GPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
 }
 
 bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                                     const std::vector<AddressPtr> &workspace,
-                                     const std::vector<AddressPtr> &outputs) const {
+                                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                                     size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel);
   if (!res_manager_->BindDeviceToCurrentThread()) {
     return false;
   }
   bool ret = true;
 
-  auto stream = GetLaunchKernelStream(kernel);
-  MS_EXCEPTION_IF_NULL(stream);
+  auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = GPUDeviceManager::GetInstance().default_stream();
+  }
 
 #ifndef ENABLE_SECURITY
   const auto &profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
@@ -634,7 +642,7 @@ bool GPUKernelExecutor::LaunchKernelWithProfiling(const CNodePtr &kernel, const 
     profiler_inst->SetStepTraceOpName(profiling_trace);
   }
 
-  profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), res_manager_->streams_.front());
+  profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), GPUDeviceManager::GetInstance().default_stream());
   bool ret = DoLaunchKernel(kernel, inputs, workspace, outputs, stream);
   profiler_inst->OpDataProducerEnd();
   profiler_inst->RecordFrameWorkInfo(kernel);
@@ -659,37 +667,16 @@ bool GPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector
   return kernel_mod->Launch(inputs, workspace, outputs, stream);
 }
 
-void *GPUKernelExecutor::GetLaunchKernelStream(const CNodePtr &kernel) const {
-  void *stream = nullptr;
-  if (common::AnfAlgo::HasNodeAttr(kAttrStream, kernel)) {
-    auto stream_id = common::AnfAlgo::GetNodeAttr<size_t>(kernel, kAttrStream);
-    auto iter = res_manager_->stream_ids_.find(stream_id);
-    if (iter == res_manager_->stream_ids_.end()) {
-      MS_LOG(EXCEPTION) << "Can not find stream for stream id: " << stream_id;
-    }
-    stream = iter->second;
-  } else {
-    stream = res_manager_->streams_.front();
-  }
+bool GPUDeviceResManager::CreateStream(size_t *stream_id) const {
+  return GPUDeviceManager::GetInstance().CreateStream(stream_id);
+}
 
-  MS_EXCEPTION_IF_NULL(stream);
-  return stream;
+bool GPUDeviceResManager::DestroyStream(size_t stream_id) const {
+  return GPUDeviceManager::GetInstance().DestroyStream(stream_id);
 }
 
 bool GPUDeviceResManager::SyncStream(size_t stream_id) const {
-  void *stream = nullptr;
-  auto iter = stream_ids_.find(stream_id);
-  if (iter != stream_ids_.end()) {
-    stream = iter->second;
-  } else {
-    if (stream_id >= streams_.size()) {
-      MS_LOG(EXCEPTION) << "The stream_id: " << stream_id << " is greater than stream array size: " << streams_.size();
-    }
-    stream = streams_[stream_id];
-  }
-
-  MS_EXCEPTION_IF_NULL(stream);
-  bool result = GPUDeviceManager::GetInstance().SyncStream(stream);
+  bool result = GPUDeviceManager::GetInstance().SyncStream(stream_id);
 #ifdef ENABLE_DUMP_IR
   if (!result) {
     mindspore::RDR::TriggerAll();
@@ -698,24 +685,6 @@ bool GPUDeviceResManager::SyncStream(size_t stream_id) const {
   mindspore::RDR::ClearMemAddressInfo();
 #endif
   return result;
-}
-
-bool GPUDeviceResManager::CreateStream(void **stream) const {
-  MS_EXCEPTION_IF_NULL(stream);
-  if (!CudaDriver::CreateStream(stream)) {
-    MS_LOG(ERROR) << "Failed to create CUDA stream.";
-    return false;
-  }
-  return true;
-}
-
-bool GPUDeviceResManager::DestroyStream(void *stream) const {
-  MS_EXCEPTION_IF_NULL(stream);
-  if (!CudaDriver::DestroyStream(stream)) {
-    MS_LOG(ERROR) << "Failed to destroy CUDA stream.";
-    return false;
-  }
-  return true;
 }
 
 uint32_t GPUKernelExecutor::GetRankID() const {
@@ -735,14 +704,14 @@ std::shared_ptr<Bucket> GPUKernelExecutor::CreateBucket(uint32_t bucket_id, uint
   MS_EXCEPTION_IF_NULL(device_context);
   auto bucket = std::make_shared<GPUBucket>(bucket_id, bucket_size, device_context->device_context_key().device_id_);
   MS_EXCEPTION_IF_NULL(bucket);
-  // One computation stream, one communication stream.
-  const size_t min_num_of_stream = 2;
-  if (min_num_of_stream > res_manager_->streams_.size()) {
-    MS_LOG(EXCEPTION) << "The total stream num: " << res_manager_->streams_.size()
-                      << " is less than: " << min_num_of_stream;
-  }
+  const auto default_stream = GPUDeviceManager::GetInstance().default_stream();
+  MS_EXCEPTION_IF_NULL(default_stream);
+  // Create a new communication stream for Bucket
+  CudaDeviceStream comm_stream;
+  GPUDeviceManager::GetInstance().CreateStream(&comm_stream);
+  MS_EXCEPTION_IF_NULL(comm_stream);
 
-  bucket->Init({res_manager_->streams_[0]}, {res_manager_->streams_[1]});
+  bucket->Init({default_stream}, {comm_stream});
   return bucket;
 }
 
@@ -779,6 +748,13 @@ bool GPUDeviceResManager::BindDeviceToCurrentThread() const {
 
   cur_thread_device_inited = true;
   return true;
+}
+
+DeprecatedInterface *GPUDeviceContext::GetDeprecatedInterface() {
+  if (deprecated_interface_ == nullptr) {
+    deprecated_interface_ = std::make_unique<GPUDeprecatedInterface>();
+  }
+  return deprecated_interface_.get();
 }
 
 MS_REGISTER_DEVICE(kGPUDevice, GPUDeviceContext);

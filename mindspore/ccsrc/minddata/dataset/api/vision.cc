@@ -76,6 +76,7 @@
 #include "minddata/dataset/kernels/ir/vision/resize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_preserve_ar_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resized_crop_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rgb_to_bgr_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rgb_to_gray_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rgba_to_bgr_ir.h"
@@ -94,6 +95,10 @@
 #include "minddata/dataset/kernels/image/image_utils.h"
 #endif
 #include "minddata/dataset/kernels/ir/validators.h"
+
+// Typecast between mindspore::DataType and dataset::DataType
+#include "minddata/dataset/core/type_id.h"
+#include "mindspore/core/ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace dataset {
@@ -1122,6 +1127,30 @@ std::shared_ptr<TensorOperation> Resize::Parse(const MapTargetDevice &env) {
   return nullptr;
 }
 
+#ifndef ENABLE_ANDROID
+// ResizedCrop Transform Operation.
+struct ResizedCrop::Data {
+  Data(int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
+       InterpolationMode interpolation)
+      : top_(top), left_(left), height_(height), width_(width), size_(size), interpolation_(interpolation) {}
+  int32_t top_;
+  int32_t left_;
+  int32_t height_;
+  int32_t width_;
+  std::vector<int32_t> size_;
+  InterpolationMode interpolation_;
+};
+
+ResizedCrop::ResizedCrop(int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
+                         InterpolationMode interpolation)
+    : data_(std::make_shared<Data>(top, left, height, width, size, interpolation)) {}
+
+std::shared_ptr<TensorOperation> ResizedCrop::Parse() {
+  return std::make_shared<ResizedCropOperation>(data_->top_, data_->left_, data_->height_, data_->width_, data_->size_,
+                                                data_->interpolation_);
+}
+#endif  // not ENABLE_ANDROID
+
 // ResizePreserveAR Transform Operation.
 struct ResizePreserveAR::Data {
   Data(int32_t height, int32_t width, int32_t img_orientation)
@@ -1243,14 +1272,16 @@ std::shared_ptr<TensorOperation> SwapRedBlue::Parse() { return std::make_shared<
 
 // ToTensor Transform Operation.
 struct ToTensor::Data {
-  explicit Data(std::string &output_type) : output_type_(DataType(output_type)) {}
-  explicit Data(DataType::Type output_type) : output_type_(output_type) {}
+  explicit Data(const std::string &output_type) : output_type_(DataType(output_type)) {}
+  explicit Data(const DataType::Type &output_type) : output_type_(output_type) {}
+  explicit Data(const mindspore::DataType &output_type)
+      : output_type_(dataset::MSTypeToDEType(static_cast<TypeId>(output_type))) {}
   DataType output_type_{};
 };
 
 ToTensor::ToTensor() : data_(std::make_shared<Data>(DataType::Type::DE_FLOAT32)) {}
 ToTensor::ToTensor(std::string output_type) : data_(std::make_shared<Data>(output_type)) {}
-ToTensor::ToTensor(DataType::Type output_type) : data_(std::make_shared<Data>(output_type)) {}
+ToTensor::ToTensor(mindspore::DataType output_type) : data_(std::make_shared<Data>(output_type)) {}
 
 std::shared_ptr<TensorOperation> ToTensor::Parse() { return std::make_shared<ToTensorOperation>(data_->output_type_); }
 

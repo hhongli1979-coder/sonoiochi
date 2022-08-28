@@ -419,7 +419,7 @@ class HookBackward(PrimitiveWithInfer):
         return inputs_type
 
 
-class Print(PrimitiveWithInfer):
+class Print(Primitive):
     """
     Outputs the tensor or string to stdout. The outputs are printed to screen by default.
     It can also be saved in a file by setting the parameter  `print_file_path` in `context`.
@@ -433,7 +433,7 @@ class Print(PrimitiveWithInfer):
         str remains unchanged.
         This function is used for debugging. When too much data is printed at the same time,
         in order not to affect the main process, the framework may discard some data. At this time,
-        if you need to record the data completely, you can recommended to use the `Summary` function. Please check
+        if you need to record the data completely, you can recommended to use the `Summary` function, and can check
         `Summary <https://www.mindspore.cn/mindinsight/docs/zh-CN/master/summary_record.html?highlight=summary#>`_.
 
     Inputs:
@@ -483,17 +483,6 @@ class Print(PrimitiveWithInfer):
     def __call__(self, *args):
         for arg in args:
             print(arg)
-
-    def infer_shape(self, *inputs):
-        return [1]
-
-    def infer_dtype(self, *inputs):
-        # check argument types except the last one (io state).
-        for ele in inputs[:-1]:
-            validator.check_subclass("input", ele,
-                                     [mstype.tensor, mstype.int_, mstype.float_, mstype.bool_, mstype.string],
-                                     self.name)
-        return mstype.int32
 
 
 class Assert(PrimitiveWithInfer):

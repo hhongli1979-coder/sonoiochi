@@ -49,7 +49,7 @@
 
 namespace mindspore {
 extern "C" {
-void common_log_init();
+void mindspore_log_init();
 }
 namespace lite {
 #define CONVERTER_LOG_ERROR(str)   \
@@ -222,6 +222,11 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
     }
   }
   *meta_graph = TransferFuncGraph(param, graph);
+  return RET_OK;
+}
+
+int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph,
+                           FuncGraphPtr func_graph) {
   return RET_OK;
 }
 
@@ -769,7 +774,7 @@ int CheckValueParam(const std::shared_ptr<ConverterPara> &param) {
 }
 
 int RunConverter(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size, bool not_save) {
-  mindspore::common_log_init();
+  mindspore::mindspore_log_init();
 
   param->aclModelOptionCfgParam.offline = !not_save;
   int status = CheckValueParam(param);
@@ -840,7 +845,11 @@ int RunConverter(const std::shared_ptr<ConverterPara> &param, void **model_data,
         MS_LOG(ERROR) << "malloc failed.";
         return RET_ERROR;
       }
-      (void)memcpy_s(buffer, *data_size, packed_buffer, *data_size);
+      if (memcpy_s(buffer, *data_size, packed_buffer, *data_size) != EOK) {
+        free(buffer);
+        MS_LOG(ERROR) << "memory copy failed.";
+        return RET_ERROR;
+      }
       *model_data = buffer;
     } else {
       status = MetaGraphSerializer::Save(*meta_graph, param->output_file, encKey, keyLen, param->encrypt_mode);

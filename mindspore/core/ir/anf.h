@@ -882,6 +882,7 @@ class MS_CORE_API Parameter final : public ANode {
   bool is_top_graph_param_ = false;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
+using ParameterWeakPtr = std::weak_ptr<Parameter>;
 
 // Value is used to represent the atomic expression mentioned in BNF.
 // It mainly be stored in ValueNode. Value and ValueNode is related definition.
@@ -1205,10 +1206,12 @@ using GraphSegmentPtr = std::shared_ptr<GraphSegment>;
 
 constexpr auto kElementsUseFlagsKey = "elements_use_flags";
 inline std::shared_ptr<std::vector<bool>> GetSequenceNodeElementsUseFlags(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   return node->template user_data<std::vector<bool>>(kElementsUseFlagsKey);
 }
 
 inline void SetSequenceNodeElementsUseFlags(const AnfNodePtr &node, const std::shared_ptr<std::vector<bool>> &flags) {
+  MS_EXCEPTION_IF_NULL(node);
   node->set_user_data(kElementsUseFlagsKey, flags);
 }
 

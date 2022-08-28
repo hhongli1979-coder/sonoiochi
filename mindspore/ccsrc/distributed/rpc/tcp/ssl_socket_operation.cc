@@ -28,9 +28,12 @@ bool SSLSocketOperation::Initialize() {
   ps::core::SSLWrapper::GetInstance().InitSSL();
   return true;
 }
-ssize_t SSLSocketOperation::ReceivePeek(Connection *connection, char *recvBuf, uint32_t recvLen) { return 0; }
+ssize_t SSLSocketOperation::ReceivePeek(Connection *, char *, uint32_t) { return 0; }
 
 int SSLSocketOperation::Receive(Connection *connection, char *recvBuf, size_t totalRecvLen, size_t *recvLen) {
+  if (connection == nullptr || recvBuf == nullptr || recvLen == nullptr) {
+    return IO_RW_ERROR;
+  }
   char *curRecvBuf = recvBuf;
   *recvLen = 0;
 
@@ -67,6 +70,9 @@ int SSLSocketOperation::Receive(Connection *connection, char *recvBuf, size_t to
 
 int SSLSocketOperation::ReceiveMessage(Connection *connection, struct msghdr *recvMsg, size_t totalRecvLen,
                                        size_t *recvLen) {
+  if (connection == nullptr || recvMsg == nullptr || recvLen == nullptr) {
+    return IO_RW_ERROR;
+  }
   if (totalRecvLen == 0) {
     return IO_RW_OK;
   }
@@ -113,6 +119,9 @@ int SSLSocketOperation::ReceiveMessage(Connection *connection, struct msghdr *re
 
 int SSLSocketOperation::SendMessage(Connection *connection, struct msghdr *sendMsg, size_t totalSendLen,
                                     size_t *sendLen) {
+  if (connection == nullptr || sendMsg == nullptr || sendLen == nullptr) {
+    return IO_RW_ERROR;
+  }
   *sendLen = 0;
   const size_t msg_idx = 0;
 
@@ -161,15 +170,20 @@ void SSLSocketOperation::Close(Connection *connection) {
     SSL_free(ssl_);
     ssl_ = nullptr;
   }
-  // Close the socket.
-  (void)close(connection->socket_fd);
-  connection->socket_fd = -1;
+  if (connection != nullptr) {
+    // Close the socket.
+    (void)close(connection->socket_fd);
+    connection->socket_fd = -1;
+  }
 }
 
 void SSLSocketOperation::NewConnEventHandler(int fd, uint32_t events, void *context) {
   Connection *conn = reinterpret_cast<Connection *>(context);
+  if (conn == nullptr) {
+    return;
+  }
   uint32_t error = events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP);
-  if (error) {
+  if (error > 0) {
     conn->state = ConnectionState::kDisconnecting;
     return;
   }
@@ -190,8 +204,11 @@ void SSLSocketOperation::NewConnEventHandler(int fd, uint32_t events, void *cont
 
 void SSLSocketOperation::ConnEstablishedEventHandler(int fd, uint32_t events, void *context) {
   Connection *conn = reinterpret_cast<Connection *>(context);
+  if (conn == nullptr) {
+    return;
+  }
   uint32_t error = events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP);
-  if (error) {
+  if (error > 0) {
     conn->state = ConnectionState::kDisconnecting;
     return;
   }
@@ -210,8 +227,9 @@ void SSLSocketOperation::ConnEstablishedEventHandler(int fd, uint32_t events, vo
   Handshake(fd, conn);
 }
 
-void SSLSocketOperation::Handshake(int fd, Connection *conn) {
-  if (conn->state == ConnectionState::kConnected) {
+void SSLSocketOperation::Handshake(int fd, Connection *conn) const {
+  if (conn == nullptr || conn->recv_event_loop == nullptr || ssl_ == nullptr ||
+      conn->state == ConnectionState::kConnected) {
     return;
   }
 
@@ -231,6 +249,10 @@ void SSLSocketOperation::Handshake(int fd, Connection *conn) {
   }
 
   int err = SSL_get_error(ssl_, retval);
+  if (err < 0) {
+    MS_LOG(ERROR) << "Invalid error code: " << err;
+    return;
+  }
   auto err_msg = ERR_reason_error_string(err);
   MS_LOG(ERROR) << "Failed to do the ssl handshake, retval: " << retval << ", errno: " << err
                 << ", err info: " << err_msg;
@@ -244,7 +266,7 @@ void SSLSocketOperation::Handshake(int fd, Connection *conn) {
       MS_LOG(ERROR) << "ssl handshake info -- retval:" << retval << ", error:" << err << ", errno:" << errno
                     << ", conn:" << conn->send_to.c_str();
       uint64_t error = 0;
-      while ((error = ERR_get_error())) {
+      while ((error = ERR_get_error()) > 0) {
         MS_LOG(ERROR) << "ssl handshake errno: " << error << ", err info: " << ERR_reason_error_string(error);
       }
       conn->error_code = err;

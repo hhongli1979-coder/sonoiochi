@@ -282,6 +282,7 @@ constexpr auto kMaxPool3DGradOpName = "MaxPool3DGrad";
 constexpr auto kMaxPoolWithArgmaxOpName = "MaxPoolWithArgmax";
 constexpr auto kMaxPoolGradWithArgmaxOpName = "MaxPoolGradWithArgmax";
 constexpr auto kTensorAddOpName = "Add";
+constexpr auto kKLDivLossOpName = "KLDivLoss";
 constexpr auto kMaxPool3DGradGradOpName = "MaxPool3DGradGrad";
 constexpr auto kCastOpName = "Cast";
 constexpr auto kGreaterEqualOpName = "GreaterEqual";
@@ -559,6 +560,9 @@ constexpr auto kAttrStackOpName = "stack_op_name";
 constexpr auto kAttrBegin = "begin";
 constexpr auto kAttrEnd = "end";
 constexpr auto kAttrSize = "size";
+constexpr auto kAttrKsizes = "ksizes";
+constexpr auto kAttrIsKernelDynamicImpl = "is_kernel_dynamic_impl";
+constexpr auto kAttrIsKernelDynamicShape = "is_kernel_dynamic_shape";
 constexpr auto kAttrIsDynamicShape = "is_dynamic_shape";
 constexpr auto kAttrInputIsDynamicShape = "input_is_dynamic_shape";
 constexpr auto kAttrOutputIsDynamicShape = "output_is_dynamic_shape";
@@ -571,6 +575,7 @@ constexpr auto kAttrStrides = "strides";
 constexpr auto kAttrKernelSize = "kernel_size";
 constexpr auto kAttrDilation = "dilation";
 constexpr auto kAttrPadMode = "pad_mode";
+constexpr auto kAttPaddingMode = "padding_mode";
 constexpr auto kAttrPad = "pad";
 constexpr auto kAttrPadding = "padding";
 constexpr auto kAttrMode = "mode";
@@ -646,6 +651,12 @@ constexpr auto kAttrUpdateSlots = "update_slots";
 constexpr auto kAttrLr = "lr";
 constexpr auto kAttrNeedGradFlagOfInputs = "need_grad_flag_of_inputs";
 constexpr auto kAttrIsCNodeNeedGrad = "is_cnode_need_grad";
+constexpr auto kAttrJitLevel = "jit_level";
+constexpr auto kAttrJitLevelO2 = "O2";
+constexpr auto kAttrCellJitConfigDict = "_jit_config_dict";
+constexpr auto kAttrBinaryOutput = "binary_output";
+constexpr auto kAttrMinLength = "minlength";
+constexpr auto kAttrMaxLength = "maxlength";
 
 // FuncGraph Flags
 constexpr auto kFlagsIsCutGraph = "is_cut_graph";
@@ -694,8 +705,7 @@ constexpr auto kNCHWShapeSize = 4;
 
 // define special index in special node
 constexpr auto kDefaultStreamIndex = 0;
-constexpr auto kIndependentStreamIndex = 1;
-constexpr auto kWorldGroupStreamIndex = 2;
+constexpr auto kWorldGroupStreamIndex = 1;
 constexpr auto kAnfPrimitiveIndex = 0;
 constexpr auto kFirstDataInputIndex = 1;
 constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
@@ -777,6 +787,7 @@ constexpr auto kOpFormat_ND = "ND";
 constexpr auto kOpFormat_NCHW = "NCHW";
 constexpr auto kOpFormat_NHWC = "NHWC";
 constexpr auto kOpFormat_HWCN = "HWCN";
+constexpr auto kOpFormat_CHWN = "CHWN";
 constexpr auto kOpFormat_NC1HWC0 = "NC1HWC0";
 constexpr auto kOpFormat_FRAC_Z = "FRACTAL_Z";
 constexpr auto kOpFormat_FRACTAL_Z = "FRACTAL_Z";
@@ -810,6 +821,7 @@ COMMON_EXPORT bool IsOneOfDynamicShapeConstInputToAttrGPU(const std::string &nam
 COMMON_EXPORT bool IsOneOfComputeDepend(const std::string &name);
 COMMON_EXPORT bool IsOneOfHWSpecialFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfFormat(const std::string &format);
+COMMON_EXPORT bool IsOneOfServerFormatC04(const std::string &format);
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

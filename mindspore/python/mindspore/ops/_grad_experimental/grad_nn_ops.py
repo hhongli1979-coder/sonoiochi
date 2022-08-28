@@ -38,8 +38,12 @@ from ..operations.nn_ops import MultilabelMarginLoss
 from ..operations.nn_ops import NthElement
 from ..operations.nn_ops import UpsampleTrilinear3D
 from ..operations._grad_ops import UpsampleTrilinear3DGrad
+from ..operations.nn_ops import Pdist
+from ..operations._grad_ops import PdistGrad
 from ..operations.nn_ops import PSROIPooling
 from ..operations._grad_ops import PSROIPoolingGrad
+from ..operations.nn_ops import PadV3
+from ..operations._grad_ops import PadV3Grad
 from ..operations.nn_ops import AvgPoolV1
 from ..operations._grad_ops import AvgPoolGradV1
 from ..operations.nn_ops import UpsampleNearest3D
@@ -52,6 +56,7 @@ from ..operations.image_ops import ResizeLinear1D
 from ..operations.nn_ops import MaxPool3DWithArgmax
 from ..operations.nn_ops import FractionalMaxPoolWithFixedKsize
 from ..operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
+from ..operations.nn_ops import AdaptiveAvgPool3D
 
 
 @bprop_getters.register(P.CTCLossV2)
@@ -103,6 +108,25 @@ def get_bprop_hshrink(self):
     return bprop
 
 
+@bprop_getters.register(PadV3)
+def get_bprop_pad_v3(self):
+    """Grad definition for `PadV3` operation."""
+    mode = self.mode
+    if mode == 'constant':
+        pad_v3_grad = PadV3(mode, self.paddings_contiguous)
+    else:
+        pad_v3_grad = PadV3Grad(mode, self.paddings_contiguous)
+    def bprop(x, paddings, constant_values, out, dout):
+        if mode == 'constant':
+            neg_paddings = tuple(-x for x in paddings)
+            dx = pad_v3_grad(dout, neg_paddings, zeros_like(constant_values))
+        else:
+            dx = pad_v3_grad(dout, paddings)
+        return (dx, zeros_like(paddings), zeros_like(constant_values))
+
+    return bprop
+
+
 @bprop_getters.register(MultilabelMarginLoss)
 def get_bprop_multilabel_margin_loss(self):
     """Grad definition for `MultilabelMarginLoss` operation."""
@@ -143,6 +167,18 @@ def get_bprop_celu(self):
         greater = greater_equal(x, 0.0)
         lesser = less(x, 0.0)
         dx = dout * (greater * 1.0 + lesser * (out / alpha + 1.0))
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(Pdist)
+def get_bprop_pdist(self):
+    """Generate bprop for Pdist"""
+    input_grad = PdistGrad(p=self.p)
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, x, out)
         return (dx,)
 
     return bprop
@@ -261,6 +297,20 @@ def get_bprop_nth_element(self):
         dout = expand_dims(dout, -1)
         num_select = expand_dims(reduce_sum(indicators, -1), -1)
         return divide(indicators, num_select) * dout, None
+
+    return bprop
+
+
+@bprop_getters.register(AdaptiveAvgPool3D)
+def get_bprop_adaptiveavgpool3d(self):
+    """Grad definition for `AdaptiveAvgPool3D` operation."""
+    grad = G.AdaptiveAvgPool3DGrad()
+
+    def bprop(x, out, dout):
+        get_x_shape = P.TensorShape()
+        x_shape = get_x_shape(x).astype(mstype.int32)
+        dx = grad(dout, x_shape)
+        return (dx,)
 
     return bprop
 

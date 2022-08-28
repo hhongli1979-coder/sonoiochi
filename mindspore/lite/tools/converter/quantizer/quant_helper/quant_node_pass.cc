@@ -41,6 +41,10 @@ int QuantNodePass::DoWeightQuant(const CNodePtr &cnode) {
       MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " can not quant weight";
       continue;
     }
+    if (!CanTensorQuantized(cnode, input)) {
+      MS_LOG(INFO) << input->fullname_with_scope() << " is not quantized.";
+      continue;
+    }
     int preferred_dim = GetPreferredDim(cnode, idx - 1, ConvertShapeVectorToInt32(weight->shape()));
     MS_CHECK_GT(static_cast<int>(quant_param_holder->get_input_quant_params().size()), static_cast<int>(idx - 1),
                 RET_ERROR);
@@ -265,6 +269,40 @@ int QuantNodePass::DoFullQuant(const CNodePtr &cnode) {
   return RET_OK;
 }
 
+bool QuantNodePass::CanTensorQuantized(const CNodePtr &cnode, const AnfNodePtr &input_node) {
+  if (input_node == nullptr) {
+    MS_LOG(INFO) << "CanTensorQuantized input is nullptr!";
+    return false;
+  }
+  ParameterPtr param_node = nullptr;
+  if (input_node->isa<Parameter>()) {
+    param_node = input_node->cast<ParameterPtr>();
+  }
+  if (param_node == nullptr) {
+    MS_LOG(INFO) << "CanTensorQuantized invalid param_node!";
+    return false;
+  }
+  if (!param_node->has_default()) {
+    MS_LOG(INFO) << "param_node don't has default.";
+    return false;
+  }
+  auto abstract_base = param_node->abstract();
+  if (abstract_base == nullptr) {
+    MS_LOG(INFO) << "abstract is nullptr";
+    return false;
+  }
+  if (!utils::isa<abstract::ShapePtr>(abstract_base->GetShapeTrack())) {
+    MS_LOG(INFO) << "Shape of Abstract of parameter should be ShapePtr " << param_node->name();
+    return false;
+  }
+  auto weight_shape = utils::cast<abstract::ShapePtr>(abstract_base->GetShapeTrack())->shape();
+  MS_ASSERT(weight_shape != nullptr);
+  if (weight_shape.size() < DIMENSION_2D) {  // do not quant single dim tensors
+    return false;
+  }
+  return true;
+}
+
 int QuantNodePass::Quant() {
   CHECK_NULL_RETURN(func_graph_);
   auto cnodes = func_graph_->GetOrderedCnodes();
@@ -295,8 +333,8 @@ int QuantNodePass::Quant() {
         MS_LOG(INFO) << node_name << " full quant failed.";
       }
     } else {
-      MS_LOG(ERROR) << node_name << " is not support quant type:" << quant_type;
-      return RET_ERROR;
+      MS_LOG(WARNING) << "Not supported quant type: " << quant_type << " cnode name: " << node_name;
+      continue;
     }
   }
   return RET_OK;

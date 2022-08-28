@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,10 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "backend/common/optimizer/helper.h"
+#ifdef ENABLE_AKG
+#include "common/graph_kernel/graph_kernel_flags.h"
+#include "common/graph_kernel/adapter/graph_kernel_optimization.h"
+#endif
 
 namespace mindspore {
 namespace opt {
@@ -218,6 +222,21 @@ void GetFusionScopeComputeNodeList(const session::KernelGraph *kernel_graph,
       (*buffer_fusion_infos)[fusion_id].anf_nodes.push_back(cnode);
     }
   }
+
+#ifdef ENABLE_AKG
+  // If Graph Kernel Fusion is enabled, we will let Graph Kernel fuse these nodes if it supports.
+  if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+    auto iter = buffer_fusion_infos->begin();
+    while (iter != buffer_fusion_infos->end()) {
+      if (graphkernel::GraphKernelSupported(iter->second.anf_nodes)) {
+        MS_LOG(DEBUG) << "Fusion id: " << iter->first << ", uses Graph Kernel Fusion";
+        buffer_fusion_infos->erase(iter++);
+      } else {
+        iter++;
+      }
+    }
+  }
+#endif
 }
 
 void GetFusionScopeInputNodeList(const session::KernelGraph &kernel_graph,
@@ -313,12 +332,10 @@ void GetFusionScopeOutputNodeList(session::KernelGraph *kernel_graph,
     fusion_info.all_outputs_from_last_node = true;
     for (size_t node_idx = 0; node_idx < fusion_info.anf_nodes.size(); ++node_idx) {
       const auto &node = fusion_info.anf_nodes[node_idx];
-      auto core_type = AnfAlgo::GetCoreType(node);
-      fusion_info.core_type = core_type;
       size_t old_output_num = fusion_info.outputs_list.size();
       if (common::AnfAlgo::GetOutputTensorNum(node) == 1) {
         auto use_nodes = manager->node_users()[node];
-        for (auto use_node : use_nodes) {
+        for (const auto &use_node : use_nodes) {
           // Do not think of updatestate as real output,
           // Ensuring normal fusion requires eliminating the node of the updatestate
           if (common::AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimUpdateState)) {

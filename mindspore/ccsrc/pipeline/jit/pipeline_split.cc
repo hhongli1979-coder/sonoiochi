@@ -128,7 +128,7 @@ static CNodePtr CreateVirtualDataset(const FuncGraphPtr &func_graph) {
 
 static std::set<FuncGraphPtr> FindForwardGraph(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
   std::set<FuncGraphPtr> graph_sets;
-  if (!parallel::IsAutoParallelCareGraph(root)) {
+  if (!parallel::IsAutoParallelCareGraph(root) && !parallel::IsPynativeParallel()) {
     return graph_sets;
   }
   std::set<AnfNodePtr> input_parameters;
@@ -143,6 +143,7 @@ static std::set<FuncGraphPtr> FindForwardGraph(const FuncGraphPtr &root, const s
     auto node_users = node_users_map[input_parameter];
     for (auto node_user : node_users) {
       auto cnode = node_user.first->cast_ptr<CNode>();
+      MS_EXCEPTION_IF_NULL(cnode);
       if (IsValueNode<Primitive>(cnode->inputs()[0]) ||
           (IsValueNode<FuncGraph>(cnode->inputs()[0]) && !root->has_flag(parallel::kTraining))) {
         (void)graph_sets.insert(cnode->func_graph());
@@ -190,7 +191,8 @@ static void InsertVirtualDataset(const FuncGraphPtr &root, const std::vector<Anf
       for (const auto &node_user : node_users) {
         auto cnode = node_user.first->cast<CNodePtr>();
         for (size_t input_index = 1; input_index < cnode->inputs().size(); input_index++) {
-          if (!IsValueNode<Primitive>(cnode->inputs()[0]) && !IsValueNode<FuncGraph>(cnode->inputs()[0])) {
+          if (!IsValueNode<Primitive>(cnode->inputs()[0]) && !IsValueNode<FuncGraph>(cnode->inputs()[0]) &&
+              !IsPrimitiveCNode(cnode->input(0), prim::kPrimVmap)) {
             continue;
           }
           bool is_node_input_flag = !(IsValueNode<mindspore::tensor::Tensor>(cnode->inputs()[input_index]) ||

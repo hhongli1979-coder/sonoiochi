@@ -40,6 +40,8 @@
 #include "ops/reduce_min.h"
 #include "ops/reduce_max.h"
 #include "ops/reduce_prod.h"
+#include "ops/reduce_all.h"
+#include "ops/reduce_any.h"
 #include "abstract/abstract_function.h"
 #include "abstract/ops/infer_functions.h"
 #include "utils/ms_context.h"
@@ -54,6 +56,7 @@
 #include "ops/max_pool.h"
 #include "ops/grad/max_pool_grad.h"
 #include "ops/dropout.h"
+#include "ops/xdivy.h"
 
 namespace mindspore {
 namespace abstract {
@@ -65,6 +68,8 @@ PrimShapeDependMap &GetHostDependsMap() {
   using ShapeSet = std::set<int64_t>;
   using PrimShapeDependMap = mindspore::HashMap<std::string, ShapeSet>;
   static const auto &kAdaptiveMaxPool3DGrad = prim::kPrimAdaptiveMaxPool3DGrad->name();
+  static const auto &kAdaptiveAvgPool3D = prim::kPrimAdaptiveAvgPool3D->name();
+  static const auto &kAdaptiveAvgPool3DGrad = prim::kPrimAdaptiveAvgPool3DGrad->name();
   static const auto &kOneHot = prim::kPrimOneHot->name();
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
@@ -167,16 +172,14 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kRandomGamma, ShapeSet{0, 1}},
                                          {kDynamicBroadcastTo, ShapeSet{1}},
                                          {kNonDeterministicInts, ShapeSet{0}},
-                                         {prim::kPrimReduceMean->name(), ShapeSet{1}},
-                                         {prim::kPrimReduceMax->name(), ShapeSet{1}},
-                                         {prim::kPrimReduceMin->name(), ShapeSet{1}},
-                                         {prim::kPrimReduceProd->name(), ShapeSet{1}},
                                          {prim::kPrimArgminV2->name(), ShapeSet{1}},
                                          {kAffineGrid, ShapeSet{1}},
                                          {prim::kPrimInplaceUpdateV2->name(), ShapeSet{1}},
                                          {kTruncatedNormal, ShapeSet{0}},
                                          {kRaggedRange, ShapeSet{0, 1, 2}},
                                          {kTransposeNOD, ShapeSet{1}},
+                                         {kAdaptiveAvgPool3D, ShapeSet{1}},
+                                         {kAdaptiveAvgPool3DGrad, ShapeSet{1}},
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
                                          {kHammingWindow, ShapeSet{0}},
@@ -189,6 +192,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kStandardNormal, ShapeSet{0}},
                                          {kStandardLaplace, ShapeSet{0}},
                                          {kCropAndResizeGradImage, ShapeSet{3}},
+                                         {prim::kPrimCumSum->name(), ShapeSet{1}},
                                          {kAdaptiveMaxPool3DGrad, ShapeSet{1}}};
   return host_depends;
 }
@@ -361,8 +365,8 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimReduceSum, R{ops::ReduceSumInfer, nullptr, true}},
     {prim::kPrimReduceMean, R{ops::ReduceMeanInfer, nullptr, true}},
     {prim::kPrimReduceProd, R{ops::ReduceProdInfer, nullptr, true}},
-    {prim::kPrimReduceAll, R{InferImplReduceFunc, nullptr, true}},
-    {prim::kPrimReduceAny, R{InferImplReduceFunc, nullptr, true}},
+    {prim::kPrimReduceAll, R{ops::ReduceAllInfer, nullptr, true}},
+    {prim::kPrimReduceAny, R{ops::ReduceAnyInfer, nullptr, true}},
     {prim::kPrimReduceMax, R{ops::ReduceMaxInfer, nullptr, true}},
     {prim::kPrimReduceMin, R{ops::ReduceMinInfer, nullptr, true}},
     {prim::kPrimBiasAddGrad, R{InferImplBiasAddGrad, nullptr, true}},
@@ -381,6 +385,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimUnsortedSegmentSum, R{InferImplUnsortedSegmentSum, nullptr, true}},
     {prim::kPrimDiv, R{InferImplDiv, nullptr, true}},
     {prim::kPrimRealDiv, R{ops::RealDivInfer, nullptr, false}},
+    {prim::kPrimXdivy, R{ops::XdivyInfer, nullptr, true}},
     {prim::kPrimTranspose, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimTransposeNOD, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimStridedSlice, R{ops::StridedSliceInfer, nullptr, true}},

@@ -26,17 +26,14 @@ from mindspore.ops import functional as F
 from mindspore.ops.operations._grad_ops import MaskedSelectGrad
 from mindspore.ops import constexpr
 from mindspore.ops.operations import _grad_ops as G
-from ..primitive import Primitive
-from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _bdim_at_front, _raise_value_error, \
-    _handle_broadcasting, get_unsupported_dynamic_vmap_rule, _broadcast_by_axis, get_unop_vmap_rule
-from ..operations.array_ops import Fills
-from ..operations.array_ops import UniqueConsecutive
-from ..operations.array_ops import Col2Im
-from ..operations.array_ops import NonZero
-from ..operations.array_ops import IndexFill
-from ..operations.random_ops import RandomPoisson
-from ..composite import _VmapGeneralRule
-from ..operations.array_ops import TensorScatterElements
+from mindspore.ops.operations.array_ops import Fills, UniqueConsecutive, Col2Im, NonZero, IndexFill, \
+    TensorScatterElements
+from mindspore.ops.operations.random_ops import RandomPoisson
+from mindspore.ops.primitive import Primitive
+from mindspore.ops._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, _bdim_at_front, \
+    _raise_value_error, _handle_broadcasting, get_unsupported_dynamic_vmap_rule, _broadcast_by_axis, \
+    get_unop_vmap_rule
+from mindspore.ops.composite import _VmapGeneralRule
 
 
 @vmap_rules_getters.register(P.NoRepeatNGram)
@@ -146,15 +143,22 @@ def get_argmin_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.ArgMaxWithValue)
 @vmap_rules_getters.register(P.ArgMinWithValue)
-def get_arg_min_with_value_vmap_rule(prim, axis_size):
-    """VmapRule for `ArgMinWithValue` operations."""
+def get_arg_min_max_with_value_vmap_rule(prim, axis_size):
+    """VmapRule for `ArgMaxWithValue` and `ArgMinWithValue` operations."""
     if isinstance(prim, str):
         axis = -1
         keep_dims = False
     else:
         axis = prim.axis
         keep_dims = prim.keep_dims
+
+    cum_fun_map = {
+        "ArgMaxWithValue": P.ArgMaxWithValue,
+        "ArgMinWithValue": P.ArgMinWithValue,
+    }
+    prim_class = cum_fun_map.get(prim.name)
 
     def vmap_rule(x_bdim):
         is_all_none, result = vmap_general_preprocess(prim, x_bdim)
@@ -163,7 +167,7 @@ def get_arg_min_with_value_vmap_rule(prim, axis_size):
         var, x_dim = x_bdim
         x_ndim = ops.rank(var)
         batch_axis = _get_reduce_batch_axis(axis, x_dim, x_ndim)
-        index, out = P.ArgMinWithValue(batch_axis, keep_dims)(var)
+        index, out = prim_class(batch_axis, keep_dims)(var)
         out_dim = _get_reduce_out_keep_dim(batch_axis, x_dim, keep_dims)
         return (index, out_dim), (out, out_dim)
 
@@ -1763,15 +1767,15 @@ def get_squeeze_vmap_rule(prim, axis_size):
                 new_axis = generate_all_axis_except_first(F.rank(x))
                 batch_squeeze = P.Squeeze(axis=new_axis)
                 out = batch_squeeze(x)
-                return (out, 0)
+                return out, 0
 
             out = prim(x)
-            return (out, 0)
+            return out, 0
 
         new_axis = move_axis(prim_axis)
         batch_squeeze = P.Squeeze(axis=new_axis)
         out = batch_squeeze(x)
-        return (out, 0)
+        return out, 0
     return vmap_rule
 
 
@@ -1807,11 +1811,57 @@ def get_stridedslice_vmap_rule(prim, axis_size):
             _raise_value_error("vmap of `StridedSlice` not support `begin`, `end` or `strided` has batch dimension, "
                                "but got {}, {}, {}".format(begin_dim, end_dim, strided_dim))
 
-        # x_dim is not None, and other is None
+        # x_dim is not None, and the others are None
         x = _bdim_at_front(x, x_dim, axis_size)
         new_begin, new_end, new_strided = get_new_begin_end_strided(begin, end, strided)
         result = batch_stridedslice(x, new_begin, new_end, new_strided)
-        return (result, 0)
+        return result, 0
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(G.StridedSliceGrad)
+def get_stridedslice_grad_vmap_rule(prim, axis_size):
+    """VmapRule for `StridedSliceGrad`."""
+    new_begin_mask = prim.begin_mask * 2 + 1
+    new_end_mask = prim.end_mask * 2 + 1
+    new_ellipsis_mask = prim.ellipsis_mask
+    new_new_axis_mask = prim.new_axis_mask * 2
+    new_shrink_axis_mask = prim.shrink_axis_mask * 2
+    batch_stridedslice_grad = G.StridedSliceGrad(new_begin_mask, new_end_mask, new_ellipsis_mask, new_new_axis_mask, \
+                                        new_shrink_axis_mask)
+
+    @constexpr
+    def get_new_xshape_begin_end_strided(xshape, begin, end, strided):
+        new_xshape = (axis_size,) + xshape
+        new_begin = (0,) + begin
+        new_end = (axis_size,) + end
+        new_strided = (1,) + strided
+        return new_xshape, new_begin, new_end, new_strided
+
+    def vmap_rule(dy_bdim, xshape_bdim, begin_bdim, end_bdim, strided_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, dy_bdim, xshape_bdim, begin_bdim, end_bdim, strided_bdim)
+        if is_all_none:
+            return result
+
+        dy, dy_dim = dy_bdim
+        xshape, xshape_dim = xshape_bdim
+        begin, begin_dim = begin_bdim
+        end, end_dim = end_bdim
+        strided, strided_dim = strided_bdim
+
+        if any(dim is not None for dim in [xshape_dim, begin_dim, end_dim, strided_dim]):
+            _raise_value_error("vmap of `StridedSliceGrad` not support `xshape`, `begin`, "
+                               "`end` or `strided` has batch dimension, "
+                               "but got {}, {}, {}, {}".format(xshape_dim, begin_dim, end_dim, strided_dim))
+
+        # dy_dim and x_dim are not None, and others are None
+        dy = _bdim_at_front(dy, dy_dim, axis_size)
+
+        new_xshape, new_begin, new_end, new_strided = get_new_xshape_begin_end_strided(xshape, begin, end, strided)
+
+        result = batch_stridedslice_grad(dy, new_xshape, new_begin, new_end, new_strided)
+        return result, 0
 
     return vmap_rule
 

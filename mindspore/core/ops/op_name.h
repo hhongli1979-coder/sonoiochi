@@ -116,6 +116,7 @@ constexpr auto kPadDimSize = "pad_dim_size";
 constexpr auto kUnbiased = "unbiased";
 constexpr auto kKernelSize = "kernel_size";
 constexpr auto kKSize = "ksize";
+constexpr auto kKsizes = "ksizes";
 constexpr auto kLimit = "limit";
 constexpr auto kMagSquare = "mag_square";
 constexpr auto kMax = "max";
@@ -341,6 +342,7 @@ constexpr auto kSeed0 = "seed0";
 constexpr auto kSeed1 = "seed1";
 constexpr auto kHandle = "handle";
 constexpr auto kBatchSize = "batch_size";
+constexpr auto kDeviceNum = "device_num";
 
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;

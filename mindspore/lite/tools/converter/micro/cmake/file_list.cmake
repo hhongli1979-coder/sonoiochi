@@ -82,6 +82,7 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/concat_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/shape_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/split_fp32_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/instance_norm_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/conv2d_delegate_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/convolution_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/convolution_winograd_fp32_coder.cc
@@ -137,6 +138,7 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/relux_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/div_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/transpose_int8_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/int8/tanh_int8_coder.cc
         #### nnacl dequant coder
         ${MICRO_DIR}/coder/opcoders/nnacl/dequant/de_quant.cc
         #### custom

@@ -17,8 +17,9 @@
 """standard_method"""
 
 from __future__ import absolute_import
-from mindspore import Tensor, CSRTensor, COOTensor, ms_class
+from mindspore import Tensor, CSRTensor, COOTensor, RowTensor, ms_class
 from mindspore import dtype as mstype
+from mindspore._c_expression import Tensor as Tensor_
 
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
@@ -933,6 +934,13 @@ def pow(x, y):  # pylint: disable=redefined-builtin
     Calculate the power of Tensor.
     """
     return F.pow(x, y)
+
+
+def log(x):
+    """
+    Calculate the logarithm of Tensor.
+    """
+    return F.log(x)
 
 
 def round_(x):
@@ -1850,14 +1858,100 @@ def ms_round(*data):
     len_data = len(data)
     if len_data <= 0 or len_data > 2:
         const_utils.raise_type_error("round() requires 1 or 2 arguments.")
-    if len_data == 1:
+    if len_data == 1 or data[1] is None:
         x = data[0]
         if isinstance(x, Tensor):
             return round_(x)
-        return constant_round(*data)
+        return constant_round(x)
     if isinstance(data[0], Tensor) or isinstance(data[1], Tensor):
         const_utils.raise_type_error("When applying round() to tensor, only one tensor is supported as input.")
     return constant_round(*data)
+
+
+@constexpr
+def cast_to_int(data):
+    if isinstance(data, Tensor_):
+        data = Tensor(data, internal=True)
+    return int(data)
+
+
+def int_func(*data):
+    """Implementation of `int`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("int() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return 0
+    data = data[0]
+    if not F.isconstant(data):
+        const_utils.raise_type_error("int() does not support non-constant input.")
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("int() does not support sparse tensor input.")
+    return cast_to_int(data)
+
+
+@constexpr
+def cast_to_float(data):
+    if isinstance(data, Tensor_):
+        data = Tensor(data, internal=True)
+    return float(data)
+
+
+def float_func(*data):
+    """Implementation of `float`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("float() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return 0.0
+    data = data[0]
+    if not F.isconstant(data):
+        const_utils.raise_type_error("float() does not support non-constant input.")
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("float() does not support sparse tensor input.")
+    return cast_to_float(data)
+
+
+def list_func(*data):
+    """Implementation of `list`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("list() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return F.make_list()
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("list() does not support single sparse tensor input.")
+    if not isinstance(data, Tensor) and not hasattr(data, "__ms_iter__"):
+        data_type = F.typeof(data)
+        const_utils.raise_type_error(str(data_type) + " object is not iterable.")
+    if isinstance(data, dict):
+        data = data.keys()
+    ret = F.make_list()
+    for i in range(len(data)):
+        ret = ret + F.make_list(data[i])
+    return ret
+
+
+def tuple_func(*data):
+    """Implementation of `tuple`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("tuple() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return F.make_tuple()
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("tuple() does not support single sparse tensor input.")
+    if not isinstance(data, Tensor) and not hasattr(data, "__ms_iter__"):
+        data_type = F.typeof(data)
+        const_utils.raise_type_error(str(data_type) + " object is not iterable.")
+    if isinstance(data, dict):
+        data = data.keys()
+    ret = F.make_tuple()
+    for i in range(len(data)):
+        ret = ret + F.make_tuple(data[i])
+    return ret
 
 
 def max_tensor(*data):
@@ -1881,8 +1975,6 @@ def ms_max(*data):
         x = data[0]
         if isinstance(x, Tensor):
             return x.max()
-        if isinstance(x, dict):
-            return max_(x.keys())
         return max_(x)
     elif len_data >= 2:
         tensor_num = 0
@@ -1917,8 +2009,6 @@ def ms_min(*data):
         x = data[0]
         if isinstance(x, Tensor):
             return x.min()
-        if isinstance(x, dict):
-            return min_(x.keys())
         return min_(x)
     elif len_data >= 2:
         tensor_num = 0
@@ -1932,8 +2022,16 @@ def ms_min(*data):
     return min_(*data)
 
 
+@constexpr
+def python_len(data):
+    """Return the result of python built-in len function"""
+    return len(data)
+
+
 def ms_len(data):
     """Implementation of `len`."""
+    if not isinstance(data, Tensor) and F.isconstant(data):
+        return python_len(data)
     return data.__len__()
 
 
@@ -2108,9 +2206,19 @@ def bitwise_xor(x, y):
     return F.bitwise_xor(x, y)
 
 
+def square(x):
+    """Returns square of a tensor element-wise."""
+    return F.square(x)
+
+
 def tan(x):
     """Returns tangent of `x`."""
     return F.tan(x)
+
+
+def tanh(x):
+    """Returns hyperbolic tangent of `x`."""
+    return F.tanh(x)
 
 
 def cosh(x):
@@ -2798,3 +2906,24 @@ def isfinite(x):
     Refer to :func:`mindspore.ops.isfinite` for more details.
     """
     return F.isfinite(x)
+
+
+def cos(x):
+    r"""
+    Computes cosine of input element-wise.
+    """
+    return F.cos(x)
+
+
+def acos(x):
+    r"""
+    Computes arccosine of input tensors element-wise.
+    """
+    return F.acos(x)
+
+
+def acosh(x):
+    r"""
+    Computes inverse hyperbolic cosine of the inputs element-wise.
+    """
+    return F.acosh(x)

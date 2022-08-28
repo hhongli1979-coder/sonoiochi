@@ -69,6 +69,8 @@ constexpr auto kGatherDGradV2 = "GatherDGradV2";
 constexpr auto kResizeNearestNeighborV2 = "ResizeNearestNeighborV2";
 constexpr auto kResizeNearestNeighborV2Grad = "ResizeNearestNeighborV2Grad";
 constexpr auto kUpdateCache = "UpdateCache";
+constexpr auto kIm2Col = "Im2Col";
+constexpr auto kCol2Im = "Col2Im";
 constexpr auto kCacheSwapTable = "CacheSwapTable";
 constexpr auto kSubAndFilter = "SubAndFilter";
 constexpr auto kPadAndShift = "PadAndShift";
@@ -92,6 +94,8 @@ constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
+constexpr auto kKLDivLoss = "KLDivLoss";
+constexpr auto kKLDivLossGrad = "KLDivLossGrad";
 constexpr auto kSampleDistortedBoundingBoxV2 = "SampleDistortedBoundingBoxV2";
 constexpr auto kSparseToDenseV2 = "SparseToDenseV2";
 constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
@@ -112,6 +116,8 @@ constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
 constexpr auto kUniqueConsecutive = "UniqueConsecutive";
 constexpr auto kRandomShuffle = "RandomShuffle";
+constexpr auto kHSigmoid = "HSigmoid";
+constexpr auto kHSigmoidGrad = "HSigmoidGrad";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,           kMaskedSelect,          kMaskedSelectGrad,
                                           kDynamicStitch,      kSearchSorted,          kResizeBilinear,
@@ -149,8 +155,12 @@ const std::set<std::string> kDynamicInputOps{kPrint,
                                              kIdentityN,
                                              kSparseConcat};
 const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
+  {kKLDivLoss, "KLDiv"},
+  {kKLDivLossGrad, "KlDivLossGrad"},
   {kHistogram, "HistogramD"},
   {kMaxPoolV1, "MaxPool"},
+  {kCol2Im, "Col2im"},
+  {kIm2Col, "Im2col"},
   {kMaxPoolGradV1, "MaxPoolGrad"},
   {kUpsampleNearest3D, "UpsampleNearest3d"},
   {kUpsampleNearest3DGrad, "UpsampleNearest3dGrad"},
@@ -168,7 +178,9 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kAvgPoolV1, "AvgPool"},
   {kNonZero, "Where"},
   {kAvgPoolGradV1, "AvgPoolGrad"},
-  {kTensorScatterElements, "ScatterElements"}};
+  {kTensorScatterElements, "ScatterElements"},
+  {kHSigmoid, "HardSigmoid"},
+  {kHSigmoidGrad, "HardSigmoidGrad"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number

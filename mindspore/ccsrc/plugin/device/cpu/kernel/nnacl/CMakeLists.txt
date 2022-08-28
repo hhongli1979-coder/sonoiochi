@@ -64,6 +64,11 @@ if(APPLE OR PLATFORM_ARM32 OR PLATFORM_ARM64 OR PLATFORM_MCU)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing \
         -ffunction-sections -fdata-sections -ffast-math")
     endif()
+elseif(NOT MSVC)
+    if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
+            -fdata-sections")
+    endif()
 endif()
 
 if(NOT MSVC)
@@ -97,7 +102,8 @@ list(REMOVE_ITEM KERNEL_SRC ${KERNEL_AVX512_FILE})
 
 set(KERNEL_AVX_FILE ${NNACL_DIR}/fp32/conv_sw_avx_fp32.c
                     ${NNACL_DIR}/fp32/conv_1x1_avx_fp32.c
-                    ${NNACL_DIR}/fp32/matmul_avx_fp32.c)
+                    ${NNACL_DIR}/fp32/matmul_avx_fp32.c
+                    ${NNACL_DIR}/fp32/conv_depthwise_avx_fp32.c)
 list(REMOVE_ITEM KERNEL_SRC ${KERNEL_AVX_FILE})
 
 if(NOT MSLITE_ENABLE_RUNTIME_PASS)
@@ -192,8 +198,12 @@ if("${X86_64_SIMD}" STREQUAL "avx512")
         set_property(SOURCE ${HPC_SRC} PROPERTY LANGUAGE C)
     endif()
 
+    file(GLOB ASSEMBLY_AVX512_SRC ${NNACL_DIR}/assembly/avx512/*.S)
+    set_property(SOURCE ${ASSEMBLY_AVX512_SRC} PROPERTY LANGUAGE C)
+
     set(MS_X86_AVX512_SRC
             ${HPC_SRC}
+            ${ASSEMBLY_AVX512_SRC}
             ${KERNEL_AVX512_FILE})
 
     set_source_files_properties(${MS_X86_AVX512_SRC} PROPERTIES LANGUAGE C
@@ -207,7 +217,9 @@ if(APPLE)
 endif()
 
 ########################### build nnacl library ########################
+if(NOT MSVC)
 string(REPLACE "-fvisibility=hidden" "-fvisibility=default" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
+endif()
 
 add_library(nnacl_mid OBJECT ${KERNEL_SRC} ${TRAIN_SRC} ${ASSEMBLY_SRC} ${MS_X86_SIMD_SRC})
 

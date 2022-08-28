@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -136,7 +136,7 @@ class MS_CORE_API Type : public Value {
   /// \return The clone of the Type object.
   virtual TypePtr Clone() const { return DeepCopy(); }
 
-  std::size_t hash() const override { return std::hash<int>{}(static_cast<int>(type_id())); }
+  std::size_t hash() const override { return static_cast<size_t>(type_id()); }
   std::string ToString() const override { return TypeIdLabel(meta_type_); }
 
   /// \brief Get Type object ToReprString description.

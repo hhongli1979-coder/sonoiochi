@@ -95,6 +95,7 @@ from .conv2d_backprop_filter_ds import _conv2d_backprop_filter_ds_tbe
 from .conv2d_backprop_input_ds import _conv2d_backprop_input_ds_tbe
 from .conv2d_transpose import _conv2d_transpose_tbe
 from .confusion_mul_grad import _confusion_mul_grad_tbe
+from .dilation import _dilation_tbe
 from .dropout_do_mask import _dropout_do_mask_tbe
 from .dropout_do_mask_ds import _dropout_do_mask_ds_tbe
 from .dropout_do_mask_v3 import _dropout_do_mask_v3_tbe
@@ -581,6 +582,7 @@ from .exp_ds import _exp_ds_tbe
 from .log_ds import _log_ds_tbe
 from .cdist import _cdist_tbe
 from .cdist_grad import _cdist_grad_tbe
+from .pdist import _pdist_tbe
 from .neg_ds import _neg_ds_tbe
 from .not_equal_ds import _not_ds_equal_tbe
 from .reciprocal_ds import _reciprocal_ds_tbe

@@ -22,16 +22,14 @@ from mindspore.common import dtype as mstype
 from mindspore.nn.grad.cell_grad import _JvpInner
 from mindspore.nn.grad.cell_grad import _VjpInner
 from mindspore.nn.grad.cell_grad import _LinearizeInner
-from mindspore.ops.primitive import constexpr, Primitive
+from mindspore.ops.primitive import constexpr
 from mindspore.ops.function import ones, expand_dims
-from ...composite import _Grad, _TaylorOperation
-from ... import operations as P
+from mindspore.ops.composite import _Grad, _TaylorOperation
+from mindspore.ops import operations as P
 
 cast = P.Cast()
 dtype = P.DType()
 zeros = P.Zeros()
-tuple_len = Primitive("tuple_len")
-list_len = Primitive("list_len")
 
 
 @constexpr
@@ -124,8 +122,8 @@ def grad(fn, grad_position=0, weights=None, has_aux=False):
         ...     return res, z
         >>> x = Tensor([3, 3], mindspore.float32)
         >>> y = Tensor([0, 0], mindspore.float32)
-        >>> z = Tensor([2, 2], mindspore.float32)
-        >>> gradient, aux = grad(net, (1, 2), None, True)(x, y)
+        >>> z = Tensor([5, 5], mindspore.float32)
+        >>> gradient, aux = grad(fn, (1, 2), None, True)(x, y, z)
         >>> print(gradient)
         (Tensor(shape=[2], dtype=Float32, value= [ 7.50000000e+01,  7.50000000e+01]),
          Tensor(shape=[2], dtype=Float32, value= [ 3.00000000e+01,  3.00000000e+01]))
@@ -230,9 +228,9 @@ def value_and_grad(fn, grad_position=0, weights=None, has_aux=False):
         >>> grad_fn = value_and_grad(net, grad_position=1)
         >>> output, inputs_gradient = grad_fn(x, y, z)
         >>> print(output)
-        [ -0.  18.]
+        [ -0. 18.]
         >>> print(inputs_gradient)
-        [0, 6.]
+        [0. 6.]
         >>>
         >>> # Function object to be differentiated
         >>> def fn(x, y, z):
@@ -240,8 +238,8 @@ def value_and_grad(fn, grad_position=0, weights=None, has_aux=False):
         ...     return res, z
         >>> x = Tensor(np.array([3, 3]).astype(np.float32))
         >>> y = Tensor(np.array([0, 0]).astype(np.float32))
-        >>> z = Tensor(np.array([2, 2]).astype(np.float32))
-        >>> output, inputs_gradient = grad(net, grad_position=(1, 2), weights=None, has_aux=True)(x, y)
+        >>> z = Tensor(np.array([5, 5]).astype(np.float32))
+        >>> output, inputs_gradient = value_and_grad(fn, grad_position=(1, 2), weights=None, has_aux=True)(x, y, z)
         >>> print(output)
         (Tensor(shape=[2], dtype=Float32, value= [ 7.50000000e+01,  7.50000000e+01]),
          Tensor(shape=[2], dtype=Float32, value= [ 5.00000000e+00,  5.00000000e+00]))
@@ -405,13 +403,13 @@ def jet(fn, primals, series):
     """
     primals, series = _check_jet_inputs(primals, series)
     derivative_fn = _taylor(fn)
-    if isinstance(primals, list) and list_len(primals) > 1:
+    if isinstance(primals, list) and len(primals) > 1:
         inputs = map(_preprocess_jet, primals, series)
         outputs = derivative_fn(*inputs)
     else:
         inputs = _preprocess_jet(primals, series)
         outputs = derivative_fn(inputs)
-    if isinstance(outputs, tuple) and tuple_len(outputs) > 1:
+    if isinstance(outputs, tuple) and len(outputs) > 1:
         out_primals = []
         out_series = []
         for element in outputs:
@@ -530,7 +528,7 @@ def derivative(fn, primals, order):
         series[0] = series_one
         inputs = concat_op((expand_dims(primals, 0), series))
         outputs = derivative_fn(inputs)
-    if isinstance(outputs, tuple) and tuple_len(outputs) > 1:
+    if isinstance(outputs, tuple) and len(outputs) > 1:
         out_primals = []
         out_series = []
         for element in outputs:
@@ -544,28 +542,28 @@ def derivative(fn, primals, order):
 
 def jvp(fn, inputs, v):
     """
-    Compute the jacobian-vector-product of the given network.
+    Compute the jacobian-vector-product of the given network. `jvp` matches
+    `forward-mode differentiation <https://www.mindspore.cn/docs/en/master/design/auto_gradient.html#forward-mode-ad>`_.
 
     Args:
-        fn (Union[Function, Cell]): The function or net that takes Tensor inputs and returns single tensor or tuple of
+        fn (Union[Function, Cell]): The function or net that takes Tensor inputs and returns single Tensor or tuple of
             Tensors.
-        inputs (Union[Tensor, Tuple or List of Tensors]): The inputs to `fn`.
-        v (Union[Tensor, Tuple or or List of Tensors]): The shape and type of v should be the same as inputs.
+        inputs (Union[Tensor, tuple[Tensor], list[Tensor]]): The inputs to `fn` .
+        v (Union[Tensor, tuple[Tensor], list[Tensor]]): The vector in jacobian-vector-product. The shape and type of `v`
+            should be the same as `inputs` .
 
     Returns:
-        Tuple, tuple of output and jvp.
-
-        - **netout** (Tensor or Tuple of Tensors) - The output of "fn(inputs)".
-        - **jvp** (Tensor or Tuple of Tensors) - The result of the dot product.
+        - **net_output** (Union[Tensor, tuple[Tensor]]) - The result of `fn(inputs)` .
+        - **jvp** (Union[Tensor, tuple[Tensor]]) - The result of jacobian-vector-product.
 
     Raises:
-        TypeError: If the input is not a tensor or tuple or list of tensors.
+        TypeError: `inputs` or `v` does not belong to required types.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> class Net(nn.Cell):
         ...     def construct(self, x, y):
@@ -573,7 +571,7 @@ def jvp(fn, inputs, v):
         >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
         >>> y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
         >>> v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
-        >>> output = F.jvp(Net(), (x, y), (v, v))
+        >>> output = ops.jvp(Net(), (x, y), (v, v))
         >>> print(output[0])
         [[ 2. 10.]
          [30. 68.]]
@@ -667,28 +665,31 @@ def linearize(fn, inputs):
 
 def vjp(fn, inputs, v):
     """
-    Compute the vector-jacobian-product of the given network.
+    Compute the vector-jacobian-product of the given network. `vjp` matches
+    `reverse-mode differentiation <https://www.mindspore.cn/docs/en/master/design/auto_gradient.html#reverse-mode-ad>`_.
+
+    Note:
+        This function is subjected to change in the future.
 
     Args:
-        fn (Union[Function, Cell]): The function or net that takes Tensor inputs and returns single tensor or tuple of
+        fn (Union[Function, Cell]): The function or net that takes Tensor inputs and returns single Tensor or tuple of
             Tensors.
-        inputs (Union[Tensor, Tuple or List of Tensors]): The inputs to `fn`.
-        v (Union[Tensor, Tuple or List of Tensors]): The shape and type of v should be the same as outputs.
+        inputs (Union[Tensor, tuple[Tensor], list[Tensor]]): The inputs to `fn` .
+        v (Union[Tensor, tuple[Tensor], list[Tensor]]): The vector in vector-jacobian-product. The shape and type of `v`
+            should be the same as `fn(inputs)` .
 
     Returns:
-        Tuple, tuple of output and vjp.
-
-        - **netout** (Tensor or Tuple of Tensors) - The output of "fn(inputs)".
-        - **vjp** (Tensor or Tuple of Tensors) - The result of the dot product.
+        - **net_output** (Union[Tensor, tuple[Tensor]]) - The result of `fn(inputs)` .
+        - **vjp** (Union[Tensor, tuple[Tensor]]) - The result of vector-jacobian-product.
 
     Raises:
-        TypeError: If the input is not a tensor or tuple or list of tensors.
+        TypeError: `inputs` or `v` does not belong to required types.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> class Net(nn.Cell):
         ...     def construct(self, x, y):
@@ -696,7 +697,7 @@ def vjp(fn, inputs, v):
         >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
         >>> y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
         >>> v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
-        >>> output = F.vjp(Net(), (x, y), v)
+        >>> output = ops.vjp(Net(), (x, y), v)
         >>> print(output[0])
         [[ 2. 10.]
          [30. 68.]]

@@ -28,14 +28,17 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
   graph_ = std::make_shared<Graph>();
   auto ret = Serialization::Load(model_data, data_size, model_type, graph_.get());
   if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Serialization::Load model failed.";
     return ret;
   }
   session_ = InferSession::CreateSession(model_context);
   if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Create session failed.";
     return kLiteNullptr;
   }
   ret = session_->Init(model_context);
   if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Init session failed.";
     return ret;
   }
   if (MsContext::GetInstance() == nullptr) {
@@ -54,7 +57,31 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
 }
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
-  return kSuccess;
+  MS_EXCEPTION_IF_NULL(session_);
+
+  if (inputs.empty()) {
+    MS_LOG(ERROR) << "Inputs is null.";
+    return kLiteInputParamInvalid;
+  }
+  if (dims.empty()) {
+    MS_LOG(ERROR) << "Dims is null.";
+    return kLiteInputParamInvalid;
+  }
+  if (inputs.size() != dims.size()) {
+    MS_LOG(ERROR) << "The size of inputs does not match the size of dims.";
+    return kLiteInputParamInvalid;
+  }
+  auto model_inputs = session_->GetInputs();
+  if (model_inputs.empty()) {
+    MS_LOG(ERROR) << "The inputs of model is null.";
+    return kLiteParamInvalid;
+  }
+  if (inputs.size() != model_inputs.size()) {
+    MS_LOG(ERROR) << "The size of inputs is incorrect.";
+    return kLiteInputParamInvalid;
+  }
+  std::vector<mindspore::tensor::TensorPtr> resize_inputs = TensorUtils::MSTensorToTensorPtr(inputs);
+  return session_->Resize(resize_inputs, dims);
 }
 
 std::vector<MSTensor> ModelImpl::GetInputs() {

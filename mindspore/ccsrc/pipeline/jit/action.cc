@@ -64,14 +64,19 @@
 namespace mindspore {
 namespace pipeline {
 namespace {
-bool ExistControlFlow(const FuncGraphPtr &func_graph) { return !func_graph->func_graphs_used_total().empty(); }
+bool ExistControlFlow(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  return !func_graph->func_graphs_used_total().empty();
+}
 
 bool EnableGradForScalar(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
   return MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && abs->BuildType() != nullptr &&
          abs->BuildType()->isa<Number>();
 }
 
 bool EnableTupleBroaden(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
   return abs->isa<abstract::AbstractTuple>() && abs->cast<abstract::AbstractTuplePtr>()->ContainsAllBroadenTensors();
 }
 
@@ -783,10 +788,7 @@ static bool IsCtrlSink() {
     return false;
   }
 
-  if (!ms_ctx->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
-    return false;
-  }
-  return true;
+  return ms_ctx->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
 }
 
 bool CheckGraphOutputConstOrParameter(const FuncGraphPtr &func_graph) {
@@ -853,7 +855,7 @@ bool EliminateAdRelatedSpecialOpNode(const ResourcePtr &resource) {
 
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
-    if (!node->isa<CNode>()) {
+    if (node == nullptr || !node->isa<CNode>()) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
@@ -904,7 +906,7 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
 
 bool ExistTarget(const std::vector<AnfNodePtr> &all_nodes, const std::string &target) {
   for (const auto &node : all_nodes) {
-    if (!node->isa<CNode>()) {
+    if (node == nullptr || !node->isa<CNode>()) {
       continue;
     }
     if (GetCNodeTarget(node) == target) {
@@ -951,6 +953,9 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
     backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
   };
+
+  auto jit_level = pipeline::GetJitLevel();
+  func_graph->set_attr(kAttrJitLevel, MakeValue<std::string>(jit_level));
 
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
   // GPU/CPU no need set any context.
@@ -1109,7 +1114,7 @@ bool TaskEmitAction(const ResourcePtr &resource) {
     resource->SetResult(kOutput, graph_id);
     return true;
   }
-  std::vector<PrimitivePtr> cut_list = compile::nonlinear_ops;
+  std::vector<PrimitivePtr> cut_list = compile::GetNonlinearOps();
   if (bc_ptr->name() == kMsConvert) {
     cut_list = compile::GetMsNonlinearOps();
   }
@@ -1369,8 +1374,6 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &resource) {
 
 bool PipelineSplitAction(const ResourcePtr &resource) { return PipelineSplitPass(resource); }
 
-bool PynativeShardAction(const ResourcePtr &resource) { return PynativeShardPass(resource); }
-
 bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource); }
 
 bool GeSpecializedAction(const ResourcePtr &resource) { return GeSpecializedPass(resource); }
@@ -1516,8 +1519,6 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("inline", OptInlineAction));
   // Add pre-ad, post-inline python pass stub.
   (void)actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
-  // Handle the pynative shard.
-  (void)actions.emplace_back(std::make_pair("pynative_shard", PynativeShardAction));
   // Do PipelineSplit action.
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
 
