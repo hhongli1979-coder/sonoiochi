@@ -55,16 +55,18 @@ struct DataConvert {
   static ValuePtr VectorRefToValue(const VectorRef &vec_ref);
   static void ConvertTupleArg(py::tuple *res, size_t *const index, const py::tuple &arg);
   static py::tuple ConvertArgs(const py::tuple &args);
-  static void GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target);
-  static void ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_run_info,
+  static void GetInputTensor(BaseOpRunInfo *base_op_run_info, const PrimitivePtr &op_prim,
+                             const std::vector<ValuePtr> &input_value,
+                             const std::string &device_target);
+  static void ConvertCSRTensorToTensorList(BaseOpRunInfo *base_op_run_info,
                                            const tensor::CSRTensorPtr &csr_tensor, const PrimitivePtr &op_prim);
-  static void ConvertValueTupleToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq);
-  static void PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
-                                       const PrimitivePtr &op_prim, size_t index);
-  static void ConvertTupleValueToTensor(const BaseOpRunInfo &base_op_run_info, const ValueSequencePtr &value_seq,
-                                        const PrimitivePtr &op_prim, size_t index);
-  static void ConvertValueToTensor(const BaseOpRunInfo &base_op_run_info, const ValuePtr &v, size_t index,
-                                   const PrimitivePtr &op_prim);
+  static void ConvertValueTupleToTensor(BaseOpRunInfo *base_op_run_info, const ValueSequencePtr &value_seq);
+  static void PlantTensorTupleToVector(BaseOpRunInfo *base_op_run_info, const ValueSequencePtr &value_seq,
+                                       const PrimitivePtr &op_prim, size_t index, size_t input_value_size);
+  static void ConvertTupleValueToTensor(BaseOpRunInfo *base_op_run_info, const ValueSequencePtr &value_seq,
+                                        const PrimitivePtr &op_prim, size_t index, size_t input_value_size);
+  static void ConvertValueToTensor(BaseOpRunInfo *base_op_run_info, const ValuePtr &v, size_t index,
+                                   const PrimitivePtr &op_prim, size_t input_value_size);
   static bool NeedConvertConstInputToAttr(const BaseOpRunInfo &base_op_run_info, const PrimitivePtr &op_prim,
                                           const std::string &device_target,
                                           mindspore::HashSet<size_t> *input_to_attr_ptr);

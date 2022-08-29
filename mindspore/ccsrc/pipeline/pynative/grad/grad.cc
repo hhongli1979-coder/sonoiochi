@@ -1446,7 +1446,7 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info, co
     SaveOutputNodeMap(obj_id, v, cnode);
     DoOpGrad(op_run_info, cnode, v);
     // Dynamic shape should update to top cell
-    if (PyNativeAlgo::Common::IsDynamicShape(op_run_info)) {
+    if (PyNativeAlgo::Common::IsDynamicShape(op_run_info->base_op_run_info)) {
       top_cell()->set_dynamic_shape(true);
     }
   }

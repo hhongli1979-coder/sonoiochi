@@ -308,9 +308,8 @@ bool DataConvert::RunOpConvertConstInputToAttr(const ValuePtr &v,
   return true;
 }
 
-void DataConvert::PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
-                                           const PrimitivePtr &op_prim, size_t index) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
+void DataConvert::PlantTensorTupleToVector(BaseOpRunInfo *base_op_run_info, const ValueSequencePtr &value_seq,
+                                           const PrimitivePtr &op_prim, size_t index, size_t input_value_size) {
   MS_EXCEPTION_IF_NULL(value_seq);
   MS_EXCEPTION_IF_NULL(op_prim);
   for (const auto &v : value_seq->value()) {
@@ -323,13 +322,13 @@ void DataConvert::PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_in
     if (tensor->is_parameter()) {
       tensor_mask = kParameterWeightTensorMask;
     }
-    (void)op_run_info->base_op_run_info.input_tensor.emplace_back(tensor);
-    (void)op_run_info->base_op_run_info.input_mask.emplace_back(tensor_mask);
+    (void)base_op_run_info->input_tensor.emplace_back(tensor);
+    (void)base_op_run_info->input_mask.emplace_back(tensor_mask);
   }
   if (op_prim->HasAttr(kAttrDynInputSizes)) {
     int64_t elem_size = SizeToLong(value_seq->size());
     auto dyn_v = GetValue<const std::vector<int64_t>>(op_prim->GetAttr(kAttrDynInputSizes));
-    if (dyn_v.size() != op_run_info->input_value.size()) {
+    if (dyn_v.size() != input_value_size) {
       for (size_t i = dyn_v.size(); i < index; ++i) {
         dyn_v.emplace_back(-1);
       }
@@ -351,9 +350,8 @@ void DataConvert::PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_in
   }
 }
 
-void DataConvert::ConvertValueTupleToTensor(const FrontendOpRunInfoPtr &op_run_info,
+void DataConvert::ConvertValueTupleToTensor(BaseOpRunInfo *base_op_run_info,
                                             const ValueSequencePtr &value_seq) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(value_seq);
   ValueTuplePtr value_tuple;
   if (value_seq->isa<ValueList>()) {
@@ -364,12 +362,11 @@ void DataConvert::ConvertValueTupleToTensor(const FrontendOpRunInfoPtr &op_run_i
   MS_EXCEPTION_IF_NULL(value_tuple);
   auto tensor_ptr = opt::CreateTupleTensor(value_tuple);
   MS_EXCEPTION_IF_NULL(tensor_ptr);
-  (void)op_run_info->base_op_run_info.input_tensor.emplace_back(tensor_ptr);
+  (void)base_op_run_info->input_tensor.emplace_back(tensor_ptr);
 }
 
-void DataConvert::ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_run_info,
+void DataConvert::ConvertCSRTensorToTensorList(BaseOpRunInfo *base_op_run_info,
                                                const tensor::CSRTensorPtr &csr_tensor, const PrimitivePtr &op_prim) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(op_prim);
   MS_EXCEPTION_IF_NULL(csr_tensor);
   constexpr int input_num = 3;
@@ -378,43 +375,41 @@ void DataConvert::ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_ru
     MS_LOG(DEBUG) << "input_names are nullptr";
     return;
   }
-  (void)op_run_info->base_op_run_info.input_tensor.emplace_back(csr_tensor->GetIndptr());
-  (void)op_run_info->base_op_run_info.input_tensor.emplace_back(csr_tensor->GetIndices());
-  (void)op_run_info->base_op_run_info.input_tensor.emplace_back(csr_tensor->GetValues());
-  const auto it = op_run_info->base_op_run_info.input_mask.end();
-  (void)op_run_info->base_op_run_info.input_mask.insert(it, input_num, kParameterDataTensorMask);
+  (void)base_op_run_info->input_tensor.emplace_back(csr_tensor->GetIndptr());
+  (void)base_op_run_info->input_tensor.emplace_back(csr_tensor->GetIndices());
+  (void)base_op_run_info->input_tensor.emplace_back(csr_tensor->GetValues());
+  const auto it = base_op_run_info->input_mask.end();
+  (void)base_op_run_info->input_mask.insert(it, input_num, kParameterDataTensorMask);
   op_prim->set_attr("is_csr", MakeValue(true));
   op_prim->set_attr("dense_shape", MakeValue(csr_tensor->shape()));
 }
 
-void DataConvert::ConvertTupleValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
-                                            const PrimitivePtr &op_prim, size_t index) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
+void DataConvert::ConvertTupleValueToTensor(BaseOpRunInfo *base_op_run_info, const ValueSequencePtr &value_seq,
+                                            const PrimitivePtr &op_prim, size_t index, size_t input_value_size) {
   MS_EXCEPTION_IF_NULL(value_seq);
   MS_EXCEPTION_IF_NULL(op_prim);
 
   const auto &tuple_inputs = value_seq->value();
   if (tuple_inputs.empty()) {
     if (kAxisNone.find(op_prim->name()) != kAxisNone.end()) {
-      (void)op_run_info->base_op_run_info.input_tensor.emplace_back(
+      (void)base_op_run_info->input_tensor.emplace_back(
         std::make_shared<tensor::Tensor>(static_cast<int64_t>(0), kInt64));
-      (void)op_run_info->base_op_run_info.input_mask.emplace_back(kParameterDataTensorMask);
+      (void)base_op_run_info->input_mask.emplace_back(kParameterDataTensorMask);
       return;
     } else {
       MS_LOG(EXCEPTION) << "The size of input list or tuple is 0!";
     }
   }
   if (tuple_inputs[0]->isa<tensor::Tensor>()) {
-    PlantTensorTupleToVector(op_run_info, value_seq, op_prim, index);
+    PlantTensorTupleToVector(base_op_run_info, value_seq, op_prim, index, input_value_size);
   } else {
-    ConvertValueTupleToTensor(op_run_info, value_seq);
-    (void)op_run_info->base_op_run_info.input_mask.emplace_back(kValueNodeTensorMask);
+    ConvertValueTupleToTensor(base_op_run_info, value_seq);
+    (void)base_op_run_info->input_mask.emplace_back(kValueNodeTensorMask);
   }
 }
 
-void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index,
-                                       const PrimitivePtr &op_prim) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
+void DataConvert::ConvertValueToTensor(BaseOpRunInfo *base_op_run_info, const ValuePtr &v, size_t index,
+                                       const PrimitivePtr &op_prim, size_t input_value_size) {
   MS_EXCEPTION_IF_NULL(v);
   MS_EXCEPTION_IF_NULL(op_prim);
   tensor::TensorPtr tensor_ptr = nullptr;
@@ -440,10 +435,10 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
     tensor_ptr = std::make_shared<tensor::Tensor>(input, kInt64);
     tensor_mask = kValueNodeTensorMask;
   } else if (v->isa<ValueSequence>()) {
-    ConvertTupleValueToTensor(op_run_info, v->cast<ValueSequencePtr>(), op_prim, index);
+    ConvertTupleValueToTensor(base_op_run_info, v->cast<ValueSequencePtr>(), op_prim, index, input_value_size);
     return;
   } else if (v->isa<tensor::CSRTensor>()) {
-    ConvertCSRTensorToTensorList(op_run_info, v->cast<tensor::CSRTensorPtr>(), op_prim);
+    ConvertCSRTensorToTensorList(base_op_run_info, v->cast<tensor::CSRTensorPtr>(), op_prim);
     return;
   } else if (v->isa<None>()) {
     return;
@@ -451,8 +446,8 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
     MS_LOG(EXCEPTION) << "Run op inputs type is invalid!";
   }
   MS_EXCEPTION_IF_NULL(tensor_ptr);
-  (void)op_run_info->base_op_run_info.input_tensor.emplace_back(tensor_ptr);
-  (void)op_run_info->base_op_run_info.input_mask.emplace_back(tensor_mask);
+  (void)base_op_run_info->input_tensor.emplace_back(tensor_ptr);
+  (void)base_op_run_info->input_mask.emplace_back(tensor_mask);
 }
 
 bool DataConvert::NeedConvertConstInputToAttr(const BaseOpRunInfo &base_op_run_info, const PrimitivePtr &op_prim,
@@ -479,12 +474,11 @@ bool DataConvert::NeedConvertConstInputToAttr(const BaseOpRunInfo &base_op_run_i
   return !input_to_attr_ptr->empty();
 }
 
-void DataConvert::GetInputTensor(const BaseOpRunInfo &base_op_run_info, const PrimitivePtr &op_prim,
+void DataConvert::GetInputTensor(BaseOpRunInfo *base_op_run_info, const PrimitivePtr &op_prim,
                                  const std::vector<ValuePtr> &input_value,
-                                 const std::vector<std::pair<size_t, ValuePtr>> &index_with_value,
                                  const std::string &device_target) {
   mindspore::HashSet<size_t> input_to_attr = {};
-  bool need_convert_input_to_attr = NeedConvertConstInputToAttr(base_op_run_info, device_target, &input_to_attr);
+  bool need_convert_input_to_attr = NeedConvertConstInputToAttr(*base_op_run_info, op_prim, device_target, &input_to_attr);
   MS_LOG(DEBUG) << "Need convert input to addr " << need_convert_input_to_attr;
 
   // Get input tensors.
@@ -498,7 +492,7 @@ void DataConvert::GetInputTensor(const BaseOpRunInfo &base_op_run_info, const Pr
       continue;
     }
     // Mark tensors, common tensor data : 0, weight param: 1, valuenode(float_, int_): 2
-    ConvertValueToTensor(op_run_info, input_object, index, op_prim);
+    ConvertValueToTensor(base_op_run_info, input_object, index, op_prim, input_value.size());
   }
   op_prim->EndRecordAddAttr();
 }

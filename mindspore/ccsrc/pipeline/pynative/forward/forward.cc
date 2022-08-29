@@ -83,15 +83,15 @@ MsBackendPolicy GetBackendPolicy(const std::string &device_target) {
   return backend_policy;
 }
 
-void GetSingleOpGraphInfo(const BaseOpRunInfo &base_op_run_info, const PrimitivePtr &op_prim) {
-  const std::vector<tensor::TensorPtr> &input_tensors = base_op_run_info.input_tensor;
-  const std::vector<int64_t> &tensors_mask = base_op_run_info.input_mask;
+void GetSingleOpGraphInfo(BaseOpRunInfo *base_op_run_info, const PrimitivePtr &op_prim) {
+  const std::vector<tensor::TensorPtr> &input_tensors = base_op_run_info->input_tensor;
+  const std::vector<int64_t> &tensors_mask = base_op_run_info->input_mask;
   if (input_tensors.size() != tensors_mask.size()) {
     MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
                       << tensors_mask.size();
   }
   std::ostringstream buf;
-  buf << base_op_run_info.op_name;
+  buf << base_op_run_info->op_name;
   bool has_const_input = false;
   MS_EXCEPTION_IF_NULL(op_prim);
   bool has_hidden_side_effect = op_prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_HIDDEN);
@@ -129,7 +129,7 @@ void GetSingleOpGraphInfo(const BaseOpRunInfo &base_op_run_info, const Primitive
   // shapes are the same but values are different
   if (has_const_input) {
     buf << "_";
-    auto abstr = base_op_run_info.abstract;
+    auto abstr = base_op_run_info->abstract;
     MS_EXCEPTION_IF_NULL(abstr);
     auto build_shape = abstr->BuildShape();
     MS_EXCEPTION_IF_NULL(build_shape);
@@ -143,7 +143,7 @@ void GetSingleOpGraphInfo(const BaseOpRunInfo &base_op_run_info, const Primitive
   if (has_hidden_side_effect) {
     buf << "_" << std::to_string(op_prim->id());
   }
-  base_op_run_info.graph_info = buf.str();
+  base_op_run_info->graph_info = buf.str();
 }
 
 void SetNonCostantValueAbs(const AbstractBasePtr &abs, const std::string &id) {
@@ -360,7 +360,7 @@ bool ForwardExecutor::GetOutputAbstract(const FrontendOpRunInfoPtr &op_run_info)
   auto shape = abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape);
   op_run_info->base_op_run_info.has_dynamic_output = shape->IsDynamic();
-  if (PyNativeAlgo::Common::IsDynamicShape(op_run_info)) {
+  if (PyNativeAlgo::Common::IsDynamicShape(op_run_info->base_op_run_info)) {
     MS_LOG(DEBUG) << "Set dynamic op " << op_name;
   }
   return prim_cache_hit;
@@ -443,7 +443,7 @@ ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info, boo
   }
 
   // Add output abstract info into cache, the const value needs to infer evert step
-  if (!prim_cache_hit && !PyNativeAlgo::Common::IsDynamicShape(op_run_info)) {
+  if (!prim_cache_hit && !PyNativeAlgo::Common::IsDynamicShape(op_run_info->base_op_run_info)) {
     AbsCacheKey key{prim->name(), prim->Hash(), prim->attrs()};
     auto &out = prim_abs_list_[key];
     out[op_run_info->input_abs].abs = op_run_info->base_op_run_info.abstract;
@@ -665,9 +665,9 @@ void ForwardExecutor::CreateTensorsByAbstract(const AbstractBasePtr &abs, const 
     auto tensor = std::make_shared<tensor::Tensor>(element->type_id(), shape->shape());
     output->emplace_back(tensor);
     tensor->set_lazy_callback([this]() {
-      if (future_.valid()) {
-        future_.get();
-      };
+//      if (future_.valid()) {
+//        future_.get();
+//      };
       runtime::OpExecutor::GetInstance().Wait();
     });
   } else if (abs->isa<abstract::AbstractTuple>()) {
@@ -689,9 +689,9 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_LOG(DEBUG) << "RunOpInMs start";
   mindspore::ScopedLongRunning long_running;
 
-  if (future_.valid()) {
-    future_.get();
-  }
+//  if (future_.valid()) {
+//    future_.get();
+//  }
 
   // Create output Tensors by output abstract
   auto abs = op_run_info->base_op_run_info.abstract;
@@ -714,10 +714,10 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
     base_info.device_target = cur_target;
     CheckIfNeedSyncForHeterogeneous(cur_target);
 
-    PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
+    PyNativeAlgo::DataConvert::GetInputTensor(&base_info, backend_op_prim, input_value, cur_target);
     dynamic_shape()->UpdateInputTensorToDynamicShape(base_info, id_with_dynamic_shape);
     // get graph info for checking it whether existing in the cache
-    GetSingleOpGraphInfo(base_info, backend_op_prim);
+    GetSingleOpGraphInfo(&base_info, backend_op_prim);
     VectorRef outputs;
     auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(
       base_info, backend_op_prim.get(), pre_create_outputs, true, false);
@@ -738,7 +738,8 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
     ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   };
 
-  future_ = std::async(async_function, op_run_info);
+  future_ = std::async(async_function);
+  future_.get();
 
   const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(*pre_create_outputs);
   dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);
