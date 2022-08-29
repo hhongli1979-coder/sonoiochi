@@ -1875,6 +1875,8 @@ def intopk(x1, x2, k):
         >>> print(output)
         [ True  False]
     """
+    if isinstance(x2, Tensor) and x2.dtype == mstype.int64:
+        x2 = x2.astype(mstype.int32)
     _in_topk = _get_cache_prim(P.InTopK)(k)
     return _in_topk(x1, x2)
 
