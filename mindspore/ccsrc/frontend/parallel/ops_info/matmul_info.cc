@@ -26,6 +26,7 @@
 
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
+#include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
@@ -66,6 +67,18 @@ void SetDevMatrixShape(const Dimensions &mat_a_strategy, const Dimensions &mat_b
   } else {
     dev_matrix_shape->push_back(mat_b_strategy.at(SECOND_FROM_END(mat_b_size)));
   }
+}
+
+void SetDevMatrixShape(const Dimensions &mat_a_strategy,
+                       Shape *dev_matrix_shape) {
+  MS_EXCEPTION_IF_NULL(dev_matrix_shape);
+  size_t mat_a_size = mat_a_strategy.size();
+  // for example: mat_a_strategy:[2, 4], mat_b_strategy:[2,4]
+  // dev_matrix_shape:[2,4] (transpose_b is false)
+  for (size_t i = 0; i < mat_a_size; ++i) {
+      dev_matrix_shape->push_back(mat_a_strategy.at(i));
+    }
+  // [2],[4] in the example above
 }
 
 Status MatMulBase::GetAttrs() {
@@ -164,7 +177,12 @@ Status MatMul::CheckStrategy(const StrategyPtr &strategy) {
     MS_LOG(ERROR) << name_ << ": The dimensions of mat_a or mat_b's strategy is wrong.";
     return FAILED;
   }
-
+  
+  uint64_t mat_a_device = std::accumulate(mat_a_strategy.begin(), mat_a_strategy.end(), 1, std::multiplies<int64_t>());
+  if (mat_a_size == mat_b_size && mat_a_strategy == mat_b_strategy && mat_a_device == g_device_manager->DeviceNum()) {
+    candidate_flag_ = True;
+    return SUCCESS;
+  }
   // for example: mat_a_strategy:[2,4,8,16], mat_b_strategy:[4,16,32]
   // dev_matrix_shape:[2,4,8,16,32] (transpose_b is false)
   // [16] in the example above
@@ -253,8 +271,11 @@ Status MatMulBase::InferDevMatrixShape() {
   Strategies stra = strategy_->GetInputDim();
   Dimensions mat_a_strategy = stra.at(0);
   Dimensions mat_b_strategy = stra.at(1);
-
-  SetDevMatrixShape(mat_a_strategy, mat_b_strategy, transpose_b_, &dev_matrix_shape_);
+  if (candidate_flag_){
+    SetDevMatrixShape(mat_a_strategy, &dev_matrix_shape_);
+  } else {
+    SetDevMatrixShape(mat_a_strategy, mat_b_strategy, transpose_b_, &dev_matrix_shape_);
+  }
   origin_dev_matrix_shape_ = dev_matrix_shape_;
   return SUCCESS;
 }
@@ -299,46 +320,47 @@ Status MatMulBase::InferTensorMap() {
   }
 
   Shape tensor_map_index;
-  // such as 5: tensor_map_index [4,3,2,1,0]
+  // such as 5: tensor_map_index  
   for (size_t i = 0; i < size; ++i) {
     tensor_map_index.push_back(static_cast<int64_t>(LAST_INDEX(size) - i));
   }
-
-  // infer output tensor map: [4,3,2,0], delete the second-from-end element
   TensorMap output_tensor_map = tensor_map_index;
-  (void)output_tensor_map.erase(output_tensor_map.cbegin() + static_cast<different_type>(SECOND_FROM_END(size)));
-
-  // infer mat_a tensor map
-  // for example: mat_a_dimension is 4, mat_a tensor map:[4,3,2,1]
   TensorMap mat_a_tensor_map = tensor_map_index;
-  // delete last one element
-  mat_a_tensor_map.pop_back();
-  // delete the first (dev_matrix_size - 1 - mat_a_dimension) elements
-  (void)mat_a_tensor_map.erase(
-    mat_a_tensor_map.cbegin(),
-    mat_a_tensor_map.cbegin() + static_cast<different_type>(LAST_INDEX(size) - mat_a_dimension_));
-
-  // infer mat_b tensor map
   TensorMap mat_b_tensor_map = tensor_map_index;
-  // delete the third-to-last element
-  (void)mat_b_tensor_map.erase(mat_b_tensor_map.cbegin() + static_cast<different_type>(THIRD_FROM_END(size)));
-  // delete the first (dev_matrix_size - 1 - mat_b_dimension) elements
-  (void)mat_b_tensor_map.erase(
-    mat_b_tensor_map.cbegin(),
-    mat_b_tensor_map.cbegin() + static_cast<different_type>(LAST_INDEX(size) - mat_b_dimension_));
-  if (transpose_b_) {
-    // swap the last two elements
-    int64_t last_value = mat_b_tensor_map.back();
-    mat_b_tensor_map.pop_back();
-    (void)mat_b_tensor_map.insert(
-      mat_b_tensor_map.cbegin() + static_cast<different_type>(LAST_INDEX(mat_b_tensor_map.size())), last_value);
-  }
+  if (!candidate_flag_) {
 
-  if (forward_reduce_scatter_) {
-    // the forward reduce scatter only support that the dimension of output is 2
-    output_tensor_map = {1, 0};
-  }
+    // infer output tensor map: [4,3,2,0], delete the second-from-end element
+    (void)output_tensor_map.erase(output_tensor_map.cbegin() + static_cast<different_type>(SECOND_FROM_END(size)));
 
+    // infer mat_a tensor map
+    // for example: mat_a_dimension is 4, mat_a tensor map:[4,3,2,1]
+    // delete last one element
+    mat_a_tensor_map.pop_back();
+    // delete the first (dev_matrix_size - 1 - mat_a_dimension) elements
+    (void)mat_a_tensor_map.erase(
+      mat_a_tensor_map.cbegin(),
+      mat_a_tensor_map.cbegin() + static_cast<different_type>(LAST_INDEX(size) - mat_a_dimension_));
+
+    // infer mat_b tensor map
+    // delete the third-to-last element
+    (void)mat_b_tensor_map.erase(mat_b_tensor_map.cbegin() + static_cast<different_type>(THIRD_FROM_END(size)));
+    // delete the first (dev_matrix_size - 1 - mat_b_dimension) elements
+    (void)mat_b_tensor_map.erase(
+      mat_b_tensor_map.cbegin(),
+      mat_b_tensor_map.cbegin() + static_cast<different_type>(LAST_INDEX(size) - mat_b_dimension_));
+    if (transpose_b_) {
+      // swap the last two elements
+      int64_t last_value = mat_b_tensor_map.back();
+      mat_b_tensor_map.pop_back();
+      (void)mat_b_tensor_map.insert(
+        mat_b_tensor_map.cbegin() + static_cast<different_type>(LAST_INDEX(mat_b_tensor_map.size())), last_value);
+    }
+
+    if (forward_reduce_scatter_) {
+      // the forward reduce scatter only support that the dimension of output is 2
+      output_tensor_map = {1, 0};
+    }
+  }
   inputs_tensor_map_.push_back(mat_a_tensor_map);
   inputs_tensor_map_.push_back(mat_b_tensor_map);
   outputs_tensor_map_.push_back(output_tensor_map);
@@ -542,6 +564,62 @@ Shapes MatMulBase::InferStrategyIndividualMode(const Shapes &in_strategy) {
   }
   return ret_strategy;
 }
+
+// PCL matmul
+ReplaceGraphPtr MatMul::replace_graph(const CNodePtr &cnode) {  
+  GenerateGraph gen_g = GenerateGraph(attrs_);
+  if (gen_g.Init(cnode) != SUCCESS) {
+  MS_LOG(EXCEPTION) << name_ << "GenerateGraph Init failed"; }
+  if (candidate_flag_) {
+    std::vector<Group> x_group_list;
+    std::vector<Group> w_group_list;
+    CreateGroupByDim(1, &x_group_list);
+    CreateGroupByDim(0, &w_group_list);
+    OperatorAttrs x_all_gather_attrs;
+    OperatorAttrs w_all_gather_attrs;
+  
+    Attr x_attr_group = std::make_pair(GROUP, MakeValue(x_group_list[0].name())); 
+    x_all_gather_attrs.push_back(x_attr_group);
+    Attr w_attr_group = std::make_pair(GROUP, MakeValue(w_group_list[0].name())); 
+    w_all_gather_attrs.push_back(w_attr_group);
+
+    auto x_all_gather = gen_g.PushBack({gen_g.NewOpInst(ALL_GATHER, x_all_gather_attrs), gen_g.virtual_input_node()});
+    auto w_all_gather = gen_g.PushBack({gen_g.NewOpInst(ALL_GATHER, w_all_gather_attrs), gen_g.virtual_input_node()});
+    // split
+    int64_t split_count = dev_matrix_shape_[1] ; // need to modify
+
+    int64_t split_axis = 0;
+    Attr split_axis_attr = std::make_pair(AXIS, MakeValue(split_axis));
+    Attr split_count_attr = std::make_pair(OUTPUT_NUM, MakeValue(split_count)); 
+    OperatorAttrs split_attrs = {split_axis_attr, split_count_attr};
+    auto split = gen_g.PushBack({gen_g.NewOpInst(SPLIT, split_attrs), x_all_gather});
+    // tuple get item
+    std::vector<AnfNodePtr> make_tuple_inputs; 
+    make_tuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+    
+    for (int64_t i = 0; i < split_count; ++i) {
+      auto tuple_get_item = gen_g.PushBack({gen_g.NewOpInst(TUPLE_GETITEM), split, CreatInt64Imm(i)}); 
+      make_tuple_inputs.push_back(tuple_get_item);
+      }
+
+    // make tuple
+    auto make_tuple = gen_g.PushBack(make_tuple_inputs);
+    // concat
+    int64_t concat_axis = 1;
+    Attr concat_axis_attr = std::make_pair(AXIS, MakeValue(concat_axis)); OperatorAttrs concat_attrs = {concat_axis_attr};
+    auto concat = gen_g.PushBack({gen_g.NewOpInst(CONCAT, concat_attrs), make_tuple});
+    // matmul
+    
+    Attr transpose_a_attr = std::make_pair(TRANSPOSE_A, MakeValue(transpose_a_)); 
+    Attr transpose_b_attr = std::make_pair(TRANSPOSE_B, MakeValue(transpose_b_)); 
+    OperatorAttrs matmul_attrs = {transpose_a_attr, transpose_b_attr};
+    auto matmul = gen_g.PushBack({gen_g.NewOpInst(MATMUL, matmul_attrs), concat, w_all_gather});
+    std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(x_all_gather, 1), std::make_pair(w_all_gather, 2)};
+    replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>( std::make_pair(input_nodes, matmul));
+  }
+  return replace_graph_; 
+  }
+
 REGISTER(MatMulInfo);
 REGISTER(BatchMatMulInfo);
 }  // namespace parallel
