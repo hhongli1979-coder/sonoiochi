@@ -406,6 +406,12 @@ class Optimizer:
 
         return 0 ##return 0 so we don't loop... maybe need to change op name
 
+    def replace_project(self, node_id):
+        proj_node, proj_op, proj_fn = self.get_node(node_id)
+        ##change operator type to a MAP
+        proj_node['name'] = Operator.MAP1
+        return 0
+
     def inject_op(self, parent_id, child_id, func_type=Function.PROJECTN):
         # Inject a new operator between the parent and the child
         new_node_id = self.phys_plan.add_1op_node(name=fn_op_map[func_type], func=func_type, child=child_id);
@@ -704,6 +710,7 @@ class Optimizer:
         rule_list_top = [
             (Operator.AGGF, self.replace_aggr),
             (Operator.REDUCE, self.replace_reduce),
+            (Operator.PROJECT, self.replace_project),
             ]
         self.fire_rewrite_rules(rule_list_top, self.phys_plan.preorder_nodes)
         rule_list_bottom = [

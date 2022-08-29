@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import copy
+import pandas
 
 #from .query_compiler import QueryCompiler as qc
 from ..compiler.query_plan import Function, Operator, fn_op_map
@@ -50,6 +51,7 @@ class Executor:
                 return False
             else:
                 return True if 'prd' in optional else False
+    '''
 
     def run_read_csv(self, node_id, **kwargs):
         # Input argument 'node_id' is not used.
@@ -58,7 +60,7 @@ class Executor:
         filepath = kwargs.pop('filepath')
         result_df = qc.read_csv(filepath, **kwargs)
         return result_df
-
+    '''
     def run_groupby(self, node_id, **kwargs):
         axis = kwargs.pop('axis')
         by = kwargs.pop('by')
@@ -84,93 +86,7 @@ class Executor:
                             by, axis, level, as_index, sort, group_keys,
                             squeeze, observed, dropna)
         return result
-    '''
 
-    def _run_aggfn(self, node_id, fn, **kwargs):
-        # Aggregate function expects exactly 1 input
-        child_ids = self.plan.children(node_id)
-        assert len(child_ids) == 1
-        child_id = child_ids[0]
-        child = self.graph.nodes[child_id]
-        input_dataframe = self.plan.result(child_id)
-        if child['func'] == Function.GROUPBY:
-            # If its input is a Groupby, the input must be a DataFrameGroupBy object
-            from ..groupby import DataFrameGroupBy
-            assert isinstance(input_dataframe, DataFrameGroupBy)
-            kwargs['op_name'] = fn
-            result = self._run_groupby_reduce(node_id, **kwargs)
-            print("GB NOT SUPPROTED YET")
-        else:
-            # Input must be a DataFrame
-            from ..dataframe import DataFrame
-            # todo, can be series too
-            #assert isinstance(input_dataframe, DataFrame)
-            dict_map_exception = {'mean': getattr(ff, 'sum_count')}
-            dict_reduce_exception = {'mean': getattr(ff, 'reduce_mean'), 'sum': getattr(
-                ff, 'sum_reduce'), 'count': getattr(ff, 'sum')}
-            if self.plan.graph.nodes[node_id]['name'] == Operator.REDUCE:
-                fn = dict_reduce_exception[fn] if fn in dict_reduce_exception else getattr(ff, fn)
-            else:
-                if fn == 'sum' and 'numeric_only' in kwargs and kwargs['numeric_only'] > 0:
-                    fn = getattr(ff, 'sum_count')
-                else:
-                    fn = dict_map_exception[fn] if fn in dict_map_exception else getattr(ff, fn)
-            init_fn = fn(**kwargs)
-            result = init_fn(input_dataframe)
-
-        return result
-
-    def run_sum(self, node_id, **kwargs):
-        result = self._run_aggfn(node_id, 'sum', **kwargs)
-        return result
-
-    def run_count(self, node_id, **kwargs):
-        result = self._run_aggfn(node_id, 'count', **kwargs)
-        return result
-
-    def run_min(self, node_id, **kwargs):
-        result = self._run_aggfn(node_id, 'min', **kwargs)
-        return result
-
-    def run_max(self, node_id, **kwargs):
-        result = self._run_aggfn(node_id, 'max', **kwargs)
-        return result
-
-    def run_size(self, node_id, **kwargs):
-        result = self._run_aggfn(node_id, 'size', **kwargs)
-        return result
-
-    def run_mean(self, node_id, **kwargs):
-        result = self._run_aggfn(node_id, 'mean', **kwargs)
-        return result
-
-    def run_median(self, node_id, **kwargs):
-        result = self._run_aggfn(node_id, 'median', **kwargs)
-        return result
-    '''
-
-    def _run_groupby_reduce(self, node_id, **kwargs):
-        child_ids = self.plan.children(node_id)
-        assert len(child_ids) == 1
-        child_id = child_ids[0]
-        from ..groupby import DataFrameGroupBy
-        input_dataframe: DataFrameGroupBy = self.plan.result(child_id)
-
-        """
-        These five arguments below are not set in the logical plan, they're fetched from its Groupby child.
-
-        drop, axis, by, by_dataframe, by_names
-        """
-        drop = input_dataframe._drop
-        axis = input_dataframe._axis
-        by = input_dataframe._by
-        by_dataframe = input_dataframe._by_dataframe
-        by_names = input_dataframe._by_names
-
-        op_name = kwargs.pop('op_name')
-        # Check that op_name exists
-        result = qc.groupby_reduce(op_name, input_dataframe, drop, by, axis, by_dataframe, by_names)
-        return result
 
     def run_merge(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
@@ -246,23 +162,46 @@ class Executor:
                 result = self.project_with_pred(source, columns, pred)
         return result
     '''
-
     def run_map(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
         input_frame = self.plan.result(child_ids[0])
-        fn = kwargs.pop('fn')
-        return fn(input_frame)
-        # return qc.map(input_frame, fn)
+        func = self.graph.nodes[node_id]['func']
+        if func == Function.UDF:
+            fn = kwargs.pop('fn')
+        else:
+            dict_map_exception = {'mean': getattr(ff, 'sum_count')}
+            if (str(func) == 'sum') and ('numeric_only' in kwargs) and (kwargs['numeric_only'] > 0):
+                fn = getattr(ff, 'sum_count')
+            else:
+                fn = dict_map_exception[str(func)] if str(func) in dict_map_exception else getattr(ff, str(func))
+            fn = fn(**kwargs)
+
+        try:
+            output =  fn(input_frame)
+        except Exception as e:
+            print("Hit excpetion in map", e)
+        return output
 
     def run_reduce(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
         input_frame = self.plan.result(child_ids[0])
-        fn = kwargs.pop('fn')
+        func = self.graph.nodes[node_id]['func']
+        if func == Function.UDF:
+            fn = kwargs.pop('fn')
+        else:
+            dict_reduce_exception = {'mean': getattr(ff, 'reduce_mean'), 'sum': getattr(
+                ff, 'sum_reduce'), 'count': getattr(ff, 'sum')}
+            fn = dict_reduce_exception[str(func)] if str(func) in dict_reduce_exception else getattr(ff, str(func))
+            fn = fn(**kwargs)
         if fn is None:
             raise error
-        return fn(input_frame)
+        try:
+            output =  fn(input_frame)
+        except Exception as e:
+            print("Hit excpetion in reduce", e)
+        return output
         # return qc.reduce(input_frame, fn)
     ''' 
     #maybe in future we have nested dtask chains??
@@ -296,7 +235,6 @@ class Executor:
             result = qc.getitem_array(result, key)
         return result
     '''
-
     def run_node_reference(self, node_id, **kwargs):
         _id = kwargs['_id']
         _offset = kwargs['_offset']
@@ -311,13 +249,6 @@ class Executor:
         func_map: dict = {
             Function.READ_CSV: self.run_read_csv,
             Function.GROUPBY: self.run_groupby,
-            Function.SUM: self.run_sum,
-            Function.COUNT: self.run_count,
-            Function.MAX: self.run_max,
-            Function.MIN: self.run_min,
-            Function.SIZE: self.run_size,
-            Function.MEAN: self.run_mean,
-            Function.MEDIAN: self.run_median,
             Function.MERGE: self.run_merge,
             Function.COMPOP: self.run_compop,
             Function.PROJECT1: self.run_project1,
@@ -326,17 +257,6 @@ class Executor:
             Function.NODE: self.run_node_reference,
         }
         '''
-
-        func_map: dict = {
-            Function.NODE: self.run_node_reference,
-            Function.SUM: self.run_sum,
-            Function.COUNT: self.run_count,
-            Function.MAX: self.run_max,
-            Function.MIN: self.run_min,
-            Function.SIZE: self.run_size,
-            Function.MEAN: self.run_mean,
-            Function.MEDIAN: self.run_median,
-        }
 
         order_of_exec = self.plan.postorder_nodes(self.root)
         # setup input and get the data from KV is needed
@@ -358,27 +278,12 @@ class Executor:
                 kwargs = args
 
                 try:
-                    '''
-                    if name == Operator.REGION or name == Operator.TASKCHAIN:
-                        ##run Region or taskchain
-                        temp_exec = Executor(self.ws,func, self.debug, self.pr_stats, self.pr_details)
-                        result = temp_exec.run()
-                        result.node_id = node_id
-                        self.plan.cache(node_id, result)
-                        continue
-                    elif func == Function.TASKCHAIN:
-                         func = self.run_task_chain
-                    '''
-                    if func == Function.UDF:
-                        if self.graph.nodes[node_id]['name'] == Operator.MAP1:
-                            func_call = self.run_map
-                        elif self.graph.nodes[node_id]['name'] == Operator.REDUCE:
-                            func_call = self.run_reduce
-                        else:
-                            print("UDF function not supported", name)
-
-                    else:
-                        func_call = func_map[func]
+                    if name == Operator.MAP1:
+                        func_call = self.run_map
+                    elif name == Operator.REDUCE:
+                        func_call = self.run_reduce
+                    elif name == Operator.SOURCE and func == Function.NODE:
+                        func_call = self.run_node_reference
                         #print("function not supported in local executor yet!!!", func)
                 except KeyError:
                     raise NotImplementedError("Function not yet supported.")

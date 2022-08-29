@@ -369,8 +369,7 @@ class QueryCompiler:
         return result
 
     @classmethod
-    def fillna(cls, **kwargs):
-        input_dataframe = kwargs.pop("input_dataframe", None)
+    def fillna(cls, input_dataframe, **kwargs):
         squeeze_self = kwargs.pop("squeeze_self", False)
         squeeze_value = kwargs.pop("squeeze_value", False)
         axis = kwargs.get("axis", 0)
@@ -1150,7 +1149,7 @@ class QueryCompiler:
             apply_from_agg = kwargs.pop("apply_from_agg")
         else:
             apply_from_agg = 0
-        func = kwargs.get('func')
+        func = kwargs.get('fn')
         if isinstance(func, dict):
             return cls.default_to_pandas(df, df_method=cls.apply, **kwargs)
 
@@ -1159,9 +1158,8 @@ class QueryCompiler:
         do_not_squeeze = False
         if apply_from_agg and isinstance(func, list) and len(func) > 1:
             do_not_squeeze = True
-        kwargs.pop('func')
         validated_func = cls._validate_and_get_func(func)
-        wrapped_func = ff.apply(validated_func, **kwargs)
+        wrapped_func = ff.apply(**kwargs)
         result = df.backend_frame.reduce(wrapped_func, axis=axis)
         if not do_not_squeeze and (isinstance(df, mpd.Series) or result.series_like):
             return mpd.Series(result)
@@ -1560,15 +1558,10 @@ class QueryCompiler:
         return mpd.Series(frame)
 
     @classmethod
-    def replace(cls, data, to_replace, value, inplace, limit, regex, method):
+    def replace(cls, data, **kwargs):
         # Series class also have this method, we support DataFrame for the beginning.
         if isinstance(data, mpd.DataFrame):
-            func = ff.replace(to_replace=to_replace,
-                              value=value,
-                              inplace=inplace,
-                              limit=limit,
-                              regex=regex,
-                              method=method)
+            func = ff.replace(**kwargs)
             frame = data.backend_frame.map(func)
             if inplace is True:
                 data._set_backend_frame(frame=frame)

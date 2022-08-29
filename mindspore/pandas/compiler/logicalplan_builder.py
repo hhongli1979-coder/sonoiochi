@@ -383,3 +383,25 @@ class LogicalPlanBuilder:
         df = type(input_obj)()
         cls.cross_reference(node_id, df)
         return df
+
+    @classmethod
+    def _create_node(cls, input_obj, _fn = None, **kwargs):
+
+        node_id = cls.dag.add_1op_node(fn_op_map[_fn], _fn,
+                                       child=input_obj.node_id, **kwargs)
+        df = type(input_obj)()
+        cls.cross_reference(node_id, df)
+        return df
+
+    @classmethod
+    def apply(cls, input_obj, **kwargs):
+        return cls._create_node(input_obj, Function.APPLY, **kwargs)
+    @classmethod
+    def replace(cls, input_obj, **kwargs):
+        return cls._create_node(input_obj, Function.REPLACE, **kwargs)
+    @classmethod
+    def fillna(cls, input_obj, **kwargs):
+        return cls._create_node(input_obj, Function.FILLNA, **kwargs)
+    @classmethod
+    def applymap(cls, input_obj,  **kwargs):
+        return cls._create_node(input_obj, Function.APPLYMAP, **kwargs)

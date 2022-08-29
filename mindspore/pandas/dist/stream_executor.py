@@ -77,6 +77,9 @@ class StreamExecutor:
                     fn = ff.basic_sum(**args)
                 elif func == Function.UDF:
                     fn = args.pop('fn')
+                else:
+                    fn = getattr(ff, str(func))
+                    fn = fn(**args)
                 self.build_map(node_id, fn)
                 
             elif name == Operator.REDUCE:
@@ -155,7 +158,7 @@ class StreamExecutor:
                     if self.dest_list:
                         if self.is_source:
                             dest = self.dest_list[cur_dest_idx]
-                            dest.executor_handle.put.remote(dest.chain_id, data)
+                            ray.get(dest.executor_handle.put.remote(dest.chain_id, data))
                             cur_dest_idx += 1
                             if cur_dest_idx >= num_dest:
                                 cur_dest_idx = 0

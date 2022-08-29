@@ -224,6 +224,10 @@ class RegionCoordinator:
                     parallelism = args['parallelism']
                 else:
                     parallelism = self.cfg_stream_parallelism
+                # last operator has to be insgle op
+                # TODO: add sink with single parallelism as output if this is a parallel node 
+                if node_id == in_root:
+                    parallelism = 1
 
                 for i in range(parallelism):
                     new_node_id = self.exec_plan.clone_node(node)
@@ -244,6 +248,7 @@ class RegionCoordinator:
                 old_new_map[node_id].append(new_node_id)
                 
             if node_id == in_root:
+                ##can have more than 1 root if last op is a map
                 self.exec_plan.root = new_node_id
 
         for node_id in dfs_nodes:
