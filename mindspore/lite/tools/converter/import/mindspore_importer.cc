@@ -247,7 +247,7 @@ FuncGraphPtr MindsporeImporter::ImportMindIR(const std::shared_ptr<ConverterPara
     MindIRLoader mindir_loader(false, key, key_len, param->decrypt_mode, false);
     func_graph = mindir_loader.LoadMindIR(param->model_file);
     auto ret = memset_s(key, sizeof(key), 0, key_len);
-    if (ret != 0) {
+    if (ret != EOK) {
       MS_LOG(EXCEPTION) << "memset_s error";
     }
   } else {

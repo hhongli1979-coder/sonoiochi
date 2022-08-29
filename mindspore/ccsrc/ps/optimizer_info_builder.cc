@@ -126,7 +126,7 @@ OptimizerInfo *MomentumOptimInfoBuilder::BuildInputs(const WeightPtr &weight, co
   accumulate->addr = new float[weight->size()];
   MS_EXCEPTION_IF_NULL(accumulate->addr);
   accumulate->size = sizeof(float) * weight->size();
-  int64_t ret = memset_s(accumulate->addr, accumulate->size, 0x00, accumulate->size);
+  errno_t ret = memset_s(accumulate->addr, accumulate->size, 0x00, accumulate->size);
   if (ret != EOK) {
     MS_LOG(EXCEPTION) << "memset_s error, errorno(" << ret << ")";
     delete[] reinterpret_cast<float *>(accumulate->addr);
@@ -158,7 +158,7 @@ OptimizerInfo *SparseAdamOptimInfoBuilder::BuildInputs(const WeightPtr &weight, 
   MS_EXCEPTION_IF_NULL(m->addr);
   m->size = weight->size() * sizeof(float);
   errno_t ret = memset_s(m->addr, m->size, 0x00, m->size);
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "memset_s error, errorno(" << ret << ")";
     delete[] reinterpret_cast<float *>(m->addr);
     m->addr = nullptr;

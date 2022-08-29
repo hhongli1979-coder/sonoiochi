@@ -172,7 +172,10 @@ void *AkgKernelPool::CreateSharedMem(const std::string &path) {
   }
 
   if (is_creator_) {
-    (void)memset_s(local_addr, mem_size, 0, mem_size);
+    if (memset_s(local_addr, mem_size, 0, mem_size) != EOK) {
+      MS_LOG(ERROR) << "Failed to init memory.";
+      return nullptr;
+    }
   }
 
   return local_addr;

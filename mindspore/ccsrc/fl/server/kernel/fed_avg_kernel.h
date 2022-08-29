@@ -186,13 +186,13 @@ class FedAvgKernel : public AggregationKernelMod {
     MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_);
     MS_ERROR_IF_NULL_WO_RET_VAL(weight_addr_->addr);
     MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_->addr);
-    int ret = memset_s(weight_addr_->addr, weight_addr_->size, 0x00, weight_addr_->size);
-    if (ret != 0) {
+    errno_t ret = memset_s(weight_addr_->addr, weight_addr_->size, 0x00, weight_addr_->size);
+    if (ret != EOK) {
       MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";
       return;
     }
     ret = memset_s(data_size_addr_->addr, data_size_addr_->size, 0x00, data_size_addr_->size);
-    if (ret != 0) {
+    if (ret != EOK) {
       MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";
       return;
     }

@@ -233,7 +233,7 @@ int SetTensorInfoData(const tensor::Tensor *shape_tensor, tensor::TensorPtr tens
   new_shape = {shape_data[kNumIndex_2], shape_data[kNumIndex_3]};
   auto status = memcpy_s(static_cast<T *>(tensor_info->data_c()), tensor_info->Size(), new_shape.data(),
                          sizeof(T) * new_shape.size());
-  MS_CHECK_TRUE_MSG(status == RET_OK, RET_ERROR, "shape_tensor->data_c() is nullptr.");
+  MS_CHECK_TRUE_MSG(status == EOK, RET_ERROR, "shape_tensor->data_c() is nullptr.");
   return RET_OK;
 }
 
