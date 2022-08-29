@@ -44,8 +44,8 @@ class LayerNormInfo : public OperatorInfo {
         begin_norm_axis_(0) {}
   ~LayerNormInfo() override = default;
 
-  std::vector<StrategyPtr> GenerateOpStrategies(int64_t) override;
-  Status SetCostUnderStrategy(const StrategyPtr &) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
+  Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
 
  protected:
   Status GetAttrs() override;
@@ -57,6 +57,7 @@ class LayerNormInfo : public OperatorInfo {
   Status CreateInputTensorMap(size_t input_index);
   Status GenerateGammaAndBetaStrategies(const std::vector<StrategyPtr> &sp_vector);
   Status InitShapes();
+  Shapes InferStrategyIndividualMode(const Shapes &in_strategy) override;
 
  private:
   size_t begin_norm_axis_;

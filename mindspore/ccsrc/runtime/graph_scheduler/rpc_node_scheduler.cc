@@ -101,6 +101,11 @@ RpcActorSetPtr RpcNodeScheduler::Build(const ActorSet *actor_set) {
     rpc_actor->set_actor_route_table_proxy(proxy);
   }
 
+  if (!common::GetEnv("use_void").empty()) {
+    // Update the reference counts of rpc kernel inputs and workspaces.
+    UpdateRpcActorRefCounts(rpc_actor_set);
+  }
+
   return rpc_actor_set;
 }
 
@@ -204,6 +209,23 @@ void RpcNodeScheduler::ResetOpcontext(const RpcActorSetPtr &rpc_actors) const {
   }
 }
 
+void RpcNodeScheduler::UpdateRpcActorRefCounts(RpcActorSetPtr rpc_actor_set) {
+  MS_EXCEPTION_IF_NULL(rpc_actor_set);
+  for (const auto send_actor : rpc_actor_set->send_actors_) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(send_actor->kernel_);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    size_t workspace_num = kernel_mod->GetWorkspaceSizeList().size();
+    if (workspace_num == 0) {
+      MS_LOG(EXCEPTION) << "Rpc send kernel must have workspace assigned.";
+    }
+    for (size_t i = 0; i < workspace_num; ++i) {
+      auto device_tensor = AnfAlgo::GetMutableWorkspaceAddr(send_actor->kernel_, i);
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      UpdateRefCount(device_tensor.get());
+    }
+  }
+}
+
 ActorRouteTableProxyPtr RpcNodeScheduler::CreateRouteTableProxy() const {
   ActorRouteTableProxyPtr actor_route_table_proxy;
   if (!ClusterContext::instance()->IsScheduler()) {
@@ -229,8 +251,8 @@ void RpcActorStatusUpdater::set_rpc_actors(const RpcActorSetPtr &rpc_actors) {
 void RpcActorStatusUpdater::UpdateRpcActorStatus() const {
   // To ensure performance, only mux recv actor need to update ready status for embedding cache mode currently.
   if (is_embedding_cache_server()) {
-    MS_EXCEPTION_IF_NULL(rpc_actors_);
-    for (auto &recv_actor : rpc_actors_->recv_actors_) {
+    MS_EXCEPTION_IF_NULL(rpc_actors_.lock());
+    for (auto &recv_actor : rpc_actors_.lock()->recv_actors_) {
       MS_EXCEPTION_IF_NULL(recv_actor);
       recv_actor->UpdateStatus();
     }

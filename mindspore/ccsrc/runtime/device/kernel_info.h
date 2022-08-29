@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include <utility>
 #include "ir/kernel_info_dev.h"
 #include "kernel/kernel_build_info.h"
 #include "kernel/kernel.h"
@@ -70,6 +71,7 @@ class KernelInfo : public KernelInfoDevice {
   uint32_t graph_id() const { return graph_id_; }
   bool operator==(const KernelInfo &other) const;
   bool is_feature_map() const { return is_feature_map_; }
+
   const std::vector<std::shared_ptr<DeviceAddress>> &output_address_list() const { return output_address_list_; }
   const std::vector<std::shared_ptr<DeviceAddress>> &workspace_address_list() const { return workspace_address_list_; }
 
@@ -78,11 +80,24 @@ class KernelInfo : public KernelInfoDevice {
   void set_ref_map(const bool &all_ref, const OutputInputRefMap &ref_map);
   const OutputInputRefMap &out_in_ref_map() const { return out_in_ref_map_; }
 
+  // The interface of somas.
+  bool SetSomasResult(std::vector<std::pair<size_t, size_t>> &&output_somas_result,
+                      std::vector<std::pair<size_t, size_t>> &&workspace_somas_result);
+  bool IsTensorEnableSomas(const std::vector<std::pair<size_t, size_t>> &somas_result, size_t tensor_index) const;
+  const std::vector<std::pair<size_t, size_t>> &somas_output_result() const { return somas_output_result_; }
+  const std::vector<std::pair<size_t, size_t>> &somas_workspace_result() const { return somas_workspace_result_; }
+
  private:
   bool is_feature_map_;
   kernel::KernelBuildInfoPtr select_kernel_build_info_;
   std::vector<std::shared_ptr<DeviceAddress>> output_address_list_;
   std::vector<std::shared_ptr<DeviceAddress>> workspace_address_list_;
+  // pair<size_t, size_t> : (offset, aligned_size)
+  // aligned_size of 0 means no memory allocation
+  std::vector<std::pair<size_t, size_t>> somas_output_result_;
+  // pair<size_t, size_t> : (offset, aligned_size)
+  // aligned_size of 0 means no memory allocation
+  std::vector<std::pair<size_t, size_t>> somas_workspace_result_;
   kernel::KernelModPtr kernel_mod_;
   // stream_id_ is the index of stream object vector
   uint32_t stream_id_;

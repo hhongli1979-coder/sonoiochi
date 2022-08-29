@@ -39,6 +39,7 @@ Examples:
     >>> # then the output will be:
     >>> # {'text': array([0, 1, 2, 3, 4], dtype=int32)}
 """
+import json
 import os
 import re
 import platform
@@ -314,7 +315,8 @@ class Ngram(TextTensorOperation):
     """
     Generate n-gram from a 1-D string Tensor.
 
-    Refer to https://en.wikipedia.org/wiki/N-gram#Examples for an overview of what n-gram is and how it works.
+    Refer to `N-gram <https://en.wikipedia.org/wiki/N-gram#Examples>`_
+    for an overview of what n-gram is and how it works.
 
     Args:
         n (list[int]): n in n-gram, which is a list of positive integers. For example, if n=[4, 3], then the result
@@ -397,6 +399,12 @@ class PythonTokenizer:
         except Exception as e:
             raise RuntimeError("Error occurred in Pyfunc [" + str(self.pyfunc.__name__) + "], error message: " + str(e))
         return tokens
+
+    def to_json(self):
+        json_obj = {}
+        json_obj["tensor_op_name"] = self.pyfunc.__name__
+        json_obj["python_module"] = self.__class__.__module__
+        return json.dumps(json_obj)
 
 
 class SentencePieceTokenizer(TextTensorOperation):
@@ -491,7 +499,7 @@ class ToNumber(TextTensorOperation):
     Strings are cast according to the rules specified in the following links, except that any strings which represent
     negative numbers cannot be cast to an unsigned integer type, rules links are as follows:
     https://en.cppreference.com/w/cpp/string/basic_string/stof,
-    https://en.cppreference.com/w/cpp/string/basic_string/stoul,
+    https://en.cppreference.com/w/cpp/string/basic_string/stoul.
 
     Args:
         data_type (mindspore.dtype): Type to be cast to. Must be a numeric type in mindspore.dtype.
@@ -886,7 +894,7 @@ if platform.system().lower() != 'windows':
     class CaseFold(TextTensorOperation):
         """
         Apply case fold operation on UTF-8 string tensor, which is aggressive that can convert more characters into
-        lower case. Supported normalization forms please refer to
+        lower case than :func:`str.lower`. For supported normalization forms, please refer to
         `ICU_Normalizer2 <https://unicode-org.github.io/icu-docs/apidoc/released/icu4c/classicu_1_1Normalizer2.html>`_ .
 
         Note:

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -55,6 +55,7 @@ class ProgramSpecializer {
   FuncGraphPtr Run(const FuncGraphPtr &fg, const AnalysisContextPtr &context);
   const mindspore::HashSet<AnfNodePtr> &seen() const { return seen_; }
   void AddSeen(const AnfNodePtr &node) { (void)seen_.insert(node); }
+  void EraseSeen(const AnfNodePtr &node) { (void)seen_.erase(node); }
 
   std::shared_ptr<FuncGraphSpecializer> GetFuncGraphSpecializer(const AnalysisContextPtr &context);
   // Specialze one FuncGraph in a given context.
@@ -70,6 +71,11 @@ class ProgramSpecializer {
 
   std::vector<std::pair<AbstractSequencePtr, AnfNodePtr>> &sequence_abstract_list() { return sequence_abstract_list_; }
   std::vector<std::pair<AnfNodePtr, size_t>> &dead_node_list() { return dead_node_list_; }
+  std::unordered_map<AnalysisContextPtr, std::vector<std::pair<FuncGraphSpecializer *, CNodePtr>>, ContextHasher,
+                     ContextEqual>
+    &defer_specialize_nodes() {
+    return defer_specialize_nodes_;
+  }
 
  private:
   std::shared_ptr<AnalysisEngine> engine_;
@@ -77,13 +83,18 @@ class ProgramSpecializer {
   FuncGraphManagerPtr mng_;
   std::unordered_map<AnalysisContextPtr, std::shared_ptr<FuncGraphSpecializer>, ContextHasher, ContextEqual>
     specializations_;
+  // If caller's input0 is a poly func, and the func's parent has not been specialized, then the caller specialization
+  // need to be deferred after parent specialized.
+  std::unordered_map<AnalysisContextPtr, std::vector<std::pair<FuncGraphSpecializer *, CNodePtr>>, ContextHasher,
+                     ContextEqual>
+    defer_specialize_nodes_;
   AnalysisContextPtr top_context_;
   // The list to purify tuple/list elements.
   std::vector<std::pair<AbstractSequencePtr, AnfNodePtr>> sequence_abstract_list_;
   // The list to erase the DeadNode in tuple/list elements.
   std::vector<std::pair<AnfNodePtr, size_t>> dead_node_list_;
   // Map for unspecialized abstract function to specialized abstract;
-  std::unordered_map<AbstractFunctionPtr, AbstractBasePtr, AbstractFunctionHasher, AbstractFunctionEqual>
+  mindspore::HashMap<AbstractFunctionPtr, AbstractBasePtr, AbstractFunctionHasher, AbstractFunctionEqual>
     specialized_abs_map_;
 
   AbstractBasePtr SpecializeAbstractFuncRecursively(const AbstractFunctionPtr &old_abs_func);
@@ -113,9 +124,12 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   void FirstPass();
   void SecondPass();
   void ProcessNode(const AnfNodePtr &node);
-  void ProcessCNode(const CNodePtr &node);
+  void ProcessCNode(const CNodePtr &cnode);
+  // If cnode need deferred specialized, return true, otherwise return false.
+  bool RecordDeferredCNode(const CNodePtr &cnode, const AnalysisContextPtr &context);
+  void ProcessDeferredCNode();
 
-  void EliminateUnusedSequenceItem(const CNodePtr &cnode);
+  void EliminateUnusedSequenceItem(const CNodePtr &cnode) const;
 
   const NodeToNodeMap &cloned_nodes() const { return cloner_->cloned_nodes(); }
 
@@ -124,7 +138,7 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   }
 
   inline AnalysisContextPtr MakeContext(const AnalysisEnginePtr &engine, const BaseFuncGraphEvaluatorPtr &evaluator,
-                                        const AbstractBasePtrList &args_spec_list) {
+                                        const AbstractBasePtrList &args_spec_list) const {
     AbstractBasePtrList normalized_args_spec_list = evaluator->NormalizeArgs(args_spec_list);
     FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
     MS_EXCEPTION_IF_NULL(evaluator->parent_context());
@@ -134,7 +148,7 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
 
   inline void AddTodoItem(const AnfNodePtr &node) { todo_.push_back(node); }
   inline void AddTodoItem(const std::vector<AnfNodePtr> &nodes) {
-    (void)todo_.insert(todo_.end(), nodes.cbegin(), nodes.cend());
+    (void)todo_.insert(todo_.cend(), nodes.cbegin(), nodes.cend());
   }
   // Get node replicated by Cloner.
   AnfNodePtr GetReplicatedNode(const AnfNodePtr &node);
@@ -143,7 +157,7 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   AnfNodePtr ReplicateDisconnectedNode(const AnfNodePtr &node);
 
   // Build a value node from parameter if the function graph has special flag to hint it can be done.
-  AnfNodePtr BuildSpecializedParameterNode(const CNodePtr &node);
+  AnfNodePtr BuildSpecializedParameterNode(const CNodePtr &cnode);
   // Build a value node if ival is a function.
   AnfNodePtr BuildValueNodeForAbstractFunction(const AnfNodePtr &origin_node, const AbstractBasePtr &ival,
                                                const AttrValueMapPtr &attrs, const AnfNodePtr &cnode,
@@ -155,16 +169,16 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   // replicated node.
   AnfNodePtr BuildReplacedNode(const AnfNodeConfigPtr &conf);
   // Build a specialized node from given argvals;
-  AnfNodePtr BuildSpecializedNode(const CNodePtr &cnode, const AnfNodePtr &node, const AbstractBasePtr &abs,
+  AnfNodePtr BuildSpecializedNode(const CNodePtr &cnode, const AnfNodePtr &func, const AbstractBasePtr &abs,
                                   const AbstractBasePtrList &argvals);
-  AnfNodePtr BuildSpecializedNodeInner(const CNodePtr &cnode, const AnfNodePtr &node, const AbstractBasePtr &abs,
-                                       const AbstractFunctionPtr &func, const AbstractBasePtrList &args,
+  AnfNodePtr BuildSpecializedNodeInner(const CNodePtr &cnode, const AnfNodePtr &func, const AbstractBasePtr &abs,
+                                       const AbstractFunctionPtr &func_abs, const AbstractBasePtrList &args,
                                        SpecializeStatusCode *errcode);
 
   // Find the unique argument values which can be used to specialize a primitive or graph function.
-  SpecializeStatusCode AcquireUniqueEvalVal(const AbstractFunctionPtr &fn, const EvaluatorPtr &eval,
+  SpecializeStatusCode AcquireUniqueEvalVal(const AbstractFunctionPtr &func, const EvaluatorPtr &eval,
                                             const AbstractBasePtrList &argvals,
-                                            std::pair<AbstractBasePtrList, AbstractBasePtr> *result);
+                                            std::pair<AbstractBasePtrList, AbstractBasePtr> *res);
   // Get cache, it may be eval's cache or cache built from broaded argument values.
   const EvaluatorCacheMgrPtr GetEvalCache(const EvaluatorPtr &eval);
   // Try to build unique argvals from the broaded arg vals if it is unique.

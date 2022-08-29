@@ -39,7 +39,6 @@ float Dropout::get_keep_prob() const {
   auto value_ptr = this->GetAttr(kKeepProb);
   return GetValue<float>(value_ptr);
 }
-REGISTER_PRIMITIVE_C(kNameDropout, Dropout);
 AbstractBasePtr InferImplDropout(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<abstract::AbstractBasePtr> &args_spec_list) {
   auto op_name = primitive->name();
@@ -48,13 +47,11 @@ AbstractBasePtr InferImplDropout(const abstract::AnalysisEnginePtr &, const Prim
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(x->shape());
   ShapeVector shape = x->shape()->shape();
-  ShapeVector min_shape = x->shape()->min_shape();
-  ShapeVector max_shape = x->shape()->max_shape();
-  CheckAndConvertUtils::CheckMinMaxShape(shape, &min_shape, &max_shape);
-  auto output_shape = std::make_shared<abstract::AbstractTensor>(
-    x->element(), std::make_shared<abstract::Shape>(shape, min_shape, max_shape));
+  auto output_shape =
+    std::make_shared<abstract::AbstractTensor>(x->element(), std::make_shared<abstract::Shape>(shape));
   AbstractBasePtrList ret = {output_shape, output_shape};
   return std::make_shared<abstract::AbstractTuple>(ret);
 }
+REGISTER_PRIMITIVE_EVAL_IMPL(Dropout, prim::kPrimDropout, InferImplDropout, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

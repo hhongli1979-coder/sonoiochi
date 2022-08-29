@@ -40,8 +40,6 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
   (void)CheckAndConvertUtils::CheckInteger("arg size", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto input_shape = shape_map[kShape];
-  auto min_shape = shape_map[kMinShape];
-  auto max_shape = shape_map[kMaxShape];
   const int64_t x_min_rank = 2;
   const int64_t x_max_rank = 5;
   CheckAndConvertUtils::CheckInRange("dims of input_x", input_shape.size(), kIncludeBoth, {x_min_rank, x_max_rank},
@@ -51,9 +49,9 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
   const int64_t x_size = 2;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(input_shape.size()), kGreaterEqual, x_size, prim_name);
   auto data_format_ptr = primitive->GetAttr("format");
-  int64_t data_format = Format::NCHW;
+  Format data_format = Format::NCHW;
   if (data_format_ptr != nullptr) {
-    data_format = CheckAndConvertUtils::GetAndCheckFormat(data_format_ptr);
+    data_format = static_cast<Format>(CheckAndConvertUtils::GetAndCheckFormat(data_format_ptr));
   }
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -73,10 +71,6 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
                              << "] shape when data_format is NHWC or input_x[1] shape, but got bias[0] shape: "
                              << bias_shape[0] << ", input_x[" << input_shape_channel
                              << "] or input_x[1] shape: " << x_channel << ".";
-  }
-  CheckAndConvertUtils::CheckMinMaxShape(input_shape, &min_shape, &max_shape);
-  if (min_shape.size() != 0 && max_shape.size() != 0) {
-    return std::make_shared<abstract::Shape>(input_shape, min_shape, max_shape);
   }
   return std::make_shared<abstract::Shape>(input_shape);
 }

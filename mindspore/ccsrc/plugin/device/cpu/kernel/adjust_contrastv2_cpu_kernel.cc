@@ -30,7 +30,7 @@ const int64_t kAdjustContrastv2ParallelNum = 64 * 1024;
 }  // namespace
 
 template <typename T>
-void AdjustContrastv2(T *image, T *image_out, std::float_t contrast_factor, std::int64_t channel_count,
+void AdjustContrastv2(const T *image, T *image_out, std::float_t contrast_factor, std::int64_t channel_count,
                       std::int64_t per_batch_elements) {
   if (channel_count == 0) {
     return;
@@ -50,15 +50,15 @@ void AdjustContrastv2(T *image, T *image_out, std::float_t contrast_factor, std:
 bool ParallelForAdjustContrastv2(std::int64_t total, std::int64_t per_unit_size,
                                  const std::function<void(std::int64_t, std::int64_t)> work) {
   if (total > kAdjustContrastv2ParallelNum)
-    CPUKernelUtils::ParallelFor(work, total, per_unit_size);
+    CPUKernelUtils::ParallelFor(work, static_cast<size_t>(total), static_cast<float>(per_unit_size));
   else
     work(0, total);
   return true;
 }
 
 template <typename T>
-std::uint32_t AdjustContrastv2CpuKernelMod::LaunchAdjustContrastv2Kernel(const std::vector<AddressPtr> &inputs,
-                                                                         const std::vector<AddressPtr> &outputs) {
+bool AdjustContrastv2CpuKernelMod::LaunchAdjustContrastv2Kernel(const std::vector<AddressPtr> &inputs,
+                                                                const std::vector<AddressPtr> &outputs) {
   T *input{static_cast<T *>(inputs[0]->addr)};
   std::float_t *contrast_factor{static_cast<std::float_t *>(inputs[1]->addr)};
   T *output{static_cast<T *>(outputs[0]->addr)};
@@ -66,7 +66,7 @@ std::uint32_t AdjustContrastv2CpuKernelMod::LaunchAdjustContrastv2Kernel(const s
   std::size_t n{x_dim_sizes.size()};
   std::size_t per_batch_elements{LongToSize(x_dim_sizes[n - 1] * x_dim_sizes[n - 2] * x_dim_sizes[n - 3])};
   std::int64_t input_numelements = static_cast<int64_t>(inputs[0]->size / sizeof(T));
-  std::int64_t total{SizeToLong(input_numelements / per_batch_elements)};
+  std::int64_t total{SizeToLong(SizeToLong(input_numelements / per_batch_elements))};
   std::int64_t per_unit_size{total / std::min(kAdjustContrastv2ParallelNum - 2L, total)};
   return ParallelForAdjustContrastv2(total, per_unit_size, [&](std::int64_t begin, std::int64_t end) {
     for (std::int64_t i = begin; i < end; i += 1) {
@@ -108,7 +108,7 @@ bool AdjustContrastv2CpuKernelMod::Launch(const std::vector<kernel::AddressPtr> 
 }
 
 std::vector<KernelAttr> AdjustContrastv2CpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {
+  static const std::vector<KernelAttr> support_list = {
     KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)};
   return support_list;
 }

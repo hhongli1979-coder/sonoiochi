@@ -57,14 +57,9 @@ abstract::ShapePtr SoftMaxInferShape(const PrimitivePtr &primitive, const std::v
     return std::make_shared<abstract::Shape>(std::vector<int64_t>());
   }
   auto in_shape = shape_map[kShape];
-  auto min_shape = shape_map[kMinShape];
-  auto max_shape = shape_map[kMaxShape];
   auto rank = SizeToLong(in_shape.size());
   for (auto &item : axis) {
     CheckAndConvertUtils::CheckInRange<int64_t>("axis", item, kIncludeLeft, {-rank, rank}, op_name);
-  }
-  if (min_shape.size() != 0 && max_shape.size() != 0) {
-    return std::make_shared<abstract::Shape>(in_shape, min_shape, max_shape);
   }
   return std::make_shared<abstract::Shape>(in_shape);
 }

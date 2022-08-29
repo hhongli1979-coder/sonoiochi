@@ -13,9 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """optimizer"""
+from __future__ import absolute_import
+
 import inspect
 from typing import Iterable
-
 import numpy as np
 
 import mindspore
@@ -34,7 +35,7 @@ from mindspore.parallel._ps_context import _is_ps_mode, _enable_distributed_mind
 from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
-from ._dist_optimizer_registry import generate_dist_optimizer_list
+from mindspore.nn.optim._dist_optimizer_registry import generate_dist_optimizer_list
 
 __all__ = ['Optimizer', 'opt_init_args_register']
 
@@ -77,7 +78,7 @@ class Optimizer(Cell):
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
-        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
+        parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
         applied.
 
     Args:
@@ -184,8 +185,10 @@ class Optimizer(Cell):
         """initialize optimizer attributions"""
         weight_decay = self._preprocess_weight_decay(weight_decay)
         if self.is_group_lr:
-            self.learning_rate = CellList(self.group_lr, auto_prefix=False) if self.dynamic_lr \
-                else ParameterTuple(self.group_lr)
+            if self.dynamic_lr:
+                self.learning_rate = CellList(self.group_lr, auto_prefix=False)
+            else:
+                self.learning_rate = ParameterTuple(self.group_lr)
         else:
             self.learning_rate = self._build_single_lr(learning_rate, 'learning_rate')
 

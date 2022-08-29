@@ -136,13 +136,14 @@ def get_bprop_conv3d_transpose(self):
     """Grad definition for `Conv3DTranspose` operation."""
     stride = (self.stride[2], self.stride[3], self.stride[4])
     dilation = (self.dilation[2], self.dilation[3], self.dilation[4])
+    pad_list = self.get_attr_dict()['pad_list']
     input_grad = nps.Conv3D(
         out_channel=self.in_channel, kernel_size=self.kernel_size, mode=self.mode, pad_mode="pad",
-        pad=self.pad_list, stride=stride, dilation=dilation, group=self.group, data_format=self.data_format
+        pad=pad_list, stride=stride, dilation=dilation, group=self.group, data_format=self.data_format
     )
     filter_grad = G.Conv3DBackpropFilter(
         out_channel=self.in_channel, kernel_size=self.kernel_size, mode=self.mode, pad_mode="pad",
-        pad=self.pad_list, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
+        pad=pad_list, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
     )
 
     def bprop(x, w, out, dout):
@@ -1419,4 +1420,33 @@ def get_bprop_conv2d_backprop_filter(self):
         dw_dy = filter_grad(x, dout)
         return dw_dy, dw_dx, zeros_like(filter_size)
 
+    return bprop
+
+
+@bprop_getters.register(nps.UpsampleNearest3D)
+def get_bprop_upsample_nearest_3d_grad(self):
+    """Grad definition for `UpsampleNearest3D` operation."""
+    get_shape = P.Shape()
+    output_size = self.output_size
+    scales = self.scales
+
+    def bprop(input_x, out, dout):
+        input_grad = G.UpsampleNearest3DGrad(get_shape(input_x), output_size, scales)
+        dx = input_grad(dout)
+        return (dx,)
+    return bprop
+
+
+@bprop_getters.register(nps.UpsampleTrilinear3D)
+def get_bprop_upsample_trilinear_3d_grad(self):
+    """Grad definition for `UpsampleTrilinear3D` operation."""
+    get_shape = P.Shape()
+    output_size = self.output_size
+    scales = self.scales
+    align_corners = self.align_corners
+
+    def bprop(input_x, out, dout):
+        input_grad = G.UpsampleTrilinear3DGrad(get_shape(input_x), output_size, scales, align_corners)
+        dx = input_grad(dout)
+        return (dx,)
     return bprop

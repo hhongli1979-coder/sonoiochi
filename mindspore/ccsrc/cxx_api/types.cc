@@ -20,9 +20,6 @@
 #include "mindspore/core/ir/api_tensor_impl.h"
 #include "mindspore/core/utils/convert_utils_base.h"
 #include "utils/file_utils.h"
-#ifdef _MSC_VER
-#pragma warning(disable : 4716)
-#endif
 
 namespace mindspore {
 class Buffer::Impl {
@@ -63,7 +60,7 @@ class Buffer::Impl {
     }
 
     auto ret = memcpy_s(MutableData(), DataSize(), data, data_len);
-    if (ret != 0) {
+    if (ret != EOK) {
       MS_LOG(ERROR) << "Set data memcpy_s failed, ret = " << ret;
       return false;
     }
@@ -293,7 +290,7 @@ MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std
     return nullptr;
   }
   uint8_t *cur_data = reinterpret_cast<uint8_t *>(data + 1 + str.size());
-  *static_cast<int32_t *>(data) = str.size();
+  *static_cast<int32_t *>(data) = SizeToInt(str.size());
   for (size_t i = 0; i < str.size(); ++i) {
     int32_t offset = (cur_data - reinterpret_cast<uint8_t *>(data));
     data[i + 1] = offset;
@@ -301,7 +298,7 @@ MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std
       continue;
     }
     auto ret = memcpy_s(static_cast<void *>(cur_data), str[i].size(), str[i].data(), str[i].size());
-    if (ret != 0) {
+    if (ret != EOK) {
       MS_LOG(ERROR) << "memcpy_s failed, ret = " << ret;
       DestroyTensorPtr(tensor);
       return nullptr;
@@ -357,8 +354,8 @@ std::vector<std::vector<char>> MSTensor::TensorToStringChars(const MSTensor &ten
 
     str.resize(str_len);
     const uint8_t *cur_data = reinterpret_cast<const uint8_t *>(data) + offset;
-    auto ret = memcpy_s(static_cast<void *>(str.data()), str.size(), cur_data, str_len);
-    if (ret != 0) {
+    auto ret = memcpy_s(static_cast<void *>(str.data()), SizeToInt(str.size()), cur_data, str_len);
+    if (ret != EOK) {
       MS_LOG(ERROR) << "memcpy_s failed, ret = " << ret;
       return {};
     }

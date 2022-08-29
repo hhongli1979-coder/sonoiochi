@@ -97,8 +97,7 @@ ValueNodePtr NewValueNode(int64_t value, const DeviceContext *device_context, si
   MS_EXCEPTION_IF_NULL(address);
 
   // Sync tensor value.
-  MS_EXCEPTION_IF_CHECK_FAIL(address->AsyncHostToDevice({}, tensor_size, output_type_id, tensor->data_c(),
-                                                        device_context->device_res_manager_->GetStream(stream_id)),
+  MS_EXCEPTION_IF_CHECK_FAIL(address->AsyncHostToDevice({}, tensor_size, output_type_id, tensor->data_c(), stream_id),
                              "Async memcpy host to device failed.");
   MS_EXCEPTION_IF_CHECK_FAIL(device_context->device_res_manager_->SyncStream(stream_id), "Synchronize stream failed.");
 
@@ -143,11 +142,11 @@ ActorRouteTableProxyPtr CreateRouteTableProxy() {
 // Create a sender and receiver pair,The sender and receiver are paired.
 // When creating a sender, need to create and specify the receiver paired with it in advance.
 SendRecvPair CreateSenderReceiverPair(uint32_t worker_rank, uint32_t server_rank, const std::string &cache_operation,
-                                      int32_t param_key) {
+                                      int32_t param_key, device::DeviceContext *cpu_device_context) {
   // Create sender and receiver pair.
-  ReceiverPtr receiver = std::make_shared<Receiver>();
+  ReceiverPtr receiver = std::make_shared<Receiver>(cpu_device_context);
   MS_EXCEPTION_IF_NULL(receiver);
-  SenderPtr sender = std::make_shared<Sender>();
+  SenderPtr sender = std::make_shared<Sender>(cpu_device_context);
   MS_EXCEPTION_IF_NULL(sender);
   sender->set_receiver(receiver);
 
@@ -199,8 +198,7 @@ bool MemcpyHostToDeviceAsync(void *dst, const void *src, size_t size, const Devi
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(device_ptr, size, kOpFormat_DEFAULT,
                                                                                  kTypeUnknown, ShapeVector());
   MS_ERROR_IF_NULL(device_address);
-  RETURN_IF_FALSE_WITH_LOG(device_address->AsyncHostToDevice({}, size, kTypeUnknown, host_ptr,
-                                                             device_context->device_res_manager_->GetStream(stream_id)),
+  RETURN_IF_FALSE_WITH_LOG(device_address->AsyncHostToDevice({}, size, kTypeUnknown, host_ptr, stream_id),
                            "Async memcpy host to device failed.");
 
   return true;
@@ -219,8 +217,7 @@ bool MemcpyDeviceToHostAsync(void *dst, const void *src, size_t size, const Devi
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(device_ptr, size, kOpFormat_DEFAULT,
                                                                                  kTypeUnknown, ShapeVector());
   MS_ERROR_IF_NULL(device_address);
-  RETURN_IF_FALSE_WITH_LOG(device_address->AsyncDeviceToHost({}, size, kTypeUnknown, host_ptr,
-                                                             device_context->device_res_manager_->GetStream(stream_id)),
+  RETURN_IF_FALSE_WITH_LOG(device_address->AsyncDeviceToHost({}, size, kTypeUnknown, host_ptr, stream_id),
                            "Async memcpy device to host failed.");
 
   return true;
@@ -254,6 +251,13 @@ void EmbeddingCachePrefetchActor::Initialize() {
   BuildEmbeddingCacheLookupKernel();
   BuildEmbeddingCacheUpdateKernel();
 
+  // Initialize CPU device context. The origin device context for embedding_cache_actor is GPU or NPU. But we still need
+  // the CPU device context to allocate host memory.
+  device::DeviceContextKey host_key = {"CPU", 0};
+  cpu_device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(cpu_device_context_);
+  cpu_device_context_->Initialize();
+
   // Build and link rpc operators.
   BuildRpcOperators();
   LinkRpcOperators();
@@ -268,7 +272,7 @@ void EmbeddingCachePrefetchActor::Finalize() {
   SyncEmbeddingTable();
 
   running_ = false;
-  FinalizeRemote();
+  (void)FinalizeRemote();
 
   PsDataPrefetch::GetInstance().NotifyFinalize();
   data_parser_.notify_all();
@@ -296,7 +300,6 @@ void EmbeddingCachePrefetchActor::BuildEmbeddingCacheLookupKernel() {
   PrimitivePtr emb_lookup_primitive = std::make_shared<Primitive>(kEmbeddingLookupOpName);
   emb_lookup_primitive->set_attr(kAttrInputIsDynamicShape, MakeValue(true));
   emb_lookup_primitive->set_attr(kAttrOutputIsDynamicShape, MakeValue(true));
-  emb_lookup_primitive->set_attr(kAttrStream, MakeValue(stream_id_));
 
   std::vector<AnfNodePtr> emb_lookup_input_nodes{NewValueNode(emb_lookup_primitive), input_param, input_indices,
                                                  offset_value_node};
@@ -309,6 +312,7 @@ void EmbeddingCachePrefetchActor::BuildEmbeddingCacheLookupKernel() {
   MS_EXCEPTION_IF_NULL(device_context_);
   MS_EXCEPTION_IF_NULL(device_context_->kernel_executor_);
   device_context_->kernel_executor_->CreateKernel({embedding_cache_lookup_node_});
+  AnfAlgo::SetStreamId(stream_id_, embedding_cache_lookup_node_.get());
 }
 
 void EmbeddingCachePrefetchActor::BuildEmbeddingCacheUpdateKernel() {
@@ -325,7 +329,6 @@ void EmbeddingCachePrefetchActor::BuildEmbeddingCacheUpdateKernel() {
   // 2. Create a CNode for operator ScatterUpdate.
   PrimitivePtr embedding_cache_update_primitive = std::make_shared<Primitive>(kScatterUpdateOpName);
   embedding_cache_update_primitive->set_attr(kAttrInputIsDynamicShape, MakeValue(true));
-  embedding_cache_update_primitive->set_attr(kAttrStream, MakeValue(stream_id_));
 
   std::vector<AnfNodePtr> embedding_cache_update_input_nodes{NewValueNode(embedding_cache_update_primitive),
                                                              input_param, input_indices, update_values};
@@ -338,6 +341,7 @@ void EmbeddingCachePrefetchActor::BuildEmbeddingCacheUpdateKernel() {
   MS_EXCEPTION_IF_NULL(device_context_);
   MS_EXCEPTION_IF_NULL(device_context_->kernel_executor_);
   device_context_->kernel_executor_->CreateKernel({embedding_cache_update_node_});
+  AnfAlgo::SetStreamId(stream_id_, embedding_cache_update_node_.get());
 }
 
 bool EmbeddingCachePrefetchActor::LookupDeviceCache(void *indices, void *embedding_cache, size_t indices_num,
@@ -380,8 +384,8 @@ bool EmbeddingCachePrefetchActor::LookupDeviceCache(void *indices, void *embeddi
 
   MS_ERROR_IF_NULL(device_context_);
   MS_ERROR_IF_NULL(device_context_->kernel_executor_);
-  auto ret =
-    device_context_->kernel_executor_->LaunchKernel(embedding_cache_lookup_node_, kernel_inputs, {}, kernel_outputs);
+  auto ret = device_context_->kernel_executor_->LaunchKernel(embedding_cache_lookup_node_, kernel_inputs, {},
+                                                             kernel_outputs, stream_id_);
   if (!ret) {
     MS_LOG(ERROR) << "Launch kernel: " << embedding_cache_lookup_node_->fullname_with_scope() << " failed.";
     return false;
@@ -431,8 +435,8 @@ bool EmbeddingCachePrefetchActor::UpdateDeviceCache(void *indices, void *update_
 
   MS_ERROR_IF_NULL(device_context_);
   MS_ERROR_IF_NULL(device_context_->kernel_executor_);
-  auto ret =
-    device_context_->kernel_executor_->LaunchKernel(embedding_cache_update_node_, kernel_inputs, {}, kernel_outputs);
+  auto ret = device_context_->kernel_executor_->LaunchKernel(embedding_cache_update_node_, kernel_inputs, {},
+                                                             kernel_outputs, stream_id_);
   if (!ret) {
     MS_LOG(ERROR) << "Launch kernel: " << embedding_cache_update_node_->fullname_with_scope() << " failed.";
     return false;
@@ -474,7 +478,12 @@ void EmbeddingCachePrefetchActor::Run() {
   // Bind device to current thread to gain device control privileges
   MS_EXCEPTION_IF_NULL(device_context_);
   MS_EXCEPTION_IF_NULL(device_context_->device_res_manager_);
-  device_context_->device_res_manager_->BindDeviceToCurrentThread();
+  if (!device_context_->device_res_manager_->BindDeviceToCurrentThread()) {
+    MS_LOG(ERROR) << "Failed to bind device to current thread.";
+    running_ = false;
+    PsDataPrefetch::GetInstance().NotifyFinalize();
+    return;
+  }
 
   // Wait initialize parameters on remote.
   // Prevents the subsequent prefetch cache from failing due to the long initialization time of the large parameter on
@@ -611,7 +620,7 @@ bool EmbeddingCachePrefetchActor::CountCacheMissIds(const int *batch_ids, const 
   return true;
 }
 
-bool EmbeddingCachePrefetchActor::ParseDeviceData(size_t id, bool *need_swap_device_to_host,
+bool EmbeddingCachePrefetchActor::ParseDeviceData(int id, bool *need_swap_device_to_host,
                                                   bool *need_swap_host_to_device, int *hash_index) {
   MS_ERROR_IF_NULL(need_swap_device_to_host);
   MS_ERROR_IF_NULL(need_swap_host_to_device);
@@ -661,7 +670,7 @@ bool EmbeddingCachePrefetchActor::ParseDeviceData(size_t id, bool *need_swap_dev
   return true;
 }
 
-bool EmbeddingCachePrefetchActor::ParseHostDataHostToDevice(size_t id) {
+bool EmbeddingCachePrefetchActor::ParseHostDataHostToDevice(int id) {
   MS_ERROR_IF_NULL(embedding_host_cache_);
   int *host_to_device_index = embedding_host_cache_->host_to_device_index.get();
   MS_ERROR_IF_NULL(host_to_device_index);
@@ -1223,7 +1232,7 @@ void EmbeddingCachePrefetchActor::GetRemoteEmbeddingSliceBound() {
       begin = remote_embedding_slice_bounds_[i - 1].second + 1;
       end = begin + remote_embedding_slice_sizes[i] - 1;
     }
-    remote_embedding_slice_bounds_.emplace_back(begin, end);
+    (void)remote_embedding_slice_bounds_.emplace_back(begin, end);
   }
 }
 
@@ -1277,8 +1286,8 @@ bool EmbeddingCachePrefetchActor::PartitionIdsAndEmbeddings(const int *ids, size
     for (size_t j = 0; j < ids_num; j++) {
       if (ids[j] >= begin && ids[j] <= end) {
         slice_ids.push_back(ids[j] - offset);
-        slice_embeddings.insert(slice_embeddings.end(), embeddings + (j * embedding_dim),
-                                embeddings + (j * embedding_dim) + embedding_dim);
+        (void)slice_embeddings.insert(slice_embeddings.end(), embeddings + (j * embedding_dim),
+                                      embeddings + (j * embedding_dim) + embedding_dim);
       }
     }
   }
@@ -1333,7 +1342,7 @@ bool EmbeddingCachePrefetchActor::SendToRemote(const std::string &cache_operatio
 
 std::unique_ptr<std::vector<char>> EmbeddingCachePrefetchActor::ReceiveFromRemote(const std::string &cache_operation,
                                                                                   int32_t param_key,
-                                                                                  size_t server_rank_id) {
+                                                                                  size_t server_rank_id) const {
   // Find receiver corresponding to cache operation and parameter key.
   auto iter = rpc_operators_.find(cache_operation);
   if (iter == rpc_operators_.end()) {
@@ -1349,7 +1358,7 @@ std::unique_ptr<std::vector<char>> EmbeddingCachePrefetchActor::ReceiveFromRemot
 
 bool EmbeddingCachePrefetchActor::RetrieveEmbeddings(
   const int *ids, size_t ids_num, const std::vector<std::vector<int>> &slice_ids_list,
-  const std::vector<std::unique_ptr<std::vector<char>>> &slice_embeddings_list, std::vector<float> *outputs) {
+  const std::vector<std::unique_ptr<std::vector<char>>> &slice_embeddings_list, std::vector<float> *outputs) const {
   MS_ERROR_IF_NULL(ids);
   MS_ERROR_IF_NULL(outputs);
 
@@ -1584,7 +1593,7 @@ void EmbeddingCachePrefetchActor::BuildRpcOperators() {
           MS_LOG(EXCEPTION) << "Invalid parameter key: " << key;
         }
 
-        send_recv_pair_list[key] = CreateSenderReceiverPair(worker_rank_id, i, cache_op, key);
+        send_recv_pair_list[key] = CreateSenderReceiverPair(worker_rank_id, i, cache_op, key, cpu_device_context_);
       }
     }
   }
@@ -1638,10 +1647,16 @@ bool Sender::Send(const std::vector<ShapeVector> &shapes, const std::vector<Type
 
 Sender::~Sender() {
   if (client_) {
-    client_->Disconnect(server_url_);
-    client_->Finalize();
+    try {
+      if (!client_->Disconnect(server_url_)) {
+        MS_LOG(ERROR) << "Failed to disconnect tcp client.";
+      }
+      client_->Finalize();
+      client_ = nullptr;
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Failed to disconnect and finalize tcp client, error message: " << e.what();
+    }
   }
-  client_ = nullptr;
   receiver_ = nullptr;
 }
 
@@ -1657,7 +1672,12 @@ bool Sender::ConnectServer() {
   MS_ERROR_IF_NULL(route_table_proxy_);
   auto peer_actor_address = route_table_proxy_->LookupRoute(inter_process_edge_);
   server_url_ = peer_actor_address.ip() + ":" + std::to_string(peer_actor_address.port());
-  if (!client_->Connect(server_url_)) {
+
+  auto free_callback = std::bind(&Sender::FreeMessage, this, std::placeholders::_1);
+  size_t retry_count = 60;
+
+  bool ret = use_void_ ? client_->Connect(server_url_, retry_count, free_callback) : client_->Connect(server_url_);
+  if (!ret) {
     MS_LOG(ERROR) << "Failed to connect to server of edge: " << inter_process_edge_ << ", server_url: " << server_url_;
     return false;
   }
@@ -1686,6 +1706,20 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
                   << data_list.size() << "]";
   }
 
+  RpcDataPtr rpc_data = nullptr;
+  size_t data_size = CalDataSize(shapes, data_types, data_list, finalize_remote);
+  if (use_void_) {
+    MS_EXCEPTION_IF_NULL(cpu_device_context_);
+    rpc_data = static_cast<RpcDataPtr>(cpu_device_context_->device_res_manager_->AllocateMemory(data_size));
+    MS_EXCEPTION_IF_NULL(rpc_data);
+    message->data = rpc_data;
+    message->size = data_size;
+  } else {
+    message->body.resize(data_size);
+    rpc_data = message->body.data();
+  }
+
+  size_t offset = 0;
   for (size_t i = 0; i < data_list.size(); i++) {
     const ShapeVector &shape = shapes[i];
     const AddressPtr &data = data_list[i];
@@ -1699,30 +1733,88 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
     // Message format:
     // |RPC_DYNAMIC_SHAPE_DATA | dynamic shape PB data size |---dynamic shape PB data----|---real data----|
     // 1. The dynamic shape header.
-    message->body.append(kRpcDynamicShapeData);
+    if (EOK !=
+        memcpy_s(rpc_data + offset, strlen(kRpcDynamicShapeData), kRpcDynamicShapeData, strlen(kRpcDynamicShapeData))) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for kRpcDynamicShapeData";
+    }
+    offset += strlen(kRpcDynamicShapeData);
+
     // 2. The size of the protobuf DynamicShapeMessage.
     size_t ds_pb_msg_size = ds_pb_msg_str.size();
-    message->body.append(reinterpret_cast<char *>(&ds_pb_msg_size), sizeof(ds_pb_msg_size));
+    if (EOK != memcpy_s(rpc_data + offset, sizeof(ds_pb_msg_size), &ds_pb_msg_size, sizeof(ds_pb_msg_size))) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for pb message size.";
+    }
+    offset += sizeof(ds_pb_msg_size);
+
     // 3. Protobuf DynamicShapeMessage.
-    message->body.append(ds_pb_msg_str);
+    if (EOK != memcpy_s(rpc_data + offset, ds_pb_msg_str.size(), ds_pb_msg_str.c_str(), ds_pb_msg_str.size())) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for pb message.";
+    }
+    offset += ds_pb_msg_str.size();
+
     // 4. The real data buffer need to be sent.
-    message->body.append(static_cast<char *>(data->addr), data->size);
+    if (EOK != memcpy_s(rpc_data + offset, data->size, data->addr, data->size)) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for real data.";
+    }
+    offset += data->size;
   }
 
   // 5. Finalize remote command.
   if (finalize_remote) {
-    message->body.append(distributed::kFinalizeMuxRecvActor);
-    message->body.append(reinterpret_cast<char *>(&finalize_remote), sizeof(finalize_remote));
+    size_t header_len = strlen(distributed::kFinalizeMuxRecvActor);
+    if (EOK != memcpy_s(rpc_data + offset, header_len, distributed::kFinalizeMuxRecvActor, header_len)) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for kFinalizeMuxRecvActor.";
+    }
+    offset += header_len;
+
+    if (EOK != memcpy_s(rpc_data + offset, sizeof(finalize_remote), &finalize_remote, sizeof(finalize_remote))) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s for finalize_remote.";
+    }
   }
 
   return message;
 }
 
+bool Sender::FreeMessage(void *data) {
+  MS_EXCEPTION_IF_NULL(cpu_device_context_);
+  MS_ERROR_IF_NULL_W_RET_VAL(data, false);
+  cpu_device_context_->device_res_manager_->FreeMemory(data);
+  return true;
+}
+
+size_t Sender::CalDataSize(const std::vector<ShapeVector> &shapes, const std::vector<TypeId> data_types,
+                           const AddressPtrList &data_list, bool finalize_remote) const {
+  size_t data_size = 0;
+  for (size_t i = 0; i < data_list.size(); i++) {
+    const ShapeVector &shape = shapes[i];
+    const AddressPtr &data = data_list[i];
+    const TypeId &type_id = data_types[i];
+
+    rpc::DynamicShapeMessage ds_pb_msg;
+    ds_pb_msg.set_type_id(type_id);
+    *ds_pb_msg.mutable_shape_vector() = {shape.begin(), shape.end()};
+    std::string ds_pb_msg_str = ds_pb_msg.SerializeAsString();
+    data_size += strlen(kRpcDynamicShapeData);
+    data_size += sizeof(size_t);
+    data_size += ds_pb_msg_str.size();
+    data_size += data->size;
+  }
+  if (finalize_remote) {
+    data_size += strlen(distributed::kFinalizeMuxRecvActor);
+    data_size += sizeof(finalize_remote);
+  }
+  return data_size;
+}
+
 Receiver::~Receiver() {
   if (server_) {
-    server_->Finalize();
+    try {
+      server_->Finalize();
+      server_ = nullptr;
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Failed to finalize tcp server, error message: " << e.what();
+    }
   }
-  server_ = nullptr;
   received_buffer_ = nullptr;
 }
 
@@ -1730,8 +1822,12 @@ std::unique_ptr<std::vector<char>> Receiver::Receive() {
   std::unique_lock<std::mutex> locker(received_msg_mtx_);
   // The maximum time(300 seconds) to wait to receive message.
   const int64_t longest_time_to_wait = 300;
-  received_msg_cv_.wait_for(locker, std::chrono::seconds(longest_time_to_wait),
-                            [this] { return received_msg_.load(); });
+  auto ret = received_msg_cv_.wait_for(locker, std::chrono::seconds(longest_time_to_wait),
+                                       [this] { return received_msg_.load(); });
+  if (!ret) {
+    MS_LOG(ERROR) << "Receive message timeout";
+    return nullptr;
+  }
 
   std::unique_ptr<std::vector<char>> output = std::move(received_buffer_);
   MS_EXCEPTION_IF_NULL(output);
@@ -1743,7 +1839,14 @@ bool Receiver::StartServer() {
   // 1. Create a tcp server and start listening.
   server_ = std::make_unique<TCPServer>();
   MS_EXCEPTION_IF_NULL(server_);
-  if (!server_->Initialize()) {
+
+  std::function<void *(size_t size)> allocate_callback;
+  if (use_void_) {
+    allocate_callback = std::bind(&Receiver::AllocateMessage, this, std::placeholders::_1);
+  } else {
+    allocate_callback = {};
+  }
+  if (!server_->Initialize(allocate_callback)) {
     MS_LOG(EXCEPTION) << "Failed to initialize tcp server for recv actor";
   }
   ip_ = server_->GetIP();
@@ -1827,11 +1930,12 @@ MessageBase *Receiver::HandleMessage(MessageBase *const msg) {
     return distributed::rpc::NULL_MSG;
   }
 
-  const std::string &msg_body = msg->body;
+  RpcDataPtr data = use_void_ ? static_cast<RpcDataPtr>(msg->data) : msg->body.data();
+  size_t data_size = use_void_ ? msg->size : msg->body.size();
   // The data pair: <addr of data, size of data>.
   std::pair<const void *, size_t> real_data;
   // Get real data addr and size.
-  if (!ParseDynamicShapeData(msg_body.c_str(), msg_body.size(), &real_data)) {
+  if (!ParseDynamicShapeData(data, data_size, &real_data)) {
     MS_LOG(EXCEPTION) << "Parse dynamic shape data failed.";
   }
 
@@ -1848,8 +1952,19 @@ MessageBase *Receiver::HandleMessage(MessageBase *const msg) {
   received_msg_ = true;
   received_msg_cv_.notify_one();
 
+  if (use_void_) {
+    MS_EXCEPTION_IF_NULL(cpu_device_context_);
+    cpu_device_context_->device_res_manager_->FreeMemory(data);
+  }
   delete msg;
   return distributed::rpc::NULL_MSG;
+}
+
+void *Receiver::AllocateMessage(size_t size) {
+  MS_EXCEPTION_IF_NULL(cpu_device_context_);
+  void *data = cpu_device_context_->device_res_manager_->AllocateMemory(size);
+  MS_EXCEPTION_IF_NULL(data);
+  return data;
 }
 }  // namespace runtime
 }  // namespace mindspore

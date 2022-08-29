@@ -34,6 +34,7 @@
 #include "cxx_api/model/acl/model_converter.h"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 #include "src/common/log_util.h"
+#include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -41,7 +42,6 @@ static const std::set<std::string> kAdjustCnodeName = {"Resize", "Conv2dTranspos
 static const std::map<int64_t, std::string> kEnumFormatToStrMap = {{Format::NCHW, "NCHW"}, {Format::NHWC, "NHWC"}};
 namespace {
 constexpr auto kMakeTuple = "MakeTuple";
-constexpr auto kOutputNames = "outputs_names";
 constexpr auto kCustomPrimTypeACL = "ACL";
 constexpr auto kCustomNodeName = "custom_0";
 constexpr auto kNCHWFormat = "NCHW";
@@ -104,6 +104,7 @@ STATUS PreProcForOnnx(const FuncGraphPtr &func_graph) {
 
 AclPassImpl::AclPassImpl(const std::shared_ptr<ConverterPara> &param)
     : fmk_type_(param->fmk_type),
+      export_mindir_(param->export_mindir),
       user_options_cfg_(std::move(param->aclModelOptionCfgParam)),
       om_parameter_(nullptr),
       custom_node_(nullptr) {}
@@ -160,6 +161,9 @@ STATUS AclPassImpl::PostProcGraph(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Delete redundant parameters failed.";
     return lite::RET_ERROR;
   }
+  auto manager = func_graph->manager();
+  MS_CHECK_TRUE_MSG(manager != nullptr, lite::RET_ERROR, "Manager is nullptr.");
+  manager->Reset();
   if (!user_options_cfg_.offline) {
     MS_LOG(DEBUG) << "Online model infer no need to change to nhwc format.";
     return lite::RET_OK;
@@ -172,7 +176,8 @@ STATUS AclPassImpl::PostProcGraph(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "To NHWC Format failed.";
     return lite::RET_ERROR;
   }
-  MS_LOG(DEBUG) << "Post pro graph success.";
+
+  MS_LOG(DEBUG) << "Post proc graph success.";
   return lite::RET_OK;
 }
 
@@ -390,6 +395,7 @@ STATUS AclPassImpl::TraceOutput(const AnfNodePtr &node) {
     MS_LOG(INFO) << "Name of graph output value node is : " << node->fullname_with_scope();
     graph_output_dims_.emplace_back(std::vector<int64_t>());
     graph_outputs_.emplace_back(node);
+    tuple_idx_.emplace_back(0);
     return lite::RET_OK;
   }
   AnfNodePtr cur_node = node;
@@ -427,8 +433,10 @@ STATUS AclPassImpl::TraceOutput(const AnfNodePtr &node) {
     MS_LOG(INFO) << "Name of graph output node is " << cnode->fullname_with_scope();
     std::vector<int64_t> dims;
     STATUS ret;
+    size_t idx = 0;
     if (pre_node != nullptr && IsPrimitiveCNode(pre_node, prim::kPrimTupleGetItem)) {
       ret = lite::acl::GetShapeVectorFromCNode(pre_node, &dims);
+      idx = mindspore::opt::GetTupleGetItemOutIndex(pre_node);
     } else {
       ret = lite::acl::GetShapeVectorFromCNode(cnode, &dims);
     }
@@ -438,6 +446,7 @@ STATUS AclPassImpl::TraceOutput(const AnfNodePtr &node) {
     }
     graph_output_dims_.emplace_back(dims);
     graph_outputs_.emplace_back(cnode);
+    tuple_idx_.emplace_back(idx);
   }
   return lite::RET_OK;
 }
@@ -493,7 +502,7 @@ STATUS AclPassImpl::SetCustomOutputs(const FuncGraphPtr &func_graph, const CNode
   }
   std::vector<TypeId> types;
   for (size_t i = 0; i < graph_outputs_.size(); i++) {
-    type = lite::acl::GetTypeFromNode(graph_outputs_[i]);
+    type = lite::acl::GetTypeFromNode(graph_outputs_[i], tuple_idx_[i]);
     types.emplace_back(type);
   }
   if (SetMultiOutputs(custom_node, types) != lite::RET_OK) {
@@ -516,8 +525,6 @@ void AclPassImpl::SetCustomAttrs(const std::shared_ptr<ops::Custom> &prim) {
   prim->set_attr(attrs);
   prim->AddAttr(kFuncType, api::MakeValue<std::string>("acl_build"));
   prim->AddAttr(kUniqueName, api::MakeValue<std::string>("CustomAscend"));
-  auto output_names = lite::ConverterInnerContext::GetInstance()->GetGraphOutputTensorNames();
-  prim->AddAttr(kOutputNames, api::MakeValue<std::vector<std::string>>(output_names));
 }
 
 CNodePtr AclPassImpl::CreateCustomNode(const FuncGraphPtr &func_graph) {
@@ -551,7 +558,7 @@ CNodePtr AclPassImpl::CreateMakeTupleGraphOutput(const FuncGraphPtr &func_graph,
     auto tuple_get_item_prim_ptr_c = tuple_get_item_prim_ptr->GetPrim();
     auto tuple_get_item_prim = NewValueNode(tuple_get_item_prim_ptr_c);
     MS_CHECK_TRUE_MSG(tuple_get_item_prim != nullptr, nullptr, "item_prim is nullptr.");
-    auto get_item_value = NewValueNode(MakeValue<int>(j));
+    auto get_item_value = NewValueNode(MakeValue<int64_t>(j));
     MS_CHECK_TRUE_MSG(get_item_value != nullptr, nullptr, "item_value is nullptr.");
     AnfNodePtrList inputs{tuple_get_item_prim, custom_node, get_item_value};
     CNodePtr get_item_cnode = func_graph->NewCNode(inputs);

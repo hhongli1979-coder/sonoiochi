@@ -14,8 +14,11 @@
 # ============================================================================
 
 """basic"""
+from __future__ import absolute_import
+
 import math
 import numpy as np
+
 import mindspore.common.dtype as mstype
 from mindspore import context
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
@@ -29,19 +32,19 @@ from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
 from mindspore._checkparam import Rel, Validator
-from ..cell import Cell
-from .activation import get_activation
+from mindspore.nn.cell import Cell
+from mindspore.nn.layer.activation import get_activation
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
            'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout2d',
-           'Dropout3d', 'Roll', 'Identity']
+           'Dropout3d', 'Roll', 'Identity', 'Unflatten']
 
 
 class L1Regularizer(Cell):
     r"""
     Applies l1 regularization to weights.
 
-    l1 regularization makes weights sparsity
+    l1 regularization makes weights sparsity.
 
     .. math::
         \text{loss}=\lambda * \text{reduce_sum}(\text{abs}(\omega))
@@ -49,7 +52,7 @@ class L1Regularizer(Cell):
     where :math:`\lambda` is `scale` .
 
     Note:
-        scale(regularization factor) should be a number which greater than 0
+        scale(regularization factor) should be a number which greater than 0.
 
     Args:
         scale (int, float): l1 regularization factor which greater than 0.
@@ -1224,7 +1227,7 @@ class Triu(Cell):
     The upper triangular part of the matrix is defined as the elements on and above the diagonal.
 
     The parameter `k` controls the diagonal to be considered. If `k` = 0, all elements on and above the main diagonal
-    are retained. Positive values do not include as many diagonals above the main diagonal, and similarly,
+    are retained. Positive values do not include as many diagonals above the main diagonal. Similarly,
     negative values include as many diagonals below the main diagonal.
 
     Inputs:
@@ -1324,7 +1327,7 @@ class MatrixDiag(Cell):
 
     Assume `x` has :math:`k` dimensions :math:`[I, J, K, ..., N]`, then the output is a tensor of rank
     :math:`k+1` with dimensions :math:`[I, J, K, ..., N, N]` where:
-    :math:`output[i, j, k, ..., m, n] = 1\{m=n\} * x[i, j, k, ..., n]`
+    :math:`output[i, j, k, ..., m, n] = 1\{m=n\} * x[i, j, k, ..., n]`.
 
     Inputs:
         - **x** (Tensor) - The diagonal values. It can be one of the following data types:
@@ -1617,3 +1620,60 @@ class Roll(Cell):
                 input_x = input_x.transpose(transpose_perm)
             output = input_x
         return output
+
+
+class Unflatten(Cell):
+    r"""
+    Summary:
+        Unflattens a tensor dim according to axis and unflattened_size.
+
+    Args:
+        axis (int): specifies the dimension of the input tensor to be unflattened.
+        unflattened_size (Union(tuple[int], list[int])): is the new shape of the unflattened dimension of
+            the tensor and it can be a tuple of ints or a list of ints. The product of unflattened_size
+            must equal to input_shape[axis].
+
+    Inputs:
+        - **input** (Tensor) - The input Tensor to be unflattened.
+
+    Outputs:
+        Tensor that has been unflattend.
+
+    Raises:
+        TypeError: If `axis` is not int.
+        TypeError: If `unflattened_size` is neither tuple of ints nor list of ints.
+        TypeError: If the value specified by `axis` is not equal to product of `unflattened_size`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input = Tensor(np.arange(0, 100).reshape(2, 10, 5), mindspore.float32)
+        >>> net = nn.Unflatten(1, (2, 5))
+        >>> output = net(input)
+        >>> print(f"before unflatten the input shape is {input.shape}")
+        before unflatten the input shape is  (2, 10, 5)
+        >>> print(f"after unflatten the output shape is {output.shape}")
+        after unflatten the output shape is (2, 2, 5, 5)
+    """
+
+    def __init__(self, axis, unflattened_size):
+        """Initialize Unflatten."""
+        super(Unflatten, self).__init__()
+        self.shape = P.Shape()
+        self.reshape = P.Reshape()
+        Validator.check_is_int(axis, 'axis', 'Unflatten')
+        Validator.check_value_type('unflattended_size', unflattened_size, (list, tuple), 'Unflatten')
+        self.axis = axis
+        if isinstance(unflattened_size, list):
+            unflattened_size = tuple(unflattened_size)
+        self.unflattened_size = unflattened_size
+
+    def construct(self, input_x):
+        input_shape = self.shape(input_x)
+        new_shape = tuple()
+        new_shape += input_shape[: self.axis]
+        new_shape += self.unflattened_size
+        if self.axis != -1:
+            new_shape += input_shape[self.axis+1 :]
+        return self.reshape(input_x, new_shape)

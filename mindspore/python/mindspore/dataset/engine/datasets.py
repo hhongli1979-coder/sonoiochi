@@ -69,7 +69,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_sync_wait, check_zip_dataset, check_add_column, check_concat, check_split, check_bucket_batch_by_length, \
     check_save, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, deprecated
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
-    get_enable_watchdog
+    get_enable_watchdog, get_seed, set_seed
 from ..core.datatypes import mstype_to_detype
 from ..core.validator_helpers import replace_none
 from ..core.py_util_helpers import ExceptionHandler
@@ -1101,6 +1101,9 @@ class Dataset:
                Shuffling the dataset may not be deterministic, which means the data in each split
                will be different in each epoch.
 
+        Returns:
+            tuple(Dataset), a tuple of datasets that have been split.
+
         Raises:
             RuntimeError: If get_dataset_size returns None or is not supported for this dataset.
             RuntimeError: If `sizes` is list of integers and sum of all elements in sizes does not
@@ -1109,9 +1112,6 @@ class Dataset:
             RuntimeError: If the dataset is sharded prior to calling split.
             ValueError: If `sizes` is list of float and not all floats are between 0 and 1, or if the
                 floats don't sum to 1.
-
-        Returns:
-            tuple(Dataset), a tuple of datasets that have been split.
 
         Examples:
             >>> # TextFileDataset is not a mappable dataset, so this non-optimized split will be called.
@@ -1575,7 +1575,7 @@ class Dataset:
         Args:
             estimate (bool): If `estimate` is False, will return the shapes of first data row.
                 Otherwise, will iterate the whole dataset and return the estimated shapes of data row,
-                where dynamic shape is marked as -1 (used in dynamic data shapes scenario). Default: False.
+                where dynamic shape is marked as None (used in dynamic data shapes scenario). Default: False.
 
         Returns:
             list, list of shapes of each column.
@@ -1606,8 +1606,9 @@ class Dataset:
         # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
         runtime_getter = self._init_tree_getters()
         self.runtime_context = runtime_getter[1]
+        api_tree = runtime_getter[2]
         output_shapes = runtime_getter[0].GetOutputShapes(estimate)
-        self.runtime_context.Terminate()
+        del api_tree
         del self.runtime_context
 
         if estimate:
@@ -1632,8 +1633,9 @@ class Dataset:
             # We have a hang problem when two-level pipeline with multiprocessing, we need to extend the life cycle
             # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
             self.runtime_context = runtime_getter[1]
+            api_tree = runtime_getter[2]
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
-            self.runtime_context.Terminate()
+            del api_tree
             del self.runtime_context
         return self.saved_output_types
 
@@ -1929,8 +1931,10 @@ class Dataset:
         """
         # If this is in distributed execution mode,
         # the shard number and shard id might need to be updated according to the process's rank or role.
-        if _is_role_pserver() and _enable_distributed_mindrt():
-            num_shards = _get_ps_context("worker_num")
+        worker_num = _get_ps_context("worker_num")
+        server_num = _get_ps_context("server_num")
+        if _is_role_pserver() and _enable_distributed_mindrt() and (worker_num != server_num):
+            num_shards = worker_num
             shard_id = 0
         return num_shards, shard_id
 
@@ -2286,6 +2290,9 @@ class MappableDataset(SourceDataset):
                will be different in each epoch. Furthermore, if sharding occurs after split, each
                shard may not be part of the same split.
 
+        Returns:
+            tuple(Dataset), a tuple of datasets that have been split.
+
         Raises:
             RuntimeError: If get_dataset_size returns None or is not supported for this dataset.
             RuntimeError: If `sizes` is list of integers and sum of all elements in sizes does not
@@ -2294,9 +2301,6 @@ class MappableDataset(SourceDataset):
             RuntimeError: If the dataset is sharded prior to calling split.
             ValueError: If `sizes` is list of float and not all floats are between 0 and 1, or if the
                 floats don't sum to 1.
-
-        Returns:
-            tuple(Dataset), a tuple of datasets that have been split.
 
         Examples:
             >>> # Since many datasets have shuffle on by default, set shuffle to False if split will be called!
@@ -2744,14 +2748,6 @@ class _PythonCallable:
         if result is None:
             # Invoke original Python callable in master process in case the pool is gone.
             result = self.py_callable(*args)
-        if isinstance(result, tuple):
-            result_tmp = []
-            for r in result:
-                r = np.array(r) if not isinstance(r, np.ndarray) else r
-                result_tmp.append(r)
-            result = tuple(result_tmp)
-        else:
-            result = np.array(result) if not isinstance(result, np.ndarray) else result
         return result
 
     def to_json(self):
@@ -2763,13 +2759,12 @@ class Pipe:
     Class to handle communication between the master process and the worker processes.
     """
 
-    def __init__(self, shared_memory=False, max_rowsize=16):
+    def __init__(self, warning_ctl, shared_memory=False, max_rowsize=16):
         self.shared_memory = shared_memory
         self.eof = multiprocessing.Event()
-        count = multiprocessing.Value('i', 0)
         if self.shared_memory:
-            self.in_queue = _SharedQueue(1, count, max_rowsize=max_rowsize)
-            self.res_queue = _SharedQueue(1, count, max_rowsize=max_rowsize)
+            self.in_queue = _SharedQueue(1, warning_ctl, max_rowsize=max_rowsize)
+            self.res_queue = _SharedQueue(1, warning_ctl, max_rowsize=max_rowsize)
         else:
             self.in_queue = _Queue(1)
             self.res_queue = _Queue(1)
@@ -2816,7 +2811,7 @@ def _main_process_already_exit():
     return False
 
 
-def _worker_loop(operations, pipe):
+def _worker_loop(operations, pipe, seed=get_seed()):
     """
     Multiprocess worker process loop.
     """
@@ -2827,7 +2822,9 @@ def _worker_loop(operations, pipe):
         """
         signal.signal(signal.SIGINT, signal.SIG_IGN)
 
-
+    # We set the seed here so the main process will have the same seed, while the child process
+    # will have different seed depending on what is being passed
+    set_seed(seed)
     while not _main_process_already_exit():
         _ignore_sigint()
 
@@ -2845,8 +2842,8 @@ def _worker_loop(operations, pipe):
             return
 
 
-def worker_target(operations):
-    return lambda pipe: _worker_loop(operations, pipe)
+def worker_target(operations, seed=get_seed()):
+    return lambda pipe: _worker_loop(operations, pipe, seed)
 
 
 class _MPWorker(multiprocessing.Process):
@@ -2854,10 +2851,10 @@ class _MPWorker(multiprocessing.Process):
     Worker process for multiprocessing.
     """
 
-    def __init__(self, operations, max_rowsize=16):
+    def __init__(self, operations, warning_ctl, max_rowsize=16, seed=get_seed()):
         shared_memory = get_enable_shared_mem()
-        self.pipe = Pipe(shared_memory=shared_memory, max_rowsize=max_rowsize)
-        super().__init__(target=worker_target(operations), args=(self.pipe,), daemon=True)
+        self.pipe = Pipe(warning_ctl, shared_memory=shared_memory, max_rowsize=max_rowsize)
+        super().__init__(target=worker_target(operations, seed), args=(self.pipe,), daemon=True)
 
     def execute(self, idx, *args):
         self.pipe.master_send(idx, args)
@@ -2930,6 +2927,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         self.watch_dog = None
         self.ppid = os.getpid()
         self.hook = None
+        self.warning_ctl = None
         self.threads_to_workers = {}
 
     def __del__(self):
@@ -3090,8 +3088,9 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
 
         # Construct python worker processes
         self.workers = []
-        for _ in range(self.num_parallel_workers):
-            worker = _MPWorker(self.operations, self.max_row_size)
+        self.warning_ctl = multiprocessing.Value('i', 0)
+        for i in range(self.num_parallel_workers):
+            worker = _MPWorker(self.operations, self.warning_ctl, self.max_row_size, i + get_seed())
             worker.start()
             self.workers.append(worker)
 
@@ -3772,8 +3771,8 @@ class TransferDataset(Dataset):
         total_batch = 0
         if hasattr(self.children[0], "__total_batch__"):
             total_batch = self.children[0].__total_batch__
-        return cde.TransferNode(children[0], self.queue_name, self.device_type, self.device_id, self._send_epoch_end,
-                                total_batch, self._create_data_info_queue)
+        return cde.DataQueueNode(children[0], self.queue_name, self.device_type, self.device_id, self._send_epoch_end,
+                                 total_batch, self._create_data_info_queue)
 
     def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
         raise RuntimeError("TransferDataset is not iterable.")

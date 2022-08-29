@@ -34,31 +34,6 @@
 #include "tools/converter/quantizer/cle_strategy.h"
 
 namespace mindspore::lite::quant {
-void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
-  MS_ASSERT(func_graph != nullptr);
-  MS_ASSERT(all_func_graphs != nullptr);
-  all_func_graphs->insert(func_graph);
-  auto nodes = func_graph->GetOrderedCnodes();
-  std::deque<CNodePtr> to_process{};
-  to_process.insert(to_process.end(), nodes.begin(), nodes.end());
-  while (!to_process.empty()) {
-    auto &cur_cnode = to_process.front();
-    for (auto &input : cur_cnode->inputs()) {
-      if (!IsValueNode<FuncGraph>(input)) {
-        continue;
-      }
-      auto new_fg = GetValueNode<FuncGraphPtr>(input);
-      if (all_func_graphs->find(new_fg) != all_func_graphs->end()) {
-        continue;
-      }
-      all_func_graphs->insert(new_fg);
-      auto new_nodes = new_fg->GetOrderedCnodes();
-      to_process.insert(to_process.end(), new_nodes.begin(), new_nodes.end());
-    }
-    to_process.pop_front();
-  }
-}
-
 int DoFullQuant(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   auto quantizer = std::make_unique<FullQuantQuantizer>(param);
   if (quantizer == nullptr) {
@@ -82,12 +57,12 @@ int DoWeightQuant(const FuncGraphPtr &old_graph, const std::shared_ptr<Converter
       MS_LOG(ERROR) << "Grid search with scale failed.";
       return status;
     }
-    auto quantizer = std::make_unique<WeightQuantizer>(param);
+    auto quantizer = std::make_unique<WeightQuantizer>(param, init_scale);
     if (quantizer == nullptr) {
       MS_LOG(ERROR) << "New WeightQuantizer failed";
       return RET_ERROR;
     }
-    status = static_cast<WeightQuantizer *>(quantizer.get())->DoQuantize(old_graph, init_scale);
+    status = static_cast<WeightQuantizer *>(quantizer.get())->DoQuantize(old_graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "DoQuantization failed " << status;
       return RET_ERROR;
@@ -196,12 +171,48 @@ int DoQuantDebug(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterP
   return RET_OK;
 }
 
+int ConvertFp16ToFp32(const FuncGraphPtr &old_graph) {
+  auto cnodes = old_graph->GetOrderedCnodes();
+  for (auto &cnode : cnodes) {
+    for (size_t i = kPrimOffset; i < cnode->size(); ++i) {
+      auto input = cnode->input(i);
+      if (!input->isa<Parameter>() || !input->cast<ParameterPtr>()->has_default()) {
+        continue;
+      }
+      ParameterPtr param_node;
+      tensor::TensorPtr tensor_info;
+      GetLiteParameter(input, &param_node, &tensor_info);
+      CHECK_NULL_RETURN(tensor_info);
+      CHECK_NULL_RETURN(param_node);
+      if (tensor_info->data_type() == kNumberTypeFloat16) {
+        MS_LOG(INFO) << "convert " << input->fullname_with_scope() << " from fp16 to fp32.";
+        auto data = static_cast<float16 *>(tensor_info->data_c());
+        std::vector<float> fp32_data(tensor_info->DataSize());
+        for (size_t j = 0; j < tensor_info->DataSize(); j++) {
+          fp32_data[j] = mindspore::Float16::ToFloat32(data[j]);
+        }
+        mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(
+          kNumberTypeFloat32, tensor_info->shape_c(), fp32_data.data(), fp32_data.size() * sizeof(float));
+        param_node->set_default_param(tensor_ptr);
+        param_node->set_abstract(tensor_ptr->ToAbstract());
+      }
+    }
+  }
+  return RET_OK;
+}
+
 int DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   CHECK_NULL_RETURN(param);
   if (param->commonQuantParam.quant_type == schema::QuantType_QUANT_NONE) {
     return RET_OK;
   }
   int status;
+
+  status = ConvertFp16ToFp32(old_graph);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Convert fp16 To fp32 failed.";
+    return status;
+  }
 
   bool per_layer = param->commonQuantParam.quant_type == schema::QuantType_QUANT_ALL &&
                    !param->fullQuantParam.per_channel && param->fullQuantParam.target_device != DSP;
@@ -265,7 +276,7 @@ int DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<C
 
 int QuantizationOptimizer::Run(const mindspore::FuncGraphPtr &func_graph) {
   std::set<FuncGraphPtr> all_func_graphs{};
-  GetFuncGraphs(func_graph, &all_func_graphs);
+  quant::GetFuncGraphs(func_graph, &all_func_graphs);
   // Support for multi-subgraph models
   for (auto &item : all_func_graphs) {
     auto status = DoSingleGraphQuantize(item, param_);

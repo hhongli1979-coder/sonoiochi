@@ -50,10 +50,6 @@ void MinimumCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     InitInputTensorAndScalar(max_input_shape_size);
   } else if (max_input_shape_size == output_shape_.size() && output_shape_.size() != 0) {
     InitInputTensors(input_x_dtype, input_y_dtype);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', inputs must be two tensors or one tensor and one scalar, but got " << input_x_dtype
-                      << " and " << input_y_dtype;
   }
 
   auto kernel_attr = GetKernelAttrFromNode(kernel_node);
@@ -90,7 +86,7 @@ void MinimumCpuKernelMod::InitInputTensors(TypeId input_x_dtype, TypeId input_y_
 
 template <typename T>
 bool MinimumCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
+                                       const std::vector<kernel::AddressPtr> &outputs) const {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMinimumInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMinimumOutputsNum, kernel_name_);
   T *input_x_ = reinterpret_cast<T *>(inputs[0]->addr);
@@ -172,29 +168,30 @@ void MinimumCpuKernelMod::BroadcastArithKernel(const int64_t l0, const int64_t l
                                                const int64_t d2, const int64_t d3, const int64_t d4, const int64_t d5,
                                                const int64_t d6, const T *input_x, const T *input_y, T *output) const {
   for (size_t pos = 0; pos < output_num_; pos++) {
-    int64_t i = pos / (d1 * d2 * d3 * d4 * d5 * d6) % d0;
-    int64_t j = pos / (d2 * d3 * d4 * d5 * d6) % d1;
-    int64_t k = pos / (d3 * d4 * d5 * d6) % d2;
-    int64_t l = pos / (d4 * d5 * d6) % d3;
-    int64_t m = pos / (d5 * d6) % d4;
-    int64_t n = pos / d6 % d5;
-    int64_t o = pos % d6;
+    auto pos_signed = SizeToLong(pos);
+    int64_t i = pos_signed / (d1 * d2 * d3 * d4 * d5 * d6) % d0;
+    int64_t j = pos_signed / (d2 * d3 * d4 * d5 * d6) % d1;
+    int64_t k = pos_signed / (d3 * d4 * d5 * d6) % d2;
+    int64_t l = pos_signed / (d4 * d5 * d6) % d3;
+    int64_t m = pos_signed / (d5 * d6) % d4;
+    int64_t n = pos_signed / d6 % d5;
+    int64_t o = pos_signed % d6;
 
-    size_t l_index = Index(i, l0) * l1 * l2 * l3 * l4 * l5 * l6;
+    int64_t l_index = Index(i, l0) * l1 * l2 * l3 * l4 * l5 * l6;
     l_index += Index(j, l1) * l2 * l3 * l4 * l5 * l6;
     l_index += Index(k, l2) * l3 * l4 * l5 * l6;
     l_index += Index(l, l3) * l4 * l5 * l6;
     l_index += Index(m, l4) * l5 * l6;
     l_index += Index(n, l5) * l6;
     l_index += Index(o, l6);
-    size_t r_index = Index(i, r0) * r1 * r2 * r3 * r4 * r5 * r6;
+    int64_t r_index = Index(i, r0) * r1 * r2 * r3 * r4 * r5 * r6;
     r_index += Index(j, r1) * r2 * r3 * r4 * r5 * r6;
     r_index += Index(k, r2) * r3 * r4 * r5 * r6;
     r_index += Index(l, r3) * r4 * r5 * r6;
     r_index += Index(m, r4) * r5 * r6;
     r_index += Index(n, r5) * r6;
     r_index += Index(o, r6);
-    output[pos] = MinimumFunc(input_x[l_index], input_y[r_index]);
+    output[pos] = MinimumFunc(input_x[LongToSize(l_index)], input_y[LongToSize(r_index)]);
   }
 }
 
@@ -219,6 +216,14 @@ void MinimumCpuKernelMod::BroadcastArithTensors(const T *input_x, const T *input
 }
 
 std::vector<std::pair<KernelAttr, MinimumCpuKernelMod::MinimumLaunchFunc>> MinimumCpuKernelMod::func_list_ = {
+  {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+   &MinimumCpuKernelMod::LaunchKernel<int8_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+   &MinimumCpuKernelMod::LaunchKernel<uint8_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+   &MinimumCpuKernelMod::LaunchKernel<int16_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+   &MinimumCpuKernelMod::LaunchKernel<uint16_t>},
   {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
    &MinimumCpuKernelMod::LaunchKernel<int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),

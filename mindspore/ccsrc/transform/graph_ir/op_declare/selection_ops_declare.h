@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_SELECTION_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_SELECTION_OPS_DECLARE_H_
 
-#include <string>
 #include "utils/hash_map.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "ops/selection_ops.h"
@@ -106,5 +105,8 @@ DECLARE_OP_USE_OUTPUT(GatherV2)
 
 DECLARE_OP_ADAPTER(ReverseV2D)
 DECLARE_OP_USE_OUTPUT(ReverseV2D)
+
+DECLARE_OP_ADAPTER(MaskedSelect)
+DECLARE_OP_USE_OUTPUT(MaskedSelect)
 }  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_SELECTION_OPS_DECLARE_H_

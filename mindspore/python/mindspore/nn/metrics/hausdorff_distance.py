@@ -13,14 +13,16 @@
 # limitations under the License.
 # ============================================================================
 """HausdorffDistance."""
+from __future__ import absolute_import
 
 from collections import abc
 from abc import ABCMeta
 from scipy.ndimage import morphology
 import numpy as np
+
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
-from .metric import Metric, rearrange_inputs
+from mindspore.nn.metrics.metric import Metric, rearrange_inputs
 
 
 class _ROISpatialData(metaclass=ABCMeta):
@@ -78,7 +80,7 @@ class HausdorffDistance(Metric):
 
     where h(A,B) is the maximum distance of a set A to the nearest point in the set B, h(B,A) is the maximum distance
     of a set B to the nearest point in the set A. The distance calculation is oriented, which means that most of times
-    :math:`h(A, B)` is not equal to :math:`h(B, A)`.
+    :math:`h(A, B)` is not equal to :math:`h(B, A)`. H(A, B) is the two-way Hausdorff distance.
 
     Args:
         distance_metric (string): Three distance measurement methods are supported: "euclidean", "chessboard" or
@@ -112,8 +114,10 @@ class HausdorffDistance(Metric):
         string_list = ["euclidean", "chessboard", "taxicab"]
         distance_metric = validator.check_value_type("distance_metric", distance_metric, [str])
         self.distance_metric = validator.check_string(distance_metric, string_list, "distance_metric")
-        self.percentile = percentile if percentile is None else validator.check_value_type("percentile",
-                                                                                           percentile, [float])
+        if percentile is None:
+            self.percentile = percentile
+        else:
+            self.percentile = validator.check_value_type("percentile", percentile, [float])
         self.directed = directed if directed is None else validator.check_value_type("directed", directed, [bool])
         self.crop = crop if crop is None else validator.check_value_type("crop", crop, [bool])
         self.clear()

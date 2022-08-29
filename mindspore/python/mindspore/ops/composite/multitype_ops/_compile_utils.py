@@ -19,18 +19,27 @@ from . import _constexpr_utils as const_utils
 from ... import functional as F
 from ... import operations as P
 from ...composite import base
-from ...operations._inner_ops import TensorCopySlices, SliceGetItem, DynamicBroadcastTo
+from ..._primitive_cache import _get_cache_prim
+from ...operations._inner_ops import TensorCopySlices, SliceGetItem, DynamicBroadcastTo, TopTypeof
 from ....common import dtype as mstype
 from ....common._register_for_tensor import tensor_operator_registry
-from ....common.tensor import Tensor, CSRTensor
+from ....common.tensor import Tensor, CSRTensor, COOTensor
 from ....common._utils import is_shape_unknown
-
 
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
 stack = P.Stack(axis=-1)
 copy_slice = TensorCopySlices()
 dynamic_broadcast_to = DynamicBroadcastTo()
+toptypeof = TopTypeof()
+
+
+def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, end_mask=0, ellipsis_mask=0,
+                  new_axis_mask=0, shrink_axis_mask=0):
+    """strided_slice primitive cache"""
+    strided_slice_ = _get_cache_prim(P.StridedSlice)(begin_mask, end_mask, ellipsis_mask, new_axis_mask,
+                                                     shrink_axis_mask)
+    return strided_slice_(data, begin_strides, end_strides, step_strides)
 
 
 def _tensor_getitem(self, index):
@@ -86,6 +95,8 @@ tensor_operator_registry.register("__setitem__", _tensor_setitem)
 def _tensor_add(self, other):
     if isinstance(other, (tuple, list)):
         other = sequence_to_tensor(other, F.dtype(self))
+    if isinstance(other, COOTensor):
+        return other + self
     return F.add(self, other)
 
 
@@ -94,13 +105,15 @@ def _tensor_sub(self, other):
         self = sequence_to_tensor(self, F.dtype(other))
     if isinstance(other, (tuple, list)):
         other = sequence_to_tensor(other, F.dtype(self))
+    if isinstance(other, COOTensor):
+        return F.tensor_scatter_sub(self, other.indices, other.values)
     return F.sub(self, other)
 
 
 def _tensor_mul(self, other):
     if isinstance(other, (tuple, list)):
         other = sequence_to_tensor(other, F.dtype(self))
-    elif isinstance(other, CSRTensor):
+    elif isinstance(other, (CSRTensor, COOTensor)):
         return other * self
     return F.mul(self, other)
 
@@ -246,7 +259,7 @@ def _transform_ellipsis_to_slice(data, tuple_index, op_name):
     to several slice.
     """
     data_shape = F.shape(data)
-    indexes_types = hyper_map(F.typeof, tuple_index)
+    indexes_types = hyper_map(toptypeof, tuple_index)
     slice_positions, ellipsis_positions, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
 
@@ -273,13 +286,13 @@ def _transform_ellipsis_to_slice(data, tuple_index, op_name):
 
 def _expand_data_dims(data, tuple_index):
     """expand the data's dim with 'None' and 'Boolean' in tuple_index"""
-    indexes_types = hyper_map(F.typeof, tuple_index)
+    indexes_types = hyper_map(toptypeof, tuple_index)
     expand_positions, tuple_index_new = (), ()
     for i, (index, index_type) in enumerate(zip(tuple_index, indexes_types)):
-        if const_utils.judge_index_type(index_type, mstype.type_none):
+        if isinstance(index_type, mstype.none_type):
             tuple_index_new += (const_utils.make_empty_slice(),)
             expand_positions += (i,)
-        elif const_utils.judge_index_type(index_type, mstype.bool_):
+        elif isinstance(index_type, mstype.Bool):
             if not index:
                 const_utils.raise_index_error("Bool element of tuple index must be 'True', but got 'False'.")
             tuple_index_new += (const_utils.make_tensor([0], mstype.int64),)
@@ -309,10 +322,10 @@ def tensor_index_by_slice(data, slice_index):
     begin_mask = 1 if slice_get_item(slice_index, "start") is None else 0
     end_mask = 1 if slice_get_item(slice_index, "stop") is None else 0
     for i in range(1, len(data_shape)):
-        begin_mask += 2**i
-        end_mask += 2**i
+        begin_mask += 2 ** i
+        end_mask += 2 ** i
     if begin_mask or end_mask:
-        return P.StridedSlice(begin_mask, end_mask, 0, 0, 0)(data, begin_strides, end_strides, step_strides)
+        return strided_slice(data, begin_strides, end_strides, step_strides, begin_mask, end_mask, 0, 0, 0)
     return F.strided_slice(data, begin_strides, end_strides, step_strides)
 
 
@@ -351,7 +364,8 @@ def _tensor_index_by_bool(data, bool_value):
 
 
 def check_range(x, dim_size):
-    tensor_x = const_utils.scalar_to_tensor(x)
+    """Check whether x is within the range of dim_size"""
+    tensor_x = const_utils.make_tensor(x)
     if tensor_x >= dim_size or tensor_x < -dim_size:
         return tensor_x
     tensor_x = tensor_x % dim_size
@@ -359,9 +373,10 @@ def check_range(x, dim_size):
 
 
 def get_stride_info_from_integer(tensor_int):
+    """Convert integer to slice"""
     begin_strides = [tensor_int]
-    end_strides = [tensor_int + const_utils.scalar_to_tensor(1)]
-    step_strides = [const_utils.scalar_to_tensor(1)]
+    end_strides = [tensor_int + const_utils.make_tensor(1)]
+    step_strides = [const_utils.make_tensor(1)]
     begin_tensor = stack(begin_strides)
     end_tensor = stack(end_strides)
     step_tensor = stack(step_strides)
@@ -386,17 +401,17 @@ def _tensor_index_by_integer(data, int_index):
     begin_mask = 0
     end_mask = 0
     for i in range(1, len(data_shape)):
-        begin_mask += 2**i
-        end_mask += 2**i
-    return P.StridedSlice(begin_mask, end_mask, 0, 0, shrink_axis_mask)(data, begin_strides, end_strides, step_strides)
+        begin_mask += 2 ** i
+        end_mask += 2 ** i
+    return strided_slice(data, begin_strides, end_strides, step_strides, begin_mask, end_mask, 0, 0, shrink_axis_mask)
 
 
 def tensor_index_by_tensor(data, tensor_index):
     """Tensor getitem by a single tensor"""
     min_data_dim, max_data_dim = 0, 7
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
-    invalid = const_utils.check_type_invalid(F.dtype(tensor_index), mstype.int_type)
-    if invalid:
+    valid = const_utils.check_type_isinstance(F.dtype(tensor_index), mstype.Int)
+    if valid is False:
         exp_msg = const_utils.gen_exception_msg(
             "The tensor index must be int type, but got {}.", F.dtype(tensor_index))
         const_utils.raise_index_error(exp_msg)
@@ -409,11 +424,11 @@ def tensor_index_by_list(data, list_index):
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
 
     data_shape = F.shape(data)
-    indexes_types = hyper_map(F.typeof, list_index)
-    if const_utils.judge_indexes_types(indexes_types, mstype.int_type + (mstype.bool_,)):
+    indexes_types = hyper_map(toptypeof, list_index)
+    if const_utils.check_type_isinstance(indexes_types, (mstype.Bool, mstype.Int)):
         if data_shape[0] == -1 and all(isinstance(i, bool) for i in list_index):
             const_utils.raise_unimplemented_error(
-                "Not supported to take the subscript of dynamic shape tensor using Boolean type")
+                "Not supported to the dynamic shape tensor slice by using list of Boolean type")
         tensor_index = const_utils.sequence_to_index(list_index, data_shape[0])
         if tensor_index is False:
             const_utils.raise_index_error("When tensor is indexed by list, the list can't be empty.")
@@ -437,7 +452,7 @@ def tensor_index_by_tuple(data, tuple_index):
     min_data_dim, max_data_dim = 1, 8
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
 
-    indexes_types = hyper_map(F.typeof, tuple_index)
+    indexes_types = hyper_map(toptypeof, tuple_index)
     contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
     if contain_type == const_utils.ALL_BASIC:
         return _tensor_getitem_by_tuple_slice(data, tuple_index)
@@ -476,20 +491,20 @@ def get_slice_stride(slice_index, dim_size):
     step = slice_get_item(slice_index, "step")
 
     if start is None:
-        start = const_utils.scalar_to_tensor(0)
+        start = const_utils.make_tensor(0)
     if stop is None:
         stop = dim_size
     if step is None:
-        step = const_utils.scalar_to_tensor(1)
+        step = const_utils.make_tensor(1)
 
     if F.issubclass_(F.typeof(start), mstype.number):
-        start = const_utils.scalar_to_tensor(start)
+        start = const_utils.make_tensor(start)
 
     if F.issubclass_(F.typeof(stop), mstype.number):
-        stop = const_utils.scalar_to_tensor(stop)
+        stop = const_utils.make_tensor(stop)
 
     if F.issubclass_(F.typeof(step), mstype.number):
-        step = const_utils.scalar_to_tensor(step)
+        step = const_utils.make_tensor(step)
 
     return start, stop, step
 
@@ -500,11 +515,11 @@ def cal_tuple_slice_mask(data_shape, tuple_index):
     end_mask = 0
     for i, slice_index in enumerate(tuple_index):
         if isinstance(slice_index, slice):
-            begin_mask += 2**i if slice_get_item(slice_index, "start") is None else 0
-            end_mask += 2**i if slice_get_item(slice_index, "stop") is None else 0
+            begin_mask += 2 ** i if slice_get_item(slice_index, "start") is None else 0
+            end_mask += 2 ** i if slice_get_item(slice_index, "stop") is None else 0
     for i in range(len(tuple_index), len(data_shape)):
-        begin_mask += 2**i
-        end_mask += 2**i
+        begin_mask += 2 ** i
+        end_mask += 2 ** i
     return begin_mask, end_mask
 
 
@@ -529,8 +544,8 @@ def _get_stride_info_from_tuple(data, tuple_index):
         elif isinstance(index, int):
             int_tensor = check_range(index, dim_size)
             begin_strides.append(int_tensor)
-            end_strides.append(int_tensor + const_utils.scalar_to_tensor(1))
-            step_strides.append(const_utils.scalar_to_tensor(1))
+            end_strides.append(int_tensor + const_utils.make_tensor(1))
+            step_strides.append(const_utils.make_tensor(1))
             shrink_axis = shrink_axis + (2 ** index_count)
             index_count = index_count + 1
         elif index is ...:
@@ -538,10 +553,10 @@ def _get_stride_info_from_tuple(data, tuple_index):
             if ellipsis_count > 1:
                 const_utils.raise_value_error("An index can have only one ellipsis (...)")
             ellipsis_range_size = data_dim - tuple_index_len + 1
-            begin_strides.extend([const_utils.scalar_to_tensor(0)] * ellipsis_range_size)
+            begin_strides.extend([const_utils.make_tensor(0)] * ellipsis_range_size)
             end_strides.extend(
                 [shape for shape in data_shape[index_count: index_count + ellipsis_range_size]])
-            step_strides.extend([const_utils.scalar_to_tensor(1)] * ellipsis_range_size)
+            step_strides.extend([const_utils.make_tensor(1)] * ellipsis_range_size)
             index_count = index_count + ellipsis_range_size
         else:
             exp_msg = const_utils.gen_exception_msg("Not supported index data type, got {},  type is {}", index,
@@ -580,7 +595,7 @@ def _tensor_getitem_by_tuple_slice(data, tuple_index):
     begin_v = strides_v['begin']
     end_v = strides_v['end']
     step_v = strides_v['step']
-    return P.StridedSlice(begin_mask, end_mask, 0, 0, shrink_axis_mask)(data, begin_v, end_v, step_v)
+    return strided_slice(data, begin_v, end_v, step_v, begin_mask, end_mask, 0, 0, shrink_axis_mask)
 
 
 def _tensor_getitem_by_tuple(data, tuple_index, op_name):
@@ -595,7 +610,7 @@ def _tensor_getitem_by_tuple(data, tuple_index, op_name):
         const_utils.raise_index_error("Not supported when slice has tensor")
     tuple_index_len = len(tuple_index)
     tensor_indexes, slice_indexes = [], []
-    indexes_types = hyper_map(F.typeof, tuple_index)
+    indexes_types = hyper_map(toptypeof, tuple_index)
     slice_positions, _, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
     tuple_index_new, slice_shapes = (), ()
@@ -681,7 +696,7 @@ def _generate_indices_from_tuple(data, tuple_index, op_name, fancy_position):
     """Generate an indices tensor from a tuple that contains slice, int, ellipsis, tensor."""
     data_shape = F.shape(data)
     tensor_indexes, slice_indexes = [], []
-    indexes_types = hyper_map(F.typeof, tuple_index)
+    indexes_types = hyper_map(toptypeof, tuple_index)
     slice_positions, _, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
     tuple_index_new, slice_shapes = (), ()
@@ -740,7 +755,7 @@ def _generate_indices_from_tuple(data, tuple_index, op_name, fancy_position):
 
 def sequence_to_tensor(value, dtype):
     """Generate an updates tensor from a tuple, can only handle 1-D tensor/non-tensor mixtures."""
-    value_types = hyper_map(F.typeof, value)
+    value_types = hyper_map(toptypeof, value)
     value_elements_type = const_utils.check_value_elements(value_types)
 
     if value_elements_type == const_utils.ALL_TENSOR:
@@ -860,7 +875,7 @@ def tensor_setitem_by_tensor_with_tensor(data, index, value_tensor):
 
     if is_shape_unknown(F.shape(data)):
         const_utils.raise_unimplemented_error(
-            "Not supported to take the subscript of dynamic shape tensor using Boolean type")
+            "Not supported to the dynamic shape tensor slice by using tensor of Boolean type")
     return _tensor_setitem_by_bool_tensor_with_tensor(data, index, value_tensor)
 
 
@@ -957,10 +972,10 @@ def tensor_copy_slice_from_tuple(data, tuple_index, value):
     if dim1_stop - dim1_start <= 0:
         return data
     dim0_start = check_range(tuple_index[0], data_shape[0])
-    dim0_stop = dim0_start + const_utils.scalar_to_tensor(1)
+    dim0_stop = dim0_start + const_utils.make_tensor(1)
     start = (dim0_start, dim1_start)
     stop = (dim0_stop, dim1_stop)
-    step = (const_utils.scalar_to_tensor(1), const_utils.scalar_to_tensor(1))
+    step = (const_utils.make_tensor(1), const_utils.make_tensor(1))
     start_tensor = stack(start)
     stop_tensor = stack(stop)
     step_tensor = stack(step)
@@ -999,7 +1014,7 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
         data[tuple_index[0]] = value
         return data
 
-    indexes_types = hyper_map(F.typeof, tuple_index)
+    indexes_types = hyper_map(toptypeof, tuple_index)
     contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
 
     if contain_type == const_utils.ALL_TENSOR:
@@ -1289,3 +1304,19 @@ def convert_slice_to_tensor(index, final_shape, slice_cnt, broadcast_shape, slic
     reps = const_utils.compute_multiples(shape, final_shape)
     slice_index_tensor = F.tile(array, reps)
     return slice_index_tensor
+
+
+def check_coo_tensor_input_length(coo_tuple):
+    """Check length of coo tensor."""
+    coo_length = 3
+    if len(coo_tuple) != coo_length:
+        raise ValueError(f"Expect coo_tuple have 3 inputs (indices, values, shape), but got {len(coo_tuple)}.")
+    return coo_tuple
+
+
+def check_csr_tensor_input_length(csr_tuple):
+    """Check length of csr tensor."""
+    csr_length = 4
+    if len(csr_tuple) != csr_length:
+        raise ValueError(f"Expect csr_tuple have 4 inputs (indptr, indices, values, shape), but got {len(csr_tuple)}.")
+    return csr_tuple

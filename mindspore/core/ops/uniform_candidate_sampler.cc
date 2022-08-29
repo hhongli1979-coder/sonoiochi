@@ -35,8 +35,6 @@ abstract::TupleShapePtr UCSInferShape(const PrimitivePtr &primitive, const std::
   auto input_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto input_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_shape_ptr);
   auto input_shape = input_shape_map[kShape];
-  auto min_shape = input_shape_map[kMinShape];
-  auto max_shape = input_shape_map[kMaxShape];
 
   // Check UniformCandidateSampler input shape's dimension whether equal or greater than 2.
   int64_t batch_rank = 0;
@@ -54,19 +52,24 @@ abstract::TupleShapePtr UCSInferShape(const PrimitivePtr &primitive, const std::
                                              op_name);
   }
 
-  bool x_not_dyn = std::all_of(input_shape.begin(), input_shape.end(),
-                               [](int64_t value) { return value != abstract::Shape::SHP_ANY; });
-  auto true_expected_count_shape = input_shape_ptr;
-  if (batch_rank == 0 && !x_not_dyn && min_shape.size() != 0 && max_shape.size() != 0) {
-    true_expected_count_shape = std::make_shared<abstract::Shape>(input_shape, min_shape, max_shape);
+  int64_t num_true = GetValue<int64_t>(primitive->GetAttr("num_true"));
+  int64_t seed = GetValue<int64_t>(primitive->GetAttr("seed"));
+  bool unique = GetValue<bool>(primitive->GetAttr("unique"));
+  int64_t num_sampled = GetValue<int64_t>(primitive->GetAttr("num_sampled"));
+  int64_t range_max = GetValue<int64_t>(primitive->GetAttr("range_max"));
+  (void)CheckAndConvertUtils::CheckInteger("num_true", num_true, kGreaterThan, 0, op_name);
+  (void)CheckAndConvertUtils::CheckInteger("seed", seed, kGreaterEqual, 0, op_name);
+  (void)CheckAndConvertUtils::CheckInteger("num_true", num_true, kEqual, input_shape[input_shape.size() - 1], op_name);
+  if (unique) {
+    (void)CheckAndConvertUtils::CheckInteger("num_sampled", num_sampled, kLessEqual, range_max, op_name);
   }
 
-  auto num_sampled = GetValue<int64_t>(primitive->GetAttr("num_sampled"));
+  auto true_expected_count_shape = input_shape_ptr;
   std::vector<int64_t> batch_lists;
   for (int64_t i = 0; i < batch_rank; i++) {
-    batch_lists.emplace_back(input_shape[i]);
+    (void)batch_lists.emplace_back(input_shape[i]);
   }
-  batch_lists.emplace_back(num_sampled);
+  (void)batch_lists.emplace_back(num_sampled);
 
   abstract::ShapePtr sampled_shape_ptr = std::make_shared<abstract::Shape>(batch_lists);
   auto output_shapes = std::make_shared<abstract::TupleShape>(
@@ -81,10 +84,23 @@ TuplePtr UCSInferType(const PrimitivePtr &primitive, const std::vector<AbstractB
   auto input_type = input_args[kInputIndex0]->BuildType();
   std::set<TypePtr> check_list = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("true_classes", input_type, check_list, op_name);
+
+  auto tensor_type = input_type->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_type);
+  auto real_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(real_type);
+  if (real_type->type_id() == kInt32->type_id()) {
+    int64_t range_max = GetValue<int64_t>(primitive->GetAttr("range_max"));
+    if (range_max > std::numeric_limits<int>::max()) {
+      MS_EXCEPTION(ValueError) << "For '" << op_name << "', 'range_max' can not exceed the range of int32, but "
+                               << "got " << range_max << ". The input data type should be changed to int64.";
+    }
+  }
   return std::make_shared<Tuple>(std::vector<TypePtr>{input_type, kFloat32, kFloat32});
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(UniformCandidateSampler, BaseOperator);
 void UniformCandidateSampler::Init(int64_t num_true, int64_t num_sampled, bool unique, int64_t range_max, int64_t seed,
                                    bool remove_accidental_hits) {
   set_num_true(num_true);
@@ -141,7 +157,6 @@ abstract::AbstractBasePtr UniformCandidateSamplerInfer(const abstract::AnalysisE
   return abstract::MakeAbstract(UCSInferShape(prim, input_args), UCSInferType(prim, input_args));
 }
 
-MIND_API_OPERATOR_IMPL(UniformCandidateSampler, BaseOperator);
 // register primivtive
 REGISTER_PRIMITIVE_EVAL_IMPL(UniformCandidateSampler, prim::kPrimUniformCandidateSampler, UniformCandidateSamplerInfer,
                              nullptr, true);

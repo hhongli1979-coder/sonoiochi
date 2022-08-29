@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """adam"""
+from __future__ import absolute_import
+
 import numpy as np
 
 from mindspore import context
@@ -26,9 +28,9 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
-from .optimizer import Optimizer
-from .optimizer import opt_init_args_register
-from ._dist_optimizer_registry import _register_dist_optimizer
+from mindspore.nn.optim.optimizer import Optimizer
+from mindspore.nn.optim.optimizer import opt_init_args_register
+from mindspore.nn.optim._dist_optimizer_registry import _register_dist_optimizer
 
 _adam_opt = C.MultitypeFuncGraph("adam_opt")
 _fused_adam_weight_decay = C.MultitypeFuncGraph("fused_adam_weight_decay")
@@ -293,14 +295,12 @@ def _run_off_load_opt(opt, beta1_power, beta2_power, beta1, beta2, eps, lr, grad
 def _run_fused_adam_weight_decay_opt(opt, beta1, beta2, eps, lr, weight_decay, param, moment1, moment2, gradient,
                                      decay_flags, optim_filter):
     """Apply FusedAdamWeightDecay optimizer to the weight parameter using Tensor."""
-    success = True
     if optim_filter:
         if decay_flags:
-            out = opt(param, moment1, moment2, lr, beta1, beta2, eps, weight_decay, P.Cast()(gradient, F.dtype(param)))
+            opt(param, moment1, moment2, lr, beta1, beta2, eps, weight_decay, P.Cast()(gradient, F.dtype(param)))
         else:
-            out = opt(param, moment1, moment2, lr, beta1, beta2, eps, 0.0, P.Cast()(gradient, F.dtype(param)))
-        return F.depend(success, out)
-    return success
+            opt(param, moment1, moment2, lr, beta1, beta2, eps, 0.0, P.Cast()(gradient, F.dtype(param)))
+    return True
 
 
 def _check_param_value(beta1, beta2, eps, prim_name):
@@ -321,7 +321,7 @@ class Adam(Optimizer):
     moment estimation and the second-order moment estimation of the gradient.
     The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
 
-    The updating formulas are as follows,
+    The updating formulas are as follows:
 
     .. math::
         \begin{array}{l}
@@ -507,7 +507,7 @@ class Adam(Optimizer):
         self.use_amsgrad = use_amsgrad
         self.moment1 = self._parameters.clone(prefix="moment1", init='zeros')
         self.moment2 = self._parameters.clone(prefix="moment2", init='zeros')
-        self.vhat = self._parameters.clone(prefix="vhat", init=-100000)
+        self.vhat = self._parameters.clone(prefix="vhat", init='zeros')
 
         self._is_device = True
         if use_amsgrad:
@@ -639,7 +639,7 @@ class AdamWeightDecay(Optimizer):
 
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
-        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
+        parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
         applied.
 
     Args:
@@ -837,7 +837,7 @@ class AdamOffload(Optimizer):
 
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
-        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
+        parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
         applied.
 
     Args:

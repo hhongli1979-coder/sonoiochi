@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,12 +15,14 @@
  */
 
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_reduce_selecter.h"
+
 #include <string>
 #include <vector>
+#include <algorithm>
 #include "include/common/utils/utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/common_utils.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore {
@@ -52,9 +54,9 @@ bool TbeKernelReduceSelecter::GetShapeInfo(SupportFormat *support_format) {
   // get axis attr
   axis_ = GetReduceAttrAxis(cnode_ptr_);
   auto shape_size = input_shape_.size();
-  std::transform(axis_.begin(), axis_.end(), axis_.begin(), [shape_size](int64_t elem) {
+  (void)std::transform(axis_.begin(), axis_.end(), axis_.begin(), [shape_size](int64_t elem) {
     if (elem < 0) {
-      elem += shape_size;
+      elem += SizeToLong(shape_size);
     }
     return elem;
   });

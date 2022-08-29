@@ -58,8 +58,10 @@ else()
     ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 endif()
 
-if(CMAKE_SYSTEM_NAME MATCHES "Windows" AND NOT MSVC)
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+  if(NOT MSVC)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes -DHAVE_SNPRINTF")
+  endif()
   add_compile_definitions(BUILDING_DLL)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} \
@@ -90,11 +92,6 @@ endif()
 
 if(USE_GLOG)
   target_link_libraries(mindspore_core PRIVATE mindspore::glog)
-endif()
-
-if(MSLITE_ENABLE_ACL)
-    find_library(ACL_TDT_CHANNEL acl_tdt_channel ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
-    target_link_libraries(mindspore_core PRIVATE ${ACL_TDT_CHANNEL})
 endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")

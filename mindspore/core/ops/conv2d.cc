@@ -50,15 +50,6 @@ void CheckShapeAnyAndPositive(const std::string &op, const ShapeVector &shape) {
   }
 }
 
-void CheckShapeAllPositive(const std::string &op, const ShapeVector &shape) {
-  for (size_t i = 0; i < shape.size(); ++i) {
-    if (shape[i] < 0) {
-      MS_LOG(EXCEPTION) << "For '" << op << "',  shape element [" << i
-                        << "] must be positive integer, but got: " << shape[i] << ".";
-    }
-  }
-}
-
 int64_t CheckAttrPositiveInt64(const std::string &op, const ValuePtr &attr, const std::string &attr_name) {
   MS_EXCEPTION_IF_NULL(attr);
   auto attr_value = attr->cast<Int64ImmPtr>();
@@ -120,7 +111,7 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
     } else {
       output_hw->push_back(static_cast<int64_t>(std::ceil((x_h * 1.0) / stride[0])));
       int64_t pad_needed_h = (output_hw->at(0) - 1) * stride[0] + dilation[0] * (kernel[0] - 1) + 1 - x_h;
-      pad_needed_h = std::max((int64_t)0, pad_needed_h);
+      pad_needed_h = std::max(int64_t(0), pad_needed_h);
       pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_h / 2)));
       pad_list->push_back(pad_needed_h - pad_list->at(0));
     }
@@ -132,7 +123,7 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
     } else {
       output_hw->push_back(static_cast<int64_t>(std::ceil((x_w * 1.0) / stride[1])));
       int64_t pad_needed_w = (output_hw->at(1) - 1) * stride[1] + dilation[1] * (kernel[1] - 1) + 1 - x_w;
-      pad_needed_w = std::max((int64_t)0, pad_needed_w);
+      pad_needed_w = std::max(int64_t(0), pad_needed_w);
       pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_w / 2)));
       pad_list->push_back(pad_needed_w - pad_list->at(kInputIndex2));
     }
@@ -193,18 +184,8 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   const int64_t shape_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("x shape size", SizeToLong(x_shape.size()), kEqual, shape_size, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("w shape size", SizeToLong(w_shape.size()), kEqual, shape_size, prim_name);
-  auto x_min_shape = x_shape_map[kMinShape];
-  auto x_max_shape = x_shape_map[kMaxShape];
-  auto w_min_shape = w_shape_map[kMinShape];
-  auto w_max_shape = w_shape_map[kMaxShape];
-  CheckAndConvertUtils::CheckMinMaxShape(x_shape, &x_min_shape, &x_max_shape);
-  CheckAndConvertUtils::CheckMinMaxShape(w_shape, &w_min_shape, &w_max_shape);
   CheckShapeAnyAndPositive(prim_name + " x_shape", x_shape);
   CheckShapeAnyAndPositive(prim_name + " w_shape", w_shape);
-  CheckShapeAllPositive(prim_name + " x_min_shape", x_min_shape);
-  CheckShapeAllPositive(prim_name + " x_max_shape", x_max_shape);
-  CheckShapeAllPositive(prim_name + " w_min_shape", w_min_shape);
-  CheckShapeAllPositive(prim_name + " w_max_shape", w_max_shape);
   const uint64_t n_axis = 0;
   uint64_t c_axis = 1;
   uint64_t h_axis = 2;
@@ -250,39 +231,19 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
     MS_EXCEPTION(ValueError) << "For 'Conv2d', input shape's h and w after padding must be greater than or equal to "
                                 "kernel_size's h and w respectively.";
   }
-
   std::vector<int64_t> output_hw;
   std::vector<int64_t> pad_list;
-  std::vector<int64_t> output_hw_min;
-  std::vector<int64_t> pad_list_min;
-  std::vector<int64_t> output_hw_max;
-  std::vector<int64_t> pad_list_max;
   Conv2DPadFunction(&output_hw, &pad_list, x_shape[h_axis], x_shape[w_axis], kernel_size, stride, dilation, pad_mode,
                     padding);
-  Conv2DPadFunction(&output_hw_min, &pad_list_min, x_min_shape[h_axis], x_min_shape[w_axis], kernel_size, stride,
-                    dilation, pad_mode, padding, true);
-  Conv2DPadFunction(&output_hw_max, &pad_list_max, x_max_shape[h_axis], x_max_shape[w_axis], kernel_size, stride,
-                    dilation, pad_mode, padding);
-
   std::vector<ValuePtr> pad_list_val = {MakeValue(pad_list[0]), MakeValue(pad_list[1]), MakeValue(pad_list[2]),
                                         MakeValue(pad_list[3])};
   primitive->set_attr("pad_list", MakeValue(pad_list_val));
   ShapeVector output_shape;
-  ShapeVector output_shape_min;
-  ShapeVector output_shape_max;
-  if (data_format == Format::NHWC) {
-    output_shape = {x_shape[n_axis], output_hw[0], output_hw[1], out_channel};
-    output_shape_min = {x_min_shape[n_axis], output_hw_min[0], output_hw_min[1], out_channel};
-    output_shape_max = {x_max_shape[n_axis], output_hw_max[0], output_hw_max[1], out_channel};
-  } else {
-    output_shape = {x_shape[n_axis], out_channel, output_hw[0], output_hw[1]};
-    output_shape_min = {x_min_shape[n_axis], out_channel, output_hw_min[0], output_hw_min[1]};
-    output_shape_max = {x_max_shape[n_axis], out_channel, output_hw_max[0], output_hw_max[1]};
-  }
+
+  output_shape = (data_format == Format::NHWC) ? ShapeVector{x_shape[n_axis], output_hw[0], output_hw[1], out_channel}
+                                               : ShapeVector{x_shape[n_axis], out_channel, output_hw[0], output_hw[1]};
   CheckShapeAnyAndPositive(prim_name + " output_shape", output_shape);
-  CheckShapeAllPositive(prim_name + " output_shape_min", output_shape_min);
-  CheckShapeAllPositive(prim_name + " output_shape_max", output_shape_max);
-  return std::make_shared<abstract::Shape>(output_shape, output_shape_min, output_shape_max);
+  return std::make_shared<abstract::Shape>(output_shape);
 }
 
 TypePtr Conv2dInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

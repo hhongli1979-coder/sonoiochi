@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,6 @@
 #include <future>
 #include <thread>
 #include <memory>
-#include <unordered_map>
 #include <vector>
 #include <string>
 #include <functional>
@@ -33,6 +32,7 @@
 #include <mutex>
 
 #include "pipeline/jit/static_analysis/static_analysis.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
 namespace abstract {
@@ -56,13 +56,13 @@ class AnalysisSchedule {
   void Stop();
   void Wait();
   void Add2Schedule(const AsyncInferTaskPtr &async_infer_task_ptr);
-  void WaitForRun();
-  void Yield(AsyncInferTask *asyncTask);
+  void WaitForRun() const;
+  void YieldTask(AsyncInferTask *asyncTask);
 
   void EnterWaiting() {
     {
       std::lock_guard<std::mutex> activeLock(activate_thread_lock_);
-      activate_threads_.erase(AnalysisSchedule::thread_id());
+      (void)activate_threads_.erase(AnalysisSchedule::thread_id());
       MS_LOG(DEBUG) << "Infer return to main thread.";
     }
     activate_thread_cv_.notify_one();
@@ -84,7 +84,7 @@ class AnalysisSchedule {
 
     {
       std::lock_guard<std::mutex> active_lock(activate_thread_lock_);
-      activate_threads_.erase(AnalysisSchedule::thread_id());
+      (void)activate_threads_.erase(AnalysisSchedule::thread_id());
       MS_LOG(DEBUG) << " The active thread count: " << activate_threads_.size()
                     << " The infer_thread_count: " << infer_thread_count_
                     << " schedule list size: " << schedule_list_.size() << " thread: " << thread_id() + " "
@@ -327,7 +327,7 @@ class AsyncInferTask {
 
   AbstractBasePtr GetResult() {
     StaticAnalysisException::Instance().CheckException();
-    AnalysisSchedule::GetInstance().Yield(this);
+    AnalysisSchedule::GetInstance().YieldTask(this);
     std::unique_lock<std::mutex> lock(lock_);
     MS_LOG(DEBUG) << AnalysisSchedule::thread_id() << " waiting.";
     condition_var_.wait(lock, [this] { return ready_; });
@@ -391,7 +391,7 @@ class AsyncInferTask {
 };
 
 using EvaluatorCacheMap =
-  std::unordered_map<AbstractBasePtrList, EvalResultPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
+  mindspore::HashMap<AbstractBasePtrList, EvalResultPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
 using EvalResultCache = NormalCache<AbstractBasePtrList, EvalResultPtr, EvaluatorCacheMap>;
 
 class EvaluatorCacheMgr {
@@ -413,7 +413,7 @@ class EvaluatorCacheMgr {
 class AnalysisResultCacheMgr {
  public:
   using AnalysisConfigResultMap =
-    std::unordered_map<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
+    mindspore::HashMap<AnfNodeConfigPtr, EvalResultPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
   using AnalysisConfigResultCache = NormalCache<AnfNodeConfigPtr, EvalResultPtr, AnalysisConfigResultMap>;
   using const_iterator = typename AnalysisConfigResultCache::const_iterator;
 
@@ -438,7 +438,7 @@ class AnalysisResultCacheMgr {
 
  private:
   using AnalysisConfigAsyncResultMap =
-    std::unordered_map<AnfNodeConfigPtr, AsyncAbstractPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
+    mindspore::HashMap<AnfNodeConfigPtr, AsyncAbstractPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
   using AnalysisConfigAsyncResultCache =
     MultiThreadCache<AnfNodeConfigPtr, AsyncAbstractPtr, AnalysisConfigAsyncResultMap>;
   AnalysisResultCacheMgr() = default;

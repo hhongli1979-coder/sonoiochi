@@ -39,12 +39,12 @@ DynamicAicpuOpKernelMod::DynamicAicpuOpKernelMod(const AnfNodePtr &anf_node_ptr)
   auto cnode = anf_node_ptr->cast<CNodePtr>();
   if (cnode != nullptr) {
     auto op_name = common::AnfAlgo::GetCNodeName(cnode);
-    if (kComputeDepend.find(op_name) != kComputeDepend.end()) {
+    if (IsOneOfComputeDepend(op_name)) {
       unknow_type_ = device::ascend::UnknowShapeOpType::DEPEND_COMPUTE;
     }
   }
 }
-DynamicAicpuOpKernelMod::~DynamicAicpuOpKernelMod() {
+DynamicAicpuOpKernelMod::~DynamicAicpuOpKernelMod() noexcept {
   // free dev ptr
   if (ext_info_addr_dev_ != nullptr) {
     auto mem_manager = std::make_shared<device::ascend::AscendMemoryManager>();
@@ -87,14 +87,14 @@ int DynamicAicpuOpKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
     return 0;
   }
 
-  for (size_t i = 0; i < input_num; ++i) {
+  for (uint32_t i = 0; i < input_num; ++i) {
     if (!ext_info_handler_->UpdateInputShapeAndType(i, NOT_NULL(cnode))) {
       MS_LOG(EXCEPTION) << "Update input shape failed, cnode:" << cnode->fullname_with_scope() << " input:" << i;
     }
   }
 
   if (unknow_type_ != device::ascend::UnknowShapeOpType::DEPEND_COMPUTE) {
-    for (size_t i = 0; i < output_num; ++i) {
+    for (uint32_t i = 0; i < output_num; ++i) {
       if (!ext_info_handler_->UpdateOutputShapeAndType(i, NOT_NULL(cnode))) {
         MS_LOG(EXCEPTION) << "Update output shape failed, cnode:" << cnode->fullname_with_scope() << " output:" << i;
       }
@@ -127,9 +127,7 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
   }
-  if (stream_ == nullptr) {
-    stream_ = stream_ptr;
-  }
+  stream_ = stream_ptr;
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -145,7 +143,7 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
   AllocateExtInfoDeviceAddr(cnode);
   MS_EXCEPTION_IF_NULL(ext_info_handler_);
   auto ret = aclrtMemcpyAsync(ext_info_addr_dev_, ext_info_size_, ext_info_handler_->GetExtInfo(),
-                              ext_info_handler_->GetExtInfoLen(), ACL_MEMCPY_HOST_TO_DEVICE, stream_);
+                              ext_info_handler_->GetExtInfoLen(), ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "UpdateExtInfo aclrtMemcpy failed. Node info: " << cnode->fullname_with_scope();
     return false;
@@ -159,13 +157,13 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
     flag = RT_KERNEL_CUSTOM_AICPU;
   }
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime(stream_);
+  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   rtArgsEx_t argsInfo = {};
   argsInfo.args = args_.data();
   argsInfo.argsSize = static_cast<uint32_t>(args_.length());
-  ret =
-    rtCpuKernelLaunchWithFlag(reinterpret_cast<const void *>(node_so_.c_str()),
-                              reinterpret_cast<const void *>(node_name_.c_str()), 1, &argsInfo, nullptr, stream_, flag);
+  ret = rtCpuKernelLaunchWithFlag(reinterpret_cast<const void *>(node_so_.c_str()),
+                                  reinterpret_cast<const void *>(node_name_.c_str()), 1, &argsInfo, nullptr, stream_ptr,
+                                  flag);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Aicpu op launch failed!";
     return false;
@@ -205,7 +203,7 @@ void DynamicAicpuOpKernelMod::SyncData() {
   UpdateOutputShapeFromExtInfo(cnode);
 }
 
-bool DynamicAicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode) {
+void DynamicAicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(INFO) << "UpdateOutputShapeFromExtInfo start. Op name " << cnode->fullname_with_scope();
   MS_EXCEPTION_IF_NULL(ext_info_handler_);
@@ -217,12 +215,11 @@ bool DynamicAicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode
     std::vector<int64_t> shape;
     TypeId type_id;
     (void)ext_info_handler_->GetOutputShapeAndType(SizeToUint(i), NOT_NULL(&shape), NOT_NULL(&type_id));
-    type_ids.emplace_back(type_id);
-    shapes.emplace_back(shape);
+    (void)type_ids.emplace_back(type_id);
+    (void)shapes.emplace_back(shape);
   }
 
   common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, cnode.get());
-  return true;
 }
 }  // namespace kernel
 }  // namespace mindspore

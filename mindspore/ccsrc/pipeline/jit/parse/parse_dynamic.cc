@@ -27,8 +27,12 @@
 namespace mindspore::parse {
 static mindspore::HashSet<std::string> cell_input_args_ = {};
 static const std::set<std::string> ignore_judge_dynamic_cell = {
-  "Cell mindspore.nn.layer.basic.Dense", "Cell mindspore.nn.probability.distribution.normal.Normal",
-  "Cell src.transformer.create_attn_mask.CreateAttentionMaskFromInputMask", "Cell mindspore.nn.layer.math.MatMul"};
+  "Cell mindspore.nn.layer.basic.Dense",
+  "Cell mindspore.nn.probability.distribution.normal.Normal",
+  "Cell src.transformer.create_attn_mask.CreateAttentionMaskFromInputMask",
+  "Cell mindspore.nn.layer.math.MatMul",
+  "Cell mindspore.nn.layer.rnns.LSTM",
+  "Cell mindspore.nn.layer.rnns._DynamicLSTMAscend"};
 static const std::set<std::string> unchanged_named_primitive = {
   parse::NAMED_PRIMITIVE_ATTRIBUTE, parse::NAMED_PRIMITIVE_NAMECONSTANT, parse::NAMED_PRIMITIVE_CONSTANT,
   parse::NAMED_PRIMITIVE_NUM, parse::NAMED_PRIMITIVE_STR};
@@ -247,6 +251,10 @@ bool DynamicParser::IsDynamicCell(const py::object &cell) {
   ParseInputArgs(ast, fn_node);
   // parse body context
   bool ret = ParseBodyContext(ast, fn_node);
+  if (ret) {
+    MS_LOG(INFO) << "Cell is dynamic, filename:" << ast->function_filename() << " line:" << ast->function_line_offset()
+                 << " module:" << ast->function_module() << " function name:" << ast->function_name();
+  }
   cell_input_args_.clear();
   return ret;
 }

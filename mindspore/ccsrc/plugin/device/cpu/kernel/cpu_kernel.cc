@@ -25,6 +25,7 @@
 #include "kernel/oplib/oplib.h"
 #include "utils/profile.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -48,7 +49,7 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetAllSupportedList(const std::strin
   return support_map_[kernel_name];
 }
 
-std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::string &kernel_name) {
+std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::string &kernel_name) const {
   static std::set<std::string> same_op_name = {"Concat", "Pack", "Stack",        "Split",        "Transpose",
                                                "Unpack", "AddN", "ConcatOffset", "DynamicStitch"};
   std::vector<KernelAttr> support_kernel_attrs;
@@ -88,12 +89,9 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::strin
   return support_kernel_attrs;
 }
 
-mindspore::HashMap<std::string, std::vector<KernelAttr>> NativeCpuKernelMod::support_map_{};
-
-int DeprecatedNativeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
-                                         const std::vector<KernelTensorPtr> &inputs,
-                                         const std::vector<KernelTensorPtr> &outputs,
-                                         const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+int DeprecatedNativeCpuKernelMod::Resize(const BaseOperatorPtr &, const std::vector<KernelTensorPtr> &,
+                                         const std::vector<KernelTensorPtr> &,
+                                         const std::map<uint32_t, tensor::TensorPtr> &) {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(DEBUG) << "Update Args: " << cnode->fullname_with_scope();
@@ -134,7 +132,7 @@ void DeprecatedNativeCpuKernelMod::Init(const CNodePtr &kernel_node) {
   InitInputOutputSize(kernel_node);
 }
 
-std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetInputDtypes(const CNodePtr &kernel_node) {
+std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetInputDtypes(const CNodePtr &kernel_node) const {
   std::vector<TypeId> input_types;
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
@@ -144,7 +142,7 @@ std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetInputDtypes(const CNodePtr 
   return input_types;
 }
 
-std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetOutputDtypes(const CNodePtr &kernel_node) {
+std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetOutputDtypes(const CNodePtr &kernel_node) const {
   std::vector<TypeId> output_types;
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
@@ -155,34 +153,7 @@ std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetOutputDtypes(const CNodePtr
 }
 
 void DeprecatedNativeCpuKernelMod::SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel) {
-  auto kernel_attrs = GetOpSupport();
-  if (kernel_attrs.empty()) {
-    return;
-  }
-
-  auto kernel_attr = GetKernelAttrFromNode(apply_kernel);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, kernel_attrs);
-  if (kernel_attrs[0].GetSkipCheck()) {
-    // If kernel skips attr check, we need to synchronize the ref map in case it's discarded.
-    SyncOutInRef(kernel_attrs[0], &kernel_attr);
-    kernel_attrs[0] = kernel_attr;
-    is_match = true;
-    index = 0;
-  }
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << common::AnfAlgo::GetCNodeName(apply_kernel)
-                      << " does not support this kernel data type: " << kernel_attr;
-  }
-
-  MS_EXCEPTION_IF_NULL(apply_kernel);
-  auto kernel_info = dynamic_cast<device::KernelInfo *>(apply_kernel->kernel_info());
-  MS_EXCEPTION_IF_NULL(kernel_info);
-  const KernelBuildInfo *kernel_build_Info = kernel_info->select_kernel_build_info();
-  MS_EXCEPTION_IF_NULL(kernel_build_Info);
-  const auto &matched_kernel_attr = kernel_attrs[index];
-  if (!matched_kernel_attr.GetOutInRefMap().empty() || matched_kernel_attr.GetAllOutInRef()) {
-    kernel_info->set_ref_map(matched_kernel_attr.GetAllOutInRef(), matched_kernel_attr.GetOutInRefMap());
-  }
+  kernel::SetCpuRefMapToKernelInfo(apply_kernel, GetOpSupport());
 }
 
 void CPUKernelUtils::ExpandDimsTo4(ShapeVector *shape) {
@@ -197,7 +168,8 @@ void CPUKernelUtils::ExpandDimsTo4(ShapeVector *shape) {
 }
 
 size_t CPUKernelUtils::CalcOffset(const ShapeVector &shape, size_t dim0, size_t dim1, size_t dim2, size_t dim3) {
-  size_t offset = dim0 * shape[1] * shape[2] * shape[3] + dim1 * shape[2] * shape[3] + dim2 * shape[3] + dim3;
+  size_t offset = dim0 * LongToSize(shape[1]) * LongToSize(shape[2]) * LongToSize(shape[3]) +
+                  dim1 * LongToSize(shape[2]) * LongToSize(shape[3]) + dim2 * LongToSize(shape[3]) + dim3;
   return offset;
 }
 
@@ -275,11 +247,6 @@ void CPUKernelUtils::ParallelForAutoSearch(const CTask &task, size_t count, Para
   }
 }
 
-size_t CPUKernelUtils::CalcElementNum(const std::vector<size_t> &shape) {
-  size_t total = std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<size_t>());
-  return total;
-}
-
 ActorThreadPool *GetActorMgrInnerThreadPool() {
   auto actor_manager = ActorMgr::GetActorMgrRef();
   MS_EXCEPTION_IF_NULL(actor_manager);
@@ -354,14 +321,14 @@ void ParallelLaunch(const std::vector<common::Task> &tasks, Content content, Thr
 
 void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
                               ParallelSearchInfo *parallel_search_info, ThreadPool *pool) {
-  if (parallel_search_info->kernel_thread_num_set == false) {
+  if (!parallel_search_info->kernel_thread_num_set) {
     auto thread_pool = pool == nullptr ? GetActorMgrInnerThreadPool() : pool;
-    float kernel_thread_float_num = static_cast<float>(thread_pool->GetKernelThreadNum());
-    if (kernel_thread_float_num == 0) {
+    size_t kernel_thread_num = thread_pool->GetKernelThreadNum();
+    if (kernel_thread_num == 0) {
       MS_LOG(EXCEPTION) << "Actor inner pool has been init, but kernel thread is 0!";
     }
     size_t max_pow_current = parallel_search_info->max_pow - 1;
-    while (std::pow(2.0f, max_pow_current) <= kernel_thread_float_num) {
+    while (std::pow(2.0f, max_pow_current) <= static_cast<float>(kernel_thread_num)) {
       max_pow_current++;
     }
     parallel_search_info->max_pow = max_pow_current + 1;
@@ -455,12 +422,12 @@ void BroadcastIterator::GenNextPos() {
 void BroadcastIterator::BroadcastShape() {
   int input_dimension_a = input_shape_a_.size();
   if (input_dimension_a < output_dimension_) {
-    (void)input_shape_a_.insert(input_shape_a_.begin(), IntToLong(output_dimension_ - input_dimension_a), 1);
+    (void)input_shape_a_.insert(input_shape_a_.begin(), IntToSize(output_dimension_ - input_dimension_a), 1);
   }
 
   int input_dimension_b = input_shape_b_.size();
   if (input_dimension_b < output_dimension_) {
-    (void)input_shape_b_.insert(input_shape_b_.begin(), IntToLong(output_dimension_ - input_dimension_b), 1);
+    (void)input_shape_b_.insert(input_shape_b_.begin(), IntToSize(output_dimension_ - input_dimension_b), 1);
   }
 }
 
@@ -530,7 +497,7 @@ void MultipleBroadcastIterator::BroadcastShape() {
   for (auto &multi_input : multi_inputs_) {
     int input_dimension = SizeToInt(multi_input.size());
     if (input_dimension < output_dimension_) {
-      (void)multi_input.insert(multi_input.begin(), IntToLong(output_dimension_ - input_dimension), 1);
+      (void)multi_input.insert(multi_input.begin(), IntToSize(output_dimension_ - input_dimension), 1);
     }
   }
 }
@@ -627,7 +594,7 @@ void AxisIterator::Init(const ShapeVector &input_shape, size_t axis) {
     outer_size_ *= LongToSize(input_shape[i]);
   }
 
-  axis_size_ = input_shape[axis];
+  axis_size_ = LongToSize(input_shape[axis]);
 
   inner_size_ = 1;
   for (size_t i = axis + 1; i < input_shape.size(); ++i) {

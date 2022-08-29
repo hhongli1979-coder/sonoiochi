@@ -34,11 +34,12 @@
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_context.h"
 #include "runtime/device/bucket.h"
+#include "pipeline/pynative/base.h"
+
 #if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
 #include "debug/debugger/debugger.h"
 #endif
 #include "runtime/hardware/device_context.h"
-#include "backend/common/session/pynative_task_manager.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
@@ -58,27 +59,21 @@ using CallBackFunc = uint32_t (*)(uint32_t graph_id,
 using AnyList = std::vector<Any>;
 using AnyListPtr = std::shared_ptr<AnyList>;
 
-struct OpRunInfo {
+struct BackendOpRunInfo {
+  BackendOpRunInfo() = default;
+  ~BackendOpRunInfo() = default;
+  BackendOpRunInfo(pynative::BaseOpRunInfo base_op_run_info, Primitive *prim, bool is_infer, bool is_gradient_out)
+      : base_op_run_info(std::move(base_op_run_info)),
+        op_prim(prim),
+        is_infer(is_infer),
+        is_gradient_out(is_gradient_out) {}
+
+  pynative::BaseOpRunInfo base_op_run_info;
+  Primitive *op_prim;
   bool is_infer = false;
   bool is_gradient_out = false;
-  std::string op_name;
-  Primitive *primitive;
-  AbstractBasePtr abstract;
-  bool input_is_dynamic_shape = false;
-  bool output_is_dynamic_shape = false;
-  bool is_auto_mixed_precision = false;
-  bool lazy_build = false;
-  std::string next_op_name;
-#if defined(__APPLE__)
-  int next_input_index = 0;
-#else
-  size_t next_input_index = 0;
-#endif
-  std::string graph_info;
-  std::vector<int64_t> tensor_mask;
-  std::vector<tensor::TensorPtr> input_tensors;
-  std::string device_target = "Unknown";
 };
+using BackendOpRunInfoPtr = std::shared_ptr<BackendOpRunInfo>;
 
 struct InputTensorInfo {
   std::vector<tensor::TensorPtr> input_tensors;
@@ -117,7 +112,7 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
   void BuildGraph(GraphId graphId);
   void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
   void RunGraphAsync(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
-  void RunOp(OpRunInfo *, VectorRef *outputs);
+  void RunOp(const BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
   void RunOpsInGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
 
 #ifndef ENABLE_SECURITY
@@ -133,7 +128,7 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
                                                     std::vector<KernelGraphPtr> *all_out_graph,
                                                     DeviceType device_target);
 
-  void SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager);
+  void SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager) const;
 
   CNodePtr CreateNewCNode(const CNodePtr &cnode, KernelGraph *graph,
                           mindspore::HashMap<AnfNodePtr, AnfNodePtr> *other_graph_cnode);
@@ -142,9 +137,7 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
   // get graph id in child graphs by ME front anf node pointer
   virtual GraphId GetGraphIdByNode(const AnfNodePtr &) const;
   virtual GraphId GetFinalRunGraph() const { return kInvalidGraphId; }
-  void AssignParamKey(const KernelGraphPtr &kernel_graph);
-  void InitPSParamAndOptim(const KernelGraphPtr &kernel_graph, const std::vector<tensor::TensorPtr> &inputs_const);
-  bool IsGetNextGraph(const std::shared_ptr<KernelGraph> &kernel_graph, std::string *channel_name);
+  bool IsGetNextGraph(const std::shared_ptr<KernelGraph> &kernel_graph, std::string *channel_name) const;
   virtual bool CheckModelInputs(uint32_t graph_id, const std::vector<tensor::TensorPtr> &inputs,
                                 std::string *error_msg) const {
     return true;
@@ -152,14 +145,14 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
   void GetModelInputsInfo(uint32_t graph_id, std::vector<tensor::TensorPtr> *inputs,
                           std::vector<std::string> *inputs_name) const;
   void GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor::TensorPtr> *outputs,
-                           std::vector<std::string> *outputs_name) const;
+                           std::vector<std::string> *output_names) const;
   std::vector<tensor::TensorPtr> GetInputNeedLockTensors(const GraphId &graph_id,
                                                          const std::vector<tensor::TensorPtr> &inputs) const;
   // Get graph by graph id, if not exist return null ptr
   KernelGraphPtr GetGraph(GraphId graph_id) const;
   void ClearGraph();
   // create a single run op graph
-  std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const OpRunInfo &op_run_info,
+  std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const BackendOpRunInfoPtr &op_run_info,
                                                       const std::vector<tensor::TensorPtr> &input_tensors,
                                                       const std::vector<int64_t> &tensors_mask, bool is_ascend = false);
   void EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask,
@@ -185,7 +178,7 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
   std::vector<AnfNodePtr> CreateSwitchOrPartialNode(const CNodePtr &cnode, KernelGraph *graph);
   std::vector<AnfNodePtr> CreateValueNode(const CNodePtr &cnode, KernelGraph *graph);
   void CreateCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, std::vector<AnfNodePtr> *cnode_inputs);
-  std::vector<AnfNodePtr> CreateCallSwitchInputs(const CNodePtr &cnode, KernelGraph *graph);
+  std::vector<AnfNodePtr> CreateCallSwitchInputs(const CNodePtr &cnode, KernelGraph *graph) const;
   void GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr> *cnode_inputs) const;
   void GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, std::vector<AnfNodePtr> *cnode_inputs,
                          mindspore::HashMap<AnfNodePtr, AnfNodePtr> *other_graph_cnode);
@@ -199,19 +192,19 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
                          std::map<AnfNodePtr, size_t> *parameter_index);
   void CreateOutputPlaceholder(const KernelGraphPtr &kernel_graph, const std::vector<tensor::TensorPtr> &input_tensors,
                                VectorRef *const outputs,
-                               std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes);
-  void GetRefCount(const KernelGraph *graph, std::map<KernelWithIndex, size_t> *ref_count);
+                               std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes) const;
+  void GetRefCount(const KernelGraph *graph, std::map<KernelWithIndex, size_t> *ref_count) const;
   void GetForwardOpOutputRefCount(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
-                                  std::map<std::string, size_t> *forward_op_output_tensor_id);
+                                  std::map<std::string, size_t> *forward_op_output_tensor_id) const;
   void ReleaseForwardOpOutput(const std::vector<tensor::TensorPtr> &input_tensors,
                               std::map<std::string, size_t> *forward_op_output_tensor_id);
   void HandleOpInputs(const std::set<KernelWithIndex> &input_kernel, std::map<KernelWithIndex, size_t> *ref_count,
-                      std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map);
+                      std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map) const;
 
   void HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
                        const std::map<KernelWithIndex, size_t> &ref_count,
                        std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map,
-                       GraphOutputInfo *const graph_output_info);
+                       GraphOutputInfo *const graph_output_info) const;
 
  protected:
   friend class Executor;
@@ -255,31 +248,32 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
   virtual void ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) { MS_EXCEPTION_IF_NULL(kernel_graph); }
 
   void RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
-  virtual KernelGraphPtr BuildOpImpl(const OpRunInfo & /* op_run_info */, const GraphInfo & /* graph_info */,
+
+  virtual KernelGraphPtr BuildOpImpl(const BackendOpRunInfoPtr & /* op_run_info */, const GraphInfo & /* graph_info */,
                                      const std::vector<tensor::TensorPtr> & /* input_tensors */,
                                      const std::vector<int64_t> & /* tensors_mask */) {
     return nullptr;
   }
-  virtual void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+  virtual void RunOpImpl(const GraphInfo &graph_info, const BackendOpRunInfoPtr &op_run_info,
                          std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                          const std::vector<int64_t> &tensors_mask) {}
-  virtual void RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_run_info,
+  virtual void RunOpImplOrigin(const GraphInfo &graph_info, const BackendOpRunInfoPtr &op_run_info,
                                std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                                const std::vector<int64_t> &tensors_mask) {}
   void RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
   void ProcessInputTensorsForHeterogeneous(const std::string &cur_target,
-                                           const std::vector<tensor::TensorPtr> &input_tensors);
+                                           const std::vector<tensor::TensorPtr> &input_tensors) const;
   virtual void BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfNodePtr, size_t> &parameter_index,
                                const std::vector<tensor::TensorPtr> &graph_inputs,
                                const std::map<KernelWithIndex, size_t> &cnode_refcount) {}
 #ifndef ENABLE_SECURITY
   virtual void SetSummaryNodes(KernelGraph *graph);
-  void SetSummaryNodesForAllGraphs(KernelGraph *graph, std::vector<KernelGraphPtr> all_graphs);
+  void SetSummaryNodesForAllGraphs(KernelGraph *graph, const std::vector<KernelGraphPtr> &all_graphs);
   void RecurseSetSummaryNodes(KernelGraph *graph, std::vector<KernelGraphPtr> all_graphs,
                               std::map<std::string, std::pair<AnfNodePtr, int>> *summary);
 #endif
 
-  void LoadInputs(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs_const) {
+  void LoadInputs(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs_const) const {
     MS_LOG(INFO) << "Status record: start load input. graph id: " << graph_id;
     auto kernel_graph = GetGraph(graph_id);
     MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -290,8 +284,6 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
     MS_LOG(INFO) << "Status record: end load input. graph id: " << graph_id;
   }
 
-  virtual void ExecuteAllTaskInQueue() {}
-
   virtual void LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
                              const std::vector<tensor::TensorPtr> &inputs_const) const {
     MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -301,23 +293,26 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
   void UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
                      const std::vector<tensor::TensorPtr> &input_tensors,
                      std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const;
-  void UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph, OpRunInfo *op_run_info) const;
+  void UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph,
+                            const BackendOpRunInfoPtr &op_run_info) const;
 #ifndef ENABLE_SECURITY
   void Summary(KernelGraph *graph);
 #endif
   // create graph output for RunOp
-  void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph);
+  void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph) const;
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
   // Generate graph info for a single op graph
-  void GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info, GraphInfo *graph_info);
-  OpRunInfo GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInfo &graph_info, const InputTensorInfo &tensor_info,
-                               GraphOutputInfo *const graph_output_info);
-  tensor::TensorPtr GetValueNodeOutputTensor(const AnfNodePtr &node, size_t output_index);
+  void GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info, GraphInfo *graph_info) const;
+
+  BackendOpRunInfoPtr GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInfo &graph_info,
+                                         const InputTensorInfo &tensor_info,
+                                         GraphOutputInfo *const graph_output_info) const;
+  tensor::TensorPtr GetValueNodeOutputTensor(const AnfNodePtr &node, size_t output_index) const;
   tensor::TensorPtr GetParameterOutputTensor(const AnfNodePtr &node,
                                              const std::map<AnfNodePtr, size_t> &parameter_index,
-                                             const std::vector<tensor::TensorPtr> &graph_inputs);
+                                             const std::vector<tensor::TensorPtr> &graph_inputs) const;
   tensor::TensorPtr GetCNodeOutputTensor(const KernelWithIndex &kernel_with_index,
-                                         const std::map<KernelWithIndex, tensor::TensorPtr> &op_output);
+                                         const std::map<KernelWithIndex, tensor::TensorPtr> &op_output) const;
   void GetOpInputTensors(const CNodePtr &cnode, const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
                          const std::map<AnfNodePtr, size_t> &parameter_index,
                          const std::vector<tensor::TensorPtr> &graph_inputs, InputTensorInfo *input_tensor_info);
@@ -325,33 +320,28 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
                                             const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
                                             const std::map<AnfNodePtr, size_t> &parameter_index,
                                             const std::vector<tensor::TensorPtr> &graph_inputs,
-                                            InputTensorInfo *const input_tensor_info, size_t input_index);
+                                            InputTensorInfo *input_tensor_info, size_t input_index) const;
 
   // create a new kernel graph and update the graph sum
   KernelGraphPtr NewKernelGraph();
-  AnfNodePtr CreateParameterFromTuple(const AnfNodePtr &node, KernelGraph *graph);
+  AnfNodePtr CreateParameterFromTuple(const AnfNodePtr &node, KernelGraph *graph) const;
   virtual ParameterPtr CreateNewParameterFromParameter(const AnfNodePtr &anf, KernelGraph *graph);
   ValueNodePtr CreateValueNodeKernelGraph(const AnfNodePtr &anf, KernelGraph *graph);
-  ParameterPtr CreateNewParameter(const AnfNodePtr &anf, KernelGraph *graph);
+  ParameterPtr CreateNewParameter(const AnfNodePtr &anf, KernelGraph *graph) const;
   AnfNodePtr CreateNewParameterFromCNode(const AnfNodePtr &anf, KernelGraph *graph);
-  void AddParameterToGraphInputs(const std::vector<AnfNodePtr> &parameters, KernelGraph *graph);
-  void InitInternalOutputParameter(const AnfNodePtr &out_node, const AnfNodePtr &parameter);
-  AnfNodePtr FindPullNode(const AnfNodePtr &push_node, const std::vector<AnfNodePtr> &node_list);
+  void AddParameterToGraphInputs(const std::vector<AnfNodePtr> &parameters, KernelGraph *graph) const;
+  void InitInternalOutputParameter(const AnfNodePtr &out_node, const AnfNodePtr &parameter) const;
+  AnfNodePtr FindPullNode(const AnfNodePtr &push_node, const std::vector<AnfNodePtr> &node_list) const;
   virtual std::shared_ptr<device::Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) { return nullptr; }
   void InitAllBucket(const KernelGraphPtr &graph, const device::DeviceContext *device_context = nullptr);
   void AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor);
   void ClearAllBucket(const GraphId &graph_id);
   void DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
-                          device::DeviceContext *device_context);
+                          const device::DeviceContext *device_context);
   std::vector<uint32_t> GetAllReduceSplitIndex();
   virtual std::string GetCommWorldGroup() { return std::string(); }
-  void DumpGraphs(const std::vector<KernelGraphPtr> &graphs);
-  void GetConstValueDepend(const CNodePtr &cnode, std::vector<size_t> *const_input_attr_index);
-#ifdef WITH_BACKEND
-  void CheckPSModeConsistence(const KernelGraphPtr &kernel_graph) const;
-  void GetBatchElements(const AnfNodePtr &kernel_node) const;
-  void InitPsWorker(const KernelGraphPtr &kernel_graph);
-#endif
+  void DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const;
+  void GetConstValueDepend(const CNodePtr &cnode, std::vector<size_t> *const_input_attr_index) const;
   // TODO(caifubi): refactor and remove bucket.
   std::map<uint32_t, std::vector<std::shared_ptr<device::Bucket>>> bucket_map_;
   std::map<uint32_t, uint32_t> free_bucket_id_map_;

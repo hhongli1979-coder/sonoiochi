@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <thread>
 #include <tuple>
+#include <cmath>
 #include "nlohmann/json.hpp"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -564,16 +565,12 @@ std::string GetProcessor(const AnfNodePtr &anf_node) {
   return device;
 }
 
-bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b) {
-  if (shape_a.size() != shape_b.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < shape_a.size(); ++i) {
-    if (shape_a[i] != shape_b[i]) {
-      return false;
-    }
-  }
-  return true;
+bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b) { return shape_a == shape_b; }
+
+bool CheckShapesSame(const ShapeArray &shape_array) {
+  auto first_shape = shape_array[0];
+  return std::all_of(shape_array.begin() + 1, shape_array.end(),
+                     [&first_shape](const ShapeVector &shape) { return IsSameShape(shape, first_shape); });
 }
 
 std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfNodePtr> &node_list,
@@ -683,7 +680,7 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   auto axis_attr = primitive->GetAttr(kAxis);
   if (axis_attr == nullptr) {
     MS_LOG(ERROR) << "This node doesn't have axis attr. Node info [" << cnode->DebugString() << "]";
-    return std::vector<int64_t>();
+    return {};
   }
   std::vector<int64_t> axis_list;
   if (axis_attr->isa<Int64Imm>()) {
@@ -803,8 +800,8 @@ void ComputNewAxisMask(const CNodePtr &kernel_node, std::vector<int64_t> *begin,
   }
 }
 
-void ComputShrinkAxisMask(const CNodePtr &kernel_node, const std::vector<int64_t> &begin, std::vector<int64_t> *end,
-                          std::vector<int64_t> *stride) {
+void ComputeShrinkAxisMask(const CNodePtr &kernel_node, const std::vector<int64_t> &begin, std::vector<int64_t> *end,
+                           std::vector<int64_t> *stride) {
   std::vector<int64_t> &_end = *end;
   std::vector<int64_t> &_stride = *stride;
   auto shrink_axis_mask_int = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrShrinkAxisMask);
@@ -823,7 +820,7 @@ void ParseStrideSliceMasks(const CNodePtr &kernel_node, std::vector<int64_t> *be
   ComputeEndMask(kernel_node, end, *stride, input_shape);
   ComputeEllipsisMask(kernel_node, begin, end, stride, input_shape);
   ComputNewAxisMask(kernel_node, begin, end, stride, input_shape);
-  ComputShrinkAxisMask(kernel_node, *begin, end, stride);
+  ComputeShrinkAxisMask(kernel_node, *begin, end, stride);
 }
 
 std::string GetProcessorStr(const AnfNodePtr &anf_node) {
@@ -1331,6 +1328,9 @@ void UpdateNodeShape(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
+  if (!kernel_mod->IsNeedRetrieveOutputShape()) {
+    return;
+  }
   auto output_tensor = kernel_mod->RetrieveOutputShape();
   if (output_tensor.empty()) {
     return;
@@ -1391,5 +1391,12 @@ bool AlignedBroadCastShape(size_t align_rank, std::vector<size_t> *broadcast, st
   return true;
 }
 }  // namespace broadcast_utils
+
+namespace math {
+void SinCosf(float x, float *sinv, float *cosv) {
+  *sinv = sinf(x);
+  *cosv = cosf(x);
+}
+}  // namespace math
 }  // namespace kernel
 }  // namespace mindspore

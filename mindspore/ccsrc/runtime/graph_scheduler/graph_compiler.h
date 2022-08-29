@@ -33,12 +33,12 @@
 
 namespace mindspore {
 using device::DeviceContext;
+using session::BackendOpRunInfo;
 using session::CallBackFunc;
 using session::GraphOutputInfo;
 using session::InputTensorInfo;
 using session::KernelGraph;
 using session::KernelWithIndex;
-using session::OpRunInfo;
 using tensor::TensorPtr;
 
 namespace runtime {
@@ -105,18 +105,8 @@ class GraphCompiler {
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
   GraphId CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
 
-  // Construct single op kernel graph and compile the kernel graph in PyNative mode.
-  GraphId CompileGraph(const session::OpRunInfo &op_run_info, bool *single_op_cache_hit,
-                       const DeviceContext *device_context);
-
-  // Create kernel and Create workspace for graphs in PyNative mode.
-  void BuildSingleOpGraphs(const std::vector<KernelGraphPtr> &graphs, const DeviceContext *device_context) const;
-
   // Get graph by graph id, if not exist return nullptr, used in Graph mode.
   KernelGraphPtr Fetch(GraphId graph_id) const;
-
-  // Get graph by graph info, if not exist return nullptr, used in PyNative mode.
-  KernelGraphPtr Fetch(const GraphInfo &graph_info) const;
 
   // The following four methods used in PyNative back propagation to split complete kernel graph to single
   // op graph, and these methods will be removed to class MindRTBackend after deleting session module.
@@ -139,8 +129,9 @@ class GraphCompiler {
                                           InputTensorInfo *const input_tensor_info, size_t input_index);
 
   // Get OpRunInfo and GraphInfo for single op compile and run.
-  void GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info, OpRunInfo *run_info,
-                                      GraphInfo *graph_info, GraphOutputInfo *const graph_output_info);
+  void GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info,
+                                      session::BackendOpRunInfoPtr *op_run_info, GraphInfo *graph_info,
+                                      GraphOutputInfo *const graph_output_info);
 
   // Calculate ref count of PyNative back propagation operators.
   void CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const;
@@ -169,22 +160,17 @@ class GraphCompiler {
   void AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor);
 
   void DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
-                          device::DeviceContext *device_context);
+                          const device::DeviceContext *device_context) const;
 
   // Clear resource in bucket, such as useless tensors and device memory of all communication operators,
   // Bucket is used in PyNative distributed training mode, one bucket handles all resource to launch and sync allreduce
   // operator.
   void ClearAllBucket(const GraphId &graph_id);
 
-  const std::vector<KernelWithIndex> &GetGraphOutputNodes(GraphId graph_id) const;
-
   // Register a summary callback function, which is called in the final stages of summary.
   void RegisterSummaryCallBackFunc(const CallBackFunc &callback) const;
   // Execute graph summary.
   void Summary(const std::vector<KernelGraphPtr> &graphs) const;
-
-  // Remove single op kernel graph cache and output nodes cache.
-  void EraseSingleOpCache(const GraphInfo &graph_info, const GraphId &graph_id);
 
   // The implementation of compiling graph in Graph Mode, including optimizing graph,
   // setting operator info, creating kernel and transforming kernel graph to ActorSet.
@@ -194,27 +180,11 @@ class GraphCompiler {
  private:
   DISABLE_COPY_AND_ASSIGN(GraphCompiler);
 
-  // Add operators' output and input reference map to the graph.
-  void AddOutInRefToGraph(const KernelGraphPtr &graph) const;
-
-  // Update ref info of graph, before create kernel.
-  void UpdateRefInfoBeforeCreateKernel(const session::OpRunInfo &op_run_info, const KernelGraphPtr &graph) const;
-
   // Create device address for all anf nodes of graph.
-  void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context,
-                           bool is_gradient_out) const;
-
-  // Create device address for input and output of ops.
-  void CreateDeviceAddressWithoutWorkspace(const KernelGraphPtr &graph, const DeviceContext *device_context,
-                                           bool is_gradient_out) const;
+  void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
 
   // Set Graph's dependencies for pre_graph and post_graph.
   void SetGraphDependency(const KernelGraphPtr &graph, const GraphSegmentPtr &segment) const;
-
-  // Single op kernel graph cache for PyNative mode.
-  mindspore::HashMap<GraphInfo, KernelGraphPtr> run_op_graphs_;
-  // Single op kernel graph output nodes cache for PyNative mode.
-  mindspore::HashMap<GraphId, std::vector<KernelWithIndex>> run_op_graph_output_nodes_;
 
   // The member variable 'session_' will be removed after removing session module.
   // Now all the GraphCompiler share the same 'session_'.

@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,6 +15,8 @@
 # limitations under the License.
 # ============================================================================
 """Resources for ast tree parse."""
+from __future__ import absolute_import
+
 import ast
 import math
 
@@ -48,8 +50,8 @@ parse_object_map = {
     ast.MatMult:    (trope_ns, 'matmul'),
     ast.LShift:     (trope_ns, 'lshift'),
     ast.RShift:     (trope_ns, 'rshift'),
-    ast.And:        (trope_ns, 'and_'),
-    ast.Or:         (trope_ns, 'or_'),
+    ast.BitAnd:     (trope_ns, 'and_'),
+    ast.BitOr:      (trope_ns, 'or_'),
     ast.BitXor:     (trope_ns, 'xor'),
     ast.UAdd:       (trope_ns, 'pos'),
     ast.USub:       (trope_ns, 'neg'),
@@ -108,8 +110,8 @@ convert_object_map = {
     T.pow:          multitype_ops.pow_,
     T.lshift:       NO_IMPLEMENT,
     T.rshift:       NO_IMPLEMENT,
-    T.and_:         multitype_ops.logical_and,
-    T.or_:          multitype_ops.logical_or,
+    T.and_:         multitype_ops.bitwise_and,
+    T.or_:          multitype_ops.bitwise_or,
     T.xor:          NO_IMPLEMENT,
     T.pos:          multitype_ops.uadd,
     T.neg:          multitype_ops.negative,
@@ -128,6 +130,9 @@ convert_object_map = {
 
     # system function
     T.abs:          M.ms_abs,
+    T.all:          M.ms_all,
+    T.any:          M.ms_any,
+    T.round:        M.ms_round,
     T.len:          M.ms_len,
     T.bool_:        M.bool_,
     T.map:          C.Map(),
@@ -136,6 +141,10 @@ convert_object_map = {
     T.zip:          C.zip_operation,
     T.enumerate:    M.enumerate_,
     T.isinstance:   Primitive('isinstance'),
+    T.max:          M.ms_max,
+    T.min:          M.ms_min,
+    T.getattr:      Primitive('getattr'),
+    T.hasattr:      M.hasattr,
 
     # custom define operation
     T.iter:         M.ms_iter,
@@ -166,3 +175,11 @@ convert_object_map = {
 
 if not security.enable_security():
     convert_object_map[T.print] = F.print_
+
+# Convert class object to callable function
+convert_class_to_function_map = {
+    "class 'list'":  M.list_func,
+    "class 'tuple'": M.tuple_func,
+    "class 'int'":   M.int_func,
+    "class 'float'": M.float_func,
+}

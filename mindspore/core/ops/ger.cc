@@ -35,7 +35,7 @@ abstract::ShapePtr GerInferShape(const PrimitivePtr &primitive, const std::vecto
   auto first_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto second_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
 
-  size_t batch_rank = 0;
+  int64_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
     auto value_ptr = primitive->GetAttr(kBatchRank);
     batch_rank = GetValue<int64_t>(value_ptr);
@@ -66,18 +66,7 @@ abstract::ShapePtr GerInferShape(const PrimitivePtr &primitive, const std::vecto
     out_shape[shape_index] = first_input_shape[first_input_shape.size() - 1];
     out_shape[shape_index + 1] = second_input_shape[second_input_shape.size() - 1];
   }
-
-  auto first_input_shape_min = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kMinShape];
-  auto first_input_shape_max = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kMaxShape];
-  auto second_input_shape_min = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kMinShape];
-  auto second_input_shape_max = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kMaxShape];
-  if (first_input_shape_min.empty() || first_input_shape_min.empty() || second_input_shape_min.empty() ||
-      second_input_shape_max.empty()) {
-    return std::make_shared<abstract::Shape>(out_shape);
-  }
-  ShapeVector min_shape = {first_input_shape_min[0], second_input_shape_min[0]};
-  ShapeVector max_shape = {first_input_shape_max[0], second_input_shape_max[0]};
-  return std::make_shared<abstract::Shape>(out_shape, min_shape, max_shape);
+  return std::make_shared<abstract::Shape>(out_shape);
 }
 
 TypePtr GerInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -88,8 +77,8 @@ TypePtr GerInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
     MS_EXCEPTION_IF_NULL(item);
   }
   std::map<std::string, TypePtr> types;
-  types.emplace("x1", input_args[0]->BuildType());
-  types.emplace("x2", input_args[1]->BuildType());
+  (void)types.emplace("x1", input_args[0]->BuildType());
+  (void)types.emplace("x2", input_args[1]->BuildType());
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
 }
 }  // namespace

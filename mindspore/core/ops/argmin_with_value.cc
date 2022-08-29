@@ -40,7 +40,6 @@ bool ArgMinWithValue::keep_dims() const {
 namespace {
 abstract::TupleShapePtr ArgMinWithValueInferShape(const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
-  auto prim_name = primitive->name();
   auto x_shape_ptr = input_args[0]->BuildShape();
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr);
   auto x_shape = x_shape_map[kShape];
@@ -58,11 +57,13 @@ abstract::TupleShapePtr ArgMinWithValueInferShape(const PrimitivePtr &primitive,
     }
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{x_shape_ptr, x_shape_ptr});
   }
+
+  if (axis < -x_rank || axis >= x_rank) {
+    MS_EXCEPTION(ValueError) << "For ArgMinWithValue, axis must be in range [" << -x_rank << ", " << x_rank
+                             << "), but got " << axis << ".";
+  }
   if (axis < 0) {
     axis += x_rank;
-  }
-  if (axis < 0 || axis >= x_rank) {
-    MS_EXCEPTION(ValueError) << "For ArgMinWithValue, axis must be in range [-x_rank, x_rank), but got" << axis << ".";
   }
   (void)primitive->AddAttr("dimension", MakeValue(axis));
   // Calculate all the shapes.

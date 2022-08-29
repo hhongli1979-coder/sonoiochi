@@ -113,15 +113,18 @@ OP_REGISTER("BatchMatMul", OpaqueOp);
 OP_REGISTER("CumSum", OpaqueOp);
 OP_REGISTER("OneHot", OpaqueOp);
 OP_REGISTER("StridedSlice", StridedSliceOp);
+OP_REGISTER("StridedSliceOnnx", StridedSliceOnnxOp);
 OP_REGISTER("Concat", ConcatOp);
 OP_REGISTER("Gather", GatherOp);
 OP_REGISTER("Shape", ShapeOp);
+OP_REGISTER("ConstantOfShape", ConstantOfShapeOp);
 OP_REGISTER("TensorScatterAdd", OpaqueOp);
 OP_REGISTER("GatherNd", OpaqueOp);
 OP_REGISTER("UnsortedSegmentSum", OpaqueOp);
 OP_REGISTER("Conv2D", Conv2dOp);
 OP_REGISTER("TransData", OpaqueOp);
 OP_REGISTER("ElemAny", ElemAnyOp);
+OP_REGISTER("Pool2D", Pool2DOp);
 // virtual ops
 OP_REGISTER("Assign", VirtualOp);
 OP_REGISTER("TupleGetItem", VirtualOp);

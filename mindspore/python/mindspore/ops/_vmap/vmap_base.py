@@ -14,6 +14,7 @@
 # ============================================================================
 
 """vmap base functions"""
+from __future__ import absolute_import
 
 import mindspore.numpy as mnp
 from mindspore.ops import operations as P
@@ -29,7 +30,6 @@ from ...common import Tensor
 from ..operations import nn_ops as nps
 
 vmap_rules_getters = Registry()
-vmap_rules = Registry()
 
 
 def get_vmap_rule(prim, axis_size):
@@ -37,12 +37,12 @@ def get_vmap_rule(prim, axis_size):
     out = vmap_rules_getters.get(prim, None)
     if out:
         return out(prim, axis_size)
-    return vmap_rules.get(prim, None)
+    return None
 
 
 @constexpr
-def _get_broadcast_shape_without_axis(x_shape, y_shape):
-    """Get the broadcast shape for _handle_broadcasting."""
+def _get_broadcast_shape_with_front_axis(x_shape, y_shape):
+    """ Explicitly matched with the broadcast shape, that is, 1 is added to the broadcast position. """
     x_len = len(x_shape)
     y_len = len(y_shape)
 
@@ -70,9 +70,54 @@ def _get_broadcast_shape_without_axis(x_shape, y_shape):
 
 
 def _handle_broadcasting(x, x_shape, y_shape):
-    """Handle the broadcasting shape."""
-    broadcast_shape = _get_broadcast_shape_without_axis(x_shape, y_shape)
+    """
+    Handle the broadcasting shape with axis in the front.
+
+    Args:
+        x (Tensor): The input tensor, whose batch axis is in the front.
+        x_shape (Tuple): The shape of x.
+        y_shape (Tuple): The shape of y using to broadcasting, whose batch axis is also in the front.
+
+    Returns:
+        Tensor, array after reshaped to the broadcasting shape.
+    """
+    broadcast_shape = _get_broadcast_shape_with_front_axis(x_shape, y_shape)
     return F.reshape(x, broadcast_shape)
+
+
+@constexpr
+def _get_broadcasting_with_front_axis_additional_axis(x_shape, y_shape):
+    """ Get the axes that are inserted after broadcasting.
+    Args:
+        x_shape (Tuple): The shape of x.
+        y_shape (Tuple): The shape of y using to broadcasting, whose batch axis is also in the front.
+
+    Returns:
+        If there isn't any additional axis, return empty tuple, else, return tuple with additional axis.
+    """
+    x_len = len(x_shape)
+    y_len = len(y_shape)
+
+    additional_axis = ()
+
+    if x_len >= y_len:
+        return additional_axis
+
+    # scalar case
+    if not x_len:
+        return tuple(range(0, y_len))
+
+    x_index = x_len - 1
+
+    for i in range(y_len - 1, 0, -1):
+        if x_index == 0:
+            additional_axis = (i,) + additional_axis
+        elif x_shape[x_index] == y_shape[i] or y_shape[i] == 1 or x_shape[x_index] == 1:
+            x_index -= 1
+        else:
+            additional_axis = (i,) + additional_axis
+
+    return additional_axis
 
 
 @constexpr
@@ -111,7 +156,7 @@ def _broadcast_by_axis(x, dst: int, axis_size: int):
         axis_size (int): The size of the destination axis to be broadcast.
 
     Returns:
-        Tensor, array after broadcast along the destination axmapGeneralPreis.
+        Tensor, array after broadcast along the destination axis.
 
     Raises:
         ValueError: If destination axes are out of the range of ``[-ndim, ndim)``, ``ndim = x.ndim + 1``.
@@ -209,6 +254,8 @@ def _bdim_at_any(x, src, dst, axis_size):
     """
     if src is None:
         return _broadcast_by_axis(x, dst, axis_size)
+    if dst is None:
+        _raise_value_error("The destination axis can not be None")
     return mnp.moveaxis(x, src, dst)
 
 
@@ -385,25 +432,31 @@ def _vmap_clone_prim(prim):
     return cloned
 
 
-_ops_vmap_clone_prim_dict = {"ApplyAdaMax": P.ApplyAdaMax,
-                             "ApplyAdadelta": P.ApplyAdadelta,
-                             "ApplyRMSProp": P.ApplyRMSProp,
-                             "ApplyCenteredRMSProp": P.ApplyCenteredRMSProp,
-                             "ApplyFtrl": P.ApplyFtrl,
-                             "ApplyProximalAdagrad": P.ApplyProximalAdagrad,
-                             "ApplyProximalGradientDescent": P.ApplyProximalGradientDescent,
-                             "ApplyAdamWithAmsgrad": P.ApplyAdamWithAmsgrad,
-                             "ApplyPowerSign": P.ApplyPowerSign,
-                             "ApplyAdagradDA": P.ApplyAdagradDA,
-                             "UniformCandidateSampler": UniformCandidateSampler,
-                             "CdistGrad": G.CdistGrad,
-                             "Cdist": P.Cdist,
-                             "STFT": math_ops.STFT,
-                             "Conv2D": P.Conv2D,
-                             "Conv3D": P.Conv3D,
-                             "Conv2DTranspose": P.Conv2DTranspose,
-                             "Conv2DBackpropInput": P.Conv2DBackpropInput,
-                             "Conv3DTranspose": P.Conv3DTranspose,
-                             "Conv3DBackpropInput": nps.Conv3DBackpropInput,
-                             "Conv2DBackpropFilter": G.Conv2DBackpropFilter,
-                             "Conv3DBackpropFilter": G.Conv3DBackpropFilter}
+_ops_vmap_clone_prim_dict = {
+    "ApplyAdaMax": P.ApplyAdaMax,
+    "ApplyAdadelta": P.ApplyAdadelta,
+    "ApplyRMSProp": P.ApplyRMSProp,
+    "ApplyCenteredRMSProp": P.ApplyCenteredRMSProp,
+    "ApplyFtrl": P.ApplyFtrl,
+    "ApplyGradientDescent": P.ApplyGradientDescent,
+    "ApplyProximalAdagrad": P.ApplyProximalAdagrad,
+    "ApplyProximalGradientDescent": P.ApplyProximalGradientDescent,
+    "ApplyAdamWithAmsgrad": P.ApplyAdamWithAmsgrad,
+    "ApplyPowerSign": P.ApplyPowerSign,
+    "ApplyAdagradDA": P.ApplyAdagradDA,
+    "ApplyAdagradV2": P.ApplyAdagradV2,
+    "UniformCandidateSampler": UniformCandidateSampler,
+    "CdistGrad": G.CdistGrad,
+    "Cdist": P.Cdist,
+    "STFT": math_ops.STFT,
+    "Conv2D": P.Conv2D,
+    "Conv3D": P.Conv3D,
+    "Conv2DTranspose": P.Conv2DTranspose,
+    "Conv2DBackpropInput": P.Conv2DBackpropInput,
+    "Conv3DTranspose": P.Conv3DTranspose,
+    "Conv3DBackpropInput": nps.Conv3DBackpropInput,
+    "Conv2DBackpropFilter": G.Conv2DBackpropFilter,
+    "Conv3DBackpropFilter": G.Conv3DBackpropFilter,
+    "InstanceNorm": nps.InstanceNorm,
+    "InstanceNormGrad": G.InstanceNormGrad,
+}

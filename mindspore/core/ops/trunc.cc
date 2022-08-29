@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 
 #include "ops/trunc.h"
 #include <string>
-#include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
@@ -28,7 +27,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr TruncInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr TruncInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto x_shape = input_args[0]->BuildShape();
   MS_EXCEPTION_IF_NULL(x_shape);
   auto output_shape = x_shape->cast<abstract::ShapePtr>();
@@ -37,10 +36,10 @@ abstract::ShapePtr TruncInferShape(const PrimitivePtr &primitive, const std::vec
 
 TypePtr TruncInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 1, prim->name());
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 1, prim->name());
   std::set<TypePtr> check_list = {kFloat16, kFloat32, kInt8, kInt32, kUInt8, kFloat64};
   auto input_type = input_args[0]->BuildType();
-  CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_type, check_list, prim->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_type, check_list, prim->name());
   return input_type;
 }
 }  // namespace

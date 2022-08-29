@@ -319,23 +319,23 @@ class SampleDistortedBoundingBoxV2(Primitive):
 
     Inputs:
         - **image_size** (Tensor) - 1-D, containing [height, width, channels]. The value of this input tensor should be
-                                    positive.
+          positive.
         - **bounding_boxes** (Tensor) - 3-D with shape [batch, N, 4] describing the N bounding boxes associated with
-                                        the image. The value of this input tensor should be in range [0.0, 1.0]. The
-                                        data type is float32.
+          the image. The value of this input tensor should be in range [0.0, 1.0]. The
+          data type is float32.
         - **min_object_covered** (Tensor) - The cropped area of the image must contain at least this fraction of any
-                                            bounding box supplied. The value of this parameter should be in range
-                                            [0.0, 1.0]. In the case of 0, the cropped area does not need to overlap any
-                                            of the bounding boxes supplied. The data type is float32.
+          bounding box supplied. The value of this parameter should be in range
+          [0.0, 1.0]. In the case of 0, the cropped area does not need to overlap any
+          of the bounding boxes supplied. The data type is float32.
 
     Outputs:
         - **begin** (Tensor) - A 1-D Tensor, containing [offset_height, offset_width, 0]. The data type is same as
-                               `image_size`.
+          `image_size`.
         - **size** (Tensor) - A 1-D Tensor, containing [target_height, target_width, -1]. The data type is same as
-                              `image_size`. When the data type of `image_size` is uint8, the last value of `size`,
-                              which is originally -1, will be forced to 255.
+          `image_size`. When the data type of `image_size` is uint8, the last value of `size`,
+          which is originally -1, will be forced to 255.
         - **bboxes** (Tensor) - A 3-D Tensor with shape [1, 1, 4], containing the distorted bounding box. The data type
-                                is float32.
+          is float32.
 
     Raises:
         TypeError: If `image_size` is not a Tensor.
@@ -405,7 +405,7 @@ class SampleDistortedBoundingBoxV2(Primitive):
             validator.check_value_type("area_range[%d]" % i, value, [float], self.name)
 
 
-class CheckValid(PrimitiveWithInfer):
+class CheckValid(Primitive):
     """
     Checks bounding box.
 
@@ -456,19 +456,6 @@ class CheckValid(PrimitiveWithInfer):
     def __init__(self):
         """Initialize CheckValid."""
         self.init_prim_io_names(inputs=['bboxes', 'img_metas'], outputs=['output'])
-
-    def infer_shape(self, bboxes_shape, metas_shape):
-        validator.check("bboxes rank", len(bboxes_shape), "", 2, Rel.EQ, self.name)
-        validator.check("bboxes_shape[-1]", bboxes_shape[-1], "", 4, Rel.EQ, self.name)
-        validator.check("img_metas rank", len(metas_shape), "", 1, Rel.EQ, self.name)
-        validator.check("img_metas shape[0]", metas_shape[0], "", 3, Rel.EQ, self.name)
-        return bboxes_shape[:-1]
-
-    def infer_dtype(self, bboxes_type, metas_type):
-        valid_type = [mstype.float32, mstype.float16, mstype.int16, mstype.uint8]
-        validator.check_tensor_dtype_valid("bboxes_type", bboxes_type, valid_type, self.name)
-        validator.check_tensor_dtype_valid("metas_type", metas_type, valid_type, self.name)
-        return mstype.bool_
 
 
 class IOU(Primitive):
@@ -802,40 +789,6 @@ class ConfusionMatrix(PrimitiveWithInfer):
         return labels
 
 
-class PopulationCount(Primitive):
-    r"""
-    Computes element-wise population count(a.k.a bitsum, bitcount).
-    For each entry in `input`, calculates the number of 1 bits in the binary representation of that entry.
-
-    Inputs:
-        - **input** (Tensor) - Tensor of any dimension. The data type must be int16 or uint16 (Ascend).
-          The data type must be int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU and GPU).
-
-    Outputs:
-        Tensor, with the same shape as the input, and the data type is uint8.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not int16, uint16 (Ascend).
-                   If dtype of `input` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU).
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> population_count = ops.PopulationCount()
-        >>> x_input = Tensor([0, 1, 3], mindspore.int16)
-        >>> output = population_count(x_input)
-        >>> print(output)
-        [0 1 2]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize PopulationCount"""
-        self.init_prim_io_names(inputs=['input'], outputs=['output'])
-
-
 class Push(PrimitiveWithInfer):
     """
     Pushes the inputs of the corresponding optimizer to parameter server.
@@ -1119,10 +1072,10 @@ class PyFunc(PrimitiveWithInfer):
 
     Examples:
         >>> def func(x1, x2):
-        >>>     return x1 + x2
+        ...     return x1 + x2
         >>> x1 = Tensor(np.array([1, 2, 3]).astype(np.float32))
         >>> x2 = Tensor(np.array([1, 2, 3]).astype(np.float32))
-        >>> op = P.PyFunc(func, [x1.dtype, x2.dtype], [x1.shape, x2.shape], [x1.dtype], [x1.dtype])
+        >>> op = P.PyFunc(func, [x1.dtype, x2.dtype], [x1.shape, x2.shape], [x1.dtype], [x1.shape])
         >>> output = op((x1, x2))
         >>> print(output[0].asnumpy())
         [2. 4. 6.]

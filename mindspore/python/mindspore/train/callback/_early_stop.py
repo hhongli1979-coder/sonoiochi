@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """ReduceLROnPlateau Callback class."""
+from __future__ import absolute_import
+from __future__ import division
 
 import copy
 import numpy as np
@@ -21,13 +23,12 @@ from mindspore import ops, nn
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator
 from mindspore.train.serialization import load_param_into_net
-
 from mindspore import log as logger
 from mindspore.ops import ReduceOp
 from mindspore.communication import get_group_size
 from mindspore.context import ParallelMode
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
-from ._callback import Callback
+from mindspore.train.callback._callback import Callback, _handle_loss
 
 
 _smaller_better_metrics = ['hausdorff_distance', 'mae', 'mse', 'loss', 'perplexity',
@@ -81,8 +82,6 @@ class EarlyStopping(Callback):
         ValueError: The monitor value is not a scalar.
 
     Examples:
-        >>> import numpy as np
-        >>> import mindspore.dataset as ds
         >>> from mindspore.train.callback import EarlyStopping
         >>> from mindspore import Model, nn
         >>> net = LeNet5()
@@ -132,8 +131,10 @@ class EarlyStopping(Callback):
 
         self.wait = 0
         self.stopped_epoch = 0
-        self.best = np.Inf if self.mode == 'min' or \
-            (self.mode == 'auto' and self.monitor in _smaller_better_metrics) else -np.Inf
+        if self.mode == 'min' or (self.mode == 'auto' and self.monitor in _smaller_better_metrics):
+            self.best = np.Inf
+        else:
+            self.best = -np.Inf
         self.best_weights_param_dict = None
 
     def on_train_epoch_end(self, run_context):
@@ -152,8 +153,10 @@ class EarlyStopping(Callback):
 
         parallel_mode = auto_parallel_context().get_parallel_mode()
         rank_size = 1 if parallel_mode == ParallelMode.STAND_ALONE else get_group_size()
-        current = current_value if rank_size == 1 else \
-            self._reduce(Tensor(current_value.astype(np.float32))) / rank_size
+        if rank_size == 1:
+            current = current_value
+        else:
+            current = self._reduce(Tensor(current_value.astype(np.float32))) / rank_size
 
         if current is None:
             return
@@ -203,15 +206,9 @@ class EarlyStopping(Callback):
         monitor_candidates = {}
         if self.monitor == "loss":
             loss = cb_params.get("net_outputs")
-            monitor_value = loss
-            if isinstance(loss, (tuple, list)):
-                if isinstance(loss[0], Tensor) and isinstance(loss[0].asnumpy(), np.ndarray):
-                    monitor_value = loss[0]
-            if isinstance(loss, Tensor) and isinstance(loss.asnumpy(), np.ndarray):
-                monitor_value = float(np.mean(loss.asnumpy()))
+            monitor_value = _handle_loss(loss)
             if isinstance(loss, float) and (np.isnan(loss) or np.isinf(loss)):
                 logger.warning("Invalid %s.", self.monitor)
-                monitor_value = loss
         else:
             monitor_candidates = cb_params.get("eval_results", {})
             monitor_value = monitor_candidates.get(self.monitor)

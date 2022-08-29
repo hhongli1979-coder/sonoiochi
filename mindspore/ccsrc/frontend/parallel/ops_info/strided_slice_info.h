@@ -37,14 +37,9 @@ class StridedSliceInfo : public OperatorInfo {
       : OperatorInfo(operator_name, inputs_shape, outputs_shape, attrs, std::make_shared<StridedSliceCost>()) {}
   ~StridedSliceInfo() override = default;
 
-  std::vector<StrategyPtr> GenerateOpStrategies(int64_t) override;
-  Status SetCostUnderStrategy(const StrategyPtr &) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
+  Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   std::shared_ptr<Strategies> GenerateBatchStrategies() override;
-  void ComputeBeginMask(int64_t begin_mask_);
-  void ComputeEndMask(int64_t end_mask_);
-  void ComputeEllipsisMask(int64_t ellipsis_mask_);
-  void ComputeNewAxisMask(int64_t new_axis_mask_);
-  void ComputShrinkAxisMask(int64_t shrink_axis_mask_);
 
  protected:
   Status GetAttrs() override;
@@ -64,6 +59,18 @@ class StridedSliceInfo : public OperatorInfo {
   int64_t ellipsis_mask_ = 0;
   int64_t new_axis_mask_ = 0;
   int64_t shrink_axis_mask_ = 0;
+  std::vector<bool> begin_mask_bitmap_;
+  std::vector<bool> end_mask_bitmap_;
+  std::vector<bool> ellipsis_mask_bitmap_;
+  std::vector<bool> new_axis_mask_bitmap_;
+  std::vector<bool> shrink_axis_mask_bitmap_;
+  Shape input_shape_in_process_;
+  void ComputeBeginMask();
+  void ComputeEndMask();
+  void ComputeEllipsisMask();
+  void ComputeNewAxisMask();
+  void ComputeShrinkAxisMask();
+  void AdjustShrinkAxisMask();
 };
 
 using StridedSliceInfoPtr = std::shared_ptr<StridedSliceInfo>;

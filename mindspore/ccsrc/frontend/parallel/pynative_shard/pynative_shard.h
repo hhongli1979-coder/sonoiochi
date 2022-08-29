@@ -17,20 +17,12 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_PYNATIVE_SHARD_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_PYNATIVE_SHARD_H_
 
-#include <cstdint>
-#include <cstring>
-#include <map>
-#include <memory>
-#include <string>
-#include <utility>
-#include <vector>
-
 #include "pipeline/jit/resource.h"
 #include "frontend/parallel/step_parallel.h"
 
 namespace mindspore {
 namespace parallel {
-bool PynativeShard(const pipeline::ResourcePtr &res);
+bool PynativeShard(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &);
 }  // namespace parallel
 }  // namespace mindspore
 

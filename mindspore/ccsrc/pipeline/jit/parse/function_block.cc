@@ -19,7 +19,6 @@
 #include "pipeline/jit/parse/function_block.h"
 
 #include <algorithm>
-#include <unordered_set>
 #include <queue>
 
 #include "pipeline/jit/parse/resolve.h"
@@ -27,6 +26,7 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/operator/ops.h"
 #include "utils/info.h"
+#include "utils/hash_set.h"
 #include "pipeline/jit/debug/trace.h"
 #include "include/common/utils/utils.h"
 
@@ -125,12 +125,13 @@ AnfNodePtr FunctionBlock::ReadLocalVariable(const std::string &var_name) {
 std::pair<AnfNodePtr, bool> FunctionBlock::FindPredInterpretNode(const std::string &var_name) {
   // Search the predecessors of the current block for the local parameter. If one of the local parameter of the
   // predecessors is interpret node, the phi_param needs to set the interpret true.
-  std::unordered_set<FunctionBlock *> visited_block;
+  mindspore::HashSet<FunctionBlock *> visited_block;
   std::queue<FunctionBlock *> block_queue;
   block_queue.push(this);
   bool has_found = false;
   while (!block_queue.empty()) {
     const auto cur_block = block_queue.front();
+    MS_EXCEPTION_IF_NULL(cur_block);
     block_queue.pop();
     (void)visited_block.insert(cur_block);
     auto pred_node = cur_block->ReadLocalVariable(var_name);
@@ -381,10 +382,12 @@ AnfNodePtr FunctionBlock::MakeResolve(const NameSpacePtr &name_space, const Symb
 AnfNodePtr FunctionBlock::MakeInterpret(const std::string &script_text, const AnfNodePtr &global_dict_node,
                                         const AnfNodePtr &local_dict_node, const AnfNodePtr &orig_node) {
   MS_LOG(DEBUG) << "MakeInterpret for " << script_text;
+  MS_EXCEPTION_IF_NULL(orig_node);
   ScriptPtr script = std::make_shared<Script>(script_text);
   auto script_node = NewValueNode(script);
   auto node = func_graph_->NewCNodeInOrder(
     {NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
+  MS_EXCEPTION_IF_NULL(node);
   node->set_interpret_internal_type(orig_node->interpret_internal_type());
   return node;
 }
@@ -402,13 +405,11 @@ void FunctionBlock::SetPhiArgument(const ParameterPtr &phi) {
     MS_LOG(DEBUG) << "graph " << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " pred_blocks_ "
                   << (pred->func_graph_ ? pred->func_graph_->ToString() : "FG(Null)");
     AnfNodePtr arg_node = pred->ReadVariable(var);
-    auto jump_iter = pred->jumps_.find(this);
-    if (jump_iter == pred->jumps_.end()) {
+    auto jump = pred->GetJumpNode(this);
+    if (jump == nullptr) {
       // If prev block is a switch call's prev block, no jumps here.
       continue;
     }
-    CNodePtr jump = jump_iter->second;
-    MS_EXCEPTION_IF_NULL(jump);
     jump->add_input(arg_node);
   }
 }
@@ -449,7 +450,7 @@ std::set<AnfNodePtr> FunctionBlock::SearchAllArgsOfPhiNode(const std::string &va
 // Args: phi: This parameter node is functioning as a phi node.
 void FunctionBlock::CollectRemovablePhi(const ParameterPtr &phi) {
   MS_EXCEPTION_IF_NULL(phi);
-  std::string var_name = phi_nodes_[phi];
+  const auto &var_name = phi_nodes_[phi];
   MS_LOG(DEBUG) << "check phi " << phi->DebugString() << " for " << var_name;
   if (prev_blocks_.empty()) {
     MS_LOG(DEBUG) << "no phi " << phi->DebugString() << " for var " << var_name;
@@ -639,14 +640,14 @@ void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
     state = states[1];
   } else {
     state = func_graph_->NewCNode(std::move(states));
-    if (state->debug_info()) {
+    if (state != nullptr && state->debug_info() != nullptr) {
       state->debug_info()->set_location(nullptr);
     }
   }
 
   AnfNodePtr old_output = nullptr;
   auto return_node = func_graph_->get_return();
-  if (return_node) {
+  if (return_node != nullptr) {
     const size_t return_input_size = 2;
     if (return_node->inputs().size() < return_input_size) {
       MS_LOG(EXCEPTION) << "Length of inputs of output node is less than 2";
@@ -670,8 +671,10 @@ void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
   MS_LOG(INFO) << "Attached for side-effect nodes, depend_node: " << depend_node->DebugString()
                << ", state: " << state->DebugString(recursive_level);
   func_graph_->set_output(depend_node, true);
-  if (return_node && return_node->debug_info()) {
+  // Update new return node's debug_info with old one.
+  if (return_node != nullptr && return_node->debug_info()) {
     auto new_return = func_graph_->get_return();
+    MS_EXCEPTION_IF_NULL(new_return);
     new_return->set_debug_info(return_node->debug_info());
   }
 }
@@ -686,5 +689,8 @@ CNodePtr FunctionBlock::GetJumpNode(FunctionBlock *target_block) {
   }
   return it->second;
 }
+
+void FunctionBlock::SetReturnStatementInside() { is_return_statement_inside_ = true; }
+void FunctionBlock::SetBreakContinueStatementInside() { is_break_continue_statement_inside_ = true; }
 }  // namespace parse
 }  // namespace mindspore

@@ -88,8 +88,9 @@ bool ScatterNdFunctorGPUKernelMod::Init(const BaseOperatorPtr &base_operator,
   kernel_name_ = base_operator->name();
   auto iter = kScatterNdFunctorTypeMap.find(kernel_name_);
   if (iter == kScatterNdFunctorTypeMap.end()) {
-    MS_LOG(EXCEPTION) << "Only support these scatter functors: " << Map2Str(kScatterNdFunctorTypeMap)
-                      << " currently, but got " << kernel_name_;
+    MS_LOG(EXCEPTION) << "Only support these scatter functors: "
+                      << Map2Str<std::map, ScatterNdFunctorType>(kScatterNdFunctorTypeMap) << " currently, but got "
+                      << kernel_name_;
   }
   scatter_nd_functor_type_ = iter->second;
 
@@ -137,15 +138,15 @@ int ScatterNdFunctorGPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
   }
 
   num_units_ = 1;
-  num_units_ *= updates_shape[indices_shape.size() - 2];
-  for (int i = SizeToInt(indices_shape.size()) - 3; i >= 0; i--) {
+  num_units_ *= updates_shape[indices_shape.size() - kMinIndiceRank];
+  for (int i = SizeToInt(indices_shape.size()) - (kMinIndiceRank + 1); i >= 0; i--) {
     num_units_ *= updates_shape[i];
   }
 
   index_depth_ = SizeToInt(index_depth);
   int32_t out_stride = 1;
   out_strides_.push_back(out_stride);
-  for (int i = SizeToInt(index_depth_) - 2; i >= 0; i--) {
+  for (int i = SizeToInt(index_depth_) - kMinIndiceRank; i >= 0; i--) {
     out_stride *= SizeToInt(input_shape[i + 1]);
     out_strides_.push_back(out_stride);
   }

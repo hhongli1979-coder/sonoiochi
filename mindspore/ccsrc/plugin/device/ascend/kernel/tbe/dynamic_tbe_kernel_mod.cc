@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <stack>
+#include <utility>
 #include "acl/acl_rt.h"
 #include "utils/ms_context.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
@@ -38,6 +39,7 @@
 #include "include/common/utils/utils.h"
 #include "register/op_tiling.h"
 #include "nlohmann/json.hpp"
+#include "runtime/device/memory_manager.h"
 
 namespace mindspore {
 namespace kernel {
@@ -181,7 +183,7 @@ void DynamicTbeKernelMod::InitTilingDataPtr() {
   }
 }
 
-bool DynamicTbeKernelMod::CopyTilingToDevice(void *stream_ptr) {
+void DynamicTbeKernelMod::CopyTilingToDevice(void *stream_ptr) {
   InitTilingDataPtr();
   MS_EXCEPTION_IF_NULL(kernel_pack_);
   auto kernel_json_info = kernel_pack_->kernel_json_info();
@@ -194,7 +196,7 @@ bool DynamicTbeKernelMod::CopyTilingToDevice(void *stream_ptr) {
 
   if (tiling_data_.empty() || tiling_data_ptr_ == nullptr) {
     MS_LOG(INFO) << "Tiling size is 0, skip aclrtMemcpyAsync.";
-    return true;
+    return;
   }
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
@@ -203,7 +205,6 @@ bool DynamicTbeKernelMod::CopyTilingToDevice(void *stream_ptr) {
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Tiling aclrtMemcpyAsync failed, ret:" << ret;
   }
-  return true;
 }
 
 bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -216,9 +217,6 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
   if (kernel_pack_ == nullptr) {
     MS_LOG(ERROR) << "The kernel_pack should not be nullptr.";
     return false;
-  }
-  if (stream_ == nullptr) {
-    stream_ = stream_ptr;
   }
 
   auto node = anf_node_.lock();
@@ -238,9 +236,14 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
       MS_EXCEPTION_IF_NULL(kernel_mod);
       device::KernelRuntime::GenLaunchArgs(*kernel_mod, atomic_clean_node.lock(), &kernel_launch_info);
       auto atomic_inputs = kernel_launch_info.inputs_;
-      std::vector<AddressPtr> atomic_outputs;
-      std::vector<AddressPtr> atomic_workspace;
-      kernel_mod->Launch(atomic_inputs, atomic_workspace, atomic_outputs, stream_ptr);
+      // Temporary scheme to avoid SyncStream error in dynamic-shaped  WeNet network
+      for (auto input : atomic_inputs) {
+        auto align_size = device::MemoryManager::GetCommonAlignSize(input->size);
+        auto ret = aclrtMemsetAsync(input->addr, align_size, 0, align_size, stream_ptr);
+        if (ret != RT_ERROR_NONE) {
+          MS_LOG(EXCEPTION) << "AclrtMemset failed for " << cnode->fullname_with_scope();
+        }
+      }
     }
   }
 
@@ -261,9 +264,7 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
   }
 
   // copy tiling to device
-  if (!CopyTilingToDevice(stream_ptr)) {
-    MS_LOG(EXCEPTION) << "Copy tiling to device failed. op name: " << cnode->fullname_with_scope();
-  }
+  CopyTilingToDevice(stream_ptr);
 
   // pack all addresses into a vector.
   std::vector<void *> runtimeargs;

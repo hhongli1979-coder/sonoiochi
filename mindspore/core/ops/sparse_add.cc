@@ -43,9 +43,8 @@ inline void CheckSparseAddNNZ(const int64_t indices_nnz, const int64_t value_nnz
                               const std::string &value_name, const std::string &op_name) {
   if (indices_nnz != value_nnz) {
     MS_EXCEPTION(mindspore::ValueError) << "For " << op_name << ", the length of " << indices_name << " and "
-                                        << value_name << " must be same, but got"
-                                        << "length of " << indices_name << " is " << indices_nnz << ", and length of "
-                                        << value_name << " is " << value_nnz;
+                                        << value_name << " must be same, but got length of " << indices_name << " is "
+                                        << indices_nnz << ", and length of " << value_name << " is " << value_nnz;
   }
 }
 
@@ -54,8 +53,9 @@ inline void CheckSparseAddSameDtype(const mindspore::TypePtr a_dtype, const mind
                                     const std::string &op_name) {
   if (a_dtype->type_id() != b_dtype->type_id()) {
     MS_EXCEPTION(mindspore::TypeError) << "For " << op_name << ", the type of " << a_arg_name << ", and " << b_arg_name
-                                       << " should be the same data type, but got type of x1_value is "
-                                       << a_dtype->ToString() << ", and type of x2_value is " << b_dtype->ToString();
+                                       << " should be the same data type, but got type of " << a_arg_name << " is "
+                                       << a_dtype->ToString() << ", and type of " << b_arg_name << " is "
+                                       << b_dtype->ToString();
   }
 }
 }  // namespace
@@ -118,29 +118,32 @@ AbstractBasePtr SparseAddInfer(const abstract::AnalysisEnginePtr &, const Primit
   auto a_indices_type = a_indices->element()->BuildType();
   auto b_indices_type = b_indices->element()->BuildType();
   const std::set<TypePtr> indices_valid_types = {kInt64};
-  CheckAndConvertUtils::CheckTensorTypeValid("x1_indices", a_indices->BuildType(), indices_valid_types, op_name);
-  CheckAndConvertUtils::CheckTensorTypeValid("x2_indices", b_indices->BuildType(), indices_valid_types, op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x1_indices", a_indices->BuildType(), indices_valid_types, op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x2_indices", b_indices->BuildType(), indices_valid_types, op_name);
   // a_shape and b_shape should be int64
   auto a_shape_type = a_shape->element()->BuildType();
   auto b_shape_type = b_shape->element()->BuildType();
-  CheckAndConvertUtils::CheckTensorTypeValid("x1_shape", a_shape->BuildType(), indices_valid_types, op_name);
-  CheckAndConvertUtils::CheckTensorTypeValid("x2_shape", b_shape->BuildType(), indices_valid_types, op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x1_shape", a_shape->BuildType(), indices_valid_types, op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x2_shape", b_shape->BuildType(), indices_valid_types, op_name);
   // check a_values and b_values
   auto a_value_type = a_values->element()->BuildType();
   auto b_value_type = b_values->element()->BuildType();
   const std::set<TypePtr> value_valid_types = {kInt8,    kInt16,   kInt32,     kInt64,
                                                kFloat32, kFloat64, kComplex64, kComplex128};
-  CheckAndConvertUtils::CheckTensorTypeValid("x1_values", a_values->BuildType(), value_valid_types, op_name);
-  CheckAndConvertUtils::CheckTensorTypeValid("x2_values", b_values->BuildType(), value_valid_types, op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x1_values", a_values->BuildType(), value_valid_types, op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x2_values", b_values->BuildType(), value_valid_types, op_name);
   // Check thresh
   auto thresh_type = thresh->element()->BuildType();
   const std::set<TypePtr> thresh_valid_types = {kInt8, kInt16, kInt32, kInt64, kFloat32, kFloat64};
-  CheckAndConvertUtils::CheckTensorTypeValid("thresh", thresh->BuildType(), thresh_valid_types, op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("thresh", thresh->BuildType(), thresh_valid_types, op_name);
 
   // Check same nnz
-  CheckSparseAddNNZ(a_indices_shape[0], a_values_shape[0], "x1_indices", "x1_values", op_name);
-  CheckSparseAddNNZ(b_indices_shape[0], b_values_shape[0], "x2_indices", "x2_values", op_name);
-
+  if (a_indices_shape[0] >= 0 && a_values_shape[0] >= 0) {
+    CheckSparseAddNNZ(a_indices_shape[0], a_values_shape[0], "x1_indices", "x1_values", op_name);
+  }
+  if (b_indices_shape[0] >= 0 && b_values_shape[0] >= 0) {
+    CheckSparseAddNNZ(b_indices_shape[0], b_values_shape[0], "x2_indices", "x2_values", op_name);
+  }
   // Check same type
   // value
   CheckSparseAddSameDtype(a_value_type, b_value_type, "x1_values", "x2_values", op_name);

@@ -3,8 +3,6 @@ if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
 endif()
 
 if(ENABLE_GPU)
-    file(GLOB_RECURSE CUDA_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cu")
-
     file(GLOB_RECURSE GPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
     file(GLOB_RECURSE _AKG_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "akg/*.cc")
     list(REMOVE_ITEM GPU_SRC_LIST ${_AKG_SRC_LIST})
@@ -13,6 +11,10 @@ if(ENABLE_GPU)
     list(REMOVE_ITEM GPU_SRC_LIST "nccl/nccl_send_gpu_kernel.cc")
     list(REMOVE_ITEM GPU_SRC_LIST "nccl/nccl_recv_gpu_kernel.cc")
     list(REMOVE_ITEM GPU_SRC_LIST "trt/trt_kernel.cc")
+
+    if(WIN32)
+        list(REMOVE_ITEM GPU_SRC_LIST "nccl/nccl_gpu_kernel.cc")
+    endif()
 
     if(ENABLE_MPI)
         include(ExternalProject)

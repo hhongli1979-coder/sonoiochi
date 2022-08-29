@@ -41,6 +41,7 @@
 #endif
 #ifdef PARALLEL_INFERENCE
 #include <thread>
+#include "src/common/config_file.h"
 #endif
 namespace mindspore {
 constexpr size_t kDataToStringMaxNum = 40;
@@ -356,6 +357,16 @@ int BenchmarkUnifiedApi::ReadInputFile() {
 }
 
 int BenchmarkUnifiedApi::GetDataTypeByTensorName(const std::string &tensor_name) {
+#ifdef PARALLEL_INFERENCE
+  for (auto tensor : ms_outputs_for_api_) {
+    auto name = tensor.Name();
+    if (name == tensor_name) {
+      return static_cast<int>(tensor.DataType());
+    }
+  }
+  MS_LOG(ERROR) << "not find tensor name in model output.";
+  return static_cast<int>(DataType::kTypeUnknown);
+#endif
   return static_cast<int>(ms_model_.GetOutputByTensorName(tensor_name).DataType());
 }
 
@@ -418,8 +429,10 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
 
       auto gl_display = eglGetCurrentDisplay();
       gpu_device_info->SetGLDisplay(gl_display);
+    } else {
+      gpu_device_info->SetProvider("tensorrt");
+      gpu_device_info->SetAllocator(nullptr);
     }
-
     device_list.push_back(gpu_device_info);
   }
 
@@ -957,6 +970,14 @@ void BenchmarkUnifiedApi::ModelParallelRunnerRun(int task_num, int parallel_idx)
 }
 
 int BenchmarkUnifiedApi::AddConfigInfo(const std::shared_ptr<RunnerConfig> &runner_config) {
+  std::map<std::string, std::map<std::string, std::string>> all_config_info;
+  int ret = lite::GetAllSectionInfoFromConfigFile(flags_->config_file_, &all_config_info);
+  if (ret == RET_OK) {
+    std::map<std::string, std::map<std::string, std::string>>::iterator it;
+    for (it = all_config_info.begin(); it != all_config_info.end(); ++it) {
+      runner_config->SetConfigInfo(it->first, it->second);
+    }
+  }
   auto env = std::getenv("BENCHMARK_WEIGHT_PATH");
   if (env == nullptr) {
     return RET_OK;
@@ -992,6 +1013,8 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
   // load data
   ms_inputs_for_api_ = model_runner_.GetInputs();
   MS_CHECK_FALSE_MSG(ms_inputs_for_api_.empty(), RET_ERROR, "model pool input is empty.");
+  ms_outputs_for_api_ = model_runner_.GetOutputs();
+  MS_CHECK_FALSE_MSG(ms_outputs_for_api_.empty(), RET_ERROR, "model pool output is empty.");
   for (int i = 0; i < flags_->parallel_num_ + flags_->warm_up_loop_count_; i++) {
     status = LoadInput();
     MS_CHECK_FALSE_MSG(status != RET_OK, status, "Generate input data error");
@@ -1002,6 +1025,7 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
     for (size_t i = 0; i < ms_inputs_for_api_.size(); i++) {
       auto &tensor = ms_inputs_for_api_[i];
       tensor.SetShape(resize_dims_[i]);
+      tensor.SetData(all_inputs_data_[0][i]);
     }
     status = PrintInputData();
     MS_CHECK_FALSE_MSG(status != RET_OK, status, "PrintInputData error ");
@@ -1525,6 +1549,12 @@ int BenchmarkUnifiedApi::InitDumpTensorDataCallbackParameter() {
 
 BenchmarkUnifiedApi::~BenchmarkUnifiedApi() {
 #ifdef PARALLEL_INFERENCE
+  for (auto tensor : ms_inputs_for_api_) {
+    auto data = tensor.MutableData();
+    if (data != nullptr) {
+      tensor.SetData(nullptr);
+    }
+  }
   for (auto &input : all_inputs_data_) {
     for (auto &data : input) {
       if (data != nullptr) {

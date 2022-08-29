@@ -177,7 +177,7 @@ class InlinerBase : public AnfVisitor {
   }
 
   AnfNodePtr InlineMove(const AnfNodePtr &node, const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &args,
-                        const std::vector<AnfNodePtr> &inputs) {
+                        const std::vector<AnfNodePtr> &inputs) const {
     auto mng = fg->manager();
     MS_EXCEPTION_IF_NULL(mng);
     ReplaceParams(mng, args, fg);
@@ -221,7 +221,7 @@ class InlinerBase : public AnfVisitor {
   }
 
   void ReplaceParams(const FuncGraphManagerPtr &mng, const std::vector<AnfNodePtr> &new_params,
-                     const FuncGraphPtr &fg) {
+                     const FuncGraphPtr &fg) const {
     auto params = fg->parameters();
     auto old_size = params.size();
     if (old_size != new_params.size()) {
@@ -249,7 +249,7 @@ class InlinerBase : public AnfVisitor {
   // For after block which contains branch call, delete the parameters which is not used.
   // In most cases, it may be a `Module` or other constant input.
   AnfNodePtr SimplifyAfterParameter(const FuncGraphPtr &fg, const AnfNodePtr &node,
-                                    const std::vector<AnfNodePtr> &args) {
+                                    const std::vector<AnfNodePtr> &args) const {
     auto &fg_params = fg->parameters();
     std::vector<int64_t> used_param_index;
     auto mng = fg->manager();
@@ -257,7 +257,7 @@ class InlinerBase : public AnfVisitor {
     bool should_simplify = false;
     for (size_t i = 0; i < fg_params.size(); i++) {
       if (mng->node_users()[fg_params[i]].size() != 0) {
-        used_param_index.emplace_back(i);
+        (void)used_param_index.emplace_back(i);
       } else {
         MS_LOG(DEBUG) << "Not used parameter " << fg_params[i]->DebugString() << " for calling " << fg->ToString();
         should_simplify = true;

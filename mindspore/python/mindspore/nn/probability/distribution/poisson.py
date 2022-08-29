@@ -37,25 +37,15 @@ class Poisson(Distribution):
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.
         name (str): The name of the distribution. Default: 'Poisson'.
 
-    Inputs and Outputs of APIs:
-        The accessible APIs of the Poisson distribution are defined in the base class, including:
-
-        - `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`
-        - `mean`, `sd`, `mode`, `var`
-        - `sample`
-
-        For more details of all APIs, including the inputs and outputs of all APIs of the Poisson distribution,
-        please refer to :class:`mindspore.nn.probability.distribution.Distribution`, and examples below.
-
-    Supported Platforms:
-        ``Ascend``
-
     Note:
         `rate` must be strictly greater than 0.
         `dist_spec_args` is `rate`.
 
     Raises:
         ValueError: When rate <= 0.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> import mindspore

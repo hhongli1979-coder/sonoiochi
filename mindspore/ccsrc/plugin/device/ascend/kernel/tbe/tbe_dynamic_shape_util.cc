@@ -60,7 +60,7 @@ void ChangeDynamicAbsToActualAbs(const CNodePtr &cnode) {
     common::AnfAlgo::AddArgList(&args_spec_list, real_input, input_node_with_index.second);
   }
   // Infer real abstract
-  auto eval_result = mindspore::opt::CppInferShape(primitive, args_spec_list);
+  auto eval_result = mindspore::opt::CppInferShapeAndType(primitive, args_spec_list);
   cnode->set_abstract(eval_result);
 }
 }  // namespace
@@ -102,6 +102,37 @@ std::shared_ptr<OpInfo> TbeDynamicShapeUtil::FindOp(const std::string &op_name, 
   return op_info;
 }
 
+std::shared_ptr<OpInfo> TbeDynamicShapeUtil::FindOp(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  return FindOp(op_name, cnode);
+}
+
+inline std::string GetPrimitiveName(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return "";
+  }
+
+  return AnfUtils::GetCNodeName(node);
+}
+
+inline void GetRangeByShape(const AnfNodePtr &anf_node, const ShapeVector &shape, RangePair *range) {
+  constexpr int64_t kConv2DMaxShape = 2048;
+  auto name = GetPrimitiveName(anf_node);
+  for (auto val : shape) {
+    if (val < 0) {
+      // for "Conv2Dxxx" operators, the upper bound of range can not exceed 4096
+      if (name.find("Conv2D") != std::string::npos) {
+        range->emplace_back(std::make_pair(1L, kConv2DMaxShape));
+      } else {
+        range->emplace_back(std::make_pair(1L, -1L));
+      }
+    } else {
+      range->emplace_back(std::make_pair(val, val));
+    }
+  }
+}
+
 RangePair TbeDynamicShapeUtil::GetInputDynamicRange(const AnfNodePtr &anf_node, size_t index,
                                                     const std::string &def_format, const TypeId &type) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -125,14 +156,11 @@ RangePair TbeDynamicShapeUtil::GetInputDynamicRange(const AnfNodePtr &anf_node, 
   if (input_range_min.empty() && input_range_max.empty()) {
     auto prev_node = common::AnfAlgo::GetPrevNodeOutput(anf_node, index);
     MS_EXCEPTION_IF_NULL(prev_node.first);
-    auto shape = common::AnfAlgo::GetOutputInferShapeSigned(prev_node.first, prev_node.second);
-    for (auto val : shape) {
-      auto range = val < 0 ? std::make_pair(1L, -1L) : std::make_pair(val, val);
-      ret.emplace_back(range);
-    }
+    auto shape = common::AnfAlgo::GetOutputInferShape(prev_node.first, prev_node.second);
+    GetRangeByShape(anf_node, shape, &ret);
   } else {
-    for (size_t i = 0; i < input_range_min.size(); i++) {
-      ret.emplace_back(input_range_min[i], input_range_max[i]);
+    for (size_t i = 0; i < input_range_min.size(); ++i) {
+      (void)ret.emplace_back(input_range_min[i], input_range_max[i]);
     }
   }
 
@@ -157,15 +185,13 @@ RangePair TbeDynamicShapeUtil::GetOutputDynamicRange(const AnfNodePtr &anf_node,
   std::string reshape_type = AnfAlgo::GetOutputReshapeType(anf_node, index);
   trans::ShapeRangeTransfer shapeRangeTransfer;
   RangePair ret;
+
   if (output_range_min.empty() && output_range_max.empty()) {
-    auto shape = common::AnfAlgo::GetOutputInferShapeSigned(anf_node, index);
-    for (auto val : shape) {
-      auto range = val < 0 ? std::make_pair(1L, -1L) : std::make_pair(val, val);
-      ret.emplace_back(range);
-    }
+    auto shape = common::AnfAlgo::GetOutputInferShape(anf_node, index);
+    GetRangeByShape(anf_node, shape, &ret);
   } else {
     for (size_t i = 0; i < output_range_min.size(); i++) {
-      ret.emplace_back(output_range_min[i], output_range_max[i]);
+      (void)ret.emplace_back(output_range_min[i], output_range_max[i]);
     }
   }
 

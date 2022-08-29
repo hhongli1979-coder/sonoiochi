@@ -44,9 +44,12 @@ Neural Network
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.adaptive_avg_pool1d
     mindspore.ops.adaptive_avg_pool2d
+    mindspore.ops.adaptive_avg_pool3d
     mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool2d
+    mindspore.ops.conv2d
     mindspore.ops.ctc_greedy_decoder
     mindspore.ops.deformable_conv2d
     mindspore.ops.dropout2d
@@ -91,6 +94,7 @@ Activation Functions
     mindspore.ops.selu
     mindspore.ops.softsign
     mindspore.ops.soft_shrink
+    mindspore.ops.softmax
     mindspore.ops.tanh
 
 Sampling Functions
@@ -101,6 +105,7 @@ Sampling Functions
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.grid_sample
     mindspore.ops.uniform_candidate_sampler
 
 Distance Functions
@@ -125,6 +130,7 @@ Element-by-Element Operations
     :template: classtemplate.rst
 
     mindspore.ops.abs
+    mindspore.ops.accumulate_n
     mindspore.ops.acos
     mindspore.ops.acosh
     mindspore.ops.add
@@ -172,6 +178,7 @@ Element-by-Element Operations
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
+    mindspore.ops.logit
     mindspore.ops.log_matrix_determinant
     mindspore.ops.matrix_determinant
     mindspore.ops.mul
@@ -184,6 +191,10 @@ Element-by-Element Operations
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan
+    mindspore.ops.trunc
+    mindspore.ops.truncate_div
+    mindspore.ops.truncate_mod
+    mindspore.ops.xdivy
     mindspore.ops.xlogy
 
 .. list-table::
@@ -232,11 +243,18 @@ Reduction Functions
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.amax
+    mindspore.ops.amin
     mindspore.ops.argmin
+    mindspore.ops.cummax
+    mindspore.ops.cummin
     mindspore.ops.logsumexp
     mindspore.ops.max
-    mindspore.ops.norm
+    mindspore.ops.mean
+    mindspore.ops.median
     mindspore.ops.min
+    mindspore.ops.norm
+    mindspore.ops.prod
 
 .. list-table::
    :widths: 50 50
@@ -244,14 +262,6 @@ Reduction Functions
 
    * - functional
      - Description
-   * - mindspore.ops.amax
-     - Refer to :class:`mindspore.ops.ReduceMax`.
-   * - mindspore.ops.mean
-     - Refer to :class:`mindspore.ops.ReduceMean`.
-   * - mindspore.ops.amin
-     - Refer to :class:`mindspore.ops.ReduceMin`.
-   * - mindspore.ops.prod
-     - Refer to :class:`mindspore.ops.ReduceProd`.
    * - mindspore.ops.reduce_sum
      - Refer to :class:`mindspore.ops.ReduceSum`.
 
@@ -264,8 +274,6 @@ Comparison Functions
     :template: classtemplate.rst
 
     mindspore.ops.approximate_equal
-    mindspore.ops.cummax
-    mindspore.ops.cummin
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.gt
@@ -352,6 +360,7 @@ Randomly Generating Functions
     mindspore.ops.laplace
     mindspore.ops.multinomial
     mindspore.ops.poisson
+    mindspore.ops.random_poisson
     mindspore.ops.random_categorical
     mindspore.ops.random_gamma
     mindspore.ops.standard_laplace
@@ -393,10 +402,12 @@ Array Operation
     mindspore.ops.meshgrid
     mindspore.ops.normal
     mindspore.ops.nonzero
+    mindspore.ops.population_count
     mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.repeat_elements
     mindspore.ops.reshape
+    mindspore.ops.reverse_sequence
     mindspore.ops.scatter_nd
     mindspore.ops.select
     mindspore.ops.sequence_mask
@@ -416,6 +427,7 @@ Array Operation
     mindspore.ops.tensor_scatter_sub
     mindspore.ops.tensor_scatter_elements
     mindspore.ops.tile
+    mindspore.ops.top_k
     mindspore.ops.transpose
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
@@ -473,6 +485,7 @@ Sparse Functions
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
     mindspore.ops.csr_to_coo
+    mindspore.ops.csr_softmax
     mindspore.ops.sparse_add
 
 Gradient Clipping
@@ -487,7 +500,7 @@ Gradient Clipping
     mindspore.ops.clip_by_value
 
 Parameter Operation Functions
-----------------------------
+-----------------------------
 
 .. msplatformautosummary::
     :toctree: ops
@@ -501,6 +514,7 @@ Parameter Operation Functions
     mindspore.ops.scatter_div
     mindspore.ops.scatter_min
     mindspore.ops.scatter_max
+    mindspore.ops.scatter_mul
     mindspore.ops.scatter_nd_add
     mindspore.ops.scatter_nd_div
     mindspore.ops.scatter_nd_max
@@ -509,15 +523,8 @@ Parameter Operation Functions
     mindspore.ops.scatter_nd_sub
     mindspore.ops.scatter_update
 
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
-
-   * - functional
-     - Description
-
 Differential Functions
-----------------
+----------------------
 
 .. msplatformautosummary::
     :toctree: ops
@@ -526,6 +533,7 @@ Differential Functions
 
     mindspore.ops.derivative
     mindspore.ops.grad
+    mindspore.ops.value_and_grad
     mindspore.ops.jet
     mindspore.ops.jvp
     mindspore.ops.vjp
@@ -534,14 +542,12 @@ Differential Functions
 Debugging Functions
 -------------------
 
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
 
-   * - functional
-     - Description
-   * - mindspore.ops.print\_
-     - Refer to :class:`mindspore.ops.Print`.
+    mindspore.ops.print_
 
 Other Functions
 ---------------

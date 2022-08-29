@@ -404,13 +404,13 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
   // Start RESOLVE_TYPE_INVALID...
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
-  static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
-  static const auto use_fallback = (support_fallback != "0");
+  static const auto use_fallback = (common::GetEnv("MS_DEV_ENABLE_FALLBACK") != "0");
   if (use_fallback) {
     if (obj_type == RESOLVE_TYPE_NUMPY_INT_NUMBER || obj_type == RESOLVE_TYPE_NUMPY_FLOAT_NUMBER) {
       return ConvertConstantNumpyNumber(obj, obj_type);
     }
     auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
+    MS_EXCEPTION_IF_NULL(res);
     MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
     return res;
   }
@@ -611,14 +611,14 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
 namespace data_converter {
 static mindspore::HashMap<std::string, ValuePtr> object_map_;
 
-static mindspore::HashMap<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
+static mindspore::OrderedMap<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
 
 void SetObjGraphValue(const std::string &obj_key, const FuncGraphPtr &data) {
   object_graphs_map_[obj_key].push_back(data);
   MS_LOG(DEBUG) << "Set func graph size: " << object_graphs_map_.size();
 }
 
-const mindspore::HashMap<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs() {
+const mindspore::OrderedMap<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs() {
   MS_LOG(DEBUG) << "Obj graphs size: " << object_graphs_map_.size();
   return object_graphs_map_;
 }
@@ -718,9 +718,11 @@ void MakeProperNameToFuncGraph(const FuncGraphPtr &func_graph, std::string name)
   std::ostringstream oss;
   for (size_t i = 0; i < name.size(); i++) {
     if (name[i] == '<') {
-      oss << "「";
+      // ⎡: \u23A1
+      oss << "\u23A1";
     } else if (name[i] == '>') {
-      oss << "」";
+      // ⎦: \u23A6
+      oss << "\u23A6";
     } else {
       oss << name[i];
     }

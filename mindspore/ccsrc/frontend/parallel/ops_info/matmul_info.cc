@@ -28,6 +28,7 @@
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 
 namespace mindspore {
@@ -123,6 +124,7 @@ Status MatMulBase::GetAttrs() {
                   << mat_a_dimension_ << ", the dim of mat_b is " << mat_b_dimension_;
   }
 
+  infer_strategy_mode_ = INDIVIDUAL_MODE;
   return SUCCESS;
 }
 
@@ -299,12 +301,12 @@ Status MatMulBase::InferTensorMap() {
   Shape tensor_map_index;
   // such as 5: tensor_map_index [4,3,2,1,0]
   for (size_t i = 0; i < size; ++i) {
-    tensor_map_index.push_back((int64_t)(LAST_INDEX(size) - i));
+    tensor_map_index.push_back(static_cast<int64_t>(LAST_INDEX(size) - i));
   }
 
   // infer output tensor map: [4,3,2,0], delete the second-from-end element
   TensorMap output_tensor_map = tensor_map_index;
-  (void)output_tensor_map.erase(output_tensor_map.begin() + static_cast<different_type>(SECOND_FROM_END(size)));
+  (void)output_tensor_map.erase(output_tensor_map.cbegin() + static_cast<different_type>(SECOND_FROM_END(size)));
 
   // infer mat_a tensor map
   // for example: mat_a_dimension is 4, mat_a tensor map:[4,3,2,1]
@@ -313,23 +315,23 @@ Status MatMulBase::InferTensorMap() {
   mat_a_tensor_map.pop_back();
   // delete the first (dev_matrix_size - 1 - mat_a_dimension) elements
   (void)mat_a_tensor_map.erase(
-    mat_a_tensor_map.begin(),
-    mat_a_tensor_map.begin() + static_cast<different_type>(LAST_INDEX(size) - mat_a_dimension_));
+    mat_a_tensor_map.cbegin(),
+    mat_a_tensor_map.cbegin() + static_cast<different_type>(LAST_INDEX(size) - mat_a_dimension_));
 
   // infer mat_b tensor map
   TensorMap mat_b_tensor_map = tensor_map_index;
   // delete the third-to-last element
-  (void)mat_b_tensor_map.erase(mat_b_tensor_map.begin() + static_cast<different_type>(THIRD_FROM_END(size)));
+  (void)mat_b_tensor_map.erase(mat_b_tensor_map.cbegin() + static_cast<different_type>(THIRD_FROM_END(size)));
   // delete the first (dev_matrix_size - 1 - mat_b_dimension) elements
   (void)mat_b_tensor_map.erase(
-    mat_b_tensor_map.begin(),
-    mat_b_tensor_map.begin() + static_cast<different_type>(LAST_INDEX(size) - mat_b_dimension_));
+    mat_b_tensor_map.cbegin(),
+    mat_b_tensor_map.cbegin() + static_cast<different_type>(LAST_INDEX(size) - mat_b_dimension_));
   if (transpose_b_) {
     // swap the last two elements
     int64_t last_value = mat_b_tensor_map.back();
     mat_b_tensor_map.pop_back();
     (void)mat_b_tensor_map.insert(
-      mat_b_tensor_map.begin() + static_cast<different_type>(LAST_INDEX(mat_b_tensor_map.size())), last_value);
+      mat_b_tensor_map.cbegin() + static_cast<different_type>(LAST_INDEX(mat_b_tensor_map.size())), last_value);
   }
 
   if (forward_reduce_scatter_) {
@@ -351,13 +353,13 @@ Status MatMulBase::InferTensorLayout(TensorLayouts *inputs_layout, TensorLayouts
     if (repeated_num_in_dev_matrix_right_ || repeated_calc_num_ == 1) {
       // dev_matrix_shape_ is: [a, b, c, repeat_num] or [a, b, c]
       // out_dev_matrix_shape_ is: [a*b, c, repeat_num] or [a*b, c]
-      (void)out_dev_matrix_shape_.erase(out_dev_matrix_shape_.begin(), out_dev_matrix_shape_.begin() + 2);
-      (void)out_dev_matrix_shape_.insert(out_dev_matrix_shape_.begin(), dev_matrix_shape_[0] * dev_matrix_shape_[1]);
+      (void)out_dev_matrix_shape_.erase(out_dev_matrix_shape_.cbegin(), out_dev_matrix_shape_.cbegin() + 2);
+      (void)out_dev_matrix_shape_.insert(out_dev_matrix_shape_.cbegin(), dev_matrix_shape_[0] * dev_matrix_shape_[1]);
     } else {
       // dev_matrix_shape_ is: [repeat_num, a, b, c]
       // out_dev_matrix_shape_ is: [repeat_num, a*b, c]
-      (void)out_dev_matrix_shape_.erase(out_dev_matrix_shape_.begin() + 1, out_dev_matrix_shape_.begin() + 3);
-      (void)out_dev_matrix_shape_.insert(out_dev_matrix_shape_.begin() + 1,
+      (void)out_dev_matrix_shape_.erase(out_dev_matrix_shape_.cbegin() + 1, out_dev_matrix_shape_.cbegin() + 3);
+      (void)out_dev_matrix_shape_.insert(out_dev_matrix_shape_.cbegin() + 1,
                                          dev_matrix_shape_[1] * dev_matrix_shape_[2]);
     }
   }
@@ -469,9 +471,10 @@ std::vector<StrategyPtr> MatMulBase::GenerateOpStrategies(int64_t stage_id) {
     // mat_b_strategy: init [A, B, C, D, E]
     Dimensions mat_b_strategy = tmp_strategy;
     // mat_b_strategy: delete C, [A, B, D, E]
-    (void)mat_b_strategy.erase(mat_b_strategy.end() - 3);
+    (void)mat_b_strategy.erase(mat_b_strategy.cend() - 3);
     // mat_b_strategy: delete A, [B, D, E]
-    (void)mat_b_strategy.erase(mat_b_strategy.begin(), mat_b_strategy.begin() + static_cast<different_type>(diff_len));
+    (void)mat_b_strategy.erase(mat_b_strategy.cbegin(),
+                               mat_b_strategy.cbegin() + static_cast<different_type>(diff_len));
     // handle transpose_b
     if (transpose_b_) {
       (void)SwapLastTwoElements(&mat_b_strategy);
@@ -485,38 +488,61 @@ std::vector<StrategyPtr> MatMulBase::GenerateOpStrategies(int64_t stage_id) {
 
 std::shared_ptr<Strategies> BatchMatMulInfo::GenerateBatchStrategies() {
   Dimensions batch_strategy(inputs_shape_[1].size() - 1, 1);
-  (void)batch_strategy.insert(batch_strategy.begin(), stage_device_size_);
+  (void)batch_strategy.insert(batch_strategy.cbegin(), stage_device_size_);
   Strategies strategy_v = {batch_strategy, batch_strategy};
   return std::make_shared<Strategies>(strategy_v);
 }
 
 Status MatMulBase::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Shapes MatMulBase::InferParamStrategy(const Shapes &default_strategy) {
-  // handle strategy for matmul to deal with corresponding dimension
-  Shape left_matrix_strategy = default_strategy[0];
-  Shape right_matrix_strategy = default_strategy[1];
-  auto index_a = left_matrix_strategy.size() - 1;
-  auto index_b = index_a - 1;
+// if the transpose_b is false:
+//   in_strategy: ((A, B, C, D), ()), inputs shape: ((a, b, c, d), (a, b, d, e)), return: ((A, B, C, D), (A, B, D, 1))
+//   in_strategy: ((), (A, B, D, E)), inputs shape: ((a, b, c, d), (a, b, d, e)), return: ((A, B, 1, D), (A, B, D, E))
+// if the transpose_b is true:
+//   in_strategy: ((A, B, C, D), ()), inputs shape: ((a, b, c, d), (a, b, e, d)), return: ((A, B, C, D), (A, B, 1, D))
+//   in_strategy: ((), (A, B, E, D)), inputs shape: ((a, b, c, d), (a, b, e, d)), return: ((A, B, 1, D), (A, B, E, D))
+Shapes MatMulBase::InferStrategyIndividualMode(const Shapes &in_strategy) {
+  if (in_strategy.size() != 2) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in strategy must be 2, but got " << in_strategy.size();
+  }
 
-  if (transpose_a_) {
-    index_a -= 1;
+  if (in_strategy[0].empty() && in_strategy[1].empty()) {
+    MS_LOG(EXCEPTION) << name_ << ": The in strategy is empty";
   }
+
+  if (!in_strategy[0].empty() && !in_strategy[1].empty()) {
+    return in_strategy;
+  }
+
+  if (!in_strategy[0].empty() && in_strategy[0].size() != inputs_shape_[0].size()) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy[0] is " << in_strategy[0].size()
+                      << ", but the size of the inputs_shape_[0] is " << inputs_shape_[0].size();
+  }
+
+  if (!in_strategy[1].empty() && in_strategy[1].size() != inputs_shape_[1].size()) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of in_strategy[1] is " << in_strategy[1].size()
+                      << ", but the size of the inputs_shape_[1] is " << inputs_shape_[1].size();
+  }
+
+  Shapes ret_strategy = InferStrategyBroadcastMode(in_strategy);
   if (transpose_b_) {
-    index_b += 1;
-  }
-  if (left_matrix_strategy[index_a] != right_matrix_strategy[index_b]) {
-    if (left_matrix_strategy[index_a] == 1) {
-      left_matrix_strategy[index_a] = right_matrix_strategy[index_b];
+    if (in_strategy[0].empty()) {
+      ret_strategy[0][ret_strategy[0].size() - 2] = 1;
     } else {
-      right_matrix_strategy[index_b] = left_matrix_strategy[index_a];
+      ret_strategy[1][ret_strategy[1].size() - 2] = 1;
+    }
+  } else {
+    if (in_strategy[0].empty()) {
+      ret_strategy[0][ret_strategy[0].size() - 2] = 1;
+      ret_strategy[0][ret_strategy[0].size() - 1] = ret_strategy[1][ret_strategy[1].size() - 2];
+    } else {
+      ret_strategy[1][ret_strategy[1].size() - 2] = ret_strategy[0][ret_strategy[0].size() - 1];
+      ret_strategy[1][ret_strategy[1].size() - 1] = 1;
     }
   }
-
-  Shapes ret;
-  ret.push_back(left_matrix_strategy);
-  ret.push_back(right_matrix_strategy);
-  return ret;
+  return ret_strategy;
 }
+REGISTER(MatMulInfo);
+REGISTER(BatchMatMulInfo);
 }  // namespace parallel
 }  // namespace mindspore

@@ -18,7 +18,6 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_APPLY_ADAGRAD_V2_CPU_KERNEL_H_
 
 #include <map>
-#include <thread>
 #include <vector>
 #include <utility>
 
@@ -46,7 +45,6 @@ class ApplyAdagradV2CpuKernelMod : public NativeCpuKernelMod {
     return kernel_func_(this, inputs, outputs);
   }
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
@@ -61,6 +59,8 @@ class ApplyAdagradV2CpuKernelMod : public NativeCpuKernelMod {
 
   float epsilon_;
   bool update_slots_{true};
+  int64_t batch_rank_{0};
+  size_t inner_input_size_;
 };
 }  // namespace kernel
 }  // namespace mindspore

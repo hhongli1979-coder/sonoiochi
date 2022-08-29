@@ -380,7 +380,7 @@ Status CacheAdminArgHandler::Validate() {
                   "Number of workers must be in range of 1 and " + std::to_string(max_num_workers) + ".");
   }
 
-  if (log_level_ < MsLogLevel::DEBUG || log_level_ > MsLogLevel::EXCEPTION) {
+  if (log_level_ < MsLogLevel::kDebug || log_level_ > MsLogLevel::kException) {
     return Status(StatusCode::kMDSyntaxError, "Log level must be in range (0..4).");
   }
 
@@ -495,7 +495,9 @@ Status CacheAdminArgHandler::ShowServerInfo() {
   int32_t num_workers = server_cfg_info.num_workers;
   int8_t log_level = server_cfg_info.log_level;
   std::string spill_dir = server_cfg_info.spill_dir;
-  if (spill_dir.empty()) spill_dir = "None";
+  if (spill_dir.empty()) {
+    spill_dir = "None";
+  }
 
   int name_w = 20;
   int value_w = 50;

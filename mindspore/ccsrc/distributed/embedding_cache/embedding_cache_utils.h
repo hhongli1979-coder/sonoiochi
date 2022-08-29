@@ -147,7 +147,7 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
   size_t QueryHashTableSize(const std::string &param_name) const;
 
   // Check whether a parameter is cache enabled embedding table.
-  bool IsEmbeddingCacheTable(const std::string &param_name) { return hash_tables_.count(param_name) != 0; }
+  bool IsEmbeddingCacheTable(const std::string &param_name) const { return hash_tables_.count(param_name) != 0; }
 
   // Set ids number of a batchsize.
   void set_batch_ids_num(size_t batch_ids_num) { batch_ids_num_ = batch_ids_num; }
@@ -155,6 +155,9 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
   //  Get the offset of the id range corresponding to the embedding cache table slice on each worker in a multi-worker
   //  automatic parallel scenario.
   int cache_indices_lower_bound() const;
+
+  // Get vocab cache size on device.
+  size_t vocab_cache_size() const { return device_cache_size_; }
 
   void DumpHashTables() const;
 

@@ -48,7 +48,7 @@ enum TensorSyncStatus {
   kNeedSyncDeviceToHostImmediately
 };
 
-enum TensorCompressionType { kNoCompression = 0, kIndexing = 1, kSparse = 2, kFSE = 3, kBitPacking = 4 };
+enum TensorCompressionType { kNoCompression = 0, kIndexing = 1, kSparse = 2, kFSE = 3, kBitPacking = 4, kFSEInt = 5 };
 
 // A sub namespace in ME to support tensor related definition.
 namespace tensor {
@@ -174,7 +174,6 @@ class MS_CORE_API Tensor final : public MetaTensor {
   ///
   /// \param[in] tensor [Tensor] The input tensor.
   explicit Tensor(const Tensor &tensor);
-
   /// \brief Create tensor with given data type from another tensor.
   ///
   /// \param[in] tensor [Tensor] The input tensor.

@@ -43,7 +43,6 @@ class SparseAddCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelpe
 
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
@@ -51,7 +50,8 @@ class SparseAddCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelpe
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
                     const std::vector<kernel::AddressPtr> &outputs);
   template <typename T>
-  int CompareTowIndices(const T &a_indices, const T &b_indices, int64_t a_row, int64_t b_row, const size_t dims);
+  int CompareTowIndices(const T &a_indices, const T &b_indices, const int64_t a_row, const int64_t b_row,
+                        const size_t dims);
 
   float thresh_ = 0;
   size_t row_ = 0;

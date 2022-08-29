@@ -137,7 +137,7 @@ class mkl_threadpool : public dnnl::threadpool_interop::threadpool_iface {
   bool first_parallel{true};
 
  public:
-  explicit mkl_threadpool(ThreadPool *tp) { tp_ = tp; }
+  explicit mkl_threadpool(ThreadPool *tp) : tp_(tp) {}
   void set_num_threads(int num) { thread_num_ = num; }
   int get_num_threads() const override { return std::min(SizeToInt(tp_->GetKernelThreadNum()), thread_num_); }
   bool get_in_parallel() const override { return !first_parallel; }
@@ -263,7 +263,7 @@ class MKLCpuKernelMod : public NativeCpuKernelMod {
   }
   void Reorder(dnnl::memory *src_mem, dnnl::memory *dst_mem);
   size_t GetSize(const dnnl::memory::desc &desc) const;
-  dnnl::memory::data_type GetDnnlDataType(TypeId ms_type_id);
+  dnnl::memory::data_type GetDnnlDataType(TypeId ms_type_id) const;
   void SetDataHandle(dnnl::memory mem, void *ptr);
   void *GetDataHandle(const dnnl::memory &mem) const;
   std::unordered_map<int, dnnl::memory> arguments_;

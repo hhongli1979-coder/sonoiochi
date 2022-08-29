@@ -58,7 +58,7 @@ bool is_need_copy_device_tensor(const AnfNodePtr &backend_node, size_t index) {
 
   auto kernel_graph = AnfAlgo::FetchKernelGraph(backend_node);
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (kernel_graph->IsInRefOutputMap({backend_node, index})) {
+  if ((!kernel_graph->is_graph_run_mode()) && kernel_graph->IsInRefOutputMap({backend_node, index})) {
     return false;
   }
 
@@ -114,7 +114,7 @@ ControlActorSetPtr ControlNodeScheduler::Build(const GraphCompilerInfo &graph_co
   return control_actors;
 }
 
-std::vector<SwitchActorPtr> ControlNodeScheduler::BuildSwitchActor(const GraphCompilerInfo &graph_compiler_info) {
+std::vector<SwitchActorPtr> ControlNodeScheduler::BuildSwitchActor(const GraphCompilerInfo &graph_compiler_info) const {
   std::vector<SwitchActorPtr> switch_actors;
   const auto &control_nodes = graph_compiler_info.control_nodes_;
 
@@ -213,7 +213,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
   }
 }
 
-std::vector<GatherActorPtr> ControlNodeScheduler::BuildGatherActor(const GraphCompilerInfo &graph_compiler_info) {
+std::vector<GatherActorPtr> ControlNodeScheduler::BuildGatherActor(const GraphCompilerInfo &graph_compiler_info) const {
   std::vector<GatherActorPtr> gather_actors;
   const auto &control_nodes = graph_compiler_info.control_nodes_;
   const auto &parser = graph_compiler_info.control_node_parser_;
@@ -250,7 +250,8 @@ std::vector<GatherActorPtr> ControlNodeScheduler::BuildGatherActor(const GraphCo
   return gather_actors;
 }
 
-std::vector<EntranceActorPtr> ControlNodeScheduler::BuildEntranceActor(const GraphCompilerInfo &graph_compiler_info) {
+std::vector<EntranceActorPtr> ControlNodeScheduler::BuildEntranceActor(
+  const GraphCompilerInfo &graph_compiler_info) const {
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
   const auto &call_node_to_func_graphs = parser->call_node_to_func_graphs_;
@@ -315,7 +316,7 @@ std::vector<EntranceActorPtr> ControlNodeScheduler::BuildEntranceActor(const Gra
   return entrance_actors;
 }
 
-std::vector<ExitActorPtr> ControlNodeScheduler::BuildExitActor(const GraphCompilerInfo &graph_compiler_info) {
+std::vector<ExitActorPtr> ControlNodeScheduler::BuildExitActor(const GraphCompilerInfo &graph_compiler_info) const {
   std::vector<ExitActorPtr> exit_actors;
   const auto &control_nodes = graph_compiler_info.control_nodes_;
   const auto &parser = graph_compiler_info.control_node_parser_;
@@ -386,7 +387,7 @@ std::vector<ExitActorPtr> ControlNodeScheduler::BuildExitActor(const GraphCompil
   return exit_actors;
 }
 
-std::vector<StackActorPtr> ControlNodeScheduler::BuildStackActor(const GraphCompilerInfo &graph_compiler_info) {
+std::vector<StackActorPtr> ControlNodeScheduler::BuildStackActor(const GraphCompilerInfo &graph_compiler_info) const {
   std::vector<StackActorPtr> stack_actors;
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
@@ -436,7 +437,7 @@ std::vector<StackActorPtr> ControlNodeScheduler::BuildStackActor(const GraphComp
 }
 
 void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo &graph_compiler_info,
-                                                         std::vector<StackActorPtr> *const stack_actors) {
+                                                         std::vector<StackActorPtr> *const stack_actors) const {
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
 
@@ -529,7 +530,7 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
   }
 }
 
-void ControlNodeScheduler::Link(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) {
+void ControlNodeScheduler::Link(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->control_actors_);
   MS_LOG(DEBUG) << "Control node scheduler link start.";
@@ -599,7 +600,7 @@ void ControlNodeScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_
   }
 }
 
-void ControlNodeScheduler::ClearActorData(const ControlActorSet *control_actor_set) {
+void ControlNodeScheduler::ClearActorData(const ControlActorSet *control_actor_set) const {
   if (control_actor_set == nullptr) {
     return;
   }
@@ -1395,9 +1396,9 @@ void ControlNodeScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set
     // Kernel in depends form map should link data arrow for infer shape.
     auto base_node = AnfUtils::GetCustomActorBaseNode(kernel);
     MS_EXCEPTION_IF_NULL(base_node);
-    auto dynamic_shape_depends = abstract::GetDependsFormMap(base_node);
+    auto dynamic_shape_depends = abstract::GetValueDependArgIndices(base_node);
     for (auto iter = dynamic_shape_depends.begin(); iter != dynamic_shape_depends.end(); ++iter) {
-      auto input_node = common::AnfAlgo::GetInputNode(base_node, *iter);
+      auto input_node = common::AnfAlgo::GetInputNode(base_node, LongToSize(*iter));
       MS_EXCEPTION_IF_NULL(input_node);
       KernelWithIndex from_kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
       const AnfNodePtr real_input_node = from_kernel_with_index.first;
@@ -1435,9 +1436,38 @@ void ControlNodeScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set
       size_t from_index = from_actor->FetchNodePosition(front_node_with_index);
       MS_LOG(DEBUG) << "Link data arrow from actor:" << from_actor->GetAID()
                     << " to custom actor:" << custom_actor->GetAID();
-      SchedulerHelper::AddDataArrow(from_actor, custom_actor.get(), from_index, *iter);
+      SchedulerHelper::AddDataArrow(from_actor, custom_actor.get(), from_index, LongToSize(*iter));
     }
   }
+}
+
+void ControlNodeScheduler::LinkDataArrowByKernelGraphInSinkMode(const KernelGraphPtr &graph,
+                                                                ControlActor *const from_actor,
+                                                                const ControlNodeParserPtr &parser) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(from_actor);
+  MS_EXCEPTION_IF_NULL(parser);
+  MS_LOG(DEBUG) << "Link data arrow in sink mode by kernel graph:" << graph->ToString();
+  auto to_actor = FetchActor(KernelTransformType::kSuperKernelActor, "", nullptr, graph);
+  MS_EXCEPTION_IF_NULL(to_actor);
+  auto super_kernel_actor = dynamic_cast<SuperKernelActor *>(to_actor);
+  MS_EXCEPTION_IF_NULL(super_kernel_actor);
+
+  auto &input_nodes = graph->input_nodes();
+  for (size_t i = 0; i < input_nodes.size(); ++i) {
+    const auto &input_node = input_nodes[i];
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (HasAbstractMonad(input_node) || (!parser->IsControlFlowDataArrow(graph, input_node))) {
+      continue;
+    }
+    size_t to_index = super_kernel_actor->FetchInputNodePosition(input_node);
+    const auto &front_node_with_index = GetFrontNodeByKernelGraph(input_node, graph.get());
+    MS_EXCEPTION_IF_NULL(front_node_with_index.first);
+    size_t from_index = from_actor->FetchNodePosition(front_node_with_index);
+    SchedulerHelper::AddFormalParameterDeviceTensor(from_actor, from_index, input_node, graph);
+    SchedulerHelper::AddDataArrow(from_actor, to_actor, from_index, to_index);
+  }
+  return;
 }
 
 void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &graph, ControlActor *const entrance_actor,
@@ -1454,7 +1484,12 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
     from_actor = dynamic_cast<ControlActor *>(actor);
   }
 
-  std::set<AnfNodePtr> sink_input_node_linked;
+  if (graph->is_graph_run_mode()) {
+    // Link data arrow in graph mode.
+    LinkDataArrowByKernelGraphInSinkMode(graph, from_actor, parser);
+    return;
+  }
+
   auto &execution_order = graph->execution_order();
   for (const auto &kernel : execution_order) {
     MS_EXCEPTION_IF_NULL(kernel);
@@ -1467,19 +1502,12 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
       auto input_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
       auto input = input_with_index.first;
       MS_EXCEPTION_IF_NULL(input);
-      if (sink_input_node_linked.count(input) > 0 || HasAbstractMonad(input) || parser == nullptr ||
-          (!parser->IsControlFlowDataArrow(graph, input))) {
+      if (HasAbstractMonad(input) || (!parser->IsControlFlowDataArrow(graph, input))) {
         continue;
       }
-      auto front_node = graph->GetFrontAnfByBackendAnf(input);
-      auto internal_node_with_index = graph->GetFrontNodeByInternalParameter(input);
-      auto tuple_node_with_index = graph->GetElementInTupleBackendFrontIndexMap(input);
-      KernelWithIndex from_node_with_index =
-        (front_node == nullptr) ? internal_node_with_index : KernelWithIndex(front_node, 0);
-      if (from_node_with_index.first == nullptr) {
-        from_node_with_index = tuple_node_with_index;
-      }
 
+      auto from_node_with_index = GetFrontNodeByKernelGraph(input, graph.get());
+      MS_EXCEPTION_IF_NULL(from_node_with_index.first);
       if (common::AnfAlgo::CheckPrimitiveType(from_node_with_index.first, prim::kPrimTupleGetItem)) {
         MS_LOG(WARNING) << "Input node:" << from_node_with_index.first->DebugString()
                         << " for graph:" << graph->ToString() << " is a tuple get item";
@@ -1511,15 +1539,8 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
       }
 
       MS_EXCEPTION_IF_NULL(from_actor);
-      auto to_index = i;
-      if (type == KernelTransformType::kSuperKernelActor) {
-        auto super_kernel_actor = dynamic_cast<SuperKernelActor *>(to_actor);
-        MS_EXCEPTION_IF_NULL(super_kernel_actor);
-        to_index = super_kernel_actor->FetchInputNodePosition(input);
-        (void)sink_input_node_linked.insert(input);
-      }
       SchedulerHelper::AddFormalParameterDeviceTensor(from_actor, from_index, input, graph);
-      SchedulerHelper::AddDataArrow(from_actor, to_actor, from_index, to_index);
+      SchedulerHelper::AddDataArrow(from_actor, to_actor, from_index, i);
     }
   }
 }

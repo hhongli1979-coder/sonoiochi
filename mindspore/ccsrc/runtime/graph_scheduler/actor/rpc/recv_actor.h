@@ -24,9 +24,11 @@
 #include <memory>
 #include <condition_variable>
 #include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
+#include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace runtime {
+using CPUDeviceAddress = device::cpu::CPUDeviceAddress;
 // RecvActor inherits from RpcActor and it's used to receive data from other processes.
 class RecvActor : public RpcActor {
  public:
@@ -38,6 +40,7 @@ class RecvActor : public RpcActor {
                  modifiable_ref_input_indexes, modifiable_ref_output_indexes, KernelTransformType::kRecvActor),
         server_(nullptr),
         is_context_valid_(false),
+        recv_data_(nullptr),
         ip_(""),
         port_(0) {}
   ~RecvActor() override;
@@ -77,12 +80,30 @@ class RecvActor : public RpcActor {
   // Parse finalize command message from received message.
   virtual void ParseFinalizeReqData(size_t data_len, const MessageBase *const msg, bool *need_finalize) {}
 
+  /**
+   * @description: The callback set to rpc module to allocate message(Raw pointer).
+   * @param {size_t} size: The message size.
+   * @return {void *}: A pointer to the newly allocated memory.
+   */
+  virtual void *AllocateMessage(size_t size);
+
+  /**
+   * @description: Allocate memory by DeviceResManager.
+   * @param {size_t} size: memory buffer's size.
+   * @return {void *}
+   */
+  void *AllocateMemByDeviceRes(size_t size);
+
   std::unique_ptr<TCPServer> server_;
 
   // The variables used to ensure thread-safe of op context visited by recv actor.
   bool is_context_valid_;
   std::mutex context_mtx_;
   std::condition_variable context_cv_;
+
+  // The received data which should be allocated by framework.
+  // It will be used for copying the buffer from the kernel function.
+  std::shared_ptr<CPUDeviceAddress> recv_data_;
 
  private:
   // Create abstract and add to the abstract list.
@@ -96,9 +117,12 @@ class RecvActor : public RpcActor {
   size_t ParseDynamicShapeData(const std::string &dynamic_shape_data, AbstractBasePtrList *args_spec_list,
                                size_t count);
 
+  size_t ParseDynamicShapeData(const RpcDataPtr &dynamic_shape_data, size_t data_size,
+                               AbstractBasePtrList *args_spec_list, size_t count);
+
   // After Recv actor receives data from a remote peer, the data could be with dynamic shape so we need to preprocess
   // it, e.g., infer shape for RpcRecv kernel and call Resize().
-  void PreprocessRemoteInput(MessageBase *const msg, bool *need_finalize);
+  void PreprocessRemoteInput(const MessageBase *const msg, bool *need_finalize);
 
   // The message callback of the tcp server.
   MessageBase *HandleMessage(MessageBase *const msg);

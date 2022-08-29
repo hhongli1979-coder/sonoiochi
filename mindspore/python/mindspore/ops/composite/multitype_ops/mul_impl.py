@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,10 +15,12 @@
 
 """Implementation for internal polymorphism `mul` operations."""
 
+from mindspore.ops.operations import _inner_ops as inner
 from . import _compile_utils as utils
+from ._constexpr_utils import check_equal
 from ...composite import base
 from ... import functional as F
-from ....common import CSRTensor
+from ....common import CSRTensor, COOTensor
 
 mul = base.MultitypeFuncGraph("mul", True)
 """
@@ -69,6 +71,28 @@ def _tensor_mul_scalar(x, y):
         Tensor, has the same dtype as x.
     """
     return F.tensor_mul(x, y)
+
+
+@mul.register("Number", "String")
+def _number_mul_string(x, y):
+    """
+    Returns x * y where x is a number and y is a string. x must be integer.
+
+    Outputs:
+       String.
+    """
+    return inner.string_mul(x, y)
+
+
+@mul.register("String", "Number")
+def _string_mul_number(x, y):
+    """
+    Returns x * y where x is a string and y is a number. y must be integer.
+
+    Outputs:
+        String.
+    """
+    return inner.string_mul(x, y)
 
 
 @mul.register("List", "Number")
@@ -221,3 +245,29 @@ def _tensor_mul_csrtensor(x, y):
     """
     data = F.csr_mul(y, x)
     return CSRTensor(y.indptr, y.indices, data, y.shape)
+
+
+@mul.register("COOTensor", "Tensor")
+def _cootensor_mul_tensor(x, y):
+    """
+    Returns x * y where x is COOTensor and y is Tensor.
+
+    Outputs:
+       COOTensor, equal to x * y.
+    """
+    check_equal(x.shape, y.shape, "input1 (shape={}) and input2(shape={}) should be the same shape.")
+    other_values = F.gather_nd(y, x.indices)
+    return COOTensor(x.indices, x.values * other_values, x.shape)
+
+
+@mul.register("Tensor", "COOTensor")
+def _tensor_mul_cootensor(x, y):
+    """
+    Returns x * y where x is Tensor and y is COOTensor.
+
+    Outputs:
+       COOTensor, equal to x * y.
+    """
+    check_equal(x.shape, y.shape, "input1 (shape={}) and input2(shape={}) should be the same shape.")
+    other_values = F.gather_nd(x, y.indices)
+    return COOTensor(y.indices, y.values * other_values, y.shape)

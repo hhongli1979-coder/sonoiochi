@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,7 +34,6 @@ abstract::ShapePtr TruncatedNormalInferShape(const PrimitivePtr &primitive,
   }
   MS_EXCEPTION_IF_NULL(primitive);
   const uint32_t kInpuDims = 1;
-  const uint32_t kInpuSizes = 2;
   auto max_length_ptr = primitive->GetAttr("max_length");
   MS_EXCEPTION_IF_NULL(max_length_ptr);
   int64_t max_length = GetValue<int64_t>(max_length_ptr);
@@ -55,18 +54,20 @@ abstract::ShapePtr TruncatedNormalInferShape(const PrimitivePtr &primitive,
   if (shape_v.size() != kInpuDims) {
     MS_EXCEPTION(ValueError) << "The input tensor must be a 1-D tensor.";
   }
-  if (shape_v[0] < kInpuSizes) {
-    MS_EXCEPTION(ValueError) << "The input tensor elements must >= 2.";
+  auto shape_input_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
+  auto shape_input = shape_input_map[kShape];
+  if (shape_input[0] == 0) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', input can not be an empty tensor.";
   }
   if (!input_args[0]->BuildValue()->isa<AnyValue>() && !input_args[0]->BuildValue()->isa<None>()) {
     std::vector<int64_t> out_shape;
-    auto shape_m = 1;
+    int64_t shape_m = 1;
     if (input_type_element->type_id() == kNumberTypeInt32) {
       auto input_shape_ptr = reinterpret_cast<int32_t *>(input_shape_tensor->data_c());
       for (auto i = 0; i < shape_v[0]; ++i) {
         if (input_shape_ptr[i] > 0) {
           out_shape.push_back(input_shape_ptr[i]);
-          shape_m *= input_shape_ptr[i];
+          shape_m *= static_cast<int64_t>(input_shape_ptr[i]);
         } else {
           MS_EXCEPTION(ValueError) << "Each dimension must be greater than 0.";
         }
@@ -76,7 +77,7 @@ abstract::ShapePtr TruncatedNormalInferShape(const PrimitivePtr &primitive,
       for (auto i = 0; i < shape_v[0]; ++i) {
         if (input_shape_ptr[i] > 0) {
           out_shape.push_back(input_shape_ptr[i]);
-          shape_m *= input_shape_ptr[i];
+          shape_m *= static_cast<int64_t>(input_shape_ptr[i]);
         } else {
           MS_EXCEPTION(ValueError) << "Each dimension must be greater than 0.";
         }
@@ -105,7 +106,7 @@ abstract::ShapePtr TruncatedNormalInferShape(const PrimitivePtr &primitive,
 TypePtr TruncatedNormalInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
   const uint32_t input_num = 1;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
   const std::set<TypePtr> valid_input_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("shape", input_args[0]->BuildType(), valid_input_types, prim_name);
   auto dtype_value = prim->GetAttr("dtype");
@@ -118,7 +119,25 @@ TypePtr TruncatedNormalInferType(const PrimitivePtr &prim, const std::vector<Abs
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(TruncatedNormal, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(TruncatedNormal, BaseOperator);
+
+void TruncatedNormal::Init(const int64_t seed, const int64_t seed2) {
+  this->set_seed(seed);
+  this->set_seed2(seed2);
+}
+
+int64_t TruncatedNormal::get_seed() const {
+  auto value_ptr = this->GetAttr(kSeed);
+  return GetValue<int64_t>(value_ptr);
+}
+void TruncatedNormal::set_seed(const int64_t seed) { (void)this->AddAttr(kSeed, api::MakeValue(seed)); }
+
+int64_t TruncatedNormal::get_seed2() const {
+  auto value_ptr = this->GetAttr(kSeed2);
+  return GetValue<int64_t>(value_ptr);
+}
+void TruncatedNormal::set_seed2(const int64_t seed2) { (void)this->AddAttr(kSeed2, api::MakeValue(seed2)); }
+
 AbstractBasePtr TruncatedNormalInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

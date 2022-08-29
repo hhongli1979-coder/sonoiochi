@@ -288,8 +288,8 @@ void Server::InitCipher() {
   mindspore::armour::CipherPublicPara param;
   param.g = cipher_g;
   param.t = cipher_t;
-  int ret = memcpy_s(param.p, SECRET_MAX_LEN, cipher_p, sizeof(cipher_p));
-  if (ret != 0) {
+  errno_t ret = memcpy_s(param.p, SECRET_MAX_LEN, cipher_p, sizeof(cipher_p));
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "Memcpy_s error, errorno" << ret;
   }
   param.dp_delta = dp_delta;
@@ -313,7 +313,7 @@ void Server::InitCipher() {
   } else {
     MS_LOG(EXCEPTION) << "Get prime failed.";
   }
-  if (prim != NULL) {
+  if (prim != nullptr) {
     BN_clear_free(prim);
   }
   if (!cipher_init_->Init(param, 0, cipher_exchange_keys_cnt_, cipher_get_keys_cnt_, cipher_share_secrets_cnt_,

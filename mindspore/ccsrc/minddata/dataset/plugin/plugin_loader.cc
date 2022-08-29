@@ -36,7 +36,7 @@ PluginLoader::~PluginLoader() {
   std::transform(plugins_.begin(), plugins_.end(), std::back_inserter(keys), [](const auto &p) { return p.first; });
   for (std::string &key : keys) {
     Status rc = UnloadPlugin(key);
-    MSLOG_IF(ERROR, rc.IsError(), mindspore::NoExceptionType) << rc.ToString();
+    MSLOG_IF(MsLogLevel::kError, rc.IsError(), mindspore::NoExceptionType) << rc.ToString();
   }
 }
 
@@ -71,7 +71,9 @@ Status PluginLoader::LoadPlugin(const std::string &filename, plugin::PluginManag
   std::string v1 = (*singleton_plugin)->GetPluginVersion(), v2(plugin::kSharedIncludeVersion);
   if (v1 != v2) {
     std::string err_msg = "[Internal ERROR] expected:" + v2 + ", received:" + v1 + " please recompile.";
-    if (SharedLibUtil::Close(handle) != 0) err_msg += ("\ndlclose() error, err_msg:" + SharedLibUtil::ErrMsg() + ".");
+    if (SharedLibUtil::Close(handle) != 0) {
+      err_msg += ("\ndlclose() error, err_msg:" + SharedLibUtil::ErrMsg() + ".");
+    }
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
 

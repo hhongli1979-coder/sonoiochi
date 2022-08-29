@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,8 +27,7 @@
 #include <memory>
 #include "utils/hash_map.h"
 #include "frontend/operator/composite/zip_operation.h"
-#include "frontend/operator/composite/list_append_operation.h"
-#include "frontend/operator/composite/list_insert_operation.h"
+#include "frontend/operator/composite/list_operation.h"
 #include "frontend/operator/composite/do_signature.h"
 #include "frontend/operator/composite/unpack_call.h"
 #include "frontend/operator/composite/multitype_funcgraph.h"
@@ -78,8 +77,8 @@ class HyperMap : public MetaFuncGraph {
                       const ArgsPairList &arg_map);
   AnfNodePtr FullMake(const std::shared_ptr<Tuple> &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
                       const ArgsPairList &arg_map);
-  AnfNodePtr Make(const FuncGraphPtr &graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_map);
-  std::pair<std::string, std::string> GetHyperMapInputIndex(size_t num);
+  AnfNodePtr Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_map);
+  std::pair<std::string, std::string> GetHyperMapInputIndex(size_t num) const;
 
   MultitypeFuncGraphPtr fn_leaf_;
   bool reverse_;
@@ -114,7 +113,7 @@ class Tail : public MetaFuncGraph {
 
  private:
   FuncGraphPtr GenerateTailFuncGraph(const abstract::AbstractSequencePtr &sequence_arg) const;
-  FuncGraphPtr GenerateGradFuncGraph(const abstract::AbstractTuplePtr &sequence,
+  FuncGraphPtr GenerateGradFuncGraph(const abstract::AbstractTuplePtr &tuple_arg,
                                      const abstract::AbstractTuplePtr &position = nullptr) const;
 
   TailType tail_type_;
@@ -145,35 +144,45 @@ using MakeListGradientPtr = std::shared_ptr<MakeListGradient>;
 class GradOperation : public MetaFuncGraph {
  public:
   explicit GradOperation(const std::string &name, bool get_all = false, bool get_by_list = false,
-                         bool sens_param = false, bool get_by_position = false);
+                         bool sens_param = false, bool get_by_position = false, bool has_aux = false,
+                         bool get_value = false);
   ~GradOperation() override = default;
   MS_DECLARE_PARENT(GradOperation, MetaFuncGraph)
 
   FuncGraphPtr GetGrad(const AnfNodePtr &j, const AnfNodePtr &weights, const AnfNodePtr &position,
-                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad_first);
+                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad) const;
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
 
-  void set_grad_position(const std::string &grad_position) { grad_position_ = grad_position; }
   bool sens_param() const { return sens_param_; }
   bool get_all_;
   bool get_by_list_;
   bool sens_param_;
   bool get_by_position_;
-  std::string grad_position_;
+  bool has_aux_;
+  bool get_value_;
 
  private:
   void GradByParameter(const FuncGraphPtr &k_child, const AnfNodePtr &f_app, const AnfNodePtr &bprop,
-                       const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad_first);
+                       const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad) const;
 };
 using GradOperationPtr = std::shared_ptr<GradOperation>;
+
+class GradAux : public MetaFuncGraph {
+ public:
+  explicit GradAux(const std::string &name) : MetaFuncGraph(name) {}
+  ~GradAux() override = default;
+  MS_DECLARE_PARENT(GradAux, MetaFuncGraph);
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
+};
+using GradAuxPtr = std::shared_ptr<GradAux>;
 
 class TaylorOperation : public MetaFuncGraph {
  public:
   explicit TaylorOperation(const std::string &name);
   ~TaylorOperation() override = default;
   MS_DECLARE_PARENT(TaylorOperation, MetaFuncGraph);
-  FuncGraphPtr GetTaylorGrad(const AnfNodePtr &k, const std::vector<AnfNodePtr> &forward_graph_params);
+  FuncGraphPtr GetTaylorGrad(const AnfNodePtr &k, const std::vector<AnfNodePtr> &forward_graph_params) const;
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
 };
@@ -258,17 +267,23 @@ class Shard : public MetaFuncGraph {
  public:
   explicit Shard(const string &name) : MetaFuncGraph(name) {
     signatures_ =
-      // def shard(func:read, weight_list:read, in_axes:read, out_axes:read, device:read, level:read):
+      // def shard(func:read, weight_list:read, in_axes:read, out_axes:read, parameter_plan:read, device:read,
+      // level:read):
       std::vector<Signature>({{"func", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
                               {"in_axes", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
                               {"out_axes", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
+                              {"parameter_plan", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
                               {"device", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
                               {"level", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault}});
+    kShardInputSize = signatures_.size();
   }
   ~Shard() override = default;
   MS_DECLARE_PARENT(Shard, MetaFuncGraph)
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
+
+ private:
+  size_t kShardInputSize = 0;
 };
 
 class VmapOperation : public MetaFuncGraph {
@@ -277,7 +292,7 @@ class VmapOperation : public MetaFuncGraph {
   ~VmapOperation() override = default;
   MS_DECLARE_PARENT(VmapOperation, MetaFuncGraph)
 
-  FuncGraphPtr GetVmap(const AnfNodePtr &k, const std::vector<AnfNodePtr> &forward_graph_params);
+  FuncGraphPtr GetVmap(const AnfNodePtr &vmap, const std::vector<AnfNodePtr> &forward_graph_params) const;
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
 };

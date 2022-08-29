@@ -37,7 +37,7 @@ namespace mindspore {
 namespace parallel {
 namespace {
 struct InStrategyValueRegister {
-  InStrategyValueRegister() {
+  InStrategyValueRegister() noexcept {
     AnfDumpHandler::SetInStrategyValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValuePtr {
       auto operator_info = node->user_data<parallel::OperatorInfo>();
       if (operator_info == nullptr) {
@@ -55,7 +55,7 @@ struct InStrategyValueRegister {
 } in_regist;
 
 struct InStrategyStageValueRegister {
-  InStrategyStageValueRegister() {
+  InStrategyStageValueRegister() noexcept {
     AnfDumpHandler::SetInStrategyStageValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValuePtr {
       auto operator_info = node->user_data<parallel::OperatorInfo>();
       if (operator_info == nullptr) {
@@ -73,7 +73,7 @@ struct InStrategyStageValueRegister {
 } in_stage_regist;
 
 struct OutStrategyValueRegister {
-  OutStrategyValueRegister() {
+  OutStrategyValueRegister() noexcept {
     AnfDumpHandler::SetOutStrategyValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValuePtr {
       auto operator_info = node->user_data<parallel::OperatorInfo>();
       if (operator_info == nullptr) {
@@ -122,15 +122,9 @@ Status OperatorInfo::CheckOutputStrategy(const StrategyPtr &out_strategy) {
   return SUCCESS;
 }
 
-Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape) {
-  if (strategy == nullptr) {
-    MS_LOG(ERROR) << name_ << ": The strategy is null.";
-    return FAILED;
-  }
-
-  size_t strategy_size = strategy->GetInputNumber();
+Status OperatorInfo::CheckStrategyBase(const Shapes &stra, const Shapes &inputs_shape) {
+  size_t strategy_size = stra.size();
   size_t inputs_shape_size = inputs_shape.size();
-  Strategies stra = strategy->GetInputDim();
   if (strategy_size != inputs_shape_size) {
     MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", strategy size: " << strategy_size
                   << " is not equal to inputs size: " << inputs_shape_size;
@@ -167,7 +161,7 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
         if ((g_device_manager->DeviceNum() & (g_device_manager->DeviceNum() - 1)) != 0) {
           MS_LOG(INFO) << name_
                        << ": The device num is not the power of 2, thus do not check the strategy as power of 2";
-          return SUCCESS;
+          continue;
         }
         MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra)
                       << ", the value of strategy must be the power of 2, but get " << strategy_value;
@@ -177,6 +171,16 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
   }
 
   return SUCCESS;
+}
+
+Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape) {
+  if (strategy == nullptr) {
+    MS_LOG(ERROR) << name_ << ": The strategy is null.";
+    return FAILED;
+  }
+
+  Strategies stra = strategy->GetInputDim();
+  return CheckStrategyBase(stra, inputs_shape);
 }
 
 void OperatorInfo::ResetQueueMember() {
@@ -286,7 +290,7 @@ Status OperatorInfo::InferRepeatedCalcInfo() {
   if (g_dev_list_size == dev_matrix_size) {
     repeated_calc_num_ = 1;
   } else if (g_dev_list_size % dev_matrix_size == 0) {
-    repeated_calc_num_ = ((int64_t)(g_dev_list_size / dev_matrix_size));
+    repeated_calc_num_ = g_dev_list_size / dev_matrix_size;
   } else {
     MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(strategy_->GetInputDim()) << ", it requires "
                   << dev_matrix_size << " devices, "
@@ -307,7 +311,7 @@ void OperatorInfo::SetRepeatedCalcDevMatrix() {
   if (repeated_num_in_dev_matrix_right_) {
     dev_matrix_shape_.push_back(repeated_calc_num_);
   } else {
-    (void)dev_matrix_shape_.insert(dev_matrix_shape_.begin(), repeated_calc_num_);
+    (void)dev_matrix_shape_.insert(dev_matrix_shape_.cbegin(), repeated_calc_num_);
   }
 }
 
@@ -408,7 +412,7 @@ Operator CreateCastOp(TypePtr type) {
   return op_cast;
 }
 
-void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node) {
+int32_t AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node) {
   MS_EXCEPTION_IF_NULL(comm_node);
   MS_EXCEPTION_IF_NULL(param_node);
   ParameterPtr param;
@@ -424,7 +428,7 @@ void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node
   auto param_info = param->param_info();
   if (!param_info) {
     MS_LOG(WARNING) << param->ToString() << "does not have parameter info.";
-    return;
+    return 0;
   }
   int32_t fusion_type = param_info->comm_fusion();
   attrs[FUSION] = MakeValue<int64_t>(fusion_type);
@@ -437,6 +441,7 @@ void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node
     prim->set_instance_name(PARALLEL_OPTIMIZER_ALLGATHER);
   }
   MS_LOG(INFO) << "Set comm fusion:" << param->param_info()->name() << "'s fusion type is " << fusion_type;
+  return fusion_type;
 }
 
 void AddCommOpMeanFlag(const CNodePtr &comm_node) {
@@ -645,7 +650,7 @@ Status OperatorInfo::CreateGroupByTensorMap(const Shape &tensor_map, std::vector
   return SUCCESS;
 }
 
-Status OperatorInfo::CreateGroupForOptShard(TensorLayout *const tensor_layout, std::vector<Group> *groups) {
+Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::vector<Group> *groups) {
   if (groups == nullptr) {
     MS_LOG(ERROR) << name_ << ": The group is null.";
     return FAILED;
@@ -701,7 +706,7 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *const tensor_layout, s
       return FAILED;
     }
     Group mirror_group;
-    if (g_device_manager->CreateGroup(mirror_group_devices, &mirror_group)) {
+    if (g_device_manager->CreateGroup(mirror_group_devices, &mirror_group) != SUCCESS) {
       MS_LOG(ERROR) << name_
                     << ": Create communication group for mirror in optimizer parallel failed,"
                        " the rank_list is: "
@@ -905,8 +910,7 @@ Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &in_st
     return FAILED;
   }
 
-  used_devices_ =
-    ((int64_t)(std::accumulate(dev_matrix_shape_.begin(), dev_matrix_shape_.end(), 1, std::multiplies<int64_t>())));
+  used_devices_ = std::accumulate(dev_matrix_shape_.begin(), dev_matrix_shape_.end(), 1, std::multiplies<int64_t>());
 
   // must be after InferDevMatrixShape
   if (InferRepeatedCalcInfo() != SUCCESS) {
@@ -928,7 +932,7 @@ Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &in_st
     MS_LOG(ERROR) << name_ << ": InferTensorInfo failed.";
     return FAILED;
   }
-  auto stage_dev_num = g_device_manager->stage_device_num();
+  auto stage_dev_num = LongToSize(g_device_manager->stage_device_num());
   if ((stage_dev_num & (stage_dev_num - 1)) == 0) {
     return SUCCESS;
   }
@@ -1002,35 +1006,35 @@ std::vector<std::shared_ptr<Edge>> OperatorInfo::GetAlivePrevEdges() {
   return ret;
 }
 
-void OperatorInfo::ReplacePreEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
+void OperatorInfo::ReplacePreEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplacePreEdge: the op is null.";
     return;
   }
   for (auto &edge : prev_edges_) {
     if (edge->prev_operator() == op) {
-      edge = replace_edge;
+      edge = new_edge;
       return;
     }
   }
   MS_LOG(EXCEPTION) << name_ << ": Replace edge failed: no edge has been replaced";
 }
 
-void OperatorInfo::ReplaceSuccEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
+void OperatorInfo::ReplaceSuccEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplaceSuccEdge: the op is null.";
     return;
   }
   for (auto &edge : succ_edges_) {
     if (edge->next_operator() == op) {
-      edge = replace_edge;
+      edge = new_edge;
       return;
     }
   }
   MS_LOG(EXCEPTION) << name_ << ": Replace edge failed: no edge has been replaced";
 }
 
-void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &replace_edge) {
+void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplacePreEdges: the op is null.";
     return;
@@ -1041,12 +1045,11 @@ void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, cons
       update_pre_edges.push_back(edge);
     }
   }
-  update_pre_edges.push_back(replace_edge);
+  update_pre_edges.push_back(new_edge);
   prev_edges_ = update_pre_edges;
 }
 
-void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op,
-                                    const std::shared_ptr<Edge> &replace_edge) {
+void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
   if (op == nullptr) {
     MS_LOG(ERROR) << name_ << ": ReplaceSuccEdges: the op is null";
     return;
@@ -1057,7 +1060,7 @@ void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op,
       update_pre_edges.push_back(edge);
     }
   }
-  update_pre_edges.push_back(replace_edge);
+  update_pre_edges.push_back(new_edge);
   succ_edges_ = update_pre_edges;
 }
 
@@ -1217,8 +1220,8 @@ Status GenerateStrategiesForBroadcastLeft(int64_t stage_id, const Shapes &inputs
     size_t size_diff = inputs_shape[1].size() - inputs_shape[0].size();
 
     // erase the unnecessary part
-    (void)input0_strategy.erase(input0_strategy.begin(),
-                                input0_strategy.begin() + static_cast<different_type>(size_diff));
+    (void)input0_strategy.erase(input0_strategy.cbegin(),
+                                input0_strategy.cbegin() + static_cast<different_type>(size_diff));
 
     // handle the case likes ([1, c, d], [a, b, c, d])
     for (size_t i = 0; i < inputs_shape[0].size(); ++i) {
@@ -1268,8 +1271,8 @@ Status GenerateStrategiesForBroadcastRight(int64_t stage_id, const Shapes &input
     size_t size_diff = inputs_shape[0].size() - inputs_shape[1].size();
 
     // erase the unnecessary part
-    (void)input1_strategy.erase(input1_strategy.begin(),
-                                input1_strategy.begin() + static_cast<different_type>(size_diff));
+    (void)input1_strategy.erase(input1_strategy.cbegin(),
+                                input1_strategy.cbegin() + static_cast<different_type>(size_diff));
 
     // handle the case likes ([a, b, c, d], [1, c, d])
     for (size_t i = 0; i < inputs_shape[1].size(); ++i) {
@@ -1342,12 +1345,12 @@ Status GenerateStrategiesForBroadcastBoth(int64_t stage_id, const Shapes &inputs
 
 Status GenerateStrategiesForIndependentInputsBase(int64_t stage_id, size_t dev_num, const Shapes &inputs_shape,
                                                   const Shapes &splittable_inputs,
-                                                  std::vector<StrategyPtr> *const sp_vector) {
+                                                  std::vector<StrategyPtr> *sp_vector) {
   Shape combined_inputs_shape, combined_splittable_inputs, combined_partitions;
   for (size_t j = 0; j < inputs_shape.size(); ++j) {
-    (void)combined_inputs_shape.insert(combined_inputs_shape.end(), inputs_shape[j].begin(), inputs_shape[j].end());
-    (void)combined_splittable_inputs.insert(combined_splittable_inputs.end(), splittable_inputs[j].begin(),
-                                            splittable_inputs[j].end());
+    (void)combined_inputs_shape.insert(combined_inputs_shape.cend(), inputs_shape[j].cbegin(), inputs_shape[j].cend());
+    (void)combined_splittable_inputs.insert(combined_splittable_inputs.cend(), splittable_inputs[j].cbegin(),
+                                            splittable_inputs[j].cend());
   }
   std::function<void(uint64_t, size_t)> recursive = [&stage_id, &dev_num, &sp_vector, &combined_inputs_shape,
                                                      &combined_splittable_inputs, &combined_partitions, &recursive,
@@ -1399,8 +1402,7 @@ Status GenerateStrategiesForIndependentInputsBase(int64_t stage_id, size_t dev_n
 // NOTE: This implementation would partition all splittable dimensions in all inputs. Some operators requiring
 // specific dimensions in inputs have the identical partition should have individual implementation.
 Status GenerateStrategiesForIndependentInputs(int64_t stage_id, const Shapes &inputs_shape,
-                                              const Shapes &splittable_inputs,
-                                              std::vector<StrategyPtr> *const sp_vector) {
+                                              const Shapes &splittable_inputs, std::vector<StrategyPtr> *sp_vector) {
   if (sp_vector == nullptr) {
     MS_LOG(ERROR) << "The sp_vector is null.";
     return FAILED;
@@ -1524,7 +1526,7 @@ Status GenerateStrategiesForDependentInputs(int64_t stage_id, const Shapes &inpu
 // or ([a, b, c, d], [b, c, d]) or ([a, b, c, d], [1, c, d])
 // or ([a, 1], [1, b]) or ([a, b, c, d], [1, b, c, d]) or ([a, b, c, 1], [1, b, c, d])
 Status GenerateStrategiesWithBroadcast(int64_t stage_id, const Shapes &inputs_shape, const Shapes &splittable_inputs,
-                                       std::vector<StrategyPtr> *const sp_vector) {
+                                       std::vector<StrategyPtr> *sp_vector) {
   if (sp_vector == nullptr) {
     MS_LOG(ERROR) << "The sp_vector is null.";
     return FAILED;
@@ -1591,7 +1593,7 @@ Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
     result->communication_without_parameter_ + gamma * (communication_cost - result->communication_without_parameter_);
 
   // Breaking ties for preferring data parallelization
-  BreakingTiesForPerferringDataParallel(strategy, result);
+  BreakingTiesForPreferringDataParallel(strategy, result);
   // refine communication cost calculation for practice
   RefineForPracticalCost(result, false);
   result->communication_forward_ = result->communication_without_parameter_;
@@ -1609,7 +1611,7 @@ CostPtrList OperatorInfo::GetCostByStrategyPtr(const StrategyPtr &strategy) {
     strategy_cost_.begin(), strategy_cost_.end(),
     [&](const std::shared_ptr<StrategyWithCost> &stra_cost) { return stra_cost->strategy_ptr == strategy; });
   if (target == strategy_cost_.end()) {
-    MS_LOG(ERROR) << "There is no StrategyWithCost with a strategy";
+    MS_LOG(EXCEPTION) << "There is no StrategyWithCost with a strategy";
   }
   return (*target)->cost_list;
 }
@@ -1961,7 +1963,7 @@ Status OperatorInfo::set_outputs_type(const std::vector<TypePtr> &outputs_type) 
   return SUCCESS;
 }
 
-void OperatorInfo::BreakingTiesForPerferringDataParallel(const StrategyPtr &stra, const CostPtr &cost) {
+void OperatorInfo::BreakingTiesForPreferringDataParallel(const StrategyPtr &stra, const CostPtr &cost) const {
   if (!stra->GetInputDim().empty() && !stra->GetInputDim()[0].empty()) {
     if (stra->GetInputDim()[0][0] == stage_device_size_) {
       if (cost->computation_cost_ > 1.0) {
@@ -2109,19 +2111,135 @@ float OperatorInfo::GetFloatAttr(const std::string &attr_name) {
   return attr_iter->second->cast<FP32ImmPtr>()->value();
 }
 
-Shapes OperatorInfo::GenerateParamStrategy(const Shapes &default_strategy) {
-  if (InferAttrs() != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": infer attrs failed";
+// in_strategy: ((A, B, C, D), ()), return: ((A, B, C, D), (A, B, C, D))
+// in_strategy: ((), (A, B, C, D)), return: ((A, B, C, D), (A, B, C, D))
+Shapes OperatorInfo::InferStrategySameMode(const Shapes &in_strategy) {
+  Shape value;
+  for (auto &ele : in_strategy) {
+    if (!ele.empty()) {
+      value = ele;
+      break;
+    }
   }
 
-  Shapes ret = InferParamStrategy(default_strategy);
-  MS_LOG(INFO) << name_ << ": the default strategy is " << default_strategy << ", the ret strategy is " << ret;
+  return Shapes(in_strategy.size(), value);
+}
+
+// in_strategy: ((A, B, C, D), ()), inputs shape: ((a, b, c, d), (e, f, g)), return: ((A, B, C, D), (1, 1, 1))
+// in_strategy: ((), (E, F, G)), inputs shape: ((a, b, c, d), (e, f, g)), return: ((1, 1, 1, 1), (E, F, G))
+Shapes OperatorInfo::InferStrategyIndependentMode(const Shapes &in_strategy) {
+  if (in_strategy.size() != inputs_shape_.size()) {
+    MS_LOG(EXCEPTION)
+      << name_ << ": The size of strategies must be equal to the size of inputs shape, but the size of strategies is "
+      << in_strategy.size() << ", and the size of inputs shape is " << inputs_shape_.size();
+  }
+
+  Shapes ret;
+  for (size_t i = 0; i < in_strategy.size(); ++i) {
+    if (in_strategy[i].empty()) {
+      (void)ret.emplace_back(Shape(inputs_shape_[i].size(), 1));
+      continue;
+    }
+    (void)ret.emplace_back(in_strategy[i]);
+  }
   return ret;
 }
 
-Shapes OperatorInfo::InferParamStrategy(const Shapes &default_strategy) {
-  MS_LOG(WARNING) << name_ << ": it is not supported to infer param strategy, return the default strategy";
-  return default_strategy;
+// in_strategy: ((A, B, C, D), ()), inputs shape: ((a, b, c, d), (a, b, c, d)), return: ((A, B, C, D), (A, B, C, D))
+// in_strategy: ((A, B, C, D), ()), inputs shape: ((a, b, c, d), (b, c, d)), return: ((A, B, C, D), (B, C, D))
+// in_strategy: ((), (B, C, D)), inputs shape: ((a, b, c, d), (b, c, d)), return: ((1, B, C, D), (B, C, D))
+// in_strategy: ((A, B, C, D), ()), inputs shape: ((a, b, c, d), (1, c, d)), return: ((A, B, C, D), (1, C, D))
+Shapes OperatorInfo::InferStrategyBroadcastMode(const Shapes &in_strategy) {
+  Shapes ret = InferStrategySameMode(in_strategy);
+  if (ret.size() != inputs_shape_.size()) {
+    MS_LOG(EXCEPTION)
+      << name_ << ": The size of strategies must be equal to the size of inputs shape, but the size of strategies is "
+      << ret.size() << ", and the size of inputs shape is " << inputs_shape_.size();
+  }
+
+  // handle the broadcast
+  // alignment length
+  for (size_t i = 0; i < ret.size(); ++i) {
+    size_t strategy_size = ret[i].size();
+    size_t shape_size = inputs_shape_[i].size();
+    size_t diff_len = strategy_size > shape_size ? strategy_size - shape_size : shape_size - strategy_size;
+    if (strategy_size > shape_size) {
+      // strategy is (A, B, C, D), and shape is (c, d)  -> updated strategy is (C, D)
+      (void)ret[i].erase(ret[i].begin(), ret[i].begin() + static_cast<different_type>(diff_len));
+    } else if (strategy_size < shape_size) {
+      // strategy is (C, D), and shape is (a, b, c, d)  -> updated strategy is (1, 1, C, D)
+      (void)ret[i].insert(ret[i].begin(), diff_len, 1);
+    }
+  }
+
+  // handle the 1 shape value
+  for (size_t i = 0; i < ret.size(); ++i) {
+    // strategy is (A, B, C, D), and shape is (1, b, c, d)  -> updated strategy is (1, B, C, D)
+    for (size_t j = 0; j < ret[i].size(); ++j) {
+      if (inputs_shape_[i][j] == 1) {
+        ret[i][j] = 1;
+      }
+    }
+  }
+  return ret;
+}
+
+Shapes OperatorInfo::InferStrategyIndividualMode(const Shapes &in_strategy) {
+  MS_LOG(EXCEPTION) << name_ << ": The in strategy is " << in_strategy << ", need to override this function ";
+}
+
+Shapes OperatorInfo::GenerateFullStrategyBase(const Shapes &in_strategy) {
+  // there is no empty in the in_strategy
+  auto it = std::find_if(in_strategy.begin(), in_strategy.end(), [](const Shape &ele) { return ele.empty(); });
+  if (it == in_strategy.end()) {
+    MS_LOG(INFO) << name_ << ": There is no empty in the input strategy, return to itself: " << in_strategy;
+    return in_strategy;
+  }
+
+  // the in_strategy are all empty, generate the data parallel strategy
+  auto item = std::find_if(in_strategy.begin(), in_strategy.end(), [](const Shape &ele) { return !ele.empty(); });
+  if (item == in_strategy.end()) {
+    std::shared_ptr<Strategies> dp_strategy_ptr = GenerateBatchStrategies();
+    MS_EXCEPTION_IF_NULL(dp_strategy_ptr);
+    MS_LOG(INFO) << name_
+                 << ": The in strategy are all empty, generate the data parallel strategy: " << *dp_strategy_ptr;
+    return *dp_strategy_ptr;
+  }
+
+  // generate the full strategy from non empty strategy
+  Shapes ret;
+  switch (infer_strategy_mode_) {
+    case SAME_MODE:
+      ret = InferStrategySameMode(in_strategy);
+      break;
+    case BROADCAST_MODE:
+      ret = InferStrategyBroadcastMode(in_strategy);
+      break;
+    case INDEPENDENT_MODE:
+      ret = InferStrategyIndependentMode(in_strategy);
+      break;
+    case INDIVIDUAL_MODE:
+      ret = InferStrategyIndividualMode(in_strategy);
+      break;
+    case INVALID_MODE:
+    default:
+      MS_LOG(EXCEPTION) << name_ << ": The invalid mode for infer strategy";
+  }
+
+  MS_LOG(INFO) << name_ << ": The origin strategy is " << in_strategy << ", and the return strategy is " << ret;
+  return ret;
+}
+
+Shapes OperatorInfo::GenerateFullStrategy(const Shapes &in_strategy) {
+  if (InferAttrs() != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
+  }
+  Shapes ret = GenerateFullStrategyBase(in_strategy);
+  StrategyPtr strategy_ptr = NewStrategy(0, ret);
+  if (CheckStrategy(strategy_ptr) != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << ": Invalid strategy";
+  }
+  return ret;
 }
 
 std::vector<ValuePtr> GetValueSequence(const ValuePtr &sequence) {

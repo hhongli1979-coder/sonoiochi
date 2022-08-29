@@ -68,8 +68,10 @@ constexpr auto kJsonKeyTargetInfo = "target_info";
 constexpr auto kJsonKeyComputeCapability = "compute_capability";
 constexpr auto kJsonKeySmCount = "sm_count";
 constexpr auto kJsonKeySystem = "system";
-constexpr auto kJsonKeyArch = "arch";
-constexpr auto kJsonKeyFeature = "feature";
+constexpr auto kJsonKeyCpuArch = "arch";
+constexpr auto kJsonKeyCpuFeature = "feature";
+constexpr auto kJsonKeyCpuType = "cpu";
+constexpr auto kJsonKeyNodeName = "node_name";
 
 // dump option
 struct DumpOption {
@@ -77,6 +79,7 @@ struct DumpOption {
   bool save_ptr_address = false;
   bool extract_opinfo_from_anfnode = false;
   bool get_target_info = false;
+  bool gen_kernel_name_only = false;
 };
 
 class TargetInfoSetter {
@@ -99,6 +102,7 @@ class TargetInfoSetter {
 
 class AkgKernelJsonGenerator {
  public:
+  AkgKernelJsonGenerator() : cb_(Callback::Instance()) {}
   explicit AkgKernelJsonGenerator(DumpOption dump_option)
       : dump_option_(std::move(dump_option)), cb_(Callback::Instance()) {}
   AkgKernelJsonGenerator(DumpOption dump_option, const CallbackPtr &cb)
@@ -154,6 +158,7 @@ class AkgKernelJsonGenerator {
   bool GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, nlohmann::json *node_json) const;
   size_t GetTensorSize(const nlohmann::json &node_json) const;
   std::string GetProcessorByTarget() const;
+  size_t GenHashId(const std::string &info) const;
   void GenKernelName(const FuncGraphPtr &fg, size_t hash_id, nlohmann::json *kernel_json);
 
   DumpOption dump_option_;

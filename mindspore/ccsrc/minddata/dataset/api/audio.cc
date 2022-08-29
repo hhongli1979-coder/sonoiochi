@@ -34,6 +34,7 @@
 #include "minddata/dataset/audio/ir/kernels/dither_ir.h"
 #include "minddata/dataset/audio/ir/kernels/equalizer_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/fade_ir.h"
+#include "minddata/dataset/audio/ir/kernels/filtfilt_ir.h"
 #include "minddata/dataset/audio/ir/kernels/flanger_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/gain_ir.h"
@@ -352,6 +353,22 @@ std::shared_ptr<TensorOperation> Fade::Parse() {
   return std::make_shared<FadeOperation>(data_->fade_in_len_, data_->fade_out_len_, data_->fade_shape_);
 }
 
+// Filtfilt Transform Operation.
+struct Filtfilt::Data {
+  Data(const std::vector<float> &a_coeffs, const std::vector<float> &b_coeffs, bool clamp)
+      : a_coeffs_(a_coeffs), b_coeffs_(b_coeffs), clamp_(clamp) {}
+  std::vector<float> a_coeffs_;
+  std::vector<float> b_coeffs_;
+  bool clamp_;
+};
+
+Filtfilt::Filtfilt(const std::vector<float> &a_coeffs, const std::vector<float> &b_coeffs, bool clamp)
+    : data_(std::make_shared<Data>(a_coeffs, b_coeffs, clamp)) {}
+
+std::shared_ptr<TensorOperation> Filtfilt::Parse() {
+  return std::make_shared<FiltfiltOperation>(data_->a_coeffs_, data_->b_coeffs_, data_->clamp_);
+}
+
 // Flanger Transform Operation.
 struct Flanger::Data {
   Data(int32_t sample_rate, float delay, float depth, float regen, float width, float speed, float phase,
@@ -657,6 +674,28 @@ MuLawEncoding::MuLawEncoding(int32_t quantization_channels) : data_(std::make_sh
 
 std::shared_ptr<TensorOperation> MuLawEncoding::Parse() {
   return std::make_shared<MuLawEncodingOperation>(data_->quantization_channels_);
+}
+
+// LinearFbanks Function.
+Status LinearFbanks(MSTensor *output, int32_t n_freqs, float f_min, float f_max, int32_t n_filter,
+                    int32_t sample_rate) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  CHECK_FAIL_RETURN_UNEXPECTED(n_freqs > 0,
+                               "LinearFbanks: n_freqs must be greater than 0, got: " + std::to_string(n_freqs));
+
+  CHECK_FAIL_RETURN_UNEXPECTED(f_min >= 0, "LinearFbanks: f_min must be non negative, got: " + std::to_string(f_min));
+  CHECK_FAIL_RETURN_UNEXPECTED(f_max > 0, "LinearFbanks: f_max must be greater than 0, got: " + std::to_string(f_max));
+  CHECK_FAIL_RETURN_UNEXPECTED(n_filter > 0,
+                               "LinearFbanks: n_filter must be greater than 0, got: " + std::to_string(n_filter));
+  CHECK_FAIL_RETURN_UNEXPECTED(sample_rate > 0,
+                               "LinearFbanks: sample_rate must be greater than 0, got: " + std::to_string(sample_rate));
+  CHECK_FAIL_RETURN_UNEXPECTED(f_max > f_min, "LinearFbanks: f_max must be greater than f_min, got: f_min = " +
+                                                std::to_string(f_min) + ", while f_max = " + std::to_string(f_max));
+  std::shared_ptr<dataset::Tensor> fb;
+  RETURN_IF_NOT_OK(CreateLinearFbanks(&fb, n_freqs, f_min, f_max, n_filter, sample_rate));
+  CHECK_FAIL_RETURN_UNEXPECTED(fb->HasData(), "LinearFbanks: get an empty tensor with shape " + fb->shape().ToString());
+  *output = mindspore::MSTensor(std::make_shared<DETensor>(fb));
+  return Status::OK();
 }
 
 // Overdrive Transform Operation.

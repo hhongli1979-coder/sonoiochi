@@ -42,7 +42,6 @@ class ApplyPowerSignCpuKernelMod : public NativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
@@ -51,7 +50,7 @@ class ApplyPowerSignCpuKernelMod : public NativeCpuKernelMod {
   int64_t batch_size_{1};
   int64_t batch_rank_{0};
   bool use_locking{false};
-  int64_t input_elements_;
+  int64_t input_elements_{0};
   TypeId dtype_{kTypeUnknown};
 };
 }  // namespace kernel

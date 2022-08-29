@@ -16,6 +16,15 @@
 """bprop primitives"""
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToSparseTensor
 from mindspore.ops.operations.sparse_ops import SparseTensorToCSRSparseMatrix
+from mindspore.ops.operations.sparse_ops import SparseToDenseV2
+from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtN
+from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegments
+from mindspore.ops.operations.sparse_ops import SparseSegmentMeanWithNumSegments
+from mindspore.common import dtype as mstype
+from .. import functional as F
+from .. import operations as P
+from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ..operations import _grad_ops as G
 from .._grad.grad_base import bprop_getters
 
 
@@ -43,5 +52,68 @@ def get_bprop_csr_sparse_matrix_to_sparse_tensor(self):
         dx = op(dout[0], dout[1], dout[2])
         dx_all = (dx[0], dx[1], dx[2], dx[3], dx[4])
         return dx_all
+
+    return bprop
+
+
+@bprop_getters.register(SparseToDenseV2)
+def get_bprop_sparse_to_dense_v2(self):
+    """Generate bprop for SparseToDenseV2"""
+
+    def bprop(indices, output_shape, values, default_value, out, dout):
+        sparse_values_grad = F.gather_nd(dout, indices)
+        default_value_grad = F.reduce_sum(dout) - F.reduce_sum(sparse_values_grad)
+        result_all = (zeros_like(indices), zeros_like(output_shape), sparse_values_grad, default_value_grad)
+        return result_all
+
+    return bprop
+
+
+@bprop_getters.register(SparseSegmentSqrtN)
+def get_bprop_sparse_segment_sqrt_n(self):
+    """Grad definition for `SparseSegmentSqrtN` operation."""
+    input_grad = G.SparseSegmentSqrtNGrad()
+    shape = P.Shape()
+
+    def bprop(x, indices, segment_ids, out, dout):
+        output_dim0 = F.scalar_to_tensor(shape(x)[0], mstype.int32)
+        indices = F.cast(indices, mstype.int32)
+        segment_ids = F.cast(segment_ids, mstype.int32)
+        dx = input_grad(dout, indices, segment_ids, output_dim0)
+        return dx, zeros_like(indices), zeros_like(segment_ids)
+
+    return bprop
+
+
+@bprop_getters.register(SparseSegmentSqrtNWithNumSegments)
+def get_bprop_sparse_segment_sqrt_n_with_num_segments(self):
+    """Grad definition for `SparseSegmentSqrtNWithNumSegments` operation."""
+    input_grad = G.SparseSegmentSqrtNGrad()
+    shape = P.Shape()
+
+    def bprop(x, indices, segment_ids, num_segments, out, dout):
+        output_dim0 = F.scalar_to_tensor(shape(x)[0], mstype.int32)
+        indices = F.cast(indices, mstype.int32)
+        segment_ids = F.cast(segment_ids, mstype.int32)
+        dx = input_grad(dout, indices, segment_ids, output_dim0)
+        all_d = (dx, zeros_like(indices), zeros_like(segment_ids), zeros_like(num_segments))
+        return all_d
+
+    return bprop
+
+
+@bprop_getters.register(SparseSegmentMeanWithNumSegments)
+def get_bprop_sparse_segment_mean_with_num_segments(self):
+    """Grad definition for `SparseSegmentMeanWithNumSegments` operation."""
+    input_grad = G.SparseSegmentMeanGrad()
+    shape = P.Shape()
+
+    def bprop(x, indices, segment_ids, num_segments, out, dout):
+        output_dim0 = F.scalar_to_tensor(shape(x)[0], mstype.int32)
+        indices = F.cast(indices, mstype.int32)
+        segment_ids = F.cast(segment_ids, mstype.int32)
+        dx = input_grad(dout, indices, segment_ids, output_dim0)
+        all_d = (dx, zeros_like(indices), zeros_like(segment_ids), zeros_like(num_segments))
+        return all_d
 
     return bprop

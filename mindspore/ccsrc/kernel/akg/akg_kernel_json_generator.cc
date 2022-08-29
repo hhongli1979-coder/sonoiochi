@@ -15,11 +15,7 @@
  */
 
 #include "kernel/akg/akg_kernel_json_generator.h"
-#include "common/graph_kernel/core/graph_builder.h"
 
-#ifdef ENABLE_GPU
-#include <cuda.h>
-#endif
 #include <set>
 #include <functional>
 #include <algorithm>
@@ -27,7 +23,10 @@
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "kernel/oplib/oplib.h"
+#include "common/graph_kernel/core/graph_builder.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
 
 namespace mindspore::graphkernel {
 using kernel::OpAttr;
@@ -703,6 +702,27 @@ void AkgKernelJsonGenerator::GetIOSize(const nlohmann::json &node_json, std::vec
   }
 }
 
+size_t AkgKernelJsonGenerator::GenHashId(const std::string &info) const {
+  if (!dump_option_.save_ptr_address) {
+    return std::hash<std::string>()(info);
+  }
+  // gen hash id without node address
+  // the format is like {"ptr_address":"0x12345678"}
+  std::string key = std::string("\"") + kJsonKeyPtrAddress + "\"";
+  std::ostringstream result;
+  size_t begin = 0;
+  size_t pos;
+  while ((pos = info.find(key, begin)) != std::string::npos) {
+    result << info.substr(begin, pos - begin);
+    // skip the address
+    auto addr_begin = info.find('\"', pos + key.size());
+    auto addr_end = info.find('\"', addr_begin + 1);
+    begin = addr_end + 1;
+  }
+  result << info.substr(begin);
+  return std::hash<std::string>()(result.str());
+}
+
 bool AkgKernelJsonGenerator::CollectJson(const AnfNodePtr &anf_node, nlohmann::json *kernel_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(kernel_json);
@@ -720,9 +740,11 @@ bool AkgKernelJsonGenerator::CollectJson(const AnfNodePtr &anf_node, nlohmann::j
   (*kernel_json)[kJsonKeyVersion] = kCurrentInfoVersion;
 
   // gen hash id with the above info.
-  size_t hash_id = std::hash<std::string>()(kernel_json->dump());
-  kernel_name_ = op_name + "_";
-  (void)kernel_name_.append(std::to_string(hash_id));
+  size_t hash_id = GenHashId(kernel_json->dump());
+  kernel_name_ = op_name + "_" + std::to_string(hash_id);
+  if (dump_option_.gen_kernel_name_only) {
+    return true;
+  }
   (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
@@ -822,16 +844,21 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
   (*kernel_json)[kJsonKeyVersion] = kCurrentInfoVersion;
 
   // gen hash id with the above info.
-  size_t hash_id = std::hash<std::string>()(kernel_json->dump());
+  size_t hash_id = GenHashId(kernel_json->dump());
   auto fg = anf_nodes[0]->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
   GenKernelName(fg, hash_id, kernel_json);
-
+  if (dump_option_.gen_kernel_name_only) {
+    return true;
+  }
   (*kernel_json)[kJsonKeyId] = 0;  // unused key
   (*kernel_json)[kJsonKeyOp] = kernel_name_;
   (*kernel_json)[kJsonKeyPlatform] = "AKG";
   (*kernel_json)[kJsonKeyComposite] = true;
   (*kernel_json)[kJsonKeyCompositeGraph] = fg->ToString();
+  if (fg->has_attr(kAttrNodeName)) {
+    (*kernel_json)[kJsonKeyNodeName] = GetValue<std::string>(fg->get_attr(kAttrNodeName));
+  }
 
   GetIOSize(*kernel_json, &input_size_list_, &output_size_list_);
 
@@ -1088,61 +1115,76 @@ bool AkgKernelJsonGenerator::CollectFusedJsonWithSingleKernel(const CNodePtr &c_
 }
 
 namespace {
-#ifdef ENABLE_GPU
-bool GetGpuInfo(nlohmann::json *target_info) {
-  int a, b, sm_count;
-  auto ret = cuDeviceGetAttribute(&a, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, 0);
-  if (ret != CUDA_SUCCESS) {
-    const char *msg = nullptr;
-    cuGetErrorName(ret, &msg);
-    MS_LOG(WARNING) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR fail, cuda message: " << msg;
-    return false;
-  }
-  ret = cuDeviceGetAttribute(&b, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR, 0);
-  if (ret != CUDA_SUCCESS) {
-    const char *msg = nullptr;
-    cuGetErrorName(ret, &msg);
-    MS_LOG(WARNING) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR fail, cuda message: " << msg;
-    return false;
-  }
-  (*target_info)[kJsonKeyComputeCapability] = std::to_string(a) + "." + std::to_string(b);
-
-  ret = cuDeviceGetAttribute(&sm_count, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, 0);
-  if (ret != CUDA_SUCCESS) {
-    const char *msg = nullptr;
-    cuGetErrorName(ret, &msg);
-    MS_LOG(WARNING) << "Get CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT fail, cuda message: " << msg;
-    return false;
-  }
-  (*target_info)[kJsonKeySmCount] = sm_count;
-  return true;
-}
-#endif
-
 bool GetCpuInfo(nlohmann::json *target_info) {
-  (*target_info)[kJsonKeySystem] = "linux";
+  const auto &flags = GraphKernelFlags::GetInstance();
+  std::string target_os = flags.target_os;
+  std::string arch = flags.cpu_arch;
+  std::string feature = flags.cpu_feature;
+  std::string type = flags.cpu_type;
+  std::set<std::string> valid_os = {"linux", "windows"};
+  std::set<std::string> valid_arch = {"arm", "x86_64"};
+  // arch: <{supported-features}, default-feature>
+  std::map<std::string, std::pair<std::set<std::string>, std::string>> valid_features = {
+    {"arm", {{"neon"}, "neon"}},
+    {"x86_64", {{"sse", "avx", "avx512"}, "avx"}},
+  };
+  std::set<std::string> valid_cpu_types = {"core-avx2", "skylake-avx512", "core-avx-i", "haswell", "skylake"};
+
+  if (valid_os.count(target_os) == 0) {
+    MS_LOG(WARNING) << "GraphKernelFlag: unsupported \"target_os\": " << target_os;
+    target_os = "linux";
+  }
+  if (valid_arch.count(arch) == 0) {
+    if (!arch.empty()) {
+      MS_LOG(WARNING) << "GraphKernelFlag: unsupported \"cpu_arch\": " << arch;
+    }
 #if defined(ENABLE_ARM) || defined(ENABLE_ARM64)
-  (*target_info)[kJsonKeyArch] = "arm";
-  (*target_info)[kJsonKeyFeature] = "neon";
+    arch = "arm";
 #else
-  (*target_info)[kJsonKeyArch] = "x86";
-#ifdef ENABLE_AVX512
-  (*target_info)[kJsonKeyFeature] = "avx512";
-#elif defined(ENABLE_AVX)
-  (*target_info)[kJsonKeyFeature] = "avx";
-#else
-  (*target_info)[kJsonKeyFeature] = "sse";
+    arch = "x86_64";
 #endif
-#endif
+  }
+
+  auto &features = valid_features[arch];
+  if (features.first.count(feature) == 0) {
+    if (!feature.empty()) {
+      MS_LOG(WARNING) << "GraphKernelFlag: unsupported \"cpu_feature\": " << feature;
+    }
+    feature = features.second;
+  }
+
+  if (valid_cpu_types.count(type) == 0) {
+    if (!type.empty()) {
+      MS_LOG(WARNING) << "GraphKernelFlag: unsupported \"cpu_type\": " << type;
+      type = "";
+    }
+    if (feature == "avx512") {
+      type = "skylake-avx512";
+    } else if (feature == "avx") {
+      type = "core-avx2";
+    }
+  }
+
+  (*target_info)[kJsonKeySystem] = target_os;
+  (*target_info)[kJsonKeyCpuArch] = arch;
+  (*target_info)[kJsonKeyCpuFeature] = feature;
+  if (!type.empty()) {
+    (*target_info)[kJsonKeyCpuType] = type;
+  }
   return true;
 }
 }  // namespace
 
 void TargetInfoSetter::GetTargetInfo() {
   auto target = Callback::Instance()->GetTargetFromContext();
-#ifdef ENABLE_GPU
+#ifndef MSLITE_ENABLE_GRAPH_KERNEL
   if (target == kGPUDevice) {
-    has_info_ = GetGpuInfo(&target_info_);
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {kGPUDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
+    auto deprecated_ptr = device_context->GetDeprecatedInterface();
+    MS_EXCEPTION_IF_NULL(deprecated_ptr);
+    has_info_ = deprecated_ptr->GetGPUInfo(&target_info_);
     return;
   }
 #endif

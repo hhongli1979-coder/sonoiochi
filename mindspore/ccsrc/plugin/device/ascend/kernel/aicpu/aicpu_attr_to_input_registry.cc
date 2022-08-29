@@ -37,7 +37,14 @@ std::map<string, std::vector<std::pair<string, size_t>>> AicpuOpAttrToInputMap =
   {prim::kPrimSlice->name(), {{"begin", 1}, {"size", 2}}},
   {prim::kPrimReduceMean->name(), {{"axis", 1}}},
   {prim::kPrimSplit->name(), {{"axis", 0}}},
-  {prim::kPrimReduceProd->name(), {{"axis", 1}}}};
+  {prim::kPrimCumSum->name(), {{"axis", 1}}},
+  {prim::kPrimCumProd->name(), {{"axis", 1}}},
+  {prim::kPrimScatterNd->name(), {{"shape", 2}}},
+  {prim::kPrimReduceProd->name(), {{"axis", 1}}},
+  {prim::kPrimReverseV2->name(), {{"axis", 1}}},
+  {prim::kPrimBroadcastTo->name(), {{"shape", 1}}},
+  {prim::kPrimUnsortedSegmentProd->name(), {{"num_segments", 2}}},
+  {prim::kPrimUnsortedSegmentSum->name(), {{"num_segments", 2}}}};
 
 bool GetAicpuOpAttrToInputInfo(const CNodePtr &kernel_node, std::vector<std::pair<string, size_t>> *info) {
   std::string op_name = common::AnfAlgo::GetCNodeName(kernel_node);

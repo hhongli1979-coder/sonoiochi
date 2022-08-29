@@ -13,7 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """Define Monad default value."""
-from .._c_expression import IOMonad, UMonad
+from __future__ import absolute_import
+from mindspore._c_expression import IOMonad, UMonad
 
 # Universe monad default value.
 U = UMonad()

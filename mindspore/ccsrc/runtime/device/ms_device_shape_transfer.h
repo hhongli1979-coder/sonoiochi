@@ -159,10 +159,11 @@ class DeviceShapeTransfer {
   DeviceShapeTransfer() = default;
   ~DeviceShapeTransfer() = default;
   ShapeVector GetDeviceShapeByFormat(const ShapeVector &shape, const std::string &format, const AnfNodePtr &node,
-                                     size_t index, const TypeId &type, bool is_output = true);
+                                     size_t index, const TypeId &type, bool is_output = true) const;
 
   ShapeVector GetDeviceShapeByFormat(const ShapeVector &shape, const std::string &format, const TypeId &type,
-                                     int64_t groups = 1, const ShapeVector &input_hidden_size = {kAlign16, kAlign16});
+                                     int64_t groups = 1,
+                                     const ShapeVector &input_hidden_size = {kAlign16, kAlign16}) const;
 
  private:
   ShapeVector GetAttrInputAndHiddenSize(const AnfNodePtr &node) const;
@@ -442,7 +443,7 @@ std::vector<T> PaddingShape(const std::vector<T> &shape, const std::string &form
                   << ", detail info: " << node->DebugString();
   }
   std::vector<T> host_shape;
-  if (k3DFormatSet.find(format) != k3DFormatSet.end()) {
+  if (IsOneOf3DFormat(format)) {
     if (shape.size() >= kDim5) {
       return shape;
     }
@@ -465,7 +466,7 @@ std::vector<int> StringToAxisVector(const std::vector<T> &shape, const std::stri
   }
 
   std::vector<int> padding_axis;
-  if (k3DFormatSet.find(format) != k3DFormatSet.end()) {
+  if (IsOneOf3DFormat(format)) {
     if (shape.size() >= kDim5) {
       return padding_axis;
     }

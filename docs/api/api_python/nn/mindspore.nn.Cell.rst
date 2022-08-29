@@ -391,7 +391,7 @@
         运行construct方法。
 
         .. note::
-            该函数已经弃用，将会在未来版本中删除，不推荐使用此函数。
+            该函数已经弃用，将会在未来版本中删除。不推荐使用此函数。
 
         参数：
             - **cast_inputs** (tuple) - Cell的输入。
@@ -412,10 +412,13 @@
 
         参数：
             - **jit_config** (JitConfig) - Cell的Jit配置信息。目前支持下面两个配置项。
+  
               - **jit_level** (str) - 用于设置优化图的'level'参数。 取值范围['O0'、'O1'、'O2']。默认值：'O1'。
-                - **O0** ：基本优化。
-                - **O1** ：手动优化。
-                - **O2** ：手动优化和图算融合。
+
+                - O0：基本优化。
+                - O1：手动优化。
+                - O2：手动优化和图算融合。
+
               - **task_sink** (bool) - 是否通过数据集方式传递数据。默认值：True。
 
     .. py:method:: set_boost(boost_type)
@@ -457,7 +460,7 @@
 
         递归设置该Cell中的所有算子的并行策略为数据并行。
 
-        .. note:: 仅在图模式、全自动并行(AUTO_PARALLEL)模式下生效。
+        .. note:: 仅在图模式，使用auto_parallel_context = ParallelMode.AUTO_PARALLEL生效。
 
     .. py:method:: set_grad(requires_grad=True)
 
@@ -524,7 +527,7 @@
         其中的每一个元素指定对应的输入/输出的Tensor分布策略，可参考： `mindspore.ops.Primitive.shard` 的描述，也可以设置为None，会默认以数据并行执行。
         其余算子的并行策略由输入输出指定的策略推导得到。
 
-        .. note:: 需设置为PyNative模式，并且全自动并行(AUTO_PARALLEL)，同时设置 `set_auto_parallel_context` 中的搜索模式(search mode)为"sharding_propagation"。
+        .. note:: 需设置为PyNative模式，并且ParallelMode.AUTO_PARALLEL，同时设置 `set_auto_parallel_context` 中的搜索模式(search mode)为"sharding_propagation"。
 
         参数：
             - **in_strategy** (tuple) - 指定各输入的切分策略，输入元组的每个元素可以为元组或None，元组即具体指定输入每一维的切分策略，None则会默认以数据并行执行。

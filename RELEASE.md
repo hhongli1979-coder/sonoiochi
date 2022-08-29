@@ -2,6 +2,76 @@
 
 [查看中文](./RELEASE_CN.md)
 
+# MindSpore 1.8.1
+
+## MindSpore 1.8.1 Release Notes
+
+### API Change
+
+#### operator
+
+- [STABLE] Add GPU and CPU support for ops.ApplyAdagradDA.
+- [STABLE] Add CPU support for ops.ApplyAdagradV2.
+- [STABLE] Add Ascend dynamic shape support for ops.ApplyCenteredRmsProp.
+- [STABLE] Add CPU support for ops.ApplyFtrl.
+- [STABLE] Add CPU support for ops.ApplyGradientDescent.
+- [STABLE] Add CPU support for ops.ApplyPowerSign.
+- [STABLE] Add GPU and CPU support for ops.ApplyProximalAdagrad.
+- [STABLE] Add Ascend dynamic shape support for ops.ApplyRmsProp.
+- [STABLE] Add functional interface for ops.max.
+- [STABLE] Add functional interface for ops.atan2.
+- [STABLE] Add GPU support for ops.cummax.
+- [STABLE] Add GPU and CPU support for ops.cummin.
+- [STABLE] Add GPU support for ops.diag.
+- [STABLE] Add functional interface for ops.expand_dims.
+- [STABLE] Add functional interface for ops.gather_elements.
+- [STABLE] Add GPU support for ops.grid_sample.
+- [STABLE] Add Ascend support for ops.hardswish.
+- [BETA] Add GPU support for ops.index_fill.
+- [BETA] Add CPU support for ops.inplace_update.
+- [BETA] Add GPU support for nn.InstanceNorm1d.
+- [BETA] Add GPU support for nn.InstanceNorm2d.
+- [BETA] Add GPU support for nn.InstanceNorm3d.
+- [STABLE] Add functional interface for ops.log1p.
+- [STABLE] Add GPU and CPU support for ops.masked_fill.
+- [BETA] Add GPU support for ops.matrix_diag_part.
+- [BETA] Add GPU support for ops.matrix_diag.
+- [BETA] Add GPU support for ops.matrix_set_diag.
+- [STABLE] Add GPU support for ops.max_pool3d.
+- [STABLE] Add functional interface for ops.nll_loss.
+- [STABLE] Add functional interface for ops.one_hot.
+- [STABLE] Add functional interface for ops.pad.
+- [STABLE] Add CPU support for ops.random_gamma.
+- [STABLE] Add functional interface for ops.amax.
+- [STABLE] Add functional interface for ops.mean.
+- [STABLE] Add functional interface for ops.amin.
+- [STABLE] Add functional interface for ops.prod.
+- [STABLE] Add Ascend, GPU, and CPU support for ops.renorm.
+- [BETA] Add Ascend, GPU, and CPU support for ops.tensor_scatter_elements.
+- [STABLE] Add GPU support for ops.scatter_max.
+- [STABLE] Add GPU support for ops.scatter_min.
+- [STABLE] Add functional interface for ops.scatter_nd.
+- [STABLE] Add GPU support for ops.scatter_nd_max.
+- [STABLE] Add functional interface for ops.scatter_update.
+- [STABLE] Add CPU support for ops.binary_cross_entropy_with_logits.
+- [STABLE] Add functional interface for ops.smooth_l1_loss.
+- [STABLE] Add CPU support for ops.space_to_batch_nd.
+- [STABLE] Add GPU and CPU support for ops.SparseApplyAdagrad.
+- [STABLE] Add GPU and CPU support for ops.sparse_segment_mean.
+- [STABLE] Add functional interface for ops.squeeze.
+- [STABLE] Add CPU support for ops.standard_laplace.
+- [BETA] Add Ascend, GPU, and CPU support for nn.ReflectionPad1d.
+- [BETA] Add Ascend, GPU, and CPU support for nn.ReflectionPad2d.
+- [STABLE] Add Ascend, GPU, and CPU support for nn.SiLU.
+- [STABLE] Add functional interface for ops.transpose.
+- [STABLE] Add CPU support for ops.uniform_candidate_sampler.
+- [STABLE] Add functional interface for ops.uniform.
+- [STABLE] Add GPU support for ops.unique_with_pad.
+- [STABLE] Add functional interface for ops.unstack.
+- [BETA] Add GPU and CPU support for ops.interpolate.
+- [STABLE] Add CPU support for ops.xdivy.
+- [STABLE] Add CPU support for ops.xlogy.
+
 # MindSpore 1.8.0
 
 ## MindSpore 1.8.0 Release Notes
@@ -10,7 +80,7 @@
 
 #### FrontEnd
 
-- [BETA] Add `mindspore.Model.fit` API, add `mindspore.callback.EarlyStopping` and `mindspore.callback.ReduceLROnPlateau` in Callback.
+- [BETA] Add `mindspore.Model.fit` API, add `mindspore.train.callback.EarlyStopping` and `mindspore.train.callback.ReduceLROnPlateau` in Callback.
 - [BETA] Support custom operator implemented by Julia.
 - [BETA] Support custom operator implemented by MindSpore Hybrid DSL.
 - [STABLE] The export() interface supports the export of a model using a custom encryption algorithm, and the load() interface supports the import of a model using a custom decryption algorithm.
@@ -59,28 +129,6 @@
 - [STABLE] Unify import paths of dataset augmentation APIs to provide more easier way to use. Refer to [latest api usages](https://www.mindspore.cn/docs/en/master/api_python/mindspore.dataset.vision.html).
 
 ### API Change
-
-#### Backwards Incompatible Change
-
-##### Python API
-
-- DVPP simulation algorithm is no longer supported. Remove `mindspore.dataset.vision.c_transforms.SoftDvppDecodeRandomCropResizeJpeg` and `mindspore.dataset.vision.c_transforms.SoftDvppDecodeResizeJpeg` interfaces.
-- Add `on_train_epoch_end` method in LossMonitor, which implements printing metric information in the epoch level when it is used in `mindspore.Model.fit`.
-- TimeMonitor printing content changes, and the printed content is added to "train" or "eval" to distinguish between training and inference phases.
-- `filter_prefix` of `mindspore.load_checkpoint` interface: empty string ("") is no longer supported, and the matching rules are changed from strong matching to fuzzy matching.
-
-## MindSpore Lite
-
-### Major Features and Improvements
-
-#### API
-
-- [STABLE] Add C++ and Python APIs for model conversion.
-- [STABLE] Add Python APIs for model inference.
-
-#### Post-Training Quantization
-
-- [STABLE] Support perlayer quantization, and built-in CLE to optimize perlayer quantization accuracy.
 
 #### operator
 
@@ -179,6 +227,41 @@
 - [STABLE] Add CPU support for ops.unsorted_segment_max.
 - [STABLE] Add CPU support for ops.unsorted_segment_min.
 - [STABLE] Add GPU support for ops.unsorted_segment_prod.
+
+#### Backwards Incompatible Change
+
+##### Python API
+
+- DVPP simulation algorithm is no longer supported. Remove `mindspore.dataset.vision.c_transforms.SoftDvppDecodeRandomCropResizeJpeg` and `mindspore.dataset.vision.c_transforms.SoftDvppDecodeResizeJpeg` interfaces.
+- Add `on_train_epoch_end` method in LossMonitor, which implements printing metric information in the epoch level when it is used in `mindspore.Model.fit`.
+- TimeMonitor printing content changes, and the printed content is added to "train" or "eval" to distinguish between training and inference phases.
+- `filter_prefix` of `mindspore.load_checkpoint` interface: empty string ("") is no longer supported, and the matching rules are changed from strong matching to fuzzy matching.
+
+#### Import Optimization
+
+APIs in `mindspore.context`, `mindspore.parallel`, `mindspore.profiler` and `mindspore.train` can be directly used in `mindspore`. The original usage can still be supported.
+
+For examples:
+
+- `mindspore.context.set_context` can be simplified to `mindspore.set_context`.
+- `mindspore.parallel.set_algo_parameters` can be simplified to `mindspore.set_algo_parameters`.
+- `mindspore.profiler.Profiler` can be simplified to `mindspore.Profiler`.
+- `mindspore.train.callback.Callback` can be simplified to `mindspore.Callback`.
+
+The API pages are aggregated to <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html>.
+
+## MindSpore Lite
+
+### Major Features and Improvements
+
+#### API
+
+- [STABLE] Add C++ and Python APIs for model conversion.
+- [STABLE] Add Python APIs for model inference.
+
+#### Post-Training Quantization
+
+- [STABLE] Support perlayer quantization, and built-in CLE to optimize perlayer quantization accuracy.
 
 ### Contributors
 

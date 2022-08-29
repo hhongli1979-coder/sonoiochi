@@ -32,6 +32,9 @@ namespace ops {
 namespace {
 void BatchMatMulMakeShape(ShapeVector *output, const ShapeVector xshp, const ShapeVector yshp, bool transpose_a,
                           bool transpose_b, size_t offset) {
+  if (xshp.empty() || yshp.empty()) {
+    return;
+  }
   if (xshp.size() != yshp.size()) {
     ShapeVector broadcast_input = xshp.size() > yshp.size() ? xshp : yshp;
     for (size_t i = 0; i < broadcast_input.size() - offset; i++) {
@@ -66,12 +69,6 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
   auto x_shp = x_shape_map[kShape];
   auto y_shp = y_shape_map[kShape];
   auto context = MsContext::GetInstance();
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  if (!is_ascend && x_shp.size() != y_shp.size()) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name
-                             << "' on cpu/gpu, input 'x' must have the same size as input 'y'. But got 'x' size: "
-                             << x_shp.size() << "'y' size: " << y_shp.size() << ".";
-  }
   constexpr size_t x_dim_limit = 3;
   constexpr size_t y_dim_limit = 2;
   if (x_shp.size() < x_dim_limit || y_shp.size() < y_dim_limit) {
@@ -100,12 +97,6 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
   }
   (void)primitive->AddAttr("transpose_x1", transpose_a_ptr);
   (void)primitive->AddAttr("transpose_x2", transpose_b_ptr);
-  ShapeVector x_min_shape = x_shape_map[kMinShape];
-  ShapeVector x_max_shape = x_shape_map[kMaxShape];
-  ShapeVector y_min_shape = y_shape_map[kMinShape];
-  ShapeVector y_max_shape = y_shape_map[kMaxShape];
-  CheckAndConvertUtils::CheckMinMaxShape(x_shp, &x_min_shape, &x_max_shape);
-  CheckAndConvertUtils::CheckMinMaxShape(y_shp, &y_min_shape, &y_max_shape);
   // Additional check for dynamic shape
   // Last infer will be real shape values
   bool x_not_dyn =
@@ -122,14 +113,10 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
                         << ", y_row: " << y_r << ".";
     }
   }
-  ShapeVector ret_shape;
-  ShapeVector ret_min_shape;
-  ShapeVector ret_max_shape;
 
+  ShapeVector ret_shape;
   BatchMatMulMakeShape(&ret_shape, x_shp, y_shp, transpose_a, transpose_b, offset);
-  BatchMatMulMakeShape(&ret_min_shape, x_min_shape, y_min_shape, transpose_a, transpose_b, offset);
-  BatchMatMulMakeShape(&ret_max_shape, x_max_shape, y_max_shape, transpose_a, transpose_b, offset);
-  return std::make_shared<abstract::Shape>(ret_shape, ret_min_shape, ret_max_shape);
+  return std::make_shared<abstract::Shape>(ret_shape);
 }
 
 TypePtr BatchMatmulInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

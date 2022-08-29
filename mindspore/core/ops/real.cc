@@ -15,7 +15,6 @@
  */
 
 #include "ops/real.h"
-#include <map>
 #include <string>
 #include <set>
 #include "abstract/ops/primitive_infer_map.h"
@@ -27,11 +26,11 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr RealInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  auto name = primitive->name();
+  MS_LOG(DEBUG) << "Start infer shape for op: " << name;
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto in_shape = shape_map[kShape];
-  auto min_shape = shape_map[kMinShape];
-  auto max_shape = shape_map[kMaxShape];
-  return std::make_shared<abstract::Shape>(in_shape, min_shape, max_shape);
+  return std::make_shared<abstract::Shape>(in_shape);
 }
 
 TypePtr RealInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

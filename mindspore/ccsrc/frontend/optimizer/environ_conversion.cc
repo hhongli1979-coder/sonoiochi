@@ -22,7 +22,6 @@
 
 #include "utils/hash_map.h"
 #include "abstract/abstract_function.h"
-#include "utils/flags.h"
 #include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
 #include "utils/symbolic.h"
@@ -98,7 +97,8 @@ void TransformNodeAbstractIfEnvType(const AnfNodePtr &node, const abstract::Abst
 
 TypeId GetValueType(const CNodePtr &cnode) {
   // (EnvironSet/EnvironGet, environ, key, value/default)
-  if (cnode->inputs().size() != 4) {
+  constexpr size_t environ_input_size = 4;
+  if (cnode->size() != environ_input_size) {
     MS_LOG(EXCEPTION) << "EnvrionSet/EnvironGet cnode should have 4 inputs, but: " << cnode->DebugString();
   }
   const auto &value_abstract = cnode->input(3)->abstract();
@@ -151,7 +151,7 @@ void InsertEnvironDestroyAll(const FuncGraphPtr &func_graph) {
 bool EnvironConversion(const pipeline::ResourcePtr &resource) {
   SymbolicKeyConversionMap symbolic_key_map;
   static AbstractBasePtr scalar_abs = std::make_shared<abstract::AbstractScalar>(kAnyValue, kInt64);
-  static AbstractBasePtr tensor_abs = std::make_shared<abstract::AbstractTensor>(scalar_abs);
+  static const AbstractBasePtr tensor_abs = std::make_shared<abstract::AbstractTensor>(scalar_abs);
   static const std::string attr_name = "value_type";
   const int kPrimitiveOffset = 0;
   const int kEnvironTypeOffset = 1;

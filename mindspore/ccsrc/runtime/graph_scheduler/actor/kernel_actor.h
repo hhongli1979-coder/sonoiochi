@@ -37,6 +37,7 @@ using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using mindspore::kernel::Address;
 using mindspore::kernel::KernelLaunchInfo;
+using mindspore::session::SomasInfo;
 using mindspore::tensor::TensorPtr;
 
 struct InputDataInfo {
@@ -66,7 +67,10 @@ class KernelActor : public DebugAwareActor {
         strategy_(strategy),
         modifiable_ref_input_indexes_(modifiable_ref_input_indexes),
         modifiable_ref_output_indexes_(modifiable_ref_output_indexes),
-        is_launch_skipped_(false) {
+        is_launch_skipped_(false),
+        somas_info_(nullptr),
+        memory_alloc_insert_position_({-1, false}),
+        memory_free_insert_position_({-1, false}) {
     (void)device_contexts_.emplace_back(device_context);
   }
   ~KernelActor() override = default;
@@ -87,6 +91,9 @@ class KernelActor : public DebugAwareActor {
   const std::set<size_t> &modifiable_ref_output_indexes() const { return modifiable_ref_output_indexes_; }
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
   bool is_launch_skipped() const { return is_launch_skipped_; }
+  SomasInfo *somas_info() const { return somas_info_; }
+  const std::pair<int32_t, bool> &memory_alloc_insert_position() const { return memory_alloc_insert_position_; }
+  const std::pair<int32_t, bool> &memory_free_insert_position() const { return memory_free_insert_position_; }
 
  protected:
   void Init() override;
@@ -94,7 +101,7 @@ class KernelActor : public DebugAwareActor {
   void SendRecorderInfo(OpContext<DeviceTensor> *const context) const override;
 
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
-  virtual bool LaunchKernel();
+  virtual bool LaunchKernel(OpContext<DeviceTensor> *const context);
 
   // The info of kernel.
   CNodePtr kernel_;
@@ -102,34 +109,6 @@ class KernelActor : public DebugAwareActor {
   KernelInfo *kernel_info_;
   // The kernel launch info is fetched by the device tensors.
   KernelLaunchInfo launch_info_;
-
- private:
-  friend class GraphScheduler;
-  friend class ControlNodeScheduler;
-
-  // Fetch the device tensor for launch.
-  void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context);
-  void FetchOutputDeviceTensor(OpContext<DeviceTensor> *const context);
-  void FetchWorkspaceDeviceTensor();
-  // Need copy when the data type or format between real parameters and formal parameters are inconsistent.
-  void CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
-  // In step mode, push the input tensors which contain valid device address into input_device_tensors_ directly.
-  void PushInputDeviceTensor(const std::vector<TensorPtr> *input_tensors);
-
-  // The processing before kernel launch: update the info of kernel launch.
-  void PreLaunchKernel(OpContext<DeviceTensor> *const context);
-  // The processing after kernel launch: 1.erase input, 2.free memory, 3.send output.
-  void PostLaunchKernel(OpContext<DeviceTensor> *const context);
-  // Back refresh the dynamic device tensor stores that have been triggered copy.
-  void RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context);
-
-  // The real input number of kernel launch.
-  size_t real_input_num_;
-
-  // The execution strategy of kernel actor.
-  // In pipeline mode, kernel actor executes asynchronously.
-  // In step mode, kernel actor executes synchronously.
-  GraphExecutionStrategy strategy_{GraphExecutionStrategy::kPipeline};
 
   // The device tensors for launch.
   std::vector<DeviceTensor *> input_device_tensors_;
@@ -149,15 +128,59 @@ class KernelActor : public DebugAwareActor {
   // The device tensor of external reference is not the real data of this kernel, but need add to the memory_free_list_.
   std::vector<DeviceTensor *> external_reference_tensors_;
 
+ private:
+  friend class GraphScheduler;
+  friend class ControlNodeScheduler;
+  friend class SchedulerHelper;
+#ifdef ENABLE_RPC_ACTOR
+  friend class RpcNodeScheduler;
+#endif
+
+  // Init the device tensors and kernel launch info.
+  void InitInputInfo();
+  void InitOutputInfo();
+  void InitWorkspaceInfo();
+
+  // Fetch the device tensor for launch.
+  void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context);
+  void FetchOutputDeviceTensor(OpContext<DeviceTensor> *const context);
+  void FetchWorkspaceDeviceTensor();
+  // Need copy when the data type or format between real parameters and formal parameters are inconsistent.
+  void CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
+  // In step mode, push the input tensors which contain valid device address into input_device_tensors_ directly.
+  void PushInputDeviceTensor(const std::vector<TensorPtr> *input_tensors);
+
+  // The processing before kernel launch: update the info of kernel launch.
+  void PreLaunchKernel(OpContext<DeviceTensor> *const context);
+  // The processing after kernel launch: 1.erase input, 2.free memory, 3.send output.
+  void PostLaunchKernel(OpContext<DeviceTensor> *const context);
+  // Back refresh the dynamic device tensor stores that have been triggered copy.
+  void RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context);
+
+  // Set the memory address for the tensors which use the somas.
+  void SetSomasMemory(OpContext<DeviceTensor> *const context);
+
+  // The real input number of kernel launch.
+  size_t real_input_num_;
+
+  // The execution strategy of kernel actor.
+  // In pipeline mode, kernel actor executes asynchronously.
+  // In step mode, kernel actor executes synchronously.
+  GraphExecutionStrategy strategy_{GraphExecutionStrategy::kPipeline};
+
   // Record the modifiable ref indexes. Used to refresh the ref data which are modified in the running.
   std::set<size_t> modifiable_ref_input_indexes_;
   std::set<size_t> modifiable_ref_output_indexes_;
 
-  // Cache output data by output index to modify the output data effectively.
-  std::vector<std::vector<OpData<DeviceTensor> *>> output_data_by_output_index_;
-
   // Whether skip the kernel launch.
   bool is_launch_skipped_;
+
+  // The information used for integration of dynamic and static memory.
+  SomasInfo *somas_info_;
+  // The first of pair is the inserted position and initial value -1 is the invalid position, the second of pair value
+  // true is the data arrow and value false is the control arrow.
+  std::pair<int32_t, bool> memory_alloc_insert_position_;
+  std::pair<int32_t, bool> memory_free_insert_position_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

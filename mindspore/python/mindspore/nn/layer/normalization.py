@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """normalization"""
+from __future__ import absolute_import
+
 import itertools
 import numbers
 
@@ -32,7 +34,7 @@ from mindspore.communication.management import get_group_size, get_rank
 from mindspore.communication import management
 from mindspore.common import dtype as mstype
 from mindspore.parallel._utils import _is_in_auto_parallel_mode
-from ..cell import Cell
+from mindspore.nn.cell import Cell
 
 __all__ = ['BatchNorm1d', 'BatchNorm2d', 'BatchNorm3d', 'LayerNorm', 'GroupNorm',
            'GlobalBatchNorm', 'SyncBatchNorm', 'InstanceNorm1d', 'InstanceNorm2d', 'InstanceNorm3d']
@@ -302,10 +304,10 @@ class BatchNorm1d(_BatchNorm):
     r"""
     Batch Normalization layer over a 2D input.
 
-    Batch Normalization is widely used in convolutional networks. This layer
+    This layer
     applies Batch Normalization over a 2D input (a mini-batch of 1D inputs) to
-    reduce internal covariate shift as described in the paper
-    `Batch Normalization: Accelerating Deep Network Training by
+    reduce internal covariate shift. Batch Normalization is widely used in convolutional networks.
+    For the setailed contents, refer to `Batch Normalization: Accelerating Deep Network Training by
     Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It
     rescales and recenters the feature using a mini-batch of data and
     the learned parameters which can be described in the following formula.
@@ -342,14 +344,14 @@ class BatchNorm1d(_BatchNorm):
     Outputs:
         Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out})`.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
     Raises:
         TypeError: If `num_features` is not an int.
         TypeError: If `eps` is not a float.
         ValueError: If `num_features` is less than 1.
         ValueError: If `momentum` is not in range [0, 1].
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -787,8 +789,8 @@ class LayerNorm(Cell):
     normalization on a mini-batch of inputs for each single training case as described
     in the paper `Layer Normalization <https://arxiv.org/pdf/1607.06450.pdf>`_. Unlike Batch
     Normalization, Layer Normalization performs exactly the same computation at training and
-    testing time. It can be described using the following formula. It is applied across all channels
-    and pixel but only one batch size.
+    testing time. It is applied across all channels
+    and pixel but only one batch size. It can be described using the following formula:
 
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
@@ -879,7 +881,7 @@ class _InstanceNorm(Cell):
                  gamma_init='ones',
                  beta_init='zeros',
                  input_dims='2d'):
-        """Initialize InstanceNorm2d."""
+        """Initialize Normalization base class."""
         super(_InstanceNorm, self).__init__()
         validator.check_value_type('num_features', num_features, [int], self.cls_name)
         validator.check_value_type('eps', eps, [float], self.cls_name)
@@ -942,7 +944,7 @@ class InstanceNorm1d(_InstanceNorm):
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
 
-    :math:`\gamma` and :math:`\beta` are learnable parameter vectors of size num_features if affine is True.
+    The size of :math:`\gamma` and :math:`\beta`, learnable parameters vectors, is num_features if affine is True.
     The standard-deviation is calculated via the biased estimator.
 
     This layer uses instance statistics computed from input data in both training and evaluation modes.
@@ -962,9 +964,11 @@ class InstanceNorm1d(_InstanceNorm):
             running_mean and running_var computation. Default: 0.1.
         affine (bool): A bool value. When set to True, gamma and beta can be learned. Default: True.
         gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
-            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: 'zeros'.
         beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
-            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: 'zeros'.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C, L)`. Data type: float16 or float32.
@@ -972,9 +976,6 @@ class InstanceNorm1d(_InstanceNorm):
     Outputs:
         Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C, L)`. Same type and
         shape as the `x`.
-
-    Supported Platforms:
-        ``GPU``
 
     Raises:
         TypeError: If the type of `num_features` is not int.
@@ -985,8 +986,12 @@ class InstanceNorm1d(_InstanceNorm):
             float32.
         ValueError: If `num_features` is less than 1.
         ValueError: If `momentum` is not in range [0, 1].
+        ValueError: If the shape of `gamma_init` / `beta_init` is not :math:`(C)`.
         KeyError: If any of `gamma_init`/`beta_init` is str and the homonymous class inheriting from `Initializer` not
             exists.
+
+    Supported Platforms:
+        ``GPU``
 
     Examples:
         >>> import mindspore
@@ -1049,9 +1054,11 @@ class InstanceNorm2d(_InstanceNorm):
             running_mean and running_var computation. Default: 0.1.
         affine (bool): A bool value. When set to True, gamma and beta can be learned. Default: True.
         gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
-            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: 'zeros'.
         beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
-            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: 'zeros'.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C, H, W)`. Data type: float16 or float32.
@@ -1059,9 +1066,6 @@ class InstanceNorm2d(_InstanceNorm):
     Outputs:
         Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C, H, W)`. Same type and
         shape as the `x`.
-
-    Supported Platforms:
-        ``GPU``
 
     Raises:
         TypeError: If the type of `num_features` is not int.
@@ -1072,8 +1076,12 @@ class InstanceNorm2d(_InstanceNorm):
             float32.
         ValueError: If `num_features` is less than 1.
         ValueError: If `momentum` is not in range [0, 1].
+        ValueError: If the shape of `gamma_init` / `beta_init` is not :math:`(C)`.
         KeyError: If any of `gamma_init`/`beta_init` is str and the homonymous class inheriting from `Initializer` not
             exists.
+
+    Supported Platforms:
+        ``GPU``
 
     Examples:
         >>> import mindspore
@@ -1136,9 +1144,11 @@ class InstanceNorm3d(_InstanceNorm):
             running_mean and running_var computation. Default: 0.1.
         affine (bool): A bool value. When set to True, gamma and beta can be learned. Default: True.
         gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
-            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'ones'.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: 'zeros'.
         beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
-            The values of str refer to the function `initializer` including 'zeros', 'ones', etc. Default: 'zeros'.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: 'zeros'.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C, D, H, W)`. Data type: float16 or float32.
@@ -1146,9 +1156,6 @@ class InstanceNorm3d(_InstanceNorm):
     Outputs:
         Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C, D, H, W)`. Same type and
         shape as the `x`.
-
-    Supported Platforms:
-        ``GPU``
 
     Raises:
         TypeError: If the type of `num_features` is not int.
@@ -1159,8 +1166,12 @@ class InstanceNorm3d(_InstanceNorm):
             float32.
         ValueError: If `num_features` is less than 1.
         ValueError: If `momentum` is not in range [0, 1].
+        ValueError: If the shape of `gamma_init` / `beta_init` is not :math:`(C)`.
         KeyError: If any of `gamma_init`/`beta_init` is str and the homonymous class inheriting from `Initializer` not
             exists.
+
+    Supported Platforms:
+        ``GPU``
 
     Examples:
         >>> import mindspore
@@ -1199,7 +1210,7 @@ class GroupNorm(Cell):
     normalization on a mini-batch of inputs for each single training case as described
     in the paper `Group Normalization <https://arxiv.org/pdf/1803.08494.pdf>`_. Group Normalization
     divides the channels into groups and computes within each group the mean and variance for normalization,
-    and it performs very stable over a wide range of batch size. It can be described using the following formula.
+    and it performs very stable over a wide range of batch size. It can be described using the following formula:
 
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta

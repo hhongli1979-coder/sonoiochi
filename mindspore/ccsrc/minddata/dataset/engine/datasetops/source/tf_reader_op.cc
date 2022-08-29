@@ -20,6 +20,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -41,9 +42,10 @@ namespace mindspore {
 namespace dataset {
 const int64_t kTFRecordFileLimit = 0x140000000;
 
+std::set<std::string> TFReaderOp::large_files_ = {};
+
 std::vector<std::string> TFReaderOp::ValidateFirstRowCrc(const std::vector<std::string> &filenames) {
   std::vector<std::string> invalid_files;
-  std::vector<std::string> large_files;
 
   for (const std::string &filename : filenames) {
     auto realpath = FileUtils::GetRealPath(filename.c_str());
@@ -60,13 +62,6 @@ std::vector<std::string> TFReaderOp::ValidateFirstRowCrc(const std::vector<std::
       continue;
     }
 
-    // record large tf file and warning
-    int64_t file_len = reader.seekg(0, std::ios::end).tellg();
-    if (file_len > kTFRecordFileLimit) {
-      large_files.push_back(filename);
-    }
-    (void)reader.seekg(0, std::ios::beg);
-
     // read data
     int64_t record_length = 0;
     (void)reader.read(reinterpret_cast<char *>(&record_length), static_cast<std::streamsize>(sizeof(int64_t)));
@@ -78,21 +73,11 @@ std::vector<std::string> TFReaderOp::ValidateFirstRowCrc(const std::vector<std::
     // generate crc from data
     uint32_t generated_crc =
       system::Crc32c::GetMaskCrc32cValue(reinterpret_cast<char *>(&record_length), sizeof(int64_t));
-
     // record invalid tfrecord file
     if (masked_crc != generated_crc) {
       invalid_files.push_back(filename);
     }
     reader.close();
-  }
-
-  if (!large_files.empty()) {
-    auto large_filenames = std::accumulate(large_files.begin() + 1, large_files.end(), large_files[0],
-                                           [](const std::string &x, const std::string &y) { return x + ", " + y; });
-    MS_LOG(WARNING)
-      << "The size of following TFRecord files are larger than 5G, there may be performance problems in "
-      << "distributed scenarios, and it can be split into sub-files smaller than 5G to get better performance. "
-      << "Large TFRecord files list: " << large_filenames;
   }
   return invalid_files;
 }
@@ -167,54 +152,12 @@ Status TFReaderOp::CalculateNumRowsPerShard() {
     return Status::OK();
   }
 
-  // Do row count in parallel
-  std::mutex thread_mutex;
-  auto rowcount_task = [this, &thread_mutex](int st, int ed) {
-    auto iter = filename_index_->begin();
-    auto end_iter = filename_index_->begin();
-    std::advance(iter, st);
-    std::advance(end_iter, ed);
-    for (; iter != end_iter; ++iter) {
-      std::vector<std::string> file(1, iter.value());
-      int64_t num = CountTotalRowsSectioned(file, 0, 1);
-      std::lock_guard<std::mutex> lock(thread_mutex);
-      filename_numrows_[iter.value()] = num;
-      num_rows_ += num;
-    }
-  };
-
-  std::vector<std::future<void>> async_tasks;
-  int32_t threads = GlobalContext::config_manager()->num_cpu_threads();
-  // constrain the workers
-  int32_t kThreadCount = 8;
-  threads = threads < kThreadCount ? threads : kThreadCount;
-
-  if (threads > filename_index_->size()) {
-    threads = filename_index_->size();
+  for (auto it = filename_index_->begin(); it != filename_index_->end(); ++it) {
+    std::vector<std::string> file(1, it.value());
+    int64_t num = CountTotalRowsSectioned(file, 0, 1);
+    filename_numrows_[it.value()] = num;
+    num_rows_ += num;
   }
-  CHECK_FAIL_RETURN_SYNTAX_ERROR(
-    threads > 0,
-    "Invalid threads number, TFRecordDataset should own more than 0 thread, but got " + std::to_string(threads) + ".");
-
-  int64_t chunk_size = filename_index_->size() / threads;
-  int64_t remainder = filename_index_->size() % threads;
-  int64_t begin = 0;
-  int64_t end = begin;
-  for (int i = 0; i < threads; i++) {
-    end += chunk_size;
-    if (remainder > 0) {
-      end++;
-      remainder--;
-    }
-    async_tasks.emplace_back(std::async(std::launch::async, rowcount_task, begin, end));
-    begin = end;
-  }
-
-  // Wait until all tasks have been finished
-  for (int i = 0; i < async_tasks.size(); i++) {
-    async_tasks[i].get();
-  }
-
   num_rows_per_shard_ = static_cast<int64_t>(std::ceil(num_rows_ * 1.0 / num_devices_));
   if (num_rows_per_shard_ == 0) {
     std::stringstream ss;
@@ -337,6 +280,19 @@ Status TFReaderOp::LoadFile(const std::string &filename, int64_t start_offset, i
   reader.open(realpath.value());
   if (!reader) {
     RETURN_STATUS_UNEXPECTED("Invalid file, " + filename + " open failed: permission denied!");
+  }
+
+  // record large tf file and log a warning
+  if (large_files_.find(filename) == large_files_.end()) {
+    int64_t file_len = reader.seekg(0, std::ios::end).tellg();
+    if (file_len > kTFRecordFileLimit) {
+      large_files_.insert(filename);
+      MS_LOG(WARNING)
+        << "The size of following TFRecord file is larger than 5G. There may be performance problems in "
+        << "distributed scenarios. The file can be split into sub-files smaller than 5G to obtain better performance. "
+        << "Large TFRecord file: " << filename;
+    }
+    (void)reader.seekg(0, std::ios::beg);
   }
 
   int64_t rows_read = 0;

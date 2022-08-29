@@ -14,64 +14,49 @@
  * limitations under the License.
  */
 #include <cmath>
-#include <functional>
-#include <map>
 #include <algorithm>
 #include "plugin/device/cpu/kernel/pdist_cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "mindspore/core/ops/pdist.h"
-#include "abstract/utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
 constexpr size_t kPdistInputsNum = 1;
 constexpr size_t kPdistOutputsNum = 1;
+constexpr float P_ZERO = 0.0;
+constexpr float P_ONE = 1.0;
+constexpr float P_TWO = 2.0;
+constexpr int64_t GRAIN_SIZE = 2048;
 }  // namespace
 
-template <typename T>
-void PdistZeroNormalcompute(const T *input, T *output, size_t start_x, size_t start_y, float p, size_t col,
-                            size_t idx) {
-  double res = 0;
-  for (size_t i = 0; i < col; i++) {
-    res += (input[start_x + i] == input[start_y + i]) ? 0 : 1;
-  }
-  output[idx] = static_cast<T>(res);
-}
+struct zdist_calc {
+  static inline double map(const double &diff, const float &p) { return std::min(ceil(diff), 1.0); }
+  static inline double red(const double &agg, const double &up) { return agg + up; }
+  static inline double finish(const double &agg, const float &p) { return agg; }
+};
 
-template <typename T>
-void PdistInfNormalcompute(const T *input, T *output, size_t start_x, size_t start_y, float p, size_t col, size_t idx) {
-  double res = 0;
-  for (size_t i = 0; i < col; i++) {
-    double x = static_cast<double>(input[start_x + i]);
-    double y = static_cast<double>(input[start_y + i]);
-    res = std::max(std::abs(x - y), res);
-  }
-  output[idx] = static_cast<T>(res);
-}
+struct odist_calc {
+  static inline double map(const double &diff, const float &p) { return diff; }
+  static inline double red(const double &agg, const double &up) { return agg + up; }
+  static inline double finish(const double &agg, const float &p) { return agg; }
+};
 
-template <typename T>
-void PdistOneNormalcompute(const T *input, T *output, size_t start_x, size_t start_y, float p, size_t col, size_t idx) {
-  double res = 0;
-  for (size_t i = 0; i < col; i++) {
-    double x = static_cast<double>(input[start_x + i]);
-    double y = static_cast<double>(input[start_y + i]);
-    res += std::abs(x - y);
-  }
-  output[idx] = static_cast<T>(res);
-}
+struct tdist_calc {
+  static inline double map(const double &diff, const float &p) { return diff * diff; }
+  static inline double red(const double &agg, const double &up) { return agg + up; }
+  static inline double finish(const double &agg, const float &p) { return std::sqrt(agg); }
+};
 
-template <typename T>
-void PdistNormalcompute(const T *input, T *output, size_t start_x, size_t start_y, float p, size_t col, size_t idx) {
-  double res = 0;
-  for (size_t i = 0; i < col; i++) {
-    double x = static_cast<double>(input[start_x + i]);
-    double y = static_cast<double>(input[start_y + i]);
-    res += std::pow(std::abs(x - y), p);
-  }
-  res = std::pow(res, 1.0 / p);
-  output[idx] = static_cast<T>(res);
-}
+struct idist_calc {
+  static inline double map(const double &diff, const float &p) { return diff; }
+  static inline double red(const double &agg, const double &up) { return std::max(agg, up); }
+  static inline double finish(const double &agg, const float &p) { return agg; }
+};
+
+struct pdist_calc {
+  static inline double map(const double &diff, const float &p) { return std::pow(diff, p); }
+  static inline double red(const double &agg, const double &up) { return agg + up; }
+  static inline double finish(const double &agg, const float &p) { return std::pow(agg, 1.0 / p); }
+};
 
 bool PdistCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                              const std::vector<KernelTensorPtr> &outputs) {
@@ -82,30 +67,12 @@ bool PdistCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
   }
   kernel_name_ = kernel_ptr->name();
   p_ = kernel_ptr->get_p();
-  if (inputs.size() != kPdistInputsNum || outputs.size() != kPdistOutputsNum) {
-    MS_LOG(ERROR) << kernel_name_ << ": input and output size should be " << kPdistInputsNum << " and "
-                  << kPdistOutputsNum << ", but get " << inputs.size() << " and " << outputs.size();
-    return false;
-  }
+
   auto input_shape = inputs[0]->GetShapeVector();
-  (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  input_dim_ = input_shape_.size();
-  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), size_t(1), std::multiplies<size_t>());
-  auto input_dtype_ = inputs[0]->GetDtype();
-  switch (input_dtype_) {
-    case kNumberTypeFloat64:
-      kernel_func_ = &PdistCpuKernelMod::LaunchKernel<double>;
-      break;
-    case kNumberTypeFloat32:
-      kernel_func_ = &PdistCpuKernelMod::LaunchKernel<float>;
-      break;
-    case kNumberTypeFloat16:
-      kernel_func_ = &PdistCpuKernelMod::LaunchKernel<float16>;
-      break;
-    default:
-      MS_LOG(ERROR) << "Pdist kernel does not support " << TypeIdToString(input_dtype_);
-      return false;
-  }
+  auto input_dim_ = input_shape.size();
+  h_ = input_shape[input_dim_ - kIndex2];
+  w_ = input_shape[input_dim_ - kIndex1];
+  dtype_ = inputs[0]->GetDtype();
   return true;
 }
 
@@ -119,33 +86,84 @@ int PdistCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   return 0;
 }
 
-template <typename T>
-bool PdistCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                     const std::vector<kernel::AddressPtr> &outputs) {
-  const auto *input = reinterpret_cast<T *>(inputs[0]->addr);
-  auto output = reinterpret_cast<T *>(outputs[0]->addr);
-  auto col = input_shape_[input_dim_ - 1];
-  auto temp = input_shape_[input_dim_ - 1] * input_shape_[input_dim_ - 2];
-  auto task = [this, &input, &output, col, temp](size_t start, size_t end) {
-    size_t idx = 0;
-    for (size_t i = start; i < end; i = i + temp) {
-      for (size_t j = i; j < i + temp; j = j + col) {
-        for (size_t k = j + col; k < i + temp; k = k + col) {
-          if (p_ == 0.0) {
-            PdistZeroNormalcompute(input, output, j, k, p_, col, idx);
-          } else if (std::isinf(p_)) {
-            PdistInfNormalcompute(input, output, j, k, p_, col, idx);
-          } else if (p_ == 1.0) {
-            PdistOneNormalcompute(input, output, j, k, p_, col, idx);
-          } else {
-            PdistNormalcompute(input, output, j, k, p_, col, idx);
-          }
-          idx++;
+template <typename F, typename T>
+bool PdistCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
+  if (h_ == 1) {
+    return true;
+  }
+  auto output_size = outputs[0]->size / sizeof(T);
+  const auto *input = GetDeviceAddress<T>(inputs, kIndex0);
+  auto *output = GetDeviceAddress<T>(outputs, kIndex0);
+  int64_t combs = h_ * (h_ - 1) / 2;
+  int64_t one_size = h_ * w_;
+  int64_t temp = one_size - w_;
+  auto task = [this, input, output, combs, one_size, temp](size_t start, size_t end) {
+    int64_t l = start / combs;
+    int64_t k = start % combs;
+    double h2 = h_ - .5;
+    int64_t i = static_cast<int64_t>((h2 - std::sqrt(h2 * h2 - 2 * k - 1)));
+    int64_t j = k - h_ * i + i * (i + 1) / 2 + i + 1;
+    i = i * w_;
+    j = j * w_;
+    T *res = output + start;
+    const T *const res_end = output + end;
+
+    while (res != res_end) {
+      const T *input_i = input + l * one_size + i;
+      const T *input_j = input + l * one_size + j;
+      double agg = 0;
+      for (size_t x = 0; x < w_; x++) {
+        double a = static_cast<double>(*(input_i + x));
+        double b = static_cast<double>(*(input_j + x));
+        agg = F::red(agg, F::map(std::abs(a - b), p_));
+      }
+      *res = static_cast<T>(F::finish(agg, p_));
+      res += 1;
+      j += w_;
+      if (j == one_size) {
+        i += w_;
+        j = i + w_;
+        if (i == temp) {
+          i = 0;
+          j = w_;
+          l += 1;
         }
       }
     }
   };
-  ParallelLaunchAutoSearch(task, input_size_, this, &parallel_search_info_, pool_);
+  ParallelLaunch(task, output_size, GRAIN_SIZE / w_, this);
+  return true;
+}
+
+template <typename T>
+void PdistCpuKernelMod::Apply_pdist(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
+  if (p_ == P_ZERO) {
+    LaunchKernel<zdist_calc, T>(inputs, outputs);
+  } else if (p_ == P_ONE) {
+    LaunchKernel<odist_calc, T>(inputs, outputs);
+  } else if (p_ == P_TWO) {
+    LaunchKernel<tdist_calc, T>(inputs, outputs);
+  } else if (std::isinf(p_)) {
+    LaunchKernel<idist_calc, T>(inputs, outputs);
+  } else {
+    LaunchKernel<pdist_calc, T>(inputs, outputs);
+  }
+}
+
+bool PdistCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                               const std::vector<AddressPtr> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kPdistInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kPdistOutputsNum, kernel_name_);
+  if (dtype_ == kNumberTypeFloat64) {
+    Apply_pdist<double>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeFloat32) {
+    Apply_pdist<float>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeFloat16) {
+    Apply_pdist<float16>(inputs, outputs);
+  } else {
+    MS_LOG(ERROR) << "Pdist kernel does not support" << TypeIdToString(dtype_);
+    return false;
+  }
   return true;
 }
 

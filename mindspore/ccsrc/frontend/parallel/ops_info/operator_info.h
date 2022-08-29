@@ -52,6 +52,14 @@ using ReplaceGraphPtr = std::shared_ptr<std::pair<std::vector<std::pair<AnfNodeP
 
 #define FILTER_LOG(x) x ? void(0) : MS_LOG(ERROR)
 
+enum InferStrategyMode {
+  SAME_MODE = 0,
+  BROADCAST_MODE = 1,
+  INDEPENDENT_MODE = 2,
+  INDIVIDUAL_MODE = 3,
+  INVALID_MODE = 4,
+};
+
 class Edge;
 
 class OperatorInfo {
@@ -86,7 +94,7 @@ class OperatorInfo {
   const std::vector<TypePtr> &outputs_type() const { return outputs_type_; }
   virtual Status Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy);
   // only init the necessary parts
-  virtual Status InitForCostModel(const StrategyPtr &strategy, const StrategyPtr &out_strategy);
+  virtual Status InitForCostModel(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy);
 
   // Given the stage_id (which indicates the number of devices),
   // generate all strategies for this operator
@@ -95,7 +103,7 @@ class OperatorInfo {
   const OperatorCostPtr &operator_cost() const { return operator_cost_; }
   void set_cost(const OperatorCostPtr &cost) { operator_cost_ = cost; }
   virtual Status SetCostUnderStrategy(const StrategyPtr &strategy) = 0;
-  Shapes GenerateParamStrategy(const Shapes &default_strategy);
+  Shapes GenerateFullStrategy(const Shapes &in_strategy);
 
   virtual std::shared_ptr<Strategies> GenerateBatchStrategies();
   virtual void ReComputeBatchSplitFlagList();
@@ -107,7 +115,7 @@ class OperatorInfo {
   Status SetCostUnderStrategyBase(const StrategyPtr &strategy);
   CostPtrList GetCostByStrategyPtr(const StrategyPtr &strategy);
   std::vector<std::shared_ptr<StrategyWithCost>> GetStrategyCost() { return strategy_cost_; }
-  void SetStrategyCost(const std::vector<std::shared_ptr<StrategyWithCost>> &);
+  void SetStrategyCost(const std::vector<std::shared_ptr<StrategyWithCost>> &stra_cost);
   // In the training phase, when the input of a operator contains WEIGHT or a output from other operators involving
   // WEIGHT, then these input should stay in memory until it is used in the backward phase, which is kept in memory
   // at the end of forward phase.
@@ -148,7 +156,7 @@ class OperatorInfo {
     selected_strategy_ = s_strategy;
     selected_cost_ = cost;
   }
-  void SetSelectedStrategy(const StrategyPtr &s_strategy, size_t);
+  void SetSelectedStrategy(const StrategyPtr &s_strategy, size_t curr_depth);
   StrategyPtr selected_strategy() const { return selected_strategy_; }
   CostPtr selected_cost() const { return selected_cost_; }
 
@@ -159,7 +167,7 @@ class OperatorInfo {
   bool IsReshape() const;
   bool IsTmpIdentity() const;
 
-  void set_swc_index(int64_t, int64_t);
+  void set_swc_index(int64_t swc, int64_t depth);
   int64_t swc_index() const { return swc_index_; }
   // Approximate the list of available strategies
   void ApproximateStrategies();
@@ -168,7 +176,7 @@ class OperatorInfo {
   bool is_strategy_cost_exact() const { return is_strategy_cost_exact_; }
   void SetIsStrategyCostExactTrue() { is_strategy_cost_exact_ = true; }
   void ClearStrategyCost() { strategy_cost_.clear(); }
-  void CheckSelectedStrategy(const StrategyPtr &);
+  void CheckSelectedStrategy(const StrategyPtr &s_strategy);
   Status InitSelectedStrategy(const StrategyPtr &s_strategy) {
     set_auto_parallel(false);
     return Init(s_strategy, nullptr);
@@ -206,7 +214,7 @@ class OperatorInfo {
   void set_stage_id(int32_t stage_id) { stage_id_ = stage_id; }
   int32_t stage_id() const { return stage_id_; }
   Status CreateGroupByTensorMap(const Shape &tensor_map, std::vector<Group> *group);
-  Status CreateGroupForOptShard(TensorLayout *const tensor_layout, std::vector<Group> *group);
+  Status CreateGroupForOptShard(TensorLayout *tensor_layout, std::vector<Group> *groups);
   virtual void ReplaceNodeInputOrAttrs() {}
   void set_auto_parallel(bool is_auto_parallel) { is_auto_parallel_ = is_auto_parallel; }
 
@@ -217,6 +225,7 @@ class OperatorInfo {
   // needed by rec_parser
   std::string type_;
   bool is_last_node_ = false;
+  InferStrategyMode infer_strategy_mode_ = INVALID_MODE;
   virtual Status CheckStrategy(const StrategyPtr &strategy) = 0;
   virtual Status InferTensorMap() = 0;
   virtual Status InferForwardCommunication() = 0;
@@ -226,7 +235,12 @@ class OperatorInfo {
   virtual Status InferTensorInfo();
   virtual void InferReplaceOps() {}
   virtual Status CheckOutputStrategy(const StrategyPtr &out_strategy);
-  virtual Shapes InferParamStrategy(const Shapes &default_strategy);
+  virtual Shapes InferStrategyIndividualMode(const Shapes &in_strategy);
+  Shapes GenerateFullStrategyBase(const Shapes &in_strategy);
+  Shapes InferStrategySameMode(const Shapes &in_strategy);
+  Shapes InferStrategyBroadcastMode(const Shapes &in_strategy);
+  Shapes InferStrategyIndependentMode(const Shapes &in_strategy);
+  Status CheckStrategyBase(const Shapes &strategy, const Shapes &inputs_shape);
   Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape);
   void SetRepeatedCalcDevMatrix();
   void ResetTensorMapIfRepeatedCalc();
@@ -244,7 +258,7 @@ class OperatorInfo {
   virtual Status InferAsLossDivisor();
   Status InferSliceShape(const Strategies &inputs_strategy, const Strategies &outputs_strategy,
                          Shapes *inputs_slice_shape, Shapes *outputs_slice_shape);
-  void BreakingTiesForPerferringDataParallel(const StrategyPtr &, const CostPtr &);
+  void BreakingTiesForPreferringDataParallel(const StrategyPtr &stra, const CostPtr &cost) const;
   int64_t GetIntAttr(const std::string &attr_name);
   bool GetBoolAttr(const std::string &attr_name);
   float GetFloatAttr(const std::string &attr_name);
@@ -342,7 +356,7 @@ Operator CreateAllGatherOp(const std::string &group);
 Operator CreateCastOp(TypePtr type);
 Operator CreateDivOp(float scale);
 Operator CreateMiniStepAllGatherOp(const std::string &group);
-void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node);
+int32_t AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node);
 void AddCommOpMirrorFlag(const CNodePtr &comm_node, bool do_mirror);
 void AddCommOpAddAccuFlag(const CNodePtr &comm_node, bool add_accu);
 Operator CreateMicroStepAllGatherOp(const std::string &group);
@@ -356,8 +370,7 @@ std::shared_ptr<Strategies> GenerateBatchStrategiesBySplitFlag(const Shapes &sha
 std::string StrategyToString(const Strategies &strategy);
 void PrintStrategy(const StrategyPtr &strategy);
 Status GenerateStrategiesForIndependentInputsBase(int64_t stage_id, size_t dev_num, const Shapes &inputs_shape,
-                                                  const Shapes &splittable_inputs,
-                                                  std::vector<StrategyPtr> *const sp_vector);
+                                                  const Shapes &splittable_inputs, std::vector<StrategyPtr> *sp_vector);
 // generate strategies for that all inputs' dimensions are independent, such as: ([a, b, c, d])
 Status GenerateStrategiesForIndependentInputs(int64_t stage_id, const Shapes &inputs_shape,
                                               const Shapes &splittable_inputs, std::vector<StrategyPtr> *sp_vector);

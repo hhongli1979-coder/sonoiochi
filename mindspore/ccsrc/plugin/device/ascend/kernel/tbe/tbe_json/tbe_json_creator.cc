@@ -19,6 +19,7 @@
 #include <map>
 #include <utility>
 #include <algorithm>
+#include "common/util/platform_info.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
@@ -34,6 +35,8 @@
 
 namespace mindspore::kernel {
 namespace {
+constexpr auto kAICORE = "AiCore";
+constexpr auto kVectorCore = "VectorCore";
 static std::unordered_map<std::string, ATTR_DTYPE> type_attr_dtype_map = {
   {kVTypeInt, ATTR_DTYPE::ATTR_INT32},
   {kVTypeInt64, ATTR_DTYPE::ATTR_INT64},
@@ -127,7 +130,15 @@ bool ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value, n
 
   switch (result->second) {
     case ATTR_DTYPE::ATTR_INT32:
-      (*attr_obj)[kJValue] = value->isa<Int32Imm>() ? GetValue<int>(value) : GetValue<int64_t>(value);
+      if (value->isa<Int32Imm>()) {
+        (*attr_obj)[kJValue] = GetValue<int>(value);
+      } else if (value->isa<Int64Imm>()) {
+        (*attr_obj)[kJValue] = GetValue<int64_t>(value);
+      } else {
+        MS_LOG(ERROR) << "Parse int32 attr value failed. Attr value:" << value->ToString()
+                      << ", Type:" << value->type_name();
+        return false;
+      }
       break;
     case ATTR_DTYPE::ATTR_INT64:
       (*attr_obj)[kJValue] = GetValue<int64_t>(value);
@@ -170,7 +181,8 @@ bool ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value, n
       break;
 
     default:
-      MS_LOG(ERROR) << "Type: " << type << "not support";
+      MS_LOG(ERROR) << "Parse attr value failed. Attr Type: " << type << "not support. Attr value:" << value->ToString()
+                    << ", Type:" << value->type_name();
       return false;
   }
   return true;
@@ -227,6 +239,26 @@ bool ParseAttrDefaultValue(const std::string &type, const std::string &value, nl
   return true;
 }
 }  // namespace
+
+std::string TbeJsonCreator::GetCoreType(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  std::string core_type;
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  if (kernel_info != nullptr && kernel_info->select_kernel_build_info() != nullptr) {
+    core_type = kernel_info->select_kernel_build_info()->core_type();
+  }
+  if (core_type.empty()) {
+    fe::PlatformInfo platform_info;
+    fe::OptionalInfo optional_info;
+    if (fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_info, optional_info) != 0) {
+      MS_LOG(WARNING) << "Get platform info failed.";
+      core_type = kAICORE;
+    } else {
+      core_type = (platform_info.ai_core_spec.cube_vector_split == 1) ? kVectorCore : kAICORE;
+    }
+  }
+  return core_type;
+}
 
 bool TbeJsonCreator::GenComputeJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -390,7 +422,7 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
 
   auto dynamic_compile_static = op_info_ptr->dynamic_compile_static();
   auto is_dynamic = op_info_ptr->dynamic_shape() && tbe::TbeDynamicShapeUtil::GetDynamicShapeAttr(anf_node);
-  auto is_dynamic_impl = is_dynamic || dynamic_compile_static;
+  auto is_dynamic_impl = is_dynamic || dynamic_compile_static || common::AnfAlgo::IsKernelDynamicImpl(anf_node);
   auto iter = tbe::opTypeAdapter.find(op_name);
   (*compute_json)[kJType] = (iter != tbe::opTypeAdapter.end()) ? iter->second : op_name;
   (*compute_json)[kJPyModulePath] = python_module_path;
@@ -426,8 +458,7 @@ void TbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx
   auto format = AnfAlgo::GetOutputFormat(anf_node, node_out_idx);
   format = tbe::TbeAdapter::FormatPass(format, ori_shape.size());
   auto def_format = TbeJsonUtils::IsNeedChangeDefaultFormat(anf_node) ? kOpFormat_NCDHW : kOpFormat_NCHW;
-  format =
-    (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) ? kOpFormat_NCDHW : format;
+  format = (def_format == kOpFormat_NCDHW && !IsOneOf3DFormat(format)) ? kOpFormat_NCDHW : format;
 
   (*output_desc)[kJDataType] = tbe::TypeIdToString(AnfAlgo::GetOutputDeviceDataType(anf_node, node_out_idx));
   (*output_desc)[kJDtype] = GetJsonValue<std::string>(*output_desc, kJDataType);
@@ -453,6 +484,7 @@ void TbeJsonCreator::GenDesJsonCommon(nlohmann::json *output_desc) const {
 }
 
 void ParseConstValue(const mindspore::ValuePtr &value, nlohmann::json *json_obj) {
+  MS_EXCEPTION_IF_NULL(json_obj);
   if (value->isa<tensor::Tensor>()) {
     auto tensor = value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
