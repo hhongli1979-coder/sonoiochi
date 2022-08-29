@@ -456,6 +456,8 @@ class Tensor(Tensor_):
         Returns:
             Tensor, Tensor that's been assigned.
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self.assign_value_cpp(value)
         return self
 
@@ -487,6 +489,8 @@ class Tensor(Tensor_):
             2.0
 
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         output = tensor_operator_registry.get('item')(self, index)
         return output
 
@@ -526,6 +530,8 @@ class Tensor(Tensor_):
             [[1. 2. 3.]
             [4. 5. 6.]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         output = tensor_operator_registry.get('itemset')(self, *args)
         return output
 
@@ -594,7 +600,8 @@ class Tensor(Tensor_):
             >>> print(y)
             [1.25      1.6666667 2.5       5.       ]
         """
-
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('addcdiv')()(self, x1, x2, value)
 
@@ -628,7 +635,8 @@ class Tensor(Tensor_):
             [ 3.  5.  7.]
             [ 4.  7. 10.]]
         """
-
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('addcmul')()(self, x1, x2, value)
 
@@ -733,6 +741,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [0.        0.7853982]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('atan2')(self, y)
 
@@ -790,6 +800,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [ 0  0  1 -1  1  0  1]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('bitwise_and')(self, x)
 
@@ -817,6 +829,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [ 0  1  1 -1 -1  3  3]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('bitwise_or')(self, x)
 
@@ -844,6 +858,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [ 0  1  0  0 -2  3  2]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('bitwise_xor')(self, x)
 
@@ -896,6 +912,8 @@ class Tensor(Tensor_):
             [[-0.22  0.3   3.6  ]
              [ 0.4   0.5   -3.2 ]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('tensor_scatter_mul')(self, indices, updates)
 
@@ -944,6 +962,8 @@ class Tensor(Tensor_):
             [[-0.05  0.3  3.6  ]
              [ 0.4   0.5  -3.2 ]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('tensor_scatter_div')(self, indices, updates)
 
@@ -978,6 +998,8 @@ class Tensor(Tensor_):
              [ 3.  6.  9.]
              [ 4.  8. 12.]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('ger')(self, x)
 
@@ -1066,6 +1088,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [1. 4. 9.]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('square')(self)
 
@@ -1093,6 +1117,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [-1.5574081 0. 1.5574081]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('tan')()(self)
 
@@ -1123,6 +1149,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [0.7615941 0.9640276 0.9950547 0.9993293 0.9999092]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('tanh')(self)
 
@@ -1147,6 +1175,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [1.0289385 1.364684 1.048436 1.0040528]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('cosh')()(self)
 
@@ -1171,6 +1201,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [0.737726  1.5307857 1.2661036 0.9764105]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('acos')(self)
 
@@ -1198,6 +1230,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [0.971338 0.6748758 0.95233357 0.9959527]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('cos')(self)
 
@@ -1226,6 +1260,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [0.        0.9624237 1.7627472 5.298292]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('acosh')(self)
 
@@ -1246,6 +1282,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [1.1 2.1]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('abs')()(self)
 
@@ -1269,6 +1307,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [ 2.  3. -1.]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('ceil')()(self)
 
@@ -1307,6 +1347,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [5.5 6. 6.5 7. ]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('lerp')(self, end, weight)
 
@@ -1344,6 +1386,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [ 9.165152 10.954452]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('norm')(self, axis, p, keep_dims, epsilon)
 
@@ -1379,6 +1423,8 @@ class Tensor(Tensor_):
             [1.6666666 1.6666666 1.6666666 ]
             [1.6666667 1.6666667 1.6666667 ]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get("renorm")(self, p, dim, maxnorm)
 
@@ -1423,6 +1469,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [ True  False  False]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         validator.check_isinstance("x", self, Tensor)
         validator.check_isinstance("y", other, Tensor)
         validator.check_isinstance("tolerance", tolerance, float)
@@ -1458,6 +1506,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [-16.5 21. ]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('matrix_determinant')(self)
 
@@ -1486,6 +1536,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [0.6931472 1.0986123 1.609438 ]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('log1p')(self)
 
@@ -1528,6 +1580,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [-2.1972246 -1.3862944 -0.8472978]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         if eps is None:
             eps = -1.0
@@ -1563,6 +1617,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [2.80336046e+00    3.04452229e+00]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('log_matrix_determinant')(self)
 
@@ -1598,6 +1654,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [ True False False False  True]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('isclose')(self, x2, rtol, atol, equal_nan)
 
@@ -1621,6 +1679,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [False True False]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('isfinite')()(self)
 
@@ -1648,6 +1708,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [4.        2.5       3.2258065 1.923077 ]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('inv')(self)
 
@@ -1675,6 +1737,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [-26 -5 -14 -10]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('invert')(self)
 
@@ -1720,6 +1784,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [ 1. 16. 64.]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('pow')()(self, power)
 
@@ -1754,6 +1820,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [0.        0.6931472 1.3862944]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('log')(self)
 
@@ -1800,6 +1868,8 @@ class Tensor(Tensor_):
             >>> print(output)
             2.0
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         if axis is None:
             axis = ()
@@ -1843,6 +1913,8 @@ class Tensor(Tensor_):
             >>> print(output)
             1.0
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('amin')(self, axis, keep_dims)
 
@@ -1884,6 +1956,8 @@ class Tensor(Tensor_):
             >>> print(output)
             3.0
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('amax')(self, axis, keep_dims)
 
@@ -1925,6 +1999,8 @@ class Tensor(Tensor_):
             >>> print(output)
             6.0
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('prod')(self, axis, keep_dims)
 
@@ -1975,6 +2051,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [2. 2.]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         if not isinstance(condition, Tensor):
             raise TypeError(f"For 'Tensor.select', the argument 'condition' should be Tensor,"
@@ -2164,6 +2242,8 @@ class Tensor(Tensor_):
             [[4. 3. 2. 1.]
              [8. 7. 6. 5.]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('reverse_sequence')(seq_dim, batch_dim)(self, seq_lengths)
 
@@ -2190,6 +2270,8 @@ class Tensor(Tensor_):
             >>> print(output.shape)
             (24,)
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         reshape_op = tensor_operator_registry.get('reshape')()
         return reshape_op(self, (-1,))
@@ -2210,6 +2292,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [ 1.  2.  2.  2. -4.]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('round')()(self)
 
@@ -2245,6 +2329,8 @@ class Tensor(Tensor_):
             >>> print(output.shape)
             (24,)
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         reshape_op = tensor_operator_registry.get('reshape')()
         trans_op = tensor_operator_registry.get('transpose')()
@@ -2296,6 +2382,8 @@ class Tensor(Tensor_):
              [ 5 6]
              [ 8 9]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('narrow')(self, axis, start, length)
 
@@ -2499,6 +2587,8 @@ class Tensor(Tensor_):
             >>> print(a.argmax())
             5
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         # P.Argmax only supports float
         a = self.astype(mstype.float32)
         if axis is None:
@@ -2540,6 +2630,8 @@ class Tensor(Tensor_):
             >>> print(a.argmin())
             0
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         # P.Argmin only supports float
         a = self.astype(mstype.float32)
         if axis is None:
@@ -2592,6 +2684,8 @@ class Tensor(Tensor_):
             >>> print(index, output)
             [0] [0.0]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('argmin_with_value')(self, axis, keep_dims)
 
@@ -2632,6 +2726,8 @@ class Tensor(Tensor_):
             [2. 2. 2.]
             [3. 3. 3.]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         x = self
         original_dtype = x.dtype
         # If original tensor is int, and has precision less then int32, convert to int32
@@ -2680,6 +2776,8 @@ class Tensor(Tensor_):
             >>> print(output[1])
             [0 1 1 1 4 4]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         return tensor_operator_registry.get('cummin')(self, axis)
 
     def cummax(self, axis):
@@ -2725,6 +2823,8 @@ class Tensor(Tensor_):
              [2 1 2 0]
              [2 1 2 0]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         return tensor_operator_registry.get('cummax')(self, axis)
 
     def index_fill(self, dim, index, value):
@@ -2895,6 +2995,8 @@ class Tensor(Tensor_):
             >>> print(output)
             3.0
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         reduce_ = tensor_operator_registry.get("reduce")
         reduce_max = tensor_operator_registry.get("reduce_max")
         maximum = tensor_operator_registry.get("maximum")
@@ -2947,6 +3049,8 @@ class Tensor(Tensor_):
             >>> print(output)
             0.0
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         reduce_ = tensor_operator_registry.get("reduce")
         reduce_min = tensor_operator_registry.get("reduce_min")
         minimum = tensor_operator_registry.get("minimum")
@@ -2998,6 +3102,8 @@ class Tensor(Tensor_):
             [[ 3.1  0.3  3.6]
             [ 0.4  0.5 -3.2]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get("tensor_scatter_add")(self, indices, updates)
 
@@ -3046,6 +3152,8 @@ class Tensor(Tensor_):
             [[-3.3000002  0.3        3.6      ]
             [ 0.4        0.5       -3.2      ]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('tensor_scatter_sub')(self, indices, updates)
 
@@ -3089,6 +3197,8 @@ class Tensor(Tensor_):
             [[ -0.1  0.3  3.6]
             [ 0.4  0.5 -3.2]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('tensor_scatter_min')()(self, indices, updates)
 
@@ -3140,6 +3250,8 @@ class Tensor(Tensor_):
             [[ 2.2  0.3  3.6]
             [ 0.4  0.5 -3.2]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('tensor_scatter_max')()(self, indices, updates)
 
@@ -3290,6 +3402,8 @@ class Tensor(Tensor_):
             >>> print(x.ptp(axis=0))
             [2. 0. 5. 2.]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         if not isinstance(keepdims, bool):
             raise TypeError("For 'Tensor.ptp', the type of the argument 'keepdims' must be bool, "
                             "but got {}.".format(type(keepdims)))
@@ -3338,6 +3452,8 @@ class Tensor(Tensor_):
             >>> print(out)
             [1. 2. 3.]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         return tensor_operator_registry.get('minimum')()(self, other)
 
     def clip(self, xmin, xmax, dtype=None):
@@ -3383,6 +3499,8 @@ class Tensor(Tensor_):
             >>> print(y)
             [1. 2. 2. 1. 1. 2. 2. 1.]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         if xmin is None and xmax is None:
             raise ValueError("For 'Tensor.clip', the argument 'xmin' and 'xman' cannot all be None.")
         x = self
@@ -3706,6 +3824,8 @@ class Tensor(Tensor_):
             >>> print(x.trace())
             3.0
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         d = self.diagonal(offset, axis1=axis1, axis2=axis2)
         shape = d.shape
         if dtype is None:
@@ -3753,6 +3873,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [4 3 6]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         if mode not in ('raise', 'wrap', 'clip'):
             raise ValueError(f"For 'Tensor.take', the argument 'mode' should be one of in ['raise', 'wrap', 'clip'],"
                              f" but got {mode}.")
@@ -3890,6 +4012,8 @@ class Tensor(Tensor_):
             >>> print(x.searchsorted(3))
             2
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         if side not in ('left', 'right'):
             raise ValueError(f"For 'Tensor.searchsorted', the argument 'side' should be one of in "
                              f"['left', 'right'], but got {side}.")
@@ -3954,6 +4078,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [-0.1  0.5]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         validator.check_value_type('indices', indices, (Tensor_,), 'Tensor.gather_nd')
         return tensor_operator_registry.get('gather_nd')(self, indices)
@@ -4023,6 +4149,8 @@ class Tensor(Tensor_):
              [5.  7.]
              [9. 11.]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         validator.check_is_int(axis, 'axis')
         return tensor_operator_registry.get('gather')(self, input_indices, axis)
@@ -4066,6 +4194,8 @@ class Tensor(Tensor_):
             >>> print(output)
             1.25
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         if 0 in self.shape:
             return Tensor(float('nan'), self.dtype)
         if not isinstance(ddof, int):
@@ -4132,6 +4262,8 @@ class Tensor(Tensor_):
             >>> print(output)
             1.118034
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         x_var = self.var(axis, ddof, keepdims)
         return tensor_operator_registry.get('__pow__')(x_var, 0.5)
 
@@ -4183,6 +4315,8 @@ class Tensor(Tensor_):
             >>> print(input_x.sum(axis=1))
             [10. 35.]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         input_x = self.astype(mstype.int32) if self.dtype == mstype.bool_ else self
         dtype = input_x.dtype if dtype is None else dtype
         if not isinstance(keepdims, int):
@@ -4247,6 +4381,8 @@ class Tensor(Tensor_):
             [3 4]
             [3 4]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         if not isinstance(repeats, (tuple, list)):
             repeats = (repeats,)
         for index, element in enumerate(repeats):
@@ -4322,6 +4458,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [0 1 1]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         validator.check_is_int(seed, 'seed')
         return tensor_operator_registry.get('bernoulli')(self, p, seed)
@@ -4388,6 +4526,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [1 3]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('masked_select')(self, mask)
 
@@ -4441,6 +4581,8 @@ class Tensor(Tensor_):
             [[1 1]
              [4 3]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         validator.check_value_type('index', index, (Tensor_,), 'Tensor.gather_elements')
         return tensor_operator_registry.get('gather_elements')(self, dim, index)
@@ -4464,6 +4606,8 @@ class Tensor(Tensor_):
             [[0 0 0]
              [0 1 0]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('nonzero')(self)
 
@@ -4511,6 +4655,8 @@ class Tensor(Tensor_):
             [[ 0.63863593 0.769509  ]
              [ 0.769509  -0.63863593]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         svd_op = tensor_operator_registry.get("svd")
         if compute_uv:
             return svd_op(full_matrices, compute_uv)(self)
@@ -4554,6 +4700,8 @@ class Tensor(Tensor_):
             [[ 0.      1.      2.    ]
             [ 0.      0.     -2.1233]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('hardshrink')(lambd)(self)
 
@@ -4594,6 +4742,8 @@ class Tensor(Tensor_):
             [[ 0.02979  0.287    0.676  ]
              [ 0.2837   0.1216  -0.6543 ]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('soft_shrink')(lambd)(self)
 
@@ -4698,6 +4848,8 @@ class Tensor(Tensor_):
             [[1. 2. 3.]
              [4. 2. 1.]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('unsorted_segment_min')(self, segment_ids, num_segments)
 
@@ -4735,6 +4887,8 @@ class Tensor(Tensor_):
             [[1. 2. 3.]
              [4. 5. 6.]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('unsorted_segment_max')(self, segment_ids, num_segments)
 
@@ -4771,6 +4925,8 @@ class Tensor(Tensor_):
             [[4. 4. 3.]
              [4. 5. 6.]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('unsorted_segment_prod')(self, segment_ids, num_segments)
 
@@ -4890,6 +5046,8 @@ class Tensor(Tensor_):
              [0, 0, 3, 0]
              [0, 0, 0, 4]]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         return tensor_operator_registry.get('diag')()(self)
 
@@ -5040,6 +5198,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [-0.8427168   0.          0.8427168   0.99530876  0.99997765]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         return tensor_operator_registry.get("erf")()(self)
 
     def erfc(self):
@@ -5062,6 +5222,8 @@ class Tensor(Tensor_):
             >>> print(output)
             [1.8427168e+00 1.0000000e+00 1.5728319e-01 4.6912432e-03 2.2351742e-05]
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         return tensor_operator_registry.get("erfc")()(self)
 
 
@@ -5115,6 +5277,8 @@ class Tensor(Tensor_):
             (Tensor(shape=[3], dtype=Float16, value= [ 5.0000e+00,  4.0000e+00,  3.0000e+00]), Tensor(shape=[3],
               dtype=Int32, value= [4, 3, 2]))
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         validator.check_is_int(k, 'k')
         validator.check_bool(sorted, 'sorted')
@@ -5163,6 +5327,8 @@ class Tensor(Tensor_):
             >>> print(y)
             (Tensor(shape=[1], dtype=Int32, value=[5]), Tensor(shape=[1], dtype=Int64, value=[1]))
         """
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Tensor must be positive. But got None.")
         self._init_check()
         validator.check_axis_in_range(axis, self.ndim)
         return tensor_operator_registry.get('median')(global_median, axis, keep_dims)(self)

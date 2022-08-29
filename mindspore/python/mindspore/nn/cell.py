@@ -141,8 +141,8 @@ class Cell(Cell_):
         self.cast = Cast()
         self._has_config_recompute = False
         self._user_parameters = []
-        self._dynamic_shape_inputs = None
-        self.saved_dynamic_shape = None
+        self._input_args = None
+        self.saved_input_args = None
         self._jit_config_dict = dict()
         self.grad_ops_label = False
 
@@ -603,8 +603,8 @@ class Cell(Cell_):
         if self.requires_grad:
             _pynative_executor.set_grad_flag(True)
 
-        if self._dynamic_shape_inputs is not None:
-            self._check_compile_dynamic_shape(*args)
+        if self._input_args is not None:
+            self._check_compile_args(*args)
 
         try:
             _pynative_executor.new_graph(self, *args, **kwargs)
@@ -915,16 +915,16 @@ class Cell(Cell_):
         for ele in inputs:
             if isinstance(ele, str):
                 raise TypeError(f"For element in 'set_inputs', the type must not be str.")
-        self._dynamic_shape_inputs = inputs
+        self._input_args = inputs
         self._check_construct_args(*inputs)
-        if self._dynamic_shape_inputs:
+        if self._input_args:
             ds.config.set_dynamic_shape(True)
         if context._get_mode() == context.PYNATIVE_MODE:
-            _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
+            _pynative_executor.set_dynamic_input(self, *self._input_args)
 
     def get_inputs(self):
         """
-        Returns the dynamic_inputs of a cell object in one network.
+        Returns the input args of a cell object in one network.
 
         Returns:
             inputs (tuple), Inputs of the Cell object.
@@ -933,7 +933,7 @@ class Cell(Cell_):
             This is an experimental interface that is subject to change or deletion.
         """
 
-        return self._dynamic_shape_inputs
+        return self._input_args
 
     def compile(self, *inputs):
         """
@@ -942,18 +942,18 @@ class Cell(Cell_):
         Args:
             inputs (tuple): Inputs of the Cell object.
         """
-        if self._dynamic_shape_inputs is None or self._dynamic_shape_inputs[0] is None:
+        if self._input_args is None or self._input_args[0] is None:
             _cell_graph_executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode,
                                          jit_config_dict=self._jit_config_dict)
         else:
-            self._check_compile_dynamic_shape(*inputs)
-            if self.saved_dynamic_shape:
-                for i in range(len(self.saved_dynamic_shape)):
-                    if self.saved_dynamic_shape[i].shape != self._dynamic_shape_inputs[i].shape:
+            self._check_compile_args(*inputs)
+            if self.saved_input_args:
+                for i in range(len(self.saved_input_args)):
+                    if self.saved_input_args[i].shape != self._input_args[i].shape:
                         return
 
-            self.saved_dynamic_shape = self._dynamic_shape_inputs
-            _cell_graph_executor.compile(self, *self._dynamic_shape_inputs, phase=self.phase,
+            self.saved_input_args = self._input_args
+            _cell_graph_executor.compile(self, *self._input_args, phase=self.phase,
                                          auto_parallel_mode=self._auto_parallel_mode,
                                          jit_config_dict=self._jit_config_dict)
             logger.debug("Compiled Graph with dynamic shape")
@@ -2176,29 +2176,29 @@ class Cell(Cell_):
                 params.append(param)
         return params
 
-    def _check_compile_dynamic_shape(self, *inputs):
+    def _check_compile_args(self, *inputs):
         """
-        Check if graph has been compiled with dynamic shape.
+        Check if graph has been compiled with the inputs given.
 
         Args:
             inputs (tuple): Inputs of the Cell object.
         """
         len_inputs = len(inputs)
-        len_dynamic_shape_inputs = len(self._dynamic_shape_inputs)
-        if len_dynamic_shape_inputs != len_inputs:
+        len_input_args = len(self._input_args)
+        if len_input_args != len_inputs:
             raise ValueError(
-                f"For 'set_inputs', the Length of Tensor must be {len_inputs}, but got {len_dynamic_shape_inputs}."
+                f"For 'set_inputs', the Length of Tensor must be {len_inputs}, but got {len_input_args}."
             )
-        for tensor_index in range(len_dynamic_shape_inputs):
-            i_dynamic_shape_inputs = self._dynamic_shape_inputs[tensor_index]
+        for tensor_index in range(len_input_args):
+            i_input_args = self._input_args[tensor_index]
             i_inputs = inputs[tensor_index]
-            if isinstance(i_dynamic_shape_inputs, Tensor):
-                if i_dynamic_shape_inputs.dtype is not i_inputs.dtype:
+            if isinstance(i_input_args, Tensor):
+                if i_input_args.dtype is not i_inputs.dtype:
                     raise TypeError(
                         f"For 'set_inputs', the DataType of Tensor must be {i_inputs.dtype}, but got "
-                        f"{i_dynamic_shape_inputs.dtype}."
+                        f"{i_input_args.dtype}."
                     )
-                set_inputs_shape = list(i_dynamic_shape_inputs.shape)
+                set_inputs_shape = list(i_input_args.shape)
                 if i_inputs.shape == ():
                     inputs_shape = i_inputs
                 else:
@@ -2208,13 +2208,13 @@ class Cell(Cell_):
                             f"For 'set_inputs' the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
                             f"{len(set_inputs_shape)}."
                         )
-                for shape_index in i_dynamic_shape_inputs.shape:
-                    if shape_index != -1:
-                        dynamic_index = i_dynamic_shape_inputs.shape.index(shape_index)
-                        if set_inputs_shape[dynamic_index] != inputs_shape[dynamic_index]:
+                for shape_ele in i_input_args.shape:
+                    if shape_ele != -1:
+                        shape_index = i_input_args.shape.index(shape_ele)
+                        if set_inputs_shape[shape_index] != inputs_shape[shape_index]:
                             raise ValueError(
                                 f"For 'Length of Tensor shape', the value must be the same with that of inputs, but"
-                                f" got {i_dynamic_shape_inputs.shape}."
+                                f" got {i_input_args.shape}."
                             )
 
 
