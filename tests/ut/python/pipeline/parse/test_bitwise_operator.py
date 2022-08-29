@@ -17,7 +17,7 @@ import pytest
 import mindspore.nn as nn
 from mindspore import context
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.PYNATIVE_MODE)
 
 
 def test_bitwise_operator_1():
