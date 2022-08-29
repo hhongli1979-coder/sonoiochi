@@ -25,13 +25,15 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/reduce_std_impl.cuh"
+
 namespace mindspore {
 namespace kernel {
 const std::map<std::string, cudnnReduceTensorOp_t> kReduceTypeMap = {
   {"ReduceMax", CUDNN_REDUCE_TENSOR_MAX},  {"ReduceMean", CUDNN_REDUCE_TENSOR_AVG},
   {"ReduceSum", CUDNN_REDUCE_TENSOR_ADD},  {"ReduceMin", CUDNN_REDUCE_TENSOR_MIN},
   {"ReduceAny", CUDNN_REDUCE_TENSOR_MAX},  {"ReduceAll", CUDNN_REDUCE_TENSOR_MUL},
-  {"ReduceProd", CUDNN_REDUCE_TENSOR_MUL},
+  {"ReduceProd", CUDNN_REDUCE_TENSOR_MUL}, {"ReduceStd", CUDNN_REDUCE_TENSOR_AVG},
 };
 template <typename T, typename S = int64_t>
 class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
@@ -59,6 +61,27 @@ class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                                  cudaMemcpyAsync(output_addr, input_addr, input_size_, cudaMemcpyDeviceToDevice,
                                                  reinterpret_cast<cudaStream_t>(stream_ptr)),
                                  "cudaMemcpyAsync failed in ArrayReduceGpuKernelMod::Launch.");
+    } else if (outputs.size() == 2) {
+      T *workspace_addr = GetPossiblyNullDeviceAddress<T>(workspace, 0);
+      T *output_addr1 = GetDeviceAddress<T>(outputs, 1);
+
+      if (data_type_ == CUDNN_DATA_DOUBLE) {
+        CHECK_CUDNN_RET_WITH_EXCEPT(
+          kernel_node_,
+          cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_,
+                            &alpha, inputA_descriptor_, input_addr, &beta, outputC_descriptor_, output_addr1),
+          "cudnnReduceTensor failed.");
+      } else {
+        const float alphaf = static_cast<float>(alpha);
+        const float betaf = static_cast<float>(beta);
+        CHECK_CUDNN_RET_WITH_EXCEPT(
+          kernel_node_,
+          cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_,
+                            &alphaf, inputA_descriptor_, input_addr, &betaf, outputC_descriptor_, output_addr1),
+          "cudnnReduceTensor failed.");
+      }
+      CalReduceStd(input_size_, input_addr, output_addr, output_addr1, device_id_,
+                   reinterpret_cast<cudaStream_t>(stream_ptr));
     } else {
       T *workspace_addr = GetPossiblyNullDeviceAddress<T>(workspace, 0);
       if (data_type_ == CUDNN_DATA_DOUBLE) {
@@ -100,8 +123,8 @@ class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       is_dynamic_axis_ = true;
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-    if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
+    if (!(output_num == 1 || output_num == 2)) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1 or 2, but got " << output_num;
     }
     auto inputA_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
     if (is_dynamic_axis_ && AnfAlgo::IsDynamicShapeSkipExecute(kernel_node)) {
@@ -231,9 +254,10 @@ class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     auto iter = kReduceTypeMap.find(kernel_name);
     if (iter == kReduceTypeMap.end()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "Only support these array reduce kernel types: "
-                        << "ReduceMax, ReduceMean, ReduceSum, ReduceMin, ReduceAny, ReduceAll, ReduceProd currently"
-                        << ", but got " << kernel_name;
+      MS_LOG(EXCEPTION)
+        << "For '" << kernel_name << "Only support these array reduce kernel types: "
+        << "ReduceMax, ReduceMean, ReduceSum, ReduceMin, ReduceAny, ReduceAll, ReduceStd,ReduceProd currently"
+        << ", but got " << kernel_name;
     }
     reduce_tensor_op_ = iter->second;
     // add check for float64

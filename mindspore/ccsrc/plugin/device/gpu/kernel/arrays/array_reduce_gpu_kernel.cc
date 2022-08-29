@@ -56,7 +56,18 @@ MS_REG_GPU_KERNEL_ONE(ReduceProd, KernelAttr().AddInputAttr(kNumberTypeFloat32).
                       ArrayReduceGpuKernelMod, float)
 MS_REG_GPU_KERNEL_ONE(ReduceProd, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
                       ArrayReduceGpuKernelMod, double)
-
+MS_REG_GPU_KERNEL_ONE(
+  ReduceStd,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half)
+MS_REG_GPU_KERNEL_ONE(
+  ReduceStd,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float)
+MS_REG_GPU_KERNEL_ONE(
+  ReduceStd,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double)
 // dynamic
 MS_REG_GPU_KERNEL_TWO(
   ReduceSum,
