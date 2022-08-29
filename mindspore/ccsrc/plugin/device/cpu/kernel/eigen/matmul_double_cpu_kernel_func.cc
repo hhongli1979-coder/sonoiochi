@@ -61,34 +61,6 @@ inline void matmul_b(const MatrixBase<Derived> &A, double *b_addr, double *outpu
 }
 
 template <typename T>
-void MatmulDoubleCpuKernelFunc::MatMul(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMatMulInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMatMulOutputsNum, kernel_name_);
-  const auto a_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  const auto b_addr = reinterpret_cast<T *>(inputs[1]->addr);
-  auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
-
-  using MatrixMap = Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>;
-  MatrixMap input0(a_addr, a_row_, a_col_);
-  MatrixMap input1(b_addr, b_row_, b_col_);
-  MatrixMap output(output_addr, out_row_, out_col_);
-  if (trans_a_) {
-    if (trans_b_) {
-      output.noalias() = input0.transpose() * input1.transpose();
-    } else {
-      output.noalias() = input0.transpose() * input1;
-    }
-  } else {
-    if (trans_b_) {
-      output.noalias() = input0 * input1.transpose();
-    } else {
-      output.noalias() = input0 * input1;
-    }
-  }
-}
-
-template <typename T>
 void MatmulDoubleCpuKernelFunc::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                              const std::vector<kernel::AddressPtr> &outputs) {
   if (input0_size_ >= kParallelDataNum) {
@@ -262,15 +234,18 @@ void MatmulDoubleCpuKernelFunc::InitFunc(const CNodePtr &kernel_node) {
 bool MatmulDoubleCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> &,
                                         const std::vector<kernel::AddressPtr> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMatMulInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMatMulOutputsNum, kernel_name_);
+  const auto a_addr = reinterpret_cast<double *>(inputs[0]->addr);
+  const auto b_addr = reinterpret_cast<double *>(inputs[1]->addr);
+  auto output_addr = reinterpret_cast<double *>(outputs[0]->addr);
   if (a_size_ == kAMatrixDimNum) {
-    if (dtype_ == kNumberTypeInt32) {
-      MatMul<int32_t>(inputs, outputs);
-    } else if (dtype_ == kNumberTypeFloat64) {
-      MatMul<double>(inputs, outputs);
-    } else if (dtype_ == kNumberTypeComplex64) {
-      MatMul<complex64>(inputs, outputs);
-    } else if (dtype_ == kNumberTypeComplex128) {
-      MatMul<complex128>(inputs, outputs);
+    if (trans_a_) {
+      Map<DoubleMatrix<ColMajor>> A(a_addr, a_col_, a_row_);
+      matmul_b(A, b_addr, output_addr, b_row_, b_col_, out_row_, out_col_, trans_b_);
+    } else {
+      Map<DoubleMatrix<RowMajor>> A(a_addr, a_row_, a_col_);
+      matmul_b(A, b_addr, output_addr, b_row_, b_col_, out_row_, out_col_, trans_b_);
     }
   } else {
     if (dtype_ == kNumberTypeFloat32) {
@@ -281,6 +256,20 @@ bool MatmulDoubleCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> &i
       LaunchKernel<Eigen::half>(inputs, outputs);
     } else if (dtype_ == kNumberTypeInt32) {
       LaunchKernel<int32_t>(inputs, outputs);
+    } else if (dtype_ == kNumberTypeInt16) {
+      LaunchKernel<int16_t>(inputs, outputs);
+    } else if (dtype_ == kNumberTypeInt8) {
+      LaunchKernel<int8_t>(inputs, outputs);
+    } else if (dtype_ == kNumberTypeUInt8) {
+      LaunchKernel<uint8_t>(inputs, outputs);
+    } else if (dtype_ == kNumberTypeUInt16) {
+      LaunchKernel<uint16_t>(inputs, outputs);
+    } else if (dtype_ == kNumberTypeUInt32) {
+      LaunchKernel<uint32_t>(inputs, outputs);
+    } else if (dtype_ == kNumberTypeUInt64) {
+      LaunchKernel<uint64_t>(inputs, outputs);
+    } else if (dtype_ == kNumberTypeBool) {
+      LaunchKernel<bool>(inputs, outputs);
     } else if (dtype_ == kNumberTypeInt64) {
       LaunchKernel<int64_t>(inputs, outputs);
     } else if (dtype_ == kNumberTypeComplex64) {
@@ -292,6 +281,7 @@ bool MatmulDoubleCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> &i
                         << "int32, int64, complex64, complex128, but got" << TypeIdToType(dtype_)->ToString();
     }
   }
+
   return true;
 }
 }  // namespace kernel
