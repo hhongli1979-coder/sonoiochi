@@ -21,7 +21,7 @@
 #include <sstream>
 
 #ifdef _MSC_VER
-#include <direct.h> // for _mkdir
+#include <direct.h>  // for _mkdir
 #endif
 
 #include "./securec.h"
