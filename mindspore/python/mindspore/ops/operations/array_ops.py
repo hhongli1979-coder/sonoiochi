@@ -1926,8 +1926,8 @@ class InvertPermutation(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Union(tuple[int], list[int])) - The input is constructed by multiple
-          integers, i.e., :math:`(y_1, y_2, ..., y_S)` representing the indices.
-          The values must include 0. There can be no duplicate values or negative values.
+           integers, i.e., :math:`(y_1, y_2, ..., y_S)` representing the indices.
+           The values must include 0. There can be no duplicate values or negative values.
           Only constant value is allowed. The maximum value must be equal to length of input_x.
 
     Outputs:
