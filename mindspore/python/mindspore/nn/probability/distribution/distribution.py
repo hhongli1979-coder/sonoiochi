@@ -379,9 +379,6 @@ class Distribution(Cell):
         """
         return self._get_dist_args(*args, **kwargs)
 
-    def _get_dist_type(self):
-        return raise_not_implemented_util('get_dist_type', self.name)
-
     def get_dist_type(self):
         """
         Return the type of the distribution.
@@ -390,6 +387,9 @@ class Distribution(Cell):
             string, the name of distribution.
         """
         return self._get_dist_type()
+
+    def _get_dist_type(self):
+        return raise_not_implemented_util('get_dist_type', self.name)
 
     def _raise_not_implemented_error(self, func_name):
         name = self.name
