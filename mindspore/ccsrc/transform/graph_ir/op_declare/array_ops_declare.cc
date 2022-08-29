@@ -153,7 +153,7 @@ REG_ADPT_DESC(IdentityNMakeTuple, kNameMakeTuple, ADPT_DESC(IdentityN))
 
 REG_ADPT_DESC(IdentityNDepend, kNameDepend, ADPT_DESC(IdentityN))
 
-REG_ADPT_DESC(IdentityNDependReturn, kNameReturn, ADPT_DESC(IdentityN))
+REG_ADPT_DESC(IdentityNReturn, kNameReturn, ADPT_DESC(IdentityN))
 
 // IdentityN
 }  // namespace mindspore::transform
