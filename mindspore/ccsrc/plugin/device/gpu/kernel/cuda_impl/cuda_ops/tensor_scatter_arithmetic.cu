@@ -38,9 +38,8 @@ __global__ void TensorScatterUpdateKernel(T *input, S *indices, T *update, T *ou
     }
     write_index += j;
     out_bound |= write_index >= output_size;
-    if (!out_bound) {
-      output[write_index] = update[read_index];
-    }
+    CUDA_KERNEL_ASSERT(!out_bound);
+    output[write_index] = update[read_index];
   }
 }
 
@@ -65,9 +64,8 @@ __global__ void TensorScatterMinKernel(T *input, S *indices, T *update, T *outpu
     }
     write_index += j;
     out_bound |= write_index >= output_size;
-    if (!out_bound) {
-      (void)MsAtomicMin(&output[write_index], update[read_index]);
-    }
+    CUDA_KERNEL_ASSERT(!out_bound);
+    (void)MsAtomicMin(&output[write_index], update[read_index]);
   }
 }
 
@@ -92,9 +90,8 @@ __global__ void TensorScatterMaxKernel(T *input, S *indices, T *update, T *outpu
     }
     write_index += j;
     out_bound |= write_index >= output_size;
-    if (!out_bound) {
-      (void)MsAtomicMax(&output[write_index], update[read_index]);
-    }
+    CUDA_KERNEL_ASSERT(!out_bound);
+    (void)MsAtomicMax(&output[write_index], update[read_index]);
   }
 }
 
@@ -119,9 +116,8 @@ __global__ void TensorScatterAddKernel(T *input, S *indices, T *update, T *outpu
     }
     write_index += j;
     out_bound |= write_index >= output_size;
-    if (!out_bound) {
-      (void)MsAtomicAdd(&output[write_index], update[read_index]);
-    }
+    CUDA_KERNEL_ASSERT(!out_bound);
+    (void)MsAtomicAdd(&output[write_index], update[read_index]);
   }
 }
 
@@ -146,9 +142,8 @@ __global__ void TensorScatterSubKernel(T *input, S *indices, T *update, T *outpu
     }
     write_index += j;
     out_bound |= write_index >= output_size;
-    if (!out_bound) {
-      (void)MsAtomicSub(&output[write_index], update[read_index]);
-    }
+    CUDA_KERNEL_ASSERT(!out_bound);
+    (void)MsAtomicSub(&output[write_index], update[read_index]);
   }
 }
 
@@ -173,9 +168,8 @@ __global__ void TensorScatterMulKernel(T *input, S *indices, T *update, T *outpu
     }
     write_index += j;
     out_bound |= write_index >= output_size;
-    if (!out_bound) {
-      (void)MsAtomicMul(&output[write_index], update[read_index]);
-    }
+    CUDA_KERNEL_ASSERT(!out_bound);
+    (void)MsAtomicMul(&output[write_index], update[read_index]);
   }
 }
 
@@ -200,9 +194,8 @@ __global__ void TensorScatterDivKernel(T *input, S *indices, T *update, T *outpu
     }
     write_index += j;
     out_bound |= write_index >= output_size;
-    if (!out_bound) {
-      (void)MsAtomicDiv(&output[write_index], update[read_index]);
-    }
+    CUDA_KERNEL_ASSERT(!out_bound);
+    (void)MsAtomicDiv(&output[write_index], update[read_index]);
   }
 }
 
