@@ -15,16 +15,21 @@
 
 """Define the grad rules of math related operations."""
 
+from tkinter import Image
 from mindspore.common import dtype as mstype
 from mindspore import nn
+from mindspore.mindspore.python.mindspore.numpy.math_ops import cos, sin
+from mindspore.mindspore.python.mindspore.ops.operations.array_ops import ScalarToTensor
+from mindspore.mindspore.python.mindspore.ops.operations.inner_ops import ScalarCast
 import mindspore.numpy as mnp
 import numpy as np
+import mindspore as ms
 from .. import functional as F
 from .. import operations as P
-from ..operations.math_ops import Trace, Bernoulli, Renorm
+from ..operations.math_ops import Polar, Trace, Bernoulli, Renorm
 from ..operations.math_ops import Real, Imag, Complex, Angle
-from ..operations.math_ops import ComplexAbs
-from ..functional import broadcast_gradient_args
+from ..operations.math_ops import ComplexAbs, Sign
+from ..functional import broadcast_gradient_args, grad
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
@@ -503,6 +508,25 @@ def get_bprop_angle(self):
         zero = zeros_like(dout)
         complex_dout = complex_op(dout, zero)
         return (neg_op(complex_dout * z),)
+
+    return bprop
+
+@bprop_getters.register(P.Polar)
+def get_bprop_polar(self):
+    """Grad definition for `Polar` operation."""
+    real_op = Real()
+    imag_op = Imag()
+    sgn_op = Sign()
+    complex_op = Complex()
+
+    def bprop(abs, angle, out, dout):
+        dout_re = real_op(dout)
+        dout_im = imag_op(dout)
+        dout_conj = complex_op(dout_re, -dout_im)
+        grad_abs = real_op(dout_conj*sgn_op(out))
+        out_mul_1_j = out*(complex_op(ms.Tensor([0.0],ms.float64), ms.Tensor([1.0], ms.float64)))
+        grad_angle = real_op(dout_conj*out_mul_1_j)
+        return (grad_abs, grad_angle, ) 
 
     return bprop
 

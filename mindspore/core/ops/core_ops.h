@@ -113,6 +113,7 @@ constexpr auto kCross = "Cross";
 constexpr auto kEditDistance = "EditDistance";
 constexpr auto kSparseSegmentMean = "SparseSegmentMean";
 constexpr auto kFFTWithSize = "FFTWithSize";
+constexpr auto kPolar = "Polar";
 
 // Arrays
 constexpr auto kLeftShift = "LeftShift";
@@ -982,6 +983,7 @@ GVAR_DEF(PrimitivePtr, kPrimCholesky, std::make_shared<Primitive>("Cholesky"));
 GVAR_DEF(PrimitivePtr, kPrimCholeskySolve, std::make_shared<Primitive>("CholeskySolve"));
 GVAR_DEF(PrimitivePtr, kPrimKLDivLossGrad, std::make_shared<Primitive>("KLDivLossGrad"));
 GVAR_DEF(PrimitivePtr, kPrimFFTWithSize, std::make_shared<Primitive>(kFFTWithSize));
+GVAR_DEF(PrimitivePtr, kPrimPolar, std::make_shared<Primitive>(kPolar));
 
 // linalg
 GVAR_DEF(PrimitivePtr, kPrimSvd, std::make_shared<Primitive>("Svd"));

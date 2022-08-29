@@ -15,6 +15,8 @@
 
 """Operators for math."""
 
+import mindspore
+from mindspore.ops.operations import math_ops as ops
 import numpy as np
 from ... import context
 from .. import signature as sig
@@ -6509,3 +6511,47 @@ class FFTWithSize(Primitive):
         validator.check_value_type('norm', norm, [str], self.name)
         validator.check_value_type('onesided', onesided, [bool], self.name)
         validator.check_value_type('signal_sizes', signal_sizes, [tuple, list], self.name)
+
+
+class Polar(Primitive):
+    r"""
+    Constructs a complex tensor whose elements are Cartesian coordinates corresponding to
+    the polar corrdinates with absolute value abs and angle angle.
+
+    math::
+        out = abs·cos(angle)+abs·sin(angle)·j
+
+    Note:
+        The input abs must be an absolute value.
+
+    Inputs:
+        - **abs** (Tensor) - The input tensor abs. types: float32, float64.
+        - **angle** (Tensor) - The input tensor angle. types: float32, float64.
+
+    Outputs:
+        Tensor, has the same shape as x, and when the dtype of input is float32,
+        the output must be complex64,when the dtype of input is float64,the output must be complex128.
+
+    Raises:
+        TypeError: If `abs` is not a Tensor.
+        TypeError: If `angle` is not a Tensor.
+        TypeError: If dtype of `abs` is not one of: float32, float64.
+        TypeError: If dtype of `angle` is not one of: float32, float64.
+        TypeError: If dtype of `abs` and dtype of 'angle' is not the same.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> abs = Tensor([1,2], mindspore.float64)
+        >>> angle = Tensor([np.pi/2,5*np.pi/4],mindspore.float64)
+        >>> net = ops.Polar()
+        >>> y = net(abs,angle)
+        >>> print(y)
+        [(0.0000+1.0000j),(-1.4142-1.4142j),dtype=torch.complex]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Polar"""
+        self.init_prim_io_names(inputs=['abs', 'angle'], outputs=['y'])
