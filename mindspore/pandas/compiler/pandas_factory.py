@@ -572,11 +572,14 @@ class CumProd:
 
 
 class Apply:
-    def __init__(self, func, **kwargs):
-        self.func = func
+    def __init__(self, **kwargs):
         self.kwargs = kwargs
         self.convert_dtype = kwargs.pop('convert_dtype', None)
         self.apply_to_series = True if self.convert_dtype is not None else False
+        # rename argument fn to func
+        fn = self.kwargs.pop('fn', None)
+        if fn is not None:
+            self.func = fn
 
     def __call__(self, df):
         if self.apply_to_series:
@@ -628,6 +631,10 @@ class Reindex:
 class ApplyMap:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
+        # rename argument fn to func
+        fn = self.kwargs.pop('fn', None)
+        if fn is not None:
+            self.kwargs['func'] = fn
 
     def __call__(self, df):
         return df.applymap(**self.kwargs)
@@ -862,3 +869,6 @@ class ToCSV:
             if len(self.buffer_df) > self.chunksize:
                 self.buffer_df.to_csv(self.filepath, mode='a')
                 self.buffer_df = None
+def noop():
+    return (lambda x: x)
+

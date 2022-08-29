@@ -32,4 +32,6 @@ process_mode = "stream"      #batch or stream
 stream_parallelism = 3     # this is how many workers per task chain
 ops_per_chain = 100   # limit on # ops per task chain
 stream_repartition = False # repartition on the columns
-stream_graph_partitioning = 'longest_path'
+stream_graph_partitioning = 'none'
+
+#stream_graph_partitioning = 'longest_path'

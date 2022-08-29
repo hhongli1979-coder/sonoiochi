@@ -59,7 +59,10 @@ class DataFrame():
 
     @node_id.setter
     def node_id(self, node_id):
-        self.backend_frame.node_id = node_id
+        try:
+            self.backend_frame.node_id = node_id
+        except:
+            raise("can't get nodeid", self.backend_frame)
 
     @property
     def _index(self):
@@ -142,7 +145,7 @@ class DataFrame():
             elif limit <= 0:
                 raise ValueError("limit must be greater than 0")
         output_dataframe = self._qc.fillna(
-            input_dataframe=self,
+            self,
             squeeze_self=False,
             squeeze_value=False,
             value=value,
@@ -259,7 +262,7 @@ class DataFrame():
             return result
         else:
             outer_kwargs = dict()
-            outer_kwargs['func'] = func
+            outer_kwargs['fn'] = func
             outer_kwargs['axis'] = axis
             outer_kwargs['raw'] = raw
             outer_kwargs['result_type'] = result_type
@@ -1199,7 +1202,7 @@ class DataFrame():
             raise ValueError(f"na_action must be 'ignore' or None, Got {na_action}")
         if not callable(func):
             raise TypeError(f"the first argument must be callable")
-        return self._qc.applymap(self, func, na_action, **kwargs)
+        return self._qc.applymap(self, fn=func, na_action=na_action, **kwargs)
 
     def __getattr__(self, item: str):
         return self._qc.getitem_column(self, item)
@@ -1504,7 +1507,7 @@ class DataFrame():
                             f"got {type(regex)}")
         if method not in ['pad', 'ffill', 'bfill', None]:
             raise ValueError(f"Parameter 'method' should be 'pad', 'ffill', 'bfill' or None, got {method}")
-        return self._qc.replace(self, to_replace, value, inplace, limit, regex, method)
+        return self._qc.replace(self, to_replace=to_replace, value=value, inplace=inplace, limit=limit, regex=regex, method=method)
 
     def iterrows(self):
         iterator = DataFrameIterator(self, 0)

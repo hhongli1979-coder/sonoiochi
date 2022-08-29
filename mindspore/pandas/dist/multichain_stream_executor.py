@@ -82,6 +82,8 @@ class MultichainStreamExecutor:
                         fn = ff.basic_sum(**args)
                     elif func == Function.UDF:
                         fn = args.pop('fn')
+                    else:
+                        fn = getattr(ff,str(func))
                     self.build_map(op_chain, node_id, fn)
                     
                 elif name == Operator.REDUCE:

@@ -49,6 +49,7 @@ class Operator(Enum):
     TASKCHAIN = 16
     REDUCEBYKEY = 17
     SOURCEREP = 18
+    MAP2 = 19
 
     def __str__(self):
         str_map: dict = {
@@ -105,6 +106,14 @@ class Function(Enum):
     UDF = 100
     NODE = 200
     TASKCHAIN = 201
+    GETITEM = 300
+    SETITEM = 301
+    APPLY = 302
+    REPLACE = 303
+    DROP = 304
+    FILLNA = 305
+    APPLYMAP = 306
+    NOOP = 307
 
     def __str__(self):
         str_map: dict = {
@@ -125,13 +134,22 @@ class Function(Enum):
             Function.COUNTW: 'count',
             Function.RANK: 'rank',
             Function.COMPOP: 'compop',
-            Function.PROJECT1: 'project-1',
+            Function.PROJECT1: 'get_item',
+            #Function.PROJECT1: 'project-1',
             Function.PROJECTN: 'project-n',
             Function.SELECT: 'select',
             Function.TO_CSV: 'to_csv',
             Function.UDF: 'UDF',
             Function.NODE: 'NODE_REFERENCE',
-            Function.TASKCHAIN: 'TASKCHAIN'
+            Function.TASKCHAIN: 'TASKCHAIN',
+            Function.GETITEM: 'get_item',
+            Function.SETITEM: 'set_item',
+            Function.APPLY: 'apply',
+            Function.REPLACE: 'replace',
+            Function.DROP: 'drop',
+            Function.FILLNA: 'fill_na',
+            Function.APPLYMAP: 'applymap',
+            Function.NOOP: 'noop',
         }
         try:
             str = str_map[self]
@@ -139,7 +157,6 @@ class Function(Enum):
             return "Unknown"
         else:
             return str
-
 
 fn_op_map: dict = {
     # Maintain a dictionary of { opname: run-time function }
@@ -159,11 +176,20 @@ fn_op_map: dict = {
     Function.ISNA: Operator.SCALARF,
     Function.MERGE: Operator.JOIN,
     Function.COMPOP: Operator.SCALARF,
+    #Function.PROJECT1: Operator.MAP1,
+    #Function.PROJECTN: Operator.MAP1,
     Function.PROJECT1: Operator.PROJECT,
     Function.PROJECTN: Operator.PROJECT,
     Function.SELECT: Operator.SELECT,
     Function.TO_CSV: Operator.SINK,
     Function.NODE: Operator.SOURCE,
+    Function.GETITEM: Operator.MAP1,
+    Function.SETITEM: Operator.MAP2,
+    Function.APPLY: Operator.MAP1,
+    Function.REPLACE: Operator.MAP1,
+    Function.DROP: Operator.MAP1,
+    Function.FILLNA: Operator.MAP1,
+    Function.APPLYMAP: Operator.MAP1,
 }
 
 

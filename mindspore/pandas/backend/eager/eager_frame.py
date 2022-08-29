@@ -19,6 +19,7 @@ else:
 
 class EagerFrame(BaseFrame):
     def __init__(self, partitions=None):
+        super(EagerFrame, self).__init__()
         """
         Parameters:
         ----------

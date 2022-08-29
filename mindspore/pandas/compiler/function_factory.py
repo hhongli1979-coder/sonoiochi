@@ -125,8 +125,8 @@ class FunctionFactory:
         return cls.ff_.CumProd(axis=axis, skipna=skipna, *args, **kwargs)
 
     @classmethod
-    def apply(cls, func, **kwargs):
-        return cls.ff_.Apply(func, **kwargs)
+    def apply(cls, **kwargs):
+        return cls.ff_.Apply(**kwargs)
 
     @classmethod
     def all(cls, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
@@ -243,3 +243,7 @@ class FunctionFactory:
     @classmethod
     def to_csv(cls, file_path, chunksize, **kwargs):
         return cls.ff_.ToCSV(file_path, chunksize, **kwargs)
+
+    @classmethod
+    def noop(cls, **kwargs):
+        return cls.ff_.noop(**kwargs)
