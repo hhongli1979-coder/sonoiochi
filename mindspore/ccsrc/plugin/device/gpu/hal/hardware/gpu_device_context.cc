@@ -599,13 +599,15 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
   if (!profiler_inst->GetEnableFlag()) {
 #endif
     auto lock = LockLaunchKernel(stream);
-    MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
+    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
     ret = DoLaunchKernel(kernel, inputs, workspace, outputs, stream);
+    MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
 #ifndef ENABLE_SECURITY
   } else {
     auto lock = LockLaunchKernel(stream);
-    MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
+    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs, stream);
+    MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
   }
 #endif
   if (!ret) {
@@ -755,6 +757,20 @@ DeprecatedInterface *GPUDeviceContext::GetDeprecatedInterface() {
     deprecated_interface_ = std::make_unique<GPUDeprecatedInterface>();
   }
   return deprecated_interface_.get();
+}
+
+std::shared_ptr<void> GPUDeviceResManager::AllocateHostMemory(size_t size) const {
+  void *ptr;
+  if (CudaDriver::AllocHostPinnedMem(size, &ptr) != size) {
+    MS_LOG(ERROR) << "Failed to allow host pinned memory.";
+    return nullptr;
+  }
+
+  return std::shared_ptr<void>(ptr, [](void *ptr) -> void {
+    if (ptr != nullptr) {
+      CudaDriver::FreeHostPinnedMem(ptr);
+    }
+  });
 }
 
 MS_REGISTER_DEVICE(kGPUDevice, GPUDeviceContext);
