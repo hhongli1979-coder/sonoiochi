@@ -56,6 +56,7 @@ __all__ = ['Softmin',
            'CELU',
            'Threshold',
            'Mish'
+           'GLU'
            ]
 
 
@@ -1434,6 +1435,31 @@ class Mish(Cell):
         return self.mish(input_x)
 
 
+class GLU(Cell):
+    r"""Applies the gated linear unit function
+    :math:`{GLU}(a, b)= a \otimes \sigma(b)` where :math:`a` is the first half
+    of the input matrices and :math:`b` is the second half.
+    Args:
+        dim (int): the dimension on which to split the input. Default: -1
+    Shape:
+        - Input: :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional
+          dimensions
+        - Output: :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`
+    Examples::
+        >>> m = nn.GLU()
+        >>> inputs = ops.ones(4, 2)
+        >>> outputs = m(inputs)
+    """
+    def __init__(self, dim: int = -1):
+        super().__init__()
+        self.split = P.Split(dim, 2)
+        self.sigmoid = P.Sigmoid()
+
+    def construct(self, inputs):
+        a, b = self.split(inputs)
+        return a * self.sigmoid(b)
+
+
 _activation = {
     'softmin': Softmin,
     'softmax': Softmax,
@@ -1458,7 +1484,8 @@ _activation = {
     'softshrink': SoftShrink,
     'hshrink': HShrink,
     'threshold': Threshold,
-    'mish': Mish
+    'mish': Mish,
+    'glu' : GLU
 }
 
 
