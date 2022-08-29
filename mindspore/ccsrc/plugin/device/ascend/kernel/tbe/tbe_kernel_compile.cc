@@ -761,12 +761,15 @@ void TbeKernelCompileManager::TbeGenSplitInfo(const KernelGraphPtr &kernel_graph
   }
   for (const auto &node : node_list) {
     if (!OpSliceUtil::SetOpSliceInfo(node, true)) {
-      MS_LOG(WARNING) << "Get op slice info from calculation by template failed, node name: "
-                      << node->fullname_with_scope();
+      MS_LOG(INFO) << "Get op slice info from calculation by template failed, node name: "
+                   << node->fullname_with_scope();
     }
     if (GetOpInfo(node).empty()) {
-      MS_LOG(WARNING) << "Get op slice info from TBE compilation module interface API  failed, node name: "
-                      << node->fullname_with_scope();
+      MS_LOG(INFO) << "Get op slice info from TBE compilation module interface API  failed, node name: "
+                   << node->fullname_with_scope();
+    }
+    if (!common::AnfAlgo::HasNodeAttr(kAttrOpSliceInfo, node)) {
+      MS_LOG(WARNING) << "Set op slice info for node: " << node->fullname_with_scope() << " failed.";
     }
   }
 }

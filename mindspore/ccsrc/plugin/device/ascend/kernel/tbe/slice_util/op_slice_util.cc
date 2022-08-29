@@ -64,8 +64,8 @@ bool OpSliceUtil::SetOpSliceInfo(const CNodePtr &node, const bool &support_strid
   MS_EXCEPTION_IF_NULL(op_info);
   auto slice_info_filler = QuerySliceInfoFiller(op_info->slice_pattern());
   if (slice_info_filler == nullptr) {
-    MS_LOG(WARNING) << "Node: " << node_name << " with slice pattern: " << op_info->slice_pattern()
-                    << "is not currently supported";
+    MS_LOG(INFO) << "Node: " << node_name << " with slice pattern: " << op_info->slice_pattern()
+                 << " is not currently supported";
     return false;
   }
 
@@ -251,8 +251,7 @@ bool OpSliceUtil::SetElemWiseSliceInfo(const CNodePtr &node, std::vector<AxisSpl
   const auto node_name = node->fullname_with_scope();
   const auto ret = CheckElemwiseInputAndOutput(node, has_scalar);
   if (!ret) {
-    MS_LOG(WARNING) << "Check ELEMENT_WISE input and output for node: " << node_name
-                    << " failed, will not set slice info";
+    MS_LOG(INFO) << "Check ELEMENT_WISE input and output for node: " << node_name << " failed, will not set slice info";
     return false;
   }
 
@@ -268,8 +267,8 @@ bool OpSliceUtil::SetElemWiseSliceInfo(const CNodePtr &node, std::vector<AxisSpl
     if (split_size > kFiveDimOmitSplitSize) {
       split_size -= kFiveDimOmitSplitSize;
     } else {
-      MS_LOG(WARNING) << "Split size of five dim node: " << node_name
-                      << " is less or equal than 1, can not set slice info";
+      MS_LOG(INFO) << "Split size of five dim node: " << node_name
+                   << " is less or equal than 1, can not set slice info";
       return false;
     }
   }
@@ -281,8 +280,7 @@ bool OpSliceUtil::SetElemWiseSliceInfo(const CNodePtr &node, std::vector<AxisSpl
     if (split_size > kFragzOmitSplitSize) {
       split_size -= kFragzOmitSplitSize;
     } else {
-      MS_LOG(WARNING) << "Split size of Fragz node: " << node_name
-                      << " is less or equal than 2, can not set slice info";
+      MS_LOG(INFO) << "Split size of Fragz node: " << node_name << " is less or equal than 2, can not set slice info";
       return false;
     }
   }
@@ -309,12 +307,12 @@ bool OpSliceUtil::CheckElemwiseInputAndOutput(const CNodePtr &node, const bool &
   const auto node_name = node->fullname_with_scope();
   auto output_size = AnfUtils::GetOutputTensorNum(node);
   if (output_size != 1 && !has_scalar) {
-    MS_LOG(WARNING) << "Output size of node: " << node_name << " is " << output_size << ", not equal to 1";
+    MS_LOG(INFO) << "Output size of node: " << node_name << " is " << output_size << ", not equal to 1";
     return false;
   }
   auto input_size = AnfUtils::GetInputTensorNum(node);
   if (input_size == 0) {
-    MS_LOG(WARNING) << "Node: " << node_name << " does not have any input";
+    MS_LOG(INFO) << "Node: " << node_name << " does not have any input";
     return false;
   }
   // dim size of shape and format of all inputs and outputs should be the same
@@ -323,8 +321,8 @@ bool OpSliceUtil::CheckElemwiseInputAndOutput(const CNodePtr &node, const bool &
   for (size_t i = 0; i < input_size; ++i) {
     auto format = GetInputFormat(node, i);
     if (format != output0_format) {
-      MS_LOG(WARNING) << "Format of input " << i << " of node: " << node_name
-                      << " is different from format of output 0, " << format << " vs " << output0_format;
+      MS_LOG(INFO) << "Format of input " << i << " of node: " << node_name << " is different from format of output 0, "
+                   << format << " vs " << output0_format;
       return false;
     }
     if (AnfUtils::IsDimUnknown(common::AnfAlgo::GetInputNode(node, i))) {
@@ -332,8 +330,8 @@ bool OpSliceUtil::CheckElemwiseInputAndOutput(const CNodePtr &node, const bool &
     }
     auto input_dim_size = GetInputDeviceShapeForTbeBuild(node, i).size();
     if ((input_dim_size != 0 || !has_scalar) && (input_dim_size != dim_size)) {
-      MS_LOG(WARNING) << "Dim size of input " << i << " of node: " << node_name << " is different from output 0 , "
-                      << input_dim_size << " vs " << dim_size;
+      MS_LOG(INFO) << "Dim size of input " << i << " of node: " << node_name << " is different from output 0 , "
+                   << input_dim_size << " vs " << dim_size;
       return false;
     }
   }
@@ -345,8 +343,8 @@ bool OpSliceUtil::SetElemWiseBroadcastSliceInfo(const CNodePtr &node, std::vecto
   MS_EXCEPTION_IF_NULL(node);
   const auto node_name = node->fullname_with_scope();
   if (!CheckElemwiseBroadcastInputAndOutput(node)) {
-    MS_LOG(WARNING) << "Check ELEMENT_WISE_BROADCAST input and output for node: " << node_name
-                    << " failed, will not set slice info";
+    MS_LOG(INFO) << "Check ELEMENT_WISE_BROADCAST input and output for node: " << node_name
+                 << " failed, will not set slice info";
     return false;
   }
   auto input0_shape = GetInputDeviceShapeForTbeBuild(node, 0);
@@ -386,35 +384,34 @@ bool OpSliceUtil::CheckElemwiseBroadcastInputAndOutput(const CNodePtr &node) {
   const auto node_name = node->fullname_with_scope();
   const auto input_size = AnfUtils::GetInputTensorNum(node);
   if (input_size != 2) {
-    MS_LOG(WARNING) << "Input size of node: " << node_name << " must equal to 2, but " << input_size;
+    MS_LOG(INFO) << "Input size of node: " << node_name << " must equal to 2, but " << input_size;
     return false;
   }
   const auto output_size = AnfUtils::GetOutputTensorNum(node);
   if (output_size != 1) {
-    MS_LOG(WARNING) << "Output size of node: " << node_name << " must equal to 1, but " << output_size;
+    MS_LOG(INFO) << "Output size of node: " << node_name << " must equal to 1, but " << output_size;
     return false;
   }
   if (common::AnfAlgo::IsScalarInput(node, 0) || common::AnfAlgo::IsScalarInput(node, 1)) {
-    MS_LOG(WARNING) << "Inputs of node: " << node_name << " has scalar shape";
+    MS_LOG(INFO) << "Inputs of node: " << node_name << " has scalar shape";
     return false;
   }
   const auto input0_dim_size = GetInputDeviceShapeForTbeBuild(node, 0).size();
   const auto input1_dim_size = GetInputDeviceShapeForTbeBuild(node, 1).size();
   if (input0_dim_size == input1_dim_size) {
-    MS_LOG(WARNING) << "Dim sizes of inputs of node: " << node_name << " should not be same, got input[0]("
-                    << input0_dim_size << ") vs input[1](" << input1_dim_size << ")";
+    MS_LOG(INFO) << "Dim sizes of inputs of node: " << node_name << " should not be same, got input[0]("
+                 << input0_dim_size << ") vs input[1](" << input1_dim_size << ")";
     return false;
   }
   const auto more_dim_size = std::max(input0_dim_size, input1_dim_size);
   if (more_dim_size == 0) {
-    MS_LOG(WARNING) << "Max dim sizes of inputs of node: " << node_name << " is 0";
+    MS_LOG(INFO) << "Max dim sizes of inputs of node: " << node_name << " is 0";
     return false;
   }
   const auto output_dim_size = GetOutputDeviceShapeForTbeBuild(node, 0).size();
   if (more_dim_size != output_dim_size) {
-    MS_LOG(WARNING) << "The max dim size of inputs of node: " << node_name
-                    << " should match output dim size, got input(" << more_dim_size << ") vs output(" << output_dim_size
-                    << ")";
+    MS_LOG(INFO) << "The max dim size of inputs of node: " << node_name << " should match output dim size, got input("
+                 << more_dim_size << ") vs output(" << output_dim_size << ")";
     return false;
   }
   MS_LOG(DEBUG) << "Check ELEMENT_WISE_BROADCAST input and output for node: " << node_name << " success";
@@ -544,7 +541,7 @@ bool OpSliceUtil::SetReduceSliceInfo(const CNodePtr &node, std::vector<AxisSplit
   auto reduced_axes = kernel::GetReduceAttrAxis(node);
   MS_LOG(DEBUG) << "The reduced axes of node: " << node->fullname_with_scope() << " is " << reduced_axes;
   if (!CheckReduceInputAndOutput(node)) {
-    MS_LOG(WARNING) << "Check REDUCE input and output for node: " << node_name << " failed, will not set slice info";
+    MS_LOG(INFO) << "Check REDUCE input and output for node: " << node_name << " failed, will not set slice info";
     return false;
   }
   const auto input0_dim_size = GetInputDeviceShapeForTbeBuild(node, 0).size();
@@ -568,7 +565,7 @@ bool OpSliceUtil::SetReduceSliceInfo(const CNodePtr &node, std::vector<AxisSplit
     for (size_t i = 0; i < input_size; ++i) {
       EmplaceInputSplitInfo(axis_split_map, i, axis, sup_sw);
     }
-    EmplaceOutputSplitInfo(axis_split_map, keep_dim ? axis : axes_count, axis, sup_sw);
+    EmplaceOutputSplitInfo(axis_split_map, 0, keep_dim ? axis : axes_count, sup_sw);
     ++axes_count;
     (void)axis_split_maps.emplace_back(axis_split_map);
   }
@@ -580,25 +577,25 @@ bool OpSliceUtil::CheckReduceInputAndOutput(const CNodePtr &node) {
   const auto node_name = node->fullname_with_scope();
   const auto input_size = AnfUtils::GetInputTensorNum(node);
   if (input_size == 0) {
-    MS_LOG(WARNING) << "Input size of node: " << node_name << " is 0";
+    MS_LOG(INFO) << "Input size of node: " << node_name << " is 0";
     return false;
   }
   const auto output_size = AnfUtils::GetOutputTensorNum(node);
   if (output_size != 1) {
-    MS_LOG(WARNING) << "Output size of node: " << node_name << " should be 1, but got " << output_size;
+    MS_LOG(INFO) << "Output size of node: " << node_name << " should be 1, but got " << output_size;
     return false;
   }
   const auto input0_dim_size = GetInputDeviceShapeForTbeBuild(node, 0).size();
   if (input0_dim_size == 0) {
-    MS_LOG(WARNING) << "The dim size of input 0 of node: " << node_name << " is 0";
+    MS_LOG(INFO) << "The dim size of input 0 of node: " << node_name << " is 0";
     return false;
   }
   const auto output0_format = GetOutputFormat(node, 0);
   for (size_t i = 0; i < input_size; ++i) {
     const auto format = GetInputFormat(node, i);
     if (format != output0_format) {
-      MS_LOG(WARNING) << "The format of input " << i << " of node: " << node_name << " is different from output, "
-                      << format << " vs " << output0_format;
+      MS_LOG(INFO) << "The format of input " << i << " of node: " << node_name << " is different from output, "
+                   << format << " vs " << output0_format;
       return false;
     }
   }

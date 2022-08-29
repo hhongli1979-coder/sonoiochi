@@ -28,7 +28,6 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_broadcast_selecter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_reduce_selecter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_property_checker.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "backend/common/optimizer/helper.h"
 
 #include "include/common/utils/json_operation_utils.h"
@@ -359,17 +358,18 @@ bool TbeKernelSelect::IsShapeMatchFormat(const ShapeVector &shape, const std::st
 
 bool TbeKernelSelect::IsShapeMatchFormatFilterRNN(const ShapeVector &shape, const std::string &format) {
   if (format == kOpFormat_FRACTAL_ZN_RNN || format == kOpFormat_ND_RNN_BIAS) {
-    int64_t input_size = 1;
-    int64_t hidden_size = 1;
-    if (common::AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode_ptr_)) {
-      hidden_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode_ptr_, kAttrHiddenSize);
+    if (!common::AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode_ptr_) ||
+        !common::AnfAlgo::HasNodeAttr(kAttrInputSize, cnode_ptr_)) {
+      return false;
     }
-    if (common::AnfAlgo::HasNodeAttr(kAttrInputSize, cnode_ptr_)) {
-      input_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode_ptr_, kAttrInputSize);
-    }
+    auto hidden_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode_ptr_, kAttrHiddenSize);
+    auto input_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode_ptr_, kAttrInputSize);
     // kOpFormat_FRACTAL_ZN_RNN
     if (format == kOpFormat_FRACTAL_ZN_RNN) {
-      auto dim_last2 = SizeToLong(shape[shape.size() - kDim2]);
+      if (shape.size() < kDim2) {
+        return false;
+      }
+      auto dim_last2 = shape[shape.size() - kDim2];
       if ((dim_last2 != abstract::Shape::SHP_ANY) && (dim_last2 != input_size && dim_last2 != hidden_size) &&
           (dim_last2 != input_size + hidden_size)) {
         return false;
@@ -377,7 +377,10 @@ bool TbeKernelSelect::IsShapeMatchFormatFilterRNN(const ShapeVector &shape, cons
     }
     // kOpFormat_ND_RNN_BIAS
     if (format == kOpFormat_ND_RNN_BIAS) {
-      auto dim_last1 = SizeToLong(shape[shape.size() - 1]);
+      if (shape.size() < 1) {
+        return false;
+      }
+      auto dim_last1 = shape[shape.size() - 1];
       if ((dim_last1 != abstract::Shape::SHP_ANY) && (dim_last1 % hidden_size != 0)) {
         return false;
       }

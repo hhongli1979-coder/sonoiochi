@@ -239,6 +239,8 @@ void FFTSPlusGraphOptimizer::OptimizeSubGraph(const KernelGraphPtr &subgraph) {
 void FFTSPlusGraphOptimizer::OptimizeGraph(const KernelGraphPtr &kernel_graph) {
   MS_LOG(INFO) << "[FFTSPlus] Start Optimize graph " << kernel_graph->graph_id() << ".";
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  // cppcheck-suppress *
+  auto manager = Manage(kernel_graph, true);
   // Pre partition
   std::vector<KernelGraphPtr> subgraph_list;
   auto partition = GraphPartition();

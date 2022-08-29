@@ -35,6 +35,7 @@
 namespace mindspore {
 namespace device {
 namespace tiling {
+namespace {
 constexpr auto COMPILE_INFO_KEY = "compile_info_key";
 constexpr auto COMPILE_INFO_JSON = "compile_info_json";
 constexpr auto ATOMIC_COMPILE_INFO_KEY = "_atomic_compile_info_key";
@@ -44,6 +45,12 @@ constexpr auto CONSTANTOP = "Constant";
 constexpr auto ATTR_NAME_WEIGHTS = "value";
 constexpr auto PARAM_DYNAMIC = "dynamic";
 constexpr auto EXT_ATTR_ATOMIC_WORKSPACE_INFO = "sub_node_workspace_info";
+
+bool SkipOpConvert(const std::string &op_type) {
+  static const std::unordered_set<std::string> kSkipOpTypeSet = {"Cast", "Pad"};
+  return kSkipOpTypeSet.count(op_type) != 0;
+}
+}  // namespace
 
 std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) const {
   static const std::map<std::string, std::string> kOpTypeMap = {
@@ -166,7 +173,7 @@ void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPt
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(*op_desc);
   auto primitive = GetCNodePrimitive(node);
-  if (primitive == nullptr) {
+  if (primitive == nullptr || SkipOpConvert(primitive->name())) {
     return;
   }
 
@@ -184,11 +191,11 @@ void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPt
     }
 
     // Should add more types.
-    if (value->isa<IntegerImm>()) {
+    if (value->isa<Int64Imm>()) {
       (void)::ge::AttrUtils::SetInt(*(*op_desc), ge_attr_name, GetValue<int64_t>(value));
     } else if (value->isa<StringImm>()) {
       (void)::ge::AttrUtils::SetStr(*(*op_desc), ge_attr_name, GetValue<string>(value));
-    } else if (value->isa<FloatImm>()) {
+    } else if (value->isa<FP32Imm>()) {
       (void)::ge::AttrUtils::SetFloat(*(*op_desc), ge_attr_name, GetValue<float>(value));
     } else if (value->isa<BoolImm>()) {
       (void)::ge::AttrUtils::SetBool(*(*op_desc), ge_attr_name, GetValue<bool>(value));

@@ -380,22 +380,12 @@ std::shared_ptr<OpInfo> OpLib::FindOp(const std::string &op_name, OpImplyType im
     auto op_info = begin->second;
     // if not dynamic shape, get opinfo immediately
     if (!is_dynamic_shape) {
-      MS_LOG(DEBUG) << "Find static opinfo " << op_name;
+      MS_LOG(DEBUG) << "Find static opinfo " << sb_node_name;
       return op_info;
-    }
-    if (imply_type == kTBE) {
-      op_info = std::make_shared<OpInfo>(*begin->second);
-      MS_EXCEPTION_IF_NULL(op_info);
-      for (const auto &iter_input : op_info->inputs_ptr()) {
-        iter_input->set_formats(iter_input->unknowshape_formats());
-      }
-      for (const auto &iter_output : op_info->outputs_ptr()) {
-        iter_output->set_formats(iter_output->unknowshape_formats());
-      }
     }
     // The dynamic shape operator is preferred
     if (op_info->dynamic_shape()) {
-      MS_LOG(DEBUG) << "Find dynamic opinfo " << op_name;
+      MS_LOG(DEBUG) << "Find dynamic opinfo " << sb_node_name;
       return op_info;
     }
     (void)op_info_list.emplace_back(op_info);

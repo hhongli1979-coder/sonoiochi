@@ -19,6 +19,7 @@ from mindspore.ops.op_info_register import load_super_bar_config
 super_bar_config = {
     "NodeMap": {
         "Adam": "ApplyAdamD",
+        "AdaptiveMaxPool2D": "AdaptiveMaxPool2d",
         "ApplyAdadelta": "ApplyAdadeltaD",
         "ApplyAdagrad": "ApplyAdagradD",
         "ApplyAdagradDA": "ApplyAdagradDAD",
@@ -43,6 +44,8 @@ super_bar_config = {
         "BCEWithLogitsLoss": "SigmoidCrossEntropyWithLogitsV2",
         "BNInference": "BNInferenceD",
         "BroadcastTo": "BroadcastToD",
+        "CeLU": "CeluV2",
+        "Concat": "ConcatD",
         "Conv2DBackpropFilter": "Conv2DBackpropFilterD",
         "Conv2DBackpropInput": "Conv2DBackpropInputD",
         "Conv2DTranspose": "Conv2DTransposeD",
@@ -70,6 +73,8 @@ super_bar_config = {
         "HShrinkGrad": "HardShrinkGrad",
         "HSigmoid": "HardSigmoid",
         "HSigmoidGrad": "HardSigmoidGrad",
+        "HSwish": "HardSwish",
+        "HSwishGrad": "HardSwishGrad",
         "IndexAdd": "InplaceIndexAdd",
         "InplaceAdd": "InplaceAddD",
         "InplaceSub": "InplaceSubD",
@@ -92,6 +97,7 @@ super_bar_config = {
         "ReduceAll": "ReduceAllD",
         "ReduceAny": "ReduceAnyD",
         "ReduceMax": "ReduceMaxD",
+        "ReduceMean": "ReduceMeanD",
         "ReduceMin": "ReduceMinD",
         "ReduceProd": "ReduceProdD",
         "ReduceSum": "ReduceSumD",
@@ -100,13 +106,14 @@ super_bar_config = {
         "ReLU6Grad": "Relu6Grad",
         "ReLUV2": "ReluV2",
         "ResizeBilinear": "ResizeBilinearV2D",
+        "ResizeBilinearGrad": "ResizeBilinearV2Grad",
         "ResizeNearestNeighbor": "ResizeNearestNeighborV2D",
         "ResizeNearestNeighborGrad": "ResizeNearestNeighborV2GradD",
         "ReverseV2": "ReverseV2D",
         "SeLU": "Selu",
         "Slice": "SliceD",
-        "SoftMax": "SoftMaxV2",
         "Softmax": "SoftmaxV2",
+        "SoftMax": "SoftMaxV2",
         "SoftmaxV2WithDropoutDoMaskV3": "SoftmaxV2WithDropOutDoMaskV3D",
         "SpaceToBatchND": "SpaceToBatchNDD",
         "SparseApplyAdadelta": "SparseApplyAdadeltaD",
@@ -126,17 +133,13 @@ super_bar_config = {
         "TopK": "TopKD",
         "Transpose": "TransposeD",
         "TransposeNOD": "Transpose",
-        "UnsortedSegmentMax": "UnsortedSegmentMaxD",
-        "UnsortedSegmentMin": "UnsortedSegmentMinD",
         "UnsortedSegmentProd": "UnsortedSegmentProdD",
         "UnsortedSegmentSum": "UnsortedSegmentSumD",
         "Unstack": "Unpack",
-        "AdaptiveMaxPool2D": "AdaptiveMaxPool2d",
-        "KLDivLoss": "KLDiv",
-        "HSwishGrad": "HardSwishGrad",
-        "HSwish": "HardSwish",
     },
     "DynamicShapeNode": {
+        "ArgminV2": "ArgMin",
+        "Concat": "ConcatD",
         "Conv2DBackpropFilter": "Conv2DBackpropFilter",
         "Conv2DBackpropInput": "Conv2DBackpropInput",
         "Div": "Div",
@@ -144,20 +147,19 @@ super_bar_config = {
         "DynamicResizeNearestNeighbor": "ResizeNearestNeighborV2",
         "Fill": "Fill",
         "Gather": "GatherV2",
+        "HSwish": "HardSwish",
+        "HSwishGrad": "HardSwishGrad",
         "OneHot": "OneHot",
+        "ReduceMean": "ReduceMean",
         "ReduceSum": "ReduceSum",
+        "ResizeBilinearGrad": "ResizeBilinearV2Grad",
         "ResizeNearestNeighborGrad": "ResizeNearestNeighborV2Grad",
         "SparseGatherV2": "GatherV2",
+        "SquareSumAll": "SquareSumAll",
         "StridedSlice": "StridedSlice",
         "Tile": "Tile",
         "Transpose": "Transpose",
         "UnsortedSegmentSum": "UnsortedSegmentSum",
-        "ArgminV2": "ArgMin",
-        "CeLU": "CeluV2",
-        "SquareSumAll": "SquareSumAll",
-        "KLDivLoss": "KLDiv",
-        "HSwishGrad": "HardSwishGrad",
-        "HSwish": "HardSwish",
     },
     "NodeAttrMap": {
         "Conv2D": {
@@ -288,6 +290,10 @@ super_bar_config = {
         },
         "ArgMin": {
             "dimension": "axis"
+        },
+        "LpNorm": {
+            "axes": "axis",
+            "keepdim": "keep_dims"
         }
     },
     "AttrDefaultValue": {
@@ -332,8 +338,9 @@ super_bar_config = {
         "Conv2DBackpropInput": [2, 1, 0],
         "Conv2DBackpropFilter": [2, 0, 1]
     },
-    "SkipNodes": ["Reshape", "UnsortedSegmentSum", "ReduceMean", "DynamicGRUV2", "DynamicRNN", "SpaceToBatch",
-                  "BatchToSpace", "Concat", "Identity", "ScatterNd", "BiasAddGrad", "Squeeze"]
+    "SkipNodes": ["Reshape", "Identity", "ScatterNd", "DynamicGRUV2", "DynamicRNN", "Squeeze", "SpaceToBatch",
+                  "BatchToSpace", "BiasAddGrad", "Cast", "ScatterAdd", "KLDivLoss", "KLDivLossGrad",
+                  "UnsortedSegmentMin", "UnsortedSegmentMax"]
 }
 
 
