@@ -367,7 +367,7 @@ class TensorStringifier {
           ignored *= shape[i];
         }
         // Multiple with ignored layers number.
-        ignored *= num - kThreshold;
+        ignored *= (num - kThreshold);
         *cursor += ignored;
       }
       // Handle the second half.
@@ -1013,6 +1013,9 @@ std::string CSRTensor::ToString() const {
   MS_EXCEPTION_IF_NULL(indices_);
   MS_EXCEPTION_IF_NULL(indptr_);
   auto dtype = values_->Dtype();
+  values_->data_sync(true);
+  indices_->data_sync(true);
+  indptr_->data_sync(true);
   buf << "CSRTensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString() << ", indptr=";
   buf << indptr_->ToString() << ", indices=" << indices_->ToString() << ", values=";
   buf << values_->ToString() << ")";
@@ -1087,6 +1090,8 @@ std::string COOTensor::ToString() const {
   std::ostringstream buf;
   MS_EXCEPTION_IF_NULL(indices_);
   MS_EXCEPTION_IF_NULL(values_);
+  indices_->data_sync(true);
+  values_->data_sync(true);
   auto dtype = values_->Dtype();
   buf << "COOTensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString()
       << ", indices=" << indices_->ToString() << ", values=" << values_->ToString() << ")";
@@ -1094,10 +1099,14 @@ std::string COOTensor::ToString() const {
 }
 
 abstract::AbstractBasePtr COOTensor::ToAbstract() {
+  MS_EXCEPTION_IF_NULL(values_);
   auto dtype = values_->Dtype();
   if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
     MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
   }
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(indices_->ToAbstract());
+  MS_EXCEPTION_IF_NULL(values_->ToAbstract());
   auto indices = indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
   auto values = values_->ToAbstract()->cast<abstract::AbstractTensorPtr>();
   std::vector<abstract::AbstractBasePtr> abstract_shape;
@@ -1126,7 +1135,9 @@ abstract::AbstractBasePtr RowTensor::ToAbstract() {
     MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
   }
   auto abs_sparse_tensor = std::make_shared<abstract::AbstractRowTensor>(dtype, shape_);
-
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(indices_->ToAbstract());
+  MS_EXCEPTION_IF_NULL(values_->ToAbstract());
   abs_sparse_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
   abs_sparse_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
 

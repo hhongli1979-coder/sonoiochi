@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 #include "ir/param_info.h"
 #include "ir/value.h"
@@ -106,8 +107,7 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
 
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
-  static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
-  static const auto use_fallback = (support_fallback != "0");
+  static const auto use_fallback = (common::GetEnv("MS_DEV_ENABLE_FALLBACK") != "0");
   if (use_fallback && !IsSupportedCreateInstanceType(obj())) {
     return abs_scalar;
   }
@@ -235,6 +235,7 @@ void ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
 
 AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, const FuncGraphPtr &func_graph) {
   // When the cell is set recomputed, it should not use old scope from cache.
+  MS_EXCEPTION_IF_NULL(origin_node);
   auto scope = origin_node->scope();
   bool has_recompute_scope = (scope == nullptr) ? false : scope->name().find(kAttrRecompute) == 0;
   ValuePtr convert_result = nullptr;
@@ -386,6 +387,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
 }  // namespace
 
 std::pair<NameSpacePtr, SymbolPtr> GetNamespaceAndSymbol(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   if (IsPrimitiveCNode(node, prim::kPrimResolve)) {
     auto resolve_cnode = node->cast<CNodePtr>();
     constexpr size_t namespace_index = 1;
@@ -486,7 +488,7 @@ AnfNodePtr ResolveSequenceWithAttr(const FuncGraphManagerPtr &manager, const py:
     // Resolve Cell instances.
     for (size_t i = 0; i < sequence_size; ++i) {
       auto res = ResolveCellWithAttr(manager, sequence[i], resolve_node, attr, get_attr_node);
-      inputs.emplace_back(res);
+      (void)inputs.emplace_back(res);
     }
   } else if (count_msclass == sequence_size) {
     // Resolve MsClass instances.
@@ -495,6 +497,9 @@ AnfNodePtr ResolveSequenceWithAttr(const FuncGraphManagerPtr &manager, const py:
       MS_EXCEPTION_IF_NULL(attr_str_ptr);
       const auto &attr_str = attr_str_ptr->value();
       auto res = ResolveMsClassWithAttr(manager, sequence[i], attr_str, get_attr_node);
+      if (res == nullptr || IsValueNode<None>(res)) {
+        MS_EXCEPTION(AttributeError) << py::str(sequence[i]) << " object has no attribute: " << attr_str << ".";
+      }
       (void)inputs.emplace_back(res);
     }
   } else {
@@ -503,6 +508,7 @@ AnfNodePtr ResolveSequenceWithAttr(const FuncGraphManagerPtr &manager, const py:
 
   constexpr auto prim_index = 0;
   constexpr auto index_index = 2;
+  MS_EXCEPTION_IF_NULL(get_attr_node);
   auto fg = get_attr_node->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
   auto make_tuple_node = fg->NewCNodeInOrder(inputs);
@@ -513,12 +519,112 @@ AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNo
                                  const AnfNodePtr &attr_node, const AnfNodePtr &get_attr_node) {
   // {prim::kPrimGetAttr, {prim::kPrimResolve, namespace, symbol}, attr}
   auto [name_space, symbol] = GetNamespaceAndSymbol(object_node);
+  MS_EXCEPTION_IF_NULL(name_space);
+  MS_EXCEPTION_IF_NULL(symbol);
   auto module_name = name_space->module();
   constexpr std::string_view parse_super_name = "namespace";
   if (module_name.find(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER) != std::string::npos &&
       symbol->symbol() != parse_super_name) {
     auto symbol_obj = GetSymbolObject(name_space, symbol, get_attr_node);
     return ResolveCellWithAttr(manager, symbol_obj, object_node, attr_node, get_attr_node);
+  }
+  return nullptr;
+}
+
+// Get python object with index from a list or the whole list if the index is not fixed.
+py::object GetObjectFromSequence(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node,
+                                 const AnfNodePtr &index_node) {
+  MS_EXCEPTION_IF_NULL(node);
+  TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
+  py::object obj = GetSymbolObject(name_space, symbol, node);
+  // If obj is nn.CellList, convert it to sequence.
+  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  bool is_celllist = py::cast<bool>(python_adapter::CallPyModFn(mod, PYTHON_MOD_IS_CELL_LIST, obj));
+  if (is_celllist) {
+    obj = python_adapter::CallPyModFn(mod, PYTHON_MOD_CONVERT_CELL_LIST_TO_SEQUENCE, obj);
+  }
+  if (!py::isinstance<py::list>(obj) && !py::isinstance<py::tuple>(obj)) {
+    return py::none();
+  }
+
+  MS_LOG(DEBUG) << "obj: " << py::str(obj) << ", index_node: " << index_node->ToString();
+  auto imm_value = GetValueNode<Int64ImmPtr>(index_node);
+  if (imm_value == nullptr) {
+    MS_LOG(DEBUG) << "The index is not a value node, so we return the whole list, node: " << node->DebugString()
+                  << ", index_node: " << index_node->DebugString();
+    // Index is not fixed, return the whole list.
+    return obj;
+  }
+  // It index is a value node, get the item of index directly.
+  py::object item_obj =
+    python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_ITEM_FROM_SEQUENCE, obj, py::int_(imm_value->value()));
+  return item_obj;
+}
+
+bool IsResolveNodeWithGetItem(const AnfNodePtr &node) {
+  // Check if the node matches: {prim::kPrim::Resolve, ..., 'getitem'}.
+  if (IsPrimitiveCNode(node, prim::kPrimResolve)) {
+    constexpr size_t symbol_index = 2;
+    constexpr auto getitem_symbol = "getitem";
+    auto cnode = node->cast<CNodePtr>();
+    auto symbol = GetValueNode<SymbolPtr>(cnode->input(symbol_index));
+    return symbol->symbol() == getitem_symbol;
+  }
+  return false;
+}
+
+bool IsGetItemCNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  constexpr size_t getitem_inputs_size = 3;
+  if (cnode->size() != getitem_inputs_size) {
+    return false;
+  }
+  constexpr auto prim_index = 0;
+  return IsResolveNodeWithGetItem(cnode->input(prim_index));
+}
+
+AnfNodePtr ResolveGetItemWithAttr(const FuncGraphManagerPtr &manager, const AnfNodePtr &getitem_node,
+                                  const AnfNodePtr &attr_node, const AnfNodePtr &node) {
+  // {prim::kPrimGetAttr, {getitem, {prim::kPrimResolve, namespace, symbol}, index}, attr}
+  // {prim::kPrimGetAttr, {getitem, {prim::kPrimGetAttr, ResolveNode, member}, index}, attr}
+  constexpr auto data_index = 1;
+  constexpr auto index_index = 2;
+  auto getitem_cnode = getitem_node->cast<CNodePtr>();
+  auto data_node = getitem_cnode->input(data_index);
+  auto index_node = getitem_cnode->input(index_index);
+  if (IsPrimitiveCNode(data_node, prim::kPrimResolve)) {
+    auto [name_space, symbol] = GetNamespaceAndSymbol(data_node);
+    auto obj = GetObjectFromSequence(name_space, symbol, data_node, index_node);
+    if (py::isinstance<py::none>(obj)) {
+      return nullptr;
+    }
+    if (py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj)) {
+      return ResolveSequenceWithAttr(manager, obj, data_node, attr_node, getitem_cnode);
+    }
+    return ResolveCellWithAttr(manager, obj, data_node, attr_node, node);
+  }
+  if (IsPrimitiveCNode(data_node, prim::kPrimGetAttr)) {
+    auto getattr_cnode = data_node->cast<CNodePtr>();
+    auto resolve_node = getattr_cnode->input(data_index);
+    auto member_node = getattr_cnode->input(index_index);
+    if (IsPrimitiveCNode(resolve_node, prim::kPrimResolve)) {
+      // Check if the result is a new resolve node.
+      auto item_node = ResolveSymbolWithAttr(manager, resolve_node, member_node, node);
+      if (IsPrimitiveCNode(item_node, prim::kPrimResolve)) {
+        auto [name_space, symbol] = GetNamespaceAndSymbol(item_node);
+        auto obj = GetObjectFromSequence(name_space, symbol, item_node, index_node);
+        if (py::isinstance<py::none>(obj)) {
+          return nullptr;
+        }
+        if (py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj)) {
+          return ResolveSequenceWithAttr(manager, obj, item_node, attr_node, getitem_cnode);
+        }
+        return ResolveCellWithAttr(manager, obj, item_node, attr_node, node);
+      }
+    }
   }
   return nullptr;
 }
@@ -532,13 +638,18 @@ AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::
   TraceGuard trace_guard(std::make_shared<TraceResolve>(get_attr_node->debug_info()));
 
   constexpr size_t prefix_index = 0;
-  if (attr.size() > 0 && attr[prefix_index] == '_') {
+  std::vector<std::string> support_attr{"__enter__", "__exit__"};
+  auto iter = find(support_attr.begin(), support_attr.end(), attr);
+  if (!attr.empty() && attr[prefix_index] == '_' && iter == support_attr.end()) {
     MS_LOG(EXCEPTION) << attr << " is a private variable or magic method, which is not supported.";
   }
   if (!py::hasattr(cls_obj, common::SafeCStr(attr))) {
-    MS_LOG(EXCEPTION) << py::str(cls_obj) << " has not attribute: " << attr << ".";
+    return nullptr;
   }
   py::object attr_obj = py::getattr(cls_obj, common::SafeCStr(attr));
+  if (py::isinstance<py::none>(attr_obj)) {
+    return nullptr;
+  }
   AnfNodePtr res_node = ResolveObjectAndAddToManager(manager, attr_obj, get_attr_node);
   TraceManager::ClearParseOrResolveDebugInfo();
   return res_node;

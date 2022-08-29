@@ -43,9 +43,6 @@ class Normal(Distribution):
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.
         name (str): The name of the distribution. Default: 'Normal'.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
     Note:
         `sd` must be greater than zero.
         `dist_spec_args` are `mean` and `sd`.
@@ -54,6 +51,9 @@ class Normal(Distribution):
     Raises:
         ValueError: When sd <= 0.
         TypeError: When the input `dtype` is not a subclass of float.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import mindspore
@@ -170,8 +170,7 @@ class Normal(Distribution):
         self.expm1 = P.Expm1()
         # when the graph kernel mode is enable
         # use Log directly as akg will handle the corner cases
-        self.log = P.Log() if context.get_context(
-            "enable_graph_kernel") else log_generic
+        self.log = P.Log() if context.get_context("enable_graph_kernel") else log_generic
         self.erf = P.Erf()
         self.squeeze = P.Squeeze(0)
         self.cast = P.Cast()

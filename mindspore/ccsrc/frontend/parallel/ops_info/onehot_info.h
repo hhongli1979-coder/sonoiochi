@@ -40,7 +40,6 @@ class OneHotInfo : public OperatorInfo {
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
   std::shared_ptr<Strategies> GenerateBatchStrategies() override;
-  Shapes InferParamStrategy(const Shapes &default_strategy) override;
 
  protected:
   Status CheckStrategy(const StrategyPtr &strategy) override;
@@ -50,6 +49,7 @@ class OneHotInfo : public OperatorInfo {
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status ExtractInputInfo();
+  Shapes InferStrategyIndividualMode(const Shapes &in_strategy) override;
 
  private:
   Status ComputeReplaceGraph(const CNodePtr &cnode);

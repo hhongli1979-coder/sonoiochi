@@ -106,7 +106,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
     run_only_once_ = run_only_once;
     is_watch_renormalize_ = false;
     is_untyped_generated_ = false;
-    is_on_debug_ = IS_OUTPUT_ON(mindspore::DEBUG);
+    is_on_debug_ = IS_OUTPUT_ON(mindspore::kDebug);
 
     for (auto &iter : passes) {
       const std::string &name = iter.first;
@@ -251,7 +251,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
   void set_is_first_order_j(bool is_first_order_j) { is_first_order_j_ = is_first_order_j; }
 
   struct {
-    int64_t counter;
+    int64_t counter = 0;
     std::string name;
   } CurPass_;
 

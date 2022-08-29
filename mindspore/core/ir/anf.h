@@ -882,6 +882,7 @@ class MS_CORE_API Parameter final : public ANode {
   bool is_top_graph_param_ = false;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
+using ParameterWeakPtr = std::weak_ptr<Parameter>;
 
 // Value is used to represent the atomic expression mentioned in BNF.
 // It mainly be stored in ValueNode. Value and ValueNode is related definition.
@@ -1191,8 +1192,6 @@ MS_CORE_API void reset_id_with_offset();
 using TaggedNodeMap = mindspore::HashMap<AnfNodePtr, size_t>;
 using TaggedGraph = std::pair<FuncGraphPtr, TaggedNodeMap>;
 MS_CORE_API std::string GetCNodeTarget(const AnfNodePtr &node);
-// mark Cnode as not support for specify device
-MS_CORE_API void SetCNodeNotSupported(const CNodePtr &node, std::string device_name);
 std::string GetOriginNodeTarget(const AnfNodePtr &node);
 MS_CORE_API bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes);
 struct GraphSegment {
@@ -1207,10 +1206,12 @@ using GraphSegmentPtr = std::shared_ptr<GraphSegment>;
 
 constexpr auto kElementsUseFlagsKey = "elements_use_flags";
 inline std::shared_ptr<std::vector<bool>> GetSequenceNodeElementsUseFlags(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   return node->template user_data<std::vector<bool>>(kElementsUseFlagsKey);
 }
 
 inline void SetSequenceNodeElementsUseFlags(const AnfNodePtr &node, const std::shared_ptr<std::vector<bool>> &flags) {
+  MS_EXCEPTION_IF_NULL(node);
   node->set_user_data(kElementsUseFlagsKey, flags);
 }
 

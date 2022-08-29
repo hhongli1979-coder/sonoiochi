@@ -21,14 +21,10 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/converter/quantizer/quant_strategy.h"
+#include "tools/converter/quantizer/fixed_bit_weight_quantization.h"
 #include "tools/common/node_util.h"
 
 namespace mindspore::lite::quant {
-namespace {
-static const std::set<PrimitivePtr> has_bias_operator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
-                                                         prim::kPrimMatMulFusion, prim::kPrimFullConnection,
-                                                         prim::kPrimLayerNormFusion};
-}  // namespace
 int QuantNodePass::DoWeightQuant(const CNodePtr &cnode) {
   auto quant_param_holder = GetCNodeQuantHolder(cnode);
   MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
@@ -43,6 +39,10 @@ int QuantNodePass::DoWeightQuant(const CNodePtr &cnode) {
     GetLiteParameter(input, &parameter, &weight);
     if (parameter == nullptr || weight == nullptr || weight->data_type() != TypeId::kNumberTypeFloat32) {
       MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " can not quant weight";
+      continue;
+    }
+    if (!CanTensorQuantized(cnode, input)) {
+      MS_LOG(INFO) << input->fullname_with_scope() << " is not quantized.";
       continue;
     }
     int preferred_dim = GetPreferredDim(cnode, idx - 1, ConvertShapeVectorToInt32(weight->shape()));
@@ -107,29 +107,6 @@ bool QuantNodePass::IsPerchannelWeight(const std::vector<schema::QuantParamT> &q
   return (static_cast<int>(quant_params.size()) == dims[preferred_dim]);
 }
 
-int QuantNodePass::UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type) {
-  auto abstract_base = cnode->abstract();
-  if (abstract_base == nullptr) {
-    MS_LOG(ERROR) << "Abstract of node is nullptr, " << cnode->fullname_with_scope();
-    return RET_NULL_PTR;
-  }
-
-  std::vector<AbstractBasePtr> abstracts;
-  if (utils::isa<abstract::AbstractTuple>(abstract_base)) {
-    auto abstract_tuple = utils::cast<abstract::AbstractTuplePtr>(abstract_base);
-    abstracts = abstract_tuple->elements();
-  } else {
-    abstracts.push_back(abstract_base);
-  }
-  for (auto &abstract : abstracts) {
-    auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract);
-    CHECK_NULL_RETURN(abstract_tensor);
-    CHECK_NULL_RETURN(abstract_tensor->element());
-    abstract_tensor->element()->set_type(TypeIdToType(new_data_type));
-  }
-  return RET_OK;
-}
-
 int QuantNodePass::IsSupportWeightQuant(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t input_index) {
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
@@ -175,8 +152,9 @@ int QuantNodePass::DoParameterNodeQuant(const CNodePtr &cnode, const ParameterPt
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   auto op_name = cnode->fullname_with_scope();
-  if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, has_bias_operator)) {
-    ret = DoParameterBiasQuant(input_node, primitive);
+  if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, kHasBiasOperator)) {
+    FixedBitWeightQuantization fixed_bit_quant;
+    ret = fixed_bit_quant.QuantBias(input_node, primitive);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
@@ -187,6 +165,10 @@ int QuantNodePass::DoParameterNodeQuant(const CNodePtr &cnode, const ParameterPt
     if (tensor_info == nullptr) {
       MS_LOG(ERROR) << input_node->fullname_with_scope() << " can not get value";
       return RET_NULL_PTR;
+    }
+    if (tensor_info->data_type() != kNumberTypeFloat32) {
+      MS_LOG(INFO) << cnode->fullname_with_scope() << " is not float32, data will not quant.";
+      return RET_OK;
     }
     int preferred_dim = GetPreferredDim(cnode, input_index - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
     MS_CHECK_GT(static_cast<int>(quant_param_holder->get_input_quant_params().size()),
@@ -215,6 +197,10 @@ int QuantNodePass::DoValueNodeQuant(const CNodePtr &cnode, const ValueNodePtr &i
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << input_node->fullname_with_scope() << " can not get value";
     return RET_NULL_PTR;
+  }
+  if (tensor_info->data_type() != kNumberTypeFloat32) {
+    MS_LOG(INFO) << cnode->fullname_with_scope() << " is not float32, data will not quant.";
+    return RET_OK;
   }
   int preferred_dim = GetPreferredDim(cnode, input_index - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
   MS_CHECK_GT(static_cast<int>(quant_param_holder->get_input_quant_params().size()), static_cast<int>(input_index) - 1,
@@ -283,10 +269,47 @@ int QuantNodePass::DoFullQuant(const CNodePtr &cnode) {
   return RET_OK;
 }
 
+bool QuantNodePass::CanTensorQuantized(const CNodePtr &cnode, const AnfNodePtr &input_node) {
+  if (input_node == nullptr) {
+    MS_LOG(INFO) << "CanTensorQuantized input is nullptr!";
+    return false;
+  }
+  ParameterPtr param_node = nullptr;
+  if (input_node->isa<Parameter>()) {
+    param_node = input_node->cast<ParameterPtr>();
+  }
+  if (param_node == nullptr) {
+    MS_LOG(INFO) << "CanTensorQuantized invalid param_node!";
+    return false;
+  }
+  if (!param_node->has_default()) {
+    MS_LOG(INFO) << "param_node don't has default.";
+    return false;
+  }
+  auto abstract_base = param_node->abstract();
+  if (abstract_base == nullptr) {
+    MS_LOG(INFO) << "abstract is nullptr";
+    return false;
+  }
+  if (!utils::isa<abstract::ShapePtr>(abstract_base->GetShapeTrack())) {
+    MS_LOG(INFO) << "Shape of Abstract of parameter should be ShapePtr " << param_node->name();
+    return false;
+  }
+  auto weight_shape = utils::cast<abstract::ShapePtr>(abstract_base->GetShapeTrack())->shape();
+  MS_ASSERT(weight_shape != nullptr);
+  if (weight_shape.size() < DIMENSION_2D) {  // do not quant single dim tensors
+    return false;
+  }
+  return true;
+}
+
 int QuantNodePass::Quant() {
   CHECK_NULL_RETURN(func_graph_);
   auto cnodes = func_graph_->GetOrderedCnodes();
   for (const auto &cnode : cnodes) {
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+      continue;
+    }
     auto quant_holder = GetCNodeQuantHolder(cnode);
     if (quant_holder == nullptr) {
       continue;
@@ -294,6 +317,9 @@ int QuantNodePass::Quant() {
     auto quant_type = quant_holder->quant_type();
     auto node_name = cnode->fullname_with_scope();
     if (quant_type == schema::QuantType_QUANT_NONE) {
+      if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+        continue;
+      }
       // Remove unused quant param.
       MS_LOG(INFO) << node_name << " is not quant node.";
       quant_holder->ClearQuantParams();
@@ -307,8 +333,8 @@ int QuantNodePass::Quant() {
         MS_LOG(INFO) << node_name << " full quant failed.";
       }
     } else {
-      MS_LOG(ERROR) << node_name << " is not support quant type:" << quant_type;
-      return RET_ERROR;
+      MS_LOG(WARNING) << "Not supported quant type: " << quant_type << " cnode name: " << node_name;
+      continue;
     }
   }
   return RET_OK;

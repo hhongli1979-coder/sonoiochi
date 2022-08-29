@@ -120,7 +120,7 @@ constexpr char OUTPUT_TYPE[] = "output_type";
 constexpr char CROSS_BATCH[] = "cross_batch";
 constexpr char STEP_PARALLEL_BEGIN[] = "step_parallel_begin";
 constexpr char STEP_PARALLEL_END[] = "step_parallel_end";
-constexpr char STEP_AUTO_PARALLEL_BEGIN[] = "step_auto_parallel_begin.dot";
+constexpr char STEP_AUTO_PARALLEL_BEGIN[] = "step_auto_parallel_begin";
 constexpr char REQUIRES_GRAD[] = "requires_grad";
 constexpr char PARAM_NAME[] = "name";
 constexpr char RESHAPEINFO[] = "ReshapeInfo";
@@ -333,6 +333,7 @@ constexpr char REPEAT_ELEMENTS[] = "RepeatElements";
 constexpr char TENSOR_DOT[] = "TensorDot";
 constexpr char RANGE[] = "Range";
 constexpr char ONEHOT[] = "OneHot";
+constexpr char ONEHOT_INFO[] = "OneHotInfo";
 constexpr char DROPOUT_DO_MASK[] = "DropoutDoMask";
 constexpr char DROPOUT_GEN_MASK[] = "DropoutGenMask";
 constexpr char TILE[] = "Tile";
@@ -528,7 +529,6 @@ constexpr char MICRO_INTERLEAVED_INDEX[] = "micro_interleaved_index";
 constexpr char MICRO_INTERLEAVED_FORWARD_COMM_ORDER[] = "micro_interleaved_forward_comm_order";
 
 // Parallel don't care
-constexpr char STRING_EQUAL[] = "string_equal";
 constexpr char MAKE_TUPLE[] = "MakeTuple";
 constexpr char MAKE_LIST[] = "make_list";
 constexpr char MAKE_DICT[] = "make_dict";

@@ -46,7 +46,7 @@ Element-wise Methods
 .. msplatformautosummary::
     :toctree: Tensor
     :nosignatures:
-    
+
     mindspore.Tensor.abs
     mindspore.Tensor.addcdiv
     mindspore.Tensor.addcmul
@@ -62,6 +62,7 @@ Element-wise Methods
     mindspore.Tensor.inv
     mindspore.Tensor.invert
     mindspore.Tensor.lerp
+    mindspore.Tensor.log
     mindspore.Tensor.log1p
     mindspore.Tensor.logit
     mindspore.Tensor.pow
@@ -69,6 +70,7 @@ Element-wise Methods
     mindspore.Tensor.std
     mindspore.Tensor.svd
     mindspore.Tensor.tan
+    mindspore.Tensor.tanh
     mindspore.Tensor.var
     mindspore.Tensor.xdivy
     mindspore.Tensor.xlogy
@@ -80,11 +82,14 @@ Reduction Methods
     :toctree: Tensor
     :nosignatures:
 
+    mindspore.Tensor.amax
+    mindspore.Tensor.amin
     mindspore.Tensor.argmax
     mindspore.Tensor.argmin
     mindspore.Tensor.argmin_with_value
     mindspore.Tensor.max
     mindspore.Tensor.mean
+    mindspore.Tensor.median
     mindspore.Tensor.min
     mindspore.Tensor.norm
     mindspore.Tensor.prod
@@ -102,6 +107,7 @@ Comparison Methods
     mindspore.Tensor.approximate_equal
     mindspore.Tensor.has_init
     mindspore.Tensor.isclose
+    mindspore.Tensor.isfinite
     mindspore.Tensor.top_k
 
 Linear Algebraic Methods
@@ -226,7 +232,7 @@ Gradient Clipping
     mindspore.Tensor.clip
 
 Parameter Operation Methods
---------------------
+---------------------------
 
 .. msplatformautosummary::
     :toctree: Tensor

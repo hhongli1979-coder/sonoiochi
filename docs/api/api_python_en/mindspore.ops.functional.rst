@@ -47,6 +47,7 @@ Neural Network
     mindspore.ops.adaptive_avg_pool2d
     mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool2d
+    mindspore.ops.conv2d
     mindspore.ops.ctc_greedy_decoder
     mindspore.ops.deformable_conv2d
     mindspore.ops.dropout2d
@@ -91,6 +92,7 @@ Activation Functions
     mindspore.ops.selu
     mindspore.ops.softsign
     mindspore.ops.soft_shrink
+    mindspore.ops.softmax
     mindspore.ops.tanh
 
 Sampling Functions
@@ -126,6 +128,7 @@ Element-by-Element Operations
     :template: classtemplate.rst
 
     mindspore.ops.abs
+    mindspore.ops.accumulate_n
     mindspore.ops.acos
     mindspore.ops.acosh
     mindspore.ops.add
@@ -189,6 +192,7 @@ Element-by-Element Operations
     mindspore.ops.trunc
     mindspore.ops.truncate_div
     mindspore.ops.truncate_mod
+    mindspore.ops.xdivy
     mindspore.ops.xlogy
 
 .. list-table::
@@ -240,9 +244,12 @@ Reduction Functions
     mindspore.ops.amax
     mindspore.ops.amin
     mindspore.ops.argmin
+    mindspore.ops.cummax
+    mindspore.ops.cummin
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
+    mindspore.ops.median
     mindspore.ops.min
     mindspore.ops.norm
     mindspore.ops.prod
@@ -265,8 +272,6 @@ Comparison Functions
     :template: classtemplate.rst
 
     mindspore.ops.approximate_equal
-    mindspore.ops.cummax
-    mindspore.ops.cummin
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.gt
@@ -353,6 +358,7 @@ Randomly Generating Functions
     mindspore.ops.laplace
     mindspore.ops.multinomial
     mindspore.ops.poisson
+    mindspore.ops.random_poisson
     mindspore.ops.random_categorical
     mindspore.ops.random_gamma
     mindspore.ops.standard_laplace
@@ -399,6 +405,7 @@ Array Operation
     mindspore.ops.rank
     mindspore.ops.repeat_elements
     mindspore.ops.reshape
+    mindspore.ops.reverse_sequence
     mindspore.ops.scatter_nd
     mindspore.ops.select
     mindspore.ops.sequence_mask
@@ -505,6 +512,7 @@ Parameter Operation Functions
     mindspore.ops.scatter_div
     mindspore.ops.scatter_min
     mindspore.ops.scatter_max
+    mindspore.ops.scatter_mul
     mindspore.ops.scatter_nd_add
     mindspore.ops.scatter_nd_div
     mindspore.ops.scatter_nd_max
@@ -523,6 +531,7 @@ Differential Functions
 
     mindspore.ops.derivative
     mindspore.ops.grad
+    mindspore.ops.value_and_grad
     mindspore.ops.jet
     mindspore.ops.jvp
     mindspore.ops.vjp

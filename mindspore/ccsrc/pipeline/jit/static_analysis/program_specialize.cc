@@ -20,7 +20,6 @@
 
 #include <algorithm>
 #include <exception>
-#include <unordered_set>
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/do_signature.h"
 #include "abstract/abstract_function.h"
@@ -28,6 +27,7 @@
 #include "include/common/utils/utils.h"
 #include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
+#include "utils/hash_set.h"
 #include "pipeline/jit/debug/trace.h"
 
 namespace mindspore {
@@ -191,7 +191,6 @@ FuncGraphPtr ProgramSpecializer::SpecializeFuncGraph(const FuncGraphPtr &fg, con
     MS_EXCEPTION_IF_NULL(iter->second);
     return iter->second->specialized_func_graph();
   }
-
   std::shared_ptr<FuncGraphSpecializer> fg_spec = std::make_shared<FuncGraphSpecializer>(this, fg, context);
   FuncGraphPtr specialized_func_graph = fg_spec->specialized_func_graph();
   specializations_[context->SpecializeKey()] = fg_spec;
@@ -479,6 +478,7 @@ void FuncGraphSpecializer::Run() {
                                                 ? specialized_func_graph_->get_return()->DebugString()
                                                 : "return null"
                                             : "FG(null)");
+  ProcessDeferredCNode();
 }
 
 void FuncGraphSpecializer::FirstPass() {
@@ -523,7 +523,7 @@ void FuncGraphSpecializer::FirstPass() {
 
 // Specialize CNode in func graphs
 void FuncGraphSpecializer::SecondPass() {
-  for (auto &cnode : BroadFirstSearchGraphCNodes(specialized_func_graph_->return_node())) {
+  for (const auto &cnode : BroadFirstSearchGraphCNodes(specialized_func_graph_->return_node())) {
     ProcessCNode(cnode);
   }
 }
@@ -750,9 +750,14 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
                       << (new_node->func_graph() ? new_node->func_graph()->ToString() : "FG(Null)")
                       << ", specialized_func_graph_: " << specialized_func_graph_->ToString();
   }
-  const auto &conf_eval_result = conf->ObtainEvalResult();
-  MS_EXCEPTION_IF_NULL(conf_eval_result);
-  new_node->set_abstract(conf_eval_result->abstract());
+  EvalResultPtr conf_eval_result = nullptr;
+  try {
+    conf_eval_result = conf->ObtainEvalResult();
+    MS_EXCEPTION_IF_NULL(conf_eval_result);
+    new_node->set_abstract(conf_eval_result->abstract());
+  } catch (const std::exception &) {
+    MS_LOG(EXCEPTION) << "Fail to get abstract value with " << conf->ToString() << ", for " << new_node->DebugString();
+  }
   if (new_node->isa<CNode>() && new_node->abstract()->isa<PartialAbstractClosure>()) {
     auto partial_abstract = dyn_cast_ptr<PartialAbstractClosure>(new_node->abstract());
     if (partial_abstract->node() == node) {
@@ -968,6 +973,9 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode
                   << ", " << func->ToString();
     return func;
   }
+  if (RecordDeferredCNode(cnode, context)) {
+    return func;
+  }
   FuncGraphPtr func_graph = specializer_->SpecializeFuncGraph(context->func_graph(), context);
   MS_EXCEPTION_IF_NULL(func_graph);
   func_graph->set_flag(kFuncGraphFlagUndetermined, false);
@@ -1050,7 +1058,7 @@ const EvaluatorCacheMgrPtr FuncGraphSpecializer::GetEvalCache(const EvaluatorPtr
 std::pair<AbstractBasePtrList, AbstractBasePtr> FuncGraphSpecializer::BuildFromBroadedArgsVal(
   const EvaluatorPtr &eval) {
   MS_EXCEPTION_IF_NULL(eval);
-  std::unordered_set<AbstractBasePtrList, AbstractBasePtrListHasher, AbstractBasePtrListEqual> choices;
+  mindspore::HashSet<AbstractBasePtrList, AbstractBasePtrListHasher, AbstractBasePtrListEqual> choices;
   EvalResultPtr res = nullptr;
   AbstractBasePtrList broaded_argvals;
   std::vector<AbstractBasePtrList> args_vector;
@@ -1162,7 +1170,8 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
     }
   }
 
-  // Specialize the function, aka inputs[0].
+  // Specialize the function, aka inputs[0], if input0 is a ValueNode<FuncGraph> or ValueNode<Primitive>,
+  // CanSpecializeValueNode return true, otherwise false.
   if (CanSpecializeValueNode(func)) {
     // For primitive node, we build the primitive node with inferred attributes in the first pass,
     // so we do not build replaced node again here in second pass.
@@ -1202,6 +1211,35 @@ void FuncGraphSpecializer::ProcessCNode(const CNodePtr &cnode) {
   if (enable_eliminate_unused_element && !enable_only_mark_unused_element) {
     EliminateUnusedSequenceItem(cnode);
   }
+}
+
+bool FuncGraphSpecializer::RecordDeferredCNode(const CNodePtr &cnode, const AnalysisContextPtr &context) {
+  auto parent_context = context->parent();
+  auto parent_not_specialized = parent_context != nullptr && parent_context->func_graph() != nullptr &&
+                                specializer_->GetFuncGraphSpecializer(parent_context) == nullptr;
+  if (parent_not_specialized) {
+    MS_LOG(DEBUG) << "Add deferred specialize cnode: " << cnode->DebugString()
+                  << ", parent context:" << parent_context->ToString();
+    specializer_->EraseSeen(cnode);
+    (void)specializer_->defer_specialize_nodes()[parent_context].emplace_back(std::make_pair(this, cnode));
+    return true;
+  }
+  return false;
+}
+
+void FuncGraphSpecializer::ProcessDeferredCNode() {
+  // Check whether there were call nodes depend on current func_graph_spcializer finished.
+  auto parent_context_it = specializer_->defer_specialize_nodes().find(context_);
+  if (parent_context_it == specializer_->defer_specialize_nodes().cend()) {
+    return;
+  }
+  const auto &defer_specialize_call_nodes = parent_context_it->second;
+  for (const auto &[func_sepcializer, deferred_node] : defer_specialize_call_nodes) {
+    MS_LOG(DEBUG) << "Start second pass of deferred node: " << deferred_node->DebugString();
+    func_sepcializer->ProcessCNode(deferred_node);
+  }
+  // Erase the current context which was parent context of deferred nodes.
+  (void)specializer_->defer_specialize_nodes().erase(context_);
 }
 
 namespace {

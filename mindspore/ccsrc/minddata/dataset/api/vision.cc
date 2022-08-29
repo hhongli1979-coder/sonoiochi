@@ -20,7 +20,12 @@
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
 
+#include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
+#include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
+#include "minddata/dataset/kernels/ir/vision/adjust_hue_ir.h"
+#include "minddata/dataset/kernels/ir/vision/adjust_saturation_ir.h"
+#include "minddata/dataset/kernels/ir/vision/adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
@@ -42,6 +47,7 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_to_size_ir.h"
+#include "minddata/dataset/kernels/ir/vision/posterize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
@@ -70,6 +76,7 @@
 #include "minddata/dataset/kernels/ir/vision/resize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_preserve_ar_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resized_crop_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rgb_to_bgr_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rgb_to_gray_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rgba_to_bgr_ir.h"
@@ -79,6 +86,7 @@
 #include "minddata/dataset/kernels/ir/vision/solarize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
 #include "minddata/dataset/kernels/ir/vision/to_tensor_ir.h"
+#include "minddata/dataset/kernels/ir/vision/trivial_augment_wide_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 #include "minddata/dataset/util/log_adapter.h"
@@ -87,6 +95,10 @@
 #include "minddata/dataset/kernels/image/image_utils.h"
 #endif
 #include "minddata/dataset/kernels/ir/validators.h"
+
+// Typecast between mindspore::DataType and dataset::DataType
+#include "minddata/dataset/core/type_id.h"
+#include "mindspore/core/ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace dataset {
@@ -123,6 +135,30 @@ std::shared_ptr<TensorOperation> Affine::Parse() {
 }
 
 #ifndef ENABLE_ANDROID
+// AdjustBrightness Transform Operation.
+struct AdjustBrightness::Data {
+  explicit Data(float brightness_factor) : brightness_factor_(brightness_factor) {}
+  float brightness_factor_;
+};
+
+AdjustBrightness::AdjustBrightness(float brightness_factor) : data_(std::make_shared<Data>(brightness_factor)) {}
+
+std::shared_ptr<TensorOperation> AdjustBrightness::Parse() {
+  return std::make_shared<AdjustBrightnessOperation>(data_->brightness_factor_);
+}
+
+// AdjustContrast Transform Operation.
+struct AdjustContrast::Data {
+  explicit Data(float contrast_factor) : contrast_factor_(contrast_factor) {}
+  float contrast_factor_;
+};
+
+AdjustContrast::AdjustContrast(float contrast_factor) : data_(std::make_shared<Data>(contrast_factor)) {}
+
+std::shared_ptr<TensorOperation> AdjustContrast::Parse() {
+  return std::make_shared<AdjustContrastOperation>(data_->contrast_factor_);
+}
+
 // AdjustGamma Transform Operation.
 struct AdjustGamma::Data {
   Data(float gamma, float gain) : gamma_(gamma), gain_(gain) {}
@@ -134,6 +170,40 @@ AdjustGamma::AdjustGamma(float gamma, float gain) : data_(std::make_shared<Data>
 
 std::shared_ptr<TensorOperation> AdjustGamma::Parse() {
   return std::make_shared<AdjustGammaOperation>(data_->gamma_, data_->gain_);
+}
+
+// AdjustHue Transform Operation.
+struct AdjustHue::Data {
+  explicit Data(float hue_factor) : hue_factor_(hue_factor) {}
+  float hue_factor_;
+};
+
+AdjustHue::AdjustHue(float hue_factor) : data_(std::make_shared<Data>(hue_factor)) {}
+
+std::shared_ptr<TensorOperation> AdjustHue::Parse() { return std::make_shared<AdjustHueOperation>(data_->hue_factor_); }
+
+// AdjustSaturation Transform Operation.
+struct AdjustSaturation::Data {
+  explicit Data(float saturation_factor) : saturation_factor_(saturation_factor) {}
+  float saturation_factor_;
+};
+
+AdjustSaturation::AdjustSaturation(float saturation_factor) : data_(std::make_shared<Data>(saturation_factor)) {}
+
+std::shared_ptr<TensorOperation> AdjustSaturation::Parse() {
+  return std::make_shared<AdjustSaturationOperation>(data_->saturation_factor_);
+}
+
+// AdjustSharpness Transform Operation.
+struct AdjustSharpness::Data {
+  explicit Data(float sharpness_factor) : sharpness_factor_(sharpness_factor) {}
+  float sharpness_factor_;
+};
+
+AdjustSharpness::AdjustSharpness(float sharpness_factor) : data_(std::make_shared<Data>(sharpness_factor)) {}
+
+std::shared_ptr<TensorOperation> AdjustSharpness::Parse() {
+  return std::make_shared<AdjustSharpnessOperation>(data_->sharpness_factor_);
 }
 
 // AutoAugment Transform Operation.
@@ -571,6 +641,16 @@ PadToSize::PadToSize(const std::vector<int32_t> &size, const std::vector<int32_t
 std::shared_ptr<TensorOperation> PadToSize::Parse() {
   return std::make_shared<PadToSizeOperation>(data_->size_, data_->offset_, data_->fill_value_, data_->padding_mode_);
 }
+
+// Posterize Transform Operation
+struct Posterize::Data {
+  explicit Data(uint8_t bits) : bits_(bits) {}
+  uint8_t bits_;
+};
+
+Posterize::Posterize(uint8_t bits) : data_(std::make_shared<Data>(bits)) {}
+
+std::shared_ptr<TensorOperation> Posterize::Parse() { return std::make_shared<PosterizeOperation>(data_->bits_); }
 
 // RandomAdjustSharpness Transform Operation.
 struct RandomAdjustSharpness::Data {
@@ -1047,6 +1127,30 @@ std::shared_ptr<TensorOperation> Resize::Parse(const MapTargetDevice &env) {
   return nullptr;
 }
 
+#ifndef ENABLE_ANDROID
+// ResizedCrop Transform Operation.
+struct ResizedCrop::Data {
+  Data(int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
+       InterpolationMode interpolation)
+      : top_(top), left_(left), height_(height), width_(width), size_(size), interpolation_(interpolation) {}
+  int32_t top_;
+  int32_t left_;
+  int32_t height_;
+  int32_t width_;
+  std::vector<int32_t> size_;
+  InterpolationMode interpolation_;
+};
+
+ResizedCrop::ResizedCrop(int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
+                         InterpolationMode interpolation)
+    : data_(std::make_shared<Data>(top, left, height, width, size, interpolation)) {}
+
+std::shared_ptr<TensorOperation> ResizedCrop::Parse() {
+  return std::make_shared<ResizedCropOperation>(data_->top_, data_->left_, data_->height_, data_->width_, data_->size_,
+                                                data_->interpolation_);
+}
+#endif  // not ENABLE_ANDROID
+
 // ResizePreserveAR Transform Operation.
 struct ResizePreserveAR::Data {
   Data(int32_t height, int32_t width, int32_t img_orientation)
@@ -1168,16 +1272,36 @@ std::shared_ptr<TensorOperation> SwapRedBlue::Parse() { return std::make_shared<
 
 // ToTensor Transform Operation.
 struct ToTensor::Data {
-  explicit Data(std::string &output_type) : output_type_(DataType(output_type)) {}
-  explicit Data(DataType::Type output_type) : output_type_(output_type) {}
+  explicit Data(const std::string &output_type) : output_type_(DataType(output_type)) {}
+  explicit Data(const DataType::Type &output_type) : output_type_(output_type) {}
+  explicit Data(const mindspore::DataType &output_type)
+      : output_type_(dataset::MSTypeToDEType(static_cast<TypeId>(output_type))) {}
   DataType output_type_{};
 };
 
 ToTensor::ToTensor() : data_(std::make_shared<Data>(DataType::Type::DE_FLOAT32)) {}
 ToTensor::ToTensor(std::string output_type) : data_(std::make_shared<Data>(output_type)) {}
-ToTensor::ToTensor(DataType::Type output_type) : data_(std::make_shared<Data>(output_type)) {}
+ToTensor::ToTensor(mindspore::DataType output_type) : data_(std::make_shared<Data>(output_type)) {}
 
 std::shared_ptr<TensorOperation> ToTensor::Parse() { return std::make_shared<ToTensorOperation>(data_->output_type_); }
+
+// TrivialAugmentWide Transform Operation.
+struct TrivialAugmentWide::Data {
+  Data(int32_t num_magnitude_bins, InterpolationMode interpolation, const std::vector<uint8_t> &fill_value)
+      : num_magnitude_bins_(num_magnitude_bins), interpolation_(interpolation), fill_value_(fill_value) {}
+  int32_t num_magnitude_bins_;
+  InterpolationMode interpolation_;
+  std::vector<uint8_t> fill_value_;
+};
+
+TrivialAugmentWide::TrivialAugmentWide(int32_t num_magnitude_bins, InterpolationMode interpolation,
+                                       const std::vector<uint8_t> &fill_value)
+    : data_(std::make_shared<Data>(num_magnitude_bins, interpolation, fill_value)) {}
+
+std::shared_ptr<TensorOperation> TrivialAugmentWide::Parse() {
+  return std::make_shared<TrivialAugmentWideOperation>(data_->num_magnitude_bins_, data_->interpolation_,
+                                                       data_->fill_value_);
+}
 
 // UniformAug Transform Operation.
 struct UniformAugment::Data {

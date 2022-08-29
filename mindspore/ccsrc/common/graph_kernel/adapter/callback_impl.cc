@@ -191,15 +191,24 @@ void CallbackImpl::SetEmptyKernelInfo(const AnfNodePtr &node) {
 }
 
 void CallbackImpl::ResetKernelInfo(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (GetTargetFromContext() == kAscendDevice) {
+    auto kernel_info = cnode->kernel_info_ptr();
+    if (kernel_info == nullptr) {
+      cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
+    }
     auto kernel_info_setter = GraphKernelInfoManager::Instance().GetGraphKernelInfo(kAscendDevice);
+    MS_EXCEPTION_IF_NULL(kernel_info_setter);
     kernel_info_setter->SetKernelInfo(cnode, KernelType::UNKNOWN_KERNEL_TYPE);
   } else if (GetTargetFromContext() == kGPUDevice) {
+    cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
     auto kernel_info_setter = GraphKernelInfoManager::Instance().GetGraphKernelInfo(kGPUDevice);
+    MS_EXCEPTION_IF_NULL(kernel_info_setter);
     kernel_info_setter->SetKernelInfo(cnode, KernelType::UNKNOWN_KERNEL_TYPE);
   } else {
+    cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
     auto kernel_info_setter = GraphKernelInfoManager::Instance().GetGraphKernelInfo(kCPUDevice);
     if (kernel_info_setter != nullptr) {
       kernel_info_setter->SetKernelInfo(cnode, KernelType::UNKNOWN_KERNEL_TYPE);

@@ -19,6 +19,7 @@
 
 import numpy as np
 
+import mindspore as ms
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import Tensor
 from mindspore.common._decorator import deprecated
@@ -31,12 +32,13 @@ from mindspore.ops.primitive import constexpr, Primitive
 from . import operations as P
 from .operations import _grad_ops
 from .operations import _csr_ops
+from .operations import _inner_ops
 from .operations import linalg_ops
 from .operations.math_ops import Median
 from .operations.array_ops import UniqueConsecutive
 from .operations.nn_ops import AdaptiveMaxPool2D
 from .function.sparse_func import sparse_add
-from .composite import Shard, _Vmap
+from .composite import _Vmap
 from .._c_expression import security
 
 typeof = Primitive('typeof')
@@ -53,7 +55,6 @@ merge = P.Merge()
 geswitch = P.GeSwitch()
 strided_slice = P.StridedSlice()
 check_bprop = P.CheckBprop()
-square = P.Square()
 sqrt = P.Sqrt()
 reduce_sum = P.ReduceSum()
 reduce_max = P.ReduceMax()
@@ -65,6 +66,7 @@ if not security.enable_security():
     print_ = P.Print()
 tensor_scatter_update = P.TensorScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
+mixed_precision_cast = _inner_ops.MixedPrecisionCast()
 
 
 def pack(x):
@@ -80,17 +82,16 @@ depend = P.Depend()
 identity = P.identity()
 
 
-shard_fn = Shard()
-
-
-def shard(fn, in_strategy, out_strategy, device="Ascend", level=0):
-    return shard_fn(fn, in_strategy, out_strategy, device, level)
+def shard(fn, in_strategy, out_strategy, parameter_plan=None, device="Ascend", level=0):
+    if not isinstance(fn, ms.nn.Cell):
+        raise TypeError(f"Type of fn must be 'Cell', but got type {type(fn)}")
+    return fn.shard(in_strategy, out_strategy, parameter_plan, device, level)
 
 
 @deprecated("1.8", "range", False)
 def arange(start=0, stop=None, step=1, rtype=None):
     r"""
-    The ops.arange interface is deprecated, please use :class:`mindspore.ops.range`
+    The ops.arange interface is deprecated, please use :func:`mindspore.ops.range`
 
     Supported Platforms:
         deprecated
@@ -169,14 +170,14 @@ def narrow(inputs, axis, start, length):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mindspore.int32)
-        >>> output = F.narrow(x, 0, 0, 2)
+        >>> output = ops.narrow(x, 0, 0, 2)
         >>> print(output)
         [[ 1 2 3]
          [ 4 5 6]]
-        >>> output = F.narrow(x, 1, 1, 2)
+        >>> output = ops.narrow(x, 1, 1, 2)
         >>> print(output)
         [[ 2 3]
          [ 5 6]
@@ -303,7 +304,7 @@ scalar_ne = Primitive('scalar_ne')
 scalar_uadd = Primitive(_constants.kScalarUadd)
 scalar_usub = Primitive(_constants.kScalarUsub)
 scalar_mod = Primitive(_constants.kScalarMod)
-string_eq = Primitive('string_equal')
+string_eq = Primitive('string_eq')
 string_concat = Primitive('string_concat')
 bool_not = Primitive("bool_not")
 bool_or = Primitive("bool_or")
@@ -316,7 +317,6 @@ is_ = Primitive("is_")
 is_not = Primitive("is_not")
 in_dict = Primitive("in_dict")
 not_in_dict = Primitive("not_in_dict")
-mixed_precision_cast = Primitive("mixed_precision_cast")
 broadcast_gradient_args = Primitive('BroadcastGradientArgs')
 array_reduce = Primitive('array_reduce')
 zeros = P.Zeros()
@@ -345,13 +345,20 @@ tensor_operator_registry.register('all', P.ReduceAll)
 tensor_operator_registry.register('any', P.ReduceAny)
 tensor_operator_registry.register('atan2', atan2)
 tensor_operator_registry.register('abs', P.Abs)
+tensor_operator_registry.register('square', square)
 tensor_operator_registry.register('tan', P.Tan)
+tensor_operator_registry.register('acos', acos)
+tensor_operator_registry.register('cos', cos)
+tensor_operator_registry.register('acosh', acosh)
 tensor_operator_registry.register('cosh', P.Cosh)
 tensor_operator_registry.register('pow', P.Pow)
+tensor_operator_registry.register('amin', amin)
+tensor_operator_registry.register('amax', amax)
 tensor_operator_registry.register('mean', P.ReduceMean)
 tensor_operator_registry.register('prod', prod)
 tensor_operator_registry.register('round', P.Round)
 tensor_operator_registry.register('reshape', P.Reshape)
+tensor_operator_registry.register('reverse_sequence', P.ReverseSequence)
 tensor_operator_registry.register('xlogy', P.Xlogy)
 tensor_operator_registry.register('flatten', P.Flatten)
 tensor_operator_registry.register('transpose', P.Transpose)
@@ -406,6 +413,7 @@ tensor_operator_registry.register('erf', P.Erf)
 tensor_operator_registry.register('erfc', P.Erfc)
 tensor_operator_registry.register('standard_normal', P.StandardNormal)
 tensor_operator_registry.register('median', Median)
+tensor_operator_registry.register('tanh', tanh)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)
@@ -461,8 +469,8 @@ tensor_operator_registry.register('tensor_scatter_mul', tensor_scatter_mul)
 tensor_operator_registry.register('tensor_scatter_div', tensor_scatter_div)
 tensor_operator_registry.register('tensor_scatter_min', P.TensorScatterMin)
 tensor_operator_registry.register('tensor_scatter_max', P.TensorScatterMax)
-tensor_operator_registry.register('tensor_scatter_sub', P.TensorScatterSub)
-tensor_operator_registry.register('tensor_scatter_add', P.TensorScatterAdd)
+tensor_operator_registry.register('tensor_scatter_sub', tensor_scatter_sub)
+tensor_operator_registry.register('tensor_scatter_add', tensor_scatter_add)
 tensor_operator_registry.register('bernoulli', bernoulli)
 tensor_operator_registry.register('norm', norm)
 tensor_operator_registry.register('renorm', renorm)

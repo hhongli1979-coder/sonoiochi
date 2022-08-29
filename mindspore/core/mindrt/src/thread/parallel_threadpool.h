@@ -54,8 +54,6 @@ class ParallelWorker : public Worker {
     parallel_pool_ = nullptr;
   }
 
-  void Active() override { cond_var_.notify_one(); }
-
  protected:
   void WaitUntilActive() override;
 
@@ -82,12 +80,6 @@ class ParallelThreadPool : public ActorThreadPool {
     tasks_size_ = 0;
     if (tasks_) {
       delete[] tasks_;
-    }
-  }
-
-  void ActiveWorkers() override {
-    for (auto &worker : workers_) {
-      worker->Active();
     }
   }
 

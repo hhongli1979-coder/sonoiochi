@@ -49,7 +49,7 @@
 
 namespace mindspore {
 extern "C" {
-void common_log_init();
+void mindspore_log_init();
 }
 namespace lite {
 #define CONVERTER_LOG_ERROR(str)   \
@@ -73,6 +73,7 @@ FuncGraphPtr ConvertGraph(const api::FuncGraphPtr &func_graph) {
 
 FuncGraphPtr ConverterImpl::BuildFuncGraph(const std::shared_ptr<ConverterPara> &param) {
   api::FuncGraphPtr func_graph_base = nullptr;
+  ConverterInnerContext::GetInstance()->SetTargetDevice(param->device);
   if (param->fmk_type == converter::FmkType::kFmkTypeMs) {
 #ifdef SUPPORT_TRAIN
     kernel::PopulateTrainParameters();
@@ -142,7 +143,12 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
   MS_CHECK_TRUE_MSG(graph != nullptr, RET_ERROR, "Transform anf graph return nullptr.");
   // export protobuf
   if (param->export_mindir == kMindIR) {
-    auto status = MindIRSerialize(param, graph);
+    auto status = UpdateFuncGraphInputAndOutputNames(graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Update input and output names of funcgraph failed.";
+      return RET_ERROR;
+    }
+    status = MindIRSerialize(param, graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Export to mindir proto failed";
       return RET_ERROR;
@@ -201,7 +207,12 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
 
   // export protobuf
   if (param->export_mindir == kMindIR) {
-    auto status = MindIRSerialize(param, graph);
+    auto status = UpdateFuncGraphInputAndOutputNames(graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Update input and output names of funcgraph failed.";
+      return RET_ERROR;
+    }
+    status = MindIRSerialize(param, graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Export to mindir failed";
       return RET_ERROR;
@@ -211,6 +222,11 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
     }
   }
   *meta_graph = TransferFuncGraph(param, graph);
+  return RET_OK;
+}
+
+int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph,
+                           FuncGraphPtr func_graph) {
   return RET_OK;
 }
 
@@ -573,7 +589,7 @@ int CheckModelFile(const std::shared_ptr<ConverterPara> &param) {
 }
 
 int CheckOutputFile(const std::shared_ptr<ConverterPara> &param) {
-  if (param != nullptr) {
+  if (param != nullptr && param->aclModelOptionCfgParam.offline) {
     if (param->output_file.empty()) {
       MS_LOG(ERROR) << "INPUT MISSING: output file path is necessary";
       return RET_INPUT_PARAM_INVALID;
@@ -758,7 +774,7 @@ int CheckValueParam(const std::shared_ptr<ConverterPara> &param) {
 }
 
 int RunConverter(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size, bool not_save) {
-  mindspore::common_log_init();
+  mindspore::mindspore_log_init();
 
   param->aclModelOptionCfgParam.offline = !not_save;
   int status = CheckValueParam(param);
@@ -829,7 +845,11 @@ int RunConverter(const std::shared_ptr<ConverterPara> &param, void **model_data,
         MS_LOG(ERROR) << "malloc failed.";
         return RET_ERROR;
       }
-      (void)memcpy_s(buffer, *data_size, packed_buffer, *data_size);
+      if (memcpy_s(buffer, *data_size, packed_buffer, *data_size) != EOK) {
+        free(buffer);
+        MS_LOG(ERROR) << "memory copy failed.";
+        return RET_ERROR;
+      }
       *model_data = buffer;
     } else {
       status = MetaGraphSerializer::Save(*meta_graph, param->output_file, encKey, keyLen, param->encrypt_mode);

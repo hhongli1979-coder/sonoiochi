@@ -52,6 +52,9 @@ function Convert() {
         esac
         # set parameters
         model_file=$2"/"${model_name}
+        if [[ ${extra_info} == "parallel_predict" ]]; then
+          model_name=`echo ${model_name} | awk -F '/' '{print $1}'`
+        fi
         weight_file=""
         if [[ $model_fmk == "CAFFE" ]]; then
           model_file=${model_file}".prototxt"
@@ -84,6 +87,9 @@ function Convert() {
           fi
           export_mindir="MINDIR"
           target_device="Ascend310"
+          if [ ${model_fmk} != "TF" ]; then
+            input_format="NHWC"
+          fi
         elif [[ ${cfg_file_name} =~ "posttraining" ]]; then
           quant_type="PostTraining"
           output_file=${output_file}"_posttraining"
@@ -120,7 +126,7 @@ function Convert() {
             ./converter_lite --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
               --inputDataType=${in_dtype} --outputDataType=${out_dtype} --inputShape="${spec_shapes}" --fp16=${fp16_weight}\
               --configFile=${config_file} --trainModel=${train_model} --exportMindIR=${export_mindir} --device=${target_device}\
-              --encryption=${encryption_flag} >> "$4"
+              --encryption=${encryption_flag} --inputDataFormat=${input_format} >> "$4"
         else
             ./converter_lite --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
               --inputDataType=${in_dtype} --outputDataType=${out_dtype} --inputShape="${spec_shapes}" --fp16=${fp16_weight}\
@@ -128,7 +134,12 @@ function Convert() {
         fi
         if [ $? = 0 ]; then
             converter_result='converter '${model_type}''${quant_type}' '${model_name}' pass';echo ${converter_result} >> $5
-            model_size=`ls ${output_file}.ms  -l|awk -F ' ' '{print $5}'`
+            local model_size
+            if [ "${export_mindir}"x == "MINDIR"x ]; then
+              model_size=`ls ${output_file}.mindir  -l|awk -F ' ' '{print $5}'`
+            else
+              model_size=`ls ${output_file}.ms  -l|awk -F ' ' '{print $5}'`
+            fi
             let calib_final_size=${calib_size}+50
             if [[ -n ${calib_size} ]];then
               if [ ${model_size} -gt ${calib_final_size} ]; then
@@ -219,6 +230,7 @@ function Run_Benchmark() {
       use_parallel_predict="false"
       if [[ ${extra_info} == "parallel_predict" ]]; then
         use_parallel_predict="true"
+        model_name=`echo ${model_name} | awk -F '/' '{print $1}'`
       fi
       if [[ ${model_name##*.} == "caffemodel" ]]; then
         model_name=${model_name%.*}
@@ -252,6 +264,9 @@ function Run_Benchmark() {
         benchmark_mode="loop"
       fi
       model_file=$2"/${model_name}${infix}.ms"
+      if [[ ${use_parallel_predict} == "true" ]]; then
+        export BENCHMARK_WEIGHT_PATH=${model_file}
+      fi
       input_files=""
       output_file=""
       data_path=$3"/input_output/"

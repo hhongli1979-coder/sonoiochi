@@ -447,6 +447,26 @@ class LogAddExp2Func(nn.Cell):
         return y
 
 
+class AddmvFunc(nn.Cell):
+    def __init__(self):
+        super(AddmvFunc, self).__init__()
+        self.addmv = ops.addmv
+
+    def construct(self, x, mat, vec, beta=1, alpha=1):
+        y = self.addmv(x, mat, vec, beta, alpha)
+        return y
+
+
+class AddrFunc(nn.Cell):
+    def __init__(self):
+        super(AddrFunc, self).__init__()
+        self.addr = ops.addr
+
+    def construct(self, x, vec1, vec2, beta=1, alpha=1):
+        y = self.addr(x, vec1, vec2, beta, alpha)
+        return y
+
+
 class MvFunc(nn.Cell):
     def __init__(self):
         super(MvFunc, self).__init__()
@@ -666,6 +686,15 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.array([[3., 4.], [1., 6.], [1., 3.]])),
                        Tensor(np.array([1., 2.]))],
     }),
+    ('Addr', {
+        'block': AddrFunc(),
+        'desc_inputs': [Tensor(np.array([[0., 0.], [0., 0.], [0., 0.]])),
+                        Tensor(np.array([1., 2., 3.])),
+                        Tensor(np.array([1., 2.]))],
+        'desc_bprop': [Tensor(np.array([[0., 0.], [0., 0.], [0., 0.]])),
+                       Tensor(np.array([1., 2., 3.])),
+                       Tensor(np.array([1., 2.]))],
+    }),
     ('Outer', {
         'block': OuterFunc(),
         'desc_inputs': [Tensor(np.array([1., 2., 3.])),
@@ -673,6 +702,15 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.array([1., 2., 3.])),
                        Tensor(np.array([1., 2., 3.]))],
         'skip': ['backward']
+    }),
+    ('Addmv', {
+        'block': AddmvFunc(),
+        'desc_inputs': [Tensor(np.array([1, 1])),
+                        Tensor(np.array([[1, 2, 1], [1, 1, 1]])),
+                        Tensor(np.array([1, 1, 1]))],
+        'desc_bprop': [Tensor(np.array([1, 1])),
+                       Tensor(np.array([[1, 2, 1], [1, 1, 1]])),
+                       Tensor(np.array([1, 1, 1]))],
     }),
     ('Exp2', {
         'block': Exp2Func(),

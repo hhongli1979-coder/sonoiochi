@@ -33,7 +33,16 @@ namespace parallel {
 const int64_t TWO_INPUT_SIZE = 2;
 extern size_t TOTAL_OPS;
 extern std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
+struct CommInfo {
+  int64_t device_num = 1;
+  int64_t global_rank = 0;
+  std::string world_group;
+  std::string communication_backend;
+};
 // common method
+CommInfo GetCommInfo();
+ShapeVector ToFullShape(const ShapeVector &input_shape, size_t index);
+void ExtendInputArgsAbstractShape(const AbstractBasePtr &args_abstract_item, size_t index);
 bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name);
 bool IsSomePrimitiveList(const CNodePtr &cnode, const std::set<string> &check_list);
 bool IsParallelCareNode(const CNodePtr &cnode);
@@ -57,8 +66,8 @@ int64_t GetTupleGetItemIndex(const CNodePtr &cnode);
 AnfNodePtr GetRealKernelNode(const AnfNodePtr &node, int64_t get_item_index, CNodePtr *call_node = nullptr);
 void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
                            std::vector<AnfNodePtr> *pre_nodes);
-void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager, NodeUsersMap *node_users_map,
-                            int64_t get_item_index,
+void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
+                            const NodeUsersMap &node_users_map, int64_t get_item_index,
                             std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> *next_nodes);
 
 // for specific scenarios
@@ -73,6 +82,8 @@ void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const st
 void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes);
 bool IsPynativeParallel();
 bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph);
+bool HasNestedMetaFg(const FuncGraphPtr &func_graph);
+bool IsSplittableOperator(const std::string &op_name);
 }  // namespace parallel
 }  // namespace mindspore
 

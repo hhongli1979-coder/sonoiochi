@@ -50,7 +50,7 @@
 #include "src/litert/kernel/opencl/opencl_subgraph.h"
 #endif
 #if GPU_TENSORRT
-#include "src/extendrt/delegate/tensorrt/tensorrt_delegate.h"
+#include "src/litert/delegate/tensorrt/tensorrt_delegate.h"
 #endif
 #include "src/litert/runtime_convert.h"
 #include "extendrt/mindir_loader/model_loader.h"
@@ -1196,9 +1196,6 @@ int LiteSession::Resize(const std::vector<mindspore::lite::Tensor *> &inputs,
   }
 
   is_running_.store(false);
-#if defined(LINUX_RUNTIME)
-  (void)malloc_trim(0);
-#endif
   ret = UpdateInputShapeMap();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "update input shape map failed.";

@@ -4,10 +4,15 @@ set(CODER_SRC
         ${MICRO_DIR}/coder/context.cc
         ${MICRO_DIR}/coder/graph.cc
         ${MICRO_DIR}/coder/session.cc
-        ${MICRO_DIR}/coder/train.cc
         ${MICRO_DIR}/coder/utils/coder_utils.cc
         ${MICRO_DIR}/coder/utils/dir_utils.cc
+        ${MICRO_DIR}/coder/utils/train_utils.cc
         ${MICRO_DIR}/coder/utils/type_cast.cc
+        )
+
+set(CODER_SRC ${CODER_SRC}
+        ${MICRO_DIR}/coder/train/train_session.cc
+        ${MICRO_DIR}/coder/train/train_generator.cc
         )
 
 set(CODER_ALLOCATOR_SRC
@@ -18,7 +23,6 @@ set(CODER_ALLOCATOR_SRC
 set(CODER_GENERATOR_SRC
         ${MICRO_DIR}/coder/generator/generator.cc
         ${MICRO_DIR}/coder/generator/inference/inference_generator.cc
-        ${MICRO_DIR}/coder/generator/train/train_generator.cc
         ${MICRO_DIR}/coder/generator/component/common_component.cc
         ${MICRO_DIR}/coder/generator/component/weight_component.cc
         ${MICRO_DIR}/coder/generator/component/cmake_component.cc
@@ -31,6 +35,7 @@ set(CODER_GENERATOR_SRC
         ${MICRO_DIR}/coder/generator/component/const_blocks/load_input.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/calib_output.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/benchmark.cc
+        ${MICRO_DIR}/coder/generator/component/const_blocks/benchmark_train.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/mcontext.cc
         )
 
@@ -75,6 +80,9 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/batchnorm_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/biasadd_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/concat_fp32_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/shape_fp32_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/split_fp32_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/instance_norm_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/conv2d_delegate_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/convolution_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/convolution_winograd_fp32_coder.cc
@@ -130,6 +138,7 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/relux_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/div_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/transpose_int8_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/int8/tanh_int8_coder.cc
         #### nnacl dequant coder
         ${MICRO_DIR}/coder/opcoders/nnacl/dequant/de_quant.cc
         #### custom

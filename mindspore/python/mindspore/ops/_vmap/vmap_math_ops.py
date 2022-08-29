@@ -25,12 +25,13 @@ from mindspore.ops.operations import math_ops
 from mindspore.ops.operations import linalg_ops
 from mindspore.ops.operations import _inner_ops
 from mindspore.ops.operations import _grad_ops as G
-from ..primitive import Primitive
-from .._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_assign_vmap_rule, \
+from mindspore.ops.primitive import Primitive
+from mindspore.ops.composite import _VmapGeneralRule
+from mindspore.ops._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_assign_vmap_rule, \
     get_unop_vmap_rule, _raise_value_error, _bdim_at_front, _broadcast_by_axis, _handle_broadcasting, \
-    get_unary_grad_vmap_rule, _vmap_clone_prim, _bdim_at_any
-from ..operations.math_ops import (Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1,
-                                   BesselK1e, Median)
+    get_unary_grad_vmap_rule, _vmap_clone_prim, _bdim_at_any, _get_broadcasting_with_front_axis_additional_axis
+from mindspore.ops.operations.math_ops import Bernoulli, BesselJ0, BesselJ1, BesselK0, BesselK0e, BesselY0, \
+    BesselY1, BesselK1, BesselK1e, Median
 
 
 @constexpr
@@ -445,7 +446,6 @@ def _get_reduce_out_dim(keep_dims, x_dim, x_ndim, batch_axis):
 @vmap_rules_getters.register(P.ReduceMin)
 @vmap_rules_getters.register(P.ReduceMean)
 @vmap_rules_getters.register(P.ReduceProd)
-@vmap_rules_getters.register(math_ops.ReduceStd)
 def get_reducer_vmap_rule(prim, axis_size):
     """VmapRule for reduce operations, such as `ReduceSum`."""
     keep_dims = prim.keep_dims
@@ -475,6 +475,7 @@ def get_reducer_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(Median)
 def get_median_vmap_rule(prim, axis_size):
     """VmapRule for median operations."""
+    prim_vmap = _VmapGeneralRule(prim, axis_size)
     global_median = prim.global_median
     axis = prim.axis
     keep_dims = prim.keep_dims
@@ -491,6 +492,8 @@ def get_median_vmap_rule(prim, axis_size):
         return axis_new, dim_new
 
     def vmap_rule(x_bdim):
+        if global_median is True:
+            return prim_vmap(x_bdim)
         x, x_dim = x_bdim
         rank = len(x.shape)
         axis_new, dim_new = trans_axis(axis, rank, x_dim, keep_dims)
@@ -559,6 +562,7 @@ def get_index_add_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(G.MedianGrad)
 def get_median_grad_vmap_rule(prim, axis_size):
     """VmapRule for MedianGrad."""
+    prim_vmap = _VmapGeneralRule(prim, axis_size)
     global_median = prim.global_median
     axis = prim.axis
     keep_dims = prim.keep_dims
@@ -572,16 +576,23 @@ def get_median_grad_vmap_rule(prim, axis_size):
             dim_new = dim
         else:
             dim_new = dim - 1 if dim > axis_new else dim
-        return axis_new, dim_new
+        return dim_new
 
     def vmap_rule(dy_bdim, x_bdim, y_bdim, indices_bdim):
-        dy, _ = dy_bdim
+        if global_median is True:
+            return prim_vmap(dy_bdim, x_bdim, y_bdim, indices_bdim)
+        dy, dy_dim = dy_bdim
         x, x_dim = x_bdim
-        y, _ = y_bdim
-        indices, _ = indices_bdim
+        y, y_dim = y_bdim
+        indices, indices_dim = indices_bdim
         rank = len(x.shape)
-        axis_new, dim_new = trans_grad_axis(axis, rank, x_dim, keep_dims)
-        x_grad = G.MedianGrad(global_median, axis_new, keep_dims)(dy, x, y, indices)
+        dim_new = trans_grad_axis(axis, rank, x_dim, keep_dims)
+
+        dy = _bdim_at_front(dy, dy_dim, axis_size)
+        x = _bdim_at_front(x, x_dim, axis_size)
+        y = _bdim_at_front(y, y_dim, axis_size)
+        indices = _bdim_at_front(indices, indices_dim, axis_size)
+        x_grad = G.MedianGrad(global_median, axis, keep_dims)(dy, x, y, indices)
         return (x_grad, dim_new)
     return vmap_rule
 
@@ -606,6 +617,29 @@ def get_svd_vmap_rule(prim, axis_size):
         if compute_uv:
             return (s, 0), (u, 0), (v, 0)
         return (s, 0), (u, None), (v, None)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(math_ops.ReduceStd)
+def get_reducer_std_vmap_rule(prim, axis_size):
+    """VmapRule for reduce operations, such as `ReduceStd`."""
+    axis = prim.axis
+    keep_dims = prim.keep_dims
+    unbiased = prim.unbiased
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+        x, x_dim = x_bdim
+        x_ndim = F.rank(x)
+        # LpNorm is a reduction class op, so just reuse the common function.
+        batch_axis = _get_reduce_batch_axis(axis, x_dim, x_ndim)
+        reduce_std = math_ops.ReduceStd(batch_axis, unbiased=unbiased, keep_dims=keep_dims)
+        out_std, out_mean = reduce_std(x)
+        out_dim = _get_reduce_out_dim(keep_dims, x_dim, x_ndim, batch_axis)
+        return (out_std, out_dim), (out_mean, out_dim)
 
     return vmap_rule
 
@@ -851,6 +885,76 @@ def get_square_sum_all_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register('MaximumGrad')
+@vmap_rules_getters.register('MinimumGrad')
+def get_broadcast_binary_op_grad_vmap_rule(prim, axis_size):
+    """VmapRule for grad of binary operations with broadcasting"""
+    broadcast_binary_op_grad_map = {
+        "MinimumGrad": G.MinimumGrad,
+        "MaximumGrad": G.MaximumGrad
+    }
+
+    if isinstance(prim, str):
+        prim = broadcast_binary_op_grad_map.get(prim)()
+
+    @constexpr
+    def get_longest_shape(x_shape, y_shape, g_shape):
+        x_rank = len(x_shape)
+        y_rank = len(y_shape)
+        g_rank = len(g_shape)
+        if x_rank > y_rank:
+            if x_rank > g_rank:
+                return x_shape
+        else:
+            if y_rank > g_rank:
+                return y_shape
+        return g_shape
+
+    def vmap_rule(x_bdim, y_bdim, grad_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, y_bdim, grad_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        y, y_dim = y_bdim
+        g, g_dim = grad_bdim
+
+        x_shape = F.shape(x)
+        y_shape = F.shape(y)
+        g_shape = F.shape(g)
+
+        if x_dim == y_dim and x_dim == g_dim and \
+            x_shape == y_shape and x_shape == g_shape:
+            dx, dy = prim(x, y, g)
+            return (dx, x_dim), (dy, y_dim)
+
+        x = _bdim_at_front(x, x_dim, axis_size)
+        y = _bdim_at_front(y, y_dim, axis_size)
+        g = _bdim_at_front(g, g_dim, axis_size)
+
+        x_shape = F.shape(x)
+        y_shape = F.shape(y)
+        g_shape = F.shape(g)
+
+        longest_shape = get_longest_shape(x_shape, y_shape, g_shape)
+        x = _handle_broadcasting(x, x_shape, longest_shape)
+        y = _handle_broadcasting(y, y_shape, longest_shape)
+        g = _handle_broadcasting(g, g_shape, longest_shape)
+
+        x_axis_for_reduce = _get_broadcasting_with_front_axis_additional_axis(x_shape, longest_shape)
+        y_axis_for_reduce = _get_broadcasting_with_front_axis_additional_axis(y_shape, longest_shape)
+
+        dx, dy = prim(x, y, g)
+        if x_axis_for_reduce:
+            dx = F.reduce_sum(dx, x_axis_for_reduce)
+
+        if y_axis_for_reduce:
+            dy = F.reduce_sum(dy, y_axis_for_reduce)
+
+        return (dx, 0), (dy, 0)
+    return vmap_rule
+
+
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignAdd)(get_assign_vmap_rule)
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignSub)(get_assign_vmap_rule)
 # Unary vmap
@@ -908,6 +1012,11 @@ get_unop_vmap_rule = vmap_rules_getters.register(BesselK1)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(BesselK1e)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Trunc)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.PopulationCount)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(P.Square)(get_unop_vmap_rule)
+
 # UnaryGrad vmap
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.InvGrad)(get_unary_grad_vmap_rule)
 get_unary_grad_vmap_rule = vmap_rules_getters.register(G.LogitGrad)(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register('AbsGrad')(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register('ReciprocalGrad')(get_unary_grad_vmap_rule)
+get_unary_grad_vmap_rule = vmap_rules_getters.register('SqrtGrad')(get_unary_grad_vmap_rule)

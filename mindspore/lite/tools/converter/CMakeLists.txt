@@ -86,6 +86,7 @@ endif()
 
 add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
+add_subdirectory(decomposer)
 add_subdirectory(registry)
 add_subdirectory(preprocess)
 add_subdirectory(config_parser)
@@ -152,6 +153,7 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/litert/pack_weight_manager.cc
         ${SRC_DIR}/litert/huffman_decode.cc
         ${SRC_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
+        ${SRC_DIR}/extendrt/delegate/plugin/tensorrt_executor_plugin.cc
         ${LITE_DIR}/src/extendrt/mock/lite_runtime/populate/base_operator_populate_register.cc
         ${SRC_DIR}/control_flow/control_flow_scheduler.cc
         ${SRC_DIR}/control_flow/control_subgraph_creator.cc
@@ -348,6 +350,7 @@ target_link_libraries(mindspore_converter
         graph_pass_mid
         fusion_mid
         quantizer_mid
+        decomposer_mid
         proto_mid
         ${SECUREC_LIBRARY}
         mindspore::json

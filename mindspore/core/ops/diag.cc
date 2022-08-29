@@ -31,7 +31,7 @@ abstract::ShapePtr DiagInferShape(const PrimitivePtr &primitive, const std::vect
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
   std::vector<int64_t> out_shape;
 
-  size_t batch_rank = 0;
+  int64_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
     auto value_ptr = primitive->GetAttr(kBatchRank);
     batch_rank = GetValue<int64_t>(value_ptr);
@@ -73,10 +73,9 @@ AbstractBasePtr DiagInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
     MS_EXCEPTION_IF_NULL(item);
   }
 
-  auto infer_type = DiagInferType(primitive, input_args);
-  auto infer_shape = DiagInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_shape, infer_type);
+  return abstract::MakeAbstract(DiagInferShape(primitive, input_args), DiagInferType(primitive, input_args));
 }
+
 REGISTER_PRIMITIVE_EVAL_IMPL(Diag, prim::kPrimDiag, DiagInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

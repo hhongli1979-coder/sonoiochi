@@ -77,7 +77,7 @@ TypePtr ApplyProximalGradientDescentInferType(const PrimitivePtr &prim,
   auto l1_type = input_args[kInputIndex2]->BuildType();
   auto l2_type = input_args[kInputIndex3]->BuildType();
   auto delta_type = input_args[kInputIndex4]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
   // var, delta must have the same type as var
   std::map<std::string, TypePtr> args;
   (void)args.insert(std::make_pair("var_type", var_type));
@@ -101,7 +101,7 @@ MIND_API_OPERATOR_IMPL(ApplyProximalGradientDescent, BaseOperator);
 AbstractBasePtr ApplyProximalGradientDescentInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
   const int64_t input_num = 5;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
   auto infer_type = ApplyProximalGradientDescentInferType(primitive, input_args);
   auto infer_shape = ApplyProximalGradientDescentInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

@@ -38,7 +38,7 @@ void AnalysisSchedule::Schedule() {
   MS_LOG(DEBUG) << "Success to exit.";
 }
 
-void AnalysisSchedule::Yield(AsyncInferTask *async_infer_task) {
+void AnalysisSchedule::YieldTask(AsyncInferTask *async_infer_task) {
   MS_EXCEPTION_IF_NULL(async_infer_task);
   {
     std::lock_guard<std::mutex> activeLock(activate_thread_lock_);
@@ -106,7 +106,7 @@ void AnalysisSchedule::Wait() {
   StaticAnalysisException::Instance().CheckException();
 }
 
-void AnalysisSchedule::WaitForRun() {
+void AnalysisSchedule::WaitForRun() const {
   // Control the order to run.
   AsyncAbstractPtr control_run_order = std::make_shared<AsyncAbstract>();
   control_run_order->set_result(std::make_shared<AbstractScalar>(1));

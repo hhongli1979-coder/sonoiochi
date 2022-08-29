@@ -26,6 +26,10 @@ from mindspore.parallel._cost_model_context import _set_algo_single_loop
 from tests.dataset_mock import MindData
 
 
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
 class Dataset(MindData):
     def __init__(self, predict, label, length=3):
         super(Dataset, self).__init__(size=length)
@@ -58,10 +62,11 @@ class LayerNorm(nn.Cell):
         self.add = P.Add()
         self.mul = P.Mul()
         self.div = P.RealDiv()
+        self.square = P.Square()
 
     def construct(self, x):
         mean = self.mean(x, -1)
-        variance = self.mean(F.square(self.sub(x, mean)))
+        variance = self.mean(self.square(self.sub(x, mean)))
         output = self.div(self.sub(x, mean), F.sqrt(self.add(variance, self.eps)))
         rescaled_output = self.add(self.mul(output, self.gamma), self.beta)
         return rescaled_output

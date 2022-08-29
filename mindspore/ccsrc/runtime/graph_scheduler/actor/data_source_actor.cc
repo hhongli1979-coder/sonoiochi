@@ -67,7 +67,7 @@ void DataSourceActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, 
 
   auto position = FetchNodePosition({output_node, data_arrow->from_output_index_});
   // Host data souruce actor uses the node position, device data source actor uses the output index.
-  auto output_position = (position != 0) ? position : data_arrow->from_output_index_;
+  auto output_position = (position != 0) ? position : IntToSize(data_arrow->from_output_index_);
   if (output_position >= output_device_tensors.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The output index is of range.");
   }
@@ -148,9 +148,10 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
   }
 
   // Copy data from device queue by data kernel launching.
+  MS_EXCEPTION_IF_NULL(kernel_info_);
   try {
-    auto ret = device_contexts_[0]->kernel_executor_->LaunchKernel(data_kernel_, launch_info_.inputs_,
-                                                                   launch_info_.workspaces_, launch_info_.outputs_);
+    auto ret = device_contexts_[0]->kernel_executor_->LaunchKernel(
+      data_kernel_, launch_info_.inputs_, launch_info_.workspaces_, launch_info_.outputs_, kernel_info_->stream_id());
     if (!ret) {
       std::string error_info = "Launch kernel failed: " + data_kernel_->fullname_with_scope();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);

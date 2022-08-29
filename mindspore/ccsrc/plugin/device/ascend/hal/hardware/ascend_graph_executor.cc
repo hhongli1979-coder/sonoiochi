@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/hal/hardware/ascend_graph_executor.h"
 #include <unordered_map>
 #include <algorithm>
+#include "include/common/utils/utils.h"
 #include "plugin/device/ascend/hal/hardware/ascend_utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/ascend/hal/device/kernel_build_ascend.h"
@@ -33,6 +34,7 @@ namespace device {
 namespace ascend {
 using KernelGraph = mindspore::session::KernelGraph;
 
+namespace {
 CNodePtr GetNextLabelSet(const std::vector<CNodePtr> &kernel_nodes, uint32_t index) {
   size_t node_sizes = kernel_nodes.size();
   if (index >= node_sizes - 1) {
@@ -56,13 +58,13 @@ std::vector<CNodePtr> HandleRecursiveCall(const std::vector<CNodePtr> &kernel_cn
   uint32_t i = *index;
   while (i < kernel_cnodes.size()) {
     if (!back_flag) {
-      front.emplace_back(kernel_cnodes[i]);
+      (void)front.emplace_back(kernel_cnodes[i]);
     } else {
-      back->emplace_back(kernel_cnodes[i]);
+      (void)back->emplace_back(kernel_cnodes[i]);
     }
     if (common::AnfAlgo::HasNodeAttr(kAttrRecursiveEnd, kernel_cnodes[i])) {
       *index = i;
-      back->insert(back->end(), back_temp.begin(), back_temp.end());
+      (void)back->insert(back->end(), back_temp.begin(), back_temp.end());
       return front;
     }
     if (common::AnfAlgo::HasNodeAttr(kAttrRecursive, kernel_cnodes[i])) {
@@ -87,15 +89,15 @@ void UnfoldRecursiveExecOrder(KernelGraph *kernel_graph) {
   mem_reuse_order.reserve(kernel_cnodes.size());
   for (uint32_t i = 0; i < kernel_cnodes.size(); i++) {
     if (!common::AnfAlgo::HasNodeAttr(kAttrRecursiveStart, kernel_cnodes[i])) {
-      mem_reuse_order.emplace_back(kernel_cnodes[i]);
+      (void)mem_reuse_order.emplace_back(kernel_cnodes[i]);
       continue;
     }
     auto label_id = common::AnfAlgo::GetNodeAttr<uint32_t>(kernel_cnodes[i], kAttrLabelIndex);
     std::vector<CNodePtr> back;
     auto index = i;
     auto front = HandleRecursiveCall(kernel_cnodes, label_id, &index, &back);
-    mem_reuse_order.insert(mem_reuse_order.end(), front.begin(), front.end());
-    mem_reuse_order.insert(mem_reuse_order.end(), back.begin(), back.end());
+    (void)mem_reuse_order.insert(mem_reuse_order.end(), front.begin(), front.end());
+    (void)mem_reuse_order.insert(mem_reuse_order.end(), back.begin(), back.end());
   }
   kernel_graph->set_mem_reuse_exec_order(mem_reuse_order);
 }
@@ -123,7 +125,7 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
   auto kernel_cnodes = kernel_graph->execution_order();
   std::vector<CNodePtr> mem_reuse_order;
   for (uint32_t i = 0; i < kernel_cnodes.size(); i++) {
-    mem_reuse_order.emplace_back(kernel_cnodes[i]);
+    (void)mem_reuse_order.emplace_back(kernel_cnodes[i]);
     if (common::AnfAlgo::CheckPrimitiveType(kernel_cnodes[i], prim::kPrimLabelSwitch) &&
         !common::AnfAlgo::HasNodeAttr(kAttrRecursive, kernel_cnodes[i]) &&
         !common::AnfAlgo::HasNodeAttr(kAttrReturn, kernel_cnodes[i])) {
@@ -162,6 +164,25 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
   UnfoldRecursiveExecOrder(kernel_graph);
 }
 
+void EnableGraphInputZeroCopy(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  // Zero copy is only enabled for PyNative.
+  if (!graph->has_flag(kFlagPyNativeRunInGraph) || !graph->is_graph_run_mode()) {
+    return;
+  }
+  const auto &input_nodes = graph->input_nodes();
+  for (const auto &input : input_nodes) {
+    MS_EXCEPTION_IF_NULL(input);
+    if (AnfAlgo::OutputAddrExist(input, 0)) {
+      auto input_address = AnfAlgo::GetMutableOutputAddr(input, 0);
+      MS_EXCEPTION_IF_NULL(input_address);
+      input_address->set_is_ptr_persisted(false);
+      MS_LOG(INFO) << "Enable zero copy for input " << input->DebugString();
+    }
+  }
+}
+}  // namespace
+
 void AscendGraphExecutor::Initialize() {
   res_manager_ = dynamic_cast<AscendDeviceResManager *>(device_context_->device_res_manager_.get());
   MS_EXCEPTION_IF_NULL(res_manager_);
@@ -172,7 +193,6 @@ void AscendGraphExecutor::Initialize() {
 }
 
 void AscendGraphExecutor::Destroy() {
-  graph_event_.clear();
   mem_manager_ = nullptr;
   runtime_instance_ = nullptr;
   res_manager_ = nullptr;
@@ -184,7 +204,8 @@ bool AscendGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_LOG(INFO) << "Status record: start launch graph. graph id: " << kernel_graph->graph_id();
+  MS_LOG(INFO) << "Status record: start launch graph. graph id: " << kernel_graph->graph_id()
+               << ", options:" << compile_options;
   PROF_START(launch_graph);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   runtime_instance_->SetContext();
@@ -217,6 +238,7 @@ void AscendGraphExecutor::PreprocessBeforeRun(const KernelGraphPtr &graph) const
   AllocateGraphMemory(NOT_NULL(graph));
   LoadModel(NOT_NULL(graph));
   AssignOutputNopNodeDeviceAddress(graph, device_context_);
+  EnableGraphInputZeroCopy(graph);
 }
 
 void AscendGraphExecutor::UpdateExecOrder(const KernelGraphPtr &graph) const {
@@ -304,8 +326,6 @@ bool AscendGraphExecutor::ExecuteGraph(const KernelGraphPtr &graph) const {
   const uint64_t kUSecondInSecond = 1000000;
   bool ret = false;
   if (graph->is_graph_run_mode()) {
-    InsertEventBeforeRunTask(graph);
-
 #if defined(_WIN32) || defined(_WIN64)
     auto start_time = std::chrono::steady_clock::now();
 #else
@@ -332,23 +352,6 @@ bool AscendGraphExecutor::ExecuteGraph(const KernelGraphPtr &graph) const {
     MS_LOG(EXCEPTION) << graph->ToString() << " does not sink, should launch kernels";
   }
   return ret;
-}
-
-void AscendGraphExecutor::InsertEventBeforeRunTask(const KernelGraphPtr &graph) const {
-  MS_EXCEPTION_IF_NULL(graph);
-  if (!graph->is_graph_run_mode() || graph->is_dynamic_shape()) {
-    return;
-  }
-  MS_LOG(DEBUG) << "Insert event between PyNative and Graph";
-  MS_EXCEPTION_IF_NULL(runtime_instance_);
-  auto model_stream = runtime_instance_->GetModelStream(graph->graph_id());
-  auto compute_event = runtime_instance_->CreateDeviceEvent();
-  MS_EXCEPTION_IF_NULL(compute_event);
-  compute_event->set_wait_stream(model_stream);
-  compute_event->set_record_stream(res_manager_->compute_stream_);
-  compute_event->RecordEvent();
-  compute_event->WaitEvent();
-  graph_event_[graph->graph_id()] = compute_event;
 }
 }  // namespace ascend
 }  // namespace device

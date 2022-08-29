@@ -45,6 +45,7 @@ from .array_func import (
     rank,
     reshape,
     reshape_,
+    reverse_sequence,
     flatten,
     concat,
     stack,
@@ -119,6 +120,7 @@ from .parameter_func import (
     index_add,
 )
 from .math_func import (
+    accumulate_n,
     addn,
     absolute,
     abs,
@@ -142,6 +144,7 @@ from .math_func import (
     ge,
     tensor_sub,
     sub,
+    square,
     tensor_mul,
     mul,
     tensor_div,
@@ -184,6 +187,8 @@ from .math_func import (
     std,
     ldexp,
     mv,
+    addmv,
+    addr,
     inplace_add,
     inplace_sub,
     inplace_update,
@@ -282,8 +287,10 @@ from .nn_func import (
     hardswish,
     softsign,
     selu,
+    softmax,
     pdist,
     pad,
+    prelu,
     mirror_pad,
     nll_loss,
     smooth_l1_loss,
@@ -291,7 +298,9 @@ from .nn_func import (
     grid_sample,
     ctc_greedy_decoder,
     ctc_loss,
-    dropout
+    dropout,
+    conv3d_transpose,
+    conv2d,
 )
 from .linalg_func import (
     svd,
@@ -336,10 +345,13 @@ from .random_func import (
     standard_normal,
     random_gamma,
     uniform_candidate_sampler,
+    random_poisson,
+    random_shuffle,
 )
 from .grad import (
     grad_func,
     grad,
+    value_and_grad,
     jet,
     derivative,
     jvp,

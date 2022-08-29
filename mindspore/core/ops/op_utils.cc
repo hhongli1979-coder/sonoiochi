@@ -49,17 +49,17 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
   }
   for (int64_t i = -length; i < 0; i++) {
     if (x_shape[LongToSize(x_length + i)] == 1) {
-      (void)broadcast_shape.push_back(y_shape[LongToSize(y_length + i)]);
+      broadcast_shape.push_back(y_shape[LongToSize(y_length + i)]);
     } else if (y_shape[LongToSize(y_length + i)] == 1) {
       (void)broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
     } else if (x_shape[x_length + i] == y_shape[LongToSize(y_length + i)]) {
       (void)broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
-    } else if ((x_shape[x_length + i] == abstract::Shape::SHP_ANY) ||
-               (y_shape[y_length + i] == abstract::Shape::SHP_ANY)) {
-      (void)broadcast_shape.push_back(abstract::Shape::SHP_ANY);
+    } else if ((x_shape[LongToSize(x_length + i)] == abstract::Shape::SHP_ANY) ||
+               (y_shape[LongToSize(y_length + i)] == abstract::Shape::SHP_ANY)) {
+      broadcast_shape.push_back(abstract::Shape::SHP_ANY);
     } else {
       MS_EXCEPTION(ValueError) << "For '" << op_name << "', the two input '" << op_x_name << "' and '" << op_y_name
-                               << " with shape: " << x_shape << " and " << y_shape << " can not broadcast";
+                               << "' with shape: " << x_shape << " and " << y_shape << " can not broadcast.";
     }
   }
   return broadcast_shape;
@@ -72,24 +72,16 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::ve
   auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->GetShapeTrack());
   auto x_shape = x_shape_map[kShape];
   auto y_shape = y_shape_map[kShape];
-  auto x_min_shape = x_shape_map[kMinShape];
-  auto x_max_shape = x_shape_map[kMaxShape];
-  auto y_min_shape = y_shape_map[kMinShape];
-  auto y_max_shape = y_shape_map[kMaxShape];
+
+  // ToSupport Dynamic rank
+  if (IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
 
   if (x_shape == y_shape) {
-    return std::make_shared<abstract::Shape>(x_shape, x_min_shape, x_max_shape);
+    return std::make_shared<abstract::Shape>(x_shape);
   }
   auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name);
-  bool is_x_dyn =
-    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t value) { return value == abstract::Shape::SHP_ANY; });
-  bool is_y_dyn =
-    std::any_of(y_shape.begin(), y_shape.end(), [](int64_t value) { return value == abstract::Shape::SHP_ANY; });
-  if (is_x_dyn || is_y_dyn) {
-    auto min_broadcast_shape = CalBroadCastShape(x_min_shape, y_min_shape, op_name);
-    auto max_broadcast_shape = CalBroadCastShape(x_max_shape, y_max_shape, op_name);
-    return std::make_shared<abstract::Shape>(broadcast_shape, min_broadcast_shape, max_broadcast_shape);
-  }
   return std::make_shared<abstract::Shape>(broadcast_shape);
 }
 int64_t ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, const int64_t &axis, const size_t dim) {
@@ -112,8 +104,10 @@ void ReduceFuncCalShapeInferImpl(const PrimitivePtr &primitive, ShapeVector *sha
   if (axis->isa<ValueTuple>() || axis->isa<ValueList>()) {
     auto axis_ptr_list =
       axis->isa<ValueTuple>() ? axis->cast<ValueTuplePtr>()->value() : axis->cast<ValueListPtr>()->value();
-    if (!axis_ptr_list.size()) {
-      if (keep_dims_value) (void)shape->insert(shape->end(), x_shape.size(), 1);
+    if (axis_ptr_list.empty()) {
+      if (keep_dims_value) {
+        (void)shape->insert(shape->end(), x_shape.size(), 1);
+      }
     } else {
       (void)shape->insert(shape->end(), x_shape.begin(), x_shape.end());
       ValuePtrList axis_items = axis_ptr_list;
@@ -142,7 +136,7 @@ void ReduceFuncCalShapeInferImpl(const PrimitivePtr &primitive, ShapeVector *sha
     int64_t axis_value = GetValue<int64_t>(axis);
     axis_value = ReduceFuncCheckAxisInferImpl(primitive, axis_value, x_shape.size());
     if (keep_dims_value) {
-      shape->at(axis_value) = 1;
+      shape->at(LongToSize(axis_value)) = 1;
     } else {
       (void)shape->erase(shape->begin() + axis_value);
     }
@@ -164,8 +158,6 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
   auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
   MS_EXCEPTION_IF_NULL(shape_ptr);
   auto input_shape = shape_ptr->shape();
-  auto input_min_shape = shape_ptr->min_shape();
-  auto input_max_shape = shape_ptr->max_shape();
   auto keep_dimis_value_ptr = primitive->GetAttr(kKeepDims);
   MS_EXCEPTION_IF_NULL(keep_dimis_value_ptr);
   if (!keep_dimis_value_ptr->isa<BoolImm>()) {
@@ -173,14 +165,6 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
   }
   bool keep_dims = GetValue<bool>(keep_dimis_value_ptr);
   ShapeVector out_shape = {};
-  ShapeVector out_min_shape = {};
-  ShapeVector out_max_shape = {};
-  int64_t max_v;
-  if (shape_ptr->IsDynamic()) {
-    max_v = *max_element(input_max_shape.begin(), input_max_shape.end());
-  } else {
-    max_v = *max_element(input_shape.begin(), input_shape.end());
-  }
   const uint64_t input_num_ascend = 2;
   if (CheckTensorShapeValid(input_args, input_num_ascend)) {
     auto axis_tensor = input_args[1]->cast<abstract::AbstractTensorPtr>();
@@ -190,22 +174,16 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
     auto axis_shape = axis_tensor_shape->shape();
     if (axis_shape.size() == 1 && axis_shape[0] == -1 && !keep_dims) {
       out_shape.push_back(-2);  // -2 : input num ascend
-      out_min_shape = input_min_shape;
-      out_max_shape = input_max_shape;
     } else if (!keep_dims) {
       for (size_t i = 0; i < input_shape.size() - axis_shape.size(); ++i) {
         out_shape.push_back(-1);
-        out_min_shape.push_back(1);
-        out_max_shape.push_back(max_v);
       }
     } else {
       for (size_t i = 0; i < input_shape.size(); ++i) {
         out_shape.push_back(-1);
-        out_min_shape.push_back(1);
-        out_max_shape.push_back(max_v);
       }
     }
-    return std::make_shared<abstract::Shape>(out_shape, out_min_shape, out_max_shape);
+    return std::make_shared<abstract::Shape>(out_shape);
   } else {
     ValuePtr axis_value;
     ValuePtr axis_ptr;
@@ -245,14 +223,6 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
       axis_value = axis_ptr;
     }
     ReduceFuncCalShapeInferImpl(primitive, &out_shape, input_shape, axis_value, keep_dims);
-
-    if (!input_min_shape.empty() && !input_max_shape.empty()) {
-      ShapeVector shape_min = {};
-      ShapeVector shape_max = {};
-      ReduceFuncCalShapeInferImpl(primitive, &shape_min, input_min_shape, axis_value, keep_dims);
-      ReduceFuncCalShapeInferImpl(primitive, &shape_max, input_max_shape, axis_value, keep_dims);
-      return std::make_shared<abstract::Shape>(out_shape, shape_min, shape_max);
-    }
     return std::make_shared<abstract::Shape>(out_shape);
   }
 }
@@ -262,7 +232,7 @@ TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto x_type = input_args[0]->BuildType();
   std::set<TypePtr> valid_types = common_valid_types;
-  valid_types.insert(kBool);
+  (void)valid_types.insert(kBool);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x dtype", x_type, valid_types, prim->name());
   return x_type;
 }
@@ -313,8 +283,8 @@ ValuePtr TransShapeToTensorValue(const ShapeVector &shape) {
   auto new_value = std::make_shared<tensor::Tensor>(kNumberTypeInt64, shape_vec_shape);
   auto data_c = new_value->data_c();
   auto elem_num = shape.size() * kType64Len;
-  auto ret_code = memcpy_s(data_c, static_cast<size_t>(new_value->data().nbytes()), &shape[0], elem_num);
-  if (ret_code == 0) {
+  errno_t ret_code = memcpy_s(data_c, static_cast<size_t>(new_value->data().nbytes()), &shape[0], elem_num);
+  if (ret_code == EOK) {
     return new_value;
   }
   return nullptr;
@@ -466,5 +436,99 @@ ValuePtr InferMakeShapeTensorValue(const PrimitivePtr &prim, const AbstractBaseP
 ValuePtr InferComputeShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrList &args) {
   return EvalShapeTensorValue(prim, args, true);
 }
+
+void CheckSparseShape(ShapeVector sparse_shp, ShapeVector dense_shp) {
+  constexpr auto csr_mul_batch_pos = 2;
+  int dlen = SizeToInt(sparse_shp.size()) - SizeToInt(dense_shp.size());
+  if (dlen < 0) {
+    MS_EXCEPTION(ValueError) << "Currently, only support dense tensor broadcast to sparse tensor, "
+                             << "but sparse tensor has " << sparse_shp.size() << " dimensions, "
+                             << "and dense tensor has " << dense_shp.size() << " dimensions. ";
+  }
+  for (int i = 0; i < dlen; i++) {
+    (void)dense_shp.insert(dense_shp.begin(), 1);
+  }
+  if (sparse_shp.size() != dense_shp.size()) {
+    MS_LOG(EXCEPTION) << "Failure: sparse_shp.size() != dense_shp.size().";
+  }
+  if (sparse_shp.size() < 1) {
+    MS_LOG(EXCEPTION) << "Failure: dense tensor and sparse tensor shapes cannot be zero.";
+  }
+  for (size_t i = 0; i < sparse_shp.size(); i++) {
+    auto s = sparse_shp[i];
+    auto d = dense_shp[i];
+    if (i < csr_mul_batch_pos) {
+      if (d != s && d != 1) {
+        MS_EXCEPTION(ValueError) << "Dense shape cannot broadcast to sparse shape.";
+      }
+    } else {
+      if (d != s) {
+        MS_EXCEPTION(ValueError) << "Currently, sparse shape and dense shape must equal in feature dimensions.";
+      }
+    }
+  }
+}
+
+void CheckSparseShape(const size_t shape_size, const size_t expected_dim, const std::string &arg_name) {
+  if (shape_size != expected_dim) {
+    MS_EXCEPTION(ValueError) << arg_name << " must be a " << expected_dim << "-dimensional tensor, but got a "
+                             << shape_size << "-dimensional tensor.";
+  }
+}
+
+void CheckSparseIndicesDtype(const TypePtr data_type, const std::string &arg_name) {
+  if (!(data_type->equal(kInt16) || data_type->equal(kInt32) || data_type->equal(kInt64))) {
+    MS_EXCEPTION(TypeError) << "The dtype of " << arg_name << " must be Int16 or Int32 or Int64, but got "
+                            << data_type->ToString() << ".";
+  }
+}
+
+void CheckSparseIndicesDtypeInt32(const TypePtr data_type, const std::string &arg_name) {
+  if (!data_type->equal(kInt32)) {
+    MS_EXCEPTION(TypeError) << "The dtype of " << arg_name << " only support Int32 for now, but got "
+                            << data_type->ToString() << ".";
+  }
+}
+
+ShapeVector ConvertToShapeVector(const abstract::AbstractTuplePtr &shape) {
+  auto shape_value = shape->BuildValue()->cast<ValueTuplePtr>();
+  MS_EXCEPTION_IF_NULL(shape_value);
+  ShapeVector shape_vec;
+  (void)std::transform(std::begin(shape_value->value()), std::end(shape_value->value()), std::back_inserter(shape_vec),
+                       [](const ValuePtr &e) -> int64_t {
+                         auto elem = GetValue<int64_t>(e);
+                         return elem;
+                       });
+  return shape_vec;
+}
+
+template <typename T>
+std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  constexpr size_t kSizeExpect = 1;
+  if (args_spec_list.size() != kSizeExpect) {
+    MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', the number of input should be " << kSizeExpect
+                      << ", but got " << args_spec_list.size() << ".";
+  }
+  constexpr size_t kIndex = 0;
+  auto abs = args_spec_list[kIndex];
+  MS_EXCEPTION_IF_NULL(abs);
+  // To avoid AbstractSparseTensors being generalized to AbstractTuple.
+  if (dyn_cast<T>(abs) == nullptr) {
+    auto abs_tuple = dyn_cast<abstract::AbstractTuple>(abs);
+    if (abs_tuple != nullptr) {
+      return std::make_shared<T>(abs_tuple->elements());
+    }
+  } else if (dyn_cast<T>(abs) != nullptr) {
+    return dyn_cast<T>(abs);
+  }
+  MS_EXCEPTION(TypeError) << "For \'" << primitive->name() << "\', input[" << kIndex
+                          << "] should be AbstractSparseTensor or AbstractTuple, but got "
+                          << abs->BuildType()->ToString() << ".";
+}
+template std::shared_ptr<abstract::AbstractCSRTensor> InferSparseAttr(const PrimitivePtr &primitive,
+                                                                      const AbstractBasePtrList &args_spec_list);
+template std::shared_ptr<abstract::AbstractCOOTensor> InferSparseAttr(const PrimitivePtr &primitive,
+                                                                      const AbstractBasePtrList &args_spec_list);
 }  // namespace ops
 }  // namespace mindspore

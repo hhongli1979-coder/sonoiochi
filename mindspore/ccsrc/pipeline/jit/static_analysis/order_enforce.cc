@@ -222,7 +222,8 @@ class OrderEnforcer {
     for (size_t i = 1; i < inputs.size(); ++i) {
       auto &input = inputs[i];
       // Skip non-ref input and update_state.
-      if (!IsRef(input) || input == update_state) {
+      // Skip Load(param, umonad) --> Ref
+      if (!IsRef(input) || input == update_state || IsPrimitiveCNode(input, prim::kPrimLoad)) {
         continue;
       }
       // The input is a ref (of parameter), find load nodes for it.
@@ -531,7 +532,13 @@ class OrderEnforcer {
     std::vector<AnfNodePtr> new_inputs{NewValueNode(prim)};
     (void)new_inputs.emplace_back(node);
     auto real_load = func_graph_->NewCNode(new_inputs);
-    real_load->set_abstract(node->abstract());
+    auto load_abs = node->abstract();
+    auto abs_ref = dyn_cast_ptr<abstract::AbstractRefTensor>(load_abs);
+    if (abs_ref != nullptr) {
+      real_load->set_abstract(abs_ref->CloneAsTensor());
+    } else {
+      real_load->set_abstract(load_abs);
+    }
     MS_LOG(DEBUG) << "Insert TensorMove " << real_load->DebugString() << " for load " << node->DebugString();
     (void)manager_->Replace(node, real_load);
   }

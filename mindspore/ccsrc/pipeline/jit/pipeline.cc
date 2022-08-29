@@ -103,7 +103,7 @@ const char IR_TYPE_MINDIR[] = "mind_ir";
 GraphExecutorPyPtr GraphExecutorPy::executor_ = nullptr;
 std::mutex GraphExecutorPy::instance_lock_;
 
-std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
+mindspore::HashMap<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
                    abstract::AbstractBasePtrListEqual>
   g_args_cache;
 
@@ -120,6 +120,7 @@ std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) 
 bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
   auto elements = value_tuple->value();
   for (auto element : elements) {
+    MS_EXCEPTION_IF_NULL(element);
     if (!(element->isa<ValueTuple>() && CheckAllTensor(element->cast<ValueTuplePtr>())) &&
         !(element->isa<MetaTensor>())) {
       return false;
@@ -278,7 +279,8 @@ void CheckArgsValid(const py::object &source_obj, const py::tuple &args) {
 }
 
 py::object GraphExecutorPy::GenerateArgumentsKey(const py::tuple &args, bool enable_tuple_broaden) {
-  MS_LOG(DEBUG) << "GenerateArgumentsKey args size:" << args.size();
+  MS_LOG(DEBUG) << "GenerateArgumentsKey args size: " << args.size()
+                << ", enable_tuple_broaden: " << enable_tuple_broaden;
 
   abstract::AbstractBasePtrList args_abs;
   cur_convert_input_.clear();
@@ -689,6 +691,7 @@ std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> GraphExecut
     auto cnode = weight->cast_ptr<CNode>();
     MS_EXCEPTION_IF_NULL(cnode);
     auto weight_node = cnode->input(weight_index);
+    MS_EXCEPTION_IF_NULL(weight_node);
     if (!weight_node->isa<Parameter>() && !IsPrimitiveCNode(weight_node, prim::kPrimLoad)) {
       continue;
     }
@@ -798,6 +801,7 @@ void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const st
   double t1 = GetTime();
 #endif
   static size_t idx = 0;
+  MS_EXCEPTION_IF_NULL(resource);
   resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++, &compile_cache_consistent_);
 #ifdef ENABLE_PROFILE
   double t2 = GetTime();
@@ -850,6 +854,11 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   abstract::AbstractBasePtrList args_abs;
   std::vector<ValuePtr> arguments;
   std::size_t size = args.size();
+  MS_EXCEPTION_IF_NULL(parallel::ParallelContext::GetInstance());
+  bool is_auto_parallel = (parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kSemiAutoParallel ||
+                           parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kAutoParallel) &&
+                          !py::hasattr(source_obj, parallel::kSkipAutoParallelCompile) &&
+                          !py::hasattr(source_obj, parallel::kKeepInputUnchanged);
   for (std::size_t i = 0; i < size; i++) {
     ValuePtr converted = nullptr;
     // In some parallel mode need full_tensor which cause the args of GenerateArgumentsKey not same to compile,
@@ -857,6 +866,12 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
     auto iter = cur_convert_input_.find(args[i].ptr());
     if (iter != cur_convert_input_.end()) {
       (void)arguments.emplace_back(iter->second.first);
+      if (is_auto_parallel) {
+        auto abs_item = iter->second.second->Clone();
+        (void)parallel::ExtendInputArgsAbstractShape(abs_item, i);
+        (void)args_abs.emplace_back(abs_item);
+        continue;
+      }
       (void)args_abs.emplace_back(iter->second.second);
       continue;
     }
@@ -865,7 +880,11 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
       MS_LOG(EXCEPTION) << "Fail to convert the " << i << "th argument, args[" << i << "]: " << py::str(args[i]);
     }
     (void)arguments.emplace_back(converted);
-    (void)args_abs.emplace_back(ArgsToAbstract(converted, enable_tuple_broaden_));
+    auto args_abstract_item = ArgsToAbstract(converted, enable_tuple_broaden_);
+    if (is_auto_parallel) {
+      (void)parallel::ExtendInputArgsAbstractShape(args_abstract_item, i);
+    }
+    (void)args_abs.emplace_back(args_abstract_item);
   }
   resource->set_arguments(arguments);
   resource->set_args_abs(args_abs);
@@ -1047,7 +1066,7 @@ void CheckInterpretNodeLineInfos() {
 
 #ifdef ENABLE_DUMP_IR
 void RDRRecordGraph(const size_t action_index, const size_t action_size, const std::string &filename,
-                    const FuncGraphPtr graph) {
+                    const FuncGraphPtr &graph) {
   if (mindspore::RecorderManager::Instance().RdrEnable()) {
     MS_LOG(INFO) << "Recording FuncGraph in pipeline using RDR.";
     if (graph != nullptr) {
@@ -1071,12 +1090,12 @@ void RDRRecordGraph(const size_t action_index, const size_t action_size, const s
 
 #ifdef ENABLE_DUMP_IR
 void RecordIR(const size_t action_index, const size_t action_size, const std::string &action_name,
-              const FuncGraphPtr graph, FuncGraphPtr *user_graph) {
+              const FuncGraphPtr &graph, FuncGraphPtr *user_graph) {
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
     *user_graph = graph;
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
 
-    // Generate IR file in human readable format
+    // Generate IR file in human-readable format
     if (action_index == action_size - 1) {
       DumpIR(base_name + ".ir", graph, false, kWholeStack);
     } else {
@@ -1091,7 +1110,7 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
 #endif
 
 #ifndef ENABLE_SECURITY
-void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr graph, const ResourcePtr resource) {
+void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr &graph, const ResourcePtr &resource) {
   if (graph != nullptr && action_name.find("optimize") != string::npos) {
 #ifdef ENABLE_DUMP_IR
     if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
@@ -1601,8 +1620,8 @@ uint32_t GetHcclRankSize() {
   return rank_size;
 }
 
-void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
-                                  const py::object encrypt, char *key) {
+void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt,
+                                  char *key) {
   DeviceContext *device_context = nullptr;
   try {
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"GE", 0});
@@ -1664,13 +1683,16 @@ void InitPipeline() {
 #ifdef WITH_BACKEND
   auto backend = ms_context->backend_policy();
   auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_context);
   if (backend == "ge") {
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
   }
   if (device_name == kAscendDevice) {
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
     if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
       MS_LOG(EXCEPTION) << "Open tsd failed";
@@ -1698,7 +1720,7 @@ void MemoryRecycle() {
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
   trace::ClearTraceStack();
-  pynative::PynativeExecutor::GetInstance()->ClearRes();
+  pynative::PyNativeExecutor::GetInstance()->ClearRes();
   ConfigManager::GetInstance().ResetConfig();
   ScopeManager::GetInstance().ClearScope();
   FuncGraphLoopBreaker::Inst().BreakLoop();
@@ -1755,9 +1777,9 @@ void ClearResAtexit() {
   pipeline::GraphExecutorPy::ClearRes();
   pipeline::ReclaimOptimizer();
 
-  MS_LOG(INFO) << "Start clear PynativeExecutor...";
-  pynative::PynativeExecutor::GetInstance()->ClearRes();
-  MS_LOG(INFO) << "End clear PynativeExecutor.";
+  MS_LOG(INFO) << "Start clear PyNativeExecutor...";
+  pynative::PyNativeExecutor::GetInstance()->ClearRes();
+  MS_LOG(INFO) << "End clear PyNativeExecutor.";
 
   MS_LOG(INFO) << "Start clear PyPassManager...";
   opt::python_pass::PyPassManager::GetInstance()->ClearRes();

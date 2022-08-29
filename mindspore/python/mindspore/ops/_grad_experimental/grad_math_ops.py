@@ -16,6 +16,7 @@
 """Define the grad rules of math related operations."""
 
 from mindspore.common import dtype as mstype
+from mindspore.scipy.ops import SolveTriangular
 from mindspore import nn
 import mindspore.numpy as mnp
 import numpy as np
@@ -32,12 +33,13 @@ from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..operations import math_ops as math
-from ..operations.math_ops import Igamma, Igammac
+from ..operations.math_ops import Igamma, Igammac, Cholesky
 from ..primitive import constexpr
 from ..operations.math_ops import NextAfter
 from ..operations.math_ops import Hypot
 from ..operations.math_ops import ReduceStd
 from ..operations.math_ops import LuUnpack
+from ..operations.math_ops import MatrixExp
 from ..operations.math_ops import MatrixSolve
 from ..operations.math_ops import Median
 from ..operations.math_ops import Betainc
@@ -46,13 +48,27 @@ from ..operations.math_ops import AddV2
 from ..operations.math_ops import TridiagonalMatMul
 from ..operations.math_ops import Logit
 
+
 transpose = P.Transpose()
+_conj = P.Conj()
 
 
 @constexpr
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
     return perm
+
+
+def _adjoint(a):
+    return cholesky_transpose(_conj(a))
+
+
+def cholesky_transpose(a):
+    n = len(a.shape)
+    l = list(range(0, n))
+    l[-1] = n - 2
+    l[-2] = n - 1
+    return transpose(a, tuple(l))
 
 
 @bprop_getters.register(P.ACos)
@@ -230,16 +246,15 @@ def get_bprop_index_addcdiv(self):
         dx2 = neg_op(mul_op(mul_op(mul_op(x1, value), pow_op(x2, -2)), dinput_data))
         dx1 = mul_op(dinput_data, div_op(value, x2))
         dvalue = mul_op(dinput_data, div_op(x1, x2))
-        _, dinput_data = binop_grad_common(inner_out, input_data, dinput_data, dinput_data)
-        _, dx1 = binop_grad_common(inner_out, x1, dinput_data, dx1)
-        _, dx2 = binop_grad_common(inner_out, x2, dinput_data, dx2)
-        _, dvalue = binop_grad_common(inner_out, value, dinput_data, dvalue)
+        _, dinput_data = binop_grad_common(inner_out, input_data, dout, dinput_data)
+        _, dx1 = binop_grad_common(inner_out, x1, dout, dx1)
+        _, dx2 = binop_grad_common(inner_out, x2, dout, dx2)
+        _, dvalue = binop_grad_common(inner_out, value, dout, dvalue)
         if dout.dtype in [mstype.float16, mstype.int64, mstype.float64]:
             dinput_data = F.cast(dinput_data, dout.dtype)
             dx1 = F.cast(dx1, dout.dtype)
             dx2 = F.cast(dx2, dout.dtype)
             dvalue = F.cast(dvalue, dout.dtype)
-
         return dinput_data, dx1, dx2, dvalue
 
     return bprop
@@ -358,6 +373,43 @@ def get_bprop_lp_norm(self):
             input_scaled = pow_op(abs_op(input_x), (p - 2)) * input_x
             scale_v = dout / pow_op(out, (p - 1))
         return (input_scaled * scale_v,)
+
+    return bprop
+
+
+@bprop_getters.register(MatrixExp)
+def get_bprop_matrix_exp(self):
+    """Gegerate brop for MatrixExp"""
+    matrix_exp = MatrixExp()
+    zeros = P.Zeros()
+    concat_row = P.Concat(-1)
+    concat_col = P.Concat(-2)
+    cast = P.Cast()
+    slice_op = P.Slice()
+
+    def bprop(x, out, dout):
+        shape_x = P.Shape()(x)
+        n = shape_x[-1]
+        zero_matrix = zeros(shape_x, mstype.float32)
+        zero_matrix = cast(zero_matrix, dout.dtype)
+        x_len = len(shape_x)
+        input_perm = [ele for ele in range(x_len)]
+        input_perm[-1] = input_perm[-2]
+        input_perm[-2] = x_len-1
+        input_perm = tuple(input_perm)
+        x_transpose = P.Transpose()(x, input_perm)
+
+        meta_grad_up = concat_row((x_transpose, dout))
+        meta_grad_down = concat_row((zero_matrix, x_transpose))
+        meta_grad = concat_col((meta_grad_up, meta_grad_down))
+        meta_grad = matrix_exp(meta_grad)
+
+        begins = [0] * x_len
+        begins[-1] = n
+        sizes = [i for i in shape_x]
+        sizes[-2] = n
+        sizes[-1] = n
+        return (slice_op(meta_grad, begins, sizes),)
 
     return bprop
 
@@ -1057,5 +1109,32 @@ def get_bprop_nextafter(self):
         dx1 = reshape(partial_x1 * dout, s_x1)
         dx2 = reshape(partial_x2 * dout, s_x2)
         return cast(dx1, dtype(dout)), cast(dx2, dtype(dout))
+
+    return bprop
+
+
+@bprop_getters.register(Cholesky)
+def get_bprop_cholesky(self):
+    """Grad definition for `Cholesky` operation."""
+    batchmatmul = P.BatchMatMul()
+    upper = self.upper
+    solve_triangular_upper = SolveTriangular(lower=False, unit_diagonal=False, trans='N')
+    matmul = P.MatMul()
+
+    def bprop(x, out, dout):
+        if len(out.shape) > 2:
+            op = batchmatmul
+        else:
+            op = matmul
+        out = _adjoint(out) if upper else out
+        dout = _adjoint(dout) if upper else dout
+        gl = op(_adjoint(out), dout)
+        gl = F.matrix_band_part(gl, -1, 0)
+        diag = F.matrix_band_part(gl, 0, 0)
+        gl = 0.5 * (gl + _adjoint(gl) - diag)
+        gl = solve_triangular_upper(_adjoint(out), gl)
+        grad_a = solve_triangular_upper(cholesky_transpose(out), cholesky_transpose(gl))
+        grad_a = cholesky_transpose(grad_a)
+        return (grad_a,)
 
     return bprop

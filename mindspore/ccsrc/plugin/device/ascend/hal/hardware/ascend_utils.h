@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_ASCEND_UTILS_H_
 
 #include <string>
+#include <set>
 #include "plugin/device/ascend/hal/hardware/ascend_device_context.h"
 #include "backend/common/session/kernel_graph.h"
 
@@ -32,7 +33,6 @@ bool IsGraphMode();
 bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph);
 
 std::string GetSocVersion();
-void PlatformInfoInitialization();
 
 // Some NOP nodes have be hide in execution order, it doesn't have output device address, this function creates
 // output device address for these nodes, and the output device address is the same with input device address.

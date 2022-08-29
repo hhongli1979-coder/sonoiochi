@@ -29,9 +29,6 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kOneNum = 1;
-  auto x_shape_ptr = input_args[0]->isa<abstract::AbstractTuple>()
-                       ? input_args[0]->cast<abstract::AbstractTuplePtr>()->BuildShape()
-                       : input_args[0]->cast<abstract::AbstractListPtr>()->BuildShape();
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
                     : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
@@ -47,7 +44,7 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
   CheckAndConvertUtils::CheckInRange<int64_t>("Concat axis", axis_temp, kIncludeBoth,
                                               {-SizeToLong(element0_rank), SizeToLong(element0_rank) - kOneNum},
                                               prim_name);
-  auto axis = axis_temp < 0 ? LongToSize(axis_temp + element0_rank) : LongToSize(axis_temp);
+  auto axis = axis_temp < 0 ? LongToSize(axis_temp + SizeToLong(element0_rank)) : LongToSize(axis_temp);
   int64_t all_shp = element0_shape[axis];
   for (size_t i = 1; i < elements.size(); ++i) {
     std::string elementi = "element" + std::to_string(i);
@@ -68,27 +65,7 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
   }
   auto ret_shape = element0_shape;
   ret_shape[axis] = all_shp;
-  if (x_shape_ptr->IsDynamic()) {
-    auto element0_max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kMaxShape];
-    auto element0_min_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kMinShape];
-    if (element0_max_shape.empty() || element0_min_shape.empty()) {
-      return std::make_shared<abstract::Shape>(ret_shape);
-    }
-    auto ret_max_shape = element0_max_shape;
-    auto ret_min_shape = element0_min_shape;
-    for (size_t i = 1; i < elements.size(); ++i) {
-      auto elementi_max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kMaxShape];
-      auto elementi_min_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kMinShape];
-      if (elementi_max_shape.empty() || elementi_min_shape.empty()) {
-        return std::make_shared<abstract::Shape>(ret_shape);
-      }
-      ret_max_shape[axis] += elementi_max_shape[axis];
-      ret_min_shape[axis] += elementi_min_shape[axis];
-    }
-    return std::make_shared<abstract::Shape>(ret_shape, ret_min_shape, ret_max_shape);
-  } else {
-    return std::make_shared<abstract::Shape>(ret_shape);
-  }
+  return std::make_shared<abstract::Shape>(ret_shape);
 }
 
 TypePtr ConcatInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

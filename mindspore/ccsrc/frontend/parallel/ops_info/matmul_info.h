@@ -40,7 +40,6 @@ class MatMulBase : public OperatorInfo {
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   Status SwapLastTwoElements(Shape *const input);
-  Shapes InferParamStrategy(const Shapes &default_strategy) override;
 
  protected:
   Status InferForwardCommunication() override;
@@ -49,6 +48,7 @@ class MatMulBase : public OperatorInfo {
   Status InferTensorMap() override;
   Status InferTensorLayout(TensorLayouts *inputs_layout, TensorLayouts *outputs_layout);
   Status GetAttrs() override;
+  Shapes InferStrategyIndividualMode(const Shapes &in_strategy) override;
 
   bool transpose_a_ = false;
   bool transpose_b_ = false;

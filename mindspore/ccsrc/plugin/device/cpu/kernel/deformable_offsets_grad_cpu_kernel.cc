@@ -107,8 +107,8 @@ struct OffsetIndex {
 };
 
 struct InputXIndex {
-  size_t i;
-  size_t j;
+  float i;
+  float j;
 };
 }  // namespace
 
@@ -141,10 +141,10 @@ inline std::tuple<size_t, size_t, size_t> CalPosition(const OffsetIndex &offset_
 
 inline InputXIndex CalInputXIndex(const OffsetIndex &offset_index, const DeformableOffsetGradDims &dims) {
   InputXIndex input_x_index;
-  input_x_index.i = dims.pad_top;
-  input_x_index.j = dims.pad_left;
-  input_x_index.i += offset_index.offset_i * dims.stride_h + offset_index.kernel_i * dims.dilation_h;
-  input_x_index.j += offset_index.offset_j * dims.stride_w + offset_index.kernel_j * dims.dilation_w;
+  input_x_index.i = -1.0f * SizeToFloat(dims.pad_top);
+  input_x_index.j = -1.0f * SizeToFloat(dims.pad_left);
+  input_x_index.i += SizeToFloat(offset_index.offset_i * dims.stride_h + offset_index.kernel_i * dims.dilation_h);
+  input_x_index.j += SizeToFloat(offset_index.offset_j * dims.stride_w + offset_index.kernel_j * dims.dilation_w);
   return input_x_index;
 }
 
@@ -167,10 +167,10 @@ void DeformableOffsetGradKernel(const OffsetIndex &offset_index, const OffsetStr
   float ceil_offset_i = floor_offset_i + 1;
   float ceil_offset_j = floor_offset_j + 1;
 
-  float floor_i = SizeToFloat(input_x_index.i) + floor_offset_i;
-  float floor_j = SizeToFloat(input_x_index.j) + floor_offset_j;
-  float ceil_i = SizeToFloat(input_x_index.i) + ceil_offset_i;
-  float ceil_j = SizeToFloat(input_x_index.j) + ceil_offset_j;
+  float floor_i = input_x_index.i + floor_offset_i;
+  float floor_j = input_x_index.j + floor_offset_j;
+  float ceil_i = input_x_index.i + ceil_offset_i;
+  float ceil_j = input_x_index.j + ceil_offset_j;
 
   float ceil_weight_i = offset_i + 1 - ceil_offset_i;
   float ceil_weight_j = offset_j + 1 - ceil_offset_j;
@@ -262,8 +262,9 @@ void DeformableOffsetGradKernel(const OffsetIndex &offset_index, const OffsetStr
 
 template <typename T>
 void DeformableOffsetsGradCpuKernelMod::DeformableOffsetGradNHWCKernel(size_t num_kernels,
-                                                                       const DeformableOffsetGradDims &dims, T *input_x,
-                                                                       T *input_offset, T *input_grad, T *output_grad_x,
+                                                                       const DeformableOffsetGradDims &dims,
+                                                                       const T *input_x, const T *input_offset,
+                                                                       const T *input_grad, T *output_grad_x,
                                                                        T *output_grad_offset) {
   OffsetStride offset_stride;
   offset_stride.kernel_w_stride = 1;
@@ -315,8 +316,9 @@ void DeformableOffsetsGradCpuKernelMod::DeformableOffsetGradNHWCKernel(size_t nu
 
 template <typename T>
 void DeformableOffsetsGradCpuKernelMod::DeformableOffsetGradNCHWKernel(size_t num_kernels,
-                                                                       const DeformableOffsetGradDims &dims, T *input_x,
-                                                                       T *input_offset, T *input_grad, T *output_grad_x,
+                                                                       const DeformableOffsetGradDims &dims,
+                                                                       const T *input_x, const T *input_offset,
+                                                                       const T *input_grad, T *output_grad_x,
                                                                        T *output_grad_offset) {
   OffsetStride offset_stride;
   offset_stride.offset_w_stride = 1;
@@ -394,9 +396,9 @@ bool DeformableOffsetsGradCpuKernelMod::LaunchKernel(const std::vector<kernel::A
                                                      const std::vector<kernel::AddressPtr> &outputs) {
   const size_t num_kernels =
     dims_.x_n * dims_.offset_h * dims_.offset_w * dims_.kernel_h * dims_.kernel_w * dims_.deformable_group;
-  T *input_grad = GetDeviceAddress<T>(inputs, kGradXIndex);
-  T *input_x = GetDeviceAddress<T>(inputs, kXIndex);
-  T *input_offset = GetDeviceAddress<T>(inputs, kOffsetIndex);
+  const T *input_grad = GetDeviceAddress<T>(inputs, kGradXIndex);
+  const T *input_x = GetDeviceAddress<T>(inputs, kXIndex);
+  const T *input_offset = GetDeviceAddress<T>(inputs, kOffsetIndex);
   T *output_grad_x = GetDeviceAddress<T>(outputs, kGradXIndex);
   T *output_grad_offset = GetDeviceAddress<T>(outputs, kGradOffsetIndex);
 
@@ -467,7 +469,7 @@ KernelAttrAndFuncList &DeformableOffsetsGradCpuKernelMod::GetFuncList() const {
 
 void DeformableOffsetsGradCpuKernelMod::GetDataFormat() { data_format_ = deformable_kernel_operator_->get_format(); }
 
-void DeformableOffsetsGradCpuKernelMod::CheckInOutNum(size_t inputs_num, size_t outputs_num) {
+void DeformableOffsetsGradCpuKernelMod::CheckInOutNum(size_t inputs_num, size_t outputs_num) const {
   if (inputs_num != kInputNum) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be " << kInputNum << ", but got "
                       << inputs_num;

@@ -28,7 +28,7 @@ from mindspore.common.api import _cell_graph_executor
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.node_strategy_pb2 import ParallelStrategyMap as ckpt_strategy
-from .lineage_pb2 import DatasetGraph, TrainLineage, EvaluationLineage, UserDefinedInfo
+from mindspore.train.lineage_pb2 import DatasetGraph, TrainLineage, EvaluationLineage, UserDefinedInfo
 
 MAX_PATH_LENGTH = 1024
 
@@ -110,7 +110,7 @@ def _make_directory(path, arg_name='path'):
             real_path = path
         except PermissionError as e:
             logger.critical("No write permission on the directory(%r), error = %r", path, e)
-            raise TypeError("No write permission on the directory.")
+            raise TypeError("No write permission on the directory.") from e
         finally:
             pass
     return real_path
@@ -255,7 +255,7 @@ def read_proto(file_name, proto_format="MINDIR", display_data=False):
     except BaseException as e:
         logger.critical(f"Failed to phase the file: {file_name} as format: {proto_format},"
                         f" please check the correct file and format.")
-        raise ValueError(e.__str__())
+        raise ValueError(e.__str__()) from e
     finally:
         pass
 

@@ -19,6 +19,11 @@
 namespace mindspore {
 PredictTaskQueue::~PredictTaskQueue() {
   if (predict_task_ != nullptr) {
+#ifdef USE_HQUEUE
+    for (size_t i = 0; i < task_queue_num_; i++) {
+      predict_task_[i].Clean();
+    }
+#endif
     delete[] predict_task_;
     predict_task_ = nullptr;
   }
@@ -29,6 +34,7 @@ PredictTaskQueue::~PredictTaskQueue() {
 }
 
 void PredictTaskQueue::SetPredictTaskDone() {
+  std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
   predict_task_done_ = true;
   task_push_cond_.notify_all();
 }
@@ -39,6 +45,7 @@ Status PredictTaskQueue::InitTaskQueue(size_t num, size_t max_queue_size) {
     return kLiteError;
   }
 #ifdef USE_HQUEUE
+  task_queue_num_ = num;
   predict_task_ = new (std::nothrow) HQueue<PredictTask>[num]();
   if (predict_task_ == nullptr) {
     MS_LOG(ERROR) << "new predict task failed.";

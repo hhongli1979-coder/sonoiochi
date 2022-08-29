@@ -20,6 +20,7 @@
 #include "extendrt/cxx_api/dlutils.h"
 #include "extendrt/cxx_api/file_utils.h"
 #include "extendrt/utils/tensor_utils.h"
+#include "mindspore/core/utils/ms_context.h"
 
 namespace mindspore {
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
@@ -27,13 +28,25 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
   graph_ = std::make_shared<Graph>();
   auto ret = Serialization::Load(model_data, data_size, model_type, graph_.get());
   if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Serialization::Load model failed.";
     return ret;
   }
   session_ = InferSession::CreateSession(model_context);
   if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Create session failed.";
     return kLiteNullptr;
   }
-  session_->Init(model_context);
+  ret = session_->Init(model_context);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Init session failed.";
+    return ret;
+  }
+  if (MsContext::GetInstance() == nullptr) {
+    MS_LOG(INFO) << "MsContext::GetInstance() is nullptr.";
+    MsContext::device_type_seter([](std::shared_ptr<MsContext> &device_type_seter) {
+      device_type_seter.reset(new (std::nothrow) MsContext("vm", kCPUDevice));
+    });
+  }
   return session_->CompileGraph(graph_->graph_data_->GetFuncGraph(), model_data, data_size);
 }
 
@@ -44,7 +57,31 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
 }
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
-  return kSuccess;
+  MS_EXCEPTION_IF_NULL(session_);
+
+  if (inputs.empty()) {
+    MS_LOG(ERROR) << "Inputs is null.";
+    return kLiteInputParamInvalid;
+  }
+  if (dims.empty()) {
+    MS_LOG(ERROR) << "Dims is null.";
+    return kLiteInputParamInvalid;
+  }
+  if (inputs.size() != dims.size()) {
+    MS_LOG(ERROR) << "The size of inputs does not match the size of dims.";
+    return kLiteInputParamInvalid;
+  }
+  auto model_inputs = session_->GetInputs();
+  if (model_inputs.empty()) {
+    MS_LOG(ERROR) << "The inputs of model is null.";
+    return kLiteParamInvalid;
+  }
+  if (inputs.size() != model_inputs.size()) {
+    MS_LOG(ERROR) << "The size of inputs is incorrect.";
+    return kLiteInputParamInvalid;
+  }
+  std::vector<mindspore::tensor::TensorPtr> resize_inputs = TensorUtils::MSTensorToTensorPtr(inputs);
+  return session_->Resize(resize_inputs, dims);
 }
 
 std::vector<MSTensor> ModelImpl::GetInputs() {
@@ -59,10 +96,15 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
     std::string graph_input_name = graph_input_names[i];
     auto type_id = graph_input->data_type_c();
     auto data_type = static_cast<mindspore::DataType>(type_id);
-    MSTensor ms_tensor(graph_input_name, data_type, graph_input->shape_c(), graph_input->data_c(), graph_input->Size());
-    inputs.push_back(ms_tensor);
+    auto ms_tensor_ptr = MSTensor::CreateRefTensor(graph_input_name, data_type, graph_input->shape_c(),
+                                                   graph_input->data_c(), graph_input->Size());
+    if (ms_tensor_ptr == nullptr) {
+      MS_LOG_WARNING << "Failed to create input tensor ";
+      return {};
+    }
+    inputs.push_back(*ms_tensor_ptr);
+    delete ms_tensor_ptr;
   }
-
   return inputs;
 }
 
@@ -78,15 +120,35 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
     std::string graph_output_name = graph_output_names[i];
     auto type_id = graph_output->data_type_c();
     auto data_type = static_cast<mindspore::DataType>(type_id);
-    MSTensor ms_tensor(graph_output_name, data_type, graph_output->shape_c(), graph_output->data_c(),
-                       graph_output->Size());
-    outputs.push_back(ms_tensor);
+    auto ms_tensor_ptr = MSTensor::CreateRefTensor(graph_output_name, data_type, graph_output->shape_c(),
+                                                   graph_output->data_c(), graph_output->Size());
+    if (ms_tensor_ptr == nullptr) {
+      MS_LOG_WARNING << "Failed to create output tensor ";
+      return {};
+    }
+    outputs.push_back(*ms_tensor_ptr);
+    delete ms_tensor_ptr;
   }
-
   return outputs;
 }
 
-MSTensor ModelImpl::GetInputByTensorName(const std::string &name) { return MSTensor(); }
+MSTensor ModelImpl::GetInputByTensorName(const std::string &name) {
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return MSTensor(nullptr);
+  }
+  auto tensor_ptr = session_->GetInputByTensorName(name);
+  if (tensor_ptr == nullptr) {
+    MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
+    return MSTensor(nullptr);
+  }
+  auto ms_inputs = TensorUtils::TensorPtrToMSTensor({tensor_ptr}, {name});
+  if (ms_inputs.empty()) {
+    MS_LOG(ERROR) << "Tensor to ms tensor failed." << name << " .";
+    return MSTensor(nullptr);
+  }
+  return ms_inputs[0];
+}
 
 std::vector<std::string> ModelImpl::GetOutputTensorNames() {
   if (session_ == nullptr) {
@@ -117,6 +179,8 @@ MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
 
 Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
   MS_EXCEPTION_IF_NULL(session_);
+  MS_EXCEPTION_IF_NULL(outputs);
+  outputs->clear();
   std::vector<mindspore::tensor::TensorPtr> graph_inputs = TensorUtils::MSTensorToTensorPtr(inputs);
   std::vector<mindspore::tensor::TensorPtr> graph_outputs;
   auto ret = session_->RunGraph(graph_inputs, &graph_outputs);

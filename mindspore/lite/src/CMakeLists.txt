@@ -377,7 +377,7 @@ endif()
 if(MSLITE_ENABLE_GRAPH_KERNEL)
     file(GLOB_RECURSE GRAPH_KERNEL_SRC
         ${TOOLS_DIR}/graph_kernel/common/*.cc
-        ${TOOLS_DIR}/graph_kernel/litert/*.cc
+        ${TOOLS_DIR}/graph_kernel/runtime/*.cc
         )
     set(LITE_SRC ${LITE_SRC} ${GRAPH_KERNEL_SRC})
 endif()
@@ -480,8 +480,8 @@ if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(mindspore-lite_static mindrt_mid)
 endif()
 
-if(SUPPORT_TENSORRT)
-    if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+    if(SUPPORT_TENSORRT)
         add_compile_definitions(GPU_TENSORRT)
         set(TENSORRT_PATH $ENV{TENSORRT_PATH})
         set(CUDA_PATH $ENV{CUDA_HOME})
@@ -490,18 +490,16 @@ if(SUPPORT_TENSORRT)
         include_directories(${TENSORRT_PATH}/include)
         include_directories(${CUDA_PATH}/include)
         add_subdirectory(litert/delegate/tensorrt)
-    endif()
-    target_link_libraries(mindspore-lite tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
-    target_link_libraries(mindspore-lite_static tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
-else()
-    if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+        target_link_libraries(mindspore-lite tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
+        target_link_libraries(mindspore-lite_static tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
+    else()
         set(TENSORRT_STUB
             ${CMAKE_CURRENT_SOURCE_DIR}/litert/delegate/tensorrt/distribution/distribution_base.cc
         )
         add_library(tensorrt_stub OBJECT ${TENSORRT_STUB})
+        target_link_libraries(mindspore-lite tensorrt_stub)
+        target_link_libraries(mindspore-lite_static tensorrt_stub)
     endif()
-    target_link_libraries(mindspore-lite tensorrt_stub)
-    target_link_libraries(mindspore-lite_static tensorrt_stub)
 endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)

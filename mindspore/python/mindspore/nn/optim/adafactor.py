@@ -28,7 +28,7 @@ from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.nn.optim.optimizer import opt_init_args_register
-from .optimizer import Optimizer
+from mindspore.nn.optim.optimizer import Optimizer
 
 
 def _rms(update_tensor):
@@ -342,7 +342,7 @@ class AdaFactor(Optimizer):
             self.use_fused_ada_factor = True
         else:
             self.use_fused_ada_factor = False
-        print("AdaFactor init completed", self.learning_rate)
+        logging.info("AdaFactor init completed %s.", self.learning_rate)
 
     def init_ada_factor_state(self, beta1):
         """init adafactor variables"""

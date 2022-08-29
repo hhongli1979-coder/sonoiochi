@@ -51,6 +51,8 @@ class AnfTransform {
 
   static int DoQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
 
+  static int DoFormatForMindIR(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
+
   static bool StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param);
 
   static STATUS MarkTrainInputOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
@@ -60,6 +62,8 @@ class AnfTransform {
   static STATUS MarkTrainOp(const FuncGraphPtr &func_graph);
 
   static STATUS QATTransform(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param);
+
+  static bool CheckExternalExtension(const std::shared_ptr<ConverterPara> &param);
 };
 }  // namespace lite
 }  // namespace mindspore
