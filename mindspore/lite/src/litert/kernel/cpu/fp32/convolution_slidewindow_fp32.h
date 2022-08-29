@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,8 @@
 #include "src/litert/kernel/cpu/base/convolution_base.h"
 
 namespace mindspore::kernel {
+using ConvWeightPackFun = void (*)(int kernel_h, int kernel_w, int output_channel, int oc_block_num, int input_channel,
+                                   float *tmp_weight, const float *src);
 class ConvolutionSWCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionSWCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
@@ -65,6 +67,7 @@ class ConvolutionSWCPUKernel : public ConvolutionBaseCPUKernel {
   float *output_data_ = nullptr;
   float *input_data_ = nullptr;
   SlidingWindowParam *slidingWindow_param_ = nullptr;
+  ConvWeightPackFun conv_weight_pack_func_ = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // ENABLE_AVX

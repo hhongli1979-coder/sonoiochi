@@ -1154,6 +1154,31 @@ void PackNHWCToNXHWCXFp32(int kernel_h, int kernel_w, int output_channel, int oc
   }
 }
 
+void PackNHWCToNXHWCXAVX512Fp32(int kernel_h, int kernel_w, int output_channel, int oc_block_num, int input_channel,
+                                float *tmp_weight, const float *src) {
+  // pack weight NHWC to N64HWC64 N48HWC48 N32HWC32 N16HWC16
+  // output_channel: batch
+  int oc_block = 0;
+  for (int i = 0; i < oc_block_num; i += oc_block) {
+    oc_block = MSMIN(C4NUM, oc_block_num - i);  // max_tile = 4
+    int index = i * C16NUM * kernel_h * kernel_w * input_channel;
+    int oc_remainder = MSMIN(C16NUM * oc_block, output_channel - i * C16NUM);
+    for (int h = 0; h < kernel_h; ++h) {
+      for (int w = 0; w < kernel_w; ++w) {
+        int w_index = (h * kernel_w + w) * input_channel + index;
+        for (int ic = 0; ic < input_channel; ++ic) {
+          int ic_index = ic + w_index;
+          for (int oc = 0; oc < oc_remainder; ++oc) {
+            int oc_index = oc * kernel_w * kernel_h * input_channel + ic_index;
+            tmp_weight[oc] = src[oc_index];
+          }
+          tmp_weight += oc_block * C16NUM;
+        }
+      }
+    }
+  }
+}
+
 #ifdef ENABLE_DEBUG
 void SWPackNHWCToNXHWCXFp32(int kernel_h, int kernel_w, int output_channel, int oc_block_num, int input_channel,
                             float *tmp_weight, const float *src) {

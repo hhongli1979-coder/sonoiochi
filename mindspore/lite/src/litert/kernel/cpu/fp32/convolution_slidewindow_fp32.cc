@@ -36,6 +36,7 @@ void ConvolutionSWCPUKernel::InitGlobalVariable() {
     in_tile_ = C1NUM;
     ic_res_ = conv_param_->input_channel_ % in_tile_;
   }
+  conv_weight_pack_func_ = PackNHWCToNXHWCXFp32;
 }
 
 int ConvolutionSWCPUKernel::Prepare() {
@@ -188,8 +189,9 @@ void ConvolutionSWCPUKernel::PackWeight() {
   int oc_block_num = UP_DIV(output_channel, oc_tile_);
   void *origin_weight = (op_parameter_->is_train_session_) ? filter_tensor->data() : origin_weight_;
   MS_ASSERT(origin_weight != nullptr);
-  PackNHWCToNXHWCXFp32(kernel_h, kernel_w, output_channel, oc_block_num, input_channel,
-                       reinterpret_cast<float *>(packed_weight_), reinterpret_cast<float *>(origin_weight));
+  MS_ASSERT(conv_weight_pack_func_ != nullptr);
+  conv_weight_pack_func_(kernel_h, kernel_w, output_channel, oc_block_num, input_channel,
+                         reinterpret_cast<float *>(packed_weight_), reinterpret_cast<float *>(origin_weight));
 }
 
 int ConvolutionSWCPUKernel::MallocWeightBiasData() {
