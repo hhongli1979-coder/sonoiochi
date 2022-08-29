@@ -51,7 +51,7 @@ void SparseSliceCpuKernelMod::CheckSparseIndicesLegal(void *indices_addr, void *
   int64_t shape_num = 2;
   for (int i = 0; i < shape_num; i++) {
     if (shape_val[i] <= 0) {
-      MS_EXCEPTION(ValueError) << "For SparseSlice, the " << x_name << "_shape should be positive"
+      MS_EXCEPTION(ValueError) << "For SparseSlice, the " << x_name << "_shape should be positive,"
                                << " while get shape [" << shape_val[0] << ", " << shape_val[1] << "]";
     }
   }
@@ -63,7 +63,7 @@ void SparseSliceCpuKernelMod::CheckSparseIndicesLegal(void *indices_addr, void *
     if ((indices_row >= row) || indices_col >= col || indices_row < 0 || indices_col < 0) {
       MS_EXCEPTION(ValueError) << "For SparseSlice, the " << x_name << "_indices"
                                << " row value:" << indices_row << ", col value: " << indices_col << " out of bounds."
-                               << " Row should between [0," << row << "].Col should between [0," << col << "].";
+                               << " Row should between [0," << row << "]. Col should between [0," << col << "].";
     }
   }
   for (size_t i = 0; i < 2 * num; i++){
@@ -172,7 +172,7 @@ bool SparseSliceCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
       break;
     }
     default: {
-      MS_EXCEPTION(TypeError) << "For SparseSlice, The output dtype error.";
+      MS_EXCEPTION(TypeError) << "For SparseSlice, the output dtype error.";
     }
   }
   return true;

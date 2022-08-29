@@ -21,7 +21,7 @@ from mindspore.ops.operations import _grad_ops as G
 from ..operations import _csr_ops
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..composite.multitype_ops._constexpr_utils import infer_out_shape
-from .grad_base import bprops, bprop_getters
+from .._grad.grad_base import bprop_getters
 
 
 @bprop_getters.register(P.SparseSlice)

@@ -181,7 +181,7 @@ abstract::TupleShapePtr SparseSliceInferShape(const PrimitivePtr &primitive,
     std::vector<int64_t> output_values_shape = {abstract::Shape::SHP_ANY};
     abstract::ShapePtr output_values_shape_list =
       std::make_shared<abstract::Shape>(output_values_shape, output_values_shape, output_values_shape);
-    std::vector<int64_t> output_size_shape = {abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY};
+    std::vector<int64_t> output_size_shape = {abstract::Shape::SHP_ANY};
     abstract::ShapePtr output_size_shape_list=
       std::make_shared<abstract::Shape>(output_size_shape, output_size_shape, output_size_shape);
     return std::make_shared<abstract::TupleShape>(
@@ -198,7 +198,7 @@ TuplePtr SparseSliceInferType(const PrimitivePtr &prim, const std::vector<Abstra
   (void)types.emplace("size", input_args[4]->BuildType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kInt64, kInt32}, prim->name());                                        
   (void)CheckAndConvertUtils::CheckTensorTypeValid("values", input_args[kInputIndex1]->BuildType(),
-                                                   {kUInt8, kInt8, kInt16, kInt32, kInt64, kFloat32, kFloat64},
+                                                   {kInt64, kInt32, kUInt16, kInt16, kUInt8, kInt8, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool, kString},
                                                    op_name);
   auto expect_dtype = input_args[kInputIndex1]->BuildType()->cast<TensorTypePtr>()->element();
   std::map<std::string, TypePtr> args = {{"values", input_args[kInputIndex1]->BuildType()}};
