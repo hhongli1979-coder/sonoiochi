@@ -2160,6 +2160,8 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
       }
     }
   }
+  // Convert attr to input.
+  adpt->setInput(src, node);
   return;
 }
 

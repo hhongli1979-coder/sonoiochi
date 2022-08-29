@@ -122,6 +122,7 @@ class BaseOpAdapter {
   virtual int setInput(const OperatorPtr &op, int index, const OutHandler &handle) = 0;
   virtual int setInput(const OperatorPtr &op, int index,
                        const std::shared_ptr<std::vector<OutHandler>> &handler_vec) = 0;
+  virtual int setInput(const OperatorPtr &op, const CNodePtr &node) = 0;
   virtual int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) = 0;
   virtual int setAttr(const OperatorPtr &op, const PrimitivePtr &prim) = 0;
   virtual int setAttr(const OperatorPtr &op, const AnfNodePtr &node) = 0;
