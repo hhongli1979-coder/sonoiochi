@@ -89,9 +89,15 @@ void CopyActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
                     << ", output size:" << output_device_tensor_[0]->GetSize();
   }
 
-  if (!Copy(output_device_tensor_[0], input_device_tensor_[0])) {
-    std::string error_info = "Copy device tensor failed: " + GetAID().Name();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+  // To avoid copy of BatchNorm's moving mean and variance between device and host.
+  if (GetAID().Name().find(kRpcRecvOpName) == std::string::npos &&
+      GetAID().Name().find("device_tensor_store") != std::string::npos) {
+    MS_LOG(DEBUG) << "Don't copy moving mean and variance.";
+  } else {
+    if (!Copy(output_device_tensor_[0], input_device_tensor_[0])) {
+      std::string error_info = "Copy device tensor failed: " + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
   }
 
   PostRun(context);

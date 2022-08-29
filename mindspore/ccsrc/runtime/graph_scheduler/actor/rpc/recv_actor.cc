@@ -180,6 +180,7 @@ void RecvActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(recv_kernel_mod);
   auto remote_input = recv_kernel_mod->GetRemoteInput();
   bool need_finalize = false;
+
   // Preprocess the remote input in case data is dynamic shape.
   PreprocessRemoteInput(remote_input, &need_finalize);
   if (need_finalize) {
@@ -379,7 +380,7 @@ MessageBase *RecvActor::HandleMessage(MessageBase *const msg) {
   // Once recv actor is launched, lock the context so that the next step's recv will not be launched in advance.
   ResetOpcontext();
 
-  MS_LOG(INFO) << "Rpc actor recv message for inter-process edge: " << inter_process_edge_names_;
+  MS_LOG(WARNING) << "zpc Rpc actor recv message for inter-process edge: " << inter_process_edge_names_;
 
   if (msg == nullptr || op_context_ == nullptr) {
     return distributed::rpc::NULL_MSG;

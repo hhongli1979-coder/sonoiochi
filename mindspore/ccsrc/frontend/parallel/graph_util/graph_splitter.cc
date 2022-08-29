@@ -607,9 +607,9 @@ void ParameterServerMode::PostBuildDistributedGraph(const FusedInterProcessOpPai
     for (uint32_t i = 1; i < worker_num; i++) {
       std::vector<CNodePtr> new_send_nodes;
       OperatorLabel worker_label = {i, distributed::kEnvRoleOfWorker};
-      for (size_t j = 0; j < op_pairs.size(); j++) {
+      for (size_t j = 0; j < op_pairs.size() / 2; j++) {
         const auto &src_node = fused_send_node_inputs[j];
-        const auto &dst_node = std::get<3>(op_pairs[j]);
+        const auto &dst_node = std::get<3>(op_pairs[j * 2]);
         InterProcessOpEdge edge = {src_node, node_labels_->at(src_node), dst_node, worker_label};
         auto duplicated_send_node = CreateSendNode(func_graph_, edge);
         MS_EXCEPTION_IF_NULL(duplicated_send_node);
@@ -1151,9 +1151,41 @@ OperatorLabel EmbeddingCacheMode::GetNodeLabel(const AnfNodePtr &node) const {
 
 GraphSplitter::~GraphSplitter() { node_labels_.clear(); }
 
+void EliminateNodesForPS(const FuncGraphPtr &func_graph) {
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(func_graph->get_return());
+  // The make tuple node of depend nodes connected with optimizers.
+  CNodePtr extra_make_tuple_node;
+  for (const auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimApplyMomentum)) {
+      const auto &cnode = node->cast<CNodePtr>();
+      auto inputs = cnode->inputs();
+      // The last input of optimizer is UpdataState. We need to delete it so the computation and communication can be
+      // overlapped. But the correction should be considered.
+      inputs.erase(inputs.begin() + inputs.size() - 1);
+      cnode->set_inputs(inputs);
+
+      auto apply_users = func_graph->manager()->node_users()[cnode];
+      for (const auto &user : apply_users) {
+        if (IsPrimitiveCNode(user.first, prim::kPrimDepend)) {
+          auto depend_users = func_graph->manager()->node_users()[user.first];
+          for (const auto &depend_user : depend_users) {
+            if (IsPrimitiveCNode(depend_user.first, prim::kPrimMakeTuple)) {
+              extra_make_tuple_node = depend_user.first->cast<CNodePtr>();
+            }
+          }
+        }
+      }
+    }
+  }
+  // Delete the make tuple node so no iter-process edges will be generated.
+  func_graph->manager()->Replace(extra_make_tuple_node, CreateFakeValueNode(false));
+}
+
 void GraphSplitter::Run() {
   MS_EXCEPTION_IF_NULL(func_graph_);
   MS_EXCEPTION_IF_NULL(func_graph_->manager());
+
+  EliminateNodesForPS(func_graph_);
 
   // Step 1: Dye all the nodes of the whole func_graph_.
   DyeGraph();
@@ -1204,17 +1236,10 @@ void GraphSplitter::Run() {
     // Step 7: Postbuild the graph after splitting with fused edges.
     exec_mode_->PostBuildDistributedGraph(fused_inter_process_op_pairs);
   } else {
-    // Step 5: Generate the node segments with different labels.
-    std::vector<SplitGraphSegment> segments = GenerateSplitSegments();
-    // If the segment number is 0, there will be no distributed execution.
-    if (segments.empty()) {
-      return;
-    }
+    // Step 5: Split the graph and eliminate extra nodes.
+    SplitGraph(comm_edges);
 
-    // Step 6: Split the graph and eliminate extra nodes.
-    SplitGraph(segments, comm_edges);
-
-    // Step 7: Postbuild the graph after splitting.
+    // Step 6: Postbuild the graph after splitting.
     exec_mode_->PostBuildDistributedGraph(comm_edges);
   }
   // Only eliminate the data-sync node pairs in general mode.
@@ -1386,6 +1411,21 @@ void GraphSplitter::SplitGraph(const std::vector<SplitGraphSegment> &segments,
 
   // Step 3: Eliminate nodes not on this process.
   EliminateExtraNodes(comm_edges);
+}
+
+void GraphSplitter::SplitGraph(const InterProcessOpEdgesInfo &comm_edges) {
+  if (comm_edges.empty()) {
+    MS_LOG(WARNING) << "After splitting, this process has no graph on it. So optimize out the whole graph.";
+    auto return_value_node = CreateReplacedOutputNode(func_graph_, func_graph_->output());
+    (void)func_graph_->manager()->Replace(func_graph_->output(), return_value_node);
+    return;
+  }
+
+  // Step 1: Replace origin nodes with recv nodes.
+  ReplaceOriginNodesWithRecv(comm_edges);
+
+  // Step 2: Connect output for send nodes.
+  AddDependencyForSend(comm_edges);
 }
 
 void GraphSplitter::SplitGraph(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs) {
@@ -1970,6 +2010,27 @@ void GraphSplitter::ReplaceOriginNodesWithRecv(const FusedInterProcessOpPairMap 
   }
 }
 
+void GraphSplitter::ReplaceOriginNodesWithRecv(const InterProcessOpEdgesInfo &comm_edges) {
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  for (const auto &op_pair_info : comm_edges) {
+    const OperatorLabel &recv_label = op_pair_info.first.dst_label;
+    const InterProcessOpPair &op_pair = op_pair_info.second;
+
+    const auto &recv_node = std::get<1>(op_pair);
+    MS_EXCEPTION_IF_NULL(recv_node);
+
+    // Replace origin input with recv node.
+    if (recv_label == this_process_label_) {
+      const auto &user_node = std::get<2>(op_pair);
+      int user_node_index = std::get<3>(op_pair);
+
+      const auto &recv_abs = recv_node->abstract();
+      MS_EXCEPTION_IF_NULL(recv_abs);
+      func_graph_->manager()->SetEdge(user_node, user_node_index, recv_node);
+    }
+  }
+}
+
 void GraphSplitter::AddDependencyForSend(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs) {
   // Connect all Send nodes to MakeTuple.
   std::vector<AnfNodePtr> fused_send_node_tuple_inputs;
@@ -2014,6 +2075,47 @@ void GraphSplitter::AddDependencyForSend(const FusedInterProcessOpPairMap &fused
   MS_EXCEPTION_IF_NULL(final_output_node);
   final_output_node->set_abstract(replaced_output->abstract());
   (void)func_graph_->manager()->SetEdge(func_graph_->get_return(), 1, final_output_node);
+}
+
+void GraphSplitter::AddDependencyForSend(const InterProcessOpEdgesInfo &comm_edges) {
+  // Connect all send nodes to MakeTuple.
+  std::vector<AnfNodePtr> send_node_tuple_inputs;
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  for (const auto &op_pair_info : comm_edges) {
+    const OperatorLabel &send_label = op_pair_info.first.src_label;
+    const InterProcessOpPair &op_pair = op_pair_info.second;
+
+    const auto &send_node = std::get<0>(op_pair);
+    MS_EXCEPTION_IF_NULL(send_node);
+    // Make tuple all send nodes.
+    if (send_label == this_process_label_) {
+      (void)send_node_tuple_inputs.emplace_back(send_node);
+    }
+  }
+  CNodePtr send_make_tuple_node = CreateMakeTupleNode(func_graph_, send_node_tuple_inputs);
+  MS_EXCEPTION_IF_NULL(send_make_tuple_node);
+
+  // Connect all send nodes tuple to the output so they will not be optimized out.
+  AnfNodePtr origin_output = func_graph_->output();
+  if (node_labels_.count(origin_output) == 0) {
+    MS_LOG(EXCEPTION) << "The origin output node " << origin_output->fullname_with_scope()
+                      << " should have corresponding operator label.";
+  }
+
+  // If the output is not on this process, replace it with a fake output node.
+  AnfNodePtr replaced_output = nullptr;
+  if (node_labels_[origin_output] != this_process_label_) {
+    replaced_output = CreateReplacedOutputNode(func_graph_, origin_output);
+  } else {
+    replaced_output = origin_output;
+  }
+
+  // Add dependency and replace.
+  std::vector<AnfNodePtr> depend_inputs = {NewValueNode(prim::kPrimDepend), replaced_output, send_make_tuple_node};
+  auto final_output_node = func_graph_->NewCNode(depend_inputs);
+  MS_EXCEPTION_IF_NULL(final_output_node);
+  final_output_node->set_abstract(replaced_output->abstract());
+  (void)func_graph_->manager()->SetEdge(func_graph_->get_return(), kIndex1, final_output_node);
 }
 
 bool GraphSplitter::IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodePtr &node2) {

@@ -1860,9 +1860,10 @@ class Dataset:
         # the shard number and shard id might need to be updated according to the process's rank or role.
         worker_num = _get_ps_context("worker_num")
         server_num = _get_ps_context("server_num")
-        if _is_role_pserver() and _enable_distributed_mindrt() and (worker_num != server_num):
-            num_shards = worker_num
-            shard_id = 0
+        # Fake data size is fixed. So there's no need to adjust for server.
+        # if _is_role_pserver() and _enable_distributed_mindrt() and (worker_num != server_num):
+        #     num_shards = worker_num
+        #     shard_id = 0
         return num_shards, shard_id
 
     def post_parse(self, ir_node):

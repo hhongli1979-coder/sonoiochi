@@ -93,7 +93,7 @@ bool SendActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
     auto message = BuildRpcMessage(send_output, peer_server_url);
     MS_ERROR_IF_NULL_W_RET_VAL(message, false);
     MS_ERROR_IF_NULL_W_RET_VAL(client_, false);
-    MS_LOG(INFO) << "Rpc actor send message for inter-process edge: " << peer.first;
+    MS_LOG(WARNING) << "zpc Rpc actor send message for inter-process edge: " << peer.first;
     client_->SendAsync(std::move(message));
   }
   return true;

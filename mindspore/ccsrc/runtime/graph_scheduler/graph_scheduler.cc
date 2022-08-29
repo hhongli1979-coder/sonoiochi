@@ -1777,7 +1777,9 @@ void GraphScheduler::LinkControlArrowByAutoMonad(
         input_cnode->inputs().size() > kUpdateStateStateInput) {
       // If all other inputs of the update state do not depend on the first input, we need to link control arrow
       // for the first input.
-      real_depend_inputs.push_back(input_cnode->input(kUpdateStateStateInput));
+
+      // To avoid endless linking control-edge.
+      // real_depend_inputs.push_back(input_cnode->input(kUpdateStateStateInput));
     }
     for (size_t i = kUpdateStateRealInput; i < input_cnode->inputs().size(); ++i) {
       real_depend_inputs.push_back(input_cnode->input(i));
