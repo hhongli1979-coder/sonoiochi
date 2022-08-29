@@ -373,6 +373,23 @@ py::object AbstractTupleValueToPython(const AbstractTuple *tuple_abs) {
   return value_tuple;
 }
 
+tensor::TensorPtr GetShapeValue(const AbstractBasePtr &arg_element) {
+  ValuePtr const_value = nullptr;
+  if (arg_element->isa<abstract::AbstractTensor>()) {
+    auto const_abstract_value = arg_element->cast_ptr<abstract::AbstractTensor>();
+    MS_EXCEPTION_IF_NULL(const_abstract_value);
+    const_value = const_abstract_value->BuildValue();
+  } else if (arg_element->isa<abstract::AbstractScalar>()) {
+    auto const_abstract_value = arg_element->cast_ptr<abstract::AbstractScalar>();
+    MS_EXCEPTION_IF_NULL(const_abstract_value);
+    const_value = const_abstract_value->BuildValue();
+  } else {
+    MS_LOG(EXCEPTION) << "Unsupported shape data:" << arg_element->ToString();
+  }
+  MS_EXCEPTION_IF_NULL(const_value);
+  return const_value->cast<tensor::TensorPtr>();
+}
+
 py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_convert_value) {
   auto arg_tuple = dyn_cast_ptr<AbstractTuple>(abs_base);
   MS_EXCEPTION_IF_NULL(arg_tuple);
@@ -446,11 +463,9 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
   if (dyn_shape_value) {
     for (size_t i = 0; i < len; i++) {
       if (!res[i].contains(py::str(ATTR_SHAPE_VALUE))) {
-        auto const_abstract_value = arg_tuple->elements()[i]->cast_ptr<abstract::AbstractTensor>();
-        MS_EXCEPTION_IF_NULL(const_abstract_value);
-        auto const_value = const_abstract_value->BuildValue();
-        MS_EXCEPTION_IF_NULL(const_value);
-        auto const_tensor = const_value->cast<tensor::TensorPtr>();
+        auto arg_element = arg_tuple->elements()[i];
+        MS_EXCEPTION_IF_NULL(arg_element);
+        auto const_tensor = GetShapeValue(arg_element);
         if (const_tensor == nullptr) {
           return dic;
         }
@@ -588,11 +603,9 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
   if (shape_value) {
     for (size_t i = 0; i < len; i++) {
       if (!res[i].contains(py::str(ATTR_SHAPE_VALUE))) {
-        auto const_abstract_value = arg_list->elements()[i]->cast_ptr<abstract::AbstractTensor>();
-        MS_EXCEPTION_IF_NULL(const_abstract_value);
-        auto const_value = const_abstract_value->BuildValue();
-        MS_EXCEPTION_IF_NULL(const_value);
-        auto const_tensor = const_value->cast<tensor::TensorPtr>();
+        auto arg_element = arg_list->elements()[i];
+        MS_EXCEPTION_IF_NULL(arg_element);
+        auto const_tensor = GetShapeValue(arg_element);
         if (const_tensor == nullptr) {
           return dic;
         }
@@ -1429,7 +1442,8 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
   if (new_node == nullptr) {
     MS_LOG(EXCEPTION) << "Resolve node failed";
   }
-  if (IsValueNode<None>(new_node)) {
+
+  if (IsValueNode<TypeNull>(new_node)) {
     // Do not find the attribute.
     constexpr auto max_args_len = 3;
     bool has_default = (args_spec_list.size() == max_args_len);
@@ -1514,7 +1528,7 @@ EvalResultPtr GetEvaluatedValueForMsClassAttrOrMethod(const AbstractBasePtrList 
   FuncGraphPtr func_graph = out_node->func_graph();
   // If the attribute is not found and the default is not set, AttributeError will be raised.
   auto new_node = parse::ResolveMsClassWithAttr(func_graph->manager(), ms_class->obj(), item_name, out_node);
-  if (new_node == nullptr || IsValueNode<None>(new_node)) {
+  if (new_node == nullptr) {
     constexpr auto max_args_len = 3;
     bool has_default = (args_spec_list.size() == max_args_len);
     if (!has_default) {

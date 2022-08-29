@@ -128,6 +128,76 @@ def adaptive_avg_pool2d(input_x, output_size):
     return adaptive_avgpool2d_(input_x)
 
 
+def adaptive_avg_pool3d(input_x, output_size):
+    r"""
+    3D adaptive average pooling for temporal data.
+
+    This operator applies a 3D adaptive average pooling to an input signal composed of multiple input planes.
+    That is, for any input size, the size of the specified output is :math:`(D, H, W)`.
+    The number of output features is equal to the number of input planes.
+
+    Suppose the last 3 dimension size of x is :math:`(inD, inH, inW)`, the last 3 dimension size of output is
+    :math:`(outD, outH, outW)`.
+
+    .. math::
+        \begin{array}{ll} \\
+            \forall \quad od \in [0,outD-1], oh \in [0,outH-1], ow \in [0,outW-1]\\
+            output[od,oh,ow] = \\
+            \qquad mean(x[istartD:iendD+1,istartH:iendH+1,istartW:iendW+1])\\
+            where,\\
+            \qquad istartD= \left\lceil \frac{od * inD}{outD} \right\rceil \\
+            \qquad iendD=\left\lfloor \frac{(od+1)* inD}{outD} \right\rfloor \\
+            \qquad istartH=\left\lceil \frac{oh * inH}{outH} \right\rceil \\
+            \qquad iendH=\left\lfloor \frac{(oh+1) * inH}{outH} \right\rfloor \\
+            \qquad istartW=\left\lceil \frac{ow * inW}{outW} \right\rceil \\
+            \qquad iendW=\left\lfloor \frac{(ow+1) * inW}{outW} \right\rfloor
+        \end{array}
+
+    Args:
+        input_x (Tensor): The input of adaptive_avg_pool3d, which is a 5D or 4D Tensor.
+        output_size (Union[int, tuple]): The target output size. `ouput_size` can be a tuple :math:`(D, H, W)`,
+            or an int D for :math:`(D, D, D)`. :math:`(D)`, :math:`(H)` and :math:`(W)` can be int or None
+            which means the output size is the same as that of the input.
+
+    Returns:
+        Tensor, with the same type as the `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `input_x` is not float16, float32 or float64.
+        ValueError: If the dimension of `input_x` is not 4D or 5D.
+        ValueError: If `output_size` value is not positive.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> # case 1: output_size=(3, 3, 4)
+        >>> output_size=(3, 3, 4)
+        >>> input_x_val = np.random.randn(4, 3, 5, 6, 7)
+        >>> input_x = Tensor(input_x_val, mindspore.float32)
+        >>> output = ops.adaptive_avg_pool3d(input_x, output_size)
+        >>> print(output.shape)
+        (4, 3, 3, 3, 4)
+        >>> # case 2: output_size=4
+        >>> output_size=5
+        >>> input_x_val = np.random.randn(2, 3, 8, 6, 12)
+        >>> input_x = Tensor(input_x_val, mindspore.float32)
+        >>> output = ops.adaptive_avg_pool3d(input_x, output_size)
+        >>> print(output.shape)
+        (2, 3, 5, 5, 5)
+        >>> # case 3: output_size=(None, 4, 5)
+        >>> output_size=(None, 4, 5)
+        >>> input_x_val = np.random.randn(4, 1, 9, 10, 8)
+        >>> input_x = Tensor(input_x_val, mindspore.float32)
+        >>> output = ops.adaptive_avg_pool3d(input_x, output_size)
+        >>> print(output.shape)
+        (4, 1, 9, 4, 5)
+    """
+    adaptive_avg_pool3d_ = _get_cache_prim(NN_OPS.AdaptiveAvgPool3D)(output_size)
+    return adaptive_avg_pool3d_(input_x)
+
+
 def avg_pool2d(x, kernel_size=1, strides=1, pad_mode='valid', data_format='NCHW'):
     r"""
     Average pooling operation.
@@ -1547,6 +1617,11 @@ def _nll_loss(inputs, target, target_dim=-1, weight=None, ignore_index=None, red
 
     if target.ndim == inputs.ndim - 1:
         target = target.expand_dims(target_dim)
+    if ignore_index is not None:
+        non_pad_mask = _equal(target, ignore_index)
+        target = target.masked_fill(non_pad_mask, 0)
+    else:
+        non_pad_mask = target
     loss = _neg(_gather_d(inputs, target_dim, target))
     smooth_loss = _neg(inputs.sum(axis=target_dim, keepdims=True))
     if weight is not None:
@@ -1555,7 +1630,6 @@ def _nll_loss(inputs, target, target_dim=-1, weight=None, ignore_index=None, red
     else:
         loss_weights = _ones_like(loss)
     if ignore_index is not None:
-        non_pad_mask = _equal(target, ignore_index)
         loss = loss.masked_fill(non_pad_mask, 0.)
         loss_weights = loss_weights.masked_fill(non_pad_mask, 0.)
         smooth_loss = smooth_loss.masked_fill(non_pad_mask, 0.)
@@ -2287,8 +2361,88 @@ def hardsigmoid(input_x):
     return hardsigmoid_(input_x)
 
 
+def adaptive_avg_pool1d(input_x, output_size):
+    r"""
+    1D adaptive average pooling for temporal data.
+
+    Applies a 1D adaptive average pooling over an input Tensor which can be regarded as
+    a composition of 1D input planes.
+
+    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})`,
+    adaptive_avg_pool1d outputs regional average in the :math:`L_{in}`-dimension.
+    The output is of shape :math:`(N_{in}, C_{in}, L_{out})`,
+    where :math:`L_{out}` is defined by `output_size`.
+
+    Note:
+        :math:`L_{in}` must be divisible by `output_size`.
+
+    Args:
+        input_x (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
+        output_size (int): the target output size :math:`L_{out}`.
+
+    Returns:
+        Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `input_x`.
+
+    Raises:
+        TypeError: If `output_size` is not an int.
+        TypeError: If `input_x` is neither float16 nor float32.
+        ValueError: If `output_size` is less than 1.
+        ValueError: If length of shape of `input_x` is not equal to 3.
+        ValueError: If the last dimension of `input_x` is smaller than `output_size`.
+        ValueError: If the last dimension of `input_x` is not divisible by `output_size`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
+        >>> output = ops.adaptive_avg_pool1d(input_x, output_size=2)
+        >>> print(output.shape)
+        (1, 3, 2)
+    """
+    if not isinstance(input_x, (Tensor, Tensor_)):
+        raise TypeError("For adaptive_avg_pool1d, the input input_x must be tensor")
+
+    x_in_shape = input_x.shape
+    x_dtype = _get_cache_prim(P.DType)()(input_x)
+
+    validator.check_int(output_size, 1, Rel.GE, "output_size", 'adaptive_avg_pool1d')
+    validator.check_value_type('output_size', output_size, [int], 'adaptive_avg_pool1d')
+
+    if len(x_in_shape) != 3:
+        raise ValueError("For adaptive_avg_pool1d input must has 3 dim, but got {}.".format(len(x_in_shape)))
+    if x_in_shape[2] < output_size:
+        raise ValueError("For adaptive_avg_pool1d input's last dimension must be greater or equal to "
+                         "output size {}, but got {}.".format(output_size, x_in_shape[2]))
+    if x_in_shape[2] % output_size != 0:
+        raise ValueError("For adaptive_avg_pool1d input's last dimension must be divisible by "
+                         "output size {}, but got {}.".format(output_size, x_in_shape[2]))
+    if x_dtype not in [mstype.float16, mstype.float32]:
+        raise TypeError("For adaptive_avg_pool1d, the input_x dtype must be float16 or float32, "
+                        "but got {}.".format(x_dtype))
+
+    expand_ = _get_cache_prim(P.ExpandDims)()
+    squeeze_ = _get_cache_prim(P.Squeeze)(2)
+
+    width = x_in_shape[2]
+    stride = width // output_size
+    kernel_size = width - (output_size - 1) * stride
+    stride = (1, width // output_size)
+    kernel_size = (1, kernel_size)
+
+    avg_pool_ = _get_cache_prim(P.AvgPool)(kernel_size=kernel_size, strides=stride)
+
+    input_x = expand_(input_x, 2)
+    input_x = avg_pool_(input_x)
+    input_x = squeeze_(input_x)
+
+    return input_x
+
+
 __all__ = [
+    'adaptive_avg_pool1d',
     'adaptive_avg_pool2d',
+    'adaptive_avg_pool3d',
     'adaptive_max_pool3d',
     'avg_pool2d',
     'binary_cross_entropy_with_logits',
