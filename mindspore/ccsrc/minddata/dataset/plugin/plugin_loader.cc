@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "minddata/dataset/plugin/shared_lib_util.h"
+#include "mindspore/core/utils/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {
@@ -36,7 +37,9 @@ PluginLoader::~PluginLoader() {
   std::transform(plugins_.begin(), plugins_.end(), std::back_inserter(keys), [](const auto &p) { return p.first; });
   for (std::string &key : keys) {
     Status rc = UnloadPlugin(key);
-    MSLOG_IF(ERROR, rc.IsError(), mindspore::NoExceptionType) << rc.ToString();
+    if(rc.IsError()) {
+      MS_LOG(ERROR) << rc.ToString();
+    }
   }
 }
 
