@@ -1401,7 +1401,8 @@ class Normalize(ImageTensorOperation):
         TypeError: If `std` is not of type sequence.
         TypeError: If `is_hwc` is not of type bool.
         ValueError: If `mean` is not in range [0.0, 255.0].
-        ValueError: If `mean` is not in range (0.0, 255.0].
+        ValueError: If `std` is not in range (0.0, 255.0].
+        RuntimeError: If given tensor shape is not <H, W> or <...,H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -2689,7 +2690,8 @@ class RandomPosterize(ImageTensorOperation):
 
 class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
     """
-    This operator will crop the input image randomly, and resize the cropped image using a selected interpolation mode.
+    This operator will crop the input image randomly,
+    and resize the cropped image using a selected interpolation mode :class:`mindspore.dataset.vision.Inter`.
 
     Note:
         If the input image is more than one, then make sure that the image size is the same.
@@ -2856,7 +2858,7 @@ class RandomResizedCropWithBBox(ImageTensorOperation):
 
 class RandomResize(ImageTensorOperation):
     """
-    Resize the input image using a randomly selected interpolation mode.
+    Resize the input image using :class:`mindspore.dataset.vision.Inter`, a randomly selected interpolation mode.
 
     Args:
         size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
@@ -2898,7 +2900,8 @@ class RandomResize(ImageTensorOperation):
 
 class RandomResizeWithBBox(ImageTensorOperation):
     """
-    Tensor operation to resize the input image using a randomly selected interpolation mode and adjust
+    Tensor operation to resize the input image
+    using a randomly selected interpolation mode :class:`mindspore.dataset.vision.Inter` and adjust
     bounding boxes accordingly.
 
     Args:
@@ -3281,7 +3284,7 @@ class Rescale(ImageTensorOperation):
 
 class Resize(ImageTensorOperation, PyTensorOperation):
     """
-    Resize the input image to the given size with a given interpolation mode.
+    Resize the input image to the given size with a given interpolation mode :class:`mindspore.dataset.vision.Inter`.
 
     Args:
         size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.

@@ -1045,6 +1045,29 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('broadcast_to')(x.shape)(self)
 
+    def square(self):
+        """
+        Returns square of a tensor element-wise.
+
+        .. math::
+
+            out_{i} = (x_{i})^2
+
+        Returns:
+            Tensor, has the same shape and dtype as the `x`.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+            >>> output = x.square()
+            >>> print(output)
+            [1. 4. 9.]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('square')(self)
+
     def tan(self):
         """
         Computes tangent of `x` element-wise.
@@ -2586,14 +2609,14 @@ class Tensor(Tensor_):
                 tensor, unless it has an integer dtype with a precision less than :class:`float32`.
                 In that case, :class:`float32` is used. Default: None.
 
-        Raises:
-            ValueError: If the axis is out of range.
-
         Returns:
             Tensor.
 
         See also:
             :func:`mindspore.Tensor.sum`: Return sum of tensor elements over a given axis.
+
+        Raises:
+            ValueError: If the axis is out of range.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``

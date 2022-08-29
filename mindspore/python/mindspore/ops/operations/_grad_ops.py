@@ -15,7 +15,6 @@
 
 """Operators for gradients."""
 import math
-from functools import partial
 from mindspore._checkparam import _check_3d_int_or_tuple
 
 from .nn_ops import _check_positive_int_or_tuple
@@ -780,12 +779,14 @@ class _PoolGrad(PrimitiveWithInfer):
             return ret
 
         kernel_size = _grad_check_int_or_tuple("kernel_size", kernel_size, self.is_maxpoolgradwithargmax)
-        self.kernel_size = kernel_size if self.format == "NCHW" else [kernel_size[0], kernel_size[2],
-                                                                      kernel_size[3], kernel_size[1]]
-        self.add_prim_attr("kernel_size", self.kernel_size)
-
         strides = _grad_check_int_or_tuple("strides", strides, self.is_maxpoolgradwithargmax)
-        self.strides = strides if self.format == "NCHW" else [strides[0], strides[2], strides[3], strides[1]]
+        if self.format == "NCHW":
+            self.kernel_size = kernel_size
+            self.strides = strides
+        else:
+            self.kernel_size = [kernel_size[0], kernel_size[2], kernel_size[3], kernel_size[1]]
+            self.strides = [strides[0], strides[2], strides[3], strides[1]]
+        self.add_prim_attr("kernel_size", self.kernel_size)
         self.add_prim_attr("strides", self.strides)
 
 
@@ -1846,7 +1847,7 @@ class DynamicGRUV2Grad(PrimitiveWithInfer):
         return x_dtype, x_dtype, x_dtype, x_dtype, x_dtype, x_dtype
 
 
-class PReLUGrad(PrimitiveWithInfer):
+class PReLUGrad(Primitive):
     r"""
     Gradients of PReLU operation.
 
@@ -1865,16 +1866,6 @@ class PReLUGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         pass
-
-    def infer_shape(self, y_backprop_shape, a_shape, w_shape):
-        return y_backprop_shape, w_shape
-
-    def infer_dtype(self, y_backprop_dtype, a_dtype, w_dtype):
-        tuple(map(partial(validator.check_tensor_dtype_valid,
-                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
-                  ('y_backprop', "input_x", "weight"),
-                  (y_backprop_dtype, a_dtype, w_dtype)))
-        return y_backprop_dtype, w_dtype
 
 
 class ReluGrad(Primitive):
@@ -2183,10 +2174,6 @@ class HSwishGrad(Primitive):
     def __init__(self):
         """Initialize HSwishGrad"""
         self.init_prim_io_names(inputs=['y_grad', 'x'], outputs=['output'])
-
-
-class HSigmoidGrad(_ActivationGrad):
-    """Gets the gradient of HSigmoid operation."""
 
 
 class SigmoidCrossEntropyWithLogitsGrad(Primitive):
@@ -3748,3 +3735,11 @@ class FractionalMaxPoolGradWithFixedKsize(Primitive):
         self.data_format = validator.check_string(data_format, ['NCHW'], 'data_format', self.name)
         self.add_prim_attr("data_format", self.data_format)
         self.init_prim_io_names(inputs=['origin_input', 'out_backprop', 'argmax'], outputs=['y'])
+
+
+class HSigmoidGrad(Primitive):
+    """Gets the gradient of HSigmoid operation."""
+    @prim_attr_register
+    def __init__(self):
+        """Initialize HSigmoidGrad"""
+        self.init_prim_io_names(inputs=['grads', 'input_x'], outputs=['output'])

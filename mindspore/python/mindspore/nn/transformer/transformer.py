@@ -59,14 +59,15 @@ __all__ = [
 
 class EmbeddingOpParallelConfig(_Config):
     r"""
-        EmbeddingOpParallelConfig for the setting data parallel or row slice for the embedding table.
+        The parallel config of class:`VocabEmbedding`
+        for the setting data parallel or model parallel for the embedding table.
 
         Args:
             data_parallel(int): The data parallel way. The input data will be sliced into n parts for embedding layer
-                according to this value. Default 1.
+                according to this value. Default: 1.
             model_parallel(int): The model parallel way. The embedding table parameters
-                will be sliced according to the model parallel way. Default: 1.
-            vocab_emb_dp(bool): Shard embedding in model parallel or data parallel. If true, the embedding lookup
+                will be sliced at 0-th axis according to the model parallel way. Default: 1.
+            vocab_emb_dp(bool): Shard embedding in model parallel or data parallel. If True, the embedding lookup
                 will be a data parallel style training and model_parallel value will be ignored.  If false, the
                 embedding table will be sharded into n parts at the 0-th dimension row slice of the embedding table,
                 where the n is the model parallel way determined by this parameter. Default: True
@@ -189,8 +190,7 @@ default_transformer_recompute_config = TransformerRecomputeConfig()
 
 class TransformerOpParallelConfig(_Config):
     r"""
-        TransformerOpParallelConfig for the setting global data parallel, model parallel and fusion group.
-        The parallel configure setting.
+        TransformerOpParallelConfig for setting parallel configuration, such as the data parallel and model parallel.
 
         Note:
             Except the recompute argument, other arguments will **not** be effective when the user doesn't set
@@ -339,9 +339,9 @@ default_embedding_parallel_config = EmbeddingOpParallelConfig()
 class FeedForward(Cell):
     r"""
         The multilayer perceptron with two linear layers with dropout applied at final output. The first linear
-        will project the input dimension from hidden_size to ffn_hidden_size, the second linear will project the
+        will project the input dimension from hidden_size to ffn_hidden_size. The second linear will project the
         dimension from ffn_hidden_size to hidden_size. The first linear is sharded on the relative dimension,
-        the second linear is sharded on the output dimension. The overview process can be
+        and the second linear is sharded on the output dimension. The overview process can be:
 
         .. math::
             Dropout((xW_1+b_1)W_2 + b_2))

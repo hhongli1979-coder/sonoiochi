@@ -327,6 +327,7 @@ from .sparse_apply_proximal_gradient_descent import _sparse_apply_proximal_gradi
 from .sparse_apply_momentum import _sparse_apply_momentum_aicpu
 from .linear_sum_assignment import _linear_sum_assignment_aicpu
 from .orgqr import _orgqr_aicpu
+from .sparsesparsemaximum import _sparsesparsemaximum_aicpu
 from .sparse_to_dense_v2 import _sparse_to_dense_v2_aicpu
 from .sparse_sparse_minimum import _sparse_sparse_minimum_aicpu
 from .broadcast_to import _broadcast_to_aicpu
@@ -338,3 +339,5 @@ from .reservoir_replay_buffer import _rrb_destroy_op_cpu
 from .sparse_reshape import _sparse_reshape_aicpu
 from .unsorted_segment_sum import _unsorted_segment_sum_aicpu
 from .unsorted_segment_prod import _unsorted_segment_prod_aicpu
+from .hard_sigmoid import _hard_sigmoid_aicpu
+from .hard_sigmoid_grad import _hard_sigmoid_grad_aicpu

@@ -84,6 +84,8 @@ constexpr auto kHostAllGatherOpName = "HostAllGather";
 constexpr auto kBroadcastOpName = "Broadcast";
 constexpr auto kReceiveOpName = "Receive";
 constexpr auto kHcomSendOpName = "Send";
+constexpr auto kMuxReceiveOpName = "MuxReceive";
+constexpr auto kMuxSendOpName = "MuxSend";
 constexpr auto kReduceScatterOpName = "ReduceScatter";
 constexpr auto kHostReduceScatterOpName = "HostReduceScatter";
 constexpr auto kMemCpyAsyncOpName = "memcpy_async";
@@ -705,8 +707,7 @@ constexpr auto kNCHWShapeSize = 4;
 
 // define special index in special node
 constexpr auto kDefaultStreamIndex = 0;
-constexpr auto kIndependentStreamIndex = 1;
-constexpr auto kWorldGroupStreamIndex = 2;
+constexpr auto kWorldGroupStreamIndex = 1;
 constexpr auto kAnfPrimitiveIndex = 0;
 constexpr auto kFirstDataInputIndex = 1;
 constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
@@ -788,6 +789,7 @@ constexpr auto kOpFormat_ND = "ND";
 constexpr auto kOpFormat_NCHW = "NCHW";
 constexpr auto kOpFormat_NHWC = "NHWC";
 constexpr auto kOpFormat_HWCN = "HWCN";
+constexpr auto kOpFormat_CHWN = "CHWN";
 constexpr auto kOpFormat_NC1HWC0 = "NC1HWC0";
 constexpr auto kOpFormat_FRAC_Z = "FRACTAL_Z";
 constexpr auto kOpFormat_FRACTAL_Z = "FRACTAL_Z";
@@ -821,6 +823,7 @@ COMMON_EXPORT bool IsOneOfDynamicShapeConstInputToAttrGPU(const std::string &nam
 COMMON_EXPORT bool IsOneOfComputeDepend(const std::string &name);
 COMMON_EXPORT bool IsOneOfHWSpecialFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfFormat(const std::string &format);
+COMMON_EXPORT bool IsOneOfServerFormatC04(const std::string &format);
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

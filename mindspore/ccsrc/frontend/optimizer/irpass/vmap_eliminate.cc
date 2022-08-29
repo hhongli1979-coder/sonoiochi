@@ -20,6 +20,7 @@
 #include <vector>
 #include "ir/func_graph_cloner.h"
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
+#include "frontend/parallel/step_parallel_utils.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/operator/composite/vmap.h"
 
@@ -384,6 +385,7 @@ void ExpandVmapValueNode(const FuncGraphPtr &vmap_fg, const pipeline::ResourceBa
                          int axis_size) {
   // Map ValueNode.
   auto manager = resource->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   auto value_nodes = vmap_fg->value_nodes();
   for (const auto &value_pair : value_nodes) {
     auto node = value_pair.first;
@@ -497,6 +499,7 @@ bool ExpandVmapPrim::operator()(const FuncGraphPtr &, const OptimizerPtr &optimi
   // Expand vmap nodes that don't have embed j or vmap nodes.
   bool change = false;
   auto manager = optimizer->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   for (auto &vmap_node : prim_nodes_) {
     auto VmapPrim = GetValueNode<PrimitivePtr>(vmap_node->input(0));
     MS_EXCEPTION_IF_NULL(VmapPrim);
@@ -529,6 +532,11 @@ bool ExpandVmapPrim::operator()(const FuncGraphPtr &, const OptimizerPtr &optimi
         vmap_fn_node = NewValueNode(vmap_fg_copy);
       } else {
         vmap_fn_node = NewValueNode(vmap_fg);
+      }
+
+      if (parallel::IsPynativeParallel()) {
+        auto func_graph = GetValueNode<FuncGraphPtr>(vmap_fn_node);
+        func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
       }
 
       // get axis size, simultaneous correction the negative in_axes.

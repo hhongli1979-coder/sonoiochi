@@ -109,6 +109,8 @@ def _check_all_tensor(sequence):
 
 def _handle_func_args(func, *args, **kwargs):
     """Handle the *args and **kwargs inputs of the function."""
+    if not isinstance(func, (types.FunctionType, types.MethodType)):
+        raise RuntimeError('fn {} is not function or method'.format(func))
     if kwargs:
         bound_arguments = inspect.signature(func).bind(*args, **kwargs)
         bound_arguments.apply_defaults()
@@ -1244,7 +1246,7 @@ class _CellGraphExecutor:
             file_name (str): File name of model to export
             graph_id (str): id of graph to be exported
         """
-        self._graph_executor.export_graph(file_name, 'AIR', graph_id, encrypt_func, enc_key)
+        self._graph_executor.export_graph(file_name, graph_id, encrypt_func, enc_key)
 
     def fetch_info_for_quant_export(self, exec_id):
         """Get graph proto from pipeline."""

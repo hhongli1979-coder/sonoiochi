@@ -144,6 +144,7 @@ from .math_func import (
     ge,
     tensor_sub,
     sub,
+    square,
     tensor_mul,
     mul,
     tensor_div,
@@ -266,6 +267,7 @@ from .math_func import (
 )
 from .nn_func import (
     adaptive_avg_pool2d,
+    adaptive_avg_pool3d,
     adaptive_max_pool3d,
     avg_pool2d,
     max_pool3d,
@@ -289,6 +291,7 @@ from .nn_func import (
     softmax,
     pdist,
     pad,
+    prelu,
     mirror_pad,
     nll_loss,
     smooth_l1_loss,
@@ -297,6 +300,7 @@ from .nn_func import (
     ctc_greedy_decoder,
     ctc_loss,
     dropout,
+    conv3d_transpose,
     conv2d,
 )
 from .linalg_func import (

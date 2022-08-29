@@ -42,6 +42,7 @@ class MatMulBase : public OperatorInfo {
   Status SwapLastTwoElements(Shape *const input);
   Shapes InferParamStrategy(const Shapes &default_strategy) override;
   
+
  protected:
   Status InferForwardCommunication() override;
   Status InferTensorInfo() override;  // the forward_reduce_scatter mode need to override this function

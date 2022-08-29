@@ -69,9 +69,7 @@
 #ifdef WITH_BACKEND
 #include "ps/constants.h"
 #include "ps/util.h"
-#include "ps/worker.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
-#include "ps/ps_cache/ps_cache_manager.h"
 #include "fl/server/server.h"
 #include "fl/worker/fl_worker.h"
 #include "distributed/cluster/cluster_context.h"
@@ -120,6 +118,7 @@ std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) 
 bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
   auto elements = value_tuple->value();
   for (auto element : elements) {
+    MS_EXCEPTION_IF_NULL(element);
     if (!(element->isa<ValueTuple>() && CheckAllTensor(element->cast<ValueTuplePtr>())) &&
         !(element->isa<MetaTensor>())) {
       return false;
@@ -690,6 +689,7 @@ std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> GraphExecut
     auto cnode = weight->cast_ptr<CNode>();
     MS_EXCEPTION_IF_NULL(cnode);
     auto weight_node = cnode->input(weight_index);
+    MS_EXCEPTION_IF_NULL(weight_node);
     if (!weight_node->isa<Parameter>() && !IsPrimitiveCNode(weight_node, prim::kPrimLoad)) {
       continue;
     }
@@ -769,10 +769,6 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
         ps::PSContext::instance()->is_server()) {
       return ServerPipeline(resource);
     }
-    if (ps::PSContext::instance()->is_server()) {
-      resource->SetBackendAsync([]() { return compile::CreateBackend(); });
-      return PServerPipeline(resource);
-    }
     if (ps::PSContext::instance()->is_scheduler()) {
       return PSchedulerPipeline(resource);
     }
@@ -799,6 +795,7 @@ void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const st
   double t1 = GetTime();
 #endif
   static size_t idx = 0;
+  MS_EXCEPTION_IF_NULL(resource);
   resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++, &compile_cache_consistent_);
 #ifdef ENABLE_PROFILE
   double t2 = GetTime();
@@ -1063,7 +1060,7 @@ void CheckInterpretNodeLineInfos() {
 
 #ifdef ENABLE_DUMP_IR
 void RDRRecordGraph(const size_t action_index, const size_t action_size, const std::string &filename,
-                    const FuncGraphPtr graph) {
+                    const FuncGraphPtr &graph) {
   if (mindspore::RecorderManager::Instance().RdrEnable()) {
     MS_LOG(INFO) << "Recording FuncGraph in pipeline using RDR.";
     if (graph != nullptr) {
@@ -1087,12 +1084,12 @@ void RDRRecordGraph(const size_t action_index, const size_t action_size, const s
 
 #ifdef ENABLE_DUMP_IR
 void RecordIR(const size_t action_index, const size_t action_size, const std::string &action_name,
-              const FuncGraphPtr graph, FuncGraphPtr *user_graph) {
+              const FuncGraphPtr &graph, FuncGraphPtr *user_graph) {
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
     *user_graph = graph;
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
 
-    // Generate IR file in human readable format
+    // Generate IR file in human-readable format
     if (action_index == action_size - 1) {
       DumpIR(base_name + ".ir", graph, false, kWholeStack);
     } else {
@@ -1107,7 +1104,7 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
 #endif
 
 #ifndef ENABLE_SECURITY
-void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr graph, const ResourcePtr resource) {
+void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr &graph, const ResourcePtr &resource) {
   if (graph != nullptr && action_name.find("optimize") != string::npos) {
 #ifdef ENABLE_DUMP_IR
     if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
@@ -1617,8 +1614,8 @@ uint32_t GetHcclRankSize() {
   return rank_size;
 }
 
-void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
-                                  const py::object encrypt, char *key) {
+void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt,
+                                  char *key) {
   DeviceContext *device_context = nullptr;
   try {
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"GE", 0});
@@ -1734,15 +1731,10 @@ void ClearResAtexit() {
 #ifdef WITH_BACKEND
   if (!distributed::cluster::ClusterContext::instance()->initialized() && ps::PSContext::instance()->is_ps_mode() &&
       ps::PSContext::instance()->is_worker()) {
-    if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
-      ps::ps_cache_instance.Finalize();
-    }
     MS_LOG(INFO) << "Start finalizing worker.";
     const std::string &server_mode = ps::PSContext::instance()->server_mode();
     if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid)) {
       fl::worker::FLWorker::GetInstance().Finalize();
-    } else {
-      ps::Worker::GetInstance().Finalize();
     }
   }
 #endif
