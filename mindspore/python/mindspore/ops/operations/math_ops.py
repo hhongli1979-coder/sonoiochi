@@ -6982,3 +6982,48 @@ class Eig(Primitive):
         """Initialize Eig"""
         self.init_prim_io_names(inputs=['x'], outputs=['eigen_values', 'eigen_vectors'])
         validator.check_value_type('compute_v', compute_v, [bool], self.name)
+
+
+class Cauchy(Primitive):
+    r"""
+    Create a size shape tensor with numbers drawn from the Cauchy distribution
+
+    .. math::
+        \f(x)= \frac{1}{\pi} \frac{\sigma}{(x-median)^2 +\sigma^2}
+
+    Args:
+        size (list(int)): The size of tensor.
+        sigma (float): the location parameter, specifying the location
+            of the peak of the distribution. Default: 1.0.
+        median (float): the scale parameter which specifies the half-width
+            at half-maximum. Default: 0.0.
+
+    Outputs:
+        - **y** (Tensor) - Tensor with cauchy distribution data. Tensor shape is size, and data type is float32.
+
+    Raises:
+        TypeError: If `sigma` is not a float.
+        TypeError: If `median` is not a float.
+        TypeError: If `size` is not a list.
+        ValueError: If `size` list is empty.
+        ValueError: If data of `size` is not a positive integer.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> size = [2, 3]
+        >>> net = ops.Cauchy(size)
+        >>> y = net()
+        >>> print(y)
+        [[ 2.4585803e-05  4.3848652e-01 -9.6538627e-01]
+        [ 7.6546216e+00 -9.6799345e+00  8.2177919e-01]]
+    """
+    @prim_attr_register
+    def __init__(self, size, median=0.0, sigma=1.0):
+        self.add_prim_attr("cust_aicpu", self.name)
+        validator.check_value_type('median', median, [float], self.name)
+        validator.check_value_type('sigma', sigma, [float], self.name)
+        validator.check_value_type('size', size, (list), self.name)
+        for index, size_ in enumerate(size):
+            validator.check_positive_int(size_, 'size[%d]' % index, self.name)
