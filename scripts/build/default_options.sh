@@ -30,7 +30,7 @@ init_default_options()
   export RUN_CPP_ST_TESTS="off"
   export ENABLE_BACKEND=""
   export ENABLE_ASAN="off"
-  export ENABLE_PROFILE="off"
+  export ENABLE_PROFILE="on"
   export INC_BUILD="off"
   export ENABLE_TIMELINE="off"
   export ENABLE_DUMP2PROTO="on"
