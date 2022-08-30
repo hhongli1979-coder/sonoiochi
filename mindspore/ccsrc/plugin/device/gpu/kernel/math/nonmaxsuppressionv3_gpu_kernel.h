@@ -10,8 +10,8 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/cuda_class_common.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_class/nonmaxsuppression_helper.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/non_max_suppression_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_class/nonmaxsuppressionv3_helper.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/non_max_suppressionv3_impl.cuh"
 namespace mindspore {
 namespace kernel {
 class NonMaxSuppressionV3GpuKernelMod : public NativeGpuKernelMod {

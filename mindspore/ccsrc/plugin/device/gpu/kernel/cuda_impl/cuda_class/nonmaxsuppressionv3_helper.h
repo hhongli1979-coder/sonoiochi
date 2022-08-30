@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,7 +23,8 @@
 #include <stdio.h>
 #include "mindspore/core/ops/non_max_suppression_v3.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/helper_base.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/non_max_suppression_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_class/cuda_class_common.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/non_max_suppressionv3_impl.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 
 namespace mindspore {
@@ -43,45 +44,50 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
         // bound_ = 0;
         is_null_input_ = false;
         num_input = 0;
-        iou_threshold = 0.5;
         post_output_size_ = 0;
+        box_size = 4;
     }
     virtual ~NonMaxSuppressionV3HelperGpuKernel() = default;
     int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
-        constexpr size_t INPUT_NUM = 5;
-        constexpr size_t OUTPUT_NUM = 1;
+        // constexpr size_t INPUT_NUM = 5;
+        // constexpr size_t OUTPUT_NUM = 1;
+        constexpr int64_t kzero = 0;
+        constexpr int64_t kone = 1;
+        constexpr int64_t ktwo = 2;
+        constexpr int64_t kthree = 3;
+        constexpr int64_t kfour = 4;
          // mask list
         ResetResource();
-        int inp_flag = CalShapesNum(input_shapes, INPUT_NUM, kernel_name_, "input_shapes", &input_size_list_);
-        if (inp_flag == -1) {
-            return inp_flag;
+        std::vector<std::vector<int64_t>> input_shapes_1;
+        std::vector<std::vector<int64_t>> input_shapes_2;
+        std::vector<std::vector<int64_t>> input_shapes_3;
+        input_shapes_1.emplace_back(input_shapes[kzero]);
+        input_shapes_1.emplace_back(input_shapes[kone]);
+        input_shapes_2.emplace_back(input_shapes[ktwo]);
+        input_shapes_3.emplace_back(input_shapes[kthree]);
+        input_shapes_3.emplace_back(input_shapes[kfour]);
+        int inp_flag_1 = CalShapesSizeInBytes<T>(input_shapes_1, ktwo, kernel_name_, "input_shapes_1", &input_size_list_);
+        if (inp_flag_1 == -1) {
+            return inp_flag_1;
         }
-        int out_flag = CalShapesSizeInBytes<int32_t>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes", &output_size_list_);
-        if (out_flag == -1) {
-            return out_flag;
+        int inp_flag_2 = CalShapesSizeInBytes<S>(input_shapes_2, kone, kernel_name_, "input_shapes_2", &input_size_list_);
+        if (inp_flag_2 == -1) {
+            return inp_flag_2;
         }
+        int inp_flag_3 = CalShapesSizeInBytes<float_t>(input_shapes_3, ktwo, kernel_name_, "input_shapes_3", &input_size_list_);
+        if (inp_flag_3 == -1) {
+            return inp_flag_3;
+        }
+        output_size_list_.emplace_back(input_shapes[kzero][0] * sizeof(int));
 
-        input_size_list_[0] *= sizeof(T);
-        input_size_list_[1] *= sizeof(S);
-        input_size_list_[2] *= sizeof(int32_t);   //max_output_size
-        input_size_list_[3] *= sizeof(float);    //iou_thershold
-        input_size_list_[4] *= sizeof(float);    //scores_thershold
-        // std::cout<<"input_size_list_"<<std::endl;
-        // for (unsigned int i=0;i<input_size_list_.size();i++)
-        //   std::cout<<input_size_list_.at(i)<<std::endl;
-        num_input = input_shapes[0][0];
-        int ceil_power_2 = NMSRoundUpPower2(num_input);
-        work_size_list_.emplace_back(num_input * sizeof(T));                   // boxes
-        work_size_list_.emplace_back(ceil_power_2 * sizeof(int));              // index buff
+        num_input = input_shapes[kzero][0];
+        work_size_list_.emplace_back(num_input * sizeof(T) * box_size);        // boxes
+        work_size_list_.emplace_back(num_input * sizeof(int));                 // index buff
         work_size_list_.emplace_back(num_input * num_input * sizeof(bool));    // sel mask
-        work_size_list_.emplace_back(num_input * sizeof(bool));                // box mask
-        work_size_list_.emplace_back(ceil_power_2 * sizeof(S));                // data buff
-        // output_size_list_.emplace_back(num_input * sizeof(int));
-        std::cout<<"output_size_list_"<<std::endl;
-        for (unsigned int i=0;i<output_size_list_.size();i++)
-          std::cout<<output_size_list_.at(i)<<std::endl;
-        is_null_input_ = (inp_flag == 1 && out_flag == 1);
+        work_size_list_.emplace_back(num_input * sizeof(bool));                // sel boxes
+        work_size_list_.emplace_back(num_input * sizeof(T));                   // data buff
+        is_null_input_ = (inp_flag_1 == 1 || inp_flag_2 == 1 || inp_flag_3 == 1);
 
         return CheckKernelParam();
     }
@@ -93,39 +99,30 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
         if (is_null_input_) {
             return 0;
         }
-        std::cout<<"process"<<std::endl;
-        // size_t outer_size = 1;
-        // for (int64_t i = Axis - 1; i >= 0; i--) {
-        //     outer_size *= input_shape_[i];
-        // }
-        // size_t inner_size = 1;
-        // for (int64_t i = Axis + 1; i < static_cast<int64_t>(input_shape_.size()); i++) {
-        //     inner_size *= input_shape_[i];
-        // }
+
         T *input_ptr = nullptr;
-        S *scores = nullptr;
-        int *max_output_size_ =  nullptr;
+        T *scores = nullptr;
+        S *max_output_size_ =  nullptr;
         float *iou_threshold_ =  nullptr;
-        float *scores_threshold_ =  nullptr;
+        float *score_threshold_ =  nullptr;
         int *output_ptr = nullptr;
         T *boxes = nullptr;
         int *index_buff = nullptr;
-        S *data_buff = nullptr;
+        T *data_buff = nullptr;
         bool *sel_mask = nullptr;
         bool *box_mask = nullptr;
-
 
         int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
         if (flag != 0) {
         return flag;
         }
 
-        flag = GetDeviceAddress<S>(input_ptrs, 1, kernel_name_, &scores);
+        flag = GetDeviceAddress<T>(input_ptrs, 1, kernel_name_, &scores);
         if (flag != 0) {
             return flag;
         }
 
-        flag = GetDeviceAddress<int>(input_ptrs, 2, kernel_name_, &max_output_size_);
+        flag = GetDeviceAddress<S>(input_ptrs, 2, kernel_name_, &max_output_size_);
         if (flag != 0) {
             return flag;
         }
@@ -135,7 +132,7 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
             return flag;
         }
 
-        flag = GetDeviceAddress<float>(input_ptrs, 4, kernel_name_, &scores_threshold_);
+        flag = GetDeviceAddress<float>(input_ptrs, 4, kernel_name_, &score_threshold_);
         if (flag != 0) {
             return flag;
         }
@@ -160,7 +157,7 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
             return flag;
         }   
      
-        flag = GetDeviceAddress<S>(work_ptrs, 4, kernel_name_, &data_buff);
+        flag = GetDeviceAddress<T>(work_ptrs, 4, kernel_name_, &data_buff);
         if (flag != 0) {
             return flag;
         }       
@@ -169,12 +166,23 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
         if (flag != 0) {
             return flag;
         }
-   
-        const int box_size = 4;
-        post_output_size_ = DoNms(num_input, scores, input_ptr, iou_threshold_, scores_threshold_, index_buff, data_buff, max_output_size_, box_size, boxes, sel_mask, box_mask, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
-        // std::cout<<"output_ptr"<<std::endl;
-        // for (int i=0;i<output_ptr.size();i++)
-        //     std::cout<<output_ptr.at(i)<<std::endl;
+
+        float iou_host = 0;
+        cudaMemcpy(&iou_host, iou_threshold_, sizeof(float), cudaMemcpyDeviceToHost);
+        if(iou_host>1 || iou_host<0){
+            MS_EXCEPTION(ValueError) << "iou_threshold must be in [0, 1]";
+            return -1;
+        }
+        S max_host = 0;
+        cudaMemcpy(&max_host, max_output_size_, sizeof(S), cudaMemcpyDeviceToHost);
+        int max = static_cast<int32_t>(max_host);
+        if(max<0){
+            max_host = 0;
+        }
+        float score_host = 0;
+        cudaMemcpy(&score_host, score_threshold_, sizeof(float), cudaMemcpyDeviceToHost);
+        const int b_size = box_size;
+        post_output_size_ = DoNms(num_input, scores, input_ptr, iou_host, score_host, index_buff, data_buff, max_host, b_size, boxes, sel_mask, box_mask, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
         return 0;
         }
 
@@ -183,11 +191,10 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
     }
 
     TensorInfo GetOutputTensorInfo() override {
-    TensorInfo dyn_out;
-    dyn_out.shapes.push_back({{post_output_size_}});
-    return dyn_out;
+        TensorInfo dyn_out;
+        dyn_out.shapes.push_back({{post_output_size_}});
+        return dyn_out;
   }
-
 
     private:
     std::shared_ptr<NonMaxSuppressionV3Attr> attr_ptr_;
@@ -195,6 +202,7 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
     // S bound_;
     bool is_null_input_;
     int num_input;
+    int box_size;
     float iou_threshold;
     int post_output_size_;
     }; 
