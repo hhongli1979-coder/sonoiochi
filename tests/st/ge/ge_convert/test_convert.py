@@ -14,6 +14,7 @@
 # ============================================================================
 import numpy as np
 import pytest
+import os
 
 import mindspore as ms
 import mindspore.context as context
