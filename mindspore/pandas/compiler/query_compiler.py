@@ -1663,6 +1663,11 @@ class QueryCompiler:
         return df
 
     @classmethod
+    def map2(cls, input_dataframe1, input_dataframe2, fn):
+        frame = input_dataframe1.backend_frame.injective_map(None, input_dataframe2.backend_frame, fn, is_scalar=False)
+        return mpd.DataFrame(data=frame)
+
+    @classmethod
     def reduce(cls, input_dataframe, fn, axis=0):
         frame = input_dataframe.backend_frame.reduce(func=fn, axis=axis)
         # Reduce may not be the last op, and want to be consistent with prev type

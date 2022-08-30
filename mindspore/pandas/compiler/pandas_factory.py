@@ -810,14 +810,17 @@ class ResetIndex:
         df = df.reset_index(**kwargs)
         return df
 
-def _task_chain_helper(graph, df):
+def _task_chain_helper(graph, multi_input, df_list):
     import mindspore.pandas.dist.local_executor as ex
-    executor = ex.Executor(graph)
-    return executor.run(df) 
+    executor = ex.Executor(graph, multi_input)
+    return executor.run(df_list) 
 
-def task_chain(graph, **kwargs):
+def task_chain(graph,  multi_input=False, **kwargs):
     ##todo... tbd if it is better to create executor once or create inside the function... 
-    return (lambda df_input_list: _task_chain_helper(graph, df_input_list))
+    if multi_input:
+        return (lambda df_input_list, df2: _task_chain_helper(graph, multi_input, [df_input_list, df2]))
+    else:
+        return (lambda df_input_list: _task_chain_helper(graph, multi_input, [df_input_list]))
 
 
 class CSVIterator:

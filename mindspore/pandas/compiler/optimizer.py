@@ -323,6 +323,35 @@ class Optimizer:
             # no rewrite
             return -6
 
+    def replace_scalar(self, node_id):
+        _, _, scalar_fn = self.get_node(node_id)
+        node = self.phys_plan.graph.nodes[node_id]
+
+        children = self.phys_plan.children(node_id)       
+        if (len(children) == 1):
+            # running against scalar value
+            child_id = self.phys_plan.children(node_id)[0]
+            map_op_id = self.phys_plan.add_1op_node(name=Operator.MAP1, func=scalar_fn, child=child_id, **node['args'])
+        elif (len(children) == 2):
+            main_child_id = self.phys_plan.children(node_id)[0]
+            other_child_id = self.phys_plan.children(node_id)[1]
+            map_op_id = self.phys_plan.add_2op_node(name=Operator.MAP2, func=scalar_fn, right_child=other_child_id, 
+                                                    left_child=main_child_id, **node['args'])
+        else:
+            assert(0) # not supported - crash out
+
+        for child_id in children:
+            self.phys_plan.remove_edge(node_id, child_id)
+
+        for parent in self.phys_plan.parents(node_id):
+                self.phys_plan.add_edge(parent, map_op_id)
+                self.phys_plan.remove_edge(parent, node_id)
+        
+        if self.phys_plan.root == node_id:
+            self.phys_plan.root = map_op_id
+        
+        return 0
+
     def replace_aggr(self, node_id):
         aggr_node, aggr_op, aggr_fn = self.get_node(node_id)
         node = self.phys_plan.graph.nodes[node_id]
@@ -708,6 +737,7 @@ class Optimizer:
         # A collection of rewrite rules that work by traversing depth-first-search
         # These rules may change the structure of the input plan
         rule_list_top = [
+            (Operator.SCALARF, self.replace_scalar),
             (Operator.AGGF, self.replace_aggr),
             (Operator.REDUCE, self.replace_reduce),
             (Operator.PROJECT, self.replace_project),
@@ -719,16 +749,34 @@ class Optimizer:
         self.fire_rewrite_rules(rule_list_bottom, self.phys_plan.postorder_nodes)
         return self.phys_plan
 
+    def _check_prev_taskchain_children(self, child_node_id):
+        """
+        Check if a child TaskChain root deals with more than 1 input
+        If more than 1 input - do not merge with for now
+        """
+        # source_count = 0
+        # child_node, _, _ = self.get_node(child_node_id)
+        # graph = child_node['args']['_graph'].graph.nodes
+        # for node in graph: 
+        #     if (self.get_node(node)[1] == Operator.SOURCE):
+        #         source_count += 1
+        # if (source_count <= 1):
+        #     return True
+        # return False
+        return True # return default - above can be used for debugging when needed
+
     def task_chain_merge_check(self, node_id):
         node, op, fn = self.get_node(node_id)
         child_ids = self.phys_plan.children(node_id)
         parent_ids = self.phys_plan.parents(node_id)
-        ##rule 1: one parent is task chain
+        ##rule 1: one child is task chain
         cond1 = False
         if op == Operator.MAP1 and len(child_ids) == 1:
             child_node, child_op, child_fn = self.get_node(child_ids[0])
             if child_fn == Function.TASKCHAIN:
-                cond1 = True
+                # check child fn deals with 1 input only 
+                if self._check_prev_taskchain_children(child_ids[0]):
+                    cond1 = True
         ##rule2, if only 1 parent
         cond2 = len(parent_ids) <= 1
 
@@ -765,14 +813,23 @@ class Optimizer:
                 task_graph = PhysicalPlan()
                 chain_nodes = [node_id]
                 child_ids = self.phys_plan.children(node_id)
-                source_node_id = False
+                source_node_id1 = False
                 cur_node, cur_op, cur_fn = self.get_node(node_id)
-                if len(child_ids) <=1:
-                    node, op, fn = self.get_node(child_ids[0])
-                    source_node_id = self.phys_plan.add_node(name=Operator.SOURCE, func=Function.NODE, stats=node['stats'], _offset=0, _id=child_ids[0])
-                    self.phys_plan.add_edge(node_id, source_node_id)
-                    chain_nodes.append(source_node_id)
 
+                if len(child_ids) <= 1:
+                    node, op, fn = self.get_node(child_ids[0])
+                    source_node_id1 = self.phys_plan.add_node(name=Operator.SOURCE, func=Function.NODE, stats=node['stats'], _offset=0, _id=child_ids[0])
+                    self.phys_plan.add_edge(node_id, source_node_id1)
+                    chain_nodes.append(source_node_id1)
+
+                elif len(child_ids) == 2: # need better solution for this                    
+                    node1, _, _ = self.get_node(child_ids[0]) # left - main
+                    node2, _, _ = self.get_node(child_ids[1]) # right - secondary
+                    source_node_id1 = self.phys_plan.add_node(name=Operator.SOURCE, func=Function.NODE, stats=node1['stats'], _offset=0, _id=child_ids[0])
+                    source_node_id2 = self.phys_plan.add_node(name=Operator.SOURCE, func=Function.NODE, stats=node2['stats'], _offset=1, _id=child_ids[1])
+                    for source_node_id in [source_node_id1, source_node_id2]:
+                        self.phys_plan.add_edge(node_id, source_node_id)
+                        chain_nodes.append(source_node_id)
 
                 ##get first node parallelism
                 node, op, fn = self.get_node(node_id)
@@ -784,8 +841,10 @@ class Optimizer:
                 task_graph.copy_graph(self.phys_plan, chain_nodes)
                 new_node_id = self.phys_plan.add_node(name=cur_op, func=Function.TASKCHAIN, _graph=task_graph, stats=cur_node['stats'], **kwargs)
                 ##repalce current node with task chain node
-                if source_node_id:
-                    self.phys_plan.remove_edge(node_id, source_node_id)
+                if source_node_id1:
+                    self.phys_plan.remove_edge(node_id, source_node_id1)
+                    if len(child_ids) == 2:
+                        self.phys_plan.remove_edge(node_id, source_node_id2)
                 self.phys_plan.replace_node(node_id, new_node_id)
 
             ##else do nothin to this node

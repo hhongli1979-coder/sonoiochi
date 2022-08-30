@@ -14,7 +14,8 @@
 # ============================================================================
 import mindspore.pandas as mpd
 
-from pandas._libs.lib import no_default
+import pandas
+from pandas._libs.lib import no_default, is_scalar
 from .query_plan import Function, fn_op_map, Operator
 from .statistics import Statistics
 from .workspace import WorkSpace
@@ -109,6 +110,29 @@ class LogicalPlanBuilder:
         kwargs['min_count'] = min_count
         node_id = cls.dag.add_1op_node(name=fn_op_map[Function.SUM], func=Function.SUM,
                                        child=input_dataframe.node_id, **kwargs)
+        df = mpd.DataFrame()
+        cls.cross_reference(node_id, df)
+        return df
+
+    @classmethod
+    def math_op(cls, input_dataframe, op, other, axis='columns', level=None, fill_value=None, **kwargs):
+        kwargs['op'] = op
+        kwargs['axis'] = axis
+        kwargs['level'] = level
+        kwargs['fill_value'] = fill_value
+        if is_scalar(other):
+            kwargs['other'] = other
+            node_id = cls.dag.add_1op_node(name=fn_op_map[Function.MATH], func=Function.MATH,
+                                           child=input_dataframe.node_id, **kwargs)
+        else:
+            if isinstance(other, pandas.DataFrame):
+                other = mpd.DataFrame(data=other)
+                print(other)
+                print(other.node_id)
+            if (input_dataframe.node_id == other.node_id): # possible to add df to itself - create new object in that case
+                other = mpd.DataFrame(other)
+            node_id = cls.dag.add_2op_node(name=fn_op_map[Function.MATH], func=Function.MATH,
+                                           left_child=input_dataframe.node_id, right_child=other.node_id, **kwargs)
         df = mpd.DataFrame()
         cls.cross_reference(node_id, df)
         return df
@@ -217,6 +241,9 @@ class LogicalPlanBuilder:
 
     @classmethod
     def default_to_pandas(cls, df, df_method, *args, force_series=False, **kwargs):
+        if type(df_method) == str:
+            # some ops have sub methods such as MathOp -> {add, sub, mul, div}
+            raise NotImplementedError(f"The function `{df_method} has not yet implemented in lazy mode.")
         raise NotImplementedError(f"The function `{df_method.__name__} has not yet implemented in lazy mode.")
 
     @classmethod

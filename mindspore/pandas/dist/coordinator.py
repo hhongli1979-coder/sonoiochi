@@ -56,21 +56,31 @@ class BatchCoordinator:
 
     def run_task_chain(self, node_id, **kwargs):
         _graph = kwargs['_graph']
-        _graph.graph = _graph.graph.copy()
         func = self.graph.nodes[node_id]['func']
         node_id = self.graph.nodes[node_id]['id']
         name = self.graph.nodes[node_id]['name']
         child_ids = self.plan.children(node_id)
-        assert len(child_ids) == 1
-        input_frame = self.plan.result(child_ids[0])
-        fn = ff.task_chain(_graph)
+        if len(child_ids) == 1:
+            input_frame = self.plan.result(child_ids[0])
+            fn = ff.task_chain(_graph, multi_input=False) 
+        elif len(child_ids) == 2:
+            input_frame1 = self.plan.result(child_ids[0])
+            input_frame2 = self.plan.result(child_ids[1])
+            fn = ff.task_chain(_graph, multi_input=True) 
+        else:
+            assert(0)
         if fn is None:
             raise error
         if name == Operator.REDUCE:
-            output_frame = qc.reduce(input_frame, fn)
+            actual_reduce_node_id = list(_graph.graph.nodes)[0]
+            axis = _graph.graph.nodes[actual_reduce_node_id]['args']['axis']
+            return qc.reduce(input_frame, fn, axis) 
+        elif name == Operator.MAP1:
+            return qc.map(input_frame, fn)
+        elif name == Operator.MAP2:
+            return qc.map2(input_frame1, input_frame2, fn)
         else:
-            output_frame = qc.map(input_frame, fn)
-        return output_frame
+            assert(0) # not supported
 
     def run_reduce_key(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)

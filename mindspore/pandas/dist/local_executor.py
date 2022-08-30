@@ -175,13 +175,32 @@ class Executor:
                 fn = getattr(ff, 'sum_count')
             else:
                 fn = dict_map_exception[str(func)] if str(func) in dict_map_exception else getattr(ff, str(func))
-            fn = fn(**kwargs)
-
         try:
-            output =  fn(input_frame)
+            if func == Function.MATH:
+                # running a math op against a scalar value inside op args
+                right_object = kwargs.pop('other')
+                fn = fn(**kwargs)
+                output =  fn(input_frame, right_object)
+            else:
+                fn = fn(**kwargs)
+                output =  fn(input_frame)
         except Exception as e:
             print("Hit excpetion in map", e)
         return output
+
+    def run_map2(self, node_id, **kwargs):
+        func = self.graph.nodes[node_id]['func']
+        child_ids = self.plan.children(node_id)
+        left_dataframe = self.plan.result(child_ids[0])
+        right_dataframe = self.plan.result(child_ids[1])
+        fn = getattr(ff, str(func))
+        init_fn = fn(**kwargs)
+        try:
+            output = init_fn(left_dataframe, right_dataframe)
+        except Exception as e:
+            print('Hit exception in map2', e)
+        return output
+
 
     def run_reduce(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
@@ -239,12 +258,12 @@ class Executor:
         _id = kwargs['_id']
         _offset = kwargs['_offset']
         if self.multi_input:
-            return self.input[offset]
+            return self.input[_offset]
         else:
             assert(_offset == 0)
-            return self.input
+            return self.input[0]
 
-    def run(self, df):
+    def run(self, df_list):
         '''
         func_map: dict = {
             Function.READ_CSV: self.run_read_csv,
@@ -260,7 +279,7 @@ class Executor:
 
         order_of_exec = self.plan.postorder_nodes(self.root)
         # setup input and get the data from KV is needed
-        self.input = df
+        self.input = df_list
 
         for node_id in order_of_exec:
             func = self.graph.nodes[node_id]['func']
@@ -280,6 +299,8 @@ class Executor:
                 try:
                     if name == Operator.MAP1:
                         func_call = self.run_map
+                    elif name == Operator.MAP2: 
+                        func_call = self.run_map2
                     elif name == Operator.REDUCE:
                         func_call = self.run_reduce
                     elif name == Operator.SOURCE and func == Function.NODE:
