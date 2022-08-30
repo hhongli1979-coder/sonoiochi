@@ -1012,6 +1012,7 @@ size_t UnitSizeInBytes(const mindspore::TypeId &t) {
     case kNumberTypeUInt64:
     case kNumberTypeInt64:
     case kNumberTypeFloat64:
+    case kNumberTypeComplex64:
       bytes = sizeof(int64_t);
       break;
     case kNumberTypeInt4:

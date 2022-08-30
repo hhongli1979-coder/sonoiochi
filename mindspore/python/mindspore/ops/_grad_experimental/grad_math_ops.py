@@ -576,11 +576,12 @@ def get_bprop_real(self):
 def get_bprop_imag(self):
     """Grad definition for `Real` operation."""
     complex_grad = Complex()
+    neg = P.Neg()
 
     def bprop(input_1, out, dout):
         zero = zeros_like(dout)
         dx = dout
-        res = complex_grad(zero, dx)
+        res = complex_grad(zero, neg(dx))
         return (res,)
 
     return bprop
@@ -591,10 +592,11 @@ def get_bprop_complex(self):
     """Grad definition for `Real` operation."""
     real_grad = Real()
     imag_grad = Imag()
+    neg = P.Neg()
 
     def bprop(real, imag, out, dout):
         dx = real_grad(dout)
-        dy = imag_grad(dout)
+        dy = imag_grad(neg(dout))
         return (dx, dy,)
 
     return bprop

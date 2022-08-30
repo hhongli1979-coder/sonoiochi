@@ -161,6 +161,9 @@ void PrintGpuKernelMod::InitDeviceData(const std::vector<AddressPtr> &inputs, st
       case kNumberTypeFloat64:
         input_device_data->push_back(GetDeviceAddress<double>(inputs, i));
         break;
+      case kNumberTypeComplex64:
+        input_device_data->push_back(GetDeviceAddress<cuComplex>(inputs, i));
+        break;
       default:
         MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the typeid cannot be " << type_id;
     }

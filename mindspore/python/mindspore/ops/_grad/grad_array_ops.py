@@ -126,7 +126,11 @@ def dout_cast_row_tensor(dout, x):
 @bprop_getters.register(P.Cast)
 def get_bprop_cast(self):
     """Generate bprop for Cast"""
+    real = P.Real()
+    get_dtype = P.DType()
     def bprop(x, t, out, dout):
+        if dout.dtype == mstype.complex64 and get_dtype(x) != mstype.complex64:
+            dout = real(dout)
         dx = dout_cast(dout, x)
         return dx, zeros_like(t)
 
