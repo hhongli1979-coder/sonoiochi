@@ -700,6 +700,7 @@ ModelPoolConfig ModelPool::CreateModelPoolConfig(const std::shared_ptr<RunnerCon
 }
 
 std::vector<MSTensor> ModelPool::GetInputs() {
+  std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
   std::vector<MSTensor> inputs;
   if (inputs_info_.empty()) {
     MS_LOG(ERROR) << "model input is empty.";
@@ -722,6 +723,7 @@ std::vector<MSTensor> ModelPool::GetInputs() {
 }
 
 std::vector<MSTensor> ModelPool::GetOutputs() {
+  std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
   std::vector<MSTensor> outputs;
   if (outputs_info_.empty()) {
     MS_LOG(ERROR) << "model output is empty.";
@@ -871,6 +873,7 @@ Status ModelPool::CanUseAllPhysicalResources(int *percentage) {
 }
 
 Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {
+  std::unique_lock<std::shared_mutex> l(model_pool_mutex_);
   int percentage;
   auto status = CanUseAllPhysicalResources(&percentage);
   if (status != kSuccess) {
@@ -933,6 +936,7 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
   for (size_t i = 0; i < kNumMaxTaskQueueSize; i++) {
     free_tasks_id_.push(i);
   }
+  is_initialized_ = true;
   return kSuccess;
 }
 
@@ -1213,6 +1217,7 @@ void ModelPool::UpdateFreeTaskId(size_t id) {
 
 Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
+  std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
   predict_task_mutex_.lock();
   int max_wait_worker_node_id = 0;
   int max_wait_worker_num = 0;
@@ -1261,6 +1266,8 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
 }
 
 ModelPool::~ModelPool() {
+  std::unique_lock<std::shared_mutex> l(model_pool_mutex_);
+  is_initialized_ = false;
   if (predict_task_queue_ != nullptr) {
     predict_task_queue_->SetPredictTaskDone();
   }
