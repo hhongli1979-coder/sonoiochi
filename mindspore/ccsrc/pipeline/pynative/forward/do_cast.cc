@@ -51,7 +51,7 @@ ValuePtr Cast(S in, const TypeId &dst_type_id) {
     case kNumberTypeUInt8:
       return std::make_shared<tensor::Tensor>(static_cast<uint8_t>(in), kUInt8);
     default:
-      MS_LOG(DEBUG) << "Not support cast to dst type: " << TypeIdToType(dst_type_id)->ToString();
+      MS_LOG(ERROR) << "Not support cast to dst type: " << TypeIdToType(dst_type_id)->ToString();
       return nullptr;
   }
 }
@@ -80,7 +80,7 @@ ValuePtr ScalarToDstDtypeValue(const ValuePtr &src_value, const TypeId &dst_type
     const auto &int16_v = src_value->cast<Int16ImmPtr>();
     return Cast<int16_t>(int16_v->value(), dst_type_id);
   } else {
-    MS_LOG(DEBUG) << "Now, the value [" << src_value->ToString() << "] is not supported to cast directly.";
+    MS_LOG(ERROR) << "Now, the value [" << src_value->ToString() << "] is not supported to cast directly.";
     return nullptr;
   }
 }
@@ -258,7 +258,7 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
   // It is used to avoid to call `cast infer value function` or launch cast op to backend.
   ValuePtr dst_value = ScalarToDstDtypeValue(v, type_id);
   if (dst_value != nullptr) {
-    MS_LOG(DEBUG) << "Source value: " << v->ToString() << " cast to value: " << dst_value->ToString();
+    MS_LOG(ERROR) << "Source value: " << v->ToString() << " cast to value: " << dst_value->ToString();
     return dst_value;
   }
   // When step 1 does not work, creating a cast op to get destination data type value.
@@ -291,7 +291,7 @@ ValuePtr CastOperation::DoParamMixPrecisionCast(const FrontendOpRunInfoPtr &op_r
     MS_EXCEPTION_IF_NULL(tensor);
     auto source_dtype = tensor->Dtype();
     if (source_dtype != nullptr && IsSubType(source_dtype, kFloat) && *source_dtype != *dst_dtype) {
-      MS_LOG(DEBUG) << "MixPrecision cast for " << op_run_info->base_op_run_info.op_name << " " << index
+      MS_LOG(ERROR) << "MixPrecision cast for " << op_run_info->base_op_run_info.op_name << " " << index
                     << "th input, and to type " << dst_dtype->ToString();
       *is_cast = true;
       return DoAutoCast(op_run_info, tensor, dst_dtype->type_id(), op_name, index);
@@ -310,7 +310,7 @@ ValuePtr CastOperation::DoParamMixPrecisionCastTuple(const FrontendOpRunInfoPtr 
   ValuePtrList result(tuple_size, nullptr);
   for (size_t i = 0; i < tuple_size; i++) {
     if (value_tuple[i]->isa<tensor::MetaTensor>()) {
-      MS_LOG(DEBUG) << "Call cast for item " << i;
+      MS_LOG(ERROR) << "Call cast for item " << i;
       result[i] = DoParamMixPrecisionCast(op_run_info, is_cast, value_tuple[i], op_name, index);
     } else if (value_tuple[i]->isa<ValueSequence>()) {
       result[i] =
@@ -375,7 +375,7 @@ void CastOperation::DoSignatureCast(const FrontendOpRunInfoPtr &op_run_info,
                               << signature[i].name << " can not be implicitly converted. "
                               << "Its type is " << v->ToString() << ". Only support Tensor or Scalar.";
     }
-    MS_LOG(DEBUG) << "Implicit cast for " << op_run_info->base_op_run_info.op_name << " " << i
+    MS_LOG(ERROR) << "Implicit cast for " << op_run_info->base_op_run_info.op_name << " " << i
                   << "th input, and to type " << TypeIdToType(it->second)->ToString();
     const auto &cast_output = DoAutoCast(op_run_info, v, it->second, op_run_info->base_op_run_info.op_name, i);
     input_args[i] = cast_output;
@@ -387,7 +387,7 @@ void CastOperation::SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run
   const auto &forward_executor = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor();
   if (forward_executor->IsFirstCell() || forward_executor->CellNotSetMixedPrecision(op_run_info)) {
     // Pure function running, mix precision cast is disable, or cell not set mix precision
-    MS_LOG(DEBUG) << "No mix precision for " << op_run_info->base_op_run_info.op_name;
+    MS_LOG(ERROR) << "No mix precision for " << op_run_info->base_op_run_info.op_name;
     return;
   }
   MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
@@ -462,10 +462,10 @@ void CastOperation::SetImplicitCast(const FrontendOpRunInfoPtr &op_run_info) {
     implicit_cast_map_[prim->name()] = sig_value;
   } else {
     if (!it->second.has_dtype_sig) {
-      MS_LOG(DEBUG) << op_run_info->base_op_run_info.op_name << " have no dtype sig";
+      MS_LOG(ERROR) << op_run_info->base_op_run_info.op_name << " have no dtype sig";
       return;
     }
-    MS_LOG(DEBUG) << "Do signature for " << op_run_info->base_op_run_info.op_name << " with cache";
+    MS_LOG(ERROR) << "Do signature for " << op_run_info->base_op_run_info.op_name << " with cache";
     mindspore::HashMap<SignatureEnumDType, TypeId> dst_type;
     GetDstType(op_run_info, it->second.type_indexes, &dst_type);
     DoSignatureCast(op_run_info, dst_type, it->second.dtypes);

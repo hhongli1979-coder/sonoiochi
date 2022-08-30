@@ -156,7 +156,7 @@ void ForwardExecutor::Init() {
   if (init_) {
     return;
   }
-  MS_LOG(DEBUG) << "Init ForwardExecutor";
+  MS_LOG(ERROR) << "Init ForwardExecutor";
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
@@ -175,12 +175,15 @@ void ForwardExecutor::RunOpInner(py::object *ret, const FrontendOpRunInfoPtr &op
 
 ValuePtr ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+  MS_LOG(ERROR) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
   // 1. Set cast for inputs
+  MS_LOG(ERROR) << "SetCastForInputs.";
   SetCastForInputs(op_run_info);
   // 2. Infer output abstract
+  MS_LOG(ERROR) << "InferOutputAbstract.";
   ValuePtr infer_value = InferOutputAbstract(op_run_info);
   // 3. Run op with selected backend
+  MS_LOG(ERROR) << "GetOutput.";
   ValuePtr out_value;
   if (op_run_info->output_get_by_infer_value) {
     out_value = infer_value;
@@ -188,6 +191,7 @@ ValuePtr ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) 
     out_value = GetOutput(op_run_info);
   }
   // 4. Do op grad and record op info
+  MS_LOG(ERROR) << "ProcessOpGradInfo.";
   grad()->ProcessOpGradInfo(op_run_info, out_value);
   return out_value;
 }
@@ -289,7 +293,7 @@ ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_
 }
 
 ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const {
-  MS_LOG(DEBUG) << "RunOpInVM start";
+  MS_LOG(ERROR) << "RunOpInVM start";
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
   op_run_info->run_in_vm = true;
@@ -316,7 +320,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     }
     auto result_v = std::make_shared<ValueTuple>(result);
     dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);
-    MS_LOG(DEBUG) << "RunOpInVM end";
+    MS_LOG(ERROR) << "RunOpInVM end";
     return result_v;
   }
 
@@ -331,7 +335,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   }
   ValuePtr result_v = PyNativeAlgo::DataConvert::PyObjToValue(result);
   dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);
-  MS_LOG(DEBUG) << "RunOpInVM end";
+  MS_LOG(ERROR) << "RunOpInVM end";
   if (result_v->isa<ValueSequence>()) {
     return result_v;
   }
@@ -429,7 +433,7 @@ void ForwardExecutor::Sync() {
 
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  MS_LOG(DEBUG) << "RunOpInMs start";
+  MS_LOG(ERROR) << "RunOpInMs start";
   mindspore::ScopedLongRunning long_running;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -460,12 +464,12 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(outputs);
   dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
-  MS_LOG(DEBUG) << "RunOpInMs end";
+  MS_LOG(ERROR) << "RunOpInMs end";
   return result_v;
 }
 
 void ForwardExecutor::ClearRes() {
-  MS_LOG(DEBUG) << "Clear forward res";
+  MS_LOG(ERROR) << "Clear forward res";
   for (const auto &item : mindrt_backends_) {
     MS_EXCEPTION_IF_NULL(item.second);
     item.second->ClearOpExecutorResource();

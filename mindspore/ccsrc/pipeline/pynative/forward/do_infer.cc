@@ -67,14 +67,14 @@ ValuePtr GetInferValueFromAbstract(const AbstractBasePtr &abs) {
   } else if (abs->isa<abstract::AbstractCSRTensor>()) {
     return abs->cast<abstract::AbstractCSRTensorPtr>()->BuildValue();
   } else {
-    MS_LOG(DEBUG) << "Unsupported abstract type for primitive, the abs is " << abs->ToString();
+    MS_LOG(ERROR) << "Unsupported abstract type for primitive, the abs is " << abs->ToString();
     return kAnyValue;
   }
 }
 
 void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " input abs "
+  MS_LOG(ERROR) << "Op " << op_run_info->base_op_run_info.op_name << " input abs "
                 << mindspore::ToString(op_run_info->input_abs);
   const auto &prim = op_run_info->op_prim;
   MS_EXCEPTION_IF_NULL(prim);
@@ -85,7 +85,7 @@ void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(infer_res);
   prim->EndRecordAddAttr();
   op_run_info->base_op_run_info.abstract = infer_res;
-  MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " infer result " << infer_res->ToString();
+  MS_LOG(ERROR) << "Op " << op_run_info->base_op_run_info.op_name << " infer result " << infer_res->ToString();
 }
 }  // namespace
 
@@ -123,7 +123,7 @@ AbstractBasePtr InferOperation::GetInputValueAbs(const FrontendOpRunInfoPtr &op_
     MS_EXCEPTION_IF_NULL(op_run_info);
     op_run_info->base_op_run_info.has_dynamic_input = true;
     dynamic_shape_info->SaveIdWithDynamicShape(op_run_info, input_id, input_value, iter->second);
-    MS_LOG(DEBUG) << "Get abstract of input " << input_index << " value is " << iter->second->ToString() << ", id "
+    MS_LOG(ERROR) << "Get abstract of input " << input_index << " value is " << iter->second->ToString() << ", id "
                   << input_id;
     return iter->second;
   } else {
@@ -134,7 +134,7 @@ AbstractBasePtr InferOperation::GetInputValueAbs(const FrontendOpRunInfoPtr &op_
     if (shape->IsDynamic()) {
       op_run_info->base_op_run_info.has_dynamic_input = true;
     }
-    MS_LOG(DEBUG) << "Get abstract of input " << input_index << " value is " << abs->ToString() << ", id " << input_id;
+    MS_LOG(ERROR) << "Get abstract of input " << input_index << " value is " << abs->ToString() << ", id " << input_id;
     return abs;
   }
 }
@@ -145,7 +145,7 @@ AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunIn
   if (!marked_const) {
     auto iter = node_abs_cache_.find(input_id);
     if (iter != node_abs_cache_.end()) {
-      MS_LOG(DEBUG) << "The abstract of tuple input " << input_index << " hits cache.";
+      MS_LOG(ERROR) << "The abstract of tuple input " << input_index << " hits cache.";
       return iter->second;
     }
   }
@@ -180,7 +180,7 @@ AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunIn
     op_run_info->base_op_run_info.has_dynamic_input = true;
     dynamic_shape_info->SaveIdWithDynamicShape(op_run_info, input_id, tuple_value, abs);
   }
-  MS_LOG(DEBUG) << "Get abstract of tuple input " << input_index << " is " << abs->ToString() << ", id " << input_id;
+  MS_LOG(ERROR) << "Get abstract of tuple input " << input_index << " is " << abs->ToString() << ", id " << input_id;
   return abs;
 }
 
@@ -189,7 +189,7 @@ AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t
   if (!marked_const) {
     auto iter = node_abs_cache_.find(input_id);
     if (iter != node_abs_cache_.end()) {
-      MS_LOG(DEBUG) << "The abstract of input " << input_index << " hits cache.";
+      MS_LOG(ERROR) << "The abstract of input " << input_index << " hits cache.";
       return iter->second;
     }
   }
@@ -219,17 +219,17 @@ ValuePtr InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_
   const auto &shape = op_run_info->base_op_run_info.abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape);
   op_run_info->base_op_run_info.has_dynamic_output = shape->IsDynamic();
-  MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " is dynamic "
+  MS_LOG(ERROR) << "Op " << op_run_info->base_op_run_info.op_name << " is dynamic "
                 << PyNativeAlgo::Common::IsDynamicShape(op_run_info);
 
   // Step 4: Get infer value from output abstract.
   auto infer_value = GetInferValueFromAbstract(op_run_info->base_op_run_info.abstract);
   MS_EXCEPTION_IF_NULL(infer_value);
   if (!infer_value->isa<AnyValue>()) {
-    MS_LOG(DEBUG) << "Get output by constant folding, output is " << infer_value->ToString();
+    MS_LOG(ERROR) << "Get output by constant folding, output is " << infer_value->ToString();
     op_run_info->output_get_by_infer_value = true;
   } else if (op_run_info->op_prim->is_const_prim()) {
-    MS_LOG(DEBUG) << "Get output by const prim.";
+    MS_LOG(ERROR) << "Get output by const prim.";
     op_run_info->output_get_by_infer_value = true;
     infer_value = MakeValue("");
   } else if (!abs_cache_hit && !PyNativeAlgo::Common::IsDynamicShape(op_run_info)) {
@@ -247,12 +247,12 @@ bool InferOperation::GetOutputAbstractByCache(const FrontendOpRunInfoPtr &op_run
   AbsCacheKey key{prim->name(), prim->Hash(), prim->attrs()};
   auto prim_iter = prim_abs_list_.find(key);
   if (prim_iter != prim_abs_list_.end()) {
-    MS_LOG(DEBUG) << "Output abstract cache matched prim " << prim->name();
+    MS_LOG(ERROR) << "Output abstract cache matched prim " << prim->name();
     const auto &input_abs_map = prim_iter->second;
     auto abs_iter = input_abs_map.find(op_run_info->input_abs);
     if (abs_iter != input_abs_map.end()) {
       MS_EXCEPTION_IF_NULL(abs_iter->second.abs);
-      MS_LOG(DEBUG) << "From output abstract cache get output abs " << abs_iter->second.abs->ToString();
+      MS_LOG(ERROR) << "From output abstract cache get output abs " << abs_iter->second.abs->ToString();
       op_run_info->base_op_run_info.abstract = abs_iter->second.abs;
       prim->set_evaluate_added_attrs(abs_iter->second.attrs);
       return true;
@@ -282,7 +282,7 @@ std::vector<bool> InferOperation::CheckPrimitiveConstFlag(const FrontendOpRunInf
   }
   // Check whether primitive has constant flag.
   if (prim->is_const_prim()) {
-    MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " has const prim flag.";
+    MS_LOG(ERROR) << "Op " << op_run_info->base_op_run_info.op_name << " has const prim flag.";
     return std::vector<bool>(input_value_num, true);
   }
   // Check whether input position has been marked constant.
@@ -290,7 +290,7 @@ std::vector<bool> InferOperation::CheckPrimitiveConstFlag(const FrontendOpRunInf
   const auto &const_input_index = prim->get_const_input_indexes();
   for (const auto &index : const_input_index) {
     input_const_flag[index] = true;
-    MS_LOG(DEBUG) << "The input " << index << " value of op " << op_run_info->base_op_run_info.op_name
+    MS_LOG(ERROR) << "The input " << index << " value of op " << op_run_info->base_op_run_info.op_name
                   << " marked constant.";
   }
   // Cache no constant flag primitive.
