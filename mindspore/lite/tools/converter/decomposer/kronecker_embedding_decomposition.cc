@@ -51,7 +51,7 @@ int KroneckerEmbeddingDecomposition::Decomposition() {
     auto float_data = reinterpret_cast<float *>(embedding->data().data());
     auto shape = quant::ConvertShapeVectorToInt32(embedding->shape());
     auto kp = KPDecomposition(float_data, embedding->ElementsNum(), shape);
-    size_t n = 8;
+    size_t n = 2;
     std::pair<int, int> pair_m{shape.at(0), 1};
     std::pair<int, int> pair_n{shape.at(1) / n, n};
     auto ret = kp.Decomposition(pair_m, pair_n);
