@@ -19,7 +19,6 @@
 
 #include <iostream>
 #include <string>
-#include <utility>
 #include <vector>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
