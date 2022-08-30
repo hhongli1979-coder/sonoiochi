@@ -87,7 +87,7 @@ def test_two_matmul():
 # model_parallel test
 def test_two_matmul_both_a_b_strategy():
     """
-    Feature: test method for matmul operator when both startegies are (a,b)
+    Feature: test method for matmul operator when both strategies are (a,b)
     Description: transpose_b is false, input dimension 2
     Expectation: compile success
     """
