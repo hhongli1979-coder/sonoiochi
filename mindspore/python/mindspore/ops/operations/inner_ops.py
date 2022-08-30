@@ -20,7 +20,7 @@ from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ...common.dtype import tensor, dtype_to_pytype
-from ..primitive import prim_attr_register, PrimitiveWithInfer
+from ..primitive import prim_attr_register, PrimitiveWithInfer, Primitive
 from .. import signature as sig
 
 
@@ -59,63 +59,62 @@ class ScalarCast(PrimitiveWithInfer):
         return out
 
 
-class Randperm(PrimitiveWithInfer):
-    """
-    Generates n random samples from 0 to n-1 without repeating. If `max_length` > n,
-    the last `max_length-n` elements will be filled with `pad`.
+class Randperm(Primitive):
+    r"""
+    Generates random permutation of integers from 0 to n-1.
+
+    Returns the tensor with the determined shape, the random numbers in it drawn from the data range
+    that a given type can represent.
+
+    .. warning::
+        The value of "n" must be greater than zero.
 
     Args:
-        max_length (int): Number of items expected to get and the number must be greater than 0. Default: 1.
-        pad (int): The pad value to be filled. Default: -1.
-        dtype (mindspore.dtype): The type of output. Default: mindspore.int32.
-
-    Inputs:
-        - **n** (Tensor[int32]) - The input tensor with shape: (1,) and the number must be in [0, `max_length`].
+        dtype (mindspore.dtype): The type of output. Its value must be one of the following types:
+        mindspore.int32, mindspore.int16, and mindspore.int64, mindspore.int8, mindspore.uint8,
+        mindspore.float64, mindspore.float, mindspore.float16.
+        Default: mindspore.int64.
 
     Outputs:
-        - **output** (Tensor) - The output Tensor with shape: (`max_length`,) and type: `dtype`.
+        Tensor. Its shape is spcified by the required args `n`. Its type is spcified by `dtype`. Otherwise is default
 
     Raises:
-        TypeError: If neither `max_length` nor `pad` is an int.
-        TypeError: If `n` is not a Tensor.
-        TypeError: If `n` has non-Int elements.
-        TypeError: If `n` has negative elements.
+        TypeError: If `n` is not an integer.
+        TypeError: If `dtype` is not allowed.
+        ValueError: If `n` is a negative or 0 element.
+        ValueError: If `seed` is a negative element.
+        ValueError: If `layout` is a negative element.
+        ValueError: If `n` is larger than the maximal data of the set dtype.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``CPU``
 
     Examples:
-        >>> # The result of every execution is different because this operator will generate n random samples.
-        >>> randperm = ops.Randperm(max_length=30, pad=-1)
-        >>> n = Tensor([20], dtype=mindspore.int32)
-        >>> output = randperm(n)
+        >>> n = 4
+        >>> seed = 0
+        >>> layout = 0
+        >>> randperm = ops.Randperm(n, dtype=mstype.int64, seed=seed, layout=layout)
+        >>> output = randperm()
         >>> print(output)
-        [15 6 11 19 14 16 9 5 13 18 4 10 8 0 17 2 1 12 3 7
-         -1 -1 -1 -1 -1 -1 -1 -1 -1 -1]
+        [0, 2, 1, 3]
     """
-
     @prim_attr_register
-    def __init__(self, max_length=1, pad=-1, dtype=mstype.int32):
+    def __init__(self, n, dtype=mstype.int64, seed=0, layout=0):
         """Initialize Randperm"""
-        validator.check_value_type("pad", pad, [int], self.name)
-        validator.check_value_type("max_length", max_length, [int], self.name)
-        validator.check_int(max_length, 1, Rel.GE, "max_length", self.name)
+        self.n = n
         self.dtype = dtype
-        self.max_length = max_length
-        self.init_prim_io_names(inputs=[], outputs=['output'])
-
-    def infer_shape(self, n_shape):
-        validator.check_int(len(n_shape), 1, Rel.EQ, "rank_of_n", self.name)
-        validator.check_int(n_shape[0], 1, Rel.EQ, "length_of_n", self.name)
-        return [self.max_length]
-
-    def infer_dtype(self, n_type):
-        validator.check_type_name("n_type", n_type, mstype.int32, self.name)
-
-        valid_values = (mstype.int8, mstype.int16, mstype.int32, mstype.int64,
-                        mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64)
-        validator.check_type_name("dtype", self.dtype, valid_values, self.name)
-        return self.dtype
+        self.seed = seed
+        self.layout = layout
+        self.add_prim_attr("cust_aicpu", self.name)
+        validator.check_value_type('n', n, [int], self.name)
+        validator.check_value_type('seed', seed, [int], self.name)
+        validator.check_value_type('layout', layout, [int], self.name)
+        validator.check_positive_int(n, 'n', self.name)
+        validator.check_non_negative_int(seed, 'seed', self.name)
+        validator.check_non_negative_int(layout, 'layout', self.name)
+        valid_values = (mstype.int32, mstype.int64, mstype.int16, mstype.int8, mstype.uint8, mstype.float64
+                        , mstype.float32, mstype.float16)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
 
 
 class NoRepeatNGram(PrimitiveWithInfer):
