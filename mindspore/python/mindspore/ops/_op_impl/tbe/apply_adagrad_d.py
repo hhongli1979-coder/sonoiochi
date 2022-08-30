@@ -14,15 +14,17 @@
 # ============================================================================
 
 """ApplyAdagradD op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
-apply_adagrad_d_op_info = TBERegOp("ApplyAdagrad") \
+apply_adagrad_d_op_info = TBERegOp("ApplyAdagradD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("apply_adagrad_d.so") \
     .compute_cost(10) \
     .kernel_name("apply_adagrad_d") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
     .dynamic_shape(True) \
     .attr("update_slots", "optional", "bool", "true,false", "true") \
     .input(0, "var", False, "required", "all") \
@@ -47,6 +49,10 @@ apply_adagrad_d_op_info = TBERegOp("ApplyAdagrad") \
                   DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.FHD, Format.FHD, Format.Default, Format.FHD, Format.FHD, Format.FHD) \
+    .unknown_shape_formats(Format.FracZ, Format.FracZ, Format.Default, Format.FracZ, Format.FracZ, Format.FracZ) \
+    .unknown_shape_formats(Format.C1HWNCoC0, Format.C1HWNCoC0, Format.Default, Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default, Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 

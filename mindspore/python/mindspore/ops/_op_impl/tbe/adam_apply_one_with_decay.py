@@ -14,7 +14,7 @@
 # ============================================================================
 
 """AdamApplyOneWithDecay op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 adam_apply_one_with_decay_op_info = TBERegOp("AdamApplyOneWithDecay") \
     .fusion_type("OPAQUE") \
@@ -23,6 +23,8 @@ adam_apply_one_with_decay_op_info = TBERegOp("AdamApplyOneWithDecay") \
     .compute_cost(10) \
     .kernel_name("adam_apply_one_with_decay") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_shape(True) \
     .input(0, "input0", False, "required", "all") \
     .input(1, "input1", False, "required", "all") \
     .input(2, "input2", False, "required", "all") \
@@ -45,6 +47,8 @@ adam_apply_one_with_decay_op_info = TBERegOp("AdamApplyOneWithDecay") \
                   DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default, Format.Default, Format.Default,
+                           Format.Default, Format.Default, Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 

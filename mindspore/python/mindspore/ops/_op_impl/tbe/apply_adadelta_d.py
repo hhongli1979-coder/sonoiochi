@@ -14,16 +14,18 @@
 # ============================================================================
 
 """ApplyAdadeltaD op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
-apply_adadelta_d_op_info = TBERegOp("ApplyAdadelta") \
+apply_adadelta_d_op_info = TBERegOp("ApplyAdadeltaD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("apply_adadelta_d.so") \
     .compute_cost(10) \
     .kernel_name("apply_adadelta_d") \
-    .dynamic_shape(True) \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .input(0, "var", False, "required", "all") \
     .input(1, "accum", False, "required", "all") \
     .input(2, "accum_update", False, "required", "all") \
@@ -58,6 +60,18 @@ apply_adadelta_d_op_info = TBERegOp("ApplyAdadelta") \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.FHD, Format.FHD, Format.FHD, Format.Default,
+                           Format.Default, Format.Default, Format.FHD, Format.FHD,
+                           Format.FHD, Format.FHD) \
+    .unknown_shape_formats(Format.FracZ, Format.FracZ, Format.FracZ, Format.Default,
+                           Format.Default, Format.Default, Format.FracZ, Format.FracZ,
+                           Format.FracZ, Format.FracZ) \
+    .unknown_shape_formats(Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0, Format.Default,
+                           Format.Default, Format.Default, Format.C1HWNCoC0, Format.C1HWNCoC0,
+                           Format.C1HWNCoC0, Format.C1HWNCoC0) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default, Format.Default,
+                           Format.Default, Format.Default, Format.Default, Format.Default,
+                           Format.Default, Format.Default) \
     .get_op_info()
 
 

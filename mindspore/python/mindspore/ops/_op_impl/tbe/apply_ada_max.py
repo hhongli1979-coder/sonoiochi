@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,55 +14,36 @@
 # ============================================================================
 
 """ApplyAdaMaxD op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
-apply_ada_max_d_op_info = TBERegOp("ApplyAdaMax") \
+apply_ada_max_op_info = TBERegOp("ApplyAdaMax") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("apply_ada_max_d.so") \
+    .binfile_name("apply_ada_max.so") \
     .compute_cost(10) \
-    .kernel_name("apply_ada_max_d") \
+    .kernel_name("apply_ada_max") \
     .partial_flag(True) \
-    .input(0, "var", False, "required", "all") \
-    .input(1, "m", False, "required", "all") \
-    .input(2, "v", False, "required", "all") \
-    .input(3, "beta1_power", False, "required", "all") \
-    .input(4, "lr", False, "required", "all") \
-    .input(5, "beta1", False, "required", "all") \
-    .input(6, "beta2", False, "required", "all") \
-    .input(7, "epsilon", False, "required", "all") \
-    .input(8, "grad", False, "required", "all") \
-    .output(0, "var", False, "required", "all") \
-    .output(1, "m", False, "required", "all") \
-    .output(2, "v", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
-                  DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F16_FracZ, DataType.F16_FracZ, DataType.F16_FracZ, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
-                  DataType.F16_FracZ, DataType.F16_FracZ, DataType.F16_FracZ, DataType.F16_FracZ) \
-    .dtype_format(DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
-                  DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0) \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-                  DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD) \
-    .dtype_format(DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-                  DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ) \
-    .dtype_format(DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-                  DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .dynamic_shape(True) \
+    .attr("use_locking", "optional", "bool", "all", default_value=False) \
+    .input(0, "var", None, "required", None) \
+    .input(1, "m", None, "required", None) \
+    .input(2, "v", None, "required", None) \
+    .input(3, "beta1_power", None, "required", None) \
+    .input(4, "lr", None, "required", None) \
+    .input(5, "beta1", None, "required", None) \
+    .input(6, "beta2", None, "required", None) \
+    .input(7, "epsilon", None, "required", None) \
+    .input(8, "grad", None, "required", None) \
+    .output(0, "var", None, "required", "all") \
+    .dtype_format(DataType.F32_None, DataType.F32_None, DataType.F32_None, DataType.F32_None,
+                  DataType.F32_None, DataType.F32_None, DataType.F32_None, DataType.F32_None,
+                  DataType.F32_None) \
+    .unknown_shape_formats(Format.NULL, Format.NULL, Format.NULL, Format.NULL, Format.NULL,
+                           Format.NULL, Format.NULL, Format.NULL, Format.NULL) \
     .get_op_info()
 
 
-@op_info_register(apply_ada_max_d_op_info)
-def _apply_ada_max_tbe():
+@op_info_register(apply_ada_max_op_info)
+def _apply_ada_max_ds_tbe():
     """ApplyAdaMaxD TBE register"""
     return

@@ -14,15 +14,17 @@
 # ============================================================================
 
 """ApplyAdadeltaD op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 apply_adadelta_d_op_info = TBERegOp("ApplyAdadelta") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("apply_adadelta_d.so") \
+    .binfile_name("apply_adadelta.so") \
     .compute_cost(10) \
-    .kernel_name("apply_adadelta_d") \
+    .kernel_name("apply_adadelta") \
     .partial_flag(True) \
+    .attr("use_locking", "optional", "bool", "all", default_value=False) \
+    .dynamic_shape(True) \
     .input(0, "var", False, "required", "all") \
     .input(1, "accum", False, "required", "all") \
     .input(2, "accum_update", False, "required", "all") \
@@ -31,32 +33,10 @@ apply_adadelta_d_op_info = TBERegOp("ApplyAdadelta") \
     .input(5, "epsilon", False, "required", "all") \
     .input(6, "grad", False, "required", "all") \
     .output(0, "var", False, "required", "all") \
-    .output(1, "accum", False, "required", "all") \
-    .output(2, "accum_update", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default, DataType.F16_5HD, DataType.F16_5HD,
-                  DataType.F16_5HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F16_FracZ, DataType.F16_FracZ, DataType.F16_FracZ, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default, DataType.F16_FracZ, DataType.F16_FracZ,
-                  DataType.F16_FracZ, DataType.F16_FracZ) \
-    .dtype_format(DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default, DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0,
-                  DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0) \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default, DataType.F32_5HD, DataType.F32_5HD,
-                  DataType.F32_5HD, DataType.F32_5HD) \
-    .dtype_format(DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default, DataType.F32_FracZ, DataType.F32_FracZ,
-                  DataType.F32_FracZ, DataType.F32_FracZ) \
-    .dtype_format(DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0,
-                  DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.F32_None, DataType.F32_None, DataType.F32_None, DataType.F32_None,
+                  DataType.F32_None, DataType.F32_None, DataType.F32_None, DataType.F32_None) \
+    .unknown_shape_formats(Format.NULL, Format.NULL, Format.NULL, Format.NULL,
+                           Format.NULL, Format.NULL, Format.NULL, Format.NULL) \
     .get_op_info()
 
 

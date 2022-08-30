@@ -14,42 +14,34 @@
 # ============================================================================
 
 """ApplyAdagradD op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
-apply_adagrad_d_op_info = TBERegOp("ApplyAdagrad") \
+apply_adadelta_op_info = TBERegOp("ApplyAdagrad") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("apply_adagrad_d.so") \
+    .binfile_name("apply_adagrad.so") \
     .compute_cost(10) \
-    .kernel_name("apply_adagrad_d") \
+    .kernel_name("apply_adagrad") \
     .partial_flag(True) \
-    .attr("update_slots", "optional", "bool", "true,false", "true") \
+    .attr("update_slots", "optional", "bool", "all", default_value=False) \
+    .attr("use_locking", "optional", "bool", "all", default_value=False) \
+    .dynamic_shape(True) \
     .input(0, "var", False, "required", "all") \
     .input(1, "accum", False, "required", "all") \
     .input(2, "lr", False, "required", "all") \
     .input(3, "grad", False, "required", "all") \
     .output(0, "var", False, "required", "all") \
     .output(1, "accum", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F16_Default, DataType.F16_5HD,
-                  DataType.F16_5HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F16_FracZ, DataType.F16_FracZ, DataType.F16_Default, DataType.F16_FracZ,
-                  DataType.F16_FracZ, DataType.F16_FracZ) \
-    .dtype_format(DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0, DataType.F16_Default, DataType.F16_C1HWNCoC0,
-                  DataType.F16_C1HWNCoC0, DataType.F16_C1HWNCoC0) \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
-                  DataType.F16_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_Default, DataType.F32_5HD,
-                  DataType.F32_5HD, DataType.F32_5HD) \
-    .dtype_format(DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_Default, DataType.F32_FracZ,
-                  DataType.F32_FracZ, DataType.F32_FracZ) \
-    .dtype_format(DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_Default, DataType.F32_C1HWNCoC0,
-                  DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.F32_None, DataType.F32_None, DataType.F32_None, DataType.F32_None,
+                  DataType.F32_None, DataType.F32_None, DataType.F32_None, DataType.F32_None,
+                  DataType.F32_None) \
+    .unknown_shape_formats(Format.NULL, Format.NULL, Format.NULL, Format.NULL,
+                           Format.NULL, Format.NULL, Format.NULL, Format.NULL,
+                           Format.NULL) \
     .get_op_info()
 
 
-@op_info_register(apply_adagrad_d_op_info)
+@op_info_register(apply_adadelta_op_info)
 def _apply_adagrad_tbe():
     """ApplyAdagradD TBE register"""
     return

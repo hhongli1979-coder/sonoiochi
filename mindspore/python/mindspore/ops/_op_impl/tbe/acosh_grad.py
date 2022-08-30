@@ -14,7 +14,7 @@
 # ============================================================================
 
 """AcoshGrad op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 acosh_grad_op_info = TBERegOp("AcoshGrad") \
     .fusion_type("ELEMWISE") \
@@ -23,7 +23,10 @@ acosh_grad_op_info = TBERegOp("AcoshGrad") \
     .compute_cost(10) \
     .kernel_name("acosh_grad") \
     .partial_flag(True) \
-    .input(0, "y", False, "required", "all") \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
+    .input(0, "z", False, "required", "all") \
     .input(1, "dy", False, "required", "all") \
     .output(0, "z", False, "required", "all") \
     .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD) \
@@ -34,6 +37,7 @@ acosh_grad_op_info = TBERegOp("AcoshGrad") \
     .dtype_format(DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ) \
     .dtype_format(DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 
