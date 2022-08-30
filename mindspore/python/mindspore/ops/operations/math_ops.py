@@ -1472,10 +1472,13 @@ class BatchMatMul(Primitive):
     @prim_attr_register
     def __init__(self, transpose_a=False, transpose_b=False):
         """Initialize BatchMatMul."""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
         cls_name = self.name
         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
+        self.add_prim_attr('adj_x1', self.transpose_a)
+        self.add_prim_attr('adj_x2', self.transpose_b)
 
 
 class Betainc(Primitive):
