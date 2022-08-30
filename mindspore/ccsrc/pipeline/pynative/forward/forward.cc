@@ -665,9 +665,9 @@ void ForwardExecutor::CreateTensorsByAbstract(const AbstractBasePtr &abs, const 
     auto tensor = std::make_shared<tensor::Tensor>(element->type_id(), shape->shape());
     output->emplace_back(tensor);
     tensor->set_lazy_callback([this]() {
-//      if (future_.valid()) {
-//        future_.get();
-//      };
+      if (future_.valid()) {
+        future_.get();
+      };
       runtime::OpExecutor::GetInstance().Wait();
     });
   } else if (abs->isa<abstract::AbstractTuple>()) {
@@ -689,9 +689,9 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_LOG(DEBUG) << "RunOpInMs start";
   mindspore::ScopedLongRunning long_running;
 
-//  if (future_.valid()) {
-//    future_.get();
-//  }
+  if (future_.valid()) {
+    future_.get();
+  }
 
   // Create output Tensors by output abstract
   auto abs = op_run_info->base_op_run_info.abstract;
@@ -715,6 +715,23 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
     CheckIfNeedSyncForHeterogeneous(cur_target);
 
     PyNativeAlgo::DataConvert::GetInputTensor(&base_info, backend_op_prim, input_value, cur_target);
+
+    // Update input tensor address
+    auto &input_tensors = base_info.input_tensor;
+    for (auto &tensor : input_tensors) {
+      MS_EXCEPTION_IF_NULL(tensor);
+      {
+        std::unique_lock<std::mutex> lock(map_mutex_);
+        auto iter = tensor_id_device_address_.find(tensor->id());
+        if (iter != tensor_id_device_address_.end()) {
+          MS_LOG(DEBUG) << "Update tensor address of " << tensor->id();
+          auto address = iter->second.lock();
+          MS_EXCEPTION_IF_NULL(address);
+          tensor->set_device_address(address);
+        }
+      }
+    }
+
     dynamic_shape()->UpdateInputTensorToDynamicShape(base_info, id_with_dynamic_shape);
     // get graph info for checking it whether existing in the cache
     GetSingleOpGraphInfo(&base_info, backend_op_prim);
@@ -735,11 +752,24 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
       cur_session->RunOp(backend_op_run_info, &outputs);
     }
 
+    // Update Tensor address
+    for (auto &item : outputs) {
+      if (utils::isa<tensor::TensorPtr>(item)) {
+        auto tensor = utils::cast<tensor::TensorPtr>(item);
+        MS_EXCEPTION_IF_NULL(tensor);
+        {
+          std::unique_lock<std::mutex> lock(map_mutex_);
+          tensor_id_device_address_[tensor->id()] = tensor->device_address();
+        }
+      }
+    }
+
     ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   };
 
   future_ = std::async(async_function);
-  future_.get();
+  // Enable async.
+  // future_.get();
 
   const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(*pre_create_outputs);
   dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);

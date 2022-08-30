@@ -124,6 +124,8 @@ class ForwardExecutor {
   SessionBackendMap session_backends_;
   MindrtBackendMap mindrt_backends_;
   mindspore::HashMap<std::string, abstract::AbstractBasePtr> node_abs_map_;
+  mindspore::HashMap<std::string, std::weak_ptr<DeviceSync>> tensor_id_device_address_;
+  std::mutex map_mutex_;
   std::future<void> future_;
 };
 }  // namespace pynative

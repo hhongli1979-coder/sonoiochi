@@ -1573,7 +1573,6 @@ void AssignOutputTensorAddress(const VectorRefPtr &pre_create_outputs, const Vec
     auto cur_tensor = utils::cast<TensorPtr>(cur_output);
     auto pre_tensor = utils::cast<TensorPtr>(pre_output);
     pre_tensor->set_device_address(cur_tensor->device_address());
-    MS_LOG(ERROR) << "pre_tensor " << pre_tensor << " id " << pre_tensor->id() << " device_address " << pre_tensor->device_address().get();
   }
 }
 
