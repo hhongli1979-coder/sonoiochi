@@ -260,6 +260,7 @@ Other Methods
 {{ fullname | underline }}
 
 .. autofunction:: {{ fullname }}
+
 {% endif %}
 
 ..
