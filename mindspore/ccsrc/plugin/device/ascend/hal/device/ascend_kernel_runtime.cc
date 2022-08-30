@@ -52,6 +52,7 @@
 #include "toolchain/adx_datadump_server.h"
 #include "utils/trace_base.h"
 #include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
+#include "graphengine/third_party/fwkacllib/inc/runtime/config.h"
 #include "common/util/error_manager/error_manager.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
@@ -356,6 +357,12 @@ bool AscendKernelRuntime::Init() {
     auto rt_ret = rtRegTaskFailCallbackByModule(kModuleName, TaskFailCallback);
     if (rt_ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Reg SetTaskFailCallback failed, error: " << rt_ret;
+    }
+
+    uint32_t op_timeout = ms_context->get_param<uint32_t>(MS_CTX_OP_TIMEOUT);
+    auto acl_ret = rtSetOpExecuteTimeOut(op_timeout);
+    if (acl_ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Set op wait timeout failed, error: " << acl_ret;
     }
   } catch (const std::exception &e) {
     const string &error_message = ErrorManager::GetInstance().GetErrorMessage();

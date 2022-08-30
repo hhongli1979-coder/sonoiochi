@@ -219,3 +219,7 @@ RTS_API rtError_t rtKernelLaunchWithHandle(void *hdl, const uint64_t tilingKey, 
                                            const void *kernelInfo) {
   return RT_ERROR_NONE;
 }
+
+RTS_API rtError_t rtSetOpExecuteTimeOut(uint32_t timeout) {
+  return RT_ERROR_NONE;
+}
