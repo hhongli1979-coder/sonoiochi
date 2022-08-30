@@ -22,5 +22,11 @@ MS_REG_GPU_KERNEL_ONE(MatrixInverse, KernelAttr().AddInputAttr(kNumberTypeFloat3
                       MatrixInverseGpuKernelMod, float)
 MS_REG_GPU_KERNEL_ONE(MatrixInverse, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
                       MatrixInverseGpuKernelMod, double)
+MS_REG_GPU_KERNEL_ONE(MatrixInverse,
+                      KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+                      MatrixInverseGpuKernelMod, cuComplex)
+MS_REG_GPU_KERNEL_ONE(MatrixInverse,
+                      KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+                      MatrixInverseGpuKernelMod, cuDoubleComplex)
 }  // namespace kernel
 }  // namespace mindspore

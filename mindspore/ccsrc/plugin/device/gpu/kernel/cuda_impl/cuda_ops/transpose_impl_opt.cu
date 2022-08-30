@@ -260,15 +260,15 @@ void CalNCHW2NHWCInterface(const size_t size, const size_t shape_size, const T *
 }
 
 template CUDA_LIB_EXPORT void CalNHWC2NCHWInterface<Complex<float>>(const size_t size, const size_t shape_size,
-                                                          const Complex<float> *d_input, const size_t *input_shape,
-                                                          const size_t *input_axis, const size_t *d_input_shape,
-                                                          const size_t *d_input_axis, Complex<float> *d_output,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalNHWC2NCHWInterface<Complex<double>>(const size_t size, const size_t shape_size,
-                                                          const Complex<double> *d_input, const size_t *input_shape,
-                                                          const size_t *input_axis, const size_t *d_input_shape,
-                                                          const size_t *d_input_axis, Complex<double> *d_output,
-                                                          cudaStream_t cuda_stream);
+                                                                    const Complex<float> *d_input,
+                                                                    const size_t *input_shape, const size_t *input_axis,
+                                                                    const size_t *d_input_shape,
+                                                                    const size_t *d_input_axis,
+                                                                    Complex<float> *d_output, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalNHWC2NCHWInterface<Complex<double>>(
+  const size_t size, const size_t shape_size, const Complex<double> *d_input, const size_t *input_shape,
+  const size_t *input_axis, const size_t *d_input_shape, const size_t *d_input_axis, Complex<double> *d_output,
+  cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void CalNHWC2NCHWInterface<bool>(const size_t size, const size_t shape_size,
                                                           const bool *d_input, const size_t *input_shape,
                                                           const size_t *input_axis, const size_t *d_input_shape,
@@ -328,17 +328,25 @@ template CUDA_LIB_EXPORT void CalNHWC2NCHWInterface<uint8_t>(const size_t size, 
                                                              const size_t *input_axis, const size_t *d_input_shape,
                                                              const size_t *d_input_axis, uint8_t *d_output,
                                                              cudaStream_t cuda_stream);
-
+template CUDA_LIB_EXPORT void CalNHWC2NCHWInterface<cuComplex>(const size_t size, const size_t shape_size,
+                                                               const cuComplex *d_input, const size_t *input_shape,
+                                                               const size_t *input_axis, const size_t *d_input_shape,
+                                                               const size_t *d_input_axis, cuComplex *d_output,
+                                                               cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalNHWC2NCHWInterface<cuDoubleComplex>(
+  const size_t size, const size_t shape_size, const cuDoubleComplex *d_input, const size_t *input_shape,
+  const size_t *input_axis, const size_t *d_input_shape, const size_t *d_input_axis, cuDoubleComplex *d_output,
+  cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void CalNCHW2NHWCInterface<Complex<float>>(const size_t size, const size_t shape_size,
-                                                          const Complex<float> *d_input, const size_t *input_shape,
-                                                          const size_t *input_axis, const size_t *d_input_shape,
-                                                          const size_t *d_input_axis, Complex<float> *d_output,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalNCHW2NHWCInterface<Complex<double>>(const size_t size, const size_t shape_size,
-                                                          const Complex<double> *d_input, const size_t *input_shape,
-                                                          const size_t *input_axis, const size_t *d_input_shape,
-                                                          const size_t *d_input_axis, Complex<double> *d_output,
-                                                          cudaStream_t cuda_stream);
+                                                                    const Complex<float> *d_input,
+                                                                    const size_t *input_shape, const size_t *input_axis,
+                                                                    const size_t *d_input_shape,
+                                                                    const size_t *d_input_axis,
+                                                                    Complex<float> *d_output, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalNCHW2NHWCInterface<Complex<double>>(
+  const size_t size, const size_t shape_size, const Complex<double> *d_input, const size_t *input_shape,
+  const size_t *input_axis, const size_t *d_input_shape, const size_t *d_input_axis, Complex<double> *d_output,
+  cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void CalNCHW2NHWCInterface<bool>(const size_t size, const size_t shape_size,
                                                           const bool *d_input, const size_t *input_shape,
                                                           const size_t *input_axis, const size_t *d_input_shape,
@@ -398,3 +406,12 @@ template CUDA_LIB_EXPORT void CalNCHW2NHWCInterface<uint8_t>(const size_t size, 
                                                              const size_t *input_axis, const size_t *d_input_shape,
                                                              const size_t *d_input_axis, uint8_t *d_output,
                                                              cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalNCHW2NHWCInterface<cuComplex>(const size_t size, const size_t shape_size,
+                                                               const cuComplex *d_input, const size_t *input_shape,
+                                                               const size_t *input_axis, const size_t *d_input_shape,
+                                                               const size_t *d_input_axis, cuComplex *d_output,
+                                                               cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalNCHW2NHWCInterface<cuDoubleComplex>(
+  const size_t size, const size_t shape_size, const cuDoubleComplex *d_input, const size_t *input_shape,
+  const size_t *input_axis, const size_t *d_input_shape, const size_t *d_input_axis, cuDoubleComplex *d_output,
+  cudaStream_t cuda_stream);

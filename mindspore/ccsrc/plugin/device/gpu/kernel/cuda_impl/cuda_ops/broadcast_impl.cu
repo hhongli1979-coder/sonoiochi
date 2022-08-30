@@ -251,7 +251,7 @@ struct ComplexFunc {
   __device__ __host__ __forceinline__ Complex<T> operator()(const Complex<T> &lhs, const T &rhs) { return lhs; }
   __device__ __host__ __forceinline__ Complex<T> operator()(const T &lhs, const Complex<T> &rhs) { return rhs; }
   __device__ __host__ __forceinline__ Complex<T> operator()(const Complex<T> &lhs, const Complex<T> &rhs) {
-     return lhs;
+    return lhs;
   }
 };
 
@@ -347,64 +347,64 @@ struct XDivyFunc {
     Complex<T> res(0.0, 0.0);
     Complex<T> x(lhs.real(), lhs.imag());
     Complex<T> y(rhs.real(), rhs.imag());
-    res = x/y;
+    res = x / y;
     return res;
   }
 };
 
 template <>
 struct XDivyFunc<Complex<float>> {
-__device__ __host__ __forceinline__ Complex<float> operator()(const Complex<float> &lhs, const float &rhs) {
+  __device__ __host__ __forceinline__ Complex<float> operator()(const Complex<float> &lhs, const float &rhs) {
     Complex<float> res(0.0, 0.0);
     Complex<float> x(lhs.real(), lhs.imag());
     Complex<float> y(rhs, rhs);
-    res = x/y;
+    res = x / y;
     return res;
   }
   __device__ __host__ __forceinline__ Complex<float> operator()(const float &lhs, const Complex<float> &rhs) {
     Complex<float> res(0.0, 0.0);
     Complex<float> x(lhs, lhs);
     Complex<float> y(rhs.real(), rhs.imag());
-    res = x/y;
+    res = x / y;
     return res;
   }
   __device__ __host__ __forceinline__ Complex<float> operator()(const float &lhs, const float &rhs) {
     Complex<float> res(0.0, 0.0);
     Complex<float> x(lhs, lhs);
     Complex<float> y(rhs, rhs);
-    res = x/y;
+    res = x / y;
     return res;
   }
   __device__ __host__ __forceinline__ Complex<float> operator()(const Complex<float> &lhs, const Complex<float> &rhs) {
     Complex<float> res(0.0, 0.0);
     Complex<float> x(lhs.real(), lhs.imag());
     Complex<float> y(rhs.real(), rhs.imag());
-    res = x/y;
+    res = x / y;
     return res;
   }
 };
 
 template <>
 struct XDivyFunc<Complex<double>> {
-__device__ __host__ __forceinline__ Complex<double> operator()(const Complex<double> &lhs, const double &rhs) {
+  __device__ __host__ __forceinline__ Complex<double> operator()(const Complex<double> &lhs, const double &rhs) {
     Complex<double> res(0.0, 0.0);
     Complex<double> x(lhs.real(), lhs.imag());
     Complex<double> y(rhs, rhs);
-    res = x/y;
+    res = x / y;
     return res;
   }
   __device__ __host__ __forceinline__ Complex<double> operator()(const double &lhs, const Complex<double> &rhs) {
     Complex<double> res(0.0, 0.0);
     Complex<double> x(lhs, lhs);
     Complex<double> y(rhs.real(), rhs.imag());
-    res = x/y;
+    res = x / y;
     return res;
   }
   __device__ __host__ __forceinline__ Complex<double> operator()(const double &lhs, const double &rhs) {
     Complex<double> res(0.0, 0.0);
     Complex<double> x(lhs, lhs);
     Complex<double> y(rhs, rhs);
-    res = x/y;
+    res = x / y;
     return res;
   }
   __device__ __host__ __forceinline__ Complex<double> operator()(const Complex<double> &lhs,
@@ -412,7 +412,7 @@ __device__ __host__ __forceinline__ Complex<double> operator()(const Complex<dou
     Complex<double> res(0.0, 0.0);
     Complex<double> x(lhs.real(), lhs.imag());
     Complex<double> y(rhs.real(), rhs.imag());
-    res = x/y;
+    res = x / y;
     return res;
   }
 };
@@ -429,7 +429,7 @@ struct XDivyFunc<half> {
 
 template <>
 struct XDivyFunc<int> {
-__device__ __host__ __forceinline__ int operator()(const int &lhs, const int &rhs) {
+  __device__ __host__ __forceinline__ int operator()(const int &lhs, const int &rhs) {
     return lhs == 0 ? 0 : (lhs / rhs);
   }
 };
@@ -457,7 +457,6 @@ struct XDivyFunc<half2> {
   }
 };
 
-
 // XLogy check if lhs is less than epsilon, XLogy support half, float, double
 template <typename T>
 struct XLogyFunc {
@@ -477,7 +476,7 @@ struct XLogyFunc {
 
 template <>
 struct XLogyFunc<Complex<float>> {
-__device__ __host__ __forceinline__ Complex<float> operator()(const Complex<float> &lhs, const float &rhs) {
+  __device__ __host__ __forceinline__ Complex<float> operator()(const Complex<float> &lhs, const float &rhs) {
     Complex<float> res(0.0, 0.0);
     Complex<float> x(lhs.real(), lhs.imag());
     Complex<float> y(rhs, rhs);
@@ -513,7 +512,7 @@ __device__ __host__ __forceinline__ Complex<float> operator()(const Complex<floa
 
 template <>
 struct XLogyFunc<Complex<double>> {
-__device__ __host__ __forceinline__ Complex<double> operator()(const Complex<double> &lhs, const double &rhs) {
+  __device__ __host__ __forceinline__ Complex<double> operator()(const Complex<double> &lhs, const double &rhs) {
     Complex<double> res(0.0, 0.0);
     Complex<double> x(lhs.real(), lhs.imag());
     Complex<double> y(rhs, rhs);
@@ -572,16 +571,16 @@ template <typename T>
 struct MulNoNanFunc {
   __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
     return rhs < kFloatEplison && rhs > -kFloatEplison ? 0.0 : (lhs * rhs);
-    }
+  }
   __device__ __host__ __forceinline__ Complex<T> operator()(const Complex<T> &lhs, const Complex<T> &rhs) {
     Complex<T> res(0.0, 0.0);
     if ((rhs.real() < kFloatEplison && rhs.real() > -kFloatEplison) ||
-          (rhs.imag() < kFloatEplison && rhs.imag() > -kFloatEplison)) {
+        (rhs.imag() < kFloatEplison && rhs.imag() > -kFloatEplison)) {
       return res;
     } else {
       Complex<T> x(lhs.real(), lhs.imag());
       Complex<T> y(rhs.real(), rhs.imag());
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -596,7 +595,7 @@ struct MulNoNanFunc<Complex<float>> {
     } else {
       Complex<float> x(rhs.real(), rhs.imag());
       Complex<float> y(lhs, lhs);
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -607,7 +606,7 @@ struct MulNoNanFunc<Complex<float>> {
     } else {
       Complex<float> x(lhs.real(), lhs.imag());
       Complex<float> y(rhs, rhs);
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -618,7 +617,7 @@ struct MulNoNanFunc<Complex<float>> {
     } else {
       Complex<float> x(lhs, lhs);
       Complex<float> y(rhs, rhs);
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -628,12 +627,12 @@ struct MulNoNanFunc<Complex<float>> {
   __device__ __host__ __forceinline__ Complex<float> operator()(const Complex<float> &lhs, const Complex<float> &rhs) {
     Complex<float> res(0.0, 0.0);
     if ((rhs.real() < kFloatEplison && rhs.real() > -kFloatEplison) ||
-          (rhs.imag() < kFloatEplison && rhs.imag() > -kFloatEplison)) {
+        (rhs.imag() < kFloatEplison && rhs.imag() > -kFloatEplison)) {
       return res;
     } else {
       Complex<float> x(lhs.real(), lhs.imag());
       Complex<float> y(rhs.real(), rhs.imag());
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -648,7 +647,7 @@ struct MulNoNanFunc<Complex<double>> {
     } else {
       Complex<double> x(rhs.real(), rhs.imag());
       Complex<double> y(lhs, lhs);
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -659,7 +658,7 @@ struct MulNoNanFunc<Complex<double>> {
     } else {
       Complex<double> x(lhs.real(), lhs.imag());
       Complex<double> y(rhs, rhs);
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -670,7 +669,7 @@ struct MulNoNanFunc<Complex<double>> {
     } else {
       Complex<double> x(lhs, lhs);
       Complex<double> y(rhs, rhs);
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -678,12 +677,12 @@ struct MulNoNanFunc<Complex<double>> {
                                                                  const Complex<double> &rhs) {
     Complex<double> res(0.0, 0.0);
     if ((rhs.real() < kFloatEplison && rhs.real() > -kFloatEplison) ||
-          (rhs.imag() < kFloatEplison && rhs.imag() > -kFloatEplison)) {
+        (rhs.imag() < kFloatEplison && rhs.imag() > -kFloatEplison)) {
       return res;
     } else {
       Complex<double> x(lhs.real(), lhs.imag());
       Complex<double> y(rhs.real(), rhs.imag());
-      res = x*y;
+      res = x * y;
       return res;
     }
   }
@@ -1063,6 +1062,14 @@ __global__ void ElewiseArithKernel(const int nums, const T *x0, const T *x1, T *
   }
 }
 
+// Element-wise ArithMetic
+template <typename T>
+__global__ void ElewiseArithAddKernel(const int nums, const T *x0, const T *x1, T *y) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < nums; pos += blockDim.x * gridDim.x) {
+    y[pos] = (x0[pos] + x1[pos]);
+  }
+}
+
 template <typename T1, typename T2, typename T3, typename Func>
 __global__ void ElewiseArithComplexKernel(const int nums, const T1 *x0, const T2 *x1, Complex<T3> *y) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < nums; pos += blockDim.x * gridDim.x) {
@@ -1122,6 +1129,11 @@ void ElewiseArithKernel(const int &nums, enum BroadcastOpType op, const T *x0, c
     default:
       break;
   }
+}
+
+template <typename T>
+void ElewiseArithAdd(const int &nums, const T *x0, const T *x1, T *y, cudaStream_t stream) {
+  return ElewiseArithAddKernel<T><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
 }
 
 // template <typename T>
@@ -1241,7 +1253,32 @@ template CUDA_LIB_EXPORT void ElewiseComplexArith(const int &nums, enum Broadcas
                                                   const float *x1, Complex<float> *y, cudaStream_t stream);
 template CUDA_LIB_EXPORT void ElewiseComplexArith(const int &nums, enum BroadcastOpType op, const double *x0,
                                                   const double *x1, Complex<double> *y, cudaStream_t stream);
-
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const double *x0, const double *x1, double *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const float *x0, const float *x1, float *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const half *x0, const half *x1, half *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int *x0, const int *x1, int *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int8_t *x0, const int8_t *x1, int8_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint8_t *x0, const uint8_t *x1, uint8_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int64_t *x0, const int64_t *x1, int64_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const int16_t *x0, const int16_t *x1, int16_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint16_t *x0, const uint16_t *x1, uint16_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint32_t *x0, const uint32_t *x1, uint32_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const uint64_t *x0, const uint64_t *x1, uint64_t *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const bool *x0, const bool *x1, bool *y,
+                                              cudaStream_t stream);
+template CUDA_LIB_EXPORT void ElewiseArithAdd(const int &nums, const Complex<float> *x0, const Complex<float> *x1,
+                                              Complex<float> *y, cudaStream_t stream);
 // Broadcast comparison
 __device__ __forceinline__ size_t Index(const size_t &index, const size_t &dim) { return dim == 1 ? 0 : index; }
 
@@ -1708,11 +1745,10 @@ template CUDA_LIB_EXPORT void BroadcastComplexArith(const std::vector<size_t> &x
 
 // BroadcastTo
 template <typename T>
-__global__ void BroadcastToKernel(const size_t i0, const size_t i1, const size_t i2, const size_t i3,
-                                  const size_t i4, const size_t i5, const size_t i6, const size_t i7,
-                                  const size_t o0, const size_t o1, const size_t o2, const size_t o3,
-                                  const size_t o4, const size_t o5, const size_t o6, const size_t o7,
-                                  const T *input_addr, T *output_addr) {
+__global__ void BroadcastToKernel(const size_t i0, const size_t i1, const size_t i2, const size_t i3, const size_t i4,
+                                  const size_t i5, const size_t i6, const size_t i7, const size_t o0, const size_t o1,
+                                  const size_t o2, const size_t o3, const size_t o4, const size_t o5, const size_t o6,
+                                  const size_t o7, const T *input_addr, T *output_addr) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < o0 * o1 * o2 * o3 * o4 * o5 * o6 * o7;
        pos += blockDim.x * gridDim.x) {
     size_t i = pos / (o1 * o2 * o3 * o4 * o5 * o6 * o7) % o0;
@@ -1724,14 +1760,9 @@ __global__ void BroadcastToKernel(const size_t i0, const size_t i1, const size_t
     size_t o = pos / o7 % o6;
     size_t p = pos % o7;
 
-    size_t input_idx = Index(i, i0) * i1 * i2 * i3 * i4 * i5 * i6 * i7
-                     + Index(j, i1) * i2 * i3 * i4 * i5 * i6 * i7
-                     + Index(k, i2) * i3 * i4 * i5 * i6 * i7
-                     + Index(l, i3) * i4 * i5 * i6 * i7
-                     + Index(m, i4) * i5 * i6 * i7
-                     + Index(n, i5) * i6 * i7
-                     + Index(o, i6) * i7
-                     + Index(p, i7);
+    size_t input_idx = Index(i, i0) * i1 * i2 * i3 * i4 * i5 * i6 * i7 + Index(j, i1) * i2 * i3 * i4 * i5 * i6 * i7 +
+                       Index(k, i2) * i3 * i4 * i5 * i6 * i7 + Index(l, i3) * i4 * i5 * i6 * i7 +
+                       Index(m, i4) * i5 * i6 * i7 + Index(n, i5) * i6 * i7 + Index(o, i6) * i7 + Index(p, i7);
     output_addr[pos] = input_addr[input_idx];
   }
 }
@@ -1742,9 +1773,8 @@ void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const siz
                  const size_t &o2, const size_t &o3, const size_t &o4, const size_t &o5, const size_t &o6,
                  const size_t &o7, const T *input_addr, T *output_addr, cudaStream_t stream) {
   size_t nums = o0 * o1 * o2 * o3 * o4 * o5 * o6 * o7;
-  BroadcastToKernel<<<GET_BLOCKS(nums), GET_THREADS, 0, stream>>>(i0, i1, i2, i3, i4, i5, i6, i7,
-                                                                  o0, o1, o2, o3, o4, o5, o6, o7,
-                                                                  input_addr, output_addr);
+  BroadcastToKernel<<<GET_BLOCKS(nums), GET_THREADS, 0, stream>>>(i0, i1, i2, i3, i4, i5, i6, i7, o0, o1, o2, o3, o4,
+                                                                  o5, o6, o7, input_addr, output_addr);
 }
 
 template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,

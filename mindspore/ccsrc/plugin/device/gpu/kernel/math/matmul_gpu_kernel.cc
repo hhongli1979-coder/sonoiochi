@@ -51,7 +51,12 @@ MS_REG_GPU_KERNEL_TWO(
   BatchMatMul,
   KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
   MatMulGpuKernelMod, half, float)
-
+MS_REG_GPU_KERNEL_TWO(BatchMatMul,
+                      KernelAttr()
+                        .AddInputAttr(kNumberTypeComplex64)
+                        .AddInputAttr(kNumberTypeComplex64)
+                        .AddOutputAttr(kNumberTypeComplex64),
+                      MatMulGpuKernelMod, Complex<float>, Complex<float>)
 // FusedMatMulBiasAdd
 MS_REG_GPU_KERNEL_TWO(FusedMatMulBiasAdd,
                       KernelAttr()
