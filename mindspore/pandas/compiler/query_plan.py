@@ -67,6 +67,7 @@ class Operator(Enum):
             Operator.PROJECT: 'Project',
             Operator.SELECT: 'Select',
             Operator.MAP1: 'Map',
+            Operator.MAP2: 'Map2',
             Operator.REDUCE: 'Reduce',
             Operator.REGION: 'Region',
             Operator.TASKCHAIN: 'TaskChain',
@@ -87,6 +88,7 @@ class Function(Enum):
     READ_CSV = 10
     GROUPBY = 11
     MERGE = 12
+    MATH = 13
     SUM = 20
     COUNT = 21
     MIN = 22
@@ -122,6 +124,7 @@ class Function(Enum):
             Function.READ_CSV: 'read_csv',
             Function.GROUPBY: 'groupby',
             Function.MERGE: 'merge',
+            Function.MATH: 'math_op',
             Function.SUM: 'sum',
             Function.COUNT: 'count',
             Function.MIN: 'min',
@@ -175,6 +178,7 @@ fn_op_map: dict = {
     Function.MEDIAN: Operator.AGGF,
     Function.ISNA: Operator.SCALARF,
     Function.MERGE: Operator.JOIN,
+    Function.MATH: Operator.SCALARF,
     Function.COMPOP: Operator.SCALARF,
     #Function.PROJECT1: Operator.MAP1,
     #Function.PROJECTN: Operator.MAP1,

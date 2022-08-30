@@ -248,17 +248,27 @@ class Executor:
         node_id = self.graph.nodes[node_id]['id']
         name = self.graph.nodes[node_id]['name']
         child_ids = self.plan.children(node_id)
-        assert len(child_ids) == 1
-        input_frame = self.plan.result(child_ids[0])
-        fn = ff.task_chain(_graph)
+        if len(child_ids) == 1:
+            input_frame = self.plan.result(child_ids[0])
+            fn = ff.task_chain(_graph, multi_input=False) 
+        elif len(child_ids) == 2:
+            input_frame1 = self.plan.result(child_ids[0])
+            input_frame2 = self.plan.result(child_ids[1])
+            fn = ff.task_chain(_graph, multi_input=True) 
+        else:
+            assert(0)
         if fn is None:
             raise error
         if name == Operator.REDUCE:
             actual_reduce_node_id = list(_graph.graph.nodes)[0]
             axis = _graph.graph.nodes[actual_reduce_node_id]['args']['axis']
             return qc.reduce(input_frame, fn, axis) 
-        else:
+        elif name == Operator.MAP1:
             return qc.map(input_frame, fn)
+        elif name == Operator.MAP2:
+            return qc.map2(input_frame1, input_frame2, fn)
+        else:
+            assert(0) # not supported
 
     def run_reduce_key(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
@@ -333,7 +343,7 @@ class Executor:
                         self.plan.cache(node_id, result)
                         continue
                     elif func == Function.TASKCHAIN:
-                         func_call = self.run_task_chain
+                        func_call = self.run_task_chain
 
                     elif func == Function.UDF:
                         if self.graph.nodes[node_id]['name'] == Operator.MAP1:

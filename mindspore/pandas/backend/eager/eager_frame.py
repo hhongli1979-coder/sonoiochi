@@ -133,7 +133,7 @@ class EagerFrame(BaseFrame):
 
     def __getitem__(self, key):
         self.ops.flush(self.partitions)
-        df = self.ops.to_pandas(self.partitions)
+        df = self.ops.to_pandas(self.partitions, expect_series=False)
         return df[key]
 
     def get_columns_with_pred_2(self, columns, lhs, op, rhs):
