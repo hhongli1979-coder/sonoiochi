@@ -12,19 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import numpy as np
-import pytest
 import os
-
-import mindspore as ms
-import mindspore.context as context
-import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore.ops import operations as P
-from mindspore.common.parameter import Parameter
-from mindspore.common import dtype as mstype
-
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+import pytest
 
 
 @pytest.mark.level0
@@ -32,20 +21,15 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_convert_return():
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.add = P.Add()
-
-        def construct(self, x_, y_):
-            return self.add(x_, y_)
-
-    x = np.ones([1, 3, 3, 4]).astype(np.float32)
-    y = np.ones([1, 3, 3, 4]).astype(np.float32)
-    add = Net()
-    output = add(Tensor(x), Tensor(y))
-    expect = np.add(x, y)
-    assert np.allclose(output.asnumpy(), expect)
+    """
+    Feature: convert ge graph
+    Description: test Return node
+    Expectation: success
+    """
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    ret = os.system(f"sh {sh_path}/run_convert.sh test_convert_return")
+    os.system(f"grep -E 'ERROR|error' {sh_path}/test_convert_return/test_convert_return*log -C 3")
+    assert ret == 0
 
 
 @pytest.mark.level0
@@ -53,22 +37,15 @@ def test_convert_return():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_convert_update_state():
-    class Net(nn.Cell):
-        def __init__(self, para):
-            super(Net, self).__init__()
-            self.para = Parameter(para, name="para")
-            self.assign_add = P.AssignAdd()
-
-        def construct(self, value):
-            self.assign_add(self.para, value)
-            return self.para
-
-    x = Tensor(1, dtype=mstype.int32)
-    y = Tensor(2, dtype=mstype.int32)
-    expect = Tensor(3, dtype=mstype.int32)
-    net = Net(x)
-    out = net(y)
-    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+    """
+    Feature: convert ge graph
+    Description: test UpdateState node
+    Expectation: success
+    """
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    ret = os.system(f"sh {sh_path}/run_convert.sh test_convert_update_state")
+    os.system(f"grep -E 'ERROR|error' {sh_path}/test_convert_update_state/test_convert_update_state*log -C 3")
+    assert ret == 0
 
 
 @pytest.mark.level0
@@ -76,22 +53,15 @@ def test_convert_update_state():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_convert_load():
-    class Net(nn.Cell):
-        def __init__(self):
-            super().__init__()
-            self.assign = P.Assign()
-            self.variable = Parameter(Tensor(0, ms.float32), name="global")
-
-        def construct(self, x):
-            out = self.variable + x
-            self.assign(self.variable, 1)
-            out = self.variable + out
-            return out
-
-    x = Tensor([2], ms.float32)
-    net = Net()
-    out = net(x)
-    assert out == 3
+    """
+    Feature: convert ge graph
+    Description: test Load node
+    Expectation: success
+    """
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    ret = os.system(f"sh {sh_path}/run_convert.sh test_convert_load")
+    os.system(f"grep -E 'ERROR|error' {sh_path}/test_convert_load/test_convert_load*log -C 3")
+    assert ret == 0
 
 
 @pytest.mark.level0
@@ -99,20 +69,15 @@ def test_convert_load():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_convert_make_tuple():
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.add = P.AddN()
-
-        def construct(self, x, y):
-            return self.add((x, y))
-
-    x = np.random.randn(1, 3, 3, 4).astype(np.float32)
-    y = np.random.randn(1, 3, 3, 4).astype(np.float32)
-    add = Net()
-    output = add(Tensor(x), Tensor(y))
-    expect = np.add(x, y)
-    assert np.allclose(output.asnumpy(), expect);
+    """
+    Feature: convert ge graph
+    Description: test MakeTuple node
+    Expectation: success
+    """
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    ret = os.system(f"sh {sh_path}/run_convert.sh test_convert_make_tuple")
+    os.system(f"grep -E 'ERROR|error' {sh_path}/test_convert_make_tuple/test_convert_make_tuple*log -C 3")
+    assert ret == 0
 
 
 @pytest.mark.level0
@@ -120,17 +85,12 @@ def test_convert_make_tuple():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_convert_tuple_get_item():
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.sort = P.Sort(axis=1)
-
-        def construct(self, x):
-            y = self.sort(x)
-            return y[0]
-
-    input = np.random.random([3, 3]).astype(np.float16)
-    net = Net()
-    output = net(Tensor(input, ms.float16))
-    expect = np.sort(input, axis=1)
-    assert np.allclose(output.asnumpy(), expect)
+    """
+    Feature: convert ge graph
+    Description: test TupleGetItem node
+    Expectation: success
+    """
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    ret = os.system(f"sh {sh_path}/run_convert.sh test_convert_tuple_get_item")
+    os.system(f"grep -E 'ERROR|error' {sh_path}/test_convert_tuple_get_item/test_convert_tuple_get_item*log -C 3")
+    assert ret == 0
