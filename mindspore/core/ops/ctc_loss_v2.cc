@@ -30,8 +30,8 @@ std::string CTCLossV2::get_reduction() const { return GetValue<std::string>(GetA
 namespace {
 abstract::TupleShapePtr CTCLossV2InferShape(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) {
-  constexpr size_t kLenLogProbs = 3;
-  constexpr size_t kLenTarget = 2;
+  constexpr size_t kDimLogProbs = 3;
+  constexpr size_t kDimTarget = 2;
   constexpr int64_t kMulti = 2;
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
@@ -40,20 +40,28 @@ abstract::TupleShapePtr CTCLossV2InferShape(const PrimitivePtr &primitive,
   auto targets_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   auto log_probs_shape = log_probs_shape_map[kShape];
   auto targets_shape = targets_shape_map[kShape];
-  if (log_probs_shape.size() != kLenLogProbs) {
-    MS_LOG(EXCEPTION) << "For '" << prim_name
-                      << "', input log_probs's dim must be 3, but got: " << log_probs_shape.size() << ".";
+
+  if (IsDynamicRank(log_probs_shape) || IsDynamicRank(targets_shape)) {
+    abstract::ShapePtr unknown_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{unknown_shape, unknown_shape});
   }
-  if (targets_shape.size() != kLenTarget) {
-    MS_LOG(EXCEPTION) << "For '" << prim_name << "', input targets's dims must be 2, but got: " << targets_shape.size()
-                      << ".";
+
+  CheckAndConvertUtils::Check("log_probs's dim", log_probs_shape.size(), kEqual, kDimLogProbs, prim_name);
+  CheckAndConvertUtils::Check("targets's dim", targets_shape.size(), kEqual, kDimTarget, prim_name);
+
+  int64_t T = log_probs_shape[kDim0];
+  int64_t N = log_probs_shape[kDim1];
+  int64_t C = log_probs_shape[kDim2];
+  int64_t S = targets_shape[kDim1];
+  int64_t padded_S = (S == UNKNOWN_DIM) ? UNKNOWN_DIM : (kMulti * S + 1);
+
+  if (C != UNKNOWN_DIM) {
+    int64_t blank = GetValue<int64_t>(primitive->GetAttr(kAttrBlank));
+    CheckAndConvertUtils::CheckInRange("blank", blank, kIncludeLeft, {0, C}, prim_name);
   }
-  int64_t T = log_probs_shape[0];
-  int64_t N = log_probs_shape[1];
-  int64_t S = targets_shape[1];
 
   std::vector<int64_t> out_dim0 = {N};
-  std::vector<int64_t> out_dim1 = {N, T, kMulti * S + 1};
+  std::vector<int64_t> out_dim1 = {N, T, padded_S};
   abstract::ShapePtr neg_log_shape = std::make_shared<abstract::Shape>(out_dim0);
   abstract::ShapePtr log_alpha_shape = std::make_shared<abstract::Shape>(out_dim1);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{neg_log_shape, log_alpha_shape});
