@@ -16,11 +16,11 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_PATH_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_PATH_H_
 
-#include <dirent.h>
 #include <memory>
 #include <string>
 
 #include "minddata/dataset/util/status.h"
+#include "utils/os.h"
 
 namespace mindspore {
 namespace dataset {
