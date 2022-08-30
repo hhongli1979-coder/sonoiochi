@@ -270,6 +270,7 @@ REG_MINDSPORE_OPERATOR(NLLLossGrad)
 REG_MINDSPORE_OPERATOR(FormatTranspose)
 REG_MINDSPORE_OPERATOR(GatherD)
 REG_MINDSPORE_OPERATOR(GroupNormFusion)
+REG_MINDSPORE_OPERATOR(KroneckerEmbedding)
 }  // namespace lite
 }  // namespace mindspore
 
