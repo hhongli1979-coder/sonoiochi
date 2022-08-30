@@ -22,8 +22,7 @@
 #include "utils/overload.h"
 #include "utils/ms_context.h"
 
-namespace mindspore {
-namespace kernel {
+namespace mindspore::kernel {
 constexpr auto kImplyType = "imply_type";
 constexpr auto kOpName = "op_name";
 constexpr auto kFusionType = "fusion_type";
@@ -258,7 +257,8 @@ bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpI
                          const std::string &impl_path) {
   std::shared_ptr<OpInfo> op_info = std::make_shared<OpInfo>();
   MS_EXCEPTION_IF_NULL(op_info);
-  op_info->set_op_name(obj.at(kOpName));
+  auto op_name = obj.at(kOpName);
+  op_info->set_op_name(op_name);
   op_info->set_impl_path(impl_path);
   op_info->set_imply_type(imply_type);
   op_info->set_fusion_type(obj.at(kFusionType));
@@ -310,17 +310,23 @@ bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpI
       op_info->outputs_ptr().at(i)->set_unknown_shape_formats(unknown_shape_formats);
     }
   }
-  if (CheckRepetition(op_info)) {
-    MS_LOG(WARNING) << "This op info has been already registered. op name: " << op_info->op_name()
-                    << ", impl type: " << ImplTypeToStr(op_info->imply_type())
-                    << ", impl path: " << op_info->impl_path();
-    return true;
-  }
   if (!GetRefInfo(op_info)) {
     MS_LOG(ERROR) << "GetRefInfo Failed";
     return false;
   }
-  op_info_.emplace(op_info->op_name(), op_info);
+  auto iter = op_infos_.find(imply_type);
+  if (iter == op_infos_.end()) {
+    (void)op_infos_[imply_type].emplace(std::make_pair(op_name, op_info));
+    return true;
+  }
+  auto op_name_iter = iter->second.find(op_name);
+  if (op_name_iter != iter->second.end() && op_info->impl_path().empty()) {
+    // custom register op replace build-in op, if build-in op has been registered, print error.
+    MS_LOG(ERROR) << "This op info has been already registered. op name: " << op_info->op_name()
+                  << ", impl type: " << ImplTypeToStr(op_info->imply_type()) << ", impl path: " << op_info->impl_path();
+    return false;
+  }
+  iter->second[op_name] = op_info;
   return true;
 }
 
@@ -432,40 +438,23 @@ std::shared_ptr<OpInfo> OpLib::FindOp(const std::string &op_name, OpImplyType im
   bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
   bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
   if (is_gpu && (imply_type == kTBE || imply_type == kAICPU)) {
-    MS_LOG(INFO) << "FindOp failed: opname: " << op_name << ", imply_type: " << ImplTypeToStr(imply_type)
-                 << ", current op num: " << op_info_.size();
+    MS_LOG(INFO) << "FindOp gpu failed: opname: " << op_name << ", imply_type: " << ImplTypeToStr(imply_type)
+                 << ", current op num: " << op_infos_.size();
     return nullptr;
   }
   std::string target_processor = is_gpu ? kCUDA : (is_cpu ? kCpu : kAiCore);
-  std::vector<std::shared_ptr<OpInfo>> op_info_list;
-  for (auto [iter, end] = op_info_.equal_range(op_name); iter != end; ++iter) {
-    auto &op_info = (*iter).second;
-    MS_EXCEPTION_IF_NULL(op_info);
-    if (op_info->imply_type() != imply_type) {
-      continue;
+  auto op_info_items = op_infos_[imply_type];
+  for (const auto &op_info_iter : op_info_items) {
+    if (op_name == op_info_iter.first) {
+      if (imply_type == kAKG && op_info_iter.second->processor() != target_processor) {
+        // Akg support cpu & gpu, so need check processor.
+        continue;
+      }
+      return op_info_iter.second;
     }
-    if (imply_type == kAKG && op_info->processor() != target_processor) {
-      continue;
-    }
-    // The dynamic shape operator is preferred
-    if (is_dynamic_shape && op_info->dynamic_shape()) {
-      MS_LOG(DEBUG) << "Find dynamic opinfo " << op_name;
-      return op_info;
-    }
-    // If not dynamic shape, get opinfo immediately
-    if (!is_dynamic_shape) {
-      MS_LOG(DEBUG) << "Find static opinfo " << op_name;
-      return op_info;
-    }
-    (void)op_info_list.emplace_back(op_info);
-  }
-  // If is_dynamic_shape is true, but op_info have no dynamic shape, use first opinfo
-  if (!op_info_list.empty()) {
-    MS_LOG(DEBUG) << op_name << " get op info size " << op_info_list.size() << ", select first opinfo";
-    return op_info_list.front();
   }
   MS_LOG(INFO) << "FindOp failed: opname: " << op_name << ", imply_type: " << ImplTypeToStr(imply_type)
-               << ", current op num: " << op_info_.size() << " is_dynamic_shape:" << is_dynamic_shape;
+               << ", current op num: " << op_info_items.size() << " is_dynamic_shape:" << is_dynamic_shape;
   return nullptr;
 }
 
@@ -490,17 +479,4 @@ bool OpLib::GetRefInfo(const std::shared_ptr<OpInfo> &op_info) {
   }
   return true;
 }
-
-bool OpLib::CheckRepetition(const std::shared_ptr<OpInfo> &op_info) {
-  MS_EXCEPTION_IF_NULL(op_info);
-  for (auto [iter, end] = op_info_.equal_range(op_info->op_name()); iter != end; ++iter) {
-    auto &exist_op_info = (*iter).second;
-    MS_EXCEPTION_IF_NULL(exist_op_info);
-    if (exist_op_info->equals_to(op_info)) {
-      return true;
-    }
-  }
-  return false;
-}
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel
