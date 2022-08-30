@@ -16,19 +16,20 @@
 """Unpack op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-unstack_op_info = TBERegOp("Unstack") \
+unstack_op_info = TBERegOp("Unspack") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("unpack.so") \
     .compute_cost(10) \
     .kernel_name("unpack") \
     .partial_flag(True) \
+    .dynamic_shape(True) \
+    .is_dynamic_format(True) \
     .attr("num", "optional", "int", "all", "None") \
     .attr("axis", "required", "int", "all") \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "dynamic", "all") \
     .is_dynamic_format(True) \
-    .dtype_format(DataType.None_None, DataType.None_None) \
     .get_op_info()
 
 

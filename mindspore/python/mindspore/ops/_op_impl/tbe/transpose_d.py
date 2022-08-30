@@ -16,7 +16,7 @@
 """TransposeD op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-transpose_d_op_info = TBERegOp("Transpose") \
+transpose_d_op_info = TBERegOp("TransposeD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("transpose_d.so") \
@@ -27,6 +27,7 @@ transpose_d_op_info = TBERegOp("Transpose") \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
     .need_check_supported(True) \
+    .dynamic_shape(True) \
     .dtype_format(DataType.BOOL_Default, DataType.BOOL_Default) \
     .dtype_format(DataType.I8_Default, DataType.I8_Default) \
     .dtype_format(DataType.U8_Default, DataType.U8_Default) \

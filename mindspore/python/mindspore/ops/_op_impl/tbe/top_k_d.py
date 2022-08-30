@@ -13,28 +13,32 @@
 # limitations under the License.
 # ============================================================================
 
-"""UnsortedSegmentMin op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+"""TopK op"""
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
-unsorted_segment_min_ds_op_info = TBERegOp("UnsortedSegmentMin") \
+top_k_ds_op_info = TBERegOp("TopKD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("unsorted_segment_min.so") \
+    .binfile_name("top_k_d.so") \
     .compute_cost(10) \
-    .kernel_name("unsorted_segment_min") \
+    .kernel_name("top_k_d") \
     .partial_flag(True) \
     .dynamic_shape(True) \
     .need_check_supported(True) \
     .input(0, "x", False, "required", "all") \
-    .input(1, "segment_ids", False, "required", "all") \
-    .input(2, "num_segments", False, "required", "all") \
-    .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.I32_Default, DataType.F32_Default) \
-    .dtype_format(DataType.I32_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default) \
+    .input(1, "assist_seq", False, "required", "all") \
+    .output(0, "values", False, "required", "all") \
+    .output(1, "indices", False, "required", "all") \
+    .attr("k", "required", "int", "all") \
+    .attr("sorted", "optional", "bool", "all", "true")\
+    .attr("dim", "optional", "int", "all", "-1") \
+    .attr("largest", "optional", "bool", "all", "true") \
+    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.I32_Default) \
+    .unknown_shape_formats([Format.Default, Format.Default, Format.Default, Format.Default]) \
     .get_op_info()
 
 
-@op_info_register(unsorted_segment_min_ds_op_info)
-def _unsorted_segment_min_ds_tbe():
-    """UnsortedSegmentMin TBE register"""
+@op_info_register(top_k_ds_op_info)
+def _top_k_ds_tbe():
+    """TopK TBE register"""
     return

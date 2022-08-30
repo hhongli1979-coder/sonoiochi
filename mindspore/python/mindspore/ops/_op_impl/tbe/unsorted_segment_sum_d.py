@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,27 +13,25 @@
 # limitations under the License.
 # ============================================================================
 
-"""Xlogy op"""
+"""UnsortedSegmentSum op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-xlogy_ds_op_info = TBERegOp("Xlogy") \
-    .fusion_type("ELEMWISE") \
+unsorted_segment_sum_op_info = TBERegOp("UnsortedSegmentSumD") \
+    .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("xlogy.so") \
+    .binfile_name("unsorted_segment_sum_d.so") \
     .compute_cost(10) \
-    .kernel_name("xlogy") \
+    .kernel_name("unsorted_segment_sum_d") \
     .partial_flag(True) \
-    .dynamic_shape(True)\
-    .input(0, "x1", False, "required", "all") \
-    .input(1, "x2", False, "required", "all") \
+    .attr("num_segments", "required", "int", "all") \
+    .input(0, "x", False, "required", "all") \
+    .input(1, "segment_ids", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .op_pattern("broadcast") \
-    .dtype_format(DataType.F16_None, DataType.F16_None, DataType.F16_None) \
-    .dtype_format(DataType.F32_None, DataType.F32_None, DataType.F32_None) \
+    .is_dynamic_format(True) \
     .get_op_info()
 
 
-@op_info_register(xlogy_ds_op_info)
-def _xlogy_ds_tbe():
-    """Xlogy TBE register"""
+@op_info_register(unsorted_segment_sum_op_info)
+def _unsorted_segment_sum_tbe():
+    """UnsortedSegmentSum TBE register"""
     return

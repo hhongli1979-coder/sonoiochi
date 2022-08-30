@@ -23,6 +23,9 @@ truncate_mod_op_info = TBERegOp("TruncateMod") \
     .compute_cost(10) \
     .kernel_name("truncate_mod") \
     .partial_flag(True) \
+    .dynamic_compile_static(False) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .op_pattern("broadcast") \
     .input(0, "x1", False, "required", "all") \
     .input(1, "x2", False, "required", "all") \

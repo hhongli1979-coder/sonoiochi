@@ -145,7 +145,7 @@ from .trans_data import _trans_data_tbe
 from .trans_data_ds import _trans_data_ds_tbe
 from .trans_data_rnn import _trans_data_rnn_tbe
 from .top_k import _top_k_tbe
-from .top_k_ds import _top_k_ds_tbe
+from .top_k_d import _top_k_ds_tbe
 from .matmul import _matmul_tbe
 from .matmul_ds import _matmul_ds_tbe
 from .matmul_v2 import _matmul_v2_tbe
@@ -270,9 +270,9 @@ from .truncate_div_ds import _truncate_div_ds_tbe
 from .truncate_mod import _truncate_mod_tbe
 from .truncate_mod_ds import _truncate_mod_ds_tbe
 from .unsorted_segment_sum import _unsorted_segment_sum_tbe
-from .unsorted_segment_sum_ds import _unsorted_segment_sum_ds_tbe
-from .unsorted_segment_prod import _unsorted_segment_prod_tbe
-from .unsorted_segment_prod_ds import _unsorted_segment_prod_ds_tbe
+from .unsorted_segment_sum import _unsorted_segment_sum_ds_tbe
+from .unsorted_segment_prod_d import _unsorted_segment_prod_tbe
+from .unsorted_segment_prod import _unsorted_segment_prod_ds_tbe
 from .logsoftmax_grad import _logsoftmax_grad_tbe
 from .logsoftmax_grad_ds import _logsoftmax_grad_ds_tbe
 from .logsoftmax import _logsoftmax_tbe
@@ -465,10 +465,10 @@ from .reduce_any import _reduce_any_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
 from .sparse_apply_adagrad_ds import _sparse_apply_adagrad_ds
 from .sparse_apply_adagrad_v2_ds import _sparse_apply_adagrad_v2_ds
-from .unsorted_segment_min import _unsorted_segment_min_tbe
-from .unsorted_segment_min_ds import _unsorted_segment_min_ds_tbe
-from .unsorted_segment_max import _unsorted_segment_max_tbe
-from .unsorted_segment_max_ds import _unsorted_segment_max_ds_tbe
+from .unsorted_segment_min_d import _unsorted_segment_min_tbe
+from .unsorted_segment_min import _unsorted_segment_min_ds_tbe
+from .unsorted_segment_max_d import _unsorted_segment_max_tbe
+from .unsorted_segment_max import _unsorted_segment_max_ds_tbe
 from .asin import _asin_tbe
 from .asin_ds import _asin_ds_tbe
 from .asin_grad import _asin_grad_tbe
