@@ -86,16 +86,8 @@ abstract::ShapePtr ExtractGlimpseInferShape(const PrimitivePtr &primitive,
     std::vector<int64_t> output_shape{batch_cnt, g_height, g_width, channels};
     return std::make_shared<abstract::Shape>(output_shape);
   } else {
-    const int64_t image_size = max_length / (batch_cnt * channels);
-    const int64_t dim_size = static_cast<int64_t>(std::pow(image_size, 0.5));
     ShapeVector output_shape{batch_cnt, abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY, channels};
-    ShapeVector shape_min(output_shape);
-    ShapeVector shape_max(output_shape);
-    shape_min[1] = 0;
-    shape_min[kDimensionTwo] = 0;
-    shape_max[1] = dim_size;
-    shape_max[kDimensionTwo] = dim_size;
-    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
+    return std::make_shared<abstract::Shape>(output_shape);
   }
 }
 TypePtr ExtractGlimpseInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

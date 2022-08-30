@@ -70,11 +70,7 @@ abstract::ShapePtr ResizeNearestNeighborV2GradInferShape(const PrimitivePtr &pri
     y_shape[dim_idx_map['C']] = grads_shape[dim_idx_map['C']];
     y_shape[dim_idx_map['H']] = abstract::Shape::SHP_ANY;
     y_shape[dim_idx_map['W']] = abstract::Shape::SHP_ANY;
-    ShapeVector y_shape_min(y_shape);
-    y_shape_min[dim_idx_map['H']] = 0;
-    y_shape_min[dim_idx_map['W']] = 0;
-    ShapeVector y_shape_max(grads_shape);
-    return std::make_shared<abstract::Shape>(y_shape, y_shape_min, y_shape_max);
+    return std::make_shared<abstract::Shape>(y_shape);
   } else {
     MS_EXCEPTION_IF_NULL(size_ptr);
     auto size_value = CheckAndConvertUtils::CheckTensorIntValue("input size", size_ptr, prim_name);

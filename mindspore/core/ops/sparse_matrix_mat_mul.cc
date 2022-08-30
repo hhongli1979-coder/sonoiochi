@@ -157,10 +157,7 @@ abstract::ShapePtr SparseMatrixMatMulInferShape(const PrimitivePtr &primitive,
     return std::make_shared<abstract::Shape>(y_dense_shape);
   } else {
     ShapeVector dense_shape = {-2};
-    ShapeVector infer_shape_min;
-    ShapeVector infer_shape_max;
-    infer_shape_min = infer_shape_max = {1};
-    return std::make_shared<abstract::Shape>(dense_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::Shape>(dense_shape);
   }
 }
 
