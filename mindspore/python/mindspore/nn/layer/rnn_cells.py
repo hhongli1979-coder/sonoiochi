@@ -22,6 +22,7 @@ import mindspore.ops as P
 import mindspore.common.dtype as mstype
 from mindspore import log as logger
 from mindspore.common.tensor import Tensor
+from ...ops.operations._inner_ops import CheckTensorType
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer, Uniform
 from mindspore.ops.primitive import constexpr
@@ -30,18 +31,12 @@ from mindspore._checkparam import Validator as validator
 
 __all__ = ['LSTMCell', 'GRUCell', 'RNNCell']
 
+_check_is_tensor = CheckTensorType()
 
 @constexpr
 def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
     validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
 
-
-@constexpr
-def _check_is_tensor(param_name, input_data, cls_name):
-    """Internal function, used to check whether the input data is Tensor."""
-    if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
-                        f"but got '{P.typeof(input_data)}'")
 
 
 @constexpr

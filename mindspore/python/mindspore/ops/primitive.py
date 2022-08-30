@@ -701,8 +701,14 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
                 if not reuse_result:
                     self.add_prim_attr('forbid_reuse_result', True)
 
-            def infer_value(self, *args):
-                return fn(*args)
+            def __infer__(self, *args):
+                value_args = []
+                for item in args:
+                    if (item["dtype"] is not None and item["value"] is None):
+                        raise ValueError("The \"" + self.name + "\" is a constexpr function" \
+                                                " the input arguments must be all constant value.")
+                    value_args.append(item["value"])
+                return {'dtype': None, 'shape': None, 'value': fn(*value_args)}
 
             def __call__(self, *args, **kwargs):
                 return fn(*args)

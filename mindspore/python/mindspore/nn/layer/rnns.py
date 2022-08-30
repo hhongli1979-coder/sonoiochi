@@ -23,6 +23,7 @@ import mindspore.ops as P
 import mindspore.context as context
 import mindspore.common.dtype as mstype
 from mindspore.ops.primitive import constexpr
+from ...ops.operations._inner_ops import CheckTensorType
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import ParameterTuple, Parameter
 from mindspore.nn.cell import Cell
@@ -33,6 +34,8 @@ from mindspore.nn.layer.rnn_cells import _rnn_relu_cell, _rnn_tanh_cell, _gru_ce
 from mindspore.nn.layer.rnn_utils import _Reverse, _ReverseSequence
 
 __all__ = ['LSTM', 'GRU', 'RNN']
+
+_check_is_tensor = CheckTensorType()
 
 
 @constexpr
@@ -59,13 +62,6 @@ def _check_input_dtype_same_and_valid(args_name, args_value, valid_values, cls_n
     args = {args_name[i]: args_value[i] for i in range(len(args_value))}
     validator.check_types_same_and_valid(args, valid_values, cls_name)
 
-
-@constexpr
-def _check_is_tensor(param_name, input_data, cls_name):
-    """Internal function, used to check whether the input data is Tensor."""
-    if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
-                        f"but got '{P.typeof(input_data)}'")
 
 
 @constexpr

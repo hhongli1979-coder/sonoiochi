@@ -1924,6 +1924,45 @@ class FlattenConcat(Primitive):
         self.add_prim_attr('fusion_size', fusion_size)
 
 
+class CheckTensorType(PrimitiveWithInfer):
+    r"""
+    This operator is used to check the input is a tensor.
+
+    Inputs:
+     - **input** -
+     x : the input args need to be check
+     cls_name : the input function name
+     param_name : the argument name
+
+
+    Outputs:
+     - **output** - None.
+
+    Supported Platforms:
+     ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['param_name', 'x', 'cls_name'], outputs=[])
+
+    def __call__(self, param_name, x, cls_name):
+        x_dtype = x['dtype']
+        if isinstance(x_dtype, type(mstype.tensor)):
+            return {'dtype': None, 'shape': None, 'value': None}
+        cls_name_value = cls_name["value"]
+        param_name_value = param_name["value"]
+        raise TypeError(f"For '{cls_name_value}', the '{param_name_value}' must be '{mstype.tensor_type}', "
+                        f"but got '{x_dtype}'")
+
+    def __infer__(self, param_name, x, cls_name):
+        x_dtype = x['dtype']
+        if isinstance(x_dtype, type(mstype.tensor)):
+            return {'dtype': None, 'shape': None, 'value': None}
+        cls_name_value = cls_name["value"]
+        param_name_value = param_name["value"]
+        raise TypeError(f"For '{cls_name_value}', the '{param_name_value}' must be '{mstype.tensor_type}', "
+                        f"but got '{x_dtype}'")
+
 class KMeansCentroids(PrimitiveWithInfer):
     """
     Calculate the segment_sum, segment_count, kmean_total_sum that are clustering results

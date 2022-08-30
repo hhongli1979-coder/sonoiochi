@@ -25,6 +25,7 @@ from mindspore.ops.operations.nn_ops import MultiMarginLoss as MultiMarginLossOp
 from mindspore.ops.operations.nn_ops import MultilabelMarginLoss as MultilabelMarginLossOp
 from mindspore.ops.operations.nn_ops import TripletMarginLoss as TripletMarginLossOp
 from mindspore.ops import functional as F
+from ...ops.operations._inner_ops import CheckTensorType
 from mindspore import nn
 from mindspore.ops.primitive import constexpr
 from mindspore.nn.cell import Cell
@@ -33,6 +34,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore import context
 
+_check_is_tensor = CheckTensorType()
 
 class LossBase(Cell):
     """
@@ -175,13 +177,6 @@ class _Loss(LossBase):
     def construct(self, logits, labels):
         raise NotImplementedError
 
-
-@constexpr
-def _check_is_tensor(param_name, input_data, cls_name):
-    """Internal function, used to check whether the input data is Tensor."""
-    if input_data is not None and not isinstance(F.typeof(input_data), mstype.tensor_type):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
-                        f"but got '{F.typeof(input_data)}'")
 
 
 class L1Loss(LossBase):
