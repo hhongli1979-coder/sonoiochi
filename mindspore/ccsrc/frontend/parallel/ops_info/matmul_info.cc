@@ -576,10 +576,10 @@ ReplaceGraphPtr MatMul::replace_graph(const CNodePtr &cnode) {
   std::vector<Group> x_group_list;
   std::vector<Group> w_group_list;
   if (CreateGroupByDim(1, &x_group_list) != SUCCESS) {
-    ReportError(name_ + ": Create group failed");
+    MS_LOG(EXCEPTION) << name_ << "Create group failed";
   }
   if (CreateGroupByDim(0, &w_group_list) != SUCCESS) {
-    ReportError(name_ + ": Create group failed");
+    MS_LOG(EXCEPTION) << name_ << "Create group failed";
   }
   bool x_flag = !x_group_list.empty();
   bool w_flag = !w_group_list.empty();
