@@ -164,9 +164,9 @@ void MatrixSetDiagV3CpuKernelMod::singleCal(const std::vector<kernel::AddressPtr
                                             static_cast<int64_t>(input_rows_) + std::min(d, ZERO));
         }
         int64_t y = n - std::max(d, ZERO) + offset;
-        size_t position = LongToSize(index * static_cast<int64_t>(diagonal_rows_) *
-                                     static_cast<int64_t>(diagonal_columns_) + x *
-                                     static_cast<int64_t>(diagonal_columns_) + y);
+        size_t position =
+          LongToSize(index * static_cast<int64_t>(diagonal_rows_) * static_cast<int64_t>(diagonal_columns_) +
+                     x * static_cast<int64_t>(diagonal_columns_) + y);
         output_data[elem] = diagonal_data[position];
       } else {
         output_data[elem] = input_data[elem];
@@ -219,9 +219,9 @@ bool MatrixSetDiagV3CpuKernelMod::DoLaunch(const std::vector<kernel::AddressPtr>
                                                 static_cast<int64_t>(input_rows_) + std::min(d, ZERO));
             }
             int64_t y = n - std::max(d, ZERO) + offset;
-            size_t position = LongToSize(index * static_cast<int64_t>(diagonal_rows_) *
-                                         static_cast<int64_t>(diagonal_columns_) + x *
-                                         static_cast<int64_t>(diagonal_columns_) + y);
+            size_t position =
+              LongToSize(index * static_cast<int64_t>(diagonal_rows_) * static_cast<int64_t>(diagonal_columns_) +
+                         x * static_cast<int64_t>(diagonal_columns_) + y);
             output_data[elem] = diagonal_data[position];
           } else {
             output_data[elem] = input_data[elem];
