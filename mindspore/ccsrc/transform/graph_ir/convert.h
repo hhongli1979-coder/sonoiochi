@@ -210,7 +210,14 @@ class DfGraphConvertor {
   std::vector<OutHandler> GetAllInputHandle(const CNodePtr &node);
   void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
   void SetGraphOutputs();
-  void SetMakeTupleUsers(std::vector<AnfNodePtr> nodes);
+
+  // Identity Optimization
+  void IdentityNOptimization();
+  void IdentityOptimization();
+  void IdentityNSplit(ge::GNode node);
+  std::string GetGNodeName(ge::GNode node) const;
+  bool CheckRemoveIdentity(const ge::GNode &node) const;
+  bool IsGNodeOutput(const ge::GNode &node) const;
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   std::shared_ptr<DfGraph> df_graph_{nullptr};
@@ -270,10 +277,6 @@ class DfGraphConvertor {
   mindspore::HashMap<size_t, OutHandler> bypass_node_prev_handle_cache_;
   mindspore::HashMap<size_t, OutHandler> bypass_node_handle_cache_;
   size_t case_call_input_size_ = 0;
-
-  // TODO(jiaorui): delete after identity optimization
-  std::set<AnfNodePtr> skiped_maketuple_;
-  std::map<AnfNodePtr, std::vector<AnfNodePtr>> make_tuple_users_;
 };
 }  // namespace transform
 }  // namespace mindspore
