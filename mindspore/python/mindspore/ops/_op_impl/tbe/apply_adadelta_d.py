@@ -60,9 +60,9 @@ apply_adadelta_d_op_info = TBERegOp("ApplyAdadeltaD") \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default) \
-    .unknown_shape_formats(Format.FHD, Format.FHD, Format.FHD, Format.Default,
-                           Format.Default, Format.Default, Format.FHD, Format.FHD,
-                           Format.FHD, Format.FHD) \
+    .unknown_shape_formats(Format.NC1HWC0, Format.NC1HWC0, Format.NC1HWC0, Format.Default,
+                           Format.Default, Format.Default, Format.NC1HWC0, Format.NC1HWC0,
+                           Format.NC1HWC0, Format.NC1HWC0) \
     .unknown_shape_formats(Format.FracZ, Format.FracZ, Format.FracZ, Format.Default,
                            Format.Default, Format.Default, Format.FracZ, Format.FracZ,
                            Format.FracZ, Format.FracZ) \
