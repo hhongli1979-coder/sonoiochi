@@ -69,7 +69,8 @@ template CUDA_LIB_EXPORT void ConcatKernel(const size_t size, const int input_nu
                                            const int all_size_axis, int *len_axis, int **inputs, int *output,
                                            cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void ConcatKernel(const size_t size, const int input_num, const int all_size_before_axis,
-                                           const int all_size_axis, int *len_axis, short **inputs, short *output,  // NOLINT
+                                           const int all_size_axis, int *len_axis, short **inputs,
+                                           short *output,  // NOLINT
                                            cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void ConcatKernel(const size_t size, const int input_num, const int all_size_before_axis,
                                            const int all_size_axis, int *len_axis, char **inputs, char *output,
@@ -91,3 +92,9 @@ template CUDA_LIB_EXPORT void ConcatKernel(const size_t size, const int input_nu
 template CUDA_LIB_EXPORT void ConcatKernel(const size_t size, const int input_num, const int all_size_before_axis,
                                            const int all_size_axis, int *len_axis, bool **inputs, bool *output,
                                            cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void ConcatKernel(const size_t size, const int input_num, const int all_size_before_axis,
+                                           const int all_size_axis, int *len_axis, cuComplex **inputs,
+                                           cuComplex *output, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void ConcatKernel(const size_t size, const int input_num, const int all_size_before_axis,
+                                           const int all_size_axis, int *len_axis, cuDoubleComplex **inputs,
+                                           cuDoubleComplex *output, cudaStream_t cuda_stream);
