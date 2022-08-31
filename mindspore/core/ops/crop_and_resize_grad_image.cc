@@ -139,19 +139,9 @@ abstract::ShapePtr CropAndResizeGradImageInferShape(const PrimitivePtr &primitiv
     }
   }
   if (!gen_value_succ) {
-    int64_t maxshape_dim0 = ImageKMaxshapeDim0;
-    int64_t maxshape_dim1 = 0;
-    int64_t maxshape_dim2 = 0;
-    if (output_type == kFloat32) {
-      maxshape_dim0 *= ImageKMaxshapeNum;
-    }
-    maxshape_dim2 = sqrt(kMaxLen / maxshape_dim0);
-    maxshape_dim1 = maxshape_dim2 / input_shape0[ImagekDepth];
     ShapeVector output_shape = {abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY,
                                 input_shape0[ImagekDepth]};
-    ShapeVector shape_min = {1, 1, 1, input_shape0[ImagekDepth]};
-    ShapeVector shape_max = {maxshape_dim0, maxshape_dim1, maxshape_dim2, input_shape0[ImagekDepth]};
-    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
+    return std::make_shared<abstract::Shape>(output_shape);
   } else {
     return std::make_shared<abstract::Shape>(output_size_value_vec);
   }

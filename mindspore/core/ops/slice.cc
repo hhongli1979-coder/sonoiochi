@@ -51,38 +51,28 @@ abstract::ShapePtr SliceInferShape(const PrimitivePtr &primitive, const std::vec
   auto input_x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto input_size_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape());
   auto input_x_shape = input_x_shape_map[kShape];
-  auto input_x_shape_min = input_x_shape_map[kMinShape];
-  auto input_x_shape_max = input_x_shape_map[kMaxShape];
   auto input_begin_value_ptr = input_args[kInputIndex1]->BuildValue();
   auto input_size_value_ptr = input_args[kInputIndex2]->BuildValue();
   auto input_size_shape = input_size_shape_map[kShape];
   (void)CheckAndConvertUtils::CheckInteger("rank of input_x", SizeToLong(input_x_shape.size()), kGreaterThan, 0,
                                            prim_name);
   ShapeVector out_shape = {};
-  ShapeVector out_shape_min;
-  ShapeVector out_shape_max;
   if (input_x_shape[0] == 0) {
     MS_EXCEPTION(ValueError) << "For Slice, the input_x must hava value.";
   }
-  if (!input_x_shape_max.empty()) {
-    out_shape_min = input_x_shape_min;
-    out_shape_max = input_x_shape_max;
-  } else {
-    out_shape_min = input_x_shape;
-    out_shape_max = input_x_shape;
-  }
+
   if (input_begin_value_ptr->isa<AnyValue>() && !input_size_value_ptr->isa<AnyValue>()) {
     auto input_value = input_args[kInputIndex2]->BuildValue();
     auto tmp_input = InferImplSliceFuncCalInputValue(primitive, input_value);
     for (size_t i = 0; i < tmp_input.size(); i++) {
       out_shape.push_back(-1);
     }
-    return std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max);
+    return std::make_shared<abstract::Shape>(out_shape);
   }
   if (input_size_value_ptr->isa<AnyValue>()) {
     if (input_begin_value_ptr->isa<AnyValue>() || input_size_shape.size() == 0) {
       out_shape.push_back(kDynamicOutValue);
-      return std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max);
+      return std::make_shared<abstract::Shape>(out_shape);
     }
     if (input_size_shape[0] < 0) {
       MS_EXCEPTION(ValueError) << "For Slice, the size shape haven't support dynamic yet.";
@@ -90,7 +80,7 @@ abstract::ShapePtr SliceInferShape(const PrimitivePtr &primitive, const std::vec
     for (int64_t i = 0; i < input_size_shape[0]; i++) {
       out_shape.push_back(-1);
     }
-    return std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max);
+    return std::make_shared<abstract::Shape>(out_shape);
   }
 
   auto input_begin_value = InferImplSliceFuncCalInputValue(primitive, input_args[kInputIndex1]->BuildValue());
@@ -108,8 +98,6 @@ abstract::ShapePtr SliceInferShape(const PrimitivePtr &primitive, const std::vec
     if (input_size_value[i] == -1) {
       input_size_value[i] = input_x_shape[i] - input_begin_value[i];
     }
-    out_shape_min[i] = input_size_value[i];
-    out_shape_max[i] = input_size_value[i];
   }
   return std::make_shared<abstract::Shape>(input_size_value);
 }

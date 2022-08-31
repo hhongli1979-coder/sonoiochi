@@ -45,10 +45,7 @@ abstract::ShapePtr AffineGridInferShape(const PrimitivePtr &primitive, const std
     // theta is dynamic shape, verification could not be performed.
     // launch kernel will fail, and infer shape will run again.
     ShapeVector grid_shape = {-2};
-    ShapeVector infer_shape_min;
-    ShapeVector infer_shape_max;
-    infer_shape_min = infer_shape_max = {1};
-    return std::make_shared<abstract::Shape>(grid_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::Shape>(grid_shape);
   }
   auto output_size_arg = input_args[kInputIndex1];
   auto output_size_value_ptr = output_size_arg->BuildValue();
@@ -104,10 +101,7 @@ abstract::ShapePtr AffineGridInferShape(const PrimitivePtr &primitive, const std
     // The real output shape will be updated before launching kernel,
     // so min/max shape are not necessary to set correctly.
     ShapeVector grid_shape = {-2};
-    ShapeVector infer_shape_min;
-    ShapeVector infer_shape_max;
-    infer_shape_min = infer_shape_max = {1};
-    return std::make_shared<abstract::Shape>(grid_shape, infer_shape_min, infer_shape_max);
+    return std::make_shared<abstract::Shape>(grid_shape);
   }
 }
 

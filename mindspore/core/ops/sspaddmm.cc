@@ -416,10 +416,7 @@ abstract::TupleShapePtr SspaddmmInferShape(const PrimitivePtr &primitive,
       output_indices_shape_list, output_values_shape_list, output_shape_shape_list});
   } else {
     std::vector<int64_t> output_shape = {abstract::Shape::SHP_ANY};
-    std::vector<int64_t> infer_shape_min = {0};
-    std::vector<int64_t> infer_shape_max = {MAX_LEN};
-    abstract::ShapePtr output_shape_list =
-      std::make_shared<abstract::Shape>(output_shape, infer_shape_min, infer_shape_max);
+    abstract::ShapePtr output_shape_list = std::make_shared<abstract::Shape>(output_shape);
     return std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{output_shape_list, output_shape_list, output_shape_list});
   }
