@@ -25,9 +25,8 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "include/common/utils/convert_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op_cache.h"
 #include "runtime/pynative/op_executor.h"
-#include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore::runtime {
@@ -249,7 +248,7 @@ void CopyParameterDataToDevice(const std::vector<AnfNodePtr> &input_nodes,
   MS_LOG(DEBUG) << "End";
 }
 
-void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpRuntimeInfo> &runtime_info) {
+void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpDeviceCache> &runtime_info) {
   MS_EXCEPTION_IF_NULL(runtime_info);
   auto output_size = runtime_info->GetOutputSize();
   for (size_t i = 0; i < output_size; ++i) {
@@ -266,7 +265,7 @@ void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpRuntim
   }
 }
 
-bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
+bool MallocForKernelInput(const std::shared_ptr<OpDeviceCache> &runtime_info,
                           const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(runtime_info);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -283,7 +282,7 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
   return true;
 }
 
-bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, const AnfNodePtr &node,
+bool MallocForKernelOutput(const std::shared_ptr<OpDeviceCache> &runtime_info, const AnfNodePtr &node,
                            const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(runtime_info);
   MS_EXCEPTION_IF_NULL(node);
@@ -325,7 +324,7 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
   return true;
 }
 
-kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpRuntimeInfo> &runtime_info) {
+kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpDeviceCache> &runtime_info) {
   MS_EXCEPTION_IF_NULL(runtime_info);
   auto input_size = runtime_info->GetInputSize();
   kernel::AddressPtrList inputs;
@@ -338,7 +337,7 @@ kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpRuntimeI
   return inputs;
 }
 
-kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
+kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpDeviceCache> &runtime_info,
                                                     const device::DeviceContext *device_context, const CNodePtr &kernel,
                                                     bool is_dynamic_shape) {
   MS_EXCEPTION_IF_NULL(runtime_info);
@@ -399,7 +398,7 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
   return workspaces;
 }
 
-kernel::AddressPtrList CreateKernelOutputAddress(const std::shared_ptr<OpRuntimeInfo> &runtime_info) {
+kernel::AddressPtrList CreateKernelOutputAddress(const std::shared_ptr<OpDeviceCache> &runtime_info) {
   MS_EXCEPTION_IF_NULL(runtime_info);
   auto output_size = runtime_info->GetOutputSize();
   kernel::AddressPtrList outputs;
@@ -464,12 +463,12 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start";
 
-  // Get device address from OpRuntimeInfo
+  // Get device address from OpDeviceCache
   const auto &execution_order = graph->execution_order();
   for (auto const &node : execution_order) {
     MS_EXCEPTION_IF_NULL(node);
     auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
-    auto runtime_info = node->user_data<runtime::OpRuntimeInfo>();
+    auto runtime_info = node->user_data<runtime::OpDeviceCache>();
     MS_EXCEPTION_IF_NULL(runtime_info);
 
     if (!MallocForKernelInput(runtime_info, device_context)) {

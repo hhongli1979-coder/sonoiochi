@@ -21,7 +21,7 @@
 #include <vector>
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "runtime/pynative/op_executor.h"
-#include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op_cache.h"
 #include "runtime/device/device_address_utils.h"
 
 namespace mindspore {
@@ -130,6 +130,7 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
     (void)outputs_with_index.emplace_back(common::AnfAlgo::VisitKernelWithReturnType(node, 0, false));
   }
   AnfAlgo::UpdateGraphValidRefPair(graph);
+  runtime::OpInferCache::CacheGraphOpInferCache(graph);
 
   auto op_compiler_info =
     std::make_shared<OpCompilerInfo>(graph_info, graph->graph_id(), graph, outputs_with_index, device_context, false);
@@ -151,7 +152,7 @@ void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const Dev
     device_context->kernel_executor_->PreprocessBeforeRun(graph);
     DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
     // Need to execute after PreprocessBeforeRunSingleOpGraph
-    runtime::OpRuntimeInfo::CacheGraphOpRuntimeInfo(graph);
+    runtime::OpDeviceCache::CacheGraphOpDeviceCache(graph);
   }
 }
 
