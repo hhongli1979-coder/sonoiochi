@@ -41,10 +41,6 @@ Backend::Backend(const std::string &name) : name_(name), is_multi_graph_sink_(fa
   convert_fn_ = MsVmConvert;
 }
 
-
-
-namespace {
-
 void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs) {
   MS_EXCEPTION_IF_NULL(inputs);
   if (utils::isa<tensor::TensorPtr>(arg)) {
@@ -81,6 +77,7 @@ void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs)
   }
 }
 
+namespace {
 // Move these function to anonymous namespace
 void FlatValueTupleValue(const ValuePtrList &value, ValuePtrList *flatted_value) {
   MS_EXCEPTION_IF_NULL(flatted_value);
@@ -180,40 +177,7 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
   auto tensor_input = input->cast<tensor::TensorPtr>();
   input_tensors->push_back(tensor_input);
 }
-
-
-
-TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index) {
-  MS_EXCEPTION_IF_NULL(output_node);
-  // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
-  // when infer type is not equal to device type.
-  auto type_id = common::AnfAlgo::GetOutputInferDataType(output_node, output_index);
-  const auto &shape = common::AnfAlgo::GetOutputInferShape(output_node, output_index);
-  auto tensor = std::make_shared<tensor::Tensor>(type_id, shape);
-  tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(output_node, output_index));
-
-  // Put device tensor into host tensor.
-  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  device_tensor->SetNodeIndex(output_node, output_index);
-  tensor->set_device_address(device_tensor);
-  tensor->set_sync_status(kNeedSyncDeviceToHost);
-
-  // MindRT is disabled in the multi graphs scenario
-  // Delete tensor->data_sync() when MindRT is enabled in all scenes.
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-    // If execution mode is Graph Mode in MsContext, the tensor will be the input of graph which will execute in Graph
-    // Mode, if the graph contain no CNode after optimization, the tensor need sync to host.
-    tensor->data_sync(false);
-  }
-
-  return tensor;
-}
-
-
-
+}  // namespace
 
 std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompilerInfo &graph_compiler_info,
                                                               const VectorRef &args) {
@@ -754,19 +718,7 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
 
 
 
-void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) {
-  MS_EXCEPTION_IF_NULL(outputs);
-  for (auto &item_with_index : output_nodes) {
-    MS_EXCEPTION_IF_NULL(item_with_index.first);
-    if (common::AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
-      continue;
-    }
-    auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
-    MS_EXCEPTION_IF_NULL(output_tensor);
-    // output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
-    outputs->emplace_back(output_tensor);
-  }
-}
+
 
 void MindRTBackend::ParseControlNodes(const GraphCompilerInfo &graph_compile_info) {
   FuncGraphToKernelGraphGroup func_graph_to_kernel_graphs;

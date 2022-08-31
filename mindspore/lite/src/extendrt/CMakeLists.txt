@@ -31,7 +31,14 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend/plugin/ascend_kernel_plugin.cc)
 
         file(GLOB EXTENDRT_SESSION_SRC
-        ${CMAKE_CURRENT_SOURCE_DIR}/session/*.cc)
+        ${CMAKE_CURRENT_SOURCE_DIR}/session/delegate_session.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/session/factory.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/session/graph_executor_session.cc
+        ${CCSRC_DIR}/runtime/graph_scheduler/graph_compiler.cc
+        )
+
+
+
     set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
         ${MSLITE_KERNEL_PLUGIN}
         ${EXTENDRT_SESSION_SRC}

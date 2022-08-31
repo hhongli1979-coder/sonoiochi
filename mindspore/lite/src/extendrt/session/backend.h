@@ -28,9 +28,12 @@
 #include "ir/anf.h"
 #include "backend/common/session/session_basic.h"
 #include "runtime/hardware/device_context.h"
+#include "backend/graph_compiler/segment_runner.h"
+#include "runtime/graph_scheduler/actor/actor_set.h"
 
 namespace mindspore {
 namespace compile {
+using GraphOutputInfo = session::GraphOutputInfo;
 using DeviceContext = device::DeviceContext;
 using ActorInfo = runtime::ActorInfo;
 using GraphCompiler = runtime::GraphCompiler;
@@ -67,6 +70,9 @@ class BACKEND_EXPORT Backend {
   bool is_multi_graph_sink_;
 };
 
+void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs);
+std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompilerInfo &graph_compiler_info,
+                                                              const VectorRef &args);
 
 class BACKEND_EXPORT MindRTBackend : public Backend {
  public:
@@ -80,12 +86,18 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   // Run Graph in the graph mode.
   void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
 
+#ifdef ENABLE_DEBUGGER
+  void SetDebuggerInit();
+#endif
 
   // Get the device target.
   std::string GetDeviceTarget() { return device_name_; }
 
+  virtual void WaitTaskFinish() const {}
+  virtual void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+                                   const VectorRef &args, VectorRef *outputs) {}
 
- private:
+ protected:
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
   // The result of graph compiler is stored in graph_id_to_device_context_ and control_nodes_.
   void CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode);
@@ -106,22 +118,6 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   std::shared_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph);
 
   void ParseControlNodes(const GraphCompilerInfo &graph_compile_info);
-
-
- 
-
-  // void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
-  //                          const VectorRef &args, VectorRef *outputs);
-  // Split complete kernel graph to single op graph in PyNative back
-  // propagation, then compile and run single op graph.
-  // void RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info, const VectorRef &args, VectorRef *outputs);
-
-  // void RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
-  //                       const VectorRef &args, VectorRef *outputs);
-
-  void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs);
-
-
 
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to
