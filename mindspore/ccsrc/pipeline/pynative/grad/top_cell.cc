@@ -42,7 +42,7 @@ void TopCellInfo::SetCellSelfInfoForTopCell(const py::object &cell, const py::ar
 
 bool TopCellInfo::IsSubCell(const std::string &cell_id) const {
   if (sub_cell_list_.empty()) {
-    MS_LOG(DEBUG) << "The sub cell list is empty, there is no sub cell";
+    MS_LOG(ERROR) << "The sub cell list is empty, there is no sub cell";
     return false;
   }
   return sub_cell_list_.find(cell_id) != sub_cell_list_.end();
@@ -71,12 +71,12 @@ void TopCellInfo::CheckSubCellHookChanged() {
 }
 
 void TopCellInfo::ClearDeviceMemory() const {
-  MS_LOG(DEBUG) << "Clear device memory in value nodes of bprop graph, top cell: " << cell_id_;
+  MS_LOG(ERROR) << "Clear device memory in value nodes of bprop graph, top cell: " << cell_id_;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   const auto &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (device_target == kCPUDevice) {
-    MS_LOG(DEBUG) << "No need to clear device address when run in CPU device.";
+    MS_LOG(ERROR) << "No need to clear device address when run in CPU device.";
     return;
   }
   // Get all tensors obj in value node of running graph
@@ -94,7 +94,7 @@ void TopCellInfo::ClearDeviceMemory() const {
   }
   for (const auto &tensor : tensors_in_bprop_graph) {
     MS_EXCEPTION_IF_NULL(tensor);
-    MS_LOG(DEBUG) << "Clear device address for tensor: " << tensor->ToString();
+    MS_LOG(ERROR) << "Clear device address for tensor: " << tensor->ToString();
     auto device_sync = tensor->device_address();
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
     if (device_address == nullptr) {
@@ -107,7 +107,7 @@ void TopCellInfo::ClearDeviceMemory() const {
 }
 
 void TopCellInfo::Clear() {
-  MS_LOG(DEBUG) << "Clear top cell info. Cell id " << cell_id_;
+  MS_LOG(ERROR) << "Clear top cell info. Cell id " << cell_id_;
   op_num_ = 0;
   is_dynamic_structure_ = false;
   vm_compiled_ = false;
@@ -262,7 +262,7 @@ std::string TopCellInfo::GetAlreadyRunCellId(const std::string &cell_id) const {
   size_t grad_order = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->grad_order();
   already_run_cell_id += std::to_string(grad_order == 0 ? 1 : grad_order);
   already_run_cell_id += "_" + grad_operation_;
-  MS_LOG(DEBUG) << "Get already run top cell id " << already_run_cell_id;
+  MS_LOG(ERROR) << "Get already run top cell id " << already_run_cell_id;
   return already_run_cell_id;
 }
 
@@ -272,7 +272,7 @@ void TopCellInfo::ChangeTopCellInfo(size_t args_size) {
     new_cell_id += "_" + this->cell_self_info()->args_shape[i]->ToString();
     new_cell_id += this->cell_self_info()->args_type[i]->ToString();
   }
-  MS_LOG(DEBUG) << "Change top cell " << this->cell_id() << " to be dynamic " << new_cell_id;
+  MS_LOG(ERROR) << "Change top cell " << this->cell_id() << " to be dynamic " << new_cell_id;
   set_cell_id(new_cell_id);
   set_already_run_cell_id(GetAlreadyRunCellId(new_cell_id));
 }

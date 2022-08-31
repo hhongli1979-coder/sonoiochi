@@ -63,7 +63,7 @@ std::string Common::GetIdByValue(const ValuePtr &v) {
     }
     return prefix;
   }
-  MS_LOG(DEBUG) << "Get type " << v->ToString();
+  MS_LOG(ERROR) << "Get type " << v->ToString();
   return v->ToString();
 }
 
@@ -376,7 +376,7 @@ void DataConvert::ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_ru
   constexpr int input_num = 3;
   auto input_names = op_prim->GetAttr(kAttrInputNames);
   if (input_names == nullptr) {
-    MS_LOG(DEBUG) << "input_names are nullptr";
+    MS_LOG(ERROR) << "input_names are nullptr";
     return;
   }
   (void)op_run_info->base_op_run_info.input_tensor.emplace_back(csr_tensor->GetIndptr());
@@ -497,7 +497,7 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
   MS_EXCEPTION_IF_NULL(op_run_info);
   mindspore::HashSet<size_t> input_to_attr = {};
   bool need_convert_input_to_attr = NeedConvertConstInputToAttr(op_run_info, device_target, &input_to_attr);
-  MS_LOG(DEBUG) << "Need convert input to addr " << need_convert_input_to_attr;
+  MS_LOG(ERROR) << "Need convert input to addr " << need_convert_input_to_attr;
   if (need_convert_input_to_attr) {
     // Clone a new prim
     op_run_info->op_prim = std::make_shared<PrimitivePy>(*(op_run_info->op_prim));

@@ -59,12 +59,12 @@ bool Backend::GetCond(const BaseRef &c, bool *value) {
 bool Backend::GetIndex(const BaseRef &c, int64_t *value) { return BaseRefToInt(utils::cast<ValuePtr>(c), value); }
 
 Backend::Backend(const std::string &name) : name_(name), is_multi_graph_sink_(false) {
-  MS_LOG(DEBUG) << "Select backend:" << name;
+  MS_LOG(ERROR) << "Select backend:" << name;
   convert_fn_ = MsVmConvert;
 }
 
 LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std::string &target) {
-  MS_LOG(DEBUG) << "MsConvert";
+  MS_LOG(ERROR) << "MsConvert";
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
   LinConvertResult result;
@@ -129,7 +129,7 @@ LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std:
 
 // compile set input output
 VectorRef MsBackend::MsSimuRunGraph(const GraphId &g) {
-  MS_LOG(DEBUG) << "Set graph input:" << g;
+  MS_LOG(ERROR) << "Set graph input:" << g;
   std::vector<BaseRef> outputs;
   (void)std::transform(graph_id_map_[g].outputs.begin(), graph_id_map_[g].outputs.end(), std::back_inserter(outputs),
                        [](const AnfNodePtr &v) { return v; });
@@ -273,7 +273,7 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
   // If the parameter is not found in the parameters of the root graph, it means that it is the input of the subgraph,
   // and there is no need to input a tensor.
   if (position >= args.size()) {
-    MS_LOG(DEBUG) << "Position out of args range, position value is " << position << " and args size is " << args.size()
+    MS_LOG(ERROR) << "Position out of args range, position value is " << position << " and args size is " << args.size()
                   << ".";
     (void)input_tensors->emplace_back(nullptr);
     return;
@@ -444,7 +444,7 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
     const auto &abs = parameter->abstract();
     MS_EXCEPTION_IF_NULL(abs);
     if (abs->isa<abstract::AbstractTuple>()) {
-      MS_LOG(DEBUG) << "Fetch input tensor for tuple parameter:" << parameter->DebugString() << " in control flow.";
+      MS_LOG(ERROR) << "Fetch input tensor for tuple parameter:" << parameter->DebugString() << " in control flow.";
       PushTupleTensor(args, origin_parameters, parameter, parameter_with_index.second, &input_tensors);
     } else {
       PushTensor(args, origin_parameters, parameter, &input_tensors);
@@ -457,7 +457,7 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
 }  // namespace
 
 VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const std::string &target) {
-  MS_LOG(DEBUG) << "Start ms graph run:" << args.size() << ", g:" << g;
+  MS_LOG(ERROR) << "Start ms graph run:" << args.size() << ", g:" << g;
   // Run graph
   std::vector<tensor::TensorPtr> inputs;
   for (const auto &arg : args) {
@@ -485,7 +485,7 @@ VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const s
     exe_session->RunGraphAsync(g, inputs, &outputs);
   }
 
-  MS_LOG(DEBUG) << "RunGraph finished:" << outputs.size();
+  MS_LOG(ERROR) << "RunGraph finished:" << outputs.size();
   return outputs;
 }
 
@@ -752,7 +752,7 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, con
       input_node = front_cnode->input(front_index + 1);
       if (IsPrimitiveCNode(input_node, prim::kPrimMakeTuple)) {
         // Hook multi-input or multi-output.
-        MS_LOG(DEBUG) << "The input node of hook op: " << input_node->DebugString() << " is a make tuple node.";
+        MS_LOG(ERROR) << "The input node of hook op: " << input_node->DebugString() << " is a make tuple node.";
         auto make_tuple = input_node->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(make_tuple);
         args_tuple_num = make_tuple->inputs().size() - 1;
@@ -1413,7 +1413,7 @@ void MindRTBackend::CompileSingleOpGraphs(const std::vector<std::shared_ptr<runt
 }
 
 void MindRTBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> &context) {
-  MS_LOG(DEBUG) << "OpRunCallback start";
+  MS_LOG(ERROR) << "OpRunCallback start";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
@@ -1427,7 +1427,7 @@ void MindRTBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> 
   ClearInputDeviceAddress(context->graph(), context->device_context());
   // Reset PyNative infer flag.
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
-  MS_LOG(DEBUG) << "OpRunCallback end";
+  MS_LOG(ERROR) << "OpRunCallback end";
 }
 
 void MindRTBackend::BatchBuildCallback() {
@@ -1437,7 +1437,7 @@ void MindRTBackend::BatchBuildCallback() {
   }
 
   try {
-    MS_LOG(DEBUG) << "Start";
+    MS_LOG(ERROR) << "Start";
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
@@ -1446,7 +1446,7 @@ void MindRTBackend::BatchBuildCallback() {
     op_executor.ClearOpBuildTasks();
 
     ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
-    MS_LOG(DEBUG) << "End";
+    MS_LOG(ERROR) << "End";
   } catch (const py::type_error &ex) {
     op_executor.Reset();
     throw py::type_error(ex);
@@ -1530,12 +1530,12 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
                              !op_run_info->base_op_run_info.lazy_build || OpInBlackList(op_run_info) ||
                              GetExecutionMode() == kGraphMode || EnablePyNativeSyncRunning();
   if (!async_exec_disabled) {
-    MS_LOG(DEBUG) << "Async exec enabled, op:" << op_run_info->base_op_run_info.op_name;
+    MS_LOG(ERROR) << "Async exec enabled, op:" << op_run_info->base_op_run_info.op_name;
     DispatchOpTask(single_op_cache_hit, outputs, op_compiler_info, op_run_info);
     return;
   }
 
-  MS_LOG(DEBUG) << "Async exec disabled, op:" << op_run_info->base_op_run_info.op_name;
+  MS_LOG(ERROR) << "Async exec disabled, op:" << op_run_info->base_op_run_info.op_name;
   if (!op_executor.RunQueueEmpty()) {
     WaitTaskFinish();
   }
@@ -1569,8 +1569,10 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
   device_context->Initialize();
 
   bool single_op_cache_hit = true;
+  MS_LOG(ERROR) << "Before enter pynative::OpCompiler::GetInstance().Compile.";
   auto op_compiler_info =
     pynative::OpCompiler::GetInstance().Compile(op_run_info, &single_op_cache_hit, device_context);
+  MS_LOG(ERROR) << "After enter pynative::OpCompiler::GetInstance().Compile.";
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   if (runtime::OpExecutor::GetInstance().ActorInQueue(op_compiler_info->graph_id_)) {
     WaitTaskFinish();

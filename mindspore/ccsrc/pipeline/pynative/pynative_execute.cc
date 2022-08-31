@@ -141,7 +141,7 @@ void PyNativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
 }
 
 void PyNativeExecutor::ClearRes() {
-  MS_LOG(DEBUG) << "Clear all res";
+  MS_LOG(ERROR) << "Clear all res";
   runtime::OpExecutor::GetInstance().Reset();
   pynative::OpCompiler::GetInstance().ClearAllCache();
 
@@ -162,7 +162,7 @@ void PyNativeExecutor::ClearRes() {
 }
 
 void PyNativeExecutor::Init() {
-  MS_LOG(DEBUG) << "Init PyNativeExecutor";
+  MS_LOG(ERROR) << "Init PyNativeExecutor";
   forward_executor_ = std::make_shared<ForwardExecutor>();
   grad_executor_ = std::make_shared<GradExecutor>(forward_executor_, forward_executor_->dynamic_shape());
   forward_executor_->set_grad_executor(grad_executor_);
@@ -186,7 +186,7 @@ bool PyNativeExecutor::grad_flag() const { return grad_executor()->grad_flag(); 
 void PyNativeExecutor::set_grad_flag(bool flag) const { grad_executor()->set_grad_flag(flag); }
 
 void PyNativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) const {
-  MS_LOG(DEBUG) << "Set dynamic input for feed mode from cell id " << PyNativeAlgo::PyParser::GetIdByPyObj(cell);
+  MS_LOG(ERROR) << "Set dynamic input for feed mode from cell id " << PyNativeAlgo::PyParser::GetIdByPyObj(cell);
   forward_executor()->dynamic_shape()->SetDynamicInput(cell, args);
   // After set input, check previous top cell can be make to dynamic shape
   forward_executor()->dynamic_shape()->CheckPreviousTopCellCanBeDynamicShape(cell, args);
@@ -209,12 +209,12 @@ py::object PyNativeExecutor::Run(const py::object &cell, const py::object &sens_
 
 void PyNativeExecutor::ClearCell(const py::object &cell) const {
   const auto &cell_id = PyNativeAlgo::PyParser::GetIdByPyObj(cell);
-  MS_LOG(DEBUG) << "Clear cell res, cell id " << cell_id;
+  MS_LOG(ERROR) << "Clear cell res, cell id " << cell_id;
   grad_executor()->ClearCellRes(cell_id);
 }
 
 void PyNativeExecutor::ClearGrad(const py::object &cell, const py::args &args) const {
-  MS_LOG(DEBUG) << "Clear grad";
+  MS_LOG(ERROR) << "Clear grad";
   return grad_executor()->ClearGrad(cell, args);
 }
 
@@ -222,7 +222,7 @@ void PyNativeExecutor::NewGraph(const py::object &cell, const py::args &args) co
   forward_executor()->ProcessBeforeNewGraph(cell, args);
 
   if (!grad_flag()) {
-    MS_LOG(DEBUG) << "Grad flag is false";
+    MS_LOG(ERROR) << "Grad flag is false";
     return;
   }
   const py::object ret;
@@ -233,7 +233,7 @@ void PyNativeExecutor::EndGraph(const py::object &cell, const py::object &out, c
   forward_executor()->ProcessBeforeEndGraph(cell, args);
 
   if (!grad_flag()) {
-    MS_LOG(DEBUG) << "Grad flag is false";
+    MS_LOG(ERROR) << "Grad flag is false";
     return;
   }
   const py::object ret;

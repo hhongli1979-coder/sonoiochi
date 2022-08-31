@@ -33,11 +33,11 @@ void MsFunction::RunReplace(const CNodePtr &added_make_tuple,
     MS_EXCEPTION_IF_NULL(input_i);
     auto cnode = input_i->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    MS_LOG(DEBUG) << "Replace new output tensors for cnode: " << cnode->DebugString();
+    MS_LOG(ERROR) << "Replace new output tensors for cnode: " << cnode->DebugString();
     auto output_vnode = cnode->forward().first;
     MS_EXCEPTION_IF_NULL(output_vnode);
     grad_graph->AddValueNode(output_vnode);
-    MS_LOG(DEBUG) << "Original output value node: " << output_vnode << " info: " << output_vnode->ToString();
+    MS_LOG(ERROR) << "Original output value node: " << output_vnode << " info: " << output_vnode->ToString();
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
     if (index + output_num > total_output_tensors.size()) {
       MS_LOG(EXCEPTION) << "The size of total_output_tensors: " << total_output_tensors.size()
@@ -57,7 +57,7 @@ void MsFunction::RunReplace(const CNodePtr &added_make_tuple,
     } else {
       MS_LOG(EXCEPTION) << "The output value of forward cnode is empty, forward cnode info: " << cnode->ToString();
     }
-    MS_LOG(DEBUG) << "New output value node: " << output_vnode << " info: " << output_vnode->ToString();
+    MS_LOG(ERROR) << "New output value node: " << output_vnode << " info: " << output_vnode->ToString();
   }
   // Save op info with new tensors for current running ms_function func graph.
   if (index != total_output_tensors.size()) {
@@ -86,7 +86,7 @@ void MsFunction::ReplaceNewTensorsInGradGraph(const TopCellInfoPtr &top_cell, co
   const auto &added_forward_node = merge_make_tuple->input(added_output_index);
   MS_EXCEPTION_IF_NULL(added_forward_node);
   if (added_forward_node->isa<ValueNode>()) {
-    MS_LOG(DEBUG) << "The added forward output node is value node: " << added_forward_node->DebugString();
+    MS_LOG(ERROR) << "The added forward output node is value node: " << added_forward_node->DebugString();
     std::vector<tensor::TensorPtr> total_output_tensors;
     TensorValueToTensor(added_out, &total_output_tensors);
     top_cell->set_op_info_with_ms_func_forward_tensors(op_run_info->op_info, total_output_tensors);
@@ -95,7 +95,7 @@ void MsFunction::ReplaceNewTensorsInGradGraph(const TopCellInfoPtr &top_cell, co
   // Replace new output tensors for forward nodes, it will also work in grad graph with same value node.
   auto added_make_tuple = added_forward_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(added_make_tuple);
-  MS_LOG(DEBUG) << "The added forward make tuple node info: " << added_make_tuple->DebugString();
+  MS_LOG(ERROR) << "The added forward make tuple node info: " << added_make_tuple->DebugString();
   std::vector<tensor::TensorPtr> total_output_tensors;
   TensorValueToTensor(added_out, &total_output_tensors);
   RunReplace(added_make_tuple, total_output_tensors, grad_graph);
@@ -108,12 +108,12 @@ void MsFunction::UpdateMsFunctionForwardTensors(const FrontendOpRunInfoPtr &op_r
                                                 const ValuePtr &new_forward_value) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(new_forward_value);
-  MS_LOG(DEBUG) << "Ms func graph has already ran before. The graph phase is: " << graph_phase_;
-  MS_LOG(DEBUG) << "The output values of added forward nodes are: " << new_forward_value->ToString();
+  MS_LOG(ERROR) << "Ms func graph has already ran before. The graph phase is: " << graph_phase_;
+  MS_LOG(ERROR) << "The output values of added forward nodes are: " << new_forward_value->ToString();
   std::vector<tensor::TensorPtr> new_tensors;
   TensorValueToTensor(new_forward_value, &new_tensors);
   if (new_tensors.empty()) {
-    MS_LOG(DEBUG) << "The size of added forward tensors is zero, no need to update.";
+    MS_LOG(ERROR) << "The size of added forward tensors is zero, no need to update.";
     return;
   }
 
@@ -139,12 +139,12 @@ void MsFunction::GetInputArgsNode(const py::args &args, AnfNodePtrList *input_no
   size_t input_args_size = args.size();
   for (size_t i = 0; i < input_args_size; ++i) {
     const auto &input_i_value = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
-    MS_LOG(DEBUG) << "The input " << i << " value of ms_function graph is: " << input_i_value->ToString();
+    MS_LOG(ERROR) << "The input " << i << " value of ms_function graph is: " << input_i_value->ToString();
     (void)input_values->emplace_back(input_i_value);
 
     const auto &input_i_node = grad_exec->GetInput(input_i_value);
     MS_EXCEPTION_IF_NULL(input_i_node);
-    MS_LOG(DEBUG) << "The input " << i << " node of ms_function graph is: " << input_i_node->DebugString();
+    MS_LOG(ERROR) << "The input " << i << " node of ms_function graph is: " << input_i_node->DebugString();
     (void)input_nodes->emplace_back(input_i_node);
   }
 }
@@ -189,7 +189,7 @@ void MsFunction::GetWeightsNode(const FuncGraphPtr &ms_func_graph, AnfNodePtrLis
     MS_EXCEPTION_IF_NULL(default_param);
     (void)input_values->emplace_back(default_param);
     top_cell->SetParamNodeMapInGraphInfoMap(df_builder, param_name, param);
-    MS_LOG(DEBUG) << "Top graph set free parameter " << param->DebugString() << ". Its default value is "
+    MS_LOG(ERROR) << "Top graph set free parameter " << param->DebugString() << ". Its default value is "
                   << default_param->ToString() << ". Its name is: " << param_name;
   }
   ms_func_graph->set_parameters(new_params);
@@ -207,7 +207,7 @@ void MsFunction::MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, const
   MS_EXCEPTION_IF_NULL(ms_function_cnode);
   const auto &grad_exec = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
   *ms_function_cnode = grad_exec->top_cell()->fg()->NewCNode(input_nodes);
-  MS_LOG(DEBUG) << "Make ms function forward CNode: " << (*ms_function_cnode)->DebugString();
+  MS_LOG(ERROR) << "Make ms function forward CNode: " << (*ms_function_cnode)->DebugString();
 }
 
 // Make adjoint for ms_function fprop graph and connect it with previous op
@@ -248,7 +248,7 @@ void MsFunction::GradMsFunctionInner(const std::string &phase, const py::object 
   py::object actual_out = tuple_out[0];
   auto actual_out_v = PyNativeAlgo::DataConvert::PyObjToValue(actual_out);
   auto added_out = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[1]);
-  MS_LOG(DEBUG) << "Added output value is: " << added_out->ToString();
+  MS_LOG(ERROR) << "Added output value is: " << added_out->ToString();
 
   // Identity op info for current running ms_func graph.
 
@@ -264,10 +264,10 @@ void MsFunction::GradMsFunctionInner(const std::string &phase, const py::object 
   }
   const auto &top_cell = grad_executor->top_cell();
   top_cell->RecordGradOpInfo(op_run_info);
-  MS_LOG(DEBUG) << "ms_function cnode op info: " << op_run_info->op_info;
+  MS_LOG(ERROR) << "ms_function cnode op info: " << op_run_info->op_info;
 
   // Step 1: Update actual output tensors used in grad graph.
-  MS_LOG(DEBUG) << "ms_function actual output value: " << actual_out_v->ToString();
+  MS_LOG(ERROR) << "ms_function actual output value: " << actual_out_v->ToString();
   grad_executor->UpdateForwardTensorInfoInBpropGraph(op_run_info->op_info, actual_out_v);
 
   // Step 2: Update output tensors of added forward nodes, which are added to return node of ms_function func graph.
@@ -275,7 +275,7 @@ void MsFunction::GradMsFunctionInner(const std::string &phase, const py::object 
     UpdateMsFunctionForwardTensors(op_run_info, added_out);
     return;
   }
-  MS_LOG(DEBUG) << "Ms func graph run firstly. The graph phase is: " << graph_phase();
+  MS_LOG(ERROR) << "Ms func graph run firstly. The graph phase is: " << graph_phase();
   if (!grad_executor->need_construct_graph()) {
     MS_LOG(EXCEPTION) << "The flag of need construct graph is False.";
   }
@@ -299,7 +299,7 @@ py::object MsFunction::GradMsFunction(const py::object &out, const py::args &arg
     MS_LOG(EXCEPTION) << "The graph phase is empty, can not obtain ms_function func graph.";
   }
   // Get forward graph
-  MS_LOG(DEBUG) << "ms_function func graph phase: " << graph_phase_;
+  MS_LOG(ERROR) << "ms_function func graph phase: " << graph_phase_;
   auto executor = pipeline::GraphExecutorPy::GetInstance();
   MS_EXCEPTION_IF_NULL(executor);
   FuncGraphPtr ms_func_graph = executor->GetFuncGraph(graph_phase_);
@@ -315,7 +315,7 @@ py::object MsFunction::GradMsFunction(const py::object &out, const py::args &arg
   grad_executor->dynamic_shape()->SaveDynShapeAbsForMsFunction(args, out, ms_func_graph);
   // Make Adjoint for grad graph of ms_function.
   if (!grad_executor->grad_flag()) {
-    MS_LOG(DEBUG) << "Only run forward infer computation, no need to construct grad graph.";
+    MS_LOG(ERROR) << "Only run forward infer computation, no need to construct grad graph.";
     set_graph_phase("");
     return ret;
   }
