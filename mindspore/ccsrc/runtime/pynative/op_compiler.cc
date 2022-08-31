@@ -82,58 +82,82 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
                                       device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   auto graph_info = op_run_info->base_op_run_info.graph_info;
   auto iter = op_compiler_infos_.find(graph_info);
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   // Check if the graph cache exists.
   auto &op_executor = runtime::OpExecutor::GetInstance();
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   if (iter != op_compiler_infos_.end() && op_executor.BuildQueueEmpty()) {
+    MS_LOG(ERROR) << "==> DEBUG INFO.";
     const auto &op_compiler_info = iter->second;
     MS_EXCEPTION_IF_NULL(op_compiler_info);
+    MS_LOG(ERROR) << "==> DEBUG INFO.";
     SetGraphInputNodeActualAbstract(op_run_info, op_compiler_info->graph_);
+    MS_LOG(ERROR) << "==> DEBUG INFO.";
     *single_op_cache_hit = true;
     return iter->second;
   }
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   *single_op_cache_hit = false;
   // Generate kernel graph.
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   MS_EXCEPTION_IF_NULL(session_);
   KernelGraphPtr graph = session_->ConstructSingleOpGraph(
     op_run_info, op_run_info->base_op_run_info.input_tensor, op_run_info->base_op_run_info.input_mask,
     device_context->GetDeviceType() == device::DeviceType::kAscend);
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
 
   graph->set_run_mode(device::RunMode::kKernelMode);
   graph->set_is_from_single_op(true);
   // session_ is SessionBasic, AscendUnifyMindIR has not been executed.
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   auto deprecated_kernel_executor =
     dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
   if (deprecated_kernel_executor != nullptr) {
+    MS_LOG(ERROR) << "==> DEBUG INFO.";
     deprecated_kernel_executor->UnifyMindIR(graph);
+    MS_LOG(ERROR) << "==> DEBUG INFO.";
   } else {
+    MS_LOG(ERROR) << "==> DEBUG INFO.";
     opt::CommonUnifyMindIR(graph);
+    MS_LOG(ERROR) << "==> DEBUG INFO.";
   }
 
   // Select kernel and optimize
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   device_context->kernel_executor_->OptimizeGraph(graph);
 
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   UpdateRefInfoBeforeCreateKernel(op_run_info, graph);
 
   // Set dynamic shape actual abstract
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   SetGraphInputNodeActualAbstract(op_run_info, graph);
 
   // Create device address for all anf nodes of graph.
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   CreateDeviceAddressWithoutWorkspace(graph, device_context, op_run_info->is_gradient_out);
 
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   auto output_nodes = graph->outputs();
   std::vector<KernelWithIndex> outputs_with_index;
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   for (auto &node : output_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     (void)outputs_with_index.emplace_back(common::AnfAlgo::VisitKernelWithReturnType(node, 0, false));
   }
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   AnfAlgo::UpdateGraphValidRefPair(graph);
 
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   auto op_compiler_info =
     std::make_shared<OpCompilerInfo>(graph_info, graph->graph_id(), graph, outputs_with_index, device_context, false);
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   op_compiler_infos_[graph_info] = op_compiler_info;
+  MS_LOG(ERROR) << "==> DEBUG INFO.";
   return op_compiler_info;
 }
 
