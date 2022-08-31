@@ -710,7 +710,7 @@ class SeLU(Primitive):
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
-class ReLU6(PrimitiveWithCheck):
+class ReLU6(Primitive):
     r"""
     Computes ReLU (Rectified Linear Unit) upper bounded by 6 of input tensors element-wise.
 
@@ -732,12 +732,6 @@ class ReLU6(PrimitiveWithCheck):
     def __init__(self):
         """Initialize ReLU6"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def check_shape(self, input_x):
-        pass
-
-    def check_dtype(self, input_x):
-        validator.check_tensor_dtype_valid('input_x', input_x, (mstype.float16, mstype.float32), self.name)
 
 
 class ReLUV2(Primitive):

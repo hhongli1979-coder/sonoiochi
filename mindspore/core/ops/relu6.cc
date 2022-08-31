@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
+#include "ops/relu6.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
-#include "ops/relu6.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
@@ -41,14 +42,13 @@ class ReLU6Infer : public abstract::OpInferBase {
   }
 
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
-    if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr &a) { return a == nullptr; })) {
-      MS_LOG(EXCEPTION) << "For '" << prim->name()
-                        << ", the input args used for infer shape and type is necessary, but missing it.";
-    }
-    std::map<std::string, TypePtr> types;
-    (void)types.emplace("x", input_args[0]->BuildType());
-    return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+    MS_EXCEPTION_IF_NULL(prim);
+    auto prim_name = prim->name();
+    (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
+    MS_EXCEPTION_IF_NULL(input_args[0]);
+    auto x_type = input_args[0]->BuildType();
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, common_valid_types, prim_name);
+    return x_type;
   }
 };
 REGISTER_PRIMITIVE_OP_INFER_IMPL(ReLU6, prim::kPrimRelu6, ReLU6Infer, false);

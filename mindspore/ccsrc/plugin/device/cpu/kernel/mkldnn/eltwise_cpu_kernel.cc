@@ -25,8 +25,6 @@ namespace mindspore {
 namespace kernel {
 namespace {
 constexpr auto kElu = "Elu";
-constexpr auto kReLU = "ReLU";
-constexpr auto kReLU6 = "ReLU6";
 constexpr auto kExp = "Exp";
 constexpr auto kSigmoid = "Sigmoid";
 constexpr auto kSoftplus = "Softplus";
@@ -281,7 +279,6 @@ bool EltWiseCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
 
 std::map<std::string, std::vector<KernelAttr>> EltWiseCpuKernelMod::mkl_kernel_attr_map_ = {
   {kElu, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
-  {kReLU6, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
   {kExp, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
   {kLog, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
   {kSigmoid,
@@ -309,8 +306,6 @@ std::map<std::string, std::vector<std::pair<KernelAttr, EltWiseCpuKernelMod::Elt
 };
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Elu, []() { return std::make_shared<EltWiseCpuKernelMod>(kElu); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReLU6,
-                                 []() { return std::make_shared<EltWiseCpuKernelMod>(kReLU6); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Sigmoid,
                                  []() { return std::make_shared<EltWiseCpuKernelMod>(kSigmoid); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Softplus,
