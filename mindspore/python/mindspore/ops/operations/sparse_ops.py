@@ -2177,6 +2177,66 @@ class SparseReshape(Primitive):
             'y_indices', 'y_shape'])
 
 
+class SparseBincount(Primitive):
+    """
+    Performs bin counting for a sparse tensor input.
+    Counts the number of times each value occurs in the input.
+
+    Args:
+        binary_output (bool) - If false, output the number of occurrences of each value,
+                               if True output 1 for orresponding values. Default False
+        minlength(Scalar) - Int type minimum value to count, default -1
+        maxlength(Scalar) - Int type maximum value to count, default -1
+
+    Inputs:
+        - **values** (Tensor) - 1-D Tensor, represents the value corresponding to the position
+          in the `indices`. Support int32, int64
+        - **weights** (Tensor) - A Tensor of the same shape as indices containing per-index
+          weight values. Support int32, int64, float32, float64
+        - **axis** (Tensor) - A Tensor represents the axis. Support int32
+
+
+    Outputs:
+        - **output_indices** (Tensor) - contains the indices of the output sparse tensor
+        - **output_values** (Tensor) - contains the values of the output sparse tensor
+        - **output_dense_shape** (Tensor) - contains the dense shape of the output sparse tensor
+
+    Raises:
+        TypeError: If binary_output is not a bool
+        TypeError: If minlenght or maxlength are not integers
+        TypeError: If dtype of values is neither int32 nor int64
+        TypeError: If dtype of weights is not in int32, int64, float32, float64
+        ValueError: If number of dense_shape dimensions does not match second dimension of values
+        ValueError: If num dim of dense_shape is < 1
+        RunTimeError: If number of weights is not equal to number of values
+        RunTimeError: If indexes are not in bounds of the dense shape
+
+    Examples:
+        >>> from mindspore.ops.operations.sparse_ops import SparseBincount
+        >>> data = np.array([[10, 20, 30, 20], [11, 101, 11, 10001]], dtype=np.int64)
+        >>> output = tf.sparse.bincount(data, axis=-1)
+        >>> print(output)
+        (SparseTensor(indices=Tensor(
+        [[0, 10],
+         [0, 20],
+         [1, 11],
+         [1, 101],
+         [1, 10001]]), shape=(5,2), dtype=Int64, value= Tensor( [1 2 1 2 1], shape=(5,), dtype=Int64), dense_shape=Tensor([2 500], shape=(2,), dtype=Int64,))
+
+    Supported Platforms:
+        ``CPU``
+
+    """
+    @prim_attr_register
+    def __init__(self, binary_output=False, minlength=-1, maxlength=-1):
+        self.init_prim_io_names(
+            inputs=["values", "weights", "axis"],
+            outputs=["output_indices", "output_values", "output_shape"])
+        validator.check_value_type("binary_output", binary_output, [bool], self.name)
+        validator.check_value_type("minlength", minlength, [int], self.name)
+        validator.check_value_type("maxlength", maxlength, [int], self.name)
+
+
 class SparseCountSparseOutput(Primitive):
     """
     Performs sparse-output bin counting for a sparse tensor input.
