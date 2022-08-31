@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2022-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,15 +14,18 @@
 # ============================================================================
 
 """ApplyAdamWithAmsgrad op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
-apply_adam_with_amsgrad_op_info = TBERegOp("ApplyAdamWithAmsgrad") \
+apply_adam_with_amsgrad_d_op_info = TBERegOp("ApplyAdamWithAmsgradD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("apply_adam_with_amsgrad_d.so") \
     .compute_cost(10) \
     .kernel_name("apply_adam_with_amsgrad_d") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .attr("beta1", "required", "float", "all") \
     .attr("beta2", "required", "float", "all") \
     .attr("epsilon", "required", "float", "all") \
@@ -51,10 +54,22 @@ apply_adam_with_amsgrad_op_info = TBERegOp("ApplyAdamWithAmsgrad") \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0,
+                           Format.Default, Format.Default, Format.Default, Format.C1HWNCoC0,
+                           Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0) \
+    .unknown_shape_formats(Format.FracZ, Format.FracZ, Format.FracZ, Format.FracZ,
+                           Format.Default, Format.Default, Format.Default, Format.FracZ,
+                           Format.FracZ, Format.FracZ, Format.FracZ, Format.FracZ) \
+    .unknown_shape_formats(Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0,
+                           Format.Default, Format.Default, Format.Default, Format.C1HWNCoC0,
+                           Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default, Format.Default,
+                           Format.Default, Format.Default, Format.Default, Format.Default,
+                           Format.Default, Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 
-@op_info_register(apply_adam_with_amsgrad_op_info)
-def _apply_adam_with_amsgrad_tbe():
+@op_info_register(apply_adam_with_amsgrad_d_op_info)
+def _apply_adam_with_amsgrad_ds_tbe():
     """ApplyAdamWithAmsgrad TBE register"""
     return

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,15 +14,18 @@
 # ============================================================================
 
 """ApplyFtrl op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
-apply_ftrl_op_info = TBERegOp("ApplyFtrl") \
+apply_ftrl_d_op_info = TBERegOp("ApplyFtrlD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("apply_ftrl.so") \
+    .binfile_name("apply_ftrl_d.so") \
     .compute_cost(10) \
     .kernel_name("apply_ftrl_d") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .input(0, "var", False, "required", "all") \
     .input(1, "accum", False, "required", "all") \
     .input(2, "linear", False, "required", "all") \
@@ -58,10 +61,22 @@ apply_ftrl_op_info = TBERegOp("ApplyFtrl") \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.NC1HWC0, Format.NC1HWC0, Format.NC1HWC0, Format.NC1HWC0,
+                           Format.NC1HWC0, Format.Default, Format.Default, Format.Default,
+                           Format.NC1HWC0, Format.NC1HWC0, Format.NC1HWC0) \
+    .unknown_shape_formats(Format.FracZ, Format.FracZ, Format.FracZ, Format.FracZ,
+                           Format.FracZ, Format.Default, Format.Default, Format.Default,
+                           Format.FracZ, Format.FracZ, Format.FracZ) \
+    .unknown_shape_formats(Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0,
+                           Format.C1HWNCoC0, Format.Default, Format.Default, Format.Default,
+                           Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default, Format.Default,
+                           Format.Default, Format.Default, Format.Default, Format.Default,
+                           Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 
-@op_info_register(apply_ftrl_op_info)
-def _apply_ftrl_tbe():
+@op_info_register(apply_ftrl_d_op_info)
+def _apply_ftrl_ds_tbe():
     """Applyftrl TBE register"""
     return

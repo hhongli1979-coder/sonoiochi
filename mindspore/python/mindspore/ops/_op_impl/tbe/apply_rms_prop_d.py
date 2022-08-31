@@ -13,16 +13,18 @@
 # limitations under the License.
 # ============================================================================
 
-"""ApplyRMSProd op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+"""ApplyRMSProdD op"""
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
-apply_rms_prop_op_info = TBERegOp("ApplyRMSProp") \
+apply_rms_prop_op_info = TBERegOp("ApplyRMSPropD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("apply_rms_prop.so") \
     .compute_cost(10) \
     .kernel_name("apply_rms_prop_d") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
     .dynamic_shape(True) \
     .attr("rho", "required", "float", "all") \
     .attr("momentum", "required", "float", "all") \
@@ -43,6 +45,14 @@ apply_rms_prop_op_info = TBERegOp("ApplyRMSProp") \
                   DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.FracZ, Format.FracZ, Format.FracZ, Format.Default,
+                           Format.FracZ, Format.FracZ, Format.FracZ, Format.FracZ) \
+    .unknown_shape_formats(Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0, Format.Default,
+                           Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0) \
+    .unknown_shape_formats(Format.NC1HWC0, Format.NC1HWC0, Format.NC1HWC0, Format.Default, Format.NC1HWC0,
+                           Format.NC1HWC0, Format.NC1HWC0, Format.NC1HWC0) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default, Format.Default,
+                           Format.Default, Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 
