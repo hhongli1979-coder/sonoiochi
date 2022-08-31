@@ -85,7 +85,17 @@ abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &, const std::vector<
                                   "the rest must be 1D tensor with one element or scalar!";
     }
   }
-  return input_args[kSelectXIndex]->BuildShape();
+  abstract::BaseShapePtr ret_shape;
+  if (x_shape_size == 0 && y_shape_size == 0) {
+    ShapeVector shape_vec;
+    shape_vec.push_back(1);
+    ret_shape = std::make_shared<abstract::Shape>(shape_vec);
+  } else if (x_shape_size == 0) {
+    ret_shape = input_args[kSelectYIndex]->BuildShape();
+  } else {
+    ret_shape = input_args[kSelectXIndex]->BuildShape();
+  }
+  return ret_shape;
 }
 
 TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
