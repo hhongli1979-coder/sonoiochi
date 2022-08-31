@@ -179,6 +179,10 @@ void Worker::WaitUntilActive() {
   if (active_num_ > 0) {
     active_num_--;
   }
+  // When active_num > 0, status == kThreadIdle, because of spint_count == 0,
+  // may happen a task enqueue, but status switch to kThreadIdle without handle this task,
+  // which may cause task missed.
+  status_.store(kThreadBusy);
 }
 
 void Worker::set_scale(float lhs_scale, float rhs_scale) {
