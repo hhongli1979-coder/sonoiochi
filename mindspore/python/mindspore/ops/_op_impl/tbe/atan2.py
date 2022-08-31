@@ -24,6 +24,9 @@ atan2_op_info = TBERegOp("Atan2") \
     .kernel_name("atan2") \
     .partial_flag(True) \
     .op_pattern("broadcast") \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .input(0, "x1", False, "required", "all") \
     .input(1, "x2", False, "required", "all") \
     .output(0, "y", False, "required", "all") \

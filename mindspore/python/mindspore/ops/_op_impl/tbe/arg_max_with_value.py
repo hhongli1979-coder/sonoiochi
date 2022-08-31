@@ -14,7 +14,7 @@
 # ============================================================================
 
 """ArgMaxWithValue op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 arg_max_with_value_op_info = TBERegOp("ArgMaxWithValue") \
     .fusion_type("ELEMWISE") \
@@ -23,12 +23,16 @@ arg_max_with_value_op_info = TBERegOp("ArgMaxWithValue") \
     .compute_cost(10) \
     .kernel_name("arg_max_with_value") \
     .partial_flag(True) \
-    .attr("axis", "required", "int", "all") \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
+    .attr("dimension", "required", "int", "all") \
     .input(0, "x", False, "required", "all") \
     .output(0, "indice", False, "required", "all") \
     .output(1, "values", False, "required", "all") \
     .dtype_format(DataType.F16_Default, DataType.I32_Default, DataType.F16_Default) \
     .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 

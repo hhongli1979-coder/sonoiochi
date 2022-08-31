@@ -13,21 +13,21 @@
 # limitations under the License.
 # ============================================================================
 
-"""AvgPoolGradVm op"""
+"""AvgPoolGradD op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-avg_pool_grad_vm_op_info = TBERegOp("AvgPoolGradVm") \
+avg_pool_grad_d_op_info = TBERegOp("AvgPoolGradD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("avg_pool_grad_d.so") \
     .compute_cost(10) \
     .kernel_name("avg_pool_grad_d") \
     .partial_flag(True) \
-    .attr("x_origin", "required", "listInt", "all") \
-    .attr("kernel_size", "required", "listInt", "all") \
+    .attr("orig_input_shape", "required", "listInt", "all") \
+    .attr("ksize", "required", "listInt", "all") \
     .attr("strides", "required", "listInt", "all") \
-    .attr("pad_mode", "required", "str", "all") \
-    .attr("format", "optional", "str", "all") \
+    .attr("padding", "required", "str", "all") \
+    .attr("data_format", "optional", "str", "all") \
     .input(0, "input_grad", False, "required", "all") \
     .input(1, "mean_matrix", False, "optional", "all") \
     .input(2, "kernel_matrix", False, "optional", "all") \
@@ -36,7 +36,7 @@ avg_pool_grad_vm_op_info = TBERegOp("AvgPoolGradVm") \
     .get_op_info()
 
 
-@op_info_register(avg_pool_grad_vm_op_info)
-def _avg_pool_grad_vm_tbe():
-    """AvgPoolGradVm TBE register"""
+@op_info_register(avg_pool_grad_d_op_info)
+def _avg_pool_grad_d_tbe():
+    """AvgPoolGrad TBE register"""
     return

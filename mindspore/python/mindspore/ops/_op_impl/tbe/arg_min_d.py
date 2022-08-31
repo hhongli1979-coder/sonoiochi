@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,27 +13,25 @@
 # limitations under the License.
 # ============================================================================
 
-"""ArgMinWithValue op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+"""ArgminD op"""
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
-arg_min_with_value_ds_op_info = TBERegOp("ArgMinWithValue") \
+arg_min_d_op_info = TBERegOp("ArgminD") \
     .fusion_type("ELEMWISE") \
     .async_flag(False) \
-    .binfile_name("arg_min_with_value.so") \
+    .binfile_name("arg_min_d.so") \
     .compute_cost(10) \
-    .kernel_name("arg_min_with_value") \
+    .kernel_name("arg_min_d") \
     .partial_flag(True) \
-    .dynamic_shape(True) \
-    .attr("axis", "required", "int", "all") \
+    .attr("dimension", "required", "int", "all") \
     .input(0, "x", False, "required", "all") \
-    .output(0, "indice", False, "required", "all") \
-    .output(1, "values", False, "required", "all") \
-    .dtype_format(DataType.F16_Default, DataType.I32_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.F32_Default) \
+    .output(0, "y", False, "required", "all") \
+    .dtype_format(DataType.F16_Default, DataType.I32_Default) \
+    .dtype_format(DataType.F32_Default, DataType.I32_Default) \
     .get_op_info()
 
 
-@op_info_register(arg_min_with_value_ds_op_info)
-def _arg_min_with_value_ds_tbe():
-    """ArgMinWithValue TBE register"""
+@op_info_register(arg_min_d_op_info)
+def _arg_min_d_tbe():
+    """Argmin TBE register"""
     return

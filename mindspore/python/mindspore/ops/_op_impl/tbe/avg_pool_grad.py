@@ -14,25 +14,26 @@
 # ============================================================================
 
 """AvgPoolGrad op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 avg_pool_grad_op_info = TBERegOp("AvgPoolGrad") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("avg_pool_grad_d.so") \
+    .binfile_name("avg_pool_grad.so") \
     .compute_cost(10) \
-    .kernel_name("avg_pool_grad_d") \
+    .kernel_name("avg_pool_grad") \
     .partial_flag(True) \
-    .attr("x_origin", "required", "listInt", "all") \
-    .attr("kernel_size", "required", "listInt", "all") \
+    .dynamic_shape(True) \
+    .attr("k_size", "required", "listInt", "all") \
     .attr("strides", "required", "listInt", "all") \
-    .attr("pad_mode", "required", "str", "all") \
-    .attr("format", "optional", "str", "all") \
-    .input(0, "input_grad", False, "required", "all") \
-    .input(1, "mean_matrix", False, "optional", "all") \
+    .attr("padding", "required", "str", "all") \
+    .attr("data_format", "optional", "str", "all") \
+    .input(0, "orig_input_shape", False, "required", "all") \
+    .input(1, "input_grad", False, "required", "all") \
     .input(2, "kernel_matrix", False, "optional", "all") \
     .output(0, "out_grad", True, "required", "all") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F16_C1HWNCoC0, DataType.F16_5HD) \
+    .dtype_format(DataType.I32_Default, DataType.F16_5HD, DataType.F16_FracZ, DataType.F16_5HD) \
+    .unknown_shape_formats(Format.Default, Format.NC1HWC0, Format.FracZ, Format.NC1HWC0) \
     .get_op_info()
 
 

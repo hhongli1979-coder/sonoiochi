@@ -13,26 +13,26 @@
 # limitations under the License.
 # ============================================================================
 
-"""Asinh op"""
+"""ArgmaxD op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-asinh_ds_op_info = TBERegOp("Asinh") \
+arg_max_d_op_info = TBERegOp("ArgmaxD") \
     .fusion_type("ELEMWISE") \
     .async_flag(False) \
-    .binfile_name("asinh.so") \
+    .binfile_name("arg_max_d.so") \
     .compute_cost(10) \
-    .kernel_name("asinh") \
+    .kernel_name("arg_max_d") \
     .partial_flag(True) \
-    .dynamic_shape(True) \
-    .op_pattern("formatAgnostic") \
+    .attr("axis", "required", "int", "all") \
+    .attr("output_dtype", "optional", "type", "all") \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_None, DataType.F16_None) \
-    .dtype_format(DataType.F32_None, DataType.F32_None) \
+    .dtype_format(DataType.F16_Default, DataType.I32_Default) \
+    .dtype_format(DataType.F32_Default, DataType.I32_Default) \
     .get_op_info()
 
 
-@op_info_register(asinh_ds_op_info)
-def _asinh_ds_tbe():
-    """Asinh TBE register"""
+@op_info_register(arg_max_d_op_info)
+def _arg_max_tbe():
+    """Argmax TBE register"""
     return

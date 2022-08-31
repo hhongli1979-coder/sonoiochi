@@ -23,6 +23,9 @@ asinh_op_info = TBERegOp("Asinh") \
     .compute_cost(10) \
     .kernel_name("asinh") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .op_pattern("formatAgnostic") \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
