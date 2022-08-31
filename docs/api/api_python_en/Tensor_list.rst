@@ -59,6 +59,7 @@ Element-wise Methods
     mindspore.Tensor.cosh
     mindspore.Tensor.erf
     mindspore.Tensor.erfc
+    mindspore.Tensor.exp
     mindspore.Tensor.inv
     mindspore.Tensor.invert
     mindspore.Tensor.lerp
@@ -248,6 +249,7 @@ Other Methods
     :nosignatures:
 
     mindspore.Tensor.flush_from_cache
+    mindspore.Tensor.set_const_arg
 
 {% elif objname[0].istitle() %}
 {{ fullname | underline }}
@@ -260,6 +262,7 @@ Other Methods
 {{ fullname | underline }}
 
 .. autofunction:: {{ fullname }}
+
 {% endif %}
 
 ..

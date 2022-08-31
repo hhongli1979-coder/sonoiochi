@@ -99,6 +99,8 @@ from .sign import _sign_aicpu
 from .squeeze import _squeeze_aicpu
 from .acos import _acos_aicpu
 from .acos_grad import _acos_grad_aicpu
+from .max_pool3d_with_argmax import _max_pool3d_with_argmax_aicpu
+from .max_pool3d_grad_with_argmax import _max_pool3d_grad_with_argmax_aicpu
 from .real_div import _real_div_aicpu
 from .expand import _expand_aicpu
 from .expand_dims import _expand_dims_aicpu
@@ -151,6 +153,7 @@ from .add_v2 import _add_v2_aicpu
 from .masked_select import _masked_select_aicpu
 from .masked_select_grad import _masked_select_grad_aicpu
 from .maximum_grad_grad import _maximum_grad_grad_aicpu
+from .minimum_grad_grad import _minimum_grad_grad_aicpu
 from .mirror_pad_grad import _mirror_pad_grad_aicpu
 from .mul import _mul_aicpu
 from .non_max_suppression_with_overlaps import _non_max_suppression_with_overlaps_aicpu
@@ -344,3 +347,4 @@ from .unsorted_segment_sum import _unsorted_segment_sum_aicpu
 from .unsorted_segment_prod import _unsorted_segment_prod_aicpu
 from .hard_sigmoid import _hard_sigmoid_aicpu
 from .hard_sigmoid_grad import _hard_sigmoid_grad_aicpu
+from .sparse_reorder import _sparse_reorder_aicpu

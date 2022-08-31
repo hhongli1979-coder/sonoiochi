@@ -33,7 +33,7 @@
 #include "include/api/dual_abi_helper.h"
 #include "include/api/types.h"
 #include "include/dataset/iterator.h"
-#include "include/dataset/json_fwd.hpp"
+#include "nlohmann/json_fwd.hpp"
 #include "include/dataset/samplers.h"
 #include "include/dataset/text.h"
 
@@ -81,7 +81,7 @@ class ZipDataset;
 
 /// \class Dataset datasets.h
 /// \brief A base class to represent a dataset in the data pipeline.
-class MS_API Dataset : public std::enable_shared_from_this<Dataset> {
+class DATASET_API Dataset : public std::enable_shared_from_this<Dataset> {
  public:
   // need friend class so they can access the children_ field
   friend class Iterator;
@@ -640,7 +640,7 @@ class MS_API Dataset : public std::enable_shared_from_this<Dataset> {
 
 /// \class SchemaObj
 /// \brief A schema object to set column type, data type and data shape.
-class MS_API SchemaObj {
+class DATASET_API SchemaObj {
  public:
   /// \brief Constructor
   explicit SchemaObj(const std::string &schema_file = "") : SchemaObj(StringToChar(schema_file)) {}
@@ -763,7 +763,7 @@ class MS_API SchemaObj {
 
 /// \class BatchDataset
 /// \brief The result of applying Batch operator to the input dataset.
-class MS_API BatchDataset : public Dataset {
+class DATASET_API BatchDataset : public Dataset {
  public:
   /// \brief Constructor of BatchDataset.
   /// \note Combines batch_size number of consecutive rows into batches.
@@ -781,7 +781,7 @@ class MS_API BatchDataset : public Dataset {
 
 /// \class BucketBatchByLengthDataset
 /// \brief The result of applying BucketBatchByLength operator to the input dataset.
-class MS_API BucketBatchByLengthDataset : public Dataset {
+class DATASET_API BucketBatchByLengthDataset : public Dataset {
  public:
   /// \brief Constructor of BucketBatchByLengthDataset.
   /// \note Bucket elements according to their lengths. Each bucket will be padded and batched when
@@ -822,7 +822,7 @@ class MS_API BucketBatchByLengthDataset : public Dataset {
 
 /// \class ConcatDataset
 /// \brief The result of applying concat dataset operator to the input Dataset.
-class MS_API ConcatDataset : public Dataset {
+class DATASET_API ConcatDataset : public Dataset {
  public:
   /// \brief Constructor of ConcatDataset.
   /// \note Concat the datasets in the input.
@@ -835,7 +835,7 @@ class MS_API ConcatDataset : public Dataset {
 
 /// \class FilterDataset
 /// \brief The result of applying filter predicate to the input Dataset.
-class MS_API FilterDataset : public Dataset {
+class DATASET_API FilterDataset : public Dataset {
  public:
   /// \brief Constructor of FilterDataset.
   /// \note If input_columns is not provided or empty, all columns will be used.
@@ -851,7 +851,7 @@ class MS_API FilterDataset : public Dataset {
 
 /// \class MapDataset
 /// \brief The result of applying the Map operator to the input Dataset.
-class MS_API MapDataset : public Dataset {
+class DATASET_API MapDataset : public Dataset {
  public:
   /// \brief Constructor of MapDataset.
   /// \note Applies each operation in operations to this dataset.
@@ -881,7 +881,7 @@ class MS_API MapDataset : public Dataset {
 
 /// \class ProjectDataset
 /// \brief The result of applying the Project operator to the input Dataset.
-class MS_API ProjectDataset : public Dataset {
+class DATASET_API ProjectDataset : public Dataset {
  public:
   /// \brief Constructor of ProjectDataset.
   /// \note Applies project to the dataset.
@@ -895,7 +895,7 @@ class MS_API ProjectDataset : public Dataset {
 
 /// \class RenameDataset
 /// \brief The result of applying the Rename operator to the input Dataset.
-class MS_API RenameDataset : public Dataset {
+class DATASET_API RenameDataset : public Dataset {
  public:
   /// \brief Constructor of RenameDataset.
   /// \note Renames the columns in the input dataset.
@@ -911,7 +911,7 @@ class MS_API RenameDataset : public Dataset {
 
 /// \class RepeatDataset
 /// \brief The result of applying the Repeat operator to the input Dataset.
-class MS_API RepeatDataset : public Dataset {
+class DATASET_API RepeatDataset : public Dataset {
  public:
   /// \brief Constructor of RepeatDataset.
   /// \note Repeats this dataset count times. Repeat indefinitely if count is -1.
@@ -925,7 +925,7 @@ class MS_API RepeatDataset : public Dataset {
 
 /// \class ShuffleDataset
 /// \brief The result of applying the Shuffle operator to the input Dataset.
-class MS_API ShuffleDataset : public Dataset {
+class DATASET_API ShuffleDataset : public Dataset {
  public:
   /// \brief Constructor of ShuffleDataset.
   /// \note Randomly shuffles the rows of this dataset.
@@ -939,7 +939,7 @@ class MS_API ShuffleDataset : public Dataset {
 
 /// \class SkipDataset
 /// \brief The result of applying the Skip operator to the input Dataset.
-class MS_API SkipDataset : public Dataset {
+class DATASET_API SkipDataset : public Dataset {
  public:
   /// \brief Constructor of SkipDataset.
   /// \note Skips count elements in this dataset.
@@ -953,7 +953,7 @@ class MS_API SkipDataset : public Dataset {
 
 /// \class TakeDataset
 /// \brief The result of applying the Take operator to the input Dataset.
-class MS_API TakeDataset : public Dataset {
+class DATASET_API TakeDataset : public Dataset {
  public:
   /// \brief Constructor of TakeDataset.
   /// \note Takes count elements in this dataset.
@@ -967,7 +967,7 @@ class MS_API TakeDataset : public Dataset {
 
 /// \class ZipDataset
 /// \brief The result of applying the Zip operator to the input Dataset.
-class MS_API ZipDataset : public Dataset {
+class DATASET_API ZipDataset : public Dataset {
  public:
   /// \brief Constructor of ZipDataset.
   /// \note Applies zip to the dataset.
@@ -984,7 +984,7 @@ class MS_API ZipDataset : public Dataset {
 ///    compiler option '_GLIBCXX_USE_CXX11_ABI' while char is free of this restriction.
 ///    Check API `mindspore::dataset::Schema` and find more usage.
 /// \return Shared pointer to the current schema.
-std::shared_ptr<SchemaObj> MS_API SchemaCharIF(const std::vector<char> &schema_file);
+std::shared_ptr<SchemaObj> DATASET_API SchemaCharIF(const std::vector<char> &schema_file);
 
 /// \brief Function to create a SchemaObj.
 /// \param[in] schema_file Path of schema file (default = "", which means do not set the path).
@@ -997,13 +997,13 @@ std::shared_ptr<SchemaObj> MS_API SchemaCharIF(const std::vector<char> &schema_f
 ///      schema->add_column("label", mindspore::DataType::kNumberTypeUInt8, {1});
 ///      std::shared_ptr<Dataset> ds = RandomData(50, schema);
 /// \endcode
-inline std::shared_ptr<SchemaObj> MS_API Schema(const std::string &schema_file = "") {
+inline std::shared_ptr<SchemaObj> DATASET_API Schema(const std::string &schema_file = "") {
   return SchemaCharIF(StringToChar(schema_file));
 }
 
 /// \class AGNewsDataset
 /// \brief A source dataset that reads and parses AG News datasets.
-class MS_API AGNewsDataset : public Dataset {
+class DATASET_API AGNewsDataset : public Dataset {
  public:
   /// \brief Constructor of AGNewsDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -1043,17 +1043,18 @@ class MS_API AGNewsDataset : public Dataset {
 ///     specified only when num_shards is also specified (Default = 0).
 /// \param[in] cache Tensor cache to use.(default=nullptr which means no cache is used).
 /// \return Shared pointer to the AGNewsDataset.
-inline std::shared_ptr<AGNewsDataset> MS_API AGNews(const std::string &dataset_dir, const std::string &usage = "all",
-                                                    int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                    int32_t num_shards = 1, int32_t shard_id = 0,
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<AGNewsDataset> DATASET_API AGNews(const std::string &dataset_dir,
+                                                         const std::string &usage = "all", int64_t num_samples = 0,
+                                                         ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                         int32_t num_shards = 1, int32_t shard_id = 0,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<AGNewsDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                          num_shards, shard_id, cache);
 }
 
 /// \class AlbumDataset
 /// \brief A source dataset for reading and parsing Album dataset.
-class MS_API AlbumDataset : public Dataset {
+class DATASET_API AlbumDataset : public Dataset {
  public:
   /// \brief Constructor of AlbumDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -1121,7 +1122,7 @@ class MS_API AlbumDataset : public Dataset {
 ///      /* Note: As we defined before, each data dictionary owns keys "image", "label" and "id" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<AlbumDataset> MS_API
+inline std::shared_ptr<AlbumDataset> DATASET_API
 Album(const std::string &dataset_dir, const std::string &data_schema, const std::vector<std::string> &column_names = {},
       bool decode = false, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
       const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -1138,10 +1139,10 @@ Album(const std::string &dataset_dir, const std::string &data_schema, const std:
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the AlbumDataset
-inline std::shared_ptr<AlbumDataset> MS_API Album(const std::string &dataset_dir, const std::string &data_schema,
-                                                  const std::vector<std::string> &column_names, bool decode,
-                                                  const Sampler *sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<AlbumDataset> DATASET_API Album(const std::string &dataset_dir, const std::string &data_schema,
+                                                       const std::vector<std::string> &column_names, bool decode,
+                                                       const Sampler *sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<AlbumDataset>(StringToChar(dataset_dir), StringToChar(data_schema),
                                         VectorStringToChar(column_names), decode, sampler, cache);
 }
@@ -1155,17 +1156,17 @@ inline std::shared_ptr<AlbumDataset> MS_API Album(const std::string &dataset_dir
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the AlbumDataset.
-inline std::shared_ptr<AlbumDataset> MS_API Album(const std::string &dataset_dir, const std::string &data_schema,
-                                                  const std::vector<std::string> &column_names, bool decode,
-                                                  const std::reference_wrapper<Sampler> &sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<AlbumDataset> DATASET_API Album(const std::string &dataset_dir, const std::string &data_schema,
+                                                       const std::vector<std::string> &column_names, bool decode,
+                                                       const std::reference_wrapper<Sampler> &sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<AlbumDataset>(StringToChar(dataset_dir), StringToChar(data_schema),
                                         VectorStringToChar(column_names), decode, sampler, cache);
 }
 
 /// \class AmazonReviewDataset
 /// \brief A source dataset for reading and parsing Amazon Review Polarity and Amazon Review Full datasets.
-class MS_API AmazonReviewDataset : public Dataset {
+class DATASET_API AmazonReviewDataset : public Dataset {
  public:
   /// \brief Constructor of AmazonReviewDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -1219,19 +1220,17 @@ class MS_API AmazonReviewDataset : public Dataset {
 ///      /* Note: In AmazonReview dataset, each data dictionary owns keys "label", "title", "content" */
 ///      auto title = row["title"];
 /// \endcode
-inline std::shared_ptr<AmazonReviewDataset> MS_API AmazonReview(const std::string &dataset_dir,
-                                                                const std::string &usage = "all",
-                                                                int64_t num_samples = 0,
-                                                                ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                                int32_t num_shards = 1, int32_t shard_id = 0,
-                                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<AmazonReviewDataset> DATASET_API
+AmazonReview(const std::string &dataset_dir, const std::string &usage = "all", int64_t num_samples = 0,
+             ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1, int32_t shard_id = 0,
+             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<AmazonReviewDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                                num_shards, shard_id, cache);
 }
 
 /// \class Caltech256Dataset
 /// \brief A source dataset for reading and parsing Caltech256 dataset.
-class MS_API Caltech256Dataset : public Dataset {
+class DATASET_API Caltech256Dataset : public Dataset {
  public:
   /// \brief Constructor of Caltech256Dataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -1283,7 +1282,7 @@ class MS_API Caltech256Dataset : public Dataset {
 ///      /* Note: In Caltech256 dataset, each data dictionary has keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<Caltech256Dataset> MS_API
+inline std::shared_ptr<Caltech256Dataset> DATASET_API
 Caltech256(const std::string &dataset_dir, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
            bool decode = false, const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<Caltech256Dataset>(StringToChar(dataset_dir), decode, sampler, cache);
@@ -1296,9 +1295,9 @@ Caltech256(const std::string &dataset_dir, const std::shared_ptr<Sampler> &sampl
 /// \param[in] decode Decode the images after reading (default=false).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the Caltech256Dataset.
-inline std::shared_ptr<Caltech256Dataset> MS_API Caltech256(const std::string &dataset_dir, const Sampler *sampler,
-                                                            bool decode = false,
-                                                            const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<Caltech256Dataset> DATASET_API Caltech256(const std::string &dataset_dir, const Sampler *sampler,
+                                                                 bool decode = false,
+                                                                 const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<Caltech256Dataset>(StringToChar(dataset_dir), decode, sampler, cache);
 }
 
@@ -1309,16 +1308,16 @@ inline std::shared_ptr<Caltech256Dataset> MS_API Caltech256(const std::string &d
 /// \param[in] decode Decode the images after reading (default=false).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the Caltech256Dataset.
-inline std::shared_ptr<Caltech256Dataset> MS_API Caltech256(const std::string &dataset_dir,
-                                                            const std::reference_wrapper<Sampler> &sampler,
-                                                            bool decode = false,
-                                                            const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<Caltech256Dataset> DATASET_API Caltech256(const std::string &dataset_dir,
+                                                                 const std::reference_wrapper<Sampler> &sampler,
+                                                                 bool decode = false,
+                                                                 const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<Caltech256Dataset>(StringToChar(dataset_dir), decode, sampler, cache);
 }
 
 /// \class CelebADataset
 /// \brief A source dataset for reading and parsing CelebA dataset.
-class MS_API CelebADataset : public Dataset {
+class DATASET_API CelebADataset : public Dataset {
  public:
   /// \brief Constructor of CelebADataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -1382,7 +1381,7 @@ class MS_API CelebADataset : public Dataset {
 ///      /* Note: In CelebA dataset, each data dictionary owns keys "image" and "attr" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<CelebADataset> MS_API
+inline std::shared_ptr<CelebADataset> DATASET_API
 CelebA(const std::string &dataset_dir, const std::string &usage = "all",
        const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(), bool decode = false,
        const std::set<std::string> &extensions = {}, const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -1400,10 +1399,10 @@ CelebA(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] extensions Set of file extensions to be included in the dataset (default={}).
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the CelebADataset.
-inline std::shared_ptr<CelebADataset> MS_API CelebA(const std::string &dataset_dir, const std::string &usage,
-                                                    const Sampler *sampler, bool decode = false,
-                                                    const std::set<std::string> &extensions = {},
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<CelebADataset> DATASET_API CelebA(const std::string &dataset_dir, const std::string &usage,
+                                                         const Sampler *sampler, bool decode = false,
+                                                         const std::set<std::string> &extensions = {},
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<CelebADataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, decode,
                                          SetStringToChar(extensions), cache);
 }
@@ -1418,17 +1417,18 @@ inline std::shared_ptr<CelebADataset> MS_API CelebA(const std::string &dataset_d
 /// \param[in] extensions Set of file extensions to be included in the dataset (default={}).
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the CelebADataset.
-inline std::shared_ptr<CelebADataset> MS_API CelebA(const std::string &dataset_dir, const std::string &usage,
-                                                    const std::reference_wrapper<Sampler> &sampler, bool decode = false,
-                                                    const std::set<std::string> &extensions = {},
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<CelebADataset> DATASET_API CelebA(const std::string &dataset_dir, const std::string &usage,
+                                                         const std::reference_wrapper<Sampler> &sampler,
+                                                         bool decode = false,
+                                                         const std::set<std::string> &extensions = {},
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<CelebADataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, decode,
                                          SetStringToChar(extensions), cache);
 }
 
 /// \class Cifar10Dataset
 /// \brief A source dataset for reading and parsing Cifar10 dataset.
-class MS_API Cifar10Dataset : public Dataset {
+class DATASET_API Cifar10Dataset : public Dataset {
  public:
   /// \brief Constructor of Cifar10Dataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -1481,7 +1481,7 @@ class MS_API Cifar10Dataset : public Dataset {
 ///      /* Note: In CIFAR10 dataset, each data dictionary owns keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<Cifar10Dataset> MS_API
+inline std::shared_ptr<Cifar10Dataset> DATASET_API
 Cifar10(const std::string &dataset_dir, const std::string &usage = "all",
         const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
         const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -1495,9 +1495,9 @@ Cifar10(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the Cifar10Dataset.
-inline std::shared_ptr<Cifar10Dataset> MS_API Cifar10(const std::string &dataset_dir, const std::string &usage,
-                                                      const Sampler *sampler,
-                                                      const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<Cifar10Dataset> DATASET_API Cifar10(const std::string &dataset_dir, const std::string &usage,
+                                                           const Sampler *sampler,
+                                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<Cifar10Dataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
@@ -1508,15 +1508,15 @@ inline std::shared_ptr<Cifar10Dataset> MS_API Cifar10(const std::string &dataset
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the Cifar10Dataset.
-inline std::shared_ptr<Cifar10Dataset> MS_API Cifar10(const std::string &dataset_dir, const std::string &usage,
-                                                      const std::reference_wrapper<Sampler> &sampler,
-                                                      const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<Cifar10Dataset> DATASET_API Cifar10(const std::string &dataset_dir, const std::string &usage,
+                                                           const std::reference_wrapper<Sampler> &sampler,
+                                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<Cifar10Dataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
 /// \class Cifar100Dataset
 /// \brief A source dataset for reading and parsing Cifar100 dataset.
-class MS_API Cifar100Dataset : public Dataset {
+class DATASET_API Cifar100Dataset : public Dataset {
  public:
   /// \brief Constructor of Cifar100Dataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -1569,7 +1569,7 @@ class MS_API Cifar100Dataset : public Dataset {
 ///      /* Note: In CIFAR100 dataset, each dictionary has 3 keys: "image", "fine_label" and "coarse_label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<Cifar100Dataset> MS_API
+inline std::shared_ptr<Cifar100Dataset> DATASET_API
 Cifar100(const std::string &dataset_dir, const std::string &usage = "all",
          const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
          const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -1583,9 +1583,9 @@ Cifar100(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the Cifar100Dataset.
-inline std::shared_ptr<Cifar100Dataset> MS_API Cifar100(const std::string &dataset_dir, const std::string &usage,
-                                                        const Sampler *sampler,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<Cifar100Dataset> DATASET_API Cifar100(const std::string &dataset_dir, const std::string &usage,
+                                                             const Sampler *sampler,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<Cifar100Dataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
@@ -1596,15 +1596,15 @@ inline std::shared_ptr<Cifar100Dataset> MS_API Cifar100(const std::string &datas
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the Cifar100Dataset.
-inline std::shared_ptr<Cifar100Dataset> MS_API Cifar100(const std::string &dataset_dir, const std::string &usage,
-                                                        const std::reference_wrapper<Sampler> &sampler,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<Cifar100Dataset> DATASET_API Cifar100(const std::string &dataset_dir, const std::string &usage,
+                                                             const std::reference_wrapper<Sampler> &sampler,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<Cifar100Dataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
 /// \class CityscapesDataset
 /// \brief A source dataset for reading and parsing Cityscapes dataset.
-class MS_API CityscapesDataset : public Dataset {
+class DATASET_API CityscapesDataset : public Dataset {
  public:
   /// \brief Constructor of CityscapesDataset.
   /// \param[in] dataset_dir The dataset dir to be read.
@@ -1684,7 +1684,7 @@ class MS_API CityscapesDataset : public Dataset {
 ///      /* Note: In Cityscapes dataset, each data dictionary owns keys "image" and "task" */
 ///      auto task = row["task"];
 /// \endcode
-inline std::shared_ptr<CityscapesDataset> MS_API Cityscapes(
+inline std::shared_ptr<CityscapesDataset> DATASET_API Cityscapes(
   const std::string &dataset_dir, const std::string &usage, const std::string &quality_mode, const std::string &task,
   bool decode = false, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
   const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -1705,10 +1705,9 @@ inline std::shared_ptr<CityscapesDataset> MS_API Cityscapes(
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current CityscapesDataset.
-inline std::shared_ptr<CityscapesDataset> MS_API Cityscapes(const std::string &dataset_dir, const std::string &usage,
-                                                            const std::string &quality_mode, const std::string &task,
-                                                            bool decode, const Sampler *sampler,
-                                                            const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<CityscapesDataset> DATASET_API Cityscapes(
+  const std::string &dataset_dir, const std::string &usage, const std::string &quality_mode, const std::string &task,
+  bool decode, const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<CityscapesDataset>(StringToChar(dataset_dir), StringToChar(usage), StringToChar(quality_mode),
                                              StringToChar(task), decode, sampler, cache);
 }
@@ -1726,17 +1725,16 @@ inline std::shared_ptr<CityscapesDataset> MS_API Cityscapes(const std::string &d
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current CityscapesDataset.
-inline std::shared_ptr<CityscapesDataset> MS_API Cityscapes(const std::string &dataset_dir, const std::string &usage,
-                                                            const std::string &quality_mode, const std::string &task,
-                                                            bool decode, const std::reference_wrapper<Sampler> &sampler,
-                                                            const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<CityscapesDataset> DATASET_API Cityscapes(
+  const std::string &dataset_dir, const std::string &usage, const std::string &quality_mode, const std::string &task,
+  bool decode, const std::reference_wrapper<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<CityscapesDataset>(StringToChar(dataset_dir), StringToChar(usage), StringToChar(quality_mode),
                                              StringToChar(task), decode, sampler, cache);
 }
 
 /// \class CLUEDataset
 /// \brief A source dataset for reading and parsing CLUE dataset.
-class MS_API CLUEDataset : public Dataset {
+class DATASET_API CLUEDataset : public Dataset {
  public:
   /// \brief Constructor of CLUEDataset.
   /// \param[in] dataset_files List of files to be read to search for a pattern of files. The list
@@ -1793,18 +1791,19 @@ class MS_API CLUEDataset : public Dataset {
 ///
 ///      auto text = row["sentence1"];
 /// \endcode
-inline std::shared_ptr<CLUEDataset> MS_API CLUE(const std::vector<std::string> &dataset_files,
-                                                const std::string &task = "AFQMC", const std::string &usage = "train",
-                                                int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                int32_t num_shards = 1, int32_t shard_id = 0,
-                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<CLUEDataset> DATASET_API CLUE(const std::vector<std::string> &dataset_files,
+                                                     const std::string &task = "AFQMC",
+                                                     const std::string &usage = "train", int64_t num_samples = 0,
+                                                     ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1,
+                                                     int32_t shard_id = 0,
+                                                     const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<CLUEDataset>(VectorStringToChar(dataset_files), StringToChar(task), StringToChar(usage),
                                        num_samples, shuffle, num_shards, shard_id, cache);
 }
 
 /// \class CMUArcticDataset
 /// \brief A source dataset for reading and parsing CMUArctic dataset.
-class MS_API CMUArcticDataset : public Dataset {
+class DATASET_API CMUArcticDataset : public Dataset {
  public:
   /// \brief Constructor of CMUArcticDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -1862,7 +1861,7 @@ class MS_API CMUArcticDataset : public Dataset {
 ///         and "utterance_id" */
 ///      auto waveform = row["waveform"];
 /// \endcode
-inline std::shared_ptr<CMUArcticDataset> MS_API
+inline std::shared_ptr<CMUArcticDataset> DATASET_API
 CMUArctic(const std::string &dataset_dir, const std::string &name = "aew",
           const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
           const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -1877,9 +1876,9 @@ CMUArctic(const std::string &dataset_dir, const std::string &name = "aew",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the CMUArcticDataset.
-inline std::shared_ptr<CMUArcticDataset> MS_API CMUArctic(const std::string &dataset_dir, const std::string &name,
-                                                          const Sampler *sampler,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<CMUArcticDataset> DATASET_API CMUArctic(const std::string &dataset_dir, const std::string &name,
+                                                               const Sampler *sampler,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<CMUArcticDataset>(StringToChar(dataset_dir), StringToChar(name), sampler, cache);
 }
 
@@ -1891,15 +1890,15 @@ inline std::shared_ptr<CMUArcticDataset> MS_API CMUArctic(const std::string &dat
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the CMUArcticDataset.
-inline std::shared_ptr<CMUArcticDataset> MS_API CMUArctic(const std::string &dataset_dir, const std::string &name,
-                                                          const std::reference_wrapper<Sampler> sampler,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<CMUArcticDataset> DATASET_API CMUArctic(const std::string &dataset_dir, const std::string &name,
+                                                               const std::reference_wrapper<Sampler> sampler,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<CMUArcticDataset>(StringToChar(dataset_dir), StringToChar(name), sampler, cache);
 }
 
 /// \class CocoDataset
 /// \brief A source dataset for reading and parsing Coco dataset.
-class MS_API CocoDataset : public Dataset {
+class DATASET_API CocoDataset : public Dataset {
  public:
   /// \brief Constructor of CocoDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -1977,7 +1976,7 @@ class MS_API CocoDataset : public Dataset {
 ///      /* Note: In COCO dataset, each dictionary has keys "image" and "annotation" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<CocoDataset> MS_API
+inline std::shared_ptr<CocoDataset> DATASET_API
 Coco(const std::string &dataset_dir, const std::string &annotation_file, const std::string &task = "Detection",
      const bool &decode = false, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
      const std::shared_ptr<DatasetCache> &cache = nullptr, const bool &extra_metadata = false) {
@@ -2004,10 +2003,11 @@ Coco(const std::string &dataset_dir, const std::string &annotation_file, const s
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \param[in] extra_metadata Flag to add extra meta-data to row. (default=false).
 /// \return Shared pointer to the CocoDataset.
-inline std::shared_ptr<CocoDataset> MS_API Coco(const std::string &dataset_dir, const std::string &annotation_file,
-                                                const std::string &task, const bool &decode, const Sampler *sampler,
-                                                const std::shared_ptr<DatasetCache> &cache = nullptr,
-                                                const bool &extra_metadata = false) {
+inline std::shared_ptr<CocoDataset> DATASET_API Coco(const std::string &dataset_dir, const std::string &annotation_file,
+                                                     const std::string &task, const bool &decode,
+                                                     const Sampler *sampler,
+                                                     const std::shared_ptr<DatasetCache> &cache = nullptr,
+                                                     const bool &extra_metadata = false) {
   return std::make_shared<CocoDataset>(StringToChar(dataset_dir), StringToChar(annotation_file), StringToChar(task),
                                        decode, sampler, cache, extra_metadata);
 }
@@ -2031,18 +2031,18 @@ inline std::shared_ptr<CocoDataset> MS_API Coco(const std::string &dataset_dir, 
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \param[in] extra_metadata Flag to add extra meta-data to row. (default=false).
 /// \return Shared pointer to the CocoDataset.
-inline std::shared_ptr<CocoDataset> MS_API Coco(const std::string &dataset_dir, const std::string &annotation_file,
-                                                const std::string &task, const bool &decode,
-                                                const std::reference_wrapper<Sampler> &sampler,
-                                                const std::shared_ptr<DatasetCache> &cache = nullptr,
-                                                const bool &extra_metadata = false) {
+inline std::shared_ptr<CocoDataset> DATASET_API Coco(const std::string &dataset_dir, const std::string &annotation_file,
+                                                     const std::string &task, const bool &decode,
+                                                     const std::reference_wrapper<Sampler> &sampler,
+                                                     const std::shared_ptr<DatasetCache> &cache = nullptr,
+                                                     const bool &extra_metadata = false) {
   return std::make_shared<CocoDataset>(StringToChar(dataset_dir), StringToChar(annotation_file), StringToChar(task),
                                        decode, sampler, cache, extra_metadata);
 }
 
 /// \class CoNLL2000Dataset
 /// \brief A source dataset for reading and parsing CoNLL2000Dataset.
-class MS_API CoNLL2000Dataset : public Dataset {
+class DATASET_API CoNLL2000Dataset : public Dataset {
  public:
   /// \brief Constructor of CoNLL2000Dataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -2095,18 +2095,19 @@ class MS_API CoNLL2000Dataset : public Dataset {
 ///      /* Note: In CoNLL2000 dataset, each dictionary has keys "word", "pos_tag", "chunk_tag" */
 ///      auto word = row["word"];
 /// \endcode
-inline std::shared_ptr<CoNLL2000Dataset> MS_API CoNLL2000(const std::string &dataset_dir,
-                                                          const std::string &usage = "all", int64_t num_samples = 0,
-                                                          ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                          int32_t num_shards = 1, int32_t shard_id = 0,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<CoNLL2000Dataset> DATASET_API CoNLL2000(const std::string &dataset_dir,
+                                                               const std::string &usage = "all",
+                                                               int64_t num_samples = 0,
+                                                               ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                               int32_t num_shards = 1, int32_t shard_id = 0,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<CoNLL2000Dataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                             num_shards, shard_id, cache);
 }
 
 /// \class CSVDataset
 /// \brief A source dataset that reads and parses comma-separated values (CSV) datasets.
-class MS_API CSVDataset : public Dataset {
+class DATASET_API CSVDataset : public Dataset {
  public:
   /// \brief Constructor of CSVDataset.
   /// \param[in] dataset_files List of files to be read to search for a pattern of files. The list
@@ -2172,12 +2173,13 @@ class MS_API CSVDataset : public Dataset {
 ///      /* Note: As we defined before, the dataset has column "col1", "col2", "col3" and "col4" */
 ///      auto col1 = row["col1"];
 /// \endcode
-inline std::shared_ptr<CSVDataset> MS_API CSV(const std::vector<std::string> &dataset_files, char field_delim = ',',
-                                              const std::vector<std::shared_ptr<CsvBase>> &column_defaults = {},
-                                              const std::vector<std::string> &column_names = {},
-                                              int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                              int32_t num_shards = 1, int32_t shard_id = 0,
-                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<CSVDataset> DATASET_API CSV(const std::vector<std::string> &dataset_files,
+                                                   char field_delim = ',',
+                                                   const std::vector<std::shared_ptr<CsvBase>> &column_defaults = {},
+                                                   const std::vector<std::string> &column_names = {},
+                                                   int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                   int32_t num_shards = 1, int32_t shard_id = 0,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<CSVDataset>(VectorStringToChar(dataset_files), field_delim, column_defaults,
                                       VectorStringToChar(column_names), num_samples, shuffle, num_shards, shard_id,
                                       cache);
@@ -2185,7 +2187,7 @@ inline std::shared_ptr<CSVDataset> MS_API CSV(const std::vector<std::string> &da
 
 /// \class DBpediaDataset
 /// \brief A source dataset for reading and parsing DBpedia dataset.
-class MS_API DBpediaDataset : public Dataset {
+class DATASET_API DBpediaDataset : public Dataset {
  public:
   /// \brief Constructor of DBpediaDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -2223,18 +2225,18 @@ class MS_API DBpediaDataset : public Dataset {
 ///     specified only when num_shards is also specified (Default = 0).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the DBpediaDataset
-inline std::shared_ptr<DBpediaDataset> MS_API DBpedia(const std::string &dataset_dir, const std::string &usage = "all",
-                                                      int64_t num_samples = 0,
-                                                      ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                      int32_t num_shards = 1, int32_t shard_id = 0,
-                                                      const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<DBpediaDataset> DATASET_API DBpedia(const std::string &dataset_dir,
+                                                           const std::string &usage = "all", int64_t num_samples = 0,
+                                                           ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                           int32_t num_shards = 1, int32_t shard_id = 0,
+                                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<DBpediaDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                           num_shards, shard_id, cache);
 }
 
 /// \class DIV2KDataset
 /// \brief A source dataset for reading and parsing DIV2K dataset.
-class MS_API DIV2KDataset : public Dataset {
+class DATASET_API DIV2KDataset : public Dataset {
  public:
   /// \brief Constructor of DIV2KDataset.
   /// \param[in] dataset_dir The dataset dir to be read.
@@ -2305,7 +2307,7 @@ class MS_API DIV2KDataset : public Dataset {
 ///      /* Note: In DIV2K dataset, each dictionary has keys "hr_image" and "lr_image" */
 ///      auto hr_image = row["hr_image"];
 /// \endcode
-inline std::shared_ptr<DIV2KDataset> MS_API
+inline std::shared_ptr<DIV2KDataset> DATASET_API
 DIV2K(const std::string &dataset_dir, const std::string &usage, const std::string &downgrade, int32_t scale,
       bool decode = false, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
       const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -2324,10 +2326,10 @@ DIV2K(const std::string &dataset_dir, const std::string &usage, const std::strin
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current DIV2KDataset.
-inline std::shared_ptr<DIV2KDataset> MS_API DIV2K(const std::string &dataset_dir, const std::string &usage,
-                                                  const std::string &downgrade, int32_t scale, bool decode,
-                                                  const Sampler *sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<DIV2KDataset> DATASET_API DIV2K(const std::string &dataset_dir, const std::string &usage,
+                                                       const std::string &downgrade, int32_t scale, bool decode,
+                                                       const Sampler *sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<DIV2KDataset>(StringToChar(dataset_dir), StringToChar(usage), StringToChar(downgrade), scale,
                                         decode, sampler, cache);
 }
@@ -2343,17 +2345,17 @@ inline std::shared_ptr<DIV2KDataset> MS_API DIV2K(const std::string &dataset_dir
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current DIV2KDataset.
-inline std::shared_ptr<DIV2KDataset> MS_API DIV2K(const std::string &dataset_dir, const std::string &usage,
-                                                  const std::string &downgrade, int32_t scale, bool decode,
-                                                  const std::reference_wrapper<Sampler> &sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<DIV2KDataset> DATASET_API DIV2K(const std::string &dataset_dir, const std::string &usage,
+                                                       const std::string &downgrade, int32_t scale, bool decode,
+                                                       const std::reference_wrapper<Sampler> &sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<DIV2KDataset>(StringToChar(dataset_dir), StringToChar(usage), StringToChar(downgrade), scale,
                                         decode, sampler, cache);
 }
 
 /// \class EMnistDataset
 /// \brief A source dataset for reading and parsing EMnist dataset.
-class MS_API EMnistDataset : public Dataset {
+class DATASET_API EMnistDataset : public Dataset {
  public:
   /// \brief Constructor of EMnistDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -2413,7 +2415,7 @@ class MS_API EMnistDataset : public Dataset {
 ///      /* Note: In EMNIST dataset dataset, each dictionary has keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<EMnistDataset> MS_API
+inline std::shared_ptr<EMnistDataset> DATASET_API
 EMnist(const std::string &dataset_dir, const std::string &name, const std::string &usage = "all",
        const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
        const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -2429,9 +2431,9 @@ EMnist(const std::string &dataset_dir, const std::string &name, const std::strin
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current EMnistDataset.
-inline std::shared_ptr<EMnistDataset> MS_API EMnist(const std::string &dataset_dir, const std::string &usage,
-                                                    const std::string &name, const Sampler *sampler,
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<EMnistDataset> DATASET_API EMnist(const std::string &dataset_dir, const std::string &usage,
+                                                         const std::string &name, const Sampler *sampler,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<EMnistDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler,
                                          cache);
 }
@@ -2444,17 +2446,17 @@ inline std::shared_ptr<EMnistDataset> MS_API EMnist(const std::string &dataset_d
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current EMnistDataset.
-inline std::shared_ptr<EMnistDataset> MS_API EMnist(const std::string &dataset_dir, const std::string &name,
-                                                    const std::string &usage,
-                                                    const std::reference_wrapper<Sampler> &sampler,
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<EMnistDataset> DATASET_API EMnist(const std::string &dataset_dir, const std::string &name,
+                                                         const std::string &usage,
+                                                         const std::reference_wrapper<Sampler> &sampler,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<EMnistDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler,
                                          cache);
 }
 
 /// \class EnWik9Dataset
 /// \brief A source dataset for reading and parsing EnWik9 dataset.
-class MS_API EnWik9Dataset : public Dataset {
+class DATASET_API EnWik9Dataset : public Dataset {
  public:
   /// \brief Function to create a EnWik9Dataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -2490,16 +2492,16 @@ class MS_API EnWik9Dataset : public Dataset {
 ///     specified only when num_shards is also specified (Default = 0).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the EnWik9Dataset.
-inline std::shared_ptr<EnWik9Dataset> MS_API EnWik9(const std::string &dataset_dir, int64_t num_samples = 0,
-                                                    ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1,
-                                                    int32_t shard_id = 0,
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<EnWik9Dataset> DATASET_API EnWik9(const std::string &dataset_dir, int64_t num_samples = 0,
+                                                         ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                         int32_t num_shards = 1, int32_t shard_id = 0,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<EnWik9Dataset>(StringToChar(dataset_dir), num_samples, shuffle, num_shards, shard_id, cache);
 }
 
 /// \class FakeImageDataset
 /// \brief A source dataset for generating fake images.
-class MS_API FakeImageDataset : public Dataset {
+class DATASET_API FakeImageDataset : public Dataset {
  public:
   /// \brief Constructor of FakeImageDataset.
   /// \param[in] num_images The number of images to generate, which must be positive.
@@ -2547,7 +2549,7 @@ class MS_API FakeImageDataset : public Dataset {
 ///    given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current FakeDataset.
-inline std::shared_ptr<FakeImageDataset> MS_API
+inline std::shared_ptr<FakeImageDataset> DATASET_API
 FakeImage(int32_t num_images = 1000, const std::vector<int32_t> &image_size = {224, 224, 3}, int32_t num_classes = 10,
           int32_t base_seed = 0, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
           const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -2563,10 +2565,11 @@ FakeImage(int32_t num_images = 1000, const std::vector<int32_t> &image_size = {2
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current FakeImageDataset.
-inline std::shared_ptr<FakeImageDataset> MS_API FakeImage(int32_t num_images, const std::vector<int32_t> &image_size,
-                                                          int32_t num_classes, int32_t base_seed,
-                                                          const Sampler *sampler,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<FakeImageDataset> DATASET_API FakeImage(int32_t num_images,
+                                                               const std::vector<int32_t> &image_size,
+                                                               int32_t num_classes, int32_t base_seed,
+                                                               const Sampler *sampler,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<FakeImageDataset>(num_images, image_size, num_classes, base_seed, sampler, cache);
 }
 
@@ -2579,16 +2582,17 @@ inline std::shared_ptr<FakeImageDataset> MS_API FakeImage(int32_t num_images, co
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current FakeImageDataset.
-inline std::shared_ptr<FakeImageDataset> MS_API FakeImage(int32_t num_images, const std::vector<int32_t> &image_size,
-                                                          int32_t num_classes, int32_t base_seed,
-                                                          const std::reference_wrapper<Sampler> &sampler,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<FakeImageDataset> DATASET_API FakeImage(int32_t num_images,
+                                                               const std::vector<int32_t> &image_size,
+                                                               int32_t num_classes, int32_t base_seed,
+                                                               const std::reference_wrapper<Sampler> &sampler,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<FakeImageDataset>(num_images, image_size, num_classes, base_seed, sampler, cache);
 }
 
 /// \class FashionMnistDataset
 /// \brief A source dataset that reads and parses FASHION-MNIST dataset.
-class MS_API FashionMnistDataset : public Dataset {
+class DATASET_API FashionMnistDataset : public Dataset {
  public:
   /// \brief Constructor of FashionMnistDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -2627,7 +2631,7 @@ class MS_API FashionMnistDataset : public Dataset {
 ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the FashionMnistDataset.
-inline std::shared_ptr<FashionMnistDataset> MS_API
+inline std::shared_ptr<FashionMnistDataset> DATASET_API
 FashionMnist(const std::string &dataset_dir, const std::string &usage = "all",
              const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
              const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -2641,9 +2645,9 @@ FashionMnist(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the FashionMnistDataset.
-inline std::shared_ptr<FashionMnistDataset> MS_API FashionMnist(const std::string &dataset_dir,
-                                                                const std::string &usage, const Sampler *sampler,
-                                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<FashionMnistDataset> DATASET_API
+FashionMnist(const std::string &dataset_dir, const std::string &usage, const Sampler *sampler,
+             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<FashionMnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
@@ -2654,16 +2658,15 @@ inline std::shared_ptr<FashionMnistDataset> MS_API FashionMnist(const std::strin
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the FashionMnistDataset.
-inline std::shared_ptr<FashionMnistDataset> MS_API FashionMnist(const std::string &dataset_dir,
-                                                                const std::string &usage,
-                                                                const std::reference_wrapper<Sampler> &sampler,
-                                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<FashionMnistDataset> DATASET_API
+FashionMnist(const std::string &dataset_dir, const std::string &usage, const std::reference_wrapper<Sampler> &sampler,
+             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<FashionMnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
 /// \class FlickrDataset
 /// \brief A source dataset for reading and parsing Flickr dataset.
-class MS_API FlickrDataset : public Dataset {
+class DATASET_API FlickrDataset : public Dataset {
  public:
   /// \brief Constructor of FlickrDataset.
   /// \param[in] dataset_dir The dataset dir to be read
@@ -2721,7 +2724,7 @@ class MS_API FlickrDataset : public Dataset {
 ///      /* Note: In FLICKR dataset, each dictionary has keys "image" and "annotation" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<FlickrDataset> MS_API
+inline std::shared_ptr<FlickrDataset> DATASET_API
 Flickr(const std::string &dataset_dir, const std::string &annotation_file, bool decode = false,
        const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
        const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -2737,9 +2740,10 @@ Flickr(const std::string &dataset_dir, const std::string &annotation_file, bool 
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current FlickrDataset
-inline std::shared_ptr<FlickrDataset> MS_API Flickr(const std::string &dataset_dir, const std::string &annotation_file,
-                                                    bool decode, const Sampler *sampler,
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<FlickrDataset> DATASET_API Flickr(const std::string &dataset_dir,
+                                                         const std::string &annotation_file, bool decode,
+                                                         const Sampler *sampler,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<FlickrDataset>(StringToChar(dataset_dir), StringToChar(annotation_file), decode, sampler,
                                          cache);
 }
@@ -2752,16 +2756,17 @@ inline std::shared_ptr<FlickrDataset> MS_API Flickr(const std::string &dataset_d
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current FlickrDataset
-inline std::shared_ptr<FlickrDataset> MS_API Flickr(const std::string &dataset_dir, const std::string &annotation_file,
-                                                    bool decode, const std::reference_wrapper<Sampler> &sampler,
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<FlickrDataset> DATASET_API Flickr(const std::string &dataset_dir,
+                                                         const std::string &annotation_file, bool decode,
+                                                         const std::reference_wrapper<Sampler> &sampler,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<FlickrDataset>(StringToChar(dataset_dir), StringToChar(annotation_file), decode, sampler,
                                          cache);
 }
 
 /// \class GTZANDataset
 /// \brief A source dataset for reading and parsing GTZAN dataset.
-class MS_API GTZANDataset : public Dataset {
+class DATASET_API GTZANDataset : public Dataset {
  public:
   /// \brief Constructor of GTZANDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -2813,7 +2818,7 @@ class MS_API GTZANDataset : public Dataset {
 ///      /* Note: In GTZAN dataset, each data dictionary has keys "waveform", "sample_rate" and "label" */
 ///      auto waveform = row["waveform"];
 /// \endcode
-inline std::shared_ptr<GTZANDataset> MS_API
+inline std::shared_ptr<GTZANDataset> DATASET_API
 GTZAN(const std::string &dataset_dir, const std::string &usage = "all",
       const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
       const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -2827,9 +2832,9 @@ GTZAN(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the GTZANDataset.
-inline std::shared_ptr<GTZANDataset> MS_API GTZAN(const std::string &dataset_dir, const std::string &usage,
-                                                  const Sampler *sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<GTZANDataset> DATASET_API GTZAN(const std::string &dataset_dir, const std::string &usage,
+                                                       const Sampler *sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<GTZANDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
@@ -2840,15 +2845,15 @@ inline std::shared_ptr<GTZANDataset> MS_API GTZAN(const std::string &dataset_dir
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the GTZANDataset.
-inline std::shared_ptr<GTZANDataset> MS_API GTZAN(const std::string &dataset_dir, const std::string &usage,
-                                                  const std::reference_wrapper<Sampler> sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<GTZANDataset> DATASET_API GTZAN(const std::string &dataset_dir, const std::string &usage,
+                                                       const std::reference_wrapper<Sampler> sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<GTZANDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
 /// \class ImageFolderDataset
 /// \brief A source dataset that reads images from a tree of directories.
-class MS_API ImageFolderDataset : public Dataset {
+class DATASET_API ImageFolderDataset : public Dataset {
  public:
   /// \brief Constructor of ImageFolderDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -2917,7 +2922,7 @@ class MS_API ImageFolderDataset : public Dataset {
 ///      /* Note: In ImageFolder dataset, each data dictionary has keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<ImageFolderDataset> MS_API
+inline std::shared_ptr<ImageFolderDataset> DATASET_API
 ImageFolder(const std::string &dataset_dir, bool decode = false,
             const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
             const std::set<std::string> &extensions = {}, const std::map<std::string, int32_t> &class_indexing = {},
@@ -2937,11 +2942,9 @@ ImageFolder(const std::string &dataset_dir, bool decode = false,
 /// \param[in] class_indexing a class name to label map.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the ImageFolderDataset.
-inline std::shared_ptr<ImageFolderDataset> MS_API ImageFolder(const std::string &dataset_dir, bool decode,
-                                                              const Sampler *sampler,
-                                                              const std::set<std::string> &extensions = {},
-                                                              const std::map<std::string, int32_t> &class_indexing = {},
-                                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<ImageFolderDataset> DATASET_API ImageFolder(
+  const std::string &dataset_dir, bool decode, const Sampler *sampler, const std::set<std::string> &extensions = {},
+  const std::map<std::string, int32_t> &class_indexing = {}, const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<ImageFolderDataset>(StringToChar(dataset_dir), decode, sampler, SetStringToChar(extensions),
                                               MapStringToChar(class_indexing), cache);
 }
@@ -2957,18 +2960,17 @@ inline std::shared_ptr<ImageFolderDataset> MS_API ImageFolder(const std::string 
 /// \param[in] class_indexing a class name to label map.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the ImageFolderDataset.
-inline std::shared_ptr<ImageFolderDataset> MS_API ImageFolder(const std::string &dataset_dir, bool decode,
-                                                              const std::reference_wrapper<Sampler> &sampler,
-                                                              const std::set<std::string> &extensions = {},
-                                                              const std::map<std::string, int32_t> &class_indexing = {},
-                                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<ImageFolderDataset> DATASET_API
+ImageFolder(const std::string &dataset_dir, bool decode, const std::reference_wrapper<Sampler> &sampler,
+            const std::set<std::string> &extensions = {}, const std::map<std::string, int32_t> &class_indexing = {},
+            const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<ImageFolderDataset>(StringToChar(dataset_dir), decode, sampler, SetStringToChar(extensions),
                                               MapStringToChar(class_indexing), cache);
 }
 
 /// \class IMDBDataset
 /// \brief A source dataset for reading and parsing IMDB dataset.
-class MS_API IMDBDataset : public Dataset {
+class DATASET_API IMDBDataset : public Dataset {
  public:
   /// \brief Constructor of IMDBDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -3021,7 +3023,7 @@ class MS_API IMDBDataset : public Dataset {
 ///      /* Note: In IMDB dataset, each data dictionary has keys "text" and "label" */
 ///      auto text = row["text"];
 /// \endcode
-inline std::shared_ptr<IMDBDataset> MS_API
+inline std::shared_ptr<IMDBDataset> DATASET_API
 IMDB(const std::string &dataset_dir, const std::string &usage = "all",
      const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
      const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -3035,9 +3037,9 @@ IMDB(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the IMDBDataset.
-inline std::shared_ptr<IMDBDataset> MS_API IMDB(const std::string &dataset_dir, const std::string &usage,
-                                                const Sampler *sampler,
-                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<IMDBDataset> DATASET_API IMDB(const std::string &dataset_dir, const std::string &usage,
+                                                     const Sampler *sampler,
+                                                     const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<IMDBDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
@@ -3048,15 +3050,15 @@ inline std::shared_ptr<IMDBDataset> MS_API IMDB(const std::string &dataset_dir, 
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the IMDBDataset.
-inline std::shared_ptr<IMDBDataset> MS_API IMDB(const std::string &dataset_dir, const std::string &usage,
-                                                const std::reference_wrapper<Sampler> &sampler,
-                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<IMDBDataset> DATASET_API IMDB(const std::string &dataset_dir, const std::string &usage,
+                                                     const std::reference_wrapper<Sampler> &sampler,
+                                                     const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<IMDBDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
 /// \class IWSLT2016Dataset.
 /// \brief A source dataset for reading and parsing IWSLT2016 dataset.
-class MS_API IWSLT2016Dataset : public Dataset {
+class DATASET_API IWSLT2016Dataset : public Dataset {
  public:
   /// \brief Constructor of IWSLT2016Dataset.
   /// \note The generated dataset has two columns ["text", "translation"].
@@ -3103,7 +3105,7 @@ class MS_API IWSLT2016Dataset : public Dataset {
 ///     specified only when num_shards is also specified (Default = 0).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the IWSLT2016Dataset.
-inline std::shared_ptr<IWSLT2016Dataset> MS_API
+inline std::shared_ptr<IWSLT2016Dataset> DATASET_API
 IWSLT2016(const std::string &dataset_dir, const std::string &usage = "all",
           const std::vector<std::string> &language_pair = {"de", "en"}, const std::string &valid_set = "tst2013",
           const std::string &test_set = "tst2014", int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
@@ -3115,7 +3117,7 @@ IWSLT2016(const std::string &dataset_dir, const std::string &usage = "all",
 
 /// \class IWSLT2017Dataset.
 /// \brief A source dataset for reading and parsing IWSLT2017 dataset.
-class MS_API IWSLT2017Dataset : public Dataset {
+class DATASET_API IWSLT2017Dataset : public Dataset {
  public:
   /// \brief Constructor of IWSLT2017Dataset.
   /// \note The generated dataset has two columns ["text", "translation"].
@@ -3158,13 +3160,11 @@ class MS_API IWSLT2017Dataset : public Dataset {
 ///     specified only when num_shards is also specified (Default = 0).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the IWSLT2017Dataset.
-inline std::shared_ptr<IWSLT2017Dataset> MS_API IWSLT2017(const std::string &dataset_dir,
-                                                          const std::string &usage = "all",
-                                                          const std::vector<std::string> &language_pair = {"de", "en"},
-                                                          int64_t num_samples = 0,
-                                                          ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                          int32_t num_shards = 1, int32_t shard_id = 0,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<IWSLT2017Dataset> DATASET_API
+IWSLT2017(const std::string &dataset_dir, const std::string &usage = "all",
+          const std::vector<std::string> &language_pair = {"de", "en"}, int64_t num_samples = 0,
+          ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1, int32_t shard_id = 0,
+          const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<IWSLT2017Dataset>(StringToChar(dataset_dir), StringToChar(usage),
                                             VectorStringToChar(language_pair), num_samples, shuffle, num_shards,
                                             shard_id, cache);
@@ -3172,7 +3172,7 @@ inline std::shared_ptr<IWSLT2017Dataset> MS_API IWSLT2017(const std::string &dat
 
 /// \class KITTIDataset
 /// \brief A source dataset that reads KITTI images and labels.
-class MS_API KITTIDataset : public Dataset {
+class DATASET_API KITTIDataset : public Dataset {
  public:
   /// \brief Constructor of KITTIDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -3230,7 +3230,7 @@ class MS_API KITTIDataset : public Dataset {
 ///      /* Note: In KITTI dataset, each dictionary has key "image" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<KITTIDataset> MS_API
+inline std::shared_ptr<KITTIDataset> DATASET_API
 KITTI(const std::string &dataset_dir, const std::string &usage = "train", bool decode = false,
       const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
       const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -3247,9 +3247,9 @@ KITTI(const std::string &dataset_dir, const std::string &usage = "train", bool d
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<KITTIDataset> MS_API KITTI(const std::string &dataset_dir, const std::string &usage, bool decode,
-                                                  const Sampler *sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<KITTIDataset> DATASET_API KITTI(const std::string &dataset_dir, const std::string &usage,
+                                                       bool decode, const Sampler *sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<KITTIDataset>(StringToChar(dataset_dir), StringToChar(usage), decode, sampler, cache);
 }
 
@@ -3263,15 +3263,15 @@ inline std::shared_ptr<KITTIDataset> MS_API KITTI(const std::string &dataset_dir
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<KITTIDataset> MS_API KITTI(const std::string &dataset_dir, const std::string &usage, bool decode,
-                                                  const std::reference_wrapper<Sampler> &sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<KITTIDataset> DATASET_API KITTI(const std::string &dataset_dir, const std::string &usage,
+                                                       bool decode, const std::reference_wrapper<Sampler> &sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<KITTIDataset>(StringToChar(dataset_dir), StringToChar(usage), decode, sampler, cache);
 }
 
 /// \class KMnistDataset.
 /// \brief A source dataset for reading and parsing KMnist dataset.
-class MS_API KMnistDataset : public Dataset {
+class DATASET_API KMnistDataset : public Dataset {
  public:
   /// \brief Function to create a KMnistDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -3313,7 +3313,7 @@ class MS_API KMnistDataset : public Dataset {
 ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current KMnistDataset.
-inline std::shared_ptr<KMnistDataset> MS_API
+inline std::shared_ptr<KMnistDataset> DATASET_API
 KMnist(const std::string &dataset_dir, const std::string &usage = "all",
        const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
        const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -3327,9 +3327,9 @@ KMnist(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current KMnistDataset.
-inline std::shared_ptr<KMnistDataset> MS_API KMnist(const std::string &dataset_dir, const std::string &usage,
-                                                    const Sampler *sampler,
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<KMnistDataset> DATASET_API KMnist(const std::string &dataset_dir, const std::string &usage,
+                                                         const Sampler *sampler,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<KMnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
@@ -3340,15 +3340,15 @@ inline std::shared_ptr<KMnistDataset> MS_API KMnist(const std::string &dataset_d
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current KMnistDataset.
-inline std::shared_ptr<KMnistDataset> MS_API KMnist(const std::string &dataset_dir, const std::string &usage,
-                                                    const std::reference_wrapper<Sampler> &sampler,
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<KMnistDataset> DATASET_API KMnist(const std::string &dataset_dir, const std::string &usage,
+                                                         const std::reference_wrapper<Sampler> &sampler,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<KMnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
 /// \class LFWDataset
 /// \brief A source dataset for reading and parsing LFW dataset.
-class MS_API LFWDataset : public Dataset {
+class DATASET_API LFWDataset : public Dataset {
  public:
   /// \brief Constructor of LFWDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -3418,7 +3418,7 @@ class MS_API LFWDataset : public Dataset {
 ///      /* Note: In LFW dataset, each data dictionary owns keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<LFWDataset> MS_API
+inline std::shared_ptr<LFWDataset> DATASET_API
 LFW(const std::string &dataset_dir, const std::string &task = "people", const std::string &usage = "all",
     const std::string &image_set = "funneled", bool decode = false,
     const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
@@ -3438,10 +3438,10 @@ LFW(const std::string &dataset_dir, const std::string &task = "people", const st
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the LFWDataset.
-inline std::shared_ptr<LFWDataset> MS_API LFW(const std::string &dataset_dir, const std::string &task,
-                                              const std::string &usage, const std::string &image_set, bool decode,
-                                              const Sampler *sampler,
-                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<LFWDataset> DATASET_API LFW(const std::string &dataset_dir, const std::string &task,
+                                                   const std::string &usage, const std::string &image_set, bool decode,
+                                                   const Sampler *sampler,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<LFWDataset>(StringToChar(dataset_dir), StringToChar(task), StringToChar(usage),
                                       StringToChar(image_set), decode, sampler, cache);
 }
@@ -3457,17 +3457,17 @@ inline std::shared_ptr<LFWDataset> MS_API LFW(const std::string &dataset_dir, co
 /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the LFWDataset.
-inline std::shared_ptr<LFWDataset> MS_API LFW(const std::string &dataset_dir, const std::string &task,
-                                              const std::string &usage, const std::string &image_set, bool decode,
-                                              const std::reference_wrapper<Sampler> &sampler,
-                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<LFWDataset> DATASET_API LFW(const std::string &dataset_dir, const std::string &task,
+                                                   const std::string &usage, const std::string &image_set, bool decode,
+                                                   const std::reference_wrapper<Sampler> &sampler,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<LFWDataset>(StringToChar(dataset_dir), StringToChar(task), StringToChar(usage),
                                       StringToChar(image_set), decode, sampler, cache);
 }
 
 /// \class LibriTTSDataset
 /// \brief A source dataset for reading and parsing LibriTTSDataset dataset.
-class MS_API LibriTTSDataset : public Dataset {
+class DATASET_API LibriTTSDataset : public Dataset {
  public:
   /// \brief Constructor of LibriTTSDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -3525,7 +3525,7 @@ class MS_API LibriTTSDataset : public Dataset {
 ///         "original_text", "normalized_text", "speaker_id", "chapter_id", "utterance_id"].*/
 ///      auto waveform = row["waveform"];
 /// \endcode
-inline std::shared_ptr<LibriTTSDataset> MS_API
+inline std::shared_ptr<LibriTTSDataset> DATASET_API
 LibriTTS(const std::string &dataset_dir, const std::string &usage = "all",
          const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
          const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -3541,9 +3541,9 @@ LibriTTS(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the LibriTTSDataset.
-inline std::shared_ptr<LibriTTSDataset> MS_API LibriTTS(const std::string &dataset_dir, const std::string &usage,
-                                                        const Sampler *sampler,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<LibriTTSDataset> DATASET_API LibriTTS(const std::string &dataset_dir, const std::string &usage,
+                                                             const Sampler *sampler,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<LibriTTSDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
@@ -3556,15 +3556,15 @@ inline std::shared_ptr<LibriTTSDataset> MS_API LibriTTS(const std::string &datas
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the LibriTTSDataset.
-inline std::shared_ptr<LibriTTSDataset> MS_API LibriTTS(const std::string &dataset_dir, const std::string &usage,
-                                                        const std::reference_wrapper<Sampler> &sampler,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<LibriTTSDataset> DATASET_API LibriTTS(const std::string &dataset_dir, const std::string &usage,
+                                                             const std::reference_wrapper<Sampler> &sampler,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<LibriTTSDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
 /// \class LJSpeechDataset
 /// \brief A source dataset for reading and parsing LJSpeech dataset.
-class MS_API LJSpeechDataset : public Dataset {
+class DATASET_API LJSpeechDataset : public Dataset {
  public:
   /// \brief Constructor of LJSpeechDataset.
   /// \param[in] dataset_file The dataset file to be read.
@@ -3600,7 +3600,7 @@ class MS_API LJSpeechDataset : public Dataset {
 ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use. (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<LJSpeechDataset> MS_API
+inline std::shared_ptr<LJSpeechDataset> DATASET_API
 LJSpeech(const std::string &dataset_dir, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
          const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<LJSpeechDataset>(StringToChar(dataset_dir), sampler, cache);
@@ -3613,8 +3613,8 @@ LJSpeech(const std::string &dataset_dir, const std::shared_ptr<Sampler> &sampler
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<LJSpeechDataset> MS_API LJSpeech(const std::string &dataset_dir, Sampler *sampler,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<LJSpeechDataset> DATASET_API LJSpeech(const std::string &dataset_dir, Sampler *sampler,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<LJSpeechDataset>(StringToChar(dataset_dir), sampler, cache);
 }
 
@@ -3625,15 +3625,15 @@ inline std::shared_ptr<LJSpeechDataset> MS_API LJSpeech(const std::string &datas
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<LJSpeechDataset> MS_API LJSpeech(const std::string &dataset_dir,
-                                                        const std::reference_wrapper<Sampler> &sampler,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<LJSpeechDataset> DATASET_API LJSpeech(const std::string &dataset_dir,
+                                                             const std::reference_wrapper<Sampler> &sampler,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<LJSpeechDataset>(StringToChar(dataset_dir), sampler, cache);
 }
 
 /// \class LSUNDataset
 /// \brief A source dataset for reading LSUN datast.
-class MS_API LSUNDataset : public Dataset {
+class DATASET_API LSUNDataset : public Dataset {
  public:
   /// \brief Constructor of LSUNDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -3696,7 +3696,7 @@ class MS_API LSUNDataset : public Dataset {
 ///      /* Note: In LSUNDataset, each data dictionary has keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<LSUNDataset> MS_API
+inline std::shared_ptr<LSUNDataset> DATASET_API
 LSUN(const std::string &dataset_dir, const std::string &usage = "all", const std::vector<std::string> &classes = {},
      bool decode = false, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
      const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -3713,10 +3713,10 @@ LSUN(const std::string &dataset_dir, const std::string &usage = "all", const std
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (Default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current LSUNDataset.
-inline std::shared_ptr<LSUNDataset> MS_API LSUN(const std::string &dataset_dir, const std::string &usage,
-                                                const std::vector<std::string> &classes, bool decode,
-                                                const Sampler *sampler,
-                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<LSUNDataset> DATASET_API LSUN(const std::string &dataset_dir, const std::string &usage,
+                                                     const std::vector<std::string> &classes, bool decode,
+                                                     const Sampler *sampler,
+                                                     const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<LSUNDataset>(StringToChar(dataset_dir), StringToChar(usage), VectorStringToChar(classes),
                                        decode, sampler, cache);
 }
@@ -3730,17 +3730,17 @@ inline std::shared_ptr<LSUNDataset> MS_API LSUN(const std::string &dataset_dir, 
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (Default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current LSUNDataset.
-inline std::shared_ptr<LSUNDataset> MS_API LSUN(const std::string &dataset_dir, const std::string &usage,
-                                                const std::vector<std::string> &classes, bool decode,
-                                                const std::reference_wrapper<Sampler> sampler,
-                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<LSUNDataset> DATASET_API LSUN(const std::string &dataset_dir, const std::string &usage,
+                                                     const std::vector<std::string> &classes, bool decode,
+                                                     const std::reference_wrapper<Sampler> sampler,
+                                                     const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<LSUNDataset>(StringToChar(dataset_dir), StringToChar(usage), VectorStringToChar(classes),
                                        decode, sampler, cache);
 }
 
 /// \class ManifestDataset
 /// \brief A source dataset for reading and parsing Manifest dataset.
-class MS_API ManifestDataset : public Dataset {
+class DATASET_API ManifestDataset : public Dataset {
  public:
   /// \brief Constructor of ManifestDataset.
   /// \param[in] dataset_file The dataset file to be read.
@@ -3809,7 +3809,7 @@ class MS_API ManifestDataset : public Dataset {
 ///      /* Note: In Manifest dataset, each data dictionary has keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<ManifestDataset> MS_API
+inline std::shared_ptr<ManifestDataset> DATASET_API
 Manifest(const std::string &dataset_file, const std::string &usage = "train",
          const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
          const std::map<std::string, int32_t> &class_indexing = {}, bool decode = false,
@@ -3828,11 +3828,11 @@ Manifest(const std::string &dataset_file, const std::string &usage = "train",
 /// \param[in] decode Decode the images after reading (default=false).
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the ManifestDataset.
-inline std::shared_ptr<ManifestDataset> MS_API Manifest(const std::string &dataset_file, const std::string &usage,
-                                                        const Sampler *sampler,
-                                                        const std::map<std::string, int32_t> &class_indexing = {},
-                                                        bool decode = false,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<ManifestDataset> DATASET_API Manifest(const std::string &dataset_file, const std::string &usage,
+                                                             const Sampler *sampler,
+                                                             const std::map<std::string, int32_t> &class_indexing = {},
+                                                             bool decode = false,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<ManifestDataset>(StringToChar(dataset_file), StringToChar(usage), sampler,
                                            MapStringToChar(class_indexing), decode, cache);
 }
@@ -3847,18 +3847,18 @@ inline std::shared_ptr<ManifestDataset> MS_API Manifest(const std::string &datas
 /// \param[in] decode Decode the images after reading (default=false).
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the ManifestDataset.
-inline std::shared_ptr<ManifestDataset> MS_API Manifest(const std::string &dataset_file, const std::string &usage,
-                                                        const std::reference_wrapper<Sampler> &sampler,
-                                                        const std::map<std::string, int32_t> &class_indexing = {},
-                                                        bool decode = false,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<ManifestDataset> DATASET_API Manifest(const std::string &dataset_file, const std::string &usage,
+                                                             const std::reference_wrapper<Sampler> &sampler,
+                                                             const std::map<std::string, int32_t> &class_indexing = {},
+                                                             bool decode = false,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<ManifestDataset>(StringToChar(dataset_file), StringToChar(usage), sampler,
                                            MapStringToChar(class_indexing), decode, cache);
 }
 
 /// \class MindDataDataset
 /// \brief A source dataset for reading and parsing MindRecord dataset.
-class MS_API MindDataDataset : public Dataset {
+class DATASET_API MindDataDataset : public Dataset {
  public:
   /// \brief Constructor of MindDataDataset.
   /// \param[in] dataset_file File name of one component of a mindrecord source. Other files with identical source
@@ -4017,7 +4017,7 @@ class MS_API MindDataDataset : public Dataset {
 ///      /* Note: As we defined before, each data dictionary owns keys "data", "file_name" and "label" */
 ///      auto data = row["data"];
 /// \endcode
-inline std::shared_ptr<MindDataDataset> MS_API
+inline std::shared_ptr<MindDataDataset> DATASET_API
 MindData(const std::string &dataset_file, const std::vector<std::string> &columns_list = {},
          const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
          nlohmann::json *padded_sample = nullptr, int64_t num_padded = 0,
@@ -4042,12 +4042,10 @@ MindData(const std::string &dataset_file, const std::vector<std::string> &column
 ///    ShuffleMode::kInfile - Shuffle samples in file.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the MindDataDataset.
-inline std::shared_ptr<MindDataDataset> MS_API MindData(const std::string &dataset_file,
-                                                        const std::vector<std::string> &columns_list,
-                                                        const Sampler *sampler, nlohmann::json *padded_sample = nullptr,
-                                                        int64_t num_padded = 0,
-                                                        ShuffleMode shuffle_mode = ShuffleMode::kGlobal,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<MindDataDataset> DATASET_API
+MindData(const std::string &dataset_file, const std::vector<std::string> &columns_list, const Sampler *sampler,
+         nlohmann::json *padded_sample = nullptr, int64_t num_padded = 0,
+         ShuffleMode shuffle_mode = ShuffleMode::kGlobal, const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<MindDataDataset>(StringToChar(dataset_file), VectorStringToChar(columns_list), sampler,
                                            padded_sample, num_padded, shuffle_mode, cache);
 }
@@ -4067,12 +4065,10 @@ inline std::shared_ptr<MindDataDataset> MS_API MindData(const std::string &datas
 ///    ShuffleMode::kInfile - Shuffle samples in file.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the MindDataDataset.
-inline std::shared_ptr<MindDataDataset> MS_API MindData(const std::string &dataset_file,
-                                                        const std::vector<std::string> &columns_list,
-                                                        const std::reference_wrapper<Sampler> &sampler,
-                                                        nlohmann::json *padded_sample = nullptr, int64_t num_padded = 0,
-                                                        ShuffleMode shuffle_mode = ShuffleMode::kGlobal,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<MindDataDataset> DATASET_API MindData(
+  const std::string &dataset_file, const std::vector<std::string> &columns_list,
+  const std::reference_wrapper<Sampler> &sampler, nlohmann::json *padded_sample = nullptr, int64_t num_padded = 0,
+  ShuffleMode shuffle_mode = ShuffleMode::kGlobal, const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<MindDataDataset>(StringToChar(dataset_file), VectorStringToChar(columns_list), sampler,
                                            padded_sample, num_padded, shuffle_mode, cache);
 }
@@ -4110,7 +4106,7 @@ inline std::shared_ptr<MindDataDataset> MS_API MindData(const std::string &datas
 ///      /* Note: As we defined before, each data dictionary owns keys "data", "file_name" and "label" */
 ///      auto data = row["data"];
 /// \endcode
-inline std::shared_ptr<MindDataDataset> MS_API
+inline std::shared_ptr<MindDataDataset> DATASET_API
 MindData(const std::vector<std::string> &dataset_files, const std::vector<std::string> &columns_list = {},
          const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
          nlohmann::json *padded_sample = nullptr, int64_t num_padded = 0,
@@ -4134,12 +4130,10 @@ MindData(const std::vector<std::string> &dataset_files, const std::vector<std::s
 ///    ShuffleMode::kInfile - Shuffle data within each file.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the MindDataDataset.
-inline std::shared_ptr<MindDataDataset> MS_API MindData(const std::vector<std::string> &dataset_files,
-                                                        const std::vector<std::string> &columns_list,
-                                                        const Sampler *sampler, nlohmann::json *padded_sample = nullptr,
-                                                        int64_t num_padded = 0,
-                                                        ShuffleMode shuffle_mode = ShuffleMode::kGlobal,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<MindDataDataset> DATASET_API
+MindData(const std::vector<std::string> &dataset_files, const std::vector<std::string> &columns_list,
+         const Sampler *sampler, nlohmann::json *padded_sample = nullptr, int64_t num_padded = 0,
+         ShuffleMode shuffle_mode = ShuffleMode::kGlobal, const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<MindDataDataset>(VectorStringToChar(dataset_files), VectorStringToChar(columns_list), sampler,
                                            padded_sample, num_padded, shuffle_mode, cache);
 }
@@ -4159,19 +4153,17 @@ inline std::shared_ptr<MindDataDataset> MS_API MindData(const std::vector<std::s
 ///    ShuffleMode::kInfile - Shuffle samples in file.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the MindDataDataset.
-inline std::shared_ptr<MindDataDataset> MS_API MindData(const std::vector<std::string> &dataset_files,
-                                                        const std::vector<std::string> &columns_list,
-                                                        const std::reference_wrapper<Sampler> &sampler,
-                                                        nlohmann::json *padded_sample = nullptr, int64_t num_padded = 0,
-                                                        ShuffleMode shuffle_mode = ShuffleMode::kGlobal,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<MindDataDataset> DATASET_API MindData(
+  const std::vector<std::string> &dataset_files, const std::vector<std::string> &columns_list,
+  const std::reference_wrapper<Sampler> &sampler, nlohmann::json *padded_sample = nullptr, int64_t num_padded = 0,
+  ShuffleMode shuffle_mode = ShuffleMode::kGlobal, const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<MindDataDataset>(VectorStringToChar(dataset_files), VectorStringToChar(columns_list), sampler,
                                            padded_sample, num_padded, shuffle_mode, cache);
 }
 
 /// \class MnistDataset
 /// \brief A source dataset for reading and parsing MNIST dataset.
-class MS_API MnistDataset : public Dataset {
+class DATASET_API MnistDataset : public Dataset {
  public:
   /// \brief Constructor of MnistDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -4224,7 +4216,7 @@ class MS_API MnistDataset : public Dataset {
 ///      /* Note: In MNIST dataset, each dictionary has keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<MnistDataset> MS_API
+inline std::shared_ptr<MnistDataset> DATASET_API
 Mnist(const std::string &dataset_dir, const std::string &usage = "all",
       const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
       const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -4238,9 +4230,9 @@ Mnist(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the MnistDataset.
-inline std::shared_ptr<MnistDataset> MS_API Mnist(const std::string &dataset_dir, const std::string &usage,
-                                                  const Sampler *sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<MnistDataset> DATASET_API Mnist(const std::string &dataset_dir, const std::string &usage,
+                                                       const Sampler *sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<MnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
@@ -4251,15 +4243,15 @@ inline std::shared_ptr<MnistDataset> MS_API Mnist(const std::string &dataset_dir
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the MnistDataset.
-inline std::shared_ptr<MnistDataset> MS_API Mnist(const std::string &dataset_dir, const std::string &usage,
-                                                  const std::reference_wrapper<Sampler> &sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<MnistDataset> DATASET_API Mnist(const std::string &dataset_dir, const std::string &usage,
+                                                       const std::reference_wrapper<Sampler> &sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<MnistDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
 /// \class Multi30kDataset
 /// \brief A source dataset that reads and parses Multi30k dataset.
-class MS_API Multi30kDataset : public Dataset {
+class DATASET_API Multi30kDataset : public Dataset {
  public:
   /// \brief Constructor of Multi30kDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -4314,13 +4306,11 @@ class MS_API Multi30kDataset : public Dataset {
 ///      /* Note: In Multi30kdataset, each dictionary has keys "text" and "translation" */
 ///      auto text = row["text"];
 /// \endcode
-inline std::shared_ptr<Multi30kDataset> MS_API Multi30k(const std::string &dataset_dir,
-                                                        const std::string &usage = "all",
-                                                        const std::vector<std::string> &language_pair = {"en", "de"},
-                                                        int64_t num_samples = 0,
-                                                        ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                        int32_t num_shards = 1, int32_t shard_id = 0,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<Multi30kDataset> DATASET_API
+Multi30k(const std::string &dataset_dir, const std::string &usage = "all",
+         const std::vector<std::string> &language_pair = {"en", "de"}, int64_t num_samples = 0,
+         ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1, int32_t shard_id = 0,
+         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<Multi30kDataset>(StringToChar(dataset_dir), StringToChar(usage),
                                            VectorStringToChar(language_pair), num_samples, shuffle, num_shards,
                                            shard_id, cache);
@@ -4328,7 +4318,7 @@ inline std::shared_ptr<Multi30kDataset> MS_API Multi30k(const std::string &datas
 
 /// \class OmniglotDataset
 /// \brief A source dataset for reading and parsing Omniglot dataset.
-class MS_API OmniglotDataset : public Dataset {
+class DATASET_API OmniglotDataset : public Dataset {
  public:
   /// \brief Constructor of OmniglotDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -4384,7 +4374,7 @@ class MS_API OmniglotDataset : public Dataset {
 ///      /* Note: In Omniglot dataset, each dictionary has keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<OmniglotDataset> MS_API
+inline std::shared_ptr<OmniglotDataset> DATASET_API
 Omniglot(const std::string &dataset_dir, bool background = true, bool decode = false,
          const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
          const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -4399,9 +4389,9 @@ Omniglot(const std::string &dataset_dir, bool background = true, bool decode = f
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current OmniglotDataset.
-inline std::shared_ptr<OmniglotDataset> MS_API Omniglot(const std::string &dataset_dir, bool background, bool decode,
-                                                        const Sampler *sampler,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<OmniglotDataset> DATASET_API Omniglot(const std::string &dataset_dir, bool background,
+                                                             bool decode, const Sampler *sampler,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<OmniglotDataset>(StringToChar(dataset_dir), background, decode, sampler, cache);
 }
 
@@ -4413,15 +4403,16 @@ inline std::shared_ptr<OmniglotDataset> MS_API Omniglot(const std::string &datas
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current OmniglotDataset.
-inline std::shared_ptr<OmniglotDataset> MS_API Omniglot(const std::string &dataset_dir, bool background, bool decode,
-                                                        const std::reference_wrapper<Sampler> &sampler,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<OmniglotDataset> DATASET_API Omniglot(const std::string &dataset_dir, bool background,
+                                                             bool decode,
+                                                             const std::reference_wrapper<Sampler> &sampler,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<OmniglotDataset>(StringToChar(dataset_dir), background, decode, sampler, cache);
 }
 
 /// \class PennTreebankDataset
 /// \brief A source dataset for reading and parsing PennTreebank dataset.
-class MS_API PennTreebankDataset : public Dataset {
+class DATASET_API PennTreebankDataset : public Dataset {
  public:
   /// \brief Constructor of PennTreebank Dataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -4461,19 +4452,17 @@ class MS_API PennTreebankDataset : public Dataset {
 ///     specified only when num_shards is also specified (Default = 0).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the TextFileDataset.
-inline std::shared_ptr<PennTreebankDataset> MS_API PennTreebank(const std::string &dataset_dir,
-                                                                const std::string &usage = "all",
-                                                                int64_t num_samples = 0,
-                                                                ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                                int32_t num_shards = 1, int32_t shard_id = 0,
-                                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<PennTreebankDataset> DATASET_API
+PennTreebank(const std::string &dataset_dir, const std::string &usage = "all", int64_t num_samples = 0,
+             ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1, int32_t shard_id = 0,
+             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<PennTreebankDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                                num_shards, shard_id, cache);
 }
 
 /// \class PhotoTourDataset
 /// \brief A source dataset for reading and parsing PhotoTour dataset.
-class MS_API PhotoTourDataset : public Dataset {
+class DATASET_API PhotoTourDataset : public Dataset {
  public:
   /// \brief Constructor of PhotoTourDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -4522,7 +4511,7 @@ class MS_API PhotoTourDataset : public Dataset {
 ///     be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current PhotoTourDataset.
-inline std::shared_ptr<PhotoTourDataset> MS_API
+inline std::shared_ptr<PhotoTourDataset> DATASET_API
 PhotoTour(const std::string &dataset_dir, const std::string &name, const std::string &usage = "train",
           const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
           const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -4540,9 +4529,9 @@ PhotoTour(const std::string &dataset_dir, const std::string &name, const std::st
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current PhotoTourDataset.
-inline std::shared_ptr<PhotoTourDataset> MS_API PhotoTour(const std::string &dataset_dir, const std::string &name,
-                                                          const std::string &usage, const Sampler *sampler,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<PhotoTourDataset> DATASET_API PhotoTour(const std::string &dataset_dir, const std::string &name,
+                                                               const std::string &usage, const Sampler *sampler,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<PhotoTourDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler,
                                             cache);
 }
@@ -4557,17 +4546,17 @@ inline std::shared_ptr<PhotoTourDataset> MS_API PhotoTour(const std::string &dat
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current PhotoTourDataset.
-inline std::shared_ptr<PhotoTourDataset> MS_API PhotoTour(const std::string &dataset_dir, const std::string &name,
-                                                          const std::string &usage,
-                                                          const std::reference_wrapper<Sampler> &sampler,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<PhotoTourDataset> DATASET_API PhotoTour(const std::string &dataset_dir, const std::string &name,
+                                                               const std::string &usage,
+                                                               const std::reference_wrapper<Sampler> &sampler,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<PhotoTourDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler,
                                             cache);
 }
 
 /// \class Places365Dataset
 /// \brief A source dataset that reads and parses Places365 dataset.
-class MS_API Places365Dataset : public Dataset {
+class DATASET_API Places365Dataset : public Dataset {
  public:
   /// \brief Constructor of Places365Dataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -4616,7 +4605,7 @@ class MS_API Places365Dataset : public Dataset {
 ///     be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current Places365Dataset.
-inline std::shared_ptr<Places365Dataset> MS_API
+inline std::shared_ptr<Places365Dataset> DATASET_API
 Places365(const std::string &dataset_dir, const std::string &usage = "train-standard", const bool small = false,
           const bool decode = true, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
           const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -4633,9 +4622,10 @@ Places365(const std::string &dataset_dir, const std::string &usage = "train-stan
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current Places365Dataset.
-inline std::shared_ptr<Places365Dataset> MS_API Places365(const std::string &dataset_dir, const std::string &usage,
-                                                          const bool small, const bool decode, const Sampler *sampler,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<Places365Dataset> DATASET_API Places365(const std::string &dataset_dir, const std::string &usage,
+                                                               const bool small, const bool decode,
+                                                               const Sampler *sampler,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), small, decode, sampler,
                                             cache);
 }
@@ -4649,17 +4639,17 @@ inline std::shared_ptr<Places365Dataset> MS_API Places365(const std::string &dat
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current Places365Dataset.
-inline std::shared_ptr<Places365Dataset> MS_API Places365(const std::string &dataset_dir, const std::string &usage,
-                                                          const bool small, const bool decode,
-                                                          const std::reference_wrapper<Sampler> &sampler,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<Places365Dataset> DATASET_API Places365(const std::string &dataset_dir, const std::string &usage,
+                                                               const bool small, const bool decode,
+                                                               const std::reference_wrapper<Sampler> &sampler,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), small, decode, sampler,
                                             cache);
 }
 
 /// \class QMnistDataset
 /// \brief A source dataset that reads and parses QMNIST dataset.
-class MS_API QMnistDataset : public Dataset {
+class DATASET_API QMnistDataset : public Dataset {
  public:
   /// \brief Constructor of QMnistDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -4720,7 +4710,7 @@ class MS_API QMnistDataset : public Dataset {
 ///      /* Note: In QMNIST dataset, each dictionary has keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<QMnistDataset> MS_API
+inline std::shared_ptr<QMnistDataset> DATASET_API
 QMnist(const std::string &dataset_dir, const std::string &usage = "all", bool compat = true,
        const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
        const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -4735,9 +4725,9 @@ QMnist(const std::string &dataset_dir, const std::string &usage = "all", bool co
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the QMnistDataset.
-inline std::shared_ptr<QMnistDataset> MS_API QMnist(const std::string &dataset_dir, const std::string &usage,
-                                                    bool compat, const Sampler *sampler,
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<QMnistDataset> DATASET_API QMnist(const std::string &dataset_dir, const std::string &usage,
+                                                         bool compat, const Sampler *sampler,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<QMnistDataset>(StringToChar(dataset_dir), StringToChar(usage), compat, sampler, cache);
 }
 
@@ -4749,9 +4739,9 @@ inline std::shared_ptr<QMnistDataset> MS_API QMnist(const std::string &dataset_d
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the QMnistDataset.
-inline std::shared_ptr<QMnistDataset> MS_API QMnist(const std::string &dataset_dir, const std::string &usage,
-                                                    bool compat, const std::reference_wrapper<Sampler> &sampler,
-                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<QMnistDataset> DATASET_API QMnist(const std::string &dataset_dir, const std::string &usage,
+                                                         bool compat, const std::reference_wrapper<Sampler> &sampler,
+                                                         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<QMnistDataset>(StringToChar(dataset_dir), StringToChar(usage), compat, sampler, cache);
 }
 
@@ -4760,14 +4750,14 @@ inline std::shared_ptr<QMnistDataset> MS_API QMnist(const std::string &dataset_d
 /// \param[in] datasets1 Shared pointer to the first dataset to be concatenated.
 /// \param[in] datasets2 Shared pointer to the second dataset to be concatenated.
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<ConcatDataset> MS_API operator+(const std::shared_ptr<Dataset> &datasets1,
-                                                       const std::shared_ptr<Dataset> &datasets2) {
+inline std::shared_ptr<ConcatDataset> DATASET_API operator+(const std::shared_ptr<Dataset> &datasets1,
+                                                            const std::shared_ptr<Dataset> &datasets2) {
   return std::make_shared<ConcatDataset>(std::vector({datasets1, datasets2}));
 }
 
 /// \class RandomDataDataset
 /// \brief A source dataset that generates random data.
-class MS_API RandomDataDataset : public Dataset {
+class DATASET_API RandomDataDataset : public Dataset {
  public:
   /// \brief Constructor of RandomDataDataset.
   /// \param[in] total_rows Number of rows for the dataset to generate (default=0, number of rows is random).
@@ -4812,9 +4802,9 @@ class MS_API RandomDataDataset : public Dataset {
 ///      auto column1 = row["column1"];
 /// \endcode
 template <typename T = std::shared_ptr<SchemaObj>>
-std::shared_ptr<RandomDataDataset> MS_API RandomData(const int32_t &total_rows = 0, const T &schema = nullptr,
-                                                     const std::vector<std::string> &columns_list = {},
-                                                     const std::shared_ptr<DatasetCache> &cache = nullptr) {
+std::shared_ptr<RandomDataDataset> DATASET_API RandomData(const int32_t &total_rows = 0, const T &schema = nullptr,
+                                                          const std::vector<std::string> &columns_list = {},
+                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
   std::shared_ptr<RandomDataDataset> ds;
   if constexpr (std::is_same<T, std::nullptr_t>::value || std::is_same<T, std::shared_ptr<SchemaObj>>::value) {
     std::shared_ptr<SchemaObj> schema_obj = schema;
@@ -4828,7 +4818,7 @@ std::shared_ptr<RandomDataDataset> MS_API RandomData(const int32_t &total_rows =
 
 /// \class SBUDataset
 /// \brief A source dataset that reads and parses SBU dataset.
-class MS_API SBUDataset : public Dataset {
+class DATASET_API SBUDataset : public Dataset {
  public:
   /// \brief Constructor of SBUDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -4881,7 +4871,7 @@ class MS_API SBUDataset : public Dataset {
 ///      /* Note: In SBU dataset, each dictionary has keys "image" and "caption" */
 ///      auto caption = row["caption"];
 /// \endcode
-inline std::shared_ptr<SBUDataset> MS_API
+inline std::shared_ptr<SBUDataset> DATASET_API
 SBU(const std::string &dataset_dir, bool decode = false,
     const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
     const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -4895,8 +4885,8 @@ SBU(const std::string &dataset_dir, bool decode = false,
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current SBUDataset.
-inline std::shared_ptr<SBUDataset> MS_API SBU(const std::string &dataset_dir, bool decode, const Sampler *sampler,
-                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<SBUDataset> DATASET_API SBU(const std::string &dataset_dir, bool decode, const Sampler *sampler,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<SBUDataset>(StringToChar(dataset_dir), decode, sampler, cache);
 }
 
@@ -4907,15 +4897,15 @@ inline std::shared_ptr<SBUDataset> MS_API SBU(const std::string &dataset_dir, bo
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current SBUDataset.
-inline std::shared_ptr<SBUDataset> MS_API SBU(const std::string &dataset_dir, bool decode,
-                                              const std::reference_wrapper<Sampler> &sampler,
-                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<SBUDataset> DATASET_API SBU(const std::string &dataset_dir, bool decode,
+                                                   const std::reference_wrapper<Sampler> &sampler,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<SBUDataset>(StringToChar(dataset_dir), decode, sampler, cache);
 }
 
 /// \class SemeionDataset
 /// \brief A source dataset for reading and parsing Semeion dataset.
-class MS_API SemeionDataset : public Dataset {
+class DATASET_API SemeionDataset : public Dataset {
  public:
   /// \brief Constructor of SemeionDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -4963,7 +4953,7 @@ class MS_API SemeionDataset : public Dataset {
 ///      /* Note: In SEMEION dataset, each dictionary has keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<SemeionDataset> MS_API
+inline std::shared_ptr<SemeionDataset> DATASET_API
 Semeion(const std::string &dataset_dir, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
         const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<SemeionDataset>(StringToChar(dataset_dir), sampler, cache);
@@ -4975,9 +4965,9 @@ Semeion(const std::string &dataset_dir, const std::shared_ptr<Sampler> &sampler 
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the SemeionDataset.
-inline std::shared_ptr<SemeionDataset> MS_API Semeion(const std::string &dataset_dir,
-                                                      const std::reference_wrapper<Sampler> &sampler,
-                                                      const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<SemeionDataset> DATASET_API Semeion(const std::string &dataset_dir,
+                                                           const std::reference_wrapper<Sampler> &sampler,
+                                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<SemeionDataset>(StringToChar(dataset_dir), sampler, cache);
 }
 
@@ -4987,14 +4977,14 @@ inline std::shared_ptr<SemeionDataset> MS_API Semeion(const std::string &dataset
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the SemeionDataset.
-inline std::shared_ptr<SemeionDataset> MS_API Semeion(const std::string &dataset_dir, Sampler *sampler,
-                                                      const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<SemeionDataset> DATASET_API Semeion(const std::string &dataset_dir, Sampler *sampler,
+                                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<SemeionDataset>(StringToChar(dataset_dir), sampler, cache);
 }
 
 /// \class SogouNewsDataset
 /// \brief A source dataset for reading and parsing Sogou News dataset.
-class MS_API SogouNewsDataset : public Dataset {
+class DATASET_API SogouNewsDataset : public Dataset {
  public:
   /// \brief Constructor of SogouNewsDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -5034,18 +5024,19 @@ class MS_API SogouNewsDataset : public Dataset {
 ///     specified only when num_shards is also specified (Default = 0).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the SogouNewsDataset.
-inline std::shared_ptr<SogouNewsDataset> MS_API SogouNews(const std::string &dataset_dir,
-                                                          const std::string &usage = "all", int64_t num_samples = 0,
-                                                          ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                          int32_t num_shards = 1, int32_t shard_id = 0,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<SogouNewsDataset> DATASET_API SogouNews(const std::string &dataset_dir,
+                                                               const std::string &usage = "all",
+                                                               int64_t num_samples = 0,
+                                                               ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                               int32_t num_shards = 1, int32_t shard_id = 0,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<SogouNewsDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                             num_shards, shard_id, cache);
 }
 
 /// \class SpeechCommandsDataset.
 /// \brief A source dataset that reads and parses SpeechCommands dataset.
-class MS_API SpeechCommandsDataset : public Dataset {
+class DATASET_API SpeechCommandsDataset : public Dataset {
  public:
   /// \brief Constructor of SpeechCommandsDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -5083,7 +5074,7 @@ class MS_API SpeechCommandsDataset : public Dataset {
 ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the SpeechCommandsDataset.
-inline std::shared_ptr<SpeechCommandsDataset> MS_API
+inline std::shared_ptr<SpeechCommandsDataset> DATASET_API
 SpeechCommands(const std::string &dataset_dir, const std::string &usage = "all",
                const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
                const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -5097,7 +5088,7 @@ SpeechCommands(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the SpeechCommandsDataset.
-inline std::shared_ptr<SpeechCommandsDataset> MS_API
+inline std::shared_ptr<SpeechCommandsDataset> DATASET_API
 SpeechCommands(const std::string &dataset_dir, const std::string &usage, const Sampler *sampler,
                const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<SpeechCommandsDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
@@ -5110,7 +5101,7 @@ SpeechCommands(const std::string &dataset_dir, const std::string &usage, const S
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the SpeechCommandsDataset.
-inline std::shared_ptr<SpeechCommandsDataset> MS_API
+inline std::shared_ptr<SpeechCommandsDataset> DATASET_API
 SpeechCommands(const std::string &dataset_dir, const std::string &usage, const std::reference_wrapper<Sampler> &sampler,
                const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<SpeechCommandsDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
@@ -5118,7 +5109,7 @@ SpeechCommands(const std::string &dataset_dir, const std::string &usage, const s
 
 /// \class SQuADDataset
 /// \brief A source dataset that reads and parses SQuAD dataset.
-class MS_API SQuADDataset : public Dataset {
+class DATASET_API SQuADDataset : public Dataset {
  public:
   /// \brief Constructor of SQuADDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -5171,17 +5162,18 @@ class MS_API SQuADDataset : public Dataset {
 ///      /* Note: In SQuAD dataset, each dictionary has keys "context", "question", "text", "answer_start" */
 ///      auto context = row["context"];
 /// \endcode
-inline std::shared_ptr<SQuADDataset> MS_API SQuAD(const std::string &dataset_dir, const std::string &usage = "all",
-                                                  int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                  int32_t num_shards = 1, int32_t shard_id = 0,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<SQuADDataset> DATASET_API SQuAD(const std::string &dataset_dir, const std::string &usage = "all",
+                                                       int64_t num_samples = 0,
+                                                       ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                       int32_t num_shards = 1, int32_t shard_id = 0,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<SQuADDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                         num_shards, shard_id, cache);
 }
 
 /// \class STL10Dataset
 /// \brief A source dataset that reads and parses STL10 dataset.
-class MS_API STL10Dataset : public Dataset {
+class DATASET_API STL10Dataset : public Dataset {
  public:
   /// \brief Constructor of STL10Dataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -5223,7 +5215,7 @@ class MS_API STL10Dataset : public Dataset {
 ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use. (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<STL10Dataset> MS_API
+inline std::shared_ptr<STL10Dataset> DATASET_API
 STL10(const std::string &dataset_dir, const std::string &usage = "all",
       const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
       const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -5237,9 +5229,9 @@ STL10(const std::string &dataset_dir, const std::string &usage = "all",
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<STL10Dataset> MS_API STL10(const std::string &dataset_dir, const std::string &usage,
-                                                  const Sampler *sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<STL10Dataset> DATASET_API STL10(const std::string &dataset_dir, const std::string &usage,
+                                                       const Sampler *sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<STL10Dataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
@@ -5250,15 +5242,15 @@ inline std::shared_ptr<STL10Dataset> MS_API STL10(const std::string &dataset_dir
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<STL10Dataset> MS_API STL10(const std::string &dataset_dir, const std::string &usage,
-                                                  const std::reference_wrapper<Sampler> &sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<STL10Dataset> DATASET_API STL10(const std::string &dataset_dir, const std::string &usage,
+                                                       const std::reference_wrapper<Sampler> &sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<STL10Dataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
 /// \class TedliumDataset
 /// \brief A source dataset for reading and parsing tedlium dataset.
-class MS_API TedliumDataset : public Dataset {
+class DATASET_API TedliumDataset : public Dataset {
  public:
   /// \brief Constructor of TedliumDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -5313,7 +5305,7 @@ class MS_API TedliumDataset : public Dataset {
 ///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the TedliumDataset.
-inline std::shared_ptr<TedliumDataset> MS_API Tedlium(
+inline std::shared_ptr<TedliumDataset> DATASET_API Tedlium(
   const std::string &dataset_dir, const std::string &release, const std::string &usage = "all",
   const std::string &extensions = ".sph", const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
   const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -5332,10 +5324,10 @@ inline std::shared_ptr<TedliumDataset> MS_API Tedlium(
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the TedliumDataset.
-inline std::shared_ptr<TedliumDataset> MS_API Tedlium(const std::string &dataset_dir, const std::string &release,
-                                                      const std::string &usage, const std::string &extensions,
-                                                      const std::reference_wrapper<Sampler> &sampler,
-                                                      const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<TedliumDataset> DATASET_API Tedlium(const std::string &dataset_dir, const std::string &release,
+                                                           const std::string &usage, const std::string &extensions,
+                                                           const std::reference_wrapper<Sampler> &sampler,
+                                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<TedliumDataset>(StringToChar(dataset_dir), StringToChar(release), StringToChar(usage),
                                           StringToChar(extensions), sampler, cache);
 }
@@ -5351,17 +5343,17 @@ inline std::shared_ptr<TedliumDataset> MS_API Tedlium(const std::string &dataset
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the TedliumDataset.
-inline std::shared_ptr<TedliumDataset> MS_API Tedlium(const std::string &dataset_dir, const std::string &release,
-                                                      const std::string &usage, const std::string &extensions,
-                                                      Sampler *sampler,
-                                                      const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<TedliumDataset> DATASET_API Tedlium(const std::string &dataset_dir, const std::string &release,
+                                                           const std::string &usage, const std::string &extensions,
+                                                           Sampler *sampler,
+                                                           const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<TedliumDataset>(StringToChar(dataset_dir), StringToChar(release), StringToChar(usage),
                                           StringToChar(extensions), sampler, cache);
 }
 
 /// \class TextFileDataset
 /// \brief A source dataset that reads and parses datasets stored on disk in text format.
-class MS_API TextFileDataset : public Dataset {
+class DATASET_API TextFileDataset : public Dataset {
  public:
   /// \brief Constructor of TextFileDataset.
   /// \param[in] dataset_files List of files to be read to search for a pattern of files. The list
@@ -5414,18 +5406,18 @@ class MS_API TextFileDataset : public Dataset {
 ///      /* Note: In TextFile dataset, each dictionary has key "text" */
 ///      auto text = row["text"];
 /// \endcode
-inline std::shared_ptr<TextFileDataset> MS_API TextFile(const std::vector<std::string> &dataset_files,
-                                                        int64_t num_samples = 0,
-                                                        ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                        int32_t num_shards = 1, int32_t shard_id = 0,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<TextFileDataset> DATASET_API TextFile(const std::vector<std::string> &dataset_files,
+                                                             int64_t num_samples = 0,
+                                                             ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                             int32_t num_shards = 1, int32_t shard_id = 0,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<TextFileDataset>(VectorStringToChar(dataset_files), num_samples, shuffle, num_shards,
                                            shard_id, cache);
 }
 
 /// \class TFRecordDataset
 /// \brief A source dataset for reading and parsing datasets stored on disk in TFData format.
-class MS_API TFRecordDataset : public Dataset {
+class DATASET_API TFRecordDataset : public Dataset {
  public:
   /// \brief Constructor of TFRecordDataset.
   /// \param[in] dataset_files List of files to be read to search for a pattern of files. The list
@@ -5523,13 +5515,11 @@ class MS_API TFRecordDataset : public Dataset {
 ///      auto image = row["image"];
 /// \endcode
 template <typename T = std::shared_ptr<SchemaObj>>
-std::shared_ptr<TFRecordDataset> MS_API TFRecord(const std::vector<std::string> &dataset_files,
-                                                 const T &schema = nullptr,
-                                                 const std::vector<std::string> &columns_list = {},
-                                                 int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                 int32_t num_shards = 1, int32_t shard_id = 0,
-                                                 bool shard_equal_rows = false,
-                                                 const std::shared_ptr<DatasetCache> &cache = nullptr) {
+std::shared_ptr<TFRecordDataset> DATASET_API
+TFRecord(const std::vector<std::string> &dataset_files, const T &schema = nullptr,
+         const std::vector<std::string> &columns_list = {}, int64_t num_samples = 0,
+         ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1, int32_t shard_id = 0,
+         bool shard_equal_rows = false, const std::shared_ptr<DatasetCache> &cache = nullptr) {
   std::shared_ptr<TFRecordDataset> ds;
   if constexpr (std::is_same<T, std::nullptr_t>::value || std::is_same<T, std::shared_ptr<SchemaObj>>::value) {
     std::shared_ptr<SchemaObj> schema_obj = schema;
@@ -5554,7 +5544,7 @@ std::shared_ptr<TFRecordDataset> MS_API TFRecord(const std::vector<std::string> 
 
 /// \class UDPOSDataset
 /// \brief A source dataset for reading and parsing UDPOS dataset.
-class MS_API UDPOSDataset : public Dataset {
+class DATASET_API UDPOSDataset : public Dataset {
  public:
   /// \brief Constructor of UDPOS Dataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -5606,17 +5596,18 @@ class MS_API UDPOSDataset : public Dataset {
 ///      /* Note: In UDPOS dataset, each dictionary has keys "word", "universal", "stanford" */
 ///      auto word = row["word"];
 /// \endcode
-inline std::shared_ptr<UDPOSDataset> MS_API UDPOS(const std::string &dataset_dir, const std::string &usage = "all",
-                                                  int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                  int32_t num_shards = 1, int32_t shard_id = 0,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<UDPOSDataset> DATASET_API UDPOS(const std::string &dataset_dir, const std::string &usage = "all",
+                                                       int64_t num_samples = 0,
+                                                       ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                       int32_t num_shards = 1, int32_t shard_id = 0,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<UDPOSDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                         num_shards, shard_id, cache);
 }
 
 /// \class USPSDataset
 /// \brief A source dataset that reads and parses USPS datasets.
-class MS_API USPSDataset : public Dataset {
+class DATASET_API USPSDataset : public Dataset {
  public:
   /// \brief Constructor of USPSDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -5668,17 +5659,18 @@ class MS_API USPSDataset : public Dataset {
 ///      /* Note: In USPS dataset, each dictionary has keys "image" and "label" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<USPSDataset> MS_API USPS(const std::string &dataset_dir, const std::string &usage = "all",
-                                                int64_t num_samples = 0, ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                int32_t num_shards = 1, int32_t shard_id = 0,
-                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<USPSDataset> DATASET_API USPS(const std::string &dataset_dir, const std::string &usage = "all",
+                                                     int64_t num_samples = 0,
+                                                     ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1,
+                                                     int32_t shard_id = 0,
+                                                     const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<USPSDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle, num_shards,
                                        shard_id, cache);
 }
 
 /// \class VOCDataset
 /// \brief A source dataset for reading and parsing VOC dataset.
-class MS_API VOCDataset : public Dataset {
+class DATASET_API VOCDataset : public Dataset {
  public:
   /// \brief Constructor of VOCDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -5756,7 +5748,7 @@ class MS_API VOCDataset : public Dataset {
 ///      /* Note: In VOC dataset, if task='Detection', each dictionary has keys "image" and "annotation" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<VOCDataset> MS_API
+inline std::shared_ptr<VOCDataset> DATASET_API
 VOC(const std::string &dataset_dir, const std::string &task = "Segmentation", const std::string &usage = "train",
     const std::map<std::string, int32_t> &class_indexing = {}, bool decode = false,
     const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
@@ -5779,12 +5771,12 @@ VOC(const std::string &dataset_dir, const std::string &task = "Segmentation", co
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \param[in] extra_metadata Flag to add extra meta-data to row (default=false).
 /// \return Shared pointer to the VOCDataset.
-inline std::shared_ptr<VOCDataset> MS_API VOC(const std::string &dataset_dir, const std::string &task,
-                                              const std::string &usage,
-                                              const std::map<std::string, int32_t> &class_indexing, bool decode,
-                                              const Sampler *sampler,
-                                              const std::shared_ptr<DatasetCache> &cache = nullptr,
-                                              bool extra_metadata = false) {
+inline std::shared_ptr<VOCDataset> DATASET_API VOC(const std::string &dataset_dir, const std::string &task,
+                                                   const std::string &usage,
+                                                   const std::map<std::string, int32_t> &class_indexing, bool decode,
+                                                   const Sampler *sampler,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr,
+                                                   bool extra_metadata = false) {
   return std::make_shared<VOCDataset>(StringToChar(dataset_dir), StringToChar(task), StringToChar(usage),
                                       MapStringToChar(class_indexing), decode, sampler, cache, extra_metadata);
 }
@@ -5803,19 +5795,19 @@ inline std::shared_ptr<VOCDataset> MS_API VOC(const std::string &dataset_dir, co
 /// \param[in] cache Tensor cache to use (default=nullptr which means no cache is used).
 /// \param[in] extra_metadata Flag to add extra meta-data to row (default=false).
 /// \return Shared pointer to the VOCDataset.
-inline std::shared_ptr<VOCDataset> MS_API VOC(const std::string &dataset_dir, const std::string &task,
-                                              const std::string &usage,
-                                              const std::map<std::string, int32_t> &class_indexing, bool decode,
-                                              const std::reference_wrapper<Sampler> &sampler,
-                                              const std::shared_ptr<DatasetCache> &cache = nullptr,
-                                              bool extra_metadata = false) {
+inline std::shared_ptr<VOCDataset> DATASET_API VOC(const std::string &dataset_dir, const std::string &task,
+                                                   const std::string &usage,
+                                                   const std::map<std::string, int32_t> &class_indexing, bool decode,
+                                                   const std::reference_wrapper<Sampler> &sampler,
+                                                   const std::shared_ptr<DatasetCache> &cache = nullptr,
+                                                   bool extra_metadata = false) {
   return std::make_shared<VOCDataset>(StringToChar(dataset_dir), StringToChar(task), StringToChar(usage),
                                       MapStringToChar(class_indexing), decode, sampler, cache, extra_metadata);
 }
 
 /// \class WIDERFaceDataset
 /// \brief A source dataset for reading and parsing WIDERFace dataset.
-class MS_API WIDERFaceDataset : public Dataset {
+class DATASET_API WIDERFaceDataset : public Dataset {
  public:
   /// \brief Constructor of WIDERFaceDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -5879,7 +5871,7 @@ class MS_API WIDERFaceDataset : public Dataset {
 ///      "blur", "expression", "illumination", "occlusion", "pose", "invalid" */
 ///      auto image = row["image"];
 /// \endcode
-inline std::shared_ptr<WIDERFaceDataset> MS_API
+inline std::shared_ptr<WIDERFaceDataset> DATASET_API
 WIDERFace(const std::string &dataset_dir, const std::string &usage = "all", bool decode = false,
           const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
           const std::shared_ptr<DatasetCache> &cache = nullptr) {
@@ -5897,9 +5889,9 @@ WIDERFace(const std::string &dataset_dir, const std::string &usage = "all", bool
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the WIDERFaceDataset.
-inline std::shared_ptr<WIDERFaceDataset> MS_API WIDERFace(const std::string &dataset_dir, const std::string &usage,
-                                                          bool decode, const Sampler *sampler,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<WIDERFaceDataset> DATASET_API WIDERFace(const std::string &dataset_dir, const std::string &usage,
+                                                               bool decode, const Sampler *sampler,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<WIDERFaceDataset>(StringToChar(dataset_dir), StringToChar(usage), decode, sampler, cache);
 }
 
@@ -5914,15 +5906,16 @@ inline std::shared_ptr<WIDERFaceDataset> MS_API WIDERFace(const std::string &dat
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the WIDERFaceDataset.
-inline std::shared_ptr<WIDERFaceDataset> MS_API WIDERFace(const std::string &dataset_dir, const std::string &usage,
-                                                          bool decode, const std::reference_wrapper<Sampler> &sampler,
-                                                          const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<WIDERFaceDataset> DATASET_API WIDERFace(const std::string &dataset_dir, const std::string &usage,
+                                                               bool decode,
+                                                               const std::reference_wrapper<Sampler> &sampler,
+                                                               const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<WIDERFaceDataset>(StringToChar(dataset_dir), StringToChar(usage), decode, sampler, cache);
 }
 
 /// \class WikiTextDataset
 /// \brief A source dataset for reading and parsing WikiTextDataset dataset.
-class MS_API WikiTextDataset : public Dataset {
+class DATASET_API WikiTextDataset : public Dataset {
  public:
   /// \brief Constructor of WikiTextDataset Dataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -5975,18 +5968,18 @@ class MS_API WikiTextDataset : public Dataset {
 ///      /* Note: In WikiText dataset, each dictionary has key "text" */
 ///      auto text = row["text"];
 /// \endcode
-inline std::shared_ptr<WikiTextDataset> MS_API WikiText(const std::string &dataset_dir,
-                                                        const std::string &usage = "all", int64_t num_samples = 0,
-                                                        ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                        int32_t num_shards = 1, int32_t shard_id = 0,
-                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<WikiTextDataset> DATASET_API WikiText(const std::string &dataset_dir,
+                                                             const std::string &usage = "all", int64_t num_samples = 0,
+                                                             ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                             int32_t num_shards = 1, int32_t shard_id = 0,
+                                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<WikiTextDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                            num_shards, shard_id, cache);
 }
 
 /// \class YahooAnswersDataset
 /// \brief A source dataset for reading and parsing YahooAnswers dataset.
-class MS_API YahooAnswersDataset : public Dataset {
+class DATASET_API YahooAnswersDataset : public Dataset {
  public:
   /// \brief Constructor of YahooAnswersDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -6038,19 +6031,17 @@ class MS_API YahooAnswersDataset : public Dataset {
 ///      /* Note: As we defined before, each data dictionary owns keys "class", "title", "content", "answer" */
 ///      auto title = row["title"];
 /// \endcode
-inline std::shared_ptr<YahooAnswersDataset> MS_API YahooAnswers(const std::string &dataset_dir,
-                                                                const std::string &usage = "all",
-                                                                int64_t num_samples = 0,
-                                                                ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                                int32_t num_shards = 1, int32_t shard_id = 0,
-                                                                const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<YahooAnswersDataset> DATASET_API
+YahooAnswers(const std::string &dataset_dir, const std::string &usage = "all", int64_t num_samples = 0,
+             ShuffleMode shuffle = ShuffleMode::kGlobal, int32_t num_shards = 1, int32_t shard_id = 0,
+             const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<YahooAnswersDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                                num_shards, shard_id, cache);
 }
 
 /// \class YelpReviewDataset
 /// \brief A source dataset for reading and parsing Yelp Review dataset.
-class MS_API YelpReviewDataset : public Dataset {
+class DATASET_API YelpReviewDataset : public Dataset {
  public:
   /// \brief Constructor of YelpReviewDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -6090,18 +6081,19 @@ class MS_API YelpReviewDataset : public Dataset {
 ///     specified only when num_shards is also specified (Default = 0).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the YelpReviewDataset.
-inline std::shared_ptr<YelpReviewDataset> MS_API YelpReview(const std::string &dataset_dir,
-                                                            const std::string &usage = "all", int64_t num_samples = 0,
-                                                            ShuffleMode shuffle = ShuffleMode::kGlobal,
-                                                            int32_t num_shards = 1, int32_t shard_id = 0,
-                                                            const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<YelpReviewDataset> DATASET_API YelpReview(const std::string &dataset_dir,
+                                                                 const std::string &usage = "all",
+                                                                 int64_t num_samples = 0,
+                                                                 ShuffleMode shuffle = ShuffleMode::kGlobal,
+                                                                 int32_t num_shards = 1, int32_t shard_id = 0,
+                                                                 const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<YelpReviewDataset>(StringToChar(dataset_dir), StringToChar(usage), num_samples, shuffle,
                                              num_shards, shard_id, cache);
 }
 
 /// \class YesNoDataset.
 /// \brief A source dataset for reading and parsing YesNo dataset.
-class MS_API YesNoDataset : public Dataset {
+class DATASET_API YesNoDataset : public Dataset {
  public:
   /// \brief Constructor of YesNoDataset.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
@@ -6136,7 +6128,7 @@ class MS_API YesNoDataset : public Dataset {
 ///    given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<YesNoDataset> MS_API
+inline std::shared_ptr<YesNoDataset> DATASET_API
 YesNo(const std::string &dataset_dir, const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<YesNoDataset>(StringToChar(dataset_dir), sampler, cache);
@@ -6148,8 +6140,8 @@ YesNo(const std::string &dataset_dir, const std::shared_ptr<Sampler> &sampler = 
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<YesNoDataset> MS_API YesNo(const std::string &dataset_dir, Sampler *sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<YesNoDataset> DATASET_API YesNo(const std::string &dataset_dir, Sampler *sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<YesNoDataset>(StringToChar(dataset_dir), sampler, cache);
 }
 
@@ -6159,9 +6151,9 @@ inline std::shared_ptr<YesNoDataset> MS_API YesNo(const std::string &dataset_dir
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
 /// \return Shared pointer to the current Dataset.
-inline std::shared_ptr<YesNoDataset> MS_API YesNo(const std::string &dataset_dir,
-                                                  const std::reference_wrapper<Sampler> &sampler,
-                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+inline std::shared_ptr<YesNoDataset> DATASET_API YesNo(const std::string &dataset_dir,
+                                                       const std::reference_wrapper<Sampler> &sampler,
+                                                       const std::shared_ptr<DatasetCache> &cache = nullptr) {
   return std::make_shared<YesNoDataset>(StringToChar(dataset_dir), sampler, cache);
 }
 
@@ -6178,7 +6170,7 @@ inline std::shared_ptr<YesNoDataset> MS_API YesNo(const std::string &dataset_dir
 /// \param[in] num_connections optional number of connections (default=std::nullopt, means to use 12).
 /// \param[in] prefetch_sz optional prefetch size (default=std::nullopt, means to use 20).
 /// \return Shared pointer to DatasetCache. If error, nullptr is returned.
-std::shared_ptr<DatasetCache> MS_API CreateDatasetCacheCharIF(
+std::shared_ptr<DatasetCache> DATASET_API CreateDatasetCacheCharIF(
   session_id_type id, uint64_t mem_sz, bool spill, const std::optional<std::vector<char>> &hostname = std::nullopt,
   const std::optional<int32_t> &port = std::nullopt, const std::optional<int32_t> &num_connections = std::nullopt,
   const std::optional<int32_t> &prefetch_sz = std::nullopt);
@@ -6205,7 +6197,7 @@ std::shared_ptr<DatasetCache> MS_API CreateDatasetCacheCharIF(
 ///      /* Create iterator to read dataset */
 ///      std::shared_ptr<Iterator> iter = ds->CreateIterator();
 /// \endcode
-inline std::shared_ptr<DatasetCache> MS_API CreateDatasetCache(
+inline std::shared_ptr<DatasetCache> DATASET_API CreateDatasetCache(
   session_id_type id, uint64_t mem_sz, bool spill, const std::optional<std::string> &hostname = std::nullopt,
   const std::optional<int32_t> &port = std::nullopt, const std::optional<int32_t> &num_connections = std::nullopt,
   const std::optional<int32_t> &prefetch_sz = std::nullopt) {
@@ -6220,7 +6212,7 @@ inline std::shared_ptr<DatasetCache> MS_API CreateDatasetCache(
 /// \note Applies zip to the dataset.
 /// \param[in] datasets List of shared pointers to the datasets that we want to zip.
 /// \return Shared pointer to the ZipDataset.
-inline std::shared_ptr<ZipDataset> MS_API Zip(const std::vector<std::shared_ptr<Dataset>> &datasets) {
+inline std::shared_ptr<ZipDataset> DATASET_API Zip(const std::vector<std::shared_ptr<Dataset>> &datasets) {
   return std::make_shared<ZipDataset>(datasets);
 }
 }  // namespace dataset

@@ -4039,8 +4039,8 @@ def max(x, axis=0, keep_dims=False):
     Also see: class: `mindspore.ops.ArgMaxWithValue`.
 
     Args:
-        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)`. And the data type only support mindspore.float16 or float32.
+        x (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)`.
         axis (int): The dimension to reduce. Default: 0.
         keep_dims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,
                           the output will reduce dimension if false. Default: False.
@@ -4049,13 +4049,13 @@ def max(x, axis=0, keep_dims=False):
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
         tensor.
 
-        - **index** (Tensor) - The index for the maximum value of the input tensor. If `keep_dims` is true, the shape of
-          output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
-          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - **values** (Tensor) - The maximum value of input tensor, with the same shape as index.
+        - index (Tensor) - The index for the maximum value of the input tensor, with dtype int32. If `keep_dims`
+          is true, the shape of output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
+          Otherwise, the shape is :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
+        - values (Tensor) - The maximum value of input tensor, with the same shape as index, and same dtype as x.
 
     Raises:
-        TypeError: If data type `x` is not float16, float32 or float64.
+        TypeError: If `x` is not Tensor.
         TypeError: If `keep_dims` is not a bool.
         TypeError: If `axis` is not an int.
 
@@ -4073,6 +4073,43 @@ def max(x, axis=0, keep_dims=False):
     """
     argmax_with_value_op = ArgMaxWithValue(axis, keep_dims)
     return argmax_with_value_op(x)
+
+
+def argmax(x, axis=-1, output_type=mstype.int32):
+    """
+    Calculates the indices of the maximum value of a tensor across the axis.
+
+    If the shape of input tensor is :math:`(x_1, ..., x_N)`, the shape of the output tensor will be
+    :math:`(x_1, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
+
+    Args:
+        x (Tensor): Input tensor. :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Support data type list as follows:
+          Ascend: Float16, Float32.
+          CPU: Float16, Float32, Float64.
+          GPU: Float16, Float32.
+        axis (int): Axis where the Argmax operation applies to. Default: -1.
+        output_type (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.int32`.
+          Default: `mindspore.dtype.int32`.
+
+    Returns:
+        Tensor, indices of the max value of input tensor across the axis.
+
+    Raises:
+        TypeError: If `axis` is not an int.
+        TypeError: If `output_type` is neither int32 nor int64.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 20, 5], [67, 8, 9], [130, 24, 15]]).astype(np.float32))
+        >>> output = ops.argmax(x, axis=-1, output_type=mindspore.int32)
+        >>> print(output)
+        [1 0 0]
+    """
+    argmax_op = P.Argmax(axis, output_type)
+    return argmax_op(x)
 
 
 def min(x, axis=0, keep_dims=False):
@@ -4324,6 +4361,7 @@ __all__ = [
     'split',
     "index_fill",
     'max',
+    'argmax',
     'min',
     'unsorted_segment_sum',
     'population_count',

@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <utility>
 #include "./securec.h"
+#include "utils/os.h"
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/status.h"
 #include "utils/os.h"

@@ -35,7 +35,6 @@ softsign_ = P.Softsign()
 hardswish_ = P.HSwish()
 mish_ = NN_OPS.Mish()
 selu_ = NN_OPS.SeLU()
-prelu_ = NN_OPS.PReLU()
 
 
 def adaptive_avg_pool2d(input_x, output_size):
@@ -169,7 +168,7 @@ def adaptive_avg_pool3d(input_x, output_size):
         ValueError: If `output_size` value is not positive.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``GPU``
 
     Examples:
         >>> # case 1: output_size=(3, 3, 4)
@@ -978,7 +977,7 @@ def softmax(x, axis=-1):
     if not isinstance(axis, int):
         type_axis = type(axis).__name__
         raise TypeError(f" the type of 'axis' must be 'int', but got '{axis}' with type '{type_axis}'.")
-    softmax_ = P.Softmax(axis=axis)
+    softmax_ = _get_cache_prim(P.Softmax)(axis=axis)
     return softmax_(x)
 
 
@@ -1308,6 +1307,82 @@ def pad(input_x, paddings):
     return slice_(out, slice_begin, slice_size)
 
 
+def relu(x):
+    r"""
+    Computes ReLU (Rectified Linear Unit activation function) of input tensors element-wise.
+
+    It returns max(x, 0) element-wise. Specially, the neurons with the negative output
+    will be suppressed and the active neurons will stay the same.
+
+    .. math::
+
+        ReLU(x) = (x)^+ = max(0, x)
+
+    Note:
+        In general, this operator is more commonly used. The difference from `ReLuV2` is that the `ReLuV2` will
+        output one more Mask.
+
+    Args:
+        x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions, data type is
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+
+    Returns:
+        Tensor of shape :math:`(N, *)`, with the same dtype and shape as the `input_x`.
+
+    Raises:
+        TypeError: If dtype of `input_x` is not a number.
+        TypeError: If `input_x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> output = ops.relu(input_x)
+        >>> print(output)
+        [[0. 4. 0.]
+         [2. 0. 9.]]
+    """
+    relu_ = _get_cache_prim(NN_OPS.ReLU)()
+    return relu_(x)
+
+
+def relu6(x):
+    r"""
+    Computes ReLU (Rectified Linear Unit) upper bounded by 6 of input tensors element-wise.
+
+    .. math::
+
+        \text{ReLU6}(x) = \min(\max(0,x), 6)
+
+    It returns :math:`\min(\max(0,x), 6)` element-wise.
+
+    Args:
+        x(Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions, with float16 or float32 data type.
+
+    Returns:
+        Tensor, with the same dtype and shape as the `input_x`.
+
+    Raises:
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+        TypeError: If `input_x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> result = ops.relu6(input_x)
+        >>> print(result)
+        [[0. 4. 0.]
+         [2. 0. 6.]]
+    """
+    relu6_ = _get_cache_prim(NN_OPS.ReLU6)()
+    return relu6_(x)
+
+
 def prelu(x, weight):
     r"""
     Parametric Rectified Linear Unit activation function.
@@ -1331,7 +1406,7 @@ def prelu(x, weight):
           On GPU devices, when the input is a scalar, the shape is 1.
 
     Returns:
-        Tensor, with the same type as `x`.
+        Tensor, with the same dtype as `x`.
 
     For detailed information, please refer to :class:`mindspore.nn.PReLU`.
 
@@ -1356,6 +1431,7 @@ def prelu(x, weight):
           [ 2.00  3.00]
           [ 4.0   5.00]]]
     """
+    prelu_ = _get_cache_prim(NN_OPS.PReLU)()
     return prelu_(x, weight)
 
 
@@ -2247,11 +2323,12 @@ def conv2d(x, weight, kernel_size, pad_mode="valid", padding=0, stride=1, dilati
     If the 'pad_mode' is set to be "valid", the output height and width will be
     :math:`\left \lfloor{
     1 + \frac{H_{in} + \text{padding[0]} + \text{padding[1]} - \text{kernel_size[0]} -
-              (\text{kernel_size[0]} - 1) \times(\text{dilation[0]} - 1)} {\text { stride[0] }}} \right \rfloor` and
+    (\text{kernel_size[0]} - 1) \times(\text{dilation[0]} - 1)} {\text { stride[0] }}} \right \rfloor` and
+
     :math:`\left \lfloor{
     1 + \frac{W_{in} + \text{padding[2]} + \text{padding[3]} - \text{kernel_size[1]} -
-              (\text{kernel_size[1]} - 1) \times(\text{dilation[1]} - 1)} {\text { stride[1] }
-    }} \right \rfloor` respectively.
+    (\text{kernel_size[1]} - 1) \times(\text{dilation[1]} - 1)} {\text { stride[1] }}} \right \rfloor` respectively.
+
     Where :math:`dilation` is Spacing between kernel elements, :math:`stride` is The step length of each step,
     :math:`padding` is zero-padding added to both sides of the input.
 
@@ -2439,10 +2516,89 @@ def adaptive_avg_pool1d(input_x, output_size):
     return input_x
 
 
+def adaptive_max_pool1d(input_x, output_size):
+    r"""
+    1D adaptive maximum pooling for temporal data.
+
+    Applies a 1D adaptive maximum pooling over an input Tensor which can be regarded as
+    a composition of 1D input planes.
+
+    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})`,
+    adaptive_max_pool1d outputs regional maximum in the :math:`L_{in}`-dimension. The output is of
+    shape :math:`(N_{in}, C_{in}, L_{out})`, where :math:`L_{out}` is defined by `output_size`.
+
+    Note:
+        :math:`L_{in}` must be divisible by `output_size`.
+
+    Args:
+        input_x (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
+        output_size (int): the target output size :math:`L_{out}`.
+
+    Outputs:
+        Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is neither float16 nor float32.
+        TypeError: If `output_size` is not an int.
+        ValueError: If `output_size` is less than 1.
+        ValueError: If the last dimension of `input_x` is smaller than `output_size`.
+        ValueError: If the last dimension of `input_x` is not divisible by `output_size`.
+        ValueError: If length of shape of `input_x` is not equal to 3.
+
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
+        >>> output = ops.adaptive_max_pool1d(input_x, output_size=2)
+        >>> print(output.shape)
+        (1, 3, 2)
+    """
+    if not isinstance(input_x, (Tensor, Tensor_)):
+        raise TypeError("For adaptive_max_pool1d, the input input_x must be tensor")
+
+    x_in_shape = input_x.shape
+    x_dtype = _get_cache_prim(P.DType)()(input_x)
+
+    validator.check_int(output_size, 1, Rel.GE, "output_size", 'adaptive_max_pool1d')
+    validator.check_value_type('output_size', output_size, [int], 'adaptive_max_pool1d')
+
+    if len(x_in_shape) != 3:
+        raise ValueError("For adaptive_max_pool1d input must has 3 dim, but got {}.".format(len(x_in_shape)))
+    if x_in_shape[2] < output_size:
+        raise ValueError("For adaptive_max_pool1d input's last dimension must be greater or equal to "
+                         "output size {}, but got {}.".format(output_size, x_in_shape[2]))
+    if x_in_shape[2] % output_size != 0:
+        raise ValueError("For adaptive_max_pool1d input's last dimension must be divisible by "
+                         "output size {}, but got {}.".format(output_size, x_in_shape[2]))
+    if x_dtype not in [mstype.float16, mstype.float32]:
+        raise TypeError("For adaptive_max_pool1d, the input_x dtype must be float16 or float32, "
+                        "but got {}.".format(x_dtype))
+
+    expand_ = _get_cache_prim(P.ExpandDims)()
+    squeeze_ = _get_cache_prim(P.Squeeze)(2)
+
+    width = x_in_shape[2]
+    stride = width // output_size
+    kernel_size = width - (output_size - 1) * stride
+
+    stride = (1, width // output_size)
+    kernel_size = (1, kernel_size)
+
+    max_pool_ = _get_cache_prim(P.MaxPool)(kernel_size=kernel_size, strides=stride)
+    input_x = expand_(input_x, 2)
+    input_x = max_pool_(input_x)
+    input_x = squeeze_(input_x)
+
+    return input_x
+
+
 __all__ = [
     'adaptive_avg_pool1d',
     'adaptive_avg_pool2d',
     'adaptive_avg_pool3d',
+    'adaptive_max_pool1d',
     'adaptive_max_pool3d',
     'avg_pool2d',
     'binary_cross_entropy_with_logits',

@@ -40,24 +40,25 @@ Descriptions of common data processing terms are as follows:
 The data transform operator can be executed in the data processing pipeline or in the eager mode:
 
 - Pipeline mode is generally used to process datasets. For examples, please refer to
-  `introduction data processing pipeline`.
+  `introduction to data processing pipeline <https://www.mindspore.cn/docs/en/master/api_python/
+  mindspore.dataset.html#introduction-to-data-processing-pipeline>`_.
 - Eager mode is generally used for scattered samples. Examples of audio preprocessing are as follows:
 
-    .. code-block::
+  .. code-block::
 
-        import numpy as np
-        import mindspore.dataset.audio as audio
-        from mindspore.dataset.audio import ResampleMethod
+      import numpy as np
+      import mindspore.dataset.audio as audio
+      from mindspore.dataset.audio import ResampleMethod
 
-        # audio sample
-        waveform = np.random.random([1, 30])
+      # audio sample
+      waveform = np.random.random([1, 30])
 
-        # transform
-        resample_op = audio.Resample(orig_freq=48000, new_freq=16000,
-                                     resample_method=ResampleMethod.SINC_INTERPOLATION,
-                                     lowpass_filter_width=6, rolloff=0.99, beta=None)
-        waveform_resampled = resample_op(waveform)
-        print("waveform reampled: {}".format(waveform_resampled), flush=True)
+      # transform
+      resample_op = audio.Resample(orig_freq=48000, new_freq=16000,
+                                   resample_method=ResampleMethod.SINC_INTERPOLATION,
+                                   lowpass_filter_width=6, rolloff=0.99, beta=None)
+      waveform_resampled = resample_op(waveform)
+      print("waveform reampled: {}".format(waveform_resampled), flush=True)
 """
 from __future__ import absolute_import
 
@@ -71,4 +72,5 @@ from mindspore.dataset.audio.transforms import AllpassBiquad, AmplitudeToDB, Ang
     Phaser, PhaseVocoder, Resample, RiaaBiquad, SlidingWindowCmn, SpectralCentroid, Spectrogram, TimeMasking, \
     TimeStretch, TrebleBiquad, Vad, Vol
 from mindspore.dataset.audio.utils import BorderType, DensityFunction, FadeShape, GainType, Interpolation, \
-    MelType, Modulation, NormMode, NormType, ResampleMethod, ScaleType, WindowType, create_dct, melscale_fbanks
+    MelType, Modulation, NormMode, NormType, ResampleMethod, ScaleType, WindowType, create_dct, linear_fbanks, \
+    melscale_fbanks

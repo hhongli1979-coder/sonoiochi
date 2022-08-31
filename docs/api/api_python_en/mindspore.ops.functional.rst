@@ -47,6 +47,7 @@ Neural Network
     mindspore.ops.adaptive_avg_pool1d
     mindspore.ops.adaptive_avg_pool2d
     mindspore.ops.adaptive_avg_pool3d
+    mindspore.ops.adaptive_max_pool1d
     mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool2d
     mindspore.ops.conv2d
@@ -62,6 +63,10 @@ Neural Network
     mindspore.ops.pad
     mindspore.ops.padding
     mindspore.ops.pdist
+    mindspore.ops.prelu
+    mindspore.ops.relu
+    mindspore.ops.relu6
+
 
 Loss Functions
 ^^^^^^^^^^^^^^
@@ -255,6 +260,7 @@ Reduction Functions
     mindspore.ops.min
     mindspore.ops.norm
     mindspore.ops.prod
+    mindspore.ops.argmax
 
 .. list-table::
    :widths: 50 50

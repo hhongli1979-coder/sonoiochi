@@ -89,6 +89,7 @@ from mindspore.ops.operations.math_ops import Gcd
 from mindspore.ops.operations.math_ops import Histogram
 from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations._grad_ops import MedianGrad
+from mindspore.ops.operations._grad_ops import MinimumGradGrad
 from mindspore.ops.operations.math_ops import RaggedRange
 from mindspore.ops.operations.math_ops import TridiagonalMatMul
 from mindspore.ops.operations.image_ops import ResizeBicubic
@@ -100,7 +101,7 @@ from mindspore.ops.operations.nn_ops import FractionalMaxPool, DataFormatVecPerm
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGrad
 from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
-from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize
+from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize, MaxPool3DWithArgmax
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
 from mindspore.ops.operations.nn_ops import FractionalAvgPool
 from mindspore.ops.operations._grad_ops import FractionalAvgPoolGrad
@@ -157,6 +158,7 @@ from mindspore.ops.operations.other_ops import BlackmanWindow
 from mindspore.ops.operations.nn_ops import SparseApplyCenteredRMSProp
 from mindspore.ops.operations.nn_ops import SparseApplyProximalGradientDescent
 from mindspore.ops.operations.sparse_ops import SparseReshape
+from mindspore.ops.operations.sparse_ops import SparseReorder
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
 from mindspore.ops.operations.array_ops import LeftShift
@@ -1671,6 +1673,10 @@ test_case_math_ops = [
         'block': MaximumGradGrad(),
         'desc_inputs': [[2, 3, 3, 5], [2, 3, 3, 5], [2, 3, 3, 5], [2, 3, 3, 5]],
         'skip': ['backward']}),
+    ('MinimumGradGrad', {
+        'block': MinimumGradGrad(),
+        'desc_inputs': [[2, 3, 3, 5], [2, 3, 3, 5], [2, 3, 3, 5], [2, 3, 3, 5]],
+        'skip': ['backward']}),
     ('StridedSlice_00', {
         'block': P.StridedSlice(shrink_axis_mask=0),
         'desc_const': [(0, 1, 2, 1),
@@ -2515,6 +2521,11 @@ test_case_nn_ops = [
         'block': UpsampleNearest3DGrad(input_size=[2, 3, 4, 512, 256], output_size=[4, 64, 48], scales=None),
         'desc_inputs': [([2, 3, 4, 64, 48], {'dtype': np.float32})],
         'skip': ['backward']}),
+    ('MaxPool3DWithArgmax', {
+        'block': MaxPool3DWithArgmax(ksize=4, strides=2, pads=1, dilation=1, ceil_mode=False,
+                                     data_format="NCDHW", argmax_type=mstype.int64),
+        'desc_inputs': [[100, 3, 28, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14, 14], ([100, 3, 14, 14, 14], {'dtype': np.int64})]}),
     ('CeLU', {
         'block': P.CeLU(),
         'desc_inputs': [[1, 2, 3]],
@@ -4419,6 +4430,13 @@ test_case_other_ops = [
                         Tensor(np.array([2, 3, 6], np.int64)),
                         Tensor(np.array([9, -1], np.int64))],
         'skip': ['backward']}),
+    ('SparseReorder', {
+        'block': SparseReorder(),
+        'desc_inputs': [Tensor(np.array([[3, 2], [1, 1], [4, 4], [2, 1]]).astype(np.int64)),
+                        Tensor(np.array([3, 1, 4, 2]).astype(np.int64)),
+                        Tensor(np.array([7, 7]).astype(np.int64))],
+        'desc_bprop': [Tensor(np.array([[3, 2], [1, 1], [4, 4], [2, 1]]).astype(np.int64)),
+                       Tensor(np.array([3, 1, 4, 2]).astype(np.int64))]}),
 ]
 
 test_case_quant_ops = [
