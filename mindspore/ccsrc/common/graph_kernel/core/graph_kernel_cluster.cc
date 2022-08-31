@@ -113,8 +113,20 @@ std::vector<PrimitivePtr> GraphKernelCluster::GetClusterOps() {
   return GkUtils::FilterExcludedOps(ops);
 }
 
-std::vector<PrimitivePtr> GraphKernelCluster::GetClusterableOpList() { return GraphKernelCluster::GetClusterOps(); }
+bool CheckHasComplex(const AnfNodePtr &node) {
+  if (IsPrimitiveCNode(node, prim::kPrimAdd) || IsPrimitiveCNode(node, prim::kPrimMul) ||
+      IsPrimitiveCNode(node, prim::kPrimSub) || IsPrimitiveCNode(node, prim::kPrimDiv) ||
+      IsPrimitiveCNode(node, prim::kPrimRealDiv)) {
+    return false;
+  }
+  auto cb = Callback::Instance();
+  if (cb->GetOutputType(node, 0) == kNumberTypeComplex64 || cb->GetOutputType(node, 0) == kNumberTypeComplex128) {
+    return true;
+  }
+  return false;
+}
 
+std::vector<PrimitivePtr> GraphKernelCluster::GetClusterableOpList() { return GraphKernelCluster::GetClusterOps(); }
 bool GraphKernelCluster::IsClusterableOp(const AnfNodePtr &node) {
   if (AnfUtils::IsGraphKernel(node)) {
     auto sub_graph = GetCNodeFuncGraph(node);
@@ -126,6 +138,9 @@ bool GraphKernelCluster::IsClusterableOp(const AnfNodePtr &node) {
     return true;
   }
   if (GkUtils::IsKeepBasicNode(node)) {
+    return false;
+  }
+  if (CheckHasComplex(node)) {
     return false;
   }
   bool node_in_oplist = std::any_of(op_list_.begin(), op_list_.end(),

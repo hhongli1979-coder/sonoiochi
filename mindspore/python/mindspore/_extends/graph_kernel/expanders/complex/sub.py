@@ -23,11 +23,23 @@ class CSub(Expander):
 
     def _expand(self, graph_builder):
         input_x, input_y = self.inputs
-        x_real = graph_builder.emit('CReal', [input_x])
-        y_real = graph_builder.emit('CReal', [input_y])
-        x_imag = graph_builder.emit('CImag', [input_x])
-        y_imag = graph_builder.emit('CImag', [input_y])
-        result_real = graph_builder.emit('Sub', [x_real, y_real])
-        result_imag = graph_builder.emit('Sub', [x_imag, y_imag])
-        result = graph_builder.emit('Complex', [result_real, result_imag])
+        if input_x.dtype == input_y.dtype:
+            x_real = graph_builder.emit('CReal', [input_x])
+            y_real = graph_builder.emit('CReal', [input_y])
+            x_imag = graph_builder.emit('CImag', [input_x])
+            y_imag = graph_builder.emit('CImag', [input_y])
+            result_real = graph_builder.emit('Sub', [x_real, y_real])
+            result_imag = graph_builder.emit('Sub', [x_imag, y_imag])
+            result = graph_builder.emit('Complex', [result_real, result_imag])
+        else:
+            if input_x.dtype == "complex64" or input_x.dtype == "complex128":
+                x_real = graph_builder.emit('CReal', [input_x])
+                x_imag = graph_builder.emit('CImag', [input_x])
+                x_real_sub_y = graph_builder.emit('Sub', [x_real, input_y])
+                result = graph_builder.emit('Complex', [x_real_sub_y, x_imag])
+            elif input_y.dtype == "complex64" or input_y.dtype == "complex128":
+                y_real = graph_builder.emit('CReal', [input_y])
+                y_imag = graph_builder.emit('CImag', [input_y])
+                x_sub_y_real = graph_builder.emit('Sub', [input_x, y_real])
+                result = graph_builder.emit('Complex', [x_sub_y_real, y_imag])
         return result

@@ -124,6 +124,11 @@ bool ConvertNonscalarTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *i
       if (tensor->data().const_data() == nullptr || tensor->DataSize() > 1) {
         (void)value_nodes.insert(tnode);
       }
+      auto cb = Callback::Instance();
+      if (tensor->DataSize() == 1 &&
+          (cb->GetInputType(tnode, 0) == kNumberTypeComplex64 || cb->GetInputType(tnode, 0) == kNumberTypeComplex128)) {
+        (void)value_nodes.insert(tnode);
+      }
     }
   }
   if (value_nodes.empty()) {
