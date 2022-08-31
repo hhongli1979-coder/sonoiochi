@@ -20,6 +20,7 @@
 #include <string>
 #include "utils/os.h"
 #include "minddata/dataset/util/status.h"
+#include "utils/os.h"
 
 namespace mindspore {
 namespace dataset {

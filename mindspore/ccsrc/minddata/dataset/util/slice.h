@@ -22,6 +22,7 @@
 #include "utils/os.h"
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/status.h"
+#include "utils/os.h"
 
 #if defined(__APPLE__)
 #define off64_t off_t
