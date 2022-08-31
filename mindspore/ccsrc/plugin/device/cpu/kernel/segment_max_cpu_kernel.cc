@@ -133,7 +133,7 @@ bool SegmentMaxCPUKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> 
   const size_t num_segments = segments.size();
   if (num_segments < kSegmentsThreshold) {
     for (size_t i = 0; i < num_segments; ++i) {
-      const size_t count = segments[i];
+      const size_t count = LongToSize(segments[i]);
       int64_t count_no = 0;
       for (size_t j = 0; j < i; ++j) {
         count_no += segments[j];
@@ -144,7 +144,7 @@ bool SegmentMaxCPUKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> 
           size_t max_init_addr = input_addr_base + j;
           T1 max_value = input_x_data_addr[max_init_addr];
           for (size_t k = 1; k < count; ++k) {
-            int cmp_addr = max_init_addr + k * num_compare_per;
+            int cmp_addr = SizeToInt(max_init_addr + k * num_compare_per);
             if (max_value < input_x_data_addr[cmp_addr]) {
               max_value = input_x_data_addr[cmp_addr];
             }
@@ -161,7 +161,7 @@ bool SegmentMaxCPUKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> 
   } else {
     auto task = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; ++i) {
-        const size_t count = segments[i];
+        const size_t count = LongToSize(segments[i]);
         int64_t count_no = 0;
         for (size_t j = 0; j < i; ++j) {
           count_no += segments[j];
@@ -171,7 +171,7 @@ bool SegmentMaxCPUKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> 
           size_t max_init_addr = input_addr_base + j;
           T1 max_value = input_x_data_addr[max_init_addr];
           for (size_t k = 1; k < count; ++k) {
-            int cmp_addr = max_init_addr + k * num_compare_per;
+            int cmp_addr = SizeToInt(max_init_addr + k * num_compare_per);
             if (max_value < input_x_data_addr[cmp_addr]) {
               max_value = input_x_data_addr[cmp_addr];
             }
