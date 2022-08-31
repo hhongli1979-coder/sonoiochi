@@ -14,7 +14,7 @@
 # ============================================================================
 
 """WtsARQ op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 wts_arq_op_info = TBERegOp("WtsARQ") \
     .fusion_type("OPAQUE") \
@@ -23,6 +23,7 @@ wts_arq_op_info = TBERegOp("WtsARQ") \
     .compute_cost(10) \
     .kernel_name("wts_arq") \
     .partial_flag(True) \
+    .dynamic_shape(True) \
     .attr("num_bits", "optional", "int", "all", "8") \
     .attr("offset_flag", "optional", "bool", "all", "false") \
     .input(0, "w", False, "required", "all") \
@@ -31,6 +32,10 @@ wts_arq_op_info = TBERegOp("WtsARQ") \
     .output(0, "y", False, "required", "all") \
     .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats([Format.Default, Format.Default]) \
+    .unknown_shape_formats([Format.Default, Format.Default]) \
+    .unknown_shape_formats([Format.Default, Format.Default]) \
+    .unknown_shape_formats([Format.Default, Format.Default]) \
     .get_op_info()
 
 

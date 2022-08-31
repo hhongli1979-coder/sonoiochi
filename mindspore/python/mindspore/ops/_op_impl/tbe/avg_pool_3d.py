@@ -14,27 +14,29 @@
 # ============================================================================
 
 """AvgPool3D op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 avg_pool_3d_op_info = TBERegOp("AvgPool3D") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("avg_pool3d_d.so") \
+    .binfile_name("avg_pool3d.so") \
     .compute_cost(10) \
-    .kernel_name("avg_pool3d_d") \
+    .kernel_name("avg_pool3d") \
     .partial_flag(True) \
-    .attr("kernel_size", "required", "listInt", "all") \
+    .dynamic_shape(True) \
+    .attr("k_size", "required", "listInt", "all") \
     .attr("strides", "required", "listInt", "all") \
-    .attr("pad_list", "required", "listInt", "all") \
+    .attr("pads", "required", "listInt", "all") \
     .attr("ceil_mode", "optional", "bool", "all") \
     .attr("count_include_pad", "optional", "bool", "all") \
     .attr("divisor_override", "optional", "int", "all", '0') \
-    .attr("format", "optional", "str", "all", 'NCDHW') \
+    .attr("data_format", "optional", "str", "all", 'NDHWC') \
     .input(0, "x", False, "required", "all") \
     .input(1, "filter", False, "optional", "all") \
     .input(2, "multiplier", False, "optional", "all") \
     .output(0, "y", False, "required", "all") \
     .dtype_format(DataType.F16_NDC1HWC0, DataType.F16_FRACTAL_Z_3D, DataType.F16_NDC1HWC0, DataType.F16_NDC1HWC0) \
+    .unknown_shape_formats(Format.NDC1HWC0, Format.FRACTAL_Z_3D, Format.NDC1HWC0, Format.NDC1HWC0) \
     .get_op_info()
 
 

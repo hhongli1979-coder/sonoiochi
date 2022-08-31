@@ -25,8 +25,7 @@
 #include "kernel/oplib/opinfo.h"
 #include "include/backend/visible.h"
 
-namespace mindspore {
-namespace kernel {
+namespace mindspore::kernel {
 class OpLib {
  public:
   OpLib() = default;
@@ -36,7 +35,10 @@ class OpLib {
                                         bool is_dynamic_shape = false);
 
  protected:
-  BACKEND_EXPORT inline static std::multimap<std::string, std::shared_ptr<OpInfo>> op_info_;
+  //  BACKEND_EXPORT inline static std::multimap<std::string, std::shared_ptr<OpInfo>> op_info_;
+  // <imply_type, <op_name, op_info>>
+  BACKEND_EXPORT inline static std::map<mindspore::kernel::OpImplyType, std::map<std::string, std::shared_ptr<OpInfo>>>
+    op_infos_;
 
  private:
   static bool RegOpFromLocalInfo();
@@ -52,6 +54,5 @@ class OpLib {
   static bool GetRefInfo(const std::shared_ptr<OpInfo> &op_info);
   static bool CheckRepetition(const std::shared_ptr<OpInfo> &op_info);
 };
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_OPLIB_OPLIB_H_

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,37 +13,27 @@
 # limitations under the License.
 # ============================================================================
 
-"""UnsortedSegmentMax op"""
+"""UnsortedSegmentMin op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-unsorted_segment_max_op_info = TBERegOp("UnsortedSegmentMax") \
+unsorted_segment_max_ds_op_info = TBERegOp("UnsortedSegmentMax") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("unsorted_segment_max_d.so") \
+    .binfile_name("unsorted_segment_max.so") \
     .compute_cost(10) \
-    .kernel_name("unsorted_segment_max_d") \
+    .kernel_name("unsorted_segment_max") \
     .partial_flag(True) \
+    .dynamic_shape(True) \
     .need_check_supported(True) \
-    .attr("num_segments", "required", "int", "all") \
-    .input(0, "data", False, "required", "all") \
+    .is_dynamic_format(True) \
+    .input(0, "x", False, "required", "all") \
     .input(1, "segment_ids", False, "required", "all") \
+    .input(2, "num_segments", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD, DataType.I32_Default, DataType.F16_5HD) \
-    .dtype_format(DataType.F16_FracZ, DataType.I32_Default, DataType.F16_FracZ) \
-    .dtype_format(DataType.F16_C1HWNCoC0, DataType.I32_Default, DataType.F16_C1HWNCoC0) \
-    .dtype_format(DataType.F16_Default, DataType.I32_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F32_5HD, DataType.I32_Default, DataType.F32_5HD) \
-    .dtype_format(DataType.F32_FracZ, DataType.I32_Default, DataType.F32_FracZ) \
-    .dtype_format(DataType.F32_C1HWNCoC0, DataType.I32_Default, DataType.F32_C1HWNCoC0) \
-    .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.F32_Default) \
-    .dtype_format(DataType.I32_5HD, DataType.I32_Default, DataType.I32_5HD) \
-    .dtype_format(DataType.I32_FracZ, DataType.I32_Default, DataType.I32_FracZ) \
-    .dtype_format(DataType.I32_C1HWNCoC0, DataType.I32_Default, DataType.I32_C1HWNCoC0) \
-    .dtype_format(DataType.I32_Default, DataType.I32_Default, DataType.I32_Default) \
     .get_op_info()
 
 
-@op_info_register(unsorted_segment_max_op_info)
-def _unsorted_segment_max_tbe():
+@op_info_register(unsorted_segment_max_ds_op_info)
+def _unsorted_segment_max_ds_tbe():
     """UnsortedSegmentMax TBE register"""
     return

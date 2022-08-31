@@ -14,7 +14,7 @@
 # ============================================================================
 
 """AbsGrad op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 abs_grad_op_info = TBERegOp("AbsGrad") \
     .fusion_type("ELEMWISE") \
@@ -22,6 +22,9 @@ abs_grad_op_info = TBERegOp("AbsGrad") \
     .binfile_name("abs_grad.so") \
     .compute_cost(10) \
     .kernel_name("abs_grad") \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .partial_flag(True) \
     .input(0, "y", None, "required", None) \
     .input(1, "dy", None, "required", None) \
@@ -34,6 +37,7 @@ abs_grad_op_info = TBERegOp("AbsGrad") \
     .dtype_format(DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ) \
     .dtype_format(DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 

@@ -14,21 +14,26 @@
 # ============================================================================
 
 """Argmin op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 arg_min_op_info = TBERegOp("Argmin") \
     .fusion_type("ELEMWISE") \
     .async_flag(False) \
-    .binfile_name("arg_min_d.so") \
+    .binfile_name("arg_min.so") \
     .compute_cost(10) \
-    .kernel_name("arg_min_d") \
+    .kernel_name("arg_min") \
     .partial_flag(True) \
-    .attr("axis", "required", "int", "all") \
-    .attr("output_dtype", "optional", "type", "all") \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .input(0, "x", False, "required", "all") \
+    .input(1, "dimension", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_Default, DataType.I32_Default) \
-    .dtype_format(DataType.F32_Default, DataType.I32_Default) \
+    .dtype_format(DataType.F16_Default, DataType.I32_Default, DataType.I32_Default) \
+    .dtype_format(DataType.F16_Default, DataType.I64_Default, DataType.I32_Default) \
+    .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.I32_Default) \
+    .dtype_format(DataType.F32_Default, DataType.I64_Default, DataType.I32_Default) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 

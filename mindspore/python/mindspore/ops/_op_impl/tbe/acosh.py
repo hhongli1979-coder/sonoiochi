@@ -23,8 +23,11 @@ acosh_op_info = TBERegOp("Acosh") \
     .compute_cost(10) \
     .kernel_name("acosh") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .op_pattern("formatAgnostic") \
-    .input(0, "x", False, "required", "all") \
+    .input(0, "x", None, "required", None) \
     .output(0, "y", False, "required", "all") \
     .dtype_format(DataType.F16_None, DataType.F16_None) \
     .dtype_format(DataType.F32_None, DataType.F32_None) \

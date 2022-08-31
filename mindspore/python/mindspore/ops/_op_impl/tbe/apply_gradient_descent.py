@@ -14,7 +14,7 @@
 # ============================================================================
 
 """ApplyGradientDescent op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 apply_gradient_descent_op_info = TBERegOp("ApplyGradientDescent") \
     .fusion_type("OPAQUE") \
@@ -23,6 +23,9 @@ apply_gradient_descent_op_info = TBERegOp("ApplyGradientDescent") \
     .compute_cost(10) \
     .kernel_name("apply_gradient_descent") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .input(0, "var", False, "required", "all") \
     .input(1, "alpha", False, "required", "all") \
     .input(2, "delta", False, "required", "all") \
@@ -35,6 +38,10 @@ apply_gradient_descent_op_info = TBERegOp("ApplyGradientDescent") \
     .dtype_format(DataType.F32_FracZ, DataType.F32_Default, DataType.F32_FracZ, DataType.F32_FracZ) \
     .dtype_format(DataType.F32_C1HWNCoC0, DataType.F32_Default, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.NC1HWC0, Format.Default, Format.NC1HWC0, Format.NC1HWC0) \
+    .unknown_shape_formats(Format.FracZ, Format.Default, Format.FracZ, Format.FracZ) \
+    .unknown_shape_formats(Format.C1HWNCoC0, Format.Default, Format.C1HWNCoC0, Format.C1HWNCoC0) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 

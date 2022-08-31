@@ -23,6 +23,9 @@ abs_op_info = TBERegOp("Abs") \
     .compute_cost(10) \
     .kernel_name("abs") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .op_pattern("formatAgnostic") \
     .input(0, "x", None, "required", None) \
     .output(0, "y", True, "required", "all") \

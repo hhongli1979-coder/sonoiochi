@@ -24,6 +24,9 @@ approximate_equal_op_info = TBERegOp("ApproximateEqual") \
     .kernel_name("approximate_equal") \
     .partial_flag(True) \
     .op_pattern("broadcast") \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .attr("tolerance", "optional", "float", "all") \
     .input(0, "x1", False, "required", "all") \
     .input(1, "x2", False, "required", "all") \

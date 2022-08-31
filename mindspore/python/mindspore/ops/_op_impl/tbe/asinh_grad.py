@@ -14,7 +14,7 @@
 # ============================================================================
 
 """AsinhGrad op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 asinh_grad_op_info = TBERegOp("AsinhGrad") \
     .fusion_type("ELEMWISE") \
@@ -23,6 +23,9 @@ asinh_grad_op_info = TBERegOp("AsinhGrad") \
     .compute_cost(10) \
     .kernel_name("asinh_grad") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .input(0, "y", False, "required", "all") \
     .input(1, "dy", False, "required", "all") \
     .output(0, "z", False, "required", "all") \
@@ -34,6 +37,10 @@ asinh_grad_op_info = TBERegOp("AsinhGrad") \
     .dtype_format(DataType.F32_FracZ, DataType.F32_FracZ, DataType.F32_FracZ) \
     .dtype_format(DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0, DataType.F32_C1HWNCoC0) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .unknown_shape_formats(Format.NC1HWC0, Format.NC1HWC0, Format.NC1HWC0) \
+    .unknown_shape_formats(Format.FracZ, Format.FracZ, Format.FracZ) \
+    .unknown_shape_formats(Format.C1HWNCoC0, Format.C1HWNCoC0, Format.C1HWNCoC0) \
+    .unknown_shape_formats(Format.Default, Format.Default, Format.Default) \
     .get_op_info()
 
 

@@ -23,6 +23,8 @@ accumulate_n_v2_op_info = TBERegOp("AccumulateNV2") \
     .compute_cost(10) \
     .kernel_name("accumulate_nv2") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_shape(True) \
     .attr("n", "required", "int", "all") \
     .input(0, "x", False, "dynamic", "all") \
     .output(0, "y", False, "required", "all") \

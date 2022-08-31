@@ -14,7 +14,7 @@
 # ============================================================================
 
 """AvgPool op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 avg_pool_op_info = TBERegOp("AvgPool") \
     .fusion_type("OPAQUE") \
@@ -23,10 +23,11 @@ avg_pool_op_info = TBERegOp("AvgPool") \
     .compute_cost(10) \
     .kernel_name("avg_pool") \
     .partial_flag(True) \
-    .attr("kernel_size", "required", "listInt", "all") \
+    .dynamic_shape(True) \
+    .attr("ksize", "required", "listInt", "all") \
     .attr("strides", "required", "listInt", "all") \
-    .attr("pad_mode", "required", "str", "all") \
-    .attr("format", "optional", "str", "all") \
+    .attr("padding", "required", "str", "all") \
+    .attr("data_format", "optional", "str", "all") \
     .attr("offset_x", "optional", "int", "all", "0") \
     .input(0, "x", False, "required", "all") \
     .input(1, "filter", False, "optional", "all") \
@@ -34,6 +35,7 @@ avg_pool_op_info = TBERegOp("AvgPool") \
     .output(0, "y", False, "required", "all") \
     .dtype_format(DataType.F16_5HD, DataType.F16_FracZ, DataType.F16_Default, DataType.F16_5HD) \
     .dtype_format(DataType.I8_5HD, DataType.I8_C1HWNCoC0, DataType.I32_Default, DataType.I32_5HD) \
+    .unknown_shape_formats(Format.NC1HWC0, Format.FracZ, Format.Default, Format.NC1HWC0) \
     .get_op_info()
 
 

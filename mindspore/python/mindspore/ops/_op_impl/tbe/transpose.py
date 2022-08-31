@@ -29,6 +29,8 @@ transpose_op_info = TBERegOp("Transpose") \
     .output(0, "y", False, "required", "all") \
     .dynamic_shape(True) \
     .need_check_supported(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
     .dtype_format(DataType.BOOL_Default, DataType.I32_Default, DataType.BOOL_Default) \
     .dtype_format(DataType.I8_Default, DataType.I32_Default, DataType.I8_Default) \
     .dtype_format(DataType.U8_Default, DataType.I32_Default, DataType.U8_Default) \

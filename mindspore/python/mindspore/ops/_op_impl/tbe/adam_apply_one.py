@@ -23,6 +23,9 @@ adam_apply_one_op_info = TBERegOp("AdamApplyOne") \
     .compute_cost(10) \
     .kernel_name("adam_apply_one") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .is_dynamic_format(True) \
+    .dynamic_shape(True) \
     .input(0, "input0", False, "required", "all") \
     .input(1, "input1", False, "required", "all") \
     .input(2, "input2", False, "required", "all") \
@@ -33,10 +36,9 @@ adam_apply_one_op_info = TBERegOp("AdamApplyOne") \
     .input(7, "mul2_x", False, "required", "all") \
     .input(8, "mul3_x", False, "required", "all") \
     .input(9, "add2_y", False, "required", "all") \
-    .output(0, "output0", False, "required", "all") \
-    .output(1, "output1", False, "required", "all") \
-    .output(2, "output2", False, "required", "all") \
-    .is_dynamic_format(True) \
+    .output(0, "output0", True, "required", "all") \
+    .output(1, "output1", True, "required", "all") \
+    .output(2, "output2", True, "required", "all") \
     .dtype_format(DataType.None_None, DataType.None_None, DataType.None_None, DataType.None_None,
                   DataType.None_None, DataType.None_None, DataType.None_None, DataType.None_None,
                   DataType.None_None, DataType.None_None, DataType.None_None, DataType.None_None,

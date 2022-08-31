@@ -26,6 +26,9 @@ zeros_like_op_info = TBERegOp("ZerosLike") \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
     .op_pattern("formatAgnostic") \
+    .dynamic_shape(True) \
+    .dynamic_compile_static(False) \
+    .dynamic_rank_support(True) \
     .dtype_format(DataType.BOOL_None, DataType.BOOL_None) \
     .dtype_format(DataType.I8_None, DataType.I8_None) \
     .dtype_format(DataType.U8_None, DataType.U8_None) \
