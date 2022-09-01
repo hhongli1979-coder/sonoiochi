@@ -113,6 +113,7 @@ from .array_func import (
     min,
     population_count,
     top_k,
+    realdiv,
 )
 from .parameter_func import (
     assign,
