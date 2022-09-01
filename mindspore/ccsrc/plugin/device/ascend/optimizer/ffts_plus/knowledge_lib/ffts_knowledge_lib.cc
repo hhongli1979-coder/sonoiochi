@@ -54,6 +54,12 @@ void to_json(nlohmann::json &json, const FFTSNodeInfo &value) {
     {"node_name", value.node_name}, {"window_size", value.window_size}, {"dependencies", value.dependencies}};
 }
 
+FFTSKnowledgeLib::FFTSKnowledgeLib(const std::string &graph_name, size_t graph_id,
+                                   const std::vector<FFTSNodeInfo> &nodes_info)
+    : graph_name_(graph_name), graph_id_(graph_id) {
+  AddNodesInfo(nodes_info);
+}
+
 bool FFTSKnowledgeLib::LoadFromJson(const nlohmann::json &json) {
   try {
     json.at("graph_name").get_to(graph_name_);
