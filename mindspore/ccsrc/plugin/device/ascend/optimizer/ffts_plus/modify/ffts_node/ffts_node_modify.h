@@ -35,29 +35,48 @@ class FFTSNodeModify {
   void BuildAndReplaceWithFFTSNode(const KernelGraphPtr &graph);
 
  private:
+  void ExtendScopeNodes(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager);
+
+  void ExtendDepend(const AnfNodePtr &node, const FuncGraphManagerPtr &manager, AnfNodePtrList *scope_nodes);
+
+  AnfNodePtrList CheckAndReorderUpdateStates(const AnfNodePtrList &update_state_nodes);
+
+  void CheckIntermediateUpdateStateInput(const AnfNodePtrList &reorder_update_states);
+
+  void ConstructUpdateStatesInOutScope(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager,
+                                       const AnfNodePtrList &reorder_update_states, AnfNodePtrList *scope_nodes);
+
+  void ExtendUpdateStates(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager,
+                          const AnfNodePtrList &update_state_nodes, AnfNodePtrList *scope_nodes);
+
+  bool CheckCircle(const FuncGraphPtr &orig_graph, const AnfNodePtrList &orig_inputs);
+
+  std::tuple<AnfNodePtrList, AnfNodePtrList, AnfNodePtrList, AnfNodePtrList> GetInputOutputList(
+    const KernelGraphPtr &orig_graph, const FuncGraphManagerPtr &manager);
+
+  AnfNodePtr CreateSubGraphInputNode(const KernelGraphPtr &graph, const AnfNodePtr &orig_node, size_t input_idx);
+
+  AnfNodePtr CreateFFTSStubOutput(const KernelGraphPtr &graph, const AnfNodePtr &orig_node, size_t output_idx);
+
+  FuncGraphPtr BuildFFTSSubGraph(const AnfNodePtrList &subgraph_inputs, const AnfNodePtrList &orig_outputs,
+                                 const FuncGraphManagerPtr &manager);
+
+  CNodePtr CreateFFTSNode(const KernelGraphPtr &orig_graph, const FuncGraphPtr &sub_graph,
+                          const AnfNodePtrList &orig_inputs, const AnfNodePtrList &orig_outputs);
+
   void SetKernelBuildInfoForFFTSNode(const AnfNodePtr &node, const AnfNodePtrList &orig_inputs,
                                      const AnfNodePtrList &orig_outputs);
 
-  AnfNodePtr CreateFFTSNode(const FuncGraphPtr &orig_graph, const FuncGraphPtr &sub_graph,
-                            const AnfNodePtrList &orig_inputs, const AnfNodePtrList &orig_outputs);
-
-  std::tuple<KernelGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildFFTSSubGraphWithNodes(const KernelGraphPtr &graph);
-
-  AnfNodePtr RefSubGraphNodeInput(const AnfNodePtr &input_node, const KernelGraphPtr &sub_graph,
-                                  AnfNodePtrList *orig_inputs);
-
-  AnfNodePtrList GetSubGraphOutputList(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph);
-
-  AnfNodePtrList CreateSubGraphInputListAndNodeList(const KernelGraphPtr &sub_graph);
-
-  AnfNodePtr CreateSubGraphInputNode(const KernelGraphPtr &sub_graph, const AnfNodePtr &orig_node, size_t input_idx);
-
-  void ReplaceWithFFTSNode(const FuncGraphPtr &orig_graph, const AnfNodePtr &ffts_node,
-                           const AnfNodePtrList &orig_outputs);
+  void ReplaceWithFFTSNode(const FuncGraphPtr &orig_graph, const FuncGraphManagerPtr &manager,
+                           const AnfNodePtr &ffts_node, const AnfNodePtrList &output_list);
 
   int64_t scope_id_;
   AnfNodePtrList scope_nodes_;
   HashMap<AnfNodePtr, AnfNodePtr> subgraph_node_representation_;
+  // record last update state in scope to add depend to ffts subgraph output later
+  AnfNodePtr last_us_in_scope_ = nullptr;
+  // record next update state not in scope to add FFTSOp to its input later
+  AnfNodePtr next_us_not_in_scope_ = nullptr;
 };
 }  // namespace opt
 }  // namespace mindspore

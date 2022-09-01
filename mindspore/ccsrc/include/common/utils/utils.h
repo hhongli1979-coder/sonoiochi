@@ -659,7 +659,6 @@ constexpr auto kFlagIsDynamicStructure = "is_dynamic_structure";
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
 constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
 constexpr auto kFlagNeedRenormalize = "need_renormalize";
-constexpr auto kAttrGraphInputIdx = "graph_input_idx";
 constexpr auto kAttrFftsGraph = "ffts_graph";
 constexpr auto kAttrFftsPlus = "ffts_plus";
 constexpr auto kAttrOpSliceInfo = "_op_slice_info";
