@@ -67,10 +67,22 @@ int ExpandDimsInferShape(const CNodePtr &cnode, const std::vector<ShapeVector> &
   auto first_shape = in_shapes.front();
   auto first_shape_size = static_cast<int>(first_shape.size());
   if (axis < 0) {
+    if (INT_ADD_OVERFLOW(first_shape_size, axis)) {
+      MS_LOG(ERROR) << "Add overflow: " << first_shape_size << " + " << axis;
+      return lite::RET_ERROR;
+    }
+    if (INT_ADD_OVERFLOW(first_shape_size + axis, 1)) {
+      MS_LOG(ERROR) << "Add overflow: " << first_shape_size + axis << " + " << 1;
+      return lite::RET_ERROR;
+    }
     axis = first_shape_size + axis + 1;
   }
   MS_CHECK_TRUE_MSG(axis >= 0 && axis <= first_shape_size, lite::RET_ERROR, "Expanddims's second-input is invalid.");
   out_shapes->clear();
+  if (first_shape.size() < static_cast<size_t>(axis)) {
+    MS_LOG(ERROR) << "Insert index(" << axis << ") out of range of shape size{" << first_shape.size() << ")";
+    return lite::RET_ERROR;
+  }
   first_shape.insert(first_shape.begin() + axis, 1);
   out_shapes->push_back(first_shape);
   return lite::RET_OK;
@@ -109,6 +121,10 @@ int GatherInferShape(const CNodePtr &cnode, const std::vector<ShapeVector> &in_s
   auto first_shape = in_shapes.front();
   auto first_shape_size = static_cast<int>(first_shape.size());
   if (axis < 0) {
+    if (INT_ADD_OVERFLOW(first_shape_size, axis)) {
+      MS_LOG(ERROR) << "Add overflow: " << first_shape_size << " + " << axis;
+      return lite::RET_ERROR;
+    }
     axis = first_shape_size + axis;
   }
   MS_CHECK_TRUE_MSG(axis >= 0 && axis < first_shape_size, lite::RET_ERROR, "Gather's axis out of range.");
@@ -193,6 +209,12 @@ int ReshapeInferShape(const CNodePtr &cnode, const std::vector<ShapeVector> &in_
     out_shapes->emplace_back();
   }
   auto element_num = std::accumulate(data_info.shape_.begin(), data_info.shape_.end(), 1L, std::multiplies<int64_t>());
+  for (int i = 0; i < element_num; ++i) {
+    if (INT_ADD_OVERFLOW(i, *(static_cast<int *>(data_info.data_ptr_)))) {
+      MS_LOG(ERROR) << "Add overflow: " << *(static_cast<int *>(data_info.data_ptr_)) << " + " << i;
+      return lite::RET_ERROR;
+    }
+  }
   ShapeVector out_shape;
   if (data_info.data_type_ == kNumberTypeInt || data_info.data_type_ == kNumberTypeInt32) {
     for (int i = 0; i < element_num; ++i) {

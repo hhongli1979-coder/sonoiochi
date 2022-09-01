@@ -158,11 +158,15 @@ bool MulAddFusion::AdjustScaleBiasTensorShape(size_t *axis_offset) const {
   // set shape for abstract
   auto mul_abstract = mul_const_anode_->abstract();
   MS_CHECK_TRUE_RET(mul_abstract != nullptr, false);
-  mul_abstract->set_shape(std::make_shared<abstract::Shape>(scale_shape));
+  auto new_shape = std::make_shared<abstract::Shape>(scale_shape);
+  MS_CHECK_TRUE_RET(new_shape != nullptr, false);
+  mul_abstract->set_shape(new_shape);
 
   auto add_abstract = add_const_anode_->abstract();
   MS_CHECK_TRUE_RET(add_abstract != nullptr, false);
-  add_abstract->set_shape(std::make_shared<abstract::Shape>(scale_shape));
+  auto new_add_shape = std::make_shared<abstract::Shape>(scale_shape);
+  MS_CHECK_TRUE_RET(new_add_shape != nullptr, false);
+  add_abstract->set_shape(new_add_shape);
   return true;
 }
 
@@ -182,6 +186,10 @@ bool MulAddFusion::ScaleInputShapeValid(size_t *axis_offset) const {
   }
   size_t rank_diff = mul_input_shape_.size() - scale_shape.size();
   for (size_t i = 0; i < scale_shape.size(); ++i) {
+    if (i + rank_diff < *axis_offset) {
+      MS_LOG(ERROR) << "Sub overflow occur may cause index out of range.";
+      return false;
+    }
     if (mul_input_shape_[i + rank_diff - *axis_offset] != scale_shape[i]) {
       return false;
     }
@@ -196,6 +204,30 @@ bool MulAddFusion::MulInputAnodeIsInferred(const AnfNodePtr &mul_input_anode) co
   MS_CHECK_TRUE_RET(prim != nullptr, false);
   auto is_inferred = prim->GetAttr(kInferDone) != nullptr && GetValue<bool>(prim->GetAttr(kInferDone));
   return is_inferred;
+}
+
+PrimitiveCPtr MulAddFusion::CreateScaleFusionOp() {
+  // scale requires scale shape tail sub of input shape, scale shape same as bias shape
+  size_t axis_offset = 0;
+  if (!ScaleInputShapeValid(&axis_offset)) {
+    MS_LOG(DEBUG) << "Check input shape, scale shape and bias shape failed";
+    return nullptr;
+  }
+  // create scale primitive
+  auto scale_primitive = std::make_shared<ops::ScaleFusion>();
+  if (scale_primitive == nullptr) {
+    MS_LOG(ERROR) << "new scale primitive failed";
+    return nullptr;
+  }
+  scale_primitive->set_activation_type(scale_act_type_);
+  auto scale_primitive_c = scale_primitive->GetPrim();
+  MS_CHECK_TRUE_RET(scale_primitive_c != nullptr, nullptr);
+  if (INT_ADD_OVERFLOW_THRESHOLD(bias_tensor_->shape_c().size(), axis_offset, SIZE_MAX)) {
+    MS_LOG(ERROR) << "Add overflow: " << bias_tensor_->shape_c().size() << " + " << axis_offset;
+    return nullptr;
+  }
+  scale_primitive->set_axis(-(static_cast<int64_t>(bias_tensor_->shape_c().size() + axis_offset)));
+  return scale_primitive_c;
 }
 
 AnfNodePtr MulAddFusion::Process(const std::string &pattern_name, const mindspore::FuncGraphPtr &func_graph,
@@ -250,22 +282,12 @@ AnfNodePtr MulAddFusion::Process(const std::string &pattern_name, const mindspor
   if (FetchShapeFromAbstract(mul_input_anode->abstract(), &mul_input_shape_) != lite::RET_OK) {
     return nullptr;
   }
-  // scale requires scale shape tail sub of input shape, scale shape same as bias shape
-  size_t axis_offset = 0;
-  if (!ScaleInputShapeValid(&axis_offset)) {
-    MS_LOG(DEBUG) << "Check input shape, scale shape and bias shape failed";
+
+  auto scale_primitive_c = this->CreateScaleFusionOp();
+  if (scale_primitive_c == nullptr) {
+    MS_LOG(DEBUG) << "Create scale_primitive_c return nullptr.";
     return nullptr;
   }
-  // create scale primitive
-  auto scale_primitive = std::make_shared<ops::ScaleFusion>();
-  if (scale_primitive == nullptr) {
-    MS_LOG(ERROR) << "new scale primitive failed";
-    return nullptr;
-  }
-  scale_primitive->set_activation_type(scale_act_type_);
-  auto scale_primitive_c = scale_primitive->GetPrim();
-  MS_CHECK_TRUE_RET(scale_primitive_c != nullptr, nullptr);
-  scale_primitive->set_axis(-(static_cast<int64_t>(bias_tensor_->shape_c().size() + axis_offset)));
 
   // create scale op
   auto scale_node = func_graph->NewCNode(scale_primitive_c, {mul_input_anode, mul_const_anode_, add_const_anode_});
