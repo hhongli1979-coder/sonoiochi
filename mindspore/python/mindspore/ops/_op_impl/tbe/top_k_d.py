@@ -34,7 +34,8 @@ top_k_ds_op_info = TBERegOp("TopKD") \
     .attr("dim", "optional", "int", "all", "-1") \
     .attr("largest", "optional", "bool", "all", "true") \
     .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.I32_Default) \
-    .unknown_shape_formats([Format.Default, Format.Default, Format.Default, Format.Default]) \
+    .unknown_shape_formats((Format.Default)) \
+    .unknown_shape_formats((Format.Default)) \
     .get_op_info()
 
 

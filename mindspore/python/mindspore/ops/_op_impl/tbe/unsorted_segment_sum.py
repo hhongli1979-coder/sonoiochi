@@ -26,11 +26,11 @@ unsorted_segment_sum_op_info = TBERegOp("UnsortedSegmentSum") \
     .dynamic_compile_static(True) \
     .is_dynamic_format(True) \
     .dynamic_shape(True) \
+    .need_check_supported(True) \
     .input(0, "x", False, "required", "all", reshape_type="NC") \
     .input(1, "segment_ids", False, "required", "all", "optional") \
     .input(2, "num_segments", False, "required", "all", "optional") \
     .output(0, "y", False, "required", "all", reshape_type="NC") \
-    .dtype_format(DataType.None_None, DataType.None_None, DataType.None_None, DataType.None_None) \
     .get_op_info()
 
 

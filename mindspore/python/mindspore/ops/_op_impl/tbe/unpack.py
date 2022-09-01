@@ -25,11 +25,11 @@ unstack_op_info = TBERegOp("Unspack") \
     .partial_flag(True) \
     .dynamic_shape(True) \
     .is_dynamic_format(True) \
+    .is_dynamic_format(True) \
     .attr("num", "optional", "int", "all", "None") \
     .attr("axis", "required", "int", "all") \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "dynamic", "all") \
-    .is_dynamic_format(True) \
     .get_op_info()
 
 
