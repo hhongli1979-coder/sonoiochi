@@ -642,6 +642,7 @@ void GraphCompiler::Summary(const std::vector<KernelGraphPtr> &graphs) const {
   }
 }
 
+
 void GraphCompiler::SetGraphDependency(const KernelGraphPtr &graph, const GraphSegmentPtr &segment) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(segment);

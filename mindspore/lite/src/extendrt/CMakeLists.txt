@@ -30,8 +30,18 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${MSLITE_KERNEL_PLUGIN}
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend/plugin/ascend_kernel_plugin.cc)
 
+        file(GLOB EXTENDRT_SESSION_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/session/delegate_session.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/session/factory.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/session/graph_executor_session.cc
+        ${CCSRC_DIR}/runtime/graph_scheduler/graph_compiler.cc
+        )
+
+
+
     set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
         ${MSLITE_KERNEL_PLUGIN}
+        ${EXTENDRT_SESSION_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
@@ -49,9 +59,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/tensor_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/runtime_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/delegate.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/session/delegate_session.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/session/graph_executor_session.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/session/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/tensorrt_executor_plugin.cc
@@ -103,7 +110,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CCSRC_DIR}/backend/common/somas/somas_solver_core.cc
         ${CCSRC_DIR}/backend/common/somas/somas_solver_alg.cc
         ${CCSRC_DIR}/backend/graph_compiler/graph_partition.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/mock/segment_runner.cc
+        ${CCSRC_DIR}/runtime/pynative/graph_adapter.cc
+        # ${CMAKE_CURRENT_SOURCE_DIR}/mock/segment_runner.cc
         ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
         ${CCSRC_DIR}/runtime/device/kernel_info.cc
         ${CCSRC_DIR}/runtime/device/convert_tensor_utils.cc
