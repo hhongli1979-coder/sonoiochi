@@ -798,7 +798,7 @@ void KernelRuntime::UpdateFFTSNodeWorkspace(const session::KernelGraph &graph) {
     MS_EXCEPTION_IF_NULL(sub_graph);
     const auto &execution_order = sub_graph->execution_order();
 
-    // TODO Ref node and communication op
+    // TODO(lqk): Ref node and communication op
     size_t total_size = 0;
     for (const auto &sub_node : execution_order) {
       MS_EXCEPTION_IF_NULL(sub_node);
@@ -901,8 +901,8 @@ void KernelRuntime::AssignFFTSPhonyNodeMem(const CNodePtr &node) {
       auto offset_list = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrSplitInfoOffset);
       size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
       if (output_num != index_list.size()) {
-        MS_LOG(EXCEPTION) << "Phony split node's output number should be " << output_num << ", but got "
-                          << index_list.size();
+        MS_LOG(EXCEPTION) << "Node[" << node->fullname_with_scope() << "]'s output number should be " << output_num
+                          << ", but got " << index_list.size();
         return;
       }
 
@@ -942,8 +942,8 @@ void KernelRuntime::AssignFFTSPhonyNodeMem(const CNodePtr &node) {
 }
 
 void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph, const uint8_t *ptr) {
-  // TODO Ref Node
-  // TODO Concat
+  // TODO(lqk): Ref Node
+  // TODO(lqk): Concat
   auto &execution_order = graph->execution_order();
   auto local_ptr = const_cast<uint8_t *>(ptr);
   std::vector<CNodePtr> compute_nodes;

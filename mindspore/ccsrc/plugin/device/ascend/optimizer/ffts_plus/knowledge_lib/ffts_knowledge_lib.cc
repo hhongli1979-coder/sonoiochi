@@ -155,12 +155,22 @@ bool FFTSKnowledgeLib::GetNodeInfo(const std::string &node_name, FFTSNodeInfo *n
 
 void FFTSKnowledgeLib::UpdateNodeInfoMap(const HashGraphPtr &hash_graph) {
   MS_EXCEPTION_IF_NULL(hash_graph);
+  nodes_info_map_.clear();
+  libname_node_map_.clear();
   for (const auto &node_lib : nodes_lib_map_) {
     CNodePtr node;
     if (hash_graph->GetNodeByHashValue(node_lib.first, &node)) {
       nodes_info_map_.emplace(node->fullname_with_scope(), node_lib.second);
+      libname_node_map_.emplace(node_lib.second.node_name, node);
     }
   }
+}
+
+AnfNodePtr FFTSKnowledgeLib::GetNodeByLibName(const std::string &node_name_in_lib) {
+  if (libname_node_map_.find(node_name_in_lib) == libname_node_map_.end()) {
+    return nullptr;
+  }
+  return libname_node_map_[node_name_in_lib];
 }
 }  // namespace opt
 }  // namespace mindspore

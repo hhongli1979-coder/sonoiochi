@@ -38,7 +38,8 @@ void GetPhonySplitOutputNode(const AnfNodePtr &node, std::vector<KernelWithIndex
   MS_EXCEPTION_IF_NULL(node->func_graph()->manager());
   auto manager = node->func_graph()->manager();
   for (const auto &user : manager->node_users()[node]) {
-    if (IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem)) {
+    if (IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem) ||
+        (IsPrimitiveCNode(user.first, prim::kPrimDepend) && user.second == 1)) {
       GetPhonySplitOutputNode(user.first, split_node_list);
       continue;
     }
@@ -229,7 +230,6 @@ AnfNodePtr CreatePhonyConcat(const KernelWithIndex &real_input, const KernelGrap
   MS_EXCEPTION_IF_NULL(phony_concat);
   SetAbstractAndScopeForPhonyConcat(real_input.first, phony_concat, real_input.second);
   SetKernelInfoForPhonyConcat(phony_concat, innode_slice_nodes);
-  innode_slice_info->SetPhonyConcat(phony_concat, real_input.second);
   common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(innode_slice_info->scope_id()), phony_concat);
   return phony_concat;
 }

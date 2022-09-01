@@ -36,6 +36,7 @@
 #include "plugin/device/ascend/kernel/tbe/slice_util/op_slice_util.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/graph_modify/eliminate_phony_node_pass.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/graph_modify/node_slice_pass.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/modify/graph_modify/insert_depend_by_dependency.h"
 
 namespace mindspore {
 namespace opt {
@@ -104,6 +105,7 @@ void GraphModify::SliceGraphNodes(const KernelGraphPtr &graph, const FFTSKnowled
   ffts_modify_pm->AddPass(std::make_shared<GetitemTuple>());
   ffts_modify_pm->AddPass(std::make_shared<EliminatePhonyNode>());
   ffts_modify_pm->AddPass(std::make_shared<GetitemTuple>());
+  ffts_modify_pm->AddPass(std::make_shared<InsertDependByDependency>(knowledge_lib_, node_slice_info_map_));
   optimizer->AddPassManager(ffts_modify_pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();

@@ -33,8 +33,6 @@ namespace mindspore {
 namespace opt {
 class InferNodeShape {
  public:
-  // TODO(ycj): del
-  InferNodeShape() {}
   InferNodeShape(const CNodePtr &node, const NodeCutPlanInfoPtr &node_cut_plan_info);
   ~InferNodeShape() = default;
   NodeSliceInfoPtr Process();

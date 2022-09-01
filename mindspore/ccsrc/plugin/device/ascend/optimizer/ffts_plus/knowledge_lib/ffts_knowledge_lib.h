@@ -64,6 +64,7 @@ class FFTSKnowledgeLib {
   void SetNodeInfo(const std::string &node_name, const FFTSNodeInfo &node_info);
   bool GetNodeInfo(const std::string &node_name, FFTSNodeInfo *node_info);
   void UpdateNodeInfoMap(const HashGraphPtr &hash_graph);
+  AnfNodePtr GetNodeByLibName(const std::string &node_name_in_lib);
 
   void set_graph_name(const std::string &graph_name) { graph_name_ = graph_name; }
   std::string graph_name() { return graph_name_; }
@@ -80,6 +81,8 @@ class FFTSKnowledgeLib {
   HashMap<size_t, FFTSNodeInfo> nodes_lib_map_;
   // {node_name, node_info}, used with actual graph
   HashMap<std::string, FFTSNodeInfo> nodes_info_map_;
+  // {node name in lib, node}
+  HashMap<std::string, AnfNodePtr> libname_node_map_;
 };
 
 using FFTSKnowledgeLibPtr = std::shared_ptr<FFTSKnowledgeLib>;

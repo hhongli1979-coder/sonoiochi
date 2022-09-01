@@ -29,7 +29,6 @@ namespace mindspore {
 namespace opt {
 FFTSKnowledgeLibManager &FFTSKnowledgeLibManager::GetInstance() {
   static FFTSKnowledgeLibManager instance{};
-  instance.Load();
   return instance;
 }
 
@@ -76,6 +75,7 @@ void FFTSKnowledgeLibManager::Load() {
 bool FFTSKnowledgeLibManager::Query(const KernelGraphPtr &graph, FFTSKnowledgeLibPtr *knowledge_lib, MatchMode) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(knowledge_lib);
+  Load();
 
   auto hash_graph = std::make_shared<HashGraph>(graph);
   hash_graph->DebugHashValue();

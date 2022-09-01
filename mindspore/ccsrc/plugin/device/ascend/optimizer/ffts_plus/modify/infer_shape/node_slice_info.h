@@ -35,7 +35,7 @@ struct ShapeSliceInfo {
   size_t tensor_idx;
   // if is depth
   bool is_depth = true;
-  // key: axis, value: shape range for the dim
+  // key: axis, value: shape range for the dim, only cut axis has value
   std::map<size_t, std::vector<DimRange>> shape_range;
 };
 
@@ -68,11 +68,9 @@ class NodeSliceInfo {
   }
   const std::vector<TensorReduceInfo> &tensor_reduce_infos() { return tensor_reduce_infos_; }
 
-  void SetSliceNodes(const std::vector<AnfNodePtr> &slice_nodes);
-  std::vector<AnfNodePtr> GetSliceNodesByOutputIdx(size_t output_idx);
-  std::vector<AnfNodePtr> get_slice_nodes() { return slice_nodes_; }
-  void SetPhonyConcat(const AnfNodePtr &phony_concat, size_t output_idx);
-  AnfNodePtr GetPhonyConcatByOutputIdx(size_t output_idx);
+  void set_slice_nodes(const std::vector<AnfNodePtr> &slice_nodes) { slice_nodes_ = slice_nodes; }
+  std::vector<AnfNodePtr> slice_nodes() { return slice_nodes_; }
+  AnfNodePtr GetSliceNodeBySliceIdx(size_t slice_idx);
 
  private:
   bool UpdateEveryAxis(const TensorSliceInfoPtr &tensor_slice, ShapeSliceInfo *shape_slice, size_t *cut_value);
@@ -92,10 +90,6 @@ class NodeSliceInfo {
   DataSlice data_slice_vec_;
   // sliced nodes, size of slice_num
   std::vector<AnfNodePtr> slice_nodes_;
-  // get item list for output, size of output num
-  std::vector<std::vector<AnfNodePtr>> get_item_lists_;
-  // phony concat for the output, key: output_idx, value: phony_concat node
-  std::map<size_t, AnfNodePtr> phony_concats_;
 };
 
 using NodeSliceInfoPtr = std::shared_ptr<NodeSliceInfo>;
