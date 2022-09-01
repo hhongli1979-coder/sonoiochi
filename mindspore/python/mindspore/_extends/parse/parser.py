@@ -747,7 +747,7 @@ class Parser:
         self.filename: str = self.fn.__code__.co_filename
 
         # Used to resolve the function's globals namespace.
-        self.global_namespace = CellNamespace(self.fn.__module__)
+        self.global_namespace = CellNamespace(self.fn.__module__, self.fn)
         self.function_module = self.fn.__module__
         # Used to resolve the function's nonlocals.
         self.closure_namespace = ClosureNamespace(self.fn)

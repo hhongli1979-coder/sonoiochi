@@ -57,19 +57,25 @@ class CellNamespace(Namespace):
     Args:
         name (str): Valid module name, it can be imported.
     """
-    def __init__(self, name):
+
+    def __init__(self, name, mod=None):
+        self.init_state(name, mod)
+
+    def init_state(self, name, mod):
         mod_dict = vars(__import__(name, fromlist=['_']))
+        if mod is not None and hasattr(mod, "__globals__"):
+            for k, v in mod.__globals__.items():
+                if k not in mod_dict:
+                    mod_dict[k] = v
         builtins_dict = vars(builtins)
         super().__init__(name, mod_dict, builtins_dict)
 
     def __getstate__(self):
         return (self.name,)
 
-    def __setstate__(self, state):
+    def __setstate__(self, state, mod=None):
         name, = state
-        mod_dict = vars(__import__(name, fromlist=['_']))
-        builtins_dict = vars(builtins)
-        super().__init__(name, mod_dict, builtins_dict)
+        self.init_state(name, mod)
 
 
 class ClosureNamespace(Namespace):
