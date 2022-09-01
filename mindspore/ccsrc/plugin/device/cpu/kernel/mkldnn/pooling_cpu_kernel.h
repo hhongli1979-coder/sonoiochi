@@ -29,13 +29,16 @@ namespace kernel {
 constexpr auto kUnkown = "Unknown";
 constexpr size_t kPoolingDilation = 1;
 
-class PoolingCpuKernelMod : public DeprecatedMKLCpuKernelMod {
+class PoolingCpuKernelMod : public MKLCpuKernelMod{
  public:
   PoolingCpuKernelMod() = default;
   explicit PoolingCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
   ~PoolingCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
@@ -54,7 +57,8 @@ class PoolingCpuKernelMod : public DeprecatedMKLCpuKernelMod {
   std::vector<int64_t> padding_invalid_;
 
  private:
-  void InitPoolingFields(const CNodePtr &kernel_node);
+  void InitPoolingFields(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs);
 
   std::string kernel_type_{kUnkown};
 };
