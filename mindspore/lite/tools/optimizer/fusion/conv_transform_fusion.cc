@@ -67,6 +67,7 @@ void GenerateNewWeightConv2D(float *dst_weight, const float *conv_weight, const 
     return;
   }
   auto kernel_size = weight_shape_size / kernel_num;
+  // assert not overflow (i * kernel_size + j)
   for (int i = 0; i < kernel_num; i++) {
     for (int j = 0; j < kernel_size; j++) {
       dst_weight[i * kernel_size + j] = conv_weight[i * kernel_size + j] * scale_weight[i];
@@ -84,6 +85,7 @@ void GenerateNewWeightConv2DTranspose(float *dst_weight, const float *scale_weig
   auto weight_data = reinterpret_cast<float *>(weight_tensor->data_c());
   auto cin_group = weight_tensor->shape()[0] / group;
   int64_t area_size = weight_tensor->shape()[kNHWC_H] * weight_tensor->shape()[kNHWC_W];
+  // assert not overflow while calculating index
   for (int64_t k = 0; k < cin_group; ++k) {
     for (int64_t j = 0; j < area_size; j++) {
       for (int64_t i = 0; i < kernel_num; ++i) {
