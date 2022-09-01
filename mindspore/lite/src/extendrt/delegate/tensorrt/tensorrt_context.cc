@@ -15,6 +15,7 @@
  */
 
 #include "src/extendrt/delegate/tensorrt/tensorrt_context.h"
+#include <cstring>
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 
 namespace mindspore::lite {
@@ -84,9 +85,19 @@ nvinfer1::ITensor *TensorRTContext::ConvertTo1DTensor(T value) {
 
 template <typename T>
 nvinfer1::ITensor *TensorRTContext::ConvertTo1DTensor(const std::vector<T> &values) {
-  void *ptr = malloc(values.size() * sizeof(T));
+  size_t size = values.size() * sizeof(T);
+  void *ptr = malloc(size);
+  if (ptr == nullptr) {
+    MS_LOG("memory malloc failed!");
+    return nullptr;
+  }
   const T *begin = &values[0];
-  memcpy(ptr, reinterpret_cast<const void *>(begin), values.size() * sizeof(T));
+  int ret = memcpy_s(ptr, size, reinterpret_cast<const void *>(begin), size);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "memcpy_s failed!";
+    free(ptr);
+    return nullptr;
+  }
   owner_memorys_.push_back(ptr);
 
   nvinfer1::Weights weights{GetNvinferDataType<T>(), ptr, values.size()};

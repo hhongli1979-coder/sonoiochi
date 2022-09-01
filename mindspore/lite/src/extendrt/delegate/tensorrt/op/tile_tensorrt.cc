@@ -148,7 +148,11 @@ nvinfer1::DimsExprs TilePlugin::getOutputDimensions(int outputIndex, const nvinf
 }
 
 nvinfer1::IPluginV2DynamicExt *TilePlugin::clone() const noexcept {
-  auto *plugin = new TilePlugin(*this);
+  auto *plugin = new (std::nothrow) TilePlugin(*this);
+  if (plugin == nullptr) {
+    MS_LOG(ERROR) << "new plugin failed !";
+    return nullptr;
+  }
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
 }

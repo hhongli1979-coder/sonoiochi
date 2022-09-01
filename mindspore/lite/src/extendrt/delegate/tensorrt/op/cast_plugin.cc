@@ -61,7 +61,11 @@ int CastPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const nvinf
 }
 
 nvinfer1::IPluginV2DynamicExt *CastPlugin::clone() const noexcept {
-  auto *plugin = new CastPlugin(*this);
+  auto *plugin = new (std::nothrow) CastPlugin(*this);
+  if (plugin == nullptr) {
+    MS_LOG(ERROR) << "new plugin failed !";
+    return nullptr;
+  }
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
 }

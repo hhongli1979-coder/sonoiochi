@@ -45,7 +45,11 @@ int NormalizeOptPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc,
 }
 
 nvinfer1::IPluginV2DynamicExt *NormalizeOptPlugin::clone() const noexcept {
-  auto *plugin = new NormalizeOptPlugin(*this);
+  auto *plugin = new (std::nothrow) NormalizeOptPlugin(*this);
+  if (plugin == nullptr) {
+    MS_LOG(ERROR) << "new plugin failed !";
+    return nullptr;
+  }
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
 }

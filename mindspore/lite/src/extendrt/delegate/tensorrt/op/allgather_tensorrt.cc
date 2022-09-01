@@ -92,7 +92,11 @@ int AllGatherPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const 
 }
 
 nvinfer1::IPluginV2DynamicExt *AllGatherPlugin::clone() const noexcept {
-  auto *plugin = new AllGatherPlugin(*this);
+  auto *plugin = new (std::nothrow) AllGatherPlugin(*this);
+  if (plugin == nullptr) {
+    MS_LOG(ERROR) << "new plugin failed!";
+    return nullptr;
+  }
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
 }
