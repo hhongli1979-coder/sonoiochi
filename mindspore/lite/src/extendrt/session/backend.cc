@@ -19,12 +19,12 @@
 #include <vector>
 #include <map>
 
-#include "src/extendrt/session/transform.h"
+// #include "src/extendrt/session/transform.h"
 
 // #include "backend/graph_compiler/transform.h"
 #include "ir/anf.h"
 #include "utils/log_adapter.h"
-// #include "runtime/graph_scheduler/graph_compiler.h"
+#include "runtime/graph_scheduler/graph_compiler.h"
 // #include "include/common/utils/scoped_long_running.h"
 // #include "include/common/utils/callbacks.h"
 
@@ -33,22 +33,31 @@
 namespace mindspore {
 namespace compile {
 bool Backend::GetCond(const BaseRef &c, bool *value) {
-  mindspore::ScopedLongRunning long_running;
+  // mindspore::ScopedLongRunning long_running;
   return BaseRefToBool(c, value);
 }
 bool Backend::GetIndex(const BaseRef &c, int64_t *value) { return BaseRefToInt(utils::cast<ValuePtr>(c), value); }
 
 Backend::Backend(const std::string &name) : name_(name), is_multi_graph_sink_(false) {
   MS_LOG(DEBUG) << "Select backend:" << name;
-  convert_fn_ = MsVmConvert;
+  // convert_fn_ = MsVmConvert;
 }
+
+const std::vector<PrimitivePtr> &GetMsNonlinearOps() {
+  static const std::vector<PrimitivePtr> ms_nonlinear_ops = {prim::kPrimReturn,   prim::kPrimPartial,
+                                                             prim::kPrimSwitch,   prim::kPrimMakeTuple,
+                                                             prim::kPrimBpropCut, prim::kPrimSwitchLayer};
+  return ms_nonlinear_ops;
+}
+
 
 MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id)
     : Backend(backend_name), device_name_(device_name) {
   root_graph_ = nullptr;
   auto ms_context = MsContext::GetInstance();
-  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  auto &cut_list = pynative_mode ? GetControlOps() : GetMsNonlinearOps();
+  // const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
+  // auto &cut_list = pynative_mode ? GetControlOps() : GetMsNonlinearOps();
+  auto &cut_list = GetMsNonlinearOps();
 
   graph_partition_ = std::make_shared<GraphPartition>(cut_list, backend_name);
   graph_compiler_ = std::make_shared<GraphCompiler>();
@@ -58,7 +67,7 @@ MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string 
   device_context->Initialize();
   device_id_ = device_context->device_context_key().device_id_;
 
-  runtime::GraphScheduler::GetInstance().Initialize();
+  // runtime::GraphScheduler::GetInstance().Initialize();
 }
 
 // zxt
@@ -90,7 +99,8 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
   PROF_START(compile_func_graph);
-  auto root_graph = WrapPrimitives(func_graph);
+  // auto root_graph = WrapPrimitives(func_graph);
+  FuncGraphPtr root_graph = nullptr;
   MS_EXCEPTION_IF_NULL(root_graph);
   root_graph_ = root_graph;
   // Register a summary callback function, which is called in the final stages of summary.
@@ -120,16 +130,16 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
       ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
     // Transform graph to actor DAG, and schedule the actor DAG.
     ParseControlNodes(*graph_compiler_info);
-    const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
-    runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+    // const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
+    // runtime::GraphScheduler::GetInstance().Schedule(actor_set);
   }
   const ActorInfo &actor_info = graph_compiler_info->name_;
   (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->name_, std::move(graph_compiler_info));
   PROF_END(compile_func_graph);
 
-  if (ms_execution_mode_ != real_execution_mode_) {
-    context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, ms_execution_mode_);
-  }
+  // if (ms_execution_mode_ != real_execution_mode_) {
+  //   context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, ms_execution_mode_);
+  // }
 
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
                << ", produce actor: " << actor_info;
@@ -138,7 +148,8 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
 
 //zxt
 void MindRTBackend::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
-  auto root_graph = WrapPrimitives(func_graph);
+  // auto root_graph = WrapPrimitives(func_graph);
+  FuncGraphPtr root_graph = nullptr;
   MS_EXCEPTION_IF_NULL(root_graph);
   CompileGraph(root_graph, run_mode);
 

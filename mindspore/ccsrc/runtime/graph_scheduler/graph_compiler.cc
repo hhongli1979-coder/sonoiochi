@@ -22,7 +22,6 @@
 #include <functional>
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/device/device_address_utils.h"
-#include "runtime/pynative/op_executor.h"
 #include "runtime/device/device_address.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
@@ -97,167 +96,173 @@ AnfNodePtr FetchRealNodeByNopNode(const AnfNodePtr &node) {
   return FetchRealNodeByNopNode(inputs[1]);
 }
 
-// Recursively delete the nodes in the eliminate nodes list in the graph, check node records
-// the nodes that have been checked during the recursive process.
-void EliminateNodesFromGraph(CNode *node, const std::set<AnfNodePtr> &eliminate_nodes,
-                             std::set<CNode *> *checked_nodes) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(checked_nodes);
+// // Recursively delete the nodes in the eliminate nodes list in the graph, check node records
+// // the nodes that have been checked during the recursive process.
+// void EliminateNodesFromGraph(CNode *node, const std::set<AnfNodePtr> &eliminate_nodes,
+//                              std::set<CNode *> *checked_nodes) {
+//   MS_EXCEPTION_IF_NULL(node);
+//   MS_EXCEPTION_IF_NULL(checked_nodes);
 
-  if (checked_nodes->find(node) != checked_nodes->end()) {
-    return;
-  }
+//   if (checked_nodes->find(node) != checked_nodes->end()) {
+//     return;
+//   }
 
-  (void)checked_nodes->emplace(node);
-  const auto &inputs = node->inputs();
-  std::vector<AnfNodePtr> new_inputs;
-  for (auto &input : inputs) {
-    MS_EXCEPTION_IF_NULL(input);
-    if (!input->isa<CNode>()) {
-      (void)new_inputs.emplace_back(input);
-      continue;
-    }
+//   (void)checked_nodes->emplace(node);
+//   const auto &inputs = node->inputs();
+//   std::vector<AnfNodePtr> new_inputs;
+//   for (auto &input : inputs) {
+//     MS_EXCEPTION_IF_NULL(input);
+//     if (!input->isa<CNode>()) {
+//       (void)new_inputs.emplace_back(input);
+//       continue;
+//     }
 
-    if (eliminate_nodes.find(input) == eliminate_nodes.end()) {
-      (void)new_inputs.emplace_back(input);
-    } else {
-      // If input is an eliminate node, replace it by its real input.
-      const auto &real_input = FetchRealNodeByNopNode(input);
-      MS_EXCEPTION_IF_NULL(real_input);
+//     if (eliminate_nodes.find(input) == eliminate_nodes.end()) {
+//       (void)new_inputs.emplace_back(input);
+//     } else {
+//       // If input is an eliminate node, replace it by its real input.
+//       const auto &real_input = FetchRealNodeByNopNode(input);
+//       MS_EXCEPTION_IF_NULL(real_input);
 
-      // Since the output of previous node will be cached, the cache needs to be updated after eliminating the nopnode.
-      auto kernel_info = node->kernel_info();
-      if (kernel_info) {
-        auto runtime_cache = kernel_info->runtime_cache();
-        if (runtime_cache.runtime_cache().is_valid()) {
-          runtime_cache.runtime_cache().update_prev_node_output(
-            new_inputs.size() - 1, common::AnfAlgo::VisitKernelWithReturnType(real_input, 0));
-        }
-      }
-      (void)new_inputs.emplace_back(real_input);
-    }
-    const auto &cnode = input->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    EliminateNodesFromGraph(cnode.get(), eliminate_nodes, checked_nodes);
-  }
-  node->set_inputs(new_inputs);
+//       // Since the output of previous node will be cached, the cache needs to be updated after eliminating the nopnode.
+//       auto kernel_info = node->kernel_info();
+//       if (kernel_info) {
+//         auto runtime_cache = kernel_info->runtime_cache();
+//         if (runtime_cache.runtime_cache().is_valid()) {
+//           runtime_cache.runtime_cache().update_prev_node_output(
+//             new_inputs.size() - 1, common::AnfAlgo::VisitKernelWithReturnType(real_input, 0));
+//         }
+//       }
+//       (void)new_inputs.emplace_back(real_input);
+//     }
+//     const auto &cnode = input->cast<CNodePtr>();
+//     MS_EXCEPTION_IF_NULL(cnode);
+//     EliminateNodesFromGraph(cnode.get(), eliminate_nodes, checked_nodes);
+//   }
+//   node->set_inputs(new_inputs);
+// }
+
+// // Check whether a cnode has a monad input.
+// bool HasMonadInput(const CNodePtr &cnode) {
+//   MS_EXCEPTION_IF_NULL(cnode);
+//   const auto &inputs = cnode->inputs();
+//   for (const auto &input : inputs) {
+//     MS_EXCEPTION_IF_NULL(input);
+//     if (HasAbstractMonad(input)) {
+//       return true;
+//     }
+//   }
+//   return false;
+// }
+
+// // Collect all nopnodes which are input of kernel that not support multi-thread execute.
+// std::set<CNodePtr> FetchNopNodeNotSupportEliminate(const KernelGraph *const graph) {
+//   MS_EXCEPTION_IF_NULL(graph);
+//   std::set<CNodePtr> invalid_nopnodes;
+
+//   // In the implementation of some cpu operators, shape information is obtained through the input of the kernel
+//   // in launchkernel stage. The nopnode input of these operators cannot be eliminated.
+//   const std::set<std::string> kCPUOpNoEliminateList = {kConcatOpName};
+
+//   for (const auto &cnode : graph->execution_order()) {
+//     MS_EXCEPTION_IF_NULL(cnode);
+//     // If target is not cpu, the total cnode in graph can skip.
+//     auto target = GetCNodeTarget(cnode);
+//     if (target != kCPUDevice) {
+//       break;
+//     }
+
+//     // kernel not support multi-thread execute will be inited in launch kernel, so its input cannot be eliminated.
+//     if (IsOneOfNotSupportMultiThreadExec(common::AnfAlgo::GetCNodeName(cnode)) ||
+//         (kCPUOpNoEliminateList.find(common::AnfAlgo::GetCNodeName(cnode)) != kCPUOpNoEliminateList.end())) {
+//       const auto &inputs = cnode->inputs();
+//       for (const auto &input : inputs) {
+//         MS_EXCEPTION_IF_NULL(input);
+//         const auto &input_with_index = common::AnfAlgo::VisitKernelWithReturnType(input, 0);
+//         if ((input_with_index.first != nullptr) && (input_with_index.first->isa<CNode>()) &&
+//             common::AnfAlgo::IsNopNode(input_with_index.first)) {
+//           // Collect all of the nopnode inputs.
+//           (void)invalid_nopnodes.emplace(input->cast<CNodePtr>());
+//           MS_LOG(INFO) << "Add invalid nopnode:" << input->DebugString()
+//                        << " for node not support mulit-thread execute list.";
+//         }
+//       }
+//     }
+//   }
+//   return invalid_nopnodes;
+// }
+
+// void OptimizeNopNode(KernelGraph *graph) {
+//   MS_EXCEPTION_IF_NULL(graph);
+//   std::vector<CNodePtr> new_execution_order;
+//   std::vector<CNodePtr> nop_nodes_need_set_ref;
+//   std::set<AnfNodePtr> nop_nodes_need_eliminated;
+
+//   // Skip the graph mode or dynamic shape.
+//   if (graph->is_graph_run_mode()) {
+//     return;
+//   }
+
+//   // Invalid nopnode is those cannot be eliminated in some scene.
+//   const auto &invalid_nopnodes = FetchNopNodeNotSupportEliminate(graph);
+//   const auto &output_node = graph->output();
+//   MS_EXCEPTION_IF_NULL(output_node);
+//   const auto &graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(output_node);
+//   // Collect all the nopnodes that can be eliminated.
+//   for (const auto &cnode : graph->execution_order()) {
+//     MS_EXCEPTION_IF_NULL(cnode);
+//     if ((!common::AnfAlgo::IsNopNode(cnode)) || graph->IsInRefOutputMap({cnode, 0}) ||
+//         graph->IsRefOutputMapValue({cnode, 0}) ||
+//         (std::find(graph_outputs.begin(), graph_outputs.end(), KernelWithIndex(cnode, 0)) != graph_outputs.end())) {
+//       (void)new_execution_order.emplace_back(cnode);
+//       continue;
+//     }
+//     // The nopnode which satisfies the following conditions cannot be eliminated and set to ref node:
+//     // 1.dynamic shape 2.side effect 3. must not be eliminated.
+//     if (graph->is_dynamic_shape() || HasMonadInput(cnode) || (invalid_nopnodes.find(cnode) != invalid_nopnodes.end())) {
+//       (void)new_execution_order.emplace_back(cnode);
+//       (void)nop_nodes_need_set_ref.emplace_back(cnode);
+//     } else {
+//       MS_LOG(DEBUG) << "Eliminate node:" << cnode->DebugString();
+//       (void)nop_nodes_need_eliminated.emplace(cnode);
+//     }
+//   }
+
+//   // Add the ref node pairs.
+//   for (auto &ref_node : nop_nodes_need_set_ref) {
+//     MS_EXCEPTION_IF_NULL(ref_node);
+//     auto input_node = common::AnfAlgo::GetInputNode(ref_node, 0);
+//     MS_EXCEPTION_IF_NULL(input_node);
+//     auto origin_pair = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
+//     MS_EXCEPTION_IF_NULL(origin_pair.first);
+//     // The device address of parameter as input may be not the running used in the heterogeneous or control flow
+//     // scenarios, and not set the ref node.
+//     if (origin_pair.first->isa<Parameter>()) {
+//       continue;
+//     }
+//     MS_LOG(INFO) << "The reference relation of nopnode " << ref_node->fullname_with_scope() << ", index: " << 0
+//                  << " to input " << origin_pair.first->fullname_with_scope() << ", index: " << origin_pair.second;
+//     graph->AddRefCorrespondPairs(std::make_pair(ref_node, 0), origin_pair);
+//   }
+
+//   std::set<CNode *> checked_nodes;
+//   MS_EXCEPTION_IF_NULL(graph->return_node());
+//   EliminateNodesFromGraph(graph->return_node().get(), nop_nodes_need_eliminated, &checked_nodes);
+//   graph->set_execution_order(new_execution_order);
+// }
+
+KernelGraphPtr ZxtNewKernelGraph() {
+  auto graph = std::make_shared<KernelGraph>();
+  static uint graph_sum_ = 0;
+  graph->set_graph_id(graph_sum_);
+  // graphs_[graph_sum_++] = graph;
+  return graph;
 }
-
-// Check whether a cnode has a monad input.
-bool HasMonadInput(const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  const auto &inputs = cnode->inputs();
-  for (const auto &input : inputs) {
-    MS_EXCEPTION_IF_NULL(input);
-    if (HasAbstractMonad(input)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-// Collect all nopnodes which are input of kernel that not support multi-thread execute.
-std::set<CNodePtr> FetchNopNodeNotSupportEliminate(const KernelGraph *const graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  std::set<CNodePtr> invalid_nopnodes;
-
-  // In the implementation of some cpu operators, shape information is obtained through the input of the kernel
-  // in launchkernel stage. The nopnode input of these operators cannot be eliminated.
-  const std::set<std::string> kCPUOpNoEliminateList = {kConcatOpName};
-
-  for (const auto &cnode : graph->execution_order()) {
-    MS_EXCEPTION_IF_NULL(cnode);
-    // If target is not cpu, the total cnode in graph can skip.
-    auto target = GetCNodeTarget(cnode);
-    if (target != kCPUDevice) {
-      break;
-    }
-
-    // kernel not support multi-thread execute will be inited in launch kernel, so its input cannot be eliminated.
-    if (IsOneOfNotSupportMultiThreadExec(common::AnfAlgo::GetCNodeName(cnode)) ||
-        (kCPUOpNoEliminateList.find(common::AnfAlgo::GetCNodeName(cnode)) != kCPUOpNoEliminateList.end())) {
-      const auto &inputs = cnode->inputs();
-      for (const auto &input : inputs) {
-        MS_EXCEPTION_IF_NULL(input);
-        const auto &input_with_index = common::AnfAlgo::VisitKernelWithReturnType(input, 0);
-        if ((input_with_index.first != nullptr) && (input_with_index.first->isa<CNode>()) &&
-            common::AnfAlgo::IsNopNode(input_with_index.first)) {
-          // Collect all of the nopnode inputs.
-          (void)invalid_nopnodes.emplace(input->cast<CNodePtr>());
-          MS_LOG(INFO) << "Add invalid nopnode:" << input->DebugString()
-                       << " for node not support mulit-thread execute list.";
-        }
-      }
-    }
-  }
-  return invalid_nopnodes;
-}
-
-void OptimizeNopNode(KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  std::vector<CNodePtr> new_execution_order;
-  std::vector<CNodePtr> nop_nodes_need_set_ref;
-  std::set<AnfNodePtr> nop_nodes_need_eliminated;
-
-  // Skip the graph mode or dynamic shape.
-  if (graph->is_graph_run_mode()) {
-    return;
-  }
-
-  // Invalid nopnode is those cannot be eliminated in some scene.
-  const auto &invalid_nopnodes = FetchNopNodeNotSupportEliminate(graph);
-  const auto &output_node = graph->output();
-  MS_EXCEPTION_IF_NULL(output_node);
-  const auto &graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(output_node);
-  // Collect all the nopnodes that can be eliminated.
-  for (const auto &cnode : graph->execution_order()) {
-    MS_EXCEPTION_IF_NULL(cnode);
-    if ((!common::AnfAlgo::IsNopNode(cnode)) || graph->IsInRefOutputMap({cnode, 0}) ||
-        graph->IsRefOutputMapValue({cnode, 0}) ||
-        (std::find(graph_outputs.begin(), graph_outputs.end(), KernelWithIndex(cnode, 0)) != graph_outputs.end())) {
-      (void)new_execution_order.emplace_back(cnode);
-      continue;
-    }
-    // The nopnode which satisfies the following conditions cannot be eliminated and set to ref node:
-    // 1.dynamic shape 2.side effect 3. must not be eliminated.
-    if (graph->is_dynamic_shape() || HasMonadInput(cnode) || (invalid_nopnodes.find(cnode) != invalid_nopnodes.end())) {
-      (void)new_execution_order.emplace_back(cnode);
-      (void)nop_nodes_need_set_ref.emplace_back(cnode);
-    } else {
-      MS_LOG(DEBUG) << "Eliminate node:" << cnode->DebugString();
-      (void)nop_nodes_need_eliminated.emplace(cnode);
-    }
-  }
-
-  // Add the ref node pairs.
-  for (auto &ref_node : nop_nodes_need_set_ref) {
-    MS_EXCEPTION_IF_NULL(ref_node);
-    auto input_node = common::AnfAlgo::GetInputNode(ref_node, 0);
-    MS_EXCEPTION_IF_NULL(input_node);
-    auto origin_pair = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
-    MS_EXCEPTION_IF_NULL(origin_pair.first);
-    // The device address of parameter as input may be not the running used in the heterogeneous or control flow
-    // scenarios, and not set the ref node.
-    if (origin_pair.first->isa<Parameter>()) {
-      continue;
-    }
-    MS_LOG(INFO) << "The reference relation of nopnode " << ref_node->fullname_with_scope() << ", index: " << 0
-                 << " to input " << origin_pair.first->fullname_with_scope() << ", index: " << origin_pair.second;
-    graph->AddRefCorrespondPairs(std::make_pair(ref_node, 0), origin_pair);
-  }
-
-  std::set<CNode *> checked_nodes;
-  MS_EXCEPTION_IF_NULL(graph->return_node());
-  EliminateNodesFromGraph(graph->return_node().get(), nop_nodes_need_eliminated, &checked_nodes);
-  graph->set_execution_order(new_execution_order);
-}
-
-
 
 KernelGraphPtr ZxtConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
                                                   DeviceType device_target, bool common_opt) {
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> other_graph_cnode;
-  auto graph = NewKernelGraph();
+  auto graph = ZxtNewKernelGraph();
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Create graph: " << graph->graph_id();
   for (const auto &node : lst) {
@@ -270,7 +275,7 @@ KernelGraphPtr ZxtConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodeP
     MS_EXCEPTION_IF_NULL(cnode);
     graph->set_device_target(device_target);
     // create a new cnode object
-    auto new_cnode = CreateNewCNode(cnode, graph.get(), &other_graph_cnode);
+    CNodePtr new_cnode = nullptr;//CreateNewCNode(cnode, graph.get(), &other_graph_cnode);
     MS_EXCEPTION_IF_NULL(new_cnode);
     new_cnode->set_abstract(cnode->abstract());
     new_cnode->set_scope(cnode->scope());
@@ -279,7 +284,7 @@ KernelGraphPtr ZxtConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodeP
     graph->FrontBackendMapAdd(node, new_cnode);
   }
   // add a make_tuple at the end of graph as output
-  graph->set_output(ConstructOutput(outputs, graph));
+  // graph->set_output(ConstructOutput(outputs, graph));
   FuncGraphManagerPtr manager = MakeManager({graph});
   if (manager) {
     manager->AddFuncGraph(graph);
@@ -287,21 +292,21 @@ KernelGraphPtr ZxtConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodeP
   }
   graph->SetExecOrderByDefault();
 
-#ifndef ENABLE_SECURITY
-  if (ExistSummaryNode(graph.get())) {
-    graph->set_summary_node_exist(true);
-  }
-#endif
+// #ifndef ENABLE_SECURITY
+//   if (ExistSummaryNode(graph.get())) {
+//     graph->set_summary_node_exist(true);
+//   }
+// #endif
 
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-    UnifyMindIR(graph);
+    // UnifyMindIR(graph);
     graph->UpdateGraphAquireGilAttr();
     if (common_opt) {
       opt::BackendCommonOptimization(graph);
     }
     graph->SetInputNodes();
-    SetInputNodeUsage(graph, manager);
+    // SetInputNodeUsage(graph, manager);
     graph->SetOptimizerFlag();
   }
   return graph;
@@ -365,7 +370,7 @@ bool IsUsedByRealKernel(const FuncGraphManagerPtr &manager, const AnfNodePtr &no
 
 
 
-void ZxtSetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager) const {
+void ZxtSetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager)  {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(manager);
   auto input_nodes = graph->input_nodes();
@@ -397,7 +402,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   auto nodes = segment->nodes_;
   auto device_terget = device_context->GetDeviceType();
   // Generate kernel graph.
-  KernelGraphPtr graph = ZxtConstructKernelGraph(nodes, outputs, device_terget);
+  KernelGraphPtr graph = ZxtConstructKernelGraph(nodes, outputs, device_terget,true);
   MS_EXCEPTION_IF_NULL(graph);
   //opt::EliminateIllegalDataTypePass(graph);
   SetGraphDependency(graph, segment);
@@ -566,7 +571,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 }
 //zxt
 KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {
-  MS_EXCEPTION_IF_NULL(session_);
+  // MS_EXCEPTION_IF_NULL(session_);
   return nullptr;//session_->GetGraph(graph_id);
 }
 //zxt

@@ -30,6 +30,7 @@
 // #include "backend/common/session/session_factory.h"
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
+#include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
 using device::DeviceContext;
@@ -40,6 +41,17 @@ using device::DeviceContext;
 // using session::KernelGraph;
 // using session::KernelWithIndex;
 using tensor::TensorPtr;
+
+
+//zxt session
+using GraphId = uint32_t;
+using GraphInfo = std::string;
+struct InputTensorInfo {
+  std::vector<tensor::TensorPtr> input_tensors;
+  std::vector<int64_t> input_tensors_mask;
+  std::set<session::KernelWithIndex> input_kernel;
+};
+
 
 namespace runtime {
 // Position of kernel with index, the value pair<branch_id, vector<pos>> means the branch id of the kernel and the pos
@@ -93,7 +105,9 @@ struct BACKEND_EXPORT GraphCompilerInfo {
 
 class GraphCompiler {
  public:
-  GraphCompiler() { session_ = session::SessionFactory::Get().Create(kSessionBasic); }
+  GraphCompiler() { 
+    // session_ = session::SessionFactory::Get().Create(kSessionBasic); 
+    }
   ~GraphCompiler() = default;
 
   // Construct kernel graph from anf nodes list and compile kernel graph in Graph mode,
@@ -113,64 +127,64 @@ class GraphCompiler {
 
   // Cache index for all parameter and output nodes of kernel graph, used to get parameter of single op and
   // recover output of original complete back propagation kernel graph.
-  void GetParamAndOutputIndex(const KernelGraphPtr &graph, const std::vector<TensorPtr> &inputs,
-                              VectorRef *const outputs, std::map<AnfNodePtr, size_t> *parameter_index,
-                              std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes);
+  // void GetParamAndOutputIndex(const KernelGraphPtr &graph, const std::vector<TensorPtr> &inputs,
+  //                             VectorRef *const outputs, std::map<AnfNodePtr, size_t> *parameter_index,
+  //                             std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes);
 
-  // Get input tensors for single op compile and run, input tensors may convert from value node and parameter in graph
-  // and prev kernel node's output.
-  void GetSingleOpInputTensors(const CNodePtr &kernel, const std::map<KernelWithIndex, TensorPtr> &op_output,
-                               const std::map<AnfNodePtr, size_t> &parameter_index,
-                               const std::vector<TensorPtr> &graph_inputs, InputTensorInfo *const input_tensor_info);
-  // Get one input tensor for single control op, such as bprop_cut.
-  TensorPtr GetSingleOpInputTensorByIndex(const CNodePtr &kernel, const std::map<KernelWithIndex, TensorPtr> &op_output,
-                                          const std::map<AnfNodePtr, size_t> &parameter_index,
-                                          const std::vector<TensorPtr> &graph_inputs,
-                                          InputTensorInfo *const input_tensor_info, size_t input_index);
+  // // Get input tensors for single op compile and run, input tensors may convert from value node and parameter in graph
+  // // and prev kernel node's output.
+  // void GetSingleOpInputTensors(const CNodePtr &kernel, const std::map<KernelWithIndex, TensorPtr> &op_output,
+  //                              const std::map<AnfNodePtr, size_t> &parameter_index,
+  //                              const std::vector<TensorPtr> &graph_inputs, InputTensorInfo *const input_tensor_info);
+  // // Get one input tensor for single control op, such as bprop_cut.
+  // TensorPtr GetSingleOpInputTensorByIndex(const CNodePtr &kernel, const std::map<KernelWithIndex, TensorPtr> &op_output,
+  //                                         const std::map<AnfNodePtr, size_t> &parameter_index,
+  //                                         const std::vector<TensorPtr> &graph_inputs,
+  //                                         InputTensorInfo *const input_tensor_info, size_t input_index);
 
-  // Get OpRunInfo and GraphInfo for single op compile and run.
-  void GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info,
-                                      session::BackendOpRunInfoPtr *op_run_info, GraphInfo *graph_info,
-                                      GraphOutputInfo *const graph_output_info);
+  // // Get OpRunInfo and GraphInfo for single op compile and run.
+  // void GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info,
+  //                                     session::BackendOpRunInfoPtr *op_run_info, GraphInfo *graph_info,
+  //                                     GraphOutputInfo *const graph_output_info);
 
-  // Calculate ref count of PyNative back propagation operators.
-  void CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const;
+  // // Calculate ref count of PyNative back propagation operators.
+  // void CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const;
 
-  // Calculate forward op output ref count of PyNative back graph.
-  void CalculateForwardOpOutputCount(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
-                                     std::map<std::string, size_t> *forward_op_output_tensor_id) const;
+  // // Calculate forward op output ref count of PyNative back graph.
+  // void CalculateForwardOpOutputCount(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
+  //                                    std::map<std::string, size_t> *forward_op_output_tensor_id) const;
 
-  // Update ref count of PyNative back propagation operators.
-  void UpdateRefCount(const std::set<KernelWithIndex> &input_kernels_with_index,
-                      std::map<KernelWithIndex, size_t> *ref_count,
-                      std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map) const;
+  // // Update ref count of PyNative back propagation operators.
+  // void UpdateRefCount(const std::set<KernelWithIndex> &input_kernels_with_index,
+  //                     std::map<KernelWithIndex, size_t> *ref_count,
+  //                     std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map) const;
 
-  // Update forward op output ref count of PyNative back graph.
-  void UpdateForwardOpOutputRefCount(const std::vector<tensor::TensorPtr> &input_tensor,
-                                     std::map<std::string, size_t> *forward_op_output_tensor_id) const;
+  // // Update forward op output ref count of PyNative back graph.
+  // void UpdateForwardOpOutputRefCount(const std::vector<tensor::TensorPtr> &input_tensor,
+  //                                    std::map<std::string, size_t> *forward_op_output_tensor_id) const;
 
-  // Handle single op output tensor and recover output of original complete kernel graph.
-  void RecoverGraphOutput(const AnfNodePtr &kernel, const VectorRef &op_outputs,
-                          const std::map<KernelWithIndex, size_t> &ref_count,
-                          std::map<KernelWithIndex, TensorPtr> *op_output_map,
-                          GraphOutputInfo *const graph_output_info) const;
+  // // Handle single op output tensor and recover output of original complete kernel graph.
+  // void RecoverGraphOutput(const AnfNodePtr &kernel, const VectorRef &op_outputs,
+  //                         const std::map<KernelWithIndex, size_t> &ref_count,
+  //                         std::map<KernelWithIndex, TensorPtr> *op_output_map,
+  //                         GraphOutputInfo *const graph_output_info) const;
 
-  // Collect output tensors of back propagation graph for allreduce operators to average gradient,
-  // used in PyNative distributed training mode.
-  void AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor);
+  // // Collect output tensors of back propagation graph for allreduce operators to average gradient,
+  // // used in PyNative distributed training mode.
+  // void AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor);
 
-  void DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
-                          const device::DeviceContext *device_context) const;
+  // void DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
+  //                         const device::DeviceContext *device_context) const;
 
-  // Clear resource in bucket, such as useless tensors and device memory of all communication operators,
-  // Bucket is used in PyNative distributed training mode, one bucket handles all resource to launch and sync allreduce
-  // operator.
-  void ClearAllBucket(const GraphId &graph_id);
+  // // Clear resource in bucket, such as useless tensors and device memory of all communication operators,
+  // // Bucket is used in PyNative distributed training mode, one bucket handles all resource to launch and sync allreduce
+  // // operator.
+  // void ClearAllBucket(const GraphId &graph_id);
 
-  // Register a summary callback function, which is called in the final stages of summary.
-  void RegisterSummaryCallBackFunc(const CallBackFunc &callback) const;
-  // Execute graph summary.
-  void Summary(const std::vector<KernelGraphPtr> &graphs) const;
+  // // Register a summary callback function, which is called in the final stages of summary.
+  // void RegisterSummaryCallBackFunc(const CallBackFunc &callback) const;
+  // // Execute graph summary.
+  // void Summary(const std::vector<KernelGraphPtr> &graphs) const;
 
 
   // The implementation of compiling graph in Graph Mode, including optimizing graph,
