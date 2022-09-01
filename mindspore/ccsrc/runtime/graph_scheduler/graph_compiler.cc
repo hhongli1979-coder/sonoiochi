@@ -260,7 +260,7 @@ KernelGraphPtr ZxtNewKernelGraph() {
 }
 
 KernelGraphPtr ZxtConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
-                                                  DeviceType device_target, bool common_opt) {
+                                                  device::DeviceType device_target, bool common_opt) {
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> other_graph_cnode;
   auto graph = ZxtNewKernelGraph();
   MS_EXCEPTION_IF_NULL(graph);
