@@ -16,6 +16,7 @@
 
 #include "plugin/device/cpu/kernel/mkldnn/pooling_cpu_kernel.h"
 
+#include <iostream>
 #include <string>
 #include <algorithm>
 #include <functional>
@@ -28,50 +29,52 @@ constexpr size_t kPoolingInputsNum = 1;
 constexpr size_t kPoolingOutputsNum = 1;
 }  // namespace
 
-void PoolingCpuKernelMod::InitPoolingFields(const CNodePtr &kernel_node) {
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  PrimitivePtr prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
-  MS_EXCEPTION_IF_NULL(prim);
-  if (prim->HasAttr(CEIL_MODE)) {
-    ValuePtr ceil_mode = prim->GetAttr(CEIL_MODE);
-    ceil_mode_ = (ceil_mode->isa<BoolImm>() && GetValue<bool>(ceil_mode)) ||
-                 (ceil_mode->isa<Int64Imm>() && GetValue<int64_t>(ceil_mode) == 1);
-  }
-  if (kernel_name_ == kAvgPoolOpName || kernel_name_ == kAvgPool3DOpName) {
+
+
+ void PoolingCpuKernelMod::InitPoolingFields(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs){
+    kernel_name_ = base_operator->name();
+    MS_EXCEPTION_IF_NULL(base_operator);
+
+    if (base_operator->HasAttr(CEIL_MODE)) {
+    auto ceil_mode = base_operator->GetAttr(CEIL_MODE);
+    ceil_mode_ = ( GetValue<bool>(ceil_mode)) ||
+                 (GetValue<int64_t>(ceil_mode) == 1);
+    }
+
+    if (kernel_name_ == kAvgPoolOpName || kernel_name_ == kAvgPool3DOpName) {
     algorithm_ = dnnl::algorithm::pooling_avg;
-    if (prim->HasAttr(COUNT_INCLUDE_PAD) && GetValue<bool>(prim->GetAttr(COUNT_INCLUDE_PAD))) {
+    if (base_operator->HasAttr(COUNT_INCLUDE_PAD) && GetValue<bool>(base_operator->GetAttr(COUNT_INCLUDE_PAD))) {
       algorithm_ = dnnl::algorithm::pooling_avg_include_padding;
     }
-    if (prim->HasAttr(DIVISOR_OVERRIDE) && GetValue<int64_t>(prim->GetAttr(DIVISOR_OVERRIDE)) != 0) {
-      divisor_override_ = GetValue<int64_t>(prim->GetAttr(DIVISOR_OVERRIDE));
+    if (base_operator->HasAttr(DIVISOR_OVERRIDE) && GetValue<int64_t>(base_operator->GetAttr(DIVISOR_OVERRIDE)) != 0) {
+      divisor_override_ = GetValue<int64_t>(base_operator->GetAttr(DIVISOR_OVERRIDE));
     }
   }
-  dst_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  dst_shape_ = outputs[0]->GetShapeVector();
 }
 
-void PoolingCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  InitPoolingFields(kernel_node);
-  auto src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+bool PoolingCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs){
+    InitPoolingFields(base_operator, inputs, outputs);
+    return true;
+}
+
+int PoolingCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs,
+                                   const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  auto src_shape = inputs[0]->GetShapeVector();
+  dst_shape_ = outputs[0]->GetShapeVector();
   const size_t src_dim = src_shape.size();
-  if (src_dim != SHAPE_4D && src_dim != SHAPE_5D) {
-    MS_LOG(EXCEPTION) << "Pooling only supports 4D/5D input, but got " << src_dim << "D!";
-  }
-  if (AnfAlgo::IsShapesDynamic({src_shape, dst_shape_})) {
-    return;
-  }
   const dnnl::memory::desc src_desc = GetDefaultMemDesc(src_shape);
   const dnnl::memory::desc dst_desc = GetDefaultMemDesc(dst_shape_);
-  const auto format = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, FORMAT);
-  if (src_dim == SHAPE_4D && format != NCHW) {
-    MS_LOG(EXCEPTION) << kernel_name_ << " only supports 4D input with NCHW format, but got format " << format;
-  }
-  if (src_dim == SHAPE_5D && format != NCDHW) {
-    MS_LOG(EXCEPTION) << kernel_name_ << " only supports 5D input with NCDHW format, but got format " << format;
-  }
-  const auto pad_mode = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, PAD_MODE);
-  const auto kernel_include_nc = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, KERNEL_SIZE);
-  const auto strides_include_nc = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDES);
+  const auto format = GetValue<std::string>(base_operator->GetAttr(FORMAT));
+  const auto pad_mode = GetValue<std::string>(base_operator->GetAttr(PAD_MODE));
+  const auto kernel_include_nc = GetValue<std::vector<int64_t>>(base_operator->GetAttr(KERNEL_SIZE));
+  const auto strides_include_nc = GetValue<std::vector<int64_t>>(base_operator->GetAttr(STRIDES));
   if (kernel_include_nc.size() != src_dim) {
     MS_LOG(EXCEPTION) << kernel_name_ << " requires kernel_size must be " << src_dim << "D, but got "
                       << kernel_include_nc.size() << "D!";
@@ -87,14 +90,15 @@ void PoolingCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   dnnl::memory::dims padding_r;
   kernel_ = kernel;
   PaddingInfo padding_info{pad_mode, kernel_, strides, dilation, &padding_l, &padding_r, &padding_invalid_, ceil_mode_};
-  GetPadding(kernel_node, src_shape, padding_info);
-
+  GetPadding(base_operator, src_shape, padding_info);
   const auto desc = CreateDesc<dnnl::pooling_forward::desc>(dnnl::prop_kind::forward_inference, algorithm_, src_desc,
-                                                            dst_desc, strides, kernel, padding_l, padding_r);
+                                                              dst_desc, strides, kernel, padding_l, padding_r);
   const auto prim_desc = CreateDesc<dnnl::pooling_forward::primitive_desc>(desc, engine_);
+
   primitive_ = CreatePrimitive<dnnl::pooling_forward>(prim_desc);
   AddArgument(DNNL_ARG_SRC, src_desc);
   AddArgument(DNNL_ARG_DST, dst_desc);
+  return KRET_OK;
 }
 
 void PoolingCpuKernelMod::EliminateInvalidPadding(float *dst) {
@@ -163,13 +167,14 @@ std::vector<KernelAttr> PoolingCpuKernelMod::GetOpSupport() {
     {kMaxPoolOpName, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
     {kMaxPool3DOpName, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
     {kAvgPoolOpName, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
-    {kAvgPool3DOpName, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}}};
-
-  auto iter = support_list_map.find(kernel_type_);
-  if (iter == support_list_map.end()) {
-    MS_LOG(EXCEPTION) << "Does not support " << kernel_type_ << "!";
-  }
-  return iter->second;
+    {kAvgPool3DOpName, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+    {kAvgPool3DOpName, {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64)}},
+    {kAvgPool3DOpName, {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16)}}};
+    auto iter = support_list_map.find(kernel_type_);
+    if (iter == support_list_map.end()) {
+      MS_LOG(EXCEPTION) << "Does not support " << kernel_type_ << "!";
+    }
+    return iter->second;
 }
 
 bool PoolingCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
