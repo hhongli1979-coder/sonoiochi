@@ -6341,7 +6341,7 @@ class _TensorScatterOp(PrimitiveWithInfer):
         return True
 
 
-class TensorScatterUpdate(_TensorScatterOp):
+class TensorScatterUpdate(Primitive):
     """
     Creates a new tensor by updating the positions in `input_x` indicated by
     `indices`, with values from `update`. This operation is almost equivalent to using
@@ -6395,42 +6395,9 @@ class TensorScatterUpdate(_TensorScatterOp):
         super().__init__("TensorScatterUpdate")
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
-    def _infer_specified_value(self, input_x_value, indices_value, updates_value):
-        """Calculate min/max value for output of TensorScatterUpdate op"""
-        if isinstance(input_x_value, tuple):
-            input_x_value = list(input_x_value)
-        if isinstance(input_x_value, (Tensor, Tensor_)):
-            input_x_value = input_x_value.asnumpy()
-        if indices_value is None or updates_value is None:
-            return None
-        if isinstance(indices_value, (Tensor, Tensor_)):
-            indices_value = indices_value.asnumpy()
-        if isinstance(updates_value, (Tensor, Tensor_)):
-            updates_value = updates_value.asnumpy()
-        input_x = np.array(input_x_value)
-        updates = np.array(updates_value)
-        for i, indice in enumerate(indices_value):
-            input_x[indice] = updates[i]
-        output = tuple(input_x.tolist())
-        return output
-
-    def _infer_min_value(self, input_x_value, indices_value, updates_value):
-        return self._infer_specified_value(input_x_value, indices_value, updates_value)
-
-    def _infer_max_value(self, input_x_value, indices_value, updates_value):
-        return self._infer_specified_value(input_x_value, indices_value, updates_value)
-
-    def infer_dtype(self, input_x_dtype, indices_dtype, updates_dtype):
-        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32, mstype.int64], self.name)
-        args = {"input_x": input_x_dtype, "updates": updates_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
-        return input_x_dtype
-
-    def _infer_shape_value(self, input_x_value, indices_value, updates_value):
-        return self._infer_specified_value(input_x_value, indices_value, updates_value)
 
 
-class TensorScatterMax(_TensorScatterOp):
+class TensorScatterMax(Primitive):
     """
     By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
     the value at the index will eventually be equal to the largest one to create a new tensor.
@@ -6466,7 +6433,7 @@ class TensorScatterMax(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterMin(_TensorScatterOp):
+class TensorScatterMin(Primitive):
     """
     By comparing the value at the position indicated by `indices` in `input_x` with the value in the `updates`,
     the value at the index will eventually be equal to the smallest one to create a new tensor.
@@ -6502,7 +6469,7 @@ class TensorScatterMin(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterSub(_TensorScatterOp):
+class TensorScatterSub(Primitive):
     """
     Creates a new tensor by subtracting the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are provided for the same
@@ -6540,7 +6507,7 @@ class TensorScatterSub(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterAdd(_TensorScatterOp):
+class TensorScatterAdd(Primitive):
     """
     Creates a new tensor by adding the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are given for the same
