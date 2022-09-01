@@ -25,6 +25,7 @@
 #include "runtime/device/memory_manager.h"
 #include "utils/ms_context.h"
 #include "include/transform/graph_ir/types.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 
 namespace mindspore {
 namespace device {
@@ -49,6 +50,11 @@ class GeDeviceResManager : public DeviceResManager {
   void *AllocateMemory(size_t size) const override;
   void FreeMemory(void *ptr) const override;
 
+  bool LoadCollectiveCommLib() override {
+    collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();
+    return true;
+  }
+
  private:
   std::shared_ptr<MemoryManager> mem_manager_;
 };
@@ -70,6 +76,8 @@ class GeGraphExecutor : public GraphExecutor {
 
 class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeDeviceResManager> {
  public:
+  using MsContextPtr = std::shared_ptr<MsContext>;
+
   explicit GeDeviceContext(const DeviceContextKey &device_context_key)
       : DeviceInterface(device_context_key), initialized_(false) {}
   ~GeDeviceContext() override = default;
@@ -86,10 +94,12 @@ class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeDeviceResManag
  private:
   DISABLE_COPY_AND_ASSIGN(GeDeviceContext);
 
-  void InitGe(const std::shared_ptr<MsContext> &inst_context);
-  bool FinalizeGe(const std::shared_ptr<MsContext> &inst_context);
-  void GetGeOptions(const std::shared_ptr<MsContext> &inst_context, std::map<std::string, std::string> *ge_options);
-  void SetHcclOptions(const std::shared_ptr<MsContext> &inst_context, std::map<std::string, std::string> *ge_options);
+  void InitGe(const MsContextPtr &inst_context);
+  // void InitHccl(const MsContextPtr &inst_context);
+  bool FinalizeGe(const MsContextPtr &inst_context);
+  bool FinalizeHccl(const MsContextPtr &inst_context);
+  void GetGeOptions(const MsContextPtr &inst_context, std::map<std::string, std::string> *ge_options);
+  void SetHcclOptions(const MsContextPtr &inst_context, std::map<std::string, std::string> *ge_options);
   void SetDisableReuseMemoryFlag(std::map<std::string, std::string> *ge_options) const;
 
   std::unique_ptr<AscendDeprecatedInterface> deprecated_interface_;

@@ -35,6 +35,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/optimizer/ge_optimization.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -42,6 +43,24 @@ namespace ascend {
 namespace {
 constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
 constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
+constexpr auto kMindsporeHcclConfigPath = "MINDSPORE_HCCL_CONFIG_PATH";
+constexpr auto kRankTableFile = "RANK_TABLE_FILE";
+constexpr auto kGeTrain = "GE_TRAIN";
+constexpr auto kRankId = "RANK_ID";
+constexpr auto kDdkVersion = "DDK_VERSION";
+constexpr auto kMsEnableGe = "MS_ENABLE_GE";
+constexpr auto kMsGeTrain = "MS_GE_TRAIN";
+constexpr auto kJobId = "JOB_ID";
+constexpr auto kFeFlag = "FE_FLAG";
+constexpr auto kAicpuFlag = "AICPU_FLAG";
+constexpr auto kMsGeOpPrecision = "MS_GE_OP_PRECISION";
+constexpr auto kOptionProtoLibPath = "OPTION_PROTO_LIB_PATH";
+constexpr auto kDisableReuseMemory = "DISABLE_REUSE_MEMORY";
+constexpr auto kHelpCluster = "HELP_CLUSTER";
+constexpr auto kHcclFlag = "HCCL_FLAG";
+constexpr auto kDeployMode = "DEPLOY_MODE";
+
+constexpr auto kUnknownErrorString = "Unknown error occurred";
 
 void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me_types) {
   MS_EXCEPTION_IF_NULL(cnode_data);
@@ -139,7 +158,7 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   std::string graph_name = anf_graph->ToString();
   std::string init_graph = "init_subgraph." + graph_name;
   std::string checkpoint_name = "save." + graph_name;
-  if (common::GetEnv("GE_TRAIN") == "1") {
+  if (common::GetEnv(kGeTrain) == "1") {
     (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), {{"ge.exec.variable_acc", "1"}});
   } else {
     (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter));
@@ -230,12 +249,17 @@ void SetDynamicShapeAttr(const KernelGraphPtr &kernel_graph) {
 }
 
 bool IsGeTrain() {
-  auto env_ge = common::GetEnv("MS_ENABLE_GE");
-  auto env_training = common::GetEnv("MS_GE_TRAIN");
-  if (env_ge == "1" && env_training == "1") {
-    return true;
+  auto env_ge = common::GetEnv(kMsEnableGe);
+  auto env_training = common::GetEnv(kMsGeTrain);
+  return (env_ge == "1" && env_training == "1");
+}
+
+std::string GetRankTablePathFromEnv() {
+  std::string config_path = common::GetEnv(kMindsporeHcclConfigPath);
+  if (config_path.empty()) {
+    config_path = common::GetEnv(kRankTableFile);
   }
-  return false;
+  return config_path;
 }
 }  // namespace
 
@@ -405,22 +429,29 @@ void GeDeviceContext::Initialize() {
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
 
-  MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-  InitGe(MsContext::GetInstance());
-  std::string rank_id = common::GetEnv("RANK_ID");
-  std::string rank_table_file = common::GetEnv("RANK_TABLE_FILE");
-  if (!rank_id.empty() && !rank_table_file.empty()) {
-    (void)hccl::HcclAdapter::GetInstance().InitHccl(MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID),
-                                                    rank_id, rank_table_file, hccl::HcclMode::kGraph);
-  }
+  auto context = MsContext::GetInstance();
+  InitGe(context);
+  // InitHccl(context);
 
   initialized_ = true;
 }
 
+// void GeDeviceContext::InitHccl(const MsContextPtr &inst_context) {
+//   MS_EXCEPTION_IF_NULL(inst_context);
+//   std::string rank_id = common::GetEnv(kRankId);
+//   std::string rank_table_file = GetRankTablePathFromEnv();
+//   if (!rank_id.empty() && !rank_table_file.empty()) {
+//     (void)hccl::HcclAdapter::GetInstance().InitHccl(inst_context->get_param<uint32_t>(MS_CTX_DEVICE_ID), rank_id,
+//                                                     rank_table_file, hccl::HcclMode::kGraph);
+//   }
+// }
+
 void GeDeviceContext::Destroy() {
-  (void)FinalizeGe(MsContext::GetInstance());
+  auto context = MsContext::GetInstance();
+  (void)FinalizeHccl(context);
+  (void)FinalizeGe(context);
   if (deprecated_interface_ != nullptr) {
-    (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
+    (void)deprecated_interface_->CloseTsd(context, true);
   }
 }
 
@@ -464,7 +495,7 @@ DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *const device_ptr,
   return device_address;
 }
 
-void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
+void GeDeviceContext::InitGe(const MsContextPtr &inst_context) {
   MS_EXCEPTION_IF_NULL(inst_context);
 
   if (inst_context->get_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT)) {
@@ -476,14 +507,14 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
     return;
   }
 
-  (void)setenv("GE_TRAIN", IsGeTrain() ? "1" : "0", 1);
+  (void)setenv(kGeTrain, IsGeTrain() ? "1" : "0", 1);
   std::map<std::string, std::string> ge_options;
   GetGeOptions(inst_context, &ge_options);
   {
     // Release GIL before calling into (potentially long-running) C++ code
     mindspore::ScopedLongRunning long_running;
-    if (ge::GEInitialize(ge_options) != ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Initialize GE failed!";
+    if (::ge::GEInitialize(ge_options) != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Initialize GE failed!" << GetErrorMessage(true);
     }
   }
   inst_context->increase_param<uint32_t>(MS_CTX_GE_REF);
@@ -491,8 +522,7 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
   return;
 }
 
-void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
-                                   std::map<std::string, std::string> *ge_options) {
+void GeDeviceContext::GetGeOptions(const MsContextPtr &ms_context_ptr, std::map<std::string, std::string> *ge_options) {
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   MS_EXCEPTION_IF_NULL(ge_options);
 
@@ -522,7 +552,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   }
 
   (*ge_options)["rank_table_file"] = "";
-  auto env_ddk_version = common::GetEnv("DDK_VERSION");
+  auto env_ddk_version = common::GetEnv(kDdkVersion);
   if (!env_ddk_version.empty()) {
     (*ge_options)["ge.DDK_version"] = env_ddk_version;
   } else {
@@ -546,7 +576,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   SetDisableReuseMemoryFlag(ge_options);
   SetHcclOptions(ms_context_ptr, ge_options);
 
-  auto env_job_id = common::GetEnv("JOB_ID");
+  auto env_job_id = common::GetEnv(kJobId);
   if (!env_job_id.empty()) {
     (*ge_options)["ge.exec.jobId"] = env_job_id;
   } else {
@@ -554,25 +584,25 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     MS_LOG(WARNING) << "JOB_ID is not set in ENV. Now set to default value 0";
   }
 
-  auto env_fe_flag = common::GetEnv("FE_FLAG");
+  auto env_fe_flag = common::GetEnv(kFeFlag);
   if (!env_fe_flag.empty()) {
     (*ge_options)["ge.feFlag"] = env_fe_flag;
     MS_LOG(INFO) << "Use FE, make sure fe lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
   }
 
-  auto env_aicpu_flag = common::GetEnv("AICPU_FLAG");
+  auto env_aicpu_flag = common::GetEnv(kAicpuFlag);
   if (!env_aicpu_flag.empty()) {
     (*ge_options)["ge.aicpuFlag"] = env_aicpu_flag;
     MS_LOG(INFO) << "Use AICPU, make sure aicpu lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
   }
 
-  auto env_op_precision = common::GetEnv("MS_GE_OP_PRECISION");
+  auto env_op_precision = common::GetEnv(kMsGeOpPrecision);
   if (!env_op_precision.empty()) {
     (*ge_options)["ge.exec.op_precision_mode"] = env_op_precision;
     MS_LOG(INFO) << "Use MS_GE_OP_PRECISION, op precision mode path:" << env_op_precision;
   }
 
-  auto proto_lib_path = common::GetEnv("OPTION_PROTO_LIB_PATH");
+  auto proto_lib_path = common::GetEnv(kOptionProtoLibPath);
   if (!proto_lib_path.empty()) {
     char real_path[PATH_MAX] = {0};
     if (realpath(proto_lib_path.c_str(), real_path)) {
@@ -600,7 +630,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
 
 void GeDeviceContext::SetDisableReuseMemoryFlag(std::map<std::string, std::string> *ge_options) const {
   MS_EXCEPTION_IF_NULL(ge_options);
-  auto env_disable_reuse_memory = common::GetEnv("DISABLE_REUSE_MEMORY");
+  auto env_disable_reuse_memory = common::GetEnv(kDisableReuseMemory);
   if (!env_disable_reuse_memory.empty()) {
     (*ge_options)["ge.exec.disableReuseMemory"] = env_disable_reuse_memory;
   } else {
@@ -609,21 +639,20 @@ void GeDeviceContext::SetDisableReuseMemoryFlag(std::map<std::string, std::strin
   }
 }
 
-void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_context,
-                                     std::map<std::string, std::string> *ge_options) {
+void GeDeviceContext::SetHcclOptions(const MsContextPtr &inst_context, std::map<std::string, std::string> *ge_options) {
   MS_EXCEPTION_IF_NULL(inst_context);
   MS_EXCEPTION_IF_NULL(ge_options);
-  auto env_table_file = common::GetEnv("RANK_TABLE_FILE");
-  auto env_rank_id = common::GetEnv("RANK_ID");
+  auto env_table_file = GetRankTablePathFromEnv();
+  auto env_rank_id = common::GetEnv(kRankId);
   auto env_device_id = std::to_string(inst_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
-  auto env_cluster_info = common::GetEnv("HELP_CLUSTER");
+  auto env_cluster_info = common::GetEnv(kHelpCluster);
   if (!(env_table_file.empty() || env_rank_id.empty()) || !(env_cluster_info.empty() || env_rank_id.empty())) {
     MS_LOG(INFO) << "Initialize Ge for distribute parameter";
     if (!env_table_file.empty()) {
       MS_LOG(INFO) << "Use hccl, make sure hccl lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
       (*ge_options)["ge.exec.rankTableFile"] = env_table_file;
     }
-    auto env_hccl_flag = common::GetEnv("HCCL_FLAG");
+    auto env_hccl_flag = common::GetEnv(kHcclFlag);
     if (!env_hccl_flag.empty()) {
       (*ge_options)["ge.exec.hcclFlag"] = env_hccl_flag;
     }
@@ -639,7 +668,7 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
                  << "If use hccl, make sure [RANK_TABLE_FILE,RANK_ID,DEVICE_ID,DEPLOY_MODE] all be set in ENV.";
   }
 
-  auto env_deploy_mode = common::GetEnv("DEPLOY_MODE");
+  auto env_deploy_mode = common::GetEnv(kDeployMode);
   if (!env_deploy_mode.empty()) {
     (*ge_options)["ge.exec.deployMode"] = env_deploy_mode;
   } else {
@@ -648,7 +677,7 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
   }
 }
 
-bool GeDeviceContext::FinalizeGe(const std::shared_ptr<MsContext> &inst_context) {
+bool GeDeviceContext::FinalizeGe(const MsContextPtr &inst_context) {
   MS_EXCEPTION_IF_NULL(inst_context);
   if (inst_context->get_param<uint32_t>(MS_CTX_GE_REF) == 0) {
     return true;
@@ -664,7 +693,7 @@ bool GeDeviceContext::FinalizeGe(const std::shared_ptr<MsContext> &inst_context)
       std::string exName(abi::__cxa_current_exception_type()->name());
       MS_LOG(ERROR) << "Error occurred when deleting GE graph runner and session fail. Exception name: " << exName;
     }
-    if (ge::GEFinalize() != ge::GRAPH_SUCCESS) {
+    if (::ge::GEFinalize() != ::ge::GRAPH_SUCCESS) {
       MS_LOG(WARNING) << "Finalize GE failed!";
     }
     inst_context->set_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT, false);
@@ -672,6 +701,21 @@ bool GeDeviceContext::FinalizeGe(const std::shared_ptr<MsContext> &inst_context)
     MS_LOG(INFO) << "Ge is used, no need to finalize, tsd reference = "
                  << inst_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
   }
+  return true;
+}
+
+bool GeDeviceContext::FinalizeHccl(const MsContextPtr &inst_context) {
+  MS_EXCEPTION_IF_NULL(inst_context);
+  if (!inst_context->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
+    MS_LOG(INFO) << "Hccl is not enabled, no need to close.";
+    return true;
+  }
+  if (!AscendCollectiveCommLib::GetInstance().DestroyHcclComm()) {
+    MS_LOG(ERROR) << "Hccl destroy failed.";
+    return false;
+  }
+  inst_context->set_param<bool>(MS_CTX_ENABLE_HCCL, false);
+  MS_LOG(INFO) << "Hccl destroy successful.";
   return true;
 }
 
@@ -713,7 +757,7 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
   if (queue_name != "") {
     ConfigManager::GetInstance().set_dataset_mode(DatasetMode::DS_SINK_MODE);
   }
-  (void)setenv("GE_TRAIN", IsGeTrain() ? "1" : "0", 1);
+  (void)setenv(kGeTrain, IsGeTrain() ? "1" : "0", 1);
   if (!AddDFGraph(anf_graph, init_inputs_map, export_air)) {
     MS_LOG(ERROR) << "GenConvertor failed";
     return nullptr;

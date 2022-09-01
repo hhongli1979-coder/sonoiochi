@@ -1745,6 +1745,11 @@ void InitPipeline() {
       {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
+    if (device_name == kAscendDevice) {
+      if (!mindspore::distributed::Initialize()) {
+        MS_LOG(EXCEPTION) << "InitHccl failed.";
+      }
+    }
   }
   if (device_name == kAscendDevice) {
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
