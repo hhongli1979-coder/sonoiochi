@@ -14,21 +14,27 @@
 # ============================================================================
 
 """BatchToSpace op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 batch_to_space_op_info = TBERegOp("BatchToSpace") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("batch_to_space_d.so") \
+    .binfile_name("batch_to_space.so") \
     .compute_cost(10) \
-    .kernel_name("batch_to_space_d") \
+    .kernel_name("batch_to_space") \
     .partial_flag(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .attr("block_size", "required", "int", "all") \
     .attr("crops", "required", "listListInt", "all") \
     .input(0, "x", False, "required", "all") \
+    .input(1, "crops", False, "required", "all", "optional") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD) \
+    .dtype_format(DataType.F16_5HD, DataType.F16_Default, DataType.F16_5HD) \
+    .dtype_format(DataType.F32_5HD, DataType.F32_Default, DataType.F32_5HD) \
+    .unknown_shape_formats([Format.NC1HWC0 * 4]) \
+    .unknown_shape_formats([Format.Default * 4]) \
+    .unknown_shape_formats([Format.NC1HWC0 * 4]) \
     .get_op_info()
 
 

@@ -13,26 +13,26 @@
 # limitations under the License.
 # ============================================================================
 
-"""BesselI1e op"""
+"""BatchToSpaceNDD op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-bessel_i1e_op_info = TBERegOp("BesselI1e") \
-    .fusion_type("ELEMWISE") \
+batch_to_space_nd_d_op_info = TBERegOp("BatchToSpaceNDD") \
+    .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("bessel_i1e.so") \
+    .binfile_name("batch_to_space_nd_d.so") \
     .compute_cost(10) \
-    .kernel_name("bessel_i1e") \
+    .kernel_name("batch_to_space_nd_d") \
     .partial_flag(True) \
-    .dynamic_shape(True) \
-    .op_pattern("formatAgnostic") \
-    .input(0, "x", False, "required", "all") \
-    .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_None, DataType.F16_None) \
-    .dtype_format(DataType.F32_None, DataType.F32_None) \
+    .is_dynamic_format(True) \
+    .need_check_supported(True) \
+    .attr("block_shape", "required", "listInt", "all") \
+    .attr("crops", "required", "listInt", "all") \
+    .input(0, "x", False, "required", "all", reshape_type="NHC") \
+    .output(0, "y", False, "required", "all", reshape_type="NHC") \
     .get_op_info()
 
 
-@op_info_register(bessel_i1e_op_info)
-def _bessel_i1e_ds_tbe():
-    """BesselI1e TBE register"""
+@op_info_register(batch_to_space_nd_d_op_info)
+def _batch_to_space_nd_d_tbe():
+    """BatchToSpaceND TBE register"""
     return

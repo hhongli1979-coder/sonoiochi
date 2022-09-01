@@ -23,6 +23,10 @@ bias_add_grad_op_info = TBERegOp("BiasAdd") \
     .compute_cost(10) \
     .kernel_name("bias_add") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .is_dynamic_format(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .attr("format", "required", "str", "all") \
     .input(0, "x", False, "required", "all") \
     .input(1, "bias", False, "required", "all") \

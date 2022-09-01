@@ -14,7 +14,7 @@
 # ============================================================================
 
 """BiasAddGrad op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 bias_add_grad_op_info = TBERegOp("BiasAddGrad") \
     .fusion_type("COMMREDUCE") \
@@ -23,6 +23,9 @@ bias_add_grad_op_info = TBERegOp("BiasAddGrad") \
     .compute_cost(10) \
     .kernel_name("bias_add_grad") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .attr("format", "required", "str", "all") \
     .input(0, "output_backprop", False, "required", "all") \
     .output(0, "output", False, "required", "all") \
@@ -42,6 +45,16 @@ bias_add_grad_op_info = TBERegOp("BiasAddGrad") \
     .dtype_format(DataType.F32_FRACTAL_Z_3D, DataType.F32_Default) \
     .dtype_format(DataType.F16_FRACTAL_Z_3D, DataType.F16_NHWC) \
     .dtype_format(DataType.F32_FRACTAL_Z_3D, DataType.F32_NHWC) \
+    .unknown_shape_formats([Format.FracNZ * 4, Format.FracNZ * 4]) \
+    .unknown_shape_formats(
+    [Format.FracNZ, Format.FracNZ, Format.FracNZ, Format.FracNZ, Format.Default, Format.NHWC, Format.Default,
+     Format.NHWC, Format.DefaultC1HWC0, Format.DefaultC1HWC0, Format.DefaultC1HWC0, Format.DefaultC1HWC0,
+     Format.FRACTAL_Z_3D, Format.FRACTAL_Z_3D, Format.FRACTAL_Z_3D, Format.FRACTAL_Z_3D, Format.Default,
+     Format.Default]) \
+    .unknown_shape_formats(
+    [Format.Default, Format.Default, Format.NHWC, Format.NHWC, Format.Default, Format.NHWC, Format.Default, Format.NHWC,
+     Format.Default, Format.Default, Format.NHWC, Format.NHWC, Format.Default, Format.Default, Format.NHWC, Format.NHWC,
+     Format.Default, Format.Default]) \
     .get_op_info()
 
 

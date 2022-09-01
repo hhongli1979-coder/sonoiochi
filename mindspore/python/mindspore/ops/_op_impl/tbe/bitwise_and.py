@@ -23,6 +23,9 @@ bitwise_and_op_info = TBERegOp("BitwiseAnd") \
     .compute_cost(10) \
     .kernel_name("bitwise_and") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .input(0, "x1", False, "required", "all") \
     .input(1, "x2", False, "required", "all") \
     .output(0, "y", False, "required", "all") \

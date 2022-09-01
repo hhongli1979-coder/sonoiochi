@@ -23,10 +23,13 @@ bn_training_reduce_op_info = TBERegOp("BNTrainingReduce") \
     .compute_cost(10) \
     .kernel_name("bn_training_reduce") \
     .partial_flag(True) \
-    .input(0, "x", False, "required", "all", reshape_type="NC") \
+    .dynamic_compile_static(True) \
+    .is_dynamic_format(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
+    .input(0, "x", False, "required", "all", reshape_type="NCH") \
     .output(0, "sum", False, "required", "all") \
     .output(1, "square_sum", False, "required", "all") \
-    .is_dynamic_format(True) \
     .dtype_format(DataType.F16_None, DataType.F32_None, DataType.F32_None) \
     .dtype_format(DataType.F32_None, DataType.F32_None, DataType.F32_None) \
     .get_op_info()

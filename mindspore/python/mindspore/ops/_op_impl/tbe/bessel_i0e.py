@@ -24,6 +24,9 @@ bessel_i0e_op_info = TBERegOp("BesselI0e") \
     .kernel_name("bessel_i0e") \
     .partial_flag(True) \
     .op_pattern("formatAgnostic") \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
     .dtype_format(DataType.F16_None, DataType.F16_None) \

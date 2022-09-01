@@ -23,15 +23,19 @@ bn_training_reduce_grad_op_info = TBERegOp("BNTrainingReduceGrad") \
     .compute_cost(10) \
     .kernel_name("bn_training_reduce_grad") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .is_dynamic_format(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .attr("epsilon", "optional", "float", "all") \
-    .input(0, "grads", False, "required", "all", reshape_type="NC") \
-    .input(1, "x_norm", False, "required", "all", reshape_type="NC") \
+    .input(0, "grads", False, "required", "all", reshape_type="NCH") \
+    .input(1, "x_norm", False, "required", "all", reshape_type="NCH") \
     .input(2, "diff_scale", False, "required", "all") \
     .input(3, "diff_offset", False, "required", "all") \
     .input(4, "scale", False, "required", "all") \
     .input(5, "batch_mean", False, "required", "all") \
     .input(6, "batch_variance", False, "required", "all") \
-    .output(0, "y", False, "required", "all", reshape_type="NC") \
+    .output(0, "y", False, "required", "all", reshape_type="NCH") \
     .is_dynamic_format(True) \
     .dtype_format(DataType.F16_None, DataType.F32_None, DataType.F32_None, DataType.F32_None,
                   DataType.F32_None, DataType.F32_None, DataType.F32_None, DataType.F16_None) \

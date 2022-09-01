@@ -19,16 +19,19 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 batch_to_space_nd_op_info = TBERegOp("BatchToSpaceND") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("batch_to_space_nd_d.so") \
+    .binfile_name("batch_to_space_nd.so") \
     .compute_cost(10) \
-    .kernel_name("batch_to_space_nd_d") \
+    .kernel_name("batch_to_space_nd") \
     .partial_flag(True) \
-    .attr("block_shape", "required", "listInt", "all") \
-    .attr("crops", "required", "listListInt", "all") \
-    .input(0, "x", False, "required", "all", reshape_type="NH") \
-    .output(0, "y", False, "required", "all", reshape_type="NH") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD) \
+    .dynamic_compile_static(True) \
+    .is_dynamic_format(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
+    .need_check_supported(True) \
+    .input(0, "x", False, "required", "all", reshape_type="NHC") \
+    .input(1, "block_shape", False, "required", "all", "optional") \
+    .input(2, "crops", False, "required", "all", "optional") \
+    .output(0, "y", False, "required", "all", reshape_type="NHC") \
     .get_op_info()
 
 

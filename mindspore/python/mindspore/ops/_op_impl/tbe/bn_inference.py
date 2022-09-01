@@ -19,27 +19,29 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 bn_inference_op_info = TBERegOp("BNInference") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("bninference_d.so") \
+    .binfile_name("bninference.so") \
     .compute_cost(10) \
-    .kernel_name("bninference_d") \
+    .kernel_name("bninference") \
     .partial_flag(True) \
-    .attr("momentum", "optional", "float", "all", "0.999") \
     .attr("epsilon", "optional", "float", "all", "0.00001") \
     .attr("use_global_stats", "optional", "bool", "true,false", "true") \
     .attr("mode", "optional", "int", "all", "1") \
     .input(0, "x", False, "required", "all") \
     .input(1, "mean", False, "required", "all") \
     .input(2, "variance", False, "required", "all") \
-    .input(3, "scale", False, "optional", "all") \
-    .input(4, "offset", False, "optional", "all") \
+    .input(3, "momentum", False, "required", "all") \
+    .input(4, "scale", False, "optional", "all") \
+    .input(5, "offset", False, "optional", "all") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD,
+    .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD,
                   DataType.F16_5HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD,
+    .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD,
                   DataType.F32_5HD, DataType.F32_5HD) \
     .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
+                  DataType.F16_Default,
                   DataType.F16_Default, DataType.F16_Default) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
+                  DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default) \
     .get_op_info()
 

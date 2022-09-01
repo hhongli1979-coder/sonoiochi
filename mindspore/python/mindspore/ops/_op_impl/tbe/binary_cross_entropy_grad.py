@@ -14,7 +14,7 @@
 # ============================================================================
 
 """BinaryCrossEntropyGrad op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 binary_cross_entropy_grad_op_info = TBERegOp("BinaryCrossEntropyGrad") \
     .fusion_type("OPAQUE") \
@@ -23,6 +23,9 @@ binary_cross_entropy_grad_op_info = TBERegOp("BinaryCrossEntropyGrad") \
     .compute_cost(10) \
     .kernel_name("binary_cross_entropy_grad") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .attr("reduction", "optional", "str", "all") \
     .input(0, "x", False, "required", "all") \
     .input(1, "y", False, "required", "all") \
@@ -35,6 +38,11 @@ binary_cross_entropy_grad_op_info = TBERegOp("BinaryCrossEntropyGrad") \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
                   DataType.F32_Default) \
     .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD) \
+    .unknown_shape_formats([Format.Default, Format.NC1HWC0, Format.Default, Format.NC1HWC0]) \
+    .unknown_shape_formats([Format.Default, Format.NC1HWC0, Format.Default, Format.NC1HWC0]) \
+    .unknown_shape_formats([Format.Default, Format.NC1HWC0, Format.Default, Format.NC1HWC0]) \
+    .unknown_shape_formats([Format.Default, Format.NC1HWC0, Format.Default, Format.NC1HWC0]) \
+    .unknown_shape_formats([Format.Default, Format.NC1HWC0, Format.Default, Format.NC1HWC0]) \
     .get_op_info()
 
 

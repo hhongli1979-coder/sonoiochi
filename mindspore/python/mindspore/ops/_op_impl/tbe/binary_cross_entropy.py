@@ -23,6 +23,10 @@ binary_cross_entropy_op_info = TBERegOp("BinaryCrossEntropy") \
     .compute_cost(10) \
     .kernel_name("binary_cross_entropy") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .is_dynamic_format(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .attr("reduction", "optional", "str", "all") \
     .input(0, "x", False, "required", "all") \
     .input(1, "y", False, "required", "all") \

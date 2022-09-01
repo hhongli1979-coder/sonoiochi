@@ -14,7 +14,7 @@
 # ============================================================================
 
 """BatchNorm op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 batch_norm_op_info = TBERegOp("BatchNorm") \
     .fusion_type("OPAQUE") \
@@ -23,6 +23,7 @@ batch_norm_op_info = TBERegOp("BatchNorm") \
     .compute_cost(10) \
     .kernel_name("batch_norm") \
     .partial_flag(True) \
+    .dynamic_shape(True) \
     .attr("epsilon", "optional", "float", "all") \
     .attr("format", "optional", "str", "all") \
     .attr("is_training", "optional", "bool", "all") \
@@ -49,6 +50,17 @@ batch_norm_op_info = TBERegOp("BatchNorm") \
     .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD,
                   DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD,
                   DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD) \
+    .unknown_shape_formats([Format.NULL * 4]) \
+    .unknown_shape_formats([Format.NULL * 4]) \
+    .unknown_shape_formats([Format.NULL * 4]) \
+    .unknown_shape_formats([Format.NULL * 4]) \
+    .unknown_shape_formats([Format.NULL * 4]) \
+    .unknown_shape_formats([Format.NULL * 4]) \
+    .unknown_shape_formats([Format.NULL * 4]) \
+    .unknown_shape_formats([Format.NULL * 4]) \
+    .unknown_shape_formats([Format.NULL * 4]) \
+    .unknown_shape_formats([Format.NULL * 4]) \
+    .unknown_shape_formats([Format.NULL * 4]) \
     .get_op_info()
 
 

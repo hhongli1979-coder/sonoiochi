@@ -14,7 +14,7 @@
 # ============================================================================
 
 """BNInferGrad op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
 bn_infer_grad_op_info = TBERegOp("BNInferGrad") \
     .fusion_type("OPAQUE") \
@@ -23,6 +23,9 @@ bn_infer_grad_op_info = TBERegOp("BNInferGrad") \
     .compute_cost(10) \
     .kernel_name("bn_infer_grad") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .attr("epsilon", "optional", "float", "all", "0.0001") \
     .input(0, "grads", False, "required", "all", reshape_type="NC") \
     .input(1, "scale", False, "required", "all") \
@@ -30,6 +33,11 @@ bn_infer_grad_op_info = TBERegOp("BNInferGrad") \
     .output(0, "x_backprop", False, "required", "all", reshape_type="NC") \
     .dtype_format(DataType.F16_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F16_5HD) \
     .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD) \
+    .unknown_shape_formats([Format.NC1HWC0 * 4]) \
+    .unknown_shape_formats([Format.NC1HWC0 * 4]) \
+    .unknown_shape_formats([Format.NC1HWC0 * 4]) \
+    .unknown_shape_formats([Format.NC1HWC0 * 4]) \
+    .unknown_shape_formats([Format.NC1HWC0 * 4]) \
     .get_op_info()
 
 

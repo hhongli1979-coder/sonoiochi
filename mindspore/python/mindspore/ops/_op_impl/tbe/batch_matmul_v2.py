@@ -22,6 +22,9 @@ batch_matmul_v2_op_info = TBERegOp("BatchMatMulV2") \
     .binfile_name("batch_matmul_v2.so") \
     .compute_cost(10) \
     .kernel_name("batch_matmul_v2") \
+    .is_dynamic_format(True) \
+    .dynamic_rank_support(True) \
+    .dynamic_shape(True) \
     .attr("transpose_x1", "required", "bool", "all") \
     .attr("transpose_x2", "required", "bool", "all") \
     .attr("offset_x", "optional", "int", "all", "0") \

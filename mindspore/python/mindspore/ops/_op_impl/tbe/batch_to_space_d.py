@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,28 +13,26 @@
 # limitations under the License.
 # ============================================================================
 
-"""BitwiseXor op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+"""BatchToSpaceD op"""
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType, Format
 
-bitwise_xor_op_info = TBERegOp("BitwiseXor") \
+batch_to_space_d_op_info = TBERegOp("BatchToSpaceD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("bitwise_xor.so") \
+    .binfile_name("batch_to_space_d.so") \
     .compute_cost(10) \
-    .kernel_name("bitwise_xor") \
-    .dynamic_shape(True) \
+    .kernel_name("batch_to_space_d") \
     .partial_flag(True) \
-    .input(0, "x1", False, "required", "all") \
-    .input(1, "x2", False, "required", "all") \
+    .attr("block_size", "required", "int", "all") \
+    .attr("crops", "required", "listListInt", "all") \
+    .input(0, "x", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .op_pattern("broadcast") \
-    .dtype_format(DataType.I16_None, DataType.I16_None, DataType.I16_None) \
-    .dtype_format(DataType.U16_None, DataType.U16_None, DataType.U16_None) \
-    .dtype_format(DataType.I32_None, DataType.I32_None, DataType.I32_None) \
+    .dtype_format(DataType.F16_5HD, DataType.F16_5HD) \
+    .dtype_format(DataType.F32_5HD, DataType.F32_5HD) \
     .get_op_info()
 
 
-@op_info_register(bitwise_xor_op_info)
-def _bitwise_xor_ds_tbe():
-    """BitwiseXor TBE register"""
+@op_info_register(batch_to_space_d_op_info)
+def _batch_to_space_d_tbe():
+    """BatchToSpace TBE register"""
     return
