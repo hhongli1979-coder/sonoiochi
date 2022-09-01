@@ -555,7 +555,7 @@ from .tanh_grad_ds import _tanh_grad_ds_tbe
 from .tensor_move import _tensor_move_tbe
 from .tensor_move_ds import _tensor_move_ds_tbe
 from .tensor_scatter_update import _tensor_scatter_update_tbe
-from .tile import _tile_tbe
+from .tile_d import _tile_tbe
 from .tile_ds import _tile_ds_tbe
 from .top_k_d import _top_k_ds_tbe
 from .trans_data import _trans_data_tbe

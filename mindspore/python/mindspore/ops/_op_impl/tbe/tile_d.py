@@ -16,18 +16,19 @@
 """Tile op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-tile_op_info = TBERegOp("Tile") \
+tile_op_info = TBERegOp("TileD") \
     .fusion_type("ELEMWISE") \
     .async_flag(False) \
     .binfile_name("tile_d.so") \
     .compute_cost(10) \
     .kernel_name("tile_d") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
+    .is_dynamic_format(True) \
+    .dynamic_shape(True) \
     .attr("multiples", "optional", "listInt", "all")\
     .input(0, "x1", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .is_dynamic_format(True) \
-    .dtype_format(DataType.None_None, DataType.None_None) \
     .get_op_info()
 
 

@@ -39,8 +39,8 @@ transpose_d_op_info = TBERegOp("TransposeD") \
     .dtype_format(DataType.U64_Default, DataType.U64_Default) \
     .dtype_format(DataType.F16_Default, DataType.F16_Default) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default) \
-    .unknown_shape_formats((Format.Default*11)) \
-    .unknown_shape_formats((Format.Default*11)) \
+    .unknown_shape_formats([Format.Default*11]) \
+    .unknown_shape_formats([Format.Default*11]) \
     .get_op_info()
 
 
