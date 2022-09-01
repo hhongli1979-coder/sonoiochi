@@ -60,6 +60,7 @@ class CellNamespace(Namespace):
 
     def __init__(self, name, mod=None):
         self.init_state(name, mod)
+        super().__init__(name, mod_dict, builtins_dict)
 
     def init_state(self, name, mod):
         mod_dict = vars(__import__(name, fromlist=['_']))
@@ -68,7 +69,6 @@ class CellNamespace(Namespace):
                 if k not in mod_dict:
                     mod_dict[k] = v
         builtins_dict = vars(builtins)
-        super().__init__(name, mod_dict, builtins_dict)
 
     def __getstate__(self):
         return (self.name,)
@@ -76,6 +76,7 @@ class CellNamespace(Namespace):
     def __setstate__(self, state, mod=None):
         name, = state
         self.init_state(name, mod)
+        super().__init__(name, mod_dict, builtins_dict)
 
 
 class ClosureNamespace(Namespace):
