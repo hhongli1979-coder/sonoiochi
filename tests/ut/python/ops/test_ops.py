@@ -3195,6 +3195,11 @@ test_case_nn_ops = [
                         Tensor(np.random.rand(1, 1, 2, 2), mstype.float16)],
         'desc_bprop': [],
         'skip': ['backward']}),
+    ('CholeskyGrad', {
+        'block': G.CholeskyGrad(),
+        'desc_inputs': [Tensor(np.array([[4, 2], [2, 4]]).astype(np.float32)),
+                        Tensor(np.array([[2, 3], [3, 2]]).astype(np.float32))],
+        'skip': ['backward']}),
     ('MaxPoolGradGradWithArgmax', {
         'block': G.MaxPoolGradGradWithArgmax(),
         'desc_inputs': [Tensor(np.random.rand(1, 1, 2, 2), mstype.float16),
