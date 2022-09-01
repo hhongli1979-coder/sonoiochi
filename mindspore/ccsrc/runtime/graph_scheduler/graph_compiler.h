@@ -26,19 +26,19 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/control_node_parser.h"
-#include "backend/common/session/session_basic.h"
-#include "backend/common/session/session_factory.h"
+// #include "backend/common/session/session_basic.h"
+// #include "backend/common/session/session_factory.h"
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
 using device::DeviceContext;
-using session::BackendOpRunInfo;
-using session::CallBackFunc;
-using session::GraphOutputInfo;
-using session::InputTensorInfo;
-using session::KernelGraph;
-using session::KernelWithIndex;
+// using session::BackendOpRunInfo;
+// using session::CallBackFunc;
+// using session::GraphOutputInfo;
+// using session::InputTensorInfo;
+// using session::KernelGraph;
+// using session::KernelWithIndex;
 using tensor::TensorPtr;
 
 namespace runtime {
@@ -189,7 +189,7 @@ class GraphCompiler {
 
   // The member variable 'session_' will be removed after removing session module.
   // Now all the GraphCompiler share the same 'session_'.
-  session::SessionPtr session_;
+  // session::SessionPtr session_;
 };
 
 }  // namespace runtime

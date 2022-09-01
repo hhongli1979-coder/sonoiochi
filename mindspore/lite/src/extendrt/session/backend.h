@@ -26,14 +26,14 @@
 
 #include "utils/hash_map.h"
 #include "ir/anf.h"
-#include "backend/common/session/session_basic.h"
+// #include "backend/common/session/session_basic.h"
 #include "runtime/hardware/device_context.h"
 #include "backend/graph_compiler/segment_runner.h"
 #include "runtime/graph_scheduler/actor/actor_set.h"
 
 namespace mindspore {
 namespace compile {
-using GraphOutputInfo = session::GraphOutputInfo;
+// using GraphOutputInfo = session::GraphOutputInfo;
 using DeviceContext = device::DeviceContext;
 using ActorInfo = runtime::ActorInfo;
 using GraphCompiler = runtime::GraphCompiler;
@@ -41,7 +41,7 @@ using GraphCompilerInfo = runtime::GraphCompilerInfo;
 using ControlNodeParser = runtime::ControlNodeParser;
 using FuncGraphToKernelGraphGroup = runtime::FuncGraphToKernelGraphGroup;
 using ControlNodeParserPtr = runtime::ControlNodeParserPtr;
-using KernelWithIndex = session::KernelWithIndex;
+// using KernelWithIndex = session::KernelWithIndex;
 
 enum SwitchCondStatus {
   kCondOk = 0,
@@ -54,7 +54,7 @@ class BACKEND_EXPORT Backend {
 
   virtual ~Backend() = default;
 
-  LinkFuncType convert_fn() { return convert_fn_; }
+  // LinkFuncType convert_fn() { return convert_fn_; }
   std::string name() { return name_; }
   virtual bool GetCond(const BaseRef &c, bool *value);
   virtual bool GetIndex(const BaseRef &c, int64_t *value);
@@ -66,7 +66,7 @@ class BACKEND_EXPORT Backend {
 
  protected:
   std::string name_;
-  LinkFuncType convert_fn_;
+  // LinkFuncType convert_fn_;
   bool is_multi_graph_sink_;
 };
 
@@ -84,7 +84,7 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   const ActorInfo &CompileGraphs(const FuncGraphPtr &func_graph);
 
   // Run Graph in the graph mode.
-  void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
+  // void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
 
 #ifdef ENABLE_DEBUGGER
   void SetDebuggerInit();
@@ -93,9 +93,9 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   // Get the device target.
   std::string GetDeviceTarget() { return device_name_; }
 
-  virtual void WaitTaskFinish() const {}
-  virtual void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
-                                   const VectorRef &args, VectorRef *outputs) {}
+  // virtual void WaitTaskFinish() const {}
+  // virtual void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+  //                                  const VectorRef &args, VectorRef *outputs) {}
 
  protected:
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
@@ -106,14 +106,14 @@ class BACKEND_EXPORT MindRTBackend : public Backend {
   void CompileGraph(const GraphSegmentPtr &segment, device::RunMode run_mode);
 
 
-  void ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph);
+  // void ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph);
 
-  // Restore the outputs tuple by the origin funcGraph output node and output tensors.
-  void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
-                        size_t *output_position, VectorRef *outputs);
-  // In the control flow, the output of the call node needs to be created by abstract.
-  BaseRef ConstructOutputByAbstract(const abstract::AbstractBasePtr &abstract,
-                                    const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position);
+  // // Restore the outputs tuple by the origin funcGraph output node and output tensors.
+  // void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
+  //                       size_t *output_position, VectorRef *outputs);
+  // // In the control flow, the output of the call node needs to be created by abstract.
+  // BaseRef ConstructOutputByAbstract(const abstract::AbstractBasePtr &abstract,
+  //                                   const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position);
   // Construct the GraphCompilerInfo by the compilation results of graph, used in Graph mode.
   std::shared_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph);
 

@@ -35,23 +35,24 @@
 #include "backend/common/optimizer/helper.h"
 #include "base/base_ref_utils.h"
 #include "include/common/debug/dump_proto.h"
-#ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
-#endif
-#ifdef ENABLE_DUMP_IR
-#include "include/common/debug/anf_ir_dump.h"
-#endif
-#ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
-#endif
-#ifdef WITH_BACKEND
-#include "ps/ps_context.h"
-#include "runtime/graph_scheduler/embedding_cache_scheduler.h"
-#endif
+// #ifdef ENABLE_DEBUGGER
+// #include "debug/debugger/debugger.h"
+// #endif
+// #ifdef ENABLE_DUMP_IR
+// #include "include/common/debug/anf_ir_dump.h"
+// #endif
+// #ifndef ENABLE_SECURITY
+// #include "debug/data_dump/dump_json_parser.h"
+// #endif
+// #ifdef WITH_BACKEND
+// #include "ps/ps_context.h"
+// #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
+// #endif
 
 namespace mindspore {
 namespace runtime {
 namespace {
+  //zxt
 void SetSummaryNodesRefCount(const KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (!graph->summary_node_exist()) {
@@ -250,22 +251,159 @@ void OptimizeNopNode(KernelGraph *graph) {
   EliminateNodesFromGraph(graph->return_node().get(), nop_nodes_need_eliminated, &checked_nodes);
   graph->set_execution_order(new_execution_order);
 }
+
+
+
+KernelGraphPtr ZxtConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
+                                                  DeviceType device_target, bool common_opt) {
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> other_graph_cnode;
+  auto graph = NewKernelGraph();
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "Create graph: " << graph->graph_id();
+  for (const auto &node : lst) {
+    MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(DEBUG) << "Start create new cnode, node = " << node->DebugString();
+    if (!node->isa<CNode>()) {
+      MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " is not CNode";
+    }
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    graph->set_device_target(device_target);
+    // create a new cnode object
+    auto new_cnode = CreateNewCNode(cnode, graph.get(), &other_graph_cnode);
+    MS_EXCEPTION_IF_NULL(new_cnode);
+    new_cnode->set_abstract(cnode->abstract());
+    new_cnode->set_scope(cnode->scope());
+    new_cnode->set_parallel(cnode->is_parallel());
+    // record map relations between anf from ME and new anf node used in backend
+    graph->FrontBackendMapAdd(node, new_cnode);
+  }
+  // add a make_tuple at the end of graph as output
+  graph->set_output(ConstructOutput(outputs, graph));
+  FuncGraphManagerPtr manager = MakeManager({graph});
+  if (manager) {
+    manager->AddFuncGraph(graph);
+    graph->set_manager(manager);
+  }
+  graph->SetExecOrderByDefault();
+
+#ifndef ENABLE_SECURITY
+  if (ExistSummaryNode(graph.get())) {
+    graph->set_summary_node_exist(true);
+  }
+#endif
+
+  MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
+  if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+    UnifyMindIR(graph);
+    graph->UpdateGraphAquireGilAttr();
+    if (common_opt) {
+      opt::BackendCommonOptimization(graph);
+    }
+    graph->SetInputNodes();
+    SetInputNodeUsage(graph, manager);
+    graph->SetOptimizerFlag();
+  }
+  return graph;
+}
+
+// const int kSummaryGetItem = 2;
+const size_t max_depth = 128;
+constexpr int64_t kInvalidShape = -2;
+
+bool RecursiveCheck(const FuncGraphManagerPtr &manager, const std::pair<AnfNodePtr, int64_t> &kernel, size_t *idx) {
+  auto node = kernel.first;
+  MS_EXCEPTION_IF_NULL(manager);
+  MS_EXCEPTION_IF_NULL(node);
+  if (kernel.second > 1 && (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend) ||
+                            common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimLoad))) {
+    return false;
+  }
+  if (AnfUtils::IsRealKernel(node) && !common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
+    return true;
+  }
+  (*idx) += 1;
+  // max recursion depth
+  if (*idx <= max_depth) {
+    auto users = manager->node_users()[node];
+    if (std::any_of(users.begin(), users.end(), [&](const std::pair<AnfNodePtr, int64_t> &kernel) {
+          return RecursiveCheck(manager, kernel, idx);
+        })) {
+      return true;
+    }
+  }
+  return false;
+}
+
+
+bool IsUsedByRealKernel(const FuncGraphManagerPtr &manager, const AnfNodePtr &node, const uint32_t graph_id) {
+  MS_EXCEPTION_IF_NULL(manager);
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_users = manager->node_users()[node];
+  // filter nodes not in current graph
+  for (auto iter = node_users.begin(); iter != node_users.end();) {
+    auto func_graph = iter->first->func_graph();
+    auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+    if (kernel_graph == nullptr) {
+      MS_LOG(EXCEPTION) << "func graph cast kernel graph failed, related node is: " << iter->first->DebugString();
+    }
+    if (kernel_graph->graph_id() != graph_id) {
+      iter = node_users.erase(iter);
+    } else {
+      iter++;
+    }
+  }
+
+  size_t idx = 0;
+  if (std::any_of(node_users.begin(), node_users.end(), [&](const std::pair<AnfNodePtr, int64_t> &kernel) {
+        return RecursiveCheck(manager, kernel, &idx);
+      })) {
+    return true;
+  }
+  return false;
+}
+
+
+
+void ZxtSetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(manager);
+  auto input_nodes = graph->input_nodes();
+  for (auto &input_node : input_nodes) {
+    if (input_node->isa<Parameter>()) {
+      auto node_ptr = input_node->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(node_ptr);
+      if (!IsUsedByRealKernel(manager, input_node, graph->graph_id())) {
+        node_ptr->SetNotUsedByRealKernelInGraph(graph->graph_id());
+      }
+      auto shape = node_ptr->Shape();
+      if (AnfUtils::IsShapeDynamic(shape->cast<abstract::ShapePtr>())) {
+        node_ptr->set_has_dynamic_shape(true);
+      }
+    }
+  }
+}
+
+
 }  // namespace
 
+//zxt
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
                                     const DeviceContext *device_context, device::RunMode run_mode,
                                     bool run_in_pynative) {
-  MS_EXCEPTION_IF_NULL(session_);
+  // MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(segment);
   MS_LOG(INFO) << "Status record: start compile graph.";
   auto nodes = segment->nodes_;
   auto device_terget = device_context->GetDeviceType();
   // Generate kernel graph.
-  KernelGraphPtr graph = session_->ConstructKernelGraph(nodes, outputs, device_terget);
+  KernelGraphPtr graph = ZxtConstructKernelGraph(nodes, outputs, device_terget);
   MS_EXCEPTION_IF_NULL(graph);
-  opt::EliminateIllegalDataTypePass(graph);
+  //opt::EliminateIllegalDataTypePass(graph);
   SetGraphDependency(graph, segment);
 
+  // todo;
+  #if zxttodo
   // Unify the MindIR, must be before of the graph optimization.
   auto deprecated_kernel_executor =
     dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
@@ -274,17 +412,19 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   } else {
     opt::CommonUnifyMindIR(graph);
   }
-
+#endif
   // The graph common optimization.
   graph->UpdateGraphAquireGilAttr();
+    #if zxttodo
   opt::BackendCommonOptimization(graph);
+  #endif
   graph->SetInputNodes();
   auto manager = MakeManager({graph});
   if (manager) {
     manager->AddFuncGraph(graph);
     graph->set_manager(manager);
   }
-  session_->SetInputNodeUsage(graph, manager);
+  ZxtSetInputNodeUsage(graph, manager);
   graph->SetOptimizerFlag();
 
   if (run_mode == device::RunMode::kUnknown) {
@@ -294,19 +434,21 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   }
 
   GraphId graph_id = 0;
-  if (run_in_pynative) {
-    MS_EXCEPTION_IF_NULL(session_);
-    // Graph kernel does not support pynative mode now, print a warning here.
-    graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
-    graph_id = graph->graph_id();
-  } else {
+  // if (run_in_pynative) {
+  //   MS_EXCEPTION_IF_NULL(session_);
+  //   // Graph kernel does not support pynative mode now, print a warning here.
+  //   graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
+  //   graph_id = graph->graph_id();
+  // } else {
     graph_id = CompileGraphImpl(graph, device_context, run_in_pynative);
-  }
-  session_->InitAllBucket(graph, device_context);
+  // }
+
+  // pynative
+  // session_->InitAllBucket(graph, device_context);
 
   graph->set_front_outputs(outputs);
 
-  session_->DumpGraphs({graph});
+  // session_->DumpGraphs({graph});
 
   // The graph is not compiled yet in PyNative Mode.
   // Need to cache output latter when the graph is compiled.
@@ -334,105 +476,14 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   return graph_id;
 }
 
-GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph,
-                                                        const DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(session_);
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_LOG(INFO) << "Status record: start compile graph.";
-  // Generate kernel graph.
-  std::vector<KernelGraphPtr> all_graphs;
-  auto device_target = device_context->GetDeviceType();
-  KernelGraphPtr root_graph = session_->ConstructKernelGraph(func_graph, &all_graphs, device_target);
-  MS_EXCEPTION_IF_NULL(root_graph);
-  for (const auto &graph : all_graphs) {
-    MS_EXCEPTION_IF_NULL(graph);
-    graph->set_root_graph_id(root_graph->graph_id());
-    graph->set_run_mode(device::RunMode::kGraphMode);
-    graph->set_is_loop_count_sink(true);
-  }
-
-  // todo: waiting for GraphExecutor
-  if (MsContext::GetInstance()->backend_policy() == "ge") {
-    auto manager = MakeManager();
-    for (const auto &graph : all_graphs) {
-      MS_EXCEPTION_IF_NULL(graph);
-      manager->AddFuncGraph(graph);
-      graph->set_manager(manager);
-    }
-    MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
-    if (!device_context->graph_executor_->CompileGraph(root_graph, {})) {
-      MS_LOG(EXCEPTION) << "Compile graph failed: " << root_graph->graph_id();
-    }
-    root_graph->CacheGraphOutputToFrontNodeWithIndex({root_graph->output()}, {func_graph->output()});
-    return root_graph->graph_id();
-  }
-
-  // set executing sink true in graph mode
-  root_graph->set_run_mode(device::RunMode::kGraphMode);
-  root_graph->set_is_loop_count_sink(true);
-#ifdef WITH_BACKEND
-  // Embedding cache need global step of compute graph, can not enable loop sink, move loop control to loop count actor.
-  if (ps::PSContext::instance()->cache_enable()) {
-    root_graph->set_is_loop_count_sink(false);
-    for (const auto &graph : all_graphs) {
-      MS_EXCEPTION_IF_NULL(graph);
-      graph->set_is_loop_count_sink(false);
-    }
-  }
-#endif
-
-  // Unify the MindIR, must be before of the graph optimization.
-  auto deprecated_kernel_executor =
-    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
-  if (deprecated_kernel_executor != nullptr) {
-    deprecated_kernel_executor->UnifyMindIR(root_graph);
-  }
-
-  // The graph common optimization.
-  opt::BackendCommonOptimization(root_graph);
-  root_graph->SetInputNodes();
-
-  GraphId graph_id = 0;
-  if (!func_graph->has_flag(kFlagPyNativeRunInGraph)) {
-    graph_id = CompileGraphImpl(root_graph, device_context);
-  } else {
-    graph_id = root_graph->graph_id();
-  }
-  // Set summary nodes for all graphs.
-  session_->SetSummaryNodesForAllGraphs(root_graph.get(), all_graphs);
-
-  // dump all graphs.
-  // for ascend mindRT.
-  session_->DumpGraphs(all_graphs);
-
-  if (!func_graph->has_flag(kFlagPyNativeRunInGraph)) {
-    // Cache the backend graph output nodes to front nodes with output index.
-    auto output = func_graph->output();
-    MS_EXCEPTION_IF_NULL(output);
-    auto backend_node = root_graph->output();
-    MS_EXCEPTION_IF_NULL(backend_node);
-    root_graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, {output});
-    AnfAlgo::UpdateGraphValidRefPair(root_graph);
-  } else {
-    for (auto &node : root_graph->execution_order()) {
-      if (common::AnfAlgo::IsControlOpExecInBackend(node)) {
-        root_graph->set_flag(kFlagsIsCutGraph, true);
-      }
-    }
-    root_graph->set_front_outputs({func_graph->output()});
-  }
-
-  MS_LOG(INFO) << "Status record: end compile graph. graph id: " << graph_id;
-  return graph_id;
-}
-
+//zxt
 GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context,
                                         bool run_in_pynative) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  MS_EXCEPTION_IF_NULL(session_);
+  // MS_EXCEPTION_IF_NULL(session_);
 
 #ifdef ENABLE_DUMP_IR
   bool save_graphs = ms_context->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
@@ -452,38 +503,38 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   // Read the output and input ref map and set to the kernel graph.
   AnfAlgo::AddOutInRefToGraph(graph);
 
-  // Optimize the nop node.
-  if (!run_in_pynative) {
-    OptimizeNopNode(graph.get());
-#ifdef ENABLE_DUMP_IR
-    if (save_graphs) {
-      DumpIR("hwopt_comm_after_eliminate_nopnode_" + graph->ToString(), graph);
-    }
-#endif
-  }
+//   // Optimize the nop node.
+//   if (!run_in_pynative) {
+//     OptimizeNopNode(graph.get());
+// #ifdef ENABLE_DUMP_IR
+//     if (save_graphs) {
+//       DumpIR("hwopt_comm_after_eliminate_nopnode_" + graph->ToString(), graph);
+//     }
+// #endif
+//   }
 
-#ifndef ENABLE_SECURITY
-  session_->SetSummaryNodes(graph.get());
-  // Update needed dump kernels for mindRT.
-  DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
-#endif
+// #ifndef ENABLE_SECURITY
+//   session_->SetSummaryNodes(graph.get());
+//   // Update needed dump kernels for mindRT.
+//   DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
+// #endif
 
-#ifdef WITH_BACKEND
-  // Set device address for embedding cache parameter, only enable when enable embedding cache mode.
-  EmbeddingCacheScheduler::GetInstance().SetEmbedCachedParamAddress(device_context, graph);
-#endif
+// #ifdef WITH_BACKEND
+//   // Set device address for embedding cache parameter, only enable when enable embedding cache mode.
+//   EmbeddingCacheScheduler::GetInstance().SetEmbedCachedParamAddress(device_context, graph);
+// #endif
 
   // dynamic shape pass of graphmode
-  auto kernel_graph = graph->cast<KernelGraphPtr>();
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (kernel_graph->is_dynamic_shape()) {
-    opt::DynamicShapeConvertPass(graph);
-  }
-  auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_manage_inst);
-  if (kernel_graph->is_dynamic_shape()) {
-    profiler_manage_inst->SetNetDynamicShapeStatus();
-  }
+  // auto kernel_graph = graph->cast<KernelGraphPtr>();
+  // MS_EXCEPTION_IF_NULL(kernel_graph);
+  // if (kernel_graph->is_dynamic_shape()) {
+  //   opt::DynamicShapeConvertPass(graph);
+  // }
+  // auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
+  // MS_EXCEPTION_IF_NULL(profiler_manage_inst);
+  // if (kernel_graph->is_dynamic_shape()) {
+  //   profiler_manage_inst->SetNetDynamicShapeStatus();
+  // }
 
   // Adjust kernel graph before run graph.
   device_context->kernel_executor_->PreprocessBeforeRun(graph);
@@ -491,33 +542,34 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   // Create device address for all anf nodes of graph.
   CreateDeviceAddress(graph, device_context);
 
-  SetSummaryNodesRefCount(graph.get());
-#ifdef ENABLE_DUMP_IR
-  // Dump .pb graph after graph optimization.
-  if (save_graphs) {
-    DumpIRProto(graph, "after_opt_" + std::to_string(graph->graph_id()));
-  }
-#endif
 
-#ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  // Dump graph for GPU mindRT if dump is enabled.
-  debugger->DumpInGraphCompiler(graph);
-  if (debugger && debugger->DebuggerBackendEnabled()) {
-    // Load graphs for GPU and Ascend mindRT.
-    debugger->LoadGraphs(graph);
-  }
-#endif
+  SetSummaryNodesRefCount(graph.get());
+// #ifdef ENABLE_DUMP_IR
+//   // Dump .pb graph after graph optimization.
+//   if (save_graphs) {
+//     DumpIRProto(graph, "after_opt_" + std::to_string(graph->graph_id()));
+//   }
+// #endif
+
+// #ifdef ENABLE_DEBUGGER
+//   auto debugger = Debugger::GetInstance();
+//   // Dump graph for GPU mindRT if dump is enabled.
+//   debugger->DumpInGraphCompiler(graph);
+//   if (debugger && debugger->DebuggerBackendEnabled()) {
+//     // Load graphs for GPU and Ascend mindRT.
+//     debugger->LoadGraphs(graph);
+//   }
+// #endif
 
   graph->EnableRuntimeCache();
   return graph->graph_id();
 }
-
+//zxt
 KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {
   MS_EXCEPTION_IF_NULL(session_);
-  return session_->GetGraph(graph_id);
+  return nullptr;//session_->GetGraph(graph_id);
 }
-
+//zxt
 void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const {
   MS_LOG(INFO) << "Status record: start create device address. graph id: " << graph->graph_id();
   DeviceAddressUtils::CreateParameterDeviceAddress(device_context, graph);
@@ -530,111 +582,13 @@ void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const Devic
   MS_LOG(INFO) << "Status record: end create device address. graph id: " << graph->graph_id();
 }
 
-void GraphCompiler::GetParamAndOutputIndex(
-  const KernelGraphPtr &graph, const std::vector<TensorPtr> &inputs, VectorRef *const outputs,
-  std::map<AnfNodePtr, size_t> *parameter_index,
-  std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes) {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->GetParameterIndex(graph.get(), inputs, parameter_index);
-  session_->CreateOutputPlaceholder(graph, inputs, outputs, output_indexes);
-}
-
-void GraphCompiler::GetSingleOpInputTensors(const CNodePtr &kernel,
-                                            const std::map<KernelWithIndex, TensorPtr> &op_output,
-                                            const std::map<AnfNodePtr, size_t> &parameter_index,
-                                            const std::vector<TensorPtr> &graph_inputs,
-                                            InputTensorInfo *const input_tensor_info) {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->GetOpInputTensors(kernel, op_output, parameter_index, graph_inputs, input_tensor_info);
-}
-
-TensorPtr GraphCompiler::GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
-                                                       const std::map<KernelWithIndex, TensorPtr> &op_output,
-                                                       const std::map<AnfNodePtr, size_t> &parameter_index,
-                                                       const std::vector<TensorPtr> &graph_inputs,
-                                                       InputTensorInfo *const input_tensor_info, size_t input_index) {
-  MS_EXCEPTION_IF_NULL(session_);
-  return session_->GetOpInputTensorByIndex(kernel, op_output, parameter_index, graph_inputs, input_tensor_info,
-                                           input_index);
-}
-
-void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info,
-                                                   session::BackendOpRunInfoPtr *op_run_info, GraphInfo *graph_info,
-                                                   GraphOutputInfo *const graph_output_info) {
-  MS_EXCEPTION_IF_NULL(session_);
-  MS_EXCEPTION_IF_NULL(graph_info);
-  session_->GetSingleOpGraphInfo(kernel, tensor_info, graph_info);
-  *op_run_info = session_->GetSingleOpRunInfo(kernel, *graph_info, tensor_info, graph_output_info);
-}
-
-void GraphCompiler::CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->GetRefCount(graph.get(), ref_count);
-}
-
-void GraphCompiler::CalculateForwardOpOutputCount(const KernelGraphPtr &graph,
-                                                  const std::vector<tensor::TensorPtr> &inputs,
-                                                  std::map<std::string, size_t> *forward_op_output_tensor_id) const {
-  MS_EXCEPTION_IF_NULL(session_);
-  forward_op_output_tensor_id->clear();
-  session_->GetForwardOpOutputRefCount(graph.get(), inputs, forward_op_output_tensor_id);
-}
-
-void GraphCompiler::UpdateRefCount(const std::set<KernelWithIndex> &input_kernels_with_index,
-                                   std::map<KernelWithIndex, size_t> *ref_count,
-                                   std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map) const {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->HandleOpInputs(input_kernels_with_index, ref_count, op_output_map);
-}
-
-void GraphCompiler::UpdateForwardOpOutputRefCount(const std::vector<tensor::TensorPtr> &input_tensor,
-                                                  std::map<std::string, size_t> *forward_op_output_tensor_id) const {
-  MS_EXCEPTION_IF_NULL(session_);
-  MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
-  session_->ReleaseForwardOpOutput(input_tensor, forward_op_output_tensor_id);
-}
-
-void GraphCompiler::RecoverGraphOutput(const AnfNodePtr &kernel, const VectorRef &op_outputs,
-                                       const std::map<KernelWithIndex, size_t> &ref_count,
-                                       std::map<KernelWithIndex, TensorPtr> *op_output_map,
-                                       GraphOutputInfo *const graph_output_info) const {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->HandleOpOutputs(kernel, op_outputs, ref_count, op_output_map, graph_output_info);
-}
-
-void GraphCompiler::DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
-                                       const device::DeviceContext *device_context) const {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->DoAllReduceOnGrads(actor_info, outputs, device_context);
-}
-
-void GraphCompiler::AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor) {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->AddGradAddrToBucket(graph_id, grad_tensor);
-}
-
-void GraphCompiler::ClearAllBucket(const GraphId &graph_id) {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->ClearAllBucket(graph_id);
-}
-
-void GraphCompiler::RegisterSummaryCallBackFunc(const CallBackFunc &callback) const {
-  MS_EXCEPTION_IF_NULL(session_);
-#ifndef ENABLE_SECURITY
-  session_->RegisterSummaryCallBackFunc(callback);
-#endif
-}
-
-void GraphCompiler::Summary(const std::vector<KernelGraphPtr> &graphs) const {
-  MS_EXCEPTION_IF_NULL(session_);
-  for (const auto &graph : graphs) {
-#ifndef ENABLE_SECURITY
-    session_->Summary(graph.get());
-#endif
-  }
-}
 
 
+
+
+
+
+//zxt
 void GraphCompiler::SetGraphDependency(const KernelGraphPtr &graph, const GraphSegmentPtr &segment) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(segment);

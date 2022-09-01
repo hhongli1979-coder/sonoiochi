@@ -592,14 +592,21 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
   root_graph_ = root_graph;
   // Register a summary callback function, which is called in the final stages of summary.
+  #ifndef MSLITE_ENABLE_CLOUD_FUSION_INFERENCE
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
+  #endif
 
+  ms_execution_mode_ = kGraphMode;
+  real_execution_mode_ = ms_execution_mode_;
+
+    #ifndef MSLITE_ENABLE_CLOUD_FUSION_INFERENCE
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   ms_execution_mode_ = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   real_execution_mode_ = ms_execution_mode_;
+  #endif
   func_graph->set_flag(kFlagPyNativeRunInGraph, real_execution_mode_ == kPynativeMode);
-
+  
   // Compile root graph.
   graph_id_to_device_context_.clear();
   func_graph_to_kernel_graph_ids_.clear();

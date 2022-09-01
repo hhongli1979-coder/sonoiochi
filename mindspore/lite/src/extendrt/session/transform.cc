@@ -451,6 +451,7 @@ void TraverseGraphMap(
   }
 }
 
+// ok
 FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   FuncGraphManagerPtr manager_ptr = graph->manager();
