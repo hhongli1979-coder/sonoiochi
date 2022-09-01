@@ -6341,7 +6341,7 @@ class _TensorScatterOp(PrimitiveWithInfer):
         return True
 
 
-class TensorScatterUpdate(Primitive):
+class TensorScatterUpdate(PrimitiveWithCheck):
     """
     Creates a new tensor by updating the positions in `input_x` indicated by
     `indices`, with values from `update`. This operation is almost equivalent to using
@@ -6395,6 +6395,33 @@ class TensorScatterUpdate(Primitive):
         super().__init__("TensorScatterUpdate")
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
+    def _infer_specified_value(self, input_x_value, indices_value, updates_value):
+        """Calculate min/max value for output of TensorScatterUpdate op"""
+        if isinstance(input_x_value, tuple):
+            input_x_value = list(input_x_value)
+        if isinstance(input_x_value, (Tensor, Tensor_)):
+            input_x_value = input_x_value.asnumpy()
+        if indices_value is None or updates_value is None:
+            return None
+        if isinstance(indices_value, (Tensor, Tensor_)):
+            indices_value = indices_value.asnumpy()
+        if isinstance(updates_value, (Tensor, Tensor_)):
+            updates_value = updates_value.asnumpy()
+        input_x = np.array(input_x_value)
+        updates = np.array(updates_value)
+        for i, indice in enumerate(indices_value):
+            input_x[indice] = updates[i]
+        output = tuple(input_x.tolist())
+        return output
+
+    def _infer_min_value(self, input_x_value, indices_value, updates_value):
+        return self._infer_specified_value(input_x_value, indices_value, updates_value)
+
+    def _infer_max_value(self, input_x_value, indices_value, updates_value):
+        return self._infer_specified_value(input_x_value, indices_value, updates_value)
+
+    def _infer_shape_value(self, input_x_value, indices_value, updates_value):
+        return self._infer_specified_value(input_x_value, indices_value, updates_value)
 
 
 class TensorScatterMax(Primitive):
