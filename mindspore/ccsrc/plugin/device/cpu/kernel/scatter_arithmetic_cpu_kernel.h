@@ -22,7 +22,7 @@
 #include <memory>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-
+#include "kernel/common_utils.h"
 namespace mindspore {
 namespace kernel {
 class ScatterArithmeticCpuKernelMod : public NativeCpuKernelMod,

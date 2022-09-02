@@ -18,6 +18,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include "ops/scatter_add.h"
 #include "ops/scatter_update.h"
 #include "ops/scatter_min.h"
 #include "ops/scatter_max.h"

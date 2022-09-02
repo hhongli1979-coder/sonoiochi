@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameScatterUpdate = "ScatterAdd";
+constexpr auto kNameScatterAdd = "ScatterAdd";
 class MIND_API ScatterAdd : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ScatterAdd);
