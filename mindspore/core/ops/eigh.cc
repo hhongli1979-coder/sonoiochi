@@ -31,7 +31,33 @@ namespace {
 
 // 3. 匿名空间内定义算子输出Shape推理函数。
 abstract::ShapePtr EighInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-   MS_EXCEPTION_IF_NULL(primitive);
+  MS_EXCEPTION_IF_NULL(primitive);
+  const size_t kDefalutRank = 2;
+  // const size_t kBatchRank = 3;
+  // const size_t kBatchIndex = 3;
+  const size_t kRowIndex = 2;
+  const size_t kColIndex = 1;
+  auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
+  auto x_shape = x_shape_map[kShape];
+  if (x_shape.size() < kDefalutRank) {
+    MS_EXCEPTION(ValueError) << "For Eigh, the rank of x must be equal or greater than 2"
+                             << ", while got x rank " << x_shape.size() << ".";
+  }
+  int64_t rank = x_shape.size();
+  if (rank == kDefalutRank) {
+    if (x_shape[rank - kRowIndex] != x_shape[rank - kColIndex]) {
+      MS_EXCEPTION(ValueError) << "For Eigh, x should be square"
+                               << ", but got " << x_shape[rank - kRowIndex] << " × " << x_shape[rank - kColIndex]
+                               << " matrix.";
+    }
+  } else {
+    if (x_shape[rank - kRowIndex] != x_shape[rank - kColIndex]) {
+      MS_EXCEPTION(ValueError) << "For Eigh, x should be batch squares"
+                               << ", but got batch " << x_shape[rank - kRowIndex] << " × "
+                               << x_shape[rank - kColIndex] << " matrices.";
+    }
+  }
+
   auto op_name = primitive->name();
   auto uplo = GetValue<std::vector<int64_t>>(primitive->GetAttr("uplo"));
   (void)CheckAndConvertUtils::CheckValue<size_t>("length of uplo", uplo.size(), kGreaterEqual, 1, op_name);
@@ -43,9 +69,9 @@ abstract::ShapePtr EighInferShape(const PrimitivePtr &primitive, const std::vect
   auto in_shape = shape_map[kShape];
   auto min_shape = shape_map[kMinShape];
   auto max_shape = shape_map[kMaxShape];
-  auto rank = SizeToLong(in_shape.size());
+  auto rank2 = SizeToLong(in_shape.size());
   for (auto &item : uplo) {
-    CheckAndConvertUtils::CheckInRange<int64_t>("uplo", item, kIncludeLeft, {-rank, rank}, op_name);
+    CheckAndConvertUtils::CheckInRange<int64_t>("uplo", item, kIncludeLeft, {-rank2, rank2}, op_name);
   }
   if (min_shape.size() != 0 && max_shape.size() != 0) {
     return std::make_shared<abstract::Shape>(in_shape, min_shape, max_shape);
