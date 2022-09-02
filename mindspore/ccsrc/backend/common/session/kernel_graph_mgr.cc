@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/common/session/session_basic.h"
+#include "backend/common/session/kernel_graph_mgr.h"
 
 #include <algorithm>
 #include <set>
@@ -23,35 +23,12 @@
 #include <unordered_map>
 
 #include "utils/hash_map.h"
-#include "ops/primitive_c.h"
 #include "ir/manager.h"
 #include "abstract/utils.h"
-#include "kernel/common_utils.h"
-#include "mindspore/core/ops/core_ops.h"
-#include "base/base_ref_utils.h"
-#include "runtime/device/ms_device_shape_transfer.h"
-#include "include/common/utils/config_manager.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "backend/common/session/executor_manager.h"
-#include "backend/common/optimizer/common_backend_optimization.h"
-#include "backend/common/optimizer/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/ms_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
-#include "include/common/utils/utils.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/debug/dump_proto.h"
-#include "utils/file_utils.h"
-#include "utils/trace_base.h"
-#include "include/common/utils/parallel_context.h"
-#include "kernel/oplib/oplib.h"
-
-#ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
-#include "debug/data_dump/e2e_dump.h"
-#endif
 
 namespace mindspore {
 namespace session {
@@ -169,7 +146,7 @@ bool ExistGraphCaller(const AnfNodePtr &partial_node) {
 
 }  // namespace
 
-GraphId SessionBasic::graph_sum_ = 0;
+GraphId KernelGraphMgr::graph_sum_ = 0;
 
 GraphId KernelGraphMgr::GetGraphIdByNode(const AnfNodePtr &front_anf) const {
   for (const auto &graph_item : graphs_) {
