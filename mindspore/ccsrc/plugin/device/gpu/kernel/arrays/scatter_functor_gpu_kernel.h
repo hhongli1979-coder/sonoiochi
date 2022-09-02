@@ -43,7 +43,7 @@ class ScatterFunctorGPUKernelMod : public NativeGpuKernelMod, public MatchKernel
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
-  const std::vector<std::pair<KernelAttr, ScatterFunctorKernelRunFunc>> &GetFuncList() const override;
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
