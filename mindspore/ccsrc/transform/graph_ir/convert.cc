@@ -2487,6 +2487,7 @@ void CheckAndAddScopeAttrString(const OperatorPtr op, const PrimitivePtr primiti
   }
 }
 
+// If node does not have abstract, it will fail when the node is generated to operator.
 void DfGraphConvertor::SetNodeAbstract(const CNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
   if (node->abstract() != nullptr) {
