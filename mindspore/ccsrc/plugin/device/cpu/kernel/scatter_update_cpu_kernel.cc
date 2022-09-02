@@ -94,9 +94,9 @@ int ScatterUpdateArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_oper
 }
 
 template <typename T, typename S>
-bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                                   const std::vector<kernel::AddressPtr> &workspace,
-                                                   const std::vector<kernel::AddressPtr> &outputs) {
+bool ScatterUpdateArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                                       const std::vector<kernel::AddressPtr> &workspace,
+                                                       const std::vector<kernel::AddressPtr> &outputs) {
   T *x = nullptr;
   if (kernel_name_ == "ScatterNdUpdate") {
     x = reinterpret_cast<T *>(inputs[0]->addr);

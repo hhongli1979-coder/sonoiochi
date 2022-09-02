@@ -27,12 +27,6 @@
 
 namespace mindspore {
 namespace kernel {
-
-static const std::map<std::string, ScatterFunctorType> kScatterFunctorTypeMap = {
-  {"ScatterUpdate", SCATTER_FUNC_UPDATE}, {"ScatterAdd", SCATTER_FUNC_ADD}, {"ScatterSub", SCATTER_FUNC_SUB},
-  {"ScatterMax", SCATTER_FUNC_MAX},       {"ScatterMin", SCATTER_FUNC_MIN},
-};
-
 class ScatterFunctorGPUKernelMod : public NativeGpuKernelMod, public MatchKernelHelper<ScatterFunctorGPUKernelMod> {
  public:
   ScatterFunctorGPUKernelMod() = default; 
@@ -49,7 +43,7 @@ class ScatterFunctorGPUKernelMod : public NativeGpuKernelMod, public MatchKernel
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
-  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+  const std::vector<std::pair<KernelAttr, ScatterFunctorKernelRunFunc>> &GetFuncList() const override;
 
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
@@ -57,7 +51,6 @@ class ScatterFunctorGPUKernelMod : public NativeGpuKernelMod, public MatchKernel
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
-
  private:
   ScatterFunctorType scatter_functor_type_;
   size_t first_dim_size_;
