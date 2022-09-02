@@ -23,6 +23,7 @@ from .. import functional as F
 from .. import operations as P
 from ..operations import _grad_ops as G
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ..composite.multitype_ops.ones_like_impl import ones_like
 from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
 from .grad_base import bprop_getters
 from ..primitive import constexpr
@@ -167,9 +168,17 @@ def _dyn_reduced_shape(input_shape, axis):
             expanded_axis = P.ExpandDims()(axis, 1)
             update = P.OnesLike()(axis)
             return P.TensorScatterUpdate()(input_shape, expanded_axis, update)
-        input_rank = P.Rank()(input_shape)
+        input_rank = dyn_shape_op(input_shape)[0]
         real_axis = (axis + input_rank) % input_rank
         axis_shape = shape_op(real_axis)
+
+        range_op = P.Range()
+        start = Tensor(0, dtype=mstype.int32)
+        delta = Tensor(1, dtype=mstype.int32)
+        real_axis = P.Cast()(real_axis, ms.int32)
+        input_rank = P.Cast()(input_rank, ms.int32)
+        return DynamicStitch()([range_op(start, input_rank, delta), real_axis],
+                               [input_shape, P.Fill()(ms.int32, axis_shape, 1)])
     else:
         real_axis = ()
         input_rank = len(input_shape)
@@ -180,8 +189,8 @@ def _dyn_reduced_shape(input_shape, axis):
         for i in axis:
             real_axis += ((i + input_rank) % input_rank,)
         axis_shape = (len(real_axis),)
-    return DynamicStitch()([to_array(range(input_rank)), to_array(real_axis)],
-                           [input_shape, P.Fill()(ms.int32, axis_shape, 1)])
+        return DynamicStitch()([to_array(range(input_rank)), to_array(real_axis)],
+                            [input_shape, P.Fill()(ms.int32, axis_shape, 1)])
 
 
 def _sum_grad(x, axis, dout):
@@ -202,7 +211,13 @@ def _sum_grad(x, axis, dout):
 def _min_or_max_grad(x, axis, out, dout):
     """Grad definition for `Min` and `Max` operations."""
     input_shape = shape_op(x)
-    output_shape_kept_dims = reduced_shape(input_shape, axis)
+    output_shape_kept_dims = ()
+    if is_shape_unknown(input_shape):
+        input_shape = dyn_shape_op(x)
+        output_shape_kept_dims = _dyn_reduced_shape(input_shape, axis)
+    else:
+        output_shape_kept_dims = reduced_shape(input_shape, axis)
+
     y = reshape(out, output_shape_kept_dims)
     grad = reshape(dout, output_shape_kept_dims)
     indicators = F.cast(F.equal(y, x), F.dtype(grad))
@@ -561,8 +576,21 @@ def get_bprop_square_sum_all(self):
     def bprop(x, y, out, dout):
         temp_x = mul_func(dout[0], x)
         temp_y = mul_func(dout[1], y)
-        dx = mul_func(fill_func(dtype(temp_x), shape_op(x), 2.0), temp_x)
-        dy = mul_func(fill_func(dtype(temp_y), shape_op(y), 2.0), temp_y)
+        dx = ()
+        shape_x = shape_op(x)
+        if is_shape_unknown(shape_x):
+            mul_x = mul_func(ones_like(dyn_shape_op(x)), 2.0)
+            dx = mul_func(mul_x, temp_x)
+        else:
+            dx = mul_func(fill_func(dtype(temp_x), shape_x, 2.0), temp_x)
+
+        dy = ()
+        shape_y = shape_op(y)
+        if is_shape_unknown(shape_y):
+            mul_y = mul_func(ones_like(dyn_shape_op(y)), 2.0)
+            dy = mul_func(mul_y, temp_y)
+        else:
+            dy = mul_func(fill_func(dtype(temp_y), shape_y, 2.0), temp_y)
         return (dx, dy)
 
     return bprop
@@ -829,6 +857,9 @@ def get_bprop_reduceprod(self):
         # Expand dout to full input shape
         input_shape = shape_op(x)
         output_shape_kept_dims = reduced_shape(input_shape, axis)
+        if is_shape_unknown(x):
+            input_shape = dyn_shape_op(x)
+            output_shape_kept_dims = _dyn_reduced_shape(input_shape, axis)
         dout = reshape(dout, output_shape_kept_dims)
         tile_scaling = tuple_div(input_shape, output_shape_kept_dims)
         grad = tile(dout, tile_scaling)
@@ -837,6 +868,8 @@ def get_bprop_reduceprod(self):
         pack_shape, perm = _split_shape_index(input_shape, axis)
         permuted = transpose(x, perm)
         permuted_shape = shape_op(permuted)
+        if is_shape_unknown(permuted):
+            permuted_shape = dyn_shape_op(permuted)
         reshaped = reshape(permuted, pack_shape)
 
         # Calculate product, leaving out the current entry
@@ -953,6 +986,8 @@ def get_bprop_reduce_mean(self):
         if is_shape_unknown(shape_x):
             shape_x = dyn_shape_op(x)
             shape_out = dyn_shape_op(out)
+            shape_x = P.Cast()(shape_x, ms.float64)
+            shape_out = P.Cast()(shape_out, ms.float64)
             div_shape = reduce_prod(shape_x) / reduce_prod(shape_out)
             dx = div_op(grad, cast(div_shape, dtype(grad)))
         else:

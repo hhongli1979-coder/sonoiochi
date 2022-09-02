@@ -377,6 +377,8 @@ def get_bprop_resize_nearest_neighbor_v2(self):
 
     def bprop(x, size, output, dout):
         x_shape = P.Shape()(x)
+        if is_shape_unknown(x):
+            x_shape = P.TensorShape()(x)
         grad_in_size = x_shape[1:3]
         if data_format == 'NCHW':
             grad_in_size = x_shape[2:4]
@@ -694,13 +696,21 @@ def get_bprop_expand(self):
 @bprop_getters.register(SegmentMean)
 def get_bprop_segment_mean(self):
     """Generate bprop for SegmentMean"""
+    # TODO:rank fix
     rank = P.Rank()
     shape = P.Shape()
+    dyn_shape = P.TensorShape()
     fill = P.Fill()
     divide = P.Div()
     segment_sum = SegmentSum()
     gather = P.Gather()
     cast = P.Cast()
+    concat = P.Concat()
+    expand_dims = P.ExpandDims()
+    ones_op = P.Ones()
+
+    def dyn_rank(tensor):
+        return dyn_shape(dyn_shape(tensor))
 
     def bprop(input_x, segment_ids, output, dout):
         input_x_type = F.dtype(input_x)
@@ -708,8 +718,14 @@ def get_bprop_segment_mean(self):
         dout = cast(dout, mstype.float32)
         dout_type = F.dtype(dout)
         input_rank = rank(input_x)
+        if is_shape_unknown(input_x):
+            input_rank = dyn_rank(input_x)
+
         ones_shape = shape(segment_ids)
-        ones_shape = ones_shape + (1,) * (input_rank - 1)
+        if is_shape_unknown(segment_ids):
+            ones_shape = dyn_shape(segment_ids)
+
+        ones_shape = concat([ones_shape, ones_op(expand_dims(input_rank - 1, 0), dtype=mstype.float32)])
         ones = fill(dout_type, ones_shape, 1)
         scaled_grad = divide(dout, segment_sum(ones, segment_ids))
         return cast(gather(scaled_grad, segment_ids, 0), input_x_type), zeros_like(segment_ids)
