@@ -90,9 +90,9 @@ bool ScatterFunctorGPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inp
       &ScatterFunctorGPUKernelMod::LaunchKernel<T, S>                                                   \
   }
 
-const std::vector<std::pair<KernelAttr, ScatterFunctorKernelRunFunc>> &ScatterFunctorGPUKernelMod::GetFuncList() const {
+const std::vector<std::pair<KernelAttr, KernelRunFunc>> &ScatterFunctorGPUKernelMod::GetFuncList() const {
   if (kernel_name_ == "ScatterMax" || kernel_name_ == "ScatterMin") {
-    static const std::vector<std::pair<KernelAttr, ScatterFunctorKernelRunFunc>> max_min_func_list = {
+    static const std::vector<std::pair<KernelAttr, KernelRunFunc>> max_min_func_list = {
       // Data type: double
       DTYPE_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, kNumberTypeFloat64, kNumberTypeFloat64, double, int),
       DTYPE_REGISTER(kNumberTypeFloat64, kNumberTypeInt64, kNumberTypeFloat64, kNumberTypeFloat64, double, int64_t),
@@ -110,7 +110,7 @@ const std::vector<std::pair<KernelAttr, ScatterFunctorKernelRunFunc>> &ScatterFu
       DTYPE_REGISTER(kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt32, int32_t, int64_t),
     } return max_min_func_list;
   }
-  static const std::vector<std::pair<KernelAttr, ScatterFunctorKernelRunFunc>> other_func_list = {
+  static const std::vector<std::pair<KernelAttr, KernelRunFunc>> other_func_list = {
     // Data type: float
     DTYPE_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat32, float, int),
     DTYPE_REGISTER(kNumberTypeFloat32, kNumberTypeInt64, kNumberTypeFloat32, kNumberTypeFloat32, float, int64_t),

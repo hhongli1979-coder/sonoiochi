@@ -22,9 +22,7 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
 constexpr size_t kMinIndiceRank = 2;
-
 bool ScatterUpdateArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                                                const std::vector<KernelTensorPtr> &inputs,
                                                const std::vector<KernelTensorPtr> &outputs) {
