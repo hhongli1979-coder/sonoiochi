@@ -25,6 +25,8 @@ from mindspore.context import ParallelMode
 from mindspore._checkparam import Validator as validator
 from mindspore import ops, nn
 from ...common import dtype as mstype
+from ...common.api import ms_function
+from ...common.Tensor import Tensor
 from ...common.parameter import Parameter, ParameterTuple
 from ...ops.primitive import constexpr
 from ...ops import composite as C
@@ -70,18 +72,17 @@ def _tensors_cast_datatype(datatype, param):
 
 
 _grad_scale = C.MultitypeFuncGraph("grad_scale")
-reciprocal = P.Reciprocal()
 
 
 @_grad_scale.register("Tensor", "Tensor")
 def tensor_grad_scale(scale, grad):
-    return grad * F.cast(reciprocal(scale), F.dtype(grad))
+    return grad * F.cast(scale, F.dtype(grad))
 
 
 @_grad_scale.register("Tensor", "RowTensor")
 def tensor_grad_scale_row_tensor(scale, grad):
     return RowTensor(grad.indices,
-                     grad.values * F.cast(reciprocal(scale), F.dtype(grad.values)),
+                     grad.values * F.cast(scale, F.dtype(grad.values)),
                      grad.dense_shape)
 
 
@@ -368,11 +369,13 @@ class TrainOneStepCell(Cell):
         self.weights = self.optimizer.parameters
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
+        self.reciprocal_sens = Tensor(1.0 / sens, mstype.float32)
         self.hyper_map = C.HyperMap()
         self.reducer_flag = False
         self.grad_reducer = F.identity
         self.parallel_mode = _get_parallel_mode()
         self.reducer_flag = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL)
+        self.enable_tuple_broaden = True
         if self.reducer_flag:
             self.mean = _get_gradients_mean()
             self.degree = _get_device_num()
@@ -393,10 +396,14 @@ class TrainOneStepCell(Cell):
         loss = self.network(*inputs)
         sens = F.fill(loss.dtype, loss.shape, self.sens)
         grads = self.grad(self.network, self.weights)(*inputs, sens)
-        grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads)
+        grads = self.scale_grads(grads)
         grads = self.grad_reducer(grads)
         loss = F.depend(loss, self.optimizer(grads))
         return loss
+
+    @ms_function
+    def scale_grads(self, grads):
+        return self.hyper_map(F.partial(_grad_scale, self.reciprocal_sens), grads)
 
 
 class GetNextSingleOp(Cell):
