@@ -37,7 +37,6 @@ from mindspore.common.tensor import Tensor, CSRTensor, COOTensor
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._c_expression import CSRTensor as CSRTensor_
 from mindspore._c_expression import COOTensor as COOTensor_
-from mindspore._c_expression import get_dyn_shape
 
 
 class _ScatterOp(PrimitiveWithInfer):
@@ -876,7 +875,9 @@ class Shape(Primitive):
         """Initialize Shape"""
 
     def __call__(self, x):
-        return get_dyn_shape(x)
+        if isinstance(x, (Tensor, COOTensor, CSRTensor)):
+            return x.shape
+        raise TypeError(f"For primitive[{self.name}], the input argument must be Tensor, but got {type(x)}.")
 
 
 class TensorShape(Primitive):
