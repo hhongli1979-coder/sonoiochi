@@ -771,14 +771,19 @@ class Optimizer:
         parent_ids = self.phys_plan.parents(node_id)
         ##rule 1: one child is task chain
         cond1 = False
-        if op == Operator.MAP1 and len(child_ids) == 1:
-            child_node, child_op, child_fn = self.get_node(child_ids[0])
-            if child_fn == Function.TASKCHAIN:
-                # check child fn deals with 1 input only 
-                if self._check_prev_taskchain_children(child_ids[0]):
+
+        # if op == Operator.MAP1 and len(child_ids) == 1:
+        #     child_node, child_op, child_fn = self.get_node(child_ids[0])
+        #     if child_fn == Function.TASKCHAIN:
+        #         cond1 = True
+            
+        if op == Operator.MAP1 or op == Operator.PROJECT or op == Operator.AUX:
+            for child_id in child_ids:
+                child_node, child_op, child_fn = self.get_node(child_id)
+                if child_fn == Function.TASKCHAIN:
                     cond1 = True
-        ##rule2, if only 1 parent
-        cond2 = len(parent_ids) <= 1
+        ##rule2: so far we support only up to 2 parents
+        cond2 = len(parent_ids) <= 2
 
         ##rule3, limit size of task chains
         dfs_nodes = self.phys_plan.postorder_nodes(self.phys_plan.root)
@@ -788,7 +793,7 @@ class Optimizer:
 
     def task_chain_new_check(self,node_id):
         node, op, fn = self.get_node(node_id)
-        return op != Operator.SOURCE and op != Operator.SOURCEREP
+        return op != Operator.SOURCE and op != Operator.SOURCEREP and op != Operator.AUX
 
     def create_task_chain2(self):
         dfs_nodes = self.phys_plan.postorder_nodes(self.phys_plan.root)
@@ -799,16 +804,34 @@ class Optimizer:
         #     c. leave it if it is read op
         for node_id in dfs_nodes:
             print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, self.pr_details))
-
+            
             if self.task_chain_merge_check(node_id):
                 child_ids = self.phys_plan.children(node_id)
-                child_node, child_op, child_fn = self.get_node(child_ids[0])
+                node, op, fn = self.get_node(node_id)
+                node_args = node['args']
+                for child_id in child_ids:
+                    child_node, child_op, child_fn = self.get_node(child_id)
+                    if child_fn == Function.TASKCHAIN:
+                        args = child_node['args']
+                        # get the columns, if exists
+                        # used for repartion by columns later
+                        if 'colocation' in args:
+                            if 'column' in node_args:
+                                item = node_args['column']
+                                if not item in child_node['args']['colocation']:
+                                    child_node['args']['colocation'].append(item)
+                            if 'columns' in node_args:
+                                item = node_args['columns']
+                                if not item in child_node['args']['colocation']:
+                                    child_node['args']['colocation'].append(item)
+                        break
                 inner_plan = child_node['args']['_graph']
                 self.phys_plan.move_node_to_plan_at_root(node_id, inner_plan)
                 #self.phys_plan.delete_node(node_id)
 
                  
             elif self.task_chain_new_check(node_id):
+
                 ##create new TASKCHAIN node with node_id contents
                 task_graph = PhysicalPlan()
                 chain_nodes = [node_id]
@@ -837,6 +860,14 @@ class Optimizer:
                 kwargs = {}
                 if 'parallelism' in args:
                     kwargs['parallelism'] = args['parallelism']
+                
+                ## get the "columns" in the task chain (used for repartition later)
+                kwargs['colocation'] = []
+                if 'column' in args:
+                    kwargs['colocation'].append(args['column'])
+                if 'columns' in args:
+                    kwargs['colocation'].append(args['columns'])
+
                 ##OPEN: shoudl we check other nodes here first???
                 task_graph.copy_graph(self.phys_plan, chain_nodes)
                 new_node_id = self.phys_plan.add_node(name=cur_op, func=Function.TASKCHAIN, _graph=task_graph, stats=cur_node['stats'], **kwargs)
@@ -863,15 +894,19 @@ class Optimizer:
         dfs_nodes = self.phys_plan.preorder_nodes(self.phys_plan.root)
         new_phys_plan = LogicalPlan()
         old_new_map = dict()
+        colocation = []
         for node_id in dfs_nodes:
             node = in_graph.nodes[node_id]
             func = node['func']
             name = node['name']
+            args = node['args']
             # print('physical graph node id', node_id, ' func', func, ' name', name)
             
             # replicate the paths containing maps for each partition
             # here we only care about the repartitioning on the columns
-            if name == Operator.MAP1:
+            if func == Function.TASKCHAIN:
+                if 'colocation' in args:
+                    colocation.append(args['colocation'])
                 for i in range(mpd.config.partition_shape[1]):
                         new_node_id = new_phys_plan.clone_node(node)
                         if not node_id in old_new_map:
@@ -898,6 +933,12 @@ class Optimizer:
                 dest_node = in_graph.nodes[edge[1]]
                 new_src_nodes = old_new_map[edge[0]]
                 new_dest_nodes = old_new_map[edge[1]]
+                # add colocation to sourcce nodes:
+                for source_id in new_dest_nodes:
+                    node = new_phys_plan.graph.nodes[source_id]
+                    name = node['name']
+                    if name == Operator.SOURCEREP:
+                        node['args']['colocation'] = colocation
                 for i in range(len(new_src_nodes)):
                     for j in range(len(new_dest_nodes)):
                         u = new_src_nodes[i]
@@ -930,12 +971,21 @@ class Optimizer:
             print("=== Physical Plan  ===")
             print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, True))
             #print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, self.pr_details))
-        if mpd.config.stream_repartition:
-            self.create_repartition()
+        
         self.create_task_chain2()
         if self.debug:
             print("=== Task chain  Plan  ===")
-            print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, True))
+            # print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, True))
+            print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, False))
+
+        if mpd.config.stream_repartition and mpd.config.partition_shape[1]>1:
+            self.create_repartition()
+        # self.create_task_chain2()
+        
+        if self.debug:
+            print("=== Task chain  after repartition  ===")
+            # print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, True))
+            print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, False))
 
         self.create_subgraph()
         if self.debug:

@@ -13,8 +13,12 @@ class StreamExecutor:
         self.op_chain = []
         self.dest_list = []
         self.input_queue = queue.Queue()
+        self.value_queue = queue.Queue() # only used for setitem values
         self.is_source = False
         self.is_source_rep = False # if the source node should repartition
+        self.is_setitem = False # if the node is a setitem node
+        self.is_project = False # if the node is a project
+        self.is_aux = False # if the node is an Aux
         self.container_type = list
         ##flag to say whether we are passing KV ids instead of data itself, ponly used for source op for now, but could be used in Q
         self.need_get = False 
@@ -30,13 +34,24 @@ class StreamExecutor:
     
     def build_source_rep(self, node_id, **kwargs):
         fn = kwargs.pop('fn')
-        op = ops.SourceRepOp(fn)
+        colocation = kwargs.pop('colocation')
+        op = ops.SourceRepOp(fn, colocation)
         self.op_chain.append(op)
         self.is_source_rep = True
         
     def build_map(self, node_id, fn):
         op = ops.MapOp(fn)
         self.op_chain.append(op)
+
+    def build_aux(self):
+        op = ops.AuxOp()
+        self.op_chain.append(op)
+        self.is_aux = True
+    
+    def build_setitem(self, node_id, fn):
+        op = ops.SetItemOp(fn)
+        self.op_chain.append(op)
+        self.is_setitem = True
 
     def build_reduce(self, node_id, fn):
         op = ops.ReduceOp(fn)
@@ -66,13 +81,11 @@ class StreamExecutor:
         graph = self.exec_plan.graph
         root = self.exec_plan.root
         order_of_exec = self.exec_plan.postorder_nodes(root)
-
         for node_id in order_of_exec:
             func = graph.nodes[node_id]['func']
             name = graph.nodes[node_id]['name']
             args = graph.nodes[node_id]['args']
-
-            if name == Operator.MAP1:
+            if name == Operator.MAP1 and func != Function.SETITEM:
                 if func == Function.SUM:
                     fn = ff.basic_sum(**args)
                 elif func == Function.UDF:
@@ -117,8 +130,23 @@ class StreamExecutor:
 
             elif name == Operator.SOURCEREP and func == Function.UDF:
                 self.build_source_rep(node_id, **args)
+            
+            elif name == Operator.PROJECT:
+                fn = ff.get_item(**args)
+                self.is_project = True
+                self.build_map(node_id, fn)
+
+            elif name == Operator.MAP1 and func == Function.SETITEM:
+                fn = ff.set_item(args.pop('columns'))
+                self.build_setitem(node_id, fn)
+
+            elif name == Operator.AUX:
+                self.build_aux()
+                self.is_aux = True
 
             else: 
+                # add for consistency
+                self.op_chain.append(None)
                 pass
                 #print("ignoring as simple refernece... ", node_id, func, name)
         return 0
@@ -173,7 +201,34 @@ class StreamExecutor:
                     else:
                         self.sink_outputs.append(data)
                         output = data
+            # elif self.is_setitem:
+            #     print('dd')
+            #     # import time
+            #     # time.sleep(5)
+            #     try:
+            #         print('This is a set item node:')
+            #         for data in iter(self.input_queue.get, 'STOP'):
+            #             print('self.input queue:', data)
+            #         #add code here
+            #     except:
+            #         print('Erong'*10)
+
+            # elif self.is_aux:
+                # import time
+                # time.sleep(5)
+                # print('This is an aux  node:'*100)
+
+                # try:
+                    # print('Tgn aux  node:')
+                    # for data in iter(self.input_queue.get, 'STOP'):
+                        # print('self.input auxqueue:', data)
+                    #add code here
+                # except: 
+                    # print('gg'*10)
             else:
+                root = self.exec_plan.root
+                order_of_exec = self.exec_plan.postorder_nodes(root)
+                assert len(order_of_exec) == len(self.op_chain)
                 # STOP message may come in wrong order. After received STOP, check if queue is empty.
                 stops = self.num_children
                 if stops <= 1:
@@ -182,25 +237,54 @@ class StreamExecutor:
                     for data in iter(self.input_queue.get, 'STOP'):
                         data = data[0]
                         output = data
+                        index = 0
                         for op in self.op_chain:
-                            try:
-                                output = op(output)
-                            except Exception as e:
-                                print("Caught execption in StreamExecutor, operator ", op, " :", e)
-
+                               
+                            if op is not None:
+                                node_id = order_of_exec[index]
+                                children = self.exec_plan.children(node_id)
+                                if children:
+                                    if len(children) == 1:
+                                            node_input = self.exec_plan.result(children[0])
+                                    else:    
+                                        node_input = []
+                                        for child_id in children:
+                                            node_input.append(self.exec_plan.result(child_id))
+                                    try:
+                                        node_output = op(node_input)
+                                        self.exec_plan.cache(node_id, node_output)
+                                    except Exception as e:
+                                        print("Caught execption in StreamExecutor, operator ", op, " :", e)
+                                else:
+                                    try:
+                                        node_output = op(output)
+                                        self.exec_plan.cache(node_id, node_output)
+                                    except Exception as e:
+                                        print("Caught execption in StreamExecutor, operator ", op, " :", e)
+                            else:
+                                node_id = order_of_exec[index]
+                                self.exec_plan.cache(node_id, output)
+                            index += 1
+                        output = node_output
+                            
                         if output is not None:
                             if self.dest_list:
                                 for dest in self.dest_list:
-                                    ray.get(dest.executor_handle.put.remote(dest.chain_id, output))
+                                    try:
+                                        ray.get(dest.executor_handle.put.remote(dest.chain_id, output))
+                                    except Exception as e:
+                                        print("Caught execption in StreamExecutor, operator ", op, " :", e)
+
                             else:
                                 self.sink_outputs.append(output)
 
             #process loop has stopped
             if self.dest_list:
                 for dest in self.dest_list:
-                    ray.get(dest.executor_handle.put.remote(dest.chain_id, 'STOP'))
+                    ray.get(dest.executor_handle.put.remote(dest.chain_id, 'STOP'))                    
             ## Output final output values ONLYL
             ##if we want to output a reduce for every partition then remove this code
+            
             elif output is not None and isinstance(self.op_chain[0], ops.ReduceOp):
                 self.sink_outputs=[output]
         except Exception as e:

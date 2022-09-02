@@ -221,14 +221,24 @@ class DirectedGraph:
         if node_id == self.root:
             self.root = new_node_id
 
-    def delete_node(self, node_id):
+    def delete_node(self, node_id, bypass=False):
         parents = self.parents(node_id)
         children = self.children(node_id)
-        assert(len(parents) == len(children) or len(children) == 0 or len(parents) ==0) 
+        if not bypass:
+            assert(len(parents) == len(children) or len(children) == 0 or len(parents) ==0) 
+            if len(parents) != 0:
+                for i in range(len(children)):
+                    self.add_edge(parents[i], children[i])
+        else:
+            assert(len(parents) <= 1 or len(children) <= 1) 
+            if len(parents) == 1:
+                for i in range(len(children)):
+                    self.add_edge(parents[0], children[i])
+            if len(children) == 1:
+                for i in range(len(parents)):
+                    self.add_edge(parents[i], children[0])
         #assert(len(parents) <= len(children) or len(children) == 0)
-        if len(parents) != 0:
-            for i in range(len(children)):
-                self.add_edge(parents[i], children[i])
+        
         for parent in parents:
             self.remove_edge(parent, node_id)
         for child in self.children(node_id):
@@ -240,14 +250,54 @@ class DirectedGraph:
                 print("deleting root note that has more than one child.  Do not know which to make new root!!")
 
     def move_node_to_plan_at_root(self, node_id, inner_plan):
-        node = self.graph.nodes[node_id] 
-        ##inner_plan.add_edge(node_id, inner_plan.root)
-        inner_plan.graph.add_node(node_id, id=node_id, name=node['name'], func=node['func'],
-                            stats=node['stats'], args=node['args'])
+        # check if inner_plan root is AUX
+        # in this case we have to add the node in the same level as AUX
+        root = inner_plan.graph.nodes[inner_plan.root]
+        is_root_aux = root['name'] == Operator.AUX
 
-        inner_plan.add_edge(node_id, inner_plan.root)
-        inner_plan.root = node_id
-        self.delete_node(node_id)
+        if is_root_aux and inner_plan.root_2 is None:
+            node = self.graph.nodes[node_id] 
+            inner_plan.graph.add_node(node_id, id=node_id, name=node['name'], func=node['func'],
+                                stats=node['stats'], args=node['args'])
+
+            # find root's children
+            children = inner_plan.children(inner_plan.root)
+            assert len(children) == 1
+            inner_plan.add_edge(node_id, children[0])
+
+            inner_plan.root_2 = inner_plan.root
+            inner_plan.root = node_id
+
+            ## add root nodes:
+            self.delete_node(node_id, bypass=True)
+
+        else:
+            node = self.graph.nodes[node_id] 
+            ##inner_plan.add_edge(node_id, inner_plan.root)
+            inner_plan.graph.add_node(node_id, id=node_id, name=node['name'], func=node['func'],
+                                stats=node['stats'], args=node['args'])
+
+            inner_plan.add_edge(node_id, inner_plan.root)
+            if inner_plan.root_2:
+                inner_plan.add_edge(node_id, inner_plan.root_2)
+            # add node_id's children to the inner plan:
+            children = self.children(node_id)
+            for child_id in children:
+                child_node = self.graph.nodes[child_id] 
+                child_fn = child_node['func']
+                if child_fn == Function.AUX:
+                    inner_plan.graph.add_node(child_id, id=child_id, name=child_node['name'], func=child_node['func'],
+                            stats=child_node['stats'], args=child_node['args'])
+                    inner_plan.add_edge(node_id, child_id)
+                    self.remove_edge(node_id, child_id)
+
+                    # dfs_nodes = inner_plan.postorder_nodes(inner_plan.root)
+                    # inner_plan.add_edge(dfs_nodes[0], child_id)
+                    break
+                    
+            inner_plan.root = node_id
+            inner_plan.root_2 = None
+            self.delete_node(node_id, bypass=True)
 
     def longest_paths(self):
         SG = self.graph.copy()
@@ -278,6 +328,8 @@ class LogicalPlan(DirectedGraph):
     def __init__(self):
         super().__init__()
         self.root = None
+        self.root_2 = None
+
 
 
 class PhysicalPlan(DirectedGraph):
@@ -287,6 +339,7 @@ class PhysicalPlan(DirectedGraph):
     def __init__(self):
         super().__init__()
         self.root = None
+        self.root_2 = None
 
 
 class ExecutionPlan(DirectedGraph):

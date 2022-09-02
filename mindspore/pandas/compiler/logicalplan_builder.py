@@ -68,6 +68,15 @@ class LogicalPlanBuilder:
             node_id = cls.dag.add_source_node(name=fn_op_map[Function.READ_CSV], func=Function.READ_CSV, **kwargs)
         df = mpd.DataFrame()
         cls.cross_reference(node_id, df)
+
+        # add aux node
+        # kwargs: dict = {'x': 1}
+
+        # aux_node_id = cls.dag.add_1op_node(name=Operator.AUX, func=Function.AUX,
+        #                                child=df.node_id, **kwargs)
+        # aux_df = mpd.DataFrame()
+        # cls.cross_reference(aux_node_id, aux_df)
+
         return df
 
     @classmethod
@@ -300,6 +309,38 @@ class LogicalPlanBuilder:
         cls.cross_reference(node_id, new_obj)
         return new_obj
 
+    @classmethod
+    def setitem(cls, input_obj, axis, key, value):
+        """
+        updates the input dataframe along axis and key
+        with the given value.
+
+        :param input_obj: input DataFrame
+        :param key: can be one of the following forms:
+            - an array of column(s)
+        :param value: a DataFrame
+        :return: updates a subset of DataFrame
+        """
+        if isinstance(input_obj, mpd.Series):
+            raise NotImplementedError
+        else:
+            #TODO: use map instead of setitem
+            # node_id = cls.dag.add_2op_node(name=Operator.SETITEM, func=Function.SETITEM,
+            #                            left_child=input_obj.node_id, right_child=value.node_id, **kwargs)
+            kwargs: dict = {}
+            node_id_aux = cls.dag.add_1op_node(name=Operator.AUX, func=Function.AUX,
+                                       child=input_obj.node_id, **kwargs)
+            df = mpd.DataFrame()
+            cls.cross_reference(node_id_aux, df)
+            kwargs: dict = {'axis': axis, 'columns': key}
+
+            node_id = cls.dag.add_2op_node(name=Operator.MAP1, func=Function.SETITEM,
+                                       left_child=df.node_id, right_child=value.node_id, **kwargs)
+            df = mpd.DataFrame()
+            cls.cross_reference(node_id, df)
+            return df
+        # pass
+        
     @classmethod
     def _select(cls, input_obj, predicates):
         operands = [input_obj.node_id]

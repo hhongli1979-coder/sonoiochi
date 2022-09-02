@@ -752,6 +752,7 @@ class SetItem:
             other = other.squeeze(1)
         if self.columns in df.columns:
             df[self.columns] = other
+        
         return df
 
 
@@ -777,13 +778,21 @@ class GetItem:
         self.is_scalar = kwargs.get('is_scalar', False)
         self.kwargs = kwargs
 
-    def __call__(self, df, key=None, other=None):
+    def __call__(self, df, key=None, other=None):   
         if key is None:
-            key = self.kwargs['column']
+            if 'column' in self.kwargs:
+                key = [self.kwargs['column']]
+            elif 'columns' in self.kwargs:
+                key = self.kwargs['columns']
+                
         if self.is_scalar:
             key = key.squeeze(1)
-        df = df[key]
-        return df
+        
+        cols_ = df.columns.intersection(key)
+        if len(cols_) > 0:
+            return df[cols_]
+        else:
+            return None
 
 
 class Invert:

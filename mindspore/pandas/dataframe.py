@@ -1300,7 +1300,15 @@ class DataFrame():
 
     def __setitem__(self, key, value):
         key = apply_if_callable(key, self)
+        if config.mode == 'lazy':
+            if hashable(key):
+                #TODO: check for different value types(e.g., Series, List, ...)
+                new_node = self._qc.setitem(self, 0, key, value)
+                self.node_id = new_node.node_id
+                return 
 
+            else:
+                raise NotImplementedError
         if hashable(key) and key in self.columns:
             # for simple case of mpd.Series, call quick version before checking complex cases
             if isinstance(value, mpd.Series):

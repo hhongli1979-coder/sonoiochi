@@ -219,7 +219,9 @@ class RegionCoordinator:
         in_root = plan.root
         dfs_nodes = plan.preorder_nodes(plan.root)
         old_new_map = dict()
-        
+        source_dest_list = dict()
+        new_dict = dict()
+        all_taskchain_nodes = dict()
         #parallelize taskchain and build execution plan
         for node_id in dfs_nodes:
             node = in_graph.nodes[node_id]
@@ -229,7 +231,7 @@ class RegionCoordinator:
             args = node['args']
             #print('physical graph node id', node_id, ' func', func, ' name', name)
             
-            if name in [Operator.MAP1, Operator.GROUPBY, Operator.REDUCEBYKEY]:
+            if name in [Operator.MAP1, Operator.GROUPBY, Operator.REDUCEBYKEY, Operator.PROJECT]:
                 if 'parallelism' in args:
                     parallelism = args['parallelism']
                 else:
@@ -248,6 +250,7 @@ class RegionCoordinator:
                     if not node_id in old_new_map:
                         old_new_map[node_id] = []
                     old_new_map[node_id].append(new_node_id)
+ 
             else:
                 new_node_id = self.exec_plan.clone_node(node)
                 res = plan.result(node_id)
@@ -272,8 +275,8 @@ class RegionCoordinator:
                     for j in range(len(new_dest_nodes)):
                         u = new_src_nodes[i]
                         v = new_dest_nodes[j]
-                        #print('edge ', u,' --- ', v)
                         self.exec_plan.add_edge(new_src_nodes[i], new_dest_nodes[j])
+                        
 
         if self.debug:
             print("=== Execution Plan (add parallelism) ===")
@@ -428,7 +431,7 @@ class RegionCoordinator:
         #t2 = time.time()
         #print('execution time', t2 - t1)
         #for debugging ray, slow down program termination so get all outputs
-        #time.sleep(2)
+        #time.sleep(4)
 
         #print('all done')
         sink_executor, _ = self.exec_plan.get_executor(self.exec_plan.root)

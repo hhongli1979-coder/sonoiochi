@@ -129,8 +129,9 @@ class KeyReduceOp:
         return self.reduced_data_map
 
 class SourceRepOp:
-    def __init__(self, fn):
+    def __init__(self, fn, colocation):
         self.fn = fn
+        self.colocation = colocation
         self.partition_shape = mpd.config.partition_shape
         self.mblock_size = mpd.config.mblock_size
 
@@ -175,13 +176,17 @@ class SourceRepOp:
             last_part_row_size = max(last_row_block_size, mblock_size)
             if part_row_size < mblock_size:
                 row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
-                row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
+                # row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
+                row_slices = [list(range(start, start + part_row_size)) for start in [i * part_row_size for i in range(row_size)]]
             else:
-                row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size-1)]]
-                row_slices.append(slice(part_row_size*(row_size-1), part_row_size*(row_size-1)+last_part_row_size))
+                # row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size-1)]]
+                row_slices = [list(range(start, start + part_row_size)) for start in [i * part_row_size for i in range(row_size-1)]]
+                # row_slices.append(slice(part_row_size*(row_size-1), part_row_size*(row_size-1)+last_part_row_size))
+                row_slices.append(list(range(part_row_size*(row_size-1), part_row_size*(row_size-1)+last_part_row_size)))
         else:
             row_size = mblock_size
-            row_slices = [slice(0, row_len)]
+            # row_slices = [slice(0, row_len)]
+            row_slices = [list(range(0, row_len))]
 
         if col_quot is not None and col_quot != 0:
             col_remain = col_len % col_size
@@ -191,17 +196,68 @@ class SourceRepOp:
             last_part_col_size = max(last_col_block_size, mblock_size)
             if part_col_size < mblock_size:
                 col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
-                col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+                # col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+                col_slices = [list(range(start, start + part_col_size)) for start in [j * part_col_size for j in range(col_size)]]
             else:
-                col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size-1)]]
-                col_slices.append(slice(part_col_size*(col_size-1), part_col_size*(col_size-1)+last_part_col_size))
+                col_slices = [list(range(start, start + part_col_size)) for start in [j * part_col_size for j in range(col_size-1)]]
+                # col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size-1)]]
+                # col_slices.append(slice(part_col_size*(col_size-1), part_col_size*(col_size-1)+last_part_col_size))
+                col_slices.append(list(range(part_col_size*(col_size-1), part_col_size*(col_size-1)+last_part_col_size)))
         else:
             col_size = mblock_size
-            col_slices = [slice(0, col_len)]
+            col_slices = [list(range(0, col_len))]
+            # col_slices = [slice(0, col_len)]
 
         if row_size == 1 and col_size == 1:
             #No need to repartition if output size will be the same
             return df
+
+        # add the constraints based on colocation
+        # first convert the labels to indices
+        # TODO: check for integer case
+        location_index = []
+        for constraint in self.colocation:
+            if constraint:
+                for col in constraint:
+                    if col in df.columns:
+                        index = df.columns.get_loc(col)
+                        location_index.append(index)
+        
+        # check the column indices and make a dict to swap the columns later
+        swap = {}
+        num = -1
+        if location_index:
+            for i in range(len(col_slices)):
+                part = col_slices[i]
+                if location_index[0] in part:
+                    # we look for overlaps of the constraints with one of the column slices
+                    overlap = list(set(part) & set(location_index))
+                    part_ = [x for x in part if x not in overlap]
+                    location_ = [x for x in location_index if x not in overlap]
+                    for index in location_:
+                        if part_:
+                            val = part_.pop()
+                            swap[index] = val
+                            swap[val] = index
+                        else:
+                            col_slices[i].append(num)
+                            swap[index] = num
+                            swap[num] = index
+                            num = num - 1
+                    break
+
+            # swap the columns
+            new_col_slices = []
+            for j in col_slices:
+                part = []
+                for i in j:
+                    col = swap.get(i, i)
+                    if col >= 0:
+                        part.append(col)
+                new_col_slices.append(part)
+            col_slices = new_col_slices
+                
+
 
         def slice_task(df, i, j, row_slice, col_slice, is_series=False):
                 if is_series:
@@ -223,4 +279,18 @@ class SourceRepOp:
 
         return output_parts
 
+class SetItemOp:
+    def __init__(self, fn):
+        self.fn = fn
 
+    def __call__(self, data):
+        if data[0] is None:
+            return data[1]
+        df = self.fn(data[1], data[0])
+        return df
+
+class AuxOp:
+    def __init__(self):
+        pass
+    def __call__(self, data):
+        return data

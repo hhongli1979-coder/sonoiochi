@@ -50,6 +50,8 @@ class Operator(Enum):
     REDUCEBYKEY = 17
     SOURCEREP = 18
     MAP2 = 19
+    SETITEM = 20
+    AUX = 21
 
     def __str__(self):
         str_map: dict = {
@@ -72,7 +74,9 @@ class Operator(Enum):
             Operator.REGION: 'Region',
             Operator.TASKCHAIN: 'TaskChain',
             Operator.REDUCEBYKEY: 'ReduceByKey',
-            Operator.SOURCEREP: 'ReadRepartition'
+            Operator.SOURCEREP: 'ReadRepartition',
+            Operator.SETITEM: 'SetItem',
+            Operator.AUX: 'Aux'
         }
         try:
             str = str_map[self]
@@ -116,6 +120,7 @@ class Function(Enum):
     FILLNA = 305
     APPLYMAP = 306
     NOOP = 307
+    AUX = 308
 
     def __str__(self):
         str_map: dict = {
@@ -153,6 +158,7 @@ class Function(Enum):
             Function.FILLNA: 'fill_na',
             Function.APPLYMAP: 'applymap',
             Function.NOOP: 'noop',
+            Function.AUX: 'AUX'
         }
         try:
             str = str_map[self]
