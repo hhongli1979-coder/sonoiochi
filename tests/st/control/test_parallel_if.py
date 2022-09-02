@@ -14,7 +14,8 @@
 # ============================================================================
 import mindspore.context as context
 from mindspore import Tensor, ms_function
-from mindspore.common import dtype as mstype
+from mindspore.common import dtype as mstype, Parameter
+from mindspore.nn import Cell
 import pytest
 
 
@@ -1067,3 +1068,29 @@ def test_if_assert_failure():
     z = Tensor([5], mstype.int32)
     with pytest.raises(Exception):
         foo(x, y, z)
+
+
+def test_weight_multiple_one_in_if():
+    """
+    Feature: Parallel if transformation.
+    Description: {Load(weight)} * 1 should not be simplified to {Load(weight)} as it may cause
+                 the execution order incorrect.
+    Expectation: success
+    """
+
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.w = Parameter(Tensor([4], mstype.int32), name='weight')
+
+        def construct(self, x, y):
+            if y != self.w:
+                x = self.w * 1
+                self.w = self.w - 1
+            return x + y
+
+    x = Tensor([2], mstype.int32)
+    y = Tensor([3], mstype.int32)
+    expect = Tensor([7], mstype.int32)
+    ret = Net()(x, y)
+    assert ret == expect
