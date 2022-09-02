@@ -24,6 +24,5 @@
 
 namespace mindspore::transform {
 DECLARE_OP_ADAPTER(NoOp)
-// DECLARE_OP_USE_OUTPUT(NoOp)
 }  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NO_OP_DECLARE_H_
