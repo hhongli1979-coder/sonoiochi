@@ -143,6 +143,9 @@ bool ScatterUpdateArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel:
   return true;
 }
 
+template <typename T>
+using Complex = mindspore::utils::Complex<T>;
+
 #define SCATTER_ND_UPDATE_CPU_REGISTER(IN_DT0, IN_DT1, IN_DT2, OUT_DT0, T, S)                                        \
   KernelAttr().AddInputAttr(IN_DT0).AddInputAttr(IN_DT1).AddInputAttr(IN_DT2).AddOutputAttr(OUT_DT0).AddOutInRef(0,  \
                                                                                                                  0), \
@@ -154,11 +157,11 @@ ScatterUpdateArithmeticCpuKernelMod::GetFuncList() const {
   {
 
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat16, kNumberTypeInt32, kNumberTypeFloat16, kNumberTypeFloat16,
-                                    float16_t, int32_t)},
+                                    half, int32_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat32,
-                                    float32_t, int32_t)},
+                                    float, int32_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, kNumberTypeFloat64, kNumberTypeFloat64,
-                                    float64_t, int32_t)},
+                                    double, int32_t)},
 
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeInt8, kNumberTypeInt32, kNumberTypeInt8, kNumberTypeInt8, int8_t,
                                     int32_t)},
@@ -179,16 +182,16 @@ ScatterUpdateArithmeticCpuKernelMod::GetFuncList() const {
                                     int32_t)},
 
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeComplex64, kNumberTypeInt32, kNumberTypeComplex64, kNumberTypeComplex64,
-                                    Complex64_t, int32_t)},
+                                    Complex<float>, int32_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeComplex128, kNumberTypeInt32, kNumberTypeComplex128,
-                                    kNumberTypeComplex128, Complex128_t, int32_t)},
+                                    kNumberTypeComplex128, Complex<double>, int32_t)},
 
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat16, kNumberTypeInt64, kNumberTypeFloat16, kNumberTypeFloat16,
-                                    float16_t, int64_t)},
+                                    half, int64_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt64, kNumberTypeFloat32, kNumberTypeFloat32,
-                                    float32_t, int64_t)},
+                                    float, int64_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt64, kNumberTypeFloat64, kNumberTypeFloat64,
-                                    float64_t, int64_t)},
+                                    double, int64_t)},
 
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeInt8, kNumberTypeInt64, kNumberTypeInt8, kNumberTypeInt8, int8_t,
                                     int64_t)},
@@ -209,16 +212,16 @@ ScatterUpdateArithmeticCpuKernelMod::GetFuncList() const {
                                     int64_t)},
 
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeComplex64, kNumberTypeInt64, kNumberTypeComplex64, kNumberTypeComplex64,
-                                    Complex64_t, int32_t)},
+                                    Complex<float>, int32_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeComplex128, kNumberTypeInt64, kNumberTypeComplex128,
-                                    kNumberTypeComplex128, Complex128_t, int64_t)},
-  }
+                                    kNumberTypeComplex128, Complex<double>, int64_t)},
+  };
 
   static const ScatterUpdateArithmeticCpuKernelMod::ScatterUpdateSupportListType tensor_scatter_update_func_list =
   { {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat32,
-                                    float32_t, int32_t)},
+                                    float, int32_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, kNumberTypeFloat64, kNumberTypeFloat64,
-                                    float64_t, int32_t)},
+                                    double, int32_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, int32_t,
                                     int32_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt64, int64_t,
@@ -227,7 +230,7 @@ ScatterUpdateArithmeticCpuKernelMod::GetFuncList() const {
                                     int32_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeBool, kNumberTypeInt64, kNumberTypeBool, kNumberTypeBool, bool,
                                     int64_t)},
-  }
+  };
 
   if (kernel_name_ == "TensorScatterUpdate") {
     return tensor_scatter_update_func_list;
