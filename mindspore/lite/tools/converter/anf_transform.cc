@@ -26,6 +26,7 @@
 #include "src/common/log_adapter.h"
 #include "tools/converter/optimizer_manager.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/optimizer/common/pass_manager_extends.h"
 #include "ir/primitive.h"
 #include "tools/optimizer/fusion/affine_activation_fusion.h"
 #include "tools/optimizer/fusion/affine_fusion.h"
@@ -194,7 +195,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
   }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
-  auto fusion_pm = std::make_shared<opt::PassManager>("anf fusion pass manager", false);
+  auto fusion_pm = std::make_shared<opt::LitePassManager>("anf fusion pass manager", false);
   CHECK_NULL_RETURN(fusion_pm);
 
   // The training model only does the fusion of the inference part
@@ -304,7 +305,7 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const std::shar
       return RET_OK;
     }
     opt::Spliter::GetInstance()->RecordGraphInfo(old_graph);
-    auto parallel_pm = std::make_shared<opt::PassManager>("anf parallel pass manager", true);
+    auto parallel_pm = std::make_shared<opt::LitePassManager>("anf parallel pass manager", true);
     CHECK_NULL_RETURN(parallel_pm);
     // 2. preceding parallel pass
     parallel_pm->AddPass(std::make_shared<opt::IterNodeOutputs>());
@@ -331,7 +332,7 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const std::shar
 int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
-  auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
+  auto graph_pm = std::make_shared<opt::LitePassManager>("anf graph pass manager", true);
   CHECK_NULL_RETURN(graph_pm);
   if (param->fmk_type == converter::kFmkTypeTflite || param->fmk_type == converter::kFmkTypeTf ||
       param->fmk_type == converter::kFmkTypeOnnx) {
@@ -375,7 +376,7 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::share
   }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
-  auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
+  auto convert_pm = std::make_shared<opt::LitePassManager>("anf graph convert pass manager", true);
   CHECK_NULL_RETURN(convert_pm);
   convert_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>(param->train_model));
   convert_pm->AddPass(std::make_shared<opt::InferShapePass>(param->fmk_type, param->train_model));
@@ -391,7 +392,7 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::share
 
 int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  auto const_fold_pm = std::make_shared<opt::PassManager>("const fold fusion pass manager", false);
+  auto const_fold_pm = std::make_shared<opt::LitePassManager>("const fold fusion pass manager", false);
   CHECK_NULL_RETURN(optimizer);
   CHECK_NULL_RETURN(const_fold_pm);
   const_fold_pm->AddPass(std::make_shared<opt::InferShapePass>(param->fmk_type, param->train_model));
