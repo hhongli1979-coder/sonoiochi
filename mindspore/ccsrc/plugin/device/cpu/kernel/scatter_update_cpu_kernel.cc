@@ -89,6 +89,7 @@ int ScatterUpdateArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_oper
     out_strides_.push_back(out_stride);
   }
   reverse(out_strides_.begin(), out_strides_.end());
+  return KRET_OK;
 }
 
 template <typename T, typename S>
