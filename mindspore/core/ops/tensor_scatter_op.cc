@@ -54,7 +54,7 @@ abstract::ShapePtr TensorScatterOpInferShape(const PrimitivePtr &primitive,
                              << " but got: " << indices_shape.size();
   }
   if (indices_shape.back() > 0) {
-    if (indices_shape.back() > x_shape.size()) {
+    if (indices_shape.back() > static_cast<int64_t>(x_shape.size())) {
       MS_EXCEPTION(ValueError) << "For '" << primitive->name()
                                << "', the last dimension of 'indices' must be less than or equal to "
                                << "the dimension of 'input_x', but got the last dimension of 'indices'"
@@ -62,7 +62,7 @@ abstract::ShapePtr TensorScatterOpInferShape(const PrimitivePtr &primitive,
     } else {
       std::vector<int64_t> updates_shape_check = indices_shape;
       updates_shape_check.pop_back();
-      for (auto idx = indices_shape.back(); idx < x_shape.size(); ++idx) {
+      for (auto idx = indices_shape.back(); idx < static_cast<int64_t>(x_shape.size()); ++idx) {
         updates_shape_check.emplace_back(x_shape[idx]);
       }
       if (updates_shape_check.size() != updates_shape.size()) {
@@ -72,9 +72,9 @@ abstract::ShapePtr TensorScatterOpInferShape(const PrimitivePtr &primitive,
                                     "got the shape of 'update': "
                                  << updates_shape << ", updates_shape_check: " << updates_shape_check
                                  << ", indices_shape: " << indices_shape << ", and input_x_shape: " << x_shape
-                                 << ", Please check input_x_shape and indices_shape."
+                                 << ", Please check input_x_shape and indices_shape.";
       }
-      for (auto idx = 0; idx < updates_shape.size(); ++idx) {
+      for (size_t idx = 0; idx < updates_shape.size(); ++idx) {
         if (updates_shape_check[idx] != -1 && updates_shape[idx] != -1 &&
             updates_shape_check[idx] != updates_shape[idx]) {
           MS_EXCEPTION(ValueError)
@@ -83,7 +83,7 @@ abstract::ShapePtr TensorScatterOpInferShape(const PrimitivePtr &primitive,
                "updates_shape_check = indices_shape[:-1] + input_x_shape[indices_shape[-1]:], but "
                "got the shape of 'update': "
             << updates_shape << ", updates_shape_check: " << updates_shape_check << ", indices_shape: " << indices_shape
-            << ", and input_x_shape: " << x_shape << ", Please check input_x_shape and indices_shape."
+            << ", and input_x_shape: " << x_shape << ", Please check input_x_shape and indices_shape.";
         }
       }
     }
@@ -96,7 +96,7 @@ TypePtr TensorScatterOpInferType(const PrimitivePtr &primitive, const std::vecto
   TypePtr x_type = input_args[0]->BuildType();
   TypePtr indices_type = input_args[1]->BuildType();
   TypePtr update_type = input_args[2]->BuildType();
-  const std::set<TypePtr> valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
+  const std::set<TypePtr> x_valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
                                          kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   const std::set<TypePtr> indices_valid_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x_type", x_type, x_valid_types, prim_name);
@@ -111,18 +111,18 @@ MIND_API_OPERATOR_IMPL(TensorScatterSub, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterMin, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterMax, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterUpdate, BaseOperator);
-AbstractBasePtr InplaceOpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr TensorScatterOpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   constexpr auto inputs_num = 3;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, inputs_num, primitive->name());
-  auto dtype = InplaceOpInferType(primitive, input_args);
-  auto shape = InplaceOpInferShape(primitive, input_args);
+  auto dtype = TensorScatterOpInferType(primitive, input_args);
+  auto shape = TensorScatterOpInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, dtype);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterAdd, prim::kPrimTensorScatterAdd, InplaceOpInfer, nullptr, true);
-REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterSub, prim::kPrimTensorScatterSub, InplaceOpInfer, nullptr, true);
-REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterMin, prim::kPrimTensorScatterMin, InplaceOpInfer, nullptr, true);
-REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterMax, prim::kPrimTensorScatterMax, InplaceOpInfer, nullptr, true);
-REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterUpdate, prim::kPrimTensorScatterUpdate, InplaceOpInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterAdd, prim::kPrimTensorScatterAdd, TensorScatterOpInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterSub, prim::kPrimTensorScatterSub, TensorScatterOpInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterMin, prim::kPrimTensorScatterMin, TensorScatterOpInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterMax, prim::kPrimTensorScatterMax, TensorScatterOpInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterUpdate, prim::kPrimTensorScatterUpdate, TensorScatterOpInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

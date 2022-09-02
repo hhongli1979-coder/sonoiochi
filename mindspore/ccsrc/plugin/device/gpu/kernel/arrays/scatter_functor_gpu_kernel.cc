@@ -83,11 +83,11 @@ bool ScatterFunctorGPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inp
   T *output = GetDeviceAddress<T>(outputs, 0);
   S size_limit = static_cast<S>(first_dim_size_);
   ScatterFunc(scatter_functor_type_, size_limit, inner_size_, indices_size_, indices, updates, input,
-              reinterpret_cast<cudaStream_t>(stream_ptr));
-  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                             cudaMemcpyAsync(&output[0], &input[0], input_size_ * sizeof(T), cudaMemcpyDeviceToDevice,
-                                             reinterpret_cast<cudaStream_t>(stream_ptr)),
-                             "cudaMemcpyAsync output failed");
+              reinterpret_cast<cudaStream_t>(cuda_stream_));
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    cudaMemcpyAsync(&output[0], &input[0], input_size_ * sizeof(T), cudaMemcpyDeviceToDevice,
+                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
+    "cudaMemcpyAsync output failed");
   return true;
 }
 

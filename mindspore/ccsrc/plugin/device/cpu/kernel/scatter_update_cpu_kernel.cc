@@ -95,8 +95,8 @@ int ScatterUpdateArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_oper
 
 template <typename T, typename S>
 bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                                   const std::vector<kernel::AddressPtr> &,
-                                                   const std::vector<kernel::AddressPtr> &) {
+                                                   const std::vector<kernel::AddressPtr> &workspace,
+                                                   const std::vector<kernel::AddressPtr> &outputs) {
   T *x = nullptr;
   if (kernel_name_ == "ScatterNdUpdate") {
     x = reinterpret_cast<T *>(inputs[0]->addr);
@@ -114,28 +114,28 @@ bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(indices);
   MS_EXCEPTION_IF_NULL(updates);
-
-  for (size_t i = start; i < end; ++i) {
+  size_t x_mem_size = inputs[0]->size;
+  for (size_t i = start; i < num_units_; ++i) {
     size_t offset = 0;
     std::vector<size_t> local_indices;
     for (size_t j = 0; j < indices_unit_rank_; ++j) {
       auto index = indices[i * indices_unit_rank_ + j];
       (void)local_indices.emplace_back(IntToSize(index));
       if (index < 0) {
-        MS_LOG(ERROR) << "For '" << kKernelName
+        MS_LOG(ERROR) << "For '" << kernel_name_
                       << "', each element in 'indices' must be greater than or equal to 0, but got " << index;
         return false;
       }
       offset += IntToSize(index) * out_strides_[j] * unit_size_;
     }
-    if (offset * sizeof(T) > x_mem_size_) {
-      MS_LOG(ERROR) << "For '" << kKernelName
+    if (offset * sizeof(T) > x_mem_size) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
                     << "', indices out of range for input_x. Please check the indices which is " << local_indices;
       return false;
     }
-    auto ret = memcpy_s(x + offset, x_mem_size_ - offset * sizeof(T), updates + unit_size_ * i, unit_size_ * sizeof(T));
+    auto ret = memcpy_s(x + offset, x_mem_size - offset * sizeof(T), updates + unit_size_ * i, unit_size_ * sizeof(T));
     if (ret != 0) {
-      MS_LOG(ERROR) << "For '" << kKernelName << "', memcpy_s error. Error no: " << ret;
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', memcpy_s error. Error no: " << ret;
       return false;
     }
   }
@@ -148,10 +148,11 @@ bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
 #define SCATTER_ND_UPDATE_CPU_REGISTER(IN_DT0, IN_DT1, IN_DT2, OUT_DT0, T, S)                                        \
   KernelAttr().AddInputAttr(IN_DT0).AddInputAttr(IN_DT1).AddInputAttr(IN_DT2).AddOutputAttr(OUT_DT0).AddOutInRef(0,  \
                                                                                                                  0), \
-    &ScatterUpdateCpuKernelMod::LaunchKernel<T, S>
+    &ScatterUpdateArithmeticCpuKernelMod::LaunchKernel<T, S>
 
-const ScatterUpdateCpuKernelMod::ScatterUpdateSupportListType &ScatterUpdateCpuKernelMod::GetFuncList() const {
-  static const ScatterUpdateCpuKernelMod::ScatterUpdateSupportListType scatter_nd_update_func_list =
+const ScatterUpdateArithmeticCpuKernelMod::ScatterUpdateSupportListType &
+ScatterUpdateArithmeticCpuKernelMod::GetFuncList() const {
+  static const ScatterUpdateArithmeticCpuKernelMod::ScatterUpdateSupportListType scatter_nd_update_func_list =
   {
 
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat16, kNumberTypeInt32, kNumberTypeFloat16, kNumberTypeFloat16,
@@ -215,7 +216,7 @@ const ScatterUpdateCpuKernelMod::ScatterUpdateSupportListType &ScatterUpdateCpuK
                                     kNumberTypeComplex128, Complex128_t, int64_t)},
   }
 
-  static const ScatterUpdateCpuKernelMod::ScatterUpdateSupportListType tensor_scatter_update_func_list =
+  static const ScatterUpdateArithmeticCpuKernelMod::ScatterUpdateSupportListType tensor_scatter_update_func_list =
   { {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat32,
                                     float32_t, int32_t)},
     {SCATTER_ND_UPDATE_CPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, kNumberTypeFloat64, kNumberTypeFloat64,
@@ -238,7 +239,7 @@ const ScatterUpdateCpuKernelMod::ScatterUpdateSupportListType &ScatterUpdateCpuK
   }
 }
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ScatterNdUpdate, ScatterNdUpdateCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, TensorScatterUpdate, TensorScatterUpdateCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ScatterNdUpdate, ScatterUpdateArithmeticCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, TensorScatterUpdate, ScatterUpdateArithmeticCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
