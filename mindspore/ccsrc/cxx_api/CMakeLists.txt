@@ -12,6 +12,12 @@ if(MODE_ASCEND_ACL)
     string(STRIP "${PY3_LIBG}" PY3_LIBG)
     message("Python3 general library = " ${PY3_LIBG})
 endif()
+
+if(WIN32)
+    # define this for msvc:dllexport or dllimport
+    add_compile_definitions(BUILDING_DLL)
+endif()
+
 # build mindspore_shared_lib
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
@@ -174,6 +180,16 @@ if(ENABLE_D)
 endif()
 
 if(ENABLE_GPU)
+    if(WIN32)
+    target_link_libraries(mindspore_shared_lib PRIVATE cuda_ops
+                          ${CUBLAS_LIBRARY_PATH}
+                          ${CUDA_PATH}/lib/x64/curand.lib
+                          ${CUDNN_LIBRARY_PATH}
+                          ${CUDA_PATH}/lib/x64/cudart.lib
+                          ${CUDA_PATH}/lib/x64/cuda.lib
+                          ${CUDA_PATH}/lib/x64/cusolver.lib
+                          ${CUDA_PATH}/lib/x64/cufft.lib)
+    else()
     target_link_libraries(mindspore_shared_lib PRIVATE cuda_ops
                           ${CUBLAS_LIBRARY_PATH}
                           ${CUDA_PATH}/lib64/libcurand.so
@@ -182,6 +198,7 @@ if(ENABLE_GPU)
                           ${CUDA_PATH}/lib64/stubs/libcuda.so
                           ${CUDA_PATH}/lib64/libcusolver.so
                           ${CUDA_PATH}/lib64/libcufft.so)
+    endif()
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")

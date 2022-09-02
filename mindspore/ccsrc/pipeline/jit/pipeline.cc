@@ -1004,8 +1004,12 @@ bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &arg
     throw(std::runtime_error(ex.what()));
   } catch (...) {
     ReleaseResource(phase);
+#ifndef _MSC_VER
     std::string exName(abi::__cxa_current_exception_type()->name());
     MS_LOG(EXCEPTION) << "Error occurred when compile graph. Exception name: " << exName;
+#else
+    MS_LOG(EXCEPTION) << "Error occurred when compile graph. Exception name: ";
+#endif
   }
   return ret_value;
 }
@@ -1390,7 +1394,8 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
   if (iter_num == -1) {
     iter_num = INT32_MAX;
   }
-  if (name == kMsConvert || name == kMsVm) {
+  //if (name == kMsConvert || name == kMsVm) {
+  if (name == "ms" || name == "vm") {
     return InitExecDatasetVm(queue_name, iter_num, batch_size, types, shapes, input_indexes, need_run);
   }
   std::string backend = ms_context->backend_policy();

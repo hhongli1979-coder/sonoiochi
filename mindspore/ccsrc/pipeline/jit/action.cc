@@ -1042,7 +1042,7 @@ void OriginSetRunMode(const ResourcePtr &resource) {
     }
     bool exist_while =
       std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-    if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
+    if (device_target == kAscendDevice && backend != "vm" && !exist_while) {
       MS_LOG(INFO) << "Run graph mode with multigraph sink.";
       bc_ptr->set_is_multi_graph_sink(true);
       context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, true);
@@ -1101,18 +1101,18 @@ bool TaskEmitAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(bc_ptr);
   std::string backend = context_ptr->backend_policy();
   // The graph compiling of mindRT.
-  if ((backend == kMsConvert || backend == kGeVm) && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+  if ((backend == "ms" || backend == "ge") && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     TaskEmitActionForMindRT(resource);
     return true;
   }
   // The graph compiling of control sink.
-  if (IsCtrlSink() && backend == kMsConvert) {
+  if (IsCtrlSink() && backend == "ms") {
     auto graph_id = bc_ptr->CompileGraph(NOT_NULL(func_graph));
     resource->SetResult(kOutput, graph_id);
     return true;
   }
   std::vector<PrimitivePtr> cut_list = compile::GetNonlinearOps();
-  if (bc_ptr->name() == kMsConvert) {
+  if (bc_ptr->name() == "ms") {
     cut_list = compile::GetMsNonlinearOps();
   }
   std::shared_ptr<CompileGraphs> compile = std::make_shared<CompileGraphs>(bc_ptr, cut_list);
@@ -1132,13 +1132,13 @@ bool ExecuteAction(const ResourcePtr &resource) {
   }
   std::string backend = MsContext::GetInstance()->backend_policy();
   // The graph running of mindRT.
-  if ((backend == kMsConvert || backend == kGeVm) && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+  if ((backend == "ms" || backend == "ge") && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     ExecuteActionForMindRT(resource);
     return true;
   }
 
   // The graph running of control sink.
-  if (IsCtrlSink() && backend == kMsConvert) {
+  if (IsCtrlSink() && backend == "ms") {
     auto graph_id = resource->GetResult(kOutput).cast<GraphId>();
     auto bc_ptr = resource->GetBackend();
     compile::MsBackend *msbc_ptr = std::dynamic_pointer_cast<compile::MsBackend>(bc_ptr).get();

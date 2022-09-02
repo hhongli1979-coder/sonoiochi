@@ -81,7 +81,9 @@ if(ENABLE_D)
 endif()
 
 if(ENABLE_GPU)
+    if(NOT MSVC)
     add_compile_definitions(ENABLE_GPU_COLLECTIVE)
+    endif()
 endif()
 
 if(ENABLE_CPU)

@@ -22,8 +22,6 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-using complex64 = __complex__ float;
-using complex128 = __complex__ double;
 constexpr size_t kBroadcastToOutputsNum = 1;
 }  // namespace
 
@@ -50,10 +48,6 @@ std::map<std::string, std::vector<std::pair<KernelAttr, BroadcastToCpuKernelMod:
        &BroadcastToCpuKernelMod::LaunchKernel<float>},
       {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
        &BroadcastToCpuKernelMod::LaunchKernel<double>},
-      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-       &BroadcastToCpuKernelMod::LaunchKernel<complex64>},
-      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-       &BroadcastToCpuKernelMod::LaunchKernel<complex128>},
       {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
        &BroadcastToCpuKernelMod::LaunchKernel<bool>}}},
     {kDynamicBroadcastTo,
@@ -169,10 +163,6 @@ bool BroadcastToCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
     status = BroadcastToSize32(input_addr, &shape_info_, output_addr);
   } else if constexpr (std::is_same_v<T, double>) {
     status = BroadcastToSize64(input_addr, &shape_info_, output_addr);
-  } else if constexpr (std::is_same_v<T, complex64>) {
-    status = BroadcastToSize64(input_addr, &shape_info_, output_addr);
-  } else if constexpr (std::is_same_v<T, complex128>) {
-    status = BroadcastToSize128(input_addr, &shape_info_, output_addr);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', not supported data type, the dtype of input must be bool, int, complex, float or double";

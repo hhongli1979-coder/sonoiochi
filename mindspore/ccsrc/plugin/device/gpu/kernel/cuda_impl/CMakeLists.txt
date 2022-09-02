@@ -19,6 +19,11 @@ else()
 endif()
 
 set_property(SOURCE ${CUDA_OPS_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_KERNEL)
+if(MSVC)
+    add_compile_definitions(BUILDING_CUDA_OPS_DLL)
+    set(CUDA_NVCC_FLAGS "${CUDA_NVCC_FLAGS} -DBUILDING_CUDA_OPS_DLL")
+    set(CUDA_NVCC_FLAGS "${CUDA_NVCC_FLAGS} -D_DISABLE_EXTENDED_ALIGNED_STORAGE")
+endif()
 if(ENABLE_GPU)
     add_library(cuda_common_obj OBJECT cuda_ops/cuda_common.cc  cuda_ops/cuda_device_info.cc)
     if(NOT MSVC)
@@ -28,6 +33,16 @@ if(ENABLE_GPU)
     endif()
     cuda_add_library(cuda_ops SHARED ${CUDA_OPS_SRC_LIST} $<TARGET_OBJECTS:cuda_common_obj>)
     message("add gpu lib to cuda_ops")
+    if(WIN32)
+    target_link_libraries(cuda_ops mindspore_core
+            ${CUBLAS_LIBRARY_PATH}
+            ${CUDA_PATH}/lib/x64/curand.lib
+            ${CUDNN_LIBRARY_PATH}
+            ${CUDA_PATH}/lib/x64/cudart.lib
+            ${CUDA_PATH}/lib/x64/cuda.lib
+            ${CUDA_PATH}/lib/x64/cusolver.lib
+            ${CUDA_PATH}/lib/x64/cufft.lib)
+    else()
     target_link_libraries(cuda_ops mindspore_core
             ${CUBLAS_LIBRARY_PATH}
             ${CUDA_PATH}/lib64/libcurand.so
@@ -36,4 +51,5 @@ if(ENABLE_GPU)
             ${CUDA_PATH}/lib64/stubs/libcuda.so
             ${CUDA_PATH}/lib64/libcusolver.so
             ${CUDA_PATH}/lib64/libcufft.so)
+    endif()
 endif()
