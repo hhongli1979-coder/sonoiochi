@@ -91,7 +91,6 @@ class BACKEND_EXPORT KernelGraphMgr : public std::enable_shared_from_this<Kernel
   AnfNodePtr CreateNewParameterFromCNode(const AnfNodePtr &anf, KernelGraph *graph);
   void InitInternalOutputParameter(const AnfNodePtr &out_node, const AnfNodePtr &parameter) const;
 
-  // Bucket for the entire actor_set.
   mindspore::HashMap<GraphId, std::shared_ptr<KernelGraph>> graphs_;
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> partial_parameters_map_;
   mindspore::HashMap<AnfNodePtr, std::string> partial_target_map_;

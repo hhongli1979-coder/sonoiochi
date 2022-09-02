@@ -29,13 +29,17 @@
 #include "utils/ms_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
+#ifndef ENABLE_SECURITY
+#include "debug/data_dump/dump_json_parser.h"
+#include "debug/data_dump/e2e_dump.h"
+#endif
 
 namespace mindspore {
 namespace session {
 
 namespace {
-const int kSummaryGetItem = 2;
-const size_t max_depth = 128;
+constexpr int kSummaryGetItem = 2;
+constexpr size_t max_depth = 128;
 constexpr int64_t kInvalidShape = -2;
 
 bool RecursiveCheck(const FuncGraphManagerPtr &manager, const std::pair<AnfNodePtr, int64_t> &kernel, size_t *idx) {
@@ -446,7 +450,7 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
     MS_EXCEPTION_IF_NULL(new_cnode);
     new_cnode->set_abstract(cnode->abstract());
     new_cnode->set_scope(cnode->scope());
-    new_cnode->set_parallel(cnode->is_parallel());
+    new_cnode->set_attrs(cnode->attrs());
     // record map relations between anf from ME and new anf node used in backend
     graph->FrontBackendMapAdd(node, new_cnode);
   }
@@ -484,6 +488,7 @@ void KernelGraphMgr::SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGr
   MS_EXCEPTION_IF_NULL(manager);
   auto input_nodes = graph->input_nodes();
   for (auto &input_node : input_nodes) {
+    MS_EXCEPTION_IF_NULL(input_node);
     if (input_node->isa<Parameter>()) {
       auto node_ptr = input_node->cast<ParameterPtr>();
       MS_EXCEPTION_IF_NULL(node_ptr);
@@ -530,7 +535,7 @@ std::vector<AnfNodePtr> ExtendNodeUsers(const FuncGraphManagerPtr &front_func_gr
         continue;
       }
       auto res = ExtendNodeUsers(front_func_graph_manager, user.first);
-      result.insert(result.cend(), res.cbegin(), res.cend());
+      (void)result.insert(result.cend(), res.cbegin(), res.cend());
     } else if (common::AnfAlgo::CheckPrimitiveType(user.first, prim::kPrimMakeTuple)) {
       auto res = ExtendNodeUsers(front_func_graph_manager, user.first);
       (void)result.insert(result.cend(), res.cbegin(), res.cend());
