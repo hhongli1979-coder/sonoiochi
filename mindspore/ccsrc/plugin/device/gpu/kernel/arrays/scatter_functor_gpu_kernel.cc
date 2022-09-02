@@ -28,9 +28,9 @@ bool ScatterFunctorGPUKernelMod::Init(const BaseOperatorPtr &base_operator, cons
   kernel_name_ = base_operator->name();
   auto iter = kScatterFunctorTypeMap.find(kernel_name_);
   if (iter == kScatterFunctorTypeMap.end()) {
-    MS_LOG(EXCEPTION) << "Only support these scatter functors: "
-                      << Map2Str<std::map, kScatterFunctorTypeMap>(kScatterFunctorTypeMap) << " currently, but got "
-                      << kernel_name_;
+    MS_LOG(EXCEPTION)
+      << "Only support these scatter functors: ScatterUpdate, ScatterAdd, ScatterSub, ScatterMax, ScatterMin."
+      << " currently, but got " << kernel_name_;
   }
   scatter_functor_type_ = iter->second;
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
@@ -113,7 +113,8 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &ScatterFunctorGPUKernel
       // Data type: int32_t
       DTYPE_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, int32_t, int),
       DTYPE_REGISTER(kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt32, int32_t, int64_t),
-    } return max_min_func_list;
+    };
+    return max_min_func_list;
   }
   static const std::vector<std::pair<KernelAttr, KernelRunFunc>> other_func_list = {
     // Data type: float
@@ -131,7 +132,8 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &ScatterFunctorGPUKernel
     // Data type: uint8_t
     DTYPE_REGISTER(kNumberTypeUInt8, kNumberTypeInt32, kNumberTypeUInt8, kNumberTypeUInt8, uint8_t, int),
     DTYPE_REGISTER(kNumberTypeUInt8, kNumberTypeInt64, kNumberTypeUInt8, kNumberTypeUInt8, uint8_t, int64_t),
-  } return other_func_list;
+  };
+  return other_func_list;
 }
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, ScatterUpdate, ScatterFunctorGPUKernelMod);
