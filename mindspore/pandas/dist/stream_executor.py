@@ -95,7 +95,7 @@ class StreamExecutor:
                     fn = fn(**args)
                 self.build_map(node_id, fn)
                 
-            elif name == Operator.REDUCE:
+            elif name == Operator.REDUCEPARTITIONS:
                 if func == Function.SUM:
                     fill_value = None
                     if mpd.config.stream_repartition:

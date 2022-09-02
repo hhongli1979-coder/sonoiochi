@@ -366,18 +366,7 @@ class Optimizer:
 
             child_id = self.phys_plan.children(node_id)[0]
             new_map_id = self.phys_plan.add_1op_node(name=Operator.MAP1, func=aggr_fn, child=child_id, **node['args']);
-            new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=new_map_id, **node['args']);
-
-            # For later -- the reduce function for count should be SUM (I think we should do it in local_executor not here)
-            #if str(aggr_fn) == 'count':
-                #reduce_node = {}
-                #reduce_node['axis'] = node['args']['axis']
-                #reduce_node['skipna'] = True
-                #reduce_node['numeric_only'] = node['args']['numeric_only']
-                #reduce_node['min_count'] = 0
-                #new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=Function.SUM, child=new_map_id, **reduce_node);
-            #else:
-                #new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=new_map_id, **node['args']);
+            new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCEPARTITIONS, func=aggr_fn, child=new_map_id, **node['args']);
 
             self.phys_plan.remove_edge(node_id, child_id)
 
@@ -387,7 +376,7 @@ class Optimizer:
         else:
             ##single reduce
             child_id = self.phys_plan.children(node_id)[0]
-            new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=child_id, **node['args']);
+            new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCEPARTITIONS, func=aggr_fn, child=child_id, **node['args']);
 
             self.phys_plan.remove_edge(node_id, child_id)
 
@@ -402,14 +391,13 @@ class Optimizer:
         return 0 ##return 0 so we don't loop... maybe need to change op name
 
     def replace_reduce(self, node_id):
+        reduce_node, reduce_op, reduce_fn = self.get_node(node_id)
+        node = self.phys_plan.graph.nodes[node_id]
         two_stage = True
         if two_stage: 
-            aggr_node, aggr_op, aggr_fn = self.get_node(node_id)
-            node = self.phys_plan.graph.nodes[node_id]
-        
             child_id = self.phys_plan.children(node_id)[0]
-            new_map_id = self.phys_plan.add_1op_node(name=Operator.MAP1, func=aggr_fn, child=child_id, **node['args']);
-            new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=new_map_id, **node['args']);
+            new_map_id = self.phys_plan.add_1op_node(name=Operator.MAP1, func=reduce_fn, child=child_id, **node['args']);
+            new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCEPARTITIONS, func=reduce_fn, child=new_map_id, **node['args']);
 
             
             self.phys_plan.remove_edge(node_id, child_id)
@@ -419,15 +407,13 @@ class Optimizer:
                 self.phys_plan.remove_edge(parent, node_id)
         else: 
             ##single reduce
-            aggr_node, aggr_op, aggr_fn = self.get_node(node_id)
-        
-            child_id = self.phys_plan.children(node_id)
-            new_map_id = self.phys_plan.add_1op_node(name=Operator.REDUCE, func=aggr_fn, child=child_id);
+            child_id = self.phys_plan.children(node_id)[0]
+            new_reduce_id = self.phys_plan.add_1op_node(name=Operator.REDUCEPARTITIONS, func=reduce_fn, child=child_id, **node['args']);
 
             self.phys_plan.remove_edge(node_id, child_id)
 
             for parent in self.phys_plan.parents(node_id):
-                self.phys_plan.add_edge(parent, new_map_id)
+                self.phys_plan.add_edge(parent, new_reduce_id)
                 self.phys_plan.remove_edge(parent, node_id)
         
         if self.phys_plan.root == node_id:
@@ -720,7 +706,7 @@ class Optimizer:
             current_stats = Statistics()
             current_stats.infer_from_other(child_stats)
         axis=None
-        if op in [Operator.REDUCE]:
+        if op in [Operator.REDUCEPARTITIONS]:
             try:
                axis = node['args']['axis']
             except:
@@ -732,6 +718,12 @@ class Optimizer:
         self.phys_plan.set_stats(node_id, current_stats)
         return 0
 
+    def verify_no_reduce(self, node_id):
+        # Verify we don't have Logical Reduce
+        node, op, fn = self.get_node(node_id)
+        if op in [Operator.REDUCE]:
+            raise RuntimeError("Logical REDUCE is found in Physical Mapping")
+        return 0
 
     def physical_mapping(self):
         # A collection of rewrite rules that work by traversing depth-first-search
@@ -745,6 +737,7 @@ class Optimizer:
         self.fire_rewrite_rules(rule_list_top, self.phys_plan.preorder_nodes)
         rule_list_bottom = [
             (None, self.infer_partitions),
+            (None, self.verify_no_reduce),
             ]
         self.fire_rewrite_rules(rule_list_bottom, self.phys_plan.postorder_nodes)
         return self.phys_plan

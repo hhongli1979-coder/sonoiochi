@@ -171,7 +171,7 @@ class Executor:
             fn = kwargs.pop('fn')
         else:
             dict_map_exception = {'mean': getattr(ff, 'sum_count')}
-            if (str(func) == 'sum') and ('numeric_only' in kwargs) and (kwargs['numeric_only'] > 0):
+            if (str(func) == 'sum') and ('min_count' in kwargs) and (kwargs['min_count'] > 0):
                 fn = getattr(ff, 'sum_count')
             else:
                 fn = dict_map_exception[str(func)] if str(func) in dict_map_exception else getattr(ff, str(func))
@@ -301,7 +301,7 @@ class Executor:
                         func_call = self.run_map
                     elif name == Operator.MAP2: 
                         func_call = self.run_map2
-                    elif name == Operator.REDUCE:
+                    elif name == Operator.REDUCEPARTITIONS:
                         func_call = self.run_reduce
                     elif name == Operator.SOURCE and func == Function.NODE:
                         func_call = self.run_node_reference

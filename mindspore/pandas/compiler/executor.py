@@ -259,7 +259,7 @@ class Executor:
             assert(0)
         if fn is None:
             raise error
-        if name == Operator.REDUCE:
+        if name == Operator.REDUCEPARTITIONS:
             actual_reduce_node_id = list(_graph.graph.nodes)[0]
             axis = _graph.graph.nodes[actual_reduce_node_id]['args']['axis']
             return qc.reduce(input_frame, fn, axis) 
@@ -348,7 +348,7 @@ class Executor:
                     elif func == Function.UDF:
                         if self.graph.nodes[node_id]['name'] == Operator.MAP1:
                             func_call = self.run_map
-                        elif self.graph.nodes[node_id]['name'] == Operator.REDUCE:
+                        elif self.graph.nodes[node_id]['name'] == Operator.REDUCEPARTITIONS:
                             func_call = self.run_reduce
                         elif self.graph.nodes[node_id]['name'] == Operator.REDUCEBYKEY:
                             func_call = self.run_reduce_key

@@ -345,7 +345,7 @@ class EagerExecutor:
                     elif func == Function.UDF:
                         if self.graph.nodes[node_id]['name'] == Operator.MAP1:
                             func_call = self.run_map
-                        elif self.graph.nodes[node_id]['name'] == Operator.REDUCE:
+                        elif self.graph.nodes[node_id]['name'] == Operator.REDUCEPARTITIONS:
                             func_call = self.run_reduce
                         else:
                             print("UDF function not supported", name)

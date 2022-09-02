@@ -146,8 +146,6 @@ class DataFrame():
                 raise ValueError("limit must be greater than 0")
         output_dataframe = self._qc.fillna(
             self,
-            squeeze_self=False,
-            squeeze_value=False,
             value=value,
             method=method,
             axis=axis,

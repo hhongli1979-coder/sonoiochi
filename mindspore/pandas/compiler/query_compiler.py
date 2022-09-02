@@ -370,8 +370,6 @@ class QueryCompiler:
 
     @classmethod
     def fillna(cls, input_dataframe, **kwargs):
-        squeeze_self = kwargs.pop("squeeze_self", False)
-        squeeze_value = kwargs.pop("squeeze_value", False)
         axis = kwargs.get("axis", 0)
         value = kwargs.pop("value")
         method = kwargs.get("method", None)
@@ -1671,8 +1669,8 @@ class QueryCompiler:
     def reduce(cls, input_dataframe, fn, axis=0):
         frame = input_dataframe.backend_frame.reduce(func=fn, axis=axis)
         # Reduce may not be the last op, and want to be consistent with prev type
-        if isinstance(input_dataframe, mpd.DataFrame):
-            # Temporal cheat solution to convert to Series for aggr fn
+        if isinstance(input_dataframe, mpd.DataFrame) and (frame.shape[0] == 1 or frame.shape[1] == 1):
+            # Temporal cheat solution to convert to Series for aggr fn (and if we expect them to be series)
             return mpd.Series(data=frame)
         else:
             return type(input_dataframe)(data=frame)

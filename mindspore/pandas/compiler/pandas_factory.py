@@ -174,8 +174,13 @@ class Fillna:
 
     def __call__(self, df):
         if self.is_series:
-            return df.fillna(value=self.value.to_frame(name='__unsqueeze_series__'), **self.kwargs)
-        return df.fillna(value=self.value, **self.kwargs)
+            res = df.fillna(value=self.value.to_frame(name='__unsqueeze_series__'), **self.kwargs)
+        else:
+            res = df.fillna(value=self.value, **self.kwargs)
+        if self.kwargs['inplace']:
+            return df
+        else:
+            return res
 
 
 class Sum:

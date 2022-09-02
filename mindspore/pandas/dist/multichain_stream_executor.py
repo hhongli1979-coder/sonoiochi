@@ -86,7 +86,7 @@ class MultichainStreamExecutor:
                         fn = getattr(ff,str(func))
                     self.build_map(op_chain, node_id, fn)
                     
-                elif name == Operator.REDUCE:
+                elif name == Operator.REDUCEPARTITIONS:
                     if func == Function.SUM:
                         fn = ff.math_op('add')
                     elif func == Function.UDF:
@@ -114,7 +114,7 @@ class MultichainStreamExecutor:
                 elif name == Operator.SOURCE and func != Function.NODE:
                     ##the frame is included in the graph as a cached result
                     self.build_source_ref(op_chain, node_id, self.exec_plan)
-                    
+
                 else: 
                     pass
                     #print("ignoring as simple refernece... ", node_id, func, name)

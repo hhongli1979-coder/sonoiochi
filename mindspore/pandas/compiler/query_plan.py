@@ -50,8 +50,9 @@ class Operator(Enum):
     REDUCEBYKEY = 17
     SOURCEREP = 18
     MAP2 = 19
-    SETITEM = 20
-    AUX = 21
+    REDUCEPARTITIONS = 20
+    SETITEM = 21
+    AUX = 22
 
     def __str__(self):
         str_map: dict = {
@@ -71,6 +72,7 @@ class Operator(Enum):
             Operator.MAP1: 'Map',
             Operator.MAP2: 'Map2',
             Operator.REDUCE: 'Reduce',
+            Operator.REDUCEPARTITIONS: 'ReducePartitions',
             Operator.REGION: 'Region',
             Operator.TASKCHAIN: 'TaskChain',
             Operator.REDUCEBYKEY: 'ReduceByKey',
@@ -195,7 +197,7 @@ fn_op_map: dict = {
     Function.NODE: Operator.SOURCE,
     Function.GETITEM: Operator.MAP1,
     Function.SETITEM: Operator.MAP2,
-    Function.APPLY: Operator.MAP1,
+    Function.APPLY: Operator.REDUCEPARTITIONS,
     Function.REPLACE: Operator.MAP1,
     Function.DROP: Operator.MAP1,
     Function.FILLNA: Operator.MAP1,
