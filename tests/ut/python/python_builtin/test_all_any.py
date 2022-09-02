@@ -104,6 +104,23 @@ def test_fallback_all_numpy():
     assert (not x) and y
 
 
+def test_fallback_all_dict():
+    """
+    Feature: JIT Fallback
+    Description: Test all(dict) in graph mode
+    Expectation: No exception
+    """
+
+    @ms_function
+    def foo():
+        x = {"": 1, "2": 2}
+        y = {"1": 1, "2": 2}
+        return all(x), all(y)
+
+    x, y = foo()
+    assert (not x) and y
+
+
 def test_fallback_any_tuple_number():
     """
     Feature: JIT Fallback
@@ -183,6 +200,23 @@ def test_fallback_any_numpy():
     def foo():
         x = np.array([0, 0, 0])
         y = np.array([1, 0])
+        return any(x), any(y)
+
+    x, y = foo()
+    assert (not x) and y
+
+
+def test_fallback_any_dict():
+    """
+    Feature: JIT Fallback
+    Description: Test any(dict) in graph mode
+    Expectation: No exception
+    """
+
+    @ms_function
+    def foo():
+        x = {"": 1}
+        y = {"1": 1, "2": 2}
         return any(x), any(y)
 
     x, y = foo()

@@ -1828,9 +1828,16 @@ def ms_abs(x):
 def ms_all(x):
     """Implementation of `all`."""
     if isinstance(x, Tensor):
-        return all_(x.astype(mstype.bool_))
+        if all_(x.astype(mstype.bool_)):
+            return True
+        return False
+    if isinstance(x, dict):
+        x = x.keys()
     for element in x:
-        if not element:
+        if F.isconstant(element):
+            if not cast_to_bool(element):
+                return False
+        elif not element:
             return False
     return True
 
@@ -1838,9 +1845,16 @@ def ms_all(x):
 def ms_any(x):
     """Implementation of `any`."""
     if isinstance(x, Tensor):
-        return any_(x.astype(mstype.bool_))
+        if any_(x.astype(mstype.bool_)):
+            return True
+        return False
+    if isinstance(x, dict):
+        x = x.keys()
     for element in x:
-        if element:
+        if F.isconstant(element):
+            if cast_to_bool(element):
+                return True
+        elif element:
             return True
     return False
 
@@ -1859,13 +1873,16 @@ def ms_round(*data):
     len_data = len(data)
     if len_data <= 0 or len_data > 2:
         const_utils.raise_type_error("round() requires 1 or 2 arguments.")
+    if isinstance(data[0], Tensor) and len_data == 2:
+        const_utils.raise_type_error("When the first input to round is Tensor, do not support second digit input.")
     if len_data == 1 or data[1] is None:
         x = data[0]
         if isinstance(x, Tensor):
             return round_(x)
         return constant_round(x)
-    if isinstance(data[0], Tensor) or isinstance(data[1], Tensor):
-        const_utils.raise_type_error("When applying round() to tensor, only one tensor is supported as input.")
+    digit = data[1]
+    if digit is not None and not isinstance(digit, int):
+        const_utils.raise_type_error("The second input to digit can only be int or None.")
     return constant_round(*data)
 
 
@@ -1891,6 +1908,8 @@ def str_func(*data):
 
 @constexpr
 def cast_to_bool(data):
+    if isinstance(data, Tensor_):
+        data = Tensor(data)
     return bool(data)
 
 

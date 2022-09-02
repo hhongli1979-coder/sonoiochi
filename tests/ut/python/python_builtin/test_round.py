@@ -167,4 +167,4 @@ def test_fallback_round_with_input_n_not_int():
         return x
     with pytest.raises(TypeError) as ex:
         foo()
-    assert "cannot be interpreted as an integer" in str(ex.value)
+    assert "The second input to digit can only be int or None." in str(ex.value)
