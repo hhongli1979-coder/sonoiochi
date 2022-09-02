@@ -36,6 +36,7 @@
 #include "minddata/dataset/text/kernels/to_number_op.h"
 #include "minddata/dataset/text/kernels/to_vectors_op.h"
 #include "minddata/dataset/text/kernels/truncate_sequence_pair_op.h"
+#include "minddata/dataset/text/kernels/truncate_op.h"
 #include "minddata/dataset/text/kernels/unicode_char_tokenizer_op.h"
 #include "minddata/dataset/text/kernels/wordpiece_tokenizer_op.h"
 #ifndef _WIN32
@@ -558,6 +559,31 @@ Status TruncateSequencePairOperation::ValidateParams() {
 std::shared_ptr<TensorOp> TruncateSequencePairOperation::Build() {
   std::shared_ptr<TruncateSequencePairOp> tensor_op = std::make_shared<TruncateSequencePairOp>(max_length_);
   return tensor_op;
+}
+
+// TruncateOperation
+TruncateOperation::TruncateOperation(int32_t max_seq_len) : max_seq_len_(max_seq_len) {}
+
+Status TruncateOperation::ValidateParams() {
+  if (max_seq_len_ < 0) {
+    std::string err_msg = "Truncate : The parameter max_seq_len must be greater than or equal to 0: " +
+                          std::to_string(max_seq_len_);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+
+  return Status::OK();
+}
+
+std::shared_ptr<TensorOp> TruncateOperation::Build() {
+  std::shared_ptr<TruncateOp> tensor_op = std::make_shared<TruncateOp>(max_seq_len_);
+  return tensor_op;
+}
+
+Status TruncateOperation::to_json(nlohmann::json *out_json) {
+  nlohmann::json args; 
+  args["max_seq_len"] = max_seq_len_; 
+  *out_json = args; 
+  return Status::OK();
 }
 
 // UnicodeCharTokenizerOperation

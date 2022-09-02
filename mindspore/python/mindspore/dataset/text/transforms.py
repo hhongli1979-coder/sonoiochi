@@ -51,7 +51,7 @@ from .utils import JiebaMode, NormalizeForm, to_str, SPieceTokenizerOutType, SPi
 from .validators import check_lookup, check_jieba_add_dict, check_to_vectors, \
     check_jieba_add_word, check_jieba_init, check_with_offsets, check_unicode_script_tokenizer, \
     check_wordpiece_tokenizer, check_regex_replace, check_regex_tokenizer, check_basic_tokenizer, check_ngram, \
-    check_pair_truncate, check_to_number, check_bert_tokenizer, check_python_tokenizer, check_slidingwindow, \
+    check_pair_truncate, check_truncate , check_to_number, check_bert_tokenizer, check_python_tokenizer, check_slidingwindow, \
     check_sentence_piece_tokenizer
 from ..core.datatypes import mstype_to_detype
 from ..core.validator_helpers import replace_none
@@ -598,6 +598,44 @@ class TruncateSequencePair(TextTensorOperation):
 
     def parse(self):
         return cde.TruncateSequencePairOperation(self.max_length)
+
+class Truncate(TextTensorOperation):
+    """
+    Truncate a pair of rank 1 or 2 tensors such that the length is less than max_length.
+
+    This operation takes one input tensors and returns one output Tensors.
+
+    Args:
+        max_seq_len (int): Maximum length required.
+
+    Raises:
+        TypeError: If `max_length` is not of type int.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> dataset = ds.NumpySlicesDataset(data={"col1": [[1, 2, 3, 4, 5, 6]]})
+        >>> # Data before
+        >>> # |        col1        |
+        >>> # +--------------------+
+        >>> # | [1, 2, 3, 4, 5, 6] |
+        >>> # +--------------------+
+        >>> truncate_op = text.Truncate(max_seq_len=4)
+        >>> dataset = dataset.map(operations=truncate_op)
+        >>> # Data after
+        >>> # |       col1     | 
+        >>> # +----------------+
+        >>> # |  [1, 2, 3, 4]  |
+        >>> # +----------------+
+    """
+    @check_truncate
+    def __init__(self, max_seq_len):
+        super().__init__()
+        self.max_seq_len = max_seq_len
+
+    def parse(self):
+        return cde.TruncateOperation(self.max_seq_len)
 
 
 class UnicodeCharTokenizer(TextTensorOperation):

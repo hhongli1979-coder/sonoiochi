@@ -392,6 +392,18 @@ std::shared_ptr<TensorOperation> TruncateSequencePair::Parse() {
   return std::make_shared<TruncateSequencePairOperation>(data_->max_length_);
 }
 
+// Truncate
+struct Truncate::Data {
+  explicit Data(int32_t max_seq_len) : max_seq_len_(max_seq_len) {}
+  int32_t max_seq_len_;
+};
+
+Truncate::Truncate(int32_t max_seq_len) : data_(std::make_shared<Data>(max_seq_len)) {}
+
+std::shared_ptr<TensorOperation> Truncate::Parse() {
+  return std::make_shared<TruncateOperation>(data_->max_seq_len_);
+}
+
 // UnicodeCharTokenizer
 struct UnicodeCharTokenizer::Data {
   explicit Data(bool with_offsets) : with_offsets_(with_offsets) {}

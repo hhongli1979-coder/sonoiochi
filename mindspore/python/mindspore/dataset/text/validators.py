@@ -454,6 +454,19 @@ def check_pair_truncate(method):
     return new_method
 
 
+def check_truncate(method):
+    """Wrapper method to check the parameters of number of truncate."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [data], _ = parse_user_args(method, *args, **kwargs)
+        type_check(data, (int,), "data")
+        check_value(data,(0,INT32_MAX),"data")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+    
 def check_to_number(method):
     """A wrapper that wraps a parameter check to the original function (ToNumber)."""
 

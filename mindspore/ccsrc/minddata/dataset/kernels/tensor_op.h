@@ -139,6 +139,7 @@ constexpr char kRegexTokenizerOp[] = "RegexTokenizerOp";
 constexpr char kToNumberOp[] = "ToNumberOp";
 constexpr char kToVectorsOp[] = "ToVectorsOp";
 constexpr char kTruncateSequencePairOp[] = "TruncateSequencePairOp";
+constexpr char kTruncateOp[] = "TruncateOp";
 constexpr char kUnicodeCharTokenizerOp[] = "UnicodeCharTokenizerOp";
 constexpr char kUnicodeScriptTokenizerOp[] = "UnicodeScriptTokenizerOp";
 constexpr char kWhitespaceTokenizerOp[] = "WhitespaceTokenizerOp";

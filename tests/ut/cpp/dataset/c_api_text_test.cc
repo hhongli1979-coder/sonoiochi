@@ -2182,6 +2182,202 @@ TEST_F(MindDataTestPipeline, TestTruncateSequencePairFail) {
   EXPECT_EQ(iter, nullptr);
 }
 
+/// Feature: Truncate op
+/// Description: Test Truncate basic usage max_seq_len less length
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestTruncateSuccess1Dless) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTruncateSuccess1Dless.";
+  // Testing basic Truncate
+
+ // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTextFileDataset/1.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+// Create white_tokenizer operation on ds
+  std::shared_ptr<TensorTransform> white_tokenizer = std::make_shared<text::WhitespaceTokenizer>();
+  EXPECT_NE(white_tokenizer, nullptr); 
+
+  // Create a truncate operation on ds
+  std::shared_ptr<TensorTransform> truncate = std::make_shared<text::Truncate>(3);
+  EXPECT_NE(truncate, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({white_tokenizer , truncate}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::string>> expected = {{"This", "is", "a"},
+                                                    {"Be", "happy", "every"},
+                                                    {"Good", "luck", "to"} };
+  
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Truncate op
+/// Description: Test Truncate basic usage max_seq_len than length
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestTruncateSuccess1Dthan) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTruncateSuccess1Dthan.";
+  // Testing basic Truncate
+
+ // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTextFileDataset/1.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+// Create white_tokenizer operation on ds
+  std::shared_ptr<TensorTransform> white_tokenizer = std::make_shared<text::WhitespaceTokenizer>();
+  EXPECT_NE(white_tokenizer, nullptr); 
+
+  // Create a truncate operation on ds
+  std::shared_ptr<TensorTransform> truncate = std::make_shared<text::Truncate>(7);
+  EXPECT_NE(truncate, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({white_tokenizer , truncate}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::string>> expected = {{"This", "is", "a", "text", "file."},
+                                                    {"Be", "happy", "every", "day."},
+                                                    {"Good", "luck", "to", "everyone."} };
+  
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Truncate op
+/// Description: Test Truncate 2 Dimension
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestTruncateSuccess2D) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTruncateSuccess.";
+  // Testing basic Truncate
+
+ // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTextFileDataset/3.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+// Create white_tokenizer operation on ds
+  std::shared_ptr<TensorTransform> white_tokenizer = std::make_shared<text::WhitespaceTokenizer>();
+  EXPECT_NE(white_tokenizer, nullptr); 
+
+  // Create a truncate operation on ds
+  std::shared_ptr<TensorTransform> truncate = std::make_shared<text::Truncate>(2);
+  EXPECT_NE(truncate, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({white_tokenizer , truncate}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::string>> expected = {{{"1","2"}, {"2","3"},{"4","5"}}};
+  
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["text"];
+
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 1);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Truncate op
+/// Description: Test the incorrect parameter of Truncate interface
+/// Expectation: Error message is logged, and CreateIterator() for invalid pipeline returns nullptr
+TEST_F(MindDataTestPipeline, TestTruncateFail1) {
+  // Testing the incorrect parameter of Truncate interface.
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTruncateFail1.";
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTextFileDataset/1.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Testing the parameter max_seq_len less than 0
+  // Create a truncate operation on ds
+  std::shared_ptr<TensorTransform> truncate = std::make_shared<text::Truncate>(-1);
+  EXPECT_NE(truncate, nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({truncate});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid Truncate input (The parameter max_seq_len must be greater than  0)
+  EXPECT_EQ(iter, nullptr);
+
+}
+
 /// Feature: Ngram op
 /// Description: Test parameters for Ngram interface
 /// Expectation: Output is equal to the expected output

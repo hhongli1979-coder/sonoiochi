@@ -25,6 +25,7 @@
 #include "minddata/dataset/text/fast_text.h"
 #include "minddata/dataset/text/glove.h"
 #include "minddata/dataset/text/vectors.h"
+#include "mindspore/ccsrc/minddata/dataset/text/kernels/truncate_op.h"
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
@@ -2816,4 +2817,45 @@ TEST_F(MindDataTestExecute, TestResampleWithInvalidArg) {
   Status res_02 = Transform_02(input_02, &input_02);
   // Expect failure, new_freq can not be negative.
   EXPECT_FALSE(res_02.IsOk());
+}
+
+/// Feature: Truncate op
+/// Description: Test TruncateOp basic usage(string)
+/// Expectation: Output is equal to the expected output  
+TEST_F(MindDataTestExecute, TestTruncateOp_str) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestTruncateOp_str.";
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateFromVector(std::vector<std:: string>({"hello", "hhx", "hyx", "world", "this", "is"}), &input);
+
+  std::shared_ptr<Tensor> output;
+  std::shared_ptr<TruncateOp> op = std::make_shared<TruncateOp>(3);
+  Status s = op->Compute(input, &output);
+  ASSERT_TRUE(s.IsOk());
+  std::shared_ptr<Tensor> output2;
+  std::shared_ptr<TruncateOp> op2 = std::make_shared<TruncateOp>(7);
+  Status s2 = op2->Compute(input, &output2);
+  ASSERT_TRUE(s2.IsOk());
+
+  std::shared_ptr<Tensor> out;
+  Tensor::CreateFromVector(std::vector<std:: string>({"hello", "hhx", "hyx"}), &out);
+  std::shared_ptr<Tensor> out2;
+  Tensor::CreateFromVector(std::vector<std:: string>({"hello", "hhx", "hyx", "world", "this", "is"}), &out2);
+  
+  ASSERT_EQ(*out, *output);
+  ASSERT_EQ(*out2, *output2);
+  MS_LOG(INFO) << "TestTruncateOp_str end.";
+}
+
+/// Feature: Truncate op
+/// Description: Test TruncateOp basic usage
+/// Expectation: get false status
+TEST_F(MindDataTestExecute, TestTruncateOp_false) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestTruncateOp_false.";
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateFromVector(std::vector<float>({0.1, 0.2, 0.3, 0.4, 0.5, 0.6}), &input);
+  std::shared_ptr<Tensor> output;
+  std::shared_ptr<TruncateOp> op = std::make_shared<TruncateOp>(3);
+  Status s = op->Compute(input, &output);
+  EXPECT_FALSE(s.IsOk());
+  MS_LOG(INFO) << "TestTruncateOp_false end.";
 }

@@ -893,6 +893,35 @@ class MS_API TruncateSequencePair final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Truncate a pair of rank-1or2 tensors such that the total length is less than max_seq_len
+class MS_API Truncate final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] max_seq_len Maximum length required.
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto truncate_op = text::Truncate(5);
+  ///
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({truncate_op},   // operations
+  ///                            {"text"});       // input columns
+  /// \endcode
+  explicit Truncate(int32_t max_seq_len);
+
+  /// \brief Destructor
+  ~Truncate() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to the TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Tokenize a scalar tensor of UTF-8 string to Unicode characters.
 class MS_API UnicodeCharTokenizer final : public TensorTransform {
  public:

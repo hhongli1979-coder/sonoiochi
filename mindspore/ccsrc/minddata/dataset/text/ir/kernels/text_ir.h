@@ -50,6 +50,7 @@ constexpr char kSlidingWindowOperation[] = "SlidingWindow";
 constexpr char kToNumberOperation[] = "ToNumber";
 constexpr char kToVectorsOperation[] = "ToVectors";
 constexpr char kTruncateSequencePairOperation[] = "TruncateSequencePair";
+constexpr char kTruncateOperation[] = "Truncate";
 constexpr char kUnicodeCharTokenizerOperation[] = "UnicodeCharTokenizer";
 constexpr char kUnicodeScriptTokenizerOperation[] = "UnicodeScriptTokenizer";
 constexpr char kWhitespaceTokenizerOperation[] = "WhitespaceTokenizer";
@@ -344,6 +345,24 @@ class TruncateSequencePairOperation : public TensorOperation {
 
  private:
   int32_t max_length_;
+};
+
+class TruncateOperation : public TensorOperation {
+ public:
+  explicit TruncateOperation(int32_t max_seq_len);
+
+  ~TruncateOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kTruncateOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
+
+ private:
+  int32_t max_seq_len_;
 };
 
 class UnicodeCharTokenizerOperation : public TensorOperation {
