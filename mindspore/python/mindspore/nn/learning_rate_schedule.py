@@ -21,7 +21,7 @@ import math
 from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.nn.cell import Cell
-from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Validator as validator, Rel
 
 
 class LearningRateSchedule(Cell):
@@ -492,11 +492,102 @@ class WarmUpLR(LearningRateSchedule):
         return self.learning_rate * warmup_percent
 
 
+class OneCycleLR(LearningRateSchedule):
+    def __init__(self, max_lr, total_steps=None, epochs=None, steps_per_epoch=None, pct_start=0.3,
+                 anneal_strategy='cos', div_factor=25, final_div_factor=10000, three_phase=False):
+        super(OneCycleLR, self).__init__()
+
+        if total_steps is None and epochs is None and steps_per_epoch is None:
+            raise ValueError(f"For one_cycle_lr, you should define total_steps or epochs with steps_per_epoch."
+                             f"But got total_steps: {total_steps}, epochs: {epochs} and steps_per_epoch: {steps_per_epoch}."
+                             )
+        if total_steps is not None:
+            self.total_steps = validator.check_positive_int(total_steps, 'total_steps')
+        else:
+            validator.check_positive_int(epochs, 'epochs')
+            validator.check_positive_int(steps_per_epoch, 'steps_per_epoch')
+            self.total_steps = epochs * steps_per_epoch
+
+        self.max_lr = validator.check_non_negative_float(max_lr, 'max_lr')
+        self.pct_start = validator.check_float_range(pct_start, 0, 1, Rel.INC_NEITHER, arg_name='pct_start')
+        validator.check_string(anneal_strategy, ["cos", "linear"], "anneal_strategy")
+        self.anneal_strategy = '_cos' if anneal_strategy == 'cos' else '_linear'
+        self.three_phase = three_phase
+        if div_factor <= 0 or final_div_factor <= 0:
+            raise ValueError(f"For division factors in 'one_cycle_lr', they should be greater than 0. But got "
+                             f"'div_factor': {div_factor}, 'final_div_factor': {final_div_factor}.")
+
+        self.initial_lr = max_lr / div_factor
+        self.min_lr = max_lr / final_div_factor
+        self.phase_schedule = self._get_phase_schedule()
+
+    def construct(self, global_step):
+        curr_step, start_step = 0, 0
+        dtype = global_step.dtype
+        total_steps = P.Cast(self.total_steps, dtype)
+        if global_step > total_steps:
+            raise ValueError(f"For 'OneCycleLR', 'global_step' should <= 'total_steps'."
+                             f"But got 'global_step': {global_step}, 'total_steps': {total_steps}.")
+        for i, phase in enumerate(self.schedule_phase):
+            end_step = phase['end_step']
+            if global_step <= end_step:
+                pct = (curr_step - start_step) / (end_step - start_step)
+                start_lr = phase['start_lr']
+                end_lr = phase['end_lr']
+                lr = self.anneal_func(start_lr, end_lr, pct)
+                return lr
+            start_step = phase['end_step']
+
+    def _get_phase_schedule(self):
+        if self.three_phase:
+            schedule_phase = [
+                {
+                    'end_step': float(self.pct_start * self.total_steps) - 1,
+                    'start_lr': self.initial_lr,
+                    'end_lr': self.max_lr
+                },
+                {
+                    'end_step': float(self.pct_start * self.total_steps * 2) - 2,
+                    'start_lr': self.max_lr,
+                    'end_lr': self.initial_lr
+                },
+                {
+                    'end_step': self.total_steps - 1,
+                    'start_lr': self.initial_lr,
+                    'end_lr': self.min_lr
+                }
+            ]
+        else:
+            schedule_phase = [
+                {
+                    'end_step': float(self.pct_start * self.total_steps) - 1,
+                    'start_lr': self.initial_lr,
+                    'end_lr': self.max_lr
+                },
+                {
+                    'end_step': self.total_steps - 1,
+                    'start_lr': self.max_lr,
+                    'end_lr': self.min_lr
+                }
+            ]
+        return schedule_phase
+
+    @staticmethod
+    def _linear(start, end, pct):
+        return (end - start) * pct + start
+
+    @staticmethod
+    def _cos(start, end, pct):
+        cos_out = math.cos(math.pi * pct) + 1
+        return end + (start - end) / 2.0 * cos_out
+
+
 __all__ = [
     'ExponentialDecayLR',
     'NaturalExpDecayLR',
     'InverseDecayLR',
     'CosineDecayLR',
     'PolynomialDecayLR',
-    'WarmUpLR'
+    'WarmUpLR',
+    'OneCycleLR'
 ]
