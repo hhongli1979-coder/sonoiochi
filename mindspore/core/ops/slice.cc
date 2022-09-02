@@ -101,7 +101,7 @@ abstract::ShapePtr SliceInferShape(const PrimitivePtr &primitive, const std::vec
   }
   (void)CheckAndConvertUtils::CheckPositiveVector("input_begin", input_begin_value, prim_name);
   for (size_t i = 0; i < rank; ++i) {
-    if (input_begin_value[i] + input_size_value[i] > input_x_shape[i]) {
+    if ((input_x_shape[i] != -1) && (input_begin_value[i] + input_size_value[i] > input_x_shape[i])) {
       MS_EXCEPTION(ValueError) << "For Slice, the sum of begin_shape[" << i << "] and size_shape[" << i
                                << "] must be no greater than input_x_shape[" << i << "].";
     }

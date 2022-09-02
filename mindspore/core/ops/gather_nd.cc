@@ -40,9 +40,15 @@ abstract::ShapePtr GatherNdInferShape(const PrimitivePtr &primitive, const std::
   for (size_t i = 0; i < indices_rank - 1; i++) {
     output_shape.push_back(indices_shape[i]);
   }
-  for (size_t i = LongToSize(indices_shape[indices_rank - 1]); i < input_rank; ++i) {
-    output_shape.push_back(input_shape[i]);
+
+  if (indices_shape[indices_rank - 1] < 0) {
+    output_shape.push_back(indices_shape[indices_rank - 1]);
+  } else {
+    for (size_t i = LongToSize(indices_shape[indices_rank - 1]); i < input_rank; ++i) {
+      output_shape.push_back(input_shape[i]);
+    }
   }
+
   return std::make_shared<abstract::Shape>(output_shape);
 }
 

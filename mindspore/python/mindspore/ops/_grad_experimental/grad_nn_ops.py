@@ -203,6 +203,8 @@ def get_bprop_upsample_nearest_3d(self):
     scales = self.scales
     def bprop(x, out, dout):
         x_shape = P.Shape()(x)
+        if is_shape_unknown(x):
+            x_shape = P.TensorShape()(x)
         grad_op = UpsampleNearest3DGrad(x_shape, output_size, scales)
         dx = grad_op(dout)
         return (dx,)
@@ -218,6 +220,9 @@ def get_bprop_upsample_trilinear_3d(self):
     align_corners = self.align_corners
     def bprop(x, out, dout):
         input_size = P.Shape()(x)
+        if is_shape_unknown(x):
+            input_size = P.TensorShape()(x)
+        # TODO:UpsampleTrilinear3DGrad not support dynamic in excel
         grad_op = UpsampleTrilinear3DGrad(input_size, output_size, scales, align_corners)
         dx = grad_op(dout)
         return (dx,)

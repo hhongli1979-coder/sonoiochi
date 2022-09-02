@@ -348,6 +348,10 @@ def make_begin(shp):
     begin = tuple([0 for _ in shp])
     return begin
 
+def make_dynamic_begin(shp):
+    """Creates a tuple with zero according to the shape."""
+    begin = zeros_like(shp)
+    return begin
 
 @bprop_getters.register(P.Padding)
 def get_bprop_padding(self):
@@ -355,7 +359,12 @@ def get_bprop_padding(self):
 
     def bprop(x, out, dout):
         shp = shape_op(x)
-        begin = make_begin(shp)
+        begin = ()
+        if is_shape_unknown(shp):
+            shp = dyn_shape_op(x)
+            begin = make_dynamic_begin(shp)
+        else:
+            begin = make_begin(shp)
         dx = P.Slice()(dout, begin, shp)
         return (dx,)
 
