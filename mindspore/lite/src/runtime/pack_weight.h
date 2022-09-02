@@ -49,6 +49,7 @@ class PackWeight {
   void *ReplaceFp16Data(void *origin_fp16_data, size_t size);
   void FreePackWeight(std::vector<char *> model_bufs, bool all);
   void DeleteOriginModelBufInfo(const char *model_buf);
+  void FreePackWeightForSession();
 
  private:
   void FreePackedWeight(ModelConstWeight *weight);
@@ -61,6 +62,9 @@ class PackWeight {
   std::unordered_map<const char *, std::vector<int>> numa_model_buf_;
   std::unordered_map<const char *, std::vector<char *>> model_buf_map_;
   std::unordered_map<void *, void *> fp16_fp32_data_pair_;
+  // numa id <=> allocator
+  // different numa nodes use different allocators, and the same numa node uses only one allocator
+  std::unordered_map<int, std::shared_ptr<Allocator>> numa_allocators_;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_PACK_WEIGHT_H_

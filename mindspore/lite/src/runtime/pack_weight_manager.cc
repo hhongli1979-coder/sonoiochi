@@ -197,4 +197,13 @@ void PackWeightManager::DeleteOriginModelBufInfo(const char *model_buf) {
 #endif
   return;
 }
+
+void PackWeightManager::FreePackWeightForSession() {
+#ifdef SHARING_MODEL_WEIGHT
+  if (pack_weight_ != nullptr) {
+    pack_weight_->FreePackWeightForSession();
+  }
+#endif
+  return;
+}
 }  // namespace mindspore::lite
