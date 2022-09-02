@@ -156,7 +156,7 @@ class Optimizer(Cell):
         # validator.check_value_type("loss_scale", loss_scale, [float], self.cls_name)
         # validator.check_positive_float(loss_scale, "loss_scale", self.cls_name)
         # self.loss_scale = loss_scale
-        if not math.isclose(loss_scale, 1.0):
+        if loss_scale != 1.0:
             raise Exception("loss_scale has been deprecated")
         self.dynamic_weight_decay = False
         self.grad_centralization = False
