@@ -23,6 +23,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/scatter_functor_impl.cuh"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -32,15 +33,14 @@ static const std::map<std::string, ScatterFunctorType> kScatterFunctorTypeMap = 
   {"ScatterMax", SCATTER_FUNC_MAX},       {"ScatterMin", SCATTER_FUNC_MIN},
 };
 
-template <typename T, typename S>
 class ScatterFunctorGPUKernelMod : public NativeGpuKernelMod, public MatchKernelHelper<ScatterFunctorGPUKernelMod> {
  public:
-  ScatterFunctorGPUKernelMod() { ResetResource(); }
+  ScatterFunctorGPUKernelMod() = default; 
   ~ScatterFunctorGPUKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    stream_ptr_ = cuda_stream;
+    cuda_stream_ = stream_ptr;
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
@@ -60,6 +60,7 @@ class ScatterFunctorGPUKernelMod : public NativeGpuKernelMod, public MatchKernel
   size_t inner_size_;
   size_t indices_size_;
   size_t updates_size_;
+  void *cuda_stream_{nullptr};
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -77,10 +77,10 @@ bool ScatterArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Addre
   };
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kScatterArithmeticInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kScatterArithmeticOutputsNum, kernel_name_);
-  auto *input = reinterpret_cast<T *>(inputs[INPUT_INDEX_]->addr);
-  auto *indices = reinterpret_cast<int *>(inputs[INDICES_INDEX_]->addr);
-  auto *updates = reinterpret_cast<T *>(inputs[UPDATES_INDEX_]->addr);
-  auto *output = reinterpret_cast<T *>(outputs[OUTPUT_INDEX_]->addr);
+  auto *input = reinterpret_cast<T *>(inputs[0]->addr);
+  auto *indices = reinterpret_cast<int *>(inputs[1]->addr);
+  auto *updates = reinterpret_cast<T *>(inputs[2]->addr);
+  auto *output = reinterpret_cast<T *>(outputs[0]->addr);
   auto func_iter = scatter_arithmetic_func_map.find(kernel_name_);
   if (func_iter == scatter_arithmetic_func_map.end()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the current operator does not support this operation.";
@@ -97,7 +97,7 @@ bool ScatterArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Addre
       input[base_index_input + j] = func_iter->second(input[base_index_input + j], updates[base_index_updates + j]);
     }
   }
-  auto bufferSize = outputs[OUTPUT_INDEX_]->size;
+  auto bufferSize = outputs[0]->size;
   auto ret = memcpy_s(output, bufferSize, input, input_size_ * sizeof(T));
   if (ret != EOK) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memory copy failed. Error no: " << ret;
@@ -111,7 +111,7 @@ bool ScatterArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Addre
     &ScatterArithmeticCpuKernelMod::LaunchKernel<T>
 
 const ScatterArithmeticCpuKernelMod::ScatterSupportListType &ScatterArithmeticCpuKernelMod::GetFuncList() const {
-  static const ScatterArithmeticCpuKernelMod::ScatterNdSupportListType func_list = {
+  static const ScatterArithmeticCpuKernelMod::ScatterSupportListType func_list = {
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, int32_t)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat32,
                                      int32_t)},
