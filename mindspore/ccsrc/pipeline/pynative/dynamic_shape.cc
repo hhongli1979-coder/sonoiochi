@@ -168,6 +168,10 @@ void DynamicShape::SaveOutputDynamicShape(const FrontendOpRunInfoPtr &op_run_inf
 }
 
 void DynamicShape::SetDynamicInput(const py::object &cell, const py::args &args) {
+  if (py::isinstance<Cell>(cell)) {
+    auto c_cell = py::cast<CellPtr>(cell);
+    c_cell->set_dynamic_shape_input(true);
+  }
   auto &dynamic_index = feed_dynamic_input_[PyNativeAlgo::PyParser::GetIdByPyObj(cell)];
   dynamic_index.resize(args.size());
   for (size_t i = 0; i < args.size(); i++) {
