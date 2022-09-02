@@ -18,24 +18,22 @@
 
 namespace mindspore {
 namespace kernel {
-
+using ScatterFunctorKernelRunFunc = ScatterFunctorGPUKernelMod::KernelRunFunc;
+static const std::map<std::string, ScatterFunctorType> kScatterFunctorTypeMap = {
+  {"ScatterUpdate", SCATTER_FUNC_UPDATE}, {"ScatterAdd", SCATTER_FUNC_ADD}, {"ScatterSub", SCATTER_FUNC_SUB},
+  {"ScatterMax", SCATTER_FUNC_MAX},       {"ScatterMin", SCATTER_FUNC_MIN},
+};
 bool ScatterFunctorGPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
   auto iter = kScatterFunctorTypeMap.find(kernel_name_);
   if (iter == kScatterFunctorTypeMap.end()) {
     MS_LOG(EXCEPTION) << "Only support these scatter functors: "
-                      << Map2Str<std::map, ScatterNdFunctorType>(kScatterNdFunctorTypeMap) << " currently, but got "
+                      << Map2Str<std::map, kScatterFunctorTypeMap>(kScatterFunctorTypeMap) << " currently, but got "
                       << kernel_name_;
   }
   scatter_functor_type_ = iter->second;
-
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
-    return false;
-  }
-  if (scatter_nd_functor_type_ != SCATTER_ND_FUNC_UPDATE && (inputs[kIndex0]->GetDtype() == kNumberTypeBool)) {
-    const auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
     return false;
   }
   return true;
@@ -46,15 +44,15 @@ int ScatterFunctorGPUKernelMod::Resize(const BaseOperatorPtr &base_operator, con
                                        const std::map<uint32_t, tensor::TensorPtr> &) {
   size_t input_num = inputs.size();
   if (input_num != 3) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 3, but got " << input_num;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 3, but got " << input_num;
   }
   size_t output_num = outputs.size();
   if (output_num != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
   }
   auto input_shape = Convert2SizeTClipNeg(inputs[0]->GetShapeVector());
   if (input_shape.empty()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the input can not be empty";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input can not be empty";
   }
 
   if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
@@ -97,9 +95,9 @@ bool ScatterFunctorGPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inp
       &ScatterFunctorGPUKernelMod::LaunchKernel<T, S>                                                   \
   }
 
-const std::vector<std::pair<KernelAttr, KernelRunFunc>> &ScatterFunctorGPUKernelMod::GetFuncList() const {
+const std::vector<std::pair<KernelAttr, ScatterFunctorKernelRunFunc>> &ScatterFunctorGPUKernelMod::GetFuncList() const {
   if (kernel_name_ == "ScatterMax" || kernel_name_ == "ScatterMin") {
-    static const std::vector<std::pair<KernelAttr, KernelRunFunc>> max_min_func_list = {
+    static const std::vector<std::pair<KernelAttr, ScatterFunctorKernelRunFunc>> max_min_func_list = {
       // Data type: double
       DTYPE_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, kNumberTypeFloat64, kNumberTypeFloat64, double, int),
       DTYPE_REGISTER(kNumberTypeFloat64, kNumberTypeInt64, kNumberTypeFloat64, kNumberTypeFloat64, double, int64_t),
@@ -117,7 +115,7 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &ScatterFunctorGPUKernel
       DTYPE_REGISTER(kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt32, int32_t, int64_t),
     } return max_min_func_list;
   }
-  static const std::vector<std::pair<KernelAttr, KernelRunFunc>> other_func_list = {
+  static const std::vector<std::pair<KernelAttr, ScatterFunctorKernelRunFunc>> other_func_list = {
     // Data type: float
     DTYPE_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat32, float, int),
     DTYPE_REGISTER(kNumberTypeFloat32, kNumberTypeInt64, kNumberTypeFloat32, kNumberTypeFloat32, float, int64_t),

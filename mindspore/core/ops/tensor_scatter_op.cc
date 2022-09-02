@@ -96,10 +96,10 @@ TypePtr TensorScatterOpInferType(const PrimitivePtr &primitive, const std::vecto
   TypePtr x_type = input_args[0]->BuildType();
   TypePtr indices_type = input_args[1]->BuildType();
   TypePtr update_type = input_args[2]->BuildType();
-  const std::set<TypePtr> x_valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
+  const std::set<TypePtr> valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
                                          kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   const std::set<TypePtr> indices_valid_types = {kInt32, kInt64};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x_type", x_type, x_valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x_type", x_type, valid_types, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("indices_type", indices_type, indices_valid_types, prim_name);
   std::map<std::string, TypePtr> args = {{"x", x_type}, {"update", update_type}};
   return CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);

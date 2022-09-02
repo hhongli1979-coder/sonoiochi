@@ -49,6 +49,8 @@ class ScatterUpdateArithmeticCpuKernelMod : public NativeCpuKernelMod,
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
+  using ScatterUpdateSupportListType =
+    std::vector<std::pair<KernelAttr, ScatterUpdateArithmeticCpuKernelMod::KernelRunFunc>>;
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
@@ -59,7 +61,7 @@ class ScatterUpdateArithmeticCpuKernelMod : public NativeCpuKernelMod,
   size_t num_units_{0};
   size_t indices_unit_rank_{0};
   std::vector<size_t> out_strides_;
-}
+};
 }  // namespace kernel
 }  // namespace mindspore
 
