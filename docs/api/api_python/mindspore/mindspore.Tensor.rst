@@ -78,36 +78,6 @@ mindspore.Tensor
         - **ValueError** - 如果 `kernel_size`，`dilation`，`stride` 值小于等于0或者个数大于2。
         - **ValueError** - 如果 `padding_value` 值小于0或者个数大于2。
 
-    .. py:method:: argmin_with_value(axis=0, keep_dims=False)
-
-        根据指定的索引计算最小值，并返回索引和值。
-
-        在给定轴上计算输入Tensor的最小值，并且返回最小值和索引。
-
-        .. note::
-            在auto_parallel和semi_auto_parallel模式下，不能使用第一个输出索引。
-
-        .. warning::
-            - 如果有多个最小值，则取第一个最小值的索引。
-            - `axis` 的取值范围为[-dims, dims - 1]。`dims` 为输入Tensor的维度长度。
-
-        **参数：**
-
-        - **axis** (int) - 指定计算维度。默认值：0。
-        - **keep_dims** (bool) - 表示是否减少维度。如果为True，则输出维度和输入维度相同。如果为False，则减少输出维度。默认值：False。
-
-        **返回：**
-
-        tuple (Tensor)，表示2个Tensor组成的tuple，包含对应的索引和输入Tensor的最小值。
-
-        - **index** (Tensor) - 输入Tensor最小值的索引。如果 `keep_dims` 为True，则输出Tensor的shape为 :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)` 。否则，shape为 :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` 。
-        - **output_x** (Tensor) - 输入Tensor的最小值，其shape与索引相同。
-
-        **异常：**
-
-        - **TypeError** - `keep_dims` 不是bool。
-        - **TypeError** - `axis` 不是int。
-
     .. py:method:: argmax(axis=None)
 
         返回指定轴上最大值的索引。
@@ -188,7 +158,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **y** (Tensor) - 输入Tensor，shape应能在广播后与 `x` 相同，或 `x` 的shape在广播后与 `y` 相同。
+        - **y** (Tensor) - 输入Tensor。shape应能在广播后与 `x` 相同，或 `x` 的shape在广播后与 `y` 相同。
 
         **返回：**
 
@@ -1026,7 +996,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **axis** (Union[None, int, tuple of ints], optional) - 轴，在该轴方向上进行操作。默认情况下，使用扁平输入。如果该参数为整数元组，则在多个轴上选择最大值，而不是在单个轴或所有轴上进行选择。默认值：None。
+        - **axis** (Union[None, int, list, tuple of ints], optional) - 轴，在该轴方向上进行操作。默认情况下，使用扁平输入。如果该参数为整数元组，则在多个轴上选择最大值，而不是在单个轴或所有轴上进行选择。默认值：None。
         - **keepdims** (bool, optional) - 如果这个参数为True，被删去的维度保留在结果中，且维度大小设为1。有了这个选项，结果就可以与输入数组进行正确的广播运算。默认值：False。
         - **initial** (scalar, optional) - 输出元素的最小值。如果对空切片进行计算，则该参数必须设置。默认值：None。
         - **where** (bool Tensor, optional) - 一个bool数组，被广播以匹配数组维度和选择包含在降维中的元素。如果传递了一个非默认值，则还必须提供初始值。默认值：True。
@@ -1137,7 +1107,7 @@ mindspore.Tensor
 
         **参数：**
 
-        - **axis** (Union[None, int, tuple of ints], optional) - 轴，在该轴方向上进行操作。默认情况下，使用扁平输入。如果该参数为整数元组，则在多个轴上选择最小值，而不是在单个轴或所有轴上进行选择。默认值：None。
+        - **axis** (Union[None, int, list, tuple of ints], optional) - 轴，在该轴方向上进行操作。默认情况下，使用扁平输入。如果该参数为整数元组，则在多个轴上选择最小值，而不是在单个轴或所有轴上进行选择。默认值：None。
         - **keepdims** (bool, optional) - 如果这个参数为True，被删去的维度保留在结果中，且维度大小设为1。有了这个选项，结果就可以与输入数组进行正确的广播运算。默认值：False。
         - **initial** (scalar, optional) - 输出元素的最大值。如果对空切片进行计算，则该参数必须设置。默认值：None。
         - **where** (bool Tensor, optional) - 一个布尔数组，被广播以匹配数组维度和选择包含在降维中的元素。如果传递了一个非默认值，则还必须提供初始值。默认值：True。

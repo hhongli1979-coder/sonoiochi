@@ -525,7 +525,7 @@ def kl_div(logits, labels, reduction='mean'):
 
     Returns:
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
-        Otherwise it is a scalar.
+        Otherwise, it is a scalar.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -535,12 +535,16 @@ def kl_div(logits, labels, reduction='mean'):
         TypeError: If neither `logits` nor `labels` is a Tensor.
         TypeError: If dtype of `logits` or `labels` is not float32.
 
+    Note:
+        - Currently it does not support float64 on `Ascend`.
+        - It behaves the same as the mathematical definition only when `reduction` is set to `batchmean`.
+
     Examples:
         >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
         >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
-        >>> output = mindspore.ops.functional.kl_div(logits, labels, 'mean')
+        >>> output = mindspore.ops.functional.kl_div(logits, labels, 'sum')
         >>> print(output)
-        -0.23333333
+        -0.7
     """
     if reduction == 'batchmean':
         kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
@@ -806,7 +810,7 @@ def softsign(x):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore.ops import functional as F
@@ -1338,6 +1342,13 @@ def nll_loss(inputs, target, weight=None, ignore_index=-100, reduction='mean', l
     return ret
 
 
+def _masked_fill(inputs, mask, value):
+    _fill = _get_cache_prim(P.Fill)()
+    _select = _get_cache_prim(P.Select)()
+    masked_value = _fill(inputs.dtype, inputs.shape, value)
+    return _select(mask, masked_value, inputs)
+
+
 def _nll_loss(inputs, target, target_dim=-1, weight=None, ignore_index=None, reduction='none', label_smoothing=0.0):
     """nll loss inner function"""
     _neg = _get_cache_prim(P.Neg)()
@@ -1348,6 +1359,11 @@ def _nll_loss(inputs, target, target_dim=-1, weight=None, ignore_index=None, red
 
     if target.ndim == inputs.ndim - 1:
         target = target.expand_dims(target_dim)
+    if ignore_index is not None:
+        non_pad_mask = _equal(target, ignore_index)
+        target = _masked_fill(target, non_pad_mask, 0)
+    else:
+        non_pad_mask = target
     loss = _neg(_gather_d(inputs, target_dim, target))
     smooth_loss = _neg(inputs.sum(axis=target_dim, keepdims=True))
     if weight is not None:
@@ -1356,7 +1372,6 @@ def _nll_loss(inputs, target, target_dim=-1, weight=None, ignore_index=None, red
     else:
         loss_weights = _ones_like(loss)
     if ignore_index is not None:
-        non_pad_mask = _equal(target, ignore_index)
         loss = loss.masked_fill(non_pad_mask, 0.)
         loss_weights = loss_weights.masked_fill(non_pad_mask, 0.)
         smooth_loss = smooth_loss.masked_fill(non_pad_mask, 0.)
@@ -1584,7 +1599,7 @@ def mish(x):
         Tensor, with the same type and shape as the `x`.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Raises:
         TypeError: If dtype of `x` is neither float16 nor float32.

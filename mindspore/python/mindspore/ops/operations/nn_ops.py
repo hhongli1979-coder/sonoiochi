@@ -5232,9 +5232,8 @@ class KLDivLoss(Primitive):
     :math:`\ell(x, target)` represents `output`.
 
     Note:
-        On Ascend, float64 dtype is not currently supported.
-        The output aligns with the mathematical definition of KL divergence
-        only when `reduction` is set to 'batchmean'.
+        - Currently it does not support float64 on `Ascend`.
+        - It behaves the same as the mathematical definition only when `reduction` is set to `batchmean`.
 
     Args:
         reduction (str): Specifies the reduction to be applied to the output.
@@ -5242,7 +5241,6 @@ class KLDivLoss(Primitive):
 
             - On Ascend, the value of `reduction` must be one of 'batchmean', 'none' or 'sum'.
             - On GPU, the value of `reduction` must be one of 'mean', 'none' or 'sum'.
-            - On CPU, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
 
     Inputs:
         - **logits** (Tensor) - The input Tensor. The data type must be float16, float32 or float64.
@@ -5967,7 +5965,7 @@ class ApplyProximalAdagrad(Primitive):
         RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -6349,7 +6347,7 @@ class ApplyGradientDescent(Primitive):
         RuntimeError: If the data type of `var` and `delta` conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -7004,6 +7002,9 @@ class CTCGreedyDecoder(Primitive):
     Performs greedy decoding on the logits given in inputs.
 
     Refer to :func:`mindspore.ops.ctc_greedy_decoder` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
     """
 
     @prim_attr_register
@@ -8137,7 +8138,7 @@ class CTCLossV2(Primitive):
 
     Inputs:
         - **log_probs** (Tensor) - A tensor of shape (T, N, C), where T is input length, N is batch size and C is number
-            of classes (including blank).
+          of classes (including blank).
         - **targets** (Tensor) - A tensor of shape (N, S), where S is max target length, means the target sequences.
         - **input_lengths** (Union(Tuple, Tensor)) - A tuple or Tensor of shape(N). It means the lengths of the input.
         - **target_lengths** (Union(Tuple, Tensor)) - A tuple or Tensor of shape(N). It means the lengths of the target.
@@ -8184,7 +8185,7 @@ class CTCLossV2Grad(Primitive):
     Inputs:
         - **grad_out** (Tenosr) - Gradient renewal codfficient, A tensor for shape (N), where N is batch size.
         - **log_probs** (Tensor) - A tensor of shape (T, N, C), where T is input length, N is batch size and C is number
-            of classes (including blank).
+          of classes (including blank).
         - **targets** (Tensor) - A tensor of shape (N, S), where S is max target length, means the target sequences.
         - **input_lengths** (Union(tuple, Tensor)) - A tuple or Tensor of shape(N). It means the lengths of the input.
         - **target_lengths** (Union(tuple, Tensor)) - A tuple or Tensor of shape(N). It means the lengths of the target.
@@ -8289,7 +8290,7 @@ class Conv3DTranspose(PrimitiveWithInfer):
         where :math:`group` is the Args parameter.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Raises:
         TypeError: If `in_channel`, `out_channel` or `group` is not an int.

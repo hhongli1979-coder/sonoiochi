@@ -28,7 +28,6 @@ namespace mindspore {
 namespace {
 constexpr int kNumDeviceInfo = 2;
 constexpr int kNumIndex = 2;
-constexpr int kNumCoreDataLen = 3;
 constexpr int kNumMaxTaskQueueSize = 1000;
 constexpr int kNumPhysicalCoreThreshold = 16;
 constexpr int kDefaultWorkerNumPerPhysicalCpu = 2;
@@ -36,7 +35,7 @@ constexpr int kDefaultThreadsNum = 8;
 constexpr int kInvalidNumaId = -1;
 constexpr int kNumDefaultInterOpParallel = 4;
 
-std::vector<int> ParseCpusetFile() {
+std::vector<int> ParseCpusetFile(int *percentage) {
   std::vector<int> cpu_core = {};
   std::ifstream infile("/sys/fs/cgroup/cpuset/cpuset.cpus", std::ios::in);
   std::string line;
@@ -59,6 +58,28 @@ std::vector<int> ParseCpusetFile() {
       cpu_core.push_back(std::atoi(line.c_str()));
     }
   }
+  std::ifstream quota_file("/sys/fs/cgroup/cpu/cpu.cfs_quota_us", std::ios::in);
+  std::string quota_line;
+  getline(quota_file, quota_line);
+  if (quota_line[quota_line.size() - 1] == '\n') {
+    quota_line = quota_line.substr(0, quota_line.size() - 1);
+  }
+  auto quota = std::atoi(quota_line.c_str());
+  if (quota == -1) {
+    *percentage = -1;
+    return cpu_core;
+  }
+  std::ifstream period_file("/sys/fs/cgroup/cpu/cpu.cfs_period_us", std::ios::in);
+  std::string period_line;
+  getline(period_file, period_line);
+  if (period_line[period_line.size() - 1] == '\n') {
+    period_line = period_line.substr(0, period_line.size() - 1);
+  }
+  auto period = std::atoi(period_line.c_str());
+  if (period == 0) {
+    return {};
+  }
+  *percentage = quota / period;
   return cpu_core;
 }
 
@@ -243,7 +264,11 @@ Status ModelPool::SetBindStrategy(std::vector<std::vector<int>> *all_model_bind_
   }
   std::vector<int> all_core_list = {};
   if (!can_use_all_physical_core_) {
-    std::vector<int> can_use_core_list = ParseCpusetFile();
+    int percentage;
+    std::vector<int> can_use_core_list = ParseCpusetFile(&percentage);
+    if (percentage != -1) {
+      return kLiteFileError;
+    }
     std::sort(physical_core_list.begin(), physical_core_list.end());
     std::sort(logical_core_list.begin(), logical_core_list.end());
     std::vector<int> can_use_physical_list = {};
@@ -457,6 +482,12 @@ std::shared_ptr<Context> ModelPool::GetInitContext(const std::shared_ptr<RunnerC
     MS_LOG(ERROR) << "Init context failed. status=" << kLiteNullptr;
     return nullptr;
   }
+  if (!bind_core_available_) {
+    MS_LOG(WARNING) << "Cannot use all hardware resources, does not support core binding.";
+    context->SetThreadAffinity(mindspore::Power_NoBind);
+    std::vector<int> empty = {};
+    context->SetThreadAffinity(empty);
+  }
   return context;
 }
 
@@ -557,6 +588,7 @@ ModelPoolConfig ModelPool::CreateCpuModelPoolConfig(const std::shared_ptr<Runner
     context->SetInterOpParallelNum(init_context->GetInterOpParallelNum());
     if (init_context->GetThreadAffinityMode() != lite::NO_BIND) {
       // bind by core id
+      context->SetThreadAffinity(init_context->GetThreadAffinityMode());
       context->SetThreadAffinity(all_worker_bind_list[i]);
     } else {
       // not bind core , not use numa
@@ -598,7 +630,13 @@ ModelPoolConfig ModelPool::CreateCpuModelPoolConfig(const std::shared_ptr<Runner
 Status ModelPool::InitModelPoolBindList(const std::shared_ptr<Context> &init_context,
                                         std::vector<std::vector<int>> *bind_core_list,
                                         std::vector<int> *bind_numa_list) {
-  if (init_context->GetThreadAffinityMode() == lite::HIGHER_CPU) {
+  if (!bind_core_available_ || init_context->GetThreadAffinityMode() == lite::NO_BIND) {
+    auto status = SetWorkersNumaId(bind_numa_list);
+    if (status != kSuccess) {
+      MS_LOG(ERROR) << "set worker numa id failed in NO_BIND";
+      return kLiteError;
+    }
+  } else if (bind_core_available_ && init_context->GetThreadAffinityMode() == lite::HIGHER_CPU) {
     // The user specified the id of the bundled core
     if (is_user_core_list_) {
       auto user_core_list = init_context->GetThreadAffinityCoreList();
@@ -615,12 +653,6 @@ Status ModelPool::InitModelPoolBindList(const std::shared_ptr<Context> &init_con
     auto status = SetModelBindMode(bind_core_list, bind_numa_list, init_context);
     if (status != kSuccess) {
       MS_LOG(ERROR) << "SetModelBindMode failed.";
-      return kLiteError;
-    }
-  } else if (init_context->GetThreadAffinityMode() == lite::NO_BIND) {
-    auto status = SetWorkersNumaId(bind_numa_list);
-    if (status != kSuccess) {
-      MS_LOG(ERROR) << "set worker numa id failed in NO_BIND";
       return kLiteError;
     }
   } else {
@@ -669,19 +701,22 @@ ModelPoolConfig ModelPool::CreateModelPoolConfig(const std::shared_ptr<RunnerCon
 }
 
 std::vector<MSTensor> ModelPool::GetInputs() {
+  std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
   std::vector<MSTensor> inputs;
-  if (model_pool_inputs_.empty()) {
+  if (inputs_info_.empty()) {
     MS_LOG(ERROR) << "model input is empty.";
     return {};
   }
-  for (size_t i = 0; i < model_pool_inputs_.size(); i++) {
-    auto tensor = mindspore::MSTensor::CreateTensor(model_pool_inputs_.at(i).Name(),
-                                                    model_pool_inputs_.at(i).DataType(), {}, nullptr, 0);
+  for (size_t i = 0; i < inputs_info_.size(); i++) {
+    auto tensor =
+      mindspore::MSTensor::CreateTensor(inputs_info_.at(i).name, inputs_info_.at(i).data_type, {}, nullptr, 0);
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "create tensor failed.";
       return {};
     }
-    tensor->SetShape(model_pool_inputs_.at(i).Shape());
+    tensor->SetShape(inputs_info_.at(i).shape);
+    tensor->SetFormat(inputs_info_.at(i).format);
+    tensor->SetQuantParams(inputs_info_.at(i).quant_param);
     inputs.push_back(*tensor);
     delete tensor;
   }
@@ -689,19 +724,22 @@ std::vector<MSTensor> ModelPool::GetInputs() {
 }
 
 std::vector<MSTensor> ModelPool::GetOutputs() {
+  std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
   std::vector<MSTensor> outputs;
-  if (model_pool_outputs_.empty()) {
+  if (outputs_info_.empty()) {
     MS_LOG(ERROR) << "model output is empty.";
     return {};
   }
-  for (size_t i = 0; i < model_pool_outputs_.size(); i++) {
-    auto tensor = mindspore::MSTensor::CreateTensor(model_pool_outputs_.at(i).Name(),
-                                                    model_pool_outputs_.at(i).DataType(), {}, nullptr, 0);
+  for (size_t i = 0; i < outputs_info_.size(); i++) {
+    auto tensor =
+      mindspore::MSTensor::CreateTensor(outputs_info_.at(i).name, outputs_info_.at(i).data_type, {}, nullptr, 0);
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "create tensor failed.";
       return {};
     }
-    tensor->SetShape(model_pool_outputs_.at(i).Shape());
+    tensor->SetShape(outputs_info_.at(i).shape);
+    tensor->SetFormat(outputs_info_.at(i).format);
+    tensor->SetQuantParams(outputs_info_.at(i).quant_param);
     outputs.push_back(*tensor);
     delete tensor;
   }
@@ -748,6 +786,7 @@ Status ModelPool::CreateWorkers(char *graph_buf, size_t size, const ModelPoolCon
     auto ret = lite::PackWeightManager::GetInstance()->InitPackWeight(graph_buf, size, numa_node_id);
     MS_CHECK_FALSE_MSG(ret != kSuccess, kLiteError, "InitWeightManagerByBuf failed.");
     auto new_model_buf = lite::PackWeightManager::GetInstance()->GetNumaModelBuf(graph_buf, numa_node_id);
+    model_bufs_.push_back(new_model_buf);
     MS_CHECK_TRUE_MSG(new_model_buf != nullptr, kLiteError, "get model buf is nullptr from PackWeightManager");
     model_worker = std::make_shared<ModelWorker>();
     if (model_worker == nullptr) {
@@ -792,25 +831,64 @@ Status ModelPool::CreateWorkers(char *graph_buf, size_t size, const ModelPoolCon
   }
   // init model pool input and output
   if (model_worker != nullptr) {
-    model_pool_inputs_ = model_worker->GetInputs();
-    model_pool_outputs_ = model_worker->GetOutputs();
+    auto inputs = model_worker->GetInputs();
+    for (auto &tensor : inputs) {
+      TensorInfo tensor_info;
+      tensor_info.name = tensor.Name();
+      tensor_info.format = tensor.format();
+      tensor_info.data_type = tensor.DataType();
+      tensor_info.shape = tensor.Shape();
+      tensor_info.quant_param = tensor.QuantParams();
+      inputs_info_.push_back(tensor_info);
+    }
+    auto output = model_worker->GetOutputs();
+    for (auto &tensor : output) {
+      TensorInfo tensor_info;
+      tensor_info.name = tensor.Name();
+      tensor_info.format = tensor.format();
+      tensor_info.data_type = tensor.DataType();
+      tensor_info.shape = tensor.Shape();
+      tensor_info.quant_param = tensor.QuantParams();
+      outputs_info_.push_back(tensor_info);
+    }
   }
   return kSuccess;
 }
 
-bool ModelPool::CanUseAllPhysicalResources() {
-  can_use_core_num_ = ParseCpusetFile().size();
-  all_core_num_ = lite::GetCoreNum();
-  return can_use_core_num_ == all_core_num_;
+Status ModelPool::CanUseAllPhysicalResources(int *percentage) {
+  auto can_use_cores = ParseCpusetFile(percentage);
+  if (can_use_cores.empty()) {
+    MS_LOG(ERROR) << "parse cpu files failed, | can use core list: " << can_use_cores
+                  << " | percentage: " << *percentage;
+    return kLiteError;
+  }
+  if (*percentage == -1) {
+    can_use_core_num_ = can_use_cores.size();
+    all_core_num_ = lite::GetCoreNum();
+    can_use_all_physical_core_ = can_use_core_num_ == all_core_num_;
+  } else {
+    can_use_core_num_ = *percentage;
+    can_use_all_physical_core_ = false;
+  }
+  return kSuccess;
 }
 
 Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {
-  if (!CanUseAllPhysicalResources()) {
+  std::unique_lock<std::shared_mutex> l(model_pool_mutex_);
+  int percentage;
+  auto status = CanUseAllPhysicalResources(&percentage);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "parser sys file failed.";
+    return kLiteError;
+  }
+  if (percentage != -1) {
+    numa_available_ = false;
+    bind_core_available_ = false;
+  } else if (!can_use_all_physical_core_) {
     MS_LOG(INFO) << "the number of usable cores is less than the number of hardware cores of the machine.";
-    can_use_all_physical_core_ = false;
     numa_available_ = false;
   } else {
-    Status status = InitNumaParameter(runner_config);
+    status = InitNumaParameter(runner_config);
     if (status != kSuccess) {
       MS_LOG(ERROR) << "Init numa parameter failed.";
       return kLiteError;
@@ -822,7 +900,6 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
     MS_LOG(ERROR) << "CreateModelPoolConfig failed, context is empty.";
     return kLiteError;
   }
-  Status status;
   // create task queue for model pool
   predict_task_queue_ = std::make_shared<PredictTaskQueue>();
   if (predict_task_queue_ == nullptr) {
@@ -840,21 +917,16 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
   }
   // read model by path and init packed weight by buffer
   size_t size = 0;
-  auto graph_buf = lite::ReadFile(model_path.c_str(), &size);
-  if (graph_buf == nullptr) {
+  graph_buf_ = lite::ReadFile(model_path.c_str(), &size);
+  if (graph_buf_ == nullptr) {
     MS_LOG(ERROR) << "read file failed.";
     return kLiteNullptr;
   }
-  status = CreateWorkers(graph_buf, size, model_pool_config);
+  status = CreateWorkers(graph_buf_, size, model_pool_config);
   if (status != kSuccess) {
-    delete[] graph_buf;
-    graph_buf = nullptr;
+    lite::PackWeightManager::GetInstance()->DeleteOriginModelBufInfo(graph_buf_);
     MS_LOG(ERROR) << "create worker failed.";
     return kLiteError;
-  }
-  if (graph_buf != nullptr) {
-    delete[] graph_buf;
-    graph_buf = nullptr;
   }
   // initialize the task pool
   tasks_ = new (std::nothrow) PredictTask[kNumMaxTaskQueueSize]();
@@ -865,6 +937,7 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
   for (size_t i = 0; i < kNumMaxTaskQueueSize; i++) {
     free_tasks_id_.push(i);
   }
+  is_initialized_ = true;
   return kSuccess;
 }
 
@@ -1145,6 +1218,7 @@ void ModelPool::UpdateFreeTaskId(size_t id) {
 
 Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
+  std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
   predict_task_mutex_.lock();
   int max_wait_worker_node_id = 0;
   int max_wait_worker_num = 0;
@@ -1193,6 +1267,8 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
 }
 
 ModelPool::~ModelPool() {
+  std::unique_lock<std::shared_mutex> l(model_pool_mutex_);
+  is_initialized_ = false;
   if (predict_task_queue_ != nullptr) {
     predict_task_queue_->SetPredictTaskDone();
   }
@@ -1205,5 +1281,13 @@ ModelPool::~ModelPool() {
       th.join();
     }
   }
+  // free weight sharing related memory
+  if (graph_buf_ != nullptr) {
+    lite::PackWeightManager::GetInstance()->DeleteOriginModelBufInfo(graph_buf_);
+    delete[] graph_buf_;
+    graph_buf_ = nullptr;
+  }
+  lite::PackWeightManager::GetInstance()->FreePackWeight(model_bufs_);
+  model_bufs_.clear();
 }
 }  // namespace mindspore
