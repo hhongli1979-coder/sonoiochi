@@ -81,9 +81,7 @@ class BACKEND_EXPORT KernelGraphMgr : public std::enable_shared_from_this<Kernel
  protected:
   virtual void UnifyMindIR(const KernelGraphPtr &graph);
 
-#ifndef ENABLE_SECURITY
-  void Summary(KernelGraph *graph);
-#endif
+
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
 
   // create a new kernel graph and update the graph sum
