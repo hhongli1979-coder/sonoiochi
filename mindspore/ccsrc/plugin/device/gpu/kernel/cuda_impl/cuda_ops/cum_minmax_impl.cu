@@ -26,7 +26,7 @@
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 
 namespace {
-using uint = unsigned int;
+//using uint = unsigned int;
 
 template <typename DataType>
 DataType NumericMax() {
@@ -117,7 +117,7 @@ __global__ void LargeBlockScanKernel(BlockScanFunctor functor, const ValueType *
       if (axis_idx < axis_size) {
         thread_data = thrust::make_tuple(input_ptr[axis_offset], axis_idx);
       }
-      BlockScan(share_data).template InclusiveScan(thread_data, thread_data, functor, cb_functor);
+      //BlockScan(share_data).template InclusiveScan(thread_data, thread_data, functor, cb_functor);
       __syncthreads();
       if (axis_idx < axis_size) {
         thrust::tie(value_ptr[axis_offset], index_ptr[axis_offset]) = thread_data;

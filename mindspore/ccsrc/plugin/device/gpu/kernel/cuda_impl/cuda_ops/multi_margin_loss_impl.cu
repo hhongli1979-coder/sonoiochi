@@ -286,7 +286,7 @@ __global__ void MultiMarginLossReduceKernel(int dim, T *output) {
 
 // namespace str
 template <typename T>
-CUDA_LIB_EXPORT void MultiMarginLoss(int64_t p, float margin, int64_t reduction, int nframe, int dim, const T *input,
+void MultiMarginLoss(int64_t p, float margin, int64_t reduction, int nframe, int dim, const T *input,
                                      const int64_t *target, const T *weight, T *output, const uint32_t &device_id,
                                      cudaStream_t cuda_stream) {
   dim3 blocks(nframe);
@@ -311,7 +311,7 @@ CUDA_LIB_EXPORT void MultiMarginLoss(int64_t p, float margin, int64_t reduction,
 
 // namespace str
 template <>
-CUDA_LIB_EXPORT void MultiMarginLoss(int64_t p, float margin, int64_t reduction, int nframe, int dim, const half *input,
+void MultiMarginLoss(int64_t p, float margin, int64_t reduction, int nframe, int dim, const half *input,
                                      const int64_t *target, const half *weight, half *output, const uint32_t &device_id,
                                      cudaStream_t cuda_stream) {
   dim3 blocks(nframe);

@@ -228,7 +228,7 @@ inline int Log2Ceil64(uint64_t n) {
 }
 
 template <typename DataType, typename IndexType>
-CUDA_LIB_EXPORT void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr, IndexType *seg_id_ptr,
+void CalSegmentCombination(DataType *inp_ptr, DataType *out_ptr, IndexType *seg_id_ptr,
                                            size_t *seg_pos_ptr, size_t op, const size_t inner_size,
                                            const size_t outer_size, const size_t outer_class, uint32_t device_id,
                                            cudaStream_t cuda_stream) {
