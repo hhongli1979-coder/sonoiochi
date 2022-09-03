@@ -27,7 +27,7 @@ class ConfusionMatrix(Metric):
     including binary classification and multiple classification.
 
     If you only need confusion matrix, use this class. If you want to calculate other metrics, such as 'PPV',
-    'TPR', 'TNR', etc., use class 'mindspore.metrics.ConfusionMatrixMetric'.
+    'TPR', 'TNR', etc., use class 'mindspore.nn.ConfusionMatrixMetric'.
 
     Args:
         num_classes (int): Number of classes in the dataset.
@@ -80,7 +80,7 @@ class ConfusionMatrix(Metric):
         Update state with y_pred and y.
 
         Args:
-            inputs: Input `y_pred` and `y`. `y_pred` and `y` are a `Tensor`,  list or numpy.ndarray.
+            inputs(tuple): Input `y_pred` and `y`. `y_pred` and `y` are a `Tensor`,  list or numpy.ndarray.
                     `y_pred` is the predicted value, `y` is the true value.
                     The shape of `y_pred` is :math:`(N, C, ...)` or :math:`(N, ...)`.
                     The shape of `y` is :math:`(N, ...)`.

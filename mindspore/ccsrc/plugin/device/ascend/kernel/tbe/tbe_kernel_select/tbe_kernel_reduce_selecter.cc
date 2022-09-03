@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,12 +15,13 @@
  */
 
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_reduce_selecter.h"
+
 #include <string>
 #include <vector>
+#include <algorithm>
 #include "include/common/utils/utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/common_utils.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore {
@@ -38,7 +39,7 @@ bool TbeKernelReduceSelecter::GetShapeInfo(SupportFormat *support_format) {
   axis_.clear();
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
   auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode_ptr_);
-  if (input_num != 1 || output_num != 1) {
+  if (input_num != IntToSize(1) || output_num != IntToSize(1)) {
     MS_LOG(EXCEPTION) << "Reduce operator only support one input/output, input num: " << input_num
                       << ", output num: " << output_num;
   }

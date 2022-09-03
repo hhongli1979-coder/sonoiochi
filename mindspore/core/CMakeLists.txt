@@ -58,8 +58,10 @@ else()
     ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 endif()
 
-if(CMAKE_SYSTEM_NAME MATCHES "Windows" AND NOT MSVC)
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+  if(NOT MSVC)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes -DHAVE_SNPRINTF")
+  endif()
   add_compile_definitions(BUILDING_DLL)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} \
@@ -68,8 +70,9 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
 endif()
 
 set_property(SOURCE ${CORE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_CORE)
-add_library(core_obj OBJECT ${CORE_SRC_LIST})
 add_library(core_proto_obj OBJECT ${PROTO_SRCS})
+add_library(core_obj OBJECT ${CORE_SRC_LIST})
+add_dependencies(core_obj core_proto_obj)
 add_library(mindspore_core SHARED $<TARGET_OBJECTS:core_obj> $<TARGET_OBJECTS:core_proto_obj>)
 target_link_libraries(mindspore_core PRIVATE mindspore::protobuf securec)
 

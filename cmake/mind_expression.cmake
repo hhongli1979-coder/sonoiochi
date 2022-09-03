@@ -7,10 +7,15 @@ if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
     endif()
 endif()
 set(_ms_tmp_CMAKE_CXX_FLAGS_F ${CMAKE_CXX_FLAGS})
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=hidden")
+
+if(NOT MSVC)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=hidden")
+endif()
+
 set(TOP_DIR ${CMAKE_SOURCE_DIR})
 
 include(cmake/utils.cmake)
+include(${CMAKE_SOURCE_DIR}/cmake/external_libs/robin.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/eigen.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/json.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/dependency_securec.cmake)
@@ -45,6 +50,10 @@ endif()
 
 if(ENABLE_CPU)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/mkl_dnn.cmake)
+endif()
+
+if(MSVC)
+    include(${CMAKE_SOURCE_DIR}/cmake/external_libs/dirent.cmake)
 endif()
 
 if(ENABLE_GPU)

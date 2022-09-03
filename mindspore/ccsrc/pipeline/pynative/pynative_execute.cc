@@ -23,8 +23,8 @@
 #include "frontend/optimizer/ad/grad.h"
 #include "pipeline/jit/pass.h"
 #include "runtime/pynative/op_executor.h"
+#include "runtime/pynative/op_compiler.h"
 #include "ir/cell.h"
-#include "ir/func_graph_cloner.h"
 
 namespace mindspore::pynative {
 PyNativeExecutorPtr PyNativeExecutor::executor_ = nullptr;
@@ -70,10 +70,14 @@ void PyNativeExecutorTry(const std::function<void(T *ret, const Args &...)> &met
     throw(std::runtime_error(ex.what()));
   } catch (...) {
     inst->ClearRes();
+#ifndef _MSC_VER
     auto exception_type = abi::__cxa_current_exception_type();
     MS_EXCEPTION_IF_NULL(exception_type);
     std::string ex_name(exception_type->name());
     MS_LOG(EXCEPTION) << "Error occurred when compile graph. Exception name: " << ex_name;
+#else
+    MS_LOG(EXCEPTION) << "Error occurred when compile graph.";
+#endif
   }
 }
 }  // namespace
@@ -138,8 +142,8 @@ void PyNativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
 
 void PyNativeExecutor::ClearRes() {
   MS_LOG(DEBUG) << "Clear all res";
-  session::PynativeTaskManager::GetInstance().Reset();
   runtime::OpExecutor::GetInstance().Reset();
+  pynative::OpCompiler::GetInstance().ClearAllCache();
 
   // Maybe exit in runop step
   auto ms_context = MsContext::GetInstance();

@@ -33,7 +33,7 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore.parallel._tensor import _get_slice_index
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table, \
-    _is_fl_mode, _enable_distributed_mindrt
+    _is_fl_mode, _enable_distributed_mindrt, _is_ps_mode
 from mindspore.parallel._ps_context import _reinsert_hash_table_size
 from mindspore.parallel._ps_context import _insert_weight_init_info, _insert_accumu_init_info
 from mindspore.common.seed import _get_global_and_op_seed
@@ -89,7 +89,7 @@ def _get_unique_parameter_key():
 class Parameter(Tensor_):
     """
     `Parameter` is a `Tensor` subclass, when they are assigned as Cell attributes they are automatically added to
-    the list of its parameters, and will appear e.g. in `cell.get_parameters()` iterator.
+    the list of its parameters, and will appear, e.g. in `cell.get_parameters()` iterator.
 
     Note:
         In auto_parallel mode of  "semi_auto_parallel" and "auto_parallel", if init `Parameter` by
@@ -217,7 +217,10 @@ class Parameter(Tensor_):
         self._cast_type = None
         self._unique = False
         self.is_in_parallel = _is_in_parallel_mode()
+        self.is_in_shard = False
         self._pipeline_stage_list = []
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Parameter must be positive. But got None.")
         if isinstance(default_input, (Tensor_, Tensor)):
             Tensor_.__init__(self, default_input.dtype, default_input.shape)
         elif isinstance(default_input, int):
@@ -302,7 +305,7 @@ class Parameter(Tensor_):
             init_in_server (bool): Whether trainable parameter updated by parameter server is
                 initialized on server. Default: False.
         """
-        if not(_is_role_worker() or _is_role_pserver() or _is_role_sched()):
+        if not _is_ps_mode() or not(_is_role_worker() or _is_role_pserver() or _is_role_sched()):
             raise RuntimeError("Must complete following two steps before calling set_param_ps: \n"
                                "1. context.set_ps_context(enable_ps=True) \n"
                                "2. export MS_ROLE environment variable \n"
@@ -406,9 +409,10 @@ class Parameter(Tensor_):
         """
         Get the communication recompute status(bool) of optimizer parallel for the parameter.
 
-        In `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode, when applying parallel optimizer, some AllGather operators
+        In `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode, when applying parallel optimizer,
+        some :class:`mindspore.ops.AllGather` operators
         used for parameters gathering are inserted automatically. It is used to control the recompute attr for those
-        AllGather operators.
+        :class:`mindspore.ops.AllGather` operators.
 
         Note:
             - Only `Graph` mode is supported.
@@ -534,10 +538,6 @@ class Parameter(Tensor_):
     def requires_grad(self):
         """
         Return whether the parameter requires gradient.
-
-        The main function of requires_grad is to tell auto grad to start recording operations on a Tensor.
-        If a Tensor has requires_grad=False, then Tensor requires_grad will make auto grad start recording
-        operations on the tensor.
         """
         return self.param_info.requires_grad
 
@@ -677,14 +677,14 @@ class Parameter(Tensor_):
             set_sliced (bool): True if the parameter is set sliced after initializing the data.
                 Default: False.
 
+        Returns:
+            Parameter, the `Parameter` after initializing data. If current `Parameter` was already initialized before,
+            returns the same initialized `Parameter`.
+
         Raises:
             RuntimeError: If it is from Initializer, and parallel mode has changed after the Initializer created.
             ValueError: If the length of the layout is less than 6.
             TypeError: If `layout` is not tuple.
-
-        Returns:
-            Parameter, the `Parameter` after initializing data. If current `Parameter` was already initialized before,
-            returns the same initialized `Parameter`.
         """
         if self.is_default_input_init and self.is_in_parallel != _is_in_parallel_mode():
             raise RuntimeError("Must set or change parallel mode before any Tensor created.")

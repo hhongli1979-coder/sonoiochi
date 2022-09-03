@@ -63,11 +63,13 @@
 #include "tools/optimizer/fusion/fullconnected_add_fusion.h"
 #include "tools/optimizer/fusion/add_concat_activation_fusion.h"
 #include "tools/optimizer/fusion/matmul_activation_fusion.h"
+#include "tools/optimizer/fusion/mul_activation_fusion.h"
 #include "tools/optimizer/fusion/activation_fusion.h"
 #include "tools/optimizer/fusion/reshape_reduce_fusion.h"
 #include "tools/optimizer/graph/add_tensor_array.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
+#include "tools/optimizer/graph/mul_constant_pass.h"
 #include "tools/optimizer/graph/update_conv2d_param_pass.h"
 #include "tools/optimizer/graph/infershape_pass.h"
 #include "tools/optimizer/graph/slice_prepose_pass.h"
@@ -100,11 +102,11 @@
 #include "tools/converter/quantizer/quant_helper/remove_unused_quant_param.h"
 #include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
 #include "tools/converter/quantizer/quant_helper/quant_type_determiner.h"
-#include "tools/converter/quantizer/quant_helper/propagete_quant_param_pass.h"
-#include "tools/converter/quantizer/quant_helper/dtype_transform_pass.h"
-#include "tools/converter/quantizer/quant_helper/graph_inout_transform_pass.h"
+#include "tools/converter/quantizer/quant_helper/propagate_quant_param_pass.h"
+#include "tools/converter/quantizer/quant_helper/transform_uint8_pass.h"
 #include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
+#include "tools/converter/quantizer/weight_quantizer.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -236,7 +238,8 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
                                     std::make_shared<opt::FullConnectedFusion>(),
                                     std::make_shared<opt::FullconnectedAddFusion>(),
                                     std::make_shared<opt::TensorDotFusion>(),
-                                    std::make_shared<opt::MatMulActivationFusion>(param)};
+                                    std::make_shared<opt::MatMulActivationFusion>(param),
+                                    std::make_shared<opt::MulActivationFusion>()};
   for (size_t index = 0; index < fusions.size(); index++) {
     auto pass_ptr = fusions.at(index);
     auto pass_name = pass_ptr->name();
@@ -412,8 +415,8 @@ bool AnfTransform::CheckExternalExtension(const std::shared_ptr<ConverterPara> &
 STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
   if (param->fullQuantParam.target_device == quant::TargetDevice::DSP &&
       param->commonQuantParam.quant_type != schema::QuantType_QUANT_ALL) {
-    auto remove_pass = quant::RemoveUnusedQuantParam(func_graph);
-    auto ret = remove_pass.Remove();
+    auto remove_quant_param_pass = quant::RemoveQuantParam(func_graph);
+    auto ret = remove_quant_param_pass.Remove();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "remove unused quant param failed.";
       return RET_ERROR;
@@ -431,8 +434,24 @@ STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::sha
     MS_LOG(ERROR) << "Run quant type determine failed.";
     return ret;
   }
-  auto dtype_trans_pass = quant::DTypeTransformPass(func_graph);
-  ret = dtype_trans_pass.Transform();
+
+  const std::set<PrimitivePtr> support_primitive_types = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
+                                                          prim::kPrimMatMulFusion, prim::kPrimFullConnection,
+                                                          prim::kPrimLstm,         prim::kPrimGather,
+                                                          prim::kPrimAdam,         prim::kPrimSGD,
+                                                          prim::kPrimApplyMomentum};
+  std::set<PrimitivePtr> per_layer_primitive_types = {
+    prim::kPrimMatMulFusion, prim::kPrimFullConnection, prim::kPrimLstm, prim::kPrimGather, prim::kPrimAdam,
+    prim::kPrimSGD,          prim::kPrimApplyMomentum};
+  auto weight_quantizer = quant::WeightQuantizer();
+  ret = weight_quantizer.WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types,
+                                     support_primitive_types, true, true, false);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Run supplement weight quant param pass failed.";
+    return ret;
+  }
+  auto transform_uint8_pass = quant::TransformUint8Pass(func_graph);
+  ret = transform_uint8_pass.Transform();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run dtype transform pass failed.";
     return ret;
@@ -444,7 +463,7 @@ STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::sha
     return ret;
   }
   quant::InsertQuantNodeManager inset_quant_node_pass;
-  ret = inset_quant_node_pass.InsertQuantDtypeCastNode(func_graph);
+  ret = inset_quant_node_pass.InsertFP32DtypeCastNode(func_graph);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Add QuantCast error";
     return RET_ERROR;
@@ -477,6 +496,14 @@ int AnfTransform::DoFormatForMindIR(const FuncGraphPtr &old_graph, const std::sh
   return RET_OK;
 }
 
+int AnfTransform::RunFormatTrans(const FuncGraphPtr &old_graph) {
+  if (!RunOptimizerPass(old_graph, {"ToNHWCFormat", "DecreaseTransposeAlgo"})) {
+    MS_LOG(ERROR) << "Run ToNHWCFormat pass failed";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 bool RunEliminateRedundantPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   auto eliminate_cast_pass = std::make_shared<opt::EliminateRedundantCastPass>(param->fmk_type, param->train_model);
   MS_CHECK_TRUE_RET(eliminate_cast_pass != nullptr, false);
@@ -496,6 +523,12 @@ bool RunEliminateRedundantPass(const FuncGraphPtr &old_graph, const std::shared_
   MS_CHECK_TRUE_RET(split_one_pass != nullptr, false);
   if (!split_one_pass->Run(old_graph)) {
     MS_LOG(ERROR) << "Run split one pass failed.";
+    return false;
+  }
+  auto mul_constant_pass = std::make_shared<opt::MulConstantPass>();
+  MS_CHECK_TRUE_RET(mul_constant_pass != nullptr, false);
+  if (!mul_constant_pass->Run(old_graph)) {
+    MS_LOG(ERROR) << "Run mul constant pass failed!";
     return false;
   }
   return true;
@@ -580,6 +613,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     return nullptr;
   }
 
+  status = QATTransform(old_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Do QATTransform failed.";
+    return nullptr;
+  }
+
   status = DoQuantize(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do Quantize failed.";
@@ -642,6 +681,18 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const std::
     MS_LOG(ERROR) << "store pass failed.";
     return nullptr;
   }
+  auto value = main_graph->get_attr(kIsOptimized);
+  if (value != nullptr) {
+    if (GetValue<bool>(value)) {
+      auto ret = RunFormatTrans(main_graph);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Run Format trans pass failed.";
+        return nullptr;
+      }
+      return main_graph;
+    }
+  }
+  MS_LOG(DEBUG) << "Graph do not have isOptimized attr";
   auto new_graph = TransformFuncGraph(main_graph, param);
   if (new_graph == nullptr) {
     MS_LOG(ERROR) << "optimizer failed.";

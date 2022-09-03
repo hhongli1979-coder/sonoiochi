@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "backend/common/session/anf_runtime_algorithm.h"
+
 #include <memory>
 #include <algorithm>
 #include <map>
@@ -667,19 +668,6 @@ void AnfRuntimeAlgorithm::SetCoreType(const AnfNodePtr &node, const std::string 
   MS_EXCEPTION_IF_NULL(builder);
   builder->SetCoreType(core_type);
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
-}
-
-std::string AnfRuntimeAlgorithm::GetCoreType(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
-  if (kernel_info == nullptr) {
-    return "";
-  }
-  auto build_info = kernel_info->select_kernel_build_info();
-  if (build_info == nullptr) {
-    return "";
-  }
-  return build_info->core_type();
 }
 
 void AnfRuntimeAlgorithm::SetOutputDataDesc(const AnfNodePtr &node, const std::vector<nlohmann::json> &desc) {
@@ -1395,6 +1383,28 @@ void AnfRuntimeAlgorithm::UpdateInternalParameterShape(
       common::AnfAlgo::SetOutputInferTypeAndShape(
         {common::AnfAlgo::GetOutputInferDataType(cnode, internal_parameter_iter.first)},
         {common::AnfAlgo::GetOutputInferShape(cnode, internal_parameter_iter.first)}, internal_parameter.get());
+    }
+  }
+}
+
+void AnfRuntimeAlgorithm::AddOutInRefToGraph(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  for (const auto &cnode : graph->execution_order()) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto kernel_info = dynamic_cast<device::KernelInfo *>(cnode->kernel_info());
+    MS_EXCEPTION_IF_NULL(kernel_info);
+    for (const auto &ref : kernel_info->out_in_ref_map()) {
+      size_t output_index = ref.first;
+      size_t input_index = ref.second;
+      auto final_pair = std::make_pair(cnode, output_index);
+      auto origin_pair = common::AnfAlgo::VisitKernel(common::AnfAlgo::GetInputNode(cnode, input_index), 0);
+      MS_LOG(INFO) << "The reference relation output " << final_pair.first->fullname_with_scope()
+                   << ", output index: " << final_pair.second << " to input "
+                   << origin_pair.first->fullname_with_scope() << ", output index: " << origin_pair.second;
+      // Add to graph only if the input is not a monad.
+      if (!HasAbstractUMonad(origin_pair.first) && !HasAbstractIOMonad(origin_pair.first)) {
+        graph->AddRefCorrespondPairs(final_pair, origin_pair);
+      }
     }
   }
 }

@@ -17,8 +17,9 @@
 """standard_method"""
 
 from __future__ import absolute_import
-from mindspore import Tensor, CSRTensor, COOTensor, ms_class
+from mindspore import Tensor, CSRTensor, COOTensor, RowTensor, ms_class
 from mindspore import dtype as mstype
+from mindspore._c_expression import Tensor as Tensor_
 
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
@@ -34,6 +35,7 @@ from ...ops.operations._inner_ops import Format
 from ...ops.operations import _csr_ops
 from ...ops.primitive import constexpr
 from ...ops.function.sparse_func import sparse_add
+from ...common import dtype as mstype
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
 
@@ -270,8 +272,8 @@ def hasattr(x, attr):  # pylint: disable=redefined-builtin
     Returns:
         Boolean value, indicates whether the object x has attribute attr.
     """
-    out = getattr(x, attr, None)
-    return out is not None
+    out = getattr(x, attr, mstype._null)
+    return not isinstance(out, mstype._null_type)
 
 
 def astype(x, dtype, copy=True):  # pylint: disable=redefined-outer-name
@@ -1074,7 +1076,7 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     res = F.reduce_sum(prod_val.astype(mstype.float32), -1)
 
     begin = ()
-    for i in range(ndim - 2):
+    for _ in range(ndim - 2):
         begin += (0,)
     last_dim_begin = max_(0, -offset)
     begin += (last_dim_begin,)
@@ -1857,14 +1859,149 @@ def ms_round(*data):
     len_data = len(data)
     if len_data <= 0 or len_data > 2:
         const_utils.raise_type_error("round() requires 1 or 2 arguments.")
-    if len_data == 1:
+    if len_data == 1 or data[1] is None:
         x = data[0]
         if isinstance(x, Tensor):
             return round_(x)
-        return constant_round(*data)
+        return constant_round(x)
     if isinstance(data[0], Tensor) or isinstance(data[1], Tensor):
         const_utils.raise_type_error("When applying round() to tensor, only one tensor is supported as input.")
     return constant_round(*data)
+
+
+@constexpr
+def cast_to_str(data):
+    return str(data)
+
+
+def str_func(*data):
+    """Implementation of `str`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("str() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return ''
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("str() does not support sparse tensor input.")
+    if not F.isconstant(data):
+        const_utils.raise_type_error("str() does not support non-constant input.")
+    return cast_to_str(data)
+
+
+@constexpr
+def cast_to_bool(data):
+    return bool(data)
+
+
+def bool_func(*data):
+    """Implementation of `bool`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("bool() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return False
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("bool() does not support sparse tensor input.")
+    if isinstance(data, (Tensor, Tensor_)):
+        tensor_shape = F.shape(data)
+        tensor_shape_len = len(tensor_shape)
+        if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
+            return data != 0
+        const_utils.raise_value_error("The truth value of an array with several elements is ambiguous.")
+    if not F.isconstant(data):
+        return len(data) != 0
+    return cast_to_bool(data)
+
+
+@constexpr
+def cast_to_int(*data):
+    target = data[0]
+    if isinstance(target, Tensor_):
+        target = Tensor(target, internal=True)
+    if len(data) == 1:
+        return int(target)
+    return int(target, data[1])
+
+
+def int_func(*data):
+    """Implementation of `int`."""
+    data_len = len(data)
+    if data_len >= 3:
+        const_utils.raise_type_error("int() requires 0, 1 or 2 arguments.")
+    if data_len == 0:
+        return 0
+    target = data[0]
+    if not F.isconstant(target):
+        const_utils.raise_type_error("int() does not support non-constant input.")
+    if isinstance(target, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("int() does not support sparse tensor input.")
+    return cast_to_int(*data)
+
+
+@constexpr
+def cast_to_float(data):
+    if isinstance(data, Tensor_):
+        data = Tensor(data, internal=True)
+    return float(data)
+
+
+def float_func(*data):
+    """Implementation of `float`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("float() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return 0.0
+    data = data[0]
+    if not F.isconstant(data):
+        const_utils.raise_type_error("float() does not support non-constant input.")
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("float() does not support sparse tensor input.")
+    return cast_to_float(data)
+
+
+def list_func(*data):
+    """Implementation of `list`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("list() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return F.make_list()
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("list() does not support single sparse tensor input.")
+    if not isinstance(data, Tensor) and not hasattr(data, "__ms_iter__"):
+        data_type = F.typeof(data)
+        const_utils.raise_type_error(str(data_type) + " object is not iterable.")
+    if isinstance(data, dict):
+        data = data.keys()
+    ret = F.make_list()
+    for i in range(len(data)):
+        ret = ret + F.make_list(data[i])
+    return ret
+
+
+def tuple_func(*data):
+    """Implementation of `tuple`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("tuple() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return F.make_tuple()
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("tuple() does not support single sparse tensor input.")
+    if not isinstance(data, Tensor) and not hasattr(data, "__ms_iter__"):
+        data_type = F.typeof(data)
+        const_utils.raise_type_error(str(data_type) + " object is not iterable.")
+    if isinstance(data, dict):
+        data = data.keys()
+    ret = F.make_tuple()
+    for i in range(len(data)):
+        ret = ret + F.make_tuple(data[i])
+    return ret
 
 
 def max_tensor(*data):
@@ -1941,15 +2078,9 @@ def python_len(data):
     return len(data)
 
 
-@constexpr
-def is_constant(data):
-    """Return whether data is constant"""
-    return data is not None
-
-
 def ms_len(data):
     """Implementation of `len`."""
-    if not isinstance(data, Tensor) and is_constant(data):
+    if not isinstance(data, Tensor) and F.isconstant(data):
         return python_len(data)
     return data.__len__()
 
@@ -2123,6 +2254,16 @@ def bitwise_or(x, y):
 def bitwise_xor(x, y):
     """Returns bitwise `xor` of two tensors element-wise."""
     return F.bitwise_xor(x, y)
+
+
+def exp(x):
+    """Returns exponential of a tensor element-wise."""
+    return F.exp(x)
+
+
+def square(x):
+    """Returns square of a tensor element-wise."""
+    return F.square(x)
 
 
 def tan(x):
@@ -2820,3 +2961,24 @@ def isfinite(x):
     Refer to :func:`mindspore.ops.isfinite` for more details.
     """
     return F.isfinite(x)
+
+
+def cos(x):
+    r"""
+    Computes cosine of input element-wise.
+    """
+    return F.cos(x)
+
+
+def acos(x):
+    r"""
+    Computes arccosine of input tensors element-wise.
+    """
+    return F.acos(x)
+
+
+def acosh(x):
+    r"""
+    Computes inverse hyperbolic cosine of the inputs element-wise.
+    """
+    return F.acosh(x)

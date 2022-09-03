@@ -35,8 +35,9 @@ from mindspore.common.tensor import CSRTensor as PythonCSRTensor
 from mindspore.common.tensor import COOTensor as PythonCOOTensor
 from mindspore.common.tensor import RowTensor as PythonRowTensor
 from mindspore.common.initializer import initializer
-from mindspore._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, RowTensor, COOTensor,\
-    PynativeExecutor_, verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
+from mindspore._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, RowTensor, COOTensor, \
+    PynativeExecutor_, verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline, \
+    _ms_memory_recycle
 from mindspore.parallel._tensor import _load_tensor_by_layout
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _enable_distributed_mindrt
 from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _get_pipeline_stages
@@ -109,6 +110,8 @@ def _check_all_tensor(sequence):
 
 def _handle_func_args(func, *args, **kwargs):
     """Handle the *args and **kwargs inputs of the function."""
+    if not isinstance(func, (types.FunctionType, types.MethodType)):
+        raise RuntimeError('fn {} is not function or method'.format(func))
     if kwargs:
         bound_arguments = inspect.signature(func).bind(*args, **kwargs)
         bound_arguments.apply_defaults()
@@ -219,6 +222,27 @@ def _restore_mutable_attr(args_list, compile_args):
         else:
             new_compile_args += (compile_args[idx],)
     return new_compile_args
+
+
+def _get_args_for_run(obj, args_list):
+    """Get the actual input args for runtime."""
+    inputs = []
+    for i in args_list:
+        if isinstance(i, PythonTensor):
+            if i.has_init:
+                i.init_data()
+            if not i.const_arg:
+                inputs.append(i)
+        elif isinstance(i, (Tensor, CSRTensor, COOTensor)):
+            inputs.append(i)
+        elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
+            inputs.append(i)
+        elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
+            inputs.append(i)
+        elif hasattr(obj, "enable_tuple_broaden") and obj.enable_tuple_broaden and isinstance(i, tuple) and \
+                _check_all_tensor(i):
+            inputs.append(i)
+    return inputs
 
 
 class _MindsporeFunctionExecutor:
@@ -443,17 +467,7 @@ class _MindsporeFunctionExecutor:
         Returns:
             new_inputs, new input args, which are required for running.
         """
-        new_inputs = []
-        for i in args_list:
-            if isinstance(i, (Tensor, CSRTensor, COOTensor)):
-                new_inputs.append(i)
-            elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
-                new_inputs.append(i)
-            elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
-                new_inputs.append(i)
-            elif self.enable_tuple_broaden and isinstance(i, tuple) and _check_all_tensor(i):
-                new_inputs.append(i)
-        return new_inputs
+        return _get_args_for_run(self, args_list)
 
 
 # The attributes used to identify a given object.
@@ -1051,15 +1065,15 @@ class _CellGraphExecutor:
         else:
             _set_dataset_mode_config('normal')
 
-    def _build_data_graph(self, obj, phase):
-        self._graph_executor.build_data_graph(obj.parameters_dict(), phase, obj.parameters_broadcast_dict())
-
     @staticmethod
     def _use_vm_mode():
         enable_ge = context.get_context("enable_ge")
         enable_debug_runtime = context.get_context("enable_debug_runtime")
         exe_mode = context.get_context("mode") == context.PYNATIVE_MODE
         return not enable_ge or (enable_debug_runtime and exe_mode)
+
+    def _build_data_graph(self, obj, phase):
+        self._graph_executor.build_data_graph(obj.parameters_dict(), phase, obj.parameters_broadcast_dict())
 
     def _set_compile_cache_dep_files(self, phase):
         # If enable compile cache, get the dependency files list
@@ -1244,7 +1258,7 @@ class _CellGraphExecutor:
             file_name (str): File name of model to export
             graph_id (str): id of graph to be exported
         """
-        self._graph_executor.export_graph(file_name, 'AIR', graph_id, encrypt_func, enc_key)
+        self._graph_executor.export_graph(file_name, graph_id, encrypt_func, enc_key)
 
     def fetch_info_for_quant_export(self, exec_id):
         """Get graph proto from pipeline."""

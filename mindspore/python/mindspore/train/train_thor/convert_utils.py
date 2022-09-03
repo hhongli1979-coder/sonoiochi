@@ -22,7 +22,7 @@ from mindspore import context
 
 class ConvertNetUtils:
     """
-    Convert net to thor layer net
+    Convert net to thor layer net, used to compute and store second-order information matrix.
     """
     def __init__(self):
         self._convert_method_map = {nn.Dense: ConvertNetUtils._convert_dense,
@@ -207,7 +207,7 @@ class ConvertModelUtils:
                 will be overwritten. Default: False.
 
         Returns:
-             model (Object): High-Level API for Training.
+             model (Object), High-Level API for Training.
 
         Supported Platforms:
             ``Ascend`` ``GPU``
@@ -235,7 +235,7 @@ class ConvertModelUtils:
 
         optim_name = type(optimizer).__name__
         if optim_name in ("ThorAscend", "ThorGpu"):
-            from .model_thor import ModelThor
+            from mindspore.train.train_thor.model_thor import ModelThor
             if isinstance(network, nn.TrainOneStepCell):
                 model = ModelThor(network=network)
             else:

@@ -600,32 +600,6 @@ class PrimitiveWithInfer(Primitive):
         if not has_dynamic_shape(out['shape']):
             return out
 
-        # calculate min/max shape for output
-        def get_specified_shape(elems, attr):
-            has_specified_shape = False
-            specified_count = 0
-            ret_vals = []
-            for elem in elems:
-                if attr in elem:
-                    specified_count += 1
-                    ret_vals.append(elem[attr])
-            if specified_count > 0 and specified_count == len(elems):
-                has_specified_shape = True
-            return has_specified_shape, tuple(ret_vals)
-
-        has_min_shape, min_shapes = get_specified_shape(args, 'min_shape')
-        has_max_shape, max_shapes = get_specified_shape(args, 'max_shape')
-
-        if has_min_shape and has_max_shape:
-            fn_infer_min_shape = getattr(self, 'infer_shape')
-            fn_infer_max_shape = fn_infer_min_shape
-            if hasattr(self, 'infer_min_shape'):
-                fn_infer_min_shape = getattr(self, 'infer_min_shape')
-            if hasattr(self, 'infer_max_shape'):
-                fn_infer_max_shape = getattr(self, 'infer_max_shape')
-            out['min_shape'] = fn_infer_min_shape(*min_shapes)
-            out['max_shape'] = fn_infer_max_shape(*max_shapes)
-
         return out
 
 
@@ -680,7 +654,7 @@ def prim_attr_register(fn):
     return deco
 
 
-def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
+def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, check=True):
     """
     Creates a PrimitiveWithInfer operator that can infer the value at compile time. We can use it to define a function
     to compute constant value using the constants in the constructor.
@@ -727,8 +701,14 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
                 if not reuse_result:
                     self.add_prim_attr('forbid_reuse_result', True)
 
-            def infer_value(self, *args):
-                return fn(*args)
+            def __infer__(self, *args):
+                value_args = []
+                for item in args:
+                    if (item["dtype"] is not None and item["value"] is None and check):
+                        logger.warning("The \"" + self.name + "\" is a constexpr function." \
+                                                              " The input arguments must be all constant value.")
+                    value_args.append(item["value"])
+                return {'dtype': None, 'shape': None, 'value': fn(*value_args)}
 
             def __call__(self, *args, **kwargs):
                 return fn(*args)

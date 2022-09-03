@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -494,6 +494,7 @@ class MS_CORE_API FP32Imm final : public FloatImm {
 };
 using FP32ImmPtr = std::shared_ptr<FP32Imm>;
 IMM_TRAITS(FP32ImmPtr, float)
+
 /// \brief FP64Imm defines interface for float64 data.
 class MS_CORE_API FP64Imm final : public FloatImm {
  public:

@@ -100,8 +100,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
 
   FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase,
                           const py::object &broadcast_params = {}) const;
-  void ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
-                   const py::object encrypt = py::none(), char *key = nullptr);
+  void ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt = py::none(),
+                   char *key = nullptr);
 
   void UpdataParamNodeDefaultInput(const std::string &phase,
                                    const std::unordered_map<std::string, tensor::TensorPtr> &params_value);
@@ -166,6 +166,8 @@ using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 
 std::string GetJitLevel();
 
+std::string GetObjDesc(const py::object &source_obj);
+bool IsPhaseLoadFromMindIR(const std::string &phase);
 void CheckArgsValid(const py::object &source_obj, const py::tuple &args);
 py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs);
 

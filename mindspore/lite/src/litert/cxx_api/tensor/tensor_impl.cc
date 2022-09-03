@@ -77,6 +77,22 @@ std::shared_ptr<LiteTensorImpl> LiteTensorImpl::CreateTensorImplByDeepCopy(const
   return impl;
 }
 
+void LiteTensorImpl::SetDeviceData(void *data) {
+  if (lite_tensor_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor.";
+    return;
+  }
+  lite_tensor_->set_device_data(data);
+}
+
+void *LiteTensorImpl::GetDeviceData() {
+  if (lite_tensor_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor.";
+    return nullptr;
+  }
+  return lite_tensor_->device_data();
+}
+
 #ifndef STRING_KERNEL_CLIP
 std::shared_ptr<LiteTensorImpl> LiteTensorImpl::StringsToTensorImpl(const std::string &name,
                                                                     const std::vector<std::string> &str) {

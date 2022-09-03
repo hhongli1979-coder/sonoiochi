@@ -196,6 +196,21 @@ bool IsParallelCareNode(const CNodePtr &cnode) {
   return cnode->in_forward_flag();
 }
 
+bool HasNestedMetaFg(const FuncGraphPtr &func_graph) {
+  if (!IsPynativeParallel()) {
+    return false;
+  }
+  AnfNodePtr ret = func_graph->get_return();
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimJ) || IsPrimitiveCNode(node, prim::kPrimVmap) ||
+        IsPrimitiveCNode(node, prim::kPrimTaylor)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 Shapes GetValueListShape(const AnfNodePtr &node) {
   Shapes shapes;
   std::vector<ValuePtr> inputs_seq;
@@ -677,7 +692,7 @@ std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node,
   return nullptr;
 }
 
-static bool IsSplittableOperator(const std::string &op_name) {
+bool IsSplittableOperator(const std::string &op_name) {
   // clang-format off
   static const std::set<std::string> splittable_op =
     {MATMUL, TRANSPOSE, GELU, FAST_GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,

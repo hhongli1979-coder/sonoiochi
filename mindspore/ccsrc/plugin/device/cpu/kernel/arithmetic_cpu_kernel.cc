@@ -16,11 +16,11 @@
 
 #include "plugin/device/cpu/kernel/arithmetic_cpu_kernel.h"
 #include <algorithm>
-#include <cmath>
 #include <limits>
 #include <map>
 #include <memory>
 #include <string>
+#include <typeinfo>
 #include <unordered_map>
 #include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
@@ -212,8 +212,9 @@ class ArithmeticCpuTypeFunc : public CpuKernelFunc {
                                {kXlogy, &ArithmeticCpuTypeFunc<T>::Xlogy}};
     }
     if (arithmeticMathFuncMap.find(kernel_name_) == arithmeticMathFuncMap.end()) {
-      MS_LOG(EXCEPTION) << "For 'Arithmetic', it only supports operators in " << Map2Str(arithmeticMathFuncMap)
-                        << ", but got " << kernel_name_ << "for " << dtype_desc << ", but got " << kernel_name_ << ".";
+      MS_LOG(EXCEPTION) << "For 'Arithmetic', it only supports operators in "
+                        << Map2Str<std::unordered_map, TypeComputeFunc>(arithmeticMathFuncMap) << ", but got "
+                        << kernel_name_ << "for " << dtype_desc << ", but got " << kernel_name_ << ".";
     }
     compute_func_ = arithmeticMathFuncMap.at(kernel_name_);
   }
@@ -521,9 +522,22 @@ void ArithmeticCpuTypeFunc<T>::DivNoNan(const T *input1, const T *input2, T *out
       auto divisor = input2[iter.GetInputPosB()];
       iter.GenNextPos();
       auto zero = static_cast<T>(0);
-      if (divisor == zero) {
-        out[i] = zero;
-        continue;
+      if constexpr (std::is_same_v<T, double>) {
+        if (common::IsDoubleEqual(divisor, zero)) {
+          out[i] = zero;
+          continue;
+        }
+      }
+      if constexpr (std::is_same_v<T, float>) {
+        if (common::IsFloatEqual(divisor, zero)) {
+          out[i] = zero;
+          continue;
+        }
+      } else {
+        if (divisor == zero) {
+          out[i] = zero;
+          continue;
+        }
       }
       out[i] = static_cast<T>(dividend) / static_cast<T>(divisor);
     }

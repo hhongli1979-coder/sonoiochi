@@ -69,7 +69,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_sync_wait, check_zip_dataset, check_add_column, check_concat, check_split, check_bucket_batch_by_length, \
     check_save, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, deprecated
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
-    get_enable_watchdog
+    get_enable_watchdog, get_seed, set_seed
 from ..core.datatypes import mstype_to_detype
 from ..core.validator_helpers import replace_none
 from ..core.py_util_helpers import ExceptionHandler
@@ -478,7 +478,10 @@ class Dataset:
         bucketed based on its length and bucket boundaries. When a bucket reaches its
         corresponding size specified in bucket_batch_sizes, the entire bucket will be
         padded according to pad_info, and then form a batch.
-        Each batch will be full, except one special case: the last batch for each bucket may not be full.
+
+        Refer to the following figure for the execution process:
+
+        .. image:: bucket_batch_by_length_en.png
 
         Args:
             column_names (list[str]): Columns passed to element_length_function.
@@ -544,7 +547,6 @@ class Dataset:
         """
         Combine batch_size number of consecutive rows into batches.
 
-        For any child node, a batch is treated as a single row.
         For any column, all the elements within that column must have the same shape.
         If a per_batch_map callable is provided, it will be applied to the batches of tensors.
 
@@ -624,7 +626,7 @@ class Dataset:
     @check_sync_wait
     def sync_wait(self, condition_name, num_batch=1, callback=None):
         """
-        Add a blocking condition to the input Dataset. A synchronize action will be applied.
+        Add a blocking condition to the input Dataset and a synchronize action will be applied.
 
         Args:
             condition_name (str): The condition name that is used to toggle sending next row.
@@ -706,9 +708,6 @@ class Dataset:
     def flat_map(self, func):
         """
         Map `func` to each row in dataset and flatten the result.
-
-        The specified `func` is a function that must take one `numpy.ndarray` as input
-        and return a `Dataset`.
 
         Args:
             func (function): A function that must take one `numpy.ndarray` as an argument and
@@ -1101,6 +1100,9 @@ class Dataset:
                Shuffling the dataset may not be deterministic, which means the data in each split
                will be different in each epoch.
 
+        Returns:
+            tuple(Dataset), a tuple of datasets that have been split.
+
         Raises:
             RuntimeError: If get_dataset_size returns None or is not supported for this dataset.
             RuntimeError: If `sizes` is list of integers and sum of all elements in sizes does not
@@ -1109,9 +1111,6 @@ class Dataset:
             RuntimeError: If the dataset is sharded prior to calling split.
             ValueError: If `sizes` is list of float and not all floats are between 0 and 1, or if the
                 floats don't sum to 1.
-
-        Returns:
-            tuple(Dataset), a tuple of datasets that have been split.
 
         Examples:
             >>> # TextFileDataset is not a mappable dataset, so this non-optimized split will be called.
@@ -1229,8 +1228,6 @@ class Dataset:
     @check_project
     def project(self, columns):
         """
-        Project certain columns in input dataset.
-
         The specified columns will be selected from the dataset and passed into
         the pipeline with the order specified. The other columns are discarded.
 
@@ -1455,8 +1452,6 @@ class Dataset:
     def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
         """
         Create an iterator over the dataset. The data retrieved will be a dictionary datatype.
-
-        The order of the columns in the dictionary may not be the same as the original order.
 
         Args:
             num_epochs (int, optional): Maximum number of epochs that iterator can be iterated
@@ -1931,8 +1926,10 @@ class Dataset:
         """
         # If this is in distributed execution mode,
         # the shard number and shard id might need to be updated according to the process's rank or role.
-        if _is_role_pserver() and _enable_distributed_mindrt():
-            num_shards = _get_ps_context("worker_num")
+        worker_num = _get_ps_context("worker_num")
+        server_num = _get_ps_context("server_num")
+        if _is_role_pserver() and _enable_distributed_mindrt() and (worker_num != server_num):
+            num_shards = worker_num
             shard_id = 0
         return num_shards, shard_id
 
@@ -2288,6 +2285,9 @@ class MappableDataset(SourceDataset):
                will be different in each epoch. Furthermore, if sharding occurs after split, each
                shard may not be part of the same split.
 
+        Returns:
+            tuple(Dataset), a tuple of datasets that have been split.
+
         Raises:
             RuntimeError: If get_dataset_size returns None or is not supported for this dataset.
             RuntimeError: If `sizes` is list of integers and sum of all elements in sizes does not
@@ -2296,9 +2296,6 @@ class MappableDataset(SourceDataset):
             RuntimeError: If the dataset is sharded prior to calling split.
             ValueError: If `sizes` is list of float and not all floats are between 0 and 1, or if the
                 floats don't sum to 1.
-
-        Returns:
-            tuple(Dataset), a tuple of datasets that have been split.
 
         Examples:
             >>> # Since many datasets have shuffle on by default, set shuffle to False if split will be called!
@@ -2809,7 +2806,7 @@ def _main_process_already_exit():
     return False
 
 
-def _worker_loop(operations, pipe):
+def _worker_loop(operations, pipe, seed=get_seed()):
     """
     Multiprocess worker process loop.
     """
@@ -2820,6 +2817,9 @@ def _worker_loop(operations, pipe):
         """
         signal.signal(signal.SIGINT, signal.SIG_IGN)
 
+    # We set the seed here so the main process will have the same seed, while the child process
+    # will have different seed depending on what is being passed
+    set_seed(seed)
     while not _main_process_already_exit():
         _ignore_sigint()
 
@@ -2837,8 +2837,8 @@ def _worker_loop(operations, pipe):
             return
 
 
-def worker_target(operations):
-    return lambda pipe: _worker_loop(operations, pipe)
+def worker_target(operations, seed=get_seed()):
+    return lambda pipe: _worker_loop(operations, pipe, seed)
 
 
 class _MPWorker(multiprocessing.Process):
@@ -2846,10 +2846,10 @@ class _MPWorker(multiprocessing.Process):
     Worker process for multiprocessing.
     """
 
-    def __init__(self, operations, warning_ctl, max_rowsize=16):
+    def __init__(self, operations, warning_ctl, max_rowsize=16, seed=get_seed()):
         shared_memory = get_enable_shared_mem()
         self.pipe = Pipe(warning_ctl, shared_memory=shared_memory, max_rowsize=max_rowsize)
-        super().__init__(target=worker_target(operations), args=(self.pipe,), daemon=True)
+        super().__init__(target=worker_target(operations, seed), args=(self.pipe,), daemon=True)
 
     def execute(self, idx, *args):
         self.pipe.master_send(idx, args)
@@ -3084,8 +3084,8 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         # Construct python worker processes
         self.workers = []
         self.warning_ctl = multiprocessing.Value('i', 0)
-        for _ in range(self.num_parallel_workers):
-            worker = _MPWorker(self.operations, self.warning_ctl, self.max_row_size)
+        for i in range(self.num_parallel_workers):
+            worker = _MPWorker(self.operations, self.warning_ctl, self.max_row_size, i + get_seed())
             worker.start()
             self.workers.append(worker)
 
@@ -3766,8 +3766,8 @@ class TransferDataset(Dataset):
         total_batch = 0
         if hasattr(self.children[0], "__total_batch__"):
             total_batch = self.children[0].__total_batch__
-        return cde.TransferNode(children[0], self.queue_name, self.device_type, self.device_id, self._send_epoch_end,
-                                total_batch, self._create_data_info_queue)
+        return cde.DataQueueNode(children[0], self.queue_name, self.device_type, self.device_id, self._send_epoch_end,
+                                 total_batch, self._create_data_info_queue)
 
     def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
         raise RuntimeError("TransferDataset is not iterable.")

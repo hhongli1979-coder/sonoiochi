@@ -37,7 +37,7 @@ class ImageGradients(Cell):
     r"""
     Returns two tensors, the first is along the height dimension and the second is along the width dimension.
 
-    Assume an image shape is :math:`h*w`. The gradients along the height and the width are :math:`dy` and :math:`dx`,
+    Assume an image shape is :math:`h*w`, the gradients along the height and the width are :math:`dy` and :math:`dx`,
     respectively.
 
     .. math::
@@ -303,9 +303,9 @@ class MSSSIM(Cell):
     r"""
     Returns MS-SSIM index between two images.
 
-    Its implementation is based on Wang, Zhou, Eero P. Simoncelli, and Alan C. Bovik. `Multiscale structural similarity
-    for image quality assessment <https://ieeexplore.ieee.org/document/1292216>`_.
-    Signals, Systems and Computers, 2004.
+    Its implementation is based on `Multiscale structural similarity
+    for image quality assessment <https://ieeexplore.ieee.org/document/1292216>`_
+    by Zhou Wang, Eero P. Simoncelli, and Alan C. Bovik, published on Signals, Systems and Computers in 2004.
 
     .. math::
 

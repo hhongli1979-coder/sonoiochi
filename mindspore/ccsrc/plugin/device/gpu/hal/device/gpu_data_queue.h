@@ -22,7 +22,8 @@
 #include <memory>
 #include <vector>
 #include <functional>
-#include "runtime/data_queue/data_queue.h"
+#include <string>
+#include "include/backend/data_queue/data_queue.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/visible.h"
 
@@ -30,13 +31,14 @@ namespace mindspore {
 namespace device {
 class BACKEND_EXPORT GpuDataQueueDynamic : public DataQueue {
  public:
-  explicit GpuDataQueueDynamic(const size_t capacity);
-  virtual ~GpuDataQueueDynamic() = default;
+  explicit GpuDataQueueDynamic(const std::string &channel_name, const size_t capacity);
+  ~GpuDataQueueDynamic() override = default;
 
-  BlockQueueStatus_T Push(std::vector<DataQueueItem> data);
-  BlockQueueStatus_T Front(std::vector<DataQueueItem> *data) const;
-  BlockQueueStatus_T Pop();
-  bool Destroy();
+  DataQueueStatus Push(std::vector<DataQueueItem> data) override;
+  DataQueueStatus Front(std::vector<DataQueueItem> *data) const override;
+  DataQueueStatus Pop() override;
+
+  void SetThreadDevice() override;
 
  private:
   struct NodeInfo {
@@ -48,17 +50,19 @@ class BACKEND_EXPORT GpuDataQueueDynamic : public DataQueue {
 
   cudaStream_t stream_;
   std::unique_ptr<NodeInfo[]> node_info_;
+  uint32_t device_id_;
 };
 
 class BACKEND_EXPORT GpuQueue : public DataQueue {
  public:
-  GpuQueue(void *addr, const std::vector<size_t> &shape, const size_t &capacity);
-  virtual ~GpuQueue();
+  GpuQueue(const std::string &channel_name, size_t capacity, const std::vector<size_t> &shape);
+  ~GpuQueue() override;
 
-  BlockQueueStatus_T Push(std::vector<DataQueueItem> data);
-  BlockQueueStatus_T Front(std::vector<DataQueueItem> *data) const;
-  BlockQueueStatus_T Pop();
-  bool Destroy();
+  DataQueueStatus Push(std::vector<DataQueueItem> data) override;
+  DataQueueStatus Front(std::vector<DataQueueItem> *data) const override;
+  DataQueueStatus Pop() override;
+
+  void SetThreadDevice() override;
 
  private:
   struct NodeInfo {
@@ -66,12 +70,13 @@ class BACKEND_EXPORT GpuQueue : public DataQueue {
     std::vector<DataQueueItem> data_;
   };
 
-  void *buffer_;
+  void *buffer_{nullptr};
 
   std::vector<size_t> shape_;
   size_t len_;
   cudaStream_t stream_;
   std::unique_ptr<NodeInfo[]> node_info_;
+  uint32_t device_id_;
   bool ds_detected_{false};
 };
 }  // namespace device

@@ -49,6 +49,9 @@ abstract::ShapePtr ReverseSequenceInferShape(const PrimitivePtr &primitive,
   auto seq_lengths_shape_ptr = CheckAndConvertUtils::GetTensorInputShape("ReverseSequence", input_args, 1);
   MS_EXCEPTION_IF_NULL(seq_lengths_shape_ptr);
   auto x_shape = x_shape_ptr->shape();
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   auto seq_lengths_shape = seq_lengths_shape_ptr->shape();
 
   auto seq_dim_ptr = primitive->GetAttr("seq_dim");
@@ -58,20 +61,20 @@ abstract::ShapePtr ReverseSequenceInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(batch_dim_ptr);
   auto batch_dim = GetValue<int64_t>(batch_dim_ptr);
 
-  if (seq_dim >= SizeToLong(x_shape.size())) {
-    MS_EXCEPTION(ValueError) << "For 'ReverseSequence', the 'seq_dim' should be < x rank: " << x_shape.size()
-                             << ", but got " << seq_dim << ".";
+  if (seq_dim >= SizeToLong(x_shape.size()) || seq_dim < 0) {
+    MS_EXCEPTION(ValueError) << "For 'ReverseSequence', the 'seq_dim' must be in range of [0, " << x_shape.size()
+                             << "), but got " << seq_dim << " with type 'int'.";
   }
-  if (batch_dim >= SizeToLong(x_shape.size())) {
-    MS_EXCEPTION(ValueError) << "For 'ReverseSequence', the 'batch_dim' should be < x rank: " << x_shape.size()
-                             << ", but got " << batch_dim << ".";
+  if (batch_dim >= SizeToLong(x_shape.size()) || batch_dim < 0) {
+    MS_EXCEPTION(ValueError) << "For 'ReverseSequence', the 'batch_dim' must be in range of [0, " << x_shape.size()
+                             << "), but got " << batch_dim << " with type 'int'.";
   }
   if (batch_dim == seq_dim) {
-    MS_EXCEPTION(ValueError) << "For 'ReverseSequence', the 'batch_dim' should be != 'seq_dim': " << seq_dim
+    MS_EXCEPTION(ValueError) << "For 'ReverseSequence', the 'batch_dim' should be != seq_dim: " << seq_dim
                              << ", but got " << batch_dim << ".";
   }
   if (seq_lengths_shape.size() != 1) {
-    MS_EXCEPTION(ValueError) << "For 'ReverseSequence', the 'seq_lengths' rank should be = 'expected': 1 , but got "
+    MS_EXCEPTION(ValueError) << "For 'ReverseSequence', the 'seq_lengths' rank should be = expected: 1 , but got "
                              << seq_lengths_shape.size() << ".";
   }
   if (seq_lengths_shape[0] != x_shape[batch_dim]) {

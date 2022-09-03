@@ -102,6 +102,7 @@ void RecvActor::RunOpInterProcessData(MessageBase *const msg, OpContext<DeviceTe
 
   MS_ERROR_IF_NULL_WO_RET_VAL(msg);
   MS_ERROR_IF_NULL_WO_RET_VAL(op_context_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(context);
   auto &sequential_num = context->sequential_num_;
   (void)input_op_inter_process_[sequential_num].emplace_back(msg->From().Name());
 
@@ -150,6 +151,7 @@ bool RecvActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) co
 }
 
 void RecvActor::EraseInput(const OpContext<DeviceTensor> *context) {
+  MS_EXCEPTION_IF_NULL(context);
   KernelActor::EraseInput(context);
   if (input_op_inter_process_.count(context->sequential_num_) != 0) {
     (void)input_op_inter_process_.erase(context->sequential_num_);
@@ -181,6 +183,10 @@ void *RecvActor::AllocateMessage(size_t size) {
   context_cv_.wait(lock, [this] { return is_context_valid_; });
   lock.unlock();
 
+  return AllocateMemByDeviceRes(size);
+}
+
+void *RecvActor::AllocateMemByDeviceRes(size_t size) {
   // Only need to create recv_data_ once.
   // The real data is allocated and freed multiple times as recv_data_->ptr_.
   if (recv_data_ == nullptr) {
@@ -189,7 +195,10 @@ void *RecvActor::AllocateMessage(size_t size) {
   } else {
     recv_data_->SetSize(size);
   }
-  if (!device_contexts_[0]->device_res_manager_->AllocateMemory(recv_data_.get())) {
+
+  MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0], nullptr);
+  MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0]->device_res_manager_, nullptr);
+  if (!device_contexts_[kIndex0]->device_res_manager_->AllocateMemory(recv_data_.get())) {
     MS_LOG(ERROR) << "Failed to allocate memory size " << size;
     return nullptr;
   }
@@ -215,7 +224,9 @@ void RecvActor::AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const Sh
   out_tensor->data_sync();
 
   auto real_abs = real_input->abstract();
+  MS_EXCEPTION_IF_NULL(real_abs);
   auto updated_shape = std::make_shared<abstract::Shape>(shapes);
+  MS_EXCEPTION_IF_NULL(updated_shape);
   if (real_abs->isa<abstract::AbstractTensor>()) {
     real_abs->set_value(out_tensor);
     real_abs->set_shape(updated_shape);
@@ -224,6 +235,7 @@ void RecvActor::AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const Sh
     MS_EXCEPTION_IF_NULL(abstract_tuple);
     MS_EXCEPTION_IF_CHECK_FAIL((real_input_index < abstract_tuple->elements().size()), "Index is out of range.");
     auto tuple_elements = abstract_tuple->elements()[real_input_index];
+    MS_EXCEPTION_IF_NULL(tuple_elements);
     tuple_elements->set_value(out_tensor);
     tuple_elements->set_shape(updated_shape);
   }
@@ -316,7 +328,8 @@ size_t RecvActor::ParseDynamicShapeData(const RpcDataPtr &dynamic_shape_data, si
     // Step 1: parse the magic header which indicates the dynamic shape.
     std::string dynamic_shape_magic_header(data_to_be_parsed, strlen(kRpcDynamicShapeData));
     if (dynamic_shape_magic_header != kRpcDynamicShapeData) {
-      MS_LOG(EXCEPTION) << "The dynamie shape data must have the magic header RPC_DYNAMIC_SHAPE_DATA";
+      MS_LOG(EXCEPTION) << "The dynamie shape data must have the magic header RPC_DYNAMIC_SHAPE_DATA. But got "
+                        << dynamic_shape_magic_header;
     }
 
     // Step 2: parse the size of serialized protobuf message.
@@ -356,7 +369,7 @@ size_t RecvActor::ParseDynamicShapeData(const RpcDataPtr &dynamic_shape_data, si
   return offset;
 }
 
-void RecvActor::PreprocessRemoteInput(MessageBase *const msg, bool *need_finalize) {
+void RecvActor::PreprocessRemoteInput(const MessageBase *const msg, bool *need_finalize) {
   MS_EXCEPTION_IF_NULL(msg);
   MS_EXCEPTION_IF_NULL(need_finalize);
 

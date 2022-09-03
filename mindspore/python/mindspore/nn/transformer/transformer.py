@@ -59,14 +59,15 @@ __all__ = [
 
 class EmbeddingOpParallelConfig(_Config):
     r"""
-        EmbeddingOpParallelConfig for the setting data parallel or row slice for the embedding table.
+        The parallel config of :class:`VocabEmbedding`
+        for the setting data parallel or model parallel for the embedding table.
 
         Args:
             data_parallel(int): The data parallel way. The input data will be sliced into n parts for embedding layer
-                according to this value. Default 1.
+                according to this value. Default: 1.
             model_parallel(int): The model parallel way. The embedding table parameters
-                will be sliced according to the model parallel way. Default: 1.
-            vocab_emb_dp(bool): Shard embedding in model parallel or data parallel. If true, the embedding lookup
+                will be sliced at 0-th axis according to the model parallel way. Default: 1.
+            vocab_emb_dp(bool): Shard embedding in model parallel or data parallel. If True, the embedding lookup
                 will be a data parallel style training and model_parallel value will be ignored.  If false, the
                 embedding table will be sharded into n parts at the 0-th dimension row slice of the embedding table,
                 where the n is the model parallel way determined by this parameter. Default: True
@@ -189,8 +190,7 @@ default_transformer_recompute_config = TransformerRecomputeConfig()
 
 class TransformerOpParallelConfig(_Config):
     r"""
-        TransformerOpParallelConfig for the setting global data parallel, model parallel and fusion group.
-        The parallel configure setting.
+        TransformerOpParallelConfig for setting parallel configuration, such as the data parallel and model parallel.
 
         Note:
             Except the recompute argument, other arguments will **not** be effective when the user doesn't set
@@ -339,9 +339,9 @@ default_embedding_parallel_config = EmbeddingOpParallelConfig()
 class FeedForward(Cell):
     r"""
         The multilayer perceptron with two linear layers with dropout applied at final output. The first linear
-        will project the input dimension from hidden_size to ffn_hidden_size, the second linear will project the
+        will project the input dimension from hidden_size to ffn_hidden_size. The second linear will project the
         dimension from ffn_hidden_size to hidden_size. The first linear is sharded on the relative dimension,
-        the second linear is sharded on the output dimension. The overview process can be
+        and the second linear is sharded on the output dimension. The overview process can be:
 
         .. math::
             Dropout((xW_1+b_1)W_2 + b_2))
@@ -625,7 +625,7 @@ class VocabEmbedding(Cell):
         True and in the `AUTO_PARALLEL` mode, the embedding lookup will be trained by the data parallel way, as the
         parameters will be repeated on each device. If false, the embedding table will be sharded into n parts at
         the 0-th dimension of the embedding table, where the n is the model parallel way determined by the
-        parallel_config(EmbeddingOpParallelConfig).
+        parallel_config (EmbeddingOpParallelConfig).
 
         Note:
             When `AUTO_PARALLEL` or `SEMI_AUTO_PARALLEL` mode is enabled, this layer support only 2-d dimension inputs,
@@ -2252,7 +2252,7 @@ class TransformerEncoder(Cell):
             seq_length(int): The seq_length of the input tensor.
             num_heads(int): The number of the heads.
             attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
-            hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
+            hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default: 0.1.
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
@@ -2263,7 +2263,8 @@ class TransformerEncoder(Cell):
                 Should be mstype.float32 or mstype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
                 Should be mstype.float32 or mstype.float16. Default mstype.float32.
-            lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the
+            lambda_func(function): A function can determine the fusion index,
+            pipeline stages and recompute attribute. If the
                 user wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a
                 function that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
                 represents the transformer block, `layer_id(int)` means the layer index for the current module, counts
@@ -2516,7 +2517,8 @@ class TransformerDecoder(Cell):
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
-            lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the
+            lambda_func(function): A function can determine the fusion index,
+            pipeline stages and recompute attribute. If the
                 user wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a
                 function that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
                 represents the transformer block, `layer_id(int)` means the layer index for the current module, counts

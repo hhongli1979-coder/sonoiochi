@@ -178,7 +178,7 @@ class MS_CORE_API AbstractBase : public Base {
   /// \param[in] other The other abstract to be joined.
   ///
   /// \return A pointer to the combined abstract.
-  virtual AbstractBasePtr Join(const AbstractBasePtr &) { return shared_from_base<AbstractBase>(); }
+  virtual AbstractBasePtr Join(const AbstractBasePtr &other) { return shared_from_base<AbstractBase>(); }
   bool IsBroaden() const { return value_ == kAnyValue; }
 
   /// \brief Write the abstract's string to the std::ostream.
@@ -711,12 +711,8 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
   std::string ToString() const override;
 
   std::size_t hash() const override {
-    const auto &value = GetValueTrack();
-    if (value != nullptr && !value->isa<AnyValue>()) {
-      // For AbstractTensor with specific value, it will not be considered equal
-      // to other AbstractTensors unless the tensor value pointer is same.
-      return hash_combine(tid(), PointerHash<ValuePtr>{}(value));
-    }
+    // We have to exclude value pointer from hash, because CSE (Common Subexpression Elimination)
+    // will use this hash to find duplicate ValueNodes that Tensor values are equal.
     auto hash_sum = hash_combine(tid(), element_->hash());
     const auto &shape = GetShapeTrack();
     if (shape != nullptr) {
@@ -1270,8 +1266,8 @@ class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
  public:
   /// \brief Constructor of AbstractRef.
   ///
-  /// \param[in] ref_key The ref key of tensor.
   /// \param[in] ref_value The tensor.
+  /// \param[in] ref_key_value The ref key of tensor.
   AbstractRefTensor(const AbstractTensorPtr &ref_value, const ValuePtr &ref_key_value);
 
   /// \brief Destructor of AbstractEllipsis.

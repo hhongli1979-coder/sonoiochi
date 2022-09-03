@@ -148,6 +148,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__len__", prim::kPrimDictLen},          // P.dict_len
        {"__getitem__", prim::kPrimDictGetItem},  // P.dict_getitem
        {"__setitem__", prim::kPrimDictSetItem},  // P.dict_setitem,
+       {"__ms_iter__", prim::kPrimDictGetKeys},  // P.dict_getkeys,
        {"keys", prim::kPrimDictGetKeys},         // P.dict_getkeys,
        {"values", prim::kPrimDictGetValues},     // P.dict_getvalues,
        {"items", prim::kPrimDictItems},          // P.dict_items
@@ -263,6 +264,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum
        {"sum", std::string("sum")},                                        // P.ReduceSum
+       {"square", std::string("square")},                                  // P.Square()
+       {"exp", std::string("exp")},                                        // P.Exp()
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
        {"ceil", std::string("ceil")},                                      // P.Ceil
@@ -284,6 +287,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"argmin_with_value", std::string("argmin_with_value")},            // P.ArgMinWithValue
        {"top_k", std::string("top_k")},                                    // P.TopK()
        {"isfinite", std::string("isfinite")},                              // P.isfinite()
+       {"cos", std::string("cos")},                                        // cos()
+       {"acos", std::string("acos")},                                      // acos()
+       {"acosh", std::string("acosh")},                                    // acosh()
+       {"sigmoid", std::string("sigmoid")},                                // P.Sigmoid()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -492,9 +499,10 @@ compile::BackendPtr Resource::GetBackend() const {
 }
 
 void Resource::SetBackendAsync(std::function<compile::BackendPtr()> func) {
-  static bool is_enable_ge = (common::GetEnv("MS_ENABLE_GE") == "1");
-  if (is_enable_ge) {
-    // Disable async backend creating for GE pipeline.
+  static const bool is_enable_async = (common::GetEnv("MS_DEV_ASYNC_BACKEND_INIT") == "1");
+  static const bool is_enable_ge = (common::GetEnv("MS_ENABLE_GE") == "1");
+  if (!is_enable_async || is_enable_ge) {
+    // Disable async backend init if required.
     std::lock_guard<std::mutex> guard(GetBackendInitMutex());
     backend_ = func();
     return;

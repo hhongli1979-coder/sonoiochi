@@ -32,7 +32,8 @@ constexpr unsigned int OptLevel_MAX = 4;
 
 constexpr unsigned int OpLevel_0 = 0;
 constexpr unsigned int OpLevel_1 = 1;
-constexpr unsigned int OpLevel_MAX = 2;
+constexpr unsigned int OpLevel_2 = 2;
+constexpr unsigned int OpLevel_MAX = 3;
 constexpr unsigned int default_cpu_refer_tread_num = 8;
 
 class GraphKernelFlags {
@@ -167,6 +168,19 @@ class GraphKernelFlags {
    * AKG's operator repository file path.
    */
   std::string repository_path;
+
+  /**
+   * Target info.
+   * These flags can be used for cross-compiling. Available when the device target is cpu.
+   * target_os: the operating system to run kernels.
+   * cpu_arch: the architecture, default value is related to the building environment (e.g. "arm" or "x86_64")
+   * cpu_feature: the instruction set to be used. (e.g. "avx" or "avx512")
+   * cpu_type: the cpu processor type. (e.g. "core-avx2" or "skylake-avx512")
+   */
+  std::string target_os{"linux"};
+  std::string cpu_arch;
+  std::string cpu_feature;
+  std::string cpu_type;
 
   /**
    * Additional expanding operators (case sensitive).

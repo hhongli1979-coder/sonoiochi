@@ -38,7 +38,7 @@ static const std::vector<MatcherPtr> &GetMetaFgOps() {
   return meta_fg_ops;
 }
 
-static AnfNodePtr GenerateUnpackGraphNode(const AnfNodePtr &origin_node, std::vector<AnfNodePtr> inputs_y,
+static AnfNodePtr GenerateUnpackGraphNode(const AnfNodePtr &origin_node, const std::vector<AnfNodePtr> &inputs_y,
                                           const AnfNodePtr &func_node, bool is_unpack, bool sens_param) {
   MS_EXCEPTION_IF_NULL(func_node);
   FuncGraphPtr func_graph = origin_node->func_graph();
@@ -135,6 +135,7 @@ AnfNodePtr MetaFgVarPrepare::operator()(const OptimizerPtr &, const AnfNodePtr &
     auto meta_func = value->cast<MetaFuncGraphPtr>();
     MS_EXCEPTION_IF_NULL(meta_func);
     auto grad_op_ptr = meta_func->cast<prim::GradOperationPtr>();
+    MS_EXCEPTION_IF_NULL(grad_op_ptr);
     sens_param = grad_op_ptr->sens_param();
 
     // Remove the tuple/list inputs from order list for grad(UnpackGraph(..), list/tuple)(..)

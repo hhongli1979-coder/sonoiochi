@@ -26,6 +26,7 @@ from mindspore import ms_function
 from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
+from mindspore.ops.function.math_func import matrix_exp
 from mindspore.ops.function.math_func import sinc
 from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes, AdjustHue, AdjustContrastv2, \
                                                AdjustSaturation
@@ -42,6 +43,7 @@ from mindspore.ops.operations.array_ops import UnravelIndex
 from mindspore.ops.operations.math_ops import Trace
 from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations.math_ops import LuUnpack
+from mindspore.ops.operations.math_ops import MatrixExp
 from mindspore.ops.operations.math_ops import MatrixSolve
 from mindspore.ops.operations.math_ops import CholeskySolve
 from mindspore.ops.operations.math_ops import NextAfter
@@ -63,11 +65,13 @@ from mindspore.ops.operations.array_ops import IdentityN
 from mindspore.ops.operations.array_ops import IndexFill
 from mindspore.ops.operations.array_ops import SegmentMean
 from mindspore.ops.operations.array_ops import SegmentProd
+from mindspore.ops.operations.array_ops import ScatterAddWithAxis
 from mindspore.ops.operations.random_ops import NonDeterministicInts
 from mindspore.ops.operations.random_ops import TruncatedNormal
 from mindspore.ops.operations.random_ops import ParameterizedTruncatedNormal
 from mindspore.ops.operations.image_ops import NonMaxSuppressionWithOverlaps
 from mindspore.ops.operations.image_ops import ResizeArea
+from mindspore.ops.operations.image_ops import ScaleAndTranslate
 from mindspore.ops.operations.other_ops import SampleDistortedBoundingBoxV2
 from mindspore.ops.operations.array_ops import Triu
 from mindspore.ops.operations.array_ops import ResizeNearestNeighborV2
@@ -86,17 +90,19 @@ from mindspore.ops.operations.math_ops import Gcd
 from mindspore.ops.operations.math_ops import Histogram
 from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations._grad_ops import MedianGrad
+from mindspore.ops.operations._grad_ops import MinimumGradGrad
 from mindspore.ops.operations.math_ops import RaggedRange
 from mindspore.ops.operations.math_ops import TridiagonalMatMul
 from mindspore.ops.operations.image_ops import ResizeBicubic
 from mindspore.ops.operations._grad_ops import ResizeBicubicGrad
+from mindspore.ops.operations._grad_ops import MaximumGradGrad
 from mindspore.ops.operations.array_ops import RangeV2
 from mindspore.ops.operations.array_ops import ListDiff
 from mindspore.ops.operations.nn_ops import FractionalMaxPool, DataFormatVecPermute
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGrad
 from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
-from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize
+from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize, MaxPool3DWithArgmax
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
 from mindspore.ops.operations.nn_ops import FractionalAvgPool
 from mindspore.ops.operations._grad_ops import FractionalAvgPoolGrad
@@ -106,17 +112,21 @@ from mindspore.ops.operations.nn_ops import GridSampler2D
 from mindspore.ops.operations.nn_ops import GridSampler3D
 from mindspore.ops.operations.nn_ops import MaxUnpool2D
 from mindspore.ops.operations.nn_ops import MaxUnpool3D
+from mindspore.ops.operations.linalg_ops import Geqrf
 from mindspore.nn.loss.loss import MultiMarginLoss
 from mindspore.nn.loss.loss import MultilabelMarginLoss
 from mindspore.nn.loss.loss import TripletMarginLoss
 from mindspore.ops.operations.array_ops import Mvlgamma
 from mindspore.ops.operations.other_ops import BartlettWindow
 from mindspore.ops.operations.nn_ops import NthElement
+from mindspore.ops.operations.nn_ops import Pdist
+from mindspore.ops.operations._grad_ops import PdistGrad
 from mindspore.ops.operations.nn_ops import SparseApplyAdagradDA
 from mindspore.ops.operations.nn_ops import NuclearNorm
 from mindspore.ops.operations.nn_ops import PSROIPooling
 from mindspore.ops.operations.nn_ops import UpsampleNearest3D
 from mindspore.ops.operations._grad_ops import UpsampleNearest3DGrad
+from mindspore.ops.operations._grad_ops import KLDivLossGrad
 from mindspore.ops.operations.nn_ops import AvgPoolV1
 from mindspore.ops.operations._grad_ops import AvgPoolGradV1
 from mindspore.ops.operations.nn_ops import UpsampleTrilinear3D
@@ -126,9 +136,11 @@ from mindspore.ops.operations.array_ops import NonZero
 from mindspore.ops.operations._grad_ops import MaxPoolGradV1
 from mindspore.ops.operations.nn_ops import ReLUV3
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToDense
+from mindspore.ops.operations.sparse_ops import SetSize
 from mindspore.ops.operations.sparse_ops import DenseToCSRSparseMatrix, Sspaddmm
 from mindspore.ops.operations.sparse_ops import SparseTensorDenseMatmul
 from mindspore.ops.operations.sparse_ops import SparseToDenseV2
+from mindspore.ops.operations.sparse_ops import SparseSoftmax
 from mindspore.ops.operations.sparse_ops import SparseMatrixNNZ
 from mindspore.ops.operations.sparse_ops import SparseTensorDenseAdd
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseAdd
@@ -139,13 +151,16 @@ from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToSparseTensor
 from mindspore.ops.operations.sparse_ops import SparseAddmm
 from mindspore.ops.operations.sparse_ops import SparseConcat
 from mindspore.ops.operations.sparse_ops import SparseTensorToCSRSparseMatrix
+from mindspore.ops.operations.sparse_ops import SparseSparseMaximum
 from mindspore.ops.operations.sparse_ops import SparseSparseMinimum
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtN
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegments
+from mindspore.ops.operations.sparse_ops import SparseSegmentMeanWithNumSegments
 from mindspore.ops.operations.other_ops import BlackmanWindow
 from mindspore.ops.operations.nn_ops import SparseApplyCenteredRMSProp
 from mindspore.ops.operations.nn_ops import SparseApplyProximalGradientDescent
 from mindspore.ops.operations.sparse_ops import SparseReshape
+from mindspore.ops.operations.sparse_ops import SparseReorder
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
 from mindspore.ops.operations.array_ops import LeftShift
@@ -627,6 +642,19 @@ class ScatterNdAdd(nn.Cell):
 
     def construct(self, indices, updates):
         out = self.scatter_nd_add(self.ref, indices, updates)
+        return out
+
+
+class ScatterAddWithAxisNet(nn.Cell):
+    """ScatterAddWithAxis net definition"""
+
+    def __init__(self, ref_shape, axis, dtype=np.float32):
+        super(ScatterAddWithAxisNet, self).__init__()
+        self.scatter_add_with_axis = ScatterAddWithAxis(axis)
+        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_add_with_axis(self.ref, indices, updates)
         return out
 
 
@@ -1250,6 +1278,16 @@ class MatrixDiagPartV3Net(nn.Cell):
         return self.matrix_diag_dart_v3(x, self.k, self.padding_value)
 
 
+class MatrixExpFunc(nn.Cell):
+    def __init__(self):
+        super(MatrixExpFunc, self).__init__()
+        self.matrix_exp = matrix_exp
+
+    def construct(self, x):
+        y = self.matrix_exp(x)
+        return y
+
+
 class MatrixSetDiagV3Net(nn.Cell):
     def __init__(self, k, align='LEFT_RIGHT'):
         super(MatrixSetDiagV3Net, self).__init__()
@@ -1359,6 +1397,17 @@ class NuclearNormNet(nn.Cell):
 
     def construct(self, x):
         return self.nuclearnorm(x)
+
+
+class SetSizeNet(nn.Cell):
+    def __init__(self, validate_indices=True):
+        super(SetSizeNet, self).__init__()
+        self.set_size = SetSize(validate_indices=validate_indices)
+
+
+    def construct(self, set_indices, set_values, set_shape):
+        out = self.set_size(set_indices, set_values, set_shape)
+        return out
 
 
 test_case_math_ops = [
@@ -1621,6 +1670,14 @@ test_case_math_ops = [
     ('MinimumGrad', {
         'block': G.MinimumGrad(),
         'desc_inputs': [[2, 3, 3, 5], [2, 3, 3, 5], [2, 3, 3, 5]],
+        'skip': ['backward']}),
+    ('MaximumGradGrad', {
+        'block': MaximumGradGrad(),
+        'desc_inputs': [[2, 3, 3, 5], [2, 3, 3, 5], [2, 3, 3, 5], [2, 3, 3, 5]],
+        'skip': ['backward']}),
+    ('MinimumGradGrad', {
+        'block': MinimumGradGrad(),
+        'desc_inputs': [[2, 3, 3, 5], [2, 3, 3, 5], [2, 3, 3, 5], [2, 3, 3, 5]],
         'skip': ['backward']}),
     ('StridedSlice_00', {
         'block': P.StridedSlice(shrink_axis_mask=0),
@@ -2150,6 +2207,13 @@ test_case_math_ops = [
         'block': P.Sign(),
         'desc_inputs': [[3]],
         'desc_bprop': [[3]]}),
+    ('SparseSegmentMeanGrad', {
+        'block': G.SparseSegmentMeanGrad(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array(4).astype(np.int32))],
+        'skip': ['backward']}),
     ('Round', {
         'block': P.Round(),
         'desc_inputs': [[3]],
@@ -2282,6 +2346,14 @@ test_case_math_ops = [
                         Tensor(np.random.rand(4).astype(np.int32))],
         'desc_bprop': [],
         'skip': ['backward']}),
+    ('MatrixExp_1', {
+        'block': MatrixExp(),
+        'desc_inputs': [Tensor([[1, 2], [3, 4]], mstype.float32)],
+        'desc_bprop': [Tensor([[1, 2], [3, 4]], mstype.float32)]}),
+    ('MatrixExp_2', {
+        'block': MatrixExpFunc(),
+        'desc_inputs': [Tensor([[1, 2], [3, 4]], mstype.float32)],
+        'desc_bprop': [Tensor([[1, 2], [3, 4]], mstype.float32)]}),
     ('MatrixInverse', {
         'block': P.MatrixInverse(),
         'desc_inputs': [Tensor(np.array([[[-1, -2], [-3, -4]], [[5, 6], [7, 8]]]).astype(np.float32))],
@@ -2451,6 +2523,11 @@ test_case_nn_ops = [
         'block': UpsampleNearest3DGrad(input_size=[2, 3, 4, 512, 256], output_size=[4, 64, 48], scales=None),
         'desc_inputs': [([2, 3, 4, 64, 48], {'dtype': np.float32})],
         'skip': ['backward']}),
+    ('MaxPool3DWithArgmax', {
+        'block': MaxPool3DWithArgmax(ksize=4, strides=2, pads=1, dilation=1, ceil_mode=False,
+                                     data_format="NCDHW", argmax_type=mstype.int64),
+        'desc_inputs': [[100, 3, 28, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14, 14], ([100, 3, 14, 14, 14], {'dtype': np.int64})]}),
     ('CeLU', {
         'block': P.CeLU(),
         'desc_inputs': [[1, 2, 3]],
@@ -3230,6 +3307,14 @@ test_case_nn_ops = [
         'block': NthElementNet(),
         'desc_inputs': [Tensor(np.ones([2, 3, 4], np.float32))],
         'desc_bprop': [Tensor(np.ones([2, 3], np.float32))]}),
+    ('Pdist', {
+        'block': Pdist(p=2.0),
+        'desc_inputs': [Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))],
+        'desc_bprop': [[3]]}),
+    ('PdistGrad', {
+        'block': PdistGrad(p=2.0),
+        'desc_inputs': [[6], [4, 4], [6]],
+        'skip': ['backward']}),
     ('GridSampler2D', {
         'block': GridSampler2D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=False),
         'desc_inputs': [Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32)),
@@ -3317,6 +3402,12 @@ test_case_array_ops = [
                         Tensor(np.array([1.0]).astype(np.float32)),
                         Tensor(0.0, dtype=mstype.float32)],
         'desc_bprop': [Tensor(np.array([[0.0, 1.0], [0.0, 0.0]]).astype(np.float32))]}),
+    ('SparseSoftmax', {
+        'block': SparseSoftmax(),
+        'desc_inputs': [Tensor(np.array([[0, 0], [0, 3], [1, 2], [1, 5], [2, 0], [2, 5]]).astype(np.int64)),
+                        Tensor(np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).astype(np.float32)),
+                        Tensor(np.array([6, 6]).astype(np.int64))],
+        'desc_bprop': [Tensor(np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).astype(np.float32))]}),
     ('DepthToSpace', {
         'block': P.DepthToSpace(2),
         'desc_inputs': [[1, 12, 1, 1]],
@@ -3658,6 +3749,12 @@ test_case_array_ops = [
                         Tensor(4.0, mstype.float32)],
         'desc_bprop': [Tensor(np.array([[1.0, 2.0, 3.0]]), mstype.float32)],
     }),
+    ('ScatterAddWithAxis', {
+        'block': ScatterAddWithAxisNet((3, 3), 0),
+        'desc_inputs': [Tensor(np.array([[0, 1], [1, 2]]), mstype.int32),
+                        Tensor(np.ones([2, 2]), mstype.float32)],
+        'desc_bprop': [Tensor(np.ones([3, 3]), mstype.float32)],
+    }),
     ('MatrixDiag', {
         'block': inner.MatrixDiag(),
         'desc_inputs': [Tensor(np.array([1, -1]), mstype.float32),
@@ -3896,6 +3993,12 @@ test_case_image_ops = [
                         Tensor(np.array([2, 2]).astype(np.int32)),
                         Tensor(np.array([[0, 0]]).astype(np.float32))],
         'skip': ['backward']}),
+    ('ScaleAndTranslate', {
+        'block': ScaleAndTranslate(kernel_type="lanczos3", antialias=True),
+        'desc_inputs': [Tensor(np.random.rand(2, 2, 2, 4), mstype.float32),
+                        Tensor([3, 4], mstype.int32), Tensor([5, 6], mstype.float32),
+                        Tensor([0.1, 0.8], mstype.float32)],
+        'desc_bprop': [Tensor(np.random.rand(2, 2, 2, 4), mstype.float32)]}),
 ]
 
 test_case_other_ops = [
@@ -3947,6 +4050,10 @@ test_case_other_ops = [
         'desc_inputs': (Tensor(np.ones((1, 3, 6, 6), np.float32)),
                         Tensor(np.ones((2, 4), np.int32))),
         'desc_bprop': [[2]]}),
+    ('Geqrf', {
+        'block': Geqrf(),
+        'desc_inputs': [Tensor([[3, 5, 6], [4, 7, 8], [2, 4, 5]], mstype.float32)],
+        'skip': ['backward']}),
     ('ScatterNd', {
         'block': P.ScatterNd(),
         'desc_const': [(3, 3)],
@@ -4202,6 +4309,12 @@ test_case_other_ops = [
         'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
                         Tensor(np.array([1, 1, 0], np.uint8))),
         'skip': ['backward']}),
+    ('SetSize', {
+        'block': SetSizeNet(validate_indices=True),
+        'desc_inputs': (Tensor(np.array([[0, 1, 0], [0, 1, 1], [0, 2, 0], [0, 2, 1], [1, 1, 2]], np.int64)),
+                        Tensor(np.array([7, 8, 2, 2, 5], np.uint8)),
+                        Tensor(np.array([2, 3, 4], np.int64))),
+        'skip': ['backward']}),
     ('SmoothL1Loss', {
         'block': P.SmoothL1Loss(),
         'desc_inputs': [[256, 4], [256, 4]],
@@ -4290,6 +4403,13 @@ test_case_other_ops = [
         'desc_inputs': [Tensor(np.random.rand(2, 4, 8, 16).astype(np.float32)),
                         Tensor(np.random.rand(2, 4, 8, 16).astype(np.float32))],
         'skip': ['backward']}),
+    ('KlDivLossGrad', {
+        'block': KLDivLossGrad(reduction="mean"),
+        'desc_inputs': [Tensor(np.random.rand(2, 4, 8, 16).astype(np.float32)),
+                        Tensor(np.random.rand(2, 4, 8, 16).astype(np.float32)),
+                        Tensor(np.random.rand(2, 4, 8, 16).astype(np.float32))],
+        'desc_bprop': [[1]],
+        'skip': ['backward']}),
     ('BlackmanWindow', {
         'block': BlackmanWindow(periodic=True, dtype=mstype.float32),
         'desc_inputs': [Tensor(np.array(5).astype(np.int32))],
@@ -4308,6 +4428,12 @@ test_case_other_ops = [
                         Tensor(np.array([0, 2]).astype(np.int32)),
                         Tensor(np.array([5.3, 2.4]).astype(np.float32))],
         'skip': ['backward']}),
+    ('SparseSparseMaximum', {
+        'block': SparseSparseMaximum(),
+        'desc_inputs': [Tensor([[0, 0]], mstype.int64), Tensor([1], mstype.int64),
+                        Tensor([3, 3], mstype.int64), Tensor([[0, 0], [1, 1]], mstype.int64),
+                        Tensor([2, 100], mstype.int64), Tensor([3, 3], mstype.int64)],
+        'skip': ['backward']}),
     ('SparseReshape', {
         'block': SparseReshape(),
         'desc_inputs': [Tensor(np.array([[0, 0, 0],
@@ -4318,6 +4444,13 @@ test_case_other_ops = [
                         Tensor(np.array([2, 3, 6], np.int64)),
                         Tensor(np.array([9, -1], np.int64))],
         'skip': ['backward']}),
+    ('SparseReorder', {
+        'block': SparseReorder(),
+        'desc_inputs': [Tensor(np.array([[3, 2], [1, 1], [4, 4], [2, 1]]).astype(np.int64)),
+                        Tensor(np.array([3, 1, 4, 2]).astype(np.int64)),
+                        Tensor(np.array([7, 7]).astype(np.int64))],
+        'desc_bprop': [Tensor(np.array([[3, 2], [1, 1], [4, 4], [2, 1]]).astype(np.int64)),
+                       Tensor(np.array([3, 1, 4, 2]).astype(np.int64))]}),
 ]
 
 test_case_quant_ops = [
@@ -4378,6 +4511,13 @@ test_case_sparse_ops = [
                         Tensor(np.array([1, 1]), mstype.int64),
                         Tensor(np.array([[1, 2], [3, 4]]), mstype.int64)],
         'skip': ['backward']}),
+    ('SparseSegmentMeanWithNumSegments', {
+        'block': SparseSegmentMeanWithNumSegments(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([2]).astype(np.int32))],
+        'desc_bprop': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32))]}),
     ('SparseTensorDenseAdd', {
         'block': SparseTensorDenseAdd(),
         'desc_inputs': [Tensor([[0]], mstype.int32),

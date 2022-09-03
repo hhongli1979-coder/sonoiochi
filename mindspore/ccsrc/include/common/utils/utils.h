@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_UTILS_H_
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_UTILS_H_
 
-#include <unistd.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -84,6 +83,8 @@ constexpr auto kHostAllGatherOpName = "HostAllGather";
 constexpr auto kBroadcastOpName = "Broadcast";
 constexpr auto kReceiveOpName = "Receive";
 constexpr auto kHcomSendOpName = "Send";
+constexpr auto kMuxReceiveOpName = "MuxReceive";
+constexpr auto kMuxSendOpName = "MuxSend";
 constexpr auto kReduceScatterOpName = "ReduceScatter";
 constexpr auto kHostReduceScatterOpName = "HostReduceScatter";
 constexpr auto kMemCpyAsyncOpName = "memcpy_async";
@@ -282,6 +283,7 @@ constexpr auto kMaxPool3DGradOpName = "MaxPool3DGrad";
 constexpr auto kMaxPoolWithArgmaxOpName = "MaxPoolWithArgmax";
 constexpr auto kMaxPoolGradWithArgmaxOpName = "MaxPoolGradWithArgmax";
 constexpr auto kTensorAddOpName = "Add";
+constexpr auto kKLDivLossOpName = "KLDivLoss";
 constexpr auto kMaxPool3DGradGradOpName = "MaxPool3DGradGrad";
 constexpr auto kCastOpName = "Cast";
 constexpr auto kGreaterEqualOpName = "GreaterEqual";
@@ -560,6 +562,8 @@ constexpr auto kAttrBegin = "begin";
 constexpr auto kAttrEnd = "end";
 constexpr auto kAttrSize = "size";
 constexpr auto kAttrKsizes = "ksizes";
+constexpr auto kAttrIsKernelDynamicImpl = "is_kernel_dynamic_impl";
+constexpr auto kAttrIsKernelDynamicShape = "is_kernel_dynamic_shape";
 constexpr auto kAttrIsDynamicShape = "is_dynamic_shape";
 constexpr auto kAttrInputIsDynamicShape = "input_is_dynamic_shape";
 constexpr auto kAttrOutputIsDynamicShape = "output_is_dynamic_shape";
@@ -648,6 +652,12 @@ constexpr auto kAttrUpdateSlots = "update_slots";
 constexpr auto kAttrLr = "lr";
 constexpr auto kAttrNeedGradFlagOfInputs = "need_grad_flag_of_inputs";
 constexpr auto kAttrIsCNodeNeedGrad = "is_cnode_need_grad";
+constexpr auto kAttrJitLevel = "jit_level";
+constexpr auto kAttrJitLevelO2 = "O2";
+constexpr auto kAttrCellJitConfigDict = "_jit_config_dict";
+constexpr auto kAttrBinaryOutput = "binary_output";
+constexpr auto kAttrMinLength = "minlength";
+constexpr auto kAttrMaxLength = "maxlength";
 
 // FuncGraph Flags
 constexpr auto kFlagsIsCutGraph = "is_cut_graph";
@@ -674,6 +684,7 @@ constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
 constexpr auto kValueTargetSwitch = "target_switch";
 constexpr auto kValueTargetOther = "target_other";
 constexpr auto kValueTrue = "true";
+constexpr auto kTensorValueIsType = "tensor_value_is_type";
 
 // env key
 constexpr auto kGraphOpRun = "GRAPH_OP_RUN";
@@ -696,8 +707,7 @@ constexpr auto kNCHWShapeSize = 4;
 
 // define special index in special node
 constexpr auto kDefaultStreamIndex = 0;
-constexpr auto kIndependentStreamIndex = 1;
-constexpr auto kWorldGroupStreamIndex = 2;
+constexpr auto kWorldGroupStreamIndex = 1;
 constexpr auto kAnfPrimitiveIndex = 0;
 constexpr auto kFirstDataInputIndex = 1;
 constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
@@ -779,6 +789,7 @@ constexpr auto kOpFormat_ND = "ND";
 constexpr auto kOpFormat_NCHW = "NCHW";
 constexpr auto kOpFormat_NHWC = "NHWC";
 constexpr auto kOpFormat_HWCN = "HWCN";
+constexpr auto kOpFormat_CHWN = "CHWN";
 constexpr auto kOpFormat_NC1HWC0 = "NC1HWC0";
 constexpr auto kOpFormat_FRAC_Z = "FRACTAL_Z";
 constexpr auto kOpFormat_FRACTAL_Z = "FRACTAL_Z";
@@ -812,19 +823,18 @@ COMMON_EXPORT bool IsOneOfDynamicShapeConstInputToAttrGPU(const std::string &nam
 COMMON_EXPORT bool IsOneOfComputeDepend(const std::string &name);
 COMMON_EXPORT bool IsOneOfHWSpecialFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfFormat(const std::string &format);
+COMMON_EXPORT bool IsOneOfServerFormatC04(const std::string &format);
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.
 using OutputInputRefMap = std::map<size_t, size_t>;
 
 static inline uint64_t GetCurrentUSec() {
-  struct timeval tv;
-  int ret = gettimeofday(&tv, nullptr);
-  if (ret != 0) {
-    MS_LOG(EXCEPTION) << "Fail gettimeofday, ret = " << ret;
-  }
-  constexpr int64_t constNum = 1000000;
-  return static_cast<uint64_t>(tv.tv_usec + tv.tv_sec * constNum);
+  constexpr int64_t const_num = 1000000;
+  auto time_now = std::chrono::system_clock::now();
+  auto tv_sec = std::chrono::duration_cast<std::chrono::seconds>(time_now.time_since_epoch()).count();
+  auto tv_usec = std::chrono::duration_cast<std::chrono::microseconds>(time_now.time_since_epoch()).count();
+  return static_cast<uint64_t>(tv_usec + tv_sec * const_num);
 }
 
 #define PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()

@@ -17,13 +17,11 @@ import os
 import stat
 import time
 import json
-from google.protobuf.json_format import MessageToJson
 
 from mindspore import log as logger, context
 from mindspore.communication.management import GlobalComm, get_rank, get_group_size
 import mindspore._c_expression as c_expression
 import mindspore._c_dataengine as cde
-from mindspore.train.profiling_parallel_pb2 import ProfilingParallel
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException
 from mindspore.profiler.common.exceptions.exceptions import ProfilerPathErrorException
@@ -250,7 +248,7 @@ class Profiler:
     def _cpu_profiler_init(self, kwargs):
         """Cpu profiler init."""
         if context.get_context("mode") == context.PYNATIVE_MODE:
-            raise RuntimeError("Pynative model is not supported on CPU currently.")
+            raise RuntimeError("Pynative mode is not supported on CPU currently.")
 
         self.start_profile = kwargs.pop("start_profile", True)
         if not isinstance(self.start_profile, bool):
@@ -263,7 +261,7 @@ class Profiler:
         self._md_profiler = cde.GlobalContext.profiling_manager()
         self._md_profiler.init()
         if context.get_context("mode") == context.PYNATIVE_MODE:
-            raise RuntimeError("Pynative model is not supported on GPU currently.")
+            raise RuntimeError("Pynative mode is not supported on GPU currently.")
         self._parse_parameter_for_gpu(kwargs)
 
         gpu_profiler = c_expression.Profiler
@@ -323,7 +321,8 @@ class Profiler:
             "aic_metrics": "ArithmeticUtilization",
             "aicpu": "on",
             "profile_memory": profile_memory,
-            "hccl": profiler_communication
+            "hccl": profiler_communication,
+            "parallel_strategy": "on"
         }
 
         return profiling_options
@@ -416,7 +415,7 @@ class Profiler:
         logger.info("Profiling: all the data have been analyzed.")
 
     def _ascend_pynative_analyse(self):
-        """Collect and analyse ascend pynative model performance data."""
+        """Collect and analyse ascend pynative mode performance data."""
         self._ascend_profiler.finalize()
         op_intermediate_parser = OPIntermediateParser(self._output_path, self._rank_id)
         op_intermediate_parser.parser_pynative_op_type()
@@ -464,7 +463,10 @@ class Profiler:
             logger.info("MSAdvisor starts running.")
             msadvisor.analyse()
         except (ProfilerFileNotFoundException, ValueError, FileNotFoundError, OSError) as err:
-            logger.warning("MSAdvisor running failed. %s", err)
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                logger.warning("Pynative mode does not support MSAdvisor analyzer currently.")
+            else:
+                logger.warning("MSAdvisor running failed. %s", err)
         finally:
             pass
 
@@ -620,8 +622,6 @@ class Profiler:
                                        self._dev_id, self._rank_id, is_training_mode_flag)
             logger.info("Profiling: analyzing the operation FLOPs.")
             flops_parser.execute()
-            logger.info("Profiling: analyzing the parallel strategy.")
-        self._analyse_parallel_strategy()
         if self._dynamic_status:
             dynamic_parser = DynamicFrameWorkParser(self._output_path, self._rank_id)
             dynamic_parser.write_dynamic_shape_data()
@@ -672,7 +672,7 @@ class Profiler:
              ...         self.profiler.analyse()
         """
         if not self.start_profile and context.get_context("mode") == context.PYNATIVE_MODE:
-            raise RuntimeError("Pynative model does not support conditional collection of performance data.")
+            raise RuntimeError("Pynative mode does not support conditional collection of performance data.")
 
         self._start_time = int(time.time() * 10000000)
         logger.info("Profiling: start time: %d", self._start_time)
@@ -1004,9 +1004,9 @@ class Profiler:
 
             training_device_id = host_start_file_path.split('.')[-1]
             if self._dev_id != training_device_id:
-                logger.warning("Find profiling find job path %s, but not current training device id. "
-                               "Current training device id %s, but job path device id: %s, "
-                               "profiler will ignore this job dir.", job_dir, self._dev_id, training_device_id)
+                logger.debug("Find profiling find job path %s, but not current training device id. "
+                             "Current training device id %s, but job path device id: %s, "
+                             "profiler will ignore this job dir.", job_dir, self._dev_id, training_device_id)
                 continue
 
             if not os.listdir(os.path.join(job_dir, 'data')):
@@ -1202,20 +1202,3 @@ class Profiler:
         hccl_parse = HcclParser(hccl_path, self._dev_id, self._rank_id, self._output_path)
         hccl_parse.parse()
         logger.info("Analyse hccl info successfully.")
-
-    def _analyse_parallel_strategy(self):
-        """Analyse parallel strategy from proto binary to json."""
-        binary_file = os.path.join(self._output_path, 'parallel_strategy_pb_{}.bin'.format(self._rank_id))
-        binary_file = validate_and_normalize_path(binary_file)
-        if not os.path.isfile(binary_file):
-            return
-        with open(binary_file, 'rb') as f:
-            data = f.read()
-        parallel = ProfilingParallel()
-        parallel.ParseFromString(data)
-        parallel_json = MessageToJson(parallel)
-
-        json_file = os.path.join(self._output_path, 'parallel_strategy_{}.json'.format(self._rank_id))
-        with os.fdopen(os.open(json_file, os.O_WRONLY | os.O_CREAT, 0o660), 'w') as f:
-            f.write(parallel_json)
-        os.remove(binary_file)

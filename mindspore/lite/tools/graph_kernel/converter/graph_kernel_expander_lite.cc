@@ -35,44 +35,19 @@
 #include "tools/graph_kernel/converter/preprocess_weight.h"
 
 namespace mindspore::graphkernel {
-AnfNodePtr ParaToValueDeco::Run(const AnfNodePtr &node) {
+AnfNodePtr TensorToValueDeco::Run(const AnfNodePtr &node) {
   auto cnode = QuickCloneCNode(node);
   for (const auto &idx : input_idx_) {
-    if (cnode->input(idx + 1)->isa<Parameter>()) {
-      auto param_value = cnode->input(idx + 1)->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
-      auto int_value = static_cast<int *>(param_value->data_ptr()->data());
-      ShapeVector out_list;
-      std::transform(int_value, int_value + param_value->data_ptr()->size(), std::back_inserter(out_list), IntToLong);
-      auto value = std::make_shared<ValueNode>(MakeValue(out_list));
-      cnode->set_input(idx + 1, value);
-    }
-  }
-  return decorated_->Run(cnode);
-}
-
-AnfNodePtr ParaToTensorDeco::Run(const AnfNodePtr &node) {
-  auto cnode = QuickCloneCNode(node);
-  HashSet<size_t> ids;
-  if (convert_all_) {
-    for (size_t i = 1; i < cnode->inputs().size(); i++) {
-      (void)ids.insert(i - 1);
-    }
-  } else {
-    ids = input_idx_;
-  }
-  for (const auto &idx : ids) {
-    if (cnode->input(idx + 1)->isa<Parameter>()) {
-      auto default_param = cnode->input(idx + 1)->cast<ParameterPtr>()->default_param();
-      if (default_param == nullptr) {
-        continue;
+    if (cnode->input(idx + 1)->isa<ValueNode>()) {
+      auto value = cnode->input(idx + 1)->cast<ValueNodePtr>()->value();
+      if (value->isa<tensor::Tensor>()) {
+        auto param_value = value->cast<tensor::TensorPtr>();
+        auto int_value = static_cast<int *>(param_value->data_ptr()->data());
+        ShapeVector out_list;
+        std::transform(int_value, int_value + param_value->data_ptr()->size(), std::back_inserter(out_list), IntToLong);
+        auto new_value = std::make_shared<ValueNode>(MakeValue(out_list));
+        cnode->set_input(idx + 1, new_value);
       }
-      auto param_value = default_param->cast<tensor::TensorPtr>();
-      if (param_value == nullptr) {
-        continue;
-      }
-      auto value = NewValueNode(param_value);
-      value->set_abstract(param_value->ToAbstract());
-      cnode->set_input(idx + 1, value);
     }
   }
   return decorated_->Run(cnode);
@@ -98,7 +73,8 @@ AnfNodePtr FixFormatDeco::Run(const AnfNodePtr &node) {
 
 AnfNodePtr InferValueDeco::Run(const AnfNodePtr &node) {
   std::unordered_set<std::string> akg_exclude_nodes = {prim::kPrimGather->name(), prim::kPrimShape->name(),
-                                                       prim::kPrimConcat->name(), prim::kPrimConstantOfShape->name()};
+                                                       prim::kPrimConcat->name(), prim::kPrimConstantOfShape->name(),
+                                                       prim::kPrimStridedSliceOnnx->name()};
   auto cnode = QuickCloneCNode(node);
   auto ret = decorated_->Run(cnode);
   if (ret == nullptr) {
@@ -169,6 +145,24 @@ AnfNodePtr PoolLayoutDeco::Run(const AnfNodePtr &node) {
   return decorated_->Run(cnode);
 }
 
+std::vector<PrimitivePtr> GraphKernelExpanderLite::ConvTuningExpanderOps() {
+  std::vector<PrimitivePtr> conv_tuning_ops = {prim::kPrimConv2DFusion, prim::kPrimAvgPoolFusion,
+                                               prim::kPrimMaxPoolFusion};
+  return conv_tuning_ops;
+}
+
+bool GraphKernelExpanderLite::DisableConvTuning() {
+  const auto &flags = GraphKernelFlags::GetInstance();
+  auto flag_enable_only_list = flags.enable_expand_ops_only;
+  auto flag_disable_list = flags.disable_expand_ops;
+  return std::find(flag_disable_list.begin(), flag_disable_list.end(), prim::kPrimConv2DFusion->name()) !=
+           flag_disable_list.end() ||
+         (!flag_enable_only_list.empty() &&
+          std::find(flag_enable_only_list.begin(), flag_enable_only_list.end(), prim::kPrimConv2DFusion->name()) ==
+            flag_enable_only_list.end()) ||
+         !flags.enable_lite_conv_tuning;
+}
+
 std::vector<PrimitivePtr> GraphKernelExpanderLite::InitOpList() {
   std::vector<OpWithLevel> expand_ops_with_level = {
     {kCPUDevice, OpLevel_0, prim::kPrimAddFusion},       {kCPUDevice, OpLevel_0, prim::kPrimMulFusion},
@@ -179,11 +173,32 @@ std::vector<PrimitivePtr> GraphKernelExpanderLite::InitOpList() {
     {kCPUDevice, OpLevel_1, prim::kPrimTranspose},       {kCPUDevice, OpLevel_1, prim::kPrimReshape},
     {kCPUDevice, OpLevel_1, prim::kPrimUnsqueeze},       {kCPUDevice, OpLevel_1, prim::kPrimGather},
     {kCPUDevice, OpLevel_1, prim::kPrimShape},           {kCPUDevice, OpLevel_1, prim::kPrimConcat},
-    {kCPUDevice, OpLevel_1, prim::kPrimConstantOfShape}, {kCPUDevice, OpLevel_1, prim::kPrimConv2DFusion},
-    {kCPUDevice, OpLevel_1, prim::kPrimAvgPoolFusion},   {kCPUDevice, OpLevel_1, prim::kPrimMaxPoolFusion}};
+    {kCPUDevice, OpLevel_1, prim::kPrimConstantOfShape}, {kCPUDevice, OpLevel_1, prim::kPrimStridedSlice},
+    {kCPUDevice, OpLevel_1, prim::kPrimLayerNormFusion}, {kCPUDevice, OpLevel_1, prim::kPrimFusedBatchNorm}};
   const auto &flags = GraphKernelFlags::GetInstance();
-  return GkUtils::GetValidOps(expand_ops_with_level, flags.fusion_ops_level, flags.enable_expand_ops_only,
-                              flags.enable_expand_ops, flags.disable_expand_ops);
+  auto conv_tuning_op_list = ConvTuningExpanderOps();
+  if (DisableConvTuning()) {
+    // when disable conv tuning, we use all expander op list
+    std::transform(conv_tuning_op_list.begin(), conv_tuning_op_list.end(), std::back_inserter(expand_ops_with_level),
+                   [](const PrimitivePtr &p) { return std::make_tuple(kCPUDevice, OpLevel_1, p); });
+  }
+  auto valid_op_list = GkUtils::GetValidOps(expand_ops_with_level, flags.fusion_ops_level, flags.enable_expand_ops_only,
+                                            flags.enable_expand_ops, flags.disable_expand_ops);
+  if (!DisableConvTuning()) {
+    // When enable conv tuning, we move conv related expanders to conv tuning pass. They may be added by flag.
+    std::vector<std::string> conv_tuning_op_name(conv_tuning_op_list.size());
+    std::transform(conv_tuning_op_list.begin(), conv_tuning_op_list.end(), std::back_inserter(conv_tuning_op_name),
+                   [](const PrimitivePtr &p) { return p->name(); });
+    for (auto iter = valid_op_list.begin(); iter != valid_op_list.end();) {
+      if (std::find(conv_tuning_op_name.begin(), conv_tuning_op_name.end(), (*iter)->name()) !=
+          conv_tuning_op_name.end()) {
+        iter = valid_op_list.erase(iter);
+      } else {
+        ++iter;
+      }
+    }
+  }
+  return valid_op_list;
 }
 
 bool GraphKernelExpanderLite::CanExpand(const CNodePtr &node) const {
@@ -213,13 +228,13 @@ ExpanderPtr GraphKernelExpanderLite::InitExpander(const AnfNodePtr &node) {
     {prim::kPrimShape->name(), {FixFormatDeco::Creator}},
     {prim::kPrimReshape->name(), {InputToAttrDeco::GetCreator({1}), FixFormatDeco::Creator}},
     {prim::kPrimConstantOfShape->name(), {InputToAttrDeco::GetCreator({0}), FixFormatDeco::Creator}},
-    {prim::kPrimTranspose->name(), {ParaToValueDeco::GetCreator({1}), InputToAttrDeco::GetCreator({1})}},
+    {prim::kPrimTranspose->name(), {TensorToValueDeco::GetCreator({1}), InputToAttrDeco::GetCreator({1})}},
     {prim::kPrimGather->name(),
-     {ParaToTensorDeco::GetCreator({1}), ParaToValueDeco::GetCreator({2}), InputToAttrDeco::GetCreator({2}),
-      FixFormatDeco::Creator}},
-    {prim::kPrimConcat->name(), {ParaToTensorDeco::GetCreator({}, true), FixFormatDeco::Creator}},
-    {prim::kPrimConv2DFusion->name(), {ParaToTensorDeco::GetCreator({1}), SubstituteConv2D::Creator}},
-    {prim::kPrimMatMulFusion->name(), {ParaToTensorDeco::GetCreator({1}), MatmulPackB::Creator}},
+     {TensorToValueDeco::GetCreator({2}), InputToAttrDeco::GetCreator({2}), FixFormatDeco::Creator}},
+    {prim::kPrimConcat->name(), {FixFormatDeco::Creator}},
+    {prim::kPrimStridedSlice->name(), {FixFormatDeco::Creator}},
+    {prim::kPrimConv2DFusion->name(), {SubstituteConv2D::Creator}},
+    {prim::kPrimMatMulFusion->name(), {MatmulPackB::Creator}},
     {prim::kPrimAvgPoolFusion->name(), {PoolLayoutDeco::Creator}},
     {prim::kPrimMaxPoolFusion->name(), {PoolLayoutDeco::Creator}},
   };

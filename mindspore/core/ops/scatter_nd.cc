@@ -24,19 +24,21 @@
 namespace mindspore {
 namespace ops {
 constexpr int64_t kScatterNdInputNum = 2LL;
-void ScatterNdCheckShape(const PrimitivePtr &prim, const AbstractBasePtrList &inputs, const ShapeVector &out_shape) {
+bool ScatterNdCheckShape(const PrimitivePtr &prim, const AbstractBasePtrList &inputs, const ShapeVector &out_shape) {
   auto indices_shape_ptr = inputs[kInputIndex0]->BuildShape();
   ShapeVector indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(indices_shape_ptr)[kShape];
+  auto updates_shape_ptr = inputs[kInputIndex1]->BuildShape();
+  ShapeVector updates_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(updates_shape_ptr)[kShape];
+  if (IsDynamicRank(indices_shape) || IsDynamicRank(updates_shape)) {
+    return false;
+  }
   const int64_t kIndicesRank = 2LL;
   (void)CheckAndConvertUtils::CheckInteger("rank(indices)", SizeToLong(indices_shape.size()), kGreaterEqual,
                                            kIndicesRank, prim->name());
-  auto updates_shape_ptr = inputs[kInputIndex1]->BuildShape();
-  ShapeVector updates_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(updates_shape_ptr)[kShape];
 
   if (out_shape.empty()) {
     MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', the input 'shape' can not be empty.";
   }
-
   // the last dimension of indices_shape, use the same variable 'N' as document.
   if (indices_shape.back() == abstract::Shape::SHP_ANY) {
     MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', the last dimension of 'indices' can not be dynamic.";
@@ -90,6 +92,7 @@ void ScatterNdCheckShape(const PrimitivePtr &prim, const AbstractBasePtrList &in
     buffer << ").";
     MS_EXCEPTION(ValueError) << buffer.str();
   }
+  return true;
 }
 
 TypePtr ScatterNdInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -100,63 +103,12 @@ TypePtr ScatterNdInferType(const PrimitivePtr &prim, const std::vector<AbstractB
 }
 
 abstract::ShapePtr ExtrectScatterNdShape(const PrimitivePtr &prim, const AbstractBasePtrList &inputs, bool *is_dyn) {
-  auto prim_name = prim->name();
   ShapeVector out_shape;
   *is_dyn = false;
   if (inputs.size() > static_cast<size_t>(kScatterNdInputNum)) {
     auto shape = inputs[kInputIndex2];
-    auto shape_value = shape->BuildValue();
-    MS_EXCEPTION_IF_NULL(shape_value);
-    if (shape->isa<abstract::AbstractTuple>()) {
-      out_shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", shape_value, prim_name);
-    } else if (shape->isa<abstract::AbstractTensor>()) {
-      if (shape_value->isa<tensor::Tensor>()) {
-        out_shape = CheckAndConvertUtils::CheckTensorIntValue("shape", shape_value, prim_name);
-      } else if (shape_value->isa<ValueTuple>()) {
-        out_shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", shape_value, prim_name);
-      } else {
-        *is_dyn = true;
-        auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, inputs, kScatterNdInputNum);
-        MS_EXCEPTION_IF_NULL(shape_ptr);
-        auto shape_shape = shape_ptr->shape();
-        if (shape_shape.size() != 1) {
-          MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the input [shape] must be 1-D Tensor, but got "
-                                   << shape_shape.size() << "-D.";
-        }
-
-        auto shape_len = LongToSize(shape_shape[0]);
-        auto abs_shape = shape->cast<abstract::AbstractTensorPtr>();
-        MS_EXCEPTION_IF_NULL(abs_shape);
-
-        auto shape_min_value = abs_shape->get_min_value();
-        auto shape_max_value = abs_shape->get_max_value();
-        if (shape_min_value == nullptr || shape_max_value == nullptr) {
-          for (size_t i = 0; i < shape_len; i++) {
-            out_shape.push_back(abstract::Shape::SHP_ANY);
-          }
-          return std::make_shared<abstract::Shape>(out_shape);
-        }
-
-        auto min_shape = GetValue<std::vector<int64_t>>(shape_min_value);
-        auto max_shape = GetValue<std::vector<int64_t>>(shape_max_value);
-        if (min_shape.size() != shape_len || max_shape.size() != shape_len) {
-          MS_LOG(EXCEPTION) << "For '" << prim_name
-                            << "', shape's min and max value must has lengths equal to shape "
-                               "itself, but got min value len: "
-                            << min_shape.size() << ", max value len: " << max_shape.size()
-                            << ", shape len: " << shape_len << ".";
-        }
-
-        for (size_t i = 0; i < shape_len; i++) {
-          if (min_shape[i] == max_shape[i]) {
-            out_shape.push_back(min_shape[i]);
-          } else {
-            out_shape.push_back(abstract::Shape::SHP_ANY);
-          }
-        }
-        return std::make_shared<abstract::Shape>(out_shape, min_shape, max_shape);
-      }
-    }
+    out_shape = GetShapeValue(prim, shape);
+    *is_dyn = IsDynamic(out_shape);
   } else {
     auto shape_attr = prim->GetAttr("shape");
     MS_EXCEPTION_IF_NULL(shape_attr);
@@ -181,7 +133,9 @@ abstract::BaseShapePtr ScatterNdInferShape(const PrimitivePtr &prim, const std::
     buffer << ").";
     MS_EXCEPTION(ValueError) << buffer.str();
   }
-  ScatterNdCheckShape(prim, input_args, out_shape);
+  if (!ScatterNdCheckShape(prim, input_args, out_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{UNKNOWN_RANK});
+  }
   return shape;
 }
 

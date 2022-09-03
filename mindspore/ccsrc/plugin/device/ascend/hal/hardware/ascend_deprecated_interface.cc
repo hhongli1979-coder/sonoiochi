@@ -106,8 +106,9 @@ bool AscendDeprecatedInterface::InitExecDataset(const std::string &queue_name, i
   MS_EXCEPTION_IF_NULL(context_ptr);
   ge_device_context_->Initialize();
   std::vector<int64_t> ge_types;
-  (void)std::transform(types.begin(), types.end(), std::back_inserter(ge_types),
-                       [](const TypePtr &i) -> int64_t { return transform::ConvertDataType(i->type_id()); });
+  (void)std::transform(types.begin(), types.end(), std::back_inserter(ge_types), [](const TypePtr &i) -> int64_t {
+    return static_cast<int64_t>(transform::ConvertDataType(i->type_id()));
+  });
 
   ConfigManager::GetInstance().set_dataset_mode(DatasetMode::DS_SINK_MODE);
   ConfigManager::GetInstance().set_iter_num(queue_name, size);
@@ -239,7 +240,7 @@ uint32_t AscendDeprecatedInterface::InitCollective() {
 }
 
 void AscendDeprecatedInterface::DumpProfileParallelStrategy(const FuncGraphPtr &func_graph) {
-  return profiler::ascend::DumpProfileParallelStrategy(func_graph);
+  return profiler::ascend::ParallelStrategy::GetInstance()->DumpProfileParallelStrategy(func_graph);
 }
 
 bool AscendDeprecatedInterface::OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr) {
@@ -297,12 +298,10 @@ bool AscendDeprecatedInterface::OpenTsd(const std::shared_ptr<MsContext> &ms_con
     MS_LOG(EXCEPTION) << "Device " << device_id << " call rtSetDevice failed, ret[" << static_cast<int>(ret) << "]";
   }
   ms_context_ptr->increase_param<uint32_t>(MS_CTX_TSD_REF);
-#ifdef ENABLE_TDTQUE
   auto thread_crt = [](const std::string &path, const acltdtChannelHandle *acl_handle) {
     return std::thread(TensorPrint(path, acl_handle));
   };
   CreateTensorPrintThread(thread_crt);
-#endif
   return true;
 }
 
@@ -315,10 +314,8 @@ bool AscendDeprecatedInterface::CloseTsd(const std::shared_ptr<MsContext> &ms_co
   ms_context_ptr->decrease_param<uint32_t>(MS_CTX_TSD_REF);
   if (force || ms_context_ptr->get_param<uint32_t>(MS_CTX_TSD_REF) == 0) {
     ms_context_ptr->set_param<uint32_t>(MS_CTX_TSD_REF, 0);
-#ifdef ENABLE_TDTQUE
     pybind11::gil_scoped_release gil_release;
     DestroyTensorPrintThread();
-#endif
     if (ErrorManager::GetInstance().Init() != 0) {
       MS_LOG(WARNING) << "Init ascend error manager failed, some ascend error log may be left out.";
     }

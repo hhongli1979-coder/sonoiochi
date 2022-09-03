@@ -44,9 +44,13 @@ Neural Network
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.adaptive_avg_pool1d
     mindspore.ops.adaptive_avg_pool2d
+    mindspore.ops.adaptive_avg_pool3d
+    mindspore.ops.adaptive_max_pool1d
     mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool2d
+    mindspore.ops.conv2d
     mindspore.ops.ctc_greedy_decoder
     mindspore.ops.deformable_conv2d
     mindspore.ops.dropout2d
@@ -59,6 +63,10 @@ Neural Network
     mindspore.ops.pad
     mindspore.ops.padding
     mindspore.ops.pdist
+    mindspore.ops.prelu
+    mindspore.ops.relu
+    mindspore.ops.relu6
+
 
 Loss Functions
 ^^^^^^^^^^^^^^
@@ -127,6 +135,7 @@ Element-by-Element Operations
     :template: classtemplate.rst
 
     mindspore.ops.abs
+    mindspore.ops.accumulate_n
     mindspore.ops.acos
     mindspore.ops.acosh
     mindspore.ops.add
@@ -184,12 +193,14 @@ Element-by-Element Operations
     mindspore.ops.selu
     mindspore.ops.sin
     mindspore.ops.sinh
+    mindspore.ops.square
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan
     mindspore.ops.trunc
     mindspore.ops.truncate_div
     mindspore.ops.truncate_mod
+    mindspore.ops.xdivy
     mindspore.ops.xlogy
 
 .. list-table::
@@ -250,6 +261,7 @@ Reduction Functions
     mindspore.ops.min
     mindspore.ops.norm
     mindspore.ops.prod
+    mindspore.ops.argmax
 
 .. list-table::
    :widths: 50 50
@@ -479,8 +491,9 @@ Sparse Functions
 
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
-    mindspore.ops.csr_to_coo
+    mindspore.ops.csr_add
     mindspore.ops.csr_softmax
+    mindspore.ops.csr_to_coo
     mindspore.ops.sparse_add
 
 Gradient Clipping
@@ -509,6 +522,7 @@ Parameter Operation Functions
     mindspore.ops.scatter_div
     mindspore.ops.scatter_min
     mindspore.ops.scatter_max
+    mindspore.ops.scatter_mul
     mindspore.ops.scatter_nd_add
     mindspore.ops.scatter_nd_div
     mindspore.ops.scatter_nd_max
@@ -536,14 +550,12 @@ Differential Functions
 Debugging Functions
 -------------------
 
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
 
-   * - functional
-     - Description
-   * - mindspore.ops.print\_
-     - Refer to :class:`mindspore.ops.Print`.
+    mindspore.ops.print_
 
 Other Functions
 ---------------

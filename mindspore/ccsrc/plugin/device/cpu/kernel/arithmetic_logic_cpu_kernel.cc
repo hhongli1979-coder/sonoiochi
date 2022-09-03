@@ -104,8 +104,9 @@ class ArithLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
       arithmetic_logic_func_map = {{kNotEqual, &ArithLogicCpuTypeFunc<T>::NotEqual}};
     }
     if (arithmetic_logic_func_map.find(kernel_name_) == arithmetic_logic_func_map.end()) {
-      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in " << Map2Str(arithmetic_logic_func_map)
-                        << ", but got " << kernel_name_;
+      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in "
+                        << Map2Str<std::unordered_map, TypeComputeFunc>(arithmetic_logic_func_map) << ", but got "
+                        << kernel_name_;
     }
     compute_func_ = arithmetic_logic_func_map.at(kernel_name_);
   }
@@ -163,7 +164,7 @@ class ArithComplexLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
 
     output_size_ = 1;
     for (size_t i = 0; i < output_shape_.size(); ++i) {
-      output_size_ *= output_shape_[i];
+      output_size_ *= LongToSize(output_shape_[i]);
     }
 
     size_t l = input_shape1_.size();
@@ -187,7 +188,8 @@ class ArithComplexLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
     static const std::unordered_map<std::string, ComplexTypeComputeFunc> arithmetic_logic_func_map{
       {kEqual, &ArithComplexLogicCpuTypeFunc<T>::Equal}};
     if (arithmetic_logic_func_map.find(kernel_name_) == arithmetic_logic_func_map.end()) {
-      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in " << Map2Str(arithmetic_logic_func_map)
+      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in "
+                        << Map2Str<std::unordered_map, ComplexTypeComputeFunc>(arithmetic_logic_func_map)
                         << ", but got " << kernel_name_;
     }
     compute_func_ = arithmetic_logic_func_map.at(kernel_name_);
@@ -265,8 +267,8 @@ void ArithLogicCpuTypeFunc<T>::BinaryOp(const T *input1, const T *input2, bool *
 template <typename T>
 template <typename Op>
 void ArithComplexLogicCpuTypeFunc<T>::BinaryOp(const T *input1, const T *input2, bool *out, Op op) {
-  size_t input1_size = 1;
-  size_t input2_size = 2;
+  int64_t input1_size = 1;
+  int64_t input2_size = 2;
 
   for (size_t i = 0; i < output_shape_.size(); i++) {
     input1_size *= input_shape1_[i];

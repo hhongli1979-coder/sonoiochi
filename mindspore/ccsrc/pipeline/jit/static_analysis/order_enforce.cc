@@ -203,6 +203,7 @@ class OrderEnforcer {
   }
 
   bool IsSpecialParallelPrimitive(const AnfNodePtr &node) const {
+    MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     auto prim = GetCNodePrimitiveWithoutDoSignature(cnode);
@@ -222,8 +223,7 @@ class OrderEnforcer {
     for (size_t i = 1; i < inputs.size(); ++i) {
       auto &input = inputs[i];
       // Skip non-ref input and update_state.
-      // Skip Load(param, umonad) --> Ref
-      if (!IsRef(input) || input == update_state || IsPrimitiveCNode(input, prim::kPrimLoad)) {
+      if (!IsRef(input) || input == update_state) {
         continue;
       }
       // The input is a ref (of parameter), find load nodes for it.
@@ -394,6 +394,7 @@ class OrderEnforcer {
   }
 
   std::string GetRefKey(const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
     auto abs = node->abstract();
     if (abs == nullptr) {
       if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
@@ -532,7 +533,13 @@ class OrderEnforcer {
     std::vector<AnfNodePtr> new_inputs{NewValueNode(prim)};
     (void)new_inputs.emplace_back(node);
     auto real_load = func_graph_->NewCNode(new_inputs);
-    real_load->set_abstract(node->abstract());
+    auto load_abs = node->abstract();
+    auto abs_ref = dyn_cast_ptr<abstract::AbstractRefTensor>(load_abs);
+    if (abs_ref != nullptr) {
+      real_load->set_abstract(abs_ref->CloneAsTensor());
+    } else {
+      real_load->set_abstract(load_abs);
+    }
     MS_LOG(DEBUG) << "Insert TensorMove " << real_load->DebugString() << " for load " << node->DebugString();
     (void)manager_->Replace(node, real_load);
   }

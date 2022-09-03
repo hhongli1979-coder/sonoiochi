@@ -36,12 +36,7 @@ abstract::ShapePtr TriuInferShape(const PrimitivePtr &primitive, const std::vect
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto x_shape = shape_map[kShape];
   auto x_shape_rank = SizeToLong(x_shape.size());
-  auto min_shape = shape_map[kMinShape];
-  auto max_shape = shape_map[kMaxShape];
   (void)CheckAndConvertUtils::CheckInteger("x's rank", x_shape_rank, kGreaterEqual, kShapeSize, prim_name);
-  if (min_shape.size() != 0 && max_shape.size() != 0) {
-    return std::make_shared<abstract::Shape>(x_shape, min_shape, max_shape);
-  }
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
@@ -65,7 +60,7 @@ AbstractBasePtr TriuInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputsNum = 1;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
   auto infertype = TriuInferType(primitive, input_args);
   auto infershape = TriuInferShape(primitive, input_args);
   return abstract::MakeAbstract(infershape, infertype);

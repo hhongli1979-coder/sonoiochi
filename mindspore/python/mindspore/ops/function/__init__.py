@@ -109,6 +109,7 @@ from .array_func import (
     split,
     index_fill,
     max,
+    argmax,
     min,
     population_count,
     top_k,
@@ -120,6 +121,7 @@ from .parameter_func import (
     index_add,
 )
 from .math_func import (
+    accumulate_n,
     addn,
     absolute,
     abs,
@@ -143,6 +145,7 @@ from .math_func import (
     ge,
     tensor_sub,
     sub,
+    square,
     tensor_mul,
     mul,
     tensor_div,
@@ -264,7 +267,10 @@ from .math_func import (
     remainder
 )
 from .nn_func import (
+    adaptive_avg_pool1d,
     adaptive_avg_pool2d,
+    adaptive_avg_pool3d,
+    adaptive_max_pool1d,
     adaptive_max_pool3d,
     avg_pool2d,
     max_pool3d,
@@ -288,6 +294,7 @@ from .nn_func import (
     softmax,
     pdist,
     pad,
+    prelu,
     mirror_pad,
     nll_loss,
     smooth_l1_loss,
@@ -295,7 +302,10 @@ from .nn_func import (
     grid_sample,
     ctc_greedy_decoder,
     ctc_loss,
-    dropout
+    dropout,
+    conv3d_transpose,
+    conv2d,
+    sigmoid,
 )
 from .linalg_func import (
     svd,
@@ -341,6 +351,7 @@ from .random_func import (
     random_gamma,
     uniform_candidate_sampler,
     random_poisson,
+    random_shuffle,
 )
 from .grad import (
     grad_func,
@@ -352,6 +363,9 @@ from .grad import (
     vjp,
     linearize
 )
+from .debug_func import (
+    print_,
+)
 
 __all__ = []
 __all__.extend(array_func.__all__)
@@ -362,4 +376,5 @@ __all__.extend(linalg_func.__all__)
 __all__.extend(sparse_func.__all__)
 __all__.extend(random_func.__all__)
 __all__.extend(grad_func.__all__)
+__all__.extend(debug_func.__all__)
 __all__.sort()

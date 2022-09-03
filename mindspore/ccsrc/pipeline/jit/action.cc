@@ -53,9 +53,7 @@
 #include "load_mindir/infer_mindir.h"
 #include "debug/data_dump/dump_json_parser.h"
 #ifdef WITH_BACKEND
-#include "ps/parameter_server.h"
 #include "ps/scheduler.h"
-#include "ps/worker.h"
 #include "fl/worker/fl_worker.h"
 #include "fl/server/server.h"
 #include "distributed/cluster/cluster_context.h"
@@ -64,14 +62,19 @@
 namespace mindspore {
 namespace pipeline {
 namespace {
-bool ExistControlFlow(const FuncGraphPtr &func_graph) { return !func_graph->func_graphs_used_total().empty(); }
+bool ExistControlFlow(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  return !func_graph->func_graphs_used_total().empty();
+}
 
 bool EnableGradForScalar(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
   return MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && abs->BuildType() != nullptr &&
          abs->BuildType()->isa<Number>();
 }
 
 bool EnableTupleBroaden(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
   return abs->isa<abstract::AbstractTuple>() && abs->cast<abstract::AbstractTuplePtr>()->ContainsAllBroadenTensors();
 }
 
@@ -97,8 +100,7 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
 
     AbstractBasePtr param_abs = param_node->abstract();
     MS_EXCEPTION_IF_NULL(param_abs);
-    if (param_abs->isa<abstract::AbstractUndetermined>() || param_abs->BuildValue() == kAnyValue ||
-        EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
+    if (param_abs->BuildValue() == kAnyValue || EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
       new_paras.push_back(param_node);
     } else {
       MS_LOG(INFO) << "Remove the " << i << "th parameter, since it's passed a constant argument.";
@@ -783,10 +785,7 @@ static bool IsCtrlSink() {
     return false;
   }
 
-  if (!ms_ctx->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
-    return false;
-  }
-  return true;
+  return ms_ctx->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
 }
 
 bool CheckGraphOutputConstOrParameter(const FuncGraphPtr &func_graph) {
@@ -853,7 +852,7 @@ bool EliminateAdRelatedSpecialOpNode(const ResourcePtr &resource) {
 
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
-    if (!node->isa<CNode>()) {
+    if (node == nullptr || !node->isa<CNode>()) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
@@ -904,7 +903,7 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
 
 bool ExistTarget(const std::vector<AnfNodePtr> &all_nodes, const std::string &target) {
   for (const auto &node : all_nodes) {
-    if (!node->isa<CNode>()) {
+    if (node == nullptr || !node->isa<CNode>()) {
       continue;
     }
     if (GetCNodeTarget(node) == target) {
@@ -951,6 +950,9 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
     backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
   };
+
+  auto jit_level = pipeline::GetJitLevel();
+  func_graph->set_attr(kAttrJitLevel, MakeValue<std::string>(jit_level));
 
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
   // GPU/CPU no need set any context.
@@ -1109,7 +1111,7 @@ bool TaskEmitAction(const ResourcePtr &resource) {
     resource->SetResult(kOutput, graph_id);
     return true;
   }
-  std::vector<PrimitivePtr> cut_list = compile::nonlinear_ops;
+  std::vector<PrimitivePtr> cut_list = compile::GetNonlinearOps();
   if (bc_ptr->name() == kMsConvert) {
     cut_list = compile::GetMsNonlinearOps();
   }
@@ -1164,29 +1166,8 @@ bool ExecuteAction(const ResourcePtr &resource) {
 }
 
 #ifdef WITH_BACKEND
-bool StartPSWorkerAction(const ResourcePtr &) {
-  ps::Worker::GetInstance().Run();
-  return true;
-}
 bool StartFLWorkerAction(const ResourcePtr &) {
   fl::worker::FLWorker::GetInstance().Run();
-  return true;
-}
-
-bool StartPSServerAction(const ResourcePtr &resource) {
-  if (distributed::cluster::ClusterContext::instance()->initialized()) {
-    MS_LOG(INFO) << "This node is server. Start wait for finalizing.";
-    if (!distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX)) {
-      MS_LOG(ERROR) << "Failed to finalize server.";
-      return false;
-    }
-    MS_LOG(INFO) << "Server is successfully finalized.";
-    return true;
-  }
-  MS_EXCEPTION_IF_NULL(resource);
-  FuncGraphPtr func_graph = resource->func_graph();
-  auto &ps = ps::ParameterServer::GetInstance();
-  ps.Run(func_graph);
   return true;
 }
 
@@ -1369,8 +1350,6 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &resource) {
 
 bool PipelineSplitAction(const ResourcePtr &resource) { return PipelineSplitPass(resource); }
 
-bool PynativeShardAction(const ResourcePtr &resource) { return PynativeShardPass(resource); }
-
 bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource); }
 
 bool GeSpecializedAction(const ResourcePtr &resource) { return GeSpecializedPass(resource); }
@@ -1516,8 +1495,6 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("inline", OptInlineAction));
   // Add pre-ad, post-inline python pass stub.
   (void)actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
-  // Handle the pynative shard.
-  (void)actions.emplace_back(std::make_pair("pynative_shard", PynativeShardAction));
   // Do PipelineSplit action.
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
 
@@ -1577,8 +1554,6 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
       std::string server_mode = ps::PSContext::instance()->server_mode();
       if (server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) {
         (void)actions.emplace_back(std::make_pair("worker", StartFLWorkerAction));
-      } else {
-        (void)actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
       }
     }
   }
@@ -1619,18 +1594,6 @@ std::vector<ActionItem> ServerPipeline(const ResourcePtr &resource) {
   (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   (void)actions.emplace_back(std::make_pair("server", StartServerAction));
-  return actions;
-}
-
-std::vector<ActionItem> PServerPipeline(const ResourcePtr &resource) {
-  if (resource->EnableCompileCache() && resource->func_graph() != nullptr) {
-    return {std::make_pair("pserver", StartPSServerAction)};
-  }
-  auto actions = CommonPipeline();
-  (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
-  (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
-  (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
-  (void)actions.emplace_back(std::make_pair("pserver", StartPSServerAction));
   return actions;
 }
 
