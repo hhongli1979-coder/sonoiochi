@@ -136,6 +136,8 @@ MIND_API_OPERATOR_IMPL(TensorScatterDiv, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterMul, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterUpdate, BaseOperator);
 
+REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterUpdate, prim::kPrimTensorScatterUpdate, TensorScatterArithmeticInfer, nullptr,
+                             true);
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterAdd, prim::kPrimTensorScatterAdd, TensorScatterArithmeticInfer, nullptr,
                              true);
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterSub, prim::kPrimTensorScatterSub, TensorScatterArithmeticInfer, nullptr,
@@ -149,6 +151,6 @@ REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterDiv, prim::kPrimTensorScatterDiv, Tens
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterMul, prim::kPrimTensorScatterMul, TensorScatterArithmeticInfer, nullptr,
                              true);
 // REGISTER_PRIMITIVE_EVAL_IMPL can be used after min/max shape removed
-REGISTER_PRIMITIVE_C(kNameTensorScatterUpdate, TensorScatterUpdate);
+// REGISTER_PRIMITIVE_C(kNameTensorScatterUpdate, TensorScatterUpdate);
 }  // namespace ops
 }  // namespace mindspore
