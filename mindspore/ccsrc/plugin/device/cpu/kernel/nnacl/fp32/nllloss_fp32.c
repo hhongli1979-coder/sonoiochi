@@ -18,6 +18,7 @@
 
 #include "nnacl/op_base.h"
 #include "nnacl/errorcode.h"
+#include "stdio.h"
 
 int NLLLoss(const float *logits, const int *labels, const float *weight, float *loss, float *total_weight,
             const NLLLossParameter *parameter) {
@@ -41,8 +42,10 @@ int NLLLoss(const float *logits, const int *labels, const float *weight, float *
 
   *total_weight = tmp_total_weight;
   if (reduction_type == Reduction_Sum) {
+    printf("============== sum =============\n");
     *loss = total_loss;
   } else if (reduction_type == Reduction_Mean) {
+    printf("============== mean =============\n");
     *loss = total_loss / tmp_total_weight;
   }
   return NNACL_OK;

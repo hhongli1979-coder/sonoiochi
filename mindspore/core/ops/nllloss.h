@@ -33,17 +33,21 @@ class MIND_API NLLLoss : public BaseOperator {
   NLLLoss() : BaseOperator(kNameNLLLoss) { InitIOName({"logits", "labels", "weight"}, {"loss", "total_weight"}); }
 
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.NLLLoss for the inputs.
-  void Init(const Reduction &reduction = NONE);
+  void Init(const std::string reduction = "mean");
 
   /// \brief Set reduction.
-  void set_reduction(const Reduction &reduction);
+  void set_reduction(const std::string reduction);
 
   /// \brief Get reduction.
   ///
   /// \return reduction.
-  Reduction get_reduction() const;
+  std::string get_reduction() const;
+
 };
+
+abstract::AbstractBasePtr NLLLossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<abstract::AbstractBasePtr> &input_args);  
+using kPrimNLLLossPtr = std::shared_ptr<NLLLoss>;
 }  // namespace ops
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CORE_OPS_NLLLOSS_H_
