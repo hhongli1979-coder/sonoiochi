@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace lite {
-template<typename OPTy>
+template <typename OPTy>
 class PytorchElementOpParser : public PytorchNodeParser {
  public:
   PytorchElementOpParser() : PytorchNodeParser("ElementWiseOp") {}

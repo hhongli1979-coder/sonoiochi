@@ -41,8 +41,9 @@
 
 namespace mindspore {
 namespace lite {
-template<typename OPTy>
-PrimitiveCPtr PytorchUnaryOpParser<OPTy>::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
+template <typename OPTy>
+PrimitiveCPtr PytorchUnaryOpParser<OPTy>::Parse(const torch::jit::Node *torch_node,
+                                                std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<OPTy>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
@@ -50,8 +51,9 @@ PrimitiveCPtr PytorchUnaryOpParser<OPTy>::Parse(const torch::jit::Node *torch_no
   return prim->GetPrim();
 }
 
-template<>
-PrimitiveCPtr PytorchUnaryOpParser<ops::PowFusion>::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
+template <>
+PrimitiveCPtr PytorchUnaryOpParser<ops::PowFusion>::Parse(const torch::jit::Node *torch_node,
+                                                          std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::PowFusion>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
@@ -59,10 +61,10 @@ PrimitiveCPtr PytorchUnaryOpParser<ops::PowFusion>::Parse(const torch::jit::Node
   input_indices->push_back(0);
 
   if (torch_node->inputs().size() > SECOND_INPUT) {
-    auto exponent  = PytorchNodeParser::GetValueFromConstNode<float>(torch_node->input(SECOND_INPUT));
+    auto exponent = PytorchNodeParser::GetValueFromConstNode<float>(torch_node->input(SECOND_INPUT));
     prim->set_scale(exponent);
   }
-  
+
   return prim->GetPrim();
 }
 
@@ -86,7 +88,6 @@ PytorchNodeRegistrar g_pytorchPowParser("pow", new PytorchUnaryOpParser<ops::Pow
 PytorchNodeRegistrar g_pytorchMinParser("min", new PytorchUnaryOpParser<ops::Minimum>());
 PytorchNodeRegistrar g_pytorchMaxParser("max", new PytorchUnaryOpParser<ops::Maximum>());
 PytorchNodeRegistrar g_pytorchReciprocalParser("reciprocal", new PytorchUnaryOpParser<ops::Reciprocal>());
-
 
 }  // namespace lite
 }  // namespace mindspore

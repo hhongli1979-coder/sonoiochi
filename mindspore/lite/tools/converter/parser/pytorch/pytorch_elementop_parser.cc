@@ -27,13 +27,14 @@
 
 namespace mindspore {
 namespace lite {
-template<typename OPTy>
-PrimitiveCPtr PytorchElementOpParser<OPTy>::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices){
+template <typename OPTy>
+PrimitiveCPtr PytorchElementOpParser<OPTy>::Parse(const torch::jit::Node *torch_node,
+                                                  std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<OPTy>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
-
-  input_indices->resize(2);
+  std::cout<<"kInputSize1 : "<<kInputSize1<<std::endl;
+  input_indices->resize(kInputSize1);
   std::iota(input_indices->begin(), input_indices->end(), 0);
 
   return prim->GetPrim();
@@ -46,8 +47,6 @@ PytorchNodeRegistrar g_pytorchGTParser("gt", new PytorchElementOpParser<ops::Gre
 PytorchNodeRegistrar g_pytorchAndParser("logical_and", new PytorchElementOpParser<ops::LogicalAnd>());
 PytorchNodeRegistrar g_pytorchOrParser("logical_or", new PytorchElementOpParser<ops::LogicalOr>());
 PytorchNodeRegistrar g_pytorchNotParser("logical_not", new PytorchElementOpParser<ops::LogicalNot>());
-
-
 
 }  // namespace lite
 }  // namespace mindspore

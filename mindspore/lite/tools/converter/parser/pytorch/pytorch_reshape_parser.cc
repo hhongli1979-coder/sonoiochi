@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace lite {
-PrimitiveCPtr PytorchReshapeParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices){
+PrimitiveCPtr PytorchReshapeParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<ops::Reshape>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
@@ -29,7 +29,7 @@ PrimitiveCPtr PytorchReshapeParser::Parse(const torch::jit::Node *torch_node, st
   MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
 
   input_indices->push_back(0);
-  
+
   if (torch_node->inputs().size() > SECOND_INPUT) {
     std::vector<int64_t> shape;
     shape = PytorchNodeParser::GetValueFromConstNode<std::vector<int64_t>>(torch_node->input(SECOND_INPUT));

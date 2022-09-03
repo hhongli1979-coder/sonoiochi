@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace lite {
-template<typename OPTy>
+template <typename OPTy>
 class PytorchUnaryOpParser : public PytorchNodeParser {
  public:
   PytorchUnaryOpParser() : PytorchNodeParser("UnaryOp") {}
