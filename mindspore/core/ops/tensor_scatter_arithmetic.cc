@@ -135,7 +135,8 @@ MIND_API_OPERATOR_IMPL(TensorScatterMin, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterDiv, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterMul, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterUpdate, BaseOperator);
-
+REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterUpdate, prim::kPrimTensorScatterUpdate, TensorScatterArithmeticInfer, nullptr,
+                             true);
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterAdd, prim::kPrimTensorScatterAdd, TensorScatterArithmeticInfer, nullptr,
                              true);
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterSub, prim::kPrimTensorScatterSub, TensorScatterArithmeticInfer, nullptr,
