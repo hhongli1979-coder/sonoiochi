@@ -185,13 +185,38 @@ AnfNodePtr KernelGraph::MakeValueNode(const AnfNodePtr &node) const {
 
 std::vector<AnfNodePtr> KernelGraph::outputs() const {
   auto graph_output = output();
-  if (IsPrimitiveCNode(graph_output, prim::kPrimMakeTuple)) {
-    auto make_tuple = output()->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(make_tuple);
-    auto &inputs = make_tuple->inputs();
-    return std::vector<AnfNodePtr>(inputs.begin() + 1, inputs.end());
+  std::vector<AnfNodePtr> outputs;
+  outputs.push_back(graph_output);
+  while (true) {
+    auto has_replace = false;
+    for (auto it = outputs.begin(); it != outputs.end(); ++it) {
+      auto output = *it;
+      std::vector<AnfNodePtr> one_outputs;
+      if (IsPrimitiveCNode(output, prim::kPrimDepend)) {
+        auto depend = output->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(depend);
+        output = depend->input(kRealInputIndexInDepend);
+      }
+      if (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
+        auto make_tuple = output->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(make_tuple);
+        auto &inputs = make_tuple->inputs();
+        one_outputs = std::vector<AnfNodePtr>(inputs.begin() + 1, inputs.end());
+      } else {
+        one_outputs = {output};
+      }
+      if (one_outputs.size() != 1 || one_outputs[0] != output) {
+        it = outputs.erase(it);
+        outputs.insert(it, one_outputs.begin(), one_outputs.end());
+        has_replace = true;
+        break;
+      }
+    }
+    if (!has_replace) {
+      break;
+    }
   }
-  return std::vector<AnfNodePtr>(1, graph_output);
+  return outputs;
 }
 
 void KernelGraph::EnqueueReadyNodes(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
