@@ -46,6 +46,5 @@ PytorchNodeRegistrar g_pytorchGTParser("gt", new PytorchElementOpParser<ops::Gre
 PytorchNodeRegistrar g_pytorchAndParser("logical_and", new PytorchElementOpParser<ops::LogicalAnd>());
 PytorchNodeRegistrar g_pytorchOrParser("logical_or", new PytorchElementOpParser<ops::LogicalOr>());
 PytorchNodeRegistrar g_pytorchNotParser("logical_not", new PytorchElementOpParser<ops::LogicalNot>());
-
 }  // namespace lite
 }  // namespace mindspore

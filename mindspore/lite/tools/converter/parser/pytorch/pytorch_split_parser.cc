@@ -42,6 +42,7 @@ PrimitiveCPtr PytorchSplitParser::Parse(const torch::jit::Node *torch_node, std:
   if (split_num == 0) {
     split_num = torch_node->outputs().size();
   }
+  prim->set_output_num(split_num);
   return prim->GetPrim();
 }
 PytorchNodeRegistrar g_pytorchSplitParser("split_with_sizes", new PytorchSplitParser());

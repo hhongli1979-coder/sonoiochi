@@ -88,6 +88,5 @@ PytorchNodeRegistrar g_pytorchPowParser("pow", new PytorchUnaryOpParser<ops::Pow
 PytorchNodeRegistrar g_pytorchMinParser("min", new PytorchUnaryOpParser<ops::Minimum>());
 PytorchNodeRegistrar g_pytorchMaxParser("max", new PytorchUnaryOpParser<ops::Maximum>());
 PytorchNodeRegistrar g_pytorchReciprocalParser("reciprocal", new PytorchUnaryOpParser<ops::Reciprocal>());
-
 }  // namespace lite
 }  // namespace mindspore
