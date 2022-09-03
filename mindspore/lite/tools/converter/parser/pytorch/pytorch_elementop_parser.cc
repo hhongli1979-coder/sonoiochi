@@ -33,7 +33,6 @@ PrimitiveCPtr PytorchElementOpParser<OPTy>::Parse(const torch::jit::Node *torch_
   MS_ASSERT(torch_node != nullptr && input_indices != nullptr);
   auto prim = std::make_unique<OPTy>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
-  std::cout<<"kInputSize1 : "<<kInputSize1<<std::endl;
   input_indices->resize(kInputSize1);
   std::iota(input_indices->begin(), input_indices->end(), 0);
 

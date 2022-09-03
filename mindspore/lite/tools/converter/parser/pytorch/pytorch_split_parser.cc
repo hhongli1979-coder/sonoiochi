@@ -23,27 +23,22 @@
 
 namespace mindspore {
 namespace lite {
-PrimitiveCPtr PytorchSplitParser::Parse(const torch::jit::Node *torch_node,
-                                                std::vector<size_t> *input_indices){
+PrimitiveCPtr PytorchSplitParser::Parse(const torch::jit::Node *torch_node, std::vector<size_t> *input_indices) {
   auto prim = std::make_unique<ops::Split>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
-  input_indices->resize(1);
-  std::iota(input_indices->begin(), input_indices->end(), 0);
-  
+  input_indices->push_back(0);
+
   std::vector<int64_t> size_splits;
-  int64_t split_num = 0;
   if (torch_node->inputs().size() > SECOND_INPUT) {
-    //std::cout<<torch_node->input(SECOND_INPUT)->size()<<std::endl;
-    size_splits = PytorchNodeParser::GetValueFromConstNode<std::vector<int64_t>>(torch_node->input(SECOND_INPUT));
+    auto size_splits = PytorchNodeParser::GetValueFromConstNode<std::vector<int64_t>>(torch_node->input(SECOND_INPUT));
     prim->set_size_splits(size_splits);
     split_num = size_splits.size();
   }
-  int64_t dim = 0;
   if (torch_node->inputs().size() > THIRD_INPUT) {
-    dim = PytorchNodeParser::GetValueFromConstNode<int64_t>(torch_node->input(THIRD_INPUT));
+    auto dim = PytorchNodeParser::GetValueFromConstNode<int64_t>(torch_node->input(THIRD_INPUT));
   }
 
-  if(split_num == 0) {
+  if (split_num == 0) {
     split_num = torch_node->outputs().size();
   }
   prim->set_axis(dim);
