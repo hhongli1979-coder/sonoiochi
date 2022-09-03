@@ -28,7 +28,7 @@ PrimitiveCPtr PytorchSplitParser::Parse(const torch::jit::Node *torch_node, std:
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   input_indices->push_back(0);
 
-  std::vector<int64_t> size_splits;
+  int64_t split_num = 0;
   if (torch_node->inputs().size() > SECOND_INPUT) {
     auto size_splits = PytorchNodeParser::GetValueFromConstNode<std::vector<int64_t>>(torch_node->input(SECOND_INPUT));
     prim->set_size_splits(size_splits);
@@ -36,12 +36,12 @@ PrimitiveCPtr PytorchSplitParser::Parse(const torch::jit::Node *torch_node, std:
   }
   if (torch_node->inputs().size() > THIRD_INPUT) {
     auto dim = PytorchNodeParser::GetValueFromConstNode<int64_t>(torch_node->input(THIRD_INPUT));
+    prim->set_axis(dim);
   }
 
   if (split_num == 0) {
     split_num = torch_node->outputs().size();
   }
-  prim->set_axis(dim);
   return prim->GetPrim();
 }
 PytorchNodeRegistrar g_pytorchSplitParser("split_with_sizes", new PytorchSplitParser());
