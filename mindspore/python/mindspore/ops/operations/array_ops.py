@@ -6353,7 +6353,7 @@ class _TensorScatterOp(PrimitiveWithInfer):
         return True
 
 
-class TensorScatterUpdate(_TensorScatterOp):
+class TensorScatterUpdate(PrimitiveWithCheck):
     """
     Creates a new tensor by updating the positions in `input_x` indicated by
     `indices`, with values from `update`. This operation is almost equivalent to using
@@ -6432,17 +6432,11 @@ class TensorScatterUpdate(_TensorScatterOp):
     def _infer_max_value(self, input_x_value, indices_value, updates_value):
         return self._infer_specified_value(input_x_value, indices_value, updates_value)
 
-    def infer_dtype(self, input_x_dtype, indices_dtype, updates_dtype):
-        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32, mstype.int64], self.name)
-        args = {"input_x": input_x_dtype, "updates": updates_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
-        return input_x_dtype
-
     def _infer_shape_value(self, input_x_value, indices_value, updates_value):
         return self._infer_specified_value(input_x_value, indices_value, updates_value)
 
 
-class TensorScatterMax(_TensorScatterOp):
+class TensorScatterMax(Primitive):
     """
     By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
     the value at the index will eventually be equal to the largest one to create a new tensor.
@@ -6478,7 +6472,7 @@ class TensorScatterMax(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterMin(_TensorScatterOp):
+class TensorScatterMin(Primitive):
     """
     By comparing the value at the position indicated by `indices` in `input_x` with the value in the `updates`,
     the value at the index will eventually be equal to the smallest one to create a new tensor.
@@ -6514,7 +6508,7 @@ class TensorScatterMin(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterSub(_TensorScatterOp):
+class TensorScatterSub(Primitive):
     """
     Creates a new tensor by subtracting the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are provided for the same
@@ -6552,7 +6546,7 @@ class TensorScatterSub(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterAdd(_TensorScatterOp):
+class TensorScatterAdd(Primitive):
     """
     Creates a new tensor by adding the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are given for the same

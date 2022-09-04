@@ -67,7 +67,7 @@ int ScatterFunctorGPUKernelMod::Resize(const BaseOperatorPtr &base_operator, con
     inner_size_ *= input_shape[i];
   }
   input_size_ = input_shape[0] * inner_size_;
-  auto indices_shape = inputs[0]->GetShapeVector();
+  auto indices_shape = inputs[1]->GetShapeVector();
   indices_size_ = SizeOf(indices_shape);
   updates_size_ = indices_size_ * inner_size_;
   return KRET_OK;
