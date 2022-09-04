@@ -43,7 +43,7 @@ int ScatterArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     return ret;
   }
   auto input_shape = inputs[0]->GetShapeVector();
-  auto indices_shape = inputs[0]->GetShapeVector();
+  auto indices_shape = inputs[1]->GetShapeVector();
   if (input_shape.empty()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of 'input_x' can not be empty.";
   }
@@ -90,7 +90,7 @@ bool ScatterArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Addre
   for (size_t i = 0; i < indices_size_; i++) {
     auto base_index_updates = i * inner_size_;
     auto base_index_input = indices[i] * inner_size_;
-    if (indices[i] < 0 || indices[i] >= first_dim_size_) {
+    if ( indices[i] < 0 || indices[i] >= first_dim_size_) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of indices should be in [0, " << first_dim_size_
                         << "), but got '" << indices[i] << "' in indices.";
     }
