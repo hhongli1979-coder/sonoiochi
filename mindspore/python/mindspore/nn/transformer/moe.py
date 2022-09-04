@@ -611,7 +611,7 @@ class NtlbRouter(Cell):
                  moe_config,
                  training=True,
                  parallel_config=None):
-        super(TopkRouter, self).__init__()
+        super(NtlbRouter, self).__init__()
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
             dp = parallel_config.data_parallel
             self.d_model = d_model
