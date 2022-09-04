@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/non_max_suppressionv3_impl.cuh"
+#include <thrust/sort.h>
+#include <thrust/device_ptr.h>
 #include <limits>
 #include <iostream>
 #include <algorithm>
-#include <thrust/sort.h>
-#include <thrust/device_ptr.h>
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/non_max_suppressionv3_impl.cuh"
 
 template <typename T>
 __inline__ __device__ void Swap(T *lhs, T *rhs) {
@@ -112,12 +112,12 @@ __global__ void NmsReduce(const int num, float iou_threshold, T *boxes, int box_
   }
 }
 
-__global__ void SelectHelper(int indexs, int s_index, int *index_buff, int *output_ptr){
+__global__ void SelectHelper(int indexs, int s_index, int *index_buff, int *output_ptr) {
   int correct_idx = index_buff[s_index];
   output_ptr[indexs] = correct_idx;
 }
 
-//Reduce pass runs on 1 block to allow thread sync
+// Reduce pass runs on 1 block to allow thread sync
 __global__ void NmsReducePass(const int num, bool *sel_boxes, bool *sel_mask) {
   // loop over every box in order of high to low confidence score
   for (int i = 0; i < num - 1; ++i) {
@@ -133,9 +133,9 @@ __global__ void NmsReducePass(const int num, bool *sel_boxes, bool *sel_mask) {
 }
 
 template <typename T>
-__global__ void SelectIf(const int num, T *data_buff, int *index_buff, float score_threshold, bool *sel_boxes){
-  for (int box_num = blockIdx.x * blockDim.x + threadIdx.x; box_num < num; box_num += blockDim.x * gridDim.x){
-    if(data_buff[box_num] < (static_cast<T>(score_threshold))){
+__global__ void SelectIf(const int num, T *data_buff, int *index_buff, float score_threshold, bool *sel_boxes) {
+  for (int box_num = blockIdx.x * blockDim.x + threadIdx.x; box_num < num; box_num += blockDim.x * gridDim.x) {
+    if (data_buff[box_num] < (static_cast<T>(score_threshold))) {
       int correct_idx = num - 1 - box_num;
       sel_boxes[correct_idx] = false;
     }
@@ -143,7 +143,7 @@ __global__ void SelectIf(const int num, T *data_buff, int *index_buff, float sco
 }
 
 template <typename T>
-__global__ void init_buff(const int num, T *scores, T *data_buff, int *index_buff){
+__global__ void init_buff(const int num, T *scores, T *data_buff, int *index_buff) {
   for (int mat_pos = blockIdx.x * blockDim.x + threadIdx.x; mat_pos < num; mat_pos += blockDim.x * gridDim.x) {
     data_buff[mat_pos] = scores[mat_pos];
     index_buff[mat_pos] = mat_pos;
@@ -161,8 +161,8 @@ void CalSort(const int num, T *scores, T *data_buff, int *index_buff, int box_si
 }
 
 template <typename T>
-void CalPreprocess(const int num, T *boxes_in, 
-                        int *index_buff, int box_size, T *boxes, bool *sel_mask, bool *sel_boxes, cudaStream_t cuda_stream) {
+void CalPreprocess(const int num, T *boxes_in, int *index_buff, int box_size,
+                        T *boxes, bool *sel_mask, bool *sel_boxes, cudaStream_t cuda_stream) {
     int total_val = num * num;
     SelMaskInit<<<GET_BLOCKS(total_val), GET_THREADS, 0, cuda_stream>>>(total_val, sel_mask);
     SortBoxesDesc<<<GET_BLOCKS(num), GET_THREADS, 0, cuda_stream>>>(boxes_in, boxes, index_buff, num, box_size, true);
@@ -170,18 +170,21 @@ void CalPreprocess(const int num, T *boxes_in,
 }
 
 template <typename T, typename S>
-int CalNms(const int num_input, float iou_threshold_, float score_threshold, S max_output_size_, T *boxes, int *index_buff, T *data_buff, int box_size, bool *sel_mask, bool *sel_boxes, int *output_ptr,
+int CalNms(const int num_input, float iou_threshold_, float score_threshold, S max_output_size_, T *boxes,
+            int *index_buff, T *data_buff, int box_size, bool *sel_mask, bool *sel_boxes, int *output_ptr,
             cudaStream_t cuda_stream) {
   int sel_mask_size = num_input * num_input;
-  SelectIf<<<GET_BLOCKS(num_input), GET_THREADS, 0, cuda_stream>>>(num_input, data_buff, index_buff, score_threshold, sel_boxes);
-  NmsReduce<<<GET_BLOCKS(sel_mask_size), GET_THREADS, 0, cuda_stream>>>(num_input, iou_threshold_, boxes, box_size, sel_mask);
+  SelectIf<<<GET_BLOCKS(num_input), GET_THREADS, 0, cuda_stream>>>(num_input, data_buff, index_buff,
+                                                                      score_threshold, sel_boxes);
+  NmsReduce<<<GET_BLOCKS(sel_mask_size), GET_THREADS, 0, cuda_stream>>>(num_input, iou_threshold_,
+                                                                      boxes, box_size, sel_mask);
   NmsReducePass<<<1, GET_THREADS, 0, cuda_stream>>>(num_input, sel_boxes, sel_mask);
   bool mask_host[num_input];
   cudaMemcpy(&mask_host, sel_boxes, sizeof(bool)*num_input, cudaMemcpyDeviceToHost);
   int max_output_size = static_cast<int32_t>(max_output_size_);
   int idx_count = 0;
-  for (int i=0;i<num_input;i++){
-    if(mask_host[i]&&idx_count<max_output_size){
+  for (int i=0; i < num_input; i++) {
+    if (mask_host[i] && idx_count < max_output_size) {
       int s_index = num_input-1-i;
       SelectHelper<<<1, 1, 0, cuda_stream>>>(idx_count, s_index, index_buff, output_ptr);
       idx_count += 1;
@@ -191,22 +194,26 @@ int CalNms(const int num_input, float iou_threshold_, float score_threshold, S m
   }
 
 template <typename T, typename S>
-int DoNms(const int num_input, T *scores, T *boxes_in, float iou_threshold_, float score_threshold_, int *index_buff, T *data_buff, S max_output_size_,
-        int box_size, T *boxes, bool *sel_mask, bool *box_mask, int *output_ptr, cudaStream_t cuda_stream){    
+int DoNms(const int num_input, T *scores, T *boxes_in, float iou_threshold_, float score_threshold_,
+        int *index_buff, T *data_buff, S max_output_size_, int box_size, T *boxes, bool *sel_mask, bool *box_mask,
+        int *output_ptr, cudaStream_t cuda_stream) {
     CalSort(num_input, scores, data_buff, index_buff, box_size, reinterpret_cast<cudaStream_t>(cuda_stream));
-    CalPreprocess(num_input, boxes_in, index_buff, box_size, boxes, sel_mask, box_mask, reinterpret_cast<cudaStream_t>(cuda_stream));
-    int output_size = CalNms(num_input, iou_threshold_, score_threshold_, max_output_size_, boxes, index_buff, data_buff, box_size, sel_mask, box_mask, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
+    CalPreprocess(num_input, boxes_in, index_buff, box_size, boxes, sel_mask, box_mask,
+                      reinterpret_cast<cudaStream_t>(cuda_stream));
+    int output_size = CalNms(num_input, iou_threshold_, score_threshold_, max_output_size_, boxes, index_buff,
+                  data_buff, box_size, sel_mask, box_mask, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
     return output_size;
 }
 
-
-
-template CUDA_LIB_EXPORT int DoNms<float,int>(const int num_input, float *scores, float *boxes_in,float iou_threshold_, float score_threshold_,
-                                                  int *index_buff, float *data_buff, int max_output_size_, int box_size, float *boxes, bool *sel_mask, bool *box_mask, int *output_ptr, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT int DoNms<float,long>(const int num_input, float *scores, float *boxes_in, float iou_threshold_, float score_threshold_, 
-                                                  int *index_buff, float *data_buff, long max_output_size_, int box_size, float *boxes, bool *sel_mask, bool *box_mask, int *output_ptr, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT int DoNms<half,int>(const int num_input, half *scores, half *boxes_in, float iou_threshold_, float score_threshold_, 
-                                                  int *index_buff, half *data_buff, int max_output_size_, int box_size, half *boxes, bool *sel_mask, bool *box_mask, int *output_ptr, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT int DoNms<half,long>(const int num_input, half *scores, half *boxes_in, float iou_threshold_, float score_threshold_, 
-                                                  int *index_buff, half *data_buff, long max_output_size_, int box_size, half *boxes, bool *sel_mask, bool *box_mask, int *output_ptr, cudaStream_t cuda_stream);
-
+template CUDA_LIB_EXPORT int DoNms<float, int>(const int num_input, float *scores, float *boxes_in,
+              float iou_threshold_, float score_threshold_, int *index_buff, float *data_buff, int max_output_size_,
+              int box_size, float *boxes, bool *sel_mask, bool *box_mask, int *output_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT int DoNms<float, int64_t>(const int num_input, float *scores, float *boxes_in,
+              float iou_threshold_, float score_threshold_, int *index_buff, float *data_buff, long max_output_size_,
+              int box_size, float *boxes, bool *sel_mask, bool *box_mask, int *output_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT int DoNms<half, int>(const int num_input, half *scores, half *boxes_in, 
+              float iou_threshold_, float score_threshold_, int *index_buff, half *data_buff, int max_output_size_,
+              int box_size, half *boxes, bool *sel_mask, bool *box_mask, int *output_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT int DoNms<half, int64_t>(const int num_input, half *scores, half *boxes_in, 
+              float iou_threshold_, float score_threshold_, int *index_buff, half *data_buff, long max_output_size_,
+              int box_size, half *boxes, bool *sel_mask, bool *box_mask, int *output_ptr, cudaStream_t cuda_stream);
