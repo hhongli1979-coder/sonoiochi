@@ -20,10 +20,8 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 template <typename T, typename S>
-CUDA_LIB_EXPORT int DoNms(const int num_input, T *scores, T *boxes_in, float iou_threshold_, float score_threshold_, int *index_buff, T *data_buff, S max_output_size_,
+CUDA_LIB_EXPORT int DoNms(const int num_input, T *scores, T *boxes_in, float iou_threshold_, 
+        float score_threshold_, int *index_buff, T *data_buff, S max_output_size_,
         int box_size, T *boxes, bool *sel_mask, bool *box_mask, int *output_ptr, cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_MATH_NONMAXSUPPRESSIONV3_IMPL_CUH_
-
-
-

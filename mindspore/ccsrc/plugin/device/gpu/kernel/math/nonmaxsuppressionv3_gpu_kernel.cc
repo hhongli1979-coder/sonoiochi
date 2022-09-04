@@ -34,33 +34,33 @@ const std::vector<std::pair<KernelAttr, NonMaxSuppressionV3PtrCreatorFunc>> kern
               AddInputAttr(kNumberTypeInt32).
               AddInputAttr(kNumberTypeFloat32).
               AddInputAttr(kNumberTypeFloat32).
-              AddOutputAttr(kNumberTypeInt32), CreateNonMaxSuppressionV3KernelPtr<float,int>},
+              AddOutputAttr(kNumberTypeInt32), CreateNonMaxSuppressionV3KernelPtr<float, int32_t>},
   {KernelAttr().
               AddInputAttr(kNumberTypeFloat16).
               AddInputAttr(kNumberTypeFloat16).
               AddInputAttr(kNumberTypeInt32).
               AddInputAttr(kNumberTypeFloat32).
               AddInputAttr(kNumberTypeFloat32).
-              AddOutputAttr(kNumberTypeInt32), CreateNonMaxSuppressionV3KernelPtr<half,int>},
+              AddOutputAttr(kNumberTypeInt32), CreateNonMaxSuppressionV3KernelPtr<half, int>},
   {KernelAttr().
               AddInputAttr(kNumberTypeFloat32).
               AddInputAttr(kNumberTypeFloat32).
               AddInputAttr(kNumberTypeInt64).
               AddInputAttr(kNumberTypeFloat32).
               AddInputAttr(kNumberTypeFloat32).
-              AddOutputAttr(kNumberTypeInt32), CreateNonMaxSuppressionV3KernelPtr<float,long>},
+              AddOutputAttr(kNumberTypeInt32), CreateNonMaxSuppressionV3KernelPtr<float, int64_t>},
   {KernelAttr().
               AddInputAttr(kNumberTypeFloat16).
               AddInputAttr(kNumberTypeFloat16).
               AddInputAttr(kNumberTypeInt64).
               AddInputAttr(kNumberTypeFloat32).
               AddInputAttr(kNumberTypeFloat32).
-              AddOutputAttr(kNumberTypeInt32), CreateNonMaxSuppressionV3KernelPtr<half,long>}
+              AddOutputAttr(kNumberTypeInt32), CreateNonMaxSuppressionV3KernelPtr<half, int64_t>}
   };
 }  // namespace
 
-bool NonMaxSuppressionV3GpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool NonMaxSuppressionV3GpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, 
+                const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
@@ -70,8 +70,8 @@ bool NonMaxSuppressionV3GpuKernelMod::Launch(const std::vector<AddressPtr> &inpu
   return true;
 }
 
-bool NonMaxSuppressionV3GpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                              const std::vector<KernelTensorPtr> &outputs) {
+bool NonMaxSuppressionV3GpuKernelMod::Init(const BaseOperatorPtr &base_operator, 
+                const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::NonMaxSuppressionV3>(base_operator);
   kernel_name_ = kernel_ptr->name();
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -85,9 +85,9 @@ bool NonMaxSuppressionV3GpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   return true;
 }
 
-int NonMaxSuppressionV3GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                               const std::vector<KernelTensorPtr> &outputs,
-                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+int NonMaxSuppressionV3GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, 
+                const std::vector<KernelTensorPtr> &inputs,const std::vector<KernelTensorPtr> &outputs,
+                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   for (const auto &input : inputs) {
     auto input_shape = input->GetShapeVector();
     if (!IsValidShape(input_shape)) {
@@ -100,7 +100,6 @@ int NonMaxSuppressionV3GpuKernelMod::Resize(const BaseOperatorPtr &base_operator
   std::vector<int64_t> inp_shape1 = inputs[0]->GetShapeVector();
   std::vector<int64_t> inp_shape2 = inputs[1]->GetShapeVector();
   std::vector<int64_t> out_shape = outputs_[0]->GetShapeVector();
-  
   std::vector<int64_t> one = {1};
   input_shapes.emplace_back(inp_shape1);
   input_shapes.emplace_back(inp_shape2);
