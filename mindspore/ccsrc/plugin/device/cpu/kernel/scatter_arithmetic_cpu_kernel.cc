@@ -68,12 +68,13 @@ bool ScatterArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Addre
                                                  const std::vector<kernel::AddressPtr> &,
                                                  const std::vector<kernel::AddressPtr> &outputs) {
   static const mindspore::HashMap<std::string, std::function<T(const T &a, const T &b)>> scatter_arithmetic_func_map{
-    {prim::kPrimScatterNdMul->name(), [](const T &a, const T &b) { return a * b; }},
-    {prim::kPrimScatterNdDiv->name(), [](const T &a, const T &b) { return a / b; }},
-    {prim::kPrimScatterNdAdd->name(), [](const T &a, const T &b) { return a + b; }},
-    {prim::kPrimScatterNdSub->name(), [](const T &a, const T &b) { return a - b; }},
-    {prim::kPrimScatterNdMax->name(), [](const T &a, const T &b) { return a > b ? a : b; }},
-    {prim::kPrimScatterNdMin->name(), [](const T &a, const T &b) { return a > b ? b : a; }},
+    {prim::kPrimScatterMul->name(), [](const T &a, const T &b) { return a * b; }},
+    {prim::kPrimScatterDiv->name(), [](const T &a, const T &b) { return a / b; }},
+    {prim::kPrimScatterAdd->name(), [](const T &a, const T &b) { return a + b; }},
+    {prim::kPrimScatterSub->name(), [](const T &a, const T &b) { return a - b; }},
+    {prim::kPrimScatterMax->name(), [](const T &a, const T &b) { return a > b ? a : b; }},
+    {prim::kPrimScatterMin->name(), [](const T &a, const T &b) { return a > b ? b : a; }},
+    {prim::kPrimScatterUpdate->name(), [](const T &a, const T &b) { return b; }},
   };
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kScatterArithmeticInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kScatterArithmeticOutputsNum, kernel_name_);

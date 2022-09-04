@@ -54,7 +54,6 @@ class ScatterArithmeticCpuKernelMod : public NativeCpuKernelMod,
                     const std::vector<kernel::AddressPtr> &outputs);
 
   using ScatterSupportListType = std::vector<std::pair<KernelAttr, ScatterArithmeticCpuKernelMod::KernelRunFunc>>;
-
   size_t input_size_{0};
   size_t inner_size_{0};
   size_t indices_size_{0};
