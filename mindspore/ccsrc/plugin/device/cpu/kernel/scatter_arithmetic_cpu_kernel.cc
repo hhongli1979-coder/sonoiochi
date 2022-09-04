@@ -115,8 +115,8 @@ const ScatterArithmeticCpuKernelMod::ScatterSupportListType &ScatterArithmeticCp
   static const ScatterArithmeticCpuKernelMod::ScatterSupportListType func_list = {
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, int32_t)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat32,
-                                     int32_t)},
-    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt64, int32_t)},
+                                     float)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt64, int64_t)},
   };
   return func_list;
 }
