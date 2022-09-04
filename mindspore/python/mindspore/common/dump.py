@@ -31,6 +31,7 @@ def set_dump(target, enabled=True):
     a :class:`mindspore.nn.Cell` or :class:`mindspore.ops.Primitive` is False.
 
     .. warning::
+    hahahhaha
         This is an experimental prototype that is subject to change or deletion.
 
     Note:
