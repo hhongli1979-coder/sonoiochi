@@ -92,7 +92,7 @@ AbstractBasePtr ScatterArithmeticInfer(const abstract::AnalysisEnginePtr &, cons
 }
 
 MIND_API_OPERATOR_IMPL(ScatterAdd, BaseOperator);
-REGISTER_PRIMITIVE_EVAL_IMPL(ScatterAdd, prim::kPrimScatterUpdate, ScatterArithmeticInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(ScatterAdd, prim::kPrimScatterAdd, ScatterArithmeticInfer, nullptr, true);
 
 MIND_API_OPERATOR_IMPL(ScatterUpdate, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(ScatterUpdate, prim::kPrimScatterUpdate, ScatterArithmeticInfer, nullptr, true);

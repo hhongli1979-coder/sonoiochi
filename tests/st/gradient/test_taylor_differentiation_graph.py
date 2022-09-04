@@ -21,7 +21,7 @@ from mindspore import ops
 from mindspore import Tensor
 from mindspore.ops.functional import jet, derivative
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
 
 class MultipleInputSingleOutputNet(nn.Cell):

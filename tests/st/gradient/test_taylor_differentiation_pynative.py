@@ -21,7 +21,7 @@ from mindspore.ops import operations as P
 from mindspore import Tensor
 from mindspore.ops.functional import jet, derivative
 
-context.set_context(mode=context.PYNATIVE_MODE)
+context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
 
 
 class SingleInputSingleOutputNet(nn.Cell):
@@ -72,6 +72,8 @@ def test_jet_multiple_input_single_output_pynative_mode():
     expected_primals = np.array([7.47868, 7.47868]).astype(np.float32)
     expected_series = np.array([[22.50614, 22.50614], [133.92517, 133.92517], [1237.959, 1237.959]]).astype(np.float32)
     out_primals, out_series = jet(net, primals, series)
+    print(out_primals)
+    print(out_series)
     assert np.allclose(out_series.asnumpy(), expected_series, atol=1.e-4)
     assert np.allclose(out_primals.asnumpy(), expected_primals, atol=1.e-4)
 

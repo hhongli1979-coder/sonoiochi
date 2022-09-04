@@ -109,7 +109,7 @@ void ScatterFunc(enum ScatterFunctorType func_type, S size_limit, const size_t &
         size_limit, inner_size, updates_size, indices, updates, input);
     default:
       break;
-  }
+    }
 }
 
 template CUDA_LIB_EXPORT void ScatterFunc<float, int>(enum ScatterFunctorType func_type, int size_limit,
