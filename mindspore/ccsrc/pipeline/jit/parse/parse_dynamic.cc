@@ -49,7 +49,7 @@ std::string DynamicParser::ParseNodeName(const std::shared_ptr<parse::ParseFunct
   // Check node type
   parse::AstMainType node_main_type = node_type->main_type();
   if (node_main_type != type) {
-    MS_LOG(ERROR) << "Node type is wrong: " << node_main_type << ", it should be " << type;
+    MS_LOG(WARNING) << "Node type is mismatch: " << node_main_type << ", it should be " << type;
     return "";
   }
   std::string node_name = node_type->node_name();
