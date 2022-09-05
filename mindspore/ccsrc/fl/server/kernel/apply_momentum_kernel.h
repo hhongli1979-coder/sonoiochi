@@ -39,13 +39,6 @@ class ApplyMomentumKernel : public ApplyMomentumCpuKernelMod, public OptimizerKe
   ApplyMomentumKernel() = default;
   ~ApplyMomentumKernel() override = default;
 
-  void InitKernel(const CNodePtr &cnode) override {
-    MS_EXCEPTION_IF_NULL(cnode);
-    ApplyMomentumCpuKernelMod::InitKernel(cnode);
-    InitServerKernelInputOutputSize(cnode);
-    GenerateReuseKernelNodeInfo();
-  }
-
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
     return ApplyMomentumCpuKernelMod::Launch(inputs, workspace, outputs);
