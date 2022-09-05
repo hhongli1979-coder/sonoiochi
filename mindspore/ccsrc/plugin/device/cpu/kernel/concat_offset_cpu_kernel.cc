@@ -25,15 +25,29 @@ namespace {
 constexpr size_t kConcatOffsetOutputNum = 1;
 constexpr size_t kConcatOffsetOutputShapeSize = 2;
 }  // namespace
-void ConcatOffsetCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  cnode_ptr_ = kernel_node;
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+bool ConcatOffsetCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "Concat offset does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = func_list_[index].second;
+  return true;
+}
 
-  int64_t axis = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
-  auto input_1_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+int ConcatOffsetCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs,
+                                     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+  auto axis = GetValue<int64_t>(base_operator->GetAttr(AXIS));
+  auto input_1_shape = inputs[kIndexZero]->GetShapeVector();
   if (axis < 0) {
-    axis_ = LongToSize(axis + input_1_shape.size());
+    axis_ = LongToSize(axis + static_cast<int64_t>(input_1_shape.size()));
   } else {
     axis_ = LongToSize(axis);
   }
@@ -43,39 +57,20 @@ void ConcatOffsetCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
                       << ", and the dimension of 'input_x': " << input_1_shape.size();
   }
 
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "Concat offset does not support this kernel data type: " << kernel_attr;
-  }
-
-  kernel_func_ = func_list_[index].second;
-}
-template <typename T>
-bool ConcatOffsetCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &,
-                                            const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kConcatOffsetOutputNum, kernel_name_);
-  auto node_ = cnode_ptr_.lock();
-  if (!node_) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', cnode_ptr_(kernel_node) is expired. Error no: " << node_;
-  }
-  auto output_addr = reinterpret_cast<int64_t *>(outputs[0]->addr);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(node_);
-  ShapeVector offset{0};
-  auto all_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node_, 0)[axis_];
-
-  // cal offset
+  offset_ = {0};
+  auto all_shape = input_1_shape[axis_];
+  size_t input_num = inputs.size();
   for (size_t i = 1; i < input_num; i++) {
-    auto input_shape_i = common::AnfAlgo::GetPrevNodeOutputInferShape(node_, i);
+    auto input_shape_i = inputs[i]->GetShapeVector();
     if (axis_ >= input_shape_i.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
                         << "', the 'axis' must be less than the dimension of input, but got 'axis': " << axis_
                         << ", and the dimension of the " << i << "'th input: " << input_shape_i.size();
     }
-    offset.emplace_back(all_shape);
+    offset_.emplace_back(all_shape);
     all_shape += input_shape_i[axis_];
   }
-  auto output_shape = common::AnfAlgo::GetOutputInferShape(node_, 0);
+  auto output_shape = outputs[kIndexZero]->GetShapeVector();
   if (output_shape.size() != kConcatOffsetOutputShapeSize) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output must be "
                       << kConcatOffsetOutputShapeSize << ", but got:" << output_shape.size();
@@ -86,12 +81,22 @@ bool ConcatOffsetCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
                          "the number of input, but got the first dimension value of output: "
                       << output_shape[0] << ", and the number of input: " << input_num;
   }
-  size_t rank = LongToSize(output_shape[1]);
+  rank_ = LongToSize(output_shape[1]);
+  return KRET_OK;
+}
+
+template <typename T>
+bool ConcatOffsetCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                            const std::vector<kernel::AddressPtr> &outputs) {
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kConcatOffsetOutputNum, kernel_name_);
+  auto output_addr = reinterpret_cast<int64_t *>(outputs[0]->addr);
+  size_t input_num = inputs.size();
+
   size_t idx = 0;
   for (size_t i = 0; i < input_num; ++i) {
-    for (size_t j = 0; j < rank; ++j) {
+    for (size_t j = 0; j < rank_; ++j) {
       if (j == axis_) {
-        output_addr[idx] = offset[i];
+        output_addr[idx] = offset_[i];
       } else {
         output_addr[idx] = 0;
       }
