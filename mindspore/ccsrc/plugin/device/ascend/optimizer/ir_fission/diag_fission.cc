@@ -22,6 +22,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "frontend/optimizer/opt.h"
 #include "backend/common/optimizer/helper.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -143,7 +144,7 @@ bool DiagFission::CheckOpAICoreSupported(const TypeId &type) const {
   }
 
   const std::set<TypeId> aicore_supported_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeInt32};
-  if (aicore_supported_types.find(dtype) == aicore_supported_types.end()) {
+  if (aicore_supported_types.find(type) == aicore_supported_types.end()) {
     MS_LOG(INFO) << "The input data type of Diag must be float16, float32 or int32";
     return false;
   }
