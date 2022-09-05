@@ -15,22 +15,47 @@
  */
 
 #include "plugin/device/gpu/kernel/nn/sigmoid_cross_entropy_with_logits_gpu_kernel.h"
+#include <algorithm>
+#include <utility>
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_TWO(
-  SigmoidCrossEntropyWithLogits,
-  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-  SigmoidCrossEntropyWithLogitsGpuKernelMod, half, half)
+template <typename T, typename S>
+bool SigmoidCrossEntropyWithLogitsGpuKernelMod::Execute(const std::vector<AddressPtr> &inputs,
+                                                        const std::vector<AddressPtr> &workspace,
+                                                        const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  if (is_null_input_) {
+    return true;
+  }
+  logits_size_ = sizeof(T);
+  labels_size_ = sizeof(S);
+  outputs_size_ = sizeof(T);
 
-MS_REG_GPU_KERNEL_TWO(
-  SigmoidCrossEntropyWithLogits,
-  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  SigmoidCrossEntropyWithLogitsGpuKernelMod, float, float)
+  T *logits_addr = GetDeviceAddress<T>(inputs, 0);
+  S *labels_addr = GetDeviceAddress<S>(inputs, 1);
+  T *outputs_addr = GetDeviceAddress<T>(outputs, 0);
 
-MS_REG_GPU_KERNEL_TWO(
-  SigmoidCrossEntropyWithLogits,
-  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-  SigmoidCrossEntropyWithLogitsGpuKernelMod, double, double)
+  SigmoidCrossEntropyWithLogits(inputs[0]->size / sizeof(T), logits_addr, labels_addr, outputs_addr,
+                                reinterpret_cast<cudaStream_t>(stream_ptr));
+  return true;
+}
+
+std::vector<KernelAttr> SigmoidCrossEntropyWithLogitsGpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, ExecuteFunc> &pair) { return pair.first; });
+  return support_list;
+}
+
+std::vector<std::pair<KernelAttr, SigmoidCrossEntropyWithLogitsGpuKernelMod::ExecuteFunc>>
+  SigmoidCrossEntropyWithLogitsGpuKernelMod::func_list_ = {
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &SigmoidCrossEntropyWithLogitsGpuKernelMod::Execute<double, double>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &SigmoidCrossEntropyWithLogitsGpuKernelMod::Execute<float, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &SigmoidCrossEntropyWithLogitsGpuKernelMod::Execute<half, half>},
+};
+MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, SigmoidCrossEntropyWithLogits, SigmoidCrossEntropyWithLogitsGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

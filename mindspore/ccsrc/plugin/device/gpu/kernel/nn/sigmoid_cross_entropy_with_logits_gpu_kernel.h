@@ -18,6 +18,8 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_SIGMOID_CROSS_ENTROPY_WITH_LOGITS_GPU_KERNEL_H_
 
 #include <vector>
+#include <map>
+#include <utility>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/sigmoid_cross_entropy_with_logits_impl.cuh"
@@ -25,76 +27,62 @@
 namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 2;
-template <typename T, typename S>
-class SigmoidCrossEntropyWithLogitsGpuKernelMod : public DeprecatedNativeGpuKernelMod {
+class SigmoidCrossEntropyWithLogitsGpuKernelMod : public NativeGpuKernelMod {
  public:
-  SigmoidCrossEntropyWithLogitsGpuKernelMod()
-      : logits_size_(0), labels_size_(0), outputs_size_(0), is_null_input_(false) {}
+  SigmoidCrossEntropyWithLogitsGpuKernelMod() : logits_size_(0), labels_size_(0), outputs_size_(0) {}
 
   ~SigmoidCrossEntropyWithLogitsGpuKernelMod() override = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    if (is_null_input_) {
-      return true;
-    }
-    T *logits_addr = GetDeviceAddress<T>(inputs, 0);
-    S *labels_addr = GetDeviceAddress<S>(inputs, 1);
-    T *outputs_addr = GetDeviceAddress<T>(outputs, 0);
+  std::vector<KernelAttr> GetOpSupport();
 
-    SigmoidCrossEntropyWithLogits(inputs[0]->size / sizeof(T), logits_addr, labels_addr, outputs_addr,
-                                  reinterpret_cast<cudaStream_t>(stream_ptr));
-    return true;
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    return execute_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 
-  bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-    kernel_node_ = kernel_node;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    auto kernel_name = base_operator->name();
+    size_t input_num = inputs.size();
     if (input_num != INPUT_NUM) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be " << INPUT_NUM << ", but got "
                         << input_num;
     }
-    logits_size_ = sizeof(T);
-    labels_size_ = sizeof(S);
-    outputs_size_ = sizeof(T);
-
-    auto logits_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto labels_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_SHAPE_NULL(logits_shape, kernel_name, "logits") ||
-                     CHECK_SHAPE_NULL(labels_shape, kernel_name, "labels") ||
-                     CHECK_SHAPE_NULL(output_shape, kernel_name, "output");
-    if (is_null_input_) {
-      InitSizeLists();
-      return true;
+    auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+    if (!is_match) {
+      MS_LOG(EXCEPTION) << kernel_name_ << " does not support this kernel data type: " << kernel_attr;
+      return false;
     }
-    logits_size_ *= SizeOf(logits_shape);
-    labels_size_ *= SizeOf(labels_shape);
-    outputs_size_ *= SizeOf(output_shape);
-
-    InitSizeLists();
+    execute_func_ = func_list_[index].second;
     return true;
   }
 
- protected:
-  void InitSizeLists() override {
-    input_size_list_.push_back(logits_size_);
-    input_size_list_.push_back(labels_size_);
-    output_size_list_.push_back(outputs_size_);
-  }
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override {
+    if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+      return ret;
+    }
 
-  void ResetResource() override {
-    input_size_list_.clear();
-    output_size_list_.clear();
-    workspace_size_list_.clear();
-    logits_size_ = 0;
-    labels_size_ = 0;
-    outputs_size_ = 0;
-    is_null_input_ = false;
+    auto logits_shape = inputs.at(0)->GetShapeVector();
+    auto labels_shape = inputs.at(1)->GetShapeVector();
+    auto output_shape = outputs.at(0)->GetShapeVector();
+    auto kernel_name = base_operator->name();
+    logits_size_ *= SizeOf(logits_shape);
+    labels_size_ *= SizeOf(labels_shape);
+    outputs_size_ *= SizeOf(output_shape);
+    return KRET_OK;
   }
 
  private:
+  template <typename T, typename S>
+  bool Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+               const std::vector<AddressPtr> &outputs, void *stream_ptr);
+  using ExecuteFunc = std::function<bool(SigmoidCrossEntropyWithLogitsGpuKernelMod *, const std::vector<AddressPtr> &,
+                                         const std::vector<AddressPtr> &, const std::vector<AddressPtr> &, void *)>;
+  ExecuteFunc execute_func_{nullptr};
+  static std::vector<std::pair<KernelAttr, ExecuteFunc>> func_list_;
   size_t logits_size_;
   size_t labels_size_;
   size_t outputs_size_;
