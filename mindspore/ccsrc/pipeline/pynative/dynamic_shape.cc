@@ -157,6 +157,9 @@ void DynamicShape::SaveDynShapeAbsForMsFunction(const py::args &args, const py::
 void DynamicShape::SaveOutputDynamicShape(const FrontendOpRunInfoPtr &op_run_info, const AbstractBasePtr &real_abs,
                                           const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(op_run_info);
+  if (op_run_info->base_op_run_info.abstract == nullptr) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(v);
   // Save dynamic abs
   if (op_run_info->base_op_run_info.has_dynamic_output) {

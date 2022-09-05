@@ -95,7 +95,7 @@ class GradExecutor {
   bool grad_flag() const { return grad_flag_; }
   size_t grad_order() const { return grad_order_; }
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
-  bool need_construct_graph() const { return !cell_stack_.empty() && grad_flag_; }
+  inline bool need_construct_graph() const { return !cell_stack_.empty() && grad_flag_; }
   // Construct grad graph for ms_function
   bool eliminate_forward() const { return eliminate_forward_; }
   void set_eliminate_forward(bool eliminate_forward) { eliminate_forward_ = eliminate_forward; }
@@ -110,10 +110,14 @@ class GradExecutor {
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell,
                              const py::object &grad_position, const py::args &args);
   void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v) const;
+  void SetOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info, const std::string &cur_target);
   AnfNodePtr GetInput(const ValuePtr &v) const;
   void ClearGrad(const py::object &cell, const py::args &args);
   void ClearRes();
   void ClearCellRes(const std::string &cell_id = "");
+  void ResetOpGraphInfo() {
+    opinfo_with_graph_info_.clear();
+  }
 
  private:
   ForwardExecutorPtr forward() const;
@@ -204,6 +208,7 @@ class GradExecutor {
   std::vector<TopCellInfoPtr> top_cell_list_;
   // Record all top cell which has been ran
   mindspore::HashMap<std::string, TopCellInfoPtr> already_run_top_cell_;
+  mindspore::HashMap<std::string, std::string> opinfo_with_graph_info_;
   ForwardExecutorWeakPtr forward_executor_;
   DynamicShapeWeakPtr dynamic_shape_;
   MsFunctionPtr ms_function_;

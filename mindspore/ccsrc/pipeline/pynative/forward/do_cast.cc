@@ -262,7 +262,6 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
     return dst_value;
   }
   // When step 1 does not work, creating a cast op to get destination data type value.
-  MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(v);
   const auto &cast_run_info = std::make_shared<FrontendOpRunInfo>();
   MS_EXCEPTION_IF_NULL(cast_prim_);
@@ -271,10 +270,16 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
   cast_run_info->base_op_run_info.is_mixed_precision_cast = true;
   cast_run_info->base_op_run_info.next_op_name = op_name;
   cast_run_info->base_op_run_info.next_input_index = index;
+  MS_EXCEPTION_IF_NULL(op_run_info);
   cast_run_info->base_op_run_info.lazy_build = op_run_info->base_op_run_info.lazy_build;
   (void)cast_run_info->input_value.emplace_back(v);
   (void)cast_run_info->input_value.emplace_back(GetDstType(type_id));
-  return PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->RunOpForward(cast_run_info);
+  const auto &forward_executor = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor();
+  if (PyNativeAlgo::Common::GetPyNativeExecutor()->grad_flag()) {
+    forward_executor->SetOpInfo(cast_run_info);
+    PyNativeAlgo::Common::SetConstantInputFlag(cast_run_info);
+  }
+  return forward_executor->RunOpForward(cast_run_info);
 }
 
 ValuePtr CastOperation::DoParamMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, bool *is_cast,

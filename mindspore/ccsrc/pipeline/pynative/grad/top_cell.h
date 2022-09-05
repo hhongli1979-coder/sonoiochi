@@ -47,6 +47,7 @@ using OpInfoWithTensorId = mindspore::HashMap<std::string, std::vector<std::stri
 using TensorIdWithTensorObject = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
 using OpInfoWithMsFuncForwardTensors = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
 using CellIdWithBackwardHookOp = mindspore::HashMap<std::string, std::vector<AnfNodePtr>>;
+using OpInfoWithGraphInfo = mindspore::HashMap<std::string, std::string>;
 
 struct GraphInfo {
   GraphInfo() = default;
@@ -158,6 +159,10 @@ class TopCellInfo {
                                                 const std::vector<tensor::TensorPtr> &forward_tensors) {
     op_info_with_ms_func_forward_tensors_[op_info] = forward_tensors;
   }
+  const OpInfoWithGraphInfo &opinfo_with_graph_info() const { return opinfo_with_graph_info_; }
+  void set_opinfo_with_graph_info(const OpInfoWithGraphInfo &opinfo_with_graph_info) {
+    opinfo_with_graph_info_ = opinfo_with_graph_info;
+  }
   const std::string &input_args_id() const { return input_args_id_; }
   std::string all_op_info() const { return all_op_info_; }
   void set_all_op_info(const std::string &all_op_info) { all_op_info_ = all_op_info; }
@@ -177,7 +182,6 @@ class TopCellInfo {
   void Clear();
 
  private:
-  void IncreaseOpNum() { ++op_num_; }
   void AppendAllOpInfo(const std::string &op_info) { all_op_info_ += "-" + op_info; }
   void SetOpInfoWithTensorId(const std::string &op_info, const std::string &tensor_id) {
     (void)op_info_with_tensor_id_[op_info].emplace_back(tensor_id);
@@ -197,7 +201,6 @@ class TopCellInfo {
   bool is_init_kpynative_{false};
   bool forward_already_run_{false};
   bool need_compile_graph_{false};
-  size_t op_num_{0};
   size_t grad_order_{0};
   pipeline::ResourcePtr resource_{nullptr};
   FuncGraphPtr fg_{nullptr};
@@ -217,6 +220,7 @@ class TopCellInfo {
   mindspore::HashSet<std::string> sub_cell_hook_changed_;
   // Record backward hook ops for each cell object.
   // Each cell object has two backward hook ops.
+  mindspore::HashMap<std::string, std::string> opinfo_with_graph_info_;
   CellIdWithBackwardHookOp cell_backward_hook_op_;
   OpInfoWithTensorId op_info_with_tensor_id_;
   TensorIdWithTensorObject tensor_id_with_tensor_object_;

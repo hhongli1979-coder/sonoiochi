@@ -79,72 +79,6 @@ MsBackendPolicy GetBackendPolicy(const std::string &device_target) {
   }
   return backend_policy;
 }
-
-void GetSingleOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info, const std::string &cur_target) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  const std::vector<tensor::TensorPtr> &input_tensors = op_run_info->base_op_run_info.input_tensor;
-  const std::vector<int64_t> &tensors_mask = op_run_info->base_op_run_info.input_mask;
-  if (input_tensors.size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
-  }
-  std::ostringstream buf;
-  buf << cur_target << "_";
-  buf << op_run_info->base_op_run_info.op_name;
-  bool has_const_input = false;
-  const auto &op_prim = op_run_info->op_prim;
-  MS_EXCEPTION_IF_NULL(op_prim);
-  bool has_hidden_side_effect = op_prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_HIDDEN);
-  for (size_t index = 0; index < input_tensors.size(); ++index) {
-    const auto &input_tensor = input_tensors[index];
-    MS_EXCEPTION_IF_NULL(input_tensor);
-    if (input_tensor->base_shape_ptr() != nullptr) {
-      buf << input_tensor->base_shape_ptr()->ToString();
-    } else {
-      buf << input_tensor->shape();
-    }
-    buf << input_tensor->data_type();
-    buf << input_tensor->padding_type();
-    // In the case of the same shape, but dtype and format are inconsistent
-    auto tensor_addr = input_tensor->device_address();
-    if (tensor_addr != nullptr && !has_hidden_side_effect) {
-      auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
-      MS_EXCEPTION_IF_NULL(p_address);
-      buf << p_address->type_id();
-      buf << p_address->format();
-    }
-    // For constant input
-    if (tensors_mask[index] == kValueNodeTensorMask) {
-      has_const_input = true;
-      buf << common::AnfAlgo::GetTensorValueString(input_tensor);
-    }
-    buf << "_";
-  }
-  // The value of the attribute affects the operator selection
-  const auto &attr_map = op_prim->attrs();
-  (void)std::for_each(attr_map.begin(), attr_map.end(),
-                      [&buf](const auto &element) { buf << element.second->ToString(); });
-
-  // Constant input affects output, operators like DropoutGenMask whose output is related to values of input when input
-  // shapes are the same but values are different
-  if (has_const_input) {
-    buf << "_";
-    auto abstr = op_run_info->base_op_run_info.abstract;
-    MS_EXCEPTION_IF_NULL(abstr);
-    auto build_shape = abstr->BuildShape();
-    MS_EXCEPTION_IF_NULL(build_shape);
-    buf << build_shape->ToString();
-    auto build_type = abstr->BuildType();
-    MS_EXCEPTION_IF_NULL(build_type);
-    buf << build_type->type_id();
-  }
-
-  // Operator with hidden side effect.
-  if (has_hidden_side_effect) {
-    buf << "_" << std::to_string(op_prim->id());
-  }
-  op_run_info->base_op_run_info.graph_info = buf.str();
-}
 }  // namespace
 
 GradExecutorPtr ForwardExecutor::grad() const {
@@ -201,6 +135,10 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) {
   op_run_info->base_op_run_info.lazy_build = lazy_build_;
   PyNativeAlgo::PyParser::SetPrim(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_PRIM)]);
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_INPUTS)]);
+  if (grad()->grad_flag()) {
+    SetOpInfo(op_run_info);
+    PyNativeAlgo::Common::SetConstantInputFlag(op_run_info);
+  }
   return op_run_info;
 }
 
@@ -227,8 +165,12 @@ void ForwardExecutor::SetNodeAbsMapById(const std::string &id, const abstract::A
 
 const NodeAbsCache &ForwardExecutor::NodeAbsMap() const { return infer_operation()->node_abs_cache(); }
 
-ValuePtr ForwardExecutor::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const {
-  return infer_operation()->DoInfer(op_run_info);
+ValuePtr ForwardExecutor::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
+  bool need_infer = grad()->need_construct_graph() || op_run_info->has_constant_input || !grad()->grad_flag();
+  if (need_infer) {
+    return infer_operation()->DoInfer(op_run_info);
+  }
+  return nullptr;
 }
 
 ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
@@ -236,8 +178,7 @@ ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
   auto out_real_value = RunOpWithBackendPolicy(op_run_info);
   if (out_real_value->isa<ValueSequence>()) {
     const auto &result_v_list = out_real_value->cast<ValueSequencePtr>();
-    if (result_v_list->size() == 1 && op_run_info->base_op_run_info.abstract != nullptr &&
-        !op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>()) {
+    if (result_v_list->size() == 1) {
       out_real_value = result_v_list->value().front();
     }
   }
@@ -286,6 +227,14 @@ ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_
 #endif
   }
   return result;
+}
+
+void ForwardExecutor::SetOpInfo(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  // Record op name and index
+  op_run_info->op_info += op_run_info->base_op_run_info.op_name;
+  op_run_info->op_info += "-" + std::to_string(op_num_);
+  ++op_num_;
 }
 
 ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const {
@@ -387,6 +336,7 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::ar
       // Clean up some resources for dynamic shape
       dynamic_shape()->reset();
       ClearNodeAbsMap();
+      grad()->ResetOpGraphInfo();
     }
   }
 }
@@ -395,6 +345,7 @@ void ForwardExecutor::ProcessAfterEndGraph() {
   if (IsFirstCell()) {
     dynamic_shape()->reset();
     ClearNodeAbsMap();
+    grad()->ResetOpGraphInfo();
   }
 }
 
@@ -440,8 +391,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   CheckIfNeedSyncForHeterogeneous(cur_target);
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
   dynamic_shape()->UpdateInputTensorToDynamicShape(op_run_info);
-  // get graph info for checking it whether existing in the cache
-  GetSingleOpGraphInfo(op_run_info, cur_target);
+  grad()->SetOpGraphInfo(op_run_info, cur_target);
   auto backend_op_run_info =
     std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), true, false);
 #if defined(__APPLE__)
