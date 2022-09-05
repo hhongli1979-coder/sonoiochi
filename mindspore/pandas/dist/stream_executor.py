@@ -4,16 +4,18 @@ import numpy
 from mindspore.pandas.compiler.query_plan import Function, Operator, fn_op_map
 from mindspore.pandas.compiler.function_factory import FunctionFactory as ff
 import mindspore.pandas.dist.stream_operator as ops
+import mindspore.pandas.dist.local_executor as local_ex
 import mindspore.pandas as mpd
 
 @ray.remote
 class StreamExecutor:
-    def __init__(self, exid, plan):
+    def __init__(self, exid, plan, op_name):
         self.exid = exid
         self.op_chain = []
         self.dest_list = []
+        self.dest_list2 = []
         self.input_queue = queue.Queue()
-        self.value_queue = queue.Queue() # only used for setitem values
+        self.input_queue2 = queue.Queue()
         self.is_source = False
         self.is_source_rep = False # if the source node should repartition
         self.is_setitem = False # if the node is a setitem node
@@ -25,6 +27,7 @@ class StreamExecutor:
         self.sink_outputs = []
         #self.build_chain(plan)
         self.exec_plan = plan
+        self.name = op_name
 
     def build_source(self, node_id, **kwargs):
         fn = kwargs.pop('fn')
@@ -77,6 +80,10 @@ class StreamExecutor:
         op = ops.KeyReduceOp(fn)
         self.op_chain.append(op)
 
+    def build_map2(self, node_id, fn, **kwargs):
+        op = ops.MapOp(fn)
+        self.op_chain.append(op)
+
     def build_chain(self):
         graph = self.exec_plan.graph
         root = self.exec_plan.root
@@ -105,6 +112,10 @@ class StreamExecutor:
                 elif func == Function.UDF:
                     fn = args.pop('fn')
                     self.build_reduce(node_id, fn)
+                else:
+                    fn = getattr(ff, str(func))
+                    fn = fn(**args)
+                    self.build_reduce(node_id, fn)
                 
             elif name == Operator.GROUPBY:
                 if func == Function.GROUPBY:
@@ -118,7 +129,7 @@ class StreamExecutor:
             
             elif name == Operator.SINK:
                 if func == Function.TO_CSV:
-                    fn = ff.to_csv(args.pop('filepath'), args.pop('chunksize'), mode='a')
+                    fn = ff.to_csv(args.get('filepath'), args.get('chunksize'), mode='a')
                 self.build_map(node_id, fn)
                 
             elif name == Operator.SOURCE and func == Function.UDF:
@@ -144,6 +155,9 @@ class StreamExecutor:
                 self.build_aux()
                 self.is_aux = True
 
+            elif name == Operator.MAP2:
+                fn = getattr(ff, str(func))
+                self.build_map2(node_id, fn, **args)
             else: 
                 # add for consistency
                 self.op_chain.append(None)
@@ -154,6 +168,10 @@ class StreamExecutor:
     def add_destinations(self, dest_dict):
         keys = list(dest_dict.keys())
         self.dest_list = dest_dict[keys[0]]
+        return 0
+    def add_destinations2(self, dest_dict):
+        keys = list(dest_dict.keys())
+        self.dest_list2 = dest_dict[keys[0]]
         return 0
 
     def set_num_children(self, num_children):
@@ -166,34 +184,48 @@ class StreamExecutor:
             self.input_queue.put(data)
         else:
             self.input_queue.put([data])
+    def put2(self, chain_id, data):
+        #hack: wrap data with list. pandas dataframe has a bug with queue.get
+        if type(data) == str and data == 'STOP':
+            self.input_queue2.put(data)
+        else:
+            self.input_queue2.put([data])
 
     def get(self):
         return self.sink_outputs
 
     def run(self, chain_id):
         try:
-            print('start executor', self.exid, 'is_source', self.is_source, ' dest=', self.dest_list)
+            print('start executor', self.exid, 'is_source', self.is_source, ' dest=', self.dest_list, self.dest_list2)
             output=None
             if self.is_source or self.is_source_rep:
                 num_dest = len(self.dest_list)
                 cur_dest_idx = 0
                 source_op = self.op_chain[0]
                 for data in source_op:
-                    #print('source data', type(data))
                     if self.need_get:
                         data = data.item().get()
 
                     if self.dest_list:
                         if self.is_source:
-                            dest = self.dest_list[cur_dest_idx]
-                            ray.get(dest.executor_handle.put.remote(dest.chain_id, data))
+                            if self.dest_list2:
+                                dest = self.dest_list2[cur_dest_idx]
+                                ray.get(dest.executor_handle.put2.remote(dest.chain_id, data))
+                            if self.dest_list:
+                                dest = self.dest_list[cur_dest_idx]
+                                ray.get(dest.executor_handle.put.remote(dest.chain_id, data))
                             cur_dest_idx += 1
                             if cur_dest_idx >= num_dest:
                                 cur_dest_idx = 0
                         elif self.is_source_rep:
                             for j in range(mpd.config.partition_shape[1]):
-                                dest = self.dest_list[cur_dest_idx]
-                                ray.get(dest.executor_handle.put.remote(dest.chain_id, data[j]))
+                                #dest = self.dest_list[cur_dest_idx]
+                                if self.dest_list2:
+                                    dest = self.dest_list2[cur_dest_idx]
+                                    ray.get(dest.executor_handle.put2.remote(dest.chain_id, data[j]))
+                                if self.dest_list:
+                                    dest = self.dest_list[cur_dest_idx]
+                                    ray.get(dest.executor_handle.put.remote(dest.chain_id, data[j]))
                                 cur_dest_idx += 1
                                 if cur_dest_idx >= num_dest:
                                     cur_dest_idx = 0
@@ -201,92 +233,68 @@ class StreamExecutor:
                     else:
                         self.sink_outputs.append(data)
                         output = data
-            # elif self.is_setitem:
-            #     print('dd')
-            #     # import time
-            #     # time.sleep(5)
-            #     try:
-            #         print('This is a set item node:')
-            #         for data in iter(self.input_queue.get, 'STOP'):
-            #             print('self.input queue:', data)
-            #         #add code here
-            #     except:
-            #         print('Erong'*10)
-
-            # elif self.is_aux:
-                # import time
-                # time.sleep(5)
-                # print('This is an aux  node:'*100)
-
-                # try:
-                    # print('Tgn aux  node:')
-                    # for data in iter(self.input_queue.get, 'STOP'):
-                        # print('self.input auxqueue:', data)
-                    #add code here
-                # except: 
-                    # print('gg'*10)
             else:
                 root = self.exec_plan.root
                 order_of_exec = self.exec_plan.postorder_nodes(root)
                 assert len(order_of_exec) == len(self.op_chain)
                 # STOP message may come in wrong order. After received STOP, check if queue is empty.
                 stops = self.num_children
-                if stops <= 1:
+                if stops <= 1 or self.name == Operator.MAP2:
                     stops = 1
+                if self.name == Operator.REDUCEPARTITIONS:
+                    red_op = ops.ReduceOp((lambda x: x))
+                ##TODO fix hack.. need to change num_children if we are join op
                 for i in range(stops):
                     for data in iter(self.input_queue.get, 'STOP'):
+                      try:
+                        if self.name == Operator.MAP2:
+                            fn = ff.task_chain(self.exec_plan, multi_input=True)
+                        else:
+                            fn = ff.task_chain(self.exec_plan)
                         data = data[0]
                         output = data
-                        index = 0
-                        for op in self.op_chain:
-                               
-                            if op is not None:
-                                node_id = order_of_exec[index]
-                                children = self.exec_plan.children(node_id)
-                                if children:
-                                    if len(children) == 1:
-                                            node_input = self.exec_plan.result(children[0])
-                                    else:    
-                                        node_input = []
-                                        for child_id in children:
-                                            node_input.append(self.exec_plan.result(child_id))
-                                    try:
-                                        node_output = op(node_input)
-                                        self.exec_plan.cache(node_id, node_output)
-                                    except Exception as e:
-                                        print("Caught execption in StreamExecutor, operator ", op, " :", e)
-                                else:
-                                    try:
-                                        node_output = op(output)
-                                        self.exec_plan.cache(node_id, node_output)
-                                    except Exception as e:
-                                        print("Caught execption in StreamExecutor, operator ", op, " :", e)
-                            else:
-                                node_id = order_of_exec[index]
-                                self.exec_plan.cache(node_id, output)
-                            index += 1
-                        output = node_output
-                            
+
+                        if self.name == Operator.REDUCEPARTITIONS:
+                            output = red_op(output)
+
+                        if self.name == Operator.MAP2:
+                            try:
+                                data2 = self.input_queue2.get()
+                                output = fn(output,data2[0]) 
+                            except Exception as e:
+                                print("Exception in two inputs", self.exid,e)
+                        else:
+                            try:
+                                output = fn(output) 
+                            except Exception as e:
+                                print("Exception in calling local_executor chain", self.exid,e)
+
                         if output is not None:
                             if self.dest_list:
                                 for dest in self.dest_list:
-                                    try:
-                                        ray.get(dest.executor_handle.put.remote(dest.chain_id, output))
-                                    except Exception as e:
-                                        print("Caught execption in StreamExecutor, operator ", op, " :", e)
-
+                                    ray.get(dest.executor_handle.put.remote(dest.chain_id, output))
+                            if self.dest_list2:
+                                for dest in self.dest_list2:
+                                    ray.get(dest.executor_handle.put2.remote(dest.chain_id, output))
                             else:
                                 self.sink_outputs.append(output)
+                      except Exception as e:
+                          print("Exception in stream for task chain", self.name, e)
+                          raise()
+
 
             #process loop has stopped
-            if self.dest_list:
+            if self.dest_list or self.dest_list2:
                 for dest in self.dest_list:
-                    ray.get(dest.executor_handle.put.remote(dest.chain_id, 'STOP'))                    
+                    ray.get(dest.executor_handle.put.remote(dest.chain_id, 'STOP'))
+                for dest in self.dest_list2:
+                    ray.get(dest.executor_handle.put2.remote(dest.chain_id, 'STOP'))
             ## Output final output values ONLYL
             ##if we want to output a reduce for every partition then remove this code
-            
-            elif output is not None and isinstance(self.op_chain[0], ops.ReduceOp):
+            elif output is not None and self.name == Operator.REDUCEPARTITIONS:
                 self.sink_outputs=[output]
+            #if self.exid == 1:
+            #    raise ("error")
         except Exception as e:
             print("Caught execption in StreamExecutor:", e)
 

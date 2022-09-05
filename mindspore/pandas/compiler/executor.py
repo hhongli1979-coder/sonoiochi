@@ -294,7 +294,10 @@ class Executor:
         _plan = kwargs['_parent_plan']
         assert(_id)
         result = _plan.result(_id)
-        nodes = _plan.postorder_nodes(_plan.root)
+        return result
+
+    def run_aux(self, node_id, **kwargs):
+        result = _plan.result(node_id)
         return result
 
     def run(self):
@@ -355,6 +358,10 @@ class Executor:
                         else:
                             print("UDF function not supported", name)
 
+                    elif func == Function.AUX:
+                        func_call = self.run_aux
+                    elif func == Function.READCSV:
+                        func_call = self.run_read_csv
                     else: 
                         func_call = func_map[func]
                 except KeyError:

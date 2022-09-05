@@ -742,7 +742,7 @@ def to_list():
 
 
 class SetItem:
-    def __init__(self, columns, val=None):
+    def __init__(self, columns, val=None, axis=None):
         self.val = val
         self.columns = columns
         if isinstance(columns, list):
@@ -798,7 +798,6 @@ class GetItem:
             return df[cols_]
         else:
             return None
-
 
 class Invert:
     def __init__(self, **kwargs):
@@ -866,9 +865,10 @@ class KeyBy:
             result.append(output)
         return result
 
-
+import time
 class ToCSV:
     def __init__(self, filepath, chunksize, **kwargs):
+        self.timestemp_in_name = kwargs.get('timestamp_in_name', False)
         self.filepath = filepath
         self.chunksize = chunksize
         self.kwargs = kwargs
@@ -886,6 +886,12 @@ class ToCSV:
             if len(self.buffer_df) > self.chunksize:
                 self.buffer_df.to_csv(self.filepath, mode='a')
                 self.buffer_df = None
+            return
+        t = time.time()
+        filename = self.filepath + str(t) 
+        data.to_csv(filename)
+        return pandas.DataFrame([filename])
+
 def noop():
     return (lambda x: x)
 

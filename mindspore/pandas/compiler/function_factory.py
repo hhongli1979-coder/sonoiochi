@@ -205,8 +205,8 @@ class FunctionFactory:
         return cls.ff_.to_list()
 
     @classmethod
-    def set_item(cls, columns, value=None):
-        return cls.ff_.SetItem(columns, value)
+    def set_item(cls, columns, value=None, axis=None):
+        return cls.ff_.SetItem(columns, value, axis)
 
     @classmethod
     def set_item_element(cls, method_name, *args, **kwargs):
@@ -241,8 +241,8 @@ class FunctionFactory:
         return cls.ff_.KeyBy(key_field)
 
     @classmethod
-    def to_csv(cls, file_path, chunksize, **kwargs):
-        return cls.ff_.ToCSV(file_path, chunksize, **kwargs)
+    def to_csv(cls, filepath, chunksize, **kwargs):
+        return cls.ff_.ToCSV(filepath, chunksize, **kwargs)
 
     @classmethod
     def noop(cls, **kwargs):

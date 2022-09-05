@@ -57,7 +57,7 @@ class Executor:
         # Input argument 'node_id' is not used.
         # To conform to the convention of the signature of all "run-time" functions,
         # node_id is passed along with the keyword arguments.
-        filepath = kwargs.pop('filepath')
+        filepath = kwargs.get('filepath')
         result_df = qc.read_csv(filepath, **kwargs)
         return result_df
     '''
@@ -168,7 +168,7 @@ class Executor:
         input_frame = self.plan.result(child_ids[0])
         func = self.graph.nodes[node_id]['func']
         if func == Function.UDF:
-            fn = kwargs.pop('fn')
+            fn = kwargs.get('fn')
         else:
             dict_map_exception = {'mean': getattr(ff, 'sum_count')}
             if (str(func) == 'sum') and ('min_count' in kwargs) and (kwargs['min_count'] > 0):
@@ -178,14 +178,14 @@ class Executor:
         try:
             if func == Function.MATH:
                 # running a math op against a scalar value inside op args
-                right_object = kwargs.pop('other')
+                right_object = kwargs.get('other')
                 fn = fn(**kwargs)
                 output =  fn(input_frame, right_object)
             else:
                 fn = fn(**kwargs)
                 output =  fn(input_frame)
         except Exception as e:
-            print("Hit excpetion in map", e)
+            raise("Hit excpetion in map", e)
         return output
 
     def run_map2(self, node_id, **kwargs):
@@ -208,7 +208,7 @@ class Executor:
         input_frame = self.plan.result(child_ids[0])
         func = self.graph.nodes[node_id]['func']
         if func == Function.UDF:
-            fn = kwargs.pop('fn')
+            fn = kwargs.get('fn')
         else:
             dict_reduce_exception = {'mean': getattr(ff, 'reduce_mean'), 'sum': getattr(
                 ff, 'sum_reduce'), 'count': getattr(ff, 'sum')}
@@ -255,13 +255,15 @@ class Executor:
         return result
     '''
     def run_node_reference(self, node_id, **kwargs):
-        _id = kwargs['_id']
         _offset = kwargs['_offset']
         if self.multi_input:
             return self.input[_offset]
         else:
             assert(_offset == 0)
             return self.input[0]
+
+    def run_aux(self, node_id, **kwargs):
+        return self.input[0]
 
     def run(self, df_list):
         '''
@@ -277,6 +279,7 @@ class Executor:
         }
         '''
 
+        #return df_list[0]
         order_of_exec = self.plan.postorder_nodes(self.root)
         # setup input and get the data from KV is needed
         self.input = df_list
@@ -305,7 +308,12 @@ class Executor:
                         func_call = self.run_reduce
                     elif name == Operator.SOURCE and func == Function.NODE:
                         func_call = self.run_node_reference
-                        #print("function not supported in local executor yet!!!", func)
+                    elif name == Operator.AUX:
+                        func_call = self.run_aux
+                    elif name == Operator.SINK:
+                        func_call = self.run_map
+                    else:
+                        raise NotImplementedError("Function not yet supported in local_executor.")
                 except KeyError:
                     raise NotImplementedError("Function not yet supported.")
                 else:
@@ -316,8 +324,11 @@ class Executor:
                         self.snapshot.entry(func_call)
                     '''
 
-                    result = func_call(node_id, **kwargs)
-                    self.plan.cache(node_id, result)
+                    try:
+                        result = func_call(node_id, **args)
+                        self.plan.cache(node_id, result)
+                    except Exception as e:
+                        print("Exception, in local_exector", name, func,func_call,":", e)
                     '''
                     if not isinstance(func_call, str):
                         self.snapshot.exit(func_call.__name__)

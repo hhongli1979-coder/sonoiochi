@@ -78,6 +78,7 @@ class BatchCoordinator:
         elif name == Operator.MAP1:
             return qc.map(input_frame, fn)
         elif name == Operator.MAP2:
+            assert (len(child_ids) ==2)
             return qc.map2(input_frame1, input_frame2, fn)
         else:
             assert(0) # not supported
@@ -91,6 +92,7 @@ class BatchCoordinator:
         return qc.reduceByKey(input_frame, key_fn, reduce_fn)
 
     def run(self):
+      try:
         order_of_exec = self.plan.postorder_nodes(self.root)
 
         for node_id in order_of_exec:
@@ -101,7 +103,7 @@ class BatchCoordinator:
             result = self.plan.result(node_id)
             
             if result is None:
-                print("in lazy mode, executing", func, node_id, self.graph.nodes[node_id]['name']) 
+                print("in lazy distributed mode, executing", func, node_id, self.graph.nodes[node_id]['name']) 
                 # This node has not yet processed. Process it.
                 args = self.graph.nodes[node_id]['args']
                 # Preserve the original plan
@@ -118,30 +120,32 @@ class BatchCoordinator:
                     self.plan.cache(node_id, result)
                     #print('end region node_id', node_id,' result', result)
                     continue
-                elif name == Operator.TASKCHAIN:
-                    remote_executor = ex.EagerExecutor.remote(func, self.debug, self.pr_stats, self.pr_details)
-                    result = ray.get(remote_executor.run.remote())
-                    partitions = result.backend_frame.partitions
-                    continue
                 elif func == Function.TASKCHAIN:
                     func_call = self.run_task_chain
-                    result = func_call(node_id, **kwargs)
-                    result.node_id = node_id
-                    self.plan.cache(node_id, result)
                 elif name == Operator.REDUCEBYEY:
                     func_call = self.run_task_chain
+
+                    #raise NotImplementedError("Coordintor: unexpected node ", name)
+
+                try:
                     result = func_call(node_id, **kwargs)
+                except Exception as e:
+                    print("in coordinator hit excption calling func", node_id, result, e)
+                try:
                     result.node_id = node_id
-                    self.plan.cache(node_id, result)
-
-                    raise NotImplementedError("Coordintor: unexpected node ", name)
-
+                except Exception as e:
+                    print("in coordinator hit excption geting", e)
+                self.plan.cache(node_id, result)
 
             if result is None:
                 raise RuntimeError("Result of an intermediate operator is None.")
 
         final_result = self.plan.result(self.root)
         return final_result
+      except Exception as e:
+          #import time
+          #time.sleep(2)
+          print("hit exeception in Coordinator:", e)
 
 
 class StreamCoordinator:
@@ -231,7 +235,7 @@ class RegionCoordinator:
             args = node['args']
             #print('physical graph node id', node_id, ' func', func, ' name', name)
             
-            if name in [Operator.MAP1, Operator.GROUPBY, Operator.REDUCEBYKEY, Operator.PROJECT]:
+            if name in [Operator.MAP1, Operator.GROUPBY, Operator.REDUCEBYKEY, Operator.PROJECT, Operator.MAP2]:
                 if 'parallelism' in args:
                     parallelism = args['parallelism']
                 else:
@@ -330,8 +334,10 @@ class RegionCoordinator:
         # create executor actors 
         exec_nodes = self.exec_plan.preorder_nodes(self.exec_plan.root)
         for node_id in exec_nodes:
+            name = self.exec_plan.graph.nodes[node_id]['name']
             chain_graph = self.create_chain_graph(node_id)
-            executor = strm.StreamExecutor.options(max_concurrency=5).remote(node_id, chain_graph)
+            # TODO: shoudl we pass all args as well?
+            executor = strm.StreamExecutor.options(max_concurrency=5).remote(node_id, chain_graph, name)
             self.executors.append(executor)
             self.exec_plan.add_executor(node_id, executor, node_id)
         
@@ -344,12 +350,27 @@ class RegionCoordinator:
             ray.get(executor.set_num_children.remote(len(child_id_list)))
             #print('execution graph node id', node_id, ' parent_id_list', parent_id_list)
             dest_list = []
+            dest_list2 = []
             for parent_id in parent_id_list:
                 parent_executor, parent_exid = self.exec_plan.get_executor(parent_id)
                 dest = Destination(parent_id, parent_executor, parent_exid)
-                dest_list.append(dest)
+
+                ## Send to 2nd input Queue if we are child of MAP AND we are 2nd input
+                parent_name = self.exec_plan.graph.nodes[parent_id_list[0]]["name"]
+                child_id_list_of_parent = self.exec_plan.children(parent_id)
+                if parent_name == Operator.MAP2 and child_id_list_of_parent[0] != node_id:
+                    dest_list2.append(dest)
+                else:
+                    dest_list.append(dest)
             dest_dict = {node_id:dest_list}
-            rc = ray.get(executor.add_destinations.remote(dest_dict))
+            rc = 0
+            if dest_list:
+                dest_dict = {node_id:dest_list}
+                rc = ray.get(executor.add_destinations.remote(dest_dict))
+            if dest_list2:
+                dest_dict = {node_id:dest_list}
+                rc = ray.get(executor.add_destinations2.remote(dest_dict))
+
             if rc == 0:
                 print('parent_executor added')
             else:
@@ -361,7 +382,6 @@ class RegionCoordinator:
                 print('executor plan built')
             else:
                 print('error in building executor plan')
-        print('num_executor', len(self.executors))
 
 
     def create_multi_chain_executors(self, graph_partitions):
@@ -375,7 +395,9 @@ class RegionCoordinator:
                 chain_group.append((node_id, chain_graph))
             #print('exid=', exid, ' chain_group=', chain_group)
             num_thread = len(chain_group)*3 + 3
-            executor = mstrm.MultichainStreamExecutor.options(max_concurrency=num_thread).remote(exid, chain_group)
+            name = self.graph.nodes[node_id]['name']
+            ##TODO, do we want to pass args?
+            executor = mstrm.MultichainStreamExecutor.options(max_concurrency=num_thread).remote(exid, chain_group, name)
             self.executors.append(executor)
             for node_id in gpartition:
                 self.exec_plan.add_executor(node_id, executor, exid)
@@ -387,13 +409,27 @@ class RegionCoordinator:
             dest_dict = {}
             for node_id, chain_graph in chain_group:
                 dest_list = []
+                dest_list2 = []
                 parent_id_list = self.exec_plan.parents(node_id)
                 for parent_id in parent_id_list:
                     parent_executor, parent_exid = self.exec_plan.get_executor(parent_id)
                     dest = Destination(parent_id, parent_executor, parent_exid)
-                    dest_list.append(dest)
+                    ## Send to 2nd input Queue if we are child of MAP AND we are 2nd input
+                    parent_name = self.exec_plan.graph.nodes[parent_id_list[0]]["name"]
+                    child_id_list_of_parent = self.exec_plan.children(parent_id)
+                    if parent_name == Operator.MAP2 and child_id_list_of_parent[0] != node_id:
+                        dest_list2.append(dest)
+                    else:
+                        dest_list.append(dest)
+                if dest_list:
+                    dest_dict = {node_id:dest_list}
+                    rc = ray.get(executor.add_destinations.remote(dest_dict))
+                if dest_list2:
+                    dest_dict = {node_id:dest_list}
+                    rc = ray.get(executor.add_destinations2.remote(dest_dict))
+
                 dest_dict[node_id] = dest_list
-            rc = ray.get(executor.add_destinations.remote(dest_dict))
+
             if rc == 0:
                 print('destinations added')
             else:
