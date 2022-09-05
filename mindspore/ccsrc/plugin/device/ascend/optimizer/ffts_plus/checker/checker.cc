@@ -84,6 +84,20 @@ bool CheckNAxisCutTypeAndValue(const NodeCutPlanInfoPtr &node_cut_plan, FFTSNode
   return true;
 }
 
+void UpdateKonwledgeLibAndCutPlan(const FFTSKnowledgeLibPtr &knowledge_lib, const FFTSCutPlanInfo &graph_cut_plan) {
+  for (const auto &node_cut_plan : graph_cut_plan) {
+    FFTSNodeInfo node_info;
+    if (!knowledge_lib->GetNodeInfo(node_cut_plan.first, &node_info)) {
+      continue;
+    }
+    if (!CheckNAxisCutTypeAndValue(node_cut_plan.second, &node_info)) {
+      continue;
+    }
+    knowledge_lib->SetNodeInfo(node_cut_plan.first, node_info);
+    CheckAndUpdateCutPlan(node_info, node_cut_plan.second);
+  }
+}
+
 bool CheckKnowledgeLibNodeInfo(const FFTSNodeInfo &node_info, const AnfNodePtr &node) {
   if (node_info.ffts_mode != ThreadMode::kThreadAuto && node_info.ffts_mode != ThreadMode::kThreadManual) {
     MS_LOG(WARNING) << "Unsupported ffts mode: " << node_info.ffts_mode << " with node " << node->fullname_with_scope();

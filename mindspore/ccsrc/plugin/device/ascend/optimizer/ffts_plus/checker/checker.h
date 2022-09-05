@@ -27,9 +27,7 @@
 
 namespace mindspore {
 namespace opt {
-void CheckAndUpdateCutPlan(const FFTSNodeInfo &node_info, const NodeCutPlanInfoPtr &node_cut_plan);
-
-bool CheckNAxisCutTypeAndValue(const NodeCutPlanInfoPtr &node_cut_plan, FFTSNodeInfo *node_info);
+void UpdateKonwledgeLibAndCutPlan(const FFTSKnowledgeLibPtr &knowledge_lib, const FFTSCutPlanInfo &graph_cut_plan);
 
 bool CheckKnowledgeLibNodeInfo(const FFTSNodeInfo &node_info, const AnfNodePtr &node);
 

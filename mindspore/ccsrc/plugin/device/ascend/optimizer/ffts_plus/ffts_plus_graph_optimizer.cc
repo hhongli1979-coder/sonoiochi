@@ -78,17 +78,8 @@ void FFTSPlusGraphOptimizer::UpdateKonwledgeLibByCutPlan(const KernelGraphPtr &g
   }
   auto &knowledge_lib = ffts_knowledge_libs_[graph->graph_id()];
   const auto &graph_cut_plan = ffts_valid_cut_plans_[graph->graph_id()];
-  for (const auto &node_cut_plan : graph_cut_plan) {
-    FFTSNodeInfo node_info;
-    if (!knowledge_lib->GetNodeInfo(node_cut_plan.first, &node_info)) {
-      continue;
-    }
-    if (!CheckNAxisCutTypeAndValue(node_cut_plan.second, &node_info)) {
-      continue;
-    }
-    knowledge_lib->SetNodeInfo(node_cut_plan.first, node_info);
-    CheckAndUpdateCutPlan(node_info, node_cut_plan.second);
-  }
+  UpdateKonwledgeLibAndCutPlan(knowledge_lib, graph_cut_plan);
+
   MS_LOG(INFO) << "[FFTSPlus] End update cut_plan for graph " << graph->graph_id() << ".";
 }
 
