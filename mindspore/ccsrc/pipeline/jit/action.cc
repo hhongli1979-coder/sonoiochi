@@ -916,7 +916,7 @@ bool ExistTarget(const std::vector<AnfNodePtr> &all_nodes, const std::string &ta
 // If the return value of subgraph is Ref in control flow scenarios, should run graph mode with kernelbykernel.
 bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &all_nodes) {
   // %1 = switch(cond, func1, func2)
-  // %2 = %1()  if the abstract of the node is AbstractRefTensor, return true.
+  // %2 = %1()  if the abstract of the node is AbstractRefTensor or Tuple(AbstractRefTensor, ...), return true.
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto &node_users = manager->node_users();
@@ -932,6 +932,16 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
         const auto &abs = user_node->abstract();
         if (abs != nullptr && abs->isa<abstract::AbstractRefTensor>()) {
           return true;
+        }
+        if (abs != nullptr && abs->isa<abstract::AbstractTuple>()) {
+          auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
+          MS_EXCEPTION_IF_NULL(abs_tuple);
+          auto elements = abs_tuple->elements();
+          for (auto item : elements) {
+            if (item != nullptr && item->isa<abstract::AbstractRefTensor>()) {
+              return true;
+            }
+          }
         }
       }
     }
