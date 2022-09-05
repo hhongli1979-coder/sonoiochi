@@ -4277,7 +4277,7 @@ class ScatterMin(_ScatterOpDynamic):
     """
 
 
-class ScatterAdd(Primitive):
+class ScatterAdd(_ScatterOpDynamic):
     r"""
     Updates the value of the input tensor through the addition operation.
 
@@ -4384,12 +4384,7 @@ class ScatterAdd(Primitive):
         [[ 8.  8.  8.]
          [12. 12. 12.]]
     """
-    __mindspore_signature__ = (
-        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
-        sig.make_sig('updates', dtype=sig.sig_dtype.T)
-    )
-
+ 
     @prim_attr_register
     def __init__(self, use_locking=False):
         """Initialize ScatterAdd"""
@@ -4792,7 +4787,7 @@ class ScatterDiv(_ScatterOpDynamic):
     """
 
 
-class ScatterNdAdd(Primitive):
+class ScatterNdAdd(_ScatterNdOp):
     r"""
     Applies sparse addition to individual values or slices in a tensor.
 
@@ -4839,18 +4834,6 @@ class ScatterNdAdd(Primitive):
           [0 0 0 0]
           [0 0 0 0]]]
     """
-    __mindspore_signature__ = (
-        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
-        sig.make_sig('updates', dtype=sig.sig_dtype.T)
-    )
-
-    @prim_attr_register
-    def __init__(self, use_locking=False):
-        """Initialize ScatterNdSub"""
-        validator.check_value_type('use_locking', use_locking, [bool], self.name)
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
-        self.add_prim_attr('side_effect_mem', True)
 
 
 class ScatterNdSub(Primitive):
@@ -6358,7 +6341,7 @@ class _TensorScatterOp(PrimitiveWithInfer):
         return True
 
 
-class TensorScatterUpdate(PrimitiveWithCheck):
+class TensorScatterUpdate(_TensorScatterOp):
     """
     Creates a new tensor by updating the positions in `input_x` indicated by
     `indices`, with values from `update`. This operation is almost equivalent to using
@@ -6437,11 +6420,17 @@ class TensorScatterUpdate(PrimitiveWithCheck):
     def _infer_max_value(self, input_x_value, indices_value, updates_value):
         return self._infer_specified_value(input_x_value, indices_value, updates_value)
 
+    def infer_dtype(self, input_x_dtype, indices_dtype, updates_dtype):
+        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32, mstype.int64], self.name)
+        args = {"input_x": input_x_dtype, "updates": updates_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, (mstype.bool_,) + mstype.number_type, self.name)
+        return input_x_dtype
+
     def _infer_shape_value(self, input_x_value, indices_value, updates_value):
         return self._infer_specified_value(input_x_value, indices_value, updates_value)
 
 
-class TensorScatterMax(Primitive):
+class TensorScatterMax(_TensorScatterOp):
     """
     By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
     the value at the index will eventually be equal to the largest one to create a new tensor.
@@ -6477,7 +6466,7 @@ class TensorScatterMax(Primitive):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterMin(Primitive):
+class TensorScatterMin(_TensorScatterOp):
     """
     By comparing the value at the position indicated by `indices` in `input_x` with the value in the `updates`,
     the value at the index will eventually be equal to the smallest one to create a new tensor.
@@ -6513,7 +6502,7 @@ class TensorScatterMin(Primitive):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterSub(Primitive):
+class TensorScatterSub(_TensorScatterOp):
     """
     Creates a new tensor by subtracting the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are provided for the same
@@ -6551,7 +6540,7 @@ class TensorScatterSub(Primitive):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterAdd(Primitive):
+class TensorScatterAdd(_TensorScatterOp):
     """
     Creates a new tensor by adding the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are given for the same
