@@ -4384,7 +4384,7 @@ class ScatterAdd(_ScatterOpDynamic):
         [[ 8.  8.  8.]
          [12. 12. 12.]]
     """
-
+ 
     @prim_attr_register
     def __init__(self, use_locking=False):
         """Initialize ScatterAdd"""
