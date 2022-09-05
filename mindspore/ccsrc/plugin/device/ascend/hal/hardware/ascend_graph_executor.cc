@@ -336,7 +336,7 @@ bool AscendGraphExecutor::ExecuteGraph(const KernelGraphPtr &graph) const {
     MS_EXCEPTION_IF_NULL(runtime_instance_);
     {
       std::lock_guard<std::mutex> locker(launch_mutex_);
-      ret = runtime_instance_->RunTask(*graph);
+      ret = runtime_instance_->RunTask(*graph, inputs_map_, outputs_map_);
     }
 #if defined(_WIN32) || defined(_WIN64)
     auto end_time = std::chrono::steady_clock::now();

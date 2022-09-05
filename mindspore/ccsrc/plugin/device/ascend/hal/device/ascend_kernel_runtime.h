@@ -52,7 +52,10 @@ class AscendKernelRuntime : public KernelRuntime {
                             const std::vector<size_t> &last_stream_nodes);
   bool RunDynamicKernelAsync(const session::KernelGraph &graph) override;
   bool LoadTask(const session::KernelGraph &graph);
-  bool RunTask(const session::KernelGraph &graph);
+  bool RunTask(
+    const session::KernelGraph &graph,
+    const std::map<KernelWithIndex, DeviceAddressPtr> &inputs_map = std::map<KernelWithIndex, DeviceAddressPtr>(),
+    const std::map<KernelWithIndex, DeviceAddressPtr> &outputs_map = std::map<KernelWithIndex, DeviceAddressPtr>());
   bool Load(const session::KernelGraph &graph, bool is_task_sink) override;
   bool Run(const session::KernelGraph &graph, bool is_task_sink) override;
   void ClearGraphRuntimeResource(uint32_t graph_id) override;

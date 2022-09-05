@@ -1034,7 +1034,9 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
   return true;
 }
 
-bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
+bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph,
+                                  const std::map<KernelWithIndex, DeviceAddressPtr> &inputs_map /* = {}*/,
+                                  const std::map<KernelWithIndex, DeviceAddressPtr> &outputs_map /* = {}*/) {
   current_graph_ = &graph;
   SetCurrentContext();
   if (graph.is_dynamic_shape()) {
@@ -1056,7 +1058,7 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
     return false;
   }
 
-  if (!rt_model_zero_copy_.UpdateTaskArgs(graph, compute_stream())) {
+  if (!rt_model_zero_copy_.UpdateTaskArgs(graph, compute_stream(), inputs_map, outputs_map)) {
     MS_LOG(ERROR) << "Update rtModel task args failed, graph id " << graph.graph_id();
     return false;
   }

@@ -39,9 +39,11 @@ class ZeroCopyTask {
   ~ZeroCopyTask() = default;
 
   // Update the address in task args
-  bool UpdateArgs(void *stream);
-
+  bool UpdateArgs(void *stream, const std::map<KernelWithIndex, DeviceAddressPtr> &inputs_map,
+                  const std::map<KernelWithIndex, DeviceAddressPtr> &outputs_map, bool get_addr_from_runtime = false);
   virtual void *GetAddressPtr() = 0;
+  virtual void *GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddressPtr> &,
+                                         const std::map<KernelWithIndex, DeviceAddressPtr> &) = 0;
 
  protected:
   // Parameter or ValueNode
@@ -62,6 +64,8 @@ class ParameterZeroCopyTask : public ZeroCopyTask {
                         const std::string &task_name)
       : ZeroCopyTask(anf_node, args_base, args_offset, task_name) {}
   void *GetAddressPtr() override;
+  void *GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddressPtr> &inputs,
+                                 const std::map<KernelWithIndex, DeviceAddressPtr> &) override;
 };
 
 class ValueNodeZeroCopyTask : public ZeroCopyTask {
@@ -70,6 +74,23 @@ class ValueNodeZeroCopyTask : public ZeroCopyTask {
                         const std::string &task_name)
       : ZeroCopyTask(anf_node, args_base, args_offset, task_name) {}
   void *GetAddressPtr() override;
+  void *GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddressPtr> &inputs,
+                                 const std::map<KernelWithIndex, DeviceAddressPtr> &) override;
+};
+
+class CNodeZeroCopyTask : public ZeroCopyTask {
+ public:
+  CNodeZeroCopyTask(const AnfNodeWeakPtr &anf_node, size_t output_index, void *args_base, size_t args_offset,
+                    const std::string &task_name)
+      : ZeroCopyTask(anf_node, args_base, args_offset, task_name) {
+    output_index_ = output_index;
+  }
+  void *GetAddressPtr() override;
+  void *GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddressPtr> &,
+                                 const std::map<KernelWithIndex, DeviceAddressPtr> &outpus) override;
+
+ private:
+  size_t output_index_;
 };
 
 // Update the device address in task without copying data.
@@ -86,7 +107,10 @@ class RtModelZeroCopy {
   // Generate ZeroCopyTasks after the tasks of rtModel is Distributed. (Need to get task args address)
   bool GenerateZeroCopyTasks(const session::KernelGraph &graph);
   // Copy device address ptr to task args if the ptr changed.
-  bool UpdateTaskArgs(const session::KernelGraph &graph, void *stream) const;
+  bool UpdateTaskArgs(
+    const session::KernelGraph &graph, void *stream,
+    const std::map<KernelWithIndex, DeviceAddressPtr> &inputs = std::map<KernelWithIndex, DeviceAddressPtr>(),
+    const std::map<KernelWithIndex, DeviceAddressPtr> &outputs = std::map<KernelWithIndex, DeviceAddressPtr>()) const;
   // Check rtModel after update task args. The process of checking is consistent with the process of generating tasks.
   static bool CheckRtModelValid(const session::KernelGraph &graph);
   // Release resource after the graph is destructed.
@@ -94,6 +118,7 @@ class RtModelZeroCopy {
 
  private:
   mindspore::HashMap<uint32_t, std::vector<ZeroCopyTaskPtr>> graph_zero_copy_tasks_;
+  bool get_addr_from_runtime_{false};
 };
 }  // namespace tasksink
 }  // namespace ascend

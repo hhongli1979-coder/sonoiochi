@@ -97,6 +97,17 @@ bool NeedSkipZeroCopy(const CNodePtr &node) {
   }
   return false;
 }
+
+bool IsSubgraphSink() {
+  auto ms_ctx = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_ctx);
+  if (ms_ctx->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+      ms_ctx->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) == true &&
+      ms_ctx->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK) == false) {
+    return true;
+  }
+  return false;
+}
 }  // namespace
 
 void *ParameterZeroCopyTask::GetAddressPtr() {
@@ -129,8 +140,89 @@ void *ValueNodeZeroCopyTask::GetAddressPtr() {
   return value_node_address->GetMutablePtr();
 }
 
-bool ZeroCopyTask::UpdateArgs(void *stream) {
-  device_ptr_ = GetAddressPtr();
+void *CNodeZeroCopyTask::GetAddressPtr() {
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(INFO) << "Do not support to get device addr of output cnode from kernel_info now. cnode: "
+               << node->DebugString();
+  return nullptr;
+}
+
+void *ParameterZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddressPtr> &inputs,
+                                                      const std::map<KernelWithIndex, DeviceAddressPtr> &) {
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<Parameter>()) {
+    MS_LOG(EXCEPTION) << "Not a parameter node " << node->DebugString();
+  }
+  auto param = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(param);
+  auto iter =
+    std::find_if(inputs.cbegin(), inputs.cend(), [&param](const std::pair<KernelWithIndex, DeviceAddressPtr> &item) {
+      return param == item.first.first && item.first.second == 0;
+    });
+  if (iter == inputs.cend()) {
+    MS_LOG(INFO) << "Cannot find input node: " << param->DebugString();
+    return nullptr;
+  }
+  auto input_device_addr = iter->second;
+  MS_EXCEPTION_IF_NULL(input_device_addr);
+  return input_device_addr->GetMutablePtr();
+}
+
+void *ValueNodeZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddressPtr> &inputs,
+                                                      const std::map<KernelWithIndex, DeviceAddressPtr> &) {
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<ValueNode>()) {
+    MS_LOG(EXCEPTION) << "Not a ValueNode " << node->DebugString();
+  }
+  auto value_node = node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto iter = std::find_if(inputs.cbegin(), inputs.cend(),
+                           [&value_node](const std::pair<KernelWithIndex, DeviceAddressPtr> &item) {
+                             return value_node == item.first.first && item.first.second == 0;
+                           });
+  if (iter == inputs.cend()) {
+    MS_LOG(INFO) << "Cannot find input node: " << value_node->DebugString();
+    return nullptr;
+  }
+  auto input_device_addr = iter->second;
+  MS_EXCEPTION_IF_NULL(input_device_addr);
+  return input_device_addr->GetMutablePtr();
+}
+
+void *CNodeZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddressPtr> &,
+                                                  const std::map<KernelWithIndex, DeviceAddressPtr> &outputs) {
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "Not a CNode " << node->DebugString();
+  }
+
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto iter =
+    std::find_if(outputs.cbegin(), outputs.cend(), [&](const std::pair<KernelWithIndex, DeviceAddressPtr> &item) {
+      return item.first.first == cnode && item.first.second == CNodeZeroCopyTask::output_index_;
+    });
+  if (iter == outputs.cend()) {
+    MS_LOG(INFO) << "Cannot find output node: " << cnode->DebugString() << ", output_index: " << output_index_;
+    return nullptr;
+  }
+  auto output_device_addr = iter->second;
+  MS_EXCEPTION_IF_NULL(output_device_addr);
+  return output_device_addr->GetMutablePtr();
+}
+
+bool ZeroCopyTask::UpdateArgs(void *stream, const std::map<KernelWithIndex, DeviceAddressPtr> &inputs,
+                              const std::map<KernelWithIndex, DeviceAddressPtr> &outputs,
+                              bool get_addr_from_runtime /*= false*/) {
+  if (get_addr_from_runtime) {
+    device_ptr_ = GetAddressPtrFromRuntime(inputs, outputs);
+  } else {
+    device_ptr_ = GetAddressPtr();
+  }
   if (device_ptr_ == nullptr) {
     MS_LOG(ERROR) << "Device address ptr is null, task " << task_name_;
     return false;
@@ -155,11 +247,13 @@ bool ZeroCopyTask::UpdateArgs(void *stream) {
 }
 
 bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
-  if (!graph.has_flag(kFlagPyNativeRunInGraph)) {
+  if (!graph.has_flag(kFlagPyNativeRunInGraph) || !IsSubgraphSink()) {
     MS_LOG(INFO) << "RtModelZeroCopy is not enabled";
     return true;
   }
-
+  if (IsSubgraphSink()) {
+    get_addr_from_runtime_ = true;
+  }
   std::vector<ZeroCopyTaskPtr> zero_copy_tasks;
   auto task_lists = ge::model_runner::ModelRunner::Instance().GetTaskList(graph.graph_id());
   std::map<std::string, TaskPtr> op_name_to_task;
@@ -167,6 +261,9 @@ bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
                  [](const TaskPtr &task) { return std::make_pair(task->task_name(), task); });
 
   auto nodes = graph.execution_order();
+  // auto outputs_map = graph.graph_output_map();
+  auto outputs = graph.outputs();
+
   for (const auto &node : nodes) {
     if (NeedSkipZeroCopy(node)) {
       continue;
@@ -198,6 +295,30 @@ bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
                      << input->DebugString();
       }
     }
+
+    // For graph output, only for ascend + subgraph sink.
+    if (!IsSubgraphSink()) {
+      continue;
+    }
+    auto out_iter = std::find_if(outputs.begin(), outputs.end(), [&node](const auto &out_node) {
+      MS_EXCEPTION_IF_NULL(out_node);
+      return out_node->UniqueName() == node->UniqueName();
+    });
+    if (out_iter == outputs.end()) {
+      MS_LOG(DEBUG) << "Node: " << node->DebugString() << " is not a output of graph: " << graph.ToString();
+      continue;
+    }
+
+    if (!node->isa<CNode>()) {
+      MS_LOG(INFO) << "Node: " << node->DebugString() << " is not CNode, graph output should be cnode.";
+      continue;
+    }
+    auto output_num = common::AnfAlgo::GetOutputTensorNum(node);
+    for (size_t i = 0; i < output_num; ++i) {
+      zero_copy_tasks.emplace_back(std::make_shared<tasksink::CNodeZeroCopyTask>(
+        node, i, task->Args(), (input_num + i) * sizeof(void *), task->task_name()));
+      MS_LOG(INFO) << "Generate ZeroCopyTask for CNode " << node->fullname_with_scope() << ", output index: " << i;
+    }
   }
 
   auto iter = graph_zero_copy_tasks_.try_emplace(graph.graph_id(), zero_copy_tasks);
@@ -208,8 +329,11 @@ bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
   return true;
 }
 
-bool RtModelZeroCopy::UpdateTaskArgs(const session::KernelGraph &graph, void *stream) const {
-  if (!graph.has_flag(kFlagPyNativeRunInGraph)) {
+bool RtModelZeroCopy::UpdateTaskArgs(const session::KernelGraph &graph, void *stream,
+                                     const std::map<KernelWithIndex, DeviceAddressPtr> &inputs /* = {}*/,
+                                     const std::map<KernelWithIndex, DeviceAddressPtr> &outputs /* = {}*/) const {
+  // Add condition for Ascend + Graph mode.
+  if (!graph.has_flag(kFlagPyNativeRunInGraph) || !IsSubgraphSink()) {
     MS_LOG(INFO) << "RtModelZeroCopy is not enabled, no need to update task args.";
     return true;
   }
@@ -221,8 +345,9 @@ bool RtModelZeroCopy::UpdateTaskArgs(const session::KernelGraph &graph, void *st
   }
 
   auto zero_copy_tasks = iter->second;
-  if (std::any_of(zero_copy_tasks.begin(), zero_copy_tasks.end(),
-                  [stream](const ZeroCopyTaskPtr &task) { return !task->UpdateArgs(stream); })) {
+  if (std::any_of(zero_copy_tasks.begin(), zero_copy_tasks.end(), [&](const ZeroCopyTaskPtr &task) {
+        return !task->UpdateArgs(stream, inputs, outputs, RtModelZeroCopy::get_addr_from_runtime_);
+      })) {
     MS_LOG(ERROR) << "Update task args failed";
     return false;
   }

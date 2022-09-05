@@ -65,6 +65,9 @@ class AscendGraphExecutor : public GraphExecutor {
   // Using node to get its atomics
   mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_;
   AscendDeviceResManager *res_manager_{nullptr};
+  // Optimizing subgraph data copy
+  std::map<KernelWithIndex, DeviceAddressPtr> inputs_map_;
+  std::map<KernelWithIndex, DeviceAddressPtr> outputs_map_;
 };
 }  // namespace ascend
 }  // namespace device
