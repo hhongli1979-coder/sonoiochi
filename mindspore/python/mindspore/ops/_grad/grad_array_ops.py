@@ -41,7 +41,7 @@ size_op = P.Size()
 invert_permutation = P.InvertPermutation()
 logical_and = P.LogicalAnd()
 is_sub_class = P.IsSubClass()
-
+dynamic_broadcast_gradient_args = inner.DynamicBroadcastGradientArgs()
 
 @bprop_getters.register(P.Fill)
 def get_bprop_fill(self):
@@ -1188,12 +1188,19 @@ def get_bprop_broadcast_to(self):
         x_shape = shape_op(x)
         dout_shape = shape_op(dout)
         broadcast_shape = shape_op(out)
-
-        if x_shape == dout_shape:
+        dynamic = is_shape_unknown(x_shape) or is_shape_unknown(dout_shape)
+        if not dynamic and x_shape == dout_shape:
             return (dout,)
-        _, reduction_axes = broadcast_gradient_args(broadcast_shape, x_shape)
-        reduced_grad = reduce_keep_dim(dout, reduction_axes)
-        dx = reshape(reduced_grad, x_shape)
+        if not dynamic:
+            _, reduction_axes = broadcast_gradient_args(broadcast_shape, x_shape)
+            reduced_grad = reduce_keep_dim(dout, reduction_axes)
+            dx = reshape(reduced_grad, x_shape)
+        else:
+            x_shape = dyn_shape_op(x)
+            broadcast_shape = dyn_shape_op(out)
+            _, reduction_axes = dynamic_broadcast_gradient_args(broadcast_shape, x_shape)
+            dx = reshape(reduced_grad, x_shape)
+
         return (dx,)
 
     return bprop

@@ -21,6 +21,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.ops._utils.utils import is_shape_unknown
 from mindspore.ops.primitive import constexpr
 from mindspore.nn import Cell
 
@@ -715,15 +716,17 @@ def where(condition, x=None, y=None):
         x = F.cast(x, mstype.float32)
         y = F.cast(y, mstype.float32)
 
-    # broadcasts input tensors
-    shape_out = _infer_out_shape(F.shape(condition),
-                                 F.shape(x), F.shape(y))
     if not _check_same_type(F.dtype(condition), mstype.float32):
         # tiling with bool is not supported on GPU
         condition = F.cast(condition, mstype.float32)
-    condition = _broadcast_to_shape(condition, shape_out)
-    x = _broadcast_to_shape(x, shape_out)
-    y = _broadcast_to_shape(y, shape_out)
+    dynamic = is_shape_unknown(F.shape(condition)) or is_shape_unknown(F.shape(x)) or is_shape_unknown(F.shape(y))
+    if not dynamic:
+        # broadcasts input tensors
+        shape_out = _infer_out_shape(F.shape(condition),
+                                    F.shape(x), F.shape(y))
+        condition = _broadcast_to_shape(condition, shape_out)
+        x = _broadcast_to_shape(x, shape_out)
+        y = _broadcast_to_shape(y, shape_out)
 
     if not _check_same_type(F.dtype(condition), mstype.bool_):
         condition = F.cast(condition, mstype.bool_)

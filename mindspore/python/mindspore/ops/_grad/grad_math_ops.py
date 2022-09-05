@@ -30,7 +30,8 @@ from ..primitive import constexpr
 from ..composite.multitype_ops import _constexpr_utils as const_utils
 from ..operations._inner_ops import DynamicStitch, DynamicBroadcastGradientArgs, DynamicBroadcastTo
 from ...common import Tensor
-from .._utils.utils import is_shape_unknown
+from .._utils.utils import is_dim_unknown, is_shape_unknown
+from mindspore.ops._grad.grad_base import dyn_rank
 from ...common import dtype as mstype
 
 shape_op = P.Shape()
@@ -212,35 +213,92 @@ def _min_or_max_grad(x, axis, out, dout):
     num_selected = reshape(reduce_sum(indicators, axis), output_shape_kept_dims) + min_num
     return indicators / num_selected * grad
 
+def _dyn_argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
+    expand = P.ExpandDims()
+    squeeze = P.Squeeze()
+    tensor_shape = P.TensorShape()
+    x_shape = F.shape(x)
+    x_tensor_shape = tensor_shape(x)
+    if not is_dim_unknown(x_shape):
+        x_dim = len(x_shape)
+        x_axis = axis
+        if x_axis < 0:
+            x_axis = axis + x_dim
+        onehot_axis = x_axis
+        depth = 1
+        if x_shape:
+            depth = x_tensor_shape[axis]
+        if keep_dims:
+            dout_expand = dout[1]
+            out = op(x)
+        else:
+            dout_expand = expand(dout[1], onehot_axis)
+        if onehot_axis >= len(shape_op(out[0])):
+            onehot_axis = -1
+        onehot = P.OneHot(onehot_axis)
+        type_x = F.dtype(x)
+        on_value = F.cast(F.scalar_to_array(1.0), type_x)
+        off_value = F.cast(F.scalar_to_array(0.0), type_x)
+        dx = dout_expand * onehot(out[0], depth, on_value, off_value)
+        if not x_shape:
+            dx = squeeze(dx)
+        return dx
+    else:
+        x_axis = axis
+        rank = dyn_rank(x)
+        if x_axis < 0:
+            x_axis = x_axis + rank
+        onehot_axis = x_axis
+        depth = 1
+        if x_shape:
+            depth = x_tensor_shape[axis]
+        if keep_dims:
+            dout_expand = dout[1]
+            out = op(x)
+        else:
+            dout_expand = expand(dout[1], onehot_axis)
+        out_rank = dyn_rank(out[0])
+        if onehot_axis >= out_rank:
+            onehot_axis = -1
+        onehot = P.OneHot(onehot_axis)
+        type_x = F.dtype(x)
+        on_value = F.cast(F.scalar_to_array(1.0), type_x)
+        off_value = F.cast(F.scalar_to_array(0.0), type_x)
+        dx = dout_expand * onehot(out[0], depth, on_value, off_value)
+        if not x_shape:
+            dx = squeeze(dx)
+        return dx
 
 def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
     """ArgMinWiwhValue and ArgMaxWithValue grad."""
     expand = P.ExpandDims()
     squeeze = P.Squeeze()
     x_shape = F.shape(x)
-    x_dim = len(x_shape)
-    x_axis = axis
-    if x_axis < 0:
-        x_axis = axis + x_dim
-    onehot_axis = x_axis
-    depth = 1
-    if x_shape:
-        depth = x_shape[axis]
-    if keep_dims:
-        dout_expand = dout[1]
-        out = op(x)
-    else:
-        dout_expand = expand(dout[1], onehot_axis)
-    if onehot_axis >= len(shape_op(out[0])):
-        onehot_axis = -1
-    onehot = P.OneHot(onehot_axis)
-    type_x = F.dtype(x)
-    on_value = F.cast(F.scalar_to_array(1.0), type_x)
-    off_value = F.cast(F.scalar_to_array(0.0), type_x)
-    dx = dout_expand * onehot(out[0], depth, on_value, off_value)
-    if not x_shape:
-        dx = squeeze(dx)
-    return dx
+    if not is_shape_unknown(x_shape):
+        x_dim = len(x_shape)
+        x_axis = axis
+        if x_axis < 0:
+            x_axis = axis + x_dim
+        onehot_axis = x_axis
+        depth = 1
+        if x_shape:
+            depth = x_shape[axis]
+        if keep_dims:
+            dout_expand = dout[1]
+            out = op(x)
+        else:
+            dout_expand = expand(dout[1], onehot_axis)
+        if onehot_axis >= len(shape_op(out[0])):
+            onehot_axis = -1
+        onehot = P.OneHot(onehot_axis)
+        type_x = F.dtype(x)
+        on_value = F.cast(F.scalar_to_array(1.0), type_x)
+        off_value = F.cast(F.scalar_to_array(0.0), type_x)
+        dx = dout_expand * onehot(out[0], depth, on_value, off_value)
+        if not x_shape:
+            dx = squeeze(dx)
+        return dx
+    return _dyn_argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout)
 
 
 @bprop_getters.register(P.MatMul)

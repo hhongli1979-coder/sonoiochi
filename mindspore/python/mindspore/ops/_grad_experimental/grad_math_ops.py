@@ -56,6 +56,8 @@ from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
 from ..operations.math_ops import TridiagonalMatMul
 from ..operations.math_ops import Logit
+from ..operations._inner_ops import DynamicBroadcastGradientArgs
+from .._utils.utils import is_shape_unknown
 
 
 transpose = P.Transpose()
@@ -523,13 +525,19 @@ def get_bprop_betainc(self):
     def bprop(input_a, input_b, input_x, out, dout):
         sa = F.shape(input_a)
         sx = F.shape(input_x)
-        _, rx = F.broadcast_gradient_args(sa, sx)
-
+        dynamic = is_shape_unknown(sa) or is_shape_unknown(sx)
         log_beta = (lgamma(input_a) + lgamma(input_b) - lgamma(input_a + input_b))
         partial_x = exp((input_b - 1) * log1p(-input_x) + xlogy(input_a - 1, input_x) - log_beta)
-        if rx != ():
-            return (zeros_like(input_a), zeros_like(input_b), F.reshape(reduce_sum(partial_x * dout, rx), sx))
-        return (zeros_like(input_a), zeros_like(input_b), F.reshape(partial_x * dout, sx))
+        if not dynamic:
+          _, rx = F.broadcast_gradient_args(sa, sx)
+          if rx == ():
+            return (zeros_like(input_a), zeros_like(input_b), F.reshape(partial_x * dout, sx))
+        else:
+          sa = F.dyn_shape(input_a)
+          sx = F.dyn_shape(input_b)
+          _, rx = DynamicBroadcastGradientArgs()(sa, sx)
+        return (zeros_like(input_a), zeros_like(input_b), F.reshape(reduce_sum(partial_x * dout, rx), sx))
+
     return bprop
 
 
