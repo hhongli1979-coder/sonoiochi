@@ -773,12 +773,36 @@ std::vector<MSTensor> ModelPool::GetInputs() {
   return inputs;
 }
 
+void ModelPool::SaveOutputs(std::vector<MSTensor> *outputs, std::thread::id thread_id) {
+  std::lock_guard<std::mutex> output_pair_lock(output_pair_mutex_);
+  if (outputs_pair_.size() > kNumMaxTaskQueueSize) {
+    MS_LOG(INFO) << "More than " << kNumMaxTaskQueueSize << " inference results for saved users";
+    auto pop_thread_id = thread_ids.front();
+    thread_ids.pop();
+    outputs_pair_.erase(pop_thread_id);
+  }
+  if (outputs_pair_.find(thread_id) == outputs_pair_.end()) {
+    thread_ids.push(thread_id);
+  }
+  std::vector<MSTensor> thread_id_output;
+  thread_id_output.insert(thread_id_output.begin(), outputs->begin(), outputs->end());
+  outputs_pair_[thread_id] = thread_id_output;
+}
+
 std::vector<MSTensor> ModelPool::GetOutputs() {
   std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
-  std::vector<MSTensor> outputs;
+  std::vector<MSTensor> outputs = {};
+  auto this_thread_id = std::this_thread::get_id();
+  output_pair_mutex_.lock();
+  if (outputs_pair_.find(this_thread_id) != outputs_pair_.end()) {
+    auto out = outputs_pair_[this_thread_id];
+    output_pair_mutex_.unlock();
+    return out;
+  }
+  output_pair_mutex_.unlock();
   if (outputs_info_.empty()) {
     MS_LOG(ERROR) << "model output is empty.";
-    return {};
+    return outputs;
   }
   for (size_t i = 0; i < outputs_info_.size(); i++) {
     auto tensor =
@@ -1189,6 +1213,7 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
   std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
   predict_task_mutex_.lock();
+  auto this_thread_id = std::this_thread::get_id();
   int max_wait_worker_node_id = 0;
   int max_wait_worker_num = 0;
   Strategy strategy = BASE;
@@ -1211,6 +1236,7 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
       return kLiteError;
     }
     model_pool_info_[strategy].predict_task_queue_->IncreaseWaitModelNum(1, max_wait_worker_node_id);
+    SaveOutputs(outputs, this_thread_id);
     return kSuccess;
   } else {
     // push task to task queue
@@ -1225,6 +1251,7 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     predict_task_mutex_.unlock();
     model_pool_info_[strategy].predict_task_queue_->WaitUntilPredictActive(task, max_wait_worker_node_id);
     UpdateFreeTaskId(task_id);
+    SaveOutputs(outputs, this_thread_id);
   }
   return kSuccess;
 }

@@ -146,6 +146,8 @@ class ModelPool {
 
   int GetDefaultThreadNum(int worker_num = 0);
 
+  void SaveOutputs(std::vector<MSTensor> *outputs, std::thread::id thread_id);
+
  private:
   bool use_advanced_strategy_ = false;
   bool use_gpu_ = false;
@@ -188,6 +190,11 @@ class ModelPool {
   int all_core_num_ = -1;
   std::shared_mutex model_pool_mutex_;
   bool is_initialized_ = false;
+
+  // thread id <=> {model output: whether the inference result is obtained}
+  std::unordered_map<std::thread::id, std::vector<MSTensor>> outputs_pair_;
+  std::queue<std::thread::id> thread_ids;
+  std::mutex output_pair_mutex_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_MODEL_POOL_MODEL_POOL_H_
