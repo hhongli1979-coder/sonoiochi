@@ -149,6 +149,7 @@ bool IsOneOfComputeDepend(const std::string &name) {
                                                 kMaskedSelectOpName,
                                                 kDynamicStitchOpName,
                                                 kGetNextOpName,
+                                                kSparseMatrixSparseMatMulOpName,
                                                 kListDiffOpName,
                                                 kNonMaxSuppressionV3OpName,
                                                 kNonMaxSuppressionWithOverlapsOpName,
