@@ -34,7 +34,8 @@ inline bool IsNan(T x) {
   return std::isnan(x);
 }
 
-inline bool IsNan(float16 x) { return isnan(x); }
+// TODO CMM
+// inline bool IsNan(float16 x) { return isnan(x); }
 
 template <typename T, typename S, typename BinaryOp>
 inline void CumMinMax(const T *input_ptr, T *value_ptr, S *index_ptr, BinaryOp op, size_t axis_inner_size,
@@ -53,10 +54,11 @@ inline void CumMinMax(const T *input_ptr, T *value_ptr, S *index_ptr, BinaryOp o
       cur_value_ptr += inner_size;
       cur_index_ptr += inner_size;
       T cur_val = *cur_input_ptr;
-      if (IsNan(cur_val) || (!IsNan(out_val) && op(cur_val, out_val))) {
-        out_val = cur_val;
-        out_idx = static_cast<S>(j);
-      }
+      // TODO CMM
+      // if (IsNan(cur_val) || (!IsNan(out_val) && op(cur_val, out_val))) {
+      //   out_val = cur_val;
+      //   out_idx = static_cast<S>(j);
+      // }
       *cur_value_ptr = out_val;
       *cur_index_ptr = out_idx;
     }

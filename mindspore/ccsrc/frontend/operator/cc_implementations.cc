@@ -52,40 +52,40 @@ DataType InferType(const AnyPtrList &list) {
 
 template <typename T>
 T InnerScalarAdd(T x, T y) {
-  if constexpr (std::is_integral<T>::value && std::is_signed<T>::value) {
-    T res;
-    if (__builtin_add_overflow(x, y, &res)) {
-      MS_EXCEPTION(ValueError) << "Overflow of the sum of two signed number x: " << std::to_string(x)
-                               << ", y: " << std::to_string(y) << ".";
-    }
-    return res;
-  }
+  // if constexpr (std::is_integral<T>::value && std::is_signed<T>::value) {
+  //   T res;
+  //   if (__builtin_add_overflow(x, y, &res)) {
+  //     MS_EXCEPTION(ValueError) << "Overflow of the sum of two signed number x: " << std::to_string(x)
+  //                              << ", y: " << std::to_string(y) << ".";
+  //   }
+  //   return res;
+  // }
   return x + y;
 }
 
 template <typename T>
 T InnerScalarSub(T x, T y) {
-  if constexpr (std::is_integral<T>::value && std::is_signed<T>::value) {
-    T res;
-    if (__builtin_sub_overflow(x, y, &res)) {
-      MS_EXCEPTION(ValueError) << "Overflow of the sub of two signed number x: " << std::to_string(x)
-                               << ", y: " << std::to_string(y) << ".";
-    }
-    return res;
-  }
+  // if constexpr (std::is_integral<T>::value && std::is_signed<T>::value) {
+  //   T res;
+  //   if (__builtin_sub_overflow(x, y, &res)) {
+  //     MS_EXCEPTION(ValueError) << "Overflow of the sub of two signed number x: " << std::to_string(x)
+  //                              << ", y: " << std::to_string(y) << ".";
+  //   }
+  //   return res;
+  // }
   return x - y;
 }
 
 template <typename T>
 T InnerScalarMul(T x, T y) {
-  if constexpr (std::is_integral<T>::value && std::is_signed<T>::value) {
-    T res;
-    if (__builtin_mul_overflow(x, y, &res)) {
-      MS_EXCEPTION(ValueError) << "Overflow of the mul of two signed number x: " << std::to_string(x)
-                               << ", y: " << std::to_string(y) << ".";
-    }
-    return res;
-  }
+  // if constexpr (std::is_integral<T>::value && std::is_signed<T>::value) {
+  //   T res;
+  //   if (__builtin_mul_overflow(x, y, &res)) {
+  //     MS_EXCEPTION(ValueError) << "Overflow of the mul of two signed number x: " << std::to_string(x)
+  //                              << ", y: " << std::to_string(y) << ".";
+  //   }
+  //   return res;
+  // }
   return x * y;
 }
 

@@ -30,7 +30,7 @@ void AtomicAddTask(T *const address, const T val) {
     T *assumed_t = reinterpret_cast<T *>(&assumed);
     U *desired_u = reinterpret_cast<U *>(&desired);
     desired = *assumed_t + static_cast<T>(val);
-    old = __sync_val_compare_and_swap(address_as_ull, assumed, *desired_u);
+    // old = __sync_val_compare_and_swap(address_as_ull, assumed, *desired_u);
   } while (assumed != old);
 }
 
