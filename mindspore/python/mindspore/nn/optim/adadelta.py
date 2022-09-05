@@ -191,7 +191,7 @@ class Adadelta(Optimizer):
         params = self.parameters
         grads = self.decay_weight(grads)
         grads = self.gradients_centralization(grads)
-        grads = self.scale_grad(grads)
+        # grads = self.scale_grad(grads)
         lr = self.get_lr()
         if self.is_group_lr:
             success = self.map_reverse(F.partial(_adadelta_opt, self.opt, self.rho, self.epsilon), lr, params,
