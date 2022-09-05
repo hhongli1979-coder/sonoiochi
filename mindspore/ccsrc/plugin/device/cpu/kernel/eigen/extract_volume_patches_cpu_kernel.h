@@ -19,7 +19,6 @@
 
 #include <memory>
 #include <vector>
-#include <utility>
 #include <map>
 #include <string>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
