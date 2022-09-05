@@ -121,8 +121,8 @@ constexpr auto kHSigmoid = "HSigmoid";
 constexpr auto kHSigmoidGrad = "HSigmoidGrad";
 
 const std::set<std::string> kCpuKernelOps{
-  kIdentity,       kMaskedSelect,       kMaskedSelectGrad,      kDynamicStitch,     kSearchSorted,
-  kResizeBilinear, kResizeBilinearGrad, kTensorScatterElements, kUniqueConsecutive, kLinSpace};
+  kIdentity,           kMaskedSelect,          kMaskedSelectGrad,  kDynamicStitch, kSearchSorted, kResizeBilinear,
+  kResizeBilinearGrad, kTensorScatterElements, kUniqueConsecutive, kLinSpace,      kTopK};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
