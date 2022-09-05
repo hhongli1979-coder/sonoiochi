@@ -15,7 +15,7 @@
  */
 #ifndef TESTS_UT_STUB_RUNTIME_INCLUDE_CUDA_H_
 #define TESTS_UT_STUB_RUNTIME_INCLUDE_CUDA_H_
-
+#include <cstdio>
 typedef enum cudaError_enum {
   CUDA_SUCCESS = 0,
   CUDA_ERROR_INVALID_IMAGE = 1,
@@ -63,11 +63,35 @@ struct CUfunc_st {
 struct CUstream_st {
   int arch;
 };
+struct CUgraph_st {
+  int arch;
+};
+struct CUgraphNode_st {
+  int arch;
+};
+struct CUgraphExec_st {
+  int arch;
+};
 
 typedef struct CUctx_st *CUcontext;
 typedef struct CUmod_st *CUmodule;
 typedef struct CUfunc_st *CUfunction;
 typedef struct CUstream_st *CUstream;
+typedef struct CUgraph_st *CUgraph;
+typedef struct CUgraphNode_st *CUgraphNode;
+typedef struct CUgraphExec_st *CUgraphExec;
+typedef struct CUDA_KERNEL_NODE_PARAMS_st {
+  CUfunction func;
+  unsigned int gridDimX;
+  unsigned int gridDimY;
+  unsigned int gridDimZ;
+  unsigned int blockDimX;
+  unsigned int blockDimY;
+  unsigned int blockDimZ;
+  unsigned int sharedMemBytes;
+  void **kernelParams;
+  void **extra;
+} CUDA_KERNEL_NODE_PARAMS;
 
 CUresult cuModuleLoadData(CUmodule *module, const void *image);
 CUresult cuModuleLoadDataEx(CUmodule *module, const void *image, unsigned int numOptions, CUjit_option *options,
@@ -80,4 +104,12 @@ CUresult cuModuleUnload(CUmodule hmod);
 CUresult cuGetErrorName(CUresult error, const char **pStr);
 CUresult cuDeviceGetAttribute(int *pi, CUdevice_attribute attrib, int dev);
 CUresult cuStreamSynchronize(CUstream hStream);
+CUresult cuGraphInstantiate(CUgraphExec *phGraphExec, CUgraph hGraph, CUgraphNode *phErrorNode, char *logBuffer,
+                            size_t bufferSize);
+CUresult cuGraphExecKernelNodeSetParams(CUgraphExec hGraphExec, CUgraphNode hNode,
+                                        const CUDA_KERNEL_NODE_PARAMS *nodeParams);
+CUresult cuGraphCreate(CUgraph *phGraph, unsigned int flags);
+CUresult cuGraphAddKernelNode(CUgraphNode *phGraphNode, CUgraph hGraph, const CUgraphNode *dependencies,
+                              size_t numDependencies, const CUDA_KERNEL_NODE_PARAMS *nodeParams);
+CUresult cuGraphLaunch(CUgraphExec hGraphExec, CUstream hStream);
 #endif  // TESTS_UT_STUB_RUNTIME_INCLUDE_CUDA_H_
