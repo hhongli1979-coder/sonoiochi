@@ -201,7 +201,7 @@ class AdaMax(Optimizer):
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
-        gradients = self.scale_grad(gradients)
+        # gradients = self.scale_grad(gradients)
         lr = self.get_lr()
 
         self.beta1_power *= self.beta1
