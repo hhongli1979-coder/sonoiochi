@@ -80,6 +80,7 @@ TypePtr AddNInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   }
   std::set<TypePtr> valid_types = common_valid_types;
   valid_types.insert(kBool);
+  valid_types.insert(kComplex64);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
   return elements[0]->BuildType();
 }
