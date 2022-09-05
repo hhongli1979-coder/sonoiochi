@@ -33,7 +33,7 @@ constexpr int kMinSize = 2;
 // Integer factorization to multiply two constraints ==> A = B * C
 std::set<std::pair<int, int>> KPDecomposition::IntegerFactorization(int num) {
   std::set<std::pair<int, int>> result;
-  for (size_t i = 2; i <= std::sqrt(num); ++i) {
+  for (size_t i = 1; i <= std::sqrt(num); ++i) {
     if (num % i == 0) {
       result.insert({i, num / i});
       result.insert({num / i, i});
@@ -125,12 +125,21 @@ int KPDecomposition::Decomposition() {
     return RET_NO_CHANGE;
   }
 
+  auto ret = Decomposition(best_pair_m, best_pair_n);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Decomposition failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int KPDecomposition::Decomposition(std::pair<int, int> pair_m, std::pair<int, int> pair_n) {
   auto *pack_matrix_a = static_cast<float *>(malloc(data_size_ * sizeof(float)));
   CHECK_MALLOC_RES(pack_matrix_a, RET_ERROR);
   // Matrix A shape is (B_element, C_element)
-  std::vector<int> pack_matrix_shapes{{best_pair_m.first * best_pair_n.first, best_pair_m.second * best_pair_n.second}};
-  mat_shape_b_ = {best_pair_m.first, best_pair_n.first};
-  mat_shape_c_ = {best_pair_m.second, best_pair_n.second};
+  std::vector<int> pack_matrix_shapes{{pair_m.first * pair_n.first, pair_m.second * pair_n.second}};
+  mat_shape_b_ = {pair_m.first, pair_n.first};
+  mat_shape_c_ = {pair_m.second, pair_n.second};
   auto ret = PackMatrixA(data_, data_size_, shape_, mat_shape_b_, pack_matrix_a);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Pack MatrixA failed.";
@@ -162,7 +171,6 @@ int KPDecomposition::Decomposition() {
 
   auto f_norm = CalcFNorm(matrix_b, matrix_c);
   MS_LOG(INFO) << "Calc FNorm is " << f_norm;
-
   return RET_OK;
 }
 }  // namespace mindspore::lite::decomposer
