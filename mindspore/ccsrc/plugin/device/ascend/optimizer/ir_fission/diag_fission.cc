@@ -89,15 +89,6 @@ ValueNodePtr DiagFission::CreateAssistNode(const FuncGraphPtr &func_graph, const
   return assist_value_node;
 }
 
-bool CheckInputType(const AnfNodePtr &node) {
-  auto dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 0);
-  const std::set<TypeId> aicore_supported_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeInt32};
-  if (aicore_supported_types.find(dtype) == aicore_supported_types.end()) {
-    MS_LOG(INFO) << "The input data type of Diag must be float16, float32 or int32";
-    return false;
-  }
-  return true;
-}
 
 const BaseRef DiagFission::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();
@@ -112,7 +103,8 @@ const AnfNodePtr DiagFission::Process(const FuncGraphPtr &graph, const AnfNodePt
   auto diag_cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(diag_cnode);
 
-  if (!CheckInputType(diag_cnode)) {
+  auto type = common::AnfAlgo::GetOutputInferDataType(node, kIndex0);
+  if (!CheckOpAICoreSupported(type)) {
     MS_LOG(INFO) << "Diag fission failed for aicore, check to aicpu.";
     return nullptr;
   }
@@ -141,5 +133,20 @@ const AnfNodePtr DiagFission::Process(const FuncGraphPtr &graph, const AnfNodePt
   }
   return new_cnode;
 }
+
+bool DiagFission::CheckOpAICoreSupported(const TypeId &type) const {
+
+  if (type == kNumberTypeInt64) {
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    return context_ptr->get_param<bool>(MS_CTX_ENABLE_REDUCE_PRECISION);
+  }
+
+  const std::set<TypeId> aicore_supported_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeInt32};
+  if (aicore_supported_types.find(dtype) == aicore_supported_types.end()) {
+    MS_LOG(INFO) << "The input data type of Diag must be float16, float32 or int32";
+    return false;
+  }
+  return true;
 }  // namespace opt
 }  // namespace mindspore
