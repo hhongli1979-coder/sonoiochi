@@ -42,23 +42,23 @@ class SGD(Optimizer):
     Introduction to SGD can be found at https://en.wikipedia.org/wiki/Stochastic_gradient_descent.
     Nesterov momentum is based on the formula from paper `On the importance of initialization and
     momentum in deep learning <http://proceedings.mlr.press/v28/sutskever13.html>`_.
+    The updating pseudocodes are as follows,
 
-    .. math::
-            v_{t+1} = u \ast v_{t} + gradient \ast (1-dampening)
-
-    If nesterov is True:
-
-    .. math::
-            p_{t+1} = p_{t} - lr \ast (gradient + u \ast v_{t+1})
-
-    If nesterov is False:
-
-    .. math::
-            p_{t+1} = p_{t} - lr \ast v_{t+1}
-
-    To be noticed, for the first step, :math:`v_{t+1} = gradient`
-
-    Here : where p, v and u denote the parameters, accum, and momentum respectively.
+    ..math::
+        \begin{aligned}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),}\ \lambda\text{(weight decay),} \\
+            &\qquad\quad\ \mu\ \text{(momentum coefficient), \texttt{use\_nesterov}} \\
+            &\text{\textbf{Output:}}\ w_t\text{(output params)} \\
+            \hline
+            &v_0 = 0 \\
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad \text{If \texttt{use\_nesterov} then}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1} - \mu\eta v_{t-1}) \\
+            &\qquad \text{else}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1}) \\
+            &\qquad w_{t} \leftarrow (1-\eta\lambda) w_{t-1} + v_{t} \\
+            &\qquad \text{If converges then break} \\
+            \hline
+        \end{aligned}
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without

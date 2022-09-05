@@ -816,21 +816,26 @@ class AdamOffload(Optimizer):
 
     The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
 
-    The updating formulas are as follows,
+    The updating pseudocodes are as follows,
 
-    .. math::
-        \begin{array}{ll} \\
-            m_{t+1} = \beta_1 * m_{t} + (1 - \beta_1) * g \\
-            v_{t+1} = \beta_2 * v_{t} + (1 - \beta_2) * g * g \\
-            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{1-\beta_1^t} \\
-            w_{t+1} = w_{t} - l * \frac{m_{t+1}}{\sqrt{v_{t+1}} + \epsilon}
-        \end{array}
-
-    :math:`m` represents the 1st moment vector `moment1`, :math:`v` represents the 2nd moment vector `moment2`,
-    :math:`g` represents `gradients`, :math:`l` represents scaling factor, :math:`\beta_1, \beta_2` represent
-    `beta1` and `beta2`, :math:`t` represents the current step while :math:`beta_1^t` and :math:`beta_2^t` represent
-    `beta1_power` and `beta2_power`, :math:`\alpha` represents `learning_rate`, :math:`w` represents `params`,
-    :math:`\epsilon` represents `eps`.
+    ..math::
+        \begin{aligned}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),} \\
+            &\qquad\quad\ \beta_1,\ \beta_2,\ \epsilon \\
+            &\text{\textbf{Output:}}\ w_t\text{(output params)} \\
+            \hline
+            &m_0\leftarrow 0 \\
+            &v_0\leftarrow 0 \\
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad g\leftarrow\nabla_w f(w_{t-1}) \\
+            &\qquad m_{t} \leftarrow \beta_1 m_{t-1} + (1 - \beta_1) g$ \\
+            &\qquad v_{t} \leftarrow \beta_2 v_{t-1} + (1 - \beta_2) g\odot g\\
+            $\qquad \alpha \leftarrow \eta \dfrac{\sqrt{1-\beta_2^{t-1}}{1-\beta_1^{t-1}} \\
+            &\qquad w_{t} \leftarrow w_{t-1} - \alpha \dfrac{m_{t}}{\sqrt{v_{t}} + \epsilon} \\
+            &\qquad \text{If converges then break} \\
+            \hline
+        \end{aligned}
 
     Note:
         This optimizer only supports `GRAPH_MODE` currently.

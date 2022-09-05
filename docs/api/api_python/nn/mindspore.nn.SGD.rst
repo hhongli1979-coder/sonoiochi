@@ -8,21 +8,23 @@ mindspore.nn.SGD
     SGD相关介绍参见 `SGD <https://en.wikipedia.org/wiki/Stochastic_gradient_dencent>`_ 。
 
     Nesterov动量公式参见论文 `On the importance of initialization and momentum in deep learning <http://proceedings.mlr.press/v28/sutskever13.html>`_ 。
+    伪代码如下：
 
-    .. math::
-            v_{t+1} = u \ast v_{t} + gradient \ast (1-dampening)
-
-    如果nesterov为True：
-
-    .. math::
-            p_{t+1} = p_{t} - lr \ast (gradient + u \ast v_{t+1})
-
-    如果nesterov为False：
-
-    .. math::
-            p_{t+1} = p_{t} - lr \ast v_{t+1}
-
-    需要注意的是，对于训练的第一步 :math:`v_{t+1} = gradient`。其中，p、v和u分别表示 `parameters`、`accum` 和 `momentum`。
+    ..math::
+        \begin{aligned}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,} \ \lambda\text{（权值衰减）,}\\
+            &\qquad\quad\ \mu\ \text{（动量因数）, \texttt{use\_nesterov}} \\
+            &\text{\textbf{Output:}}\ w_t\text{（输出参数）} \\
+            \hline
+            &v_0 = 0 \\
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad \text{If \texttt{use\_nesterov} then}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1} - \mu\eta v_{t-1}) \\
+            &\qquad \text{else}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1}) \\
+            &\qquad w_{t} \leftarrow (1-\eta\lambda) w_{t-1} + v_{t} \\
+            &\qquad \text{If converges then break} \\
+            \hline
+        \end{aligned}
 
     .. note::
 

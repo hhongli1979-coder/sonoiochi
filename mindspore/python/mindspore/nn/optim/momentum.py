@@ -67,21 +67,23 @@ class Momentum(Optimizer):
 
     Refer to the paper `On the importance of initialization and momentum in deep
     learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_  for more details.
+    The updating pseudocodes are as follows,
 
-    .. math::
-            v_{t+1} = v_{t} \ast u + grad
-
-    If use_nesterov is True:
-
-    .. math::
-            p_{t+1} =  p_{t} - (grad \ast lr + v_{t+1} \ast u \ast lr)
-
-    If use_nesterov is False:
-
-    .. math::
-            p_{t+1} = p_{t} - lr \ast v_{t+1}
-
-    Here: where grad, lr, p, v and u denote the gradients, learning_rate, params, moments, and momentum respectively.
+    ..math::
+        \begin{aligned}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),}\ \lambda\text{(weight decay),} \\
+            &\qquad\quad\ \mu\ \text{(momentum coefficient), \texttt{use\_nesterov}} \\
+            &\text{\textbf{Output:}}\ w_t\text{(output params)} \\
+            \hline
+            &v_0 = 0 \\
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad \text{If \texttt{use\_nesterov} then}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1} - \mu\eta v_{t-1}) \\
+            &\qquad \text{else}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1}) \\
+            &\qquad w_{t} \leftarrow (1-\eta\lambda) w_{t-1} + v_{t} \\
+            &\qquad \text{If converges then break} \\
+            \hline
+        \end{aligned}
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without

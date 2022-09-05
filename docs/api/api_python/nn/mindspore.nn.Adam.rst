@@ -9,7 +9,7 @@ mindspore.nn.Adam
 
     请参阅论文 `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_。
 
-    公式如下：
+    伪代码如下：
 
     .. math::
         \begin{array}{l}

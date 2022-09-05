@@ -49,43 +49,25 @@ class RMSProp(Optimizer):
     Update `params` according to the RMSProp algorithm.
     The 29th of the original presentation slide
     [http://www.cs.toronto.edu/~tijmen/csc321/slides/lecture_slides_lec6.pdf] proposes RMSProp.
-    The equation is as follows:
+    The updating pseudocodes are as follows,
 
-    .. math::
-        s_{t+1} = \\rho s_{t} + (1 - \\rho)(\\nabla Q_{i}(w))^2
-
-    .. math::
-        m_{t+1} = \\beta m_{t} + \\frac{\\eta} {\\sqrt{s_{t+1} + \\epsilon}} \\nabla Q_{i}(w)
-
-    .. math::
-        w = w - m_{t+1}
-
-    The first equation calculates moving average of the squared gradient for
-    each weight. Then dividing the gradient by :math:`\\sqrt{ms_{t+1} + \\epsilon}`.
-
-    If centered is True:
-
-    .. math::
-        g_{t+1} = \\rho g_{t} + (1 - \\rho)\\nabla Q_{i}(w)
-
-    .. math::
-        s_{t+1} = \\rho s_{t} + (1 - \\rho)(\\nabla Q_{i}(w))^2
-
-    .. math::
-        m_{t+1} = \\beta m_{t} + \\frac{\\eta} {\\sqrt{s_{t+1} - g_{t+1}^2 + \\epsilon}} \\nabla Q_{i}(w)
-
-    .. math::
-        w = w - m_{t+1}
-
-    where :math:`w` represents `params`, which will be updated.
-    :math:`g_{t+1}` is mean gradients.
-    :math:`s_{t+1}` is the mean square gradients.
-    :math:`m_{t+1}` is moment, the delta of `w`.
-    :math:`\\rho` represents `decay`. :math:`\\beta` is the momentum term, represents `momentum`.
-    :math:`\\epsilon` is a smoothing term to avoid division by zero, represents `epsilon`.
-    :math:`\\eta` is learning rate, represents `learning_rate`. :math:`\\nabla Q_{i}(w)` is gradients,
-    represents `gradients`.
-    :math:`t` represents the current step.
+    ..math::
+        \begin{aligned}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),}\ \beta{(momentum term),}\\
+            &\qquad\quad\ \lambda\text{(weight decay),}\ \rho\ \text{(decay),}\ s_0, h_0\text{(initial accumulator value),}\ \epsilon\text{(smoothing term)} \\
+            &\text{\textbf{Output:}}\ w_t\text{(output params)} \\
+            \hline
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad g\leftarrow\nabla_w f(w_{t-1}) \\
+            &\qquad \text{If}\ \lambda\neq 0\ \text{then}\ g\leftarrow g+\lambda w_{t-1} \\
+            &\qquad s_{t} \leftarrow \rho s_{t-1} + (1-\rho) g \\
+            &\qquad h_{t} \leftarrow \rho h_{t-1} + (1-\rho) g\odot g \\
+            &\qquad m_{t} \leftarrow \beta m_{t_1} + \dfrac{\eta g}{\sqrt{h_{t} - s_{t}^2 + \epsilon}} \\
+            &\qquad w_{t} \leftarrow (1-\eta\lambda) w_{t-1} - m_{t} \\
+            &\qquad \text{If converges then break} \\
+            \hline
+        \end{aligned}
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without

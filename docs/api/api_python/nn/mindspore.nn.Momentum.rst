@@ -6,21 +6,23 @@ mindspore.nn.Momentum
     Momentum算法的实现。
 
     有关更多详细信息，请参阅论文 `On the importance of initialization and momentum in deep learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_。
+    伪代码如下：
 
-    .. math::
-            v_{t+1} = v_{t} \ast u + grad
-
-    如果 `use_nesterov` 为True：
-
-    .. math::
-            p_{t+1} =  p_{t} - (grad \ast lr + v_{t+1} \ast u \ast lr)
-
-    如果 `use_nesterov` 为False：
-
-    .. math::
-            p_{t+1} = p_{t} - lr \ast v_{t+1}
-
-    其中，:math:`grad` 、:math:`lr` 、:math:`p` 、:math:`v` 和 :math:`u` 分别表示梯度、学习率、参数、矩（Moment）和动量（Momentum）。
+    ..math::
+        \begin{aligned}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,}\ \lambda\text{（权值衰减）,}\\
+            &\qquad\quad\ \mu\ \text{（动量因数）, \texttt{use\_nesterov}} \\
+            &\text{\textbf{Output:}}\ w_t\text{（输出参数）} \\
+            \hline
+            &v_0 = 0 \\
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad \text{If \texttt{use\_nesterov} then}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1} - \mu\eta v_{t-1}) \\
+            &\qquad \text{else}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1}) \\
+            &\qquad w_{t} \leftarrow (1-\eta\lambda) w_{t-1} + v_{t} \\
+            &\qquad \text{If converges then break} \\
+            \hline
+        \end{aligned}
 
     .. note::
         .. include:: mindspore.nn.optim_note_weight_decay.rst

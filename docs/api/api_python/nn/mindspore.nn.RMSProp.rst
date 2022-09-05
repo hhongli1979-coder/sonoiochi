@@ -6,42 +6,23 @@ mindspore.nn.RMSProp
     均方根传播（RMSProp）算法的实现。
 
     根据RMSProp算法更新 `params`，算法详见 [http://www.cs.toronto.edu/~tijmen/csc321/slides/lecture_slides_lec6.pdf] 第29页。
-
     公式如下：
-
     .. math::
-        s_{t+1} = \rho s_{t} + (1 - \rho)(\nabla Q_{i}(w))^2
-
-    .. math::
-        m_{t+1} = \beta m_{t} + \frac{\eta} {\sqrt{s_{t+1} + \epsilon}} \nabla Q_{i}(w)
-
-    .. math::
-        w = w - m_{t+1}
-
-    第一个方程计算每个权重的平方梯度的移动平均。然后将梯度除以 :math:`\sqrt{ms_{t+1} + \epsilon}`。
-
-    如果centered为True：
-
-    .. math::
-        g_{t+1} = \rho g_{t} + (1 - \rho)\nabla Q_{i}(w)
-
-    .. math::
-        s_{t+1} = \rho s_{t} + (1 - \rho)(\nabla Q_{i}(w))^2
-
-    .. math::
-        m_{t+1} = \beta m_{t} + \frac{\eta} {\sqrt{s_{t+1} - g_{t+1}^2 + \epsilon}} \nabla Q_{i}(w)
-
-    .. math::
-        w = w - m_{t+1}
-
-    其中 :math:`w` 代表待更新的网络参数 `params`。
-    :math:`g_{t+1}` 是平均梯度。
-    :math:`s_{t+1}` 是均方梯度。
-    :math:`m_{t+1}` 是moment，`w` 的delta。
-    :math:`\rho` 代表 `decay`。:math:`\beta` 是动量项，表示 `momentum`。
-    :math:`\epsilon` 是平滑项，可以避免除以零，表示 `epsilon`。
-    :math:`\eta` 是学习率，表示 `learning_rate`。 :math:`\nabla Q_{i}(w)` 是梯度，表示 `gradients`。
-    :math:`t` 表示当前step。
+        \begin{aligned}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,} \ \beta{（动量系数）,}\\
+            &\qquad\quad\ \lambda\text{（权重衰减）,}\ \rho\ \text{（$h$衰减）,}\ s_0,h_0\text{（累加器初值），}\ \epsilon\text{（平滑因子）} \\
+            &\text{\textbf{Output:}}\ w_t\text{（输出参数）} \\
+            \hline
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad g\leftarrow\nabla_w f(w_{t-1}) \\
+            &\qquad s_{t} \leftarrow \rho s_{t-1} + (1-\rho) g \\
+            &\qquad h_{t} \leftarrow \rho h_{t-1} + (1-\rho) g\odot g \\
+            &\qquad m_{t} \leftarrow \beta m_{t_1} + \dfrac{\eta g}{\sqrt{h_{t} - s_{t}^2 + \epsilon}} \\
+            &\qquad w_{t} \leftarrow (1-\eta\lambda) w_{t-1} - m_{t} \\
+            &\qquad \text{If converges then break} \\
+            \hline
+        \end{aligned}
 
     .. note::
         .. include:: mindspore.nn.optim_note_weight_decay.rst
