@@ -62,7 +62,7 @@ void CollectiveInitializer::InitCollective() {
                            "successfully built. Please check schuduler and other nodes' log.";
     }
   }
-  CollectiveInitializer::instance().collective_inited_ = true;
+  // CollectiveInitializer::instance().collective_inited_ = true;
 }
 
 void CollectiveInitializer::FinalizeCollective() {

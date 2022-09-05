@@ -39,6 +39,8 @@ do
   rm -rf ${execute_path}/worker_$i/
   mkdir ${execute_path}/worker_$i/
   cd ${execute_path}/worker_$i/ || exit
+  export RANK_ID=$i
+  export DEVICE_ID=$i
   python ${self_path}/../test_general_split_lenet.py --device_target=$DEVICE_TARGET > worker_$i.log 2>&1 &
   worker_pids[${i}]=`echo $!`
 done

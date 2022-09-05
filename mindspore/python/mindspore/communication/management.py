@@ -73,12 +73,12 @@ def _check_parallel_envs():
         print("Environment variables 'RANK_ID' should be number, but got the type : {}".format(type(rank_id_str)))
     finally:
         pass
-    rank_table_file_str = os.getenv("MINDSPORE_HCCL_CONFIG_PATH")
-    rank_table_file_str_old = os.getenv("RANK_TABLE_FILE")
-    help_cluster = os.getenv("HELP_CLUSTER")
-    if not rank_table_file_str and not rank_table_file_str_old and not help_cluster:
-        raise RuntimeError("Get hccl rank_table_file failed, "
-                           "please export MINDSPORE_HCCL_CONFIG_PATH or RANK_TABLE_FILE.")
+    # rank_table_file_str = os.getenv("MINDSPORE_HCCL_CONFIG_PATH")
+    # rank_table_file_str_old = os.getenv("RANK_TABLE_FILE")
+    # help_cluster = os.getenv("HELP_CLUSTER")
+    # if not rank_table_file_str and not rank_table_file_str_old and not help_cluster:
+    #     raise RuntimeError("Get hccl rank_table_file failed, "
+    #                        "please export MINDSPORE_HCCL_CONFIG_PATH or RANK_TABLE_FILE.")
 
 
 def init(backend_name=None):
@@ -131,7 +131,7 @@ def init(backend_name=None):
                         "but got the type : {}".format(type(backend_name)))
 
     if backend_name == "hccl":
-        if not _use_old_ps() and _is_ps_mode():
+        if not _use_old_ps():
             # Use MindSpore cluster to build network for Parameter Server traning.
             init_cluster()
             if _is_role_sched() or _is_role_pserver():
@@ -147,7 +147,7 @@ def init(backend_name=None):
             GlobalComm.BACKEND = Backend("hccl")
         else:
             GlobalComm.BACKEND = Backend("hccl_mpi")
-        init_hccl()
+        # init_hccl()
         GlobalComm.WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
     elif backend_name == "nccl":
         init_gpu_collective()
