@@ -31,51 +31,58 @@ namespace py = pybind11;
 
 namespace mindspore {
 
-using PybindDefineFunc = std::function<void(py::module *)>;
+void RegTyping(py::module *m);
 
-class COMMON_EXPORT PybindDefineRegister {
- public:
-  static void Register(const std::string &name, const std::string &parent_name, const PybindDefineFunc &fn) {
-    return GetSingleton().RegisterFn(name, parent_name, fn);
-  }
+void RegCNode(py::module *m);
 
-  PybindDefineRegister(const PybindDefineRegister &) = delete;
+void RegCell(py::module *m);
 
-  PybindDefineRegister &operator=(const PybindDefineRegister &) = delete;
+void RegMetaFuncGraph(py::module *m);
 
-  static std::map<std::string, PybindDefineFunc> &AllFuncs() { return GetSingleton().fns_; }
+void RegFuncGraph(py::module *m);
 
-  static std::map<std::string, std::string> &GetInheritanceMap() { return GetSingleton().parent_name_; }
+void RegUpdateFuncGraphHyperParams(py::module *m);
 
-  std::map<std::string, PybindDefineFunc> fns_;
+void RegParamInfo(py::module *m);
 
- protected:
-  PybindDefineRegister() = default;
+void RegPrimitive(py::module *m);
 
-  virtual ~PybindDefineRegister() = default;
+void RegSignatureEnumRW(py::module *m);
 
-  static PybindDefineRegister &GetSingleton();
+void RegValues(py::module *m);
 
-  void RegisterFn(const std::string &name, const std::string &parent_name, const PybindDefineFunc &fn) {
-    parent_name_[name] = parent_name;
-    fns_[name] = fn;
-  }
+void RegRandomNormal(py::module *m);
 
-  std::map<std::string, std::string> parent_name_;
-};
+void RegMsContext(py::module *m);
 
-class PybindDefineRegisterer {
- public:
-  PybindDefineRegisterer(const std::string &name, const std::string &parent_name, const PybindDefineFunc &fn) noexcept {
-    PybindDefineRegister::Register(name, parent_name, fn);
-  }
-  ~PybindDefineRegisterer() = default;
-};
+void RegSecurity(py::module *m);
 
-#define REGISTER_PYBIND_DEFINE(name, define) PybindDefineRegisterer g_pybind_define_f_##name(#name, "", define)
+namespace pynative {
+void RegPynativeExecutor(py::module *m);
+}
 
-#define REGISTER_PYBIND_WITH_PARENT_NAME(name, parent_name, define) \
-  PybindDefineRegisterer g_pybind_define_f_##name(#name, #parent_name, define)
+namespace tensor {
+void RegMetaTensor(py::module *m);
+void RegCSRTensor(py::module *m);
+void RegCOOTensor(py::module *m);
+void RegRowTensor(py::module *m);
+}  // namespace tensor
+
+namespace opt {
+namespace python_pass {
+void RegPattern(py::module *m);
+void RegPyPassManager(py::module *m);
+}  // namespace python_pass
+}  // namespace opt
+
+namespace profiler {
+void RegProfilerManager(py::module *m);
+void RegProfiler(py::module *m);
+}  // namespace profiler
+
+namespace prim {
+void RegCompositeOpsGroup(py::module *m);
+}
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_PYBIND_API_API_REGISTER_H_

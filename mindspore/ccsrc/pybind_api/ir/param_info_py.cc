@@ -20,8 +20,7 @@
 namespace mindspore {
 namespace py = pybind11;
 
-REGISTER_PYBIND_DEFINE(
-  ParamInfo, ([](const py::module *m) {
+void RegParamInfo(py::module *m) {
     (void)py::class_<ParamInfo, ParamInfoPtr>(*m, "ParamInfo", py::dynamic_attr())
       .def(py::init())
       .def(py::init([](const ParamInfo &param_info) { return std::make_shared<ParamInfo>(param_info); }),
@@ -54,5 +53,5 @@ REGISTER_PYBIND_DEFINE(
           p->set_layerwise_parallel(t[3].cast<bool>());
           return p;
         }));
-  }));
+  }
 }  // namespace mindspore
