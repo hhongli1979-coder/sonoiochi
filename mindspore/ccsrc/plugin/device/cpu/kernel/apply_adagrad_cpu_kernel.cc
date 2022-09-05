@@ -26,13 +26,41 @@ constexpr size_t kSizeFloat16 = 2;
 constexpr size_t kSizeFloat32 = 4;
 constexpr size_t kApplyAdagradInputsNum = 4;
 constexpr size_t kApplyAdagradOutputsNum = 2;
+using KernelRunFunc = ApplyAdagradCpuKernelMod::KernelRunFunc;
 }  // namespace
 
-void ApplyAdagradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  update_slots_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "update_slots");
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+bool ApplyAdagradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs) {
+  // 初始化检查
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::ApplyAdagrad>(base_operator);
+  if (!kernel_ptr) {
+    MS_LOG(ERROR) << "cast ApplyAdagrad ops failed!";
+    return false;
+  }
+  kernel_name_ = kernel_ptr->name();
+
+  if (inputs.size() != kApplyAdagradInputsNum || outputs.size() != kApplyAdagradOutputsNum) {
+    MS_LOG(ERROR) << kernel_name_ << ": input and output size must be " << kApplyAdagradInputsNum << " and "
+                  << kApplyAdagradOutputsNum << ", but get " << inputs.size() << " and " << outputs.size();
+    return false;
+  }
+
+  // 使用MatchKernelHelper中定义的MatchKernelFunc检查算子对输出输出的类型支持
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
+    return false;
+  }
+  return true;
+}
+
+int ApplyAdagradCpuKernelMod::Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  int ret = 0;
+  if ((ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost)) != 0) {
+    return ret;
+  }
+  return 0;
 }
 
 bool ApplyAdagradCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -118,20 +146,55 @@ void ApplyAdagradCpuKernelMod::LaunchApplyAdagrad(T *var, T *accum, const T *lr,
 }
 
 std::vector<KernelAttr> ApplyAdagradCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> kernel_attr_list = {KernelAttr()
-                                                       .AddInputAttr(kNumberTypeFloat32)
-                                                       .AddInputAttr(kNumberTypeFloat32)
-                                                       .AddInputAttr(kNumberTypeFloat32)
-                                                       .AddInputAttr(kNumberTypeFloat32)
-                                                       .AddOutputAttr(kNumberTypeFloat32)
-                                                       .AddOutputAttr(kNumberTypeFloat32),
-                                                     KernelAttr()
-                                                       .AddInputAttr(kNumberTypeFloat16)
-                                                       .AddInputAttr(kNumberTypeFloat16)
-                                                       .AddInputAttr(kNumberTypeFloat16)
-                                                       .AddInputAttr(kNumberTypeFloat16)
-                                                       .AddOutputAttr(kNumberTypeFloat16)
-                                                       .AddOutputAttr(kNumberTypeFloat16)};
+  static std::vector<KernelAttr> kernel_attr_list = {
+  KernelAttr()
+  .AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
+  .AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
+  .AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  KernelAttr()
+  .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+  .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+  .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+  KernelAttr()
+  .AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8)
+  .AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8)
+  .AddOutputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+  KernelAttr().
+  AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8)
+  .AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8)
+  .AddOutputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+  KernelAttr()
+  .AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16)
+  .AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16)
+  .AddOutputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+  KernelAttr()
+  .AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16)
+  .AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16)
+  .AddOutputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+  KernelAttr()
+  .AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32)
+  .AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32)
+  .AddOutputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+  KernelAttr()
+  .AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64)
+  .AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64)
+  .AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+  .AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64)
+  .AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64)
+  .AddOutputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+  KernelAttr()
+  .AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64)
+  .AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64)
+  .AddOutputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+  KernelAttr()
+  .AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeComplex128)
+  .AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeComplex128)
+  .AddOutputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+  KernelAttr()
+  .AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16)
+  .AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16)
+  .AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16)};
   return kernel_attr_list;
 }
 
