@@ -39,6 +39,22 @@ void AkgGpuKernelBuilder::AkgSetKernelMod(const KernelPackPtr &kernel_pack,
   AnfAlgo::SetKernelMod(kernel_mod_ptr, anf_node.get());
 }
 
+void AkgGpuKernelBuilder::AkgSetCudaGraphKernelMod(const std::vector<AnfNodePtr> &anf_nodes) {
+  AkgGpuCudaGraphKernelMod::AddGraphNodeInfo(anf_nodes);
+  for (auto &anf_node : anf_nodes) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(anf_node);
+    auto akg_kernel_mod = static_cast<AkgGpuKernelMod *>(kernel_mod);
+    MS_EXCEPTION_IF_NULL(akg_kernel_mod);
+    auto kernel_name = akg_kernel_mod->GetKernelName();
+    auto kernel_pack = akg_kernel_mod->GetKernelPack();
+    auto kernel_mod_ptr = std::make_shared<AkgGpuCudaGraphKernelMod>(kernel_pack);
+    kernel_mod_ptr->SetInputSizeList(kernel_mod->GetInputSizeList());
+    kernel_mod_ptr->SetOutputSizeList(kernel_mod->GetOutputSizeList());
+    kernel_mod_ptr->SetWorkspaceSizeList(kernel_mod->GetWorkspaceSizeList());
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, anf_node.get());
+  }
+}
+
 void AkgGpuKernelBuilder::AkgSaveJsonInfo(const string &kernel_name, const string &kernel_json) {
   kernel::SaveJsonInfo(kernel_name, kernel_json, kernel::KernelMeta::GetInstance()->kernel_meta_path());
 }
