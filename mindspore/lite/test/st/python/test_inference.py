@@ -17,6 +17,7 @@ Test lite python API.
 """
 import mindspore_lite as mslite
 import numpy as np
+from threading import Thread
 
 
 def common_predict(context, model_path, in_data_path):
@@ -119,3 +120,37 @@ def test_server_inference_02():
     model_parallel_runner.predict(inputs, outputs)
     data = outputs[0].get_data_to_numpy()
     print("data: ", data)
+
+
+def get_inputs_and_outputs(model_parallel_runner):
+    cpu_in_data_path = "mobilenetv2.ms.bin"
+    in_data = np.fromfile(cpu_in_data_path, dtype=np.float32)
+    inputs = model_parallel_runner.get_inputs()
+    inputs[0].set_data_from_numpy(in_data)
+    outputs = []
+    return inputs, outputs
+
+
+def do_predict_thread(model_parallel_runner):
+    inputs, outputs = get_inputs_and_outputs(model_parallel_runner)
+    model_parallel_runner.predict(inputs, outputs)
+    data = model_parallel_runner.get_outputs()[0].get_data_to_numpy()
+    assert np.max(data) - 0.2022 < 0.0001
+
+
+def test_server_inference_03():
+    cpu_device_info = mslite.CPUDeviceInfo()
+    print("cpu_device_info: ", cpu_device_info)
+    context = mslite.Context(thread_num=2)
+    context.append_device_info(cpu_device_info)
+    runner_config = mslite.RunnerConfig(context, 2)
+    model_parallel_runner = mslite.ModelParallelRunner()
+    cpu_model_path = "mobilenetv2.ms"
+    model_parallel_runner.init(model_path=cpu_model_path, runner_config=runner_config)
+
+    th1 = Thread(target=do_predict_thread, args=(model_parallel_runner,))
+    th2 = Thread(target=do_predict_thread, args=(model_parallel_runner,))
+    th1.start()
+    th2.start()
+    th1.join()
+    th2.join()
