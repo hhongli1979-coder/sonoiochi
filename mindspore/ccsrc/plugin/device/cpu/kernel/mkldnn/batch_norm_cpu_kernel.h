@@ -21,18 +21,23 @@
 
 namespace mindspore {
 namespace kernel {
-class BatchNormCpuKernelMod : public DeprecatedMKLCpuKernelMod {
+class BatchNormCpuKernelMod : public MKLCpuKernelMod {
  public:
   BatchNormCpuKernelMod() = default;
   ~BatchNormCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
  protected:
-  void InitInputOutputSize(const CNodePtr &kernel_node) override;
   std::vector<KernelAttr> GetOpSupport() override {
     static std::vector<KernelAttr> support_list = {KernelAttr()
                                                      .AddInputAttr(kNumberTypeFloat32)
@@ -49,12 +54,15 @@ class BatchNormCpuKernelMod : public DeprecatedMKLCpuKernelMod {
   }
 
  private:
-  bool is_train{false};
-  float momentum{0.9};
-  int64_t batch_size{0};
-  int64_t channel{0};
-  int64_t hw_size{0};
-  int64_t nhw_size{0};
+  void InitWorkspaceSize(const std::vector<KernelTensorPtr> &inputs);
+
+  bool is_train_{false};
+  float momentum_{0.1};
+  float epsilon_{1e-5};
+  int64_t batch_size_{0};
+  int64_t channel_{0};
+  int64_t hw_size_{0};
+  int64_t nhw_size_{0};
 };
 }  // namespace kernel
 }  // namespace mindspore

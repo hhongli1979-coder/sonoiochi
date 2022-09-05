@@ -24,9 +24,10 @@
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(BatchNormGrad, BaseOperator);
-void BatchNormGrad::Init(const bool is_training, const float epsilon) {
+void BatchNormGrad::Init(const bool is_training, const float epsilon, const Format &format) {
   this->set_is_training(is_training);
   this->set_epsilon(epsilon);
+  this->set_format(format);
 }
 
 void BatchNormGrad::set_epsilon(const float epsilon) { (void)this->AddAttr(kEpsilon, api::MakeValue(epsilon)); }
@@ -45,6 +46,16 @@ bool BatchNormGrad::get_is_training() const {
   auto value_ptr = this->GetAttr(kIsTraining);
   MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<bool>(value_ptr);
+}
+
+void BatchNormGrad::set_format(const Format &format) {
+  int64_t f = format;
+  (void)this->AddAttr(kFormat, api::MakeValue(f));
+}
+
+Format BatchNormGrad::get_format() const {
+  auto value_ptr = GetAttr(kFormat);
+  return Format(GetValue<int64_t>(value_ptr));
 }
 
 constexpr auto kInputNum = 6;
