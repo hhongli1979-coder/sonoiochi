@@ -62,16 +62,15 @@ void CheckNLLLossGradShapeValid(const std::string &prim_name, const ShapeVector 
 }
 }  // namespace
 
-void NLLLossGrad::Init(const Reduction &reduction) { set_reduction(reduction); }
+void NLLLossGrad::Init(const std::string reduction) { set_reduction(reduction); }
 
-void NLLLossGrad::set_reduction(const Reduction &reduction) {
-  int64_t reduce = reduction;
-  (void)AddAttr(kReduction, api::MakeValue(reduce));
+void NLLLossGrad::set_reduction(const std::string reduction) {
+  (void)AddAttr(kReduction, api::MakeValue(reduction));
 }
 
-Reduction NLLLossGrad::get_reduction() const {
+std::string NLLLossGrad::get_reduction() const {
   auto value_ptr = GetAttr(kReduction);
-  return Reduction(GetValue<int64_t>(value_ptr));
+  return GetValue<std::string>(value_ptr);
 }
 
 abstract::ShapePtr NLLLossGradInferShape(const PrimitivePtr &primitive,
