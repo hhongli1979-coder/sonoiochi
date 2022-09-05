@@ -386,3 +386,46 @@ def test_control_flow_ref():
     input_x = Tensor(6, ms.float32)
     out = net(input_x)
     assert out == 4
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_parameter_tuple_assign_addn_inner_net_control_flow():
+    """
+    Feature: Auto monad feature.
+    Description: Parameter tuple assign and addn.
+    Expectation: No exception.
+    """
+    class InnerNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.param1 = Parameter(Tensor(1), name="param1")
+            self.param2 = Parameter(Tensor(2), name="param2")
+
+        def construct(self, x):
+            if x > 0:
+                return self.param1, self.param2
+            return self.param2, self.param1
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.inner_net = InnerNet()
+            self.addn = op.AddN()
+            self.assign = op.Assign()
+
+        def construct(self, x, y):
+            inner_params = self.inner_net(x)
+            out_res1 = self.addn(inner_params)
+            self.assign(inner_params[1], y)
+            out_res2 = self.addn(inner_params)
+            self.assign(inner_params[0], 2 * y)
+            return out_res1 + out_res2, inner_params[0] + inner_params[1]
+
+    input_x = Tensor(3)
+    input_y = Tensor(5)
+    net = Net()
+    out = net(input_x, input_y)
+    assert out == (9, 15)
