@@ -1140,10 +1140,13 @@ bool GetCpuInfo(nlohmann::json *target_info) {
     }
 #if defined(__arm__)
     arch = "arm";
+    MS_LOG(ERROR) << "CDS DEBUG arm";
 #elif defined(__aarch64__)
     arch = "aarch64";
+    MS_LOG(ERROR) << "CDS DEBUG arm64";
 #else
     arch = "x86_64";
+    MS_LOG(ERROR) << "CDS DEBUG x86";
 #endif
   }
 
