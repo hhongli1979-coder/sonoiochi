@@ -150,5 +150,7 @@ bool DiagFission::CheckOpAICoreSupported(const TypeId &type) const {
   }
   return true;
 }
+
 }  // namespace opt
 }  // namespace mindspore
+
