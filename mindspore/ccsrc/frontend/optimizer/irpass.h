@@ -187,6 +187,41 @@ class ResolveIRPassLib {
   SubstitutionPtr resolver_;
 };
 
+class OnnxParseIRPassLib {
+ public:
+  OnnxParseIRPassLib();
+  ~OnnxParseIRPassLib() = default;
+  SubstitutionPtr onnx_conv_biasadd_parse_;
+  SubstitutionPtr onnx_conv_parse_;
+  SubstitutionPtr onnx_add_parse_;
+  SubstitutionPtr onnx_bn_parse_;
+  SubstitutionPtr onnx_activation_parse_;
+  SubstitutionPtr onnx_concat_parse_;
+  SubstitutionPtr onnx_slice_parse_;
+  SubstitutionPtr onnx_cast_parse_;
+  SubstitutionPtr onnx_range_parse_;
+  SubstitutionPtr onnx_broadcast_parse_;
+  SubstitutionPtr onnx_constantofshape_parse_;
+  SubstitutionPtr onnx_reduce_parse_;
+  SubstitutionPtr onnx_sub_parse_;
+  SubstitutionPtr onnx_pow_parse_;
+  SubstitutionPtr onnx_div_parse_;
+  SubstitutionPtr onnx_mul_parse_;
+  SubstitutionPtr onnx_matmul_parse_;
+  SubstitutionPtr onnx_gather_parse_;
+  SubstitutionPtr onnx_transpose_parse_;
+  SubstitutionPtr onnx_unsqueeze_parse_;
+  SubstitutionPtr onnx_shape_parse_;
+  SubstitutionPtr onnx_pool_parse_;
+  SubstitutionPtr onnx_resize_parse_;
+  SubstitutionPtr onnx_pad_parse_;
+  SubstitutionPtr onnx_argmax_parse_;
+  SubstitutionPtr onnx_tile_parse_;
+  SubstitutionPtr onnx_lstm_parse_;
+  SubstitutionPtr onnx_return_parse_;
+  SubstitutionPtr onnx_set_attr_;
+};
+
 class MetaUnpackPrepareLib {
  public:
   MetaUnpackPrepareLib();
