@@ -287,6 +287,18 @@ class LogicalPlanBuilder:
         return new_obj
 
     @classmethod
+    def setitem(cls, input_obj, axis, key, other):
+        if not isinstance(other, (mpd.Series, mpd.DataFrame)):
+            raise NotImplementedError(f"object {type(input_obj).__name__} is not supported yet.")
+        # Other semantic checks are done before calling this function.
+
+        # Build a logical operator to represent the comparison operator
+        kwargs: dict = {'axis': axis, 'columns': key}
+        node_id = cls.dag.add_2op_node(name=fn_op_map[Function.SETITEM], func=Function.SETITEM,
+                                           left_child=input_obj.node_id, right_child=other.node_id, **kwargs)
+        input_obj.node_id = node_id
+
+    @classmethod
     def getitem_array(cls, input_obj, key):
         """
 
@@ -334,12 +346,9 @@ class LogicalPlanBuilder:
             cls.cross_reference(node_id_aux, df)
             kwargs: dict = {'axis': axis, 'columns': key}
 
-            node_id = cls.dag.add_2op_node(name=Operator.MAP1, func=Function.SETITEM,
+            node_id = cls.dag.add_2op_node(name=fn_op_map[Function.SETITEM], func=Function.SETITEM,
                                        left_child=df.node_id, right_child=value.node_id, **kwargs)
-            df = mpd.DataFrame()
-            cls.cross_reference(node_id, df)
-            return df
-        # pass
+            input_obj.node_id = node_id
         
     @classmethod
     def _select(cls, input_obj, predicates):
@@ -443,8 +452,8 @@ class LogicalPlanBuilder:
         return df
 
     @classmethod
-    def file_sink(cls, input_obj, filepath, chunksize):
-        kwargs: dict = {'filepath': filepath, 'chunksize': chunksize}
+    def file_sink(cls, input_obj, filepath, chunksize, timestamp_in_name=False):
+        kwargs: dict = {'filepath': filepath, 'chunksize': chunksize, 'timestamp_in_name': timestamp_in_name}
         t = Function.TO_CSV
         node_id = cls.dag.add_1op_node(name=Operator.SINK, func=t,
                                        child=input_obj.node_id, **kwargs)

@@ -1,0 +1,339 @@
+=== Logical Plan (entering Checker) ===
++- [7] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [6] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [5] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [4] Join(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  +- [3] Aux(AUX)
+|  |  |  |  |  *- [1] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+|  |  |  |  +- [2] Project(get_item) args={'column': 'rand2'}
+|  |  |  |  |  *- [1] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+=== Logical Plan (entering Rewrite) ===
++- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [4] Join(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  +- [5] Aux(AUX)
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+|  |  |  |  +- [7] Project(get_item) args={'column': 'rand2'}
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+=== Logical Plan (after bottom-up Rewrite) ===
++- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [4] Join(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  +- [5] Aux(AUX)
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+|  |  |  |  +- [7] Project(get_item) args={'column': 'rand2'}
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+=== Logical Plan (after top-down Rewrite) ===
++- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [4] Join(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  +- [5] Aux(AUX)
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+|  |  |  |  +- [7] Project(get_item) args={'column': 'rand2'}
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+=== Logical Plan (entering Rewrite) ===
++- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [4] Join(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  +- [5] Aux(AUX)
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+|  |  |  |  +- [7] Project(get_item) args={'column': 'rand2'}
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+=== Physical Plan  ===
++- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  +- [5] Aux(AUX)
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+|  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+6 +- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  +- [5] Aux(AUX)
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+|  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+5 +- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  +- [5] Aux(AUX)
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+|  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+7 +- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  +- [5] Aux(AUX)
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+|  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+8 +- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  +- [5] Aux(AUX)
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+|  |  |  |  +- [10] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7faf36d7fc10>, 'colocation': ['rand2']}
+|  |  |  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+|  |  |  |  |  |  |  +- [9] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 6}
+|  |  |  |  +- [10] END Map(TASKCHAIN)
+|  |  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+3 +- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  +- [10] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7faf36d7fc10>, 'colocation': ['rand2', 'rand1']}
+|  |  |  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+|  |  |  |  |  |  |  +- [9] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 6}
+|  |  |  |  |  |  +- [5] Aux(AUX)
+|  |  |  +- [10] END Map(TASKCHAIN)
+|  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+2 +- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  +- [10] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7faf36d7fc10>, 'colocation': ['rand2', 'rand1']}
+|  |  |  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+|  |  |  |  |  |  |  +- [9] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 6}
+|  |  |  |  |  |  +- [5] Aux(AUX)
+|  |  +- [10] END Map(TASKCHAIN)
+|  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+1 +- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  +- [10] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7faf36d7fc10>, 'colocation': ['rand2', 'rand1']}
+|  |  |  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  |  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+|  |  |  |  |  |  |  +- [9] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 6}
+|  |  |  |  |  |  +- [5] Aux(AUX)
+|  +- [10] END Map(TASKCHAIN)
+|  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
+
+=== Task chain  Plan  ===
++- [12] Write(TASKCHAIN)
+|  |  +- [1] Write(to_csv)
+|  |  |  +- [11] Read(NODE_REFERENCE)
++- [12] END Write(TASKCHAIN)
+|  +- [10] Map(TASKCHAIN)
+|  |  |  +- [2] Map(applymap)
+|  |  |  |  +- [3] Map(fill_na)
+|  |  |  |  |  +- [8] Map2(set_item)
+|  |  |  |  |  |  +- [7] Map(get_item)
+|  |  |  |  |  |  |  +- [9] Read(NODE_REFERENCE)
+|  |  |  |  |  |  +- [5] Aux(AUX)
+|  +- [10] END Map(TASKCHAIN)
+|  |  *- [6] Read(UDF)
+
+=== Task chain  after repartition  ===
++- [12] Write(TASKCHAIN)
+|  |  +- [1] Write(to_csv)
+|  |  |  +- [11] Read(NODE_REFERENCE)
++- [12] END Write(TASKCHAIN)
+|  +- [10] Map(TASKCHAIN)
+|  |  |  +- [2] Map(applymap)
+|  |  |  |  +- [3] Map(fill_na)
+|  |  |  |  |  +- [8] Map2(set_item)
+|  |  |  |  |  |  +- [7] Map(get_item)
+|  |  |  |  |  |  |  +- [9] Read(NODE_REFERENCE)
+|  |  |  |  |  |  +- [5] Aux(AUX)
+|  +- [10] END Map(TASKCHAIN)
+|  |  *- [6] Read(UDF)
+
+=== subgraph  Plan  ===
++- [1] Region(<mindspore.pandas.compiler.graph.LogicalPlan object at 0x7faf36d7fcd0>)
+|  |  +- [12] Write(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7faf36d7fa00>, 'colocation': []}
+|  |  |  |  +- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+|  |  |  |  |  +- [11] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 10}
+|  |  +- [12] END Write(TASKCHAIN)
+|  |  |  +- [10] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7faf36d7fc10>, 'colocation': ['rand2', 'rand1']}
+|  |  |  |  |  +- [2] Map(applymap) args={'fn': <function ff at 0x7faf36d7d3a0>, 'na_action': None}
+|  |  |  |  |  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+|  |  |  |  |  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+|  |  |  |  |  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+|  |  |  |  |  |  |  |  |  +- [9] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 6}
+|  |  |  |  |  |  |  |  +- [5] Aux(AUX)
+|  |  |  +- [10] END Map(TASKCHAIN)
+|  |  |  |  *- [6] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7faf3afe1730>}
++- [1] END Region(<mindspore.pandas.compiler.graph.LogicalPlan object at 0x7faf36d7fcd0>)
+
+[2m[36m(CoordinatorActor pid=26533)[0m in lazy mode, executing <mindspore.pandas.compiler.graph.LogicalPlan object at 0x7f70a1de5af0> 1 Region
+[2m[36m(CoordinatorActor pid=26533)[0m === Execution Plan (add parallelism) ===
+[2m[36m(CoordinatorActor pid=26533)[0m +- [1] Write(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7f70a1df2460>, 'colocation': []}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  +- [1] Write(to_csv) args={'filepath': 'output', 'chunksize': 10000, 'timestamp_in_name': True}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  +- [11] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 10}
+[2m[36m(CoordinatorActor pid=26533)[0m +- [1] END Write(TASKCHAIN)
+[2m[36m(CoordinatorActor pid=26533)[0m |  +- [2] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7f70a1df2310>, 'colocation': ['rand2', 'rand1']}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  +- [2] Map(applymap) args={'fn': <function ff at 0x7f70a1de3e50>, 'na_action': None}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  |  |  +- [9] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 6}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  |  +- [5] Aux(AUX)
+[2m[36m(CoordinatorActor pid=26533)[0m |  +- [2] END Map(TASKCHAIN)
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  *- [5] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7f70a1df2190>}
+[2m[36m(CoordinatorActor pid=26533)[0m |  +- [3] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7f70a1df2310>, 'colocation': ['rand2', 'rand1']}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  +- [2] Map(applymap) args={'fn': <function ff at 0x7f70a1de3e50>, 'na_action': None}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  |  |  +- [9] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 6}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  |  +- [5] Aux(AUX)
+[2m[36m(CoordinatorActor pid=26533)[0m |  +- [3] END Map(TASKCHAIN)
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  *- [5] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7f70a1df2190>}
+[2m[36m(CoordinatorActor pid=26533)[0m |  +- [4] Map(TASKCHAIN) args={'_graph': <mindspore.pandas.compiler.graph.PhysicalPlan object at 0x7f70a1df2310>, 'colocation': ['rand2', 'rand1']}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  +- [2] Map(applymap) args={'fn': <function ff at 0x7f70a1de3e50>, 'na_action': None}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  +- [3] Map(fill_na) args={'value': 1, 'method': None, 'axis': 0, 'inplace': False, 'limit': None, 'downcast': None}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  +- [8] Map2(set_item) args={'axis': 0, 'columns': 'rand1'}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  |  +- [7] Map(get_item) args={'column': 'rand2'}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  |  |  +- [9] Read(NODE_REFERENCE) args={'_offset': 0, '_id': 6}
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  |  |  |  |  +- [5] Aux(AUX)
+[2m[36m(CoordinatorActor pid=26533)[0m |  +- [4] END Map(TASKCHAIN)
+[2m[36m(CoordinatorActor pid=26533)[0m |  |  *- [5] Read(UDF) args={'fn': <mindspore.pandas.compiler.pandas_factory.CSVIterator object at 0x7f70a1df2190>}
+[2m[36m(CoordinatorActor pid=26533)[0m 
+[2m[36m(CoordinatorActor pid=26533)[0m No graph parititions. will use single chain executor
+[2m[36m(CoordinatorActor pid=26533)[0m parent_executor added
+[2m[36m(CoordinatorActor pid=26533)[0m parent_executor added
+[2m[36m(CoordinatorActor pid=26533)[0m parent_executor added
+[2m[36m(CoordinatorActor pid=26533)[0m parent_executor added
+[2m[36m(CoordinatorActor pid=26533)[0m parent_executor added
+[2m[36m(CoordinatorActor pid=26533)[0m executor plan built
+[2m[36m(CoordinatorActor pid=26533)[0m executor plan built
+[2m[36m(CoordinatorActor pid=26533)[0m executor plan built
+[2m[36m(CoordinatorActor pid=26533)[0m executor plan built
+[2m[36m(CoordinatorActor pid=26533)[0m executor plan built
+[2m[36m(StreamExecutor pid=26709)[0m start executor 2 is_source False  dest= [Destination(chain_id=1 executor_id=1)] []
+[2m[36m(StreamExecutor pid=26708)[0m start executor 1 is_source False  dest= [] []
+[2m[36m(StreamExecutor pid=26710)[0m start executor 5 is_source True  dest= [Destination(chain_id=2 executor_id=2), Destination(chain_id=3 executor_id=3), Destination(chain_id=4 executor_id=4)] []
+[2m[36m(StreamExecutor pid=26711)[0m start executor 3 is_source False  dest= [Destination(chain_id=1 executor_id=1)] []
+[2m[36m(StreamExecutor pid=26712)[0m start executor 4 is_source False  dest= [Destination(chain_id=1 executor_id=1)] []
+[2m[36m(StreamExecutor pid=26709)[0m executor  2  stopped
+[2m[36m(StreamExecutor pid=26708)[0m executor  1  stopped
+[2m[36m(StreamExecutor pid=26710)[0m executor  5  stopped
+[2m[36m(StreamExecutor pid=26711)[0m executor  3  stopped
+[2m[36m(StreamExecutor pid=26712)[0m executor  4  stopped
+mpd runtime 5.28164267539978 start 1662394944.8231142 1662394950.1047568
+compare start time with first file to to see 1st chunk time
+df after reduce ******* [                         0
+0  output1662394946.814086,                           0
+0  output1662394946.8870668,                           0
+0  output1662394946.9470174,                           0
+0  output1662394947.0042505,                           0
+0  output1662394947.0680864,                          0
+0  output1662394947.121549,                           0
+0  output1662394947.1735933,                          0
+0  output1662394947.232537,                           0
+0  output1662394947.3005297,                           0
+0  output1662394947.3722026,                           0
+0  output1662394947.4427772,                           0
+0  output1662394947.5102348,                           0
+0  output1662394947.5736673,                           0
+0  output1662394947.6423109,                           0
+0  output1662394947.6953914,                           0
+0  output1662394947.7628453,                           0
+0  output1662394947.8181603,                           0
+0  output1662394947.8834138,                          0
+0  output1662394947.951664,                           0
+0  output1662394948.0189395,                           0
+0  output1662394948.0813506,                           0
+0  output1662394948.1583612,                          0
+0  output1662394948.213895,                           0
+0  output1662394948.2827115,                           0
+0  output1662394948.3454812,                           0
+0  output1662394948.4106352,                           0
+0  output1662394948.4666476,                           0
+0  output1662394948.5350432,                           0
+0  output1662394948.5937417,                           0
+0  output1662394948.6712966,                           0
+0  output1662394948.7330794,                           0
+0  output1662394948.7907143,                           0
+0  output1662394948.8630745,                           0
+0  output1662394948.9295826,                           0
+0  output1662394948.9860516,                          0
+0  output1662394949.054482,                           0
+0  output1662394949.1200728,                           0
+0  output1662394949.1833851,                          0
+0  output1662394949.249249,                          0
+0  output1662394949.318157,                           0
+0  output1662394949.3834915,                           0
+0  output1662394949.4395192,                           0
+0  output1662394949.5052156,                           0
+0  output1662394949.5705132,                           0
+0  output1662394949.6384277,                           0
+0  output1662394949.7137733,                           0
+0  output1662394949.7782962,                           0
+0  output1662394949.8461592,                           0
+0  output1662394949.9116063,                           0
+0  output1662394949.9955044,                           0
+0  output1662394946.8497863,                           0
+0  output1662394946.9175854,                          0
+0  output1662394946.970029,                          0
+0  output1662394947.032985,                           0
+0  output1662394947.0983255,                           0
+0  output1662394947.1469183,                           0
+0  output1662394947.2061014,                           0
+0  output1662394947.2672262,                          0
+0  output1662394947.337916,                           0
+0  output1662394947.4071925,                           0
+0  output1662394947.4719348,                         0
+0  output1662394947.54366,                           0
+0  output1662394947.6071234,                           0
+0  output1662394947.6701832,                           0
+0  output1662394947.7291846,                           0
+0  output1662394947.7858937,                           0
+0  output1662394947.8515148,                           0
+0  output1662394947.9157584,                          0
+0  output1662394947.980757,                           0
+0  output1662394948.0466895,                           0
+0  output1662394948.1191554,                           0
+0  output1662394948.1833444,                           0
+0  output1662394948.2484515,                          0
+0  output1662394948.309625,                           0
+0  output1662394948.3759391,                           0
+0  output1662394948.4428651,                           0
+0  output1662394948.4962914,                           0
+0  output1662394948.5642548,                           0
+0  output1662394948.6358545,                           0
+0  output1662394948.7002342,                          0
+0  output1662394948.762684,                          0
+0  output1662394948.830425,                          0
+0  output1662394948.892114,                           0
+0  output1662394948.9578307,                           0
+0  output1662394949.0263658,                          0
+0  output1662394949.083608,                          0
+0  output1662394949.146918,                           0
+0  output1662394949.2131658,                           0
+0  output1662394949.2824848,                          0
+0  output1662394949.349247,                           0
+0  output1662394949.4105504,                           0
+0  output1662394949.4751198,                           0
+0  output1662394949.5411935,                          0
+0  output1662394949.602747,                          0
+0  output1662394949.678178,                           0
+0  output1662394949.7445917,                           0
+0  output1662394949.8127377,                          0
+0  output1662394949.880931,                           0
+0  output1662394949.9467618,                           0
+0  output1662394950.0280333]
+expected result******* is in file output_pandas.csv None
+pd runtime 7.689552545547485 start 1662394950.3190162

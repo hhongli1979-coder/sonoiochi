@@ -323,19 +323,20 @@ class Optimizer:
             # no rewrite
             return -6
 
-    def replace_scalar(self, node_id):
-        _, _, scalar_fn = self.get_node(node_id)
+    def replace_join(self, node_id):
+        ##TODO, check order before tuning JOIN into MAP2
+        _, _, join_fn = self.get_node(node_id)
         node = self.phys_plan.graph.nodes[node_id]
 
         children = self.phys_plan.children(node_id)       
         if (len(children) == 1):
-            # running against scalar value
+            # running against join value
             child_id = self.phys_plan.children(node_id)[0]
-            map_op_id = self.phys_plan.add_1op_node(name=Operator.MAP1, func=scalar_fn, child=child_id, **node['args'])
+            map_op_id = self.phys_plan.add_1op_node(name=Operator.MAP1, func=join_fn, child=child_id, **node['args'])
         elif (len(children) == 2):
             main_child_id = self.phys_plan.children(node_id)[0]
             other_child_id = self.phys_plan.children(node_id)[1]
-            map_op_id = self.phys_plan.add_2op_node(name=Operator.MAP2, func=scalar_fn, right_child=other_child_id, 
+            map_op_id = self.phys_plan.add_2op_node(name=Operator.MAP2, func=join_fn, right_child=other_child_id, 
                                                     left_child=main_child_id, **node['args'])
         else:
             assert(0) # not supported - crash out
@@ -729,7 +730,7 @@ class Optimizer:
         # A collection of rewrite rules that work by traversing depth-first-search
         # These rules may change the structure of the input plan
         rule_list_top = [
-            (Operator.SCALARF, self.replace_scalar),
+            (Operator.JOIN, self.replace_join),
             (Operator.AGGF, self.replace_aggr),
             (Operator.REDUCE, self.replace_reduce),
             (Operator.PROJECT, self.replace_project),
@@ -770,7 +771,7 @@ class Optimizer:
         #     if child_fn == Function.TASKCHAIN:
         #         cond1 = True
             
-        if op == Operator.MAP1 or op == Operator.PROJECT or op == Operator.AUX:
+        if op == Operator.MAP1 or op == Operator.PROJECT or op == Operator.AUX or op == Operator.MAP2:
             for child_id in child_ids:
                 child_node, child_op, child_fn = self.get_node(child_id)
                 if child_fn == Function.TASKCHAIN:
@@ -781,7 +782,16 @@ class Optimizer:
         ##rule3, limit size of task chains
         dfs_nodes = self.phys_plan.postorder_nodes(self.phys_plan.root)
         cond3 = len(dfs_nodes) <= mpd.config.ops_per_chain
-        return cond1 and cond2 and cond3
+
+        ##rule4, split at cse... TODO in future to have all cse in same chain
+        cond4 = False
+        is_cse = self.phys_plan.cse(node_id)
+        child_cse = False
+        for i in range(len(child_ids)):
+            child_cse |= self.phys_plan.cse(child_ids[i])
+        cond4 = (is_cse and child_cse) or (not is_cse and not child_cse)
+
+        return cond1 and cond2 and cond3 and cond4
 
 
     def task_chain_new_check(self,node_id):
@@ -796,7 +806,7 @@ class Optimizer:
         #     b. mrege into task chain if parallelism same and no condition for new
         #     c. leave it if it is read op
         for node_id in dfs_nodes:
-            print(self.phys_plan.print(self.phys_plan.root, self.pr_stats, self.pr_details))
+            print(node_id, self.phys_plan.print(self.phys_plan.root, self.pr_stats, self.pr_details))
             
             if self.task_chain_merge_check(node_id):
                 child_ids = self.phys_plan.children(node_id)
@@ -846,6 +856,8 @@ class Optimizer:
                     for source_node_id in [source_node_id1, source_node_id2]:
                         self.phys_plan.add_edge(node_id, source_node_id)
                         chain_nodes.append(source_node_id)
+                else:
+                    print("ERROR child_ids > 2")
 
                 ##get first node parallelism
                 node, op, fn = self.get_node(node_id)
@@ -870,6 +882,7 @@ class Optimizer:
                     if len(child_ids) == 2:
                         self.phys_plan.remove_edge(node_id, source_node_id2)
                 self.phys_plan.replace_node(node_id, new_node_id)
+            #print("end rewrite2",node_id, self.phys_plan.print(self.phys_plan.root, self.pr_stats, self.pr_details))
 
             ##else do nothin to this node
         

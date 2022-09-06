@@ -26,7 +26,7 @@ class OpChain:
 
 @ray.remote
 class MultichainStreamExecutor:
-    def __init__(self, exid, chain_group):
+    def __init__(self, exid, chain_group, op_name):
         self.exid = exid
         self.sink_outputs = []
         self.num_chains = len(chain_group)

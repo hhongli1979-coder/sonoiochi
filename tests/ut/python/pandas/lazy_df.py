@@ -21,6 +21,7 @@ def myreduce(r1):
 files = ['test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt', 'test.txt']
 
 mpd.config.process_mode = "batch"
+mpd.config.process_mode = "stream"
 mpd.config.mode = 'lazy'
 
 df1 = mpd.DataFrame(np.arange(20).reshape(4, 5))

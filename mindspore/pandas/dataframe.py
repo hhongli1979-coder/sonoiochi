@@ -1301,10 +1301,8 @@ class DataFrame():
         if config.mode == 'lazy':
             if hashable(key):
                 #TODO: check for different value types(e.g., Series, List, ...)
-                new_node = self._qc.setitem(self, 0, key, value)
-                self.node_id = new_node.node_id
+                self._set_item(0, key, value)
                 return 
-
             else:
                 raise NotImplementedError
         if hashable(key) and key in self.columns:
@@ -1549,6 +1547,6 @@ class DataFrame():
         output_dataframe = self._qc.invert(self)
         return output_dataframe
 
-    def file_sink(self, filepath, chunksize=1):
-        output_dataframe = self._qc.file_sink(self, filepath, chunksize)
+    def file_sink(self, filepath, chunksize=1, timestamp_in_name=False):
+        output_dataframe = self._qc.file_sink(self, filepath, chunksize, timestamp_in_name)
         return output_dataframe
