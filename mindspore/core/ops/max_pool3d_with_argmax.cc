@@ -35,14 +35,6 @@ void MaxPool3DWithArgmax::Init(const std::vector<int64_t> &kernel_size, const st
   set_argmax_type(argmax_type);
 }
 
-void MaxPool3DWithArgmax::set_kernel_size(const std::vector<int64_t> &kernel_size) {
-  (void)AddAttr(kKSize, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKSize, kernel_size, name())));
-}
-
-void MaxPool3DWithArgmax::set_strides(const std::vector<int64_t> &strides) {
-  (void)AddAttr(kStrides, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStrides, strides, name())));
-}
-
 void MaxPool3DWithArgmax::set_pads(const std::vector<int64_t> &pads) { (void)AddAttr(kPads, api::MakeValue(pads)); }
 
 void MaxPool3DWithArgmax::set_dilation(const std::vector<int64_t> &dilation) {
@@ -58,22 +50,9 @@ void MaxPool3DWithArgmax::set_dilation(const std::vector<int64_t> &dilation) {
 
 void MaxPool3DWithArgmax::set_ceil_mode(bool ceil_mode) { (void)AddAttr(kCeilMode, api::MakeValue(ceil_mode)); }
 
-void MaxPool3DWithArgmax::set_format(const Format &format) {
-  int64_t f = format;
-  (void)AddAttr(kFormat, api::MakeValue(f));
-}
-
 void MaxPool3DWithArgmax::set_argmax_type(const TypeId &argmax_type) {
   int f = argmax_type;
   (void)AddAttr(kArgmaxType, api::MakeValue(f));
-}
-
-std::vector<int64_t> MaxPool3DWithArgmax::get_kernel_size() const {
-  return GetValue<std::vector<int64_t>>(GetAttr(kKSize));
-}
-
-std::vector<int64_t> MaxPool3DWithArgmax::get_strides() const {
-  return GetValue<std::vector<int64_t>>(GetAttr(kStrides));
 }
 
 std::vector<int64_t> MaxPool3DWithArgmax::get_pads() const { return GetValue<std::vector<int64_t>>(GetAttr(kPads)); }
@@ -124,13 +103,16 @@ TypeId MaxPool3DWithArgmax::get_argmax_type() const {
 TuplePtr MaxPool3DWithArgmaxInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
                                          kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_c = std::make_shared<ops::MaxPool3DWithArgmax>(prim);
+  MS_EXCEPTION_IF_NULL(prim_c);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_args[0]->BuildType(), valid_types, prim->name());
   auto output_dtype = input_args[0]->BuildType();
-  auto Targmax = GetValue<std::string>(prim->GetAttr("argmax_type"));
+  auto Targmax = prim_c->get_argmax_type();
   TypePtr argmax_dtype;
-  if (Targmax == "int32") {
+  if (Targmax == TypeId::kNumberTypeInt32) {
     argmax_dtype = std::make_shared<TensorType>(kInt32);
-  } else if (Targmax == "int64") {
+  } else if (Targmax == TypeId::kNumberTypeInt64) {
     argmax_dtype = std::make_shared<TensorType>(kInt64);
   } else {
     MS_EXCEPTION(TypeError) << "for " << prim->name() << ", The type of argmax should be int32 or int64 ";
@@ -146,17 +128,20 @@ abstract::TupleShapePtr MaxPool3DWithArgmaxInferShape(const PrimitivePtr &prim,
   const size_t kAttrW = 2;
   const size_t kInputShapeSize = 5;
   const size_t kAttrsSize = 3;
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_c = std::make_shared<ops::MaxPool3DWithArgmax>(prim);
+  MS_EXCEPTION_IF_NULL(prim_c);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   (void)CheckAndConvertUtils::CheckInteger("input x rank", SizeToLong(x_shape.size()), kEqual, kInputShapeSize,
                                            prim->name());
   auto ksize = GetValue<std::vector<int64_t>>(prim->GetAttr("ksize"));
   (void)CheckAndConvertUtils::CheckInteger("ksize rank", SizeToLong(ksize.size()), kEqual, kAttrsSize, prim->name());
-  auto strides = GetValue<std::vector<int64_t>>(prim->GetAttr("strides"));
+  auto strides = prim_c->get_strides();
   (void)CheckAndConvertUtils::CheckInteger("strides rank", SizeToLong(strides.size()), kEqual, kAttrsSize,
                                            prim->name());
-  auto pads = GetValue<std::vector<int64_t>>(prim->GetAttr("pads"));
+  auto pads = prim_c->get_pads();
   (void)CheckAndConvertUtils::CheckInteger("pads rank", SizeToLong(pads.size()), kEqual, kAttrsSize, prim->name());
-  auto dilation = GetValue<std::vector<int64_t>>(prim->GetAttr("dilation"));
+  auto dilation = prim_c->get_dilation();
   (void)CheckAndConvertUtils::CheckInteger("dilation rank", SizeToLong(dilation.size()), kEqual, kAttrsSize,
                                            prim->name());
   auto D_in = x_shape[kIndex2];
@@ -166,7 +151,8 @@ abstract::TupleShapePtr MaxPool3DWithArgmaxInferShape(const PrimitivePtr &prim,
   auto H_out = 0;
   auto W_out = 0;
   int64_t factor = 2;
-  if (GetValue<bool>(prim->GetAttr("ceil_mode")) == false) {
+  auto ceil_mode = prim_c->get_ceil_mode();
+  if (!ceil_mode) {
     // math: out = ((input + 2 * pad - dilation * (ksize - 1) - 1) / stride) + 1;
     D_out = ((D_in + factor * pads[kAttrD] - dilation[kAttrD] * (ksize[kAttrD] - 1) - 1) / strides[kAttrD]) + 1;
     H_out = ((H_in + factor * pads[kAttrH] - dilation[kAttrH] * (ksize[kAttrH] - 1) - 1) / strides[kAttrH]) + 1;
@@ -213,7 +199,7 @@ AbstractBasePtr MaxPool3DWithArgmaxInfer(const abstract::AnalysisEnginePtr &, co
   auto infer_shape = MaxPool3DWithArgmaxInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-MIND_API_OPERATOR_IMPL(MaxPool3DWithArgmax, BaseOperator);
+MIND_API_OPERATOR_IMPL(MaxPool3DWithArgmax, Pooling);
 REGISTER_PRIMITIVE_EVAL_IMPL(MaxPool3DWithArgmax, prim::kPrimMaxPool3DWithArgmax, MaxPool3DWithArgmaxInfer, nullptr,
                              true);
 }  // namespace ops

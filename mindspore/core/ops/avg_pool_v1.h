@@ -21,7 +21,7 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/base_operator.h"
+#include "ops/pooling_operator.h"
 #include "mindapi/base/types.h"
 #include "utils/check_convert_utils.h"
 
@@ -29,10 +29,10 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameAvgPoolV1 = "AvgPoolV1";
 /// \brief Average pooling operation. Refer to Python API @ref mindspore.ops.AvgPoolV1 for more details.
-class MIND_API AvgPoolV1 : public BaseOperator {
+class MIND_API AvgPoolV1 : public Pooling {
  public:
   /// \brief Constructor.
-  AvgPoolV1() : BaseOperator(kNameAvgPoolV1) { InitIOName({"value"}, {"output"}); }
+  AvgPoolV1() : Pooling(kNameAvgPoolV1) { InitIOName({"value"}, {"output"}); }
   MIND_API_BASE_MEMBER(AvgPoolV1);
 };
 

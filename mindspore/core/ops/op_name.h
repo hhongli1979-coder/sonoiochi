@@ -346,6 +346,9 @@ constexpr auto kSeed1 = "seed1";
 constexpr auto kHandle = "handle";
 constexpr auto kBatchSize = "batch_size";
 constexpr auto kDeviceNum = "device_num";
+constexpr auto kPreprocessCollapseRepeated = "preprocess_collapse_repeated";
+constexpr auto kCtcMergeRepeated = "ctc_merge_repeated";
+constexpr auto kIgnoreLongerOutputsThanInputs = "ignore_longer_outputs_than_inputs";
 
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;
