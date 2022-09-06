@@ -557,6 +557,64 @@ def get_bprop_cholesky_inverse(self):
 
     return bprop
 
+    
+_transpose = arrays.Transpose()
+_conj = math.Conj()
+@constexpr
+def _raise_value_error(*info):
+    info_str = ""
+    for obj in info:
+        info_str = info_str + f"{obj}"
+    raise ValueError(info_str)
+
+ 
+def _matrix_transpose(a):
+    dims = a.ndim
+    if dims < 2:
+        _raise_value_error(
+            "To do _matrix_transpose for input a's ndim is not greater or equal to 2, which is invalid.")
+    axes = F.make_range(0, dims)
+    axes = axes[:-2] + (axes[-1],) + (axes[-2],)
+    return _transpose(a, axes)
+
+
+def _adjoint(a):
+    return _matrix_transpose(_conj(a))
+
+
+
+@bprop_getters.register(math.Eigh)
+def get_bprop_eigh(self):
+    """Generate bprop for Eigh"""
+    batchmatmul_op = P.BatchMatMul()
+    matmul_op = P.MatMul()
+    shape_op = P.Shape()
+    uplo = self.uplo
+    eigh = math.Eigh(uplo = uplo)
+    expand_dims = arrays.ExpandDims()
+    matrix_set_diag = arrays.MatrixSetDiagV3()
+    mul_op = P.Mul()
+    sub_op = P.Sub()
+    div_op = P.Div()
+    fill = arrays.Fill()
+    def bprop(x, out, dout): 
+        l,v = out
+        dl, dv = dout
+        # 在倒数第二个维度上增加一个维度,在倒数第一个维度上增加一个维度
+        # e = l.unsqueeze(-2) - l.unsqueeze(-1); 
+        e = expand_dims(l,-2) - expand_dims(l,-1)
+        # 避免在无穷远处求导1可以是任何数，因为我们要覆盖对角线
+        # e.diagonal(0, -2, -1).fill_(1);     b.fill_(1)就表示用1填充b
+        e = fill(e.diagonal(0, -2, -1),1)
+        result =  matmul_op(_adjoint(v), dv);
+        result = mul_op(sub_op(result,_adjoint(result)),0.5)
+        # E是反对称的。用偏厄米矩阵乘以偏对称矩阵就得到了我们期望的厄米矩阵。
+        # result.div_(e);
+        result = div_op(result,e)
+        # 比如x4.copy_(x2), 将x2的数据复制到x4,并且会修改计算图,使得反向传播自动计算梯度时,计算出x4的梯度后再继续前向计算x2的梯
+        result.diagonal(0, -2, -1).copy_(dl);
+        return  matmul_op(v, matmul_op(result, _adjoint(v)));
+    return bprop
 
 @bprop_getters.register(Real)
 def get_bprop_real(self):

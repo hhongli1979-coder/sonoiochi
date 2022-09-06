@@ -6641,7 +6641,50 @@ class STFT(Primitive):
         validator.check_value_type('onesided', onesided, [bool], self.name)
         validator.check_value_type('return_complex', return_complex, [bool], self.name)
 
+class Eigh(Primitive):
+    """
+    Refer to :func:`mindspore.ops.eigh` for more detail.
 
+    Args:
+        UPLO ('L', 'U', optional)): If UPLO= 'L' (default), only the lower triangular part of the matrix is used in the computation.
+                                        If UPLO= 'U', only the upper triangular part of the matrix is used.
+
+    Inputs:
+        - **x**  (Tensor): Tensor of the matrices to be decomposed. The shape should be :math:`(*, M, M)`.
+
+    Outputs:
+        - **y1**  (Tensor) - eigen values. The shape is :math:`(*, M)`.
+        - **y2**  (Tensor) - eigen vectors. has the same shape and data type as `x`.. 
+
+    Raises:
+        TypeError: If UPLO is not the type of str.
+        TypeError: If the rank of input less than 2.
+        TypeError: If the input is not square matrix
+        TypeError: If the type of input is not one of the following dtype: mstype.float32, mstype.float64, mstype.complex64, mstype.complex128.
+
+    Supported Platforms:
+        ``Ascend````CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations import ma th_ops as math
+        >>> x = Tensor(np.array([[1,2,3],[2,4,5],[3,5,6]]).astype(np.float32))
+        >>> (y1,y2) = math.Eigh(x,uplo='L')
+        >>> print(y1)
+        [-1.03145889 0.34183186 22.68963281]
+        >>> print(y2)
+        [[-0.73697554  0.59100996 -0.32798523]
+        [-0.32798623 -0.73697573 -0.59100928]
+        [ 0.59100952  0.32798462 -0.73697627]]
+    """
+
+    @prim_attr_register
+    def __init__(self, uplo='L'):
+        self.init_prim_io_names(inputs=['x'], outputs=['y1', 'y2'])
+        validator.check_string(uplo, ['L','U'], "uplo", self.name)
+        self.add_prim_attr('uplo', self.uplo)
+        
 class CholeskySolve(Primitive):
     """
     Given its Cholesky factor `u`, solves a linear system of equations with a positive definite matrix.

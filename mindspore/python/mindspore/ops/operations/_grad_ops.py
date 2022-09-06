@@ -3670,6 +3670,13 @@ class ResizeBicubicGrad(Primitive):
                 'dtype': original_image_dtype,
                 'value': None}
 
+class EighGrad(Primitive):
+    @prim_attr_register
+    def __init__(self, uplo='L'):
+        """Initialize EighGrad."""
+        validator.check_string(uplo, ['L', 'U'], 'uplo', self.name)
+        self.init_prim_io_names(inputs=['grad', 'input_x', 'grid'], outputs=['dx', 'dgrid'])
+        self.add_prim_attr('uplo', uplo)
 
 class SparseSliceGrad(Primitive):
     r"""
