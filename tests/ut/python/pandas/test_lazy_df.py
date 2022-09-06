@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 list_of_partition_shapes = [(1, 1), (2, 2), (4, 1), (1, 4), (16, 16)]
-testing_mode = 'full'  # Option is 'quick' or 'full'
+testing_mode = 'quick'  # Option is 'quick' or 'full'
 
 
 def helper_testing_mode_manager(process_mode, concurrency, runtime, helper_op, enable_debug=False):
