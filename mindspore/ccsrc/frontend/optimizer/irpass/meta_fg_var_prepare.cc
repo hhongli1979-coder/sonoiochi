@@ -121,7 +121,7 @@ AnfNodePtr MetaFgVarPrepare::operator()(const OptimizerPtr &, const AnfNodePtr &
   }
 
   auto func_node = inputs_x[1];
-  if (!IsValueNode<FuncGraph>(func_node)) {
+  if (IsPrimitiveCNode(func_node, std::make_shared<prim::UnpackGraphPrimitive>(false, false))) {
     return nullptr;
   }
 
