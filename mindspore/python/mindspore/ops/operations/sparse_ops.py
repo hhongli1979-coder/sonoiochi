@@ -22,6 +22,10 @@ from mindspore._checkparam import Validator as validator
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 
+from ..._checkparam import Validator as validator
+from ..._checkparam import Rel
+from ...common import dtype as mstype
+from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 
 class SparseDenseCwiseAdd(Primitive):
     """
@@ -2286,3 +2290,54 @@ class SparseCountSparseOutput(Primitive):
         validator.check_value_type("binary_output", binary_output, [bool], self.name)
         validator.check_value_type("minlength", minlength, [int], self.name)
         validator.check_value_type("maxlength", maxlength, [int], self.name)
+class RaggedTensorToSparse(Primitive):  
+    r"""
+    Converts a RaggedTensor into a SparseTensor with the same values . 
+
+    Args:
+        RAGGED_RANK: the dynamic of input rt_nested_splits with type int.
+        Tsplits: A required attribute, the type is int64 . 
+
+    Inputs:
+        **rt_nested_splits**(List): A list of at least 1 Tensor objects with the same type 
+            in: int32, int64. The row_splits for the RaggedTensor. It's a dynamic input.
+        **rt_dense_values**(Tensor): A Tensor. The flat_values for the RaggedTensor Must be one of the following types: bool, int8, uint8, int16, uint16, int32, 
+            int64, double, float, float16 . 
+
+    Outputs:
+        sparse_indices: A Tensor of type int64.
+        sparse_values: A Tensor. Has the same type as rt_dense_values.
+        sparse_dense_shape: A Tensor of type int64 . 
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Raises:
+        TypeError: If the dtype of rt_dense_values is one of: bool, int8, uint8, int16, uint16, int32, int64, double, float, float16.
+        ValueError:If the Tensor num of rt_nested_splits is 0.
+        ValueError:If the dimension of rt_dense_values is 0.
+        ValueError:If The first value of ragged splits is not 0.
+        ValueError:If ragged splits should be decreasing.
+        ValueError:If final value of ragged splits must not match the length of the corresponding ragged values.
+        ValueError:If final value of each ragged split must match the length of the following ragged splits.
+
+    Examples:
+        >>> rt_nested_splits = Tensor([0, 3, 3, 5, 6], dtype=ms.int64)
+        >>> rt_dense_values = Tensor([1, 2, 3, 4, 5, 6], dtype=ms.float32)
+        >>> tensor_sparse = ops.RaggedTensorToSparse()
+        >>> out = tensor_sparse(rt_nested_splits, rt_dense_values)
+        >>> print(out)
+            sparse_indices: [[0,0],[0,1],[0,2],[2,0],[2,1],[3,0]]
+            sparse_values: [1,2,3,4,5,6]
+            sparse_dense_shape: [3,4]
+    """
+    @prim_attr_register
+    def __init__(self, Tsplits = mstype.int64, RAGGED_RANK=1):  
+        """Initialize RaggedTensorToSparse"""
+        self.init_prim_io_names(inputs=['rt_nested_splits', 'rt_dense_values'],
+                                outputs=['sparse_indices', 'sparse_values', 'sparse_dense_shape'])
+        validator.check_value_type("RAGGED_RANK", RAGGED_RANK, [int], self.name)
+        validator.check_int(RAGGED_RANK, 1, Rel.GE, "RAGGED_RANK", self.name)
+        valid_values = (mstype.int64, mstype.int32)
+        validator.check_type_name("Tsplits", Tsplits, valid_values, self.name)
+		
