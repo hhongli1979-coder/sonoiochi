@@ -364,6 +364,12 @@ constexpr const char kNameUnsortedSegmentSum[] = "UnsortedSegmentSum";
 constexpr const char kNameSpaceToBatchTF[] = "SpaceToBatchTF";
 constexpr const char kNameBatchToSpaceTF[] = "BatchToSpaceTF";
 constexpr const char kNameMaskedSelect[] = "MaskedSelect";
+constexpr const char kNameMakeTuple[] = "MakeTuple";
+constexpr const char kNameTupleGetItem[] = "TupleGetItem";
+constexpr const char kNameLoad[] = "Load";
+constexpr const char kNameDepend[] = "Depend";
+constexpr const char kNameReturn[] = "Return";
+constexpr const char kNameUpdateState[] = "UpdateState";
 
 class OpAdapterDesc;
 
