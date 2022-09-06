@@ -299,7 +299,7 @@ std::string Common::AddId(const std::string &filename, const std::string &suffix
   return s.str();
 }
 
-bool Common::SaveStringToFile(const std::string filename, const std::string string_info) {
+bool Common::SaveStringToFile(const std::string filename, const std::string string_info, bool is_append_to_end) {
   if (filename.size() >= PATH_MAX) {
     MS_LOG(ERROR) << "File path " << filename << " is too long.";
     return false;
@@ -312,7 +312,11 @@ bool Common::SaveStringToFile(const std::string filename, const std::string stri
 
   ChangeFileMode(real_path.value(), S_IRWXU);
   std::ofstream ofs;
-  ofs.open(real_path.value());
+  if (is_append_to_end) {
+    ofs.open(real_path.value(), std::ofstream::app);
+  } else {
+    ofs.open(real_path.value());
+  }
 
   if (!ofs.is_open()) {
     MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!" << ErrnoToString(errno);

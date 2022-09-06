@@ -216,6 +216,8 @@ class DynamicMemPoolBestFit {
   // Erase the idle memory buf by size and device address when idle memory buf is combined.
   void EraseIdleMemBuf(size_t size, const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mng) const;
 
+  void RecordAllocationOfMem(const DeviceMemPtr &addr, size_t size, bool from_persistent_mem, bool is_alloc);
+
   // Support multi-thread.
   std::mutex mutex_;
   MemStatusManagerPtr persistent_mem_{nullptr};

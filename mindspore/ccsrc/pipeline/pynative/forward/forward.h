@@ -113,6 +113,8 @@ class ForwardExecutor {
   // Check sync condition in heterogeneous
   void CheckIfNeedSyncForHeterogeneous(const std::string &cur_target);
 
+  void RecordExecutorProcess(std::string record_str, const py::object &cell);
+
  private:
   bool init_{false};
   bool lazy_build_{false};

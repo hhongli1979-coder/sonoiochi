@@ -21,7 +21,9 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/scoped_long_running.h"
+#include "include/common/debug/common.h"
 #include "backend/graph_compiler/transform.h"
+#include "include/common/debug/env_config_parser.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
@@ -367,9 +369,34 @@ void ForwardExecutor::ExecuteLazyTask() {
 
 void ForwardExecutor::ProcessBeforeNewGraph(const py::object &cell, const py::args &args) {
   if (py::isinstance<Cell>(cell)) {
+    if (IsFirstCell()) {
+      RecordExecutorProcess("new graph first cell", cell);
+    }
     PushForwardCell(cell);
   }
   dynamic_shape()->SetFeedDynamicInputAbs(cell, args);
+}
+
+void ForwardExecutor::RecordExecutorProcess(std::string record_str, const py::object &cell) {
+#ifdef ENABLE_DUMP_IR
+  if (!mindspore::EnvConfigParser::GetInstance().pynative_memory_dump_enable()) {
+    return;
+  }
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
+  std::string filename = GetSaveGraphsPathName("dynamic_mem_info.txt", save_graphs_path);
+
+  record_str.append(", cell name:");
+
+  auto cell_ptr = py::cast<CellPtr>(cell);
+  if (cell_ptr != nullptr) {
+    record_str.append(cell_ptr->name());
+  }
+
+  (void)Common::SaveStringToFile(filename, record_str, true);
+#endif
 }
 
 void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::args &args) {
