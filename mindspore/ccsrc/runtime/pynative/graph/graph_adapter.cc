@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "runtime/pynative/graph_adapter.h"
+#include "runtime/pynative/graph/graph_adapter.h"
 
 #include <string>
 #include <memory>

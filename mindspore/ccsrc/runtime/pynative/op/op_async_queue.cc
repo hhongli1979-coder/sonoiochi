@@ -14,24 +14,24 @@
  * limitations under the License.
  */
 
-#include "runtime/pynative/op_executor.h"
+#include "runtime/pynative/op/op_async_queue.h"
 
 namespace mindspore::runtime {
-OpExecutor &OpExecutor::GetInstance() {
-  static OpExecutor instance;
+OpAsyncQueue &OpAsyncQueue::GetInstance() {
+  static OpAsyncQueue instance;
   return instance;
 }
 
-OpExecutor::OpExecutor() { worker_ = std::make_shared<std::thread>(&OpExecutor::WorkerLoop, this); }
+OpAsyncQueue::OpAsyncQueue() { worker_ = std::make_shared<std::thread>(&OpAsyncQueue::WorkerLoop, this); }
 
-OpExecutor::~OpExecutor() { WorkerJoin(); }
+OpAsyncQueue::~OpAsyncQueue() { WorkerJoin(); }
 
-void OpExecutor::Register(const std::function<void()> &callback) {
+void OpAsyncQueue::Register(const std::function<void()> &callback) {
   batch_build_callback_ = callback;
   registered_ = true;
 }
 
-void OpExecutor::Reset() {
+void OpAsyncQueue::Reset() {
   ClearResources();
   batch_build_callback_ = nullptr;
   registered_ = false;
@@ -46,7 +46,7 @@ void OpExecutor::Reset() {
   }
 }
 
-void OpExecutor::ClearResources() {
+void OpAsyncQueue::ClearResources() {
   MS_LOG(DEBUG) << "Start clear tasks";
   std::lock_guard<std::mutex> lock(task_mutex_);
   ClearRunOpTasks();
@@ -59,7 +59,7 @@ void OpExecutor::ClearResources() {
   MS_LOG(DEBUG) << "End clear tasks";
 }
 
-void OpExecutor::WaitForBuild() {
+void OpAsyncQueue::WaitForBuild() {
   if (!executing_) {
     ExecuteGuard guard;
     if (batch_build_callback_ != nullptr) {
@@ -68,7 +68,7 @@ void OpExecutor::WaitForBuild() {
   }
 }
 
-void OpExecutor::WaitForRun() {
+void OpAsyncQueue::WaitForRun() {
   MS_LOG(DEBUG) << "Start";
   std::unique_lock<std::mutex> lock(task_mutex_);
   task_cond_var_.wait(lock, [this]() { return op_run_tasks_.empty(); });
@@ -76,24 +76,24 @@ void OpExecutor::WaitForRun() {
   MS_LOG(DEBUG) << "All task finish";
 }
 
-void OpExecutor::Wait() {
+void OpAsyncQueue::Wait() {
   WaitForBuild();
   WaitForRun();
 }
 
-void OpExecutor::PushOpBuildTask(const std::shared_ptr<OpBuildTask> &op_build_task) {
+void OpAsyncQueue::PushOpBuildTask(const std::shared_ptr<OpBuildTask> &op_build_task) {
   std::lock_guard<std::mutex> lock(task_mutex_);
   op_build_tasks_.push_back(op_build_task);
 }
 
-void OpExecutor::PushOpRunTask(const std::shared_ptr<OpTask> &op_run_task) {
+void OpAsyncQueue::PushOpRunTask(const std::shared_ptr<OpTask> &op_run_task) {
   std::lock_guard<std::mutex> lock(task_mutex_);
   op_run_tasks_.push(op_run_task);
   actor_in_queue_.insert(op_run_task->context()->graph_id());
   task_cond_var_.notify_all();
 }
 
-void OpExecutor::ClearOpBuildTasks() {
+void OpAsyncQueue::ClearOpBuildTasks() {
   std::lock_guard<std::mutex> lock(task_mutex_);
   for (auto &task : op_build_tasks_) {
     task->SetBuildReady(true);
@@ -102,28 +102,28 @@ void OpExecutor::ClearOpBuildTasks() {
   MS_LOG(DEBUG) << "Clear build task";
 }
 
-bool OpExecutor::BuildQueueEmpty() {
+bool OpAsyncQueue::BuildQueueEmpty() {
   std::lock_guard<std::mutex> lock(task_mutex_);
   return op_build_tasks_.empty();
 }
 
-bool OpExecutor::RunQueueEmpty() {
+bool OpAsyncQueue::RunQueueEmpty() {
   std::lock_guard<std::mutex> lock(task_mutex_);
   return op_run_tasks_.empty();
 }
 
-bool OpExecutor::BuildQueueFull() {
+bool OpAsyncQueue::BuildQueueFull() {
   std::lock_guard<std::mutex> lock(task_mutex_);
   return op_build_tasks_.size() > kMaxQueueSize;
 }
 
-bool OpExecutor::ActorInQueue(GraphId graph_id) {
+bool OpAsyncQueue::ActorInQueue(GraphId graph_id) {
   std::lock_guard<std::mutex> lock(task_mutex_);
   auto iter = actor_in_queue_.find(graph_id);
   return iter != actor_in_queue_.end();
 }
 
-void OpExecutor::ClearRunOpTasks() {
+void OpAsyncQueue::ClearRunOpTasks() {
   actor_in_queue_.clear();
   std::queue<std::shared_ptr<OpTask>> empty;
   // No need to worry about ExitOpTask.
@@ -131,7 +131,7 @@ void OpExecutor::ClearRunOpTasks() {
   std::swap(op_run_tasks_, empty);
 }
 
-void OpExecutor::WorkerLoop() {
+void OpAsyncQueue::WorkerLoop() {
   while (true) {
     std::shared_ptr<OpTask> task;
     {
@@ -171,7 +171,7 @@ void OpExecutor::WorkerLoop() {
   }
 }
 
-void OpExecutor::WorkerJoin() {
+void OpAsyncQueue::WorkerJoin() {
   try {
     // Avoid worker thread join itself which will cause deadlock
     if (worker_->joinable() && worker_->get_id() != std::this_thread::get_id()) {

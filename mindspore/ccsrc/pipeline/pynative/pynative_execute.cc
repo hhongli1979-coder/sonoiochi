@@ -22,8 +22,8 @@
 #include "include/common/pybind_api/api_register.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "pipeline/jit/pass.h"
-#include "runtime/pynative/op_executor.h"
-#include "runtime/pynative/op_compiler.h"
+#include "runtime/pynative/op/op_async_queue.h"
+#include "runtime/pynative/op/op_compiler.h"
 #include "ir/cell.h"
 
 namespace mindspore::pynative {
@@ -142,7 +142,7 @@ void PyNativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
 
 void PyNativeExecutor::ClearRes() {
   MS_LOG(DEBUG) << "Clear all res";
-  runtime::OpExecutor::GetInstance().Reset();
+  runtime::OpAsyncQueue::GetInstance().Reset();
   pynative::OpCompiler::GetInstance().ClearAllCache();
 
   // Maybe exit in runop step

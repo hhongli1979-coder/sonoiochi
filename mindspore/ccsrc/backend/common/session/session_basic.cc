@@ -55,7 +55,7 @@
 #include "abstract/abstract_value.h"
 #endif
 #include "backend/common/session/session_factory.h"
-#include "runtime/pynative/op_executor.h"
+#include "runtime/pynative/op/op_async_queue.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #include "debug/debugger/proto_exporter.h"
@@ -1508,15 +1508,15 @@ void SessionBasic::GetRefCount(const KernelGraph *graph, std::map<KernelWithInde
   }
 }
 
-void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
-                                              std::map<std::string, size_t> *forward_op_output_tensor_id) const {
+mindspore::HashMap<std::string, size_t> SessionBasic::GetForwardOpOutputRefCount(
+  const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  mindspore::HashMap<std::string, size_t> tensor_ref_count;
   // Cpu can not clear device address, because it's device address and host address is the same
   if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
-    return;
+    return tensor_ref_count;
   }
-  MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
   for (const auto &kernel : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
     const auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
@@ -1531,7 +1531,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
           continue;
         }
         if (tensor->is_forward_output()) {
-          (*forward_op_output_tensor_id)[tensor->id()] += 1;
+          tensor_ref_count[tensor->id()] += 1;
         }
       }
     }
@@ -1540,14 +1540,15 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
   for (const auto &tensor : inputs) {
     MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->is_forward_output()) {
-      (*forward_op_output_tensor_id)[tensor->id()] += 1;
+      tensor_ref_count[tensor->id()] += 1;
     }
   }
-  MS_LOG(DEBUG) << "Forward op output tensor in bprop graph size " << forward_op_output_tensor_id->size();
+  MS_LOG(DEBUG) << "Forward op output tensor in bprop graph size " << tensor_ref_count.size();
+  return tensor_ref_count;
 }
 
 void SessionBasic::ReleaseForwardOpOutput(const std::vector<tensor::TensorPtr> &input_tensors,
-                                          std::map<std::string, size_t> *forward_op_output_tensor_id) const {
+                                          mindspore::HashMap<std::string, size_t> *forward_op_output_tensor_id) const {
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
   for (const auto &tensor : input_tensors) {
     auto it = forward_op_output_tensor_id->find(tensor->id());
@@ -2651,9 +2652,8 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
   graph_output_info.graph_outputs = outputs;
   CreateOutputPlaceholder(kernel_graph, inputs, graph_output_info.graph_outputs, &graph_output_info.output_indexes);
   std::map<KernelWithIndex, size_t> cnode_refcount;
-  std::map<std::string, size_t> forward_op_output_tensor_id;
   GetRefCount(kernel_graph.get(), &cnode_refcount);
-  GetForwardOpOutputRefCount(kernel_graph.get(), inputs, &forward_op_output_tensor_id);
+  auto forward_op_output_tensor_id = GetForwardOpOutputRefCount(kernel_graph.get(), inputs);
   BuildOpsInGraph(graph_id, parameter_index, inputs, cnode_refcount);
 
   std::map<KernelWithIndex, tensor::TensorPtr> op_output_map;
@@ -2944,7 +2944,7 @@ void SessionBasic::AddGradAddrToBucket(const GraphId &graph_id, const std::vecto
     free_bucket->AddGradTensor(tensor);
     if (free_bucket->full()) {
       // AllReduce need to wait for the kernel execution of bprop to complete.
-      runtime::OpExecutor::GetInstance().Wait();
+      runtime::OpAsyncQueue::GetInstance().Wait();
       MS_LOG(INFO) << "bucket is full";
       free_bucket->Launch();
       free_bucket_index = ++free_bucket_iter->second;

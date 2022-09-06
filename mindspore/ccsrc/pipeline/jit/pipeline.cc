@@ -63,7 +63,7 @@
 #include "backend/common/session/executor_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
-#include "runtime/pynative/op_executor.h"
+#include "runtime/pynative/op/op_async_queue.h"
 #include "runtime/device/stream_synchronizer.h"
 #include "distributed/collective/collective_manager.h"
 
@@ -1728,7 +1728,7 @@ void MemoryRecycle() {
 }
 
 void ClearResPart1() {
-  runtime::OpExecutor::GetInstance().WorkerJoin();
+  runtime::OpAsyncQueue::GetInstance().WorkerJoin();
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();

@@ -22,10 +22,10 @@
 #include <functional>
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/device/device_address_utils.h"
-#include "runtime/pynative/op_executor.h"
+#include "runtime/pynative/op/op_async_queue.h"
 #include "runtime/device/device_address.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op/op_runtime_info.h"
 #include "include/common/utils/convert_utils.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "utils/ms_context.h"
@@ -579,13 +579,10 @@ void GraphCompiler::CalculateRefCount(const KernelGraphPtr &graph, std::map<Kern
   session_->GetRefCount(graph.get(), ref_count);
 }
 
-void GraphCompiler::CalculateForwardOpOutputCount(const KernelGraphPtr &graph,
-                                                  const std::vector<tensor::TensorPtr> &inputs,
-                                                  std::map<std::string, size_t> *forward_op_output_tensor_id) const {
+mindspore::HashMap<std::string, size_t> GraphCompiler::CalculateForwardOpOutputCount(
+  const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs) const {
   MS_EXCEPTION_IF_NULL(session_);
-  MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
-  forward_op_output_tensor_id->clear();
-  session_->GetForwardOpOutputRefCount(graph.get(), inputs, forward_op_output_tensor_id);
+  return session_->GetForwardOpOutputRefCount(graph.get(), inputs);
 }
 
 void GraphCompiler::UpdateRefCount(const std::set<KernelWithIndex> &input_kernels_with_index,
@@ -593,13 +590,6 @@ void GraphCompiler::UpdateRefCount(const std::set<KernelWithIndex> &input_kernel
                                    std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map) const {
   MS_EXCEPTION_IF_NULL(session_);
   session_->HandleOpInputs(input_kernels_with_index, ref_count, op_output_map);
-}
-
-void GraphCompiler::UpdateForwardOpOutputRefCount(const std::vector<tensor::TensorPtr> &input_tensor,
-                                                  std::map<std::string, size_t> *forward_op_output_tensor_id) const {
-  MS_EXCEPTION_IF_NULL(session_);
-  MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
-  session_->ReleaseForwardOpOutput(input_tensor, forward_op_output_tensor_id);
 }
 
 void GraphCompiler::RecoverGraphOutput(const AnfNodePtr &kernel, const VectorRef &op_outputs,

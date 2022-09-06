@@ -27,7 +27,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op/op_runtime_info.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "frontend/operator/ops.h"
