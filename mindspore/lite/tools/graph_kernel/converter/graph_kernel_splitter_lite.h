@@ -22,7 +22,7 @@
 namespace mindspore::graphkernel {
 class GraphKernelSplitterWithTuning : public GraphKernelSplitter {
  public:
-  GraphKernelSplitterWithTuning() = default;
+  GraphKernelSplitterWithTuning();
   ~GraphKernelSplitterWithTuning() = default;
   bool Run(const FuncGraphPtr &func_graph) override;
   SplitSchemerPtr GetSplitSchema(const std::string &processor) override;
@@ -31,7 +31,8 @@ class GraphKernelSplitterWithTuning : public GraphKernelSplitter {
   bool StartTuning(const std::string &dir_path) const;
 
   std::string tuning_path_;
-  bool tuning_flag_{true};
+  bool tuning_flag_{false};
+  size_t tuning_level_{0};
 };
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_GRAPH_KERNEL_SPLITTER_LITE_H_

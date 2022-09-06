@@ -111,11 +111,6 @@ class GraphKernelFlags {
   bool enable_debug_mode{false};
 
   /**
-   * Enable conv tuning on mindspore lite.
-   */
-  bool enable_lite_conv_tuning{false};
-
-  /**
    * Expand and cluster AKG's operators by level.
    */
   unsigned int fusion_ops_level{OpLevel_0};
@@ -141,13 +136,6 @@ class GraphKernelFlags {
    * If set negative, default value(20 on GPU/CPU, 10 on Ascend) will be used.
    */
   int reduce_fuse_depth{-1};
-
-  /**
-   * Online tuning level, value from 0 to 3.
-   * 0: Disable online tuning
-   * 1-3: The higher level, the larger tuning space, and the more time it takes.
-   */
-  unsigned int online_tuning{0};
 
   /**
    * Cpu refer thread num for conv and graph split tuning, default is 8.
@@ -247,6 +235,14 @@ class GraphKernelFlags {
    * The format is "stage_id.pass_id" or "stage_name.pass_name", which corresponds to the ir filename.
    */
   std::vector<std::string> disable_pass;
+
+  /**
+   * Online tuning options. the following options can be set, saperated by commas.
+   * "split": enable graph split tuning.
+   * "tiling": enable op-tiling tuning, if set, the "split" tuning is auto enabled.
+   * "convlayout": enable conv's layout tuning.
+   */
+  std::vector<std::string> online_tuning;
 
  private:
   GraphKernelFlags(const std::string &graph_kernel_flags, bool enable_graph_kernel)

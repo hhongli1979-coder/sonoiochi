@@ -26,6 +26,19 @@
 #include "tools/graph_kernel/converter/akg/akg_build.h"
 
 namespace mindspore::graphkernel {
+constexpr size_t kTuningLvSplit = 1;
+constexpr size_t kTuningLvTiling = 2;
+
+GraphKernelSplitterWithTuning::GraphKernelSplitterWithTuning() {
+  auto &online_tuning = GraphKernelFlags::GetInstance().online_tuning;
+  if (std::find(online_tuning.cbegin, online_tuning.cend(), "tiling") != online_tuning.cend()) {
+    tuning_level_ = kTuningLvTiling;
+  } else if (std::find(online_tuning.cbegin, online_tuning.cend(), "split") != online_tuning.cend()) {
+    tuning_level_ = kTuningLvSplit;
+  }
+  tuning_flag_ = (tuning_level_ > 0);
+}
+
 SplitSchemerPtr GraphKernelSplitterWithTuning::GetSplitSchema(const std::string &processor) {
   if (tuning_flag_) {
     return std::make_shared<TuningSplitSchemer>(tuning_path_);
@@ -38,7 +51,7 @@ bool GraphKernelSplitterWithTuning::StartTuning(const std::string &dir_path) con
   attrs << "{";
   attrs << "\'repository_path\':\'" << dir_path << "\'";
   if (common::GetEnv("MS_DEV_GRAPH_KERNEL_SPLIT_DEBUG_TUNING") != "on") {
-    attrs << ",\'online_tuning\':" << GraphKernelFlags::GetInstance().online_tuning;
+    attrs << ",\'online_tuning\':" << tuning_level_;
   }
   attrs << "}";
   std::ostringstream py_cmd;
@@ -96,8 +109,7 @@ void SignTunedGraphs(const FuncGraphPtr &func_graph) {
 }
 
 bool GraphKernelSplitterWithTuning::Run(const FuncGraphPtr &func_graph) {
-  if (GraphKernelFlags::GetInstance().online_tuning == 0) {
-    tuning_flag_ = false;
+  if (!tuning_flag_) {
     return GraphKernelSplitter::Run(func_graph);
   }
   auto todos = TopoSort(func_graph->get_return());
