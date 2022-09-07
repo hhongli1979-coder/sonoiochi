@@ -263,7 +263,12 @@ class Executor:
             return self.input[0]
 
     def run_aux(self, node_id, **kwargs):
-        return self.input[0]
+        child_ids = self.plan.children(node_id)
+        if child_ids:
+            df = self.plan.result(child_ids[0])
+            return df
+        else:
+            return self.input[0]
 
     def run(self, df_list):
         '''

@@ -277,9 +277,6 @@ class DirectedGraph:
             inner_plan.graph.add_node(node_id, id=node_id, name=node['name'], func=node['func'],
                                 stats=node['stats'], args=node['args'])
 
-            inner_plan.add_edge(node_id, inner_plan.root)
-            if inner_plan.root_2:
-                inner_plan.add_edge(node_id, inner_plan.root_2)
             # add node_id's children to the inner plan:
             children = self.children(node_id)
             for child_id in children:
@@ -294,6 +291,13 @@ class DirectedGraph:
                     # dfs_nodes = inner_plan.postorder_nodes(inner_plan.root)
                     # inner_plan.add_edge(dfs_nodes[0], child_id)
                     break
+            
+            if inner_plan.root_2:
+                inner_plan.add_edge(node_id, inner_plan.root_2)
+            inner_plan.add_edge(node_id, inner_plan.root)
+            
+            
+            
                     
             inner_plan.root = node_id
             inner_plan.root_2 = None
