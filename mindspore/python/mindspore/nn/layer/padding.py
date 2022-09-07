@@ -86,7 +86,7 @@ def _check(input_shape, padding, name):
         if item[1] < -input_shape[index]:
             msg = "For '{}', the shape of input after padding must be positive, the input shape is {}, " \
                   "value of parameter 'padding' applied to the {} dimension of input must " \
-                  "no less than -{}, but got {}".format(name, input_shape, dim_name, input_shape[index], item[0])
+                  "no less than -{}, but got {}".format(name, input_shape, dim_name, input_shape[index], item[1])
             raise ValueError(msg)
         if input_shape[index] + item[0] + item[1] <= 0:
             msg = "For '{}', the shape of input after padding must be positive, the input shape is {}, " \
@@ -221,12 +221,12 @@ class ConstantPad1d(_ConstantPadNd):
     Using a given constant value to pads the last dimensions of input tensor.
 
     Args:
-        padding (union[int, tuple]): The padding size to pad the last dimension of input tensor.
+        padding (Union[int, tuple]): The padding size to pad the last dimension of input tensor.
             If is int, uses the same padding in both boundaries of input's last dimension.
             If a 2-tuple, uses (padding_0, padding_1) to pad. If the input is `x`, the size of last
             dimension of output is :math:`padding\_0 + x.shape[-1] + padding\_1`. The remaining dimensions
             of the output are consistent with those of the input.
-        value (union[int, float]): Padding value.
+        value (Union[int, float]): Padding value.
 
     Returns:
         Tensor, the tensor after padding.
@@ -299,13 +299,13 @@ class ConstantPad2d(_ConstantPadNd):
     Using a given constant value to pads the last two dimensions of input tensor.
 
     Args:
-        padding (union[int, tuple]): The padding size to pad the last two dimensions of input tensor.
+        padding (Union[int, tuple]): The padding size to pad the last two dimensions of input tensor.
             If is int, uses the same padding in boundaries of input's last two dimensions.
             If is tuple and length of padding is 4 uses (padding_0, padding_1, padding_2, padding_3) to pad.
             If the input is `x`, the size of last dimension of output is :math:`padding\_0 + x.shape[-1] + padding\_1`.
             The size of penultimate dimension of output is :math:`padding\_2 + x.shape[-2] + padding\_3`.
             The remaining dimensions of the output are consistent with those of the input.
-        value (union[int, float]): Padding value.
+        value (Union[int, float]): Padding value.
 
     Returns:
         Tensor, the tensor after padding.
@@ -351,7 +351,7 @@ class ConstantPad3d(_ConstantPadNd):
     Using a given constant value to pads the last three dimensions of input tensor.
 
     Args:
-        padding (union[int, tuple]): The padding size to pad the last three dimensions of input tensor.
+        padding (Union[int, tuple]): The padding size to pad the last three dimensions of input tensor.
             If is int, uses the same padding in boundaries of input's last three dimensions.
             If is tuple and length of padding is 6 uses
             (padding_0, padding_1, padding_2, padding_3, padding_4, padding_5) to pad. If the input is `x`,
@@ -359,7 +359,7 @@ class ConstantPad3d(_ConstantPadNd):
             The size of penultimate dimension of output is :math:`padding\_2 + x.shape[-2] + padding\_3`.
             The size of 3rd to last dimension of output is :math:`padding\_4 + x.shape[-3] + padding\_5`.
             The remaining dimensions of the output are consistent with those of the input.
-        value (union[int, float]): Padding value.
+        value (Union[int, float]): Padding value.
 
     Returns:
         Tensor, the tensor after padding.
@@ -542,7 +542,7 @@ class ZeroPad2d(_ConstantPadNd):
     Pads the last two dimensions of input tensor with zero.
 
     Args:
-        padding (union[int, tuple]): The padding size to pad the last two dimensions of input tensor.
+        padding (Union[int, tuple]): The padding size to pad the last two dimensions of input tensor.
             If is int, uses the same padding in boundaries of input's last two dimensions.
             If is tuple and length of padding is 4 uses (padding_0, padding_1, padding_2, padding_3) to pad.
             If the input is `x`, the size of last dimension of output is :math:`padding\_0 + x.shape[-1] + padding\_1`.

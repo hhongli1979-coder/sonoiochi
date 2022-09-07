@@ -19,16 +19,18 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.communication import get_rank, get_group_size
 from mindspore.parallel._utils import _get_enable_parallel_optimizer, _get_grad_accumulation_shard
-from .. import operations as P
-from ...common.tensor import RowTensor
-from ..composite.multitype_ops.zeros_like_impl import zeros_like
-from ..operations.comm_ops import (AllGather, _MiniStepAllGather, _HostAllGather, AllReduce, NeighborExchange, AlltoAll, NeighborExchangeV2,
-                                   Broadcast, _GetTensorSlice, _MirrorOperator, _MirrorMiniStepOperator, ReduceOp,
-                                   ReduceScatter, _HostReduceScatter, _VirtualDiv, _VirtualAdd, _AllSwap,
-                                   _VirtualAssignAdd, _VirtualAccuGrad, _MirrorMicroStepOperator, _MicroStepAllGather)
-from .grad_base import bprop_getters
-from ..operations._inner_ops import Send, Receive
-from ..operations import _grad_ops as G
+from mindspore.ops import operations as P
+from mindspore.ops.operations._inner_ops import Send, Receive
+from mindspore.common.tensor import RowTensor
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from mindspore.ops.operations.comm_ops import (AllGather, _MiniStepAllGather, _HostAllGather, AllReduce,
+                                               NeighborExchange, AlltoAll, NeighborExchangeV2, Broadcast,
+                                               _GetTensorSlice, _MirrorOperator, _MirrorMiniStepOperator, ReduceOp,
+                                               ReduceScatter, _HostReduceScatter, _VirtualDiv, _VirtualAdd, _AllSwap,
+                                               _VirtualAssignAdd, _VirtualAccuGrad, _MirrorMicroStepOperator,
+                                               _MicroStepAllGather)
+from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops.operations import _grad_ops as G
 
 
 @bprop_getters.register(AllReduce)
@@ -234,7 +236,9 @@ def get_bprop_all_gather(self):
         instance_name = "grad_" + self.instance_name
         reduce_scatter.set_prim_instance_name(instance_name)
     mean_flag = self.get_attr_dict()["mean_flag"]
-    scale = 1 / self.rank_size
+    if self.rank_size == 0:
+        raise ValueError(f"The 'rank_size' can not be zero, but got {self.rank_size}.")
+    scale = 1.0 / self.rank_size
 
     def bprop(x, out, dout):
         dx = reduce_scatter(dout)
@@ -293,7 +297,7 @@ def get_bprop_micro_step_all_gather(self):
     fusion = self.get_attr_dict()["fusion"]
     mean_flag = self.get_attr_dict()["mean_flag"]
     do_mirror = self.get_attr_dict()["do_mirror"]
-    scale = 1 / self.rank_size
+    scale = 1.0 / self.rank_size
     all_reduce = AllReduce(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
     rank = get_rank(self.group)
     dev_num = get_group_size(self.group)

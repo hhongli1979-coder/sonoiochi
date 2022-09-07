@@ -19,6 +19,8 @@ import os
 import sys
 import ast
 import tempfile
+import importlib
+
 import astunparse
 
 from mindspore.nn import Cell
@@ -84,6 +86,7 @@ class FieldFinder(AstFinder):
         self._field_name = ""
 
     def visit_Attribute(self, node: ast.Attribute) -> Any:
+        """Visit a node of type ast.Attribute."""
         value = node.value
         if not isinstance(value, ast.Name):
             return super(FieldFinder, self).generic_visit(node)
@@ -115,6 +118,7 @@ class IfFixer(ast.NodeTransformer):
     """
 
     def visit_If(self, node: ast.If) -> Any:
+        """Visit a node of type ast.If."""
         if not node.body and node.orelse:
             node.body.append(ast.Pass())
         return super().generic_visit(node)
@@ -272,6 +276,7 @@ class SymbolTree(Observer, Observable):
                 allow_class_name.append(sub_stree._class_ast.name)
 
     def finish_build(self):
+        """Add Event.TopologicalChangeEvent event when build is finished."""
         self.add_event(Event.TopologicalChangeEvent)
 
     def get_ori_cls_name(self) -> str:
@@ -395,9 +400,11 @@ class SymbolTree(Observer, Observable):
         return self._origin_network
 
     def get_global_vars(self):
+        """Get global variables."""
         return self._global_vars
 
     def add_global_vars(self, key: str, value):
+        """Add global variables."""
         if self._global_vars.get(key) is not None:
             logger.info(f"The key '{key}' is duplicated")
             return
@@ -421,9 +428,9 @@ class SymbolTree(Observer, Observable):
         while True:
             try:
                 n = next(it)
-                yield n
             except StopIteration:
                 return None
+            yield n
 
     def get_node(self, node_name: str) -> Optional[Node]:
         """
@@ -1212,7 +1219,7 @@ class SymbolTree(Observer, Observable):
         tmp_module_path, tmp_module_file = os.path.split(tmp_file_name)
         tmp_module_name = tmp_module_file[:-3]
         sys.path.append(tmp_module_path)
-        tmp_module = __import__(tmp_module_name)
+        tmp_module = importlib.import_module(tmp_module_name)
         network_cls = getattr(tmp_module, self._opt_cls_name)
         if network_cls is None:
             raise RuntimeError("Can not find network class:", self._opt_cls_name)

@@ -28,7 +28,8 @@ int ActivationNPUOp::IsSupport(const schema::Primitive *primitive, const std::ve
   if (act_type_ != schema::ActivationType_RELU && act_type_ != schema::ActivationType_RELU6 &&
       act_type_ != schema::ActivationType_SIGMOID && act_type_ != schema::ActivationType_TANH &&
       act_type_ != schema::ActivationType_HSIGMOID && act_type_ != schema::ActivationType_LEAKY_RELU &&
-      act_type_ != schema::ActivationType_SWISH && act_type_ != schema::ActivationType_ELU) {
+      act_type_ != schema::ActivationType_SWISH && act_type_ != schema::ActivationType_ELU &&
+      act_type_ != schema::ActivationType_GELU) {
     MS_LOG(WARNING) << "Unsupported activation type for activation op " << name_ << "when running npu";
     return RET_NOT_SUPPORT;
   }
@@ -84,6 +85,7 @@ int ActivationNPUOp::SetNPUInputs(
       mul_->SetInput(1, *in_op, itr->second.second);
     }
   } else {
+    CHECK_LESS_RETURN(npu_inputs.size(), 1);
     act_->set_input_x(*npu_inputs[0]);
     if (act_type_ == schema::ActivationType_SWISH) {
       MS_ASSERT(mul_ != nullptr);

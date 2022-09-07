@@ -13,7 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """version and config check"""
+from __future__ import absolute_import
 import os
+import platform
 import sys
 import time
 import subprocess
@@ -25,6 +27,7 @@ import numpy as np
 from mindspore import log as logger
 from ..version import __version__
 from ..default_config import __package_name__
+
 
 class EnvChecker(metaclass=ABCMeta):
     """basic class for environment check"""
@@ -60,6 +63,38 @@ class GPUEnvChecker(EnvChecker):
 
     def check_env(self, e):
         raise e
+
+    def check_version(self):
+        """Check cuda version."""
+        version_match = False
+        if self._check_version():
+            version_match = True
+        if not version_match:
+            if self.v == "0":
+                logger.warning("Can not found cuda libs, please confirm that the correct "
+                               "cuda version has been installed, you can refer to the "
+                               "installation guidelines: https://www.mindspore.cn/install")
+            else:
+                logger.warning(f"MindSpore version {__version__} and cuda version {self.v} does not match, "
+                               "CUDA version [{self.version}] are supported by MindSpore officially. "
+                               "Please refer to the installation guide for version matching "
+                               "information: https://www.mindspore.cn/install.")
+        nvcc_version = self._get_nvcc_version(False)
+        if nvcc_version and (nvcc_version not in self.version):
+            logger.warning(f"MindSpore version {__version__} and nvcc(cuda bin) version {nvcc_version} "
+                           "does not match, please refer to the installation guide for version matching "
+                           "information: https://www.mindspore.cn/install")
+        cudnn_version = self._get_cudnn_version()
+        if cudnn_version and int(cudnn_version) < 760:
+            logger.warning(f"MindSpore version {__version__} and cudDNN version {cudnn_version} "
+                           "does not match, please refer to the installation guide for version matching "
+                           "information: https://www.mindspore.cn/install. The recommended version is "
+                           "CUDA10.1 with cuDNN7.6.x and CUDA11.1 with cuDNN8.0.x")
+        if cudnn_version and int(cudnn_version) < 800 and int(str(self.v).split('.')[0]) > 10:
+            logger.warning(f"CUDA version {self.v} and cuDNN version {cudnn_version} "
+                           "does not match, please refer to the installation guide for version matching "
+                           "information: https://www.mindspore.cn/install. The recommended version is "
+                           "CUDA11.1 with cuDNN8.0.x")
 
     def set_env(self):
         return
@@ -111,7 +146,7 @@ class GPUEnvChecker(EnvChecker):
                 if len(cudnn_version) == 2:
                     cudnn_version.append('0')
                 break
-        version_str = ''.join([n for n in cudnn_version])
+        version_str = ''.join(cudnn_version)
         return version_str[0:3]
 
     def _get_cudart_version(self):
@@ -126,38 +161,6 @@ class GPUEnvChecker(EnvChecker):
                 self.v = ls_cudart.stdout.split('/')[-1].strip('libcudart.so.').strip()
                 break
         return self.v
-
-    def check_version(self):
-        """Check cuda version."""
-        version_match = False
-        if self._check_version():
-            version_match = True
-        if not version_match:
-            if self.v == "0":
-                logger.warning("Can not found cuda libs, please confirm that the correct "
-                               "cuda version has been installed, you can refer to the "
-                               "installation guidelines: https://www.mindspore.cn/install")
-            else:
-                logger.warning(f"MindSpore version {__version__} and cuda version {self.v} does not match, "
-                               "CUDA version [{self.version}] are supported by MindSpore officially. "
-                               "Please refer to the installation guide for version matching "
-                               "information: https://www.mindspore.cn/install.")
-        nvcc_version = self._get_nvcc_version(False)
-        if nvcc_version and (nvcc_version not in self.version):
-            logger.warning(f"MindSpore version {__version__} and nvcc(cuda bin) version {nvcc_version} "
-                           "does not match, please refer to the installation guide for version matching "
-                           "information: https://www.mindspore.cn/install")
-        cudnn_version = self._get_cudnn_version()
-        if cudnn_version and int(cudnn_version) < 760:
-            logger.warning(f"MindSpore version {__version__} and cudDNN version {cudnn_version} "
-                           "does not match, please refer to the installation guide for version matching "
-                           "information: https://www.mindspore.cn/install. The recommended version is "
-                           "CUDA10.1 with cuDNN7.6.x and CUDA11.1 with cuDNN8.0.x")
-        if cudnn_version and int(cudnn_version) < 800 and int(str(self.v).split('.')[0]) > 10:
-            logger.warning(f"CUDA version {self.v} and cuDNN version {cudnn_version} "
-                           "does not match, please refer to the installation guide for version matching "
-                           "information: https://www.mindspore.cn/install. The recommended version is "
-                           "CUDA11.1 with cuDNN8.0.x")
 
     def _check_version(self):
         """Check cuda version"""
@@ -182,8 +185,8 @@ class GPUEnvChecker(EnvChecker):
                              "guidelines: https://www.mindspore.cn/install")
                 return path_list
             ldd_r = subprocess.Popen(['ldd', real_path[0]], stdout=subprocess.PIPE)
-            ldd_result = subprocess.Popen(['grep', lib_name], stdin=ldd_r.stdout, stdout=subprocess.PIPE)
-            result = ldd_result.communicate()[0].decode()
+            ldd_result = subprocess.Popen(['/bin/grep', lib_name], stdin=ldd_r.stdout, stdout=subprocess.PIPE)
+            result = ldd_result.communicate(timeout=5)[0].decode()
             for i in result.split('\n'):
                 path = i.partition("=>")[2]
                 if path.lower().find("not found") > 0:
@@ -436,7 +439,7 @@ def check_version_and_env_config():
     try:
         # check version of ascend site or cuda
         env_checker.check_version()
-        from .. import _c_expression  # pylint: disable=unused-import
+        import mindspore._c_expression as _c_expression  # pylint: disable=unused-import
         env_checker.set_env()
     except ImportError as e:
         env_checker.check_env(e)
@@ -455,5 +458,16 @@ def _set_pb_env():
         os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
 
+def _add_cuda_path():
+    if platform.system().lower() == 'windows':
+        if __package_name__.lower() == "mindspore_gpu":
+            cuda_home = os.environ.get('CUDA_PATH')
+            if cuda_home is None:
+                logger.error("mindspore-gpu on windows need CUDA_PATH, but not set it now")
+            else:
+                os.add_dll_directory(os.path.join(os.environ['CUDA_PATH'], 'bin'))
+
+
 check_version_and_env_config()
 _set_pb_env()
+_add_cuda_path()

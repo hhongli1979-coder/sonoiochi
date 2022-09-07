@@ -42,14 +42,15 @@ const std::map<std::string, aclDataType> kStringTypeToAclType = []() -> std::map
 }();
 
 constexpr auto kUnknownErrorString = "Unknown error occurred";
-std::map<void **, std::thread *> g_acl_handle_map = {};
+std::vector<std::pair<void **, std::thread *>> g_acl_handle_map = {};
 
 constexpr auto kMbufHeadEndOfSequencePos = 128U;
 constexpr auto kEndOfSequenceFlag = 0x5A;
 constexpr auto kTransIdOffset = 64UL;
 constexpr auto kSleepMilliSeconds = 500;
 
-std::atomic<bool> g_acl_destroy_all = false;
+std::mutex g_acl_destroy_all_mutex = {};
+bool g_acl_destroy_all = false;
 
 bool GetAclDataType(const std::string &str_type, aclDataType *acl_type) {
   MS_EXCEPTION_IF_NULL(acl_type);
@@ -77,20 +78,33 @@ void ReportErrorMessage() {
 
 namespace tdt_handle {
 void AddHandle(acltdtChannelHandle **handle, std::thread *use_thread) {
-  if (*handle != nullptr) {
-    auto ret = g_acl_handle_map.emplace(reinterpret_cast<void **>(handle), use_thread);
-    if (!std::get<1>(ret)) {
-      MS_LOG(ERROR) << "Failed to add new handle to acl_handle_map." << std::endl;
+  void **void_handle = reinterpret_cast<void **>(handle);
+  if (*handle == nullptr) {
+    return;
+  }
+
+  for (auto iter = g_acl_handle_map.cbegin(); iter != g_acl_handle_map.cend(); ++iter) {
+    if (iter->first == void_handle) {
+      return;
     }
   }
+
+  g_acl_handle_map.emplace_back(void_handle, use_thread);
 }
 
 void DelHandle(acltdtChannelHandle **handle) {
   void **void_handle = reinterpret_cast<void **>(handle);
-  g_acl_handle_map.erase(void_handle);
+  for (auto iter = g_acl_handle_map.begin(); iter != g_acl_handle_map.end();) {
+    if (iter->first == void_handle) {
+      iter = g_acl_handle_map.erase(iter);
+    } else {
+      ++iter;
+    }
+  }
 }
 
 bool DestroyHandle() {
+  std::lock_guard<std::mutex> lock(g_acl_destroy_all_mutex);
   bool destroy_all = true;
   for (auto &item : g_acl_handle_map) {
     acltdtChannelHandle **handle = reinterpret_cast<acltdtChannelHandle **>(item.first);
@@ -120,11 +134,14 @@ bool DestroyHandle() {
   return destroy_all;
 }
 
-bool IsClosed() { return g_acl_destroy_all; }
+bool IsClosed() {
+  std::lock_guard<std::mutex> lock(g_acl_destroy_all_mutex);
+  return g_acl_destroy_all;
+}
 }  // namespace tdt_handle
 
-AscendDataQueueDynamic::AscendDataQueueDynamic(const size_t capacity)
-    : DataQueue(capacity), stream_(nullptr), node_info_(nullptr) {
+AscendDataQueueDynamic::AscendDataQueueDynamic(const std::string &channel_name, const size_t capacity)
+    : DataQueue(channel_name, capacity), stream_(nullptr), node_info_(nullptr) {
   auto context_key = device_context_->device_context_key();
   auto runtime_instance = dynamic_cast<ascend::AscendKernelRuntime *>(
     device::KernelRuntimeManager::Instance().GetKernelRuntime(context_key.device_name_, context_key.device_id_));
@@ -135,18 +152,18 @@ AscendDataQueueDynamic::AscendDataQueueDynamic(const size_t capacity)
 DataQueueStatus AscendDataQueueDynamic::Push(std::vector<DataQueueItem> data) {
   for (size_t i = 0; i < data.size(); i++) {
     auto &item = data[i];
-    if (item.data_ptr_ == nullptr) {
-      MS_LOG(ERROR) << "Invalid Input: ptr: " << item.data_ptr_ << ", len: " << item.data_len_;
+    if (item.data_ptr == nullptr) {
+      MS_LOG(ERROR) << "Invalid Input: ptr: " << item.data_ptr << ", len: " << item.data_len;
       return DataQueueStatus::ERROR_INPUT;
     }
-    void *addr = device_context_->device_res_manager_->AllocateMemory(item.data_len_);
+    void *addr = device_context_->device_res_manager_->AllocateMemory(item.data_len);
     if (addr == nullptr) {
       MS_LOG(ERROR) << "Allocate device memory of data queue failed";
     }
     CheckRtRetWithError(
-      rtMemcpyAsync(addr, item.data_len_, item.data_ptr_, item.data_len_, RT_MEMCPY_HOST_TO_DEVICE, stream_),
+      rtMemcpyAsync(addr, item.data_len, item.data_ptr, item.data_len, RT_MEMCPY_HOST_TO_DEVICE, stream_),
       "Rt Memcpy Error");
-    item.device_addr_ = addr;
+    item.device_addr = addr;
   }
   CheckRtRetWithError(rtStreamSynchronize(stream_), "Call runtime rtStreamSynchronize failed");
   node_info_[tail_].data_ = std::move(data);
@@ -157,7 +174,7 @@ DataQueueStatus AscendDataQueueDynamic::Push(std::vector<DataQueueItem> data) {
 
 DataQueueStatus AscendDataQueueDynamic::Front(std::vector<DataQueueItem> *data) const {
   for (auto &item : node_info_[head_].data_) {
-    host_release_(item.data_ptr_, item.worker_id_);
+    host_release_(item.data_ptr, item.worker_id);
   }
   *data = node_info_[head_].data_;
   return DataQueueStatus::SUCCESS;
@@ -169,9 +186,7 @@ DataQueueStatus AscendDataQueueDynamic::Pop() {
   return DataQueueStatus::SUCCESS;
 }
 
-bool AscendDataQueueDynamic::Destroy() { return true; }
-
-AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(0), channel_name_(channel_name) {
+AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(channel_name, 0), acl_handle_(nullptr) {
   // init ErrorManager, 0 means success
   if (ErrorManager::GetInstance().Init() != 0) {
     MS_LOG(WARNING) << "[Internal Error] Init ErrorManager failed.";
@@ -181,13 +196,14 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(0), 
   device_id_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
   // create acl tdt handle
-  if (!channel_name.empty()) {
-    acl_handle_ = acltdtCreateChannel(device_id_, channel_name.c_str());
+  if (!channel_name_.empty()) {
+    acl_handle_ = acltdtCreateChannel(device_id_, channel_name_.c_str());
     if (acl_handle_ == nullptr) {
       MS_LOG(ERROR) << "Create channel for sending data failed, please check DEVICE ID setting, DEVICE ID that passed "
                        "into dataset(from context) and training process should be the same.";
       ReportErrorMessage();
     }
+    tdt_handle::AddHandle(&acl_handle_, nullptr);
   }
 }
 
@@ -202,8 +218,6 @@ AscendTdtQueue::~AscendTdtQueue() {
     }
   }
 }
-
-bool AscendTdtQueue::Destroy() { return tdt_handle::DestroyHandle(); }
 
 bool AscendTdtQueue::IsOpen() const { return !tdt_handle::IsClosed(); }
 
@@ -247,7 +261,7 @@ DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
   return DataQueueStatus::SUCCESS;
 }
 
-void AscendTdtQueue::ParseType(aclDataType acl_data_type, std::string *data_type) {
+void AscendTdtQueue::ParseType(aclDataType acl_data_type, std::string *data_type) const {
   auto type_iter = kAclTypeToString.find(acl_data_type);
   if (type_iter == kAclTypeToString.end()) {
     MS_LOG(EXCEPTION) << "Got unsupported acl datatype: " << acl_data_type;
@@ -272,7 +286,8 @@ bool AscendTdtQueue::Translate(const std::vector<DataQueueItem> &data, acltdtDat
   return true;
 }
 
-bool AscendTdtQueue::AssembleTensor2AclDataset(const std::vector<DataQueueItem> &data, acltdtDataset *acl_dataset) {
+bool AscendTdtQueue::AssembleTensor2AclDataset(const std::vector<DataQueueItem> &data,
+                                               acltdtDataset *acl_dataset) const {
   if (data.empty()) {
     acltdtDataItem *acl_data =
       acltdtCreateDataItem(acltdtTensorType::ACL_TENSOR_DATA_END_OF_SEQUENCE, nullptr, 0, ACL_BOOL, nullptr, 0);
@@ -293,12 +308,12 @@ bool AscendTdtQueue::AssembleTensor2AclDataset(const std::vector<DataQueueItem> 
   for (const auto &ts : data) {
     aclDataType acl_type;
     acltdtDataItem *acl_data = nullptr;
-    if (!GetAclDataType(ts.data_type_, &acl_type)) {
-      MS_LOG(ERROR) << "Convert type " << ts.data_type_ << " to acl type failed.";
+    if (!GetAclDataType(ts.data_type, &acl_type)) {
+      MS_LOG(ERROR) << "Convert type " << ts.data_type << " to acl type failed.";
       return false;
     }
 
-    const auto &shape = ts.shapes_;
+    const auto &shape = ts.shapes;
     std::string shape_str = "[";
     for (auto dim : shape) {
       (void)shape_str.append(std::to_string(dim)).append(",");
@@ -306,8 +321,8 @@ bool AscendTdtQueue::AssembleTensor2AclDataset(const std::vector<DataQueueItem> 
     shape_str.pop_back();
     (void)shape_str.append("]");
 
-    void *data_ptr = ts.data_ptr_;
-    size_t data_size = ts.data_len_;
+    void *data_ptr = ts.data_ptr;
+    size_t data_size = ts.data_len;
 
     acl_data = acltdtCreateDataItem(acltdtTensorType::ACL_TENSOR_DATA_TENSOR, (shape.empty() ? nullptr : &shape[0]),
                                     shape.size(), acl_type, data_ptr, data_size);
@@ -330,7 +345,7 @@ bool AscendTdtQueue::AssembleTensor2AclDataset(const std::vector<DataQueueItem> 
   return true;
 }
 
-void AscendTdtQueue::DestroyAclDataset(acltdtDataset *acl_dataset, bool include_data_item) {
+void AscendTdtQueue::DestroyAclDataset(acltdtDataset *acl_dataset, bool include_data_item) const {
   if (include_data_item) {
     for (size_t i = 0; i < acltdtGetDatasetSize(acl_dataset); i++) {
       if (acltdtDestroyDataItem(acltdtGetDataItem(acl_dataset, i)) != ACL_SUCCESS) {
@@ -345,7 +360,7 @@ void AscendTdtQueue::DestroyAclDataset(acltdtDataset *acl_dataset, bool include_
 }
 
 AscendHostQueue::AscendHostQueue(const std::string &channel_name)
-    : DataQueue(0), channel_name_(channel_name), queue_id_to_trans_id_map_(), queue_id_(0) {
+    : DataQueue(channel_name, 0), queue_id_to_trans_id_map_(), queue_id_(0) {
   // init ErrorManager, 0 means success
   if (ErrorManager::GetInstance().Init() != 0) {
     MS_LOG(WARNING) << "[Internal Error] Init ErrorManager failed.";
@@ -368,49 +383,49 @@ DataQueueStatus AscendHostQueue::Push(std::vector<DataQueueItem> data) {
 }
 
 bool AscendHostQueue::HostQueueInit() {
-  auto ret = rtSetDevice(device_id_);
-  if (ret != ACL_RT_SUCCESS) {
-    MS_LOG(ERROR) << "call rtSetDevice failed, ret =" << ret;
+  auto rt_ret = rtSetDevice(device_id_);
+  if (rt_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "call rtSetDevice failed, ret = " << rt_ret;
     return false;
   }
 
-  ret = rtMemQueueInit(device_id_);
-  if (ret != ACL_RT_SUCCESS && ret != ACL_ERROR_RT_REPEATED_INIT) {
-    MS_LOG(ERROR) << "call rtMemQueueInit failed, ret =" << ret;
+  rt_ret = rtMemQueueInit(device_id_);
+  if (rt_ret != ACL_RT_SUCCESS && rt_ret != ACL_ERROR_RT_REPEATED_INIT) {
+    MS_LOG(ERROR) << "call rtMemQueueInit failed, ret = " << rt_ret;
     return false;
   }
 
   rtMemQueueAttr_t attr = {};
-  auto mem_ret = memset_s(attr.name, RT_MQ_MAX_NAME_LEN, 0, RT_MQ_MAX_NAME_LEN);
-  if (mem_ret != EOK) {
-    MS_LOG(ERROR) << "call memset_s failed, ret =" << mem_ret;
+  auto errno_ret = memset_s(attr.name, RT_MQ_MAX_NAME_LEN, 0, RT_MQ_MAX_NAME_LEN);
+  if (errno_ret != EOK) {
+    MS_LOG(ERROR) << "call memset_s failed, ret = " << errno_ret;
     return false;
   }
-  mem_ret = memcpy_s(attr.name, RT_MQ_MAX_NAME_LEN, channel_name_.c_str(), channel_name_.size() + 1);
-  if (mem_ret != EOK) {
-    MS_LOG(ERROR) << "call memcpy_s failed, ret =" << mem_ret;
+  errno_ret = memcpy_s(attr.name, RT_MQ_MAX_NAME_LEN, channel_name_.c_str(), channel_name_.size() + 1);
+  if (errno_ret != EOK) {
+    MS_LOG(ERROR) << "call memcpy_s failed, ret = " << errno_ret;
     return false;
   }
 
-  attr.depth = 128U;
+  attr.depth = rt_mem_queue_depth_;
   attr.workMode = RT_MQ_MODE_DEFAULT;
   attr.flowCtrlFlag = false;
-  attr.flowCtrlDropTime = 0U;
+  attr.flowCtrlDropTime = 0;
   attr.overWriteFlag = false;
-  ret = rtMemQueueCreate(device_id_, &attr, &queue_id_);
-  if (ret != ACL_RT_SUCCESS) {
-    MS_LOG(ERROR) << "call rtMemQueueCreate failed, ret =" << ret;
+  rt_ret = rtMemQueueCreate(device_id_, &attr, &queue_id_);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call rtMemQueueCreate failed, ret = " << rt_ret;
     return false;
   }
 
   rtMemBuffCfg_t buff_cfg = {};
-  ret = rtMbufInit(&buff_cfg);
-  if (ret != ACL_RT_SUCCESS && ret != ACL_ERROR_RT_REPEATED_INIT) {
-    MS_LOG(ERROR) << "call rtMbufInit failed, ret =" << ret;
+  rt_ret = rtMbufInit(&buff_cfg);
+  if (rt_ret != RT_ERROR_NONE && rt_ret != ACL_ERROR_RT_REPEATED_INIT) {
+    MS_LOG(ERROR) << "Call rtMbufInit failed, ret =" << rt_ret;
     return false;
   }
-  const std::lock_guard<std::mutex> lk(queue_id_to_trans_id_map_mutex_);
-  (void)queue_id_to_trans_id_map_.emplace(queue_id_, 0UL);
+  std::lock_guard<std::mutex> lock(queue_id_to_trans_id_map_mutex_);
+  (void)queue_id_to_trans_id_map_.emplace(queue_id_, 0);
 
   return true;
 }
@@ -419,7 +434,6 @@ bool AscendHostQueue::SendDataByHostQueue(const std::vector<DataQueueItem> &data
   bool status;
   bool is_need_resend = false;
   void *buff = nullptr;
-  // Status status;
   if (!LaunchTensor2MBuff(data, &buff)) {
     return false;
   }
@@ -492,95 +506,96 @@ bool AscendHostQueue::CreateDataItemInfos(const std::vector<DataQueueItem> &data
 
   for (auto &ts : data) {
     aclDataType acl_type;
-    if (!GetAclDataType(ts.data_type_, &acl_type)) {
-      MS_LOG(ERROR) << "Convert type " << ts.data_type_ << " to acl type failed.";
+    if (!GetAclDataType(ts.data_type, &acl_type)) {
+      MS_LOG(ERROR) << "Convert type " << ts.data_type << " to acl type failed.";
       return false;
     }
 
-    const auto &shape = ts.shapes_;
-    void *data_ptr = ts.data_ptr_;
-    size_t data_size = ts.data_len_;
+    const auto &shape = ts.shapes;
+    void *data_ptr = ts.data_ptr;
+    size_t data_size = ts.data_len;
 
-    if (ts.data_type_ != "string") {
+    if (ts.data_type != "string") {
       items->emplace_back(BuildDataItemInfo(ACL_TENSOR_DATA_TENSOR, static_cast<int32_t>(acl_type),
                                             (shape.empty() ? nullptr : &shape[0]), shape.size(), data_ptr, data_size));
     } else {
-      MS_LOG(ERROR) << "Create data item failed when send data with type:" << ts.data_type_;
+      MS_LOG(ERROR) << "Create data item failed when send data with type:" << ts.data_type;
     }
   }
   return true;
 }
 
-bool AscendHostQueue::SerializeDataItemInfos(std::vector<DataItemInfo> *items, void **buff) {
-  size_t cnt = items->size();
+bool AscendHostQueue::SerializeDataItemInfos(std::vector<DataItemInfo> *items, void **buff) const {
+  MS_EXCEPTION_IF_NULL(items);
+  size_t count = items->size();
   size_t total_size = 0UL;
-  for (size_t i = 0UL; i < cnt; ++i) {
-    (*items)[i].ctrl_info.cur_cnt = i;
-    (*items)[i].ctrl_info.cnt = cnt;
+  for (size_t i = 0UL; i < count; ++i) {
+    (*items)[i].item_info.cur_count = i;
+    (*items)[i].item_info.count = count;
     total_size +=
-      sizeof(DataItemInfo::ItemInfo) + (*items)[i].ctrl_info.dim_num * sizeof(int64_t) + (*items)[i].ctrl_info.data_len;
+      sizeof(DataItemInfo::ItemInfo) + (*items)[i].item_info.dim_num * sizeof(int64_t) + (*items)[i].item_info.data_len;
   }
 
-  auto rt_error = rtMbufAlloc(buff, total_size);
-  if (rt_error != ACL_RT_SUCCESS) {
-    MS_LOG(ERROR) << "call rtMbufAlloc with size[" << total_size << "] failed, ret = " << rt_error;
+  auto errno_ret = rtMbufAlloc(buff, total_size);
+  if (errno_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "Call rtMbufAlloc with size[" << total_size << "] failed, ret = " << errno_ret;
     return false;
   }
 
   void *data = nullptr;
-  rt_error = rtMbufGetBuffAddr(*buff, &data);
-  if (rt_error != ACL_RT_SUCCESS) {
+  errno_ret = rtMbufGetBuffAddr(*buff, &data);
+  if (errno_ret != ACL_RT_SUCCESS) {
     (void)rtMbufFree(*buff);
-    MS_LOG(ERROR) << "call rtMbufGetBuffAddr with size[" << total_size << "] failed, ret = " << rt_error;
+    MS_LOG(ERROR) << "Call rtMbufGetBuffAddr with size[" << total_size << "] failed, ret = " << errno_ret;
     return false;
   }
 
   void *head_buf = nullptr;
   uint64_t head_size = 0UL;
-  rt_error = rtMbufGetPrivInfo(*buff, &head_buf, &head_size);
-  if (rt_error != ACL_RT_SUCCESS) {
+  errno_ret = rtMbufGetPrivInfo(*buff, &head_buf, &head_size);
+  if (errno_ret != ACL_RT_SUCCESS) {
     (void)rtMbufFree(*buff);
-    MS_LOG(ERROR) << "call rtMbufGetPrivInfo failed, ret =" << rt_error;
+    MS_LOG(ERROR) << "Call rtMbufGetPrivInfo failed, ret =" << errno_ret;
     return false;
   }
   if ((head_buf != nullptr) && (head_size > kMbufHeadEndOfSequencePos)) {
-    MS_LOG(DEBUG) << "host queue set end_of_sequence mbuf head.";
+    MS_LOG(DEBUG) << "Host queue set end_of_sequence mbuf head.";
   }
 
   size_t offset = 0UL;
-  for (size_t i = 0UL; i < cnt; ++i) {
-    auto mem_ret = memcpy_s(::ge::ValueToPtr(::ge::PtrToValue(data) + offset), sizeof(DataItemInfo::ItemInfo),
-                            &((*items)[i].ctrl_info), sizeof(DataItemInfo::ItemInfo));
-    if (mem_ret != EOK) {
+  for (size_t i = 0UL; i < count; ++i) {
+    errno_ret = memcpy_s(::ge::ValueToPtr(::ge::PtrToValue(data) + offset), sizeof(DataItemInfo::ItemInfo),
+                         &((*items)[i].item_info), sizeof(DataItemInfo::ItemInfo));
+    if (errno_ret != EOK) {
       (void)rtMbufFree(*buff);
-      MS_LOG(ERROR) << "call memcpy_s failed, ret =" << mem_ret;
+      MS_LOG(ERROR) << "Call memcpy_s failed, ret = " << errno_ret;
       return false;
     }
     offset += sizeof(DataItemInfo::ItemInfo);
 
-    for (size_t j = 0UL; j < (*items)[i].ctrl_info.dim_num; ++j) {
-      mem_ret = memcpy_s(::ge::ValueToPtr(::ge::PtrToValue(data) + offset), sizeof(int64_t), &((*items)[i].dims[j]),
-                         sizeof(int64_t));
-      if (mem_ret != EOK) {
+    for (size_t j = 0UL; j < (*items)[i].item_info.dim_num; ++j) {
+      errno_ret = memcpy_s(::ge::ValueToPtr(::ge::PtrToValue(data) + offset), sizeof(int64_t), &((*items)[i].dims[j]),
+                           sizeof(int64_t));
+      if (errno_ret != EOK) {
         (void)rtMbufFree(*buff);
-        MS_LOG(ERROR) << "call memcpy_s failed, ret =" << mem_ret;
+        MS_LOG(ERROR) << "Call memcpy_s failed, ret = " << errno_ret;
         return false;
       }
       offset += sizeof(int64_t);
     }
 
-    if ((*items)[i].ctrl_info.data_len == 0UL) {
+    if ((*items)[i].item_info.data_len == 0UL) {
       continue;
     }
 
-    mem_ret = memcpy_s(::ge::ValueToPtr(::ge::PtrToValue(data) + offset), (*items)[i].ctrl_info.data_len,
-                       (*items)[i].data_ptr, (*items)[i].ctrl_info.data_len);
-    if (mem_ret != EOK) {
+    errno_ret = memcpy_s(::ge::ValueToPtr(::ge::PtrToValue(data) + offset), (*items)[i].item_info.data_len,
+                         (*items)[i].data_ptr, (*items)[i].item_info.data_len);
+    if (errno_ret != EOK) {
       (void)rtMbufFree(*buff);
-      MS_LOG(ERROR) << "call memcpy_s failed, ret =" << mem_ret;
+      MS_LOG(ERROR) << "call memcpy_s failed, ret = " << errno_ret;
       return false;
     }
-    offset += (*items)[i].ctrl_info.data_len;
+    offset += (*items)[i].item_info.data_len;
   }
 
   return true;
@@ -588,29 +603,29 @@ bool AscendHostQueue::SerializeDataItemInfos(std::vector<DataItemInfo> *items, v
 
 AscendHostQueue::DataItemInfo AscendHostQueue::BuildDataItemInfo(acltdtTensorType acl_data_type, int32_t tensor_type,
                                                                  const int64_t *dims, size_t dim_size, void *data_ptr,
-                                                                 uint64_t data_len) {
+                                                                 uint64_t data_len) const {
   DataItemInfo item = {};
-  item.ctrl_info.data_type = static_cast<int32_t>(acl_data_type);
-  item.ctrl_info.tensor_type = tensor_type;
-  item.ctrl_info.dim_num = dim_size;
-  item.ctrl_info.data_len = data_len;
+  item.item_info.data_type = static_cast<int32_t>(acl_data_type);
+  item.item_info.tensor_type = tensor_type;
+  item.item_info.dim_num = dim_size;
+  item.item_info.data_len = data_len;
   item.dims = std::vector<int64_t>(dims, dims + dim_size);
   item.data_ptr = data_ptr;
   return item;
 }
 
 void AscendHostQueue::HostQueueFreeBuff(void *buff) {
-  auto rt_error = rtMbufFree(buff);
-  if (rt_error != ACL_RT_SUCCESS) {
-    MS_LOG(ERROR) << "call rtMbufFree failed, ret=" << rt_error;
+  auto rt_ret = rtMbufFree(buff);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call rtMbufFree failed, ret = " << rt_ret;
   }
 }
 
 namespace {
 std::shared_ptr<DataQueue> CreateAscendDataQueue(const std::string &channel_name, bool dynamic_shape, size_t capacity,
-                                                 void *, const std::vector<size_t> &) {
+                                                 const std::vector<size_t> &) {
   if (dynamic_shape) {
-    return std::make_shared<AscendDataQueueDynamic>(capacity);
+    return std::make_shared<AscendDataQueueDynamic>(channel_name, capacity);
   }
 
   int32_t is_heterogeneous = 0;
@@ -623,6 +638,11 @@ std::shared_ptr<DataQueue> CreateAscendDataQueue(const std::string &channel_name
 }
 
 REGISTER_DATA_QUEUE_CREATOR(kAscendDevice, CreateAscendDataQueue);
+struct DevicePlugFuncRegister {
+  DevicePlugFuncRegister() noexcept {
+    DataQueueMgr::SetDestoryTdtHandleHandler([]() -> bool { return tdt_handle::DestroyHandle(); });
+  }
+} ascend_device_func_register;
 }  // namespace
 }  // namespace device
 }  // namespace mindspore

@@ -45,6 +45,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :template: classtemplate.rst
 
     mindspore.ops.adaptive_avg_pool2d
+    mindspore.ops.adaptive_avg_pool3d
     mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool2d
     mindspore.ops.ctc_greedy_decoder
@@ -60,6 +61,9 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.pad
     mindspore.ops.padding
     mindspore.ops.pdist
+    mindspore.ops.prelu
+    mindspore.ops.relu
+    mindspore.ops.relu6
 
 损失函数
 ^^^^^^^^^^
@@ -182,12 +186,15 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.round
     mindspore.ops.sin
     mindspore.ops.sinh
+    mindspore.ops.sqrt
+    mindspore.ops.square
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan
     mindspore.ops.trunc
     mindspore.ops.truncate_div
     mindspore.ops.truncate_mod
+    mindspore.ops.xdivy
     mindspore.ops.xlogy
 
 .. list-table::
@@ -478,6 +485,7 @@ Array操作
 
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
+    mindspore.ops.csr_add
     mindspore.ops.csr_softmax
     mindspore.ops.csr_to_coo
     mindspore.ops.sparse_add
@@ -536,14 +544,13 @@ Parameter操作函数
 调试函数
 ----------------
 
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
 
-   * - functional
-     - Description
-   * - mindspore.ops.print\_
-     - Refer to :class:`mindspore.ops.Print`.
+    mindspore.ops.print_
+
 
 其他函数
 ----------------

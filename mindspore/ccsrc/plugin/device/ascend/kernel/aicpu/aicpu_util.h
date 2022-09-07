@@ -82,6 +82,7 @@ constexpr auto kMaskedSelect = "MaskedSelect";
 constexpr auto kMaskedSelectGrad = "MaskedSelectGrad";
 constexpr auto kDynamicStitch = "DynamicStitch";
 constexpr auto kSearchSorted = "SearchSorted";
+constexpr auto kLinSpace = "LinSpace";
 constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kTensorScatterElements = "TensorScatterElements";
@@ -116,10 +117,12 @@ constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
 constexpr auto kUniqueConsecutive = "UniqueConsecutive";
 constexpr auto kRandomShuffle = "RandomShuffle";
+constexpr auto kHSigmoid = "HSigmoid";
+constexpr auto kHSigmoidGrad = "HSigmoidGrad";
 
-const std::set<std::string> kCpuKernelOps{kIdentity,           kMaskedSelect,          kMaskedSelectGrad,
-                                          kDynamicStitch,      kSearchSorted,          kResizeBilinear,
-                                          kResizeBilinearGrad, kTensorScatterElements, kUniqueConsecutive};
+const std::set<std::string> kCpuKernelOps{
+  kIdentity,       kMaskedSelect,       kMaskedSelectGrad,      kDynamicStitch,     kSearchSorted,
+  kResizeBilinear, kResizeBilinearGrad, kTensorScatterElements, kUniqueConsecutive, kLinSpace};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
@@ -176,7 +179,9 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kAvgPoolV1, "AvgPool"},
   {kNonZero, "Where"},
   {kAvgPoolGradV1, "AvgPoolGrad"},
-  {kTensorScatterElements, "ScatterElements"}};
+  {kTensorScatterElements, "ScatterElements"},
+  {kHSigmoid, "HardSigmoid"},
+  {kHSigmoidGrad, "HardSigmoidGrad"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number

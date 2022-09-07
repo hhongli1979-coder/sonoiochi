@@ -22,8 +22,9 @@
 #include <memory>
 #include <utility>
 #include <unordered_map>
+#include <map>
 
-#include "plugin/device/cpu/kernel/mkldnn/pooling_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -32,13 +33,20 @@ constexpr auto kAvgPool3DGrad = "AvgPool3DGrad";
 constexpr auto kMaxPoolGrad = "MaxPoolGrad";
 constexpr auto kMaxPool3DGrad = "MaxPool3DGrad";
 constexpr auto kUnknown = "Unknown";
-class PoolingGradCpuKernelMod : public PoolingCpuKernelMod {
+constexpr size_t kPoolingDilation = 1;
+
+class PoolingGradCpuKernelMod : public MKLCpuKernelMod {
  public:
   PoolingGradCpuKernelMod() = default;
   explicit PoolingGradCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
   ~PoolingGradCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
@@ -73,8 +81,24 @@ class PoolingGradCpuKernelMod : public PoolingCpuKernelMod {
   }
 
  private:
-  void InitPoolingGradFields(const CNodePtr &kernel_node);
-  void InitInputOutputSize(const CNodePtr &kernel_node) override;
+  void EliminateInvalidPadding(float *output);
+  void ReComputeDivisor(float *output);
+
+  dnnl::algorithm algorithm_{dnnl::algorithm::pooling_max};
+  bool ceil_mode_{false};
+  int64_t divisor_override_{0};
+  std::vector<int64_t> dst_shape_;
+  std::vector<int64_t> kernel_;
+  std::vector<int64_t> padding_invalid_;
+  std::string format_;
+  std::string pad_mode_;
+  std::vector<int64_t> kernel_include_nc_{};
+  std::vector<int64_t> strides_include_nc_{};
+  BaseOperatorPtr base_operator_{nullptr};
+  std::vector<KernelTensorPtr> inputs_{};
+  std::vector<KernelTensorPtr> outputs_{};
+  std::map<uint32_t, tensor::TensorPtr> inputs_on_host_{};
+
   void ComputeMaxValueIndex(void *src, void *dst, void *work_array);
 #ifdef USE_MS_THREADPOOL_FOR_DNNL
   void ExecuteForwardByMSThreadPool(const std::unordered_map<int, dnnl::memory> &arguments);

@@ -502,6 +502,7 @@ class TBERegOp(RegOp):
         self.kernel_name_ = ''
         self.partial_flag_ = False
         self.reshape_type_ = ''
+        self.dynamic_rank_support_ = False
         self.dynamic_shape_ = False
         self.dynamic_compile_static_ = False
         self.need_check_supported_ = False
@@ -509,6 +510,35 @@ class TBERegOp(RegOp):
         self.op_pattern_ = ""
         self.real_input_index_ = []
         self.input_to_attr_index_ = []
+        self.unknown_shape_formats_ = []
+
+    def unknown_shape_formats(self, unknown_shape_formats):
+        """
+        Description data arrangement of operator input / output tensor in dynamic shape scene.
+
+        Args:
+            unknown_shape_formats (list): Description data arrangement of operator input / output tensor in dynamic
+                                          shape scene.
+                                          Default: (), means dynamic shape is not supported.
+        """
+        RegOp._is_list(unknown_shape_formats)
+        self.unknown_shape_formats_.append(unknown_shape_formats)
+        return self
+
+    def dynamic_rank_support(self, dynamic_rank_support):
+        """
+        Description whether the operator supports dynamic rank (dynamic dimension).
+
+        Args:
+            dynamic_rank_support (bool): Description whether the operator supports dynamic rank (dynamic dimension).
+                                         True: indicates that dynamic rank is supported, and the operator supports
+                                         shape (- 2), which is used to determine whether dynamic is performed.
+                                         False: indicates that the operator does not support dynamic rank.
+                                         Default: False.
+        """
+        self._is_bool(dynamic_rank_support)
+        self.dynamic_rank_support_ = dynamic_rank_support
+        return self
 
     def real_input_index(self, real_input_index):
         """

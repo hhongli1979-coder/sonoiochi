@@ -100,7 +100,7 @@ _builtin_function_or_method_type = type(abs)
 
 # Unsupported python builtin type in graph mode.
 _unsupported_python_builtin_type = (
-    set, dict, slice, bool, str, complex, reversed, type,
+    set, dict, slice, complex, reversed, type,
 )
 
 _unsupported_internal_type = (
@@ -108,7 +108,7 @@ _unsupported_internal_type = (
 )
 
 _hybrid_type = (
-    print, enumerate, zip, map, filter, abs, all, any, round, max, min, hasattr, list, tuple
+    print, enumerate, zip, map, filter, abs, all, any, round, max, min, sum, hasattr, list, tuple
 )
 
 # Unsupported python builtin type in JIT Fallback.
@@ -244,7 +244,7 @@ def resolve_symbol(namespace, symbol):
     except Exception as e:
         if isinstance(e, NotImplementedError):
             raise e
-        resolve_ = None
+        resolve_ = mstype._null
         logger.debug("Resolve exception occurred, value: %r", e)
         logger.debug("Resolve type is invalid, namespace: %s, symbol: %s",
                      namespace.__str__(), symbol)
@@ -457,6 +457,29 @@ def ms_isinstance(x, cmp_type):
     if isinstance(x, mstype.Bool) and cmp_type == int:
         return True
     return isinstance(x, pytype_to_mstype.get(cmp_type))
+
+
+def is_cell_list(obj):
+    """Check if obj is nn.CellList"""
+    return isinstance(obj, nn.CellList)
+
+
+def convert_cell_list_to_sequence(obj):
+    """Convert nn.CellList to sequence."""
+    if not isinstance(obj, nn.CellList):
+        raise TypeError(f"Obj should be nn.CellList, but got {obj}")
+    if not hasattr(obj, "_cells"):
+        raise AttributeError(f"nn.CellList is missing _cells property.")
+    cells = getattr(obj, "_cells")
+    return list(cells.values())
+
+
+def get_obj_from_sequence(obj, index):
+    """Implement `tuple_getitem`."""
+    if not isinstance(obj, (tuple, list)):
+        raise TypeError(f"Should not get item from a object that not sequence type, obj: {obj}")
+    # Not check index out of range by self.
+    return obj[index]
 
 
 def get_module_namespace(obj):

@@ -20,6 +20,7 @@
 #include <memory>
 #include <map>
 #include <set>
+#include <optional>
 #include "nlohmann/json.hpp"
 #include "ir/anf.h"
 #include "ir/dtype.h"
@@ -46,6 +47,7 @@ enum KernelType : int {
   HOST_KERNEL,
   CPU_KERNEL,
   GPU_KERNEL,
+  BISHENG_KERNEL,
 };
 namespace kernel {
 // Supported fusion type
@@ -99,12 +101,7 @@ enum FusionType {
   UNKNOWN_FUSION_TYPE = -1,
 };
 
-enum OpPattern {
-  kCommonPattern = 0,
-  kFormatAgnosticPattern = 1,
-  kBroadcastPattern = 2,
-  kReducePattern = 3,
-};
+enum OpPattern { kCommonPattern = 0, kFormatAgnosticPattern, kBroadcastPattern, kReducePattern, kDynamicFormatPattern };
 
 // Backend processor
 enum Processor {
@@ -211,6 +208,9 @@ class KernelTensor {
   void SetFormat(mindspore::Format format) { tensor_info_.format = format; }
   void SetShapeVector(const ShapeVector &shape);
 
+  // max shape is only used in compute-depended ops
+  ShapeVector GetMaxShape() const;
+
   abstract::BaseShapePtr GetBaseShape() const;
   // If the shape need to be List or Tuple, `SetBaseShape` should be called.
   void SetBaseShape(const abstract::BaseShapePtr &base_shape);
@@ -286,8 +286,6 @@ class KernelMod {
   const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
   const std::vector<AddressPtr> &GetWorkSpacesAddr() const { return workspaces_addr_; }
   const std::vector<AddressPtr> &GetOutputsAddr() const { return outputs_addr_; }
-  void set_stream(StreamType stream) { stream_ = stream; }
-  StreamType stream() const { return stream_; }
   void SetDevicedId(uint32_t device_id) { device_id_ = device_id; }
   virtual enum KernelModType GetKernelModType() const { return KernelModType::KernelMod; }
   bool Launch(const KernelLaunchInfo &kernel_launch_address, void *stream_ptr) {
@@ -309,12 +307,11 @@ class KernelMod {
   std::string unique_name_;
   std::string fullname_;
   bool is_monad_{false};
-  StreamType stream_{nullptr};
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
   bool is_need_retrieve_output_shape_ = false;
-  uint32_t device_id_;
+  uint32_t device_id_ = 0;
 
  private:
   std::vector<AddressPtr> inputs_addr_;

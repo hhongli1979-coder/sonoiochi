@@ -175,7 +175,6 @@ FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, co
       irpass.reduce_eliminate_,
       irpass.tile_eliminate_,
       irpass.arithmetic_simplify_,
-      irpass.make_sparse_tensor_to_make_tuple_,
     });
 
     opt::OptPassConfig inline_opt = opt::OptPassConfig({
@@ -320,7 +319,6 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.tile_eliminate_,
     irpass.transpose_eliminate_,
     irpass.minmaximum_grad_,
-    irpass.lin_space_val_,
 
     // Arithmetic simplifications
     irpass.arithmetic_simplify_,
@@ -401,12 +399,12 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
                          {"a_2", a_2},
                          {"accelerated_algorithm", accelerated_algorithm},
+                         {"pynative_shard", opt::OptPassConfig(parallel::PynativeShard)},
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"virtual_dataset", virtual_dataset},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
-                         {"shard", opt::OptPassConfig(opt::irpass::ExpandShardPrim())},
                          {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
                          {"after_resolve", after_resolve_pass},
                          {"a_after_grad", a_after_grad},
@@ -783,8 +781,6 @@ bool CconvPass(const ResourcePtr &resource) {
 
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
 
-bool PynativeShardPass(const ResourcePtr &resource) { return parallel::PynativeShard(resource); }
-
 bool GeSpecializedPass(const ResourcePtr &resource) {
   // valid null ptr
   MS_EXCEPTION_IF_NULL(resource);
@@ -806,6 +802,7 @@ bool ValidatePass(const ResourcePtr &resource) {
 }
 
 bool MetaUnpackPreparePass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto prepare_map = GetMetaUnpackPreparePhases();
@@ -815,6 +812,7 @@ bool MetaUnpackPreparePass(const ResourcePtr &resource) {
 }
 
 bool PynativeOptPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   opt::irpass::OptimizeIRPassLib irpass;
@@ -825,6 +823,7 @@ bool PynativeOptPass(const ResourcePtr &resource) {
 }
 
 bool EliminateAdRelatedSpecialOpOptPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
   auto func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   opt::irpass::OptimizeIRPassLib irpass;

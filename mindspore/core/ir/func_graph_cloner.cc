@@ -131,24 +131,28 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
 
 void Cloner::CloneValueNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
+  auto value_node = node->cast_ptr<ValueNode>();
+  MS_EXCEPTION_IF_NULL(value_node);
   auto debug_info = CloneNodeDebugInfo(node->debug_info(), relation_);
   ValueNodePtr new_const = NewValueNode(GetValueNode(node), std::move(debug_info));
   ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
-  new_const->set_has_new_value(node->cast_ptr<ValueNode>()->has_new_value());
+  new_const->set_has_new_value(value_node->has_new_value());
   repl_node_[node] = std::move(new_const);
 }
 
 void Cloner::CloneFuncGraphValueNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(target);
+  auto value_node = node->cast_ptr<ValueNode>();
+  MS_EXCEPTION_IF_NULL(value_node);
   auto debug_info = CloneNodeDebugInfo(node->debug_info(), relation_);
   ValueNodePtr new_const = NewValueNode(target, std::move(debug_info));
   ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_const->set_scope(scope);
   new_const->set_abstract(node->abstract());
-  new_const->set_has_new_value(node->cast_ptr<ValueNode>()->has_new_value());
+  new_const->set_has_new_value(value_node->has_new_value());
   repl_node_[node] = std::move(new_const);
 }
 
@@ -173,8 +177,10 @@ void Cloner::AddChildGraphs(const FuncGraphPtr &func_graph) {
     return;
   }
   auto &scopes = manager_->scopes(func_graph);
+  std::set<const FuncGraph *> memo;
   for (auto &graph : scopes) {
-    if (graph != func_graph) {
+    // Avoid to insert duplicate function.
+    if (graph != func_graph && memo.emplace(graph.get()).second) {
       (void)todo_.emplace_back(CloneInfo{graph, nullptr, {}});
     }
   }
@@ -185,9 +191,13 @@ void Cloner::AddTotalGraphs(const FuncGraphPtr &func_graph) {
   if (!clone_all_used_graphs_) {
     return;
   }
+  std::set<const FuncGraph *> memo;
   auto &used = func_graph->func_graphs_used();
   for (auto &fg : used) {
-    (void)todo_.emplace_back(CloneInfo{fg.first, nullptr, {}});
+    // Avoid to insert duplicate function.
+    if (memo.emplace(fg.first.get()).second) {
+      (void)todo_.emplace_back(CloneInfo{fg.first, nullptr, {}});
+    }
   }
 }
 

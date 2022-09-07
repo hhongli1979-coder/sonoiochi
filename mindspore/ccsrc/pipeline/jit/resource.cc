@@ -268,6 +268,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum
        {"sum", std::string("sum")},                                        // P.ReduceSum
+       {"sqrt", std::string("sqrt")},                                      // P.Sqrt()
+       {"square", std::string("square")},                                  // P.Square()
+       {"sub", std::string("sub")},                                        // P.Sub()
+       {"exp", std::string("exp")},                                        // P.Exp()
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
        {"ceil", std::string("ceil")},                                      // P.Ceil
@@ -292,6 +296,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"cos", std::string("cos")},                                        // cos()
        {"acos", std::string("acos")},                                      // acos()
        {"acosh", std::string("acosh")},                                    // acosh()
+       {"sigmoid", std::string("sigmoid")},                                // P.Sigmoid()
+       {"addr", std::string("addr")},                                      // addr()
+       {"add", std::string("add")},                                        // P.Add()
+       {"asin", std::string("asin")},                                      // asin()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -500,9 +508,10 @@ compile::BackendPtr Resource::GetBackend() const {
 }
 
 void Resource::SetBackendAsync(std::function<compile::BackendPtr()> func) {
-  static bool is_enable_ge = (common::GetEnv("MS_ENABLE_GE") == "1");
-  if (is_enable_ge) {
-    // Disable async backend creating for GE pipeline.
+  static const bool is_enable_async = (common::GetEnv("MS_DEV_ASYNC_BACKEND_INIT") == "1");
+  static const bool is_enable_ge = (common::GetEnv("MS_ENABLE_GE") == "1");
+  if (!is_enable_async || is_enable_ge) {
+    // Disable async backend init if required.
     std::lock_guard<std::mutex> guard(GetBackendInitMutex());
     backend_ = func();
     return;
