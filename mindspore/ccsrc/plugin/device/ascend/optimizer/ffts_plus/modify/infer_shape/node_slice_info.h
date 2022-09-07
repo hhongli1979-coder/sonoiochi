@@ -50,27 +50,25 @@ class NodeSliceInfo {
   void UpdateInputTensorSlices(size_t cut_value, std::vector<ShapeSliceInfo> *shape_slices);
   void UpdateOutputTensorSlices(size_t cut_value, std::vector<ShapeSliceInfo> *shape_slices);
 
-  uint32_t scope_id() { return scope_id_; }
+  uint32_t scope_id() const { return scope_id_; }
   void set_scope_id(uint32_t scope_id) { scope_id_ = scope_id; }
-  size_t slice_num() { return slice_num_; }
-  TensorSliceInfoPtr GetInputTensorSlice(size_t input_idx);
-  TensorSliceInfoPtr GetOutputTensorSlice(size_t output_idx);
-  std::vector<int64_t> GetInputShape(size_t input_idx, size_t slice_idx);
-  std::vector<int64_t> GetOutputShape(size_t output_idx, size_t slice_idx);
-  std::vector<int64_t> GetInputShapeRangeStart(size_t input_idx, size_t slice_idx);
-  std::vector<int64_t> GetOutputShapeRangeStart(size_t output_idx, size_t slice_idx);
-  std::vector<int64_t> GetInputCutList(size_t input_idx);
-  std::vector<int64_t> GetOutputCutList(size_t output_idx);
-  void set_data_slice_vec(const DataSlice &data_slice_vec) { data_slice_vec_ = data_slice_vec; }
-  const DataSlice &data_slice_vec() { return data_slice_vec_; }
+  size_t slice_num() const { return slice_num_; }
+  TensorSliceInfoPtr GetInputTensorSlice(size_t input_idx) const;
+  TensorSliceInfoPtr GetOutputTensorSlice(size_t output_idx) const;
+  std::vector<int64_t> GetInputShape(size_t input_idx, size_t slice_idx) const;
+  std::vector<int64_t> GetOutputShape(size_t output_idx, size_t slice_idx) const;
+  std::vector<int64_t> GetInputShapeRangeStart(size_t input_idx, size_t slice_idx) const;
+  std::vector<int64_t> GetOutputShapeRangeStart(size_t output_idx, size_t slice_idx) const;
+  std::vector<int64_t> GetInputCutList(size_t input_idx) const;
+  std::vector<int64_t> GetOutputCutList(size_t output_idx) const;
   void set_tensor_reduce_infos(const std::vector<TensorReduceInfo> &tensor_reduce_infos) {
     tensor_reduce_infos_ = tensor_reduce_infos;
   }
-  const std::vector<TensorReduceInfo> &tensor_reduce_infos() { return tensor_reduce_infos_; }
+  const std::vector<TensorReduceInfo> &tensor_reduce_infos() const { return tensor_reduce_infos_; }
 
   void set_slice_nodes(const std::vector<AnfNodePtr> &slice_nodes) { slice_nodes_ = slice_nodes; }
-  std::vector<AnfNodePtr> slice_nodes() { return slice_nodes_; }
-  AnfNodePtr GetSliceNodeBySliceIdx(size_t slice_idx);
+  std::vector<AnfNodePtr> slice_nodes() const { return slice_nodes_; }
+  AnfNodePtr GetSliceNodeBySliceIdx(size_t slice_idx) const;
 
  private:
   bool UpdateEveryAxis(const TensorSliceInfoPtr &tensor_slice, ShapeSliceInfo *shape_slice, size_t *cut_value);
@@ -86,8 +84,6 @@ class NodeSliceInfo {
   std::vector<TensorSliceInfoPtr> output_tensor_slices_;
   // reduce info for output tensors
   std::vector<TensorReduceInfo> tensor_reduce_infos_;
-  // used to update attr in SliceNodes
-  DataSlice data_slice_vec_;
   // sliced nodes, size of slice_num
   std::vector<AnfNodePtr> slice_nodes_;
 };

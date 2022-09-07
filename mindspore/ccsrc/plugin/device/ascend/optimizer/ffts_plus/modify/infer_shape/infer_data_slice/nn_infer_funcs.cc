@@ -26,8 +26,8 @@ namespace {
 constexpr size_t kConv2dShapeSize = 4;
 
 void InferHWConv2D(int64_t input, int64_t kernel, int64_t pad, int64_t stride, int64_t dilation,
-                   const std::vector<int64_t> &out_dim_slice, std::vector<int64_t> *in_dim_slice, int64_t *start_add_pad,
-                   int64_t *end_add_pad) {
+                   const std::vector<int64_t> &out_dim_slice, std::vector<int64_t> *in_dim_slice,
+                   int64_t *start_add_pad, int64_t *end_add_pad) {
   if (out_dim_slice.size() >= 2) {
     // calc start: (input_start + pad) / stride = output_start
     int64_t input_start = out_dim_slice[0] * stride - pad;
@@ -81,14 +81,16 @@ bool Conv2dInferSliceFunc(const CNodePtr &node, const SliceTensorMap &output_sli
   }
 
   bool is_nchw = format == kOpFormat_NCHW;
-  int64_t input_h = is_nchw ? x_shape[kDim2] : x_shape[kDim1];
-  int64_t input_w = is_nchw ? x_shape[kDim3] : x_shape[kDim2];
-  int64_t stride_h = is_nchw ? strides[kDim2] : strides[kDim1];
-  int64_t stride_w = is_nchw ? strides[kDim3] : strides[kDim2];
-  int64_t dilation_h = is_nchw ? dilations[kDim2] : dilations[kDim1];
-  int64_t dilation_w = is_nchw ? dilations[kDim3] : dilations[kDim2];
-  int64_t kernel_h = is_nchw ? w_shape[kDim2] : w_shape[kDim1];
-  int64_t kernel_w = is_nchw ? w_shape[kDim3] : w_shape[kDim2];
+  size_t dim_h = is_nchw ? kDim2 : kDim1;
+  size_t dim_w = is_nchw ? kDim3 : kDim2;
+  int64_t input_h = x_shape[dim_h];
+  int64_t input_w = x_shape[dim_w];
+  int64_t stride_h = strides[dim_h];
+  int64_t stride_w = strides[dim_w];
+  int64_t dilation_h = dilations[dim_h];
+  int64_t dilation_w = dilations[dim_w];
+  int64_t kernel_h = w_shape[dim_h];
+  int64_t kernel_w = w_shape[dim_w];
   int64_t pad_top = pads[kDim0];
   int64_t pad_left = pads[kDim2];
 
@@ -130,9 +132,8 @@ bool Conv2dInferSliceFunc(const CNodePtr &node, const SliceTensorMap &output_sli
         new_pads[kDim3] = right_add_pad;
         x_data_slice[i] = input_w_slice;
       } else {
-        // TODO(ycj): bool is_dynamic = (i == 0) && (x_shape[0] == -1);
-        // x_data_slice[i] = is_dynamic ? std::vector<int64_t>{-1, -1} : y_data_slice[i];
-        x_data_slice[i] = y_data_slice[i];
+        bool is_dynamic = (i == 0) && (x_shape[0] == -1);
+        x_data_slice[i] = is_dynamic ? std::vector<int64_t>{-1, -1} : y_data_slice[i];
       }
     }
   }

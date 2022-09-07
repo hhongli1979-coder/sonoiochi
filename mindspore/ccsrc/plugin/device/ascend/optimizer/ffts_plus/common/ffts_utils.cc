@@ -92,7 +92,7 @@ void SetThreadSliceInfoToNode(const AnfNodePtr &node, const ThreadSliceInfo &sli
 bool GetThreadSliceInfoFromNode(const AnfNodePtr &node, ThreadSliceInfo *slice_info) {
   MS_EXCEPTION_IF_NULL(slice_info);
   if (!node->isa<CNode>() || !common::AnfAlgo::HasNodeAttr(kAttrSgtJsonInfo, node->cast<CNodePtr>())) {
-    MS_LOG(INFO) << "Can not get sgt_json_info attr from node[" << node->fullname_with_scope() << "].";
+    MS_LOG(DEBUG) << "Can not get sgt_json_info attr from node[" << node->fullname_with_scope() << "].";
     return false;
   }
   auto slice_info_str = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrSgtJsonInfo);

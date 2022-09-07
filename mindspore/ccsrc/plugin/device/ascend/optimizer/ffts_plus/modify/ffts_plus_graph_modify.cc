@@ -25,10 +25,12 @@ namespace mindspore {
 namespace opt {
 void FFTSPlusGraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib,
                          const FFTSCutPlanInfo &cut_plan_info) {
+  MS_LOG(INFO) << "FFTSPlus start graph modify for graph " << graph->graph_id() << ".";
   auto hash_graph = std::make_shared<HashGraph>(graph);
   knowledge_lib->UpdateNodeInfoMap(hash_graph);
   auto graph_modify = std::make_shared<GraphModify>(graph, knowledge_lib, cut_plan_info);
   graph_modify->ModifyGraph();
+  MS_LOG(INFO) << "FFTSPlus start graph modify for graph " << graph->graph_id() << ".";
 }
 }  // namespace opt
 }  // namespace mindspore

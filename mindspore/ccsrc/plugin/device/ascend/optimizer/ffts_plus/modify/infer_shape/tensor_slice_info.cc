@@ -122,11 +122,11 @@ bool TensorSliceInfo::CutShapeAndRangeWithOneNode(size_t cut_value, size_t axis)
   return true;
 }
 
-int64_t TensorSliceInfo::GetCutNum() {
+int64_t TensorSliceInfo::GetCutNum() const {
   return std::accumulate(cut_list_.begin(), cut_list_.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
 }
 
-std::vector<int64_t> TensorSliceInfo::GetShapeBySliceIdx(size_t slice_idx) {
+std::vector<int64_t> TensorSliceInfo::GetShapeBySliceIdx(size_t slice_idx) const {
   size_t slice_size = shapes_.size();
   if (slice_idx < slice_size) {
     return shapes_[slice_idx];
@@ -137,7 +137,7 @@ std::vector<int64_t> TensorSliceInfo::GetShapeBySliceIdx(size_t slice_idx) {
   }
 }
 
-std::vector<int64_t> TensorSliceInfo::GetShapeRangeStartBySliceIdx(size_t slice_idx) {
+std::vector<int64_t> TensorSliceInfo::GetShapeRangeStartBySliceIdx(size_t slice_idx) const {
   size_t slice_size = shape_range_start_.size();
   if (slice_idx < slice_size) {
     return shape_range_start_[slice_idx];

@@ -60,7 +60,7 @@ void GraphModify::ModifyGraph() {
   SliceGraphNodes(graph_, knowledge_lib_);
 }
 
-void GraphModify::GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::vector<CNodePtr> *manual_nodes) {
+void GraphModify::GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::vector<CNodePtr> *manual_nodes) const {
   if (auto_nodes == nullptr || manual_nodes == nullptr) {
     return;
   }
@@ -89,7 +89,7 @@ void GraphModify::GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::
 }
 
 void GraphModify::GetAutoAndManualNodesWithBackwardSort(std::vector<CNodePtr> *auto_nodes,
-                                                        std::vector<CNodePtr> *manual_nodes) {
+                                                        std::vector<CNodePtr> *manual_nodes) const {
   GetAutoAndManualNodes(auto_nodes, manual_nodes);
   std::reverse(auto_nodes->begin(), auto_nodes->end());
   std::reverse(manual_nodes->begin(), manual_nodes->end());
@@ -98,7 +98,7 @@ void GraphModify::GetAutoAndManualNodesWithBackwardSort(std::vector<CNodePtr> *a
 void GraphModify::SliceGraphNodes(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(knowledge_lib);
-  MS_LOG(INFO) << "Start slice nodes for graph " << graph->graph_id() << ".";
+  MS_LOG(INFO) << "FFTSPlus start slice nodes for graph " << graph->graph_id() << ".";
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto ffts_modify_pm = std::make_shared<PassManager>("ffts_modify");
   ffts_modify_pm->AddPass(std::make_shared<NodeSlicePass>(knowledge_lib_, node_slice_info_map_));
@@ -109,7 +109,7 @@ void GraphModify::SliceGraphNodes(const KernelGraphPtr &graph, const FFTSKnowled
   optimizer->AddPassManager(ffts_modify_pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();
-  MS_LOG(INFO) << "End slice nodes for graph " << graph->graph_id() << ".";
+  MS_LOG(INFO) << "FFTSPlus end slice nodes for graph " << graph->graph_id() << ".";
 }
 }  // namespace opt
 }  // namespace mindspore

@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_HASH_GRAPH_H_
 #include <vector>
 #include <string>
+#include <memory>
 #include <utility>
 #include <nlohmann/json.hpp>
 #include "utils/hash_map.h"
@@ -34,9 +35,9 @@ class HashGraph {
   ~HashGraph() = default;
 
   size_t Hash() const;
-  void AddHashNode(const CNodePtr &node, const HashNodePtr hash_node);
-  bool GetNodeByHashValue(size_t hash, CNodePtr *node);
-  bool GetNodeHashValue(const AnfNodePtr &node, size_t *hash);
+  void AddHashNode(const CNodePtr &node, const HashNodePtr &hash_node);
+  bool GetNodeByHashValue(size_t hash, CNodePtr *node) const;
+  bool GetNodeHashValue(const AnfNodePtr &node, size_t *hash) const;
 
   void DebugHashValue() const;
 

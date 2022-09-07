@@ -37,8 +37,9 @@ class GraphModify {
   void ModifyGraph();
 
  private:
-  void GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::vector<CNodePtr> *manual_nodes);
-  void GetAutoAndManualNodesWithBackwardSort(std::vector<CNodePtr> *auto_nodes, std::vector<CNodePtr> *manual_nodes);
+  void GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::vector<CNodePtr> *manual_nodes) const;
+  void GetAutoAndManualNodesWithBackwardSort(std::vector<CNodePtr> *auto_nodes,
+                                             std::vector<CNodePtr> *manual_nodes) const;
   void SliceGraphNodes(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib);
 
   KernelGraphPtr graph_;

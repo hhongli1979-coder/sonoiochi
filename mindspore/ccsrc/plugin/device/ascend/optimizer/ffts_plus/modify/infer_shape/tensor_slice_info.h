@@ -33,11 +33,11 @@ class TensorSliceInfo {
   void CopyShapeAndRangeStart(size_t cut_value);
   bool CutShapeAndRangeWithOneNode(size_t cut_value, size_t axis);
 
-  size_t GetTensorIdx() { return idx_; }
-  int64_t GetCutNum();
-  std::vector<int64_t> GetCutList() { return cut_list_; }
-  std::vector<int64_t> GetShapeBySliceIdx(size_t slice_idx);
-  std::vector<int64_t> GetShapeRangeStartBySliceIdx(size_t slice_idx);
+  size_t GetTensorIdx() const { return idx_; }
+  int64_t GetCutNum() const;
+  std::vector<int64_t> GetCutList() const { return cut_list_; }
+  std::vector<int64_t> GetShapeBySliceIdx(size_t slice_idx) const;
+  std::vector<int64_t> GetShapeRangeStartBySliceIdx(size_t slice_idx) const;
 
  private:
   void CutShapeAndRangeStart(size_t cut_value, size_t axis, const std::vector<DimRange> &range_vec);
