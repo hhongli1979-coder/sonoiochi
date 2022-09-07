@@ -15,7 +15,6 @@
 
 """Defines clip operators with functional form."""
 
-import numpy as np
 import mindspore.ops as ops
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -26,6 +25,7 @@ from mindspore.ops.primitive import constexpr
 from mindspore.ops._primitive_cache import _get_cache_prim
 
 inf = float('inf')
+hyper_map = C.HyperMap()
 
 @constexpr
 def raise_value_error(info):
@@ -143,54 +143,16 @@ def clip_by_norm(x, max_norm, axis=None, norm_type=2.0):
     return clip_result, tensor_norm
 
 
-def _check_dtype(d1, d2):
-    if mstype.float32 in (d1, d2):
-        return mstype.float32
-    if d1 == d2:
-        return d1
-    raise ValueError('dtype is not supported.')
+def normalize_axis_index(axis, ndim):
+    if axis >= 0 and axis < ndim:
+        return axis
+    elif axis < 0 and axis >= -ndim:
+        return ndim + axis
+    else:
+        raise_value_error('axis is out of range.')
 
 
-def dot(a, b):
-    res_dtype = _check_dtype(a.dtype, b.dtype)
-    ndim_a, ndim_b = a.ndim, b.ndim
-    if ndim_a == 0 or ndim_b == 0:
-        return ops.tensor_mul(a, b)
-    if ndim_a > 0 and ndim_b >= 2:
-        perm = ops.make_range(ndim_b)
-        perm = perm[:-2] + (perm[-1],) + (perm[-2],)
-        b = ops.transpose(b, perm)
-
-    if a.shape[-1] != b.shape[-1]:
-        raise_value_error('shapes are not aligned')
-    a_aligned = a.reshape(-1, a.shape[-1]).astype(mstype.float32)
-    b_aligned = b.reshape(-1, b.shape[-1]).astype(mstype.float32)
-
-    res = ops.matmul(a_aligned, b_aligned.T)
-    res = res.reshape(a.shape[:-1] + b.shape[:-1])
-    return res.astype(res_dtype)
-
-
-def sqrt(x):
-    return ops.sqrt(x.astype(mstype.float32))
-
-
-def reciprocal(x):
-    if isinstance(x, Tensor):
-        reciprocal = _get_cache_prim(ops.Reciprocal)()
-        return reciprocal(x)
-    return 1/x
-
-
-def bmm(x, y, transpose_x=False, transpose_y=False):
-    return _get_cache_prim(ops.BatchMatMul)(transpose_x, transpose_y)(x, y)
-
-
-def masked_fill_(inputs:Tensor, mask:Tensor, value:float):
-    return ops.masked_fill(inputs, mask, value)
-
-
-def norm(x, ord=None, axis=None, keepdims=False):
+def norm_for_clip_list(x, ord=None, axis=None, keepdims=False):
     # Immediately handle some default, simple, fast, and common cases.
     if axis is None:
         ndim = x.ndim
@@ -199,8 +161,8 @@ def norm(x, ord=None, axis=None, keepdims=False):
             (ord == 2 and ndim == 1)):
 
             x = x.ravel()
-            sqnorm = dot(x, x)
-            ret = sqrt(sqnorm)
+            sqnorm = ops.dot(x, x)
+            ret = ops.sqrt(sqnorm.astype(mstype.float32))
             if keepdims:
                 ret = ret.reshape(ndim*[1])
             return ret
@@ -233,7 +195,7 @@ def norm(x, ord=None, axis=None, keepdims=False):
             conj = _get_cache_prim(ops.Conj)()
             s = conj(x) * x
             reduce_sum = _get_cache_prim(ops.ReduceSum)(keepdims)
-            return sqrt(reduce_sum(s, axis=axis))
+            return ops.sqrt(reduce_sum(s, axis=axis).astype(mstype.float32))
         # None of the str-type keywords for ord ('fro', 'nuc')
         # are valid for vectors
         elif isinstance(ord, str):
@@ -243,7 +205,11 @@ def norm(x, ord=None, axis=None, keepdims=False):
             absx **= ord
             reduce_sum = _get_cache_prim(ops.ReduceSum)(keepdims)
             ret = reduce_sum(absx, axis=axis)
-            ret **= reciprocal(ord)
+            if isinstance(ord, Tensor):
+                reciprocal = _get_cache_prim(ops.Reciprocal)()
+                ret **= reciprocal(ord)
+            else:
+                ret **= 1/ord
             if ops.isnan(ret):
                 return ops.zeros_like(ret)
             return ret
@@ -253,11 +219,7 @@ def norm(x, ord=None, axis=None, keepdims=False):
         col_axis = normalize_axis_index(col_axis, nd)
         if row_axis == col_axis:
             raise_value_error('Duplicate axes given.')
-        if ord == 2:
-            ret =  _multi_svd_norm(x, row_axis, col_axis, 'amax')
-        elif ord == -2:
-            ret = _multi_svd_norm(x, row_axis, col_axis, 'amin')
-        elif ord == 1:
+        if ord == 1:
             if col_axis > row_axis:
                 col_axis -= 1
             ret = ops.reduce_sum(abs(x), axis=row_axis).max(axis=col_axis)
@@ -275,9 +237,7 @@ def norm(x, ord=None, axis=None, keepdims=False):
             ret = ops.reduce_sum(abs(x), axis=col_axis).min(axis=row_axis)
         elif ord in [None, 'fro', 'f']:
             conj = _get_cache_prim(ops.Conj)()
-            ret = sqrt(ops.reduce_sum((conj(x) * x), axis=axis))
-        elif ord == 'nuc':
-            ret = _multi_svd_norm(x, row_axis, col_axis, sum)
+            ret = ops.sqrt(ops.reduce_sum((conj(x) * x), axis=axis).astype(mstype.float32))
         else:
             raise_value_error("Invalid norm order for matrices.")
         if keepdims:
@@ -288,31 +248,6 @@ def norm(x, ord=None, axis=None, keepdims=False):
         return ret
     else:
         raise_value_error("Improper number of dimensions to norm.")
-
-def _multi_svd_norm(x, row_axis, col_axis, op):
-    y = moveaxis(x.astype(mstype.float32), (row_axis, col_axis), (-2, -1))
-    if op == 'amax':
-        result = ops.svd(y, compute_uv=False).max(axis=-1)
-    elif op == 'amin':
-        result = ops.svd(y, compute_uv=False).min(axis=-1)
-    return result
-
-def normalize_axis_index(axis, ndim):
-    if axis >= 0 and axis < ndim:
-        return axis
-    elif axis < 0 and axis >= -ndim:
-        return ndim + axis
-    else:
-        raise_value_error('axis is out of range.')
-
-def moveaxis(x, source, destination):
-    perm = [i for i in range(x.ndim)]
-    for s, d in zip(source, destination):
-        tmp = perm[s]
-        perm[s] = perm[d]
-        perm[d] = tmp
-    perm = tuple(perm)
-    return ops.transpose(x, perm)
 
 
 def clip_list_by_norm(x, max_norm: float, norm_type: float = 2.0, error_if_nonfinite: bool = False):
@@ -340,7 +275,7 @@ def clip_list_by_norm(x, max_norm: float, norm_type: float = 2.0, error_if_nonfi
         norms = [grad.abs().max() for grad in x]
         total_norm = norms[0] if len(norms) == 1 else ops.max(ops.stack(norms))
     else:
-        total_norm = norm(ops.stack([norm(grad, norm_type) for grad in x]), norm_type)
+        total_norm = norm_for_clip_list(ops.stack([norm_for_clip_list(grad, norm_type) for grad in x]), norm_type)
 
     if error_if_nonfinite and ops.logical_or(ops.isnan(total_norm), ops.bool_not(ops.isfinite(total_norm))):
         raise(
@@ -357,48 +292,6 @@ def clip_list_by_norm(x, max_norm: float, norm_type: float = 2.0, error_if_nonfi
     for tensor in x:
         clip_results.append(ops.mul(tensor, clip_coef_clamped))
     return clip_results, total_norm
-
-
-@constexpr
-def _check_output_shape(input_shape, out_shape, prim_name=None):
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-    if input_shape != out_shape:
-        raise ValueError(f"{msg_prefix} input 'x' shape must be equal to the output shape, but got "
-                         f"input 'x' shape {input_shape}, output shape {out_shape}.")
-
-
-def check_np_type(np_dtype, is_max_val):
-    if not (np.issubsctype(np_dtype, np.floating) or np.issubsctype(np_dtype, np.integer) or
-            np.issubsctype(np_dtype, np.complex64) or np.issubsctype(np_dtype, np.complex128) or
-            np.issubsctype(np_dtype, np.bool_)):
-        value_info = ("clip_value_max", "clip_value_min") if is_max_val else ("clip_value_min", "clip_value_max")
-        raise ValueError(f"When {value_info[0]} is none, The date type of {value_info[1]} only support integer,"
-                         f"floating, bool, complex64 or complex128. But got {np_dtype}")
-
-
-@constexpr
-def create_max_min_value(ms_type, is_max_val):
-    """create max or min value"""
-    np_dtype = mstype.dtype_to_nptype(ms_type)
-    check_np_type(np_dtype, is_max_val)
-    if np.issubsctype(np_dtype, np.floating):
-        val = np.finfo(np_dtype).max if is_max_val else np.finfo(np_dtype).min
-    elif np.issubsctype(np_dtype, np.integer):
-        val = np.iinfo(np_dtype).max if is_max_val else np.iinfo(np_dtype).min
-    elif np.issubsctype(np_dtype, np.complex64):
-        val = np.finfo(np.float32).max if is_max_val else np.finfo(np.float32).min
-        val = np.complex64(np.complex(val, val))
-    elif np.issubsctype(np_dtype, np.complex128):
-        val = np.finfo(np.float64).max if is_max_val else np.finfo(np.float64).min
-        val = np.complex128(np.complex(val, val))
-    else:
-        val = np.bool_(True) if is_max_val else np.bool_(False)
-    return Tensor(val, ms_type)
-
-
-@constexpr
-def raise_clip_value_error():
-    raise ValueError("At least one of 'clip_value_min' or 'clip_value_max' must not be None")
 
 
 def clip_by_value(x, clip_value_min=None, clip_value_max=None):
@@ -447,51 +340,16 @@ def clip_by_value(x, clip_value_min=None, clip_value_max=None):
          [ 5. 11.  6. 20.]]
     """
 
-    min_op = P.Minimum()
-    max_op = P.Maximum()
+    min_op = _get_cache_prim(P.Minimum)()
+    max_op = _get_cache_prim(P.Maximum)()
     if clip_value_min is None and clip_value_max is None:
-        raise_clip_value_error()
-    if isinstance(clip_value_min, int):
-        clip_value_min = Tensor(clip_value_min, mstype.int32)
-    if isinstance(clip_value_min, float):
-        clip_value_min = Tensor(clip_value_min, mstype.float32)
-    if isinstance(clip_value_max, int):
-        clip_value_max = Tensor(clip_value_max, mstype.int32)
-    if isinstance(clip_value_max, float):
-        clip_value_max = Tensor(clip_value_max, mstype.float32)
-    if clip_value_min is None:
-        clip_value_min = create_max_min_value(F.dtype(clip_value_max), False)
-    if clip_value_max is None:
-        clip_value_max = create_max_min_value(F.dtype(clip_value_min), True)
-    x_min = min_op(x, clip_value_max)
-    x_max = max_op(x_min, clip_value_min)
-    _check_output_shape(F.shape(x), F.shape(x_max), 'clip_by_value')
-    return x_max
-
-
-get_clip_by_value = C.MultitypeFuncGraph("get_clip_by_value")
-@get_clip_by_value.register("Number", "Number", "Tensor")
-def _get_clip_by_value_number(clip_value_min, clip_value_max, x):
-    result = clip_by_value(x, clip_value_min, clip_value_max)
-    return result
-
-
-@get_clip_by_value.register("Tensor", "Tensor", "Tensor")
-def _get_clip_by_value_tensor(clip_value_min, clip_value_max, x):
-    result = clip_by_value(x, clip_value_min, clip_value_max)
-    return result
-
-
-@get_clip_by_value.register("Tensor", "Number", "Tensor")
-def _get_clip_by_value_tensor_min(clip_value_min, clip_value_max, x):
-    result = clip_by_value(x, clip_value_min, clip_value_max)
-    return result
-
-
-@get_clip_by_value.register("Number", "Tensor", "Tensor")
-def _get_clip_by_value_tensor_max(clip_value_min, clip_value_max, x):
-    result = clip_by_value(x, clip_value_min, clip_value_max)
-    return result
+        raise_value_error("At least one of 'clip_value_min' or 'clip_value_max' must not be None")
+    clip_result = x
+    if clip_value_min != None:
+        clip_result = max_op(clip_result, clip_value_min)
+    if clip_value_max != None:
+        clip_result = min_op(clip_result, clip_value_max)
+    return clip_result
 
 
 def clip_list_by_value(x, clip_value_min=None, clip_value_max=None):
@@ -512,8 +370,7 @@ def clip_list_by_value(x, clip_value_min=None, clip_value_max=None):
     
     if not isinstance(x, (tuple, list)):
         raise_value_error("The input of 'clip_list_by_value' must be tuple[Tensor] or list[Tensor]")
-    hyper_map = C.HyperMap()
-    clip_results = hyper_map(F.partial(get_clip_by_value, clip_value_min, clip_value_max), x)
+    clip_results = hyper_map(F.partial(clip_by_value, clip_value_min, clip_value_max), x)
     if isinstance(x, tuple):
         clip_results = tuple(clip_results)
     return clip_results
