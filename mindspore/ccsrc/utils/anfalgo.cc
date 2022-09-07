@@ -169,8 +169,8 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
       return ret_empty;
     }
 
-    MS_LOG(INFO) << "Output node: " << output_with_index.first->fullname_with_scope()
-                 << " with output index: " << output_with_index.second;
+    MS_LOG(DEBUG) << "Output node: " << output_with_index.first->fullname_with_scope()
+                  << " with output index: " << output_with_index.second;
     ret.push_back(output_with_index);
   }
   return ret;
@@ -899,9 +899,9 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
 }
 
 bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
-  static const std::set<std::string> kCommunicationOpNames = {kAllReduceOpName,     kAllGatherOpName, kBroadcastOpName,
-                                                              kReduceScatterOpName, kHcomSendOpName,  kReceiveOpName,
-                                                              kAllToAllVOpName};
+  static const std::set<std::string> kCommunicationOpNames = {kAllReduceOpName,     kAllGatherOpName,  kBroadcastOpName,
+                                                              kReduceScatterOpName, kHcomSendOpName,   kReceiveOpName,
+                                                              kAllToAllVOpName,     kMuxReceiveOpName, kMuxSendOpName};
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
@@ -1236,9 +1236,6 @@ bool AnfAlgo::IsKernelDynamicImpl(const AnfNodePtr &node) {
   }
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (!HasNodeAttr(kAttrIsKernelDynamicImpl, cnode)) {
-    return false;
-  }
   return GetBooleanAttr(node, kAttrIsKernelDynamicImpl);
 }
 

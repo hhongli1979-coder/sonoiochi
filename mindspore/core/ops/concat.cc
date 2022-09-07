@@ -44,11 +44,14 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
   CheckAndConvertUtils::CheckInRange<int64_t>("Concat axis", axis_temp, kIncludeBoth,
                                               {-SizeToLong(element0_rank), SizeToLong(element0_rank) - kOneNum},
                                               prim_name);
-  auto axis = axis_temp < 0 ? LongToSize(axis_temp + element0_rank) : LongToSize(axis_temp);
+  auto axis = axis_temp < 0 ? LongToSize(axis_temp + SizeToLong(element0_rank)) : LongToSize(axis_temp);
   int64_t all_shp = element0_shape[axis];
   for (size_t i = 1; i < elements.size(); ++i) {
     std::string elementi = "element" + std::to_string(i);
     auto elementi_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kShape];
+    if (IsDynamicRank(elementi_shape)) {
+      return std::make_shared<abstract::Shape>(ShapeVector{UNKNOWN_RANK});
+    }
     (void)CheckAndConvertUtils::CheckInteger(elementi + " shape rank", SizeToLong(elementi_shape.size()), kEqual,
                                              SizeToLong(element0_shape.size()), prim_name);
     for (size_t j = 0; j < element0_rank; ++j) {
@@ -72,8 +75,9 @@ TypePtr ConcatInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   if (!input_args[0]->isa<abstract::AbstractTuple>() && !input_args[0]->isa<abstract::AbstractList>()) {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the input must be a list or tuple of tensors. But got："
-                            << input_args[0]->ToString() << ".";
+    MS_EXCEPTION(TypeError) << "For '" << prim_name
+                            << "', the input must be a list or tuple of tensors. But got: " << input_args[0]->ToString()
+                            << ".";
   }
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()

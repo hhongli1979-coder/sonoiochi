@@ -176,7 +176,7 @@ class _Loss(LossBase):
         raise NotImplementedError
 
 
-@constexpr
+@constexpr(check=False)
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(F.typeof(input_data), mstype.tensor_type):
@@ -685,7 +685,7 @@ def _check_label_dtype(labels_dtype, cls_name):
 
 class DiceLoss(LossBase):
     r"""
-    The Dice coefficient is a set similarity loss. It is used to calculate the similarity between two samples. The
+    The Dice coefficient is a set similarity loss, which is used to calculate the similarity between two samples. The
     value of the Dice coefficient is 1 when the segmentation result is the best and is 0 when the segmentation result
     is the worst. The Dice coefficient indicates the ratio of the area between two objects to the total area.
     The function is shown as follows:
@@ -773,7 +773,8 @@ class MultiClassDiceLoss(LossBase):
     r"""
     When there are multiple classifications, label is transformed into multiple binary classifications by one hot.
     For each channel section in the channel, it can be regarded as a binary classification problem, so it can be
-    obtained through the binary loss of each category, and then the average value.
+    obtained through the binary :class:`mindspore.nn.DiceLoss` losses of each category,
+    and then the average value of the binary losses.
 
     Args:
         weights (Union[Tensor, None]): Tensor of shape :math:`(num\_classes, dim)`. The weight shape[0] should be
@@ -1164,7 +1165,7 @@ class BCELoss(LossBase):
     BCELoss creates a criterion to measure the binary cross entropy between the true labels and predicted labels.
 
     Set the predicted labels as :math:`x`, true labels as :math:`y`, the output loss as :math:`\ell(x, y)`.
-    Let,
+    The formula is as follow:
 
     .. math::
         L = \{l_1,\dots,l_N\}^\top, \quad
@@ -1517,10 +1518,12 @@ def _check_input_dtype(labels_dtype, cls_name):
 
 class FocalLoss(LossBase):
     r"""
-    The loss function proposed by Kaiming team in their paper ``Focal Loss for Dense Object Detection`` improves the
-    effect of image object detection. It is a loss function to solve the imbalance of categories and the difference of
-    classification difficulty. If you want to learn more, please refer to the paper.
-    `Focal Loss for Dense Object Detection <https://arxiv.org/pdf/1708.02002.pdf>`_. The function is shown as follows:
+    It is a loss function to solve the imbalance of categories and the difference of
+    classification difficulty.
+    The loss function proposed by Kaiming team in their paper
+    `Focal Loss for Dense Object Detection <https://arxiv.org/pdf/1708.02002.pdf>`_ improves the
+    effect of image object detection.
+    The function is shown as follows:
 
     .. math::
         FL(p_t) = -(1-p_t)^\gamma log(p_t)
@@ -1824,8 +1827,11 @@ class TripletMarginLoss(LossBase):
 
 
 @constexpr
-def _check_nll_loss_shape(logits_shape, label_shape, prim_name=None):
+def _check_nll_loss_inputs(logits_shape, label_shape, logits_dtype, label_dtype, prim_name=None):
     """Internal function, used to check whether the shape of logits and labels meets the requirements."""
+    validator.check_type_name('logits', logits_dtype, [mstype.float16, mstype.float32], prim_name)
+    validator.check_type_name('labels', label_dtype, [mstype.int32], prim_name)
+
     logits_shape_new = (logits_shape[0], *logits_shape[2:])
     msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
     if logits_shape_new != label_shape:
@@ -1910,7 +1916,7 @@ class NLLLoss(LossBase):
     def construct(self, logits, labels):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
-        _check_nll_loss_shape(logits.shape, labels.shape, self.cls_name)
+        _check_nll_loss_inputs(logits.shape, labels.shape, logits.dtype, labels.dtype, self.cls_name)
         return F.nll_loss(logits, labels, self.weight, self.ignore_index, self.reduction)
 
 

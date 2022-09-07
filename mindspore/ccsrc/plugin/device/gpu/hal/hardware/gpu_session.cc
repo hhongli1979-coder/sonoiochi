@@ -88,7 +88,7 @@
 #include "kernel/graph_kernel_info.h"
 #ifdef WITH_BACKEND
 #include "ps/util.h"
-#include "ps/ps_cache/ps_cache_manager.h"
+#include "ps/ps_context.h"
 #endif
 
 namespace mindspore {
@@ -235,11 +235,13 @@ void GPUSession::RunOpHardwareOptimize(const std::shared_ptr<KernelGraph> &kerne
 }
 
 void GPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
+#ifdef ENABLE_AKG
   if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     return;
   }
   graphkernel::GraphKernelOptimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
+#endif
 }
 
 void GPUSession::AssignStream(const std::shared_ptr<KernelGraph> &kernel_graph) {
@@ -362,12 +364,6 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
     auto input_node = input_nodes[i];
     MS_EXCEPTION_IF_NULL(input_node);
     if (input_node->isa<Parameter>() && AnfAlgo::OutputAddrExist(input_node, 0)) {
-#ifdef WITH_BACKEND
-      const std::string &param_name = input_node->fullname_with_scope();
-      if (ps::ps_cache_instance.IsHashTable(param_name)) {
-        continue;
-      }
-#endif
       auto pk_node = input_node->cast<ParameterPtr>();
       auto device_address = AnfAlgo::GetMutableOutputAddr(pk_node, 0);
       MS_EXCEPTION_IF_NULL(device_address);
@@ -408,6 +404,7 @@ GraphId GPUSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   // Insert maketuple graph output in case of multi-outputs.
   // The ConvertTupleOutputToMaketuple pass will insert TupleGetItem.
   AnfAlgo::InsertMakeTupleForOutput(NOT_NULL(root_graph));
+  SessionBasic::UnifyMindIR(root_graph);
   opt::BackendCommonOptimization(root_graph);
   return CompileGraphImpl(root_graph);
 }
@@ -442,9 +439,6 @@ GraphId GPUSession::CompileGraphImpl(const KernelGraphPtr &graph) {
   GraphKernelOptimize(graph);
   // Start gpu kernel runtime
   StartKernelRT();
-#ifdef WITH_BACKEND
-  InitPsWorker(graph);
-#endif
   // Assign CUDA streams
   AssignStream(graph);
 #ifdef ENABLE_DUMP_IR
@@ -524,11 +518,6 @@ void GPUSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_grap
 
   E2eDump::UpdateIterOldRTDump(kernel_graph.get());
 #endif
-
-#ifdef WITH_BACKEND
-  // Initialize parameter server
-  InitPSParamAndOptim(kernel_graph, inputs);
-#endif
 }
 
 // GPU old runtime.
@@ -562,12 +551,6 @@ void GPUSession::ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) 
   int kernel_num = kernel_graph->execution_order().size();
   int64_t loopsize = (kernel_num > 1) ? ConfigManager::GetInstance().gpu_loopsink_size() : 1;
   for (int64_t i = 0; i < loopsize; i++) {
-#ifdef WITH_BACKEND
-    std::string channel_name;
-    if (ps::PsDataPrefetch::GetInstance().cache_enable() && IsGetNextGraph(kernel_graph, &channel_name)) {
-      ps::ps_cache_instance.IncreaseGraphStep(channel_name);
-    }
-#endif
     Execute(kernel_graph);
   }
 }
@@ -716,10 +699,6 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, const BackendOpRunInfoPt
   // Fetch outputs
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   UpdateOutputs(kernel_graph, outputs, *input_tensors, &tensor_to_node);
-  // update output abstract of dynamic op to op_run_info
-  if (op_run_info->base_op_run_info.has_dynamic_output) {
-    UpdateOutputAbstract(kernel_graph, op_run_info);
-  }
   RunOpClearMemory(kernel_graph.get());
   if (IsOneOfCacheBlackList(op_run_info->base_op_run_info.op_name)) {
     run_op_graphs_.erase(graph_info);

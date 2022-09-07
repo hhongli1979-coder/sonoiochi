@@ -17,6 +17,8 @@
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "runtime/rt.h"
+#include "include/common/utils/utils.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -40,24 +42,21 @@ void AscendDeviceResManager::Initialize() {
     // get actual rank id if it's distribution training case.
     rank_id_ = GetRankId();
   }
-
-  compute_stream_ = runtime_instance_->compute_stream();
-  MS_EXCEPTION_IF_NULL(compute_stream_);
-  communication_stream_ = runtime_instance_->communication_stream();
-  MS_EXCEPTION_IF_NULL(communication_stream_);
-
   MS_LOG(INFO) << "Device resource manager Initialize success.";
 }
 
 void AscendDeviceResManager::Destroy() {
   MS_LOG(INFO) << "Device resource manager Destroy start...";
   if (DataQueueMgr::GetInstance().IsInit()) {
-    MS_EXCEPTION_IF_CHECK_FAIL(DataQueueMgr::GetInstance().Destroy(), "Could not destroy ascend data queue.");
+    DataQueueMgr::GetInstance().Release();
   }
 
   rank_id_ = 0;
   if (runtime_instance_) {
     runtime_instance_ = nullptr;
+  }
+  if (!AscendStreamMng::GetInstance().DestroyAllStreams()) {
+    MS_LOG(EXCEPTION) << "Fail to destroy all streams when destroy DeviceResManager.";
   }
   MS_LOG(INFO) << "Device resource manager Destroy success.";
 }
@@ -84,6 +83,7 @@ void AscendDeviceResManager::FreeMemory(void *ptr) const {
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
   auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
   if (device_name_in_address != device_context_->device_context_key().device_name_) {
     MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:" << device_name_in_address
@@ -108,10 +108,11 @@ bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address) const
 
 std::vector<void *> AscendDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
   MS_EXCEPTION_IF_NULL(runtime_instance_);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
   runtime_instance_->SetContext();
   std::vector<size_t> align_size_list;
-  for (size_t i = 0; i < size_list.size(); i++) {
-    auto align_size = device::MemoryManager::GetCommonAlignSize(size_list[i]);
+  for (size_t size : size_list) {
+    auto align_size = device::MemoryManager::GetCommonAlignSize(size);
     align_size_list.emplace_back(align_size);
   }
   return mem_manager_->MallocContinuousMemFromMemPool(align_size_list);
@@ -130,44 +131,20 @@ DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *const device_
   return device_address;
 }
 
+bool AscendDeviceResManager::CreateStream(size_t *stream_id) const {
+  AscendStreamMng::GetInstance().CreateStream(stream_id);
+  return true;
+}
+
+bool AscendDeviceResManager::DestroyStream(size_t stream_id) const {
+  return AscendStreamMng::GetInstance().DestroyStream(stream_id);
+}
+
 bool AscendDeviceResManager::SyncStream(size_t stream_id) const {
-  auto iter = stream_ids_.find(stream_id);
-  if (iter != stream_ids_.end()) {
-    MS_EXCEPTION_IF_NULL(iter->second);
-    auto ret = rtStreamSynchronize(iter->second);
-    if (ret != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "Failed to synchronize ascend stream, ret[" << ret << "]";
-      return false;
-    }
-    return true;
-  }
-
-  if (runtime_instance_ != nullptr) {
-    return runtime_instance_->SyncStream();
-  }
-
-  return true;
+  return AscendStreamMng::GetInstance().SyncStream(stream_id);
 }
 
-bool AscendDeviceResManager::CreateStream(void **stream) const {
-  MS_EXCEPTION_IF_NULL(stream);
-  auto ret = rtStreamCreate(stream, 0);
-  if (ret != RT_ERROR_NONE) {
-    MS_LOG(ERROR) << "Failed to create ascend stream, ret[" << ret << "]";
-    return false;
-  }
-  return true;
-}
-
-bool AscendDeviceResManager::DestroyStream(void *stream) const {
-  MS_EXCEPTION_IF_NULL(stream);
-  auto ret = rtStreamDestroy(stream);
-  if (ret != RT_ERROR_NONE) {
-    MS_LOG(ERROR) << "Failed to destroy ascend stream, ret[" << ret << "]";
-    return false;
-  }
-  return true;
-}
+bool AscendDeviceResManager::SyncAllStreams() const { return AscendStreamMng::GetInstance().SyncAllStreams(); }
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

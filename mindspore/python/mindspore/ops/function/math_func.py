@@ -31,8 +31,11 @@ from mindspore.ops.operations.math_ops import Logit
 from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
-from ..operations.math_ops import (
+from mindspore._checkparam import Rel
+from mindspore.ops.operations.math_ops import (
     Bernoulli,
+    BesselI0,
+    BesselI1,
     BesselJ0,
     BesselJ1,
     BesselK0,
@@ -54,12 +57,10 @@ from ..operations.math_ops import (
     SparseSegmentMean,
     InplaceUpdateV2,
 )
-from ...common import dtype as mstype
-from ...common.tensor import Tensor
+from mindspore.common.tensor import Tensor
+from mindspore._checkparam import Validator as validator
+from mindspore.ops._primitive_cache import _get_cache_prim
 from ..._c_expression import Tensor as Tensor_
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from .._primitive_cache import _get_cache_prim
 
 
 @constexpr
@@ -132,13 +133,13 @@ erf_ = P.Erf()
 erfc_ = P.Erfc()
 bessel_j1_ = BesselJ1()
 bessel_j0_ = BesselJ0()
-bessel_i0_ = P.BesselI0()
+bessel_i0_ = BesselI0()
 bessel_i0e_ = P.BesselI0e()
 bessel_k0_ = BesselK0()
 bessel_k0e_ = BesselK0e()
 bessel_y0_ = BesselY0()
 bessel_y1_ = BesselY1()
-bessel_i1_ = P.BesselI1()
+bessel_i1_ = BesselI1()
 bessel_i1e_ = P.BesselI1e()
 bessel_k1_ = BesselK1()
 bessel_k1e_ = BesselK1e()
@@ -160,6 +161,8 @@ truncate_mod_ = P.TruncateMod()
 trunc_ = P.Trunc()
 sparse_segment_mean_ = SparseSegmentMean()
 xlogy_ = P.Xlogy()
+square_ = P.Square()
+sqrt_ = P.Sqrt()
 
 
 #####################################
@@ -475,9 +478,8 @@ def ceil(x):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
         >>> x = Tensor(np.array([1.1, 2.5, -1.5]), mindspore.float32)
-        >>> output = F.ceil(x)
+        >>> output = ops.ceil(x)
         >>> print(output)
         [ 2.  3. -1.]
     """
@@ -1767,7 +1769,7 @@ def bitwise_xor(x, y):
                       when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
@@ -2127,19 +2129,19 @@ def linspace(start, stop, num):
         \end{aligned}
 
     Args:
-        start (Tensor): Start value of interval. The tensor data type must be float32 and with shape of 0-D.
-        stop (Tensor): Last value of interval. The tensor data type must be float32 and with shape of 0-D.
-        num (int): Number of ticks in the interval, inclusive of start and stop.
-            Must be positive int number.
+        start (Tensor): Start value of interval. The tensor data type must be float32 or float64 and with shape of 0-D.
+        stop (Tensor): Last value of interval. The tensor data type must be float32 or float64 and with shape of 0-D.
+        num (Union[Tensor, int]): Number of ticks in the interval, inclusive of start and stop.
+            Must be positive int number or 0D int32/int64 Tensor.
 
     Returns:
         Tensor, has the same dtype as `start`, and the shape of :math:`(num)`
 
     Raises:
         TypeError: If `start` or `stop` is not a Tensor.
-        TypeError: If dtype of `start` or dtype of `stop` is not float32.
+        TypeError: If dtype of `start` or dtype of `stop` is not float32 or float64.
         ValueError: If shape of `start` or shape of `stop` is not 0-D.
-        TypeError: If `num` is not int.
+        TypeError: If `num` is not int or 0D int32/int64 Tensor.
         ValueError: If `num` is not positive int number.
 
     Supported Platforms:
@@ -2411,7 +2413,7 @@ def trunc(input_x):
         >>> print(output)
         [ 3. 0. 0. -3.]
     """
-    return trunc_(x)
+    return trunc_(input_x)
 
 
 def ldexp(x, other):
@@ -3414,6 +3416,64 @@ def std(input_x, axis=(), unbiased=True, keep_dims=False):
     return output
 
 
+def sqrt(x):
+    """
+    Returns sqrt of a tensor element-wise.
+
+    .. math::
+
+        out_{i} = \\sqrt{x_{i}}
+
+    Args:
+        x (Tensor): The input tensor with a dtype of Number, its rank must be in [0, 7] inclusive.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1.0, 4.0, 9.0]), mindspore.float32)
+        >>> output = ops.sqrt(x)
+        >>> print(output)
+        [1. 2. 3.]
+    """
+    return sqrt_(x)
+
+
+def square(x):
+    """
+    Returns square of a tensor element-wise.
+
+    .. math::
+
+        out_{i} = (x_{i})^2
+
+    Args:
+        x (Tensor): The input tensor with a dtype of Number, its rank must be in [0, 7] inclusive.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+        >>> output = ops.square(x)
+        >>> print(output)
+        [1. 4. 9.]
+    """
+    return square_(x)
+
+
 def outer(x1, x2):
     """
     Return outer product of `x1` and `x2`. If `x1` is a vector of size n and `x2` is a vector of size m,
@@ -3716,10 +3776,9 @@ def cdist(x, y, p=2.0):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
         >>> x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
         >>> y = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-        >>> output = F.cdist(x, y, 2.0)
+        >>> output = ops.cdist(x, y, 2.0)
         >>> print(output)
         [[[2.8284273 2.8284273]
           [1.4142137 1.4142137]]]
@@ -4254,6 +4313,10 @@ def logsumexp(x, axis, keep_dims=False):
 
         logsumexp(x) = \log(\sum(e^(x-x_{max}))) + x_{max}
 
+    Note:
+        The dimension of input Tensor on Ascend should be less than or equal to 8,
+        and the dimension of input Tensor on CPU should be less than 8.
+
     Args:
         x (Tensor): The input tensor. With float16 or float32 data type.
         axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
@@ -4624,7 +4687,7 @@ def norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
         TypeError: If `axis` is a tuple or a list, but the element of `axis` is not an int.
         TypeError: If `keep_dims` is not a bool.
         TypeError: If `epsilon` is not a float.
-        ValueError: If the element of `axis` is out of the range [-len(input.shape), len(input.shape)).
+        ValueError: If the element of `axis` is out of the range (-len(input.shape), len(input.shape)).
         ValueError: If the length of shape of `axis` is bigger than the length of shape of `input`.
 
     Supported Platforms:
@@ -4807,8 +4870,7 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
         raise TypeError("The input logits must be tensor")
     if logits.shape == ():
         raise ValueError("For gumbel_softmax, the 0-D input is not supported.")
-    dtype_op = _get_cache_prim(P.DType)()
-    logits_dtype = dtype_op(logits)
+    logits_dtype = _get_cache_prim(P.DType)()(logits)
     _check_input_dtype("logits", logits_dtype, [mstype.float16, mstype.float32], "gumbel_softmax")
     _check_attr_dtype("tau", tau, [float], "gumbel_softmax")
     _check_attr_dtype("hard", hard, [bool], "gumbel_softmax")
@@ -4819,22 +4881,19 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
     else:
         _check_int_range(dim, -len(logits.shape), len(logits.shape), 'dim', "gumbel_softmax")
 
-    shape_op = _get_cache_prim(P.Shape)()
-    cast_op = _get_cache_prim(P.Cast)()
     log_op = _get_cache_prim(P.Log)()
     const_op = _get_cache_prim(P.ScalarToArray)()
-    softmax_op = _get_cache_prim(P.Softmax)(dim)
-    onehot_op = _get_cache_prim(P.OneHot)(dim)
 
-    sample_shape = shape_op(logits)
+    sample_shape = _get_cache_prim(P.Shape)()(logits)
     uniform = C.uniform(sample_shape, const_op(0.0), const_op(1.0))
-    uniform = cast_op(uniform, logits_dtype)
+    uniform = _get_cache_prim(P.Cast)()(uniform, logits_dtype)
     gumbel = neg_tensor(log_op(neg_tensor(log_op(uniform))))
     gumbel = (logits + gumbel) / tau
-    y_soft = softmax_op(gumbel)
+    y_soft = _get_cache_prim(P.Softmax)(dim)(gumbel)
     if hard:
         index = y_soft.argmax(axis=dim)
-        y_hard = onehot_op(index, sample_shape[dim], Tensor(1, logits_dtype), Tensor(0, logits_dtype))
+        y_hard = _get_cache_prim(P.OneHot)(dim)(index, sample_shape[dim], Tensor(1, logits_dtype),
+                                                Tensor(0, logits_dtype))
         ret = y_hard - ops.stop_gradient(y_soft) + y_soft
     else:
         ret = y_soft
@@ -5325,14 +5384,14 @@ def xdivy(x, y):
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
-    Inputs:
-        - **x** (Union[Tensor, Number, bool]) - The first input is a number, or a bool,
+    Args:
+        x (Union[Tensor, Number, bool]): The first input is a number, or a bool,
           or a tensor whose data type is float16, float32, float64, complex64, complex128 or bool.
-        - **y** (Union[Tensor, Number, bool]) - The second input is a number,
+        y (Union[Tensor, Number, bool]): The second input is a number,
           or a bool when the first input is a tensor, or a tensor whose data type is float16,
           float32, float64, complex64, complex128 or bool.
 
-    Outputs:
+    Returns:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
@@ -5676,6 +5735,88 @@ def remainder(x, y):
     return out
 
 
+def accumulate_n(*x):
+    r"""
+    Computes accumulation of all input tensors element-wise.
+
+    AccumulateNV2 is similar to AddN, but there is a significant difference
+    among them: AccumulateNV2 will not wait for all of its inputs to be ready
+    before summing. That is to say, AccumulateNV2 is able to save
+    memory when inputs are ready at different time since the minimum temporary
+    storage is proportional to the output size rather than the input size.
+
+    Args:
+        - **x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
+          is made up of multiple tensors whose dtype is number to be added together.
+          Each element of tuple or list should have the same shape.
+
+    Returns:
+        Tensor, has the same shape and dtype as each entry of the `x`.
+
+    Raises:
+        TypeError: If `x` is neither tuple nor list.
+        ValueError: If there is an input element with a different shape.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+        >>> y = Tensor(np.array([4, 5, 6]), mindspore.float32)
+        >>> output = ops.accumulate_n(x, y, x, y)
+        >>> print(output)
+        [10. 14. 18.]
+    """
+
+    accumulate_ = _get_cache_prim(P.AccumulateNV2)()
+    return accumulate_(x)
+
+
+def iou(anchor_boxes, gt_boxes, mode='iou'):
+    r"""
+    Calculates intersection over union for boxes.
+
+    Computes the intersection over union (IOU) or the intersection over foreground (IOF) based on the ground-truth and
+    predicted regions.
+
+    .. math::
+        \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
+
+        \text{IOF} = \frac{\text{Area of Overlap}}{\text{Area of Ground Truth}}
+
+    .. warning::
+        In Ascend, only computation of float16 data is supported. To avoid overflow, the input length
+        and width are scaled by 0.2 internally.
+
+    Args:
+        - **anchor_boxes** (Tensor) - Anchor boxes, tensor of shape (N, 4). "N" indicates the number of anchor boxes,
+          and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
+        - **gt_boxes** (Tensor) - Ground truth boxes, tensor of shape (M, 4). "M" indicates the number of ground
+          truth boxes, and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
+        - **mode** (string): The mode is used to specify the calculation method,
+          now supporting 'iou' (intersection over union) or 'iof' (intersection over foreground) mode.
+          Default: 'iou'.
+
+    Returns:
+        Tensor, the 'iou' values, tensor of shape (M, N), with the same data type as `anchor_boxes`.
+
+    Raises:
+        KeyError: When `mode` is not 'iou' or 'iof'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> anchor_boxes = Tensor(np.random.randint(1.0, 5.0, [3, 4]), mindspore.float16)
+        >>> gt_boxes = Tensor(np.random.randint(1.0, 5.0, [3, 4]), mindspore.float16)
+        >>> mode = 'iou'
+        >>> output = ops.iou(anchor_boxes, gt_boxes, mode)
+        >>> print(output.shape)
+        (3, 3)
+    """
+    return _get_cache_prim(P.IOU)(mode)(anchor_boxes, gt_boxes)
+
+
 __all__ = [
     'addn',
     'absolute',
@@ -5751,6 +5892,8 @@ __all__ = [
     'logit',
     'logsumexp',
     'ldexp',
+    'sqrt',
+    'square',
     'sin',
     'cos',
     'tan',
@@ -5814,6 +5957,8 @@ __all__ = [
     'frac',
     'kron',
     'rot90',
-    'remainder'
+    'remainder',
+    'accumulate_n',
+    'iou'
 ]
 __all__.sort()

@@ -27,6 +27,7 @@
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "frontend/parallel/graph_util/node_info.h"
+#include "pybind_api/ir/primitive_py.h"
 
 namespace mindspore {
 namespace parallel {
@@ -82,6 +83,8 @@ void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const st
 void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes);
 bool IsPynativeParallel();
 bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph);
+bool HasNestedMetaFg(const FuncGraphPtr &func_graph);
+bool IsSplittableOperator(const std::string &op_name);
 }  // namespace parallel
 }  // namespace mindspore
 

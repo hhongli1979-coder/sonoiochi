@@ -27,7 +27,7 @@ from ...ops import operations as P
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
 from ...ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
-    _count, _extend
+    _count, _extend, _dict_clear, _haskey, _update, _fromkeys
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations.math_ops import Median
@@ -35,6 +35,7 @@ from ...ops.operations._inner_ops import Format
 from ...ops.operations import _csr_ops
 from ...ops.primitive import constexpr
 from ...ops.function.sparse_func import sparse_add
+from ...common import dtype as mstype
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
 
@@ -271,8 +272,8 @@ def hasattr(x, attr):  # pylint: disable=redefined-builtin
     Returns:
         Boolean value, indicates whether the object x has attribute attr.
     """
-    out = getattr(x, attr, None)
-    return out is not None
+    out = getattr(x, attr, mstype._null)
+    return not isinstance(out, mstype._null_type)
 
 
 def astype(x, dtype, copy=True):  # pylint: disable=redefined-outer-name
@@ -550,10 +551,10 @@ def swapaxes(x, axis1, axis2):
     new_perm = None
     if axis2 + 1 < x.ndim:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
     else:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
     return F.transpose(x, new_perm)
 
@@ -1075,7 +1076,7 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     res = F.reduce_sum(prod_val.astype(mstype.float32), -1)
 
     begin = ()
-    for i in range(ndim - 2):
+    for _ in range(ndim - 2):
         begin += (0,)
     last_dim_begin = max_(0, -offset)
     begin += (last_dim_begin,)
@@ -1725,9 +1726,9 @@ def repeat(x, repeats, axis=None):
         const_utils.raise_value_error('operands could not be broadcast together')
     subs = P.Split(axis, size)(x)
     repeated_subs = []
-    for sub, rep in zip(subs, repeats):
+    for sub_item, rep in zip(subs, repeats):
         if rep != 0:
-            repeated_subs.append(repeat_elements(sub, rep, axis))
+            repeated_subs.append(repeat_elements(sub_item, rep, axis))
     return P.Concat(axis)(repeated_subs)
 
 
@@ -1869,25 +1870,74 @@ def ms_round(*data):
 
 
 @constexpr
-def cast_to_int(data):
-    if isinstance(data, Tensor_):
-        data = Tensor(data, internal=True)
-    return int(data)
+def cast_to_str(data):
+    return str(data)
+
+
+def str_func(*data):
+    """Implementation of `str`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("str() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return ''
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("str() does not support sparse tensor input.")
+    if not F.isconstant(data):
+        const_utils.raise_type_error("str() does not support non-constant input.")
+    return cast_to_str(data)
+
+
+@constexpr
+def cast_to_bool(data):
+    return bool(data)
+
+
+def bool_func(*data):
+    """Implementation of `bool`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("bool() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return False
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("bool() does not support sparse tensor input.")
+    if isinstance(data, (Tensor, Tensor_)):
+        tensor_shape = F.shape(data)
+        tensor_shape_len = len(tensor_shape)
+        if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
+            return data != 0
+        const_utils.raise_value_error("The truth value of an array with several elements is ambiguous.")
+    if not F.isconstant(data):
+        return len(data) != 0
+    return cast_to_bool(data)
+
+
+@constexpr
+def cast_to_int(*data):
+    target = data[0]
+    if isinstance(target, Tensor_):
+        target = Tensor(target, internal=True)
+    if len(data) == 1:
+        return int(target)
+    return int(target, data[1])
 
 
 def int_func(*data):
     """Implementation of `int`."""
     data_len = len(data)
-    if data_len >= 2:
-        const_utils.raise_type_error("int() requires 0 or 1 arguments.")
+    if data_len >= 3:
+        const_utils.raise_type_error("int() requires 0, 1 or 2 arguments.")
     if data_len == 0:
         return 0
-    data = data[0]
-    if not F.isconstant(data):
+    target = data[0]
+    if not F.isconstant(target):
         const_utils.raise_type_error("int() does not support non-constant input.")
-    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+    if isinstance(target, (CSRTensor, COOTensor, RowTensor)):
         const_utils.raise_type_error("int() does not support sparse tensor input.")
-    return cast_to_int(data)
+    return cast_to_int(*data)
 
 
 @constexpr
@@ -2020,6 +2070,28 @@ def ms_min(*data):
         if tensor_num != 0:
             const_utils.raise_type_error("min() cannot contain both tensor and non-tensor type.")
     return min_(*data)
+
+
+def ms_sum(*data):
+    """Implementation of `sum`."""
+    len_data = len(data)
+    if len_data <= 0 or len_data > 2:
+        const_utils.raise_type_error("sum() requires 1 or 2 arguments.")
+    x = data[0]
+    if not isinstance(x, Tensor) and not hasattr(x, "__ms_iter__"):
+        data_type = F.typeof(x)
+        const_utils.raise_type_error(str(data_type) + " object is not iterable.")
+    if isinstance(x, dict):
+        x = x.keys()
+    result = 0
+    if len_data == 2:
+        result = data[1]
+    if isinstance(x, Tensor):
+        result += x.sum(0)
+    else:
+        for element in x:
+            result += element
+    return result
 
 
 @constexpr
@@ -2204,6 +2276,26 @@ def bitwise_or(x, y):
 def bitwise_xor(x, y):
     """Returns bitwise `xor` of two tensors element-wise."""
     return F.bitwise_xor(x, y)
+
+
+def exp(x):
+    """Returns exponential of a tensor element-wise."""
+    return F.exp(x)
+
+
+def sqrt(x):
+    """Returns sqrt of a tensor element-wise."""
+    return F.sqrt(x)
+
+
+def square(x):
+    """Returns square of a tensor element-wise."""
+    return F.square(x)
+
+
+def sub(x, y):
+    """Returns sub of a tensor element-wise."""
+    return F.sub(x, y)
 
 
 def tan(x):
@@ -2731,6 +2823,26 @@ def dict_get(self_, key_index, default_value=None):
     return F.dict_getitem(self_, key_index, default_value)
 
 
+def dict_clear(self_):
+    """Clear the dict"""
+    return _dict_clear(self_)
+
+
+def dict_haskey(self_, key_index):
+    """Check if key is in dict"""
+    return _haskey(self_, key_index)
+
+
+def dict_update(self_, dict_obj):
+    """Update the dict"""
+    return _update(self_, dict_obj)
+
+
+def dict_fromkeys(self_, seq, value=None):
+    """Check if key is in dict"""
+    return _fromkeys(self_, seq, value)
+
+
 #################
 # Array methods #
 #################
@@ -2917,8 +3029,29 @@ def acos(x):
     return F.acos(x)
 
 
+def asin(x):
+    r"""
+    Computes arcsine of input tensors element-wise.
+    """
+    return F.asin(x)
+
+
 def acosh(x):
     r"""
     Computes inverse hyperbolic cosine of the inputs element-wise.
     """
     return F.acosh(x)
+
+
+def add(x, y):
+    r"""
+    Computes the element-wise addition of input tensors.
+    """
+    return F.add(x, y)
+
+
+def addr(x, vec1, vec2, beta=1, alpha=1):
+    r"""
+    Computes the outer-product of `vec1` and `vec2` and adds it to the vec1rix `x`.
+    """
+    return F.addr(x, vec1, vec2, beta=1, alpha=1)

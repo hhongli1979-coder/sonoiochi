@@ -53,7 +53,7 @@ TypePtr AdjustSaturationInferType(const PrimitivePtr &prim, const std::vector<Ab
   auto input_scale_type = input_args[1]->BuildType();
   MS_EXCEPTION_IF_NULL(input_images_type);
   MS_EXCEPTION_IF_NULL(input_scale_type);
-  const std::set<TypePtr> valid_images_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_images_types = {kFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("image", input_images_type, valid_images_types, prim_name);
   const std::set<TypePtr> valid_scale_types = {kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("scale", input_scale_type, valid_scale_types, prim_name);
@@ -66,7 +66,7 @@ AbstractBasePtr AdjustSaturationInfer(const abstract::AnalysisEnginePtr &, const
                                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputsNum = 2;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
   auto infer_type = AdjustSaturationInferType(primitive, input_args);
   auto infer_shape = AdjustSaturationInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

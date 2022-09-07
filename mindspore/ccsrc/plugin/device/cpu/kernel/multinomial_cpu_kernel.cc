@@ -71,22 +71,22 @@ bool MultinomialCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
 int MultinomialCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                     const std::vector<KernelTensorPtr> &outputs,
                                     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  int ret = KRET_OK;
   ResetResource();
-  if ((ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs)) != 0) {
+  int ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != 0) {
     return ret;
   }
 
-  size_t elem_num = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  int64_t elem_num = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
 
   if (input0_dtype_ == kNumberTypeFloat16) {
-    workspace_size_list_.emplace_back(elem_num * sizeof(float16));
+    (void)workspace_size_list_.emplace_back(elem_num * sizeof(float16));
   } else if (input0_dtype_ == kNumberTypeFloat32) {
-    workspace_size_list_.emplace_back(elem_num * sizeof(float));
+    (void)workspace_size_list_.emplace_back(elem_num * sizeof(float16));
   } else if (input0_dtype_ == kNumberTypeFloat64) {
-    workspace_size_list_.emplace_back(elem_num * sizeof(double));
+    (void)workspace_size_list_.emplace_back(elem_num * sizeof(float16));
   }
-  return KRET_OK;
+  return static_cast<int>(KRET_OK);
 }
 
 void MultinomialCpuKernelMod::ResetResource() noexcept {
@@ -124,7 +124,8 @@ bool MultinomialCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   MS_EXCEPTION_IF_NULL(cumulative_value);
 
   int64_t num_row = 1;
-  if (input_shape_.size() == 2) {
+  size_t num_shape = 2;
+  if (input_shape_.size() == num_shape) {
     num_row = input_shape_[0];
   }
   int64_t num_col = input_shape_[input_shape_.size() - 1];
@@ -132,7 +133,7 @@ bool MultinomialCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   for (int64_t i = 0; i < num_row; ++i) {
     // Compute the cumulative array.
     cumulative_value[i * num_col] = input_tensor[i * num_col];
-    for (int64_t j = 1; j < num_col; ++j) {
+    for (size_t j = 1; j < IntToSize(num_col); ++j) {
       size_t index = i * num_col + j;
       cumulative_value[index] = cumulative_value[index - 1] + input_tensor[index];
     }
@@ -140,7 +141,7 @@ bool MultinomialCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
     // Normalize the cumulative array.
     auto sum = cumulative_value[(i + 1) * num_col - 1];
     if (sum != static_cast<T_in>(0.0)) {
-      for (int64_t k = 0; k < num_col; ++k) {
+      for (size_t k = 0; k < IntToSize(num_col); ++k) {
         size_t index = i * num_col + k;
         cumulative_value[index] /= sum;
       }

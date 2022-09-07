@@ -628,7 +628,8 @@ Tensor::Tensor(const Tensor &tensor)
       device_event_(tensor.device_event_),
       lazy_callback_(tensor.lazy_callback_),
       user_data_(tensor.user_data_),
-      compression_type_(tensor.compression_type_) {}
+      compression_type_(tensor.compression_type_),
+      tensor_name_(tensor.tensor_name_) {}
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
     : MetaTensor(data_type, tensor.shape_),
@@ -649,7 +650,8 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       device_event_(tensor.device_event_),
       lazy_callback_(tensor.lazy_callback_),
       user_data_(tensor.user_data_),
-      compression_type_(tensor.compression_type_) {}
+      compression_type_(tensor.compression_type_),
+      tensor_name_(tensor.tensor_name_) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
     : MetaTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
@@ -678,13 +680,53 @@ Tensor::Tensor(int64_t input, const TypePtr &data_type)
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
+Tensor::Tensor(int32_t input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {}),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
+      id_(MakeId()) {}
+
+Tensor::Tensor(int16_t input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt16), {}),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
+      id_(MakeId()) {}
+
+Tensor::Tensor(int8_t input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt8), {}),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
+      id_(MakeId()) {}
+
 Tensor::Tensor(double input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
+Tensor::Tensor(float input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {}),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
+      id_(MakeId()) {}
+
+Tensor::Tensor(float16 input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat16), {}),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
+      id_(MakeId()) {}
+
 Tensor::Tensor(uint64_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt64), {}),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
+      id_(MakeId()) {}
+
+Tensor::Tensor(uint32_t input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt32), {}),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
+      id_(MakeId()) {}
+
+Tensor::Tensor(uint16_t input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt16), {}),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
+      id_(MakeId()) {}
+
+Tensor::Tensor(uint8_t input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt8), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 

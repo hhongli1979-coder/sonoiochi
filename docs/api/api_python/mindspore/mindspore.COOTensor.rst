@@ -65,7 +65,7 @@ mindspore.COOTensor
         返回指定数据类型的COOTensor。
 
         参数：
-            - **dtype** (Union[`mindspore.dtype` , `numpy.dtype` , str]) - 指定数据类型。
+            - **dtype** (Union[mindspore.dtype, numpy.dtype, str]) - 指定数据类型。
 
         返回：
             COOTensor。
@@ -80,7 +80,7 @@ mindspore.COOTensor
     .. py:method:: dtype
         :property:
 
-        返回稀疏矩阵非零元素值数据类型。
+        返回COOTensor数据类型（:class:`mindspore.dtype`）。
 
     .. py:method:: indices
         :property:

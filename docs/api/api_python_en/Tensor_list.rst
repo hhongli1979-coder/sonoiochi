@@ -48,8 +48,11 @@ Element-wise Methods
     :nosignatures:
 
     mindspore.Tensor.abs
+    mindspore.Tensor.add
     mindspore.Tensor.addcdiv
     mindspore.Tensor.addcmul
+    mindspore.Tensor.addr
+    mindspore.Tensor.asin
     mindspore.Tensor.atan2
     mindspore.Tensor.bernoulli
     mindspore.Tensor.bitwise_and
@@ -59,6 +62,7 @@ Element-wise Methods
     mindspore.Tensor.cosh
     mindspore.Tensor.erf
     mindspore.Tensor.erfc
+    mindspore.Tensor.exp
     mindspore.Tensor.inv
     mindspore.Tensor.invert
     mindspore.Tensor.lerp
@@ -67,7 +71,9 @@ Element-wise Methods
     mindspore.Tensor.logit
     mindspore.Tensor.pow
     mindspore.Tensor.round
+    mindspore.Tensor.sqrt
     mindspore.Tensor.std
+    mindspore.Tensor.sub
     mindspore.Tensor.svd
     mindspore.Tensor.tan
     mindspore.Tensor.tanh
@@ -248,6 +254,7 @@ Other Methods
     :nosignatures:
 
     mindspore.Tensor.flush_from_cache
+    mindspore.Tensor.set_const_arg
 
 {% elif objname[0].istitle() %}
 {{ fullname | underline }}
@@ -260,6 +267,7 @@ Other Methods
 {{ fullname | underline }}
 
 .. autofunction:: {{ fullname }}
+
 {% endif %}
 
 ..

@@ -292,7 +292,7 @@ void GPUKernelRuntime::ReleaseDeviceRes() {
         MS_LOG(ERROR) << "Could not close gpu data queue.";
       }
     }
-    CHECK_OP_RET_WITH_ERROR(DataQueueMgr::GetInstance().Destroy(), "Could not destroy gpu data queue.");
+    DataQueueMgr::GetInstance().Release();
   }
 
   // Destroy remaining memory swap events and free host memory.
@@ -841,6 +841,14 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   }
   ClearSwapInfo(mock);
   return true;
+}
+
+void *GPUKernelRuntime::GetKernelStream(const AnfNodePtr &kernel) const {
+  auto stream = GPUDeviceManager::GetInstance().GetStream(AnfAlgo::GetStreamId(kernel));
+  if (stream == nullptr) {
+    return GPUDeviceManager::GetInstance().default_stream();
+  }
+  return stream;
 }
 
 void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph, const AnfNodePtr &kernel,
