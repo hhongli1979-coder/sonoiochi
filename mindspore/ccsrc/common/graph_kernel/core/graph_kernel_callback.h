@@ -33,6 +33,7 @@ class COMMON_EXPORT Callback {
  public:
   virtual ~Callback() = default;
   static CallbackPtr Instance() { return instance_; }
+  static CallbackPtr LiteInstance() { return lite_instance_; }
 
   /**
    * @brief Get the real input shape of the `node`.
@@ -158,10 +159,13 @@ class COMMON_EXPORT Callback {
  private:
   friend class CallbackImplRegister;
   static void RegImpl(const CallbackPtr &cb) { instance_ = cb; }
+  static void RegLiteImpl(const CallbackPtr &cb) { lite_instance_ = cb; }
 #ifndef _MSC_VER
   COMMON_EXPORT inline static CallbackPtr instance_{nullptr};
+  COMMON_EXPORT inline static CallbackPtr lite_instance_{nullptr};
 #else
   inline static CallbackPtr instance_{nullptr};
+  inline static CallbackPtr lite_instance_{nullptr};
 #endif
 };
 
@@ -175,8 +179,22 @@ class CallbackImplRegister {
   bool rev_{false};
 };
 
+class LiteCallbackImplRegister {
+ public:
+  explicit LiteCallbackImplRegister(const std::function<CallbackPtr()> &fn) noexcept { Callback::RegLiteImpl(fn()); }
+  ~LiteCallbackImplRegister() = default;
+
+ protected:
+  // for pclint-plus
+  bool rev_{false};
+};
+
 #define GRAPH_KERNEL_CALLBACK_REGISTER(cls) \
   const CallbackImplRegister callback(      \
+    []() noexcept { return std::static_pointer_cast<Callback>(std::make_shared<cls>()); })
+
+#define LITE_GRAPH_KERNEL_CALLBACK_REGISTER(cls) \
+  const LiteCallbackImplRegister callback(       \
     []() noexcept { return std::static_pointer_cast<Callback>(std::make_shared<cls>()); })
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_GRAPH_KERNEL_CALLBACK_H_
