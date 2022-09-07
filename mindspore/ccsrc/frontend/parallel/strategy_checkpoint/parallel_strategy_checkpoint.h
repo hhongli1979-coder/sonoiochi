@@ -20,7 +20,6 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include <utility>
 #include "utils/hash_map.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/strategy.h"
