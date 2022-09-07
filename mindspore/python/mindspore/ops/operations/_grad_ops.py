@@ -224,6 +224,10 @@ class ConcatOffset(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, N=2, axis=0):
         """Initialize ConcatOffset"""
+        self.rank = N
+        self.add_prim_attr('N', self.rank)
+        self.axis = axis
+        self.add_prim_attr('axis', self.axis)
 
     def __infer__(self, input_x):
         axis = self.axis
