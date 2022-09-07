@@ -1666,7 +1666,7 @@ class QueryCompiler:
         return mpd.DataFrame(data=frame)
 
     @classmethod
-    def reduce(cls, input_dataframe, fn, axis=0):
+    def reduce(cls, input_dataframe, fn, axis=0, **kwargs):
         frame = input_dataframe.backend_frame.reduce(func=fn, axis=axis)
         # Reduce may not be the last op, and want to be consistent with prev type
         if isinstance(input_dataframe, mpd.DataFrame) and (frame.shape[0] == 1 or frame.shape[1] == 1):

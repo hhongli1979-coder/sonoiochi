@@ -865,6 +865,10 @@ class Optimizer:
                 kwargs = {}
                 if 'parallelism' in args:
                     kwargs['parallelism'] = args['parallelism']
+
+                if cur_node['name'] == Operator.REDUCEPARTITIONS:
+                    if 'axis' in cur_node['args'].keys():
+                        kwargs['axis'] = cur_node['args']['axis']
                 
                 ## get the "columns" in the task chain (used for repartition later)
                 kwargs['colocation'] = []
@@ -876,7 +880,7 @@ class Optimizer:
                 ##OPEN: shoudl we check other nodes here first???
                 task_graph.copy_graph(self.phys_plan, chain_nodes)
                 new_node_id = self.phys_plan.add_node(name=cur_op, func=Function.TASKCHAIN, _graph=task_graph, stats=cur_node['stats'], **kwargs)
-                ##repalce current node with task chain node
+                ##replace current node with task chain node
                 if source_node_id1:
                     self.phys_plan.remove_edge(node_id, source_node_id1)
                     if len(child_ids) == 2:
