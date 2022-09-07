@@ -26,6 +26,7 @@
 #include "runtime/device/memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 
 namespace mindspore {
 namespace device {
@@ -64,6 +65,11 @@ class AscendDeviceResManager : public DeviceResManager {
   // using 'SyncStream' to block thread and wait for completing all tasks in stream.
   // Devices that do not need stream could ignore the implementation of this function.
   bool SyncStream(size_t stream_id) const override;
+
+  bool LoadCollectiveCommLib() override {
+    collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();
+    return true;
+  }
 
  private:
   friend class AscendKernelExecutor;

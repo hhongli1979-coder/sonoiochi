@@ -24,49 +24,54 @@ namespace distributed {
 using distributed::recovery::RecoveryContext;
 
 bool Initialize() {
-  if (!InitializeCluster()) {
-    MS_LOG(ERROR) << "Failed to initialize cluster.";
-    return false;
-  }
-
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
-  auto node = cluster::ClusterContext::instance()->node();
-  MS_EXCEPTION_IF_NULL(node);
-
-  // Set the callback for the cluster node.
-  auto callback = std::make_shared<std::function<void(void)>>([]() {
-    if (!collective::CollectiveManager::instance()->Finalize()) {
-      MS_LOG(EXCEPTION) << "Failed to finalize the collective communication lib.";
+  if (!common::GetEnv(kEnvRole).empty()) {
+    if (!InitializeCluster()) {
+      MS_LOG(ERROR) << "Failed to initialize cluster.";
+      return false;
     }
-  });
-  node->set_abnormal_callback(callback);
 
-  if (cluster::ClusterContext::instance()->initialized() && !collective::CollectiveManager::instance()->initialized()) {
-    // Server and Scheduler don't use collective communication library.
-    const auto &cluster_ctx = cluster::ClusterContext::instance();
-    MS_EXCEPTION_IF_NULL(cluster_ctx);
-    if (cluster_ctx->node_role() != kEnvRoleOfScheduler) {
-      // Global rank id and size should be manually set if cluster is initialized by MindSpore communication framework.
-      collective::CollectiveManager::instance()->set_global_rank_id(node->rank_id());
-      auto global_rank_size = cluster_ctx->node_num(cluster_ctx->node_role());
-      collective::CollectiveManager::instance()->set_global_rank_size(global_rank_size);
+#if ((defined WITH_BACKEND) && (!defined _WIN32) && !defined(__APPLE__))
+    auto node = cluster::ClusterContext::instance()->node();
+    MS_EXCEPTION_IF_NULL(node);
 
-      if (RecoveryContext::GetInstance()->enable_recovery()) {
-        RecoveryContext::GetInstance()->set_global_rank_id(node->rank_id());
-        RecoveryContext::GetInstance()->set_global_rank_size(global_rank_size);
+    // Set the callback for the cluster node.
+    auto callback = std::make_shared<std::function<void(void)>>([]() {
+      if (!collective::CollectiveManager::instance()->Finalize()) {
+        MS_LOG(EXCEPTION) << "Failed to finalize the collective communication lib.";
       }
+    });
+    node->set_abnormal_callback(callback);
+    if (collective::CollectiveManager::instance()->initialized()) {
+      return true;
+    }
 
-      if (!InitializeCollective()) {
-        MS_LOG(ERROR) << "Failed to initialize collective communication.";
-        return false;
-      }
+    if (cluster::ClusterContext::instance()->initialized()) {
+      auto node_role = cluster::ClusterContext::instance()->node_role();
+      if (node_role == kEnvRoleOfScheduler) {
+        return true;
+      } else {
+        // Global rank id and size should be manually set if cluster is initialized by MindSpore communication
+        // framework.
+        collective::CollectiveManager::instance()->set_global_rank_id(node->rank_id());
+        auto global_rank_size = cluster::ClusterContext::instance()->node_num(node_role);
+        collective::CollectiveManager::instance()->set_global_rank_size(global_rank_size);
 
-      if (RecoveryContext::GetInstance()->enable_recovery()) {
-        RecoveryContext::GetInstance()->ObtainGlobalLatestCkptInfo();
+        if (RecoveryContext::GetInstance()->enable_recovery()) {
+          RecoveryContext::GetInstance()->set_global_rank_id(node->rank_id());
+          RecoveryContext::GetInstance()->set_global_rank_size(global_rank_size);
+        }
+
+        if (RecoveryContext::GetInstance()->enable_recovery()) {
+          RecoveryContext::GetInstance()->ObtainGlobalLatestCkptInfo();
+        }
       }
     }
   }
 #endif
+  if (!InitializeCollective()) {
+    MS_LOG(ERROR) << "Failed to initialize collective communication.";
+    return false;
+  }
   return true;
 }
 

@@ -54,7 +54,8 @@ class CollectiveCommunicationLib {
   // group.
   // Normally, collective communication libraries on host side will generate these two parameters inside 'Initialize'
   // method. But collective communication libraries on device side needs these inputs passed by the caller.
-  virtual bool Initialize(uint32_t global_rank = UINT32_MAX, uint32_t global_rank_size = UINT32_MAX) = 0;
+  virtual bool Initialize(uint32_t global_rank = UINT32_MAX, uint32_t global_rank_size = UINT32_MAX,
+                          uint32_t local_rank_id = UINT32_MAX) = 0;
 
   // Finalize collecitve communication library.
   virtual bool Finalize();
@@ -64,14 +65,29 @@ class CollectiveCommunicationLib {
     return true;
   }
 
+  // Create device communication group. This is only needed on device side with rank_table.
+  virtual bool CreateDeviceCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) {
+    return true;
+  }
+
+  virtual bool DestroyDeviceCommunicationGroup(const std::string &group_name) { return true; }
+
   // Destroy the communication group.
   virtual bool DestroyCommunicationGroup(const std::string &group_name);
 
   // Get the rank id of this process in the specified group.
-  uint32_t GetRankId(const std::string &group_name);
+  virtual uint32_t GetRankId(const std::string &group_name);
+
+  virtual uint32_t GetLocalRankId(const std::string &group_name);
+
+  virtual uint32_t GetLocalGroupSize(const std::string &group_name);
 
   // Get the size of the specified group.
-  uint32_t GetGroupSize(const std::string &group_name);
+  virtual uint32_t GetGroupSize(const std::string &group_name);
+
+  virtual uint32_t GetWorldRankFromGroupRank(const std::string &group_name, uint32_t local_rank);
+
+  virtual uint32_t GetGroupRankFromWorldRank(uint32_t group_rank, const std::string &group_name);
 
   // Assign the local rank id for this process. Normally used by collective communication library on the host side.
   virtual bool AssignLocalRank() { return true; }

@@ -48,7 +48,7 @@ class MsCollectiveCommLib : public CollectiveCommunicationLib {
     return instance;
   }
 
-  bool Initialize(uint32_t global_rank, uint32_t global_rank_size) override;
+  bool Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) override;
 
   bool Finalize() override;
 

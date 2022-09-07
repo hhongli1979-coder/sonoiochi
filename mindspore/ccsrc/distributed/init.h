@@ -29,8 +29,6 @@ namespace mindspore {
 namespace distributed {
 // The static methods of MindSpore distributed execution. They can be exported by Pybind.
 
-// Initialize and finalize distributed execution.
-BACKEND_EXPORT bool Initialize();
 bool Finalize();
 
 // Initialize and finalize the cluster based on MindSpore communication framework.
@@ -40,6 +38,8 @@ bool FinalizeCluster();
 // Initialize and finalize collective communication for distributed execution.
 bool InitializeCollective();
 bool FinalizeCollective();
+// Initialize and finalize distributed execution.
+BACKEND_EXPORT bool Initialize();
 }  // namespace distributed
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DISTRIBUTED_INIT_H_
