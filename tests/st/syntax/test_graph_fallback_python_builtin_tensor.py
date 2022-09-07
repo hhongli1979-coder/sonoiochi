@@ -94,6 +94,54 @@ def test_fallback_all_tensor_constant():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
+def test_fallback_all_list_hybrid():
+    """
+    Feature: JIT Fallback
+    Description: Test all(List) in graph mode
+    Expectation: No exception
+    """
+
+    @ms_function
+    def foo(a, b):
+        x = [a, np.array([1]), Tensor(1)]
+        y = [a, np.array([0]), Tensor(1)]
+        z = [b, np.array([1]), Tensor(1)]
+        m = [a, np.array([1]), Tensor(0)]
+        return all(x), all(y), all(z), all(m)
+
+    x, y, z, m = foo(Tensor([1]), Tensor([0]))
+    assert x and (not y) and (not z) and (not m)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_any_list_hybrid():
+    """
+    Feature: JIT Fallback
+    Description: Test any(List) in graph mode
+    Expectation: No exception
+    """
+
+    @ms_function
+    def foo(a, b):
+        x = [a, np.array([1]), Tensor(1)]
+        y = [a, np.array([0]), Tensor(1)]
+        z = [b, np.array([1]), Tensor(1)]
+        m = [a, np.array([1]), Tensor(0)]
+        return any(x), any(y), any(z), any(m)
+
+    x, y, z, m = foo(Tensor([1]), Tensor([0]))
+    assert x and y and z and m
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_fallback_any_tensor():
     """
     Feature: JIT Fallback

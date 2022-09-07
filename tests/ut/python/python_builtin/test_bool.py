@@ -34,7 +34,7 @@ def test_fallback_bool_with_input_tensor():
     assert "The truth value of an array with" in str(ex.value)
 
 
-def test_fallback_bool_with_input_tensor_3():
+def test_fallback_bool_with_input_tensor_2():
     """
     Feature: JIT Fallback
     Description: Test bool() in graph mode with tensor input.
@@ -48,7 +48,7 @@ def test_fallback_bool_with_input_tensor_3():
     assert not foo()
 
 
-def test_fallback_bool_with_input_tensor_4():
+def test_fallback_bool_with_input_tensor_3():
     """
     Feature: JIT Fallback
     Description: Test bool() in graph mode with tensor input.
