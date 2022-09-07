@@ -784,14 +784,15 @@ class Optimizer:
         cond3 = len(dfs_nodes) <= mpd.config.ops_per_chain
 
         ##rule4, split at cse... TODO in future to have all cse in same chain
-        cond4 = False
-        is_cse = self.phys_plan.cse(node_id)
-        child_cse = False
-        for i in range(len(child_ids)):
-            child_cse |= self.phys_plan.cse(child_ids[i])
-        cond4 = (is_cse and child_cse) or (not is_cse and not child_cse)
+        # cond4 = False
+        # is_cse = self.phys_plan.cse(node_id)
+        # child_cse = False
+        # for i in range(len(child_ids)):
+        #     child_cse |= self.phys_plan.cse(child_ids[i])
+        # cond4 = (is_cse and child_cse) or (not is_cse and not child_cse)
 
-        return cond1 and cond2 and cond3 and cond4
+        # return cond1 and cond2 and cond3 and cond4
+        return cond1 and cond2 and cond3
 
 
     def task_chain_new_check(self,node_id):
