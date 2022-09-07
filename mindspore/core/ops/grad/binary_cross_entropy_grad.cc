@@ -31,9 +31,9 @@ void BinaryCrossEntropyGrad::set_reduction(const Reduction &reduction) {
   int64_t swi = reduction;
   (void)this->AddAttr(kReduction, api::MakeValue(swi));
 }
-Reduction BinaryCrossEntropyGrad::get_reduction() const {
+std::string BinaryCrossEntropyGrad::get_reduction() const {
   auto value_ptr = GetAttr(kReduction);
-  return Reduction(GetValue<int64_t>(value_ptr));
+  return GetValue<std::string>(value_ptr);
 }
 
 abstract::ShapePtr BinaryCrossEntropyGradInferShape(const PrimitivePtr &primitive,

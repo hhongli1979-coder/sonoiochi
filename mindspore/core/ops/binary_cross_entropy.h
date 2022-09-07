@@ -40,7 +40,7 @@ class MIND_API BinaryCrossEntropy : public BaseOperator {
   /// \brief Get reduction.
   ///
   /// \return reduction.
-  Reduction get_reduction() const;
+  std::string get_reduction() const;
 };
 
 using kPrimBinaryCrossEntropyPtr = std::shared_ptr<BinaryCrossEntropy>;
