@@ -4477,6 +4477,229 @@ class Tensor(Tensor_):
         validator.check_is_int(seed, 'seed')
         return tensor_operator_registry.get('bernoulli')(self, p, seed)
 
+    def bernoulli_fun(self, input_p, seed=None, out=None ) -> Tensor:
+        '''
+        The `input` tensor should be a tensor containing probabilities to be used for drawing the binary random number. Hence, all values in `input` have to be in the range: 0 \leq \text{input}_i \leq 10≤input*i*≤1.
+
+        The \text{i}^{th}i*t**h* element of the output tensor will draw a value 11 according to the \text{i}^{th}i*t**h* probability value given in `input`.
+        '''
+        input_p = np.array(input_p)
+        np.random.seed(seed if seed != None and seed >= 0 and seed <= 2**32 - 1 else None)
+        shape_ = input_p.shape
+        input_p = input_p.reshape(-1)
+        Boat=np.arange(len(input_p)) 
+        Prob=np.array(input_p) 
+        out = []
+        for k in range(len(input_p)):
+            r=np.random.rand(1)  
+            if r <= Prob[k]:
+                out.append(1)
+            else:
+                out.append(0)
+        out = np.array(out)
+        out.reshape(shape_)
+        return Tensor(out)
+
+    def multinomial(
+        self,input_tensor, num_samples, replacement=False, *, generator=None, out=None
+    ):
+        """
+        Indices are ordered from left to right according to when each was sampled (first samples are placed in first column).
+
+        input_tensor : Probability weight to be processed
+
+        If input is a vector, out is a vector of size num_samples.
+
+        If input is a matrix with m rows, out is an matrix of shape (m \times \text{num\_samples})(m×num_samples).
+
+        If replacement is True, samples are drawn with replacement.
+
+        If not, they are drawn without replacement, which means that when a sample index is drawn for a row, it cannot be drawn again for that row.
+        """
+        input_tensor = np.array(input_tensor, dtype=numpy.float32)
+
+        def exam(input_tensor):
+            if input_tensor.ndim > 2:
+                raise RuntimeError("prob_dist must be 1 or 2 dim")
+
+        exam(input_tensor)
+        out0 = []
+
+        def _multi(_input_tensor, num_samples, replacement=False):
+            out = []
+            if replacement:
+                Boat = np.arange(len(_input_tensor))
+                Prob = np.array(_input_tensor)
+                if sum(Prob) != 1:
+                    Prob = Prob / sum(Prob)
+                n = len(Prob)
+                Qu = np.zeros(n + 1)
+                Qu[0] = 0
+
+                for i in range(n):
+                    Qu[i + 1] = Qu[i] + Prob[i]  # generate probability interval
+                Qu[
+                    n
+                ] = 1.01  # The last value exceeds 1, so that the following random number r can get 1
+
+                for k in range(num_samples):
+                    r = np.random.rand(1)  # generate a [0,1] random variable
+                    for i in range(n):
+                        if r >= Qu[i] and r < Qu[i + 1]:
+                            X = Boat[i]
+                            out.append(X)
+            else:
+                if len(_input_tensor) - int((_input_tensor == 0).sum()) < num_samples:
+                    print("Error")
+                    return out
+                for k in range(num_samples):
+                    Boat = np.arange(len(_input_tensor))
+                    # 概率分布
+                    Prob = np.array(_input_tensor)
+                    if sum(Prob) != 1:
+                        Prob = Prob / sum(Prob)
+                    n = len(Prob)
+                    Qu = np.zeros(n + 1)
+                    Qu[0] = 0
+
+                    for i in range(n):
+                        Qu[i + 1] = Qu[i] + Prob[i]
+                    Qu[n] = 1.01
+                    r = np.random.rand(1)
+                    for i in range(n):
+                        if r >= Qu[i] and r < Qu[i + 1]:
+                            X = Boat[i]
+                            out.append(X)
+                            _input_tensor[i] = 0
+            return out
+
+        if input_tensor.ndim == 1:
+            return _multi(input_tensor, num_samples, replacement=False)
+        elif input_tensor.ndim == 2:
+            for item in input_tensor:
+                out0.append(_multi(item, num_samples, replacement=False))
+            return out0
+
+    def poisson(self, input_tensor, generator=None):
+        '''
+        Returns a tensor of the same size as `input` with each element sampled from a Poisson distribution with rate parameter given by the corresponding element in `input` i.e.,
+
+        \text{out}_i \sim \text{Poisson}(\text{input}_i)out*i*∼Poisson(input*i*)
+        '''
+        input_tensor = np.array(input_tensor)
+        shape_ = input_tensor.shape
+        input_tensor = input_tensor.reshape(-1)
+        return Tensor(np.random.poisson(input_tensor).reshape(shape_))
+
+    def rand_like(self, input_tensor):
+        '''
+        Returns a tensor with the same size as input that is filled with random numbers from a uniform distribution on the interval [0, 1)
+        '''
+        input_tensor = np.array(input_tensor)
+        shape_ = input_tensor.shape
+        input_tensor = input_tensor.reshape(-1)
+        x = len(input_tensor)
+        return Tensor(np.array([np.random.rand(1) for i in range(x)]).reshape(shape_))
+
+    def randint_like(self, input_tensor, high,low=0):
+        '''
+        returns a tensor with the same size as the input tensor, 
+        and the numerical value is a random number on the interval [low, high]
+        if only one int type data is entered, the default value is high; 
+        if two integers are entered, they are low and high respectively
+        >>> a = Tensor([1.,2.,3.,4.,5.])
+        >>> randint_like(a,20)
+        Tensor([ 8., 5., 10., 15., 13.])
+        >>> randint_like(a,20,100)
+        Tensor([92., 65., 35., 60., 68.])
+        '''
+        input_tensor = np.array(input_tensor)
+        shape_ = input_tensor.shape
+        input_tensor = input_tensor.reshape(-1)
+        if low > high:
+            high,low = low,high
+        x = len(input_tensor)
+        return Tensor(np.array([np.random.randint(low,high) for i in range(x)]).reshape(shape_))
+
+    def randn_like(self, input_tensor):
+        input_tensor = np.array(input_tensor)
+        shape_ = input_tensor.shape
+        input_tensor = input_tensor.reshape(-1)
+        x = len(input_tensor)
+        return Tensor([np.random.randn() for i in range(x)]).reshape(shape_)
+
+    def sparse_coo_tensor(self, indices=None, values=None, shape=None, coo_tensor=None):
+        '''
+        A sparse representation of a set of nonzero elements from a tensor at given indices.
+
+        For a tensor dense, its COOTensor(indices, values, shape) has
+        `dense[indices[i]] = values[i]`.
+        '''
+        return mindspore.COOTensor(indices, values, shape, coo_tensor)
+
+    def as_tensor(self, data,dtype=None):
+        '''
+        convert data to tensor in mindspore
+        '''
+        return mindspore.Tensor(data,dtype=dtype)
+
+    def as_strided(self, x, shape=None, strides=None, subok=False, writeable=True):
+        '''
+        as_strided(input, size, stride, storage_offset=0) -> Tensor
+
+        Create a view of an existing `mindspore.Tensor` :attr:`x` with specified
+        :attr:`shape`, :attr:`stride` and :attr:`subok`.
+
+        Args:
+            x (Tensor): the input tensor.
+            shape (tuple or ints): the shape of the output tensor
+            stride (tuple or ints): the stride of the output tensor
+            subok (int, optional): the offset in the underlying storage of the output tensor
+
+        '''
+        dtype_ = mindspore.Tensor(x).dtype
+        x = np.array(x,dtype=np.float64)
+        n = x.strides[1]
+        strides = tuple(np.array(strides)*n)
+        return mindspore.Tensor(numpy.lib.stride_tricks.as_strided(x, shape, strides, subok, writeable),dtype = dtype_)
+
+    def frombuffer(self, buffer, dtype=mindspore.float64, count=-1, offset=0):
+        '''
+        Creates a 1-dimensional :class:`Tensor` from an object that implements
+        the Python buffer protocol.
+
+        Skips the first :attr:`offset` bytes in the buffer, and interprets the rest of
+        the raw bytes as a 1-dimensional tensor of type :attr:`dtype` with :attr:`count`
+        elements.
+        '''
+        res = numpy.frombuffer(buffer=buffer,dtype=np.float64, count= count, offset=offset)
+        result = mindspore.Tensor(res,dtype=dtype)
+        return result
+
+    def empty_strided(self, size, stride, dtype=mindspore.float64):
+        '''
+        Creates a tensor with the specified :attr:`size` and :attr:`stride` and filled with undefined data.
+        '''
+        tensor_ = mindspore.Tensor(shape=size, dtype=mindspore.float32, init=Normal())
+        tensor1_ = tensor_.resize(-1)
+        item_ls = as_strided(tensor_, shape=size, strides = stride).resize(-1)
+        for i in range(size[0]):
+            for j in range(size[1]):
+                if tensor_[i][j] not in item_ls:
+                    tensor_[i][j] = 0.0
+        return mindspore.Tensor(tensor_,dtype = dtype)
+
+    def randpermn(self, n, out=None):
+        '''
+        Returns a random permutation of integers from ``0`` to ``n - 1``.
+
+        Args:
+            n (int): the upper bound (exclusive)
+        '''
+        out = [i for i in range(n)]
+        random.shuffle(out)
+        return out
+
     def random_categorical(self, num_sample, seed=0, dtype=mstype.int64):
         r"""
         Generates random samples from a given categorical distribution tensor.
