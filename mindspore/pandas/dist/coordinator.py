@@ -72,9 +72,7 @@ class BatchCoordinator:
         if fn is None:
             raise error
         if name == Operator.REDUCEPARTITIONS:
-            actual_reduce_node_id = list(_graph.graph.nodes)[0]
-            axis = _graph.graph.nodes[actual_reduce_node_id]['args']['axis']
-            return qc.reduce(input_frame, fn, axis) 
+            return qc.reduce(input_frame, fn, **self.graph.nodes[node_id]['args'])
         elif name == Operator.MAP1:
             return qc.map(input_frame, fn)
         elif name == Operator.MAP2:
