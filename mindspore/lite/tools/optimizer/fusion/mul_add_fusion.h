@@ -41,6 +41,7 @@ class MulAddFusion : public MultiplePatternProcessPass {
   VectorRef DefineMulSecondPattern() const;
   AnfNodePtr Process(const std::string &pattern_name, const FuncGraphPtr &, const AnfNodePtr &,
                      const EquivPtr &) const override;
+  PrimitiveCPtr CreateScaleFusionOp();
 
   bool CheckAddNode(const mindspore::CNodePtr &cnode) const;
   bool CheckMulNode(const mindspore::FuncGraphPtr &func_graph, const mindspore::CNodePtr &cnode) const;
