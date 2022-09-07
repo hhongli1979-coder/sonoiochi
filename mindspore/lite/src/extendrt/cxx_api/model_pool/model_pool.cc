@@ -25,6 +25,7 @@
 #include "src/litert/pack_weight_manager.h"
 #include "src/extendrt/numa_adapter.h"
 #include "src/common/common.h"
+#include "thread/parallel_threadpool.h"
 namespace mindspore {
 namespace {
 constexpr int kNumDeviceInfo = 2;
@@ -1213,6 +1214,7 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     model_pool_info_[strategy].predict_task_queue_->IncreaseWaitModelNum(1, max_wait_worker_node_id);
     return kSuccess;
   } else {
+    ParallelThreadPoolManager::GetInstance()->SetHasIdlePool(false);
     // push task to task queue
     size_t task_id;
     auto task = CreatePredictTask(inputs, outputs, before, after, &task_id);

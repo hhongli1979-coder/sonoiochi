@@ -21,6 +21,7 @@
 #include <vector>
 #include <mutex>
 #include <atomic>
+#include <shared_mutex>
 #include <condition_variable>
 #include "thread/actor_threadpool.h"
 
@@ -40,19 +41,11 @@ class ParallelWorker : public Worker {
   }
   void CreateThread() override;
   bool RunLocalKernelTask() override;
-  ~ParallelWorker() override {
-    {
-      std::lock_guard<std::mutex> _l(mutex_);
-      alive_ = false;
-    }
+  bool RunOtherPoolTask();
+  void DoOtherPoolTask(ParallelTask *p_task);
+  void ActivateByOtherPoolTask(ParallelTask *task = nullptr);
 
-    Active();
-    if (thread_.joinable()) {
-      thread_.join();
-    }
-    pool_ = nullptr;
-    parallel_pool_ = nullptr;
-  }
+  ~ParallelWorker() override;
 
  protected:
   void WaitUntilActive() override;
@@ -61,27 +54,19 @@ class ParallelWorker : public Worker {
   void Run();
   bool RunQueueActorTask();
   ParallelThreadPool *parallel_pool_{nullptr};
+  bool wait_do_other_task_{true};
+  std::mutex other_task_mutex_;
+  ParallelTask *other_task_ = nullptr;
+  std::condition_variable cv_other_task_;
 };
 
 class ParallelThreadPool : public ActorThreadPool {
  public:
   static ParallelThreadPool *CreateThreadPool(size_t actor_thread_num, size_t all_thread_num,
                                               const std::vector<int> &core_list, BindMode bind_mode);
-  ~ParallelThreadPool() override {
-    for (auto &worker : workers_) {
-      worker->set_alive(false);
-    }
-    ActiveWorkers();
-    for (auto &worker : workers_) {
-      delete worker;
-      worker = nullptr;
-    }
-    workers_.clear();
-    tasks_size_ = 0;
-    if (tasks_) {
-      delete[] tasks_;
-    }
-  }
+  ~ParallelThreadPool() override;
+
+  void AllActiveWorkers();
 
   int ParallelLaunch(const Func &func, Content content, int task_num) override;
 
@@ -102,6 +87,7 @@ class ParallelThreadPool : public ActorThreadPool {
     size_t size = workers_.size() > tasks_size_ ? tasks_size_ : workers_.size();
     for (size_t i = 0; i < size; i++) {
       workers_[i]->Active();
+      static_cast<ParallelWorker *>(workers_[i])->ActivateByOtherPoolTask(nullptr);
     }
   }
 
@@ -111,6 +97,12 @@ class ParallelThreadPool : public ActorThreadPool {
 
   size_t tasks_size() { return tasks_size_; }
 
+  bool IsIdlePool();
+
+  size_t GetThreadPoolId() { return thread_pool_id_; }
+
+  bool SetFreePoolIdForBusyPool(ParallelWorker *free_worker, ParallelThreadPool *free_pool);
+
  private:
   ParallelThreadPool() {}
   int CreateParallelThreads(size_t actor_thread_num, size_t all_thread_num, const std::vector<int> &core_list);
@@ -119,6 +111,34 @@ class ParallelThreadPool : public ActorThreadPool {
   std::atomic_int tasks_end_ = 0;
   ParallelTask *tasks_;
   size_t tasks_size_ = 0;
+  size_t thread_pool_id_ = -1;
+  volatile std::atomic_bool is_busy_thread_pool_ = false;
 };
+
+class ParallelThreadPoolManager {
+ public:
+  static ParallelThreadPoolManager *GetInstance();
+
+  ~ParallelThreadPoolManager();
+
+  void AddParallelThreadPool(ParallelThreadPool *pool, std::vector<Worker *> workers);
+
+  bool ActivateOtherPoolWorker(ParallelTask *task, std::vector<ParallelWorker *> free_workers, int index);
+
+  ParallelThreadPool *GetFreePool(ParallelTask *task);
+
+  void SetHasIdlePool(bool is_idle) { has_idle_pool_ = is_idle; }
+
+  void ResetParallelThreadPoolManager(ParallelThreadPool *pool);
+
+ private:
+  ParallelThreadPoolManager() = default;
+
+ private:
+  std::unordered_map<ParallelThreadPool *, std::vector<ParallelWorker *>> pool_workers_;
+  std::shared_mutex pool_manager_mutex_;
+  std::atomic_bool has_idle_pool_ = true;
+};
+
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_PARALLEL_THREADPOOL_H_
