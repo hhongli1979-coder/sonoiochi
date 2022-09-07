@@ -177,6 +177,8 @@ if(ENABLE_GPU)
     target_link_libraries(mindspore_shared_lib PRIVATE cuda_ops
                           ${CUBLAS_LIBRARY_PATH}
                           ${CUDA_PATH}/lib64/libcurand.so
+                          ${CUDA_PATH}/lib64/libnppif.so
+                          ${CUDA_PATH}/lib64/libnppc.so
                           ${CUDNN_LIBRARY_PATH}
                           ${CUDA_PATH}/lib64/libcudart.so
                           ${CUDA_PATH}/lib64/stubs/libcuda.so
