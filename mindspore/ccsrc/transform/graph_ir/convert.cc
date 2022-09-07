@@ -877,6 +877,7 @@ void DfGraphConvertor::BuildWhileSubGraph() {
 
   compute_sout_ << "}" << endl;
   (void)df_graph_->SetInputs(graph_in).SetOutputs(graph_out);
+  IdentityNOptimization();
   MS_LOG(DEBUG) << "build graph: " << anf_graph_->ToString() << " end";
 }
 
@@ -902,6 +903,7 @@ void DfGraphConvertor::BuildWhileAfterSubGraph() {
   if (graph_outputs_.empty()) {
     SetGraphOutputs();
   }
+  IdentityNOptimization();
   compute_sout_ << "}" << endl;
   return;
 }
