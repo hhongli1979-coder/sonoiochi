@@ -19,7 +19,8 @@ import mindspore.nn as nn
 import mindspore.ops as ops
 from mindspore import context, Tensor
 from mindspore.scipy.linalg import cho_factor, cho_solve
-from mindspore.scipy.ops import Eigh, Cholesky, SolveTriangular
+from mindspore.ops.operations.math_ops import Cholesky
+from mindspore.scipy.ops import Eigh, SolveTriangular
 from tests.st.scipy_st.utils import create_random_rank_matrix, create_sym_pos_matrix, gradient_check
 
 
@@ -44,7 +45,7 @@ def test_cholesky_grad(shape, data_type):
             super(CholeskyNet, self).__init__()
             self.mean = ops.ReduceMean()
             # Input arg clean not supports grad right now, just default clean to True.
-            self.cholesky = Cholesky(clean=True)
+            self.cholesky = Cholesky()
 
         def construct(self, a):
             c = self.cholesky(a)

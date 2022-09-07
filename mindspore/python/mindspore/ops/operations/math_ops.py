@@ -6589,6 +6589,7 @@ class Cholesky(Primitive):
     @prim_attr_register
     def __init__(self, upper=False):
         """Initialize Cholesky"""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
         validator.check_value_type('upper', upper, [bool], self.name)
 
