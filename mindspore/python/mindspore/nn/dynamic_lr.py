@@ -17,7 +17,7 @@ from __future__ import absolute_import
 
 import math
 
-from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Validator as validator, Rel
 
 
 def piecewise_constant_lr(milestone, learning_rates):
@@ -384,7 +384,6 @@ def polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_e
         [0.1, 0.1, 0.07363961030678928, 0.07363961030678928, 0.01, 0.01]
     """
     validator.check_positive_float(learning_rate, 'learning_rate')
-    validator.check_is_float(learning_rate, 'learning_rate')
     if not isinstance(end_learning_rate, float):
         raise TypeError("For 'polynomial_decay_lr', the argument 'end_learning_rate' must be type of float, "
                         "but got 'end_learning_rate' type: {}.".format(type(end_learning_rate)))
@@ -467,6 +466,96 @@ def warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch):
     return lr
 
 
+def one_cycle_lr(max_lr, total_steps=None, epochs=None, steps_per_epoch=None, pct_start=0.3,
+                 anneal_strategy='cos', div_factor=25, final_div_factor=10000, three_phase=False):
+
+    # calculate steps required and validations
+    if total_steps is None and epochs is None and steps_per_epoch is None:
+        raise ValueError(f"For one_cycle_lr, you should define total_steps or epochs with steps_per_epoch."
+                         f"But got total_steps: {total_steps}, epochs: {epochs} and steps_per_epoch: {steps_per_epoch}."
+                         )
+    if total_steps is not None:
+        validator.check_positive_int(total_steps, 'total_steps')
+        steps = total_steps
+    else:
+        validator.check_positive_int(epochs, 'epochs')
+        validator.check_positive_int(steps_per_epoch, 'steps_per_epoch')
+        steps = epochs * steps_per_epoch
+
+    validator.check_non_negative_float(max_lr, 'max_lr')
+    validator.check_float_range(pct_start, 0, 1, Rel.INC_NEITHER, arg_name='pct_start')
+    validator.check_string(anneal_strategy, ["cos", "linear"], "anneal_strategy")
+    lrs = [0] * steps
+    anneal_func = _cos if anneal_strategy == 'cos' else _linear
+
+    if div_factor <= 0 or final_div_factor <= 0:
+        raise ValueError(f"For division factors in 'one_cycle_lr', they should be greater than 0. But got "
+                         f"'div_factor': {div_factor}, 'final_div_factor': {final_div_factor}.")
+
+    schedule_phase = _get_phase_schedule(pct_start, steps, max_lr, div_factor, final_div_factor, three_phase)
+
+    curr_step, start_step = 0, 0
+    for i, phase in enumerate(schedule_phase):
+        end_step = phase['end_step']
+        while curr_step <= end_step:
+            pct = (curr_step - start_step) / (end_step - start_step)
+            start_lr = phase['start_lr']
+            end_lr = phase['end_lr']
+            lr = anneal_func(start_lr, end_lr, pct)
+            lrs[curr_step] = lr
+            curr_step += 1
+        start_step = phase['end_step']
+
+    return lrs
+
+
+def _linear(start, end, pct):
+    return (end - start) * pct + start
+
+
+def _cos(start, end, pct):
+    cos_out = math.cos(math.pi * pct) + 1
+    return end + (start - end) / 2.0 * cos_out
+
+
+def _get_phase_schedule(pct_start, steps, max_lr, div_factor, final_div_factor, three_phase):
+
+    initial_lr = max_lr / div_factor
+    min_lr = initial_lr / final_div_factor
+    if three_phase:
+        schedule_phase = [
+            {
+                'end_step': float(pct_start * steps) - 1,
+                'start_lr': initial_lr,
+                'end_lr': max_lr
+            },
+            {
+                'end_step': float(pct_start * steps * 2) - 2,
+                'start_lr': max_lr,
+                'end_lr': initial_lr
+            },
+            {
+                'end_step': steps - 1,
+                'start_lr': initial_lr,
+                'end_lr': min_lr
+            }
+        ]
+    else:
+        schedule_phase = [
+            {
+                'end_step': float(pct_start * steps) - 1,
+                'start_lr': initial_lr,
+                'end_lr': max_lr
+            },
+            {
+                'end_step': steps - 1,
+                'start_lr': max_lr,
+                'end_lr': min_lr
+            }
+        ]
+    return schedule_phase
+
+
 __all__ = [
     'piecewise_constant_lr',
     'exponential_decay_lr',
@@ -474,5 +563,6 @@ __all__ = [
     'inverse_decay_lr',
     'cosine_decay_lr',
     'polynomial_decay_lr',
-    'warmup_lr'
+    'warmup_lr',
+    'one_cycle_lr'
 ]
