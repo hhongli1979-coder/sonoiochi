@@ -343,12 +343,13 @@ std::vector<AnfNodePtr> InsertRefTensorMoveForGraphOutput(const FuncGraphPtr &gr
         }
         MS_LOG(WARNING) << "fuck " << next_node->fullname_with_scope();
         if (common::AnfAlgo::CheckPrimitiveType(next_node, prim::kPrimMakeTuple)) {
-          auto input = common::AnfAlgo::GetInputNode(next_node, item.second);
+          MS_LOG(WARNING) << "fuck ??? " << item.second;
+          auto input = common::AnfAlgo::GetInputNode(next_node, item.second - 1);
           auto tensor_move = CreateTensorMoveOp(graph, input);
           auto kernel_info = std::make_shared<device::KernelInfo>();
           tensor_move->set_kernel_info(kernel_info);
           ret.emplace_back(tensor_move);
-          manager->SetEdge(next_node, SizeToInt(item.second) + 1, tensor_move);
+          manager->SetEdge(next_node, SizeToInt(item.second), tensor_move);
         } else {
           // tuple get item
           auto tensor_move = CreateTensorMoveOp(graph, next_node);
