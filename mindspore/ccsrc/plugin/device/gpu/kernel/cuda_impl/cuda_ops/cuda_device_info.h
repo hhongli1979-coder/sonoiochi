@@ -22,12 +22,38 @@
 #include <algorithm>
 #include <cusolverDn.h>
 #include <memory>
+#include <mutex>
+#ifdef _MSC_VER
+#include <cassert>
+#endif
 
+#if defined(_WIN32)
+#ifdef BUILDING_CUDA_OPS_DLL
+#define CUDA_LIB_EXPORT __declspec(dllexport)
+#else
+#define CUDA_LIB_EXPORT __declspec(dllimport)
+#endif
+#else
 #define CUDA_LIB_EXPORT __attribute__((visibility("default")))
+#endif  // _WIN32
+
+#ifdef _WIN32
+#ifndef uint
+#define uint unsigned int
+#endif
+#endif
+
+#ifndef _MSC_VER
 #define CUDA_KERNEL_ASSERT(cond)                                                       \
   if (!(cond)) {                                                                       \
     __assert_fail(#cond, __FILE__, static_cast<unsigned int>(__LINE__), __FUNCTION__); \
   }
+#else
+#define CUDA_KERNEL_ASSERT(cond) \
+  if (!(cond)) {                 \
+    assert(0);                   \
+  }
+#endif
 namespace mindspore {
 namespace device {
 namespace gpu {

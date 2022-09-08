@@ -26,7 +26,6 @@
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 
 namespace {
-using uint = unsigned int;
 
 template <typename DataType>
 DataType NumericMax() {
