@@ -103,10 +103,30 @@ void MergeBlocks(std::vector<Block> *block_list, std::stack<Block> *merged_block
   }
 }
 
+bool Somas::IsSupportSomas(const session::KernelGraph &graph) {
+  if (graph.is_dynamic_shape()) {
+    MS_LOG(WARNING) << "Somas can't allocate graph with dynamic shape now.";
+    return false;
+  }
+
+  auto &execution_order = graph.execution_order();
+  for (auto &kernel : execution_order) {
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
+    if ((kernel_name == kRpcSendOpName) || (kernel_name == kRpcRecvOpName)) {
+      MS_LOG(WARNING) << "Somas can't allocate graph with rpc op now.";
+      return false;
+    }
+  }
+
+  return true;
+}
+
 bool Somas::Assign(const session::KernelGraph &graph) {
   MS_LOG(INFO) << "Start Somas Assign for graph " << graph.graph_id();
-  if (graph.is_dynamic_shape()) {
-    MS_LOG(WARNING) << "Somas can't allocate graph with dynamic_shape now.";
+  if (!IsSupportSomas(graph)) {
+    return false;
+  }
+  if (graph.graph_id() != 6) {
     return false;
   }
   auto ret = ConfigSomas(graph);
@@ -965,6 +985,7 @@ void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
         auto &tensor = node->output_tensors_[output_index];
         tensor->aligned_size_ = 0;
         tensor->type_ = kGraphOutput;
+        MS_LOG(WARNING) << "Graph's output node " << output_kernel->fullname_with_scope() << " " << output_index;
         count++;
       } else {
         MS_LOG(EXCEPTION) << "Graph's output node " << output_kernel->fullname_with_scope() << "'s output index"
@@ -1002,6 +1023,7 @@ void Somas::RefNodeProcess(const session::KernelGraph &graph) {
         auto output_tensor = node->output_tensors_[out_index];
         MS_EXCEPTION_IF_NULL(output_tensor);
         output_tensor->type_ = kUnion;
+        MS_LOG(WARNING) << kernel->fullname_with_scope() << " " << output_tensor->aligned_size_ << " " << output_tensor->GetLifelongString();
         total_output_size += size;
 
         if (!AnfUtils::IsRealCNodeKernel(origin_pair.first)) {

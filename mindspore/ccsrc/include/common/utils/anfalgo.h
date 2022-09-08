@@ -58,6 +58,8 @@ class COMMON_EXPORT AnfAlgo {
                                               const std::vector<PrimitivePtr> &return_types = {});
   static std::vector<KernelWithIndex> GetAllOutputIndexByReturnTypes(
     const AnfNodePtr &node, const std::vector<PrimitivePtr> &return_types = {});
+  static std::vector<KernelWithIndex> GetAllOutputIndexWithMakeTuple(
+    const AnfNodePtr &node, const std::vector<PrimitivePtr> &return_types = {});
   static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node);
   // get cnode primitive
   static AnfNodePtr GetCNodePrimitiveNode(const CNodePtr &node);
