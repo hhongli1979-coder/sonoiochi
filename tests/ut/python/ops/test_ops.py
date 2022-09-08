@@ -149,6 +149,7 @@ from mindspore.ops.operations.sparse_ops import SparseDenseCwiseDiv
 from mindspore.ops.operations.sparse_ops import SparseMatrixTranspose
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToSparseTensor
 from mindspore.ops.operations.sparse_ops import SparseAddmm
+from mindspore.ops.operations.sparse_ops import SparseMatMul
 from mindspore.ops.operations.sparse_ops import SparseConcat
 from mindspore.ops.operations.sparse_ops import SparseTensorToCSRSparseMatrix
 from mindspore.ops.operations.sparse_ops import SparseSparseMaximum
@@ -3390,6 +3391,13 @@ test_case_array_ops = [
                         Tensor(np.array([[2, 2], [6, 6], [0, 0]]).astype(np.int32)),
                         Tensor(np.array([1]).astype(np.int32)),
                         Tensor(np.array([1]).astype(np.int32))],
+        'skip': ['backward']}),
+    ('SparseMatMul', {
+        'block': SparseMatMul(),
+        'desc_inputs': [Tensor(np.array([[0, 1], [1, 2]]).astype(np.int32)),
+                        Tensor(np.array([1, 2]).astype(np.int32)),
+                        Tensor(np.array([3, 4]).astype(np.int32)),
+                        Tensor(np.array([[1, 1], [2, 2], [3, 3], [4, 4]]).astype(np.int32))],
         'skip': ['backward']}),
     ('SpaceToDepth', {
         'block': P.SpaceToDepth(2),
