@@ -40,6 +40,19 @@ def _create_tensor(data, dtype):
     return Tensor(data, dtype=dtype)
 
 
+@bprop_getters.register(P.SparseSlice)
+def get_bprop_sparse_slice(self):
+    """Grad definition for `SparseSlice` operation."""
+    sparse_slice_grad = G.SparseSliceGrad()
+    zeros_like = P.ZerosLike()
+
+    def bprop(indices, values, shape, start, size, out, dout):
+        grad_op = sparse_slice_grad(dout[1], indices, start, out[0])
+        return zeros_like(indices), grad_op, zeros_like(shape), zeros_like(start), zeros_like(size)
+    
+    return bprop
+
+    
 @bprop_getters.register(SparseSoftmax)
 def get_bprop_sparse_softmax(self):
     """Generate bprop for SparseSoftmax"""

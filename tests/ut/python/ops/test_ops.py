@@ -4525,6 +4525,23 @@ test_case_sparse_ops = [
                         Tensor([1], mstype.int32),
                         Tensor([1], mstype.float32)],
         'desc_bprop': [Tensor([1], mstype.float32)]}),
+    ('SparseSlice', {
+        'block': P.SparseSlice(),
+        'desc_inputs': [Tensor(np.array([[0, 1], [1, 2], [1, 3], [2, 2]]).astype(np.int64)),
+                        Tensor(np.array([1, 2, 3, 4]).astype(np.int64)),
+                        Tensor(np.array([3, 4]).astype(np.int64)),
+                        Tensor(np.array([0, 1]).astype(np.int64)),
+                        Tensor(np.array([2, 3]).astype(np.int64))],
+        'desc_bprop': [Tensor(np.array([[0, 1], [1, 2], [1, 3]]).astype(np.int64)),
+                       Tensor(np.array([1, 2, 3]).astype(np.int64)),
+                       Tensor(np.array([2, 3]).astype(np.int64))]}),
+    ('SparseSliceGrad', {
+        'block': G.SparseSliceGrad(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.int64)),
+                        Tensor(np.array([[0, 1], [1, 2], [1, 3], [2, 2]]).astype(np.int64)),
+                        Tensor(np.array([0, 0]).astype(np.int64)),
+                        Tensor(np.array([[0, 1], [1, 2], [2, 2]]).astype(np.int64)),
+        'skip': ['backward']}),
 ]
 
 test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops,
