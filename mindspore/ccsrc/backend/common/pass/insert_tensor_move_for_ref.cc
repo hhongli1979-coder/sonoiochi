@@ -52,6 +52,7 @@ bool InsertTensorMoveForRef::Run(const FuncGraphPtr &graph) {
      for (auto &item : iter->second) {
        MS_EXCEPTION_IF_NULL(item.first);
        auto next_node = item.first->cast<CNodePtr>();
+       MS_LOG(WARNING) << "???? " << next_node->fullname_with_scope();
        auto graph_outputs_pair =
          common::AnfAlgo::GetAllOutputIndexWithMakeTuple(graph->output(), {prim::kPrimTupleGetItem});
        for (auto output_pair : graph_outputs_pair) {
@@ -66,6 +67,7 @@ bool InsertTensorMoveForRef::Run(const FuncGraphPtr &graph) {
            }
            break;
          }
+         MS_LOG(WARNING) << "!!!!! " << output_pair.first->fullname_with_scope();
          if (next_node == output_pair.first->cast<CNodePtr>()) {
            find = true;
            break;
