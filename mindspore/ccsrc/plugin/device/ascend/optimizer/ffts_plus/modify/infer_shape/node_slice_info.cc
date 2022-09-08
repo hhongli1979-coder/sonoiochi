@@ -215,39 +215,12 @@ std::vector<int64_t> NodeSliceInfo::GetOutputCutList(size_t output_idx) {
   return tensor_slice->GetCutList();
 }
 
-void NodeSliceInfo::SetSliceNodes(const std::vector<AnfNodePtr> &slice_nodes) {
-  slice_nodes_ = slice_nodes;
-  auto output_num = common::AnfAlgo::GetOutputTensorNum(node_);
-  if (output_num > 1) {
-    // multi output, create get_item
-    get_item_lists_ = std::vector<std::vector<AnfNodePtr>>(output_num, std::vector<AnfNodePtr>{});
-    auto graph = node_->func_graph();
-    for (size_t slice_idx = 0; slice_idx < slice_num_; ++slice_idx) {
-      std::vector<AnfNodePtr> get_items;
-      CreateMultipleOutputsOfAnfNode(graph, node_, output_num, &get_items);
-      for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
-        get_item_lists_[output_idx].push_back(get_items[output_idx]);
-      }
-    }
+AnfNodePtr NodeSliceInfo::GetSliceNodeBySliceIdx(size_t slice_idx) {
+  if (slice_idx >= slice_nodes_.size()) {
+    MS_LOG(EXCEPTION) << "Node[" << node_->fullname_with_scope() << "] only has " << slice_nodes_.size()
+                      << " slices, but got slice index: " << slice_idx;
   }
-}
-
-std::vector<AnfNodePtr> NodeSliceInfo::GetSliceNodesByOutputIdx(size_t output_idx) {
-  bool is_single_output = get_item_lists_.empty();
-  size_t output_num = is_single_output ? 1 : get_item_lists_.size();
-  if (output_idx >= output_num) {
-    MS_LOG(EXCEPTION) << "Node[" << node_->DebugString() << "] only has " << output_num
-                      << " outputs, but got output index: " << output_idx;
-  }
-  return is_single_output ? slice_nodes_ : get_item_lists_[output_idx];
-}
-
-void NodeSliceInfo::SetPhonyConcat(const AnfNodePtr &phony_concat, size_t output_idx) {
-  phony_concats_[output_idx] = phony_concat;
-}
-
-AnfNodePtr NodeSliceInfo::GetPhonyConcatByOutputIdx(size_t output_idx) {
-  return phony_concats_.count(output_idx) == 0 ? nullptr : phony_concats_[output_idx];
+  return slice_nodes_[slice_idx];
 }
 }  // namespace opt
 }  // namespace mindspore

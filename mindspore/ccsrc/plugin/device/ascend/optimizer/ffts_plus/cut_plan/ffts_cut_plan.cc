@@ -228,7 +228,7 @@ size_t NodeCutPlanInfo::GetMaxCutNumOfCutPlan(size_t cut_plan_idx) const {
   }
   std::vector<int64_t> cut_num_vec;  // record cut num for inputs/outputs
   const auto &cut_plan = cut_plans_[cut_plan_idx];
-  // get cut num for input tensors
+  // get max cut num for every input tensor, equal to shape[axis]
   for (auto &tensor_cut : cut_plan.in_tensor_cuts) {
     int64_t cut_num = 1;
     for (auto axis : tensor_cut.axes) {
@@ -241,7 +241,7 @@ size_t NodeCutPlanInfo::GetMaxCutNumOfCutPlan(size_t cut_plan_idx) const {
     }
     cut_num_vec.push_back(cut_num);
   }
-  // get cut num for output tensors, not need by reduce
+  // get max cut num for every output tensor, equal to shape[axis], not need by reduce
   if (!cut_plan.is_reduce) {
     for (auto &tensor_cut : cut_plan.out_tensor_cuts) {
       int64_t cut_num = 1;

@@ -176,6 +176,8 @@ void NodeSlicePass::SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const 
   for (size_t slice_idx = 0; slice_idx < slice_nodes.size(); ++slice_idx) {
     thread_slice_info.slice_id = slice_idx;
     // set input shape and tensor slice
+    thread_slice_info.orig_input_shapes.clear();
+    thread_slice_info.input_shapes[0].clear();
     thread_slice_info.input_tensor_slices[0].clear();
     for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
       auto in_tensor_slice_info = slice_info->GetInputTensorSlice(input_idx);
@@ -195,6 +197,8 @@ void NodeSlicePass::SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const 
       thread_slice_info.input_tensor_slices[0].push_back(std::move(in_tensor_slice));
     }
     // set output shape and tensor slice
+    thread_slice_info.orig_output_shapes.clear();
+    thread_slice_info.output_shapes[0].clear();
     thread_slice_info.output_tensor_slices[0].clear();
     for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
       auto out_tensor_slice_info = slice_info->GetOutputTensorSlice(output_idx);
@@ -212,6 +216,10 @@ void NodeSlicePass::SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const 
       thread_slice_info.orig_output_shapes.push_back(common::AnfAlgo::GetOutputInferShape(node, output_idx));
       thread_slice_info.output_shapes[0].push_back(std::move(output_shape));
       thread_slice_info.output_tensor_slices[0].push_back(std::move(out_tensor_slice));
+    }
+    thread_slice_info.dependencies.clear();
+    if (slice_idx < node_info.dependencies.size()) {
+      thread_slice_info.dependencies = {node_info.dependencies[slice_idx]};
     }
     // set ThreadSliceInfo and ThreadScopeId attr
     SetThreadSliceInfoToNode(slice_nodes[slice_idx], thread_slice_info);
@@ -290,7 +298,7 @@ const AnfNodePtr NodeSlicePass::Process(const FuncGraphPtr &graph, const AnfNode
   if (node_slice_info_map_.count(node) == 0) {
     return nullptr;
   }
-  auto slice_info = node_slice_info_map_.at(node);
+  auto &slice_info = node_slice_info_map_.at(node);
   size_t slice_num = slice_info->slice_num();
   if (slice_num == 1) {
     return nullptr;
@@ -319,6 +327,7 @@ const AnfNodePtr NodeSlicePass::Process(const FuncGraphPtr &graph, const AnfNode
   }
   SetThreadSliceInfoForSliceNodes(cnode, slice_nodes, slice_info);
   TransferUpdateState(cnode, kernel_graph, slice_nodes);
+  slice_info->set_slice_nodes(slice_nodes);
   return GetOutputWithPhonyConcat(cnode, kernel_graph, slice_nodes, slice_info);
 }
 }  // namespace opt
