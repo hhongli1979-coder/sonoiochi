@@ -24,7 +24,7 @@ layer_norm_op_info = CpuRegOp("LayerNorm") \
     .output(1, "mean", "required") \
     .output(2, "variance", "required") \
     .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, \
-                  DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
+                  DataType.F16_Default, DataType.F32_Default, DataType.F32_Default) \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, \
                   DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
     .get_op_info()

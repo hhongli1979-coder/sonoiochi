@@ -1203,6 +1203,62 @@ def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=No
     return output
 
 
+def layer_norm(x,
+               gamma,
+               beta,
+               begin_norm_axis=-1,
+               begin_params_axis=-1,
+               epsilon=1e-7):
+    r"""
+    Applies Layer Normalization over a mini-batch of inputs.
+
+    Layer Normalization is widely used in recurrent neural networks. It applies
+    normalization on a mini-batch of inputs for each single training case as described
+    in the paper `Layer Normalization <https://arxiv.org/pdf/1607.06450.pdf>`_. Unlike Batch
+    Normalization, Layer Normalization performs exactly the same computation at training and
+    testing time. It is applied across all channels
+    and pixel but only one batch size. It can be described using the following formula:
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    Args:
+        x (Tensor): The input data, a Tensor of any shape with data type of float16 or float32.
+        gamma (Tensor): The gamma weight.
+        beta (Tensor): The beta weight.
+        begin_norm_axis (int): The first normalization dimension: normalization will be performed along dimensions
+            `begin_norm_axis: rank(inputs)`, the value should be in [-1, rank(input)). Default: -1.
+        begin_params_axis (int): The first parameter(beta, gamma)dimension: scale and centering parameters
+            will have dimensions `begin_params_axis: rank(inputs)` and will be broadcast with
+            the normalized inputs accordingly, the value should be in [-1, rank(input)). Default: -1.
+        epsilon (float): A value added to the denominator for numerical stability. Default: 1e-7.
+
+    Returns:
+        Tensor, the normalized and scaled offset tensor, has the same shape and data type as the `x`.
+
+    Raises:
+        TypeError: If `begin_norm_axis` or `begin_params_axis` is not an int.
+        TypeError: If `epsilon` is not a float.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.ones([20, 5, 10, 10]), mindspore.float32)
+        >>> shape1 = x.shape[1:]
+        >>> gamma = Tensor(np.zeros(shape1), mindspore.float32)
+        >>> beta = Tensor(np.ones(shape1), mindspore.float32)
+        >>> m = ops.layer_norm(x, gamma, beta, begin_norm_axis=1, begin_params_axis=1)
+        >>> print(m.shape)
+        (20, 5, 10, 10)
+    """
+    layer_norm_ = _get_cache_prim(NN_OPS.LayerNorm)(begin_norm_axis,
+                                                    begin_params_axis,
+                                                    epsilon)
+    y, _, _ = layer_norm_(x, gamma.astype(x.dtype), beta.astype(x.dtype))
+    return y
+
+
 def pdist(x, p=2.0):
     r"""
     Computes the p-norm distance between each pair of row vectors in the input. If `x` is a 2D Tensor of
@@ -2665,6 +2721,7 @@ __all__ = [
     'log_softmax',
     'mish',
     'lrn',
+    'layer_norm',
     'hardswish',
     'softsign',
     'selu',

@@ -19,6 +19,7 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
+from mindspore import ops
 from mindspore.ops import operations as P
 from mindspore.ops.functional import vmap
 
@@ -341,3 +342,27 @@ def test_layernorm_vmap3():
     assert np.allclose(y_ms.asnumpy(), y_np, rtol=1e-6, atol=1e-4)
     assert np.allclose(mean_ms.asnumpy(), mean_np, rtol=1e-6, atol=1e-4)
     assert np.allclose(var_ms.asnumpy(), var_np, rtol=1e-6, atol=1e-4)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_functional_layernorm():
+    """
+    Feature: functional layernorm
+    Description: test the ops.layer_norm interface.
+    Expectation: match to np benchmark.
+    """
+    begin_norm_axis = -1
+    begin_params_axis = -1
+    x_np = np.random.randn(32, 128, 768).astype(np.float32)
+    gamma_np = np.random.randn(*x_np.shape[begin_params_axis:]).astype(np.float32)
+    beta_np = np.random.randn(*x_np.shape[begin_params_axis:]).astype(np.float32)
+    y_np, _, _ = LayerNormReference(begin_norm_axis, begin_params_axis, x_np, gamma_np, beta_np)
+
+    x_ms = Tensor(x_np)
+    gamma_ms = Tensor(gamma_np)
+    beta_ms = Tensor(beta_np)
+    y_ms = ops.layer_norm(x_ms, gamma_ms, beta_ms, begin_norm_axis, begin_params_axis)
+
+    assert np.allclose(y_ms.asnumpy(), y_np, rtol=1e-6, atol=1e-4)
