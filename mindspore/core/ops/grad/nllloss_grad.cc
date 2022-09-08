@@ -15,7 +15,10 @@
  */
 
 #include "ops/grad/nllloss_grad.h"
-
+#include <map>
+#include <vector>
+#include <memory>
+#include <set>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
@@ -23,57 +26,6 @@
 namespace mindspore {
 namespace ops {
 namespace {
-void CheckValueIn(const std::string &arg_name, size_t value, const std::vector<size_t> &in_values,
-                  const std::string &prim_name) {
-  if (!std::any_of(in_values.begin(), in_values.end(), [value](size_t iv) { return iv == value; })) {
-    std::ostringstream buffer;
-    if (prim_name.empty()) {
-      buffer << "The";
-    } else {
-      buffer << "For '" << prim_name << "', the";
-    }
-
-    buffer << "'" << arg_name << "'";
-    buffer << " must in [";
-    for (auto item : in_values) {
-      buffer << item << ",";
-    }
-    buffer << "], but got '" << value << "' with type 'int'.";
-    MS_EXCEPTION(ValueError) << buffer.str();
-  }
-}
-
-void CheckNLLLossGradShapeValid(const std::string &prim_name, const ShapeVector &x_shape, const ShapeVector &t_shape,
-                                const ShapeVector &w_shape) {
-  if (x_shape.empty() || t_shape.empty() || w_shape.empty()) {
-    return;
-  }
-
-  CheckValueIn("logits rank", x_shape.size(), {1, 2}, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("labels rank", SizeToLong(t_shape.size()), kEqual, 1, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("weight rank", SizeToLong(w_shape.size()), kEqual, 1, prim_name);
-  if (x_shape.size() == 1) {
-    CheckAndConvertUtils::Check("labels shape", t_shape[0], kEqual, 1, prim_name);
-    CheckAndConvertUtils::Check("weight shape", w_shape[0], kEqual, x_shape[0], prim_name);
-  } else {
-    CheckAndConvertUtils::Check("labels shape", t_shape[0], kEqual, x_shape[0], prim_name);
-    CheckAndConvertUtils::Check("weight shape", w_shape[0], kEqual, x_shape[1], prim_name);
-  }
-}
-}  // namespace
-
-void NLLLossGrad::Init(const Reduction &reduction) { set_reduction(reduction); }
-
-void NLLLossGrad::set_reduction(const Reduction &reduction) {
-  int64_t reduce = reduction;
-  (void)AddAttr(kReduction, api::MakeValue(reduce));
-}
-
-Reduction NLLLossGrad::get_reduction() const {
-  auto value_ptr = GetAttr(kReduction);
-  return Reduction(GetValue<int64_t>(value_ptr));
-}
-
 abstract::ShapePtr NLLLossGradInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
@@ -129,6 +81,54 @@ TypePtr NLLLossGradInferType(const PrimitivePtr &primitive, const std::vector<Ab
   return x_dtype;
 }
 
+void CheckValueIn(const std::string &arg_name, size_t value, const std::vector<size_t> &in_values,
+                  const std::string &prim_name) {
+  if (!std::any_of(in_values.begin(), in_values.end(), [value](size_t iv) { return iv == value; })) {
+    std::ostringstream buffer;
+    if (prim_name.empty()) {
+      buffer << "The";
+    } else {
+      buffer << "For '" << prim_name << "', the";
+    }
+
+    buffer << "'" << arg_name << "'";
+    buffer << " must in [";
+    for (auto item : in_values) {
+      buffer << item << ",";
+    }
+    buffer << "], but got '" << value << "' with type 'int'.";
+    MS_EXCEPTION(ValueError) << buffer.str();
+  }
+}
+
+void CheckNLLLossGradShapeValid(const std::string &prim_name, const ShapeVector &x_shape, const ShapeVector &t_shape,
+                                const ShapeVector &w_shape) {
+  if (x_shape.empty() || t_shape.empty() || w_shape.empty()) {
+    return;
+  }
+
+  CheckValueIn("logits rank", x_shape.size(), {1, 2}, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("labels rank", SizeToLong(t_shape.size()), kEqual, 1, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("weight rank", SizeToLong(w_shape.size()), kEqual, 1, prim_name);
+  if (x_shape.size() == 1) {
+    CheckAndConvertUtils::Check("labels shape", t_shape[0], kEqual, 1, prim_name);
+    CheckAndConvertUtils::Check("weight shape", w_shape[0], kEqual, x_shape[0], prim_name);
+  } else {
+    CheckAndConvertUtils::Check("labels shape", t_shape[0], kEqual, x_shape[0], prim_name);
+    CheckAndConvertUtils::Check("weight shape", w_shape[0], kEqual, x_shape[1], prim_name);
+  }
+}
+}  // namespace
+
+void NLLLossGrad::Init(const Reduction &reduction) { set_reduction(reduction); }
+
+void NLLLossGrad::set_reduction(const Reduction &reduction) { (void)AddAttr(kReduction, api::MakeValue(reduction)); }
+
+std::string NLLLossGrad::get_reduction() const {
+  auto value_ptr = GetAttr(kReduction);
+  return GetValue<std::string>(value_ptr);
+}
+
 AbstractBasePtr NLLLossGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -141,6 +141,6 @@ AbstractBasePtr NLLLossGradInfer(const abstract::AnalysisEnginePtr &, const Prim
 }
 
 MIND_API_OPERATOR_IMPL(NLLLossGrad, BaseOperator);
-REGISTER_PRIMITIVE_EVAL_IMPL(NLLLossGrad, std::make_shared<Primitive>("NLLLossGrad"), NLLLossGradInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(NLLLossGrad, kPrimNLLLossGrad, NLLLossGradInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

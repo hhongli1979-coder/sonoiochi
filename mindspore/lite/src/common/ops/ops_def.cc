@@ -1265,11 +1265,11 @@ OP_ATTR(scale, float)
 OP_SCHEMA_DEF_END(RandomNormal)
 
 OP_SCHEMA_DEF(NLLLoss)
-OP_ATTR_ENUM(reduction, Reduction)
+OP_ATTR(reduction, string)
 OP_SCHEMA_DEF_END(NLLLoss)
 
 OP_SCHEMA_DEF(NLLLossGrad)
-OP_ATTR_ENUM(reduction, Reduction)
+OP_ATTR(reduction, string)
 OP_SCHEMA_DEF_END(NLLLossGrad)
 
 OP_SCHEMA_DEF(FormatTranspose)
