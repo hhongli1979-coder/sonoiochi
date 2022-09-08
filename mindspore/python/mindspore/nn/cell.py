@@ -892,6 +892,9 @@ class Cell(Cell_):
         Args:
             inputs (tuple): Inputs of the Cell object.
 
+        Note:
+            This is an experimental interface that is subject to change or deletion.
+
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
@@ -909,9 +912,6 @@ class Cell(Cell_):
             >>> net.set_inputs(input_dyn)
             >>> input1 = Tensor(np.random.random([3, 10]), dtype=ms.float32)
             >>> output = net(input1)
-
-        NOTE:
-            This is an experimental interface that is subject to change or deletion.
         """
         if self.grad_ops_label:
             logger.warning(f'For Cell, set_inputs must be set before the gradient function of the network is '
@@ -2158,6 +2158,15 @@ class Cell(Cell_):
             if current_stage in param._pipeline_stage_list:
                 params.append(param)
         return params
+
+    def place(self, role, rank_id):
+        """
+        Set the label for all operators in this cell.
+        This label tells MindSpore compiler on which process this cell should be launched.
+        """
+        all_ops = self._get_prims_recursively()
+        for op in all_ops:
+            op.place(role, rank_id)
 
     def _check_compile_dynamic_shape(self, *inputs):
         """

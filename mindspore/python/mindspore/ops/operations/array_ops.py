@@ -24,20 +24,20 @@ import numpy as np
 from mindspore import log as logger
 from mindspore import context
 from mindspore.common.initializer import Zero
-from .. import signature as sig
-from .._utils import get_broadcast_shape, is_shape_unknown
-from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
-from ..._checkparam import Rel
-from ..._checkparam import Validator as validator
-from ..._checkparam import _check_3d_int_or_tuple
-from ...common import dtype as mstype
-from ...common._decorator import deprecated
-from ...common.parameter import Parameter
-from ...common.tensor import Tensor, CSRTensor, COOTensor
-from ..._c_expression import Tensor as Tensor_
-from ..._c_expression import CSRTensor as CSRTensor_
-from ..._c_expression import COOTensor as COOTensor_
-from ..._c_expression import get_dyn_shape
+from mindspore.ops import signature as sig
+from mindspore.ops._utils import get_broadcast_shape, is_shape_unknown
+from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
+from mindspore._checkparam import Rel
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import _check_3d_int_or_tuple
+from mindspore.common import dtype as mstype
+from mindspore.common._decorator import deprecated
+from mindspore.common.parameter import Parameter
+from mindspore.common.tensor import Tensor, CSRTensor, COOTensor
+from mindspore._c_expression import Tensor as Tensor_
+from mindspore._c_expression import CSRTensor as CSRTensor_
+from mindspore._c_expression import COOTensor as COOTensor_
+from mindspore._c_expression import get_dyn_shape
 
 
 class _ScatterOp(PrimitiveWithInfer):
@@ -692,7 +692,7 @@ class Col2Im(Primitive):
         Tensor, a 4-D Tensor with same type of input `x`.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Raises:
         TypeError: If :attr:`kernel_size` data type is not in Union[int, tuple[int], list[int]].
@@ -3008,7 +3008,7 @@ class ReverseV2(Primitive):
         The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
 
     Args:
-        axis (Union[tuple(int), list(int)): The indices of the dimensions to reverse.
+        axis (Union[tuple(int), list(int)]): The indices of the dimensions to reverse.
 
     Inputs:
         - **input_x** (Tensor) - The target tensor. The data type is Number except float64.
@@ -4289,7 +4289,7 @@ class ScatterMin(_ScatterOpDynamic):
     """
 
 
-class ScatterAdd(_ScatterOpDynamic):
+class ScatterAdd(Primitive):
     r"""
     Updates the value of the input tensor through the addition operation.
 
@@ -4396,6 +4396,11 @@ class ScatterAdd(_ScatterOpDynamic):
         [[ 8.  8.  8.]
          [12. 12. 12.]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
 
     @prim_attr_register
     def __init__(self, use_locking=False):
@@ -4799,7 +4804,7 @@ class ScatterDiv(_ScatterOpDynamic):
     """
 
 
-class ScatterNdAdd(_ScatterNdOp):
+class ScatterNdAdd(Primitive):
     r"""
     Applies sparse addition to individual values or slices in a tensor.
 
@@ -4846,6 +4851,18 @@ class ScatterNdAdd(_ScatterNdOp):
           [0 0 0 0]
           [0 0 0 0]]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize _ScatterOp"""
+        validator.check_value_type('use_locking', use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class ScatterNdSub(Primitive):
@@ -5932,7 +5949,7 @@ class Sort(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y1', 'y2'])
 
 
-class EmbeddingLookup(PrimitiveWithCheck):
+class EmbeddingLookup(Primitive):
     """
     Returns a slice of input tensor based on the specified indices.
 
@@ -5975,22 +5992,10 @@ class EmbeddingLookup(PrimitiveWithCheck):
     def __init__(self):
         """Initialize EmbeddingLookup."""
         self.__setattr_flag__ = True
-        self.init_prim_io_names(inputs=['params', 'indices', 'offset'],
-                                outputs=['output'])
+        # self.init_prim_io_names(inputs=['params', 'indices', 'offset'],
+        #                         outputs=['output'])
         self.add_prim_attr('bprop_return_sparse', True)
 
-    def __check__(self, params, indices, offset):
-        validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
-        validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
-        validator.check_subclass("offset", offset['dtype'], mstype.int_, self.name)
-        indices_shp = indices['shape']
-        if not indices_shp:
-            raise ValueError(f"For '{self.name}', the dimension of 'input_indices' should not "
-                             f"be zero, but got {len(indices_shp)}.")
-        params_shp = params['shape']
-        if len(params_shp) > 2:
-            raise ValueError(f"For '{self.name}', the dimension of 'input_params' must <= 2, "
-                             f"but got {len(params_shp)}.")
 
 
 class GatherD(Primitive):
@@ -6442,7 +6447,7 @@ class TensorScatterUpdate(_TensorScatterOp):
         return self._infer_specified_value(input_x_value, indices_value, updates_value)
 
 
-class TensorScatterMax(_TensorScatterOp):
+class TensorScatterMax(Primitive):
     """
     By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
     the value at the index will eventually be equal to the largest one to create a new tensor.
@@ -6478,7 +6483,7 @@ class TensorScatterMax(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterMin(_TensorScatterOp):
+class TensorScatterMin(Primitive):
     """
     By comparing the value at the position indicated by `indices` in `input_x` with the value in the `updates`,
     the value at the index will eventually be equal to the smallest one to create a new tensor.
@@ -6514,7 +6519,7 @@ class TensorScatterMin(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterSub(_TensorScatterOp):
+class TensorScatterSub(Primitive):
     """
     Creates a new tensor by subtracting the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are provided for the same
@@ -6552,7 +6557,7 @@ class TensorScatterSub(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterAdd(_TensorScatterOp):
+class TensorScatterAdd(Primitive):
     """
     Creates a new tensor by adding the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are given for the same

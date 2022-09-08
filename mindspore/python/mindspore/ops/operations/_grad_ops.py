@@ -1252,14 +1252,6 @@ class MaxPoolGradWithArgmax(_PoolGrad):
         self.init_prim_io_names(inputs=['x', 'grad', 'argmax'], outputs=['output'])
         super(MaxPoolGradWithArgmax, self).__init__(kernel_size, strides, pad_mode)
 
-    def infer_shape(self, x_shape, grad_shape, argmax_shape):
-        if not grad_shape:
-            raise TypeError("The dout of MaxPoolGradWithArgmax must be a Tensor.")
-        return x_shape
-
-    def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
-        return grad_dtype
-
 
 class MaxPool3DGradWithArgmax(Primitive):
     """Gradients of the maxpool3Dwithargmax operation."""
@@ -2649,14 +2641,14 @@ class PdistGrad(Primitive):
 
     Raises:
         TypeError: If one of `y_grad`, `x` and `y` is not a Tensor.
-        TypeError: If dtype of `y_grad`, `x` and `y` are not all float16 or float32.
+        TypeError: If dtype of `y_grad`, `x` and `y` are not all float16, float32 or float64.
         TypeError: If `p` is not a float.
         ValueError: If `p` is a negative float.
         ValueError: If shape of `y_grad` is not same as `y`.
         ValueError: If dimension of `x` is not 2.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
     """
 
     @prim_attr_register

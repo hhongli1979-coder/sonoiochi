@@ -594,6 +594,8 @@ ScopePtr Parser::GetScopeForParseFunction() {
 }
 
 FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const FunctionBlockPtr &block) {
+  const std::string cell_construct = "construct";
+  const std::string cell_scope_name_split = "-";
   ScopePtr scope = GetScopeForParseFunction();
   // The node created in the parsefunction context, will inherit the scope created using scope_guard
   ScopeGuard scope_guard(scope);
@@ -608,6 +610,16 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   auto current_fg = func_block->func_graph();
   auto function_name = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "name"));
   MS_LOG(DEBUG) << "The function name is " << function_name;
+  // Replace the construct function name with the cell name
+  if (function_name == cell_construct) {
+    auto find = scope->name().rfind(cell_scope_name_split);
+    if (find != std::string::npos) {
+      function_name = scope->name().substr(find + 1);
+    } else {
+      function_name = scope->name();
+    }
+    MS_LOG(DEBUG) << scope->name() << " func name:" << function_name;
+  }
   MS_EXCEPTION_IF_NULL(current_fg->debug_info());
   current_fg->debug_info()->set_name(function_name);
   MS_EXCEPTION_IF_NULL(ast_);
@@ -689,7 +701,7 @@ FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const Funct
   return func_block;
 }
 
-FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr block, const py::object &nodes) {
+FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py::object &nodes) {
   auto node_list = py::cast<py::list>(nodes);
   size_t count = py::len(node_list);
   MS_LOG(DEBUG) << "The nodes count is " << count;
@@ -1369,7 +1381,7 @@ AnfNodePtr Parser::ParseMsTensor(const FunctionBlockPtr &block, const py::object
   return nullptr;
 }
 
-AnfNodePtr Parser::ParseNull(const FunctionBlockPtr &block, const py::object &value_body) {
+AnfNodePtr Parser::ParseNull(const FunctionBlockPtr &block, const py::object &value_body) const {
   if (py::hasattr(value_body, "id")) {
     std::string module_name = py::cast<std::string>(python_adapter::GetPyObjAttr(value_body, "id"));
     py::dict global_dict = const_cast<py::dict &>(block->global_py_params());

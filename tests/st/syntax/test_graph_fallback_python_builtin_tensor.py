@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """test python built-in functions in graph mode"""
-import operator
 import pytest
 import numpy as np
 from mindspore import Tensor, context, nn, ms_function
@@ -43,11 +42,7 @@ def test_fallback_abs_tensor():
     assert np.all(net(Tensor([-1, 2])).asnumpy() == np.array([2, 4]))
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.skip(reason='Not support yet')
 def test_fallback_all_tensor():
     """
     Feature: JIT Fallback
@@ -66,34 +61,26 @@ def test_fallback_all_tensor():
     assert (not out1) and out2
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_fallback_all_tensor_constant():
+@pytest.mark.skip(reason='Not support yet')
+def test_fallback_all_list_hybrid():
     """
     Feature: JIT Fallback
-    Description: Test all(Tensor) with a constant tensor in graph mode
+    Description: Test all(List) in graph mode
     Expectation: No exception
     """
 
-    class Net(nn.Cell):
-        def construct(self):
-            x = Tensor(np.array([0, 1, 2, 3]))
-            y = Tensor(np.array([1, 1]))
-            return all(x), all(y)
+    @ms_function
+    def foo(a, b):
+        x = [a, np.array([1]), Tensor(1)]
+        y = [a, np.array([0]), Tensor(1)]
+        z = [b, np.array([1]), Tensor(1)]
+        return all(x), all(y), all(z)
 
-    net = Net()
-    out1, out2 = net()
-    assert (not out1) and out2
+    x, y, z = foo(Tensor([1]), Tensor([0]))
+    assert x and (not y) and (not z)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.skip(reason='Not support yet')
 def test_fallback_any_tensor():
     """
     Feature: JIT Fallback
@@ -112,27 +99,23 @@ def test_fallback_any_tensor():
     assert (not out1) and out2
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_fallback_any_tensor_constant():
+@pytest.mark.skip(reason='Not support yet')
+def test_fallback_any_list_hybrid():
     """
     Feature: JIT Fallback
-    Description: Test any(Tensor) with a constant tensor in graph mode
+    Description: Test any(List) in graph mode
     Expectation: No exception
     """
 
-    class Net(nn.Cell):
-        def construct(self):
-            x = Tensor(np.array([0, 0]))
-            y = Tensor(np.array([1, 0]))
-            return any(x), any(y)
+    @ms_function
+    def foo(a, b):
+        x = [a, np.array([1]), Tensor(1)]
+        y = [a, np.array([0]), Tensor(1)]
+        z = [b, np.array([1]), Tensor(1)]
+        return any(x), any(y), any(z)
 
-    net = Net()
-    out1, out2 = net()
-    assert (not out1) and out2
+    x, y, z = foo(Tensor([1]), Tensor([0]))
+    assert x and y and z
 
 
 @pytest.mark.level0
@@ -185,19 +168,20 @@ def test_fallback_round_tensor_constant():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_builtin_function_max_min_with_tensor():
+def test_fallback_sum_tensor_n_default_1():
     """
-    Feature: Support the type of the input of built-in function max is tensor.
-    Description: Support the type of the input of built-in function max is tensor.
-    Expectation: No exception.
+    Feature: JIT Fallback
+    Description: Description: Test sum(Tensor) in graph mode with tensor and input n is default.
+    Expectation: No exception
     """
-    @ms_function
-    def foo(x, y):
-        return max(x, y), min(x, y)
+    class Net(nn.Cell):
+        def construct(self, x):
+            return sum(x)
 
-    max_out, min_out = foo(Tensor([1]), Tensor([2]))
-    assert operator.eq(max_out, 2)
-    assert operator.eq(min_out, 1)
+    net = Net()
+    x = Tensor([3, 4, 5], dtype=mstype.float32)
+    out = net(x)
+    assert out == 12
 
 
 @pytest.mark.level0
@@ -205,19 +189,20 @@ def test_builtin_function_max_min_with_tensor():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_builtin_function_max_min_with_multiple_tensor():
+def test_fallback_sum_tensor_n_default_2():
     """
-    Feature: Support the type of the input of built-in function max is tensor.
-    Description: Support the type of the input of built-in function max is tensor.
-    Expectation: No exception.
+    Feature: JIT Fallback
+    Description: Description: Test sum(Tensor) in graph mode with tensor and input n is default.
+    Expectation: No exception
     """
-    @ms_function
-    def foo(x, y, z):
-        return max(x, y, z), min(x, y, z)
+    class Net(nn.Cell):
+        def construct(self, x):
+            return sum(x)
 
-    max_out, min_out = foo(Tensor([1]), Tensor([2]), Tensor([3]))
-    assert operator.eq(max_out, 3)
-    assert operator.eq(min_out, 1)
+    net = Net()
+    x = Tensor([[1, 2], [3, 4]], dtype=mstype.float32)
+    out = net(x)
+    assert np.allclose(out.asnumpy(), np.array([4, 6]))
 
 
 @pytest.mark.level0
@@ -225,19 +210,62 @@ def test_builtin_function_max_min_with_multiple_tensor():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_builtin_function_max_min_with_tensor_list():
+def test_fallback_sum_with_x_tensor_n_not_default_1():
     """
-    Feature: Support the type of the input of built-in function min is tensor.
-    Description: Support the type of the input of built-in function min is tensor.
+    Feature: JIT Fallback
+    Description: Test sum() in graph mode with input x tensor and input n not default.
     Expectation: No exception.
     """
-    @ms_function
-    def foo(x):
-        return min(x), max(x)
+    class Net(nn.Cell):
+        def construct(self, x, y):
+            return sum(x, y)
 
-    min_out, max_out = foo(Tensor([1, 2, 3, 4, 5], dtype=mstype.float32))
-    assert operator.eq(min_out, 1)
-    assert operator.eq(max_out, 5)
+    net = Net()
+    x, y = Tensor([3, 4, 5], dtype=mstype.float32), 4
+    out = net(x, y)
+    assert out == 16
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_sum_with_x_tensor_n_not_default_2():
+    """
+    Feature: JIT Fallback
+    Description: Test sum() in graph mode with input x tensor and input n not default.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def construct(self, x, y):
+            return sum(x, y)
+
+    net = Net()
+    x, y = Tensor([[1, 2], [3, 4]], dtype=mstype.float32), [5, 6]
+    out = net(x, y)
+    assert np.allclose(out.asnumpy(), np.array([9, 12]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_fallback_sum_with_x_list_of_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test sum() in graph mode when input x is list of tensor.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def construct(self, x, y):
+            return sum(x, y)
+
+    net = Net()
+    x, y = [1, Tensor([[1, 2], [3, 4]]), Tensor([[1, 2], [3, 4]])], Tensor([[1, 1], [1, 1]])
+    out = net(x, y)
+    assert np.allclose(out.asnumpy(), np.array([[4, 6], [8, 10]]))
 
 
 @pytest.mark.level0
