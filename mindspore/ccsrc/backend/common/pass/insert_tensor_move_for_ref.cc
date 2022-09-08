@@ -1,0 +1,63 @@
+/**
+* Copyright 2022 Huawei Technologies Co., Ltd
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+* http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+
+#include "backend/common/pass/insert_tensor_move_for_ref.h"
+#include "include/common/utils/anfalgo.h"
+#include "utils/ms_context.h"
+
+namespace mindspore {
+namespace opt {
+
+bool InsertTensorMoveForRef::Run(const FuncGraphPtr &graph) {
+ MS_EXCEPTION_IF_NULL(graph);
+ auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+ MS_EXCEPTION_IF_NULL(kernel_graph);
+
+ auto context_ptr = MsContext::GetInstance();
+ MS_EXCEPTION_IF_NULL(context_ptr);
+ if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0) {
+   // not use somas
+   return true;
+ }
+
+ // Need to insert TensorMove if the output of RefOp is GraphOutput
+ std::set<AnfNodePtr> candidate_set;
+ auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+ for (const auto &out_pair : outputs) {
+   if (kernel_graph->IsInRefOutputMap(out_pair)) {
+     MS_LOG(WARNING) << out_pair.first->fullname_with_scope() << " " << out_pair.second;
+     auto manager = graph->manager();
+     MS_EXCEPTION_IF_NULL(manager);
+     auto &node_users = manager->node_users();
+     auto iter = node_users.find(out_pair.first);
+     if (iter == node_users.end()) {
+       return true;
+     }
+     for (auto &item : iter->second) {
+       MS_LOG(WARNING) << item.first->fullname_with_scope() << " " << item.second;
+     }
+     auto graph_outputs_pair =
+       common::AnfAlgo::GetAllOutputIndexByReturnTypes(graph->output(), {prim::kPrimTupleGetItem});
+     for (auto output_pair : graph_outputs_pair) {
+       auto output_kernel = output_pair.first;
+       MS_LOG(WARNING) << output_kernel->fullname_with_scope() << " " << output_pair.second;
+     }
+   }
+ }
+ return true;
+}
+}  // namespace opt
+}  // namespace mindspore

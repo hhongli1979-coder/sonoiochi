@@ -1022,9 +1022,6 @@ void Somas::RefNodeProcess(const session::KernelGraph &graph) {
         MS_EXCEPTION_IF_NULL(node);
         auto output_tensor = node->output_tensors_[out_index];
         MS_EXCEPTION_IF_NULL(output_tensor);
-        if (output_tensor->type_ == kGraphOutput) {
-          continue;
-        }
         output_tensor->type_ = kUnion;
         MS_LOG(WARNING) << kernel->fullname_with_scope() << " " << output_tensor->aligned_size_ << " " << output_tensor->GetLifelongString();
         total_output_size += size;
