@@ -352,3 +352,5 @@ from .unsorted_segment_prod import _unsorted_segment_prod_aicpu
 from .hard_sigmoid import _hard_sigmoid_aicpu
 from .hard_sigmoid_grad import _hard_sigmoid_grad_aicpu
 from .sparse_reorder import _sparse_reorder_aicpu
+from .sparse_slice import _sparse_slice_aicpu
+from .sparse_slice_grad import _sparse_slice_grad_aicpu
