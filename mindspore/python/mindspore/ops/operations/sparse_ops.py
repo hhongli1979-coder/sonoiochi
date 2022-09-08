@@ -230,6 +230,7 @@ class SparseSlice(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SparseSlice."""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['indices', 'values', 'shape', 'start', 'size'],
                                 outputs=['y_indices', 'y_values', 'y_shape'])
 

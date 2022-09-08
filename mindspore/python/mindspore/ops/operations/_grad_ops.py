@@ -3710,6 +3710,7 @@ class SparseSliceGrad(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SparseSliceGrad."""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['backprop_val_grad', 'indices', 'start', 'new_indices'], outputs=['y_grad'])
 
 
