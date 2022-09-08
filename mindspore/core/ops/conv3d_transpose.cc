@@ -103,6 +103,12 @@ void Conv3DTranspose::set_pad(const std::vector<int64_t> &pad) {
   (void)AddAttr(kPad, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kPad, pad, name())));
 }
 
+void Conv3DTranspose::set_pad_list(const std::vector<int64_t> &pad_list) {
+  const int64_t pad_list_size = 6;
+  (void)CheckAndConvertUtils::CheckInteger("pad_list_size", SizeToLong(pad_list.size()), kEqual, pad_list_size, name());
+  (void)AddAttr(kPadList, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kPadList, pad_list, name())));
+}
+
 void Conv3DTranspose::set_mode(int64_t mode) {
   (void)AddAttr(kMode, api::MakeValue(CheckAndConvertUtils::CheckInteger(kMode, mode, kEqual, 1, name())));
 }
@@ -157,6 +163,11 @@ PadMode Conv3DTranspose::get_pad_mode() const {
 
 std::vector<int64_t> Conv3DTranspose::get_pad() const {
   auto value_ptr = GetAttr(kPad);
+  return GetValue<std::vector<int64_t>>(value_ptr);
+}
+
+std::vector<int64_t> Conv3DTranspose::get_pad_list() const {
+  auto value_ptr = GetAttr(kPadList);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 

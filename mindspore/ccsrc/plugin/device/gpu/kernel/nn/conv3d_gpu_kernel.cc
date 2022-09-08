@@ -128,7 +128,7 @@ int Conv3dGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetConvolutionGroupCount(conv_desc_, group_),
                                       "cudnnSetConvGroupCount failed");
   std::vector<int> pad_list;
-  std::vector<int64_t> pad_list_me = GetValue<std::vector<int64_t>>(base_operator->GetAttr("pad_list"));
+  std::vector<int64_t> pad_list_me = kernel_ptr->get_pad_list();
   (void)std::transform(pad_list_me.begin(), pad_list_me.end(), std::back_inserter(pad_list),
                        [](const int64_t &value) { return static_cast<int>(value); });
   if (pad_list.size() != k3DPadSize) {
