@@ -368,26 +368,26 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   auto primitive = common::AnfAlgo::GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
   auto inputs_ptr = op_info_ptr->inputs_ptr();
-  size_t dynamic_input_index = 0;
+  size_t input_index = 0;
   std::vector<int64_t> dynamic_inputs_list;
   if (primitive->GetAttr(kAttrDynInputSizes) != nullptr) {
     dynamic_inputs_list = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynInputSizes));
   }
-  for (const auto &item : inputs_ptr) {
-    MS_EXCEPTION_IF_NULL(item);
-    if (item->param_type() == PARAM_DYNAMIC) {
-      if (dynamic_input_index > dynamic_inputs_list.size()) {
-        MS_LOG(EXCEPTION) << "Dynamic input index should be less than the dynamic input's size.";
+  for (const auto &input_ptr : inputs_ptr) {
+    MS_EXCEPTION_IF_NULL(input_ptr);
+    if (input_ptr->param_type() == PARAM_DYNAMIC) {
+      if (input_index > dynamic_inputs_list.size()) {
+        MS_LOG(EXCEPTION) << "Input index should be less than the dynamic input's size.";
       }
-      auto real_inputs_num = dynamic_inputs_list[dynamic_input_index];
+      auto real_inputs_num = dynamic_inputs_list[input_index];
       for (auto k = 0; k < real_inputs_num; k++) {
-        std::string input_name = item->name() + "_dynamic_" + std::to_string(k);
+        std::string input_name = input_ptr->name() + "_dynamic_" + std::to_string(k);
         input_names_.emplace_back(input_name);
       }
-      dynamic_input_index++;
     } else {
-      input_names_.emplace_back(item->name());
+      input_names_.emplace_back(input_ptr->name());
     }
+    input_index++;
   }
 
   // output io names

@@ -48,6 +48,9 @@ bool TbeKernelBroadCastSelecter::GetShapeInfo(SupportFormat *support_format) {
                         << "]'s attr [dyn_input_sizes] value less than " << DYNAMIC_INPUT_NUM
                         << trace::DumpSourceLines(cnode_ptr_);
     }
+    if (dynamic_size_vec.size() >= 2) {
+      MS_LOG(EXCEPTION) << "Broadcast pattern kernel only support one dynamic input.";
+    }
     auto dynamic_input_shape0_ = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, kInputIndex_0);
     PadScalarShape(&dynamic_input_shape0_);
     (void)input_shapes_.emplace_back(dynamic_input_shape0_);
