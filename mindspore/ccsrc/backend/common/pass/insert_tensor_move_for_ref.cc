@@ -20,7 +20,9 @@
 
 namespace mindspore {
 namespace opt {
+namespace {
 constexpr auto kNopNodeRealInputIndex = 1;
+}
 
 bool InsertTensorMoveForRef::Run(const FuncGraphPtr &graph) {
  MS_EXCEPTION_IF_NULL(graph);
@@ -76,14 +78,10 @@ bool InsertTensorMoveForRef::Run(const FuncGraphPtr &graph) {
        if (common::AnfAlgo::CheckPrimitiveType(next_node, prim::kPrimMakeTuple)) {
          auto input = common::AnfAlgo::GetInputNode(next_node, item.second);
          auto tensor_move = CreateTensorMoveOp(graph, input);
-         auto kernel_info = std::make_shared<device::KernelInfo>();
-         tensor_move->set_kernel_info(kernel_info);
          manager->SetEdge(next_node, SizeToInt(item.second) + 1, tensor_move);
        } else {
          // tuple get item
          auto tensor_move = CreateTensorMoveOp(graph, next_node);
-         auto kernel_info = std::make_shared<device::KernelInfo>();
-         tensor_move->set_kernel_info(kernel_info);
          (void)manager->Replace(next_node, tensor_move);
        }
      }
