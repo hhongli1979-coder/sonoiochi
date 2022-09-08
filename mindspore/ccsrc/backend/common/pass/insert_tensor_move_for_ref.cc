@@ -50,7 +50,7 @@ bool InsertTensorMoveForRef::Run(const FuncGraphPtr &graph) {
        MS_LOG(WARNING) << item.first->fullname_with_scope() << " " << item.second;
      }
      auto graph_outputs_pair =
-       common::AnfAlgo::GetAllOutputIndexByReturnTypes(graph->output(), {prim::kPrimTupleGetItem});
+       common::AnfAlgo::GetAllOutputIndexByReturnTypes(graph->output(), {prim::kPrimTupleGetItem, prim::kPrimMakeTuple});
      for (auto output_pair : graph_outputs_pair) {
        auto output_kernel = output_pair.first;
        MS_LOG(WARNING) << output_kernel->fullname_with_scope() << " " << output_pair.second;
