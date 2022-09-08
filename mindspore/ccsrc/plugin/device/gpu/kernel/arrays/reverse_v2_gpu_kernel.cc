@@ -48,10 +48,7 @@ int ReverseV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   
   input_shape_ = inputs[kIndex0]->GetShapeVector();
   is_null_input_ = CHECK_SHAPE_NULL(input_shape_, kernel_name_, "input");
-  if (is_null_input_) {
-    InitSizeLists();
-    return true;
-  }
+  
   input_rank_ = input_shape_.size();
   if (input_rank_ < 1) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be less than 1, but got "
@@ -68,7 +65,7 @@ int ReverseV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     strides_[i] = static_cast<int64_t>(input_shape_[i + 1]) * strides_[i + 1];
   }
 
-  atuo kernel_ptr = std::dynamic_pointer_cast<ops::ReverseV2>(base_operator);
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::ReverseV2>(base_operator);
   axis_ = kernel_ptr->get_axis();
   if (axis_.size() < 1) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the size of 'axis' cannot be less than 1, but got "

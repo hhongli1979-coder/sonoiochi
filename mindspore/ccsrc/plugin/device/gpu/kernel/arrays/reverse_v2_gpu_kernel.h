@@ -30,7 +30,7 @@
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
+
 class ReverseV2GpuKernelMod : public NativeGpuKernelMod {
  public:
   ReverseV2GpuKernelMod() = default;
@@ -38,8 +38,7 @@ class ReverseV2GpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    if (is_null_input_) {
-      return true;
+    return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
     }
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
