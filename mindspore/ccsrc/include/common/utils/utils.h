@@ -32,6 +32,8 @@
 
 namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
+constexpr auto kBoundingBoxEncodeOpName = "BoundingBoxEncode";
+constexpr auto kBoundingBoxDecodeOpName = "BoundingBoxDecode";
 constexpr auto kAdaptiveMaxPool3DGradOpName = "AdaptiveMaxPool3DGrad";
 constexpr auto kFractionalAvgPoolGradOpName = "FractionalAvgPoolGrad";
 constexpr auto kSegmentMaxOpName = "SegmentMax";
