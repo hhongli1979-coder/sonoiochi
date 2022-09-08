@@ -126,6 +126,9 @@ bool Somas::Assign(const session::KernelGraph &graph) {
   if (!IsSupportSomas(graph)) {
     return false;
   }
+  if (graph.graph_id() != 2) {
+    return false;
+  }
   auto ret = ConfigSomas(graph);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Config Somas Failed.";
