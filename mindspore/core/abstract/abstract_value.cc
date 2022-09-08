@@ -462,6 +462,7 @@ std::string AbstractSequence::ToString() const {
       auto flags = GetSequenceNodeElementsUseFlags(sequence_node);
       if (flags != nullptr) {
         ss << ", elements_use_flags: {ptr: " << flags << ", value: " << (*flags) << "}";
+        MS_LOG(INFO) << "qiuzhongya: " << (*flags) << " :qiuzhongya end";
       }
       if (i != sequence_nodes()->size() - 1) {
         ss << ", ";
