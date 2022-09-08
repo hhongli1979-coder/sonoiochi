@@ -23,7 +23,6 @@ import mindspore.ops.functional as F
 from mindspore.common.initializer import TruncatedNormal, initializer
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
-from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 
 
@@ -274,7 +273,7 @@ class RelaPosMatrixGenerator(nn.Cell):
         transpose_out = self.range_mat(tile_col_out, (length, length))
         distance_mat = self.sub(range_mat_out, transpose_out)
 
-        distance_mat_clipped = C.clip_by_value(distance_mat,
+        distance_mat_clipped = F.clip_by_value(distance_mat,
                                                self._min_relative_position,
                                                self._max_relative_position)
 

@@ -15,6 +15,7 @@
 """Categorical Distribution"""
 import numpy as np
 from mindspore import context
+from mindspore.ops import function as F
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops.functional import stop_gradient
@@ -140,7 +141,7 @@ class Categorical(Distribution):
         self.argmax = P.ArgMaxWithValue(axis=-1)
         self.broadcast = broadcast_to
         self.cast = P.Cast()
-        self.clip_by_value = C.clip_by_value
+        self.clip_by_value = F.clip_by_value
         self.concat = P.Concat(-1)
         self.cumsum = P.CumSum()
         self.dtypeop = P.DType()
