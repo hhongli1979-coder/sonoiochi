@@ -34,14 +34,16 @@ void GetAttrs(const PrimitivePtr &primitive, std::vector<int64_t> *kernel_size, 
   constexpr size_t kKernelDims = 5;
   constexpr size_t kStridesDims = 5;
   MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_c = std::make_shared<ops::AvgPool3D>(primitive);
+  MS_EXCEPTION_IF_NULL(prim_c);
   // attr kernel size
-  *kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
+  *kernel_size = prim_c->get_kernel_size();
   if (kernel_size->size() != kKernelDims) {
     MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', 'kernel_size' must be 5, but got " << kernel_size->size()
                       << ".";
   }
   // attr strides
-  *strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
+  *strides = prim_c->get_strides();
   if (strides->size() != kStridesDims) {
     MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', 'strides' must be 5, but got " << strides->size() << ".";
   }
@@ -54,7 +56,7 @@ void GetAttrs(const PrimitivePtr &primitive, std::vector<int64_t> *kernel_size, 
   // attr count include pad
   *count_include_pad = GetValue<bool>(primitive->GetAttr(kCountIncludePad));
   // attr pad_mode
-  CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), pad_mode, true);
+  *pad_mode = prim_c->get_pad_mode();
   // attr ceil mode
   *ceil_mode = GetValue<bool>(primitive->GetAttr(kCeilMode));
 }
@@ -191,7 +193,7 @@ TypePtr AvgPool3DInferType(const PrimitivePtr &primitive, const std::vector<Abst
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(AvgPool3D, BaseOperator);
+MIND_API_OPERATOR_IMPL(AvgPool3D, Pooling);
 AbstractBasePtr AvgPool3DInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(AvgPool3DInferShape(primitive, input_args), AvgPool3DInferType(primitive, input_args));

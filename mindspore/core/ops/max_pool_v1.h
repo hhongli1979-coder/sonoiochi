@@ -21,7 +21,7 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/base_operator.h"
+#include "ops/pooling_operator.h"
 #include "mindapi/base/types.h"
 #include "utils/check_convert_utils.h"
 
@@ -29,11 +29,11 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameMaxPoolV1 = "MaxPoolV1";
 /// \brief Max pooling operation. Refer to Python API @ref mindspore.ops.MaxPoolV1 for more details.
-class MIND_API MaxPoolV1 : public BaseOperator {
+class MIND_API MaxPoolV1 : public Pooling {
  public:
   MIND_API_BASE_MEMBER(MaxPoolV1);
   /// \brief Constructor.
-  MaxPoolV1() : BaseOperator(kNameMaxPoolV1) { InitIOName({"x"}, {"output"}); }
+  MaxPoolV1() : Pooling(kNameMaxPoolV1) { InitIOName({"x"}, {"output"}); }
 };
 
 AbstractBasePtr MaxPoolV1Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

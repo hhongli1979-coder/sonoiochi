@@ -1,0 +1,47 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_CORE_OPS_MAX_POOL_3D_H_
+#define MINDSPORE_CORE_OPS_MAX_POOL_3D_H_
+
+#include <map>
+#include <vector>
+#include <string>
+#include <memory>
+
+#include "ops/pooling_operator.h"
+#include "mindapi/base/types.h"
+#include "mindapi/base/format.h"
+
+namespace mindspore {
+namespace ops {
+constexpr auto kNameMaxPool3D = "MaxPool3D";
+/// \brief Max pooling operation. Refer to Python API @ref mindspore.ops.MaxPool for more details.
+class MIND_API MaxPool3D : public Pooling {
+ public:
+  MIND_API_BASE_MEMBER(MaxPool3D);
+  /// \brief Constructor.
+  MaxPool3D() : Pooling(kNameMaxPool3D) { InitIOName({"x"}, {"output"}); }
+  explicit MaxPool3D(const std::string k_name) : Pooling(k_name) { InitIOName({"x"}, {"output"}); }
+  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.MaxPool for the inputs.
+  void Init(const std::vector<int64_t> &kernel_size = {1}, const std::vector<int64_t> &stride = {1},
+            const PadMode &pad_mode = VALID, const Format &format = NCHW,
+            const std::vector<int64_t> &pad = {0, 0, 0, 0}, const RoundMode &round_mode = FLOOR);
+};
+}  // namespace ops
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CORE_OPS_MAX_POOL_3D_H_

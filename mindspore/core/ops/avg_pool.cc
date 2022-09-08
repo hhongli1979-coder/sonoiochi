@@ -18,7 +18,6 @@
 #include <string>
 #include <algorithm>
 #include <memory>
-#include <set>
 #include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -27,49 +26,6 @@
 
 namespace mindspore {
 namespace ops {
-void AvgPool::set_pad_mode(const PadMode &pad_mode) {
-  int64_t swi = pad_mode;
-  (void)this->AddAttr(kPadMode, api::MakeValue(swi));
-}
-
-PadMode AvgPool::get_pad_mode() const { return PadMode(GetValue<int64_t>(GetAttr(kPadMode))); }
-void AvgPool::set_kernel_size(const std::vector<int64_t> &kernel_size) {
-  (void)this->AddAttr(
-    kKernelSize, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, this->name())));
-}
-
-std::vector<int64_t> AvgPool::get_kernel_size() const { return GetValue<std::vector<int64_t>>(GetAttr(kKernelSize)); }
-void AvgPool::set_strides(const std::vector<int64_t> &strides) {
-  (void)this->AddAttr(kStrides,
-                      api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStrides, strides, this->name())));
-}
-
-std::vector<int64_t> AvgPool::get_strides() const { return GetValue<std::vector<int64_t>>(GetAttr(kStrides)); }
-
-void AvgPool::set_format(const Format &format) {
-  int64_t f = format;
-  (void)this->AddAttr(kFormat, api::MakeValue(f));
-}
-
-Format AvgPool::get_format() const { return Format(GetValue<int64_t>(GetAttr(kFormat))); }
-
-void AvgPool::set_pad(const std::vector<int64_t> &pad) { (void)this->AddAttr(kPad, api::MakeValue(pad)); }
-
-std::vector<int64_t> AvgPool::get_pad() const {
-  auto value_ptr = GetAttr(kPad);
-  return GetValue<std::vector<int64_t>>(value_ptr);
-}
-
-void AvgPool::set_round_mode(const RoundMode &round_mode) {
-  int64_t swi = round_mode;
-  (void)this->AddAttr(kRoundMode, api::MakeValue(swi));
-}
-
-RoundMode AvgPool::get_round_mode() const {
-  auto value_ptr = GetAttr(kRoundMode);
-  return RoundMode(GetValue<int64_t>(value_ptr));
-}
-
 void AvgPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride, const PadMode &pad_mode,
                    const Format &format, const std::vector<int64_t> &pad, const RoundMode &round_mode) {
   this->set_pad_mode(pad_mode);
@@ -83,14 +39,16 @@ void AvgPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<in
 namespace {
 abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive,
                                      const std::vector<abstract::AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_c = std::make_shared<ops::AvgPool>(primitive);
+  MS_EXCEPTION_IF_NULL(prim_c);
   auto op_name = primitive->name();
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto in_shape = shape_map[kShape];
   if (IsDynamicRank(in_shape)) {
     return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
   }
-  int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
-  mindspore::Format format_enum = static_cast<mindspore::Format>(format);
+  auto format_enum = prim_c->get_format();
   const int64_t x_size = 4;
   const int64_t attr_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_size, op_name);
@@ -98,17 +56,15 @@ abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive,
     in_shape = {in_shape[0], in_shape[3], in_shape[1], in_shape[2]};
   }
 
-  auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
-  int64_t pad_mode;
-  CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode, true);
-  mindspore::PadMode pad_mode_enum = static_cast<mindspore::PadMode>(pad_mode);
+  auto kernel_size = prim_c->get_kernel_size();
+  auto pad_mode_enum = prim_c->get_pad_mode();  // static_cast<mindspore::PadMode>(pad_mode);
 
   auto batch = in_shape[0];
   auto channel = in_shape[1];
   auto in_h = in_shape[2];
   auto in_w = in_shape[3];
 
-  auto strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
+  auto strides = prim_c->get_strides();
   (void)CheckAndConvertUtils::CheckInteger("kernel", SizeToLong(kernel_size.size()), kEqual, attr_size, op_name);
   (void)CheckAndConvertUtils::CheckInteger("strides", SizeToLong(strides.size()), kEqual, attr_size, op_name);
   if (std::any_of(strides.begin(), strides.end(), [](int64_t stride) { return stride <= 0; })) {
@@ -179,7 +135,8 @@ abstract::AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, cons
   auto infer_shape = AvgPoolInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-MIND_API_OPERATOR_IMPL(AvgPool, BaseOperator);
+
+MIND_API_OPERATOR_IMPL(AvgPool, Pooling);
 REGISTER_PRIMITIVE_EVAL_IMPL(AvgPool, prim::kPrimAvgPool, AvgPoolInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

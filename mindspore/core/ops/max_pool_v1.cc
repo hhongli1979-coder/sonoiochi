@@ -37,16 +37,18 @@ constexpr int64_t kFormatNHWCIndexH = 1;
 constexpr int64_t kFormatNHWCIndexW = 2;
 constexpr int64_t kFormatNHWCIndexC = 3;
 abstract::ShapePtr MaxPoolV1InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_c = std::make_shared<ops::MaxPoolV1>(primitive);
+  MS_EXCEPTION_IF_NULL(prim_c);
   auto op_name = primitive->name();
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   const int64_t x_rank = 4;
   const int64_t attr_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_rank, op_name);
 
-  auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
-  auto pad_mode = PadMode(GetValue<int64_t>(primitive->GetAttr(kPadMode)));
-  auto strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
+  auto kernel_size = prim_c->get_kernel_size();
+  auto pad_mode = prim_c->get_pad_mode();
+  auto strides = prim_c->get_strides();
   (void)CheckAndConvertUtils::CheckInteger("kernel size", SizeToLong(kernel_size.size()), kEqual, attr_size, op_name);
   (void)CheckAndConvertUtils::CheckInteger("strides size", SizeToLong(strides.size()), kEqual, attr_size, op_name);
 
@@ -54,6 +56,7 @@ abstract::ShapePtr MaxPoolV1InferShape(const PrimitivePtr &primitive, const std:
   int64_t kernel_h = 0, kernel_w = 0;
   int64_t stride_h = 0, stride_w = 0;
 
+  auto format = prim_c->get_format();
   if (format == NHWC) {
     batch = in_shape[kFormatNHWCIndexN];
     channel = in_shape[kFormatNHWCIndexC];
@@ -128,7 +131,7 @@ AbstractBasePtr MaxPoolV1Infer(const abstract::AnalysisEnginePtr &, const Primit
   auto maxpoolv1_infer_shape = MaxPoolV1InferShape(primitive, input_args)->shape();
   return std::make_shared<abstract::AbstractTensor>(maxpoolv1_infer_type, maxpoolv1_infer_shape);
 }
-MIND_API_OPERATOR_IMPL(MaxPoolV1, BaseOperator);
+MIND_API_OPERATOR_IMPL(MaxPoolV1, Pooling);
 REGISTER_PRIMITIVE_EVAL_IMPL(MaxPoolV1, prim::kPrimMaxPoolV1, MaxPoolV1Infer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

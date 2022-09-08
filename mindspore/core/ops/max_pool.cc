@@ -101,16 +101,15 @@ void CheckDataFormat(const PrimitivePtr &primitive, Format data_format, const st
 
 abstract::ShapePtr MaxPoolInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_c = std::make_shared<ops::MaxPool>(primitive);
+  MS_EXCEPTION_IF_NULL(prim_c);
   auto op_name = primitive->name();
-  std::vector<int64_t> kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
-  std::vector<int64_t> strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
-  Format data_format = static_cast<Format>(CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat)));
+  auto kernel_size = prim_c->get_kernel_size();
+  auto strides = prim_c->get_strides();
+  auto data_format = prim_c->get_format();
+  auto pad_mode = prim_c->get_pad_mode();
   (void)CheckAndConvertUtils::CheckPositiveVector("kernel_size", kernel_size, op_name);
   (void)CheckAndConvertUtils::CheckPositiveVector("strides", strides, op_name);
-  int64_t pad_mode_int = 0;
-  CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode_int, true);
-  PadMode pad_mode = static_cast<PadMode>(pad_mode_int);
-
   (void)CheckAndConvertUtils::CheckValue<size_t>("length of kernel_size", kernel_size.size(), kEqual, kSizeFour,
                                                  op_name);
   (void)CheckAndConvertUtils::CheckValue<size_t>("length of strides", strides.size(), kEqual, kSizeFour, op_name);
@@ -176,49 +175,6 @@ TypePtr MaxPoolInferType(const PrimitivePtr &primitive, const std::vector<Abstra
 }
 }  // namespace
 
-void MaxPool::set_pad_mode(const PadMode &pad_mode) {
-  int64_t swi = pad_mode;
-  (void)this->AddAttr(kPadMode, api::MakeValue(swi));
-}
-
-PadMode MaxPool::get_pad_mode() const { return PadMode(GetValue<int64_t>(GetAttr(kPadMode))); }
-void MaxPool::set_kernel_size(const std::vector<int64_t> &kernel_size) {
-  (void)this->AddAttr(
-    kKernelSize, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, this->name())));
-}
-
-std::vector<int64_t> MaxPool::get_kernel_size() const { return GetValue<std::vector<int64_t>>(GetAttr(kKernelSize)); }
-void MaxPool::set_strides(const std::vector<int64_t> &strides) {
-  (void)this->AddAttr(kStrides,
-                      api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStrides, strides, this->name())));
-}
-
-std::vector<int64_t> MaxPool::get_strides() const { return GetValue<std::vector<int64_t>>(GetAttr(kStrides)); }
-
-void MaxPool::set_format(const Format &format) {
-  int64_t f = format;
-  (void)this->AddAttr(kFormat, api::MakeValue(f));
-}
-
-Format MaxPool::get_format() const { return Format(GetValue<int64_t>(GetAttr(kFormat))); }
-
-void MaxPool::set_pad(const std::vector<int64_t> &pad) { (void)this->AddAttr(kPad, api::MakeValue(pad)); }
-
-std::vector<int64_t> MaxPool::get_pad() const {
-  auto value_ptr = GetAttr(kPad);
-  return GetValue<std::vector<int64_t>>(value_ptr);
-}
-
-void MaxPool::set_round_mode(const RoundMode &round_mode) {
-  int64_t swi = round_mode;
-  (void)this->AddAttr(kRoundMode, api::MakeValue(swi));
-}
-
-RoundMode MaxPool::get_round_mode() const {
-  auto value_ptr = GetAttr(kRoundMode);
-  return RoundMode(GetValue<int64_t>(value_ptr));
-}
-
 void MaxPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride, const PadMode &pad_mode,
                    const Format &format, const std::vector<int64_t> &pad, const RoundMode &round_mode) {
   this->set_pad_mode(pad_mode);
@@ -229,7 +185,7 @@ void MaxPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<in
   this->set_round_mode(round_mode);
 }
 
-MIND_API_OPERATOR_IMPL(MaxPool, BaseOperator);
+MIND_API_OPERATOR_IMPL(MaxPool, Pooling);
 abstract::AbstractBasePtr MaxPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<abstract::AbstractBasePtr> &input_args) {
   TypePtr type = MaxPoolInferType(primitive, input_args);

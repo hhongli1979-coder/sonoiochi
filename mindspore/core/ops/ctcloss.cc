@@ -26,6 +26,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 #include "utils/shape_utils.h"
+#include "ops/op_name.h"
 
 namespace mindspore {
 namespace ops {
@@ -106,6 +107,33 @@ TuplePtr CTCLossInferType(const PrimitivePtr &primitive, const std::vector<Abstr
   return std::make_shared<Tuple>(std::vector<TypePtr>{type, type});
 }
 }  // namespace
+
+void CTCLoss::set_preprocess_collapse_repeated(bool preprocess_collapse_repeated) {
+  (void)this->AddAttr(kPreprocessCollapseRepeated, api::MakeValue(preprocess_collapse_repeated));
+}
+
+bool CTCLoss::get_preprocess_collapse_repeated() const {
+  auto value_ptr = GetAttr(kPreprocessCollapseRepeated);
+  return GetValue<bool>(value_ptr);
+}
+
+void CTCLoss::set_ctc_merge_repeated(bool ctc_merge_repeated) {
+  (void)this->AddAttr(kCtcMergeRepeated, api::MakeValue(ctc_merge_repeated));
+}
+
+bool CTCLoss::get_ctc_merge_repeated() const {
+  auto value_ptr = GetAttr(kCtcMergeRepeated);
+  return GetValue<bool>(value_ptr);
+}
+
+void CTCLoss::set_ignore_longer_outputs_than_inputs(bool ignore_longer_outputs_than_inputs) {
+  (void)this->AddAttr(kIgnoreLongerOutputsThanInputs, api::MakeValue(ignore_longer_outputs_than_inputs));
+}
+
+bool CTCLoss::get_ignore_longer_outputs_than_inputs() const {
+  auto value_ptr = GetAttr(kIgnoreLongerOutputsThanInputs);
+  return GetValue<bool>(value_ptr);
+}
 
 MIND_API_OPERATOR_IMPL(CTCLoss, BaseOperator);
 AbstractBasePtr CTCLossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

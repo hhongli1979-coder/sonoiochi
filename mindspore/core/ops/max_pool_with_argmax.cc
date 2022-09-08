@@ -33,48 +33,19 @@ constexpr auto kPadModeValid = "2";
 constexpr auto kSAME = "SAME";
 constexpr auto kVALID = "VALID";
 void MaxPoolWithArgmax::set_pad_mode(const PadMode &pad_mode) {
+  MS_EXCEPTION_IF_CHECK_FAIL(
+    (pad_mode == PadMode::SAME || pad_mode == PadMode::VALID),
+    "MaxPoolWithArgmax only supports pad mode 'SAME' or 'VALID', but get " + std::to_string(pad_mode));
   int64_t swi = pad_mode;
   (void)this->AddAttr(kPadMode, api::MakeValue(swi));
 }
 
-PadMode MaxPoolWithArgmax::get_pad_mode() const {
-  auto value_ptr = GetAttr(kPadMode);
-  MS_EXCEPTION_IF_NULL(value_ptr);
-  auto mode_str = GetValue<std::string>(value_ptr);
-  std::transform(mode_str.begin(), mode_str.end(), mode_str.begin(), ::toupper);
-  MS_EXCEPTION_IF_CHECK_FAIL((mode_str == kSAME || mode_str == kVALID),
-                             "MaxPoolWithArgmax only supports pad mode 'SAME' or 'VALID', but get " + mode_str);
-  return mode_str == kSAME ? PadMode::SAME : PadMode::VALID;
-}
-
-void MaxPoolWithArgmax::set_kernel_size(const std::vector<int64_t> &kernel_size) {
-  (void)this->AddAttr(
-    kKernelSize, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, this->name())));
-}
-std::vector<int64_t> MaxPoolWithArgmax::get_kernel_size() const {
-  return GetValue<std::vector<int64_t>>(GetAttr(kKernelSize));
-}
-
-void MaxPoolWithArgmax::set_strides(const std::vector<int64_t> &strides) {
-  (void)this->AddAttr(kStrides,
-                      api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStrides, strides, this->name())));
-}
-std::vector<int64_t> MaxPoolWithArgmax::get_strides() const {
-  return GetValue<std::vector<int64_t>>(GetAttr(kStrides));
-}
-
 void MaxPoolWithArgmax::set_format(const Format &format) {
+  MS_EXCEPTION_IF_CHECK_FAIL(
+    (format == Format::NHWC || format == Format::NCHW),
+    "MaxPoolWithArgmax only supports data format 'NHWC' or 'NCHW', but get " + std::to_string(format));
   int64_t f = format;
   (void)this->AddAttr(kFormat, api::MakeValue(f));
-}
-Format MaxPoolWithArgmax::get_format() const {
-  auto value_ptr = GetAttr(kFormat);
-  MS_EXCEPTION_IF_NULL(value_ptr);
-  auto format_str = GetValue<std::string>(value_ptr);
-  std::transform(format_str.begin(), format_str.end(), format_str.begin(), ::toupper);
-  MS_EXCEPTION_IF_CHECK_FAIL((format_str == kFormatNHWC || format_str == kFormatNCHW),
-                             "MaxPoolWithArgmax only supports data format 'NHWC' or 'NCHW', but get " + format_str);
-  return format_str == kFormatNHWC ? Format::NHWC : Format::NCHW;
 }
 
 void MaxPoolWithArgmax::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride,
@@ -88,6 +59,9 @@ void MaxPoolWithArgmax::Init(const std::vector<int64_t> &kernel_size, const std:
 namespace {
 abstract::TupleShapePtr MaxPoolWithArgmaxInferShape(const PrimitivePtr &primitive,
                                                     const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_c = std::make_shared<ops::MaxPoolWithArgmax>(primitive);
+  MS_EXCEPTION_IF_NULL(prim_c);
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   auto op_name = primitive->name();
@@ -101,21 +75,12 @@ abstract::TupleShapePtr MaxPoolWithArgmaxInferShape(const PrimitivePtr &primitiv
       std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1})};
     return std::make_shared<abstract::TupleShape>(shape_list);
   }
-  Format format = Format(CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat)));
+  auto format = prim_c->get_format();
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_rank, op_name);
-  auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
-  auto mode_str = primitive->GetAttr(kPadMode)->ToString();
-  std::transform(mode_str.begin(), mode_str.end(), mode_str.begin(), ::toupper);
-  PadMode pad_mode = PadMode::PAD;
-  if (mode_str == kPadmodeSame || mode_str == kSAME) {
-    pad_mode = PadMode::SAME;
-  } else if (mode_str == kPadModeValid || mode_str == kVALID) {
-    pad_mode = PadMode::VALID;
-  }
-  MS_EXCEPTION_IF_CHECK_FAIL((pad_mode == PadMode::SAME || pad_mode == PadMode::VALID),
-                             "MaxPoolWithArgmax only supports pad mode 'SANE' or 'VALID', but get " + mode_str);
-  auto strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
+  auto kernel_size = prim_c->get_kernel_size();
+  PadMode pad_mode = prim_c->get_pad_mode();
+  auto strides = prim_c->get_strides();
   const int64_t attr_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("kernel size", SizeToLong(kernel_size.size()), kEqual, attr_size, op_name);
   (void)CheckAndConvertUtils::CheckInteger("strides size", SizeToLong(strides.size()), kEqual, attr_size, op_name);
@@ -187,7 +152,7 @@ TypePtr MaxPoolWithArgmaxInferType(const PrimitivePtr &primitive, const std::vec
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(MaxPoolWithArgmax, BaseOperator);
+MIND_API_OPERATOR_IMPL(MaxPoolWithArgmax, Pooling);
 AbstractBasePtr MaxPoolWithArgmaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
