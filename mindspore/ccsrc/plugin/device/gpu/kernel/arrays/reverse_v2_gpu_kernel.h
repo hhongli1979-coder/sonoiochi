@@ -34,7 +34,7 @@ namespace kernel {
 class ReverseV2GpuKernelMod : public NativeGpuKernelMod {
  public:
   ReverseV2GpuKernelMod() = default;
-  ~ReverseV2GpuKernelMod() = default;
+  ~ReverseV2GpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
