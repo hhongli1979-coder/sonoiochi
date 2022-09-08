@@ -26,8 +26,6 @@ constexpr auto kNopNodeRealInputIndex = 1;
 
 bool InsertTensorMoveForRef::Run(const FuncGraphPtr &graph) {
  MS_EXCEPTION_IF_NULL(graph);
- auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(graph);
- MS_EXCEPTION_IF_NULL(kernel_graph);
 
  auto context_ptr = MsContext::GetInstance();
  MS_EXCEPTION_IF_NULL(context_ptr);
@@ -37,58 +35,7 @@ bool InsertTensorMoveForRef::Run(const FuncGraphPtr &graph) {
  }
 
  // Need to insert TensorMove if the output of RefOp is GraphOutput
- auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
- for (const auto &out_pair : outputs) {
-   if (kernel_graph->IsInRefOutputMap(out_pair)) {
-     MS_LOG(WARNING) << out_pair.first->fullname_with_scope() << " " << out_pair.second;
-     auto manager = graph->manager();
-     MS_EXCEPTION_IF_NULL(manager);
-     auto &node_users = manager->node_users();
-     auto iter = node_users.find(out_pair.first);
-     if (iter == node_users.end()) {
-       return true;
-     }
-     bool find = false;
-     for (auto &item : iter->second) {
-       MS_EXCEPTION_IF_NULL(item.first);
-       auto next_node = item.first->cast<CNodePtr>();
-       MS_LOG(WARNING) << "???? " << next_node->fullname_with_scope();
-       auto graph_outputs_pair =
-         common::AnfAlgo::GetAllOutputIndexWithMakeTuple(graph->output(), {prim::kPrimTupleGetItem});
-       for (auto output_pair : graph_outputs_pair) {
-         while (AnfUtils::IsRealCNodeKernel(output_pair.first)) {
-           auto output_kernel = output_pair.first;
-           MS_EXCEPTION_IF_NULL(output_kernel);
-           auto cnode = output_kernel->cast<CNodePtr>();
-           // nop node
-           if (common::AnfAlgo::IsNopNode(cnode)) {
-             output_pair = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, true);
-             continue;
-           }
-           break;
-         }
-         MS_LOG(WARNING) << "!!!!! " << output_pair.first->fullname_with_scope();
-         if (next_node == output_pair.first->cast<CNodePtr>()) {
-           find = true;
-           break;
-         }
-       }
-       if (!find) {
-         continue;
-       }
-       MS_LOG(WARNING) << "fuck " << next_node->fullname_with_scope();
-       if (common::AnfAlgo::CheckPrimitiveType(next_node, prim::kPrimMakeTuple)) {
-         auto input = common::AnfAlgo::GetInputNode(next_node, item.second);
-         auto tensor_move = CreateTensorMoveOp(graph, input);
-         manager->SetEdge(next_node, SizeToInt(item.second) + 1, tensor_move);
-       } else {
-         // tuple get item
-         auto tensor_move = CreateTensorMoveOp(graph, next_node);
-         (void)manager->Replace(next_node, tensor_move);
-       }
-     }
-   }
- }
+ (void)InsertRefTensorMoveForGraphOutput(graph);
  return true;
 }
 }  // namespace opt
