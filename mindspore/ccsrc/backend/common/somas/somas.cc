@@ -126,7 +126,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
   if (!IsSupportSomas(graph)) {
     return false;
   }
-  if (graph.graph_id() != 2) {
+  if (graph.graph_id() != 6) {
     return false;
   }
   auto ret = ConfigSomas(graph);
