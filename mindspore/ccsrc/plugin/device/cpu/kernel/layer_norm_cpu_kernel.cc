@@ -61,6 +61,7 @@ int LayerNormCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   auto x_shape = inputs[kLayerNormInputXIndex]->GetShapeVector();
   auto begin_norm_axis = kernel_ptr->get_begin_norm_axis();
   auto begin_params_axis = kernel_ptr->get_begin_params_axis();
+  eps_ = kernel_ptr->get_epsilon();
   if (begin_norm_axis < 0) {
     begin_norm_axis += SizeToLong(x_shape.size());
   }
