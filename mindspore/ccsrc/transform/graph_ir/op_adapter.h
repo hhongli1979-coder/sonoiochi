@@ -38,6 +38,7 @@ class OpAdapterImpl {
                 const mindspore::HashMap<std::string, AttrDesc> &attr_map,
                 const mindspore::HashMap<std::string, int> &enum_map,
                 const mindspore::HashMap<unsigned int, AttrDesc> &input_attr_map,
+                const mindspore::HashMap<std::string, InputDesc> &attr_input_map,
                 mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> *cus_input_map,
                 mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> *cus_output_map,
                 mindspore::HashMap<std::string, ValuePtr> *extra_attr,
@@ -51,6 +52,7 @@ class OpAdapterImpl {
         attr_map_(attr_map),
         enum_map_(enum_map),
         input_attr_map_(input_attr_map),
+        attr_input_map_(attr_input_map),
         cus_input_map_(cus_input_map),
         cus_output_map_(cus_output_map),
         extra_attr_(extra_attr),
@@ -77,6 +79,7 @@ class OpAdapterImpl {
   Status SetNormalOpInput(const OperatorPtr &op, int index, const OutHandler &handle);
   int setInput(const OperatorPtr &op, int index, const OutHandler &handle);
   int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec);
+  int setInput(const OperatorPtr &op, const CNodePtr &node);
   OutHandler getOutput(const OperatorPtr &op, int index);
   OutHandler getCustomOutput(const OperatorPtr &op, int index) const;
   OutHandler getNormalOutput(const OperatorPtr &op, int index);
@@ -109,6 +112,7 @@ class OpAdapterImpl {
   const mindspore::HashMap<std::string, AttrDesc> &attr_map_;
   const mindspore::HashMap<std::string, int> &enum_map_;
   const mindspore::HashMap<unsigned int, AttrDesc> &input_attr_map_;
+  const mindspore::HashMap<std::string, InputDesc> &attr_input_map_;
   mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> *const cus_input_map_;
   mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> *const cus_output_map_;
   mindspore::HashMap<std::string, ValuePtr> *const extra_attr_;
@@ -122,15 +126,15 @@ class OpAdapter : public BaseOpAdapter {
   using OpType = T;
   OpAdapter()
       : impl_(std::make_shared<OpAdapterImpl>(input_map_, dyn_input_map_, output_map_, dyn_output_map_, subgraph_map_,
-                                              dyn_subgraph_map_, attr_map_, enum_map_, input_attr_map_, &cus_input_map_,
-                                              &cus_output_map_, &extra_attr_, &name_counts_, this)) {
+                                              dyn_subgraph_map_, attr_map_, enum_map_, input_attr_map_, attr_input_map_,
+                                              &cus_input_map_, &cus_output_map_, &extra_attr_, &name_counts_, this)) {
     MS_EXCEPTION_IF_NULL(impl_);
   }
   explicit OpAdapter(const ExtraAttr &extra_attr)
       : extra_attr_(extra_attr),
         impl_(std::make_shared<OpAdapterImpl>(input_map_, dyn_input_map_, output_map_, dyn_output_map_, subgraph_map_,
-                                              dyn_subgraph_map_, attr_map_, enum_map_, input_attr_map_, &cus_input_map_,
-                                              &cus_output_map_, &extra_attr_, &name_counts_, this)) {
+                                              dyn_subgraph_map_, attr_map_, enum_map_, input_attr_map_, attr_input_map_,
+                                              &cus_input_map_, &cus_output_map_, &extra_attr_, &name_counts_, this)) {
     MS_EXCEPTION_IF_NULL(impl_);
   }
   ~OpAdapter() override {}
@@ -279,6 +283,8 @@ class OpAdapter : public BaseOpAdapter {
   int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec) override {
     return impl_->setInput(op, index, handler_vec);
   }
+
+  int setInput(const OperatorPtr &op, const CNodePtr &node) override { return impl_->setInput(op, node); }
 
   OutHandler getOutput(const OperatorPtr &op, int index) override { return impl_->getOutput(op, index); }
 
@@ -488,6 +494,8 @@ class OpAdapter : public BaseOpAdapter {
   static const mindspore::HashMap<std::string, int> enum_map_;
   // convert input from anf graph to Attr in Operators
   static const mindspore::HashMap<unsigned int, AttrDesc> input_attr_map_;
+  // convert attr to input in Operators
+  static const mindspore::HashMap<std::string, InputDesc> attr_input_map_;
   static mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> cus_input_map_;
   static mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> cus_output_map_;
   mindspore::HashMap<std::string, ValuePtr> extra_attr_;
@@ -513,6 +521,8 @@ template <typename T>
 const mindspore::HashMap<std::string, int> OpAdapter<T>::enum_map_;
 template <typename T>
 const mindspore::HashMap<unsigned int, AttrDesc> OpAdapter<T>::input_attr_map_;
+template <typename T>
+const mindspore::HashMap<std::string, InputDesc> OpAdapter<T>::attr_input_map_;
 template <typename T>
 mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> OpAdapter<T>::cus_input_map_;
 template <typename T>

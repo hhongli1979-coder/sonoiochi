@@ -264,6 +264,30 @@ int OpAdapterImpl::setInput(const OperatorPtr &op, int index,
   return static_cast<int>(NOT_FOUND);
 }
 
+int OpAdapterImpl::setInput(const OperatorPtr &op, const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(op);
+  MS_EXCEPTION_IF_NULL(node);
+  // Set input from attr.
+  for (auto &it : attr_input_map_) {
+    // Get attr from node.
+    auto primitive = GetCNodePrimitive(node);
+    MS_EXCEPTION_IF_NULL(primitive);
+    auto value = primitive->GetAttr(it.first);
+    if (value == nullptr) {
+      MS_LOG(INFO) << "Node: " << node->DebugString() << " has no attr: " << it.first;
+      return static_cast<int>(NOT_FOUND);
+    }
+    // Create input node for attr value.
+    auto input_node = NewValueNode(value);
+    // Add input for node.
+    MS_EXCEPTION_IF_NULL(adpt_);
+    OperatorPtr input_op = adpt_->generate(input_node);
+    MS_LOG(INFO) << "Set input from attr:" << it.first << " for node: " << node->DebugString();
+    it.second.set_op(op, input_op);
+  }
+  return SUCCESS;
+}
+
 OutHandler OpAdapterImpl::getOutput(const OperatorPtr &op, int index) {
   MS_EXCEPTION_IF_NULL(op);
   if (IsCustomOp(op)) {

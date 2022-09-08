@@ -23,6 +23,7 @@
 
 namespace mindspore::transform {
 DECLARE_OP_ADAPTER(ResizeNearestNeighborV2D)
+DECLARE_OP_USE_ATTR_INPUT(ResizeNearestNeighborV2D)
 DECLARE_OP_USE_OUTPUT(ResizeNearestNeighborV2D)
 
 DECLARE_OP_ADAPTER(ResizeNearestNeighborV2)
