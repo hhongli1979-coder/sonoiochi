@@ -156,7 +156,6 @@ class MS_CORE_API SparseTensorType : public Object {
   std::string ToReprString() const override;
   std::string DumpText() const override;
   const TypePtrList ElementsClone() const;
-  const bool ElementsEqual(const SparseTensorType &other) const;
   TypePtr DeepCopy() const override;
 
  private:
@@ -212,7 +211,7 @@ class MS_CORE_API COOTensorType final : public SparseTensorType {
 
   /// \brief Constructor for COOTensorType.
   ///
-  /// \param[in] ele The element of COOTensorType.
+  /// \param[in] obj The list of COOTensorType.
   explicit COOTensorType(const TypePtrList &obj) : SparseTensorType(kObjectTypeCOOTensorType, obj) {}
 
   /// \brief Destructor of COOTensorType.
@@ -235,7 +234,7 @@ class MS_CORE_API CSRTensorType : public SparseTensorType {
 
   /// \brief Constructor for CSRTensorType.
   ///
-  /// \param[in] ele The element of CSRTensorType.
+  /// \param[in] obj The list of CSRTensorType.
   explicit CSRTensorType(const TypePtrList &obj) : SparseTensorType(kObjectTypeCSRTensorType, obj) {}
 
   /// \brief Destructor of CSRTensorType.

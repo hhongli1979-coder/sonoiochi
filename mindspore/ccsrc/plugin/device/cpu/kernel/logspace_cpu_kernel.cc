@@ -58,16 +58,16 @@ template <typename T, typename S>
 bool LogSpaceCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> &,
                                         const std::vector<kernel::AddressPtr> &outputs) {
-  auto *input_start_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  auto *input_end_addr = reinterpret_cast<T *>(inputs[1]->addr);
+  auto *input_start_addr = static_cast<T *>(inputs[0]->addr);
+  auto *input_end_addr = static_cast<T *>(inputs[1]->addr);
   auto input_start = static_cast<double>(input_start_addr[0]);
   auto input_end = static_cast<double>(input_end_addr[0]);
-  auto *output_addr = reinterpret_cast<S *>(outputs[0]->addr);
+  auto *output_addr = static_cast<S *>(outputs[0]->addr);
   if (steps_ > 0) {
     double w = (input_end - input_start) / (steps_ - 1);
     double q = pow(base_, w);
     double input_start_value = input_start;
-    for (size_t i = 0; i < steps_; i++) {
+    for (int64_t i = 0; i < steps_; i++) {
       double item = pow(base_, input_start_value) * pow(q, i);
       *(output_addr + i) = static_cast<S>(item);
     }
@@ -75,7 +75,7 @@ bool LogSpaceCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
     double w = 1;
     double q = pow(base_, w);
     double input_start_value = input_start;
-    for (size_t i = 0; i < steps_; i++) {
+    for (int64_t i = 0; i < steps_; i++) {
       double item = pow(base_, input_start_value) * pow(q, i);
       *(output_addr + i) = static_cast<S>(item);
     }
@@ -95,8 +95,8 @@ std::vector<std::pair<KernelAttr, LogSpaceCpuKernelMod::LogSpaceFunc>> LogSpaceC
 
 std::vector<KernelAttr> LogSpaceCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
-  std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, LogSpaceFunc> &item) { return item.first; });
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, LogSpaceFunc> &item) { return item.first; });
   return support_list;
 }
 

@@ -86,19 +86,22 @@ abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive,
   auto op_name = primitive->name();
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto in_shape = shape_map[kShape];
-  auto max_shape = shape_map[kMaxShape];
-  auto min_shape = shape_map[kMinShape];
+  if (IsDynamicRank(in_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+  }
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
+  mindspore::Format format_enum = static_cast<mindspore::Format>(format);
   const int64_t x_size = 4;
   const int64_t attr_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_size, op_name);
-  if (format == NHWC) {
+  if (format_enum == NHWC) {
     in_shape = {in_shape[0], in_shape[3], in_shape[1], in_shape[2]};
   }
 
   auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
   int64_t pad_mode;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode, true);
+  mindspore::PadMode pad_mode_enum = static_cast<mindspore::PadMode>(pad_mode);
 
   auto batch = in_shape[0];
   auto channel = in_shape[1];
@@ -119,19 +122,23 @@ abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive,
   auto kernel_w = kernel_size[3];
   auto stride_h = strides[2];
   auto stride_w = strides[3];
-  int64_t out_h = abstract::Shape::SHP_ANY;
-  int64_t out_w = abstract::Shape::SHP_ANY;
+  int64_t out_h = UNKNOWN_DIM;
+  int64_t out_w = UNKNOWN_DIM;
 
-  if (pad_mode == VALID) {
-    out_h = static_cast<int64_t>(std::ceil((in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
-    out_w = static_cast<int64_t>(std::ceil((in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
-  } else if (pad_mode == SAME) {
-    out_h = static_cast<int64_t>(std::ceil(in_h / static_cast<float>(stride_h)));
-    out_w = static_cast<int64_t>(std::ceil(in_w / static_cast<float>(stride_w)));
+  if (pad_mode_enum == VALID) {
+    out_h = in_h == UNKNOWN_DIM
+              ? UNKNOWN_DIM
+              : (static_cast<int64_t>(std::ceil((in_h - (kernel_h - 1)) / static_cast<float>(stride_h))));
+    out_w = in_w == UNKNOWN_DIM
+              ? UNKNOWN_DIM
+              : (static_cast<int64_t>(std::ceil((in_w - (kernel_w - 1)) / static_cast<float>(stride_w))));
+  } else if (pad_mode_enum == SAME) {
+    out_h = in_h == UNKNOWN_DIM ? UNKNOWN_DIM : (static_cast<int64_t>(std::ceil(in_h / static_cast<float>(stride_h))));
+    out_w = in_w == UNKNOWN_DIM ? UNKNOWN_DIM : (static_cast<int64_t>(std::ceil(in_w / static_cast<float>(stride_w))));
   }
   std::vector<int64_t> out_shape = {batch, channel, out_h, out_w};
 
-  if (format == NHWC) {
+  if (format_enum == NHWC) {
     out_shape = {batch, out_h, out_w, channel};
   }
 
@@ -143,44 +150,7 @@ abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive,
     }
   }
 
-  if (min_shape.empty() || max_shape.empty()) {
-    return std::make_shared<abstract::Shape>(out_shape);
-  }
-
-  auto max_batch = max_shape[0];
-  auto max_channel = max_shape[1];
-  auto max_in_h = max_shape[2];
-  auto max_in_w = max_shape[3];
-  auto min_batch = min_shape[0];
-  auto min_channel = min_shape[1];
-  auto min_in_h = min_shape[2];
-  auto min_in_w = min_shape[3];
-
-  int64_t max_out_h = abstract::Shape::SHP_ANY;
-  int64_t max_out_w = abstract::Shape::SHP_ANY;
-  int64_t min_out_h = abstract::Shape::SHP_ANY;
-  int64_t min_out_w = abstract::Shape::SHP_ANY;
-
-  if (pad_mode == VALID) {
-    max_out_h = static_cast<int64_t>(std::ceil((max_in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
-    max_out_w = static_cast<int64_t>(std::ceil((max_in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
-    min_out_h = static_cast<int64_t>(std::ceil((min_in_h - (kernel_h - 1)) / static_cast<float>(stride_h)));
-    min_out_w = static_cast<int64_t>(std::ceil((min_in_w - (kernel_w - 1)) / static_cast<float>(stride_w)));
-  } else if (pad_mode == SAME) {
-    max_out_h = static_cast<int64_t>(std::ceil(max_in_h / static_cast<float>(stride_h)));
-    max_out_w = static_cast<int64_t>(std::ceil(max_in_w / static_cast<float>(stride_w)));
-    min_out_h = static_cast<int64_t>(std::ceil(min_in_h / static_cast<float>(stride_h)));
-    min_out_w = static_cast<int64_t>(std::ceil(min_in_w / static_cast<float>(stride_w)));
-  }
-
-  std::vector<int64_t> max_out_shape = {max_batch, max_channel, max_out_h, max_out_w};
-  std::vector<int64_t> min_out_shape = {min_batch, min_channel, min_out_h, min_out_w};
-
-  if (format == NHWC) {
-    max_out_shape = {max_batch, max_out_h, max_out_w, max_channel};
-    min_out_shape = {min_batch, min_out_h, min_out_w, min_channel};
-  }
-  return std::make_shared<abstract::Shape>(out_shape, min_out_shape, max_out_shape);
+  return std::make_shared<abstract::Shape>(out_shape);
 }
 
 TypePtr AvgPoolInferType(const PrimitivePtr &prim, const std::vector<abstract::AbstractBasePtr> &input_args) {

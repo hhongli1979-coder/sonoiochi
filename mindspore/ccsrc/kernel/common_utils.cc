@@ -680,7 +680,7 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   auto axis_attr = primitive->GetAttr(kAxis);
   if (axis_attr == nullptr) {
     MS_LOG(ERROR) << "This node doesn't have axis attr. Node info [" << cnode->DebugString() << "]";
-    return std::vector<int64_t>();
+    return {};
   }
   std::vector<int64_t> axis_list;
   if (axis_attr->isa<Int64Imm>()) {
@@ -1328,6 +1328,9 @@ void UpdateNodeShape(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
+  if (!kernel_mod->IsNeedRetrieveOutputShape()) {
+    return;
+  }
   auto output_tensor = kernel_mod->RetrieveOutputShape();
   if (output_tensor.empty()) {
     return;

@@ -464,8 +464,7 @@ bool EnableGradForScalar(const AbstractBasePtr &abs) {
 bool CanGradArgument(const AbstractTuplePtr &tuple_arg, size_t pos) {
   MS_EXCEPTION_IF_NULL(tuple_arg);
   return tuple_arg->size() > pos && (*tuple_arg)[pos] != nullptr &&
-         ((*tuple_arg)[pos]->isa<AbstractUndetermined>() || (*tuple_arg)[pos]->BuildValue() == kAnyValue ||
-          EnableGradForScalar((*tuple_arg)[pos]));
+         ((*tuple_arg)[pos]->BuildValue() == kAnyValue || EnableGradForScalar((*tuple_arg)[pos]));
 }
 
 void GenerateFuncGraphByPosition(const FuncGraphPtr &fg, const AbstractTuplePtr &tuple_arg,
@@ -647,7 +646,7 @@ AnfNodePtr CreateGradOutputs(const FuncGraphPtr &k_child, const AnfNodePtr &grad
   PrimitivePtr get_tuple_item_op = prim::kPrimTupleGetItem;
   PrimitivePtr make_tuple_op = prim::kPrimMakeTuple;
   std::vector<AnfNodePtr> elements = {NewValueNode(make_tuple_op)};
-  elements.emplace_back(
+  (void)elements.emplace_back(
     k_child->NewCNodeInOrder({NewValueNode(get_tuple_item_op), f_app, NewValueNode(static_cast<int64_t>(1))}));
   auto aux_output = k_child->NewCNodeInOrder(elements);
   auto unpack_node =
@@ -858,7 +857,10 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
 
   // Waiting for implementation.
   auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
-  MS_EXCEPTION_IF_NULL(real_fn);
+  if (real_fn == nullptr) {
+    MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
+                      << fn->ToString();
+  }
 
   FuncGraphPtr forward_graph = real_fn->func_graph();
   MS_EXCEPTION_IF_NULL(forward_graph);
@@ -1326,10 +1328,9 @@ FuncGraphPtr GetShard(const AnfNodePtr &shard, const std::vector<AnfNodePtr> &or
 }  // namespace
 
 FuncGraphPtr Shard::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
-  constexpr size_t shard_input_size = 5;
-  if (args_spec_list.size() != shard_input_size) {
-    MS_LOG(EXCEPTION) << "'Shard' requires " << shard_input_size
-                      << " inputs. Includes a Cell or function, in_axes, out_axes, device and level.";
+  if (args_spec_list.size() != kShardInputSize) {
+    MS_LOG(EXCEPTION) << "'Shard' requires " << kShardInputSize
+                      << " inputs. Includes a Cell or function, in_axes, out_axes, parameter_plan, device and level.";
   }
 
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);

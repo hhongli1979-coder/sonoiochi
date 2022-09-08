@@ -29,7 +29,9 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         normalize_pad_ir.cc
         pad_ir.cc
         pad_to_size_ir.cc
+        perspective_ir.cc
         posterize_ir.cc
+        rand_augment_ir.cc
         random_adjust_sharpness_ir.cc
         random_affine_ir.cc
         random_auto_contrast_ir.cc
@@ -58,6 +60,7 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         resize_ir.cc
         resize_preserve_ar_ir.cc
         resize_with_bbox_ir.cc
+        resized_crop_ir.cc
         rgb_to_bgr_ir.cc
         rgb_to_gray_ir.cc
         rgba_to_bgr_ir.cc

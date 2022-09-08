@@ -53,6 +53,13 @@ class ExecutionTree {
 
   class Iterator {
    public:
+    // support iterator traits
+    using iterator_category = std::bidirectional_iterator_tag;
+    using value_type = DatasetOp;
+    using difference_type = ptrdiff_t;
+    using pointer = DatasetOp *;
+    using reference = DatasetOp &;
+
     // Constructor
     // @param root The root node to start iterating from
     explicit Iterator(const std::shared_ptr<DatasetOp> &root = nullptr);
@@ -229,7 +236,7 @@ class ExecutionTree {
   TreeState tree_state_;             // Tracking the current tree state
   std::string unique_id_;            // A unique identifier for the tree
 
-#if defined(ENABLE_GPUQUE) || defined(ENABLE_TDTQUE)
+#ifdef WITH_BACKEND
   // Constructor for if defined(ENABLE_GPUQUE) || defined(ENABLE_TDTQUE)
   explicit ExecutionTree(std::shared_ptr<ConfigManager> cfg);
   // This rank_id is for numa and device_queue, one process work with only one rank_id,

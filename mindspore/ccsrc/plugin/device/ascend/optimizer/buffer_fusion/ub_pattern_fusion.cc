@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,18 +27,22 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "backend/common/optimizer/helper.h"
+#ifdef ENABLE_AKG
+#include "common/graph_kernel/graph_kernel_flags.h"
+#include "common/graph_kernel/adapter/graph_kernel_optimization.h"
+#endif
 
 namespace mindspore {
 namespace opt {
 using mindspore::kernel::tbe::TbeUtils;
 namespace {
-const int8_t MAX_PATTERN_SIZE = 7;
-const int8_t MIN_PATTERN_SIZE = 2;
-const int8_t ELTWISE_INPUT_SIZE = 2;
-const int8_t ELTWISE_USE = 1;
-const int8_t MULTI_ELTWISE_USE = 2;
-const int8_t MAX_MULTI_ELTWISE_SIZE = 4;
-const int8_t MAX_PURE_BUFFER_SUCC_SIZE = 3;
+constexpr int8_t MAX_PATTERN_SIZE = 7;
+constexpr int8_t MIN_PATTERN_SIZE = 2;
+constexpr int8_t ELTWISE_INPUT_SIZE = 2;
+constexpr int8_t ELTWISE_USE = 1;
+constexpr int8_t MULTI_ELTWISE_USE = 2;
+constexpr int8_t MAX_MULTI_ELTWISE_SIZE = 4;
+constexpr int8_t MAX_PURE_BUFFER_SUCC_SIZE = 3;
 constexpr size_t kFusionNodeNumThreshold = 2;
 constexpr auto kOpAttrFusionId = "fusion_id";
 
@@ -169,6 +173,7 @@ AnfNodePtr CreateTupleGetItem(const AnfNodePtr &buffer_fusion_kernel, session::K
 void ReplaceInputNodeInOtherFusionScope(mindspore::HashMap<int64_t, BufferFusionInfo_t> *buffer_fusion_infos,
                                         int64_t fusion_id, const AnfNodePtr &output_item,
                                         const AnfNodePtr &replace_item) {
+  MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
   for (int64_t id = fusion_id + 1; id <= SizeToLong(buffer_fusion_infos->size()); ++id) {
     auto itr = std::find((*buffer_fusion_infos)[id].inputs_list.begin(), (*buffer_fusion_infos)[id].inputs_list.end(),
                          output_item);
@@ -218,6 +223,21 @@ void GetFusionScopeComputeNodeList(const session::KernelGraph *kernel_graph,
       (*buffer_fusion_infos)[fusion_id].anf_nodes.push_back(cnode);
     }
   }
+
+#ifdef ENABLE_AKG
+  // If Graph Kernel Fusion is enabled, we will let Graph Kernel fuse these nodes if it supports.
+  if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+    auto iter = buffer_fusion_infos->begin();
+    while (iter != buffer_fusion_infos->end()) {
+      if (graphkernel::GraphKernelSupported(iter->second.anf_nodes)) {
+        MS_LOG(DEBUG) << "Fusion id: " << iter->first << ", uses Graph Kernel Fusion";
+        iter = buffer_fusion_infos->erase(iter);
+      } else {
+        iter++;
+      }
+    }
+  }
+#endif
 }
 
 void GetFusionScopeInputNodeList(const session::KernelGraph &kernel_graph,
@@ -232,6 +252,7 @@ void GetFusionScopeInputNodeList(const session::KernelGraph &kernel_graph,
 
     for (size_t node_idx = 0; node_idx < fusion_info.anf_nodes.size(); ++node_idx) {
       const auto &node = fusion_info.anf_nodes[node_idx];
+      MS_EXCEPTION_IF_NULL(node);
       auto cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       size_t old_input_num = fusion_info.inputs_list.size();
@@ -313,12 +334,10 @@ void GetFusionScopeOutputNodeList(session::KernelGraph *kernel_graph,
     fusion_info.all_outputs_from_last_node = true;
     for (size_t node_idx = 0; node_idx < fusion_info.anf_nodes.size(); ++node_idx) {
       const auto &node = fusion_info.anf_nodes[node_idx];
-      auto core_type = AnfAlgo::GetCoreType(node);
-      fusion_info.core_type = core_type;
       size_t old_output_num = fusion_info.outputs_list.size();
       if (common::AnfAlgo::GetOutputTensorNum(node) == 1) {
         auto use_nodes = manager->node_users()[node];
-        for (auto use_node : use_nodes) {
+        for (const auto &use_node : use_nodes) {
           // Do not think of updatestate as real output,
           // Ensuring normal fusion requires eliminating the node of the updatestate
           if (common::AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimUpdateState)) {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -122,6 +122,7 @@ bool UInt64Imm::operator==(const Value &other) const {
   }
 }
 bool UInt64Imm::operator==(const UInt64Imm &other) const { return v_ == other.v_; }
+
 bool FP32Imm::operator==(const Value &other) const {
   if (other.isa<FP32Imm>()) {
     auto other_ = static_cast<const FP32Imm &>(other);

@@ -15,19 +15,49 @@
 
 """bprop primitives"""
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToSparseTensor
+from mindspore.ops.operations.sparse_ops import SparseReorder
 from mindspore.ops.operations.sparse_ops import SparseTensorToCSRSparseMatrix
 from mindspore.ops.operations.sparse_ops import SparseToDenseV2
+from mindspore.ops.operations.sparse_ops import SparseSoftmax
+from mindspore.ops.operations.sparse_ops import SparseDenseCwiseAdd
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtN
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegments
+from mindspore.ops.operations.sparse_ops import SparseSegmentMeanWithNumSegments
 from mindspore.common import dtype as mstype
+from mindspore import Tensor
+from mindspore.ops.primitive import constexpr
 from .. import functional as F
 from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from .._grad.grad_base import bprop_getters
 
-
 # Unused parameters are placeholders.
+
+
+@constexpr
+def _create_tensor(data, dtype):
+    return Tensor(data, dtype=dtype)
+
+
+@bprop_getters.register(SparseSoftmax)
+def get_bprop_sparse_softmax(self):
+    """Generate bprop for SparseSoftmax"""
+    sparse_to_dense = SparseToDenseV2()
+    sparse_dense_cwise_add = SparseDenseCwiseAdd()
+    reduce_sum = P.ReduceSum(keep_dims=True)
+    mul = P.Mul()
+    def bprop(indices, values, shape, out, dout):
+        default_values = _create_tensor(0, values.dtype)
+        out_dout = mul(out, dout)
+        sp_product = sparse_to_dense(indices, shape, out_dout, default_values)
+        sum_reduced = -reduce_sum(sp_product, -1)
+        sp_sum = sparse_dense_cwise_add(indices, dout, shape, sum_reduced)
+        grad_x = mul(sp_sum, out)
+        return zeros_like(indices), grad_x, zeros_like(shape)
+
+    return bprop
+
 
 @bprop_getters.register(SparseTensorToCSRSparseMatrix)
 def get_bprop_sparse_tensor_to_csr_sparse_matrix(self):
@@ -98,4 +128,40 @@ def get_bprop_sparse_segment_sqrt_n_with_num_segments(self):
         all_d = (dx, zeros_like(indices), zeros_like(segment_ids), zeros_like(num_segments))
         return all_d
 
+    return bprop
+
+
+@bprop_getters.register(SparseSegmentMeanWithNumSegments)
+def get_bprop_sparse_segment_mean_with_num_segments(self):
+    """Grad definition for `SparseSegmentMeanWithNumSegments` operation."""
+    input_grad = G.SparseSegmentMeanGrad()
+    shape = P.Shape()
+
+    def bprop(x, indices, segment_ids, num_segments, out, dout):
+        output_dim0 = F.scalar_to_tensor(shape(x)[0], mstype.int32)
+        indices = F.cast(indices, mstype.int32)
+        segment_ids = F.cast(segment_ids, mstype.int32)
+        dx = input_grad(dout, indices, segment_ids, output_dim0)
+        all_d = (dx, zeros_like(indices), zeros_like(segment_ids), zeros_like(num_segments))
+        return all_d
+
+    return bprop
+
+
+@bprop_getters.register(SparseReorder)
+def get_bprop_sparse_reorder(self):
+    """Grad definition for `SparseReorder` operation."""
+    sparse_reorder_op = SparseReorder()
+    range_op = P.Range()
+    gather_op = P.Gather()
+    def bprop(indices, values, shape, out, dout):
+        num_entries = F.shape(indices)[0]
+        start = Tensor(0, dtype=mstype.int32)
+        limit = Tensor(num_entries, dtype=mstype.int32)
+        delta = Tensor(1, dtype=mstype.int32)
+        entry_indices = range_op(start, limit, delta)
+        output = sparse_reorder_op(indices, entry_indices, shape)
+        inverted_permutation = F.sort(output[1].astype(mstype.float32))[1]
+        axis = 0
+        return None, gather_op(dout[1], inverted_permutation, axis), None
     return bprop

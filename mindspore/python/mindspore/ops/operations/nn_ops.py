@@ -19,13 +19,13 @@ import math
 from functools import partial
 from mindspore import log as logger
 from mindspore._checkparam import _check_3d_int_or_tuple
-from ... import context
-from .. import signature as sig
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from ...common import dtype as mstype
-from ...common._decorator import deprecated
-from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register
+from mindspore import context
+from mindspore.ops import signature as sig
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.common import dtype as mstype
+from mindspore.common._decorator import deprecated
+from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register
 
 
 def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=False,
@@ -166,45 +166,10 @@ class AdaptiveAvgPool3D(Primitive):
     r"""
     AdaptiveAvgPool3D operation.
 
-    This operator applies a 3D adaptive average pooling to an input signal composed of multiple input planes.
-    That is, for any input size, the size of the specified output is D x H x W.
-    The number of output features is equal to the number of input planes.
-
-    Suppose the last 3 dimension size of x is inD, inH, inW, the last 3 dimension size of output is outD, outH, outW.
-
-    .. math::
-        \begin{array}{ll} \\
-            \forall \quad od \in [0,outD-1], oh \in [0,outH-1], ow \in [0,outW-1]\\
-            output[od,oh,ow] = \\
-            \qquad mean(x[istartD:iendD+1,istartH:iendH+1,istartW:iendW+1])\\
-            where,\\
-            \qquad istartD= \left\lceil \frac{od * inD}{outD} \right\rceil \\
-            \qquad iendD=\left\lfloor \frac{(od+1)* inD}{outD} \right\rfloor \\
-            \qquad istartH=\left\lceil \frac{oh * inH}{outH} \right\rceil \\
-            \qquad iendH=\left\lfloor \frac{(oh+1) * inH}{outH} \right\rfloor \\
-            \qquad istartW=\left\lceil \frac{ow * inW}{outW} \right\rceil \\
-            \qquad iendW=\left\lfloor \frac{(ow+1) * inW}{outW} \right\rfloor
-        \end{array}
-
-    Args:
-        - output_size (Union[int, tuple]) - The size of output tensor, which is of shape [3],
-          with int32 data type.
-
-    Inputs:
-        - **x** (Tensor) - The input of AdaptiveAvgPool3D, which is a 5D or 4D tensor.
-
-    Outputs:
-        Tensor, with the same type as the `x`.
-
-        Shape of the output is `x_shape[:len(x_shape) - output_size.size] + output_size`.
-
-    Raises:
-        TypeError: If `x` is not a tensor.
-        ValueError: If the dimension of `x` is not 4D or 5D.
-        ValueError: If `output_size` value is not positive.
+    Refer to :func:`mindspore.ops.adaptive_avg_pool3d` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``GPU``
 
     Examples:
         >>> import mindspore
@@ -594,28 +559,7 @@ class ReLU(Primitive):
     r"""
     Computes ReLU (Rectified Linear Unit activation function) of input tensors element-wise.
 
-    It returns max(x, 0) element-wise. Specially, the neurons with the negative output
-    will be suppressed and the active neurons will stay the same.
-
-    .. math::
-
-        ReLU(x) = (x)^+ = max(0, x)
-
-    Note:
-        In general, this operator is more commonly used. The difference from `ReLuV2` is that the `ReLuV2` will
-        output one more Mask.
-
-    Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
-
-    Outputs:
-        Tensor of shape :math:`(N, *)`, with the same type and shape as the `input_x`.
-
-    Raises:
-        TypeError: If dtype of `input_x` is not a number.
-        TypeError: If `input_x` is not a Tensor.
+    Refer to :func:`mindspore.ops.relu` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -695,18 +639,18 @@ class Mish(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `x`.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
     Raises:
         TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> mish = ops.Mish()
         >>> output = mish(x)
         >>> print(output)
-        [[-0.3034014  3.9974129 -0.00026832]
+        [[-0.3034014  3.9974129 -0.0026832]
          [ 1.9439590  -0.0033576 9.0000000]]
     """
 
@@ -743,11 +687,11 @@ class SeLU(Primitive):
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
     Raises:
         TypeError: If dtype of `input_x` is not int8, int32, float16, float32, float64.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore.ops.operations.nn_ops import SeLU
@@ -770,22 +714,7 @@ class ReLU6(PrimitiveWithCheck):
     r"""
     Computes ReLU (Rectified Linear Unit) upper bounded by 6 of input tensors element-wise.
 
-    .. math::
-
-        \text{ReLU6}(x) = \min(\max(0,x), 6)
-
-    It returns :math:`\min(\max(0,x), 6)` element-wise.
-
-    Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
-
-    Outputs:
-        Tensor, with the same type and shape as the `input_x`.
-
-    Raises:
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
-        TypeError: If `input_x` is not a Tensor.
+    Refer to :func:`mindspore.ops.relu6` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -933,24 +862,7 @@ class HSwish(Primitive):
 class Sigmoid(Primitive):
     r"""
     Sigmoid activation function.
-
-    Computes Sigmoid of input element-wise. The Sigmoid function is defined as:
-
-    .. math::
-
-        \text{sigmoid}(x_i) = \frac{1}{1 + \exp(-x_i)}
-
-    where :math:`x_i` is an element of the input Tensor.
-
-    Inputs:
-        - **input_x** (Tensor) - Tensor of any dimension, the data type is float16 or float32.
-
-    Outputs:
-        Tensor, with the same type and shape as the input_x.
-
-    Raises:
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
-        TypeError: If `input_x` is not a Tensor.
+    Refer to :func:`mindspore.ops.sigmoid` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1405,13 +1317,13 @@ class DataFormatVecPermute(Primitive):
         ValueError: If input_x shape is not (4, ) or (4, 2).
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
         ...     def __init__(self, src_format="NHWC", dst_format="NCHW"):
         ...         super().__init__()
-        ...         self.op = P.DataFormatVecPermute(src_format, dst_format)
+        ...         self.op = P.nn_ops.DataFormatVecPermute(src_format, dst_format)
         ...     def construct(self, x):
         ...         return self.op(x)
         ...
@@ -1516,9 +1428,9 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
             pad_top, pad_bottom, pad_left, pad_right = self.padding
 
             h_out = 1 + (x_shape[2] + pad_top + pad_bottom - kernel_size_h - (kernel_size_h - 1) * (dilation_h - 1)) \
-                / stride_h
+                    / stride_h
             w_out = 1 + (x_shape[3] + pad_left + pad_right - kernel_size_w - (kernel_size_w - 1) * (dilation_w - 1)) \
-                / stride_w
+                    / stride_w
             h_out = math.floor(h_out)
             w_out = math.floor(w_out)
 
@@ -3089,21 +3001,21 @@ class L2Loss(Primitive):
         loss = \frac{\sum x ^ 2}{2}
 
     Inputs:
-        - **input_x** (Tensor) - Tensor for computing the L2 norm. Data type must be float16 or float32.
+        - **input_x** (Tensor) - Tensor for computing the L2 norm. Data type must be float16, float32 or float64.
 
     Outputs:
         Tensor, has a Scalar Tensor with the same data type as `input_x`.
 
     Raises:
         TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
+        TypeError: If dtype of `input_x` is not float16, float32 or float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float16)
-        >>> l2_loss = ops.L2Loss()
+        >>> l2_loss = L2Loss()
         >>> output = l2_loss(input_x)
         >>> print(output)
         7.0
@@ -3232,6 +3144,10 @@ class SGD(PrimitiveWithCheck):
     initialization and momentum in deep learning <http://proceedings.mlr.press/v28/sutskever13.html>`_.
 
     Note:
+        If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
+        'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
+        parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
+        applied.
         For more details, please refer to :class:`mindspore.nn.SGD`.
 
     Args:
@@ -3804,6 +3720,7 @@ class UpsampleTrilinear3D(Primitive):
             [2.5  2.75 3.25 3.5 ]
             [3.   3.25 3.75 4.  ]]]]]
     """
+
     @prim_attr_register
     def __init__(self, output_size=None, scales=None, align_corners=False):
         """Initialize UpsampleTrilinear3D."""
@@ -3823,7 +3740,6 @@ class UpsampleTrilinear3D(Primitive):
         self.add_prim_attr('output_size', self.output_size)
         self.add_prim_attr('scales', self.scales)
         self.add_prim_attr('align_corners', self.align_corners)
-
 
 
 class OneHot(Primitive):
@@ -3919,14 +3835,14 @@ class GeLU(Primitive):
     :math:`x_i` is the input element.
 
     Inputs:
-        - **x** (Tensor) - The input of the activation function GeLU, the data type is float16 or float32.
+        - **x** (Tensor) - The input of the activation function GeLU, the data type is float16, float32 or float64.
 
     Outputs:
         Tensor, with the same type and shape as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4047,34 +3963,7 @@ class PReLU(PrimitiveWithInfer):
     r"""
     Parametric Rectified Linear Unit activation function.
 
-    PReLU is described in the paper `Delving Deep into Rectifiers: Surpassing Human-Level Performance on
-    ImageNet Classification <https://arxiv.org/abs/1502.01852>`_. Defined as follows:
-
-    .. math::
-        prelu(x_i)= \max(0, x_i) + \min(0, w * x_i),
-
-    where :math:`x_i` is an element of a channel of the input, `w` is the weight of the channel.
-
-    Note:
-        Scalar or 1-D input x is not supported on Ascend.
-
-    Inputs:
-        - **x** (Tensor) - The input Tensor of the activation function. The data type is float16 or float32.
-          The shape is :math:`(N, C, *)` where :math:`*` means, any number of additional dimensions.
-        - **weight** (Tensor) -  Weight Tensor. The data type is float16 or float32.
-          The weight can only be a vector, and the length is the same as the number of channels C of the `input_x`.
-          On GPU devices, when the input is a scalar, the shape is 1.
-
-    Outputs:
-        Tensor, with the same type as `x`.
-
-    For detailed information, please refer to :class:`mindspore.nn.PReLU`.
-
-    Raises:
-        TypeError: If dtype of `x` or `weight` is neither float16 nor float32.
-        TypeError: If the `x` or the `weight` is not a Tensor.
-        ValueError: If the `x` is a 0-D or 1-D Tensor on Ascend.
-        ValueError: If the `weight` is not a 1-D Tensor.
+    Refer to :func:`mindspore.ops.prelu` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -4414,8 +4303,8 @@ class PadV3(Primitive):
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions.
-        - **paddings** (Tensor) - The paddings tensor of type int32 or int64. The value of `paddings` is a tuple.
-        - **constant_value** (Union[Number, Tensor], optional) - Padding value in 'constant' mode.
+        - **paddings** (Tensor) - Only constant value is allowed. A 1D tensor of type int32 or int64.
+        - **constant_value** (Tensor, optional) - A tensor with the same type as `x`, padding value in 'constant' mode.
 
     Outputs:
         Tensor, the tensor after padding.
@@ -4424,13 +4313,19 @@ class PadV3(Primitive):
         TypeError: If `x` or `paddings` is not a Tensor.
         TypeError: If `padding_contiguous` is not a bool.
         ValueError: If `mode` is not a str or not in support modes.
-        ValueError: If the element's number of paddings not be even.
-        ValueError: If the element's number of paddings is more than 6.
-        ValueError: If `mode` is constant or edge, input dims bigger than 5.
-        ValueError: If `mode` is reflect, input dims bigger than 4.
+        ValueError: If `mode` is constant, the element's number of paddings not be even.
+        ValueError: If `mode` is constant, the element's number of paddings large than input dim * 2.
+        ValueError: If `mode` is edge or reflect, the element's number of paddings is not 2, 4 or 6.
+        ValueError: If `mode` is edge or reflect, x dims equal 3, the element's number of paddings is 2.
+        ValueError: If `mode` is edge or reflect, x dims equal 4, the element's number of paddings is 4.
+        ValueError: If `mode` is edge or reflect, x dims smaller than 3.
+        ValueError: If `mode` is edge, x dims bigger than 5.
+        ValueError: If `mode` is reflect, x dims bigger than 4.
+        ValueError: If `mode` is reflect, padding size bigger than the corresponding x dimension.
+        ValueError: After padding, output's shape number must be greater than 0.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # case1: mode="reflect", paddings_contiguous=True
@@ -4453,7 +4348,7 @@ class PadV3(Primitive):
         ...        super(Net, self).__init__()
         ...        self.pad = ops.PadV3(mode=mode, paddings_contiguous=paddings_contiguous)
         ...        self.paddings = Tensor([1, 0, 1, 0])
-        ...        self.value = 1.5
+        ...        self.value = Tensor(1.5)
         ...    def construct(self, x):
         ...        return self.pad(x, self.paddings, self.value)
         ...
@@ -5506,7 +5401,7 @@ class KLDivLoss(Primitive):
         reduction (str): Specifies the reduction to be applied to the output.
             Default: 'mean'.
 
-            - On Ascend, the value of `reduction` must be one of 'batchmean', 'none' or 'sum'.
+            - On Ascend, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
             - On GPU, the value of `reduction` must be one of 'mean', 'none' or 'sum'.
             - On CPU, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
 
@@ -5522,6 +5417,7 @@ class KLDivLoss(Primitive):
         TypeError: If `reduction` is not a str.
         TypeError: If neither `logits` nor `labels` is a Tensor.
         TypeError: If dtype of `logits` or `labels` is not currently supported.
+        ValueError: If shape of `logits` is not the same as `labels`.
         RuntimeError: If `logits` or `labels` is a scalar when `reduction` is 'batchmean'.
 
     Supported Platforms:
@@ -5553,7 +5449,7 @@ class KLDivLoss(Primitive):
         elif device_target == "GPU":
             support_mode = ['none', 'mean', 'sum']
         elif device_target == "Ascend":
-            support_mode = ['none', 'batchmean', 'sum']
+            support_mode = ['none', 'mean', 'batchmean', 'sum']
         else:
             raise ValueError(f"'{self.name}' unknown device target: '{device_target}'")
 
@@ -6620,7 +6516,7 @@ class ApplyGradientDescent(Primitive):
         RuntimeError: If the data type of `var` and `delta` conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Net(nn.Cell):
@@ -7091,7 +6987,7 @@ class Dropout(PrimitiveWithCheck):
         validator.check_int(len(x_shape), 1, Rel.GE, "x_shape", self.name)
 
     def check_dtype(self, x_dtype):
-        valid_dtypes = (mstype.float16, mstype.float32)
+        valid_dtypes = (mstype.float16, mstype.float32, mstype.float64)
         validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
 
 
@@ -7104,7 +7000,7 @@ class Dropout2D(PrimitiveWithInfer):
     Dropout2D can improve the independence between channel feature maps.
 
     Note:
-        The keep probability :math:`keep\_prob` is equal to 'ops.dropout2d' input '1-p'.
+        The keep probability :math:`keep\_prob` is equal to :math:`1 - p` in :func:`mindspore.ops.dropout2d`.
 
     Refer to :func:`mindspore.ops.dropout2d` for more detail.
 
@@ -7138,7 +7034,7 @@ class Dropout3D(PrimitiveWithInfer):
 
 
     Note:
-        The keep probability :math:`keep\_prob` is equal to 'ops.dropout3d' input '1-p'.
+        The keep probability :math:`keep\_prob` is equal to :math:`1 - p` in :func:`mindspore.ops.dropout2d`.
 
     Refer to :func:`mindspore.ops.dropout3d` for more detail.
 
@@ -7252,6 +7148,9 @@ class CTCGreedyDecoder(Primitive):
     Performs greedy decoding on the logits given in inputs.
 
     Refer to :func:`mindspore.ops.ctc_greedy_decoder` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
     """
 
     @prim_attr_register
@@ -7864,7 +7763,7 @@ class AvgPool3D(Primitive):
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
 
 
-class Conv3D(PrimitiveWithInfer):
+class Conv3D(Primitive):
     r"""
     3D convolution layer.
 
@@ -8012,90 +7911,6 @@ class Conv3D(PrimitiveWithInfer):
         self.group = validator.check_equal_int(group, 1, 'group', self.name)
         self.add_prim_attr('groups', self.group)
         self.add_prim_attr('offset_x', 0)
-
-    def infer_shape(self, x_shape, w_shape, b_shape=None):
-        validator.check_equal_int(len(w_shape), 5, "weight rank", self.name)
-        validator.check_equal_int(len(x_shape), 5, "x rank", self.name)
-        if b_shape is not None:
-            raise ValueError(f"For '{self.name}', the 'bias' currently only support None.")
-        validator.check(f"x_shape[1] // group", x_shape[1] // self.group, "w_shape[1]", w_shape[1], Rel.EQ, self.name)
-        validator.check('out_channel', self.out_channel, 'w_shape[0]', w_shape[0], Rel.EQ, self.name)
-        validator.check('kernel_size', self.kernel_size, 'w_shape[1:4]', tuple(w_shape[2:]), Rel.EQ, self.name)
-
-        kernel_size_d = w_shape[2]
-        kernel_size_h = w_shape[3]
-        kernel_size_w = w_shape[4]
-
-        stride_d = self.stride[2]
-        stride_h = self.stride[3]
-        stride_w = self.stride[4]
-
-        dilation_d = self.dilation[2]
-        dilation_h = self.dilation[3]
-        dilation_w = self.dilation[4]
-
-        if self.pad_mode == "valid":
-            d_out = math.ceil((x_shape[2] - dilation_d * (kernel_size_d - 1)) / stride_d)
-            h_out = math.ceil((x_shape[3] - dilation_h * (kernel_size_h - 1)) / stride_h)
-            w_out = math.ceil((x_shape[4] - dilation_w * (kernel_size_w - 1)) / stride_w)
-            pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right = 0, 0, 0, 0, 0, 0
-
-        elif self.pad_mode == "same":
-            d_out = math.ceil(x_shape[2] / stride_d)
-            h_out = math.ceil(x_shape[3] / stride_h)
-            w_out = math.ceil(x_shape[4] / stride_w)
-
-            pad_needed_d = max(0, (d_out - 1) * stride_d + dilation_d * (kernel_size_d - 1) + 1 - x_shape[2])
-            pad_head = math.floor(pad_needed_d / 2)
-            pad_tail = pad_needed_d - pad_head
-
-            pad_needed_h = max(0, (h_out - 1) * stride_h + dilation_h * (kernel_size_h - 1) + 1 - x_shape[3])
-            pad_top = math.floor(pad_needed_h / 2)
-            pad_bottom = pad_needed_h - pad_top
-
-            pad_needed_w = max(0, (w_out - 1) * stride_w + dilation_w * (kernel_size_w - 1) + 1 - x_shape[4])
-            pad_left = math.floor(pad_needed_w / 2)
-            pad_right = pad_needed_w - pad_left
-
-        elif self.pad_mode == 'pad':
-            pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right = self.padding
-            d_out = 1 + (x_shape[2] + pad_head + pad_tail - kernel_size_d - (kernel_size_d - 1)
-                         * (dilation_d - 1)) / stride_d
-            h_out = 1 + (x_shape[3] + pad_top + pad_bottom - kernel_size_h - (kernel_size_h - 1)
-                         * (dilation_h - 1)) / stride_h
-            w_out = 1 + (x_shape[4] + pad_left + pad_right - kernel_size_w - (kernel_size_w - 1)
-                         * (dilation_w - 1)) / stride_w
-            d_out = math.floor(d_out)
-            h_out = math.floor(h_out)
-            w_out = math.floor(w_out)
-
-        self.pad_list = [pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right]
-        filter_d = (self.kernel_size[0] - 1) * dilation_d + 1
-        filter_h = (self.kernel_size[1] - 1) * dilation_h + 1
-        filter_w = (self.kernel_size[2] - 1) * dilation_w + 1
-        validator.check_int_range(self.pad_list[0], 0, filter_d, Rel.INC_LEFT,
-                                  'pad_d belonging [0, filter_d)', self.name)
-        validator.check_int_range(self.pad_list[1], 0, filter_d, Rel.INC_LEFT,
-                                  'pad_d belonging [0, filter_d)', self.name)
-        validator.check_int_range(self.pad_list[2], 0, filter_h, Rel.INC_LEFT,
-                                  'pad_h belonging [0, filter_h)', self.name)
-        validator.check_int_range(self.pad_list[3], 0, filter_h, Rel.INC_LEFT,
-                                  'pad_h belonging [0, filter_h)', self.name)
-        validator.check_int_range(self.pad_list[4], 0, filter_w, Rel.INC_LEFT,
-                                  'pad_w belonging [0, filter_w)', self.name)
-        validator.check_int_range(self.pad_list[5], 0, filter_w, Rel.INC_LEFT,
-                                  'pad_w belonging [0, filter_w)', self.name)
-        self.add_prim_attr('pad_list', (pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right))
-        out_channel = self.out_channel
-        out_shape = [x_shape[0], out_channel, d_out, h_out, w_out]
-        _check_shape('output', out_shape, self.name)
-        return out_shape
-
-    def infer_dtype(self, x_dtype, w_dtype, b_dtype=None):
-        args = {'x': x_dtype, 'w': w_dtype}
-        valid_dtypes = [mstype.float16, mstype.float32]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        return x_dtype
 
 
 class Conv3DBackpropInput(PrimitiveWithInfer):
@@ -8571,9 +8386,6 @@ class Conv3DTranspose(Primitive):
         Tensor of shape :math:`(N, C_{out}//group, D_{out}, H_{out}, W_{out})`,
         where :math:`group` is the Args parameter.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
     Raises:
         TypeError: If `in_channel`, `out_channel` or `group` is not an int.
         TypeError: If `kernel_size`, `stride`, `pad` , `dilation` or `output_padding` is neither an int not a tuple.
@@ -8585,6 +8397,9 @@ class Conv3DTranspose(Primitive):
         ValueError: If `data_format` is not 'NCDHW'.
         TypeError: If data type of dout and weight is not float16.
         ValueError: If bias is not none. The rank of dout and weight is not 5.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> dout = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float16)
@@ -10129,7 +9944,41 @@ class GridSampler2D(Primitive):
 class Pdist(Primitive):
     r"""
     Computes the p-norm distance between each pair of row vectors in the input.
-    Refer to :func:`mindspore.ops.pdist` for more detail.
+
+    .. math::
+
+        y[n] = \sqrt[p]{{\mid x_{i} - x_{j} \mid}^p},
+
+    where :math:`x_{i}, x_{j}` are two different row vectors in the input.
+
+    Args:
+        p (float): p value for the p norm distance to calculate between each vector pair ∈[0,∞]. Default: 2.0.
+
+    Inputs:
+        - **x** (Tensor) - Input tensor with dtype of float16 or float32 and shape of :math:`(N, M)`.
+
+    Outputs:
+        Tensor, has the same dtype as `x`, whose shape is :math:`(N * (N - 1) / 2)`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+        TypeError: If `p` is not a float.
+        ValueError: If `p` is a negative float.
+        ValueError: If dimension of `x` is not 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations.nn_ops import Pdist
+        >>> import numpy as np
+        >>> x = Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))
+        >>> op = Pdist(p=2.0)
+        >>> y = op(x)
+        >>> print(y)
+        [1.4142135 2.828427  1.4142135]
     """
 
     @prim_attr_register
@@ -10137,7 +9986,7 @@ class Pdist(Primitive):
         """Initialize Pdist"""
         validator.check_value_type("p", p, [float], self.name)
         if p < 0:
-            raise ValueError('Pdist p must be a non-negative value, but got `{p}`.')
+            raise ValueError('Pdist p must be a non-negative value, but got `{}`.'.format(p))
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 

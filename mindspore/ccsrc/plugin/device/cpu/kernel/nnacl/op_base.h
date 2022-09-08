@@ -52,6 +52,7 @@
 #define C56NUM 56
 #define C64NUM 64
 #define C128NUM 128
+#define C150NUM 150
 #define C256NUM 256
 #define C1500NUM 1500
 #define TILE_NUM 8
@@ -510,8 +511,9 @@ enum PrimType {
   PrimType_FormatTranspose = 209,
   PrimType_GatherD = 210,
   PrimType_GroupNormFusion = 211,
+  PrimType_Log1p = 212,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_GroupNormFusion + 1,
+  PrimType_MAX = PrimType_Log1p + 1,
 
   // inner operators.
   PrimType_Inner_ToFormat = 10000,

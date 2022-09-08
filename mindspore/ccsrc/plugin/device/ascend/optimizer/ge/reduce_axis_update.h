@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_GE_REDUCE_AXIS_UPDATE_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_GE_REDUCE_AXIS_UPDATE_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_GE_REDUCE_AXIS_UPDATE_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_GE_REDUCE_AXIS_UPDATE_H_
 
 #include "backend/common/optimizer/optimizer.h"
 
@@ -30,9 +30,9 @@ class ReduceAxisUpdate : public PatternProcessPass {
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  private:
-  static bool IsAxisEmpty(const ValueNodePtr &axis_node);
+  bool IsAxisEmpty(const ValueNodePtr &axis_node) const;
   static bool IsReduce(const BaseRef &ref);
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_GE_REDUCE_AXIS_UPDATE_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_GE_REDUCE_AXIS_UPDATE_H_

@@ -52,19 +52,17 @@ abstract::ShapePtr SparseSegmentSqrtNGradInferShape(const PrimitivePtr &prim,
     MS_EXCEPTION_IF_NULL(output_dim0_value_ptr);
     auto output_dim0_value_ptr_tensor =
       CheckAndConvertUtils::CheckTensorIntValue("output_dim0", output_dim0_value_ptr, prim_name);
-    size_t dim_zero = output_dim0_value_ptr_tensor[kInputIndex0];
+    size_t dim_zero = static_cast<size_t>(output_dim0_value_ptr_tensor[kInputIndex0]);
     if (dim_zero <= kInputIndex0) {
       MS_EXCEPTION(ValueError) << "Input output_dim0 must > 0!";
     } else {
       ShapeVector y_shape = x_shape;
-      y_shape[kInputIndex0] = dim_zero;
+      y_shape[kInputIndex0] = static_cast<int64_t>(dim_zero);
       return std::make_shared<abstract::Shape>(y_shape);
     }
   } else {
     std::vector<int64_t> output_shape = {-2};
-    std::vector<int64_t> min_shape = {1};
-    std::vector<int64_t> max_shape = {1};
-    return std::make_shared<abstract::Shape>(output_shape, min_shape, max_shape);
+    return std::make_shared<abstract::Shape>(output_shape);
   }
 }
 
@@ -89,7 +87,7 @@ AbstractBasePtr SparseSegmentSqrtNGradInfer(const abstract::AnalysisEnginePtr &,
                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  const int64_t input_num = kInputIndex4;
+  const int64_t input_num = static_cast<int64_t>(kInputIndex4);
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
   auto types = SparseSegmentSqrtNGradInferType(prim, input_args);
   auto shapes = SparseSegmentSqrtNGradInferShape(prim, input_args);

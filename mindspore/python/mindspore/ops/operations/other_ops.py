@@ -16,11 +16,11 @@
 """Other operators."""
 import functools
 from mindspore import log as logger
-from .. import signature as sig
-from ..._checkparam import Validator as validator, Rel
-from ...common import dtype as mstype
-from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
-from ._pyfunc_registry import add_pyfunc
+from mindspore.ops import signature as sig
+from mindspore._checkparam import Validator as validator, Rel
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
+from mindspore.ops.operations._pyfunc_registry import add_pyfunc
 
 
 class Assign(Primitive):
@@ -319,23 +319,23 @@ class SampleDistortedBoundingBoxV2(Primitive):
 
     Inputs:
         - **image_size** (Tensor) - 1-D, containing [height, width, channels]. The value of this input tensor should be
-                                    positive.
+          positive.
         - **bounding_boxes** (Tensor) - 3-D with shape [batch, N, 4] describing the N bounding boxes associated with
-                                        the image. The value of this input tensor should be in range [0.0, 1.0]. The
-                                        data type is float32.
+          the image. The value of this input tensor should be in range [0.0, 1.0]. The
+          data type is float32.
         - **min_object_covered** (Tensor) - The cropped area of the image must contain at least this fraction of any
-                                            bounding box supplied. The value of this parameter should be in range
-                                            [0.0, 1.0]. In the case of 0, the cropped area does not need to overlap any
-                                            of the bounding boxes supplied. The data type is float32.
+          bounding box supplied. The value of this parameter should be in range
+          [0.0, 1.0]. In the case of 0, the cropped area does not need to overlap any
+          of the bounding boxes supplied. The data type is float32.
 
     Outputs:
         - **begin** (Tensor) - A 1-D Tensor, containing [offset_height, offset_width, 0]. The data type is same as
-                               `image_size`.
+          `image_size`.
         - **size** (Tensor) - A 1-D Tensor, containing [target_height, target_width, -1]. The data type is same as
-                              `image_size`. When the data type of `image_size` is uint8, the last value of `size`,
-                              which is originally -1, will be forced to 255.
+          `image_size`. When the data type of `image_size` is uint8, the last value of `size`,
+          which is originally -1, will be forced to 255.
         - **bboxes** (Tensor) - A 3-D Tensor with shape [1, 1, 4], containing the distorted bounding box. The data type
-                                is float32.
+          is float32.
 
     Raises:
         TypeError: If `image_size` is not a Tensor.
@@ -465,37 +465,13 @@ class IOU(Primitive):
     Computes the intersection over union (IOU) or the intersection over foreground (IOF) based on the ground-truth and
     predicted regions.
 
-    .. math::
-        \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
-
-        \text{IOF} = \frac{\text{Area of Overlap}}{\text{Area of Ground Truth}}
-
-    .. warning::
-        In Ascend, only computation of float16 data is supported. To avoid overflow, the input length
-        and width are scaled by 0.2 internally.
-
-    Args:
-        mode (string): The mode is used to specify the calculation method,
-                       now supporting 'iou' (intersection over union) or 'iof'
-                       (intersection over foreground) mode. Default: 'iou'.
-
-    Inputs:
-        - **anchor_boxes** (Tensor) - Anchor boxes, tensor of shape (N, 4). "N" indicates the number of anchor boxes,
-          and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
-        - **gt_boxes** (Tensor) - Ground truth boxes, tensor of shape (M, 4). "M" indicates the number of ground
-          truth boxes, and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
-
-    Outputs:
-        Tensor, the 'iou' values, tensor of shape (M, N), with the same data type as `anchor_boxes`.
-
-    Raises:
-        KeyError: When `mode` is not 'iou' or 'iof'.
+    Refer to :func:`mindspore.ops.iou` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> iou = ops.IOU()
+        >>> iou = ops.IOU(mode='iou')
         >>> anchor_boxes = Tensor(np.random.randint(1.0, 5.0, [3, 4]), mindspore.float16)
         >>> gt_boxes = Tensor(np.random.randint(1.0, 5.0, [3, 4]), mindspore.float16)
         >>> output = iou(anchor_boxes, gt_boxes)

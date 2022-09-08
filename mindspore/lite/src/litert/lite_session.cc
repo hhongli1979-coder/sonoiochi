@@ -16,13 +16,10 @@
 
 #include "src/litert/lite_session.h"
 #include <set>
-#include "src/litert/pack_weight_manager.h"
-#include "src/litert/runtime_pass.h"
-#if defined(LINUX_RUNTIME)
-#include <malloc.h>
-#endif
 #include <vector>
 #include <utility>
+#include "src/litert/pack_weight_manager.h"
+#include "src/litert/runtime_pass.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/litert/scheduler.h"
@@ -88,13 +85,7 @@ bool ExistCustomCpuKernel() {
 
 LiteSession::LiteSession() {
 #ifdef USE_GLOG
-#if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
-#ifdef _MSC_VER
   mindspore::mindspore_log_init();
-#endif
-#else
-  mindspore::mindspore_log_init();
-#endif
 #endif
   this->is_running_.store(false);
 }
@@ -580,9 +571,6 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
   is_running_.store(false);
-#if defined(LINUX_RUNTIME)
-  (void)malloc_trim(0);
-#endif
   return RET_OK;
 }
 
@@ -1196,9 +1184,6 @@ int LiteSession::Resize(const std::vector<mindspore::lite::Tensor *> &inputs,
   }
 
   is_running_.store(false);
-#if defined(LINUX_RUNTIME)
-  (void)malloc_trim(0);
-#endif
   ret = UpdateInputShapeMap();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "update input shape map failed.";

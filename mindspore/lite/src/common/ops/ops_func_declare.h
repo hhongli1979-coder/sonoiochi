@@ -91,6 +91,7 @@
 #include "ops/logical_not.h"
 #include "ops/logical_or.h"
 #include "ops/logical_xor.h"
+#include "ops/log1p.h"
 #include "ops/lp_normalization.h"
 #include "ops/lrn.h"
 #include "ops/lsh_projection.h"
@@ -273,7 +274,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(AddGrad)
 FUNC_MSOP2SCHEMAOP_DECLARE(AddN)
 FUNC_MSOP2SCHEMAOP_DECLARE(All)
 FUNC_MSOP2SCHEMAOP_DECLARE(ApplyMomentum)
-FUNC_MSOP2SCHEMAOP_DECLARE(ArgMax)
+FUNC_MSOP2SCHEMAOP_DECLARE(Argmax)
 FUNC_MSOP2SCHEMAOP_DECLARE(ArgMaxFusion)
 FUNC_MSOP2SCHEMAOP_DECLARE(ArgMin)
 FUNC_MSOP2SCHEMAOP_DECLARE(ArgMinFusion)
@@ -484,6 +485,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(NLLLossGrad)
 FUNC_MSOP2SCHEMAOP_DECLARE(FormatTranspose)
 FUNC_MSOP2SCHEMAOP_DECLARE(GatherD)
 FUNC_MSOP2SCHEMAOP_DECLARE(GroupNormFusion)
+FUNC_MSOP2SCHEMAOP_DECLARE(Log1p)
 #endif
 }  // namespace mindspore::lite::ops
 #else

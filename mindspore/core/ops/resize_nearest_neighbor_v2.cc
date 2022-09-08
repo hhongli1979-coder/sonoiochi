@@ -39,11 +39,11 @@ abstract::ShapePtr ResizeNearestNeighborV2InferShape(const PrimitivePtr &primiti
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto size_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto size_ptr = input_args[kInputIndex1]->BuildValue();
-
-  (void)CheckAndConvertUtils::CheckInteger("dimension of x", SizeToLong(x_shape.size()), kEqual, SizeToLong(kDim4),
+  size_t long_kdim1 = SizeToLong(kDim1);
+  size_t long_kdim2 = SizeToLong(kDim2);
+  size_t long_kdim4 = SizeToLong(kDim4);
+  (void)CheckAndConvertUtils::CheckInteger("dimension of size", SizeToLong(size_shape.size()), kEqual, long_kdim1,
                                            prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("dimension of size", SizeToLong(size_shape.size()), kEqual,
-                                           SizeToLong(kDim1), prim_name);
 
   auto align_corners_ptr = primitive->GetAttr(kAlignCorners);
   MS_EXCEPTION_IF_NULL(align_corners_ptr);
@@ -57,32 +57,35 @@ abstract::ShapePtr ResizeNearestNeighborV2InferShape(const PrimitivePtr &primiti
 
   auto data_format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat));
   std::map<char, size_t> dim_idx_map;
-
-  if (data_format == Format::NCHW) {
+  mindspore::Format format_enum = static_cast<mindspore::Format>(data_format);
+  if (format_enum == Format::NCHW) {
     dim_idx_map = {{'N', kInputIndex0}, {'C', kInputIndex1}, {'H', kInputIndex2}, {'W', kInputIndex3}};
-  } else if (data_format == Format::NHWC) {
+  } else if (format_enum == Format::NHWC) {
     dim_idx_map = {{'N', kInputIndex0}, {'H', kInputIndex1}, {'W', kInputIndex2}, {'C', kInputIndex3}};
   } else {
     MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the attr of 'data_format' only support [" << kFormatNCHW
                              << ", " << kFormatNHWC << "]. But get '" << data_format << "'.";
   }
 
+  ShapeVector y_shape(long_kdim4);
+  if (IsDynamicRank(x_shape)) {
+    y_shape[dim_idx_map['N']] = abstract::Shape::SHP_ANY;
+    y_shape[dim_idx_map['C']] = abstract::Shape::SHP_ANY;
+  } else {
+    (void)CheckAndConvertUtils::CheckInteger("dimension of x", SizeToLong(x_shape.size()), kEqual, long_kdim4,
+                                             prim_name);
+    y_shape[dim_idx_map['N']] = x_shape[dim_idx_map['N']];
+    y_shape[dim_idx_map['C']] = x_shape[dim_idx_map['C']];
+  }
+
   bool is_compile = IsNoneOrAnyValue(size_ptr);
-  ShapeVector y_shape(kDim4);
-  y_shape[dim_idx_map['N']] = x_shape[dim_idx_map['N']];
-  y_shape[dim_idx_map['C']] = x_shape[dim_idx_map['C']];
   if (is_compile) {
     y_shape[dim_idx_map['H']] = abstract::Shape::SHP_ANY;
     y_shape[dim_idx_map['W']] = abstract::Shape::SHP_ANY;
-    ShapeVector y_shape_min(y_shape);
-    y_shape_min[dim_idx_map['H']] = 0;
-    y_shape_min[dim_idx_map['W']] = 0;
-    ShapeVector y_shape_max(x_shape);
-    return std::make_shared<abstract::Shape>(y_shape, y_shape_min, y_shape_max);
   } else {
     MS_EXCEPTION_IF_NULL(size_ptr);
     auto size_value = CheckAndConvertUtils::CheckTensorIntValue("input size", size_ptr, prim_name);
-    if (size_value.size() != kDim2) {
+    if (size_value.size() != long_kdim2) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the elements number of 'size' should be 2, but get "
                                << size_value.size() << " number.";
     }

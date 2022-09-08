@@ -30,6 +30,7 @@
 namespace mindspore::lite {
 // unit is byte. model size more than 1G need split.
 constexpr const size_t TOTAL_SAVE = 1024 * 1024 * 1024;
+constexpr const size_t PARA_ROUND = 1024;
 constexpr const int64_t OFFSET = 64;
 
 namespace {
@@ -133,7 +134,7 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
     MS_LOG(ERROR) << "error occur when check condition of saving together.";
     return ret;
   }
-
+  is_fusion_ = !param->no_fusion;
   if (save_together_) {
     ret = SaveMindIRTogether();
   } else {
@@ -206,8 +207,6 @@ std::shared_ptr<Parameter> MindIRSerializer::GetFgParaAccordingToProtoName(const
 }
 
 int MindIRSerializer::ChangeParaDataFile(const std::string &file) {
-  data_fs_->close();
-  delete data_fs_;
   auto real_path = CreateExternalPath(file);
   if (fs_->FileExist(real_path)) {
     fs_->DeleteFile(real_path);
@@ -278,6 +277,11 @@ int MindIRSerializer::SplitSave() {
     MS_LOG(ERROR) << "Open " << external_local_path << " failed";
     return false;
   }
+  ret = ChangeParaDataFile(external_local);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "change parameter data file failed.";
+    return ret;
+  }
 
   for (auto &param_proto : *(model_proto_.mutable_graph()->mutable_parameter())) {
     std::string proto_name = param_proto.name();
@@ -293,30 +297,30 @@ int MindIRSerializer::SplitSave() {
     int64_t append_size = 0;
     if (data_length % OFFSET != 0) {
       append_size = OFFSET - (data_length % OFFSET);
-      parameter_size += (append_size + data_length);
-    } else {
-      parameter_size += data_length;
     }
+    parameter_size += ((append_size + data_length) / PARA_ROUND);
     if (parameter_size > static_cast<int64_t>(TOTAL_SAVE)) {
       index++;
       external_local = model_name_ + "data_" + std::to_string(index);
+      data_fs_->close();
+      delete data_fs_;
       ret = ChangeParaDataFile(external_local);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "change parameter data file failed.";
         return ret;
       }
-      parameter_size = OFFSET;
+      parameter_size = OFFSET / PARA_ROUND;
     }
     *(param_proto.mutable_external_data()->mutable_location()) = external_local;
-    param_proto.mutable_external_data()->set_length(parameter_size);
-    param_proto.mutable_external_data()->set_offset(append_size);
+    param_proto.mutable_external_data()->set_length(data_length);
+    param_proto.mutable_external_data()->set_offset(offset);
     data_fs_->write(static_cast<const char *>(data->data_c()), data_length);
     auto append_data = new char[append_size];
     if (append_data == nullptr) {
       return RET_NULL_PTR;
     }
-    offset += (data_length + append_size);
     data_fs_->write(append_data, append_size);
+    offset += (data_length + append_size);
     delete[] append_data;
   }
 
@@ -379,12 +383,15 @@ int MindIRSerializer::IfSaveTogether(bool *save_together) {
 }
 
 int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const std::string &output_file) {
+  if (isRuntimeConvert_) {
+    return RET_OK;
+  }
   mind_ir::GraphProto *graph_proto = model_proto->mutable_graph();
   mind_ir::AttributeProto *attr_proto = graph_proto->add_attribute();
   if (attr_proto != nullptr) {
     attr_proto->set_name(kIsOptimized);
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_BOOL);
-    attr_proto->set_i(1);
+    attr_proto->set_i(is_fusion_);
   }
 
   auto realpath = Common::CreatePrefixPath(output_file, true);
@@ -410,8 +417,32 @@ int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const st
   return RET_OK;
 }
 
-int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph) {
-  mindspore::lite::MindIRSerializer serializer;
-  return serializer.Save(param, func_graph);
+int MindIRSerializer::GetBuffAndSize(void **buff, size_t *size) {
+  if (buff == nullptr || size == nullptr) {
+    MS_LOG(ERROR) << "param is nullptr";
+    return RET_ERROR;
+  }
+  *size = model_proto_.ByteSize();
+  *buff = malloc(*size);
+  if (*buff == nullptr) {
+    MS_LOG(ERROR) << "Malloc fail";
+    return RET_ERROR;
+  }
+  model_proto_.SerializeToArray(*buff, *size);
+  return RET_OK;
+}
+
+int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph, bool isRuntimeConvert,
+                    void **buff, size_t *size) {
+  mindspore::lite::MindIRSerializer serializer(isRuntimeConvert);
+  auto ret = serializer.Save(param, func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "MindIR serialize fail";
+    return ret;
+  }
+  if (isRuntimeConvert) {
+    return serializer.GetBuffAndSize(buff, size);
+  }
+  return RET_OK;
 }
 }  // namespace mindspore::lite

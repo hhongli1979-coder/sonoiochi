@@ -33,7 +33,9 @@ add_library(kernels-image OBJECT
     normalize_pad_op.cc
     pad_op.cc
     pad_to_size_op.cc
+    perspective_op.cc
     posterize_op.cc
+    rand_augment_op.cc
     random_adjust_sharpness_op.cc
     random_affine_op.cc
     random_auto_contrast_op.cc
@@ -60,6 +62,7 @@ add_library(kernels-image OBJECT
     rescale_op.cc
     resize_op.cc
     resize_preserve_ar_op.cc
+    resized_crop_op.cc
     rgb_to_bgr_op.cc
     rgb_to_gray_op.cc
     rgba_to_bgr_op.cc

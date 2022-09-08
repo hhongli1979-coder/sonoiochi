@@ -48,14 +48,13 @@
 #include "include/common/utils/parallel_context.h"
 #include "kernel/oplib/oplib.h"
 #ifdef WITH_BACKEND
-#include "ps/ps_cache/ps_cache_manager.h"
+#include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #include "abstract/abstract_value.h"
 #endif
 #include "backend/common/session/session_factory.h"
-#include "backend/common/session/pynative_task_manager.h"
 #include "runtime/pynative/op_executor.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
@@ -79,8 +78,8 @@ namespace session {
 MS_REG_SESSION(kSessionBasic, SessionBasic);
 
 namespace {
-const int kSummaryGetItem = 2;
-const size_t max_depth = 128;
+constexpr int kSummaryGetItem = 2;
+constexpr size_t max_depth = 128;
 constexpr int64_t kInvalidShape = -2;
 
 bool RecursiveCheck(const FuncGraphManagerPtr &manager, const std::pair<AnfNodePtr, int64_t> &kernel, size_t *idx) {
@@ -323,13 +322,22 @@ bool NeedDiscardTensorProperties(const std::string &op_device_target,
   return true;
 }
 
+TensorPtr TensorDataDeepCopy(const TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto data = tensor->data_ptr();
+  if (data == nullptr) {
+    return tensor;
+  }
+  return std::make_shared<Tensor>(*tensor, tensor->data_type());
+}
+
 ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, const tensor::TensorPtr &input_tensor,
                                      const BackendOpRunInfoPtr &op_run_info, int64_t tensor_mask) {
   MS_EXCEPTION_IF_NULL(graph);
   auto param = graph->NewParameter();
   MS_EXCEPTION_IF_NULL(param);
   if (tensor_mask == kParameterWeightTensorMask) {
-    param->set_default_param(input_tensor);
+    param->set_default_param(TensorDataDeepCopy(input_tensor));
   }
 
   // set the kernel info of parameter
@@ -543,19 +551,9 @@ void GetNodeUsedList(const FuncGraphPtr &kernel_graph, const AnfNodePtr &node,
     if (common::AnfAlgo::GetCNodeName(node_user.first) == prim::kPrimLoad->name()) {
       GetNodeUsedList(kernel_graph, node_user.first, node_users_list);
     } else {
-      node_users_list->push_back(node_user.first);
+      (void)node_users_list->emplace_back(node_user.first);
     }
   }
-}
-
-// Check whether the Parameter initialized in server is used by the operator executed on the device side.
-bool UseParamInitInServer(const FuncGraphPtr &kernel_graph, const AnfNodePtr &param_node) {
-  std::vector<AnfNodePtr> node_users_list;
-  GetNodeUsedList(kernel_graph, param_node, &node_users_list);
-
-  // Check if there is real CNode among all users of the node.
-  return std::any_of(node_users_list.begin(), node_users_list.end(),
-                     [](const AnfNodePtr &node) { return AnfUtils::IsRealKernel(node); });
 }
 #endif
 
@@ -741,6 +739,7 @@ ParameterPtr SessionBasic::CreateNewParameterFromParameter(const AnfNodePtr &anf
   MS_EXCEPTION_IF_NULL(graph_inputs);
   ParameterPtr new_parameter = nullptr;
   auto func_graph = anf->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
   if (func_graph->manager() != nullptr && func_graph->exist_multi_target() &&
       graph->device_target() == device::DeviceType::kCPU) {
     auto iter = default_param_map_.find(anf);
@@ -966,7 +965,7 @@ void SessionBasic::ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *graph,
   if (common::AnfAlgo::CheckPrimitiveType(return_input, prim::kPrimPartial)) {
     auto return_input_cnode = return_input->cast<CNodePtr>();
     auto partial_inputs = return_input_cnode->inputs();
-    call_inputs.insert(call_inputs.cend(), partial_inputs.cbegin() + kFirstDataInputIndex, partial_inputs.cend());
+    (void)call_inputs.insert(call_inputs.cend(), partial_inputs.cbegin() + kFirstDataInputIndex, partial_inputs.cend());
   } else if (IsValueNode<KernelGraph>(return_input)) {  // return node is kernel graph
     call_inputs.emplace_back(return_input);
   } else {  // return node is value node
@@ -1054,7 +1053,7 @@ std::vector<AnfNodePtr> SessionBasic::CreateCallSwitchLayerInputs(const CNodePtr
       ProcessNodeRetFunc(cnode, partial_kernel_graph.get(), real_inputs);
     }
     // partial node add input args
-    new_partial_inputs.insert(new_partial_inputs.cend(), real_inputs.cbegin(), real_inputs.cend());
+    (void)new_partial_inputs.insert(new_partial_inputs.cend(), real_inputs.cbegin(), real_inputs.cend());
     // create new partial node
     auto new_partial = graph->NewCNode(new_partial_inputs);
     new_make_tuple_inputs.emplace_back(new_partial);
@@ -1279,7 +1278,7 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
     MS_EXCEPTION_IF_NULL(new_cnode);
     new_cnode->set_abstract(cnode->abstract());
     new_cnode->set_scope(cnode->scope());
-    new_cnode->set_parallel(cnode->is_parallel());
+    new_cnode->set_attrs(cnode->attrs());
     // record map relations between anf from ME and new anf node used in backend
     graph->FrontBackendMapAdd(node, new_cnode);
   }
@@ -1317,6 +1316,7 @@ void SessionBasic::SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGrap
   MS_EXCEPTION_IF_NULL(manager);
   auto input_nodes = graph->input_nodes();
   for (auto &input_node : input_nodes) {
+    MS_EXCEPTION_IF_NULL(input_node);
     if (input_node->isa<Parameter>()) {
       auto node_ptr = input_node->cast<ParameterPtr>();
       MS_EXCEPTION_IF_NULL(node_ptr);
@@ -1346,6 +1346,7 @@ void SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTenso
   std::ostringstream buf;
   auto prim = common::AnfAlgo::GetCNodePrimitive(kernel);
   MS_EXCEPTION_IF_NULL(prim);
+  buf << GetOpRunDeviceTarget(prim) << "_";
   buf << prim->id();
   bool has_const_input = false;
   for (size_t i = 0; i < input_tensors.size(); ++i) {
@@ -1397,7 +1398,7 @@ void SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTenso
 
 BackendOpRunInfoPtr SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInfo &graph_info,
                                                      const InputTensorInfo &tensor_info,
-                                                     GraphOutputInfo *const graph_output_info) const {
+                                                     const GraphOutputInfo *const graph_output_info) const {
   MS_EXCEPTION_IF_NULL(cnode);
   auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
   const auto &abstract = cnode->abstract();
@@ -1413,18 +1414,19 @@ BackendOpRunInfoPtr SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, cons
                 [cnode](const std::pair<KernelWithIndex, std::vector<std::vector<size_t>>> &output_index) {
                   return output_index.first.first == cnode;
                 });
-  pynative::BaseOpRunInfo base_op_run_info = {.has_dynamic_input = common::AnfAlgo::IsNodeInputDynamicShape(cnode),
-                                              .has_dynamic_output = shape->IsDynamic(),
-                                              .is_mixed_precision_cast = false,
-                                              .lazy_build = !shape->IsDynamic(),
-                                              .op_name = primitive->name(),
-                                              .next_op_name = std::string(),
-                                              .graph_info = graph_info,
-                                              .device_target = GetOpRunDeviceTarget(primitive),
-                                              .next_input_index = 0,
-                                              .input_tensor = tensor_info.input_tensors,
-                                              .input_mask = tensor_info.input_tensors_mask,
-                                              .abstract = abstract};
+  pynative::BaseOpRunInfo base_op_run_info;
+  base_op_run_info.has_dynamic_input = common::AnfAlgo::IsNodeInputDynamicShape(cnode);
+  base_op_run_info.has_dynamic_output = shape->IsDynamic();
+  base_op_run_info.is_mixed_precision_cast = false;
+  base_op_run_info.lazy_build = !shape->IsDynamic();
+  base_op_run_info.op_name = primitive->name();
+  base_op_run_info.next_op_name = std::string();
+  base_op_run_info.graph_info = graph_info;
+  base_op_run_info.device_target = GetOpRunDeviceTarget(primitive);
+  base_op_run_info.next_input_index = 0;
+  base_op_run_info.input_tensor = tensor_info.input_tensors;
+  base_op_run_info.input_mask = tensor_info.input_tensors_mask;
+  base_op_run_info.abstract = abstract;
   return std::make_shared<BackendOpRunInfo>(base_op_run_info, primitive.get(), false, is_gradient_out);
 }
 
@@ -1448,6 +1450,7 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
       }
       const auto &input = inputs[index];
       MS_EXCEPTION_IF_NULL(input);
+      MS_EXCEPTION_IF_NULL(param);
       // Check shape of input and parameter
       const auto &input_shape = input->shape();
       const auto &param_shape = common::AnfAlgo::GetOutputInferShape(param, 0);
@@ -1515,6 +1518,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
   }
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
   for (const auto &kernel : graph->execution_order()) {
+    MS_EXCEPTION_IF_NULL(kernel);
     const auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
     for (size_t i = 1; i <= input_tensor_num; ++i) {
       const auto &input = kernel->input(i);
@@ -1534,6 +1538,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
   }
   // Forward op output use as sens, so need add reference
   for (const auto &tensor : inputs) {
+    MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->is_forward_output()) {
       (*forward_op_output_tensor_id)[tensor->id()] += 1;
     }
@@ -1542,7 +1547,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
 }
 
 void SessionBasic::ReleaseForwardOpOutput(const std::vector<tensor::TensorPtr> &input_tensors,
-                                          std::map<std::string, size_t> *forward_op_output_tensor_id) {
+                                          std::map<std::string, size_t> *forward_op_output_tensor_id) const {
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
   for (const auto &tensor : input_tensors) {
     auto it = forward_op_output_tensor_id->find(tensor->id());
@@ -1666,6 +1671,10 @@ TensorPtr SessionBasic::GetValueNodeOutputTensor(const AnfNodePtr &node, size_t 
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_sync_status(kNeedSyncHostToDevice);
     return tensor;
+  } else if (value->isa<tensor::CSRTensor>()) {
+    return value->cast<tensor::CSRTensorPtr>()->GetTensorAt(output_index);
+  } else if (value->isa<tensor::COOTensor>()) {
+    return value->cast<tensor::COOTensorPtr>()->GetTensorAt(output_index);
   }
   return nullptr;
 }
@@ -1726,7 +1735,7 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
                                      const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
                                      const std::map<AnfNodePtr, size_t> &parameter_index,
                                      const std::vector<tensor::TensorPtr> &graph_inputs,
-                                     InputTensorInfo *input_tensor_info) {
+                                     InputTensorInfo *input_tensor_info) const {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(input_tensor_info);
   std::vector<size_t> const_input_attr_index = {};
@@ -1772,7 +1781,10 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
     MS_EXCEPTION_IF_NULL(real_input_abs);
     if (real_input_abs->isa<abstract::AbstractTuple>()) {
       auto tuple_abs = real_input_abs->cast<abstract::AbstractTuplePtr>();
-      base_shape = tuple_abs->elements()[kernel_with_index.second]->BuildShape();
+      MS_EXCEPTION_IF_NULL(tuple_abs);
+      auto tuple_abs_elem = tuple_abs->elements()[kernel_with_index.second];
+      MS_EXCEPTION_IF_NULL(tuple_abs_elem);
+      base_shape = tuple_abs_elem->BuildShape();
     } else {
       base_shape = real_input_abs->BuildShape();
     }
@@ -1967,19 +1979,6 @@ void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_grap
   }
 }
 
-void SessionBasic::UpdateOutputAbstract(const std::shared_ptr<KernelGraph> &kernel_graph,
-                                        const BackendOpRunInfoPtr &op_run_info) const {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  const auto &kernels = kernel_graph->execution_order();
-  for (const auto &kernel : kernels) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (common::AnfAlgo::GetCNodeName(kernel) == op_run_info->base_op_run_info.op_name) {
-      op_run_info->base_op_run_info.abstract = kernel->abstract();
-    }
-  }
-}
-
 std::vector<tensor::TensorPtr> SessionBasic::GetInputNeedLockTensors(
   const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs) const {
   auto graph = GetGraph(graph_id);
@@ -2079,7 +2078,7 @@ void SessionBasic::GetModelInputsInfo(uint32_t graph_id, std::vector<tensor::Ten
     }
     auto parameter = kernel_graph_inputs[i]->cast<ParameterPtr>();
     if (!common::AnfAlgo::IsParameterWeight(parameter)) {
-      vector<int64_t> input_shape = AnfAlgo::GetOutputDeviceShape(parameter, 0);
+      auto input_shape = AnfAlgo::GetOutputDeviceShape(parameter, 0);
       auto kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(parameter);
       auto data_type = kernel_build_info->GetOutputDeviceType(0);
       auto ms_tensor = std::make_shared<tensor::Tensor>(data_type, input_shape);
@@ -2252,7 +2251,7 @@ std::vector<AnfNodePtr> ExtendNodeUsers(const FuncGraphManagerPtr &front_func_gr
         continue;
       }
       auto res = ExtendNodeUsers(front_func_graph_manager, user.first);
-      result.insert(result.cend(), res.cbegin(), res.cend());
+      (void)result.insert(result.cend(), res.cbegin(), res.cend());
     } else if (common::AnfAlgo::CheckPrimitiveType(user.first, prim::kPrimMakeTuple)) {
       auto res = ExtendNodeUsers(front_func_graph_manager, user.first);
       (void)result.insert(result.cend(), res.cbegin(), res.cend());
@@ -2630,6 +2629,7 @@ void SessionBasic::RunGraphImpl(const GraphId &graph_id, const std::vector<tenso
 void SessionBasic::ProcessInputTensorsForHeterogeneous(const std::string &cur_target,
                                                        const std::vector<tensor::TensorPtr> &input_tensors) const {
   for (auto &tensor : input_tensors) {
+    MS_EXCEPTION_IF_NULL(tensor);
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
     if (device_address != nullptr) {
       if (device_address->GetDeviceType() != device::GetDeviceTypeByName(cur_target)) {
@@ -2642,8 +2642,6 @@ void SessionBasic::ProcessInputTensorsForHeterogeneous(const std::string &cur_ta
 
 void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                                      VectorRef *outputs) {
-  MS_LOG(INFO) << "Clean task in Queue";
-  session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
   MS_LOG(INFO) << "Start!";
   auto kernel_graph = GetGraph(graph_id);
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -2774,30 +2772,7 @@ std::vector<uint32_t> GenerateBucketSizeList(const KernelGraphPtr &graph, const 
     if (grads_count == 0) {
       MS_LOG(EXCEPTION) << "Bprop graph has no grad";
     }
-    uint32_t remove_number = 0;
-    auto parallel_context = parallel::ParallelContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(parallel_context);
-    auto parallel_mode = parallel_context->parallel_mode();
-    if (parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel) {
-      auto ret = graph->get_return();
-      auto current_node = ret->cast<CNodePtr>();
-      while (IsPrimitiveCNode(current_node->input(1), prim::kPrimMakeTuple)) {
-        current_node = current_node->input(1)->cast<CNodePtr>();
-      }
-      auto inputs = current_node->inputs();
-      for (size_t i = 1; i < inputs.size(); ++i) {
-        auto node = inputs[i];
-        if (!node->isa<CNode>()) {
-          continue;
-        }
-        auto cnode = node->cast<CNodePtr>();
-        if (cnode->is_parallel()) {
-          remove_number += 1;
-        }
-      }
-    }
-    MS_LOG(INFO) << "auto parallel remove_number " << remove_number;
-    return {grads_count - remove_number};
+    return {grads_count};
   }
 
   std::vector<uint32_t> bucket_size_list;
@@ -2918,7 +2893,7 @@ void SessionBasic::DoAllReduceOnGrads(const std::string &actor_info, const std::
       dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
     if (deprecated_kernel_executor != nullptr) {
       static size_t bucket_id = 0;
-      bucket = deprecated_kernel_executor->CreateBucket(bucket_id++, outputs.size());
+      bucket = deprecated_kernel_executor->CreateBucket(SizeToUint(bucket_id++), SizeToUint(outputs.size()));
     } else {
       MS_LOG(EXCEPTION) << "Not Support CreateBucket() in Device Context.";
     }
@@ -3065,131 +3040,6 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
 }
 
 void SessionBasic::UnifyMindIR(const KernelGraphPtr &graph) { opt::CommonUnifyMindIR(graph); }
-
-#ifdef WITH_BACKEND
-void SessionBasic::InitPsWorker(const KernelGraphPtr &kernel_graph) const {
-  if (!ps::PSContext::instance()->is_worker()) {
-    return;
-  }
-
-  // Check whether the Parameter initialized in server is used by the operator executed on the device side.
-  CheckPSModeConsistence(kernel_graph);
-
-  if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
-    if (!ps::ps_cache_instance.initialized_ps_cache()) {
-      auto context_ptr = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(context_ptr);
-      auto device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-      auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_target, device_id_);
-      MS_EXCEPTION_IF_NULL(runtime_instance);
-      auto context = runtime_instance->context();
-      const auto &kernels = kernel_graph->execution_order();
-      if (kernels.size() > 0 && common::AnfAlgo::GetCNodeName(kernels[0]) == "InitDataSetQueue") {
-        GetBatchElements(kernels[0]);
-        ps::ps_cache_instance.Initialize();
-      }
-      ps::ps_cache_instance.DoProcessData(device_id_, context);
-    }
-  } else {
-    // Assign parameter keys.
-    AssignParamKey(kernel_graph);
-  }
-}
-
-void SessionBasic::GetBatchElements(const AnfNodePtr &kernel_node) const {
-  auto shapes = common::AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, "shapes");
-  auto types = common::AnfAlgo::GetNodeAttr<std::vector<TypePtr>>(kernel_node, "types");
-  if (shapes.size() != types.size() || shapes.size() == 0 || types.size() == 0) {
-    MS_LOG(EXCEPTION) << "Invalid shapes of op[InitDataSetQueue]: shapes size " << shapes.size() << ", types size "
-                      << types;
-  }
-  size_t batch_elements = 1;
-  const auto &shape = shapes[0];
-  for (size_t i = 0; i < shape.size(); ++i) {
-    batch_elements *= LongToSize(shape[i]);
-  }
-  ps::ps_cache_instance.set_batch_elements(batch_elements);
-}
-
-void SessionBasic::CheckPSModeConsistence(const KernelGraphPtr &kernel_graph) const {
-  auto input_nodes = kernel_graph->inputs();
-  for (const auto &input_node : input_nodes) {
-    if (!input_node->isa<Parameter>()) {
-      continue;
-    }
-    auto pk_node = input_node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(pk_node);
-    auto param_info_ptr = pk_node->param_info();
-    const std::string &param_name = pk_node->fullname_with_scope();
-
-    // If the Parameter is initialized on the server, and the user of the Parameter contains real CNode which executes
-    // in device, an error message will be reported, and it is allowed to be used only by the side effect operator.
-    if (param_info_ptr != nullptr && param_info_ptr->init_in_server() &&
-        UseParamInitInServer(kernel_graph, input_node) && !ps::ps_cache_instance.IsHashTable(param_name)) {
-      MS_LOG(EXCEPTION) << "Can not initialize the parameter[" << param_name
-                        << "] in server, this parameter is used by kernel which executes in device";
-    }
-  }
-}
-
-void SessionBasic::AssignParamKey(const KernelGraphPtr &kernel_graph) const {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  // PS embeddingLookup cache check.
-  if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
-    MS_LOG(EXCEPTION) << "The other parameter can't set ps mode when the embeddingLookup cache is enabled in "
-                         "parameter server training mode.";
-  }
-  std::vector<AnfNodePtr> node_list = TopoSort(kernel_graph->get_return());
-  for (auto &node : node_list) {
-    if (node != nullptr && node->isa<CNode>()) {
-      // Assign key for forward kernel EmbeddingLookup.
-      // The key will be assigned to embedding table ande Push kernel as well.
-      if (common::AnfAlgo::GetCNodeName(node) == kEmbeddingLookupOpName) {
-        size_t embedding_table_idx = 0;
-        auto embedding_table = common::AnfAlgo::GetInputNode(node->cast<CNodePtr>(), embedding_table_idx);
-        size_t key = ps::Worker::GetInstance().SetParamKey(embedding_table->fullname_with_scope());
-        common::AnfAlgo::SetNodeAttr(kAttrPsKey, MakeValue(key), node);
-      } else if (common::AnfAlgo::GetCNodeName(node) == kPushOpName) {
-        auto pull_node = FindPullNode(node, node_list);
-        if (!pull_node) {
-          MS_LOG(EXCEPTION) << "Assigning parameter key failed: can't find Pull node of the Push node.";
-        }
-
-        // Second input of Pull node is the trainable parameter.
-        size_t parameter_index = 1;
-        auto parameter_node = common::AnfAlgo::GetInputNode(pull_node->cast<CNodePtr>(), parameter_index);
-        size_t key = ps::Worker::GetInstance().SetParamKey(parameter_node->fullname_with_scope());
-        common::AnfAlgo::SetNodeAttr(kAttrPsKey, MakeValue(key), node);
-        common::AnfAlgo::SetNodeAttr(kAttrPsKey, MakeValue(key), pull_node);
-
-        std::string optimizer_name = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrOptimizerType);
-        ps::Worker::GetInstance().SetKeyOptimId(key, optimizer_name);
-      }
-    }
-  }
-}
-
-void SessionBasic::InitPSParamAndOptim(const KernelGraphPtr &kernel_graph,
-                                       const std::vector<tensor::TensorPtr> &inputs_const) const {
-  if (!ps::PSContext::instance()->is_worker()) {
-    return;
-  }
-  std::vector<tensor::TensorPtr> inputs(inputs_const);
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto input_nodes = kernel_graph->inputs();
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    auto tensor = inputs[i];
-    MS_EXCEPTION_IF_NULL(tensor);
-    auto input_node = input_nodes[i];
-    MS_EXCEPTION_IF_NULL(input_node);
-    if (input_node->isa<Parameter>() && AnfAlgo::OutputAddrExist(input_node, 0)) {
-      ps::Worker::GetInstance().InitPSParamAndOptim(input_node, tensor);
-    }
-  }
-}
-#endif
 }  // namespace session
 void DumpGraphExeOrder(const std::string &file_name, const std::string &target_dir,
                        const std::vector<CNodePtr> &execution_order) {

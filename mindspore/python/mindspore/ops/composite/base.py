@@ -19,8 +19,10 @@
 from functools import partial
 from types import FunctionType
 import mindspore as ms
+import mindspore.nn as nn
 from mindspore import context
 from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore import log as logger
 from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
     TupleAdd_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
     SequenceSliceGetItem_, ListSliceSetItem_, VmapOperation_, TaylorOperation_, ListPop_, \
@@ -526,8 +528,7 @@ class _Grad(GradOperation_):
 
             @_wrap_func
             def after_grad(*args, **kwargs):
-                forward_flag = self.get_value or self.has_aux
-                res = self._pynative_forward_run(fn, grad_, forward_flag, args, kwargs)
+                res = self._pynative_forward_run(fn, grad_, args, kwargs)
                 _pynative_executor.grad(fn, grad_, weights, grad_position, *args, **kwargs)
                 out = _pynative_executor(fn, grad_.sens_param, *args, **kwargs)
                 _pynative_executor.clear_grad(fn, *args, **kwargs)
@@ -538,23 +539,20 @@ class _Grad(GradOperation_):
                 return out
         else:
             grad_.pynative_ = True
+            fn_ = fn
+            if self.has_aux:
+                fn_ = aux_fn
             # after_grad of this branch can't use @ms_function, just directly call grad_
             if self.get_by_position:
                 def after_grad(*args, **kwargs):
-                    if self.has_aux:
-                        return grad_(aux_fn, weights, grad_position)(*args, **kwargs)
-                    return grad_(fn, weights, grad_position)(*args, **kwargs)
+                    return grad_(fn_, weights, grad_position)(*args, **kwargs)
             else:
                 if self.get_by_list:
                     def after_grad(*args, **kwargs):
-                        if self.has_aux:
-                            return grad_(aux_fn, weights)(*args, **kwargs)
-                        return grad_(fn, weights)(*args, **kwargs)
+                        return grad_(fn_, weights)(*args, **kwargs)
                 else:
                     def after_grad(*args, **kwargs):
-                        if self.has_aux:
-                            return grad_(aux_fn)(*args, **kwargs)
-                        return grad_(fn)(*args, **kwargs)
+                        return grad_(fn_)(*args, **kwargs)
 
         self.grad_fn = after_grad
         self.fn = fn
@@ -563,7 +561,7 @@ class _Grad(GradOperation_):
         self.grad_hash_id = (grad_position, weights_id)
         return self.grad_fn
 
-    def _pynative_forward_run(self, fn, grad, forward_flag, args, kwargs):
+    def _pynative_forward_run(self, fn, grad, args, kwargs):
         """ Pynative forward runs to build grad graph. """
         new_kwargs = kwargs
         outputs = ()
@@ -587,7 +585,7 @@ class _Grad(GradOperation_):
                 outputs = fn(*args, **new_kwargs)
                 fn.set_grad(False)
                 return outputs
-        if forward_flag and not outputs:
+        if (self.get_value or self.has_aux) and not outputs:
             outputs = fn(*args, **new_kwargs)
         return outputs
 
@@ -866,10 +864,11 @@ class Shard(Shard_):
         self.fn = None
         self.in_strategy = None
         self.out_strategy = None
+        self.parameter_plan = None
         self.device = None
         self.level = None
 
-    def __call__(self, fn, in_strategy, out_strategy, device="Ascend", level=0):
+    def __call__(self, fn, in_strategy, out_strategy, parameter_plan=None, device="Ascend", level=0):
         if context.get_context("mode") != context.PYNATIVE_MODE or \
             context.get_auto_parallel_context("parallel_mode") not in ["auto_parallel"]:
             raise AssertionError(f"'Shard' only supports auto parallel under PyNative mode")
@@ -884,31 +883,68 @@ class Shard(Shard_):
         if not isinstance(out_strategy, tuple):
             raise TypeError(f"For 'Shard', the 'out_strategy' should be a tuple, "
                             f"but got {type(out_strategy).__name__}")
+        if not isinstance(parameter_plan, (dict, type(None))):
+            raise TypeError(f"For 'Shard', the 'parameter_plan' should be a dict or None, "
+                            f"but got {type(parameter_plan).__name__}")
+        if isinstance(parameter_plan, dict):
+            for k in parameter_plan.keys():
+                v = parameter_plan[k]
+                if not isinstance(k, str) or not isinstance(v, tuple):
+                    raise TypeError(f"For 'Shard', the type of each key and value in 'parameter_plan' must be str and "
+                                    f"tuple, but got {type(k).__name__} and {type(parameter_plan[v]).__name__}")
+        parameter_plan = self._parameter_plan_dict2tuple(parameter_plan)
+
         if not isinstance(device, str):
             raise TypeError(f"For 'Shard', the 'device' should be a string, "
                             f"but got {type(device).__name__}")
         if not isinstance(level, int):
             raise TypeError(f"For 'Shard', the 'level' should be an integer, "
                             f"but got {type(level).__name__}")
-        if self.shard_fn is not None and self.fn == fn and self.in_strategy == in_strategy and \
-                self.out_strategy == out_strategy and self.device == device and self.level == level:
+
+        if ms.get_algo_parameters("fully_use_devices") is True:
+            logger.warning("After calling 'shard', the environment variable 'fully_use_devices' "
+                           "will be overwritten as False")
+            ms.set_algo_parameters(fully_use_devices=False)
+
+        if self._is_attrs_has_been_set(fn, in_strategy, out_strategy, parameter_plan, device, level):
             return self.shard_fn
         shard_ = Shard()
 
+        if isinstance(fn, nn.Cell):
+            for param in fn.trainable_params():
+                param.is_in_shard = True
+
         def shard_fn(*args):
             args = (fn,) + args
+
             @ms_function(hash_args=fn)
             def after_shard(*args):
-                return shard_(fn, in_strategy, out_strategy, device, level)(*args)
+                return shard_(fn, in_strategy, out_strategy, parameter_plan, device, level)(*args)
             return after_shard(*args)
 
         self.shard_fn = shard_fn
         self.fn = fn
         self.in_strategy = in_strategy
         self.out_strategy = out_strategy
+        self.parameter_plan = parameter_plan
         self.device = device
         self.level = level
         return self.shard_fn
+
+    @staticmethod
+    def _parameter_plan_dict2tuple(parameter_plan):
+        if not isinstance(parameter_plan, dict):
+            return parameter_plan
+
+        parameter_plan_tuple = ()
+        for k in parameter_plan:
+            parameter_plan_tuple += ((k, parameter_plan[k]),)
+        return parameter_plan_tuple
+
+    def _is_attrs_has_been_set(self, fn, in_strategy, out_strategy, parameter_plan, device, level):
+        return self.shard_fn is not None and self.fn == fn and self.in_strategy == in_strategy and \
+               self.out_strategy == out_strategy and self.parameter_plan == parameter_plan and \
+               self.device == device and self.level == level
 
 
 class _ListAppend(ListAppend_):

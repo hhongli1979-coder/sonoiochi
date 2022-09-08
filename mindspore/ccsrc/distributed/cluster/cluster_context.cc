@@ -54,12 +54,11 @@ ClusterContext::~ClusterContext() {
 }
 
 std::shared_ptr<ClusterContext> ClusterContext::instance() {
-  static std::shared_ptr<ClusterContext> cluster_instance = nullptr;
-  if (cluster_instance == nullptr) {
-    cluster_instance.reset(new (std::nothrow) ClusterContext());
-    MS_EXCEPTION_IF_NULL(cluster_instance);
+  if (cluster_instance_ == nullptr) {
+    cluster_instance_.reset(new (std::nothrow) ClusterContext());
+    MS_EXCEPTION_IF_NULL(cluster_instance_);
   }
-  return cluster_instance;
+  return cluster_instance_;
 }
 
 bool ClusterContext::Initialize() {
@@ -82,6 +81,7 @@ bool ClusterContext::Initialize() {
   if (!IsScheduler()) {
     // Only node which is not the scheduler needs route table proxy.
     auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node_base_);
+    MS_EXCEPTION_IF_NULL(cgn);
     actor_route_table_proxy_ = std::make_shared<ActorRouteTableProxy>(cgn);
     MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
   }

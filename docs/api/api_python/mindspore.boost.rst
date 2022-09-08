@@ -159,11 +159,11 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
         参数：
             - **network** (Cell) - 训练网络。
-            - **optimizer** (Union[Cell]) - 用于更新权重的优化器。
+            - **optimizer** (Cell) - 用于更新权重的优化器。
 
 .. py:class:: mindspore.boost.OptimizerProcess(opt)
 
-    处理Boost的优化器，目前支持给优化器添加梯度中心化和创建新的优化器。
+    处理Boost的优化器。目前支持给优化器添加梯度中心化和创建新的优化器。
 
     参数：
         - **opt** (Cell) - 使用的优化器。
@@ -218,7 +218,7 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
     Boost网络训练封装类。
 
-    用优化器封装网络，使用输入训练网络来获取结果。反向图在 *construct* 函数中自动创建，并且支持多种不同的并行模式。
+    用优化器封装网络。使用输入训练网络来获取结果。反向图在 *construct* 函数中创建，以更新参数，并且支持多种不同的并行模式。
 
     参数：
         - **network** (Cell) - 训练网络，当前网络只支持单个输出。
@@ -244,7 +244,7 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
         参数：
             - **loss** (Tensor) - 网络训练的loss值。
-            - **grads** (Tuple(Tensor)) - 网络训练过程中的梯度。
+            - **grads** (tuple(Tensor)) - 网络训练过程中的梯度。
 
         返回：
             Tensor，网络训练过程中得到的loss值。
@@ -269,9 +269,9 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
         参数：
             - **loss** (Tensor) - 网络训练的loss值。
-            - **grads** (Tuple(Tensor)) - 网络训练过程中的梯度。
+            - **grads** (tuple(Tensor)) - 网络训练过程中的梯度。
             - **sens** (Tensor) - 作为反向传播输入要填充的缩放数。
-            - **inputs** (Tuple(Tensor)) - 网络训练的输入。
+            - **inputs** (tuple(Tensor)) - 网络训练的输入。
 
         返回：
             Tensor，网络训练过程中得到的loss值。
@@ -281,7 +281,7 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
         使用梯度冻结算法训练。
 
         参数：
-            - **inputs** (Tuple(Tensor)) - 网络训练的输入。
+            - **inputs** (tuple(Tensor)) - 网络训练的输入。
 
         返回：
             Tensor，网络训练过程中得到的loss值。
@@ -290,12 +290,12 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
     使用混合精度功能的Boost训练网络。
 
-    实现了包含损失缩放（loss scale）的单次训练。它使用网络、优化器和用于更新损失缩放系数（loss scale）的Cell(或一个Tensor)作为参数。可在host侧或device侧更新损失缩放系数。
-    如果需要在host侧更新，使用Tensor作为 `scale_sense` ，否则，使用可更新损失缩放系数的Cell实例作为 `scale_sense` 。
+    实现了包含损失缩放（loss scale）的单次训练。它使用网络、优化器和用于更新损失缩放系数（loss scale）的Cell(或一个Tensor)作为参数。可在host侧或device侧更新损失缩放系数。BoostTrainOneStepWithLossScaleCell会被编译成图，其中inputs作为输入数据。张量类型参数 `scale_sense` 作为损失缩放时使用的值。
+    如果需要在host侧更新，使用Tensor作为 `scale_sense` 。如果需要在device侧更新，使用可更新损失缩放系数的Cell实例作为 `scale_sense` 。
 
     参数：
         - **network** (Cell) - 训练网络，当前网络只支持单个输出。
-        - **optimizer** (Union[Cell]) - 用于更新网络参数的优化器。
+        - **optimizer** (Cell) - 用于更新网络参数的优化器。
         - **scale_sense** (Union[Tensor, Cell]) - 如果此值为Cell类型，`BoostTrainOneStepWithLossScaleCell` 会调用它来更新损失缩放系数。如果此值为Tensor类型，可调用 `set_sense_scale` 来更新损失缩放系数，shape为 :math:`()` 或 :math:`(1,)` 。
 
     输入：
@@ -337,17 +337,17 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
         参数：
             - **network** (Cell) - 训练网络。
-            - **optimizer** (Union[Cell]) - 用于更新权重的优化器。
+            - **optimizer** (Cell) - 用于更新权重的优化器。
 
     .. py:method:: generate_freeze_index_sequence(parameter_groups_number, freeze_strategy, freeze_p, total_steps)
 
         生成梯度冻结每一步需要冻结的层数。
 
         参数：
-            - **parameter_groups_number** (numbers.Number) - 梯度冻结训练的权重个数。
+            - **parameter_groups_number** (int) - 梯度冻结训练的权重个数。
             - **freeze_strategy** (int) - 梯度冻结训练的策略。
             - **freeze_p** (float) - 梯度冻结训练的概率。
-            - **total_steps** (numbers.Number) - 整个训练过程的总的步数。
+            - **total_steps** (int) - 整个训练过程的总的步数。
 
     .. py:method:: split_parameters_groups(net, freeze_para_groups_number)
 

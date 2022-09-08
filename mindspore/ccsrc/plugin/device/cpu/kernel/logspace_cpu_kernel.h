@@ -48,8 +48,8 @@ class LogSpaceCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   static std::vector<std::pair<KernelAttr, LogSpaceFunc>> func_list_;
   LogSpaceFunc kernel_func_;
 
-  size_t steps_ = 10;
-  size_t base_ = 10;
+  int64_t steps_ = 10;
+  int64_t base_ = 10;
 };
 }  // namespace kernel
 }  // namespace mindspore

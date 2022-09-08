@@ -56,14 +56,11 @@ struct BaseOpRunInfo {
 struct FrontendOpRunInfo {
   BaseOpRunInfo base_op_run_info;
   bool run_in_vm = false;
-  bool lazy_build = false;
   bool is_nop_prim = false;
   bool output_get_by_infer_value = false;
   int mix_type{0};
   PrimitivePyPtr op_prim;
   std::string op_info;
-  // Tensor id with Shape info
-  mindspore::HashMap<std::string, abstract::ShapePtr> id_with_dynamic_shape;
   // Tensor input and with its value
   std::vector<std::pair<size_t, ValuePtr>> index_with_value;
   std::vector<AbstractBasePtr> input_abs;

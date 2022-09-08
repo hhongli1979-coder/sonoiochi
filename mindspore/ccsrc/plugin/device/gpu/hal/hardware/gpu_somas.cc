@@ -23,6 +23,8 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
+constexpr size_t ALONE = 1;
+
 bool GPUSomas::Initialize() { return true; }
 
 std::string GPUSomas::GetDeviceName() const { return "GPU"; }
@@ -36,7 +38,7 @@ size_t GPUSomas::GetAlignSize(size_t original_size) const {
 bool GPUSomas::GetDependExecOrderFlag(const session::KernelGraph &graph) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
     return true;
   } else {
     return false;
@@ -80,13 +82,13 @@ void GPUSomas::InitEventInfo(const session::KernelGraph &graph) {
     auto pair = event.second;
     auto send_iter = nodes_map_.find(pair.send_.get());
     if (send_iter == nodes_map_.end()) {
-      MS_LOG(WARNING) << "Can't find somas node for " << pair.send_->fullname_with_scope();
+      MS_LOG(WARNING) << "Can't find GPU somas node for " << pair.send_->fullname_with_scope();
       continue;
     }
 
     auto recv_iter = nodes_map_.find(pair.recv_.get());
     if (recv_iter == nodes_map_.end()) {
-      MS_LOG(WARNING) << "Can't find somas node for " << pair.recv_->fullname_with_scope();
+      MS_LOG(WARNING) << "Can't find GPU somas node for " << pair.recv_->fullname_with_scope();
       continue;
     }
 
@@ -94,7 +96,7 @@ void GPUSomas::InitEventInfo(const session::KernelGraph &graph) {
     auto &somas_recv = recv_iter->second.at(0);
     AddControlTensor(somas_send, somas_recv);
   }
-  MS_LOG(DEBUG) << "Somas InitEventInfo end.";
+  MS_LOG(DEBUG) << "GPU Somas InitEventInfo end.";
 }
 
 bool GPUSomas::DevSpecNodeProcess(const session::KernelGraph &graph) { return InplaceNodeProcess(graph); }
@@ -135,6 +137,21 @@ bool GPUSomas::InplaceNodeProcess(const session::KernelGraph &graph) {
     }
   }
   return true;
+}
+
+void GPUSomas::CommunicationTensorProcess(const std::vector<somas::SomasTensorPtr> &tensors) const {
+  if (tensors.size() != ALONE) {
+    size_t all_communication_size = 0;
+    for (auto &tensor : tensors) {
+      tensor->aligned_size_ = tensor->GetOriginalSize();
+      MS_EXCEPTION_IF_CHECK_FAIL(tensor->aligned_size_ != 0, "The size of communication tensor is zero, tensor id: " +
+                                                               std::to_string(tensor->GetId()));
+      all_communication_size += tensor->aligned_size_;
+    }
+    auto aligned_communication_size = GetAlignSize(all_communication_size);
+    auto need_aligned = aligned_communication_size - all_communication_size;
+    tensors[tensors.size() - 1]->aligned_size_ += need_aligned;
+  }
 }
 }  // namespace gpu
 }  // namespace device

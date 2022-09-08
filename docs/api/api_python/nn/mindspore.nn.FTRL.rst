@@ -6,7 +6,6 @@ mindspore.nn.FTRL
 
     FTRL是一种在线凸优化算法，根据损失函数自适应地选择正则化函数。详见论文 `Adaptive Bound Optimization for Online Convex Optimization <https://arxiv.org/abs/1002.4908>`_。工程文档参阅 `Ad Click Prediction: a View from the Trenches <https://www.eecs.tufts.edu/~dsculley/papers/ad-click-prediction.pdf>`_。
 
-
     更新公式如下：
 
     .. math::
@@ -46,8 +45,8 @@ mindspore.nn.FTRL
         - **initial_accum** (float) - 累加器 `m` 的初始值，必须大于等于零。默认值：0.1。
         - **learning_rate** (float) - 学习速率值必须为零或正数，当前不支持动态学习率。默认值：0.001。
         - **lr_power** (float) - 学习率的幂值，控制训练期间学习率的下降方式，必须小于或等于零。如果lr_power为零，则使用固定的学习率。默认值：-0.5。
-        - **l1** (float)：l1正则化强度，必须大于等于零。默认值：0.0。
-        - **l2** (float)：l2正则化强度，必须大于等于零。默认值：0.0。
+        - **l1** (float) - l1正则化强度，必须大于等于零。默认值：0.0。
+        - **l2** (float) - l2正则化强度，必须大于等于零。默认值：0.0。
         - **use_locking** (bool) - 如果为True，则更新操作使用锁保护。默认值：False。
 
         .. include:: mindspore.nn.optim_arg_loss_scale.rst

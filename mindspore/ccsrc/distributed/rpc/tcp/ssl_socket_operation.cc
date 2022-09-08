@@ -28,22 +28,26 @@ bool SSLSocketOperation::Initialize() {
   ps::core::SSLWrapper::GetInstance().InitSSL();
   return true;
 }
-ssize_t SSLSocketOperation::ReceivePeek(Connection *connection, char *recvBuf, uint32_t recvLen) { return 0; }
+ssize_t SSLSocketOperation::ReceivePeek(Connection *, char *, uint32_t) { return 0; }
 
 int SSLSocketOperation::Receive(Connection *connection, char *recvBuf, size_t totalRecvLen, size_t *recvLen) {
+  if (connection == nullptr || recvBuf == nullptr || recvLen == nullptr) {
+    return IO_RW_ERROR;
+  }
   char *curRecvBuf = recvBuf;
   *recvLen = 0;
 
   // Continue to receive data util the number of bytes reaches the expectation.
   while (*recvLen != totalRecvLen) {
-    auto retval = SSL_read(ssl_, curRecvBuf, totalRecvLen - *recvLen);
+    auto retval = SSL_read(ssl_, curRecvBuf, SizeToInt(totalRecvLen - *recvLen));
     // Data received successfully.
     if (retval > 0) {
-      *recvLen += retval;
+      size_t received_bytes = static_cast<size_t>(retval);
+      *recvLen += received_bytes;
       if (*recvLen == totalRecvLen) {
         return IO_RW_OK;
       }
-      curRecvBuf = curRecvBuf + retval;
+      curRecvBuf = curRecvBuf + received_bytes;
     } else {
       // Failed to receive data.
       if (retval < 0 && errno == EAGAIN) {
@@ -67,6 +71,9 @@ int SSLSocketOperation::Receive(Connection *connection, char *recvBuf, size_t to
 
 int SSLSocketOperation::ReceiveMessage(Connection *connection, struct msghdr *recvMsg, size_t totalRecvLen,
                                        size_t *recvLen) {
+  if (connection == nullptr || recvMsg == nullptr || recvLen == nullptr) {
+    return IO_RW_ERROR;
+  }
   if (totalRecvLen == 0) {
     return IO_RW_OK;
   }
@@ -75,19 +82,25 @@ int SSLSocketOperation::ReceiveMessage(Connection *connection, struct msghdr *re
 
   // Continue to receive data util the number of bytes reaches the expectation.
   while (*recvLen != totalRecvLen) {
-    auto retval = SSL_read(ssl_, recvMsg->msg_iov[msg_idx].iov_base, recvMsg->msg_iov[msg_idx].iov_len);
+    auto retval = SSL_read(ssl_, recvMsg->msg_iov[msg_idx].iov_base, SizeToInt(recvMsg->msg_iov[msg_idx].iov_len));
     // Data received successfully.
     if (retval > 0) {
-      *recvLen += retval;
+      size_t received_bytes = static_cast<size_t>(retval);
+      *recvLen += received_bytes;
       if (*recvLen == totalRecvLen) {
         recvMsg->msg_iovlen = 0;
         break;
       }
 
-      if (recvMsg->msg_iov[msg_idx].iov_len > IntToSize(retval)) {
-        recvMsg->msg_iov[msg_idx].iov_len -= retval;
-        recvMsg->msg_iov[msg_idx].iov_base = reinterpret_cast<char *>(recvMsg->msg_iov[msg_idx].iov_base) + retval;
+      if (recvMsg->msg_iov[msg_idx].iov_len > received_bytes) {
+        recvMsg->msg_iov[msg_idx].iov_len -= received_bytes;
+        recvMsg->msg_iov[msg_idx].iov_base =
+          reinterpret_cast<char *>(recvMsg->msg_iov[msg_idx].iov_base) + received_bytes;
       } else {
+        // Check if the index is out of bounds.
+        if (recvMsg->msg_iovlen <= 1) {
+          return IO_RW_ERROR;
+        }
         recvMsg->msg_iov = &recvMsg->msg_iov[1];
         recvMsg->msg_iovlen -= 1;
       }
@@ -113,24 +126,32 @@ int SSLSocketOperation::ReceiveMessage(Connection *connection, struct msghdr *re
 
 int SSLSocketOperation::SendMessage(Connection *connection, struct msghdr *sendMsg, size_t totalSendLen,
                                     size_t *sendLen) {
+  if (connection == nullptr || sendMsg == nullptr || sendLen == nullptr) {
+    return IO_RW_ERROR;
+  }
   *sendLen = 0;
   const size_t msg_idx = 0;
 
   // Continue to send data util all the bytes have been sent out.
   while (*sendLen != totalSendLen) {
-    auto retval = SSL_write(ssl_, sendMsg->msg_iov[msg_idx].iov_base, sendMsg->msg_iov[msg_idx].iov_len);
+    auto retval = SSL_write(ssl_, sendMsg->msg_iov[msg_idx].iov_base, SizeToInt(sendMsg->msg_iov[msg_idx].iov_len));
     // Data sent successfully.
     if (retval > 0) {
-      *sendLen += retval;
+      size_t send_bytes = static_cast<size_t>(retval);
+      *sendLen += send_bytes;
 
       if (*sendLen == totalSendLen) {
         sendMsg->msg_iovlen = 0;
         break;
       }
-      if (sendMsg->msg_iov[msg_idx].iov_len > IntToSize(retval)) {
-        sendMsg->msg_iov[msg_idx].iov_len -= retval;
-        sendMsg->msg_iov[msg_idx].iov_base = reinterpret_cast<char *>(sendMsg->msg_iov[msg_idx].iov_base) + retval;
+      if (sendMsg->msg_iov[msg_idx].iov_len > send_bytes) {
+        sendMsg->msg_iov[msg_idx].iov_len -= send_bytes;
+        sendMsg->msg_iov[msg_idx].iov_base = reinterpret_cast<char *>(sendMsg->msg_iov[msg_idx].iov_base) + send_bytes;
       } else {
+        // Check if the index is out of bounds.
+        if (msg_idx + 1 >= sendMsg->msg_iovlen) {
+          return IO_RW_ERROR;
+        }
         sendMsg->msg_iov = &sendMsg->msg_iov[msg_idx + 1];
         sendMsg->msg_iovlen -= 1;
       }
@@ -161,15 +182,20 @@ void SSLSocketOperation::Close(Connection *connection) {
     SSL_free(ssl_);
     ssl_ = nullptr;
   }
-  // Close the socket.
-  (void)close(connection->socket_fd);
-  connection->socket_fd = -1;
+  if (connection != nullptr) {
+    // Close the socket.
+    (void)close(connection->socket_fd);
+    connection->socket_fd = -1;
+  }
 }
 
 void SSLSocketOperation::NewConnEventHandler(int fd, uint32_t events, void *context) {
   Connection *conn = reinterpret_cast<Connection *>(context);
+  if (conn == nullptr) {
+    return;
+  }
   uint32_t error = events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP);
-  if (error) {
+  if (error > 0) {
     conn->state = ConnectionState::kDisconnecting;
     return;
   }
@@ -190,8 +216,11 @@ void SSLSocketOperation::NewConnEventHandler(int fd, uint32_t events, void *cont
 
 void SSLSocketOperation::ConnEstablishedEventHandler(int fd, uint32_t events, void *context) {
   Connection *conn = reinterpret_cast<Connection *>(context);
+  if (conn == nullptr) {
+    return;
+  }
   uint32_t error = events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP);
-  if (error) {
+  if (error > 0) {
     conn->state = ConnectionState::kDisconnecting;
     return;
   }
@@ -210,8 +239,9 @@ void SSLSocketOperation::ConnEstablishedEventHandler(int fd, uint32_t events, vo
   Handshake(fd, conn);
 }
 
-void SSLSocketOperation::Handshake(int fd, Connection *conn) {
-  if (conn->state == ConnectionState::kConnected) {
+void SSLSocketOperation::Handshake(int fd, Connection *conn) const {
+  if (conn == nullptr || conn->recv_event_loop == nullptr || ssl_ == nullptr ||
+      conn->state == ConnectionState::kConnected) {
     return;
   }
 
@@ -231,7 +261,11 @@ void SSLSocketOperation::Handshake(int fd, Connection *conn) {
   }
 
   int err = SSL_get_error(ssl_, retval);
-  auto err_msg = ERR_reason_error_string(err);
+  if (err < 0) {
+    MS_LOG(ERROR) << "Invalid error code: " << err;
+    return;
+  }
+  auto err_msg = ERR_reason_error_string(static_cast<uint64_t>(err));
   MS_LOG(ERROR) << "Failed to do the ssl handshake, retval: " << retval << ", errno: " << err
                 << ", err info: " << err_msg;
   if (err == SSL_ERROR_WANT_WRITE) {
@@ -244,7 +278,7 @@ void SSLSocketOperation::Handshake(int fd, Connection *conn) {
       MS_LOG(ERROR) << "ssl handshake info -- retval:" << retval << ", error:" << err << ", errno:" << errno
                     << ", conn:" << conn->send_to.c_str();
       uint64_t error = 0;
-      while ((error = ERR_get_error())) {
+      while ((error = ERR_get_error()) > 0) {
         MS_LOG(ERROR) << "ssl handshake errno: " << error << ", err info: " << ERR_reason_error_string(error);
       }
       conn->error_code = err;

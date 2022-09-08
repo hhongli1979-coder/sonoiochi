@@ -20,9 +20,9 @@ from mindspore.ops.operations.nn_ops import GridSampler2D
 from mindspore.ops.operations.nn_ops import GridSampler3D
 from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
-from .._grad.grad_base import bprop_getters
-from .. import operations as P
-from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops import operations as P
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..operations.nn_ops import MaxUnpool2D
 from ..operations.nn_ops import MaxUnpool3D
@@ -38,8 +38,12 @@ from ..operations.nn_ops import MultilabelMarginLoss
 from ..operations.nn_ops import NthElement
 from ..operations.nn_ops import UpsampleTrilinear3D
 from ..operations._grad_ops import UpsampleTrilinear3DGrad
+from ..operations.nn_ops import Pdist
+from ..operations._grad_ops import PdistGrad
 from ..operations.nn_ops import PSROIPooling
 from ..operations._grad_ops import PSROIPoolingGrad
+from ..operations.nn_ops import PadV3
+from ..operations._grad_ops import PadV3Grad
 from ..operations.nn_ops import AvgPoolV1
 from ..operations._grad_ops import AvgPoolGradV1
 from ..operations.nn_ops import UpsampleNearest3D
@@ -104,6 +108,25 @@ def get_bprop_hshrink(self):
     return bprop
 
 
+@bprop_getters.register(PadV3)
+def get_bprop_pad_v3(self):
+    """Grad definition for `PadV3` operation."""
+    mode = self.mode
+    if mode == 'constant':
+        pad_v3_grad = PadV3(mode, self.paddings_contiguous)
+    else:
+        pad_v3_grad = PadV3Grad(mode, self.paddings_contiguous)
+    def bprop(x, paddings, constant_values, out, dout):
+        if mode == 'constant':
+            neg_paddings = tuple(-x for x in paddings)
+            dx = pad_v3_grad(dout, neg_paddings, zeros_like(constant_values))
+        else:
+            dx = pad_v3_grad(dout, paddings)
+        return (dx, zeros_like(paddings), zeros_like(constant_values))
+
+    return bprop
+
+
 @bprop_getters.register(MultilabelMarginLoss)
 def get_bprop_multilabel_margin_loss(self):
     """Grad definition for `MultilabelMarginLoss` operation."""
@@ -144,6 +167,18 @@ def get_bprop_celu(self):
         greater = greater_equal(x, 0.0)
         lesser = less(x, 0.0)
         dx = dout * (greater * 1.0 + lesser * (out / alpha + 1.0))
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(Pdist)
+def get_bprop_pdist(self):
+    """Generate bprop for Pdist"""
+    input_grad = PdistGrad(p=self.p)
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, x, out)
         return (dx,)
 
     return bprop

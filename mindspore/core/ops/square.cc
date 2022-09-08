@@ -15,6 +15,7 @@
  */
 
 #include "ops/square.h"
+#include <complex>
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -38,9 +39,7 @@ abstract::ShapePtr SquareInferShape(const PrimitivePtr &primitive, const std::ve
   MS_EXCEPTION_IF_NULL(primitive);
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto in_shape = shape_map[kShape];
-  auto min_shape = shape_map[kMinShape];
-  auto max_shape = shape_map[kMaxShape];
-  return std::make_shared<abstract::Shape>(in_shape, min_shape, max_shape);
+  return std::make_shared<abstract::Shape>(in_shape);
 }
 
 TypePtr SquareInferType(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
@@ -124,11 +123,20 @@ ValuePtr SquareInferValue(const PrimitivePtr &prim, const std::vector<AbstractBa
       ImpleSquare<double>(x_datac, result_datac, data_size);
       break;
     }
+    case kNumberTypeComplex64: {
+      ImpleSquare<std::complex<float>>(x_datac, result_datac, data_size);
+      break;
+    }
+    case kNumberTypeComplex128: {
+      ImpleSquare<std::complex<double>>(x_datac, result_datac, data_size);
+      break;
+    }
     default: {
-      MS_EXCEPTION(TypeError) << "For '" << prim->name()
-                              << "', the supported data type is ['int8', 'int16', 'int32', 'int64', 'uint8', "
-                                 "'uint16','uint32', 'uint64','float16', 'float32', 'float64'], but got "
-                              << x_tensor->ToString();
+      MS_EXCEPTION(TypeError)
+        << "For '" << prim->name()
+        << "', the supported data type is ['int8', 'int16', 'int32', 'int64', 'uint8', 'uint16','uint32', "
+           "'uint64','float16', 'float32', 'float64', 'complex64', 'complex128'], but got "
+        << x_tensor->ToString();
     }
   }
   return result_tensor;

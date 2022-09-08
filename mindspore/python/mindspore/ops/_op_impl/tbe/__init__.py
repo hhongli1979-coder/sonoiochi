@@ -95,6 +95,7 @@ from .conv2d_backprop_filter_ds import _conv2d_backprop_filter_ds_tbe
 from .conv2d_backprop_input_ds import _conv2d_backprop_input_ds_tbe
 from .conv2d_transpose import _conv2d_transpose_tbe
 from .confusion_mul_grad import _confusion_mul_grad_tbe
+from .dilation import _dilation_tbe
 from .dropout_do_mask import _dropout_do_mask_tbe
 from .dropout_do_mask_ds import _dropout_do_mask_ds_tbe
 from .dropout_do_mask_v3 import _dropout_do_mask_v3_tbe
@@ -525,7 +526,6 @@ from .inplace_update import _inplace_update_tbe
 from .inplace_update_ds import _inplace_update_v2_ds_tbe
 from .split_v import _split_v_tbe
 from .in_top_k import _in_top_k_tbe
-from .lin_space import _lin_space_tbe
 from .diag import _diag_tbe
 from .diag_part import _diag_part_tbe
 from .matrix_diag import _matrix_diag_tbe
@@ -581,6 +581,7 @@ from .exp_ds import _exp_ds_tbe
 from .log_ds import _log_ds_tbe
 from .cdist import _cdist_tbe
 from .cdist_grad import _cdist_grad_tbe
+from .pdist import _pdist_tbe
 from .neg_ds import _neg_ds_tbe
 from .not_equal_ds import _not_ds_equal_tbe
 from .reciprocal_ds import _reciprocal_ds_tbe
@@ -622,3 +623,4 @@ from .hard_swish_grad import _hard_swish_grad_tbe
 from .hard_swish_ds import _hard_swish_ds_tbe
 from .hard_swish_grad_ds import _hard_swish_grad_ds_tbe
 from .arg_min_with_value_ds import _arg_min_with_value_ds_tbe
+from .im2col import _im2col_tbe

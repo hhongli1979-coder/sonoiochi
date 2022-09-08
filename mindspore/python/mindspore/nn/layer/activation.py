@@ -90,7 +90,7 @@ class CELU(Cell):
         TypeError: If the dtype of 'input_x' is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-2.0, -1.0, 1.0, 2.0]), mindspore.float32)
@@ -111,7 +111,7 @@ class CELU(Cell):
 
 class Softmin(Cell):
     r"""
-    Softmin activation function. It is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
+    Softmin activation function, which is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
     multi-classification, and the purpose is to show the results of multi-classification in the form of probability.
 
     Calculate the value of the exponential function for the elements of the input Tensor on the `axis`, and then
@@ -165,7 +165,7 @@ class Softmin(Cell):
 
 class Softmax(Cell):
     r"""
-    Softmax activation function. It is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
+    Softmax activation function, which is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
     multi-classification, the purpose is to show the results of multi-classification in the form of probability.
 
     Calculate the value of the exponential function for the elements of the input Tensor on the `axis`, and then
@@ -328,7 +328,7 @@ class ReLU(Cell):
 
         \text{ReLU}(x) = (x)^+ = \max(0, x),
 
-    It returns element-wise :math:`\max(0, x)`, specially, the neurons with the negative output
+    It returns element-wise :math:`\max(0, x)`. Specially, the neurons with the negative output
     will be suppressed and the active neurons will stay the same.
 
     The picture about ReLU looks like this `ReLU <https://en.wikipedia.org/wiki/
@@ -420,7 +420,8 @@ class LeakyReLU(Cell):
 
     where :math:`\alpha` represents the `alpha` parameter.
 
-    See https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf
+    For more details, see `Rectifier Nonlinearities Improve Neural Network Acoustic Models
+    <https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf>`_.
 
     Args:
         alpha (Union[int, float]): Slope of the activation function at x < 0. Default: 0.2.
@@ -465,7 +466,8 @@ class LeakyReLU(Cell):
 
 class RReLU(Cell):
     r"""
-    Applies the RReLU function elementally, as described in the paper: https://arxiv.org/pdf/1505.00853.pdf
+
+    Randomized Leaky ReLU activation function.
 
     The activation function is defined as:
 
@@ -474,6 +476,9 @@ class RReLU(Cell):
             {\alpha_{ji}} * x_{ji}, &\text{otherwise.}\end{cases}
 
     where :math:`\alpha_{ji}` ~ :math:`U(l, u)`, :math:`l \le u`.
+
+    Applies the RReLU function elementally, as described in the paper:
+    `Empirical Evaluation of Rectified Activations in Convolution Network <https://arxiv.org/pdf/1505.00853.pdf>`_ .
 
     Args:
         lower (Union[int, float]): Slope of the activation function at x < 0. Default: 1/8.
@@ -569,7 +574,7 @@ class SiLU(Cell):
 
         \text{SiLU}(x) = x * \sigma(x),
 
-    where :math:`x_i` is input, :math:`\sigma(x)` is Sigmoid function, which is defined as:
+    where :math:`x_i` is input, :math:`\sigma(x)` is Sigmoid function.
 
     .. math::
 
@@ -932,13 +937,13 @@ class Sigmoid(Cell):
     Sigmoid_function#/media/File:Logistic-curve.svg>`_.
 
     Inputs:
-        - **x** (Tensor) - The input of Sigmoid with data type of float16 or float32. Tensor of any dimension.
+        - **input_x** (Tensor) - The input of Sigmoid with data type of float16 or float32. Tensor of any dimension.
 
     Outputs:
-        Tensor, with the same type and shape as the `x`.
+        Tensor, with the same type and shape as the `input_x`.
 
     Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -967,7 +972,7 @@ class Softsign(Cell):
     Refer to :func:`mindspore.ops.softsign` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
@@ -1409,14 +1414,14 @@ class Mish(Cell):
     Refer to :func:`mindspore.ops.mish` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> mish = nn.Mish()
         >>> output = mish(x)
         >>> print(output)
-        [[-0.3034014  3.9974129 -0.00026832]
+        [[-0.3034014  3.9974129 -0.0026832]
          [ 1.9439590  -0.0033576 9.0000000]]
     """
 

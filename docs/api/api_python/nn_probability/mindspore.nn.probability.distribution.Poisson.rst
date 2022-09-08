@@ -9,7 +9,7 @@ mindspore.nn.probability.distribution.Poisson
     .. math::
         P(X = k) = \lambda^k \exp(-\lambda) / k!, k = 1, 2, ...
 
-    其中 :math:`\lambda` 为率参数（rate)。
+    其中 :math:`\lambda` 为率参数(rate)。
 
     参数：
         - **rate** (int, float, list, numpy.ndarray, Tensor) - 泊松分布的率参数。默认值：None。
@@ -18,7 +18,7 @@ mindspore.nn.probability.distribution.Poisson
         - **name** (str) - 分布的名称。默认值：'Poisson'。
 
     .. note:: 
-        `rate` 必须大于0。
+        `rate` 必须大于0。 `dist_spec_args` 是 `rate`。
 
     异常：
         - **ValueError** - `rate` 中元素小于0。

@@ -30,7 +30,7 @@ abstract::TupleShapePtr SoftmaxCrossEntropyWithLogitsInferShape(const PrimitiveP
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kInputNum = 2;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
   auto logits_shape = input_args[0]->BuildShape();
   auto label_shape = input_args[1]->BuildShape();
   auto logits_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(logits_shape)[kShape];
@@ -53,17 +53,8 @@ abstract::TupleShapePtr SoftmaxCrossEntropyWithLogitsInferShape(const PrimitiveP
   }
   auto logits_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(logits_shape);
   auto logits_shp = logits_shape_map[kShape];
-  ShapeVector logits_max_shape = logits_shape_map[kMaxShape];
-  ShapeVector logits_min_shape = logits_shape_map[kMinShape];
   ShapeVector loss_shape = {logits_shp[0]};
-  abstract::ShapePtr loss_shape_ptr;
-  if (!logits_max_shape.empty() && !logits_min_shape.empty()) {
-    ShapeVector loss_min_shape = {logits_min_shape[0]};
-    ShapeVector loss_max_shape = {logits_max_shape[0]};
-    loss_shape_ptr = std::make_shared<abstract::Shape>(loss_shape, loss_min_shape, loss_max_shape);
-  } else {
-    loss_shape_ptr = std::make_shared<abstract::Shape>(loss_shape);
-  }
+  abstract::ShapePtr loss_shape_ptr = std::make_shared<abstract::Shape>(loss_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{loss_shape_ptr, logits_shape_ptr});
 }
 
@@ -71,7 +62,7 @@ TuplePtr SoftmaxCrossEntropyWithLogitsInferType(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputNum = 2;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
   auto logits_type = input_args[0]->BuildType();
   auto label_type = input_args[1]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};

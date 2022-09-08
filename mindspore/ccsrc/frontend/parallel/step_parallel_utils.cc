@@ -196,6 +196,21 @@ bool IsParallelCareNode(const CNodePtr &cnode) {
   return cnode->in_forward_flag();
 }
 
+bool HasNestedMetaFg(const FuncGraphPtr &func_graph) {
+  if (!IsPynativeParallel()) {
+    return false;
+  }
+  AnfNodePtr ret = func_graph->get_return();
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimJ) || IsPrimitiveCNode(node, prim::kPrimVmap) ||
+        IsPrimitiveCNode(node, prim::kPrimTaylor)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 Shapes GetValueListShape(const AnfNodePtr &node) {
   Shapes shapes;
   std::vector<ValuePtr> inputs_seq;
@@ -677,7 +692,7 @@ std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node,
   return nullptr;
 }
 
-static bool IsSplittableOperator(const std::string &op_name) {
+bool IsSplittableOperator(const std::string &op_name) {
   // clang-format off
   static const std::set<std::string> splittable_op =
     {MATMUL, TRANSPOSE, GELU, FAST_GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
@@ -996,14 +1011,14 @@ bool IsPynativeParallel() {
   return (execution_mode == kPynativeMode) && (parallel_mode == kSemiAutoParallel || parallel_mode == kAutoParallel);
 }
 
-// compile graph order:
-// 1, ParallelParameterContextInitShape/Ckpt/Restore
-// 2, PynativeShard: find 'shard' node and set 'pynative_shard' flag for root graph
-// 3, PipelineSplit: insert virtual dataset
-// 4, StepAutoParallel
-// 5, StepParallel
-// if IsPynativeParallel() is true, it maybe has some graphs that we no care, so need to check 'pynative_shard' flag
 bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
+  // compile graph order:
+  // 1, ParallelParameterContextInitShape/Ckpt/Restore
+  // 2, PynativeShard: find 'shard' node and set 'pynative_shard' flag for root graph
+  // 3, PipelineSplit: insert virtual dataset
+  // 4, StepAutoParallel
+  // 5, StepParallel
+  // if IsPynativeParallel() is true, it maybe has some graphs that we no care, so need to check 'pynative_shard' flag
   MS_EXCEPTION_IF_NULL(func_graph);
   if (func_graph->has_flag(kSkipAutoParallelCompile)) {
     return false;

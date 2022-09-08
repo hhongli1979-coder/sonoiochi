@@ -36,6 +36,9 @@ from ..._c_expression import call_constant_folding
 # Bit operation
 bit_and = Primitive("bit_and")
 bit_or = Primitive("bit_or")
+bit_xor = Primitive("bit_xor")
+bit_left_shift = Primitive("bit_left_shift")
+bit_right_shift = Primitive("bit_right_shift")
 # String operation
 string_lt = Primitive("string_lt")
 string_gt = Primitive("string_gt")
@@ -91,7 +94,7 @@ class FillV2(Primitive):
         self.add_prim_attr("max_length", 1000000)
 
 
-class ExtractImagePatches(PrimitiveWithInfer):
+class ExtractImagePatches(Primitive):
     """
     Extracts patches from images.
     The input tensor must be a 4-D tensor and the data format is NHWC.
@@ -140,42 +143,6 @@ class ExtractImagePatches(PrimitiveWithInfer):
         self.padding = validator.check_string(padding.upper(), ['VALID', 'SAME'], 'padding', self.name)
         self.add_prim_attr("padding", self.padding)
         self.is_ge = context.get_context("enable_ge")
-
-    def infer_shape(self, input_x):
-        """infer shape"""
-        if len(input_x) != 4:
-            raise ValueError("The `input_x` must be a 4-D tensor, "
-                             f"but got a {len(input_x)}-D tensor whose shape is {input_x}")
-
-        in_batch, in_depth, in_row, in_col = input_x
-        _, _, ksize_row, ksize_col = self.ksizes
-        _, _, stride_row, stride_col = self.strides
-        _, _, rate_row, rate_col = self.rates
-
-        out_batch = in_batch
-        out_depth = ksize_row * ksize_col * in_depth
-
-        if self.padding == "VALID":
-            out_row = \
-                (in_row - (ksize_row + (ksize_row - 1) * (rate_row - 1))) // stride_row + 1
-            out_col = \
-                (in_col - (ksize_col + (ksize_col - 1) * (rate_col - 1))) // stride_col + 1
-        else:
-            out_row = (in_row - 1) // stride_row + 1
-            out_col = (in_col - 1) // stride_col + 1
-
-        out_shape = [out_batch, out_depth, out_row, out_col]
-        # avoiding empty outputs
-        validator.check("out_batch", out_batch, "", 0, Rel.GT, self.name)
-        validator.check("out_depth", out_depth, "", 0, Rel.GT, self.name)
-        validator.check("out_row", out_row, "", 0, Rel.GT, self.name)
-        validator.check("out_col", out_col, "", 0, Rel.GT, self.name)
-        return out_shape
-
-    def infer_dtype(self, input_x):
-        """infer dtype"""
-        validator.check_tensor_dtype_valid("input_x", input_x, mstype.number_type, self.name)
-        return input_x
 
 
 class Range(PrimitiveWithInfer):
@@ -1518,6 +1485,34 @@ class NonZeroWithValueShape(Primitive):
         self.init_prim_io_names(inputs=['value', 'index', 'count'], outputs=['out_value', 'out_index'])
 
 
+class DecodeImage(PrimitiveWithInfer):
+    """
+    Returns image data that parse from string Tensor.
+
+    Inputs:
+        - **x** (Tensor), a Tensor of type string. 0-D. The jPEG, GIF, PNG, BMP-encoded image.
+
+    Outputs:
+         A Tensor of type uint8, uint16, float.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+    """
+    @prim_attr_register
+    def __init__(self, channels=0, dtype=mstype.uint8, expand_animations=False, _op_max_shape="8192,8192,3",
+                 _op_max_size=[8000000]):
+        self.init_prim_io_names(inputs=["contents"], outputs=["image"])
+        self.res_type = dtype
+
+    def infer_shape(self, x):
+        return (-1, -1, 3)
+
+    def infer_dtype(self, x):
+        return self.res_type
+
+
 class SliceGetItem(Primitive):
     """
         using SliceGetItem to get slice's attribute of 'start' 'stop' 'step'
@@ -1722,6 +1717,33 @@ class ParallelResizeBilinear(PrimitiveWithInfer):
         return {'shape': output_shape,
                 'dtype': x_dtype,
                 'value': None}
+
+
+class PartitionedCall(PrimitiveWithInfer):
+    """
+    Pass the input tensors to the subgraph and return the output tensors.
+
+    Inputs:
+        - **inputs** (Tuple), the input tensors, which will be passed to subgraph.
+
+    Outputs:
+        - outputs(Tuple), the output tensor returned by subgraph.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+    """
+    @prim_attr_register
+    def __init__(self, graph, executor_type=""):
+        self.add_prim_attr("executor_type", executor_type)
+        self.graph = graph
+
+    def infer_shape(self, *inputs):
+        return NotImplementedError
+
+    def infer_dtype(self, *inputs):
+        return NotImplementedError
 
 
 class CellBackwardHook(PrimitiveWithInfer):
@@ -2099,7 +2121,7 @@ class TopTypeof(Primitive):
             'slice': call_constant_folding(self.prim, slice(None, None, None)),
             'list': call_constant_folding(self.prim, []),
             'tuple': call_constant_folding(self.prim, ()),
-            'Tensor': call_constant_folding(self.prim, Tensor(np.ones([1,], dtype=np.float32))),
+            'Tensor': call_constant_folding(self.prim, Tensor(np.ones([1], dtype=np.float32))),
             'NoneType': call_constant_folding(self.prim, None),
             'int': call_constant_folding(self.prim, 0),
             'bool': call_constant_folding(self.prim, False),
