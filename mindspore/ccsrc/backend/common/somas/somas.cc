@@ -985,6 +985,7 @@ void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
         auto &tensor = node->output_tensors_[output_index];
         tensor->aligned_size_ = 0;
         tensor->type_ = kGraphOutput;
+        MS_LOG(WARNING) << "Graph's output node " << output_kernel->fullname_with_scope() << " " << output_index;
         count++;
       } else {
         MS_LOG(EXCEPTION) << "Graph's output node " << output_kernel->fullname_with_scope() << "'s output index"
@@ -1022,6 +1023,7 @@ void Somas::RefNodeProcess(const session::KernelGraph &graph) {
         auto output_tensor = node->output_tensors_[out_index];
         MS_EXCEPTION_IF_NULL(output_tensor);
         output_tensor->type_ = kUnion;
+        MS_LOG(WARNING) << kernel->fullname_with_scope() << " " << output_tensor->aligned_size_ << " " << output_tensor->GetLifelongString();
         total_output_size += size;
 
         if (!AnfUtils::IsRealCNodeKernel(origin_pair.first)) {
