@@ -55,6 +55,8 @@ class MIND_API Conv3D : public BaseOperator {
   void set_pad_mode(const PadMode &pad_mode);
   /// \brief Set pad.
   void set_pad(const std::vector<int64_t> &pad);
+  /// \brief Set pad list.
+  void set_pad_list(const std::vector<int64_t> &pad_list);
   /// \brief Set mode.
   void set_mode(int64_t mode);
   /// \brief Set group.
@@ -86,6 +88,10 @@ class MIND_API Conv3D : public BaseOperator {
   ///
   /// \return pad.
   std::vector<int64_t> get_pad() const;
+  /// \brief Get pad list.
+  ///
+  /// \return pad list.
+  std::vector<int64_t> get_pad_list() const;
   /// \brief Get mode.
   ///
   /// \return mode.
