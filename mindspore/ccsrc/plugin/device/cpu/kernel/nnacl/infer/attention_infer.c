@@ -16,6 +16,8 @@
 
 #include "nnacl/infer/attention_infer.h"
 #include "nnacl/infer/infer_register.h"
+#include "nnacl/attention_parameter.h"
+#include <stdio.h>
 
 int AttentionInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
@@ -23,9 +25,12 @@ int AttentionInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+  printf("Attention infer shape outputs=%ld\n", outputs_size);
+  AttentionParameter *param = (AttentionParameter *)parameter;
   const TensorC *q_input = inputs[0];
-  TensorC *output = outputs[0];
-  SetDataTypeFormat(output, q_input);
+  const TensorC *k_input = inputs[1];
+  TensorC *output0 = outputs[0];
+  SetDataTypeFormat(output0, q_input);
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
@@ -38,12 +43,27 @@ int AttentionInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   }
   int batch = (q_input->shape_size_ == 2) ? 1 : q_input->shape_[0];
   int f_seq = (q_input->shape_size_ == 2) ? q_input->shape_[0] : q_input->shape_[1];
-  int d_model = q_weight->shape_[1];
-
-  output->shape_[0] = batch;
-  output->shape_[1] = f_seq;
-  output->shape_[2] = d_model;
-  output->shape_size_ = 3;
+  int t_seq_len = k_input->shape_[1];
+  output0->shape_[0] = batch;
+  output0->shape_[1] = f_seq;
+  output0->shape_[2] = param->head_num_ * param->head_size_;
+  output0->shape_size_ = 3;
+  if (outputs_size >= 3) {
+    TensorC *output1 = outputs[1];
+    SetDataTypeFormat(output1, q_input);
+    output1->shape_[0] = batch;
+    output1->shape_[1] = param->head_num_;
+    output1->shape_[2] = param->head_size_;
+    output1->shape_[3] = t_seq_len;
+    output1->shape_size_ = 4;
+    TensorC *output2 = outputs[2];
+    SetDataTypeFormat(output2, q_input);
+    output2->shape_[0] = batch;
+    output2->shape_[1] = param->head_num_;
+    output2->shape_[2] = t_seq_len;
+    output2->shape_[3] = param->head_size_;
+    output2->shape_size_ = 4;
+  }
   return NNACL_OK;
 }
 
