@@ -38,10 +38,10 @@ int NormalizeBeginPos(int begin_pos, int dim_len) {
   return std::min(begin_pos, dim_len - 1);
 }
 
-void SliceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  cnode_ptr_ = kernel_node;
+bool SliceCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                             const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
   static const std::unordered_map<TypeId, int> type_size_map = {{kNumberTypeBool, sizeof(bool)},
                                                                 {kNumberTypeInt8, sizeof(int8_t)},
                                                                 {kNumberTypeInt16, sizeof(int16_t)},
@@ -56,34 +56,13 @@ void SliceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
                                                                 {kNumberTypeFloat16, sizeof(float16)},
                                                                 {kNumberTypeComplex64, sizeof(std::complex<float>)},
                                                                 {kNumberTypeComplex128, sizeof(std::complex<double>)}};
-  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  if (input_shape.size() > DIMENSION_8D || input_shape.empty()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of input tensor must be in range [1D, 8D], but got " << input_shape.size()
-                      << "D.";
-  }
-
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  // begin and size are const input
-  if (input_num == 1) {
-    auto size = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, SIZE);
-    auto begin = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, BEGIN);
-    if (begin.size() != input_shape.size() || size.size() != input_shape.size()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the lengths of 'begin' and 'size' must be equal to "
-                           "the dimension of input tensor, but got the length of 'begin' "
-                        << begin.size() << ", the length of 'size' " << size.size()
-                        << "and the dimension of input tensor " << input_shape.size();
-    }
-    InitSliceParam(input_shape, begin, size);
-  }
-
-  TypeId dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+  TypeId dtype = inputs[0]->GetDtype();
   auto size_pair = type_size_map.find(dtype);
   if (size_pair == type_size_map.end()) {
     MS_LOG(EXCEPTION) << "Slice supports type in type_size_map, but got " << TypeIdToType(dtype)->ToString();
   }
   data_size_ = size_pair->second;
+  return true;
 }
 
 void SliceCpuKernelMod::InitSliceParam(const ShapeVector &input_shape, const std::vector<int64_t> &begin,
@@ -116,6 +95,40 @@ void SliceCpuKernelMod::InitSliceParam(const ShapeVector &input_shape, const std
     }
   }
   slice_param_.param_length_ = DIMENSION_8D;
+}
+
+int SliceCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                              const std::vector<KernelTensorPtr> &outputs,
+                              const std::map<uint32_t, tensor::TensorPtr> &) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSliceInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num_, kernel_name_);
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::Slice>(base_operator);
+  int ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  auto input_shape = inputs[0]->GetShapeVector();
+  if (input_shape.size() > DIMENSION_8D || input_shape.empty()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dimension of input tensor must be in range [1D, 8D], but got " << input_shape.size()
+                      << "D.";
+  }
+
+  size_t input_num = inputs.size();
+  // begin and size are const input
+  if (input_num == 1) {
+    auto size = kernel_ptr->get_size();
+    auto begin = kernel_ptr->get_begin();
+    if (begin.size() != input_shape.size() || size.size() != input_shape.size()) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the lengths of 'begin' and 'size' must be equal to "
+                           "the dimension of input tensor, but got the length of 'begin' "
+                        << begin.size() << ", the length of 'size' " << size.size()
+                        << "and the dimension of input tensor " << input_shape.size();
+    }
+    InitSliceParam(input_shape, begin, size);
+  }
+  return KRET_OK;
 }
 
 void SliceSimpleDim2(const int8_t *input, int8_t *output, const SliceParameter *param, int data_size, size_t row_size) {
