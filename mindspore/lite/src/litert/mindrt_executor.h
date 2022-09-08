@@ -33,7 +33,7 @@ class MindrtExecutor : public Executor {
  public:
   explicit MindrtExecutor(std::unordered_map<Tensor *, Tensor *> *output_map,
                           std::unordered_map<Tensor *, Tensor *> *input_map)
-      : isolate_output_map_(output_map), isolate_input_map_(input_map) {}
+      : Executor(output_map, input_map) {}
   virtual ~MindrtExecutor() { MindrtTerminate(op_actors_, actor_mgr_); }
 
   int Prepare(const std::vector<kernel::KernelExec *> &kernels, const std::vector<Tensor *> &inputs,
@@ -46,8 +46,6 @@ class MindrtExecutor : public Executor {
   int Resize(const std::vector<mindspore::lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims) override;
 
  private:
-  int TransferGraphOutput();
-  void FreeOutputTensor();
   std::unordered_map<void *, std::set<std::pair<AID, size_t>>> BuildReceiverMap();
 
  protected:
@@ -59,8 +57,6 @@ class MindrtExecutor : public Executor {
   std::vector<std::shared_ptr<LiteOpActor>> op_actors_;
   std::vector<OpDataPtr<Tensor>> input_data_;
   std::vector<OpDataPtr<Tensor>> output_data_;
-  std::unordered_map<Tensor *, Tensor *> *isolate_output_map_;
-  std::unordered_map<Tensor *, Tensor *> *isolate_input_map_;
   std::shared_ptr<ActorMgr> actor_mgr_;
 };
 

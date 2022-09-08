@@ -22,9 +22,6 @@
 #include "include/errorcode.h"
 #include "src/common/common.h"
 #include "src/common/tensor_util.h"
-#ifdef ENABLE_FP16
-#include "nnacl/base/cast_base.h"
-#endif
 #include "src/litert/kernel_exec_util.h"
 
 namespace mindspore::lite {
@@ -243,65 +240,6 @@ int MindrtExecutor::Prepare(const std::vector<kernel::KernelExec *> &kernels, co
     return ret;
   }
   return RET_OK;
-}
-
-int MindrtExecutor::TransferGraphOutput() {
-  for (auto tensor_map : *isolate_output_map_) {
-    auto dst_tensor = tensor_map.second;
-    auto src_tensor = tensor_map.first;
-    if (dst_tensor->data_type() == kNumberTypeGLUInt && src_tensor->data_type() == kNumberTypeGLUInt) {
-      continue;
-    }
-    dst_tensor->set_shape(src_tensor->shape());
-    /* dst tensor free in FreeOutputTensor */
-#ifdef ENABLE_FP16
-    if (src_tensor->data_type() == kNumberTypeFloat16) {
-      auto ret = dst_tensor->MallocData();
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "MallocData failed";
-        return ret;
-      }
-      Fp16ToFloat32(reinterpret_cast<float16_t *>(src_tensor->MutableData()),
-                    reinterpret_cast<float *>(dst_tensor->data()), dst_tensor->ElementsNum());
-    } else {
-#endif
-      if (dst_tensor->allocator() != src_tensor->allocator()) {
-        dst_tensor->set_allocator(src_tensor->allocator());
-      }
-      if (src_tensor->allocator() != nullptr) {
-        dst_tensor->set_data(src_tensor->data());
-        dst_tensor->set_own_data(src_tensor->own_data());
-      } else {
-        dst_tensor->set_data(src_tensor->data());
-        src_tensor->set_data(nullptr);
-      }
-#ifdef ENABLE_FP16
-    }
-#endif
-    src_tensor->DecRefCount();
-  }
-  return RET_OK;
-}
-
-void MindrtExecutor::FreeOutputTensor() {
-  for (auto tensor_map : *isolate_output_map_) {
-    auto src_tensor = tensor_map.first;
-    auto dst_tensor = tensor_map.second;
-    if (dst_tensor->data_type() == kNumberTypeGLUInt && src_tensor->data_type() == kNumberTypeGLUInt) {
-      continue;
-    }
-    if (dst_tensor->allocator() != nullptr) {
-      dst_tensor->FreeData();
-    } else {
-      if (dst_tensor->data_type() == src_tensor->data_type()) {
-        /* user set graph-output-tensor from outside */
-        src_tensor->set_data(dst_tensor->data());
-        src_tensor->set_own_data(false);
-        src_tensor->set_allocator(nullptr);
-      }
-    }
-  }
-  return;
 }
 
 int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
