@@ -1428,7 +1428,7 @@ class GLU(Cell):
         >>> print(res_glu.dtype)
             Float32
     """
-	def __init__(self, axis=-1):               
+    def __init__(self, axis=-1):               
         super(GLU, self).__init__()             
         self.glu = P.GLU(axis)                   
 
