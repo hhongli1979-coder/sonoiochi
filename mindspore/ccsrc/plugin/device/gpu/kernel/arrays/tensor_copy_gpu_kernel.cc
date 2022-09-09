@@ -21,16 +21,20 @@
 
 namespace mindspore {
 namespace kernel {
-bool TensorCopyGpuKernelMod::Init(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  kernel_node_ = node;
 
-  auto input_type = AnfAlgo::GetInputDeviceDataType(node, 0);
-  auto input_shapes = AnfAlgo::GetInputDeviceShape(node, 0);
-  auto output_type = AnfAlgo::GetOutputDeviceDataType(node, 0);
-  auto output_shapes = AnfAlgo::GetOutputDeviceShape(node, 0);
+bool TensorCopyGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                      const std::vector<KernelTensorPtr> &inputs,
+                                      const std::vector<KernelTensorPtr> &outputs) {
+  MS_ERROR_IF_NULL_W_RET_VAL(base_operator, false);
+  kernel_name_ = base_operator->name();
+
+  auto input_shapes = inputs.at(kIndex0)->GetShapeVector();
+  auto output_shapes = outputs.at(kIndex0)->GetShapeVector();
+  auto input_type = inputs.at(kIndex0)->GetDtype();
+  auto output_type = outputs.at(kIndex0)->GetDtype();
+
   if ((input_type != output_type) || (input_shapes != output_shapes)) {
-    MS_LOG(EXCEPTION) << "The input and output check invalid, kernel: " << node->fullname_with_scope();
+    MS_LOG(ERROR) << "The input and output check invalid, kernel: " << kernel_name_;
   }
 
   copy_size_ = GetTypeByte(TypeIdToType(input_type));
@@ -39,12 +43,23 @@ bool TensorCopyGpuKernelMod::Init(const CNodePtr &node) {
   return true;
 }
 
+int TensorCopyGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                              const std::vector<KernelTensorPtr> &inputs,
+                                              const std::vector<KernelTensorPtr> &outputs,
+                                              const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  int ret;
+  if ((ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost)) != KRET_OK) {
+    return ret;
+  }
+  return KRET_OK;
+}
+
 void TensorCopyGpuKernelMod::InitSizeLists() {
   input_size_list_.push_back(copy_size_);
   output_size_list_.push_back(copy_size_);
 }
 
-bool TensorCopyGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+bool TensorCopyGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   auto input = GetDeviceAddress<void>(inputs, 0);
   auto output = GetDeviceAddress<void>(outputs, 0);
@@ -53,7 +68,6 @@ bool TensorCopyGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
     kernel_node_,
     cudaMemcpyAsync(output, input, copy_size_, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
     "Copy value failed.");
-
   return true;
 }
 }  // namespace kernel
