@@ -46,6 +46,7 @@ from .. import functional as F
 from .. import operations as P
 from .._utils.utils import is_shape_unknown
 from ..operations import _grad_ops as G
+from mindspore.ops._grad.grad_base import create_tensor_by_element
 
 
 @constexpr
@@ -416,9 +417,51 @@ def get_bprop_extract_volume_patches(self):
     cast = P.Cast()
     matmul = P.MatMul()
     _, _, ksize_d, ksize_h, ksize_w = self.kernel_size
+    range_ = P.Range()
+    dyn_shape_op = P.TensorShape()
+    ones_like = P.OnesLike()
+
+    def _dyn_extract_volume_patches(x, out, dout):
+        x_shape = dyn_shape_op(x)
+        out_shape = dyn_shape_op(out)
+        x_n, x_c, x_d, x_h, x_w = x_shape[0], x_shape[1], x_shape[2], x_shape[3], x_shape[4]
+        x_indices_num = 1 + x_d * x_h * x_w
+        x_idx = range_(cast(1, mstype.float16), cast(x_indices_num, mstype.float16), cast(1, mstype.float16))
+        x_idx = P.Reshape()(x_idx, create_tensor_by_element(1, 1, x_d, x_h, x_w))
+        x_idx_patched = extract_volume_patches(x_idx)
+        x_idx_patched = P.Transpose()(x_idx_patched, (0, 2, 3, 4, 1))
+        x_idx_patched = cast(x_idx_patched, mstype.int32)
+
+        out_d, out_h, out_w = out_shape[2], out_shape[3], out_shape[4]
+        out_indices_num = out_d * out_h * out_w * ksize_d * ksize_h * ksize_w
+        out_idx = range_(cast(0, mstype.int32), cast(out_indices_num, mstype.int32), cast(1, mstype.int32))
+        out_idx = P.Reshape()(out_idx, create_tensor_by_element((1, out_d, out_h, out_w, ksize_d * ksize_h * ksize_w)))
+
+        idx_tensor = concat((expend_dims(x_idx_patched, -1), expend_dims(out_idx, -1)))
+        idx_map = P.Reshape()(idx_tensor, (-1, 2))
+        sp_shape = create_tensor_by_element((x_indices_num, out_indices_num))
+        update = cast(ones_like(out_idx), dtype(dout))
+        sp_mat_full = scatter_nd(idx_map, update, sp_shape)
+        begin = create_tensor_by_element((1, 0))
+        size = create_tensor_by_element((x_indices_num - 1, out_indices_num))
+        sp_tensor = slice_op(sp_mat_full, begin, size)
+
+        grad = P.Transpose()(dout, (0, 2, 3, 4, 1))
+        grad = P.Reshape()(grad, create_tensor_by_element((x_n, out_d, out_h, out_w, ksize_d,
+                                                               ksize_h, ksize_w, x_c)))
+        grad_expended = P.Transpose()(grad, (1, 2, 3, 4, 5, 6, 0, 7))
+        grad_flat = P.Reshape()(grad_expended,
+                                create_tensor_by_element((out_d * out_h * out_w * ksize_d * ksize_h * ksize_w, x_n * x_c)))
+        jac = matmul(sp_tensor, grad_flat)
+        dx = P.Reshape()(jac, create_tensor_by_element((x_d, x_h, x_w, x_n, x_c)))
+        dx = P.Transpose()(dx, (3, 4, 0, 1, 2))
+        return (dx,)
 
     def bprop(x, out, dout):
         x_shape = P.Shape()(x)
+        out_shape = P.Shape()(out)
+        if is_shape_unknown(x_shape) or is_shape_unknown(out_shape):
+            return _dyn_extract_volume_patches(x, out, dout)
         x_n, x_c, x_d, x_h, x_w = x_shape
         x_indices_num = 1 + x_d * x_h * x_w
         x_idx = cast(F.tuple_to_array(range(1, x_indices_num)), mstype.float16)
@@ -427,7 +470,6 @@ def get_bprop_extract_volume_patches(self):
         x_idx_patched = P.Transpose()(x_idx_patched, (0, 2, 3, 4, 1))
         x_idx_patched = cast(x_idx_patched, mstype.int32)
 
-        out_shape = P.Shape()(out)
         _, _, out_d, out_h, out_w = out_shape
         out_indices_num = out_d * out_h * out_w * ksize_d * ksize_h * ksize_w
         out_idx = F.tuple_to_array(range(0, out_indices_num))

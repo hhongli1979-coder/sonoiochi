@@ -56,6 +56,8 @@ from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
 from ..operations.math_ops import TridiagonalMatMul
 from ..operations.math_ops import Logit
+from ..operations._inner_ops import DynamicBroadcastGradientArgs
+from .._utils.utils import is_shape_unknown
 
 
 transpose = P.Transpose()
@@ -500,11 +502,18 @@ def get_bprop_log_matrix_determinant(self):
     """Generate bprop for LogMatrixDeterminant"""
     inverse_op = P.MatrixInverse(adjoint=True)
     shape_op = P.Shape()
+    stack = P.Stack(axis=-1)
+    dyn_shape_op = P.TensorShape()
     reshape = P.Reshape()
 
     def bprop(x, out, dout):
         x_adj_inv = inverse_op(x)
-        multipliers = reshape(dout[1], shape_op(out[1]) + (1, 1))
+        if is_shape_unknown(out[1]):
+            const_value = F.cast(F.scalar_to_array(1.0), mstype.int64)
+            new_shape = stack((dyn_shape_op(out[1]), const_value, const_value))
+            multipliers = reshape(dout[1], new_shape)
+        else:
+            multipliers = reshape(dout[1], shape_op(out[1]) + (1, 1))
         dx = multipliers * x_adj_inv
         return (dx,)
 
@@ -937,6 +946,7 @@ def get_bprop_bernoulli(self):
 def get_bprop_igamma(self):
     """Grad definition for `Igamma` operation."""
     shape_ = P.Shape()
+    dyn_shape_ = P.TensorShape()
     igammagrada = G.IgammaGradA()
     lgamma = nn.LGamma()
     log_ = P.Log()
@@ -947,7 +957,12 @@ def get_bprop_igamma(self):
     def bprop(a, x, out, dout):
         sa = shape_(a)
         sx = shape_(x)
-        ra, rx = broadcast_gradient_args(sa, sx)
+        if is_shape_unknown(sa) or is_shape_unknown(sx):
+            sa = dyn_shape_(a)
+            sx = dyn_shape_(x)
+            ra, rx = DynamicBroadcastGradientArgs()(sa, sx)
+        else:
+            ra, rx = broadcast_gradient_args(sa, sx)
         partial_a = igammagrada(a, x)
         partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
         if ra != ():
@@ -967,6 +982,7 @@ def get_bprop_igamma(self):
 def get_bprop_igammac(self):
     """Grad definition for `Igammac` operation."""
     shape_ = P.Shape()
+    dyn_shape_ = P.TensorShape()
     igammagrada = G.IgammaGradA()
     lgamma = nn.LGamma()
     log_ = P.Log()
@@ -978,7 +994,12 @@ def get_bprop_igammac(self):
     def bprop(a, x, out, dout):
         sa = shape_(a)
         sx = shape_(x)
-        ra, rx = broadcast_gradient_args(sa, sx)
+        if is_shape_unknown(sa) or is_shape_unknown(sx):
+            sa = dyn_shape_(a)
+            sx = dyn_shape_(x)
+            ra, rx = DynamicBroadcastGradientArgs()(sa, sx)
+        else:
+            ra, rx = broadcast_gradient_args(sa, sx)
         partial_a = igammagrada(a, x)
         partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
         if ra != ():

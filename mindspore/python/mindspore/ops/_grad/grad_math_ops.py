@@ -426,12 +426,9 @@ def get_bprop_xdivy(self):
 @bprop_getters.register(P.Floor)
 def get_bprop_floor(self):
     """Grad definition for `floor` operation."""
-    fill_ = P.Fill()
-    shape_ = P.Shape()
-    dtype_ = P.DType()
 
     def bprop(x, out, dout):
-        bc_x = fill_(dtype_(x), shape_(x), 0.)
+        bc_x = zeros_like(x)
         return (bc_x,)
 
     return bprop
@@ -440,12 +437,9 @@ def get_bprop_floor(self):
 @bprop_getters.register(P.Ceil)
 def get_bprop_ceil(self):
     """Grad definition for `ceil` operation."""
-    fill_ = P.Fill()
-    shape_ = P.Shape()
-    dtype_ = P.DType()
 
     def bprop(x, out, dout):
-        bc_x = fill_(dtype_(x), shape_(x), 0.)
+        bc_x = zeros_like(x)
         return (bc_x,)
 
     return bprop

@@ -17,6 +17,7 @@
 
 import numpy as np
 import mindspore as ms
+from mindspore import Tensor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _grad_ops as G
@@ -25,7 +26,7 @@ from mindspore.ops.operations.array_ops import Fills, NonZero
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.functional import broadcast_gradient_args
 from mindspore.ops import functional as F
-from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops._grad.grad_base import bprop_getters, convert_to_tensor, dyn_rank
 from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import RowTensor
@@ -471,12 +472,69 @@ def _regenerate_output_shape(x_shp, ind_shp, axis):
     return out_shape
 
 
+def _dyn_regenerate_output_shape(x_shp, ind_shp, axis):
+    """Get reshape new_shape"""
+    rank = dyn_shape_op(x_shp)[0]
+    if axis < 0:
+        axis += rank
+    out_shape = P.Concat(0)((x_shp[:axis], ind_shp, x_shp[axis + 1:]))
+    return out_shape
+
+
+def _dyn_generate_shape_index(out_shape, indices_shape, axis):
+    """Get tranpose order"""
+    out_rank = dyn_shape_op(out_shape)[0]
+    ind_rank = dyn_shape_op(indices_shape)[0]
+    if axis < 0:
+        axis += out_rank - ind_rank + 1
+    perm_part1 = P.Range()(F.cast(axis, mstype.int32), F.cast(axis + ind_rank, mstype.int32), F.cast(1, mstype.int32))
+    index = P.Range()(F.cast(0, mstype.int32), F.cast(out_rank, mstype.int32), F.cast(1, mstype.int32))
+    perm = P.Concat(0)((perm_part1, index[:axis], index[axis + ind_rank:]))
+    return perm
+
+
+def _dyn_generate_inverse_index(x_shp, axis):
+    """Get tranpose order"""
+    x_rank = dyn_shape_op(x_shp)[0]
+    index = P.Range()(F.cast(0, mstype.int32), F.cast(x_rank, mstype.int32), F.cast(1, mstype.int32))
+    if axis < 0:
+        axis += x_rank
+    perm = P.Concat(0)((index[1: 1 + axis], Tensor([0], dtype=mstype.int32), index[1 + axis:]))
+    return perm
+
+
 @bprop_getters.register(P.Gather)
 @bprop_getters.register(P.GatherV2)
 def get_bprop_gather_v2(self):
     """Generate bprop for GatherV2"""
 
+    def _dyn_bprop_gather_v2(x, indices, axis, dout):
+        """dyn shape bprop for GatherV2"""
+        orig_indices = indices
+        x_shp = dyn_shape_op(x)
+        ind_shp = dyn_shape_op(indices)
+        out_shp = dyn_shape_op(dout)
+
+        if dyn_rank(dout) == 0:
+            dout = P.ExpandDims()(dout, -1)
+        if dyn_rank(indices) == 0:
+            indices = P.ExpandDims()(indices, -1)
+            out_shp = _dyn_regenerate_output_shape(x_shp, ind_shp, axis)
+            dout = reshape(dout, out_shp)
+
+        # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
+        perm_1 = _dyn_generate_shape_index(out_shp, ind_shp, axis)
+        values_transpose = transpose(dout, perm_1)
+        params_grad = unsorted_segment_sum(values_transpose, indices, x_shp[axis])
+        perm_2 = _dyn_generate_inverse_index(x_shp, axis)
+        params_grad = transpose(params_grad, perm_2)
+        return params_grad, zeros_like(orig_indices), zeros_like(axis)
+
     def bprop(x, indices, axis, out, dout):
+        is_mutable, axis = convert_to_tensor(axis)
+        if is_shape_unknown(shape_op(x)) or is_shape_unknown(indices) or is_shape_unknown(axis) \
+            or is_shape_unknown(dout) or is_mutable:
+            return _dyn_bprop_gather_v2(x, indices, axis, dout)
         orig_indices = indices
         if F.rank(dout) == 0:
             dout = P.ExpandDims()(dout, -1)

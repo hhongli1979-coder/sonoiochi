@@ -25,6 +25,7 @@ from mindspore.ops import functional as F
 from mindspore.nn.cell import Cell
 from mindspore.common import dtype as mstype
 from mindspore._checkparam import Validator as validator
+from mindspore.ops._utils.utils import is_shape_unknown
 
 __all__ = ['ReduceLogSumExp',
            'Range',
@@ -239,6 +240,7 @@ class LGamma(Cell):
         self.log1p = P.Log1p()
         self.abs = P.Abs()
         self.shape = P.Shape()
+        self.dyn_shape = P.TensorShape()
         self.dtype = P.DType()
         self.fill = P.Fill()
         self.floor = P.Floor()
@@ -249,11 +251,15 @@ class LGamma(Cell):
         self.select = P.Select()
         self.sin = P.Sin()
         self.isfinite = P.IsFinite()
+        self.ones_like= P.OnesLike()
 
     def construct(self, x):
         input_dtype = self.dtype(x)
         _check_input_dtype("x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
-        infinity = self.fill(input_dtype, self.shape(x), self.inf)
+        if is_shape_unknown(self.shape(x)):
+            infinity = self.ones_like(x) * F.cast(self.inf, input_dtype)
+        else:
+            infinity = self.fill(input_dtype, self.shape(x), self.inf)
 
         need_to_reflect = self.less(x, 0.5)
         neg_input = -x
