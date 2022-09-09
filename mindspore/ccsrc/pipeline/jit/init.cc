@@ -198,6 +198,8 @@ PYBIND11_MODULE(_c_expression, m) {
               py::arg("key_len") = py::int_(0), py::arg("dec_mode") = py::str("AES-GCM"),
               py::arg("decrypt") = py::none(), "Load model as Graph.");
 
+  (void)m.def("load_onnx", &mindspore::pipeline::LoadOnnx, py::arg("file_name"), "Load onnx model as Graph.");
+
   (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
   (void)m.def("get_dyn_shape", &mindspore::pynative::GetDynShape, "Get Dynamic Shape of Tensor");
   (void)m.def("call_constant_folding", &mindspore::pynative::CallConstantFolding, "Call Constant Folding Primitive");

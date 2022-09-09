@@ -342,39 +342,48 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(graph);
   auto tensor_data_size = input_tensor->data().nbytes();
+  MS_LOG(INFO) << "UpdateDeviceAddressForDataNode: tensor_data_size: " << tensor_data_size;
   auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(input_node);
   auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetPtr() == nullptr) {
-    if (graph->is_dynamic_shape()) {
-      auto device_format = device_address->format();
-      static const std::set<std::string> kNormalFormat = {
-        kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
-      };
-      if (kNormalFormat.find(device_format) != kNormalFormat.end()) {
-        device_address->SetSize(tensor_data_size);
-      } else {
-        // Size of 5D format device_address is larger than tensor_data_size.
-        UpdateDataNodeDeviceAddressSize(input_node, input_tensor, device_address);
-      }
+    MS_LOG(INFO) << "UpdateDeviceAddressForDataNode: device_address is nullptr";
+    //    if (graph->is_dynamic_shape()) {
+    MS_LOG(INFO) << "UpdateDeviceAddressForDataNode: graph is dynamic shape";
+    auto device_format = device_address->format();
+    static const std::set<std::string> kNormalFormat = {
+      kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
+    };
+    if (kNormalFormat.find(device_format) != kNormalFormat.end()) {
+      MS_LOG(INFO) << "UpdateDeviceAddressForDataNode: NormalFormat";
+      device_address->SetSize(tensor_data_size);
+    } else {
+      MS_LOG(INFO) << "UpdateDeviceAddressForDataNode: UnNormalFormat";
+      // Size of 5D format device_address is larger than tensor_data_size.
+      UpdateDataNodeDeviceAddressSize(input_node, input_tensor, device_address);
     }
+    //    }
   }
+  MS_LOG(INFO) << "UpdateDeviceAddressForDataNode: set size end.";
   // If tensor address and device address are different (heterogeneous scenarios), or device address is persisted
   // Update device address data in data source actor process.
   if (device_address->is_ptr_persisted() ||
       (tensor_address != nullptr && (tensor_address->GetDeviceType() != device_address->GetDeviceType() ||
                                      tensor_address->format() != device_address->format() ||
                                      tensor_address->type_id() != device_address->type_id()))) {
+    MS_LOG(INFO) << "UpdateDeviceAddressForDataNode: heterogeneout scenarios.";
     return;
   }
   if (tensor_address != nullptr) {
     // Assign tensor address to input data node and set `ref_count` to `SIZE_MAX` for avoiding clean
+    MS_LOG(INFO) << "UpdateDeviceAddressForDataNode: tensor_address ========.";
     AnfAlgo::SetOutputAddr(tensor_address, 0, input_node.get());
     tensor_address->SetNodeIndex(input_node, 0);
     tensor_address->set_original_ref_count(SIZE_MAX);
     tensor_address->ResetRefCount();
   }
+  MS_LOG(INFO) << "UpdateDeviceAddressForDataNode: fun run end ========.";
 }
 
 void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<TensorPtr>> &input_tensors) {
@@ -414,6 +423,13 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     SyncTensorTrunk(input_tensors);
     SetInitTensorsIfNeeded(input_tensors);
     try {
+      MS_LOG(INFO) << "PrepareData================";
+      for (auto &v : input_tensors) {
+        for (auto &t : v) {
+          MS_LOG(INFO) << " data size: " << t->DataSize();
+          MS_LOG(INFO) << " data bytes: " << t->data().nbytes();
+        }
+      }
       PrepareDataForDeviceTensorStore(input_tensors, context);
       PrepareDataForHostTensorQueue(input_tensors, context);
     } catch (const std::exception &e) {

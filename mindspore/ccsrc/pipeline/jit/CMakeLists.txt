@@ -31,4 +31,5 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
+include_directories(${TOP_DIR}/mindspore/lite)
 add_library(_mindspore_pipeline_jit_obj OBJECT ${_PIPELINE_SRC_FILES})

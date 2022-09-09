@@ -463,11 +463,72 @@ class TensorDataImpl : public TensorData {
     return stringifier.ToString(type, shape, use_comma);
   }
 
- private:
+ protected:
   size_t ndim_{0};
   size_t data_size_{0};
   std::unique_ptr<T[]> data_;
 };
+
+// String Tensor
+class StringTensorData : public TensorDataImpl<uint8_t> {
+ public:
+  StringTensorData(const ShapeVector &shape, size_t mem_size) : TensorDataImpl<uint8_t>(shape), mem_size_(mem_size) {}
+  ~StringTensorData() override = default;
+
+  ssize_t itemsize() const override { return 0; }
+
+  ssize_t nbytes() const override { return mem_size_; }
+
+  void *data() override {
+    if (data_ == nullptr) {
+      if (mem_size_ > INT32_MAX) {
+        MS_LOG(WARNING) << "Try to alloca a large memory, size is:" << mem_size_;
+      }
+      // Lazy allocation.
+      data_ = std::make_unique<uint8_t[]>(mem_size_);
+    }
+    return data_.get();
+  }
+
+  bool equals(const TensorDataImpl<uint8_t> &other) const override {
+    auto ptr = &other;
+    if (ptr == this) {
+      return true;
+    }
+
+    auto string_tensor_ptr = dynamic_cast<const StringTensorData *>(ptr);
+    if (string_tensor_ptr == nullptr) {
+      return false;
+    }
+    if (data_ == nullptr || string_tensor_ptr->data_ == nullptr) {
+      return false;
+    }
+    return (ndim_ == string_tensor_ptr->ndim_) && (mem_size_ == string_tensor_ptr->mem_size_) &&
+           std::equal(data_.get(), data_.get() + mem_size_, string_tensor_ptr->data_.get());
+  }
+
+  bool equals(const TensorData &other) const override {
+    // Not same type, compare data byte by byte.
+    return TensorData::equals(other);
+  }
+
+  std::string ToString(TypeId type, const ShapeVector &shape, bool use_comma) const override {
+    uint8_t *p = (uint8_t *)data_.get();
+    std::string value;
+    for (size_t i = 0; i < mem_size_; ++i) {
+      value += std::to_string(static_cast<int>(p[i])) + " ";
+    }
+    return "String Tensor size " + std::to_string(mem_size_) + " value: " + value;
+  }
+
+ private:
+  size_t mem_size_;
+};
+
+TensorDataPtr CreateStringTensorData(const ShapeVector &shape, size_t mem_size) {
+  MS_LOG(INFO) << "CreateStringTensorData mem_size: " << mem_size;
+  return std::make_shared<StringTensorData>(shape, mem_size);
+}
 
 // Tensor chunk data.
 template <typename T>

@@ -21,6 +21,7 @@
 #include "tools/converter/ops/ops_def.h"
 #include "tools/common/tensor_util.h"
 #include "nnacl/op_base.h"
+#include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -43,6 +44,19 @@ STATUS OnnxConstantParser::AddDataInfoAttr(const onnx::TensorProto &onnx_const_t
     MS_LOG(ERROR) << "get value failed.";
     return RET_ERROR;
   }
+  if (data_type == TypeId::kNumberTypeInt64) {
+    auto new_tensor_info = std::make_shared<tensor::Tensor>(TypeId::kNumberTypeInt32, shape_vector);
+    int data_count = 1;
+    for (const auto &dat : shape_vector) {
+      if (INT_MUL_OVERFLOW(data_count, static_cast<int>(dat))) {
+        MS_LOG(EXCEPTION) << "Int mul overflow.";
+      }
+      data_count *= static_cast<int>(dat);
+    }
+    (void)opt::CopyTensorDataFromTensorInfo(tensor_info, new_tensor_info, data_count);
+    tensor_info = new_tensor_info;
+  }
+
   prim->set_attr("const_data", tensor_info);
   return RET_OK;
 }

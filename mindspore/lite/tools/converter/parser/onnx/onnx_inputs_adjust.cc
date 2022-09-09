@@ -57,8 +57,7 @@ STATUS AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int
   }
   if (value_ptr != nullptr) {
     auto value_data = GetValue<std::vector<int32_t>>(value_ptr);
-    auto param_node =
-      opt::BuildIntVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+    auto param_node = opt::BuildIntVecValueNode(value_data);
     inputs.push_back(param_node);
     auto manager = func_graph->manager();
     MS_CHECK_TRUE_MSG(manager != nullptr, RET_ERROR, "funcgraph has no manager");
@@ -166,14 +165,14 @@ STATUS ReplaceConstant(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
     MS_LOG(ERROR) << "valueptr is not tensor::Tensorptr.";
     return lite::RET_ERROR;
   }
-  auto param_node = opt::BuildParameterNode(func_graph, tensor_info_ptr, cnode->fullname_with_scope());
-  if (param_node == nullptr) {
+  auto param_vnode = opt::BuildParameterVNode(tensor_info_ptr);
+  if (param_vnode == nullptr) {
     MS_LOG(ERROR) << "convert constant to param node failed.";
     return lite::RET_ERROR;
   }
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);
-  if (!manager->Replace(cnode, param_node)) {
+  if (!manager->Replace(cnode, param_vnode)) {
     MS_LOG(ERROR) << "Replace param node failed.";
     return RET_ERROR;
   }
@@ -305,7 +304,7 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
       for (int i = 0; i < size; ++i) {
         steps.push_back(1);
       }
-      auto new_param_node = opt::BuildIntVecParameterNode(func_graph, steps, cnode->fullname_with_scope() + "_steps");
+      auto new_param_node = opt::BuildIntVecValueNode(steps);
       if (new_param_node == nullptr) {
         MS_LOG(ERROR) << "new a parameter node failed.";
         return lite::RET_ERROR;

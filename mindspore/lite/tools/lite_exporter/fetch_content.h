@@ -65,9 +65,10 @@ int RemoveIfDepend(const CNodePtr &cnode);
 int RemoveIfMakeTuple(const CNodePtr &cnode);
 
 // Notes:The op_parameter allocates memory through malloc, and may need to manually free op_parameter.
-int FetchOpParameterFromNode(const AnfNodePtr &node, OpParameter **op_parameter);
+// int FetchOpParameterFromNode(const AnfNodePtr &node, OpParameter **op_parameter);
 
-int FetchOpParameterFromFuncGraph(const FuncGraphPtr &func_graph, std::map<std::string, OpParameter *> *op_parameters);
+// int FetchOpParameterFromFuncGraph(const FuncGraphPtr &func_graph, std::map<std::string, OpParameter *>
+// *op_parameters);
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_LITE_EXPORTER_FETCH_CONTENT_H_

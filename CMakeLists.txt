@@ -122,6 +122,13 @@ include(${CMAKE_SOURCE_DIR}/cmake/init.cmake)
 add_subdirectory(mindspore/ccsrc)
 add_subdirectory(mindspore/core)
 
+set(VERSION_STR "1.8.0" CACHE STRING "get from version")
+
+add_definitions(-DVERSION_STR=\"${VERSION_STR}\")
+#add_subdirectory(mindspore/lite/tools/converter)
+add_subdirectory(mindspore/lite/tools/converter/parser/onnx)
+add_subdirectory(mindspore/lite/tools/converter/registry)
+
 if(ENABLE_TESTCASES OR ENABLE_CPP_ST)
     add_subdirectory(tests)
 endif()

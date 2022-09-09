@@ -39,6 +39,33 @@ namespace lite {
 namespace {
 const int MAXIMUM_NUMBERS_OF_FOLDER = 1000;
 
+std::string RealPath(const char *path) {
+  if (path == nullptr) {
+    MS_LOG(ERROR) << "path is nullptr";
+    return "";
+  }
+  if ((strlen(path)) >= PATH_MAX) {
+    MS_LOG(ERROR) << "path is too long";
+    return "";
+  }
+  auto resolved_path = std::make_unique<char[]>(PATH_MAX);
+  if (resolved_path == nullptr) {
+    MS_LOG(ERROR) << "new resolved_path failed";
+    return "";
+  }
+#ifdef _WIN32
+  char *real_path = _fullpath(resolved_path.get(), path, PATH_MAX);
+#else
+  char *real_path = realpath(path, resolved_path.get());
+#endif
+  if (real_path == nullptr || strlen(real_path) == 0) {
+    MS_LOG(ERROR) << "file path not exists: " << path;
+    return "";
+  }
+  std::string res = resolved_path.get();
+  return res;
+}
+
 inline int AccessFile(const std::string &file_path, int access_mode) {
 #ifdef _WIN32
   return _access(file_path.c_str(), access_mode);
@@ -187,32 +214,6 @@ char *ReadFile(const char *file, size_t *size) {
   return buf;
 }
 
-std::string RealPath(const char *path) {
-  if (path == nullptr) {
-    MS_LOG(ERROR) << "path is nullptr";
-    return "";
-  }
-  if ((strlen(path)) >= PATH_MAX) {
-    MS_LOG(ERROR) << "path is too long";
-    return "";
-  }
-  auto resolved_path = std::make_unique<char[]>(PATH_MAX);
-  if (resolved_path == nullptr) {
-    MS_LOG(ERROR) << "new resolved_path failed";
-    return "";
-  }
-#ifdef _WIN32
-  char *real_path = _fullpath(resolved_path.get(), path, PATH_MAX);
-#else
-  char *real_path = realpath(path, resolved_path.get());
-#endif
-  if (real_path == nullptr || strlen(real_path) == 0) {
-    MS_LOG(ERROR) << "file path not exists: " << path;
-    return "";
-  }
-  std::string res = resolved_path.get();
-  return res;
-}
 
 int CreateOutputDir(std::string *file_path) {
   if (file_path->empty()) {

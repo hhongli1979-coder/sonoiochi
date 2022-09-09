@@ -28,7 +28,7 @@
 #include "ops/tuple_get_item.h"
 #include "tools/common/tensor_util.h"
 #include "frontend/operator/ops.h"
-#include "backend/common/optimizer/helper.h"
+//#include "backend/common/optimizer/helper.h"
 #include "tools/converter/quantizer/quant_param_holder.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
@@ -197,6 +197,7 @@ bool IsRealKernel(const AnfNodePtr &node) {
 #endif
   return !is_virtual_node;
 }
+}  // namespace
 
 int CopyTensorDataFromTensorInfo(const tensor::TensorPtr &tensor_info,
                                  const std::shared_ptr<tensor::Tensor> &tensor_info_dst, size_t data_count) {
@@ -244,7 +245,6 @@ int CopyTensorDataFromTensorInfo(const tensor::TensorPtr &tensor_info,
   }
   return RET_OK;
 }
-}  // namespace
 
 bool CheckInputs(const CNodePtr &cnode) {
   if (cnode == nullptr) {
@@ -705,6 +705,7 @@ size_t GetOutputTensorNum(const AnfNodePtr &node) {
   }
 }
 
+/*
 bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node) {
   if (graph == nullptr || node == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
@@ -721,6 +722,7 @@ bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node) {
   }
   return false;
 }
+*/
 
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
   if (tuple_get_item == nullptr || tuple_get_item->size() != kInputSizeThree) {
@@ -759,6 +761,12 @@ STATUS TransFilterFormat(const tensor::TensorPtr &tensor, schema::Format src_for
     return RET_ERROR;
   }
   return iter->second(tensor, src_format, dst_format);
+}
+
+AnfNodePtr BuildParameterVNode(const tensor::TensorPtr &tensor_info) {
+  auto value_node = NewValueNode(MakeValue(tensor_info));
+  value_node->set_abstract(tensor_info->ToAbstract());
+  return value_node;
 }
 
 ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const tensor::TensorPtr &tensor_info,
@@ -820,6 +828,14 @@ ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const tensor::Te
   return param_node;
 }
 
+AnfNodePtr BuildIntValueVNode(const int32_t &data) {
+  auto value = MakeValue(data);
+  auto abstract = std::make_shared<abstract::AbstractScalar>(data);
+  auto node = NewValueNode(value);
+  node->set_abstract(abstract);
+  return node;
+}
+
 ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
                                         const std::string &node_name) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
@@ -864,6 +880,37 @@ ParameterPtr BuildIntVecParameterNode(const FuncGraphPtr &func_graph, const std:
   return param_node;
 }
 
+AnfNodePtr BuildIntVecValueNode(const std::vector<int32_t> &data) {
+  auto value = MakeValue(data);
+  std::vector<int64_t> shape_vector{static_cast<int64_t>(data.size())};
+  auto abstract = mindspore::lite::CreateTensorAbstract(shape_vector, kNumberTypeInt32);
+  auto node = NewValueNode(value);
+  node->set_abstract(abstract);
+  return node;
+}
+
+AnfNodePtr BuildInt64VecValueNode(const std::vector<int32_t> &data) {
+  std::vector<int64_t> data_64;
+  std::transform(data.begin(), data.end(), std::back_inserter(data_64), IntToLong);
+  auto value = MakeValue(data_64);
+  std::vector<int64_t> shape_vector{static_cast<int64_t>(data.size())};
+  auto abstract = mindspore::lite::CreateTensorAbstract(shape_vector, kNumberTypeInt64);
+  auto node = NewValueNode(value);
+  node->set_abstract(abstract);
+  return node;
+}
+
+AnfNodePtr BuildIntVec2DVNode(const std::vector<std::vector<int32_t>> &data) {
+  auto value = MakeValue(data);
+  std::vector<int64_t> shape_vector;
+  shape_vector.push_back(data.size());
+  shape_vector.push_back(2);
+  auto abstract = mindspore::lite::CreateTensorAbstract(shape_vector, kNumberTypeInt32);
+  auto node = NewValueNode(value);
+  node->set_abstract(abstract);
+  return node;
+}
+
 ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<int32_t>> &data,
                                         const std::string &node_name) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
@@ -894,6 +941,13 @@ ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const st
   return param_node;
 }
 
+AnfNodePtr BuildFloatValueVNode(const float &data) {
+  auto value_node = NewValueNode(MakeValue(data));
+  auto abstract = std::make_shared<abstract::AbstractScalar>(data);
+  value_node->set_abstract(abstract);
+  return value_node;
+}
+
 ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const float &data,
                                           const std::string &node_name) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
@@ -912,6 +966,15 @@ ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   return param_node;
+}
+
+AnfNodePtr BuildFloatVecVNode(const std::vector<float> &data) {
+  auto value = MakeValue(data);
+  std::vector<int64_t> shape_vector{static_cast<int64_t>(data.size())};
+  auto abstract = mindspore::lite::CreateTensorAbstract(shape_vector, kNumberTypeFloat32);
+  auto node = NewValueNode(value);
+  node->set_abstract(abstract);
+  return node;
 }
 
 ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<float> &data,

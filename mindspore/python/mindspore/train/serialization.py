@@ -57,7 +57,7 @@ from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
 from mindspore.train._utils import read_proto
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
-
+from .._c_expression import load_onnx
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
                      "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
@@ -380,6 +380,11 @@ def _check_append_dict(append_dict):
             raise TypeError(f"For 'save_checkpoint', the type of dict 'append_info' must be key: string, "
                             f"value: int, float or bool, but got key: {type(key)}, value: {type(value)}")
     return append_dict
+
+
+def onnx_load(file_name):
+    graph = load_onnx(file_name)
+    return graph
 
 
 def load(file_name, **kwargs):

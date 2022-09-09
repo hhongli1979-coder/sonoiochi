@@ -80,6 +80,8 @@
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "ir/cell.h"
 #endif
+#include "include/registry/model_parser_registry.h"
+#include "include/registry/model_parser.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -89,6 +91,7 @@ using MetaTensor = mindspore::tensor::MetaTensor;
 using MetaSparseTensor = mindspore::tensor::MetaSparseTensor;
 using CSRTensor = mindspore::tensor::CSRTensor;
 using COOTensor = mindspore::tensor::COOTensor;
+using mindspore::abstract::AbstractScalar;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;
 using mindspore::abstract::AbstractTuple;
@@ -742,6 +745,11 @@ bool IsPhaseLoadFromMindIR(const std::string &phase) {
   return phase.rfind(mindir_graph) != std::string::npos;
 }
 
+bool IsPhaseLoadFromOnnx(const std::string &phase) {
+  const std::string onnx_graph = "graph_load_from_onnx";
+  return phase.rfind(onnx_graph) != std::string::npos;
+}
+
 std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::string &phase, bool use_vm) {
   MS_EXCEPTION_IF_NULL(resource);
   bool is_air = IsPhaseExportAir(phase);
@@ -772,6 +780,10 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
       return MindIRPipeline();
     }
     return VmPipeline(resource);
+  }
+  if (IsPhaseLoadFromOnnx(phase)) {
+    MS_LOG(INFO) << "Phase load from onnx, get onnx pipeline.";
+    return OnnxPipeline();
   }
   return GePipeline();
 }
@@ -1658,6 +1670,20 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const
     DumpIR("load.ir", func_graph);
   }
 #endif
+  return func_graph;
+}
+
+FuncGraphPtr LoadOnnx(const std::string &file_name) {
+  auto model_parser =
+    mindspore::registry::ModelParserRegistry::GetModelParser(mindspore::converter::FmkType::kFmkTypeOnnx);
+  struct mindspore::converter::ConverterParameters convert_parameters;
+  convert_parameters.fmk = mindspore::converter::FmkType::kFmkTypeOnnx;
+  convert_parameters.model_file = file_name;
+  auto func_graph_base = model_parser->Parse(convert_parameters);
+  auto impl = func_graph_base->impl();
+  auto func_graph = std::dynamic_pointer_cast<FuncGraph>(impl);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  DumpIR("load_onnx.ir", func_graph);
   return func_graph;
 }
 

@@ -1283,6 +1283,39 @@ void DfGraphConvertor::ConvertWhileNode(const CNodePtr &node) {
   return;
 }
 
+void DfGraphConvertor::SetSubgraphForPartitionedCall(AnfNodePtr node) {
+  if (!node->isa<CNode>()) {
+    return;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (!IsPartitionedCallNode(node)) {
+    return;
+  }
+  auto prim_node = cnode->input(0)->cast<ValueNodePtr>();
+  auto node_prim = prim_node->value()->cast<PrimitivePtr>();
+  auto prim_name = node_prim->name();
+  auto sub_graph_attr = node_prim->GetAttr("graph");
+  auto sub_graph = GetValue<FuncGraphPtr>(sub_graph_attr);
+  DfGraphConvertor converter(sub_graph);
+  (void)converter.ConvertAllNode().BuildGraph();
+  std::shared_ptr<std::vector<DfGraph>> sub_dfgraphs = std::make_shared<std::vector<DfGraph>>();
+  sub_dfgraphs->emplace_back(*(converter.df_graph_));
+
+  if (op_cache_.find(node.get()) == op_cache_.end()) {
+    return;
+  }
+
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    MS_LOG(DEBUG) << "Not found adapter";
+    return;
+  }
+
+  OperatorPtr op = Convert(node);
+  adpt->setSubgraph(op, sub_dfgraphs);
+  return;
+}
+
 void DfGraphConvertor::SetSubgraph(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return;
@@ -1294,6 +1327,10 @@ void DfGraphConvertor::SetSubgraph(const AnfNodePtr &node) {
     ConvertWhileNode(cnode);
     MS_LOG(DEBUG) << "set sub graph end....";
     return;
+  }
+
+  if (IsPartitionedCallNode(node)) {
+    SetSubgraphForPartitionedCall(node);
   }
 
   if (!IsCaseNode(cnode)) {
@@ -2517,6 +2554,53 @@ std::vector<int64_t> DfGraphConvertor::CastToInt(const ValuePtr &value) const {
   return cur_value;
 }
 
+void DfGraphConvertor::ConvertOCRRecPreHandle(const CNodePtr node) {
+  MS_LOG(INFO) << "Add OCRRecognitionPreHandle _op_max_shape attr";
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  // get shape form attr
+  auto value_node = node->input(0)->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  MS_EXCEPTION_IF_NULL(value_node->value());
+  auto primitive = value_node->value()->cast<PrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto value = primitive->GetAttr("_op_max_shape");
+  auto op_max_shape = GetValue<std::string>(value);
+
+  (void)op->SetAttr("_op_max_shape", op_max_shape);
+  op_cache_[node.get()] = op;
+}
+
+void DfGraphConvertor::ConvertDecodeImage(const CNodePtr node) {
+  MS_LOG(INFO) << "Add DecodeImage _op_max_shape _op_max_size attr";
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  // get shape form attr
+  auto value_node = node->input(0)->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  MS_EXCEPTION_IF_NULL(value_node->value());
+  auto primitive = value_node->value()->cast<PrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto shape_value = primitive->GetAttr("_op_max_shape");
+  auto op_max_shape = GetValue<std::string>(shape_value);
+  auto size_value = primitive->GetAttr("_op_max_size");
+  if (size_value != nullptr) {
+    auto op_max_size = GetValue<std::vector<int64_t>>(size_value);
+    (void)op->SetAttr("_op_max_size", op_max_size);
+  }
+
+  (void)op->SetAttr("_op_max_shape", op_max_shape);
+  op_cache_[node.get()] = op;
+}
+
 void DfGraphConvertor::ConvertReshape(const CNodePtr node) {
   MS_LOG(INFO) << "Convert the second input of reshape to op attr.";
   const auto kInputNum = 3;
@@ -2536,11 +2620,15 @@ void DfGraphConvertor::ConvertReshape(const CNodePtr node) {
   MS_EXCEPTION_IF_NULL(value_node->value());
   auto primitive = value_node->value()->cast<PrimitivePtr>();
   MS_EXCEPTION_IF_NULL(primitive);
-  auto value = primitive->GetAttr("shape");
-  std::vector<int64_t> list;
-  list = CastToInt(value);
-
-  (void)op->SetAttr("shape", list);
+  if (primitive->HasAttr("shape")) {
+    auto value = primitive->GetAttr("shape");
+    std::vector<int64_t> list;
+    list = CastToInt(value);
+    (void)op->SetAttr("shape", list);
+  }
+  if (primitive->HasAttr("allowzero")) {
+    (void)op->SetAttr("allowzero", GetValue<int32_t>(primitive->GetAttr("allowzero")));
+  }
   op_cache_[node.get()] = op;
 }
 
@@ -2588,29 +2676,6 @@ void DfGraphConvertor::ConvertConv2D(const CNodePtr node) {
     std::string pad_mode = GetValue<std::string>(value);
     (void)op->SetAttr("padding", pad_mode);
   }
-  op_cache_[node.get()] = op;
-}
-
-void DfGraphConvertor::ConvertOCRRecPreHandle(const CNodePtr node) {
-  MS_LOG(INFO) << "Add OCRRecognitionPreHandle _op_max_shape attr";
-  OpAdapterPtr adpt = FindAdapter(node, training_);
-  if (adpt == nullptr) {
-    return;
-  }
-  auto op = adpt->generate(node);
-  MS_EXCEPTION_IF_NULL(op);
-  // get shape form attr
-  auto value_node = node->input(0)->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(value_node);
-  MS_EXCEPTION_IF_NULL(value_node->value());
-  auto primitive = value_node->value()->cast<PrimitivePtr>();
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto value = primitive->GetAttr("_op_max_shape");
-  if (value == nullptr) {
-    return;
-  }
-  auto op_max_shape = GetValue<std::string>(value);
-  (void)op->SetAttr("_op_max_shape", op_max_shape);
   op_cache_[node.get()] = op;
 }
 
@@ -2878,6 +2943,16 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
 
   if (name == prim::kPrimAllReduce->name()) {
     ConvertAllReduce(node);
+    return true;
+  }
+
+  if (name == prim::kPrimOCRRecognitionPreHandle->name()) {
+    ConvertOCRRecPreHandle(node);
+    return true;
+  }
+
+  if (name == prim::kPrimDecodeImage->name()) {
+    ConvertDecodeImage(node);
     return true;
   }
 

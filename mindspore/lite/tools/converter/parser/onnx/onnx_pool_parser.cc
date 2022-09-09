@@ -42,12 +42,19 @@ PrimitiveCPtr OnnxAvgPoolParser::Parse(const onnx::GraphProto &onnx_graph, const
         kernels.push_back(onnx_node_attr.ints(0));
         kernels.push_back(onnx_node_attr.ints(1));
         prim->set_kernel_size(kernels);
+      } else if (onnx_node_attr.ints_size() == 1) {
+        kernels.push_back(1);
+        kernels.push_back(onnx_node_attr.ints(0));
+        prim->set_kernel_size(kernels);
       }
     }
     if (attribute_name == "strides") {
       if (onnx_node_attr.ints_size() == 2) {
         strides.push_back(onnx_node_attr.ints(0));
         strides.push_back(onnx_node_attr.ints(1));
+      } else if (onnx_node_attr.ints_size() == 1) {
+        strides.push_back(1);
+        strides.push_back(onnx_node_attr.ints(0));
       }
     }
     if (attribute_name == "auto_pad") {
@@ -117,12 +124,20 @@ PrimitiveCPtr OnnxMaxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const
         kernels.push_back(onnx_node_attr.ints(0));
         kernels.push_back(onnx_node_attr.ints(1));
         prim->set_kernel_size(kernels);
+      } else if (onnx_node_attr.ints_size() == 1) {
+        kernels.push_back(1);
+        kernels.push_back(onnx_node_attr.ints(0));
+        prim->set_kernel_size(kernels);
+        prim_c->set_attr("is_1d", MakeValue(true));
       }
     }
     if (attribute_name == "strides") {
       if (onnx_node_attr.ints_size() == 2) {
         strides.push_back(onnx_node_attr.ints(0));
         strides.push_back(onnx_node_attr.ints(1));
+      } else if (onnx_node_attr.ints_size() == 1) {
+        strides.push_back(1);
+        strides.push_back(onnx_node_attr.ints(0));
       }
     }
     if (attribute_name == "auto_pad") {

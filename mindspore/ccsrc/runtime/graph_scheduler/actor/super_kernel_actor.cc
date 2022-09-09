@@ -94,6 +94,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
     const std::vector<tensor::Tensor> inputs;
     std::vector<tensor::Tensor> outputs;
     const std::map<string, string> compile_options;
+    MS_LOG(INFO) << "SuperKernelActor: RunGraph.";
     auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
     if (!ret) {
       std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
@@ -139,6 +140,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(graph_);
   const auto &data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter == input_op_datas_.end()) {
+    MS_LOG(INFO) << "CopyInputData data_iter = input_op_data_end()";
     return true;
   }
 

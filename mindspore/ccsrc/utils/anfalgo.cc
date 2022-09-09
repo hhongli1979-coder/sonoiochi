@@ -1274,6 +1274,9 @@ static ShapeVector GetShapeFromSequenceShape(const abstract::SequenceShapePtr &s
 
   auto shape = shape_list[index];
   MS_EXCEPTION_IF_NULL(shape);
+  if (shape->isa<abstract::NoShape>()) {
+    return {};
+  }
   if (!shape->isa<abstract::Shape>()) {
     MS_LOG(EXCEPTION) << "Invalid Shape Type In Shape List";
   }

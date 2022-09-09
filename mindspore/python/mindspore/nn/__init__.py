@@ -22,7 +22,7 @@ from __future__ import absolute_import
 from mindspore.nn import layer, loss, optim, metrics, wrap, grad, probability, sparse, dynamic_lr, reinforcement
 from mindspore.nn.learning_rate_schedule import *
 from mindspore.nn.dynamic_lr import *
-from mindspore.nn.cell import Cell, GraphCell
+from mindspore.nn.cell import Cell, GraphCell, OnnxCell
 from mindspore.nn.layer import *
 from mindspore.nn.loss import *
 from mindspore.nn.optim import *

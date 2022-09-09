@@ -587,4 +587,5 @@ int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
   }
   return RET_OK;
 }
+* /
 }  // namespace mindspore::lite::quant

@@ -176,6 +176,7 @@ class DfGraphConvertor {
   void ConvertReshape(const CNodePtr node);
   void ConvertAllReduce(const CNodePtr node);
   void ConvertOCRRecPreHandle(const CNodePtr node);
+  void ConvertDecodeImage(const CNodePtr node);
   void ConvertConv2D(const CNodePtr node);
   std::vector<int64_t> CastToInt(const ValuePtr &value) const;
   bool CheckCNode(const std::string &name, const CNodePtr node);
@@ -186,6 +187,7 @@ class DfGraphConvertor {
   void SetOpControlInput(const AnfNodePtr &node);
   void UpdateOpDesc(AnfNodePtr node);
   void SetSubgraph(const AnfNodePtr &node);
+  void SetSubgraphForPartitionedCall(AnfNodePtr node);
   void ProcessSubgraph(const AnfNodePtr &node, const std::vector<AnfNodePtr> &inputs);
   void BuildSaveCheckpointGraph();
   void DrawCNode(const CNodePtr node, const OpAdapterPtr adpt);

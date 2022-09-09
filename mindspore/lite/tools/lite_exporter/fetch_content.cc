@@ -531,6 +531,7 @@ int RemoveIfMakeTuple(const CNodePtr &cnode) {
   return RET_OK;
 }
 
+/*
 int FetchOpParameterFromNode(const AnfNodePtr &node, OpParameter **op_parameter) {
   if (op_parameter == nullptr) {
     MS_LOG(ERROR) << "op_parameter is nullptr.";
@@ -581,5 +582,6 @@ int FetchOpParameterFromFuncGraph(const FuncGraphPtr &func_graph, std::map<std::
   }
   return RET_OK;
 }
+*/
 }  // namespace lite
 }  // namespace mindspore

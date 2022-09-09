@@ -45,6 +45,11 @@ PrimitiveCPtr OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const 
     return nullptr;
   }
   prim->set_activation_type(mindspore::NO_ACTIVATION);
+  if (onnx_node.op_type() == "Gemm") {
+    prim->GetPrim()->set_attr("is_batch", MakeValue(false));
+  } else {
+    prim->GetPrim()->set_attr("is_batch", MakeValue(true));
+  }
   return prim->GetPrim();
 }
 

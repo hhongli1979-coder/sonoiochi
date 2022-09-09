@@ -22,7 +22,7 @@
 #include <memory>
 #include <unordered_map>
 #include "backend/common/optimizer/node_pass.h"
-#include "backend/common/optimizer/pattern_engine.h"
+//#include "backend/common/optimizer/pattern_engine.h"
 #include "backend/common/optimizer/helper.h"
 #include "tools/optimizer/common/node_pass_extends.h"
 

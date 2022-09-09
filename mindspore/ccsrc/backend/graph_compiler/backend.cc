@@ -143,6 +143,251 @@ std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const session::BackendO
   return tensors_without_value_node;
 }
 
+<<<<<<< Updated upstream
+=======
+<<<<<<< Updated upstream
+=======
+TensorPtr ConvertStringTensor(const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  // get string vector
+  auto data_buff_size = tensor->data().nbytes();
+  MS_LOG(INFO) << "ConvertStringTensor data buff size: " << data_buff_size;
+
+  auto py_array = python_adapter::PyAdapterCallback::TensorToNumpy(*tensor);
+  auto buf = py_array.request();
+  auto data_ptr = static_cast<char *>(tensor->data().data());
+  constexpr size_t single_char_offset = 4;
+  std::vector<std::string> string_vector;
+
+  if (buf.format.back() == 'w') {
+    auto max_length = buf.format.substr(0, buf.format.length() - 1);
+    auto string_max_length = LongToSize(std::stol(max_length));
+    if (string_max_length == 0) {
+      MS_LOG(ERROR) << "Failed to get Tensor Desc. Please check string length";
+      return nullptr;
+    }
+    size_t elements_num = (data_buff_size / single_char_offset) / string_max_length;
+    for (size_t i = 0; i < elements_num; i++) {
+      char *string_element = new char[string_max_length];
+      size_t string_length = 0;
+      for (size_t j = 0; j < string_max_length; j++) {
+        char char_element = data_ptr[i * string_max_length * single_char_offset + single_char_offset * j];
+        if (static_cast<int>(char_element) == 0) {
+          break;
+        } else {
+          string_element[j] = char_element;
+          string_length += 1;
+        }
+      }
+      std::string string_to_add(string_element, string_length);
+      string_vector.emplace_back(string_to_add);
+      delete[] string_element;
+    }
+  } else if (buf.format.back() == 's') {
+    auto string_length = LongToSize(std::stol(buf.format.substr(0, buf.format.length() - 1)));
+    if (string_length == 0) {
+      MS_LOG(ERROR) << "Failed to get Tensor Desc. Please check string length";
+      return nullptr;
+    }
+    char *string_element = new char[string_length];
+    for (size_t i = 0; i < string_length; i++) {
+      string_element[i] = data_ptr[i];
+    }
+    string_vector.emplace_back(string_element, string_length);
+    delete[] string_element;
+  }
+
+  // convert to native string tensor
+  // num(4 bytes) + offset1(4 bytes) + offset2(4 bytes) + ... + data1(str1.len) + data2(str2.len) + ...
+  // str1.len() = offset2 - offset1
+  // data1.begin() = start + offset1
+  size_t mem_size = 0;
+  mem_size += sizeof(int32_t);  // for num
+  for (const auto &s : string_vector) {
+    mem_size += sizeof(int32_t);  // for offset
+    mem_size += s.size();         // for data
+  }
+
+  MS_LOG(INFO) << "ConvertStringTensor mem_size: " << mem_size;
+  MS_LOG(INFO) << "ConvertStringTensor string_vecotr size: " << string_vector.size();
+
+  auto ret = std::make_shared<tensor::Tensor>(TypeId::kObjectTypeString, tensor->shape(),
+                                              tensor::CreateStringTensorData(tensor->shape(), mem_size));
+
+  int32_t *data = static_cast<int32_t *>(ret->data_c());
+  MS_EXCEPTION_IF_NULL(data);
+  uint8_t *cur_data = reinterpret_cast<uint8_t *>(data + 1 + string_vector.size());
+  *static_cast<int32_t *>(data) = string_vector.size();
+  for (size_t i = 0; i < string_vector.size(); ++i) {
+    int32_t offset = (cur_data - reinterpret_cast<uint8_t *>(data));
+    data[i + 1] = offset;
+    if (string_vector[i].empty()) {
+      continue;
+    }
+    auto ret_s = memcpy_s(static_cast<void *>(cur_data), string_vector[i].size(), string_vector[i].data(),
+                          string_vector[i].size());
+    if (ret_s != 0) {
+      MS_LOG(EXCEPTION) << "memcpy_s failed, copy size = " << string_vector[i].size() << " ret = " << ret_s;
+    }
+    cur_data += string_vector[i].size();
+  }
+  return ret;
+}
+
+void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs) {
+  MS_EXCEPTION_IF_NULL(inputs);
+  if (utils::isa<tensor::TensorPtr>(arg)) {
+    auto value = utils::cast<tensor::TensorPtr>(arg);
+    if (value->data_type() == TypeId::kObjectTypeString) {
+      inputs->push_back(ConvertStringTensor(value));
+    } else {
+      inputs->push_back(value);
+    }
+  } else if (utils::isa<ValuePtr>(arg)) {
+    auto value = utils::cast<ValuePtr>(arg);
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<ValueTuple>()) {
+      auto value_tuple = value->cast<ValueTuplePtr>();
+      MS_EXCEPTION_IF_NULL(value_tuple);
+      auto tuple_value = value_tuple->value();
+      (void)std::transform(tuple_value.begin(), tuple_value.end(), std::back_inserter(*inputs),
+                           [](const ValuePtr &v) { return v->cast<tensor::TensorPtr>(); });
+    } else if (value->isa<Scalar>()) {
+      tensor::TensorPtr scalar_tensor = ScalarToTensor(value->cast<ScalarPtr>());
+      inputs->push_back(scalar_tensor);
+    } else if (value->isa<Monad>()) {
+      // If value is a monad, replace it with an unused tensor.
+      inputs->push_back(std::make_shared<tensor::Tensor>(int64_t(0), kBool));
+    } else {
+      inputs->push_back(value->cast<tensor::TensorPtr>());
+    }
+  } else if (utils::isa<PyObjectRef>(arg)) {
+    auto value = utils::cast<PyObjectRef>(arg).object_;
+    inputs->push_back(py::cast<tensor::TensorPtr>(value));
+  } else if (utils::isa<VectorRefPtr>(arg)) {
+    const auto &args_new = utils::cast<VectorRef>(arg);
+    for (const auto &v : args_new) {
+      PushInputTensor(v, inputs);
+    }
+  } else {
+    MS_LOG(WARNING) << "Invalid input type.";
+  }
+}
+
+// Move these function to anonymous namespace
+void FlatValueTupleValue(const ValuePtrList &value, ValuePtrList *flatted_value) {
+  MS_EXCEPTION_IF_NULL(flatted_value);
+  for (auto value_element : value) {
+    MS_EXCEPTION_IF_NULL(value_element);
+    if (utils::isa<tensor::TensorPtr>(value_element)) {
+      (void)flatted_value->emplace_back(value_element);
+    } else if (utils::isa<ValueTuplePtr>(value_element)) {
+      auto value_tuple_element = value_element->cast<ValueTuplePtr>();
+      MS_EXCEPTION_IF_NULL(value_tuple_element);
+      FlatValueTupleValue(value_tuple_element->value(), flatted_value);
+    } else {
+      MS_LOG(EXCEPTION) << "The value input to FlatValueTupleValue should only contains Tensor and ValueTuple.";
+    }
+  }
+}
+
+void FlattenValue(const BaseRef &arg, ValuePtrList *flatted_value) {
+  MS_EXCEPTION_IF_NULL(flatted_value);
+  if (utils::isa<ValueSequencePtr>(arg)) {
+    auto value_sequence = utils::cast<ValueSequencePtr>(arg);
+    MS_EXCEPTION_IF_NULL(value_sequence);
+    auto sequence_value = value_sequence->value();
+    for (auto &value : sequence_value) {
+      MS_EXCEPTION_IF_NULL(value);
+      if (value->isa<tensor::Tensor>()) {
+        (void)flatted_value->emplace_back(value);
+      } else {
+        FlattenValue(value, flatted_value);
+      }
+    }
+  } else if (utils::isa<ValueDictionaryPtr>(arg)) {
+    auto value_dict = utils::cast<ValueDictionaryPtr>(arg);
+    MS_EXCEPTION_IF_NULL(value_dict);
+    auto dict_value = value_dict->value();
+    for (auto &iter : dict_value) {
+      auto value = iter.second;
+      MS_EXCEPTION_IF_NULL(value);
+      if (value->isa<tensor::Tensor>()) {
+        (void)flatted_value->emplace_back(value);
+      } else {
+        FlattenValue(value, flatted_value);
+      }
+    }
+  } else if (utils::isa<tensor::COOTensorPtr>(arg)) {
+    auto coo_tensor = utils::cast<tensor::COOTensorPtr>(arg);
+    MS_EXCEPTION_IF_NULL(coo_tensor);
+    for (size_t i = 0; i < coo_tensor->GetTensorLength(); ++i) {
+      (void)flatted_value->emplace_back(coo_tensor->GetTensorAt(i));
+    }
+  } else if (utils::isa<tensor::CSRTensorPtr>(arg)) {
+    auto csr_tensor = utils::cast<tensor::CSRTensorPtr>(arg);
+    MS_EXCEPTION_IF_NULL(csr_tensor);
+    for (size_t i = 0; i < csr_tensor->GetTensorLength(); ++i) {
+      (void)flatted_value->emplace_back(csr_tensor->GetTensorAt(i));
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "The value input to flatten should only contains be sequence or dictionary, but it is "
+                      << arg.ToString();
+  }
+}
+
+// Insert the front_node related tensor in the input_tensor.
+void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
+                std::vector<tensor::TensorPtr> *input_tensors) {
+  MS_EXCEPTION_IF_NULL(input_tensors);
+  const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
+  if (iter == parameters.end()) {
+    (void)((*input_tensors).emplace_back(nullptr));
+    return;
+  }
+  auto position = iter - parameters.begin();
+  PushInputTensor(args[position], input_tensors);
+}
+
+void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
+                     size_t index, std::vector<tensor::TensorPtr> *input_tensors) {
+  MS_EXCEPTION_IF_NULL(input_tensors);
+  const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
+  const size_t position = iter - parameters.begin();
+  // If the parameter is not found in the parameters of the root graph, it means that it is the input of the subgraph,
+  // and there is no need to input a tensor.
+  if (position >= args.size()) {
+    MS_LOG(DEBUG) << "Position out of args range, position value is " << position << " and args size is " << args.size()
+                  << ".";
+    (void)input_tensors->emplace_back(nullptr);
+    return;
+  }
+  ValuePtrList flatted_value_tuple_value;
+  FlattenValue(args[position], &flatted_value_tuple_value);
+  if (index >= flatted_value_tuple_value.size()) {
+    MS_LOG(EXCEPTION) << "Index out of flatted_value_tuple_value range, index value is " << index
+                      << " and flatted_value_tuple_value size is " << flatted_value_tuple_value.size() << ".";
+  }
+  auto input = flatted_value_tuple_value[index];
+  MS_EXCEPTION_IF_NULL(input);
+  auto tensor_input = input->cast<tensor::TensorPtr>();
+  input_tensors->push_back(tensor_input);
+}
+
+>>>>>>> Stashed changes
+void UpdateOutputAbstract(const KernelGraphPtr &kernel_graph, const session::BackendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  const auto &kernels = kernel_graph->execution_order();
+  for (const auto &kernel : kernels) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (common::AnfAlgo::GetCNodeName(kernel) == op_run_info->base_op_run_info.op_name) {
+      op_run_info->base_op_run_info.abstract = kernel->abstract();
+    }
+  }
+}
+
+>>>>>>> Stashed changes
 device::DeviceAddressPtr CloneEmptyDeviceAddress(const device::DeviceAddressPtr &old_device_address,
                                                  const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(old_device_address);

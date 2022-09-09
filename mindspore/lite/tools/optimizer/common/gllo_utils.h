@@ -27,7 +27,7 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "src/common/utils.h"
-#include "backend/common/optimizer/pattern_engine.h"
+//#include "backend/common/optimizer/pattern_engine.h"
 #include "ops/fusion/conv2d_backprop_input_fusion.h"
 #include "schema/inner/model_generated.h"
 #include "tools/converter/converter_context.h"
@@ -73,6 +73,9 @@ bool IsRealCNodeKernel(const AnfNodePtr &node);
 
 bool IsGraphKernel(const AnfNodePtr &node);
 
+int CopyTensorDataFromTensorInfo(const tensor::TensorPtr &tensor_info,
+                                 const std::shared_ptr<tensor::Tensor> &tensor_info_dst, size_t data_count);
+
 bool CheckInputs(const CNodePtr &cnode);
 
 ParameterPtr AddNewBiasNode(const float *bias_data, const FuncGraphPtr &func_graph, int kernel_num, TypeId type_id);
@@ -91,7 +94,7 @@ bool CheckIsAllInputsParam(const AnfNodePtr &node);
 
 size_t GetOutputTensorNum(const AnfNodePtr &node);
 
-bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node);
+// bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node);
 
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
 
@@ -109,6 +112,20 @@ ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const in
 
 ParameterPtr BuildIntVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
                                       const std::string &node_name);
+
+AnfNodePtr BuildIntVecValueNode(const std::vector<int32_t> &data);
+
+AnfNodePtr BuildInt64VecValueNode(const std::vector<int32_t> &data);
+
+AnfNodePtr BuildParameterVNode(const tensor::TensorPtr &tensor_info);
+
+AnfNodePtr BuildIntValueVNode(const int32_t &data);
+
+AnfNodePtr BuildIntVec2DVNode(const std::vector<std::vector<int32_t>> &data);
+
+AnfNodePtr BuildFloatValueVNode(const float &data);
+
+AnfNodePtr BuildFloatVecVNode(const std::vector<float> &data);
 
 ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<int32_t>> &data,
                                         const std::string &node_name);

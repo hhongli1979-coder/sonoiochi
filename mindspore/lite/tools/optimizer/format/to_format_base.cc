@@ -35,18 +35,20 @@ STATUS ToFormatBase::GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr 
                                   : cnode->fullname_with_scope() + "_post";
   auto trans_cnode = opt::GenTransposeNode(func_graph, trans_input, perm, trans_name);
   MS_ASSERT(trans_cnode != nullptr);
-  if (DecideWhetherInferShapeForNewNode()) {
-    auto status = node_infer_shape_->InferShape(trans_cnode);
-    if (status != lite::RET_OK && status != lite::RET_INFER_INVALID) {
-      MS_LOG(ERROR) << "infer generated trans node failed.";
-      return lite::RET_ERROR;
-    }
-  } else {
-    auto abstract = trans_input->abstract();
-    if (abstract != nullptr) {
-      trans_cnode->set_abstract(abstract->Clone());
-    }
+  /*
+    if (DecideWhetherInferShapeForNewNode()) {
+      auto status = node_infer_shape_->InferShape(trans_cnode);
+      if (status != lite::RET_OK && status != lite::RET_INFER_INVALID) {
+        MS_LOG(ERROR) << "infer generated trans node failed.";
+        return lite::RET_ERROR;
+      }
+    } else {
+  */
+  auto abstract = trans_input->abstract();
+  if (abstract != nullptr) {
+    trans_cnode->set_abstract(abstract->Clone());
   }
+  //  }
   auto trans_prim = GetValueNode<PrimitivePtr>(trans_cnode->input(0));
   MS_ASSERT(trans_prim != nullptr);
   if (perm == kNC2NH) {

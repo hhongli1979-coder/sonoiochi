@@ -146,6 +146,30 @@ bool IsWhileNode(const AnfNodePtr &node) {
   return false;
 }
 
+bool IsPartitionedCallNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr) {
+    return false;
+  }
+  auto prim_node = cnode->input(0);
+  if (prim_node == nullptr) {
+    return false;
+  }
+  auto node_prim = GetValueNode<PrimitivePtr>(prim_node);
+  if (node_prim == nullptr) {
+    return false;
+  }
+  auto prim_name = node_prim->name();
+  auto find_partitioned = prim_name.find("PartitionedCall");
+  if (find_partitioned == std::string::npos) {
+    return false;
+  }
+  return true;
+}
+
 std::string GetCNodeTargetFuncName(const CNodePtr cnode) {
   if (IsCaseNode(cnode)) {
     return string(kNameCase);
@@ -153,10 +177,14 @@ std::string GetCNodeTargetFuncName(const CNodePtr cnode) {
   if (IsWhileNode(cnode)) {
     return string(kNameWhile);
   }
+  if (IsPartitionedCallNode(cnode)) {
+    return "PartitionedCall";
+  }
   auto name = GetCNodeFuncName(cnode);
   if (name == "switch_layer") {
     name = "";
   }
+
   return name;
 }
 

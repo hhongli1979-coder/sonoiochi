@@ -546,6 +546,30 @@ OptPassGroupMap GetGeSpecializedPhases() {
   return map;
 }
 
+opt::OptPassConfig GetOnnxOpsParsePass(const opt::irpass::OnnxParseIRPassLib &irpass) {
+  return opt::OptPassConfig({
+    irpass.onnx_return_parse_, irpass.onnx_conv_biasadd_parse_, irpass.onnx_conv_parse_,
+    irpass.onnx_add_parse_,    irpass.onnx_bn_parse_,           irpass.onnx_activation_parse_,
+    irpass.onnx_concat_parse_, irpass.onnx_slice_parse_,        irpass.onnx_cast_parse_,
+    irpass.onnx_range_parse_,  irpass.onnx_broadcast_parse_,    irpass.onnx_constantofshape_parse_,
+    irpass.onnx_reduce_parse_, irpass.onnx_sub_parse_,          irpass.onnx_pow_parse_,
+    irpass.onnx_div_parse_,    irpass.onnx_mul_parse_,          irpass.onnx_matmul_parse_,
+    irpass.onnx_gather_parse_, irpass.onnx_transpose_parse_,    irpass.onnx_unsqueeze_parse_,
+    irpass.onnx_shape_parse_,  irpass.onnx_pool_parse_,         irpass.onnx_resize_parse_,
+    irpass.onnx_pad_parse_,    irpass.onnx_argmax_parse_,       irpass.onnx_tile_parse_,
+    irpass.onnx_lstm_parse_,   irpass.onnx_set_attr_,
+  });
+}
+
+OptPassGroupMap GetOnnxParsePhases() {
+  opt::irpass::OnnxParseIRPassLib irpass;
+  opt::OptPassConfig onnx_ops_convert_passes = GetOnnxOpsParsePass(irpass);
+  OptPassGroupMap map({
+    {"onnx_ops_convert", onnx_ops_convert_passes},
+  });
+  return map;
+}
+
 OptPassGroupMap GetAvgPoolGradForGEPass(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig avg_pool_grad = opt::OptPassConfig({irpass.avg_pool_grad_for_ge_});
   OptPassGroupMap map({{"avg_pool_grad_for_ge", avg_pool_grad}});
@@ -790,6 +814,20 @@ bool GeSpecializedPass(const ResourcePtr &resource) {
   auto ge_specialized_map = GetGeSpecializedPhases();
   auto ge_specialized_opt = opt::Optimizer::MakeOptimizer("ge_specialized", resource, ge_specialized_map, true);
   (void)ge_specialized_opt->step(func_graph, false);
+  return true;
+}
+
+bool OnnxParsePass(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  FuncGraphPtr func_graph = res->func_graph();
+  auto fg_mng = func_graph->manager();
+  auto all_graphs = fg_mng->func_graphs();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto onnx_map = GetOnnxParsePhases();
+  auto onnx_map_opt = opt::Optimizer::MakeOptimizer("onnx_parse", res, onnx_map, true);
+  for (auto &graph : all_graphs) {
+    (void)onnx_map_opt->step(graph, false);
+  }
   return true;
 }
 
