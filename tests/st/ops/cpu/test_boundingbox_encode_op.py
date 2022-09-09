@@ -78,3 +78,26 @@ def test_boundingbox_encode():
     output = boundingbox_encode(anchor_box, groundtruth_box)
     diff = output.asnumpy() - expect_deltas
     assert np.all(abs(diff) < error)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_dynamic_shape_BoundingBoxEncode_float32():
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+    box_num = np.random.randint(1, 10)
+    anchor_box = Tensor(np.random.randn(box_num, 4).astype(np.float32))
+    groundtruth_box = Tensor(np.random.randn(box_num, 4). astype(np.float32))
+    boundingbox_encode = NetBoundingBoxEncode()
+    output = boundingbox_encode(anchor_box, groundtruth_box)
+    assert output.shape == anchor_box.shape
+    assert P.Shape()(output) == P.Shape()(anchor_box)
+
+    context.set_context(mode=context.PYNATIVE_MODE, device_target='CPU')
+    box_num = np.random.randint(1, 10)
+    anchor_box = Tensor(np.random.randn(box_num, 4).astype(np.float32))
+    groundtruth_box = Tensor(np.random.randn(box_num, 4). astype(np.float32))
+    boundingbox_encode = NetBoundingBoxEncode()
+    output = boundingbox_encode(anchor_box, groundtruth_box)
+    assert output.shape == anchor_box.shape
+    assert P.Shape()(output) == P.Shape()(anchor_box)

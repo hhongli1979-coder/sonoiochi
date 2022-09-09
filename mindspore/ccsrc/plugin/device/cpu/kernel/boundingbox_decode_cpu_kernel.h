@@ -40,6 +40,11 @@ class BoundingBoxDecodeCpuKernelMod : public DeprecatedNativeCpuKernelMod {
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
+  int Resize(const BaseOperatorPtr &base_operator,
+             const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &) override;
+
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
