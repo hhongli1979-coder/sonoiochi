@@ -20,21 +20,32 @@
 #include <thread>
 #include <vector>
 
+#include "mindspore/core/ops/apply_adagrad.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class ApplyAdagradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class ApplyAdagradCpuKernelMod:
+    public NativeCpuKernelMod,
+    public MatchKernelHelper<ApplyAdagradCpuKernelMod>
+{
  public:
   ApplyAdagradCpuKernelMod() = default;
   ~ApplyAdagradCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-              const std::vector<AddressPtr> &outputs) override;
+              const std::vector<AddressPtr> &outputs);
 
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+ protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
