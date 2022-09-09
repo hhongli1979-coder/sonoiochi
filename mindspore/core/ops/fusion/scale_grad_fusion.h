@@ -33,7 +33,7 @@ class MIND_API ScaleGrad : public BaseOperator {
   /// \brief Constructor.
   ScaleGrad() : BaseOperator(kNameScaleGradFusion) { InitIOName({"x"}, {"y"}); }
 
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.ScaleGrad for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.ScaleGrad for the inputs.
   void Init() const {}
 };
 abstract::AbstractBasePtr ScaleGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

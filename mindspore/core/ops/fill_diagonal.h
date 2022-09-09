@@ -31,7 +31,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameFillDiagonal = "FillDiagonal";
 /// \brief Fill the main diagonal of a tensor that has at least 2-dimensions.
-/// Refer to Python API @ref mindspore.ops.FillDiagonal for more details.
+/// Refer to Python API mindspore.ops.FillDiagonal for more details.
 class MIND_API FillDiagonal : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(FillDiagonal);

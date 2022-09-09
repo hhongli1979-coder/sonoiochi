@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameTensorScatterElements = "TensorScatterElements";
 /// \brief Updates tensor values by using input indices and value.
-/// Refer to Python API @ref mindspore.ops.TensorScatterElements for more details.
+/// Refer to Python API mindspore.ops.TensorScatterElements for more details.
 class MIND_API TensorScatterElements : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(TensorScatterElements);
@@ -35,7 +35,7 @@ class MIND_API TensorScatterElements : public BaseOperator {
   TensorScatterElements() : BaseOperator(kNameTensorScatterElements) {
     InitIOName({"input_x", "indices", "update"}, {"output"});
   }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.TensorScatterElements for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.TensorScatterElements for the inputs.
   void Init(const int64_t axis = 0, const std::string reduction = "none");
   /// \brief Set axis.
   void set_axis(const int64_t axis);

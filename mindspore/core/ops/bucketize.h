@@ -30,7 +30,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameBucketize = "Bucketize";
 /// \brief Bucketizes 'input' based on 'boundaries'.
-/// Refer to Python API @ref mindspore.ops.Bucketize for more details.
+/// Refer to Python API mindspore.ops.Bucketize for more details.
 class MIND_API Bucketize : public BaseOperator {
  public:
   /// \brief Constructor.
@@ -38,7 +38,7 @@ class MIND_API Bucketize : public BaseOperator {
   // /// \brief Destructor.
   // ~Bucketize() = default;
   MIND_API_BASE_MEMBER(Bucketize);
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Bucketize for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.Bucketize for the inputs.
   void Init(const std::vector<float> &boundaries);
   /// \brief Set boundaries.
   void set_boundaries(const std::vector<float> &boundaries);

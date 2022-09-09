@@ -31,7 +31,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameHammingWindow = "HammingWindow";
 /// \brief Computes batched the hamming window function with input window length.
-/// Refer to Python API @ref mindspore.ops.HammingWindow for more details.
+/// Refer to Python API mindspore.ops.HammingWindow for more details.
 class MIND_API HammingWindow : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(HammingWindow);

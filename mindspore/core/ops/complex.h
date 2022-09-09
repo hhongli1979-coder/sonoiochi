@@ -27,13 +27,13 @@ namespace ops {
 constexpr auto kNameComplex = "Complex";
 
 /// \brief Returns a complex Tensor from the real and imaginary part.
-/// Refer to Python API @ref mindspore.ops.Complex for more details.
+/// Refer to Python API mindspore.ops.Complex for more details.
 class MIND_API Complex : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Complex);
   /// \brief Constructor.
   Complex() : BaseOperator(kNameComplex) { InitIOName({"real", "imag"}, {"output"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Complex for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.Complex for the inputs.
   void Init() const {}
 };
 }  // namespace ops

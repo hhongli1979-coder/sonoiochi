@@ -31,13 +31,13 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameFFTWithSize = "FFTWithSize";
 /// \brief Fast Fourier Transform
-/// Refer to Python API @ref mindspore.ops.FFTWithSize for more details.
+/// Refer to Python API mindspore.ops.FFTWithSize for more details.
 class MIND_API FFTWithSize : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(FFTWithSize);
   /// \brief Constructor.
   FFTWithSize() : BaseOperator(kNameFFTWithSize) { InitIOName({"x"}, {"y"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.FFTWithSize for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.FFTWithSize for the inputs.
   void Init(const int64_t signal_ndim = 1, const bool inverse = false, const bool real = false,
             const std::string &norm = "backward", const bool onesided = false,
             const std::vector<int64_t> &signal_sizes = {});

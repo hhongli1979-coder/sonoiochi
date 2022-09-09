@@ -29,7 +29,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameCSRSparseMatrixToDense = "CSRSparseMatrixToDense";
 /// \brief Converts a CSR sparse matrix to its dense form.
-/// Refer to Python API @ref mindspore.ops.CSRSparseMatrixToDense for more details.
+/// Refer to Python API mindspore.ops.CSRSparseMatrixToDense for more details.
 class MIND_API CSRSparseMatrixToDense : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(CSRSparseMatrixToDense);

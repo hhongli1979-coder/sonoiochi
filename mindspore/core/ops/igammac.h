@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameIgammac = "Igammac";
 /// \brief Compute the upper regularized incomplete Gamma function Q(a, x).
-/// Refer to Python API @ref mindspore.ops.Igammac for more details.
+/// Refer to Python API mindspore.ops.Igammac for more details.
 class MIND_API Igammac : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Igammac);

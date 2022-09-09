@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameTrace = "Trace";
-/// \brief Calculate the trace of the tensor. Refer to Python API @ref mindspore.ops.Trace for more details.
+/// \brief Calculate the trace of the tensor. Refer to Python API mindspore.ops.Trace for more details.
 class MIND_API Trace : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Trace);

@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameNuclearNorm = "NuclearNorm";
 /// \brief Computes the nuclear norm of the given tensor.
-/// Refer to Python API @ref mindspore.ops.NuclearNorm for more details.
+/// Refer to Python API mindspore.ops.NuclearNorm for more details.
 class MIND_API NuclearNorm : public BaseOperator {
  public:
   /// \brief Constructor.

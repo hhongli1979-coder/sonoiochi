@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseMatrixSoftmax = "SparseMatrixSoftmax";
 /// \brief Computes the softmax cross-entropy value between logits and sparse encoding labels.
-/// Refer to Python API @ref mindspore.ops.SparseMatrixSoftMax for more details.
+/// Refer to Python API mindspore.ops.SparseMatrixSoftMax for more details.
 class MIND_API SparseMatrixSoftmax : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SparseMatrixSoftmax);

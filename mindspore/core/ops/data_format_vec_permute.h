@@ -29,7 +29,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameDataFormatVecPermute = "DataFormatVecPermute";
 /// \brief Permute input tensor from src_format to dst_format.
-/// Refer to Python API @ref mindspore.ops.DataFormatVecPermute for more details.
+/// Refer to Python API mindspore.ops.DataFormatVecPermute for more details.
 class MIND_API DataFormatVecPermute : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(DataFormatVecPermute);

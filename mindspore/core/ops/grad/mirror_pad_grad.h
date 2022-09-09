@@ -30,14 +30,14 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameMirrorPadGrad = "MirrorPadGrad";
 /// \brief Pads the input tensor according to the paddings. Refer to Python API
-/// @ref mindspore.ops.MirrorPadGrad for more details.
+/// mindspore.ops.MirrorPadGrad for more details.
 class MIND_API MirrorPadGrad : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(MirrorPadGrad);
   /// \brief Constructor.
   MirrorPadGrad() : BaseOperator(kNameMirrorPadGrad) { InitIOName({"dy", "paddings"}, {"output"}); }
   explicit MirrorPadGrad(const std::string k_name) : BaseOperator(k_name) {}
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.MirrorPadGrad for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.MirrorPadGrad for the inputs.
   void Init() const {}
   void set_mode(const std::string &mode);
   std::string get_mode() const;

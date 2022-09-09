@@ -28,13 +28,13 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameInplaceUpdateV2 = "InplaceUpdateV2";
-/// \brief InplaceUpdate operation. Refer to Python API @ref mindspore.ops.InplaceUpdateV2 for more details.
+/// \brief InplaceUpdate operation. Refer to Python API mindspore.ops.InplaceUpdateV2 for more details.
 class MIND_API InplaceUpdateV2 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(InplaceUpdateV2);
   /// \brief Constructor.
   InplaceUpdateV2() : BaseOperator(kNameInplaceUpdateV2) { InitIOName({"x", "indices", "v"}, {"y"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.InplaceUpdateV2 for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.InplaceUpdateV2 for the inputs.
   void Init() const {}
 };
 

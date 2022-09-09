@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameFakeQuantWithMinMaxVarsPerChannel = "FakeQuantWithMinMaxVarsPerChannel";
 /// \brief Fake-quantize the input and one of shape: [d], [b, d], [b, h, w, d] by per-channel minimum and maximum.
-/// Refer to Python API @ref mindspore.ops.FakeQuantWithMinMaxVarsPerChannel for more details.
+/// Refer to Python API mindspore.ops.FakeQuantWithMinMaxVarsPerChannel for more details.
 class MIND_API FakeQuantWithMinMaxVarsPerChannel : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(FakeQuantWithMinMaxVarsPerChannel);

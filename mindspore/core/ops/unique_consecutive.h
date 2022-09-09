@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameUniqueConsecutive = "UniqueConsecutive";
 /// \brief Returns the elements that are unique in each consecutive group of equivalent elements in the input tensor.
-/// Refer to Python API @ref mindspore.ops.UniqueConsecutive for more details.
+/// Refer to Python API mindspore.ops.UniqueConsecutive for more details.
 class MIND_API UniqueConsecutive : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(UniqueConsecutive);

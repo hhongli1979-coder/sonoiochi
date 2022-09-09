@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameNthElement = "NthElement";
 /// \brief Finds values of the n-th order statistic for the last dimension.
-/// Refer to Python API @ref mindspore.ops.NthElement for more details.
+/// Refer to Python API mindspore.ops.NthElement for more details.
 class MIND_API NthElement : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(NthElement);

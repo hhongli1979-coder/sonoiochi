@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameGcd = "Gcd";
 /// \brief Computes the greatest common divisor element-wise.
-/// Refer to Python API @ref mindspore.ops.Gcd for more details.
+/// Refer to Python API mindspore.ops.Gcd for more details.
 class MIND_API Gcd : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Gcd);

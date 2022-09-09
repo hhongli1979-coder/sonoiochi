@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameIm2Col = "Im2Col";
-/// \brief Im2Col operation. Refer to Python API @ref mindspore.ops.Im2Col for more details.
+/// \brief Im2Col operation. Refer to Python API mindspore.ops.Im2Col for more details.
 class MIND_API Im2Col : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Im2Col);

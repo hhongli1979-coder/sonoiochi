@@ -29,7 +29,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseSlice = "SparseSlice";
 /// \brief Slices a SparseTensor based on the "start" and "size".
-/// Refer to Python API @ref mindspore.ops.SparseSlice for more details.
+/// Refer to Python API mindspore.ops.SparseSlice for more details.
 class MIND_API SparseSlice : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SparseSlice);

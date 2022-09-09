@@ -24,7 +24,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameIFMR = "IFMR";
 /// \brief Returns the best quantitative parameters by searching.
-/// Refer to Python API @ref mindspore.ops.IFMR for more details.
+/// Refer to Python API mindspore.ops.IFMR for more details.
 class MIND_API IFMR : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(IFMR);
@@ -33,7 +33,7 @@ class MIND_API IFMR : public BaseOperator {
   explicit IFMR(const std::string k_name) : BaseOperator(k_name) {
     InitIOName({"data", "data_min", "data_max", "cumsum"}, {"scale", "offset"});
   }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.IFMR for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.IFMR for the inputs.
   void Init(const float min_percentile = 0.999999, const float max_percentile = 0.999999,
             const std::vector<float> &search_range = {0.7, 1.3}, const float search_step = 0.01,
             const bool with_offset = true);

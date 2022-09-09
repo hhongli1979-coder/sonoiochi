@@ -38,7 +38,7 @@ class MIND_API PriorityReplayBufferCreate : public BaseOperator {
   /// \brief Constructor.
   PriorityReplayBufferCreate() : BaseOperator(kNamePriorityReplayBufferCreate) { InitIOName({}, {"handle"}); }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops._rl_inner_ops.PriorityReplayBufferCreate for the inputs.
+  /// Refer to the parameters of python API mindspore.ops._rl_inner_ops.PriorityReplayBufferCreate for the inputs.
   void Init(const int64_t &capacity, const float &alpha, std::vector<std::vector<int64_t>> &shapes,
             const std::vector<TypePtr> &types, const int64_t &seed0, const int64_t &seed1);
 
@@ -65,7 +65,7 @@ class MIND_API PriorityReplayBufferPush : public BaseOperator {
   /// \brief Constructor.
   PriorityReplayBufferPush() : BaseOperator(kNamePriorityReplayBufferPush) { InitIOName({"transition"}, {"handle"}); }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops._rl_inner_ops.PriorityReplayBufferPush for the inputs.
+  /// Refer to the parameters of python API mindspore.ops._rl_inner_ops.PriorityReplayBufferPush for the inputs.
   void Init(const int64_t &handle);
 
   void set_handle(const int64_t &handle);
@@ -80,7 +80,7 @@ class MIND_API PriorityReplayBufferSample : public BaseOperator {
     InitIOName({}, {"indices", "weights"});
   }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops._rl_inner_ops.PriorityReplayBufferSample for the inputs.
+  /// Refer to the parameters of python API mindspore.ops._rl_inner_ops.PriorityReplayBufferSample for the inputs.
   void Init(const int64_t &handle, const int64_t batch_size, const std::vector<std::vector<int64_t>> &shapes,
             const std::vector<TypePtr> &types);
 
@@ -105,7 +105,7 @@ class MIND_API PriorityReplayBufferUpdate : public BaseOperator {
     InitIOName({"indices", "priorities"}, {"handle"});
   }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops._rl_inner_ops.PriorityReplayBufferUpdate for the inputs.
+  /// Refer to the parameters of python API mindspore.ops._rl_inner_ops.PriorityReplayBufferUpdate for the inputs.
   void Init(const int64_t &handle);
 
   void set_handle(const int64_t &handle);
@@ -118,7 +118,7 @@ class MIND_API PriorityReplayBufferDestroy : public BaseOperator {
   /// \brief Constructor.
   PriorityReplayBufferDestroy() : BaseOperator(kNamePriorityReplayBufferDestroy) { InitIOName({"handle"}, {"handle"}); }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops._rl_inner_ops.PriorityReplayBufferUpdate for the inputs.
+  /// Refer to the parameters of python API mindspore.ops._rl_inner_ops.PriorityReplayBufferUpdate for the inputs.
   void Init(const int64_t &handle);
 
   void set_handle(const int64_t &handle);

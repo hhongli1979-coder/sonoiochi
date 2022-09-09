@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameMaxPool3DWithArgmax = "MaxPool3DWithArgmax";
 /// \brief 3D Max pooling with argmax operation.
-/// Refer to Python API @ref mindspore.ops.MaxPool3DWithArgmax for more details.
+/// Refer to Python API mindspore.ops.MaxPool3DWithArgmax for more details.
 class MIND_API MaxPool3DWithArgmax : public BaseOperator {
  public:
   /// \brief Constructor.
@@ -37,7 +37,7 @@ class MIND_API MaxPool3DWithArgmax : public BaseOperator {
   MaxPool3DWithArgmax() : BaseOperator(kNameMaxPool3DWithArgmax) {
     InitIOName({"input"}, {"output_y", "output_argmax"});
   }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.MaxPool3DWithArgmax for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.MaxPool3DWithArgmax for the inputs.
   void Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &strides,
             const std::vector<int64_t> &pads, const std::vector<int64_t> &dialtion = {1, 1, 1}, bool ceil_mode = false,
             const Format &format = NCDHW, const TypeId &argmax_type = kNumberTypeInt64);

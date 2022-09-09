@@ -26,13 +26,13 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameLRNGrad = "LRNGrad";
-/// \brief Local Response Normalization's Grad. Refer to Python API @ref mindspore.ops.LRNGrad for more details.
+/// \brief Local Response Normalization's Grad. Refer to Python API mindspore.ops.LRNGrad for more details.
 class MIND_API LRNGrad : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(LRNGrad);
   /// \brief Constructor.
   LRNGrad() : BaseOperator(kNameLRNGrad) { InitIOName({"x"}, {"y"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.LRNGrad for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.LRNGrad for the inputs.
   void Init(const int64_t depth_radius = 5, const float bias = 1.0, const float alpha = 1.0, const float beta = 0.5);
   /// \brief Set depth_radius.
   void set_depth_radius(const int64_t depth_radius);

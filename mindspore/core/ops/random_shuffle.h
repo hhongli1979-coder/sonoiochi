@@ -26,13 +26,13 @@ namespace mindspore {
 namespace ops {
 constexpr auto kRandomShuffle = "RandomShuffle";
 /// \brief Randomly shuffles a Tensor along its first dimension.
-/// Refer to Python API @ref mindspore.ops.RandomShuffle for more details.
+/// Refer to Python API mindspore.ops.RandomShuffle for more details.
 class MIND_API RandomShuffle : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(RandomShuffle);
   /// \brief Constructor.
   RandomShuffle() : BaseOperator(kRandomShuffle) { InitIOName({"input_x"}, {"output"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.RandomShuffle for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.RandomShuffle for the inputs.
   void Init(const int64_t seed = 0, const int64_t seed2 = 0);
 
   /// \brief Set seed. Defaults to 0.

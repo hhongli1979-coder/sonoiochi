@@ -25,7 +25,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseReorder = "SparseReorder";
 /// \brief Reorder indices and values.
-/// Refer to Python API @ref mindspore.ops.SparseReorder for more details.
+/// Refer to Python API mindspore.ops.SparseReorder for more details.
 class MIND_API SparseReorder : public BaseOperator {
  public:
   /// \brief Constructor.

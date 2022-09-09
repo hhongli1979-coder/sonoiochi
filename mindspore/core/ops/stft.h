@@ -32,7 +32,7 @@ constexpr int64_t kSTFT1DWindowDims = 1;
 constexpr int64_t kSTFT1DSignalInput = 1;
 constexpr int64_t kSTFT2DSignalInput = 2;
 
-/// \brief 3D Average pooling operation. Refer to Python API @ref mindspore.ops.STFT for more details.
+/// \brief 3D Average pooling operation. Refer to Python API mindspore.ops.STFT for more details.
 class MIND_API STFT : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(STFT);

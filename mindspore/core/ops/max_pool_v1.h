@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameMaxPoolV1 = "MaxPoolV1";
-/// \brief Max pooling operation. Refer to Python API @ref mindspore.ops.MaxPoolV1 for more details.
+/// \brief Max pooling operation. Refer to Python API mindspore.ops.MaxPoolV1 for more details.
 class MIND_API MaxPoolV1 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(MaxPoolV1);

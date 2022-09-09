@@ -26,7 +26,7 @@ namespace ops {
 constexpr auto kNameDiag = "Diag";
 
 /// \brief Constructs a diagonal tensor with a given diagonal values.
-/// Refer to Python API @ref mindspore.ops.Diag for more details.
+/// Refer to Python API mindspore.ops.Diag for more details.
 class MIND_API Diag : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Diag);

@@ -41,7 +41,7 @@ class MIND_API SparseConcat : public BaseOperator {
       {"concat_dim"});
   }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops.sparse_ops.SparseConcat for the more details.
+  /// Refer to the parameters of python API mindspore.ops.sparse_ops.SparseConcat for the more details.
   void Init(int64_t concat_dim);
   /// \brief Set concat_dim.
   void set_concat_dim(const int64_t &concat_dim);

@@ -28,13 +28,13 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameRenorm = "Renorm";
 /// \brief Calculates Renorm .
-/// Refer to Python API @ref mindspore.ops.Renorm for more details.
+/// Refer to Python API mindspore.ops.Renorm for more details.
 class MIND_API Renorm : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Renorm);
   /// \brief Constructor.
   Renorm() : BaseOperator(kNameRenorm) { InitIOName({"x"}, {"y"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Renorm for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.Renorm for the inputs.
   void Init() const {}
 };
 

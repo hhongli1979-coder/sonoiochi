@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseMatrixAdd = "SparseMatrixAdd";
 /// \brief Computes the softmax cross-entropy value between logits and sparse encoding labels.
-/// Refer to Python API @ref mindspore.ops.SparseMatrixAdd for more details.
+/// Refer to Python API mindspore.ops.SparseMatrixAdd for more details.
 class MIND_API SparseMatrixAdd : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SparseMatrixAdd);
@@ -36,7 +36,7 @@ class MIND_API SparseMatrixAdd : public BaseOperator {
                {"c_indptr", "c_indices", "c_values"});
   }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops._csr_ops.SparseMatrixAdd for the inputs.
+  /// Refer to the parameters of python API mindspore.ops._csr_ops.SparseMatrixAdd for the inputs.
   void Init(const std::vector<int64_t> &csr_a, const std::vector<int64_t> &csr_b);
   /// \brief Set dense shape.
   void set_dense_shape(const std::vector<int64_t> &shape);

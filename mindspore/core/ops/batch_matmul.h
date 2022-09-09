@@ -26,13 +26,13 @@ namespace ops {
 constexpr auto kNameBatchMatMul = "BatchMatMul";
 
 /// \brief Computes matrix multiplication between two tensors by batch.
-/// Refer to Python API @ref mindspore.ops.BatchMatmul for more details.
+/// Refer to Python API mindspore.ops.BatchMatmul for more details.
 class MIND_API BatchMatmul : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(BatchMatmul);
   /// \brief Constructor.
   BatchMatmul() : BaseOperator(kNameBatchMatMul) { InitIOName({"x1", "x2"}, {"output"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.BatchMatmul for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.BatchMatmul for the inputs.
   void Init(bool transpose_a = false, bool transpose_b = false);
   /// \brief Set transpose_a.
   void set_transpose_a(bool transpose_a);

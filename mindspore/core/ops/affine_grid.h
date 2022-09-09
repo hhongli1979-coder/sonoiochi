@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameAffineGrid = "AffineGrid";
 /// \brief Returns a Tensor whose value is evenly spaced in the interval theta and output_size (including
-/// align_corners). Refer to Python API @ref mindspore.ops.AffineGrid for more details.
+/// align_corners). Refer to Python API mindspore.ops.AffineGrid for more details.
 class MIND_API AffineGrid : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(AffineGrid);

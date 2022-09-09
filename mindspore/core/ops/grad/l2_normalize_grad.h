@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameL2NormalizeGrad = "L2NormalizeGrad";
-/// \brief L2NormalizeGrad operation. Refer to Python API @ref mindspore.ops.L2NormalizeGrad for more details.
+/// \brief L2NormalizeGrad operation. Refer to Python API mindspore.ops.L2NormalizeGrad for more details.
 class MIND_API L2NormalizeGrad : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(L2NormalizeGrad);

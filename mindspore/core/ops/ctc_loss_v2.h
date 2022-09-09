@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameCTCLossV2 = "CTCLossV2";
 /// \brief Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
-/// Refer to Python API @ref mindspore.ops.CTCLossV2 for more details.
+/// Refer to Python API mindspore.ops.CTCLossV2 for more details.
 class MIND_API CTCLossV2 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(CTCLossV2);
@@ -36,7 +36,7 @@ class MIND_API CTCLossV2 : public BaseOperator {
   CTCLossV2() : BaseOperator(kNameCTCLossV2) {
     InitIOName({"log_probs", "targets", "input_lengths", "target_lengths"}, {"neg_log_likelihood", "log_alpha"});
   }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.CTCLossV2 for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.CTCLossV2 for the inputs.
   void Init() const {}
 
   /// \brief Get blank.

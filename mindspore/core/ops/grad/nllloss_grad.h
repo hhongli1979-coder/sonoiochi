@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameNLLLossGrad = "NLLLossGrad";
-/// \brief NLLLossGrad operation. Refer to Python API @ref mindspore.ops.NLLLossGrad for more details.
+/// \brief NLLLossGrad operation. Refer to Python API mindspore.ops.NLLLossGrad for more details.
 class MIND_API NLLLossGrad : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(NLLLossGrad);
@@ -34,7 +34,7 @@ class MIND_API NLLLossGrad : public BaseOperator {
     InitIOName({"logits", "loss_grad", "labels", "weight", "total_weight"}, {"logits_grad"});
   }
 
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.NLLLossGrad for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.NLLLossGrad for the inputs.
   void Init(const Reduction &reduction = NONE);
 
   /// \brief Set reduction.

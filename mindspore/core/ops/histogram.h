@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameHistogram = "Histogram";
 /// \brief Computes the histogram of a tensor.
-/// Refer to Python API @ref mindspore.ops.Histogram for more details.
+/// Refer to Python API mindspore.ops.Histogram for more details.
 class MIND_API Histogram : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Histogram);

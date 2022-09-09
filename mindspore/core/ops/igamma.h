@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameIgamma = "Igamma";
 /// \brief Calculates lower regularized incomplete Gamma function.
-/// Refer to Python API @ref mindspore.ops.Igamma for more details.
+/// Refer to Python API mindspore.ops.Igamma for more details.
 class MIND_API Igamma : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Igamma);

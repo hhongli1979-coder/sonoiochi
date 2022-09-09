@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseReshape = "SparseReshape";
 /// \brief Reshapes a SparseTensor to represent values in a new dense shape.
-/// Refer to Python API @ref mindspore.ops.SparseReshape for more details.
+/// Refer to Python API mindspore.ops.SparseReshape for more details.
 class MIND_API SparseReshape : public BaseOperator {
  public:
   /// \brief Constructor.

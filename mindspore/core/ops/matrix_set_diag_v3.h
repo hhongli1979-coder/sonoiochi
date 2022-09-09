@@ -29,7 +29,7 @@ namespace ops {
 constexpr auto kNameMatrixSetDiagV3 = "MatrixSetDiagV3";
 
 /// \brief Returns a batched matrix tensor with new batched diagonal values.
-/// Refer to Python API @ref mindspore.ops.MatrixSetDiagV3 for more details.
+/// Refer to Python API mindspore.ops.MatrixSetDiagV3 for more details.
 class MIND_API MatrixSetDiagV3 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(MatrixSetDiagV3);

@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameAdjustSaturation = "AdjustSaturation";
 /// \brief Convert the images to HSV and multiply the saturation (S) channel by `scale` and clipping.
-/// Refer to Python API @ref mindspore.ops.AdjustSaturation for more details.
+/// Refer to Python API mindspore.ops.AdjustSaturation for more details.
 class MIND_API AdjustSaturation : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(AdjustSaturation);

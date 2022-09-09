@@ -28,13 +28,13 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameResizeBilinearV2 = "ResizeBilinearV2";
 /// \brief Resizes an image to a certain size using the bilinear interpolation.
-/// Refer to Python API @ref mindspore.ops.ResizeBilinearV2 for more details.
+/// Refer to Python API mindspore.ops.ResizeBilinearV2 for more details.
 class MIND_API ResizeBilinearV2 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ResizeBilinearV2);
   /// \brief Constructor.
   ResizeBilinearV2() : BaseOperator(kNameResizeBilinearV2) { InitIOName({"x", "size"}, {"output"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.ResizeBilinearV2 for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.ResizeBilinearV2 for the inputs.
   void Init(const bool align_corners = false, const bool half_pixel_centers = false);
   /// \brief Set align_corners.
   void set_align_corners(const bool align_corners);

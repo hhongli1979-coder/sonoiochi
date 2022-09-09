@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameAdjustContrastv2 = "AdjustContrastv2";
 /// \brief Adjust the contrast of one or more images.
-/// Refer to Python API @ref mindspore.ops.AdjustContrastv2 for more details.
+/// Refer to Python API mindspore.ops.AdjustContrastv2 for more details.
 class MIND_API AdjustContrastv2 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(AdjustContrastv2);

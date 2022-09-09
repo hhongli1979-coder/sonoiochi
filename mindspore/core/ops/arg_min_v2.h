@@ -27,14 +27,14 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameArgminV2 = "ArgminV2";
 /// \brief Returns the indices of the minimum value of a tensor across the axis.
-/// Refer to Python API @ref mindspore.ops.ArgminV2 for more details.
+/// Refer to Python API mindspore.ops.ArgminV2 for more details.
 class MIND_API ArgminV2 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ArgminV2);
   /// \brief Constructor.
   ArgminV2() : BaseOperator(kNameArgminV2) { InitIOName({"x", "axis"}, {"y"}); }
   explicit ArgminV2(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x", "axis"}, {"y"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.ArgminV2 for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.ArgminV2 for the inputs.
   void Init();
 };
 abstract::AbstractBasePtr ArgminV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

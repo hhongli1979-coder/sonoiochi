@@ -35,7 +35,7 @@ class MIND_API FractionalAvgPool : public BaseOperator {
   }
   void Init(const std::vector<float> pooling_ratio, const bool pseudo_random = false, const bool overlapping = false,
             const bool deterministic = false, const int64_t seed = 0, const int64_t seed2 = 0);
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.FractionalAvgPool for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.FractionalAvgPool for the inputs.
   void set_pooling_ratio(const std::vector<float> pooling_ratio);
   /// \brief Set pooling ratio.
   void set_pseudo_random(const bool pseudo_random);

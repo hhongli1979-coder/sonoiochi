@@ -30,12 +30,12 @@ namespace ops {
 constexpr auto kTruncatedNormal = "TruncatedNormal";
 class MIND_API TruncatedNormal : public BaseOperator {
   /// \brief Generates random numbers according to the truncatednormal random number distribution.
-  /// Refer to Python API @ref mindspore.ops.Truncatednormal for more details.
+  /// Refer to Python API mindspore.ops.Truncatednormal for more details.
  public:
   MIND_API_BASE_MEMBER(TruncatedNormal);
   /// \brief Constructor.
   TruncatedNormal() : BaseOperator(kTruncatedNormal) { InitIOName({"shape"}, {"output"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Truncatednormal for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.Truncatednormal for the inputs.
   void Init(const int64_t seed = 0, const int64_t seed2 = 0);
 
   /// \brief Set seed. Defaults to 0.

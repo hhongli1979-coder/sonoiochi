@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseCountSparseOutput = "SparseCountSparseOutput";
 /// \brief Performs sparse-output bin counting for a sparse tensor input.
-/// Refer to Python API @ref mindspore.ops.SparseCountSparseOutput for more details.
+/// Refer to Python API mindspore.ops.SparseCountSparseOutput for more details.
 class MIND_API SparseCountSparseOutput : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SparseCountSparseOutput);

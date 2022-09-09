@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameAdjustHue = "AdjustHue";
 /// \brief Adjust hue of RGB images.
-/// Refer to Python API @ref mindspore.ops.AdjustHue for more details.
+/// Refer to Python API mindspore.ops.AdjustHue for more details.
 class MIND_API AdjustHue : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(AdjustHue);

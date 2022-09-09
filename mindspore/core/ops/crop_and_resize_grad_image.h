@@ -30,7 +30,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameCropAndResizeGradImage = "CropAndResizeGradImage";
 /// \brief Computes the gradient of the crop_and_resize op wrt the input images tensor .
-/// Refer to Python API @ref mindspore.ops.CropAndResizeGradImage for more details.
+/// Refer to Python API mindspore.ops.CropAndResizeGradImage for more details.
 class MIND_API CropAndResizeGradImage : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(CropAndResizeGradImage);
@@ -40,7 +40,7 @@ class MIND_API CropAndResizeGradImage : public BaseOperator {
     InitIOName({"grads", "boxes", "box_index", "image_size"}, {"y"});
   }
 
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.CropAndResizeGradImage for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.CropAndResizeGradImage for the inputs.
   void Init(ResizeMethod method);
 
   /// \brief Set method.

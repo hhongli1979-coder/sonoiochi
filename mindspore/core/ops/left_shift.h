@@ -25,7 +25,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameLeftShift = "LeftShift";
 /// \brief Shift x to the Left by y in element-wise.
-/// Refer to Python API @ref mindspore.ops.LeftShift for more details.
+/// Refer to Python API mindspore.ops.LeftShift for more details.
 class MIND_API LeftShift : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(LeftShift);

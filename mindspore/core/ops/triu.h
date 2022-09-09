@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameTriu = "Triu";
 /// \brief a tensor with elements below the kth diagonal zeroed.
-/// Refer to Python API @ref mindspore.ops.Triu for more details.
+/// Refer to Python API mindspore.ops.Triu for more details.
 class MIND_API Triu : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Triu);

@@ -31,7 +31,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNamePdist = "Pdist";
 /// \brief Computes batched the p norm distance between each pair of row vectors in one collection.
-/// Refer to Python API @ref mindspore.ops.Pdist for more details.
+/// Refer to Python API mindspore.ops.Pdist for more details.
 class MIND_API Pdist : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Pdist);

@@ -26,13 +26,13 @@ namespace ops {
 constexpr auto kNameComplexAbs = "ComplexAbs";
 
 /// \brief Returns a Tensor that is the complex_abs part of the input.
-/// Refer to Python API @ref mindspore.ops.ComplexAbs for more details.
+/// Refer to Python API mindspore.ops.ComplexAbs for more details.
 class MIND_API ComplexAbs : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ComplexAbs);
   /// \brief Constructor.
   ComplexAbs() : BaseOperator(kNameComplexAbs) { InitIOName({"x"}, {"y"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.ComplexAbs for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.ComplexAbs for the inputs.
   void Init() {}
 };
 }  // namespace ops

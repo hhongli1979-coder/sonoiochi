@@ -27,13 +27,13 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameBernoulli = "Bernoulli";
 /// \brief Draw random numbers from a Bernoulli distribution.
-/// \brief Refer to Python API @ref mindspore.ops.Bernoulli for more details.
+/// \brief Refer to Python API mindspore.ops.Bernoulli for more details.
 class MIND_API Bernoulli : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Bernoulli);
   /// \brief Constructor.
   Bernoulli() : BaseOperator(kNameBernoulli) { InitIOName({"x", "p"}, {"y"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Bernoulli for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.Bernoulli for the inputs.
   void Init(int64_t seed = -1);
   /// \brief Method to set seed attribute.
   ///
