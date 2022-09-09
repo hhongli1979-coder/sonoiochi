@@ -18,7 +18,7 @@ import numpy as np
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.common import dtype as mstype
-from .grad_base import bprop_getters
+from .grad_base import bprop_getters, dyn_size
 from .. import functional as F
 from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
@@ -1239,7 +1239,7 @@ def get_bprop_binary_cross_entropy(self):
 
 
 @bprop_getters.register(P.BCEWithLogitsLoss)
-def get_bprop_ce_with_logits_loss(self):
+def get_bprop_bce_with_logits_loss(self):
     """Grad definition for `BCEWithLogitsLoss` operation."""
     reduction = self.reduction
     mul = P.Mul()
@@ -1249,6 +1249,7 @@ def get_bprop_ce_with_logits_loss(self):
     size = P.Size()
     neg = P.Neg()
     log = P.Log()
+    shape = P.Shape()
 
     def bprop(predict, target, weight, pos_weight, out, dout):
         sigmoid_input = sigmoid(predict)
@@ -1263,8 +1264,10 @@ def get_bprop_ce_with_logits_loss(self):
             dx = mul(dx, weight)
             grad_target = mul(grad_target, weight)
         if reduction == 'mean':
-            dx = dx / size(dx)
-            grad_target = grad_target / size(target)
+            dx_size = dyn_size(dx) if is_shape_unknown(shape(dx)) else size(dx)
+            target_size = dyn_size(target) if is_shape_unknown(shape(target)) else size(target)
+            dx = dx / dx_size
+            grad_target = grad_target / target_size
         return dx, grad_target, zeros_like(weight), zeros_like(pos_weight)
 
     return bprop
