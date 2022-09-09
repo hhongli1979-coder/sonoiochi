@@ -14,6 +14,7 @@ class GLU(nn.Cell):
     def construct(self, x):
     	return self.glu(x)
 
+
 def test_glu():
     x = Tensor(np.arange(2 * 2 * 2).reshape(2, 2, 2).astype(np.float32))
     y = torch.nn.functional.glu(x, 1)

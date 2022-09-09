@@ -53,10 +53,11 @@ class GLUCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<GLUC
                     const std::vector<kernel::AddressPtr> &outputs);
 
   template <typename T>
-  bool GLUCpuKernelMod::SplitWithDimZero(T *input_data_ptr, T *output_data_ptr);
+  bool SplitWithDimZero(T *input_data_ptr, T *output_data_ptr);
 
   template <typename T>
-  bool GLUCpuKernelMod::SplitCompute(T *input_data_ptr, T *output_data_ptr);
+  bool SplitCompute(T *input_data_ptr, T *output_data_ptr);
+  int64_t shape_value_{1};
   int32_t split_dim_{-1};
   std::vector<int64_t> value_shape_vec_;
 

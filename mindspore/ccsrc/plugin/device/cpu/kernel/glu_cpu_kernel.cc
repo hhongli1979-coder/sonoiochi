@@ -25,10 +25,17 @@ namespace mindspore::kernel {
 constexpr auto kGLU = "GLU";
 constexpr const size_t kGLUInputsNum = 1;
 constexpr const size_t kGLUOutputsNum = 1;
+<<<<<<< HEAD
 constexpr const size_t kParallelDataNum = 16 * 1024;
 template <typename T>
 bool GLUCpuKernelMod::SplitWithDimZero(T *input_data_ptr, T *output_data_ptr) {
   int64_t copy_num = value_num_ / value_shape_vec_[0];
+=======
+constexpr const int64_t kParallelDataNum = 16 * 1024;
+template <typename T>
+bool GLUCpuKernelMod::SplitWithDimZero(T *input_data_ptr, T *output_data_ptr) {
+  int64_t copy_num = shape_value_ / value_shape_vec_[0];
+>>>>>>> mindsprore 适配
   T *input_copy_ptr = input_data_ptr;
   if (value_shape_vec_[0] % 2 != 0) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', The length of the split dimension must be even, but got "
@@ -136,17 +143,15 @@ bool GLUCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vect
   MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
 
   kernel_name_ = kernel_ptr->name();
-  split_dim_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
-  // value_shape_vec_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  split_dim_ = kernel_ptr->get_axis();
   value_shape_vec_ = inputs.at(kIndex0)->GetShapeVector();
   int64_t dim_value = SizeToLong(value_shape_vec_.size());
-  int64_t shape_value = 1;
   for (auto& k : value_shape_vec_) {
-    shape_value *= k;
+    shape_value_ *= k;
   }
   if (dim_value <= 0) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of input tensor must be greater than 1, but got " 
-                      << dims;
+                      << dim_value;
   }
   if (split_dim_ < -dim_value || split_dim_ >= dim_value) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'axis' must be in range [" << -dim_value << ", " << dim_value
