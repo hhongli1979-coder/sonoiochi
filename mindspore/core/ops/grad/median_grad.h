@@ -33,7 +33,7 @@ class MIND_API MedianGrad : public BaseOperator {
   MIND_API_BASE_MEMBER(MedianGrad);
   /// \brief Constructor.
   MedianGrad() : BaseOperator(kNameMedianGrad) { InitIOName({"y_grad", "x", "y", "indices"}, {"x_grad"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Median for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.Median for the inputs.
   void Init(const bool global_median = false, const int64_t axis = 0, const bool keep_dims = false);
   /// \brief Set global_median.
   void set_global_median(const bool global_median);

@@ -29,7 +29,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameExtractImagePatches = "ExtractImagePatches";
 /// \brief Extract patches from input and put them in the "depth" output dimension.
-/// Refer to Python API @ref mindspore.ops.ExtractImagePatches for more details.
+/// Refer to Python API mindspore.ops.ExtractImagePatches for more details.
 class MIND_API ExtractImagePatches : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ExtractImagePatches);

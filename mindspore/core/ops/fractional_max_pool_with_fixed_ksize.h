@@ -30,7 +30,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameFractionalMaxPoolWithFixedKsize = "FractionalMaxPoolWithFixedKsize";
 /// \brief Fractional max pooling operation.
-/// Refer to Python API @ref mindspore.ops.FractionalMaxPoolWithFixedKsize for more details.
+/// Refer to Python API mindspore.ops.FractionalMaxPoolWithFixedKsize for more details.
 class MIND_API FractionalMaxPoolWithFixedKsize : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(FractionalMaxPoolWithFixedKsize);

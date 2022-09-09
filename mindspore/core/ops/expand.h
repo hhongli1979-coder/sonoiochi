@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameExpand = "Expand";
 /// \brief Expand the tensor ‘x‘ to the size of ‘shape‘
-///// Refer to Python API @ref mindspore.ops.Expand for more details.
+///// Refer to Python API mindspore.ops.Expand for more details.
 class MIND_API Expand : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Expand);

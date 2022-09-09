@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameIndexFill = "IndexFill";
 /// \brief Fill self tensor with input values.
-/// Refer to Python API @ref mindspore.ops.IndexFill for more details.
+/// Refer to Python API mindspore.ops.IndexFill for more details.
 class MIND_API IndexFill : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(IndexFill);

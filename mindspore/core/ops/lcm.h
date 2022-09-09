@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameLcm = "Lcm";
 /// \brief Computes the least common multiplier element-wise.
-/// Refer to Python API @ref mindspore.ops.Lcm for more details.
+/// Refer to Python API mindspore.ops.Lcm for more details.
 class MIND_API Lcm : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Lcm);

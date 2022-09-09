@@ -28,13 +28,13 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameCeLU = "CeLU";
 /// \brief Computes CeLU (Continuously differentiable exponential linear units) of input tensors element-wise.
-/// Refer to Python API @ref mindspore.ops.CeLU for more details.
+/// Refer to Python API mindspore.ops.CeLU for more details.
 class MIND_API CeLU : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(CeLU);
   /// \brief Constructor.
   CeLU() : BaseOperator(kNameCeLU) { InitIOName({"x"}, {"output"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.CeLU for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.CeLU for the inputs.
   void Init() const {}
 
   /// \brief Set alpha. Defaults to 1.0.

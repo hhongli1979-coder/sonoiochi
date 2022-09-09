@@ -25,13 +25,13 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameFakeQuantWithMinMaxVars = "FakeQuantWithMinMaxVars";
 /// \brief Fake-quantize the input by minimum and maximum.
-/// Refer to Python API @ref mindspore.ops.FakeQuantWithMinMaxVars for more details.
+/// Refer to Python API mindspore.ops.FakeQuantWithMinMaxVars for more details.
 class MIND_API FakeQuantWithMinMaxVars : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(FakeQuantWithMinMaxVars);
   /// \brief Constructor.
   FakeQuantWithMinMaxVars() : BaseOperator(kNameFakeQuantWithMinMaxVars) {}
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.FakeQuantWithMinMaxVars for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.FakeQuantWithMinMaxVars for the inputs.
   void Init(const bool narrow_range = false, const int64_t num_bits = 8);
   /// \brief Set narrow_range.
   void set_narrow_range(const bool narrow_range);

@@ -31,7 +31,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameMvlgamma = "Mvlgamma";
 /// \brief Computes the multivariate log-gamma function with dimension p element-wise.
-/// Refer to Python API @ref mindspore.ops.Mvlgamma for more details.
+/// Refer to Python API mindspore.ops.Mvlgamma for more details.
 class MIND_API Mvlgamma : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Mvlgamma);

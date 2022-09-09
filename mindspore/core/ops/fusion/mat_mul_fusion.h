@@ -32,7 +32,7 @@ class MIND_API MatMulFusion : public MatMul {
   MIND_API_BASE_MEMBER(MatMulFusion);
   /// \brief Constructor.
   MatMulFusion() : MatMul(kNameMatMulFusion) {}
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.MatMulFusion for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.MatMulFusion for the inputs.
   void Init(bool transpose_a = false, bool transpose_b = false, const ActivationType &activation_type = NO_ACTIVATION);
   /// \brief Method to set activation type.
   ///

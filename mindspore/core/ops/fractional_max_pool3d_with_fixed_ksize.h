@@ -34,7 +34,7 @@ class MIND_API FractionalMaxPool3DWithFixedKsize : public BaseOperator {
     InitIOName({"x", "random_samples"}, {"y", "argmax"});
   }
   void Init(const std::vector<float> ksize, const std::vector<int64_t> output_shape, const std::string data_format);
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.FractionalMaxPool3DWithFixedKsize for the
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.FractionalMaxPool3DWithFixedKsize for the
   /// inputs.
   void set_ksize(const std::vector<float> ksize);
   /// \brief Set ksize.

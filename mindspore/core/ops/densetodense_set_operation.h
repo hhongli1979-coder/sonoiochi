@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameDenseToDenseSetOperation = "DenseToDenseSetOperation";
 /// \brief Applies set operation along last dimension of 2 `Tensor` inputs.
-/// Refer to Python API @ref mindspore.ops.DenseToDenseSetOperation for more details.
+/// Refer to Python API mindspore.ops.DenseToDenseSetOperation for more details.
 class MIND_API DenseToDenseSetOperation : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(DenseToDenseSetOperation);
@@ -34,7 +34,7 @@ class MIND_API DenseToDenseSetOperation : public BaseOperator {
   DenseToDenseSetOperation() : BaseOperator(kNameDenseToDenseSetOperation) {
     InitIOName({"x1", "x2"}, {"y_indices", "y_values", "y_shape"});
   }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.DenseToDenseSetOperation for more details.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.DenseToDenseSetOperation for more details.
   void Init() const {}
 };
 abstract::AbstractBasePtr DenseToDenseSetOperationInfer(const abstract::AnalysisEnginePtr &,

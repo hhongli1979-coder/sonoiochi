@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameAvgPoolV1 = "AvgPoolV1";
-/// \brief Average pooling operation. Refer to Python API @ref mindspore.ops.AvgPoolV1 for more details.
+/// \brief Average pooling operation. Refer to Python API mindspore.ops.AvgPoolV1 for more details.
 class MIND_API AvgPoolV1 : public BaseOperator {
  public:
   /// \brief Constructor.

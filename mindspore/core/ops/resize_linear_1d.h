@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameResizeLinear1D = "ResizeLinear1D";
 /// \brief Resizes a tensor to a certain size using the linear interpolation method.
-/// Refer to Python API @ref mindspore.ops.ResizeLinear1D for more details.
+/// Refer to Python API mindspore.ops.ResizeLinear1D for more details.
 class MIND_API ResizeLinear1D : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ResizeLinear1D);

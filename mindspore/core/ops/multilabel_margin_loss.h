@@ -29,7 +29,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameMultilabelMarginLoss = "MultilabelMarginLoss";
 /// \brief Creates a criterion that optimizes a multi-class multi-classification hinge loss.
-/// Refer to Python API @ref mindspore.ops.MultilabelMarginLoss for more details.
+/// Refer to Python API mindspore.ops.MultilabelMarginLoss for more details.
 class MIND_API MultilabelMarginLoss : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(MultilabelMarginLoss);

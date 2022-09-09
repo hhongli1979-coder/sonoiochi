@@ -27,13 +27,13 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameLogit = "Logit";
 /// \brief Returns logit of a tensor element-wise.
-/// Refer to Python API @ref mindspore.ops.Logit for more details.
+/// Refer to Python API mindspore.ops.Logit for more details.
 class MIND_API Logit : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Logit);
   /// \brief Constructor.
   Logit() : BaseOperator(kNameLogit) { InitIOName({"x"}, {"y"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Logit for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.Logit for the inputs.
   void Init(const float eps = -1.0);
   /// \brief Set epsilon.
   void set_eps(const float eps);

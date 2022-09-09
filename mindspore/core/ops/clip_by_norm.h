@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameClipByNorm = "ClipByNorm";
 /// \brief Clips tensor value to a maximum `L_2`-norm.
-/// Refer to Python API @ref mindspore.ops.ClipByNorm for more details.
+/// Refer to Python API mindspore.ops.ClipByNorm for more details.
 class MIND_API ClipByNorm : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ClipByNorm);

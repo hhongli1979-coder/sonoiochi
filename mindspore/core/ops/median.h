@@ -28,13 +28,13 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameMedian = "Median";
-/// \brief Median operation. Refer to Python API @ref mindspore.ops.Median for more details.
+/// \brief Median operation. Refer to Python API mindspore.ops.Median for more details.
 class MIND_API Median : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Median);
   /// \brief Constructor.
   Median() : BaseOperator(kNameMedian) { InitIOName({"x"}, {"y", "indices"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Median for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.Median for the inputs.
   void Init(const bool global_median = false, const int64_t axis = 0, const bool keep_dims = false);
   /// \brief Set global_median.
   void set_global_median(const bool global_median);

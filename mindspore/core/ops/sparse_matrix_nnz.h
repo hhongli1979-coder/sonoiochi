@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseMatrixNNZ = "SparseMatrixNNZ";
 /// \brief return the number of not zero elements in the sparse matrix input.
-/// Refer to Python API @ref mindspore.ops.SparseMatrixNNZ for more details.
+/// Refer to Python API mindspore.ops.SparseMatrixNNZ for more details.
 class MIND_API SparseMatrixNNZ : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SparseMatrixNNZ);

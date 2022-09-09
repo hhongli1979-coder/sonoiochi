@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameReduceStd = "ReduceStd";
 /// \brief Returns the standard-deviation and mean of each row of the input tensor in the dimension `axis`.
-/// Refer to Python API @ref mindspore.ops.ReduceStd for more details.
+/// Refer to Python API mindspore.ops.ReduceStd for more details.
 class MIND_API ReduceStd : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ReduceStd);

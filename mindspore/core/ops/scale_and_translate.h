@@ -29,7 +29,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameScaleAndTranslate = "ScaleAndTranslate";
 /// \brief ScaleAndTranslate operation on the input images.
-/// Refer to Python API @ref mindspore.ops.ScaleAndTranslate for more details.
+/// Refer to Python API mindspore.ops.ScaleAndTranslate for more details.
 class MIND_API ScaleAndTranslate : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ScaleAndTranslate);
@@ -37,7 +37,7 @@ class MIND_API ScaleAndTranslate : public BaseOperator {
   ScaleAndTranslate() : BaseOperator(kNameScaleAndTranslate) {
     InitIOName({"images", "size", "scale", "translation"}, {"resized_images"});
   }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.ScaleAndTranslate for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.ScaleAndTranslate for the inputs.
   void Init(const std::string kernel_type = "lanczos3", const bool antialias = true);
   /// \brief Set kernel_type.
   void set_kernel_type(const std::string kernel_type);

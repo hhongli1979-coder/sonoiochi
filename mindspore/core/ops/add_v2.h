@@ -37,7 +37,7 @@ class MIND_API AddV2 : public BaseOperator {
   /// \brief Constructor.
   AddV2() : BaseOperator(kNameAddV2) { InitIOName({"x", "y"}, {"output"}); }
   explicit AddV2(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x", "y"}, {"output"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.AddV2 for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.AddV2 for the inputs.
   void Init() const {}
 };
 

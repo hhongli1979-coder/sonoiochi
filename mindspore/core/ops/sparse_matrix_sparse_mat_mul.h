@@ -30,7 +30,7 @@ namespace ops {
 constexpr auto kNameSparseMatrixSparseMatMul = "SparseMatrixSparseMatMul";
 /// \brief return a matrix multiplication of a sparse matrix a with a sparse matrix b;
 /// returns a sparse matrix a * b, unless either a or b is transposed or adjointed..
-/// Refer to Python API @ref mindspore.ops.SparseMatrixSparseMatMul for more details.
+/// Refer to Python API mindspore.ops.SparseMatrixSparseMatMul for more details.
 class MIND_API SparseMatrixSparseMatMul : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SparseMatrixSparseMatMul);

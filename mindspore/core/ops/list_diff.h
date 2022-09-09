@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameListDiff = "ListDiff";
 /// \brief Computes the difference between two lists of numbers.
-/// Refer to Python API @ref mindspore.ops.ListDiff for more details.
+/// Refer to Python API mindspore.ops.ListDiff for more details.
 class MIND_API ListDiff : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ListDiff);

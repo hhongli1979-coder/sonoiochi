@@ -30,13 +30,13 @@ constexpr auto kNameResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kGradIndex = 0;
 constexpr auto kOriginalImageIndex = 1;
 /// \brief Resizes an image to a certain size using the bilinear interpolation.
-/// Refer to Python API @ref mindspore.ops.ResizeBilinearGrad for more details.
+/// Refer to Python API mindspore.ops.ResizeBilinearGrad for more details.
 class MIND_API ResizeBilinearGrad : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ResizeBilinearGrad);
   /// \brief Constructor.
   ResizeBilinearGrad() : BaseOperator(kNameResizeBilinearGrad) { InitIOName({"grads", "original_image"}, {"y"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.ResizeBilinearGrad for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.ResizeBilinearGrad for the inputs.
   void Init(const bool align_corners = false, const bool half_pixel_centers = false);
   /// \brief Set align_corners.
   void set_align_corners(const bool align_corners);

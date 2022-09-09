@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameResizeNearestNeighborV2 = "ResizeNearestNeighborV2";
 /// \brief Resizes the input tensor by using the nearest neighbor algorithm.
-/// Refer to Python API @ref mindspore.ops.ResizeNearestNeighborV2 for more details.
+/// Refer to Python API mindspore.ops.ResizeNearestNeighborV2 for more details.
 class MIND_API ResizeNearestNeighborV2 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ResizeNearestNeighborV2);

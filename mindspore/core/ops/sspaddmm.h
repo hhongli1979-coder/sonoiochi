@@ -28,7 +28,7 @@ namespace ops {
 constexpr auto kNameSspaddmm = "Sspaddmm";
 /// \brief Performs a matrix multiplication of the matrices mat1 and mat2.
 /// The matrix input is added to the final result.
-/// Refer to Python API @ref mindspore.ops.Sspaddmm for more details.
+/// Refer to Python API mindspore.ops.Sspaddmm for more details.
 class MIND_API Sspaddmm : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Sspaddmm);
@@ -38,7 +38,7 @@ class MIND_API Sspaddmm : public BaseOperator {
       {"x1_indices", "x1_values", "x1_shape", "x2_indices", "x2_values", "x2_shape", "x3_dense", "alpha", "beta"},
       {"y_indices", "y_values", "y_shape"});
   }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Sspaddmm for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.Sspaddmm for the inputs.
   void Init() const {}
 };
 abstract::AbstractBasePtr SspaddmmInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameNonZero = "NonZero";
 /// \brief Calculate tensor not zero index, by default.
-/// Refer to Python API @ref mindspore.ops.NonZero for more details.
+/// Refer to Python API mindspore.ops.NonZero for more details.
 class MIND_API NonZero : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(NonZero);

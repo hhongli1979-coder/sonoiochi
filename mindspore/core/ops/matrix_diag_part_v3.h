@@ -29,7 +29,7 @@ namespace ops {
 constexpr auto kNameMatrixDiagPartV3 = "MatrixDiagPartV3";
 
 /// \brief Returns the batched diagonal part of a batched tensor.
-/// Refer to Python API @ref mindspore.ops.MatrixDiagPartV3 for more details.
+/// Refer to Python API mindspore.ops.MatrixDiagPartV3 for more details.
 class MIND_API MatrixDiagPartV3 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(MatrixDiagPartV3);

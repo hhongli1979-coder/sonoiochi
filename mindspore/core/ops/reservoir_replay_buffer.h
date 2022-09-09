@@ -37,7 +37,7 @@ class MIND_API ReservoirReplayBufferCreate : public BaseOperator {
   /// \brief Constructor.
   ReservoirReplayBufferCreate() : BaseOperator(kNameReservoirReplayBufferCreate) { InitIOName({}, {"handle"}); }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops._rl_inner_ops.ReservoirReplayBufferCreate for the inputs.
+  /// Refer to the parameters of python API mindspore.ops._rl_inner_ops.ReservoirReplayBufferCreate for the inputs.
   void Init(const int64_t &capacity, std::vector<std::vector<int64_t>> &shapes, const std::vector<TypePtr> &types,
             const int64_t &seed0, const int64_t &seed1);
 
@@ -62,7 +62,7 @@ class MIND_API ReservoirReplayBufferPush : public BaseOperator {
   /// \brief Constructor.
   ReservoirReplayBufferPush() : BaseOperator(kNameReservoirReplayBufferPush) { InitIOName({"transition"}, {"handle"}); }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops._rl_inner_ops.ReservoirReplayBufferPush for the inputs.
+  /// Refer to the parameters of python API mindspore.ops._rl_inner_ops.ReservoirReplayBufferPush for the inputs.
   void Init(const int64_t &handle);
 
   void set_handle(const int64_t &handle);
@@ -77,7 +77,7 @@ class MIND_API ReservoirReplayBufferSample : public BaseOperator {
     InitIOName({}, {"indices", "weights"});
   }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops._rl_inner_ops.ReservoirReplayBufferSample for the inputs.
+  /// Refer to the parameters of python API mindspore.ops._rl_inner_ops.ReservoirReplayBufferSample for the inputs.
   void Init(const int64_t &handle, const int64_t &batch_size, const std::vector<std::vector<int64_t>> &shapes,
             const std::vector<TypePtr> &types);
 
@@ -105,7 +105,7 @@ class MIND_API ReservoirReplayBufferDestroy : public BaseOperator {
     InitIOName({"handle"}, {"handle"});
   }
   /// \brief Init.
-  /// Refer to the parameters of python API @ref mindspore.ops._rl_inner_ops.ReservoirReplayBufferUpdate for the inputs.
+  /// Refer to the parameters of python API mindspore.ops._rl_inner_ops.ReservoirReplayBufferUpdate for the inputs.
   void Init(const int64_t &handle);
 
   void set_handle(const int64_t &handle);

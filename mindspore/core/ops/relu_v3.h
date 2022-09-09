@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameReLUV3 = "ReLUV3";
 /// \brief Computes ReLUV3 (Rectified Linear Unit activation function) of input tensors element-wise.
-/// Refer to Python API @ref mindspore.ops.ReLUV3 for more details.
+/// Refer to Python API mindspore.ops.ReLUV3 for more details.
 class MIND_API ReLUV3 : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ReLUV3);

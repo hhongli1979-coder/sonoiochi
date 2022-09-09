@@ -26,7 +26,7 @@ namespace ops {
 constexpr auto kNameDiagPart = "DiagPart";
 
 /// \brief Extracts the diagonal part from given tensor.
-/// Refer to Python API @ref mindspore.ops.DiagPart for more details.
+/// Refer to Python API mindspore.ops.DiagPart for more details.
 class MIND_API DiagPart : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(DiagPart);

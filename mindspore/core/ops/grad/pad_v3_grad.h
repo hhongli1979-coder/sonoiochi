@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNamePadV3Grad = "PadV3Grad";
 /// \brief Pads the input tensor according to the paddings. Refer to Python API
-/// @ref mindspore.ops.PadV3Grad for more details.
+/// mindspore.ops.PadV3Grad for more details.
 class MIND_API PadV3Grad : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(PadV3Grad);

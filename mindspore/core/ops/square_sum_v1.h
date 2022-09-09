@@ -28,7 +28,7 @@ constexpr auto kNameKeepDims = "keep_dims";
 constexpr auto kNameAxis = "axis";
 constexpr auto kNameSquareSumV1 = "SquareSumV1";
 
-/// \brief Returns the square sum of a tensor element-wise. Refer to Python API @ref mindspore.ops.SquareSumV1 for more
+/// \brief Returns the square sum of a tensor element-wise. Refer to Python API mindspore.ops.SquareSumV1 for more
 /// details.
 class MIND_API SquareSumV1 : public BaseOperator {
  public:

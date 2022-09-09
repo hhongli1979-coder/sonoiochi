@@ -30,13 +30,13 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameLogSpace = "LogSpace";
 /// \brief Returns a Tensor whose value is evenly spaced in the interval start and end (including start and end).
-/// Refer to Python API @ref mindspore.ops.LogSpace for more details.
+/// Refer to Python API mindspore.ops.LogSpace for more details.
 class MIND_API LogSpace : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(LogSpace);
   /// \brief Constructor.
   LogSpace() : BaseOperator(kNameLogSpace) { InitIOName({"start", "end"}, {"y"}); }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.LogSpace for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.LogSpace for the inputs.
   void Init() const {}
 
   void Init(int64_t steps, int64_t base);

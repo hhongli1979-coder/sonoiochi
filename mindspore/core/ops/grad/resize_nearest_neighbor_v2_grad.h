@@ -28,7 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameResizeNearestNeighborV2Grad = "ResizeNearestNeighborV2Grad";
 /// \brief the grad operation of @ref mindspore.ops.ResizeNearestNeighborV2
-/// Refer to Python API @ref mindspore._grad_ops.ResizeNearestNeighborV2Grad for more details.
+/// Refer to Python API mindspore._grad_ops.ResizeNearestNeighborV2Grad for more details.
 class MIND_API ResizeNearestNeighborV2Grad : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ResizeNearestNeighborV2Grad);

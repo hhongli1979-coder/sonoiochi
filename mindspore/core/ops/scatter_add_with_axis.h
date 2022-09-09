@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameScatterAddWithAxis = "ScatterAddWithAxis";
 /// \brief Updates tensor values by using input indices and value.
-/// Refer to Python API @ref mindspore.ops.ScatterAddWithAxis for more details.
+/// Refer to Python API mindspore.ops.ScatterAddWithAxis for more details.
 class MIND_API ScatterAddWithAxis : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ScatterAddWithAxis);

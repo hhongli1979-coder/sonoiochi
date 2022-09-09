@@ -36,7 +36,7 @@ class MIND_API ScaleAndTranslateGrad : public BaseOperator {
   ScaleAndTranslateGrad() : BaseOperator(kNameScaleAndTranslateGrad) {
     InitIOName({"grads", "original_image", "scale", "translation"}, {"y"});
   }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.ScaleAndTranslateGrad for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.ScaleAndTranslateGrad for the inputs.
   void Init(const std::string kernel_type = "lanczos3", const bool antialias = true);
   /// \brief Set kernel_type.
   void set_kernel_type(const std::string kernel_type);

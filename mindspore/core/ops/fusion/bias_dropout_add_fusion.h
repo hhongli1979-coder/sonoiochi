@@ -31,7 +31,7 @@ class MIND_API BiasDropoutAdd : public BaseOperator {
   MIND_API_BASE_MEMBER(BiasDropoutAdd);
   /// \brief Constructor.
   BiasDropoutAdd() : BaseOperator(kNameBiasDropoutAdd) {}
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.BiasDropoutAdd for the inputs.
+  /// \brief Init. Refer to the parameters of Python API mindspore.ops.BiasDropoutAdd for the inputs.
   void Init(const float keep_prob = 0.5);
   /// \brief Set keep_prob.
   void set_keep_prob(const float keep_prob);

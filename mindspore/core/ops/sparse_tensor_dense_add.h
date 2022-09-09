@@ -27,7 +27,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseTensorDenseAdd = "SparseTensorDenseAdd";
 /// \brief Add a sparse tensor with a dense tensor.
-/// Refer to Python API @ref mindspore.ops.SparseTensorDenseAdd for more details.
+/// Refer to Python API mindspore.ops.SparseTensorDenseAdd for more details.
 class MIND_API SparseTensorDenseAdd : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SparseTensorDenseAdd);
