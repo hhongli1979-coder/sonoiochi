@@ -3029,6 +3029,41 @@ class PMEBatchedFFT2D(PrimitiveWithInfer):
         return mstype.complex64
 
 
+class PMECCL(PrimitiveWithInfer):
+    """
+    Connected component labeling.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **input_tensor** (Tensor) - Two dimentsional tensor, supported
+          data type is float32.
+
+    Outputs:
+        - **output_tensor** (Tensor) - The tensor after connected component labeling,
+          the data type is float32.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr("dim_size_H", input_shape[0])
+        self.add_prim_attr("dim_size_W", input_shape[1])
+        return [input_shape[0], input_shape[1]]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.uint8], self.name)
+        return mstype.uint32
+
+
 class PMEFFT1D(PrimitiveWithInfer):
     """
     Forward FFT with One-Dimensional Input.

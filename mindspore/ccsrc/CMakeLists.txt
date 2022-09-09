@@ -93,7 +93,7 @@ function(set_nvcc_flag CUDA_NVCC_FLAGS)
         message("Failed to detect gpu arch automatically, build a base arch 5.3.")
         list(APPEND CUDA_NVCC_FLAGS -arch=sm_53)
     endif()
-    list(APPEND CUDA_NVCC_FLAGS --expt-relaxed-constexpr)
+    list(APPEND CUDA_NVCC_FLAGS --expt-relaxed-constexpr -lnppif)
     set(${CUDA_NVCC_FLAGS} ${${CUDA_NVCC_FLAGS}} PARENT_SCOPE)
 endfunction()
 
