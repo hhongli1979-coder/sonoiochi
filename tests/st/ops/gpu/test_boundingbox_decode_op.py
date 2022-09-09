@@ -32,6 +32,7 @@ class NetBoundingBoxDecode(nn.Cell):
     def construct(self, anchor, groundtruth):
         return self.decode(anchor, groundtruth)
 
+
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
@@ -58,3 +59,27 @@ def test_boundingbox_decode():
     output = boundingbox_decode(anchor_box, deltas_box)
     diff = output.asnumpy() - expect_deltas
     assert np.all(abs(diff) < error)
+
+
+@pytest.mark.level2
+@pytest.mark.platform_x86_gpu
+@pytest.mark.env_onecard
+def test_dynamic_shape_boundingbox_decode_float32():
+    """
+    Feature: Test dynamic shape of BoundingBoxDecode operator
+    Description: dynamic input
+    Expectation: success.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    box_num = np.random.randint(1, 10)
+    anchor_box = Tensor(np.random.randn(box_num, 4).astype(np.float32))
+    groundtruth_box = Tensor(np.random.randn(box_num, 4).astype(np.float32))
+    boundingbox_decode = NetBoundingBoxDecode()
+    boundingbox_decode(anchor_box, groundtruth_box)
+
+    context.set_context(mode=context.PYNATIVE_MODE, device_target='GPU')
+    box_num = np.random.randint(1, 10)
+    anchor_box = Tensor(np.random.randn(box_num, 4).astype(np.float32))
+    groundtruth_box = Tensor(np.random.randn(box_num, 4).astype(np.float32))
+    boundingbox_decode = NetBoundingBoxDecode()
+    boundingbox_decode(anchor_box, groundtruth_box)

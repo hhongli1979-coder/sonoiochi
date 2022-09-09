@@ -20,6 +20,11 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+const size_t kInputRank = 2;
+const size_t kLastDim = 4;
+}  // namespace
+
 std::vector<std::pair<KernelAttr, BoundingBoxEncodeCpuKernelMod::BoundingBoxEncodeFunc>>
   BoundingBoxEncodeCpuKernelMod::func_list_ = {
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
@@ -150,6 +155,43 @@ bool BoundingBoxEncodeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
   ParallelLaunchAutoSearch(task, elem_num, this, &parallel_search_info_);
 
   return true;
+}
+
+int BoundingBoxEncodeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                          const std::vector<KernelTensorPtr> &inputs,
+                                          const std::vector<KernelTensorPtr> &outputs,
+                                          const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+
+  auto anchor_box_shape = LongVecToSizeVec(inputs[kIndex1]->GetShapeVector());
+  auto groundtruth_box_shape = LongVecToSizeVec(inputs[kIndex2]->GetShapeVector());
+  auto anchor_box_rank = anchor_box_shape.size();
+  auto groundtruth_box_rank = groundtruth_box_shape.size();
+
+  if (anchor_box_rank != kInputRank) {
+    MS_LOG(ERROR) << "The rank of anchor box must be 2, but got " << anchor_box_rank;
+    return KRET_RESIZE_FAILED;
+  }
+
+  if (groundtruth_box_rank != kInputRank) {
+    MS_LOG(ERROR) << "The rank of groundtruth box must be 2, but got " << groundtruth_box_rank;
+    return KRET_RESIZE_FAILED;
+  }
+
+  if (anchor_box_shape[1] != kLastDim) {
+    MS_LOG(ERROR) << "The shape of anchor box must be (n, 4), but got the second dimension of " << anchor_box_shape[1];
+    return KRET_RESIZE_FAILED;
+  }
+
+  if (groundtruth_box_shape[1] != kLastDim) {
+    MS_LOG(ERROR) << "The shape of groundtruth box must be (n, 4), but got the second dimension of "
+                  << groundtruth_box_shape[1];
+    return KRET_RESIZE_FAILED;
+  }
+
+  return KRET_OK;
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, BoundingBoxEncode, BoundingBoxEncodeCpuKernelMod);

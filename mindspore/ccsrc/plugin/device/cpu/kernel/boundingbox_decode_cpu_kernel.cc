@@ -20,6 +20,11 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+const size_t kInputRank = 2;
+const size_t kLastDim = 4;
+}  // namespace
+
 void BoundingBoxDecodeCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
@@ -156,6 +161,43 @@ bool BoundingBoxDecodeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
   };
   ParallelLaunchAutoSearch(task, elem_num, this, &parallel_search_info_);
   return true;
+}
+
+int BoundingBoxDecodeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                          const std::vector<KernelTensorPtr> &inputs,
+                                          const std::vector<KernelTensorPtr> &outputs,
+                                          const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+
+  auto anchor_box_shape = LongVecToSizeVec(inputs[kIndex1]->GetShapeVector());
+  auto deltas_shape = LongVecToSizeVec(inputs[kIndex2]->GetShapeVector());
+
+  size_t anchor_box_rank = anchor_box_shape.size();
+  size_t deltas_rank = deltas_shape.size();
+
+  if (anchor_box_rank != kInputRank) {
+    MS_LOG(ERROR) << "The rank of anchor box must be 2, but got " << anchor_box_rank;
+    return KRET_RESIZE_FAILED;
+  }
+
+  if (deltas_rank != kInputRank) {
+    MS_LOG(ERROR) << "The rank of deltas must be 2, but got " << deltas_rank;
+    return KRET_RESIZE_FAILED;
+  }
+
+  if (anchor_box_shape[1] != kLastDim) {
+    MS_LOG(ERROR) << "The shape of anchor box must be (n, 4), but got the second dimension of " << anchor_box_shape[1];
+    return KRET_RESIZE_FAILED;
+  }
+
+  if (deltas_shape[1] != kLastDim) {
+    MS_LOG(ERROR) << "The shape of deltas must be (n, 4), but got the second dimension of " << deltas_shape[1];
+    return KRET_RESIZE_FAILED;
+  }
+
+  return KRET_OK;
 }
 
 std::vector<std::pair<KernelAttr, BoundingBoxDecodeCpuKernelMod::BoundingBoxDecodeFunc>>
