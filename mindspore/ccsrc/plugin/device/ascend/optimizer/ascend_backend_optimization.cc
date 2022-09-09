@@ -52,8 +52,6 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/lamb_next_right_rule.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/lamb_update_with_lr_v2.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/layer_norm_beta_gamma_backprop_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/reshape_transpose_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/transpose_reshape_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/adam_apply_one_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/adam_apply_one_with_decay_rule.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/parameter_and_transop_fusion.h"
@@ -166,7 +164,7 @@
 #include "plugin/device/ascend/optimizer/mindir/bn_grad_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
-#include "plugin/device/ascend/optimizer/mindir/ascend_convert_const_input_to_attr.h"
+#include "plugin/device/ascend/optimizer/mindir/ascend_vm_op_adapter.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include "backend/common/pass/gradients_allreduce_depend_last_send.h"
 #include "backend/common/pass/optimize_gradients_allreduce_overlap.h"
@@ -225,10 +223,7 @@ void AddAscendIRFusionPass(PassManager *ir_fusion_pm) {
   ir_fusion_pm->AddPass(std::make_shared<SoftmaxGradExtFusionV3>());
   ir_fusion_pm->AddPass(std::make_shared<ConfusionMulGradFusion>());
   ir_fusion_pm->AddPass(std::make_shared<ConfusionSoftmaxGradRule>());
-  ir_fusion_pm->AddPass(std::make_shared<ReshapeTransposeFusion>());
-  ir_fusion_pm->AddPass(std::make_shared<TransposeReshapeFusion>());
   ir_fusion_pm->AddPass(std::make_shared<Conv2dBackpropFilterMul>());
-  //  ir_fusion_pm->AddPass(std::make_shared<TopKSplit>());
   ir_fusion_pm->AddPass(std::make_shared<DiagFission>());
   ir_fusion_pm->AddPass(std::make_shared<DiagPartFission>());
   ir_fusion_pm->AddPass(std::make_shared<DeformableOffsetsFusion>());
@@ -682,7 +677,7 @@ void AscendUnifyMindIR(const std::shared_ptr<session::KernelGraph> &kernel_graph
   unify_mindir_pm->AddPass(std::make_shared<opt::NeighborExchangeV2UnifyMindIR>());
   unify_mindir_pm->AddPass(std::make_shared<opt::NeighborExchangeV2GradUnifyMindIR>());
   unify_mindir_pm->AddPass(std::make_shared<opt::AllToAllUnifyMindIR>());
-  unify_mindir_pm->AddPass(std::make_shared<opt::AscendConvertConstInputToAttr>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::AscendVmOpAdapter>());
 
   optimizer->AddPassManager(unify_mindir_pm);
   (void)optimizer->Optimize(kernel_graph);

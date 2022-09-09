@@ -27,8 +27,6 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-using KernelGraph = mindspore::session::KernelGraph;
-
 void AscendDeviceContext::Initialize() {
   MS_LOG(INFO) << "Start Initialize...";
   if (initialized_) {
@@ -66,7 +64,7 @@ void AscendDeviceContext::Destroy() {
   MS_LOG(INFO) << "Enter Destroy...";
   if (!initialized_) {
     if (deprecated_interface_ != nullptr) {
-      deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
+      (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
     }
     return;
   }

@@ -145,6 +145,7 @@ from .math_func import (
     ge,
     tensor_sub,
     sub,
+    sqrt,
     square,
     tensor_mul,
     mul,
@@ -264,7 +265,8 @@ from .math_func import (
     frac,
     kron,
     rot90,
-    remainder
+    remainder,
+    iou
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -274,7 +276,10 @@ from .nn_func import (
     adaptive_max_pool3d,
     avg_pool2d,
     max_pool3d,
+    batch_norm,
     celu,
+    bias_add,
+    binary_cross_entropy,
     binary_cross_entropy_with_logits,
     dropout2d,
     dropout3d,

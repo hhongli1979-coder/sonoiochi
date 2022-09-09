@@ -206,12 +206,13 @@ class SSIM(Cell):
     r"""
     Returns SSIM index between two images.
 
-    Its implementation is based on Wang, Z., Bovik, A. C., Sheikh, H. R., & Simoncelli, E. P. (2004). `Image quality
-    assessment: from error visibility to structural similarity <https://ieeexplore.ieee.org/document/1284395>`_.
-    IEEE transactions on image processing.
+    Its implementation is based on Wang, Z., Bovik, A. C., Sheikh, H. R., & Simoncelli, E. P. (2004) `Image quality
+    assessment: from error visibility to structural similarity <https://ieeexplore.ieee.org/document/1284395>`_ .
 
     SSIM is a measure of the similarity of two pictures.
-    Like PSNR, SSIM is often used as an evaluation of image quality. SSIM is a number between 0 and 1.The larger it is,
+    Like PSNR,
+    SSIM is often used as an evaluation of image quality.
+    SSIM is a number between 0 and 1, and the larger it is,
     the smaller the gap between the output image and the undistorted image, that is, the better the image quality.
     When the two images are exactly the same, SSIM=1.
 
@@ -220,7 +221,8 @@ class SSIM(Cell):
         l(x,y)&=\frac{2\mu_x\mu_y+C_1}{\mu_x^2+\mu_y^2+C_1}, C_1=(K_1L)^2.\\
         c(x,y)&=\frac{2\sigma_x\sigma_y+C_2}{\sigma_x^2+\sigma_y^2+C_2}, C_2=(K_2L)^2.\\
         s(x,y)&=\frac{\sigma_{xy}+C_3}{\sigma_x\sigma_y+C_3}, C_3=C_2/2.\\
-        SSIM(x,y)&=l*c*s\\&=\frac{(2\mu_x\mu_y+C_1)(2\sigma_{xy}+C_2}{(\mu_x^2+\mu_y^2+C_1)(\sigma_x^2+\sigma_y^2+C_2)}.
+        SSIM(x,y)&=l*c*s\\&=\frac{(2\mu_x\mu_y+C_1)(2\sigma_{xy}+C_2)}
+        {(\mu_x^2+\mu_y^2+C_1)(\sigma_x^2+\sigma_y^2+C_2)}.
 
     Args:
         max_val (Union[int, float]): The dynamic range of the pixel values (255 for 8-bit grayscale images).

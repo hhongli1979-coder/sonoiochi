@@ -372,6 +372,8 @@ class GradOperation(GradOperation_):
                 dynamic_shape_inputs = fn.get_inputs()
                 fn.grad_ops_label = True
             if self.get_by_list:
+                if weights is None:
+                    raise ValueError(f"When 'get_by_list' is True, 'weights' should not be None.")
                 @ms_function(input_signature=dynamic_shape_inputs)
                 def after_grad(*args):
                     return grad_(fn, weights)(*args)
@@ -391,6 +393,8 @@ class GradOperation(GradOperation_):
             grad_.pynative_ = True
             # after_grad of this branch can't use @ms_function, just directly call grad_
             if self.get_by_list:
+                if weights is None:
+                    raise ValueError(f"When 'get_by_list' is True, 'weights' should not be None.")
                 def after_grad(*args, **kwargs):
                     return grad_(fn, weights)(*args, **kwargs)
             else:
@@ -916,6 +920,7 @@ class Shard(Shard_):
 
         def shard_fn(*args):
             args = (fn,) + args
+
             @ms_function(hash_args=fn)
             def after_shard(*args):
                 return shard_(fn, in_strategy, out_strategy, parameter_plan, device, level)(*args)
@@ -930,12 +935,8 @@ class Shard(Shard_):
         self.level = level
         return self.shard_fn
 
-    def _is_attrs_has_been_set(self, fn, in_strategy, out_strategy, parameter_plan, device, level):
-        return self.shard_fn is not None and self.fn == fn and self.in_strategy == in_strategy and \
-               self.out_strategy == out_strategy and self.parameter_plan == parameter_plan and \
-               self.device == device and self.level == level
-
-    def _parameter_plan_dict2tuple(self, parameter_plan):
+    @staticmethod
+    def _parameter_plan_dict2tuple(parameter_plan):
         if not isinstance(parameter_plan, dict):
             return parameter_plan
 
@@ -943,6 +944,11 @@ class Shard(Shard_):
         for k in parameter_plan:
             parameter_plan_tuple += ((k, parameter_plan[k]),)
         return parameter_plan_tuple
+
+    def _is_attrs_has_been_set(self, fn, in_strategy, out_strategy, parameter_plan, device, level):
+        return self.shard_fn is not None and self.fn == fn and self.in_strategy == in_strategy and \
+               self.out_strategy == out_strategy and self.parameter_plan == parameter_plan and \
+               self.device == device and self.level == level
 
 
 class _ListAppend(ListAppend_):

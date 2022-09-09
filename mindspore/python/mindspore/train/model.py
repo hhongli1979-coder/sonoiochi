@@ -1051,7 +1051,7 @@ class Model:
 
         # When it's Parameter Server training and using MindRT,
         # the node id should be reset to start from 0.
-        if _is_ps_mode() and _enable_distributed_mindrt():
+        if _enable_distributed_mindrt():
             _reset_op_id_with_offset()
 
     @staticmethod
@@ -1432,7 +1432,7 @@ class Model:
 
         # When it's Parameter Server training and using MindRT,
         # the node id should be reset to start from 0.
-        if _is_ps_mode() and _enable_distributed_mindrt():
+        if _enable_distributed_mindrt():
             _reset_op_id_with_offset()
 
         return eval_result
@@ -1442,7 +1442,8 @@ class Model:
         Generate output predictions for the input samples.
 
         Args:
-            predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,
+            predict_data (Union[Tensor, list[Tensor], tuple[Tensor]], optional):
+                The predict data, can be a single tensor,
                 a list of tensor, or a tuple of tensor.
 
         Returns:
@@ -1466,7 +1467,7 @@ class Model:
 
         # When it's Parameter Server training and using MindRT,
         # the node id should be reset to start from 0.
-        if _is_ps_mode() and _enable_distributed_mindrt():
+        if _enable_distributed_mindrt():
             _reset_op_id_with_offset()
 
         return result
@@ -1577,7 +1578,8 @@ class Model:
             Batch data should be put together in one tensor.
 
         Args:
-            predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,
+            predict_data (Union[Tensor, list[Tensor], tuple[Tensor]], optional):
+                The predict data, can be a single tensor,
                 a list of tensor, or a tuple of tensor.
 
         Returns:

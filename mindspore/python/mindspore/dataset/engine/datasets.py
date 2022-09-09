@@ -555,7 +555,7 @@ class Dataset:
             It is recommended that the repeat operation applied after the batch operation finished.
 
         Args:
-            batch_size (int or function): The number of rows each batch is created with. An
+            batch_size (Union[int, Callable]): The number of rows each batch is created with. An
                 int or callable object which takes exactly 1 parameter, BatchInfo.
             drop_remainder (bool, optional): Determines whether or not to drop the last block
                 whose data row number is less than batch size (default=False). If True, and if there are less
@@ -565,7 +565,7 @@ class Dataset:
                 (default=None).
             per_batch_map (Callable[[List[numpy.ndarray], ..., List[numpy.ndarray], BatchInfo], (List[numpy.ndarray],\
                 ..., List[numpy.ndarray])], optional): Per batch map callable (default=None). A callable
-                which takes (list[numpy.ndarray], list[numpy.ndarray], ..., BatchInfo) as input parameters. Each
+                which takes (List[numpy.ndarray], ..., List[numpy.ndarray], BatchInfo) as input parameters. Each
                 list[numpy.ndarray] represents a batch of numpy.ndarray on a given column. The number of lists should
                 match with the number of entries in input_columns. The last parameter of the callable should always be
                 a BatchInfo object. Per_batch_map should return (list[numpy.ndarray], list[numpy.ndarray], ...). The
@@ -732,12 +732,12 @@ class Dataset:
             >>>
             >>> # 2) flat_map on multi column dataset
             >>> dataset = ds.NumpySlicesDataset(([[0, 1], [2, 3]], [[0, -1], [-2, -3]]), shuffle=False)
-
+            >>>
             >>> def plus_and_minus(col1, col2):
             ...     # apply different methods on columns
             ...     data = ds.NumpySlicesDataset((col1 + 1, col2 - 1), shuffle=False)
             ...     return data
-
+            >>>
             >>> dataset = dataset.flat_map(plus_and_minus)
             >>> # ([1, 2, 3, 4], [-1, -2, -3, -4])
 
@@ -768,18 +768,13 @@ class Dataset:
         """
         Apply each operation in operations to this dataset.
 
-        The order of operations is determined by the position of each operation in the operations parameter.
-        operations[0] will be applied first, then operations[1], then operations[2], etc.
-
-        Each operation will be passed one or more columns from the dataset as input, and zero or
+        Each operation will be passed one or more columns from the dataset as input, and one or
         more columns will be outputted. The first operation will be passed the columns specified
         in input_columns as input. If there is more than one operator in operations, the outputted
         columns of the previous operation are used as the input columns for the next operation.
-        The columns outputted by the very last operation will be assigned names specified by
-        output_columns.
 
-        Only the columns specified in column_order will be propagated to the child node. These
-        columns will be in the same order as specified in column_order.
+        The columns outputted by the very last operation will be assigned names specified by
+        `output_columns`, and if not specified, the column name of output column is same as that of `input_columns`.
 
         Args:
             operations (Union[list[TensorOperation], list[functions]]): List of operations to be
@@ -794,7 +789,7 @@ class Dataset:
                 len(output_columns). The size of this list must match the number of output
                 columns of the last operation. (default=None, output columns will have the same
                 name as the input columns, i.e., the columns will be replaced).
-            column_order (list[str], optional): Specifies the list of all the columns you need in the whole
+            column_order (Union[str, list[str]], optional): Specifies the list of all the columns you need in the whole
                 dataset (default=None). The parameter is required when len(input_column) != len(output_column).
                 Caution: the list here is not just the columns specified in parameter input_columns and output_columns.
             num_parallel_workers (int, optional): Number of threads used to process the dataset in
@@ -1180,7 +1175,7 @@ class Dataset:
             The column name, and rank and type of the column data must be the same in the input datasets.
 
         Args:
-            datasets (Union[list, class Dataset]): A list of datasets or a single class Dataset
+            datasets (Union[list, Dataset]): A list of datasets or a single class Dataset
                 to be concatenated together with this dataset.
 
         Returns:
@@ -1648,6 +1643,8 @@ class Dataset:
         if self.dataset_size is None:
             runtime_getter = self.__init_size_getter()
             self.dataset_size = runtime_getter[0].GetDatasetSize(False)
+            if self.dataset_size == 0:
+                logger.warning("Got 0 sample from dataset pipeline, check if drop all data or load dataset fail.")
 
         return self.dataset_size
 
@@ -1971,10 +1968,9 @@ class TextBaseDataset(Dataset):
         Desired source dataset is a text type dataset.
 
         Build a vocab from a dataset. This would collect all the unique words in a dataset and return a vocab
-        which contains top_k most frequent words (if top_k is specified)
+        which contains top_k most frequent words (if top_k is specified).
 
         Args:
-
             columns(Union[str, list[str]]): Column names to get words from.
             freq_range(tuple[int]): A tuple of integers (min_frequency, max_frequency). Words within the frequency
                 range will be stored.
@@ -2042,7 +2038,6 @@ class TextBaseDataset(Dataset):
         Desired source dataset is a text type dataset.
 
         Args:
-
             columns(list[str]): Column names to get words from.
             vocab_size(int): Vocabulary size.
             character_coverage(float): Percentage of characters covered by the model, must be between

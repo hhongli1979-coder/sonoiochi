@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_BACKEND_DATA_QUEUE_DATA_QUEUE_MGR_H
 #define MINDSPORE_CCSRC_INCLUDE_BACKEND_DATA_QUEUE_DATA_QUEUE_MGR_H
 
-#include <unistd.h>
 #include <iostream>
 #include <functional>
 #include <map>
@@ -97,7 +96,7 @@ class BACKEND_EXPORT DataQueueMgr {
   void Release();
   DataQueueStatus CreateDynamicBufQueue(const std::string &channel_name, const size_t &capacity);
   std::shared_ptr<DataQueue> GetDataQueue(const std::string &channel_name) const;
-  DataQueueStatus SetThreadDevice(const std::string &channel_name);
+  DataQueueStatus SetThreadDevice(const std::string &channel_name) const;
 
   void Close(const std::string &channel_name) const noexcept;
 
@@ -133,9 +132,9 @@ class BACKEND_EXPORT DataQueueMgr {
   bool dynamic_shape_{false};
   size_t default_capacity_{2};
 
-  std::map<std::string, std::shared_ptr<BlockingQueue>> name_queue_map_;
-
-  std::map<std::string, DataQueueCreator> data_queue_creator_map_ = {};  // key: device name, value: DataQueueCreator
+  inline static std::map<std::string, std::shared_ptr<BlockingQueue>> name_queue_map_;
+  // key: device name, value: DataQueueCreator
+  inline static std::map<std::string, DataQueueCreator> data_queue_creator_map_ = {};
 
   HANDLER_DEFINE(bool, DestoryTdtHandle);
 };

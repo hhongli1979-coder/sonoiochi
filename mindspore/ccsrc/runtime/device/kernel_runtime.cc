@@ -234,7 +234,7 @@ void KernelRuntime::GetCommunicationOutputInfo(const AnfNodePtr &node, size_t *t
     auto align_size = MemoryManager::GetCommonAlignSize(address->size());
     *total_size += align_size;
     align_size_list->emplace_back(align_size);
-    address_list->emplace_back(address);
+    (void)address_list->emplace_back(address);
   }
 }
 
@@ -1641,6 +1641,7 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
   MS_EXCEPTION_IF_NULL(kernel_mod);
   KernelLaunchInfo kernel_launch_info;
   auto stream = GetKernelStream(kernel);
+  MS_EXCEPTION_IF_NULL(stream);
   bool ret = true;
   if (mem_scheduler != nullptr) {
     ret = MemSchedulerPreCompute(kernel, mem_scheduler, stream, mock, &kernel_launch_info);

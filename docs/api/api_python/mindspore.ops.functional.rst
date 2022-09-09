@@ -48,6 +48,8 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.adaptive_avg_pool3d
     mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool2d
+    mindspore.ops.batch_norm
+    mindspore.ops.bias_add
     mindspore.ops.ctc_greedy_decoder
     mindspore.ops.conv2d
     mindspore.ops.deformable_conv2d
@@ -73,6 +75,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.binary_cross_entropy
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cross_entropy
     mindspore.ops.nll_loss
@@ -186,6 +189,8 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.round
     mindspore.ops.sin
     mindspore.ops.sinh
+    mindspore.ops.sqrt
+    mindspore.ops.square
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan

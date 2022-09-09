@@ -1252,14 +1252,6 @@ class MaxPoolGradWithArgmax(_PoolGrad):
         self.init_prim_io_names(inputs=['x', 'grad', 'argmax'], outputs=['output'])
         super(MaxPoolGradWithArgmax, self).__init__(kernel_size, strides, pad_mode)
 
-    def infer_shape(self, x_shape, grad_shape, argmax_shape):
-        if not grad_shape:
-            raise TypeError("The dout of MaxPoolGradWithArgmax must be a Tensor.")
-        return x_shape
-
-    def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
-        return grad_dtype
-
 
 class MaxPool3DGradWithArgmax(Primitive):
     """Gradients of the maxpool3Dwithargmax operation."""
@@ -1364,7 +1356,7 @@ class MinimumGradGrad(Primitive):
                                 outputs=['sopd_x1', 'sopd_x2', 'sopd_grads'])
 
 
-class L2NormalizeGrad(PrimitiveWithInfer):
+class L2NormalizeGrad(Primitive):
     r"""
     Gradients of L2 normalize.
 
@@ -1390,16 +1382,6 @@ class L2NormalizeGrad(PrimitiveWithInfer):
         self.init_attrs['axis'] = axis
         if len(axis) != 1:
             raise TypeError("The length of axis must be 1, later will support multiple axis!")
-
-    def infer_shape(self, input_x, out, dout):
-        validator.check('input_x shape', input_x, 'out shape', out, Rel.EQ, self.name)
-        validator.check('input_x shape', input_x, 'dout shape', dout, Rel.EQ, self.name)
-        return input_x
-
-    def infer_dtype(self, input_x, out, dout):
-        args = {'input_x': input_x, 'out': out, 'dout': dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return input_x
 
 
 class LayerNormGrad(Primitive):
@@ -2649,14 +2631,14 @@ class PdistGrad(Primitive):
 
     Raises:
         TypeError: If one of `y_grad`, `x` and `y` is not a Tensor.
-        TypeError: If dtype of `y_grad`, `x` and `y` are not all float16 or float32.
+        TypeError: If dtype of `y_grad`, `x` and `y` are not all float16, float32 or float64.
         TypeError: If `p` is not a float.
         ValueError: If `p` is a negative float.
         ValueError: If shape of `y_grad` is not same as `y`.
         ValueError: If dimension of `x` is not 2.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
     """
 
     @prim_attr_register
@@ -3367,7 +3349,7 @@ class IgammaGradA(Primitive):
     Computes the gradient of igamma(a, x) wrt a.
 
     Inputs:
-        - **a** (Tensor) - The input tensor. With float32 or float 64 data type.
+        - **a** (Tensor) - The input tensor. With float32 or float64 data type.
         - **x** (Tensor) - The input tensor. With float32 data or float64 type. `x` should have
           the same dtype with `a`.
 
@@ -3381,7 +3363,7 @@ class IgammaGradA(Primitive):
         ValueError: If `a` could not be broadcast to a tensor with shape of `x`.
 
     Supported Platforms:
-        ``Ascend````CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
@@ -3679,10 +3661,12 @@ class SparseSliceGrad(Primitive):
         - **backprop_val_grad** (Tensor) - A 1D Tensor.
           The shape should be :math:`(n,)`.
         - **indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
-          Support int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+          Support int64, each element value should be a non-negative int number. This tensor should be sorted.
+          The shape is :math:`(n, 2)`.
         - **start** (Tensor) - A 1D Tensor of type int64, represents the start of the indices.
         - **new_indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
-          Support int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+          Support int64, each element value should be a non-negative int number. This tensor should be sorted.
+          The shape is :math:`(n, 2)`.
 
     Outputs:
         - *y_grad_val: A Tensor. Has the same type as "backprop_val_grad".
@@ -3692,9 +3676,11 @@ class SparseSliceGrad(Primitive):
         ValueError: If `indices`, `new_indices` are not 2-D tensor.
         ValueError: If `backprop_val_grad`, `start` is not a 1-D tensor.
         ValueError: If the number of `backprop_val_grad` is not corresponding to the number of `new_indices`.
+        RunTimeError: If the `backprop_val_grad` is not all backpropagated, because `indices` or `new_indices`
+        is not sorted.
 
     Supported Platforms:
-
+        ``GPU``
     Examples:
         >>> backprop_val_grad = Tensor([4, 2, 3])
         >>> indices = Tensor([[0, 0], [0, 2], [1, 2], [1, 3], [2, 3], [2, 4]], dtype=ms.int64)

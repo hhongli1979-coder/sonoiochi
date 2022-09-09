@@ -133,14 +133,14 @@ def random_categorical(logits, num_sample, seed=0, dtype=mstype.int64):
     Generates random samples from a given categorical distribution tensor.
 
     Args:
-        logits (Tensor): The input tensor. 2-D Tensor with shape :math:`(batch_size, num_classes)`.
+        logits (Tensor): The input tensor. 2-D Tensor with shape :math:`(batch\_size, num\_classes)`.
         num_sample (int):  Number of sample to be drawn. Only constant values is allowed.
         seed (int):  Random seed. Only constant values is allowed. Default: 0.
         dtype (mindspore.dtype): The type of output. Its value must be one of mindspore.int16,
             mindspore.int32 and mindspore.int64. Default: mindspore.int64.
 
     Returns:
-        Tensor, The output Tensor with shape :math:`(batch_size, num_samples)`.
+        Tensor, The output Tensor with shape :math:`(batch\_size, num\_samples)`.
 
     Raises:
         TypeError: If `dtype` is not one of the following: mindspore.int16, mindspore.int32, mindspore.int64.
@@ -222,6 +222,9 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
         >>> print(result)
         (3, 2, 2)
     """
+    if not isinstance(minval, Tensor) or not isinstance(maxval, Tensor):
+        raise TypeError(f"For functional operator[uniform], the input[minval] and input[maxval] must be a Tensor.")
+
     minval_dtype = F.dtype(minval)
     maxval_dtype = F.dtype(maxval)
     const_utils.check_type_valid(dtype, [mstype.int32, mstype.float32], 'uniform')

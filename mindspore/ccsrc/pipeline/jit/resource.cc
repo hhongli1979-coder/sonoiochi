@@ -33,7 +33,8 @@ BuiltInTypeMap &GetMethodMap() {
   static BuiltInTypeMap method_map = {
     {kObjectTypeString,
      {{"__bool__", std::string("str_bool")},  // C.str_bool
-      {"format", std::string("_format")}}},
+      {"format", std::string("_format")},
+      {"__ms_iter__", prim::kPrimIdentity}}},
     {kMetaTypeNone,
      {
        {"__bool__", std::string("none_bool")}  // C.none_bool
@@ -264,7 +265,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum
        {"sum", std::string("sum")},                                        // P.ReduceSum
+       {"sqrt", std::string("sqrt")},                                      // P.Sqrt()
        {"square", std::string("square")},                                  // P.Square()
+       {"sub", std::string("sub")},                                        // P.Sub()
        {"exp", std::string("exp")},                                        // P.Exp()
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
@@ -291,6 +294,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"acos", std::string("acos")},                                      // acos()
        {"acosh", std::string("acosh")},                                    // acosh()
        {"sigmoid", std::string("sigmoid")},                                // P.Sigmoid()
+       {"addr", std::string("addr")},                                      // addr()
+       {"add", std::string("add")},                                        // P.Add()
+       {"asin", std::string("asin")},                                      // asin()
      }},
     {kObjectTypeRowTensorType,
      {

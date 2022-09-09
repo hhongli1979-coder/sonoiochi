@@ -39,6 +39,7 @@
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/graph_util/get_parallel_info.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "include/common/utils/config_manager.h"
@@ -70,10 +71,9 @@
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
-#include "fl/server/server.h"
-#include "fl/worker/fl_worker.h"
 #include "distributed/cluster/cluster_context.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
+#include "ps/scheduler.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_recorder.h"
@@ -127,7 +127,14 @@ bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
   return true;
 }
 
-bool Mutable(const py::object &obj) {
+bool Mutable(const py::object &obj, const ValuePtr &value) {
+  // If a tensor has been set const arg, it should not be mutable.
+  if (value->isa<MetaTensor>()) {
+    constexpr char const_arg_attr[] = "const_arg";
+    if (py::hasattr(obj, const_arg_attr) && py::cast<bool>(py::getattr(obj, const_arg_attr))) {
+      return false;
+    }
+  }
   constexpr char mutable_attr[] = "__ms_mutable__";
   return py::hasattr(obj, mutable_attr) && py::cast<bool>(py::getattr(obj, mutable_attr));
 }
@@ -149,7 +156,7 @@ bool GradForScalar(const ValuePtr &value) {
 }
 
 AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value, bool enable_tuple_broaden = false) {
-  bool broaden = TensorArgMutable(arg, value) || Mutable(arg) || value->isa<MetaSparseTensor>() ||
+  bool broaden = TensorArgMutable(arg, value) || Mutable(arg, value) || value->isa<MetaSparseTensor>() ||
                  EnableTupleBroaden(value, enable_tuple_broaden) || GradForScalar(value);
 
   return abstract::FromValue(value, broaden);
@@ -631,12 +638,10 @@ void GraphExecutorPy::GetWeightInfo(
     MS_EXCEPTION_IF_NULL(param);
     fakequant_min_node_name = param->name();
   }
-  const auto &quant_op_value = cnode->input(0)->cast_ptr<ValueNode>()->value();
-  MS_EXCEPTION_IF_NULL(quant_op_value);
-  if (!quant_op_value->isa<PrimitivePy>()) {
+  auto quant_op = GetValuePtr<PrimitivePy>(cnode->input(0));
+  if (quant_op == nullptr) {
     return;
   }
-  auto quant_op = quant_op_value->cast_ptr<PrimitivePy>();
   (*fake_quant_table)[weight_name] = std::make_pair(quant_op->adapter(), fakequant_min_node_name);
 }
 
@@ -755,11 +760,6 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
       return PSchedulerPipeline(resource);
     }
   } else {
-    const std::string &server_mode = ps::PSContext::instance()->server_mode();
-    if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
-        ps::PSContext::instance()->is_server()) {
-      return ServerPipeline(resource);
-    }
     if (ps::PSContext::instance()->is_scheduler()) {
       return PSchedulerPipeline(resource);
     }
@@ -794,6 +794,15 @@ void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const st
 #endif
 }
 
+void GraphExecutorPy::ParallelPostProcess(const std::string &phase) {
+  // Slice Python parameter obj
+  auto layout_graph = phase + kStepParallelGraph;
+  // only Parallel graph has tensor_layout
+  auto root = GetFuncGraph(layout_graph);
+  MS_EXCEPTION_IF_NULL(root);
+  parallel::AutoParallelPostProcess(root);
+}
+
 bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj,
                                    bool use_vm) {
   // Check if the phase is valid.
@@ -814,7 +823,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   phase_ = phase;
   auto obj_desc = GetObjDesc(source_obj);
   MS_LOG(INFO) << "Start compiling, phase: " << phase;
-  MS_LOG(DEBUG) << "source: {" << obj_desc << "}\nargs: " << py::str(const_cast<py::tuple &>(args));
+  MS_LOG(DEBUG) << "source: {" << py::str(source_obj) << "}\nargs: " << py::str(const_cast<py::tuple &>(args));
   EventMessage::PrintCompileStartMsg(phase, obj_desc);
 
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
@@ -1013,8 +1022,12 @@ bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &arg
     throw(std::runtime_error(ex.what()));
   } catch (...) {
     ReleaseResource(phase);
+#ifndef _MSC_VER
     std::string exName(abi::__cxa_current_exception_type()->name());
     MS_LOG(EXCEPTION) << "Error occurred when compile graph. Exception name: " << exName;
+#else
+    MS_LOG(EXCEPTION) << "Error occurred when compile graph. Exception name: ";
+#endif
   }
   return ret_value;
 }
@@ -1325,8 +1338,7 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
   return ret;
 }  // namespace pipeline
 
-FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase,
-                                         const py::object &broadcast_params) const {
+FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase) const {
   MS_LOG(INFO) << "Start build df graph, phase = " << phase;
   if (info_.count(phase) == 0) {
     MS_LOG(EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
@@ -1588,6 +1600,7 @@ void FinalizeHccl() {
   session::ExecutorManager::Instance().Clear();
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
+  device::DeviceContextManager::GetInstance().UnloadPlugin();
 }
 
 uint32_t GetHcclRankId() {
@@ -1714,24 +1727,13 @@ void MemoryRecycle() {
   FuncGraphLoopBreaker::Inst().BreakLoop();
 }
 
-void ClearResAtexit() {
-  MS_LOG(INFO) << "Pipeline clear all resource";
+void ClearResPart1() {
   runtime::OpExecutor::GetInstance().WorkerJoin();
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
 
   RecordExitStatus();
-#ifdef WITH_BACKEND
-  if (!distributed::cluster::ClusterContext::instance()->initialized() && ps::PSContext::instance()->is_ps_mode() &&
-      ps::PSContext::instance()->is_worker()) {
-    MS_LOG(INFO) << "Start finalizing worker.";
-    const std::string &server_mode = ps::PSContext::instance()->server_mode();
-    if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid)) {
-      fl::worker::FLWorker::GetInstance().Finalize();
-    }
-  }
-#endif
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
   mindspore::RDR::ResetRecorder();
@@ -1748,7 +1750,6 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "End Finalize StreamSynchronizer...";
 
   (void)distributed::collective::CollectiveManager::instance()->Finalize();
-
   PrimitivePy::ClearHookRes();
   ad::g_k_prims.clear();
   ad::ClearKPynativeCellStaticRes();
@@ -1759,7 +1760,9 @@ void ClearResAtexit() {
   pipeline::GetAttrMap().clear();
   pipeline::GraphExecutorPy::ClearRes();
   pipeline::ReclaimOptimizer();
+}
 
+void ClearResPart2() {
   MS_LOG(INFO) << "Start clear PyNativeExecutor...";
   pynative::PyNativeExecutor::GetInstance()->ClearRes();
   MS_LOG(INFO) << "End clear PyNativeExecutor.";
@@ -1787,7 +1790,6 @@ void ClearResAtexit() {
   ConfigManager::GetInstance().ResetIterNum();
   MS_LOG(INFO) << "End clear ConfigManager.";
 #endif
-
   MS_LOG(INFO) << "Start clear device context...";
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   MS_LOG(INFO) << "End clear device context.";
@@ -1812,6 +1814,9 @@ void ClearResAtexit() {
   Debugger::GetInstance()->Reset();
 #endif
   g_args_cache.clear();
+}
+
+void ClearResPart3() {
   // clean static variable to prevent from crash. As static variable is released after
   // Python threads is released.
   MS_LOG(INFO) << "Start clear ClearObjectCache...";
@@ -1837,6 +1842,17 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear ProtobufLibrary...";
   google::protobuf::ShutdownProtobufLibrary();
   MS_LOG(INFO) << "End clear ProtobufLibrary...";
+
+  MS_LOG(INFO) << "Start unload dynamic lib...";
+  device::DeviceContextManager::GetInstance().UnloadPlugin();
+  MS_LOG(INFO) << "End unload dynamic lib...";
+}
+
+void ClearResAtexit() {
+  MS_LOG(INFO) << "Pipeline clear all resource";
+  ClearResPart1();
+  ClearResPart2();
+  ClearResPart3();
 }
 
 py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode) {

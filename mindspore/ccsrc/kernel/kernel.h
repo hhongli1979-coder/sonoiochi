@@ -20,6 +20,7 @@
 #include <memory>
 #include <map>
 #include <set>
+#include <optional>
 #include "nlohmann/json.hpp"
 #include "ir/anf.h"
 #include "ir/dtype.h"
@@ -47,6 +48,7 @@ enum KernelType : int {
   CPU_KERNEL,
   GPU_KERNEL,
   BISHENG_KERNEL,
+  ACL_KERNEL,
 };
 namespace kernel {
 // Supported fusion type
@@ -206,6 +208,9 @@ class KernelTensor {
   void SetDtype(const TypePtr &dtype);
   void SetFormat(mindspore::Format format) { tensor_info_.format = format; }
   void SetShapeVector(const ShapeVector &shape);
+
+  // max shape is only used in compute-depended ops
+  ShapeVector GetMaxShape() const;
 
   abstract::BaseShapePtr GetBaseShape() const;
   // If the shape need to be List or Tuple, `SetBaseShape` should be called.

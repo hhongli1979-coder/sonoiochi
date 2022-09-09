@@ -21,6 +21,7 @@
 #include <utility>
 #include <string>
 #include <queue>
+#include <shared_mutex>
 #include <map>
 #include <set>
 #include "src/extendrt/dynamic_mem_allocator.h"
@@ -32,6 +33,13 @@
 namespace mindspore {
 using ModelPoolConfig = std::vector<std::shared_ptr<WorkerConfig>>;
 
+struct TensorInfo {
+  std::string name = "";
+  enum DataType data_type;
+  std::vector<int64_t> shape;
+  mindspore::Format format;
+  std::vector<QuantParam> quant_param;
+};
 struct WorkerInfo {
   std::shared_ptr<WorkerConfig> worker_config = nullptr;
   std::shared_ptr<ModelWorker> worker = nullptr;
@@ -69,6 +77,8 @@ class ModelPool {
 
   Status Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                  const MSKernelCallBack &before = nullptr, const MSKernelCallBack &after = nullptr);
+
+  bool IsInitialized() { return is_initialized_; }
 
  private:
   ModelPoolConfig CreateBaseStrategyModelPoolConfig(const std::shared_ptr<RunnerConfig> &runner_config,
@@ -132,6 +142,10 @@ class ModelPool {
 
   Strategy UpdateStrategy();
 
+  Status CanUseAllPhysicalResources(int *percentage);
+
+  int GetDefaultThreadNum(int worker_num = 0);
+
  private:
   bool use_advanced_strategy_ = false;
   bool use_gpu_ = false;
@@ -143,12 +157,14 @@ class ModelPool {
   std::unordered_map<Strategy, std::vector<std::shared_ptr<WorkerInfo>>> all_workers_;
   // store model pool related information
   std::unordered_map<Strategy, ModelPoolInfo> model_pool_info_;
+  std::vector<char *> model_bufs_;
+  char *graph_buf_ = nullptr;
 
   // save all worker thread
   std::vector<std::thread> worker_thread_vec_;
   std::mutex predict_task_mutex_;
-  std::vector<MSTensor> model_pool_inputs_;
-  std::vector<MSTensor> model_pool_outputs_;
+  std::vector<TensorInfo> inputs_info_;
+  std::vector<TensorInfo> outputs_info_;
 
   // create predict task
   PredictTask *tasks_ = nullptr;
@@ -164,6 +180,14 @@ class ModelPool {
   // numa id -> core id
   std::vector<std::vector<int>> numa_physical_cores_;
   std::vector<std::vector<int>> numa_logical_cores_;
+
+  bool use_numa_bind_mode_ = false;
+  bool bind_core_available_ = true;
+  bool can_use_all_physical_core_ = true;
+  int can_use_core_num_ = -1;
+  int all_core_num_ = -1;
+  std::shared_mutex model_pool_mutex_;
+  bool is_initialized_ = false;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_MODEL_POOL_MODEL_POOL_H_

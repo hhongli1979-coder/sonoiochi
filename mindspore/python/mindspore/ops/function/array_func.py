@@ -31,6 +31,7 @@ from ..operations.array_ops import (
     ScatterNdMax,
     ScatterNdMul,
     IndexFill,
+    AffineGrid,
 )
 from ..operations.nn_ops import AdaptiveMaxPool2D
 from ..operations.array_ops import TensorScatterElements
@@ -480,8 +481,7 @@ def tile(input_x, multiples):
 def range(start, limit, delta):
     r"""
     Creates a sequence of numbers that begins at `start` and extends by increments of
-    `delta` up to but not including `limit`. Length of the created sequence can not
-    exceed 1000000.
+    `delta` up to but not including `limit`.
 
     The types of all 3 inputs must be the same. The type of the resulting tensor is
     the same as the type of the inputs.
@@ -496,6 +496,9 @@ def range(start, limit, delta):
 
     Returns:
         A 1-D Tensor, with the same type as the inputs.
+
+    Raises:
+        ValueError: If `start`, `limit` or `delta` is not scalar Tensor.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -1053,7 +1056,7 @@ def select(cond, x, y):
 
 
 def slice(input_x, begin, size):
-    """
+    r"""
     Slices a tensor in the specified shape.
 
     Slice the tensor `input_x` in shape of `size` and starting at the location specified by `begin`,
@@ -1064,7 +1067,7 @@ def slice(input_x, begin, size):
         `begin` is zero-based and `size` is one-based.
 
     If `size[i]` is -1, all remaining elements in dimension i are included in the slice.
-    This is equivalent to setting :math:`size[i] = input_x.shape(i) - begin[i]`.
+    This is equivalent to setting :math:`size[i] = input\_x.shape(i) - begin[i]`.
 
     Args:
         input_x (Tensor): The target tensor.
@@ -2999,10 +3002,10 @@ def matrix_diag_part(x, k=0, padding_value=0, align="RIGHT_LEFT"):
     Returns:
         A Tensor. Has the same type as `x`.
         Assume `x` has r dimensions :math:`[I, J, ..., L, M, N]`. Let `max_diag_len` be the maximum length among all
-        diagonals to be extracted, :math:`max_diag_len = min(M + min(k[1], 0), N + min(-k[0], 0))`
-        Let `num_diags` be the number of diagonals to extract, :math:`num_diags = k[1] - k[0] + 1`.
-        If :math:`num_diags == 1`, the output tensor is of rank r - 1 with shape :math:`[I, J, ..., L, max_diag_len]`
-        Otherwise, the output tensor has rank r with dimensions :math:`[I, J, ..., L, num_diags, max_diag_len]`
+        diagonals to be extracted, :math:`max\_diag\_len = min(M + min(k[1], 0), N + min(-k[0], 0))`
+        Let `num_diags` be the number of diagonals to extract, :math:`num\_diags = k[1] - k[0] + 1`.
+        If :math:`num\_diags == 1`, the output tensor is of rank r - 1 with shape :math:`[I, J, ..., L, max\_diag\_len]`
+        Otherwise, the output tensor has rank r with dimensions :math:`[I, J, ..., L, num\_diags, max\_diag\_len]`
 
     Raises:
         TypeError: If `x` is not Tensor.
@@ -3234,7 +3237,7 @@ def affine_grid(theta, output_size, align_corners=False):
         [ 0.25        0.4       ]
         [ 0.78333336  0.06666666]]]]
     """
-    affine_grid_op = P.AffineGrid(align_corners)
+    affine_grid_op = AffineGrid(align_corners)
     return affine_grid_op(theta, output_size)
 
 
@@ -4039,7 +4042,7 @@ def max(x, axis=0, keep_dims=False):
     Also see: class: `mindspore.ops.ArgMaxWithValue`.
 
     Args:
-        x (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
+        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
           :math:`(x_1, x_2, ..., x_N)`.
         axis (int): The dimension to reduce. Default: 0.
         keep_dims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,

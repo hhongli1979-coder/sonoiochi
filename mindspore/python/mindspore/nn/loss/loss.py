@@ -26,7 +26,7 @@ from mindspore.ops.operations.nn_ops import MultilabelMarginLoss as MultilabelMa
 from mindspore.ops.operations.nn_ops import TripletMarginLoss as TripletMarginLossOp
 from mindspore.ops import functional as F
 from mindspore import nn
-from mindspore.ops.primitive import constexpr, check_expr
+from mindspore.ops.primitive import constexpr
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
 from mindspore._checkparam import Validator as validator
@@ -176,7 +176,7 @@ class _Loss(LossBase):
         raise NotImplementedError
 
 
-@check_expr
+@constexpr(check=False)
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(F.typeof(input_data), mstype.tensor_type):
@@ -685,7 +685,7 @@ def _check_label_dtype(labels_dtype, cls_name):
 
 class DiceLoss(LossBase):
     r"""
-    The Dice coefficient is a set similarity loss. It is used to calculate the similarity between two samples. The
+    The Dice coefficient is a set similarity loss, which is used to calculate the similarity between two samples. The
     value of the Dice coefficient is 1 when the segmentation result is the best and is 0 when the segmentation result
     is the worst. The Dice coefficient indicates the ratio of the area between two objects to the total area.
     The function is shown as follows:
@@ -1827,8 +1827,11 @@ class TripletMarginLoss(LossBase):
 
 
 @constexpr
-def _check_nll_loss_shape(logits_shape, label_shape, prim_name=None):
+def _check_nll_loss_inputs(logits_shape, label_shape, logits_dtype, label_dtype, prim_name=None):
     """Internal function, used to check whether the shape of logits and labels meets the requirements."""
+    validator.check_type_name('logits', logits_dtype, [mstype.float16, mstype.float32], prim_name)
+    validator.check_type_name('labels', label_dtype, [mstype.int32], prim_name)
+
     logits_shape_new = (logits_shape[0], *logits_shape[2:])
     msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
     if logits_shape_new != label_shape:
@@ -1913,7 +1916,7 @@ class NLLLoss(LossBase):
     def construct(self, logits, labels):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
-        _check_nll_loss_shape(logits.shape, labels.shape, self.cls_name)
+        _check_nll_loss_inputs(logits.shape, labels.shape, logits.dtype, labels.dtype, self.cls_name)
         return F.nll_loss(logits, labels, self.weight, self.ignore_index, self.reduction)
 
 

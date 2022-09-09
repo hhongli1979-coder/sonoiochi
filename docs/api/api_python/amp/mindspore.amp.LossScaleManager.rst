@@ -15,11 +15,11 @@ mindspore.amp.LossScaleManager
 
     .. py:method:: get_update_cell()
 
-        获取用于更新梯度放大系数的Cell实例。
+        获取用于更新梯度放大系数的 :class:`mindspore.nn.Cell` 实例。
 
     .. py:method:: update_loss_scale(overflow)
 
-        根据 `overflow` 状态更新梯度放大系数（loss scale)。
+        根据 `overflow` 状态更新梯度放大系数（loss scale）。
 
         参数：
             - **overflow** (bool) - 表示训练过程是否溢出。

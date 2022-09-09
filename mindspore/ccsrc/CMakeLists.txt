@@ -115,10 +115,18 @@ if(ENABLE_GPU)
 
     if(DEFINED ENV{CUDNN_HOME} AND NOT $ENV{CUDNN_HOME} STREQUAL "")
         set(CUDNN_INCLUDE_DIR $ENV{CUDNN_HOME}/include)
+        if(WIN32)
+        set(CUDNN_LIBRARY_DIR $ENV{CUDNN_HOME}/lib)
+        else()
         set(CUDNN_LIBRARY_DIR $ENV{CUDNN_HOME}/lib64)
+        endif()
         find_path(CUDNN_INCLUDE_PATH cudnn.h HINTS ${CUDNN_INCLUDE_DIR} NO_DEFAULT_PATH)
         find_library(CUDNN_LIBRARY_PATH "cudnn" HINTS ${CUDNN_LIBRARY_DIR} NO_DEFAULT_PATH)
+        if(WIN32)
+        find_library(CUBLAS_LIBRARY_PATH "cublas" HINTS ${CUDA_PATH}/lib/x64)
+        else()
         find_library(CUBLAS_LIBRARY_PATH "cublas" HINTS ${CUDNN_LIBRARY_DIR})
+        endif()
         if(CUDNN_INCLUDE_PATH STREQUAL CUDNN_INCLUDE_PATH-NOTFOUND)
             message(FATAL_ERROR "Failed to find cudnn header file, please set environment variable CUDNN_HOME to \
                     cudnn installation position.")
@@ -162,7 +170,9 @@ if(ENABLE_GPU)
     ## set NVCC ARCH FLAG
     set(CUDA_NVCC_FLAGS)
     set_nvcc_flag(CUDA_NVCC_FLAGS)
+    if(NOT MSVC)
     add_definitions(-Wno-unknown-pragmas) # Avoid compilation warnings from cuda/thrust
+    endif()
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
         list(APPEND CUDA_NVCC_FLAGS -G)
         message("CUDA_NVCC_FLAGS" ${CUDA_NVCC_FLAGS})
@@ -203,7 +213,9 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows" AND NOT MSVC)
 endif()
 
 # Set compile flags to ensure float compute consistency.
+if(NOT MSVC)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-fast-math")
+endif()
 
 if(ENABLE_MPI)
     add_compile_definitions(ENABLE_MPI)
@@ -359,7 +371,6 @@ set(BACKEND_SUB_COMP
         debug
         profiler
         ps
-        fl
         distributed
         kernel
         common/mem_reuse
@@ -378,7 +389,6 @@ set(BACKEND_SUB_COMP
         plugin/device/cpu/hal/device
         plugin/device/cpu/hal/hardware
         plugin/device/cpu/hal/profiler
-        plugin/device/cpu/kernel
         plugin/device/cpu/optimizer
         )
 
@@ -394,10 +404,20 @@ foreach(_comp ${BACKEND_SUB_COMP})
     endif()
 endforeach()
 
+set(CPU_KERNEL_OBJECT_COUNT 0)
+add_subdirectory(plugin/device/cpu/kernel)
+foreach(number RANGE 1 ${CPU_KERNEL_OBJECT_COUNT})
+    if(TARGET _mindspore_plugin_device_cpu_kernel_obj_${number})
+        list(APPEND BACKEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_cpu_kernel_obj_${number}>)
+        add_dependencies(_mindspore_plugin_device_cpu_kernel_obj_${number} proto_input)
+        if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+            target_compile_definitions(_mindspore_plugin_device_cpu_kernel_obj_${number} PRIVATE BACKEND_DLL)
+        endif()
+    endif()
+endforeach()
+
 if(ENABLE_TEST OR ENABLE_TESTCASES)
     include_directories(${CMAKE_BINARY_DIR})
-    list(APPEND STUB_BACKEND_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/fl/fl_stub.cc)
-    list(APPEND STUB_BACKEND_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/fl/server_stub.cc)
     list(APPEND STUB_BACKEND_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/ps/ps_core_stub.cc)
     add_library(stub_backend_obj OBJECT ${STUB_BACKEND_SOURCE})
     list(APPEND BACKEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:stub_backend_obj>)
@@ -453,8 +473,12 @@ endif()
 if(MODE_ASCEND_ALL)
     target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Windows")
-    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf mindspore::sentencepiece
-                        -Wl,--end-group)
+    if(MSVC)
+        target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::sentencepiece)
+    else()
+        target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf
+                mindspore::sentencepiece -Wl,--end-group)
+    endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore PUBLIC -Wl proto_input mindspore::protobuf mindspore::sentencepiece -Wl)
 else()
@@ -479,24 +503,26 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Windows")
 else()
     MESSAGE(FATAL_ERROR "other platform: ${CMAKE_SYSTEM_NAME}")
 endif()
-set(MINDSPORE_RPATH ${ORIGIN_PATH}/lib:${MINDSPORE_RPATH})
+set(MINDSPORE_RPATH ${ORIGIN_PATH}/lib:${ORIGIN_PATH}/lib/plugin:${ORIGIN_PATH}/..:${MINDSPORE_RPATH})
 
 if(ENABLE_D)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/ascend)
     add_subdirectory(plugin/device/ascend)
-    target_link_libraries(mindspore_backend PRIVATE mindspore_ascend)
 endif()
 
 if(ENABLE_GPU)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/gpu)
     add_subdirectory(plugin/device/gpu)
-    target_link_libraries(mindspore_backend PRIVATE mindspore_gpu)
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_link_libraries(mindspore PUBLIC mindspore::pybind11_module)
-    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore -Wl,--no-whole-archive mindspore_core
-        mindspore_common mindspore_backend)
+    if(NOT MSVC)
+        target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore -Wl,--no-whole-archive mindspore_core
+            mindspore_common mindspore_backend)
+    else()
+        target_link_libraries(_c_expression PRIVATE mindspore_core mindspore_common mindspore_backend mindspore)
+    endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
     target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore proto_input -Wl,-noall_load mindspore_core
@@ -548,7 +574,6 @@ if(ENABLE_TEST OR ENABLE_TESTCASES)
     list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/cluster/cluster_stub.cc)
     list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/profiling/parallel_strategy_profiling_stub.cc)
 
-    list(APPEND EXPRESSION_STUB_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/fl/fl_stub.cc)
     list(APPEND EXPRESSION_STUB_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/ps/ps_core_stub.cc)
 
     add_library(stub_common STATIC ${STUB_COMMON_SOURCE})
@@ -561,8 +586,6 @@ endif()
 if(NOT ENABLE_TESTCASES AND NOT (ENABLE_D OR ENABLE_CPU OR ENABLE_GPU))
     include_directories(${CMAKE_BINARY_DIR})
     list(APPEND EXPRESSION_STUB_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/cluster/cluster_stub.cc)
-    list(APPEND EXPRESSION_STUB_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/fl/fl_stub.cc)
-    list(APPEND EXPRESSION_STUB_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/fl/server_stub.cc)
     list(APPEND EXPRESSION_STUB_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/ps/ps_core_stub.cc)
     list(APPEND EXPRESSION_STUB_SOURCE
             ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/profiling/parallel_strategy_profiling_stub.cc)

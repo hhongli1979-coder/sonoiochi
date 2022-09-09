@@ -715,10 +715,6 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, const BackendOp
   // get output
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   UpdateOutputs(graph, outputs, *input_tensors, &tensor_to_node);
-  // update output abstract of dynamic op to op_run_info
-  if (op_run_info->base_op_run_info.has_dynamic_output) {
-    UpdateOutputAbstract(graph, op_run_info);
-  }
   RunOpMemoryClear(graph.get());
 }
 
@@ -851,7 +847,7 @@ void DumpInit(const std::string &device_type, uint32_t device_id) {
     if (device_type == kAscendDevice) {
       // register callback to adx
       if (json_parser.FileFormatIsNpy()) {
-        AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
+        (void)AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
       }
     }
 #endif
@@ -1512,18 +1508,20 @@ std::shared_ptr<device::Bucket> AscendSession::CreateBucket(uint32_t bucket_id, 
   return bucket;
 }
 
-void AscendSession::ReportWarningMessage() {
+std::string AscendSession::GetWarningMessage() {
   const string &warning_message = ErrorManager::GetInstance().GetWarningMessage();
   if (!warning_message.empty()) {
-    MS_LOG(WARNING) << "Ascend warning message:\n" << warning_message;
+    return warning_message;
   }
+  return "";
 }
 
-void AscendSession::ReportErrorMessage() {
+std::string AscendSession::GetErrorMessage() {
   const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
   if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
-    MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
+    return error_message;
   }
+  return "";
 }
 
 void AscendSession::SetThreadContext() { ErrorManager::GetInstance().GenWorkStreamIdDefault(); }

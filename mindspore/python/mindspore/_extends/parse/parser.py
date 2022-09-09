@@ -108,7 +108,7 @@ _unsupported_internal_type = (
 )
 
 _hybrid_type = (
-    print, enumerate, zip, map, filter, abs, all, any, round, max, min, hasattr, list, tuple
+    print, enumerate, zip, map, filter, abs, round, max, min, sum, hasattr, list, tuple
 )
 
 # Unsupported python builtin type in JIT Fallback.
@@ -267,6 +267,11 @@ def get_scope_name(obj):
     if isinstance(obj, nn.Cell):
         return obj.get_scope()
     return None
+
+
+def get_type(obj):
+    """Returns the type string of input object"""
+    return type(obj)
 
 
 def get_object_key(obj):

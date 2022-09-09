@@ -192,7 +192,7 @@ class Parser {
   AnfNodePtr ParseMsTensor(const FunctionBlockPtr &block, const py::object &node, const py::object &value_body,
                            const AnfNodePtr &value_node);
   // Process dtype._null
-  AnfNodePtr ParseNull(const FunctionBlockPtr &block, const py::object &value_body);
+  AnfNodePtr ParseNull(const FunctionBlockPtr &block, const py::object &value_body) const;
   // Process a compare expression
   AnfNodePtr ParseCompare(const FunctionBlockPtr &block, const py::object &node);
   // Process a bool operation
@@ -246,7 +246,7 @@ class Parser {
   AnfNodePtr MakeInterpretNode(const FunctionBlockPtr &block, const AnfNodePtr &value_node, const string &script_text);
   // Convert interpret iter node to list.
   AnfNodePtr ConvertInterpretIterNodeToList(const FunctionBlockPtr &block, const AnfNodePtr &iter_node,
-                                            const py::object iter_obj);
+                                            const py::object &iter_obj);
   // Check if the node need interpreting.
   AnfNodePtr HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
                              const py::object &value_object);
@@ -266,7 +266,7 @@ class Parser {
   // Parse lambda function node
   FunctionBlockPtr ParseLambdaFunction(const py::object &node, const FunctionBlockPtr &block = nullptr);
   // Parse ast statements
-  FunctionBlockPtr ParseStatements(FunctionBlockPtr block, const py::object &nodes);
+  FunctionBlockPtr ParseStatements(const FunctionBlockPtr &block, const py::object &nodes);
   // Parse one ast statement node
   FunctionBlockPtr ParseStatement(const FunctionBlockPtr &block, const py::object &node);
   // Parse an ast expression node

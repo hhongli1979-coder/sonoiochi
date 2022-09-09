@@ -50,6 +50,8 @@ Neural Network
     mindspore.ops.adaptive_max_pool1d
     mindspore.ops.adaptive_max_pool3d
     mindspore.ops.avg_pool2d
+    mindspore.ops.batch_norm
+    mindspore.ops.bias_add
     mindspore.ops.conv2d
     mindspore.ops.ctc_greedy_decoder
     mindspore.ops.deformable_conv2d
@@ -76,6 +78,7 @@ Loss Functions
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.binary_cross_entropy
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cross_entropy
     mindspore.ops.nll_loss
@@ -193,6 +196,8 @@ Element-by-Element Operations
     mindspore.ops.selu
     mindspore.ops.sin
     mindspore.ops.sinh
+    mindspore.ops.sqrt
+    mindspore.ops.square
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan
@@ -628,6 +633,8 @@ Other Functions
      - Determine if two strings are equal.
    * - mindspore.ops.typeof
      - Get type of object.
+   * - mindspore.ops.iou
+     - Computes the intersection over union (IOU) or the intersection over foreground (IOF) for boxes.-
 
 .. msplatformautosummary::
     :toctree: ops

@@ -28,7 +28,7 @@
 
 #include "extendrt/delegate/graph_executor/litert/converters.h"
 #include "extendrt/delegate/graph_executor/litert/graph_executor.h"
-#include "extendrt/delegate/graph_executor/factory.h"
+#include "extendrt/delegate/factory.h"
 
 #include "tools/common/meta_graph_serializer.h"
 #include "extendrt/utils/tensor_utils.h"
@@ -84,19 +84,6 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
     MS_LOG(EXCEPTION) << "Wrong input size.";
   }
 
-  std::vector<std::vector<int>> user_shapes;
-  std::transform(inputs.begin(), inputs.end(), std::back_inserter(user_shapes), [](auto &input) {
-    auto user_shape = input.shape_c();
-    std::vector<int> shape;
-    std::transform(user_shape.begin(), user_shape.end(), std::back_inserter(shape),
-                   [](auto s) { return static_cast<int>(s); });
-    return shape;
-  });
-  auto ret = lite_session_->Resize(input_tensors, user_shapes);
-  if (ret != kSuccess) {
-    MS_LOG(ERROR) << "Run graph failed. resize input error with " << ret;
-    return false;
-  }
   std::vector<void *> old_data;
   for (size_t i = 0; i < inputs.size(); i++) {
     auto input = input_tensors.at(i);
@@ -142,7 +129,7 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
       }
     }
   }
-  ret = lite_session_->RunGraph();
+  auto ret = lite_session_->RunGraph();
   ResetTensorData(old_data, input_tensors);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Run graph failed.";
@@ -155,11 +142,11 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
     return false;
   }
   outputs->clear();
-  *outputs = TensorUtils::TensorPtrToTensor(TensorUtils::MSTensorToTensorPtr(res));
+  *outputs = TensorUtils::MSTensorToTensor(res);
   return true;
 }
 
-bool LiteRTGraphExecutor::Resize(const std::vector<tensor::Tensor> &inputs,
+bool LiteRTGraphExecutor::Resize(const FuncGraphPtr &, const std::vector<tensor::Tensor> &inputs,
                                  const std::vector<std::vector<int64_t>> &dims) {
   auto input_tensors = lite_session_->GetInputs();
   if (input_tensors.empty()) {
@@ -182,34 +169,38 @@ bool LiteRTGraphExecutor::Resize(const std::vector<tensor::Tensor> &inputs,
   return true;
 }
 
+std::vector<tensor::Tensor> LiteRTGraphExecutor::GetInputInfos(const FuncGraphPtr &) {
+  if (lite_session_ == nullptr) {
+    MS_LOG(ERROR) << "Session is null.";
+    return {};
+  }
+  auto inputs = lite_session_->GetInputs();
+  std::vector<tensor::Tensor> input_tensors;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    auto type_id = inputs[i]->data_type();
+    auto shape = inputs[i]->shape();
+    std::vector<int64_t> lite_shape;
+    std::transform(shape.begin(), shape.end(), std::back_inserter(lite_shape),
+                   [](int c) { return static_cast<int64_t>(c); });
+    input_tensors.push_back(tensor::Tensor(type_id, lite_shape));
+  }
+  return input_tensors;
+}
+
+std::vector<tensor::Tensor> LiteRTGraphExecutor::GetOutputInfos(const FuncGraphPtr &) {
+  auto outputs = GetLiteSessionOutputs();
+  std::vector<tensor::Tensor> output_tensors;
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    auto type_id = static_cast<enum TypeId>(outputs[i].DataType());
+    output_tensors.push_back(tensor::Tensor(type_id, outputs[i].Shape()));
+  }
+  return output_tensors;
+}
+
 void LiteRTGraphExecutor::ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors) {
   for (size_t j = 0; j < old_data.size(); j++) {
     tensors.at(j)->set_data(old_data.at(j));
   }
-}
-
-std::vector<LiteTensorImplPtr> LiteRTGraphExecutor::GetInputs() {
-  std::vector<LiteTensorImplPtr> empty;
-  if (lite_session_ == nullptr) {
-    MS_LOG(ERROR) << "Session is null.";
-    return empty;
-  }
-  auto inputs = lite_session_->GetInputs();
-  if (inputs.empty()) {
-    MS_LOG(ERROR) << "The input of model is empty";
-    return empty;
-  }
-  std::vector<LiteTensorImplPtr> input_tensors;
-  input_tensors.resize(inputs.size());
-  for (size_t i = 0; i < input_tensors.size(); ++i) {
-    auto impl = std::make_shared<LiteTensorImpl>(inputs[i]);
-    if (impl == nullptr || impl->lite_tensor() == nullptr) {
-      MS_LOG(ERROR) << "Create tensor failed";
-      return empty;
-    }
-    input_tensors[i] = impl;
-  }
-  return input_tensors;
 }
 
 std::vector<MSTensor> LiteRTGraphExecutor::GetLiteSessionOutputs() {
@@ -294,11 +285,9 @@ std::shared_ptr<lite::LiteSession> LiteRTGraphExecutor::CreateLiteSession(lite::
   return session;
 }
 
-static std::shared_ptr<device::GraphExecutor> LiteRTGraphExecutorCreator(
-  const std::shared_ptr<mindspore::DelegateConfig> &config) {
-  MS_EXCEPTION_IF_NULL(config);
-  return std::make_shared<LiteRTGraphExecutor>(config->GetContext());
+static std::shared_ptr<device::GraphExecutor> LiteRTGraphExecutorCreator(const std::shared_ptr<Context> &ctx) {
+  return std::make_shared<LiteRTGraphExecutor>(ctx);
 }
 
-REG_GRAPH_EXECUTOR(kCPU, litert_provider, LiteRTGraphExecutorCreator);
+REG_DELEGATE(kCPU, litert_provider, LiteRTGraphExecutorCreator);
 }  // namespace mindspore

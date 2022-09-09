@@ -594,6 +594,8 @@ ScopePtr Parser::GetScopeForParseFunction() {
 }
 
 FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const FunctionBlockPtr &block) {
+  const std::string cell_construct = "construct";
+  const std::string cell_scope_name_split = "-";
   ScopePtr scope = GetScopeForParseFunction();
   // The node created in the parsefunction context, will inherit the scope created using scope_guard
   ScopeGuard scope_guard(scope);
@@ -608,6 +610,16 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   auto current_fg = func_block->func_graph();
   auto function_name = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "name"));
   MS_LOG(DEBUG) << "The function name is " << function_name;
+  // Replace the construct function name with the cell name
+  if (function_name == cell_construct) {
+    auto find = scope->name().rfind(cell_scope_name_split);
+    if (find != std::string::npos) {
+      function_name = scope->name().substr(find + 1);
+    } else {
+      function_name = scope->name();
+    }
+    MS_LOG(DEBUG) << scope->name() << " func name:" << function_name;
+  }
   MS_EXCEPTION_IF_NULL(current_fg->debug_info());
   current_fg->debug_info()->set_name(function_name);
   MS_EXCEPTION_IF_NULL(ast_);
@@ -689,7 +701,7 @@ FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const Funct
   return func_block;
 }
 
-FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr block, const py::object &nodes) {
+FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py::object &nodes) {
   auto node_list = py::cast<py::list>(nodes);
   size_t count = py::len(node_list);
   MS_LOG(DEBUG) << "The nodes count is " << count;
@@ -1369,7 +1381,7 @@ AnfNodePtr Parser::ParseMsTensor(const FunctionBlockPtr &block, const py::object
   return nullptr;
 }
 
-AnfNodePtr Parser::ParseNull(const FunctionBlockPtr &block, const py::object &value_body) {
+AnfNodePtr Parser::ParseNull(const FunctionBlockPtr &block, const py::object &value_body) const {
   if (py::hasattr(value_body, "id")) {
     std::string module_name = py::cast<std::string>(python_adapter::GetPyObjAttr(value_body, "id"));
     py::dict global_dict = const_cast<py::dict &>(block->global_py_params());
@@ -1528,9 +1540,10 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
     b1->func_graph()->set_output(rest_node);
     b2->func_graph()->set_output(test_node);
 
-    // Interpret node will be converted to scalar, no need to convert to boolean.
-    auto cond_node =
-      IsPrimitiveCNode(test_node, prim::kPrimPyInterpret) ? test_node : block->ForceToBoolNode(test_node);
+    AnfNodePtr cond_node = block->ForceToBoolNode(test_node);
+    UpdateInterpretForUserNode(cond_node, test_node);
+    cond_node = HandleInterpret(block, cond_node, first);
+
     auto switch_app =
       block_fg->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), cond_node, NewValueNode(true_block->func_graph()),
                                  NewValueNode(false_block->func_graph())});
@@ -1854,6 +1867,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
   condition_node = HandleInterpret(block, condition_node, test_node);
+
   AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
   UpdateInterpretForUserNode(bool_node, condition_node);
   bool_node = HandleInterpret(block, bool_node, test_node);
@@ -2045,7 +2059,7 @@ FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::objec
 }
 
 AnfNodePtr Parser::ConvertInterpretIterNodeToList(const FunctionBlockPtr &block, const AnfNodePtr &iter_node,
-                                                  const py::object iter_obj) {
+                                                  const py::object &iter_obj) {
   // For interpret iter_node, convert it to list. xs --> list(xs).
   py::object iter_id = python_adapter::GetPyObjAttr(iter_obj, "id");
   if (!py::isinstance<py::none>(iter_id)) {
@@ -2328,9 +2342,10 @@ AnfNodePtr Parser::ParseIfExp(const FunctionBlockPtr &block, const py::object &n
   MS_EXCEPTION_IF_NULL(block);
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
-  condition_node = HandleInterpret(block, condition_node, test_node);
-  AnfNodePtr bool_node =
-    IsPrimitiveCNode(condition_node, prim::kPrimPyInterpret) ? condition_node : block->ForceToBoolNode(condition_node);
+
+  AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
+  UpdateInterpretForUserNode(bool_node, condition_node);
+  bool_node = HandleInterpret(block, bool_node, test_node);
 
   FunctionBlockPtr true_block = nullptr;
   FunctionBlockPtr false_block = nullptr;
@@ -2988,11 +3003,13 @@ FunctionBlockPtr Parser::MakeAssertErrorBlock(const FunctionBlockPtr &block, con
 //     raise AssertionError(arguments)
 FunctionBlockPtr Parser::ParseAssert(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Assert";
+  MS_EXCEPTION_IF_NULL(block);
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
-  condition_node = HandleInterpret(block, condition_node, test_node);
-  MS_EXCEPTION_IF_NULL(block);
-  CNodePtr bool_node = block->ForceToBoolNode(condition_node);
+
+  AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
+  UpdateInterpretForUserNode(bool_node, condition_node);
+  bool_node = HandleInterpret(block, bool_node, test_node);
 
   FunctionBlockPtr true_block = MakeFunctionBlock(*this);
   FunctionBlockPtr false_block = MakeFunctionBlock(*this);

@@ -172,6 +172,8 @@ bool Somas::Assign(const KernelGraphPtr &graph_ptr) {
 
 size_t Somas::GetCommunicationReservedSize() const { return 0; }
 
+void Somas::CommunicationTensorProcess(const std::vector<SomasTensorPtr> &tensors) const {}
+
 bool Somas::GetEnableCacheFlag(const session::KernelGraph &graph) const {
   return graph.execution_order().size() >= kCachedResultThreshold;
 }
@@ -231,7 +233,7 @@ bool Somas::LoadSomasCache(const session::KernelGraph &graph) {
   if (ret) {
     std::string filename = Common::GetCompilerCachePath() + "/somas_meta/somas_graph_" +
                            std::to_string(graph.graph_id()) + "_" + hash_id_ + ".json";
-    ret = LoadSomasResult(graph, filename);
+    ret = LoadSomasResult(filename);
     if (ret) {
       MS_LOG(INFO) << "Load Somas Cache file " << filename << " Successfully.";
     }
@@ -317,7 +319,7 @@ void Somas::UpdateSomasResultToGraph(const session::KernelGraph &graph) {
   }
 }
 
-bool Somas::LoadSomasResult(const session::KernelGraph &graph, const string &filename) {
+bool Somas::LoadSomasResult(const string &filename) {
   std::ifstream somas_json_fs(filename);
   if (!somas_json_fs.is_open()) {
     MS_LOG(INFO) << "Open json file: " << filename << " error, Somas Cache Missed.";
@@ -574,7 +576,7 @@ void Somas::AddControlTensorFromExecOrder() {
   }
 }
 
-void Somas::InitControlTensors(const session::KernelGraph &graph) {
+void Somas::InitControlTensors() {
   if (depend_exec_order_) {
     AddControlTensorFromExecOrder();
   }
@@ -885,7 +887,7 @@ bool Somas::InitBasicInfoFromGraph(const session::KernelGraph &graph) {
   InitSomasStreamAndNode(graph);
   InitSomasOutputAndWorkspaceTensors(graph);
   InitSomasInputTensors(graph);
-  InitControlTensors(graph);
+  InitControlTensors();
   GraphOutputProcess(graph);
   return true;
 }
@@ -1118,14 +1120,7 @@ void Somas::CommunicationNodeProcess() {
 
     // Contiguous input
     if ((!node->input_tensors_.empty()) && (!node->input_tensors_[0]->contiguous_)) {
-      // add gap for first and last input
-      if (node->input_tensors_[0]->aligned_size_ != 0) {
-        node->input_tensors_[0]->aligned_size_ += communication_gap_size_;
-      }
-      if (node->input_tensors_[node->input_tensors_.size() - 1]->aligned_size_ != 0) {
-        node->input_tensors_[node->input_tensors_.size() - 1]->aligned_size_ += communication_gap_size_;
-      }
-
+      CommunicationTensorProcess(node->input_tensors_);
       std::vector<size_t> inputs;
       for (const auto &input_tensor : node->input_tensors_) {
         MS_EXCEPTION_IF_NULL(input_tensor);
@@ -1142,13 +1137,7 @@ void Somas::CommunicationNodeProcess() {
 
     // Contiguous output
     if ((!node->output_tensors_.empty()) && (!node->output_tensors_[0]->contiguous_)) {
-      // add gap for first and last output
-      if (node->output_tensors_[0]->aligned_size_ != 0) {
-        node->output_tensors_[0]->aligned_size_ += communication_gap_size_;
-      }
-      if (node->output_tensors_[node->output_tensors_.size() - 1]->aligned_size_ != 0) {
-        node->output_tensors_[node->output_tensors_.size() - 1]->aligned_size_ += communication_gap_size_;
-      }
+      CommunicationTensorProcess(node->output_tensors_);
 
       std::vector<size_t> outputs;
       for (const auto &output_tensor : node->output_tensors_) {

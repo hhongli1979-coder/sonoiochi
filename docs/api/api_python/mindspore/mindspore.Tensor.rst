@@ -50,8 +50,11 @@ mindspore.Tensor
     :nosignatures:
 
     mindspore.Tensor.abs
+    mindspore.Tensor.add
+    mindspore.Tensor.addr
     mindspore.Tensor.addcdiv
     mindspore.Tensor.addcmul
+    mindspore.Tensor.asin
     mindspore.Tensor.atan2
     mindspore.Tensor.bernoulli
     mindspore.Tensor.bitwise_and
@@ -71,8 +74,11 @@ mindspore.Tensor
     mindspore.Tensor.pow
     mindspore.Tensor.round
     mindspore.Tensor.sigmoid
+    mindspore.Tensor.sqrt
     mindspore.Tensor.std
+    mindspore.Tensor.sub
     mindspore.Tensor.svd
+    mindspore.Tensor.square
     mindspore.Tensor.tan
     mindspore.Tensor.tanh
     mindspore.Tensor.var
@@ -188,7 +194,6 @@ Array操作
     mindspore.Tensor.repeat
     mindspore.Tensor.reshape
     mindspore.Tensor.resize
-    mindspore.Tensor.reverse_sequence
     mindspore.Tensor.scatter_add
     mindspore.Tensor.scatter_div
     mindspore.Tensor.scatter_max
