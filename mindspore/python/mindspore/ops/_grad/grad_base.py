@@ -97,12 +97,12 @@ def dyn_rank(tensor):
     return dyn_shape(dyn_shape(tensor))[0]
 
 
-def dyn_size(tensor):
+def dyn_size(tensor, dtype=mstype.int32):
     """get the size of tensor"""
     shape = dyn_shape(tensor)
     shape = cast(shape, mstype.float32)
     size = P.ReduceProd()(shape)
-    size = cast(size, mstype.int32)
+    size = cast(size, dtype)
     return size
 
 
