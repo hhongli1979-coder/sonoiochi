@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,7 +15,7 @@
  */
 
 #include "minddata/dataset/kernels/image/rotate_op.h"
-
+#include "minddata/dataset/kernels/data/data_utils.h"
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/image_utils.h"
 #else
@@ -54,12 +54,45 @@ RotateOp::RotateOp(float degrees, InterpolationMode resample, bool expand, std::
 
 Status RotateOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
-  RETURN_IF_NOT_OK(ValidateImageRank("Rotate", static_cast<int32_t>(input->shape().Size())));
-#ifndef ENABLE_ANDROID
-  return Rotate(input, output, center_, degrees_, interpolation_, expand_, fill_r_, fill_g_, fill_b_);
-#else
-  return Rotate(input, output, angle_id_);
-#endif
+  // RETURN_IF_NOT_OK(ValidateImageRank("Rotate", static_cast<int32_t>(input->shape().Size())));
+  RETURN_IF_NOT_OK(ValidateImage(input, "Rotate", {1, 2, 3, 4, 5, 6, 10, 11, 12}));
+  // [H, W] or [H, W, C]
+  if (input->Rank() <= kDefaultImageRank) {
+    #ifndef ENABLE_ANDROID
+      RETURN_IF_NOT_OK(Rotate(input, output, center_, degrees_, interpolation_, expand_, fill_r_, fill_g_, fill_b_));
+    #else
+      RETURN_IF_NOT_OK(Rotate(input, output, angle_id_));
+    #endif
+  } else {
+    // reshape [..., H, W, C] to [N, H, W, C]
+    TensorShape original_shape = input->shape();
+    dsize_t num_batch = input->Size() / (original_shape[-3] * original_shape[-2] * original_shape[-1]);
+    TensorShape new_shape({num_batch, original_shape[-3], original_shape[-2], original_shape[-1]});
+    RETURN_IF_NOT_OK(input->Reshape(new_shape));
+
+    // split [N, H, W, C] to N [H, W, C], and Resize N [H, W, C]
+    std::vector<std::shared_ptr<Tensor>> input_vector_hwc, output_vector_hwc;
+    RETURN_IF_NOT_OK(BatchTensorToTensorVector(input, &input_vector_hwc));
+    for (auto input_hwc : input_vector_hwc) {
+      std::shared_ptr<Tensor> flip;
+      #ifndef ENABLE_ANDROID
+        RETURN_IF_NOT_OK(Rotate(input_vector_hwc[i], &flip, center_, degrees_, interpolation_, expand_, fill_r_, fill_g_, fill_b_));
+      #else
+        RETURN_IF_NOT_OK(Rotate(input_vector_hwc[i], &flip, angle_id_));
+      #endif
+      output_vector_hwc.push_back(flip);
+    }
+    // integrate N [H, W, C] to [N, H, W, C], and reshape [..., H, W, C]
+    RETURN_IF_NOT_OK(TensorVectorToBatchTensor(output_vector_hwc, &(*output)));
+    auto output_shape = ComputeOutputShape(original_shape, output_h, output_w);
+    RETURN_IF_NOT_OK((*output)->Reshape(output_shape));
+  }
+  return Status::OK();
+// #ifndef ENABLE_ANDROID
+//   return Rotate(input, output, center_, degrees_, interpolation_, expand_, fill_r_, fill_g_, fill_b_);
+// #else
+//   return Rotate(input, output, angle_id_);
+// #endif
 }
 
 Status RotateOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) {
@@ -73,19 +106,31 @@ Status RotateOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector
     outputH = inputs[0][0];
     outputW = inputs[0][1];
   }
-  TensorShape out = TensorShape{outputH, outputW};
-  if (inputs[0].Rank() == 2) {
+  // TensorShape out = TensorShape{outputH, outputW};
+  // if (inputs[0].Rank() == 2) {
+  //   (void)outputs.emplace_back(out);
+  // }
+  if (inputs[0].Rank() < kMinImageRank) {
+    std::string err_msg =
+      "Resize: input tensor should have at least 2 dimensions, but got: " + std::to_string(inputs[0].Rank());
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  } else if (inputs[0].Rank() == kMinImageRank) {
+    TensorShape out = TensorShape{outputH, outputW};
     (void)outputs.emplace_back(out);
+  } else if (inputs[0].Rank() >= kDefaultImageRank) {
+    auto out_shape = ComputeOutputShape(inputs[0], outputH, outputW);
+    (void)outputs.emplace_back(out_shape);
   }
-  if (inputs[0].Rank() == 3) {
-    (void)outputs.emplace_back(out.AppendDim(inputs[0][2]));
-  }
-  if (!outputs.empty()) {
-    return Status::OK();
-  }
-  return Status(StatusCode::kMDUnexpectedError,
-                "Rotate: invalid input shape, expected 2D or 3D input, but got input dimension is:" +
-                  std::to_string(inputs[0].Rank()));
+  return Status::OK();
+  // if (inputs[0].Rank() == 3) {
+  //   (void)outputs.emplace_back(out.AppendDim(inputs[0][2]));
+  // }
+  // if (!outputs.empty()) {
+  //   return Status::OK();
+  // }
+  // return Status(StatusCode::kMDUnexpectedError,
+  //               "Rotate: invalid input shape, expected 2D or 3D input, but got input dimension is:" +
+  //                 std::to_string(inputs[0].Rank()));
 #else
   if (inputs.size() != NumInput()) {
     return Status(StatusCode::kMDUnexpectedError,
@@ -95,6 +140,16 @@ Status RotateOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector
   outputs = inputs;
   return Status::OK();
 #endif
+}
+
+TensorShape ResizeOp::ComputeOutputShape(const TensorShape &input, int32_t output_h, int32_t output_w) {
+  const int kHeightIndex = -3, kWidthIndex = -2;
+  auto out_shape_vec = input.AsVector();
+  auto size = out_shape_vec.size();
+  out_shape_vec[size + kHeightIndex] = output_h;
+  out_shape_vec[size + kWidthIndex] = output_w;
+  TensorShape out = TensorShape(out_shape_vec);
+  return out;
 }
 }  // namespace dataset
 }  // namespace mindspore
