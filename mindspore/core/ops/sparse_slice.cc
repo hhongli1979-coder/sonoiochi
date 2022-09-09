@@ -72,7 +72,7 @@ void SparseSliceCheckInputTensor(const std::vector<AbstractBasePtr> &input_args)
 }
 
 template <typename T>
-void SparseSliceIndicesBoundCheck(T *indices_val, size_t indices_num, T *shape_val, std::string name) {
+void SparseSliceIndicesBoundCheck(const T *indices_val, size_t indices_num, const T *shape_val, std::string name) {
   if (shape_val[0] <= 0 || shape_val[1] <= 0) {
     MS_EXCEPTION(ValueError) << "For SparseSlice, " << name << "_shape should be positive, "
                              << "while got shape [" << shape_val[0] << ", " << shape_val[1] << "].";
@@ -110,13 +110,13 @@ void SparseSliceCheckIndices(const std::vector<AbstractBasePtr> &input_args) {
   auto x1_shape_tensor = x1_shape_value_ptr->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(x1_shape_tensor);
   if (x1_indices_type_element->type_id() == kNumberTypeInt32) {
-    SparseSliceIndicesBoundCheck<int32_t>(reinterpret_cast<int32_t *>(x1_indices_tensor->data_c()),
+    SparseSliceIndicesBoundCheck<int32_t>(static_cast<int32_t *>(x1_indices_tensor->data_c()),
                                           x1_indices_tensor->DataSize(),
-                                          reinterpret_cast<int32_t *>(x1_shape_tensor->data_c()), "x1");
+                                          static_cast<int32_t *>(x1_shape_tensor->data_c()), "x1");
   } else {
-    SparseSliceIndicesBoundCheck<int64_t>(reinterpret_cast<int64_t *>(x1_indices_tensor->data_c()),
+    SparseSliceIndicesBoundCheck<int64_t>(static_cast<int64_t *>(x1_indices_tensor->data_c()),
                                           x1_indices_tensor->DataSize(),
-                                          reinterpret_cast<int64_t *>(x1_shape_tensor->data_c()), "x1");
+                                          static_cast<int64_t *>(x1_shape_tensor->data_c()), "x1");
   }
 }
 
@@ -133,17 +133,17 @@ abstract::TupleShapePtr SparseSliceInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION_IF_NULL(input_indices_value_ptr);
     auto input_indices_tensor = input_indices_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(input_indices_tensor);
-    auto input_indices_val = reinterpret_cast<int64_t *>(input_indices_tensor->data_c());
+    auto input_indices_val = static_cast<int64_t *>(input_indices_tensor->data_c());
     auto input_start_ptr = input_args[kInputIndex3]->BuildValue();
     MS_EXCEPTION_IF_NULL(input_start_ptr);
     auto input_start_tensor = input_start_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(input_start_tensor);
-    auto input_start_val = reinterpret_cast<int64_t *>(input_start_tensor->data_c());
+    auto input_start_val = static_cast<int64_t *>(input_start_tensor->data_c());
     auto input_size_ptr = input_args[kInputIndex4]->BuildValue();
     MS_EXCEPTION_IF_NULL(input_size_ptr);
     auto input_size_tensor = input_size_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(input_size_tensor);
-    auto input_size_val = reinterpret_cast<int64_t *>(input_size_tensor->data_c());
+    auto input_size_val = static_cast<int64_t *>(input_size_tensor->data_c());
     int64_t count = 0;
     int64_t size_left = input_size_val[0];
     int64_t size_right = input_size_val[1];
@@ -174,7 +174,7 @@ abstract::TupleShapePtr SparseSliceInferShape(const PrimitivePtr &primitive,
     std::vector<int64_t> output_values_shape = {abstract::Shape::SHP_ANY};
     abstract::ShapePtr output_values_shape_list =
       std::make_shared<abstract::Shape>(output_values_shape, output_values_shape, output_values_shape);
-    std::vector<int64_t> output_size_shape = {abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY};
+    std::vector<int64_t> output_size_shape = {abstract::Shape::SHP_ANY};
     abstract::ShapePtr output_size_shape_list =
       std::make_shared<abstract::Shape>(output_size_shape, output_size_shape, output_size_shape);
     return std::make_shared<abstract::TupleShape>(
@@ -191,11 +191,11 @@ TuplePtr SparseSliceInferType(const PrimitivePtr &prim, const std::vector<Abstra
   (void)types.emplace("size", input_args[kInputIndex4]->BuildType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kInt64, kInt32}, prim->name());
   (void)CheckAndConvertUtils::CheckTensorTypeValid("values", input_args[kInputIndex1]->BuildType(),
-                                                   {kUInt8, kInt8, kInt16, kInt32, kInt64, kFloat32, kFloat64},
+                                                   {kInt64, kInt32, kUInt16, kInt16, kUInt8, kInt8, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool, kString},
                                                    op_name);
   std::map<std::string, TypePtr> args = {{"values", input_args[kInputIndex1]->BuildType()}};
   auto output_values_type = CheckAndConvertUtils::CheckTensorTypeSame(
-    args, {kInt8, kInt16, kInt32, kInt64, kUInt8, kFloat32, kFloat64}, op_name);
+    args, {kInt64, kInt32, kUInt16, kInt16, kUInt8, kInt8, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool, kString}, op_name);
   return std::make_shared<Tuple>(std::vector<TypePtr>{kInt64, output_values_type, kInt64});
 }
 }  // namespace
