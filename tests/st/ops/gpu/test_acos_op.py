@@ -38,3 +38,4 @@ def test_acos_fp16():
     output_ms = P.ACos()(Tensor(x_np))
     output_np = np.arccos(x_np)
     assert np.allclose(output_ms.asnumpy(), output_np)
+
