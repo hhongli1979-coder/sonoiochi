@@ -485,6 +485,22 @@ else()
     target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
 endif()
 
+set(VERSION_STR "1.8.0" CACHE STRING "get from version")
+
+add_definitions(-DVERSION_STR=\"${VERSION_STR}\")
+include_directories(${TOP_DIR}/mindspore/lite)
+#target_link_libraries(mindspore PUBLIC onnx_parser_mid)
+#target_link_libraries(mindspore PUBLIC mslite_converter_plugin)
+#add_dependencies(mindspore converter_src_mid)
+#add_dependencies(mindspore onnx_parser_mid)
+#add_dependencies(mindspore mslite_converter_plugin)
+#target_link_libraries(mindspore PUBLIC converter_src_mid onnx_parser_mid)
+#target_link_libraries(mindspore PUBLIC onnx_parser_mid)
+target_link_libraries(mindspore PUBLIC converter_src_mid)
+target_link_libraries(mindspore PUBLIC onnx_parser_mid)
+target_link_libraries(mindspore PUBLIC mslite_converter_plugin)
+
+
 # set c_expression building
 set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
 set_property(SOURCE "pipeline/jit/init.cc" PROPERTY
@@ -544,6 +560,15 @@ set_target_properties(_c_expression PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
 if(USE_GLOG)
     target_link_libraries(_c_expression PRIVATE mindspore::glog)
 endif()
+
+#add_dependencies(_c_expression onnx_parser_mid)
+#add_dependencies(_c_expression converter_src_mid)
+#add_dependencies(_c_expression mslite_converter_plugin)
+#target_link_libraries(_c_expression PUBLIC
+#      converter_src_mid
+#      onnx_parser_mid)
+#target_link_libraries(_c_expression PUBLIC mslite_converter_plugin)
+
 
 if(ENABLE_GPU)
     if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")

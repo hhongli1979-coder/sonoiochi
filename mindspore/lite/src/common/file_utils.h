@@ -51,7 +51,7 @@ char *ReadFileSegment(const std::string &file, int64_t offset, int64_t len);
 
 char *ReadFile(const char *file, size_t *size);
 
-std::string RealPath(const char *path);
+//std::string RealPath(const char *path);
 
 int CreateOutputDir(std::string *file_path);
 

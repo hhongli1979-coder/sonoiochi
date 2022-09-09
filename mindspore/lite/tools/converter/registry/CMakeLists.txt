@@ -13,11 +13,22 @@ set(REG_SRC ${CONVERT_REG_SRC}
         ${KERNEL_REG_DIR}/../common/string_util.cc
         ${KERNEL_REG_DIR}/../common/utils.cc
         ${KERNEL_REG_DIR}/../extendrt/delegate/tensorrt/distribution/distribution_base.cc
+<<<<<<< Updated upstream
         ${KERNEL_REG_DIR}/../extendrt/delegate/plugin/tensorrt_executor_plugin.cc
         ${CORE_DIR}/utils/log_adapter.cc
         ${CORE_DIR}/utils/status.cc
+=======
+	${TOP_DIR}/mindspore/core/utils/log_adapter.cc
+        ${TOP_DIR}/mindspore/core/utils/status.cc
+>>>>>>> Stashed changes
         ${CONVERTER_DIR}/converter_context.cc
         )
+include_directories(${TOP_DIR}/mindspore/lite)
+include_directories(${BUILD_PATH}/mindspore)
+include_directories(${TOP_DIR}/mindspore/core)
+include_directories(${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
+include_directories(${TOP_DIR}/mindspore/ccsrc)
+
 set_property(SOURCE ${REG_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 add_library(mslite_converter_plugin SHARED ${REG_SRC})
 target_link_libraries(mslite_converter_plugin mindspore::glog)

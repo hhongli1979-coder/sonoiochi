@@ -253,6 +253,11 @@ class MS_CORE_API AbstractScalar final : public AbstractBase {
   /// \param[in] value An int64 number.
   explicit AbstractScalar(int64_t value) : AbstractBase(MakeValue(value), kInt64) {}
 
+  /// \brief Constructor of AbstractScalar, inited with an uint32 number.
+  ///
+  /// \param[in] value An uint32 number.
+  explicit AbstractScalar(uint32_t value) : AbstractBase(MakeValue(value), kUInt32) {}
+
   /// \brief Constructor of AbstractScalar, inited with a float number.
   ///
   /// \param[in] value A float number.

@@ -66,6 +66,7 @@ void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me
   if (cnode_data->isa<abstract::AbstractScalar>()) {
     TypeId me_type = cnode_data->BuildType()->type_id();
     me_types->emplace_back(me_type);
+    return;
   }
   auto abstract_tuple = cnode_data->cast<abstract::AbstractTuplePtr>();
   MS_EXCEPTION_IF_NULL(abstract_tuple);
@@ -314,6 +315,7 @@ void GeGraphExecutor::AllocInputHostMemory(const KernelGraphPtr &kernel_graph) c
 
 void GeGraphExecutor::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Alloc OutputHostMemory: begin";
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
   for (const auto &[output_node, i] : outputs) {
     TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(output_node, i);
@@ -330,6 +332,7 @@ void GeGraphExecutor::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) 
       }
     }
   }
+  MS_LOG(INFO) << "Alloc OutputHostMemory: end";
 }
 
 bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> & /* compile_options */) {
@@ -365,10 +368,18 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     auto output_addr = AnfAlgo::GetMutableOutputAddr(input, 0);
     auto shapes = trans::GetRuntimePaddingShape(input, 0);
     auto host_type = common::AnfAlgo::GetOutputInferDataType(input, 0);
-    auto tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
-    MS_EXCEPTION_IF_NULL(tensor);
-    tensor->set_device_address(output_addr, false);
-    tensor->data_sync();
+    tensor::TensorPtr tensor = nullptr;
+    if (host_type == TypeId::kObjectTypeString) {
+      tensor = std::make_shared<tensor::Tensor>(TypeId::kObjectTypeString, shapes,
+                                                tensor::CreateStringTensorData(shapes, output_addr->GetSize()));
+
+      MS_LOG(INFO) << "RunGraph output addr size: " << output_addr->GetSize();
+      (void)memcpy(tensor->data_c(), output_addr->GetMutablePtr(), output_addr->GetSize());
+    } else {
+      tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
+      tensor->set_device_address(output_addr, false);
+      tensor->data_sync();
+    }
     input_tensors.emplace_back(std::move(tensor));
   }
   auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);

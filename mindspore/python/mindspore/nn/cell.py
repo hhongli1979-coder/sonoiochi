@@ -38,6 +38,7 @@ from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import Cast
+from mindspore.ops.operations import PartitionedCall
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.parallel._tensor import _load_tensor_by_layout
@@ -2280,6 +2281,27 @@ class GraphCell(Cell):
     def __call__(self, *inputs):
         self.phase = "graph_load_from_mindir"
         self._add_attr("graph_load_from_mindir", self.graph)
+        return self.compile_and_run(*inputs)
+
+
+class OnnxCell(Cell):
+    def __init__(self, graph):
+        super(OnnxCell, self).__init__(auto_prefix=True)
+        if not isinstance(graph, FuncGraph):
+            raise TypeError(f"For 'OnnxCell', the argument 'graph' must be a FuncGraph loaded from Onnx, "
+                            f"but got type {type(graph)}.")
+        self.graph = graph
+
+        params_dict = update_func_graph_hyper_params(self.graph, dict())
+        for name, param in params_dict.items():
+            self._params[name] = param
+
+    def construct(self, *inputs):
+        return self.graph(*inputs)
+
+    def __call__(self, *inputs):
+        self.phase = "graph_load_from_onnx"
+        self._add_attr("graph_load_from_onnx", self.graph)
         return self.compile_and_run(*inputs)
 
 

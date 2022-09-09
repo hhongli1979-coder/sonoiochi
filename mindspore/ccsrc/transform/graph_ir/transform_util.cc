@@ -181,64 +181,70 @@ std::vector<GeTensorPtr> TransformUtil::ConvertInputTensors(const std::vector<Me
 
 #ifndef ENABLE_LITE_ACL
 GeTensorPtr ConvertStringTensor(const MeTensorPtr &tensor, const std::string &format) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_LOG(INFO) << "GetGeTensorDesc begin.";
   auto desc = TransformUtil::GetGeTensorDesc(tensor->shape_c(), tensor->data_type(), format);
+  MS_LOG(INFO) << "GetGeTensorDesc end.";
   if (desc == nullptr) {
     MS_LOG(ERROR) << "Failed to get Tensor Desc";
     return nullptr;
   }
-  GeTensorPtr tensor_ptr = nullptr;
+  GeTensorPtr tensor_ptr = make_shared<GeTensor>(*desc);
+  MS_LOG(INFO) << "Make GeTensor end.";
   auto data_buff_size = tensor->data().nbytes();
-
-  auto py_array = python_adapter::PyAdapterCallback::TensorToNumpy(*tensor);
-  auto buf = py_array.request();
-  auto data_ptr = static_cast<char *>(tensor->data().data());
-  size_t single_char_offset = 4;
-
-  if (buf.format.back() == 'w') {
-    auto max_length = buf.format.substr(0, buf.format.length() - 1);
-    auto string_max_length = LongToSize(std::stol(max_length));
-    if (string_max_length == 0) {
-      MS_LOG(ERROR) << "Failed to get Tensor Desc. Please check string length";
-      return nullptr;
-    }
-    size_t elements_num = (data_buff_size / single_char_offset) / string_max_length;
-    std::vector<std::string> string_vector;
-    char *string_element = new char[string_max_length];
-    size_t string_length = 0;
-    for (size_t i = 0; i < elements_num; i++) {
-      (void)std::fill_n(string_element, string_max_length, '\0');
-      for (size_t j = 0; j < string_max_length; j++) {
-        char char_element = data_ptr[i * string_max_length * single_char_offset + single_char_offset * j];
-        if (static_cast<int>(char_element) == 0) {
-          break;
-        } else {
-          string_element[j] = char_element;
-          string_length += 1;
-        }
-      }
-      std::string string_to_add(string_element, string_length);
-      (void)string_vector.emplace_back(string_to_add);
-    }
-    delete[] string_element;
-    string_element = nullptr;
-    tensor_ptr = make_shared<GeTensor>(*desc);
-    (void)tensor_ptr->SetData(string_vector);
-  } else {
-    auto string_length = LongToSize(std::stol(buf.format.substr(0, buf.format.length() - 1)));
-    if (string_length == 0) {
-      MS_LOG(ERROR) << "Failed to get Tensor Desc. Please check string length";
-      return nullptr;
-    }
-    char *string_element = new char[string_length];
-    for (size_t i = 0; i < string_length; i++) {
-      string_element[i] = data_ptr[i];
-    }
-    std::string string_to_add(string_element, string_length);
-    tensor_ptr = make_shared<GeTensor>(*desc);
-    (void)tensor_ptr->SetData(string_to_add);
-    delete[] string_element;
-    string_element = nullptr;
+  if (data_buff_size == 0) {
+    MS_LOG(INFO) << "ConvertStringTensor data buff size is 0.";
+    return tensor_ptr;
   }
+
+  if (data_buff_size < 4) {
+    MS_LOG(EXCEPTION) << "Invalid tensor data size " << data_buff_size;
+  }
+
+  std::vector<std::string> strings;
+  const int32_t *data = static_cast<const int32_t *>(tensor->data_c());
+  int32_t str_num = data[0];
+  if (str_num == 0) {
+    MS_LOG(INFO) << "ConvertStringTensor str_num is 0.";
+    return tensor_ptr;
+  }
+  if (str_num < 0) {
+    MS_LOG(EXCEPTION) << "str num " << str_num << " cannot be negative.";
+  }
+
+  if (data_buff_size < (str_num + 1) * SizeToInt(sizeof(int32_t))) {
+    MS_LOG(EXCEPTION) << "Invalid tensor data size " << data_buff_size << ", need "
+                      << IntToSize(str_num + 1) * sizeof(int32_t) << " at least for " << str_num << " strings.";
+  }
+  for (size_t i = 0; i < static_cast<size_t>(str_num); ++i) {
+    strings.push_back({});
+    auto &str = strings[i];
+    int32_t str_len;
+    int32_t offset = data[i + 1];
+    if (i + 1 != static_cast<size_t>(str_num)) {
+      str_len = data[i + 1 + 1] - offset;
+    } else {
+      str_len = data_buff_size - offset;
+    }
+    if (str_len == 0) {
+      continue;
+    }
+    if (str_len < 0) {
+      MS_LOG(EXCEPTION) << "str " << i << " len " << str_len << " cannot be negative.";
+    }
+    str.resize(str_len);
+    const uint8_t *cur_data = reinterpret_cast<const uint8_t *>(data) + offset;
+    auto ret = memcpy_s(static_cast<void *>(str.data()), str.size(), cur_data, str_len);
+    if (ret != 0) {
+      MS_LOG(EXCEPTION) << "memcpy_s failed, size = " << str_len << " ret = " << ret;
+    }
+  }
+  MS_LOG(INFO) << "ConvertStringTensor strings: ==========";
+  for (auto &i : strings) {
+    MS_LOG(INFO) << i;
+  }
+  tensor_ptr->SetData(strings);
+  MS_LOG(INFO) << "ConvertStringTensor end..";
   return tensor_ptr;
 }
 #endif

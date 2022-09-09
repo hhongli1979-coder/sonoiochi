@@ -1367,6 +1367,78 @@ bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource)
 
 bool GeSpecializedAction(const ResourcePtr &resource) { return GeSpecializedPass(resource); }
 
+bool OnnxParseAction(const ResourcePtr &res) { return OnnxParsePass(res); }
+
+bool SetOnnxSubGraphAction(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  if (res->manager() == nullptr) {
+    MS_LOG(EXCEPTION) << "Onnx Subgraph node parse failed, manager is null";
+  }
+  auto func_graph = res->func_graph();
+  if (func_graph == nullptr) {
+    MS_LOG(EXCEPTION) << "Onnx Subgraph node parse failed, graph is null";
+  }
+  std::vector<AnfNodePtr> nodes = DeepScopedGraphSearch(func_graph->get_return());
+  for (auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    auto prim_node = cnode->input(0);
+    if (prim_node == nullptr) {
+      continue;
+    }
+    auto node_prim = GetValueNode<PrimitivePtr>(prim_node);
+    if (node_prim == nullptr) {
+      continue;
+    }
+    auto prim_name = node_prim->name();
+    auto find_partitioned = prim_name.find("PartitionedCall");
+    if (find_partitioned == std::string::npos) {
+      continue;
+    }
+    auto sub_graph_attr = node_prim->GetAttr("graph");
+    auto sub_graph = GetValue<FuncGraphPtr>(sub_graph_attr);
+    auto fg_mng = func_graph->manager();
+    fg_mng->AddFuncGraph(sub_graph);
+  }
+  (void)OnnxParseAction(res);
+  return true;
+}
+
+bool SetOnnxGraphAction(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  res->set_is_load(true);
+  auto cell = py::cast<CellPtr>(res->source_input());
+  if (cell == nullptr) {
+    MS_LOG(EXCEPTION) << "The graph loaded from onnx is null.";
+  }
+  const std::string onnx_graph = "graph_load_from_onnx";
+  auto obj = cell->GetAttr(onnx_graph);
+  if (obj == nullptr) {
+    MS_LOG(EXCEPTION) << "The graph loaded from onnx is null. The cell has not attribute: " << onnx_graph;
+  }
+  auto fg = GetValue<FuncGraphPtr>(obj);
+  if (fg == nullptr) {
+    MS_LOG(EXCEPTION) << "The graph loaded from onnx is null.";
+  }
+  res->set_func_graph(fg);
+  FuncGraphManagerPtr mng = fg->manager();
+  if (mng == nullptr) {
+    auto res_mng = res->manager();
+    MS_EXCEPTION_IF_NULL(res_mng);
+    res_mng->AddFuncGraph(fg);
+    fg->set_manager(res_mng);
+  }
+  auto it = abstract::AnalysisResultCacheMgr::GetInstance().begin();
+  auto it_end = abstract::AnalysisResultCacheMgr::GetInstance().end();
+  for (; it != it_end; ++it) {
+    it->first->node()->set_abstract(it->second->abstract());
+  }
+  abstract::AnalysisResultCacheMgr::GetInstance().Clear();
+  return true;
+}
+
 bool SetMindIRGraphAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   resource->set_is_load(true);
@@ -1529,8 +1601,24 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   (void)actions.emplace_back(std::make_pair("ge_specialized_prepare", GeSpecializedAction));
+  (void)actions.emplace_back(std::make_pair("onnx_sub_graph", SetOnnxSubGraphAction));
   (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
+#ifdef WITH_BACKEND
+  // Compile the ANF graph
+  (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
+
+  // Execute the graph
+  (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
+#endif
+  return actions;
+}
+
+std::vector<ActionItem> OnnxPipeline() {
+  auto context_ptr = MsContext::GetInstance();
+  std::vector<ActionItem> actions;
+  (void)actions.emplace_back(std::make_pair("set_onnx", SetOnnxGraphAction));
+  (void)actions.emplace_back(std::make_pair("ops_convert", OnnxParseAction));
 #ifdef WITH_BACKEND
   // Compile the ANF graph
   (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));

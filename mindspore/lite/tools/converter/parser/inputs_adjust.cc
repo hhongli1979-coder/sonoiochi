@@ -56,32 +56,27 @@ STATUS InputAdjust::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePt
     case 1: {
       MS_CHECK_TRUE_MSG(!opt::CastToInt(value_ptr).empty(), RET_ERROR, "value is empty");
       auto value_data = opt::CastToInt(value_ptr).front();
-      param_node =
-        opt::BuildIntValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+      param_node = opt::BuildIntValueVNode(value_data);
       break;
     }
     case kBuildInputFlagTwo: {
       auto value_data = opt::CastToInt(value_ptr);
-      param_node =
-        opt::BuildIntVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+      param_node = opt::BuildIntVecValueNode(value_data);
       break;
     }
     case kBuildInputFlagThree: {
       auto value_data = opt::CastToVec2DInt(value_ptr);
-      param_node =
-        opt::BuildIntVec2DParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+      param_node = opt::BuildIntVec2DVNode(value_data);
       break;
     }
     case kBuildInputFlagFour: {
       auto value_data = GetValue<float>(value_ptr);
-      param_node =
-        opt::BuildFloatValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+      param_node = opt::BuildFloatValueVNode(value_data);
       break;
     }
     case kBuildInputFlagFive: {
       auto value_data = opt::CastToFloat(value_ptr);
-      param_node =
-        opt::BuildFloatVecParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+      param_node = opt::BuildFloatVecVNode(value_data);
       break;
     }
     default: {

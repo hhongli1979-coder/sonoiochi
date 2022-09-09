@@ -30,7 +30,7 @@
 #include "tools/common/tensor_util.h"
 #include "tools/converter/parser/conv1d_inout_adjust.h"
 #include "tools/converter/parser/inputs_adjust.h"
-#include "tools/converter/parser/tf_bidirection_gru_cf_fusion.h"
+//#include "tools/converter/parser/tf_bidirection_gru_cf_fusion.h"
 #include "tools/converter/parser/unused_node_remove_pass.h"
 #include "tools/converter/quantizer/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
@@ -94,9 +94,9 @@ int CommonAnfAdjust(const FuncGraphPtr &func_graph) {
     MS_CHECK_TRUE_MSG(asylic_pm != nullptr, RET_NULL_PTR, "asylic_pm is nullptr.");
 
     // fuse tf1.x bidirection_gru into GRU, must be placed here because graph is cyclic
-    asylic_pm->AddPass(std::make_shared<opt::TfBidirectionGruCfFusion>());
+    //    asylic_pm->AddPass(std::make_shared<opt::TfBidirectionGruCfFusion>());
     // remove remaining cyclic nodes
-    asylic_pm->AddPass(std::make_shared<opt::UnusedNodeRemovePass>());
+    //    asylic_pm->AddPass(std::make_shared<opt::UnusedNodeRemovePass>());
     asylic_optimizer->AddPassManager(asylic_pm);
 
     bool is_optimized = false;

@@ -38,6 +38,7 @@ OpAdapterPtr FindAdapter(AnfNodePtr node, bool train = false);
 
 bool IsPartialSuccNode(const AnfNodePtr node);
 bool IsWhileNode(const AnfNodePtr &node);
+bool IsPartitionedCallNode(const AnfNodePtr &node);
 std::string GetCNodeTargetFuncName(const CNodePtr cnode);
 bool IsCaseNode(const CNodePtr node);
 bool IsPartialCNode(const AnfNodePtr node);

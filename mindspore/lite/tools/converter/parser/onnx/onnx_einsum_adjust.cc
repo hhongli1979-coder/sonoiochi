@@ -76,6 +76,27 @@ int CheckCanConvertToMatmul(const std::string &first_dims, const std::string &se
 }
 }  // namespace
 
+std::vector<std::string> StrSplit(const std::string &str, const std::string &pattern) {
+  if (str.empty()) {
+    MS_LOG(ERROR) << "string is empty";
+    return {};
+  }
+  std::string::size_type pos;
+  std::vector<std::string> result;
+  std::string tmpStr(str + pattern);
+  std::string::size_type size = tmpStr.size();
+
+  for (std::string::size_type i = 0; i < size; i++) {
+    pos = tmpStr.find(pattern, i);
+    if (pos < size) {
+      std::string s = tmpStr.substr(i, pos - i);
+      result.push_back(s);
+      i = pos + pattern.size() - 1;
+    }
+  }
+  return result;
+}
+
 bool OnnxEinsumAdjust::Adjust(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto cnodes = func_graph->GetOrderedCnodes();

@@ -51,6 +51,7 @@ CNodePtr Conv1DInOutAdjust::NewUnsqueezeOpNode(const FuncGraphPtr &func_graph, c
   auto unsqueeze = func_graph->NewCNode(op_inputs);
   MS_CHECK_TRUE_MSG(unsqueeze != nullptr, nullptr, "new CNode failed.");
   unsqueeze->set_fullname_with_scope(name);
+  unsqueeze->set_abstract(input_node->abstract());
   return unsqueeze;
 }
 
@@ -67,6 +68,7 @@ CNodePtr Conv1DInOutAdjust::NewSqueezeOpNode(const FuncGraphPtr &func_graph, con
   auto squeeze = func_graph->NewCNode(op_inputs);
   MS_CHECK_TRUE_MSG(squeeze != nullptr, nullptr, "new CNode failed.");
   squeeze->set_fullname_with_scope(input_node->fullname_with_scope() + "_squeeze");
+  squeeze->set_abstract(input_node->abstract());
   return squeeze;
 }
 

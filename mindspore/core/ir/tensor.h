@@ -944,6 +944,7 @@ class MS_CORE_API RowTensor : public MetaSparseTensor {
   TensorPtr values_;
 };
 using RowTensorPtr = std::shared_ptr<RowTensor>;
+MS_CORE_API TensorDataPtr CreateStringTensorData(const ShapeVector &shape, size_t mem_size);
 }  // namespace tensor
 }  // namespace mindspore
 

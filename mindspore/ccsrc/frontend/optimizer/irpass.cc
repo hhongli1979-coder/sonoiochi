@@ -57,6 +57,7 @@
 #include "frontend/optimizer/irpass/ge/dropout_for_ge.h"
 #include "frontend/optimizer/irpass/ge/lamb_split.h"
 #include "frontend/optimizer/irpass/ge/clip_by_norm_split.h"
+#include "frontend/optimizer/irpass/onnx_ops_parser.h"
 namespace mindspore {
 namespace opt {
 namespace irpass {
@@ -287,6 +288,49 @@ ResolveIRPassLib::ResolveIRPassLib() {
   // In resolver_, some patterns have priority over others.
   resolver_ = MakeSubstitution(std::make_shared<Resolver>(), "getattr_resolve",
                                {prim::kPrimGetAttr, prim::kPrimResolve}, opt::CHECK_RENORM, true);
+}
+
+OnnxParseIRPassLib::OnnxParseIRPassLib() {
+  onnx_conv_biasadd_parse_ = MakeSubstitution(std::make_shared<OnnxConvBiasParse>(), "onnx_conv_biasadd_parse",
+                                              {prim::kPrimConv2DFusion, prim::kPrimMatMulFusion});
+  onnx_conv_parse_ = MakeSubstitution(std::make_shared<OnnxConvParse>(), "onnx_conv_parse", prim::kPrimConv2DFusion);
+  onnx_add_parse_ = MakeSubstitution(std::make_shared<OnnxAddParse>(), "onnx_add_parse", prim::kPrimAddFusion);
+  onnx_bn_parse_ = MakeSubstitution(std::make_shared<OnnxBNParse>(), "onnx_bn_parse", prim::kPrimFusedBatchNorm);
+  onnx_activation_parse_ =
+    MakeSubstitution(std::make_shared<OnnxActivationParse>(), "onnx_activation_parse", prim::kPrimActivation);
+  onnx_concat_parse_ = MakeSubstitution(std::make_shared<OnnxConcatParse>(), "onnx_concat_parse", prim::kPrimConcat);
+  onnx_slice_parse_ = MakeSubstitution(std::make_shared<OnnxSliceParse>(), "onnx_slice_parse", prim::kPrimStridedSlice);
+  onnx_cast_parse_ = MakeSubstitution(std::make_shared<OnnxCastParse>(), "onnx_cast_parse", prim::kPrimCast);
+  onnx_range_parse_ = MakeSubstitution(std::make_shared<OnnxRangeParse>(), "onnx_range_parse", prim::kPrimRange);
+  onnx_broadcast_parse_ =
+    MakeSubstitution(std::make_shared<OnnxBroadcastToParse>(), "onnx_broadcast_parse", prim::kPrimBroadcastTo);
+  onnx_constantofshape_parse_ = MakeSubstitution(std::make_shared<OnnxConstantOfShapeParse>(),
+                                                 "onnx_constantofshape_parse", prim::kPrimConstantOfShape);
+  onnx_reduce_parse_ =
+    MakeSubstitution(std::make_shared<OnnxReduceParse>(), "onnx_reduce_parse", prim::kPrimReduceFusion);
+  onnx_sub_parse_ = MakeSubstitution(std::make_shared<OnnxSubParse>(), "onnx_sub_parse", prim::kPrimSubFusion);
+  onnx_pow_parse_ = MakeSubstitution(std::make_shared<OnnxPowParse>(), "onnx_pow_parse", prim::kPrimPowFusion);
+  onnx_div_parse_ = MakeSubstitution(std::make_shared<OnnxDivParse>(), "onnx_div_parse", prim::kPrimDivFusion);
+  onnx_mul_parse_ = MakeSubstitution(std::make_shared<OnnxMulParse>(), "onnx_mul_parse", prim::kPrimMulFusion);
+  onnx_matmul_parse_ =
+    MakeSubstitution(std::make_shared<OnnxMatMulParse>(), "onnx_matmul_parse", prim::kPrimMatMulFusion);
+  onnx_gather_parse_ = MakeSubstitution(std::make_shared<OnnxGatherParse>(), "onnx_gather_parse", prim::kPrimGather);
+  onnx_transpose_parse_ =
+    MakeSubstitution(std::make_shared<OnnxTransposeParse>(), "onnx_transpose_parse", prim::kPrimTranspose);
+  onnx_unsqueeze_parse_ =
+    MakeSubstitution(std::make_shared<OnnxUnsqueezeParse>(), "onnx_unsqueeze_parse", prim::kPrimUnsqueeze);
+  onnx_shape_parse_ = MakeSubstitution(std::make_shared<OnnxShapeParse>(), "onnx_shape_parse", prim::kPrimShape);
+  onnx_pool_parse_ = MakeSubstitution(std::make_shared<OnnxPoolParse>(), "onnx_pool_parse",
+                                      {prim::kPrimAvgPoolFusion, prim::kPrimMaxPoolFusion});
+  onnx_resize_parse_ = MakeSubstitution(std::make_shared<OnnxResizeParse>(), "onnx_resize_parse", prim::kPrimResize);
+  onnx_return_parse_ = MakeSubstitution(std::make_shared<OnnxReturnParse>(), "onnx_return_parse", prim::kPrimMakeTuple);
+  onnx_argmax_parse_ =
+    MakeSubstitution(std::make_shared<OnnxArgMaxParse>(), "onnx_argmax_parse", prim::kPrimArgMaxFusion);
+  onnx_tile_parse_ = MakeSubstitution(std::make_shared<OnnxTileParse>(), "onnx_tile_parse", prim::kPrimTileFusion);
+  onnx_lstm_parse_ = MakeSubstitution(std::make_shared<OnnxLSTMParse>(), "onnx_lstm_parse", prim::kPrimLstm);
+  onnx_set_attr_ = MakeSubstitution(std::make_shared<OnnxRegularOpSetAttr>(), "onnx_set_attr",
+                                    {prim::kPrimReshape, prim::kPrimSqueeze, prim::kPrimClip, prim::kPrimGreater});
+  onnx_pad_parse_ = MakeSubstitution(std::make_shared<OnnxPadParse>(), "onnx_pad_parse", prim::kPrimPadFusion);
 }
 
 MetaUnpackPrepareLib::MetaUnpackPrepareLib() {

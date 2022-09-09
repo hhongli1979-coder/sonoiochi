@@ -76,6 +76,8 @@ class OnnxModelParser : public converter::ModelParser {
                            const std::string &subgrah_name, const std::string &if_node_name,
                            const std::string &root_node_name);
 
+  void RefreshStatus();
+
   onnx::ModelProto onnx_model_{};
   onnx::GraphProto onnx_root_graph_{};
   std::vector<FuncGraphPtr> all_subgraphs_{};
