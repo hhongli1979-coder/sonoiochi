@@ -482,3 +482,6 @@ class LogicalPlanBuilder:
     @classmethod
     def applymap(cls, input_obj,  **kwargs):
         return cls._create_node(input_obj, Function.APPLYMAP, **kwargs)
+    @classmethod
+    def drop(cls, input_obj, **kwargs):
+        return cls._create_node(input_obj, Function.DROP, **kwargs)

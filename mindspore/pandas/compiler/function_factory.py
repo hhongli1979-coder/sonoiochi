@@ -247,3 +247,7 @@ class FunctionFactory:
     @classmethod
     def noop(cls, **kwargs):
         return cls.ff_.noop(**kwargs)
+
+    @classmethod
+    def drop(cls, **kwargs):
+        return cls.ff_.drop(**kwargs)
