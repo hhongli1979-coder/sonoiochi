@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""smoke tests for Sparse control flow cases"""
+"""smoke tests for Sparse control flow cases """
 
 import pytest
 import numpy as np
@@ -31,6 +31,7 @@ from .sparse_utils import compare_csr, get_csr_tensor, csr_add, get_csr_componen
 @pytest.mark.env_onecard
 def test_while_tensor_as_condition_forward_and_backward():
     """
+    test s
     Feature: Test CSRTensor in while.
     Description: Test CSRTensor computation in while loop.
     Expectation: Success.
