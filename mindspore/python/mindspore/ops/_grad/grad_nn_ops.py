@@ -18,7 +18,7 @@ import numpy as np
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.common import dtype as mstype
-from .grad_base import bprop_getters, dyn_size
+from .grad_base import bprop_getters, dyn_size, create_tensor_by_element
 from .. import functional as F
 from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
@@ -928,10 +928,12 @@ def get_bprop_top_kv2(self):
     scatter = P.ScatterNd()
     expand_dims = P.ExpandDims()
     shape_op = P.Shape()
+    dyn_shape = P.TensorShape()
     reshape_op = P.Reshape()
     dtype = P.DType()
+    cast = P.Cast()
 
-    def bprop(input_x, k, out, dout):
+    def _bprop_static(input_x, k, out, dout):
         in_shape = shape_op(input_x)
         in_lastdim = in_shape[-1]
 
@@ -957,6 +959,37 @@ def get_bprop_top_kv2(self):
                 in_shape_1d),
             in_shape)
         return out_grad, zeros_like(k)
+
+    def _bprop_dynshape(input_x, k, out, dout):
+        in_shape = dyn_shape(input_x)
+        in_lastdim = in_shape[-1]
+
+        indices = out[1]
+        ind_shape = dyn_shape(indices)
+        ind_lastdim = ind_shape[-1]
+
+        ind_2d = reshape_op(indices, create_tensor_by_element((-1, ind_lastdim)))
+        outerdim = dyn_shape(ind_2d)[0]
+
+        # [0, outterdim, 2*outerdim, ..., (k-1)*outerdim]
+        range_flatten_index = P.Range()(cast(0, mstype.int64), outerdim * in_lastdim, in_lastdim)
+
+        # expand_dims to (k, 1), then broadcast
+        ind = reshape_op(ind_2d + expand_dims(range_flatten_index, -1), create_tensor_by_element((-1,)))
+        in_shape_1d = expand_dims(dyn_size(input_x, mstype.int64), -1)
+
+        out_grad = reshape_op(
+            scatter(
+                expand_dims(ind, -1),
+                reshape_op(dout[0], create_tensor_by_element((-1,))),
+                in_shape_1d),
+            in_shape)
+        return out_grad, zeros_like(k)
+
+    def bprop(input_x, k, out, dout):
+        if is_shape_unknown(shape_op(input_x)):
+            return _bprop_dynshape(input_x, k, out, dout)
+        return _bprop_static(input_x, k, out, dout)
 
     return bprop
 
