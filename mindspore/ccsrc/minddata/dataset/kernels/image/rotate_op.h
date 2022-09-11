@@ -46,6 +46,8 @@ class RotateOp : public TensorOp {
 
   ~RotateOp() override = default;
 
+  TensorShape ComputeOutputShape(const TensorShape &input, int32_t output_h, int32_t output_w);
+
   Status OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) override;
 
   std::string Name() const override { return kRotateOp; }

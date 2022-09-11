@@ -412,7 +412,7 @@ TEST_F(MindDataTestPipeline, TestRotateBatch) {
 
   // Create an ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
-  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 10));
   EXPECT_NE(ds, nullptr);
 
   // Create a Repeat operation on ds
@@ -426,9 +426,16 @@ TEST_F(MindDataTestPipeline, TestRotateBatch) {
   EXPECT_NE(ds, nullptr);
 
   // Create objects for the tensor ops
-  auto rotate = std::make_shared<vision::Rotate>();
+  auto resize = std::make_shared<vision::Resize>(std::vector<int32_t>{50, 25});
 
-  // Create a Map operation on ds
+  auto rotate = std::make_shared<vision::Rotate>(90, InterpolationMode::kLinear, true, std::vector<float>{-1, -1},
+                                                 std::vector<uint8_t>{255, 255, 255});
+
+  // Resize the image to 50 * 25
+  ds = ds->Map({resize});
+  EXPECT_NE(ds, nullptr);
+
+  // Rotate the image 90 degrees
   ds = ds->Map({rotate});
   EXPECT_NE(ds, nullptr);
 
@@ -445,11 +452,13 @@ TEST_F(MindDataTestPipeline, TestRotateBatch) {
   while (row.size() != 0) {
     i++;
     auto image = row["image"];
-    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    // After rotation with expanding, the image size comes to 25 * 50
+    EXPECT_EQ(image.Shape()[1], 25);
+    EXPECT_EQ(image.Shape()[2], 50);
     ASSERT_OK(iter->GetNextRow(&row));
   }
 
-  EXPECT_EQ(i, 5);
+  EXPECT_EQ(i, 10);
 
   // Manually terminate the pipeline
   iter->Stop();
