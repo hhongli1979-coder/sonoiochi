@@ -17,7 +17,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/transpose_impl.cuh"
 namespace mindspore {
 namespace kernel {
-template <typename T>
+
 class EigGpuKernelMod : public NativeGpuKernelMod {
   static constexpr size_t INPUT_NUM = 1;
   static constexpr size_t OUTPUT_NUM = 2;
@@ -27,6 +27,16 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
   ~EigGpuKernelMod() = default;
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) {
+    support_ops_ = {
+      {KernelAttr()
+         .AddInputAttr(kNumberTypeFloat32)
+         .AddOutputAttr(kNumberTypeFloat32)
+         .AddOutputAttr(kNumberTypeFloat32)},
+      {KernelAttr()
+         .AddInputAttr(kNumberTypeFloat64)
+         .AddOutputAttr(kNumberTypeFloat64)
+         .AddOutputAttr(kNumberTypeFloat64)},
+    };
     auto input_x = inputs.at(kIndex0);
     auto kernel_name = base_operator->name();
     dtype_ = input_x->GetDtype();
@@ -95,6 +105,7 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
   }
 
  protected:
+ template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
     if (is_null_input_) {
@@ -149,18 +160,14 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
   }
 
   // type
-  const static std::vector<KernelAttr> support_ops_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64)},
-};
- /* static std::vector<KernelAttr> support_ops_ = {
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64)},
-  };*/
+  const static std::vector<KernelAttr> support_ops_;
   using EigFunc = std::function<bool(EigGpuKernelMod *, const std::vector<AddressPtr> &inputs,
                                      const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
                                      void *stream_ptr)>;
-  static std::map<mindspore::TypeId, EigFunc> func_map_;
+  std::map<mindspore::TypeId, EigFunc> func_map_ = {
+    {kNumberTypeFloat32, &LaunchKernel<float>},
+    {kNumberTypeFloat64, &LaunchKernel<double>}};
+  ;
   EigFunc kernel_func_;
   // size
   size_t m_{1};
@@ -194,6 +201,7 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
     is_null_input_ = false;
   }
 };
+MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Eig, EigGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 
