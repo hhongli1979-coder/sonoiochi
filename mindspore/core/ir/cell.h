@@ -43,6 +43,10 @@ class MS_CORE_API Cell final : public Named {
 
   std::string ToString() const override;
 
+  bool dynamic_shape_input() const { return dynamic_shape_input_; }
+
+  bool set_dynamic_shape_input(bool dynamic_shape_input) { dynamic_shape_input_ = dynamic_shape_input; }
+
   /// \brief Get the id of this Cell.
   ///
   /// \return The id of this Cell.
@@ -114,6 +118,7 @@ class MS_CORE_API Cell final : public Named {
   ~Cell() override = default;
 
  private:
+  bool dynamic_shape_input_{false};
   string id_;
   mindspore::HashMap<std::string, ValuePtr> attrs_;
   enum MixedPrecisionType mixed_type_ { kNotSet };

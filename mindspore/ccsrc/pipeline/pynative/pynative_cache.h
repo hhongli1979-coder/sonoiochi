@@ -69,6 +69,10 @@ struct PrimSignature {
   mindspore::HashMap<SignatureEnumDType, std::vector<size_t>> type_indexes;
 };
 using ImplicitCastCache = mindspore::HashMap<std::string, PrimSignature>;
+
+// This map is used to record which input of operator needs to convert to tensor.
+// This tensor is passed to grad graph to prevent pass foding optimization.
+std::unordered_map<std::string, std::vector<size_t>> dynamic_input_op_map{{"ReduceSum", {1}}};
 }  // namespace pynative
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_PYNATIVE_ABS_CACHE_H

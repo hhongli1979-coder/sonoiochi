@@ -25,6 +25,7 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/debug/trace.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
+#include "backend/common/optimizer/helper.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "pipeline/jit/pass.h"
@@ -279,6 +280,10 @@ void GradExecutor::NewGraphInner(const py::object *ret, const py::object &cell, 
   MS_EXCEPTION_IF_NULL(ret);
   const auto &cell_id = GetCellId(cell, args);
   MS_LOG(DEBUG) << "NewGraphInner start " << args.size() << " " << cell_id;
+  if (py::isinstance<Cell>(cell)) {
+    auto c_cell = py::cast<CellPtr>(cell);
+    dynamic_shape_ = c_cell->dynamic_shape_input();
+  }
   if (top_cell_ != nullptr && cell_stack_.empty()) {
     // Already run top cell need distinguish high order; high order add "0" otherwise "1"
     const auto &already_run_cell_id = GetAlreadyRunCellId(cell_id);
@@ -1497,7 +1502,24 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
   } else {
     // Run in Ms, some op input tensor convert into attributes, so add them back
     for (auto &it : op_run_info->index_with_value) {
-      input_args[it.first] = it.second;
+      if (top_cell()->dynamic_shape() &&
+          dynamic_input_op_map.find(op_run_info->base_op_run_info.op_name) != dynamic_input_op_map.end()) {
+        const auto &input_vec = dynamic_input_op_map[op_run_info->base_op_run_info.op_name];
+        bool marked = std::any_of(input_vec.begin(), input_vec.end(), [&it.first](size_t idx) { idx == it.first; });
+        if (marked && it.second->isa<ValueSequence>()) {
+          ValueSequencePtr value_seq = it.second->cast<ValueSequencePtr>();
+          ValueTuplePtr value_tuple;
+          if (value_seq->isa<ValueList>()) {
+            value_tuple = std::make_shared<ValueTuple>(value_seq->value());
+          } else {
+            value_tuple = value_seq->cast<ValueTuplePtr>();
+          }
+          auto tensor_ptr = opt::CreateTupleTensor(value_tuple);
+          input_args[it.first] = tensor_ptr;
+        }
+      } else {
+        input_args[it.first] = it.second;
+      }
     }
     // Add other tensor
     for (size_t i = 0; i < op_run_info->input_value.size(); ++i) {
