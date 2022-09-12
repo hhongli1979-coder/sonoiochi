@@ -17,16 +17,27 @@
 #include <curand_kernel.h>
 #include "include/cuda_fp16.h"
 #include "cauchy_impl.cuh"
-__global__ void CauchyKernel(float *input, const float median, const float sigma, const size_t count){
+#include <cstdio>
+__global__ void CauchyKernel(float *input, uint64_t seed, const float median, const float sigma, const size_t count){
+  curandStatePhilox4_32_10_t state;
+  auto rand = curand_uniform4(&state);
+  curand_init(seed, 0, blockIdx.x * blockDim.x + threadIdx.x, &state);
+  size_t j = 0;
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
-    curandStatePhilox4_32_10_t state;
-    curand_init(0, i, 0, &state);
-    auto val = curand_uniform(&state);
-    input[i] = median + sigma * tanf(static_cast<float>(M_PI) * (val -  static_cast<float>(0.5)));
+    if (j > 3){
+      j = 0;
+      curand_init(seed, 0, i, &state);
+      rand = curand_uniform4(&state);
+    }
+    input[i] = median + sigma * tanf(static_cast<float>(M_PI) * ((&rand.x)[j++] -  static_cast<float>(0.5)));
   }
 }
 
-void Cauchy(float *input, const float median, const float sigma, const size_t count, cudaStream_t cuda_stream){
-    CauchyKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, median, sigma, count);
-    return;
+void Cauchy(float *input, uint64_t seed, const float median, const float sigma, const size_t count, uint32_t device_id, cudaStream_t cuda_stream){
+  auto blocks = CUDA_BLOCKS(device_id, count);
+  auto threads = CUDA_THREADS(device_id);
+  // auto threads = count / blocks + 1;
+  printf("blocks:%d, threads:%d\n", blocks, threads);
+  CauchyKernel<<<blocks, threads, 0, cuda_stream>>>(input, seed, median, sigma, count);
+  return;
 }

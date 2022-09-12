@@ -20,6 +20,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cauchy_impl.cuh"
 
+#include <curand_kernel.h>
 #include <cstdio>
 
 namespace mindspore{
@@ -66,7 +67,8 @@ namespace kernel{
                                             const std::vector<AddressPtr> &workspace,
                                             const std::vector<AddressPtr> &outputs) {
     auto output_addr = GetDeviceAddress<T>(outputs, kDim0);
-    Cauchy(output_addr, median_, sigma_, output_elements_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+    auto seed = static_cast<uint64_t>(time(NULL));
+    Cauchy(output_addr, seed, median_, sigma_, output_elements_, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
 
     return true;
   }

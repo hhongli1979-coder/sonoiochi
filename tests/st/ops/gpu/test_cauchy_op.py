@@ -19,7 +19,7 @@ import mindspore
 from mindspore import nn
 from mindspore import context
 from mindspore import Tensor
-from mindspore.ops.operations.math_ops import Cauchy
+from mindspore.ops.operations import Cauchy
 import torch
 
 
@@ -46,19 +46,14 @@ def test_cauchy():
     """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU', device_id=2)
 
-    size = [5]
+    size = [1000]
     net = Net(size)
     result = net()
-    print('ms_out:\n', result)
+    print('result:\n', result)
     
-    # from scipy import stats
-    # res = stats.kstest(result.asnumpy(), 'cauchy', args=(1, 1))
-    # assert res.statistic < 0.1
-
-    torch.manual_seed(0)
-    a = torch.zeros(*size)
-    torch_out = a.cauchy_()
-    print('torch_out:\n', torch_out.numpy())
+    from scipy import stats
+    res = stats.kstest(result.reshape(-1).asnumpy(), 'cauchy', args=(0, 1))
+    assert res.statistic < 0.1
 
 if __name__ == '__main__':
     test_cauchy()

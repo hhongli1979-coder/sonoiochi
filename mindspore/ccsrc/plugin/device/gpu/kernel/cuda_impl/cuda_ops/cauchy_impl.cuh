@@ -17,5 +17,6 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_TRIANGLE_CAUCHY_IMPL_CUH_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_TRIANGLE_CAUCHY_IMPL_CUH_
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
-CUDA_LIB_EXPORT void Cauchy(float *input, const float median, const float sigma, const size_t count, cudaStream_t cuda_stream);
+#include <curand_kernel.h>
+CUDA_LIB_EXPORT void Cauchy(float *input, uint64_t seed, const float median, const float sigma, const size_t count, uint32_t device_id, cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_CAUCHY_IMPL_CUH_
