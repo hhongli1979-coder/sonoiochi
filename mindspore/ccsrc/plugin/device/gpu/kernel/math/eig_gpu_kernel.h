@@ -18,10 +18,9 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-;
 class EigGpuKernelMod : public NativeGpuKernelMod {
  public:
-  EigGpuKernelMod() { ResetResource(); }
+  EigGpuKernelMod(): is_null_input_(false) {}
   ~EigGpuKernelMod() = default;
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) {
@@ -104,8 +103,7 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
   bool Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
               const std::vector<KernelTensorPtr> &outputs,
               const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override {}
-  std::vector<KernelAttr> GetOpSupport() override;
-  {}
+  std::vector<KernelAttr> GetOpSupport() override{}
   // 下面两种方法选择实现，根据上述，如果所需实现的算子为动态shape算子，需要实现如下两个方法，如果是普通算子，则不需要实现。
   void Wait() override {
     // Wait方法，作用为等待Launch方法运行结束。由于动态shape算子的输出shape与输出tensor的值有关，因此需要等待Launch方法运行结束，从而可以在device端获取到输
