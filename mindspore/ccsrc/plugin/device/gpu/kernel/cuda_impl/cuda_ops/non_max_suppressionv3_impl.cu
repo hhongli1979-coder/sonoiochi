@@ -29,6 +29,26 @@ __inline__ __device__ void Swap(T *lhs, T *rhs) {
   rhs[0] = tmp;
 }
 
+template <typename T>
+__inline__ __device__ T max(T x, T y) {
+  if (x > y) {
+    return x;
+  }
+  else {
+    return y;
+  }
+}
+
+template <typename T>
+__inline__ __device__ T min(T x, T y) {
+  if (x < y) {
+    return x;
+  }
+  else {
+    return y;
+  }
+}
+
 // Initialize per row mask array to all true
 __global__ void SelMaskInit(int numSq, bool *sel_mask) {
   for (int mat_pos = blockIdx.x * blockDim.x + threadIdx.x; mat_pos < numSq; mat_pos += blockDim.x * gridDim.x) {
@@ -73,12 +93,12 @@ __global__ void SortBoxesDesc(T *boxes_in, T *boxes, int *index_buff, const int 
 template <typename T>
 __inline__ __device__ bool IouDecision(T *boxes, int box_A_ix, int box_B_ix, int box_A_start, int box_B_start,
                                        float IOU_threshold) {
-  T x_1 = std::max(boxes[box_A_start + 0], boxes[box_B_start + 0]);
-  T y_1 = std::max(boxes[box_A_start + 1], boxes[box_B_start + 1]);
-  T x_2 = std::min(boxes[box_A_start + 2], boxes[box_B_start + 2]);
-  T y_2 = std::min(boxes[box_A_start + 3], boxes[box_B_start + 3]);
-  T width = std::max(x_2 - x_1, T(0));  // in case of no overlap
-  T height = std::max(y_2 - y_1, T(0));
+  T x_1 = max(boxes[box_A_start + 0], boxes[box_B_start + 0]);
+  T y_1 = max(boxes[box_A_start + 1], boxes[box_B_start + 1]);
+  T x_2 = min(boxes[box_A_start + 2], boxes[box_B_start + 2]);
+  T y_2 = min(boxes[box_A_start + 3], boxes[box_B_start + 3]);
+  T width = max(x_2 - x_1, T(0));  // in case of no overlap
+  T height = max(y_2 - y_1, T(0));
 
   T area1 = (boxes[box_A_start + 2] - boxes[box_A_start + 0]) * (boxes[box_A_start + 3] - boxes[box_A_start + 1]);
   T area2 = (boxes[box_B_start + 2] - boxes[box_B_start + 0]) * (boxes[box_B_start + 3] - boxes[box_B_start + 1]);
