@@ -78,11 +78,11 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
     }
     output_size_list_.emplace_back(input_shapes[kzero][0] * sizeof(int));
     num_input = input_shapes[kzero][0];
-    work_size_list_.emplace_back(num_input * sizeof(T) * kfour);      // boxes
-    work_size_list_.emplace_back(num_input * sizeof(int));               // index buff
-    work_size_list_.emplace_back(num_input * num_input * sizeof(bool));  // sel mask
-    work_size_list_.emplace_back(num_input * sizeof(bool));              // sel boxes
-    work_size_list_.emplace_back(num_input * sizeof(T));                 // data buff
+    work_size_list_.emplace_back(num_input * sizeof(T) * kfour);
+    work_size_list_.emplace_back(num_input * sizeof(int));
+    work_size_list_.emplace_back(num_input * num_input * sizeof(bool));
+    work_size_list_.emplace_back(num_input * sizeof(bool));
+    work_size_list_.emplace_back(num_input * sizeof(T));
     is_null_input_ = (inp_flag_1 == 1 || inp_flag_2 == 1 || inp_flag_3 == 1);
     return CheckKernelParam();
   }
