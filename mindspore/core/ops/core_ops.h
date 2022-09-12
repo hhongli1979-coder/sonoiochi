@@ -348,6 +348,7 @@ constexpr auto kSparseMatrixSoftmax = "SparseMatrixSoftmax";
 constexpr auto kSparseMatrixMatMul = "SparseMatrixMatMul";
 constexpr auto kSparseMatrixSparseMatMul = "SparseMatrixSparseMatMul";
 constexpr auto kSparseMatrixOrderingAMD = "SparseMatrixOrderingAMD";
+constexpr auto kRaggedTensorToSparse = "RaggedTensorToSparse";
 
 // Sparse Grad ops
 constexpr auto kSparseAddGrad = "SparseAddGrad";
@@ -1043,6 +1044,7 @@ GVAR_DEF(PrimitivePtr, kPrimSparseMatrixSparseMatMul, std::make_shared<Primitive
 GVAR_DEF(PrimitivePtr, kPrimCSRSparseMatrixToDense, std::make_shared<Primitive>("CSRSparseMatrixToDense"));
 GVAR_DEF(PrimitivePtr, kPrimSparseMatrixTranspose, std::make_shared<Primitive>(kSparseMatrixTranspose));
 GVAR_DEF(PrimitivePtr, kPrimSparseMatrixOrderingAMD, std::make_shared<Primitive>(kSparseMatrixOrderingAMD));
+GVAR_DEF(PrimitivePtr, kPrimRaggedTensorToSparse, std::make_shared<Primitive>(kRaggedTensorToSparse));
 
 // Sparse Grad ops
 GVAR_DEF(PrimitivePtr, kPrimSparseAddGrad, std::make_shared<Primitive>(kSparseAddGrad));
