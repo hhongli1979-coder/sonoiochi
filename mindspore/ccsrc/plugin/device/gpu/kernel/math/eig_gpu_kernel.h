@@ -38,12 +38,12 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "Wrong array shape. For '" << kernel_name << "', a should be 2D, but got [" << x_shape.size()
                         << "] dimensions.";
     }
-    if (x_shape[kdim0] != x_shape[kdim1]) {
+    if (x_shape[0] != x_shape[1]) {
       MS_LOG(EXCEPTION) << "Wrong array shape. For '" << kernel_name
-                        << "', a should be a squre matrix like [N X N], but got [" << x_shape[kdim0] << " X "
-                        << x_shape[kdim1] << "].";
+                        << "', a should be a squre matrix like [N X N], but got [" << x_shape[0] << " X "
+                        << x_shape[1] << "].";
     }
-    m_ = LongToSizeClipNeg(x_shape[kdim0]);
+    m_ = LongToSizeClipNeg(x_shape[0]);
     InitSizeLists();
     return true;
   }
@@ -102,16 +102,14 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
 
   bool Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
               const std::vector<KernelTensorPtr> &outputs,
-              const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override {}
-  std::vector<KernelAttr> GetOpSupport() override{}
+              const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override ;
+  std::vector<KernelAttr> GetOpSupport() override;
   // 下面两种方法选择实现，根据上述，如果所需实现的算子为动态shape算子，需要实现如下两个方法，如果是普通算子，则不需要实现。
   void Wait() override {
     // Wait方法，作用为等待Launch方法运行结束。由于动态shape算子的输出shape与输出tensor的值有关，因此需要等待Launch方法运行结束，从而可以在device端获取到输
     // 出的值。
   }
-  std::vector<KernelTensorPtr> GetOutputs() override {
-    // GetOutputs方法，作用为根据输出tensor的值，
-  }
+  std::vector<KernelTensorPtr> GetOutputs() override ;
 
  protected:
   void InitSizeLists() override {
@@ -134,6 +132,7 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
   cublasFillMode_t uplo_ = CUBLAS_FILL_MODE_LOWER;
   bool is_null_input_;
 };
+MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Eig, EigGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 
