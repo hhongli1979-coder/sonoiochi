@@ -80,7 +80,6 @@ abstract::ShapePtr NonMaxSuppressionV3InferShape(const PrimitivePtr &primitive,
   return std::make_shared<abstract::Shape>(selected_indices_shape, selected_indices_min_shape,
                                            selected_indices_max_shape);
   }
-  
 
 TypePtr NonMaxSuppressionV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
