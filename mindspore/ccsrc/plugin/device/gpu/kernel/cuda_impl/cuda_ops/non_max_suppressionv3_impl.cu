@@ -33,8 +33,7 @@ template <typename T>
 __inline__ __device__ T max(T x, T y) {
   if (x > y) {
     return x;
-  }
-  else {
+  } else {
     return y;
   }
 }
@@ -43,8 +42,7 @@ template <typename T>
 __inline__ __device__ T min(T x, T y) {
   if (x < y) {
     return x;
-  }
-  else {
+  } else {
     return y;
   }
 }
