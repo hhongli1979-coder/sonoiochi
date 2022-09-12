@@ -41,8 +41,17 @@ abstract::TupleShapePtr DenseToDenseSetOperationInferShape(const PrimitivePtr &p
   int64_t x1_num = 0;
   int64_t x2_num = 0;
   auto x1_shape_vec = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x1_shape)[kShape];
-  auto x1_rank = SizeToLong(x1_shape_vec.size());
   auto x2_shape_vec = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x2_shape)[kShape];
+  if (IsDynamicRank(x1_shape_vec) || IsDynamicRank(x2_shape_vec)) {
+    ShapeVector unknown_shape = {-2};
+    auto unkown_dim = std::make_shared<abstract::Shape>(ShapeVector(unknown_shape));
+    std::vector<abstract::BaseShapePtr> shape_tuple;
+    shape_tuple.push_back(unkown_dim);
+    shape_tuple.push_back(unkown_dim);
+    shape_tuple.push_back(unkown_dim);
+    return std::make_shared<abstract::TupleShape>(shape_tuple);
+  }
+  auto x1_rank = SizeToLong(x1_shape_vec.size());
   auto x2_rank = SizeToLong(x2_shape_vec.size());
   constexpr int64_t kNum2 = 2;
   (void)CheckAndConvertUtils::CheckInteger("x1_rank", x1_rank, kGreaterEqual, kNum2, prim_name);
@@ -133,6 +142,12 @@ AbstractBasePtr DenseToDenseSetOperationInfer(const abstract::AnalysisEnginePtr 
   auto infershape = DenseToDenseSetOperationInferShape(primitive, input_args);
   return abstract::MakeAbstract(infershape, infertype);
 }
+
+std::string DenseToDenseSetOperation::get_set_operation() const {
+  auto value_ptr = GetAttr("set_operation");
+  return GetValue<std::string>(value_ptr);
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(DenseToDenseSetOperation, prim::kPrimDenseToDenseSetOperation,
                              DenseToDenseSetOperationInfer, nullptr, true);
 }  // namespace ops

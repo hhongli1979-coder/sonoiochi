@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_DENSE_TO_DENSE_SET_OPERATION_H_
 #include <memory>
 #include <vector>
-
+#include <string>
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
 
@@ -36,6 +36,7 @@ class MIND_API DenseToDenseSetOperation : public BaseOperator {
   }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.DenseToDenseSetOperation for more details.
   void Init() const {}
+  std::string get_set_operation() const;
 };
 abstract::AbstractBasePtr DenseToDenseSetOperationInfer(const abstract::AnalysisEnginePtr &,
                                                         const PrimitivePtr &primitive,
