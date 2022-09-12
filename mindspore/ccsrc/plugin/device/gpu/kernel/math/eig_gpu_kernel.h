@@ -20,7 +20,7 @@ namespace kernel {
 template <typename T>
 class EigGpuKernelMod : public NativeGpuKernelMod {
  public:
-  EigGpuKernelMod():  {ResetResource();}
+  EigGpuKernelMod() : { ResetResource(); }
   ~EigGpuKernelMod() = default;
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
@@ -29,19 +29,18 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
 
   bool Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
               const std::vector<KernelTensorPtr> &outputs,
-              const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override ;
+              const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override;
   std::vector<KernelAttr> GetOpSupport() override;
 
- 
-
  protected:
- //type
- static std::vector<KernelAttr> support_ops_;
- using EigFunc=std::function<bool(EigGpuKernelMod *,const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                             const std::vector<AddressPtr> &outputs, void *stream_ptr)>;
- static std::map<mindspore::TypeId, XdivyFunc> func_map_; 
- EigFunc kernel_func_;
- //size
+  // type
+  static std::vector<KernelAttr> support_ops_;
+  using EigFunc = std::function<bool(EigGpuKernelMod *, const std::vector<AddressPtr> &inputs,
+                                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                                     void *stream_ptr)>;
+  static std::map<mindspore::TypeId, XdivyFunc> func_map_;
+  EigFunc kernel_func_;
+  // size
   size_t m_{1};
   void InitSizeLists() override {
     // In/out matrix, eigenvector
@@ -56,14 +55,22 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
     workspace_size_list_.push_back(kShape2dDims * sizeof(size_t));
     workspace_size_list_.push_back(kShape2dDims * sizeof(size_t));
   }
-  
+
   TypeId dtype_{kNumberTypeFloat32};
-  //cusolver params
+  // cusolver params
   cusolverEigMode_t jobz_ = CUSOLVER_EIG_MODE_VECTOR;
   cusolverDnHandle_t cusolver_handle_{nullptr};
   cublasFillMode_t uplo_ = CUBLAS_FILL_MODE_LOWER;
-  //check
+  // check
   bool is_null_input_;
+
+  void ResetResource() noexcept {
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
+    m_ = 1;
+    is_null_input_=false;
+  }
 };
 }  // namespace kernel
 }  // namespace mindspore

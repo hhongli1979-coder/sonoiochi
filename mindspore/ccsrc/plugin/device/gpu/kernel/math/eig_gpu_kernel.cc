@@ -9,34 +9,48 @@ bool EigGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vect
   auto input_x = inputs.at(kIndex0);
   auto kernel_name = base_operator->name();
   dtype_ = input_x->GetDtype();
-  ShapeVector x_shape = input_x->GetShapeVector();
-  cusolver_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
-  is_null_input_ = CHECK_SHAPE_NULL(x_shape, kernel_name, "input");
-  if (is_null_input_) {
-    InitSizeLists();
-    return true;
-  }
-  if (x_shape.size() != kShape2dDims) {
-    MS_LOG(EXCEPTION) << "Wrong array shape. For '" << kernel_name << "', a should be 2D, but got [" << x_shape.size()
-                      << "] dimensions.";
-  }
-  if (x_shape[0] != x_shape[1]) {
-    MS_LOG(EXCEPTION) << "Wrong array shape. For '" << kernel_name
-                      << "', a should be a squre matrix like [N X N], but got [" << x_shape[0] << " X " << x_shape[1]
-                      << "].";
-  }
-  m_ = LongToSizeClipNeg(x_shape[0]);
-  InitSizeLists();
 
-  auto iter = func_map_.find(x_type);
+  cusolver_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
+
+  auto iter = func_map_.find(dtype_);
   if (iter == func_map_.end()) {
     MS_LOG(ERROR) << "Eig only support tensor with data type float32, "
                      "float64, but got typeid:"
-                  << x_type;
+                  << dtype_;
     return false;
   }
   kernel_func_ = iter->second;
   return true;
+}
+bool EigGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                             const std::vector<KernelTensorPtr> &outputs,
+                             const std::map<uint32_t, tensor::TensorPtr> &others) {
+  auto kernel_name = base_operator->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), INPUT_NUM, kernel_name);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), OUTPUT_NUM, kernel_name);
+  ResetResource();
+  int ret = NativeGpuKernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != 0) {
+    return ret;
+  }
+  ShapeVector x_shape = inputs[kIndex0]->GetShapeVector();                   
+  is_null_input_ = CHECK_SHAPE_NULL(x_shape, kernel_name, "input");  
+  if (is_null_input_) {
+    InitSizeLists();
+    return true;
+  }
+  if (x_shape.size() != kShape2dDims) {  
+    MS_LOG(EXCEPTION) << "Wrong array shape. For '" << kernel_name << "', a should be 2D, but got [" << x_shape.size()
+                      << "] dimensions.";
+  }
+  if (x_shape[kDim0] != x_shape[kDim1]) {  
+    MS_LOG(EXCEPTION) << "Wrong array shape. For '" << kernel_name
+                      << "', a should be a squre matrix like [N X N], but got [" << x_shape[kDim0] << " X " << x_shape[kDim1]
+                      << "].";
+  }
+  m_ = LongToSizeClipNeg(x_shape[kDim0]);  
+  InitSizeLists();     
+  return KRET_OK;                
 }
 bool EigGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                              const std::vector<AddressPtr> &outputs, void *stream_ptr) {
@@ -86,24 +100,12 @@ bool EigGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::v
                                                 reinterpret_cast<cudaStream_t>(stream_ptr)),
                                 "Copy to device result failed");
   if (info_gpu != 0) {
-     auto kernel_name = base_operator->name();
+    auto kernel_name = base_operator->name();
     MS_LOG_EXCEPTION << kernel_name << " launch gpu kernel fail for dtype:" << dtype_;
   }
   return true;
 }
-bool EigGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                             const std::vector<KernelTensorPtr> &outputs,
-                             const std::map<uint32_t, tensor::TensorPtr> &others) {
-  auto kernel_name = base_operator->name();
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), INPUT_NUM, kernel_name);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), OUTPUT_NUM, kernel_name);
-  ResetResource();
-  int ret = NativeGpuKernelMod::Resize(base_operator, inputs, outputs);
-  if (ret != 0) {
-    return ret;
-  }
-  
-}
+
 
 std::vector<KernelAttr> EigGpuKernelMod::support_ops_ = {
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)},
