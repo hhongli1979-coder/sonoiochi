@@ -194,4 +194,4 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
 };
 }  // namespace cukernel
 }  // namespace mindspore
-#endif //  MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_NONMAXSUPPRESSIONV3_GPU_KERNEL_H_
+#endif  //  MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_NONMAXSUPPRESSIONV3_GPU_KERNEL_H_

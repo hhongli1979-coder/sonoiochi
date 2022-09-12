@@ -46,11 +46,11 @@ class NonMaxSuppressionV3GpuKernelMod : public NativeGpuKernelMod {
     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
   std::vector<KernelAttr> GetOpSupport() override;
 
-  protected:
+ protected:
   void SyncData() override;
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
 
-  private:
+ private:
   std::unique_ptr<cukernel::GpuKernelHelperBase> helper_ptr_{nullptr};
   std::shared_ptr<cukernel::NonMaxSuppressionV3Attr> attr_ptr_{nullptr};
   std::vector<KernelTensorPtr> outputs_ = {};

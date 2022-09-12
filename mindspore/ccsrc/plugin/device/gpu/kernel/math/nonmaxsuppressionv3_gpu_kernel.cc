@@ -59,7 +59,7 @@ const std::vector<std::pair<KernelAttr, NonMaxSuppressionV3PtrCreatorFunc>> kern
   };
 }  // namespace
 
-bool NonMaxSuppressionV3GpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, 
+bool NonMaxSuppressionV3GpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
                 const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
@@ -70,7 +70,7 @@ bool NonMaxSuppressionV3GpuKernelMod::Launch(const std::vector<AddressPtr> &inpu
   return true;
 }
 
-bool NonMaxSuppressionV3GpuKernelMod::Init(const BaseOperatorPtr &base_operator, 
+bool NonMaxSuppressionV3GpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                 const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::NonMaxSuppressionV3>(base_operator);
   kernel_name_ = kernel_ptr->name();
@@ -85,8 +85,8 @@ bool NonMaxSuppressionV3GpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   return true;
 }
 
-int NonMaxSuppressionV3GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, 
-                const std::vector<KernelTensorPtr> &inputs,const std::vector<KernelTensorPtr> &outputs,
+int NonMaxSuppressionV3GpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
                 const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   for (const auto &input : inputs) {
     auto input_shape = input->GetShapeVector();
