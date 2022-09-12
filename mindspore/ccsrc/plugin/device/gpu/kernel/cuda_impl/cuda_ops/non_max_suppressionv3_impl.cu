@@ -180,7 +180,7 @@ int CalNms(const int num_input, float iou_threshold_, float score_threshold, S m
   NmsReduce<<<GET_BLOCKS(sel_mask_size), GET_THREADS, 0, cuda_stream>>>(num_input, iou_threshold_,
                                                                       boxes, box_size, sel_mask);
   NmsReducePass<<<1, GET_THREADS, 0, cuda_stream>>>(num_input, sel_boxes, sel_mask);
-  bool* mask_host = (bool*)malloc(num_input*sizeof(bool));
+  bool* mask_host = reinterpret_cast<bool*>(malloc(num_input*sizeof(bool)));
   cudaMemcpy(mask_host, sel_boxes, num_input * sizeof(bool), cudaMemcpyDeviceToHost);
   int max_output_size = static_cast<int32_t>(max_output_size_);
   int idx_count = 0;
