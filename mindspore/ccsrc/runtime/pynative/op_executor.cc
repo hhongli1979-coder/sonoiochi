@@ -23,7 +23,7 @@ OpExecutor &OpExecutor::GetInstance() {
   return instance;
 }
 
-OpExecutor::OpExecutor() { worker_ = std::make_shared<std::thread>(&OpExecutor::WorkerLoop, this); }
+OpExecutor::OpExecutor() {}
 
 OpExecutor::~OpExecutor() { WorkerJoin(); }
 
@@ -187,7 +187,18 @@ void OpExecutor::WorkerLoop() {
   }
 }
 
+void OpExecutor::Init() {
+  if (worker_ != nullptr) {
+    return;
+  }
+  worker_ = std::make_shared<std::thread>(&OpExecutor::WorkerLoop, this);
+}
+
 void OpExecutor::WorkerJoin() {
+  if (worker_ == nullptr) {
+    return;
+  }
+
   try {
     // Avoid worker thread join itself which will cause deadlock
     if (worker_->joinable() && worker_->get_id() != std::this_thread::get_id()) {

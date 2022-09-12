@@ -870,6 +870,7 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
+  runtime::OpExecutor::GetInstance().Init();
 
   bool single_op_cache_hit = true;
   auto op_compiler_info =

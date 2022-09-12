@@ -43,6 +43,8 @@ class BACKEND_EXPORT OpExecutor {
     ~ExecuteGuard() { OpExecutor::GetInstance().executing_ = false; }
   };
 
+  void Init();
+
   // Register build callback function
   void Register(const std::function<void()> &callback);
 
@@ -93,7 +95,7 @@ class BACKEND_EXPORT OpExecutor {
   inline static size_t kMaxQueueSize = 20;
   bool executing_{false};
   bool registered_{false};
-  std::shared_ptr<std::thread> worker_;
+  std::shared_ptr<std::thread> worker_{nullptr};
   std::mutex task_mutex_;
   std::condition_variable task_cond_var_;
 };
