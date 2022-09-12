@@ -16,7 +16,7 @@
 
 #include <set>
 #include <iostream>
-
+#include <limits>
 
 #include "ops/non_max_suppression_v3.h"
 #include "utils/check_convert_utils.h"
@@ -24,6 +24,7 @@
 #include "abstract/dshape.h"
 #include "mindapi/src/helper.h"
 #include "mindapi/ir/value.h"
+#define IsNoneOrAnyValue(value_ptr) ((value_ptr->isa<None>()) || (value_ptr->isa<AnyValue>()))
 
 namespace mindspore {
 namespace ops {
@@ -67,7 +68,6 @@ abstract::ShapePtr NonMaxSuppressionV3InferShape(const PrimitivePtr &primitive,
                                            prim_name);
   auto scores_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   // calculate output shape
-  // calculate output shape
   ShapeVector selected_indices_shape = {abstract::Shape::SHP_ANY};
   ShapeVector selected_indices_min_shape = {0};
   ShapeVector selected_indices_max_shape;
@@ -96,7 +96,7 @@ TypePtr NonMaxSuppressionV3InferType(const PrimitivePtr &prim, const std::vector
   auto iou_threshold_type = input_args[3]->BuildType();
   auto score_threshold_type = input_args[4]->BuildType();
   // boxes and scores must have same type
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   std::map<std::string, TypePtr> args;
   args.insert({"boxes_type", boxes_type});
   (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
