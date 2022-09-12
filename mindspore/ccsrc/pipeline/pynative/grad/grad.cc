@@ -31,8 +31,74 @@
 
 namespace mindspore {
 namespace pynative {
+namespace {
 const size_t MAX_TOP_CELL_COUNTS = 40;
 const char kGrad[] = "grad";
+
+void GetSingleOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info, const std::string &cur_target) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  const std::vector<tensor::TensorPtr> &input_tensors = op_run_info->base_op_run_info.input_tensor;
+  const std::vector<int64_t> &tensors_mask = op_run_info->base_op_run_info.input_mask;
+  if (input_tensors.size() != tensors_mask.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << tensors_mask.size();
+  }
+  std::ostringstream buf;
+  buf << cur_target << "_";
+  buf << op_run_info->base_op_run_info.op_name;
+  const auto &op_prim = op_run_info->op_prim;
+  MS_EXCEPTION_IF_NULL(op_prim);
+  bool has_hidden_side_effect = op_prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_HIDDEN);
+  for (size_t index = 0; index < input_tensors.size(); ++index) {
+    const auto &input_tensor = input_tensors[index];
+    MS_EXCEPTION_IF_NULL(input_tensor);
+    if (input_tensor->base_shape_ptr() != nullptr) {
+      buf << input_tensor->base_shape_ptr()->ToString();
+    } else {
+      buf << input_tensor->shape();
+    }
+    buf << input_tensor->data_type();
+    buf << input_tensor->padding_type();
+    // In the case of the same shape, but dtype and format are inconsistent
+    auto tensor_addr = input_tensor->device_address();
+    if (tensor_addr != nullptr && !has_hidden_side_effect) {
+      auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
+      MS_EXCEPTION_IF_NULL(p_address);
+      buf << p_address->type_id();
+      buf << p_address->format();
+    }
+    // For constant input
+    if (tensors_mask[index] == kValueNodeTensorMask) {
+      buf << common::AnfAlgo::GetTensorValueString(input_tensor);
+    }
+    buf << "_";
+  }
+  // The value of the attribute affects the operator selection
+  const auto &attr_map = op_prim->attrs();
+  (void)std::for_each(attr_map.begin(), attr_map.end(),
+                      [&buf](const auto &element) { buf << element.second->ToString(); });
+
+  // Constant input affects output, operators like DropoutGenMask whose output is related to values of input when input
+  // shapes are the same but values are different
+  if (op_run_info->has_constant_input) {
+    buf << "_";
+    auto abstr = op_run_info->base_op_run_info.abstract;
+    MS_EXCEPTION_IF_NULL(abstr);
+    auto build_shape = abstr->BuildShape();
+    MS_EXCEPTION_IF_NULL(build_shape);
+    buf << build_shape->ToString();
+    auto build_type = abstr->BuildType();
+    MS_EXCEPTION_IF_NULL(build_type);
+    buf << build_type->type_id();
+  }
+
+  // Operator with hidden side effect.
+  if (has_hidden_side_effect) {
+    buf << "_" << std::to_string(op_prim->id());
+  }
+  op_run_info->base_op_run_info.graph_info = buf.str();
+}
+}  // namespace
 
 ForwardExecutorPtr GradExecutor::forward() const {
   auto forward_executor = forward_executor_.lock();
@@ -298,6 +364,7 @@ void GradExecutor::NewGraphInner(const py::object *ret, const py::object &cell, 
         PushHighOrderGraphStack(pre_top_cell);
         set_top_cell(pre_top_cell);
         grad_order_ = pre_top_cell->grad_order();
+        opinfo_with_graph_info_ = pre_top_cell->opinfo_with_graph_info();
         return;
       }
     } else if ((top_cell()->IsSubCell(cell_id) || GetHighOrderStackSize() >= 1) &&
@@ -455,6 +522,7 @@ void GradExecutor::EndGraphInner(const py::object *ret, const py::object &cell, 
       SetForwardLastNodeInfo(out_value, out_id);
     }
     top_cell()->CheckSubCellHookChanged();
+    top_cell()->set_opinfo_with_graph_info(opinfo_with_graph_info_);
     CheckNeedCompileGraph();
   }
 }
@@ -1449,13 +1517,33 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info, co
     cnode->set_abstract(op_run_info->base_op_run_info.abstract);
     SaveOutputNodeMap(obj_id, v, cnode);
     DoOpGrad(op_run_info, cnode, v);
+    forward()->SetNodeAbsMapByValue(v, op_run_info->base_op_run_info.abstract);
     // Dynamic shape should update to top cell
     if (PyNativeAlgo::Common::IsDynamicShape(op_run_info)) {
       top_cell()->set_dynamic_shape(true);
     }
   }
-  forward()->SetNodeAbsMapByValue(v, op_run_info->base_op_run_info.abstract);
   UpdateForwardTensorInfoInBpropGraph(op_run_info->op_info, v);
+}
+
+void GradExecutor::SetOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info, const std::string &cur_target) {
+  // Pure forward run no need cache
+  if (!grad_flag_) {
+    GetSingleOpGraphInfo(op_run_info, cur_target);
+    return;
+  }
+  // Get graph info with first time
+  if (need_construct_graph()) {
+    GetSingleOpGraphInfo(op_run_info, cur_target);
+    opinfo_with_graph_info_[op_run_info->op_info] = op_run_info->base_op_run_info.graph_info;
+    return;
+  }
+  // Get graph info for checking it whether existing in the cache
+  const auto it = opinfo_with_graph_info_.find(op_run_info->op_info);
+  if (it == opinfo_with_graph_info_.end()) {
+    MS_LOG(EXCEPTION) << "Get graph info failed, op info is " << op_run_info->op_info;
+  }
+  op_run_info->base_op_run_info.graph_info = it->second;
 }
 
 void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const ValuePtr &v, const CNodePtr &cnode) const {

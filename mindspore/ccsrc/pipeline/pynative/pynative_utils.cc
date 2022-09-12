@@ -77,11 +77,6 @@ TypePtr Common::GetTypeFromAbstract(const abstract::AbstractBasePtr &abs) {
   return type;
 }
 
-bool Common::IsDynamicShape(const FrontendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  return op_run_info->base_op_run_info.has_dynamic_output || op_run_info->base_op_run_info.has_dynamic_input;
-}
-
 bool Common::ValueHasDynamicShape(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::Tensor>()) {
@@ -93,6 +88,51 @@ bool Common::ValueHasDynamicShape(const ValuePtr &value) {
   }
   return false;
 }
+
+bool Common::ValueIsConstant(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  if (v->isa<ValueSequence>()) {
+    const auto &v_seq = v->cast<ValueSequencePtr>()->value();
+    return std::all_of(v_seq.begin(), v_seq.end(), [](const ValuePtr &elem) { return ValueIsConstant(elem); });
+  } else {
+    return v->isa<Scalar>() || v->isa<Type>();
+  }
+}
+
+void Common::SetConstantInputFlag(const FrontendOpRunInfoPtr &op_run_info) {
+  static mindspore::HashSet<std::string> constant_input_ops{kCastOpName,
+                                                            kStridedSliceOpName,
+                                                            kTileOpName,
+                                                            kReshapeOpName,
+                                                            kSliceOpName,
+                                                            kExpandDimsOpName,
+                                                            kTransposeOpName,
+                                                            "typeof",
+                                                            "IsSubClass",
+                                                            "IsInstance",
+                                                            "ConjugateTranspose",
+                                                            "Zeros",
+                                                            "InvertPermutation",
+                                                            "EditDistance",
+                                                            "count_nonzero",
+                                                            "ones",
+                                                            "scalar_cast",
+                                                            "scalar_to_array",
+                                                            "scalar_to_tensor",
+                                                            "tuple_to_array",
+                                                            "SparseTensorDenseMatmul",
+                                                            "SparseMatrixSoftmax"};
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  if (constant_input_ops.find(op_run_info->base_op_run_info.op_name) != constant_input_ops.end()) {
+    op_run_info->has_constant_input = true;
+    return;
+  }
+  op_run_info->has_constant_input = std::any_of(op_run_info->input_value.begin(), op_run_info->input_value.end(),
+                                                [](const ValuePtr &elem) { return ValueIsConstant(elem) == true; });
+  if (op_run_info->has_constant_input) {
+    (void)constant_input_ops.insert(op_run_info->base_op_run_info.op_name);
+  }
+};
 
 PyNativeExecutorPtr Common::GetPyNativeExecutor() {
   const auto &executor = PyNativeExecutor::GetInstance();

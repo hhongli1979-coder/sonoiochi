@@ -65,6 +65,7 @@ class ForwardExecutor {
   void RunOpInner(py::object *ret, const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpForward(const FrontendOpRunInfoPtr &op_run_info);
   FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args);
+  void SetOpInfo(const FrontendOpRunInfoPtr &op_run_info);
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void ClearNodeAbsMap();
   void EraseFromNodeAbsMap(const std::string &id);
@@ -78,7 +79,6 @@ class ForwardExecutor {
     return dynamic_shape_;
   }
   const MindrtBackendMap &mindrt_backend() const { return mindrt_backends_; }
-  const std::stack<CellPtr> &forward_cell_stack() const { return forward_cell_stack_; }
   inline bool IsFirstCell() const { return forward_cell_stack_.empty(); }
   void PushForwardCell(const py::object &cell) { forward_cell_stack_.push(cell.cast<CellPtr>()); }
   void PopForwardCell() { forward_cell_stack_.pop(); }
@@ -109,7 +109,7 @@ class ForwardExecutor {
   // Mix precision and Implicit transform
   void SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info);
   // Infer output abstract
-  ValuePtr InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const;
+  ValuePtr InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info);
   // Check sync condition in heterogeneous
   void CheckIfNeedSyncForHeterogeneous(const std::string &cur_target);
 
@@ -117,7 +117,8 @@ class ForwardExecutor {
   bool init_{false};
   bool lazy_build_{false};
   bool enable_mind_rt_{false};
-  uint32_t device_id_;
+  uint32_t device_id_{0};
+  uint64_t op_num_{0};
   std::string last_target_{"Unknown"};
   std::string device_target_;
   std::stack<CellPtr> forward_cell_stack_;

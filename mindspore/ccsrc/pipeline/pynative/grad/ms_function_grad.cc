@@ -255,6 +255,7 @@ void MsFunction::GradMsFunctionInner(const std::string &phase, const py::object 
   const auto &grad_executor = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
   FrontendOpRunInfoPtr op_run_info = std::make_shared<FrontendOpRunInfo>();
   op_run_info->base_op_run_info.op_name = phase;
+  grad_executor->SetOpInfo(op_run_info);
   const auto &id_with_dynamic_abs = grad_executor->dynamic_shape()->id_with_dynamic_abs();
   auto it = id_with_dynamic_abs.find(PyNativeAlgo::PyParser::GetIdByPyObj(actual_out));
   if (it != id_with_dynamic_abs.end()) {

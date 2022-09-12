@@ -108,7 +108,6 @@ void TopCellInfo::ClearDeviceMemory() const {
 
 void TopCellInfo::Clear() {
   MS_LOG(DEBUG) << "Clear top cell info. Cell id " << cell_id_;
-  op_num_ = 0;
   is_dynamic_structure_ = false;
   vm_compiled_ = false;
   ms_function_flag_ = false;
@@ -129,7 +128,6 @@ void TopCellInfo::Clear() {
 }
 
 void TopCellInfo::ResetTopCellInfo(const py::args &args) {
-  op_num_ = 0;
   all_op_info_.clear();
   set_forward_already_run(true);
   std::string input_args_id;
@@ -176,21 +174,8 @@ void TopCellInfo::RecordGradOpInfo(const FrontendOpRunInfoPtr &op_run_info) {
     input_args_info += "d";
   }
 
-  // Record op name and index
-  op_run_info->op_info.clear();
-  op_run_info->op_info += op_run_info->base_op_run_info.op_name + "-" + std::to_string(op_num_) + "-" + input_args_info;
-  // The out shape(not dynamic shape) is added to determine those ops that change the shape
-  bool is_dynamic_shape_out = !dynamic_shape() || op_run_info->base_op_run_info.has_dynamic_output;
-  const auto &out_abs = op_run_info->base_op_run_info.abstract;
-  if (is_dynamic_shape_out && out_abs != nullptr) {
-    auto shape = out_abs->BuildShape();
-    MS_EXCEPTION_IF_NULL(shape);
-    if (!shape->isa<abstract::NoShape>() && !shape->IsDimZero()) {
-      op_run_info->op_info += "-" + shape->ToString();
-    }
-  }
+  op_run_info->op_info += "-" + input_args_info;
   AppendAllOpInfo(op_run_info->op_info);
-  IncreaseOpNum();
 }
 
 void TopCellInfo::SetParamNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id,
