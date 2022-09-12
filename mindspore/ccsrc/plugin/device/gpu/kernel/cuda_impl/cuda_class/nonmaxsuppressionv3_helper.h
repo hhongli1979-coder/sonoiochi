@@ -44,7 +44,6 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
     is_null_input_ = false;
     num_input = 0;
     post_output_size_ = 0;
-    box_size = 4;
   }
 
   virtual ~NonMaxSuppressionV3HelperGpuKernel() = default;
@@ -90,6 +89,11 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
 
   int Process(const std::vector<void *> &input_ptrs, const std::vector<void *> &output_ptrs,
               const std::vector<void *> &work_ptrs, void *cuda_stream) override {
+    constexpr int64_t kzero = 0;
+    constexpr int64_t kone = 1;
+    constexpr int64_t ktwo = 2;
+    constexpr int64_t kthree = 3;
+    constexpr int64_t kfour = 4;
     if (is_null_input_) {
       return 0;
     }
@@ -105,47 +109,47 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
     bool *sel_mask = nullptr;
     bool *box_mask = nullptr;
 
-    int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
+    int flag = GetDeviceAddress<T>(input_ptrs, kzero, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<T>(input_ptrs, 1, kernel_name_, &scores);
+    flag = GetDeviceAddress<T>(input_ptrs, kone, kernel_name_, &scores);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<S>(input_ptrs, 2, kernel_name_, &max_output_size_);
+    flag = GetDeviceAddress<S>(input_ptrs, ktwo, kernel_name_, &max_output_size_);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<float>(input_ptrs, 3, kernel_name_, &iou_threshold_);
+    flag = GetDeviceAddress<float>(input_ptrs, kthree, kernel_name_, &iou_threshold_);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<float>(input_ptrs, 4, kernel_name_, &score_threshold_);
+    flag = GetDeviceAddress<float>(input_ptrs, kfour, kernel_name_, &score_threshold_);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &boxes);
+    flag = GetDeviceAddress<T>(work_ptrs, kzero, kernel_name_, &boxes);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<int>(work_ptrs, 1, kernel_name_, &index_buff);
+    flag = GetDeviceAddress<int>(work_ptrs, kone, kernel_name_, &index_buff);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<bool>(work_ptrs, 2, kernel_name_, &sel_mask);
+    flag = GetDeviceAddress<bool>(work_ptrs, ktwo, kernel_name_, &sel_mask);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<bool>(work_ptrs, 3, kernel_name_, &box_mask);
+    flag = GetDeviceAddress<bool>(work_ptrs, kthree, kernel_name_, &box_mask);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<T>(work_ptrs, 4, kernel_name_, &data_buff);
+    flag = GetDeviceAddress<T>(work_ptrs, kfour, kernel_name_, &data_buff);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<int>(output_ptrs, 0, kernel_name_, &output_ptr);
+    flag = GetDeviceAddress<int>(output_ptrs, kzero, kernel_name_, &output_ptr);
     if (flag != 0) {
       return flag;
     }
@@ -164,7 +168,7 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
     }
     float score_host = 0;
     cudaMemcpy(&score_host, score_threshold_, sizeof(float), cudaMemcpyDeviceToHost);
-    const int b_size = box_size;
+    const int b_size = 4;
     post_output_size_ =
       DoNms(num_input, scores, input_ptr, iou_host, score_host, index_buff, data_buff, max_host, b_size, boxes,
             sel_mask, box_mask, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
@@ -187,7 +191,6 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
   // S bound_;
   bool is_null_input_;
   int num_input;
-  int box_size;
   float iou_threshold;
   int post_output_size_;
 };
