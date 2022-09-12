@@ -30,6 +30,7 @@ from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import RowTensor
 from mindspore.ops._utils.utils import range_op, get_1d_shape, generate_shape_index, is_shape_unknown
+from .._grad.grad_base import dyn_rank, convert_to_tensor, dyn_invert_permutation, dyn_size
 
 reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
@@ -371,13 +372,22 @@ def _transpose_perm_positive(perm):
     return tuple(res)
 
 
+def _dyn_transpose_perm_positive(perm):
+    return (perm + dyn_size(perm)) % (dyn_size(perm))
+
+
 @bprop_getters.register(P.Transpose)
 def get_bprop_transpose(self):
     """Generate bprop for Transpose"""
 
     def bprop(x, perm, out, dout):
-        perm = _transpose_perm_positive(perm)
-        return transpose(dout, invert_permutation(perm)), zeros_like(perm)
+        is_mutable, perm = convert_to_tensor(perm)
+        if is_mutable :
+            perm = _dyn_transpose_perm_positive(perm)
+            return transpose(dout, dyn_invert_permutation(perm)), zeros_like(perm)
+        else:
+            perm = _transpose_perm_positive(perm)
+            return transpose(dout, invert_permutation(perm)), zeros_like(perm)
 
     return bprop
 
