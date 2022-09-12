@@ -61,7 +61,7 @@ abstract::ShapePtr SpaceToDepthInferShape(const PrimitivePtr &primitive,
   const int64_t w_of_nchw = 3;
   const int64_t min_block_size = 2;
   auto data_format_ptr = primitive->GetAttr("format");
-  primitive->AddAttr("data_format", data_format_ptr);
+  (void)primitive->AddAttr("data_format", data_format_ptr);
   if (block_size < min_block_size) {
     MS_EXCEPTION(ValueError) << "For SpaceToDepth, block_size must greater than 2, but got the block_size is "
                              << block_size;
