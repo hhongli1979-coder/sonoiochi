@@ -24,7 +24,6 @@
 #include "abstract/dshape.h"
 #include "mindapi/src/helper.h"
 #include "mindapi/ir/value.h"
-#define IsNoneOrAnyValue(value_ptr) ((value_ptr->isa<None>()) || (value_ptr->isa<AnyValue>()))
 
 namespace mindspore {
 namespace ops {
@@ -79,7 +78,7 @@ abstract::ShapePtr NonMaxSuppressionV3InferShape(const PrimitivePtr &primitive,
   selected_indices_max_shape = scores_shape_map[kShape];
   return std::make_shared<abstract::Shape>(selected_indices_shape, selected_indices_min_shape,
                                            selected_indices_max_shape);
-  }
+}
 
 TypePtr NonMaxSuppressionV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
