@@ -390,7 +390,7 @@ def grad_while(x):
 
 def test_grad_while():
     """ test_grad_while """
-    assert grad_while(Tensor(5, dtype=ms.int32)) == (60,)
+    assert grad_while(Tensor(5, dtype=ms.int32)) == 60
 
 
 @ms_function
@@ -807,7 +807,7 @@ def grad_refactor_4(a):
 
 
 def test_grad_refactor_4():
-    assert grad_all(grad_refactor_4)(Tensor(4, dtype=ms.int32)) == (3,)
+    assert grad_all(grad_refactor_4)(Tensor(4, dtype=ms.int32)) == 3
 
 
 def grad_refactor_5(a):
@@ -848,16 +848,12 @@ def grad_refactor__while_1(x):
 
 def test_grad_refactor_10():
     """ test_grad_while """
-    assert grad_all(grad_refactor__while_1)(Tensor(5, dtype=ms.int32)) == (60,)
+    assert grad_all(grad_refactor__while_1)(Tensor(5, dtype=ms.int32)) == 60
 
 
 def test_grad_refactor_11():
     class Net(nn.Cell):
         """ Net definition """
-
-        def __init__(self):
-            super(Net, self).__init__()
-
         def construct(self, x, y):
             return x * y * y
 

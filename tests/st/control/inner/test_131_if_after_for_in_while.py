@@ -64,6 +64,6 @@ def test_if_after_for_in_while():
     graph_backward_res = net(x)
 
     expect_forward_res = Tensor([-463], mstype.int32)
-    expect_backward_res = (Tensor([1], mstype.int32),)
+    expect_backward_res = Tensor([1], mstype.int32)
     assert graph_forward_res == expect_forward_res
     assert graph_backward_res == expect_backward_res

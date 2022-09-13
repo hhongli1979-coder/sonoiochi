@@ -494,7 +494,7 @@ void GenerateFuncGraphByPosition(const FuncGraphPtr &fg, const AbstractTuplePtr 
   }
 
   // The returned result may vary for grad result element number.
-  // A single value if only one result, a tuple for multiple results, or a empty tuple for no result.
+  // A single value if only one result, a tuple for multiple results.
   //
   // Notice that even if the user set 'grad_position' as multiple choices,
   // the 'CanGradArgument' may change it to only one choice or none choice.
@@ -542,9 +542,9 @@ FuncGraphPtr Tail::GenerateTailFuncGraph(const AbstractSequencePtr &sequence_arg
     fg->set_output(empty_tuple);
   }
   // No element left, return empty list.
-  auto empty_tuple_value = std::make_shared<ValueTuple>(ValuePtrList());
-  auto empty_tuple = NewValueNode(empty_tuple_value);
-  fg->set_output(empty_tuple);
+  auto empty_list_value = std::make_shared<ValueList>(ValuePtrList());
+  auto empty_list = NewValueNode(empty_list_value);
+  fg->set_output(empty_list);
   return fg;
 }
 
@@ -573,29 +573,32 @@ FuncGraphPtr Tail::GenerateGradFuncGraph(const AbstractTuplePtr &tuple_arg, cons
   if (tail_type_ == kGradAll) {
     AnfNodePtr tuple_parameter = fg->add_parameter();
     std::vector<AnfNodePtr> elements = {NewValueNode(prim::kPrimMakeTuple)};
+    CNodePtr current_element = nullptr;
     for (size_t i = 1; i < tuple_arg->size(); ++i) {
       MS_EXCEPTION_IF_NULL((*tuple_arg)[i]);
       if (CanGradArgument(tuple_arg, i)) {
-        elements.push_back(
-          fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), tuple_parameter, NewValueNode(SizeToLong(i))}));
+        current_element =
+          fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), tuple_parameter, NewValueNode(SizeToLong(i))});
+        elements.push_back(current_element);
       }
     }
 
-    // We should deal with 'get_all=True' as other options later:
-    // "The returned result may vary for grad result element number.
+    // The returned result may vary for grad result element number.
     // A single value if only one result, a tuple for multiple results, or a empty tuple for no result.
     //
     // Notice that even if the user set 'get_all=True' and pass multiple inputs,
-    // the 'CanGradArgument' may change it to only one gradient output or no gradient."
+    // the 'CanGradArgument' may change it to only one gradient output or no gradient.
     constexpr size_t args_least_size = 2;
-    if (elements.size() >= args_least_size) {
+    if (elements.size() == args_least_size) {
+      fg->set_output(current_element);
+    } else if (elements.size() > args_least_size) {
       fg->set_output(fg->NewCNodeInOrder(elements));
-      return fg;
+    } else {
+      // Empty tuple.
+      auto empty_tuple_value = std::make_shared<ValueTuple>(ValuePtrList());
+      auto empty_tuple = NewValueNode(empty_tuple_value);
+      fg->set_output(empty_tuple);
     }
-    // Empty tuple.
-    auto empty_tuple_value = std::make_shared<ValueTuple>(ValuePtrList());
-    auto empty_tuple = NewValueNode(empty_tuple_value);
-    fg->set_output(empty_tuple);
     return fg;
   }
   MS_LOG(EXCEPTION) << "'tail_type_' is not for GradOperation, but " << tail_type_;
@@ -603,7 +606,8 @@ FuncGraphPtr Tail::GenerateGradFuncGraph(const AbstractTuplePtr &tuple_arg, cons
 
 FuncGraphPtr Tail::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
   // To handle normal tail.
-  if (args_spec_list.size() < 1) {
+  constexpr size_t args_least_size = 1;
+  if (args_spec_list.size() < args_least_size) {
     MS_LOG(EXCEPTION) << "'Tail' requires at least 1 argument, but got " << args_spec_list.size();
   }
   if (tail_type_ >= kNotGrad) {
@@ -723,16 +727,11 @@ GradOperation::GradOperation(const std::string &name, bool get_all, bool get_by_
 }
 
 FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &j, const AnfNodePtr &weights, const AnfNodePtr &position,
-                                    const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad,
-                                    bool is_weights_none) const {
+                                    const AbstractBasePtrList &args_spec_list,
+                                    const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad) const {
   FuncGraphPtr k_child = std::make_shared<FuncGraph>();
   k_child->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   k_child->set_flag(FUNC_GRAPH_FLAG_K_GRAPH, true);
-
-  AnfNodePtr position_node = nullptr;
-  if (position != nullptr) {
-    position_node = position;
-  }
 
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(j);
@@ -745,14 +744,52 @@ FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &j, const AnfNodePtr &weigh
   auto f_app = k_child->NewCNodeInOrder({tuple_get_item, k_app, NewValueNode(static_cast<int64_t>(0))});
   auto bprop = k_child->NewCNodeInOrder({tuple_get_item, k_app, NewValueNode(static_cast<int64_t>(1))});
 
-  GradByParameter(k_child, f_app, bprop, weights, position_node, enable_tuple_grad, is_weights_none);
+  GradByParameter(k_child, f_app, bprop, weights, position, args_spec_list, enable_tuple_grad);
   return k_child;
+}
+
+CNodePtr GradByParameterList(const FuncGraphPtr &k_child, const AnfNodePtr &b_app, const AnfNodePtr &weights,
+                             const AbstractBasePtrList &args_spec_list) {
+  // python code: grads = hyper_map(F.partial(env_get, env), weights)
+  AnfNodePtr env =
+    k_child->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), b_app, NewValueNode(static_cast<int64_t>(0))});
+  AnfNodePtr partial_env_get =
+    k_child->NewCNodeInOrder({NewValueNode(prim::kPrimPartial), NewValueNode(prim::GetPythonOps("env_get")), env});
+  MetaFuncGraphPtr hyper_map = std::make_shared<HyperMap>();
+  auto weights_bprop = k_child->NewCNodeInOrder({NewValueNode(hyper_map), partial_env_get, weights});
+
+  // Check weights argument.
+  constexpr size_t weights_index = 1;
+  if (args_spec_list.size() > weights_index) {
+    auto weights_abs = args_spec_list[weights_index];
+    MS_EXCEPTION_IF_NULL(weights_abs);
+    // If get_by_list=True and weights=None, the gradient wrt parameters is ().
+    if (weights_abs->isa<AbstractNone>()) {
+      return k_child->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple)});
+    }
+    auto sequence_abs = dyn_cast<AbstractSequence>(weights_abs);
+    // Not ParameterTuple/tuple/list/, single Parameter.
+    if (sequence_abs == nullptr) {
+      return weights_bprop;
+    }
+    // Empty tuple/list/ParameterTuple.
+    if (sequence_abs->empty()) {
+      return k_child->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple)});
+    }
+    // Only one element in tuple/list/ParameterTuple.
+    constexpr size_t single_weight_size = 1;
+    if (sequence_abs->size() == single_weight_size) {
+      return k_child->NewCNodeInOrder(
+        {NewValueNode(prim::kPrimTupleGetItem), weights_bprop, NewValueNode(static_cast<int64_t>(0))});
+    }
+  }
+  return weights_bprop;
 }
 
 // Do grad by the parameter of GradOperation.
 void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePtr &f_app, const AnfNodePtr &bprop,
-                                    const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad,
-                                    bool is_weights_none) const {
+                                    const AnfNodePtr &weights, const AnfNodePtr &position,
+                                    const AbstractBasePtrList &args_spec_list, bool enable_tuple_grad) const {
   MS_EXCEPTION_IF_NULL(k_child);
 
   AnfNodePtr bprop_arg = nullptr;
@@ -764,19 +801,9 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
   }
   AnfNodePtr b_app = k_child->NewCNodeInOrder({bprop, bprop_arg});
 
-  CNodePtr fv_bprop = nullptr;
+  CNodePtr weights_bprop = nullptr;
   if (get_by_list_) {
-    if (is_weights_none) {
-      fv_bprop = k_child->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple)});
-    } else {
-      // python code: grads = hyper_map(F.partial(env_get, env), weights)
-      AnfNodePtr env =
-        k_child->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), b_app, NewValueNode(static_cast<int64_t>(0))});
-      AnfNodePtr partial_env_get =
-        k_child->NewCNodeInOrder({NewValueNode(prim::kPrimPartial), NewValueNode(prim::GetPythonOps("env_get")), env});
-      MetaFuncGraphPtr hyper_map = std::make_shared<HyperMap>();
-      fv_bprop = k_child->NewCNodeInOrder({NewValueNode(hyper_map), partial_env_get, weights});
-    }
+    weights_bprop = GradByParameterList(k_child, b_app, weights, args_spec_list);
   }
 
   CNodePtr inputs_bprop = nullptr;
@@ -789,15 +816,15 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
   }
 
   // Gradients wrt inputs and parameters
-  if (fv_bprop != nullptr && inputs_bprop != nullptr) {
-    auto make_tuple = k_child->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), inputs_bprop, fv_bprop});
+  if (weights_bprop != nullptr && inputs_bprop != nullptr) {
+    auto make_tuple = k_child->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), inputs_bprop, weights_bprop});
     k_child->set_output(CreateGradOutputs(k_child, make_tuple, f_app, has_aux_, get_value_));
     return;
   }
 
   // Gradients wrt parameters
-  if (fv_bprop != nullptr) {
-    k_child->set_output(CreateGradOutputs(k_child, fv_bprop, f_app, has_aux_, get_value_));
+  if (weights_bprop != nullptr) {
+    k_child->set_output(CreateGradOutputs(k_child, weights_bprop, f_app, has_aux_, get_value_));
     return;
   }
 
@@ -894,7 +921,6 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   grad_fg->debug_info()->set_name(ss.str());
   ParameterPtr param_graph = grad_fg->add_parameter();
 
-  bool is_weights_none = false;
   AnfNodePtr weights = nullptr;
   AnfNodePtr position = nullptr;
   if (get_by_position_) {
@@ -902,15 +928,6 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
     position = grad_fg->add_parameter();
   } else if (get_by_list_) {
     weights = grad_fg->add_parameter();
-    // Check if weights is None.
-    constexpr size_t weights_index = 1;
-    if (args_spec_list.size() > weights_index) {
-      auto weights_abs = args_spec_list[weights_index];
-      MS_EXCEPTION_IF_NULL(weights_abs);
-      if (weights_abs->isa<AbstractNone>()) {
-        is_weights_none = true;
-      }
-    }
   }
 
   std::vector<AnfNodePtr> inputs;
@@ -921,8 +938,8 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   FuncGraphPtr k_child = nullptr;
   {
     TraceGuard guard(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
-    k_child = GetGrad(j, weights, position, forward_graph->parameters(),
-                      forward_graph->has_flag("enable_tuple_grad_first"), is_weights_none);
+    k_child = GetGrad(j, weights, position, args_spec_list, forward_graph->parameters(),
+                      forward_graph->has_flag("enable_tuple_grad_first"));
   }
   grad_fg->set_output(NewValueNode(k_child));
 

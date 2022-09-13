@@ -301,6 +301,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimTupleLen, R{InferImplTupleLen, nullptr, true}},
     {prim::kPrimListLen, R{InferImplListLen, nullptr, true}},
     {prim::kPrimArrayLen, R{InferImplArrayLen, nullptr, true}},
+    {prim::kPrimMakeGradientTuple, R{InferImplMakeGradientTuple, nullptr, true}},
     // NN
     {prim::kPrimPooling, R{InferImplPooling, nullptr, true}},
     {prim::kPrimPoolingGrad, R{InferImplPoolingGrad, nullptr, true}},

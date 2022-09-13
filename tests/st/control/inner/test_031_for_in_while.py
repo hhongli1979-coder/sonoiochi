@@ -71,7 +71,7 @@ def test_for_in_while_01():
     graph_backward_res = backward_net(x)
 
     expect_forward_res = Tensor([128], mstype.int32)
-    expect_backward_res = (Tensor([64], mstype.int32),)
+    expect_backward_res = Tensor([64], mstype.int32)
     assert graph_forward_res == expect_forward_res
     assert graph_backward_res == expect_backward_res
 
@@ -119,6 +119,6 @@ def test_for_in_while_02():
     graph_backward_res = net(x)
 
     expect_forward_res = Tensor([2], mstype.int32)
-    expect_backward_res = (Tensor([1], mstype.int32),)
+    expect_backward_res = Tensor([1], mstype.int32)
     assert graph_forward_res == expect_forward_res
     assert graph_backward_res == expect_backward_res

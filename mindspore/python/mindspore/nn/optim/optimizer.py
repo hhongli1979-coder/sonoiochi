@@ -366,6 +366,7 @@ class Optimizer(Cell):
         Returns:
             tuple[Tensor], The gradients after flattened, or the original gradients if parameters are not flattened.
         """
+        gradients = inner.MakeGradientTuple()(gradients)
         if self._use_flattened_params:
             flatten_concat = inner.FlattenConcat(fusion_size=self._grad_fusion_size)
             return flatten_concat(gradients)

@@ -67,7 +67,7 @@ def test_for_after_if_in_if():
     graph_backward_res = net(x)
 
     assert graph_forward_res == Tensor(715, mstype.int32)
-    assert graph_backward_res == (Tensor(55, mstype.int32),)
+    assert graph_backward_res == Tensor(55, mstype.int32)
 
 
 @pytest.mark.level1
@@ -116,4 +116,4 @@ def test_for_after_if_in_if_in_vm():
     graph_backward_res = net(x)
 
     assert graph_forward_res == Tensor(715, mstype.int32)
-    assert graph_backward_res == (Tensor(55, mstype.int32),)
+    assert graph_backward_res == Tensor(55, mstype.int32)

@@ -2003,6 +2003,17 @@ class FlattenConcat(Primitive):
         self.add_prim_attr('fusion_size', fusion_size)
 
 
+class MakeGradientTuple(Primitive):
+    """
+        If the input gradient is not a tuple, transform it to a tuple.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize MakeGradientTuple"""
+        self.init_prim_io_names(inputs=['grad'], outputs=['grad_tuple'])
+
+
 class KMeansCentroids(PrimitiveWithInfer):
     """
     Calculate the segment_sum, segment_count, kmean_total_sum that are clustering results
