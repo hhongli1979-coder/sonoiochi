@@ -1988,7 +1988,7 @@ class InvertPermutation(PrimitiveWithInfer):
                 'value': tuple(y)}
 
 
-class Argmax(PrimitiveWithInfer):
+class Argmax(Primitive):
     """
     Returns the indices of the maximum value of a tensor across the axis.
 
@@ -1997,8 +1997,8 @@ class Argmax(PrimitiveWithInfer):
 
     Args:
         axis (int): Axis where the Argmax operation applies to. Default: -1.
-        output_type (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.int32`.
-            Default: `mindspore.dtype.int32`.
+        output_type (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.int32` and
+            `mindspore.dtype.int64`. Default: `mindspore.dtype.int32`.
 
     Inputs:
         - **input_x** (Tensor) - Input tensor. :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
@@ -2009,7 +2009,7 @@ class Argmax(PrimitiveWithInfer):
           - CPU: Float16, Float32, Float64.
 
     Outputs:
-        Tensor, indices of the max value of input tensor across the axis.
+        Tensor, whose dtype is determined by `output_type`.
 
     Raises:
         TypeError: If `axis` is not an int.
@@ -2033,21 +2033,7 @@ class Argmax(PrimitiveWithInfer):
         validator.check_types_same_and_valid({'output': output_type}, [mstype.int32], self.name)
         self.axis = axis
         self.add_prim_attr('output_type', output_type)
-
-    def infer_shape(self, x_shape):
-        axis = self.axis
-        if axis is None:
-            axis = 0
-        x_rank = len(x_shape)
-        validator.check_int_range(axis, -x_rank, x_rank, Rel.INC_LEFT, "axis", self.name)
-        axis = axis + x_rank if axis < 0 else axis
-        ouput_shape = [x_shape[i] for i in range(x_rank) if i != axis]
-        return ouput_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("input_x", x_dtype, [mstype.float16, mstype.float32, mstype.float64],
-                                           self.name)
-        return mstype.tensor_type(self.output_type)
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class Argmin(Primitive):
@@ -2059,15 +2045,15 @@ class Argmin(Primitive):
 
     Args:
         axis (int): Axis where the Argmin operation applies to. Default: -1.
-        output_type (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.int32`.
-            Default: `mindspore.dtype.int32`.
+        output_type (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.int32` and
+            `mindspore.dtype.int64`. Default: `mindspore.dtype.int32`.
 
     Inputs:
         - **input_x** (Tensor) - Input tensor.
           The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
-        Tensor, indices of the min value of input tensor across the axis.
+        Tensor, whose dtype is determined by `output_type`.
 
     Raises:
         TypeError: If `axis` is not an int.
@@ -2092,6 +2078,7 @@ class Argmin(Primitive):
         self.axis = axis
         self.add_prim_attr('output_type', output_type)
         self.add_prim_attr('axis', axis)
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class ArgminV2(Primitive):

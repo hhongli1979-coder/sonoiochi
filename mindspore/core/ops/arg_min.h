@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,10 +33,10 @@ class MIND_API ArgMin : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ArgMin);
   /// \brief Constructor.
-  ArgMin() : BaseOperator(kNameArgMin) { InitIOName({"x"}, {"output"}); }
-  explicit ArgMin(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x"}, {"output"}); }
+  ArgMin() : BaseOperator(kNameArgMin) { InitIOName({"x", "dimension"}, {"y"}); }
+  explicit ArgMin(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x", "dimension"}, {"y"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Argmin for the inputs.
-  void Init(const int64_t axis = -1, const TypeId output_type = kNumberTypeInt32);
+  void Init();
   /// \brief Set axis.
   void set_axis(const int64_t axis);
   /// \brief Set output_type.
@@ -53,6 +53,7 @@ class MIND_API ArgMin : public BaseOperator {
 };
 abstract::AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<abstract::AbstractBasePtr> &input_args);
+using PrimArgMin = std::shared_ptr<ArgMin>;
 }  // namespace ops
 }  // namespace mindspore
 

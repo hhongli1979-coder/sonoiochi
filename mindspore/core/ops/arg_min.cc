@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#include <set>
 #include "ops/arg_min.h"
+
+#include <set>
 #include "mindapi/ir/type.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
@@ -23,11 +24,6 @@
 
 namespace mindspore {
 namespace ops {
-void ArgMin::Init(const int64_t axis, const TypeId output_type) {
-  set_axis(axis);
-  set_output_type(output_type);
-}
-
 void ArgMin::set_axis(const int64_t axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
 void ArgMin::set_output_type(const TypeId output_type) {
   (void)this->AddAttr(kOutputType, api::Type::GetType(output_type));
@@ -40,74 +36,55 @@ TypeId ArgMin::get_output_type() const {
   return type_ptr->type_id();
 }
 
-void InferImplReduceFuncCalShape(const ShapeVector &x_shape, const int64_t axis_value, ShapeVector *shape) {
-  (void)shape->insert(shape->end(), x_shape.begin(), x_shape.end());
-  (void)shape->erase(shape->begin() + axis_value);
-}
-
-int64_t InferImplArgMinFuncCheckAxis(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(prim);
-  auto axis_ptr = prim->GetAttr(kAxis);
-  MS_EXCEPTION_IF_NULL(axis_ptr);
-  if (!axis_ptr->isa<Int64Imm>()) {
-    MS_LOG(EXCEPTION) << "For '" << prim->name() << "', 'axis' must be int.";
-  }
-  int64_t data_axis = GetValue<int64_t>(axis_ptr);
-  auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("Argmin", input_args, 0);
-  MS_EXCEPTION_IF_NULL(shape_ptr);
-  auto input_shape = shape_ptr->shape();
-  auto dim = input_shape.size();
-
-  int64_t data_dim = static_cast<int64_t>(dim);
-  if (data_axis < -data_dim || data_axis >= data_dim) {
-    MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', 'axis' must be in [" << -data_dim << ", " << data_dim
-                             << "). But got 'axis' = " << data_axis << ".";
-  }
-  int64_t ret_axis = data_axis;
-  if (data_axis >= -data_dim && data_axis < 0) {
-    ret_axis += data_dim;
-  }
-  return ret_axis;
-}
-
+namespace {
 abstract::ShapePtr ArgMinInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("Argmin", input_args, 0);
-  MS_EXCEPTION_IF_NULL(shape_ptr);
-  auto input_shape = shape_ptr->shape();
-  ShapeVector out_shape = {};
-  int64_t axis_value = InferImplArgMinFuncCheckAxis(primitive, input_args);
-  InferImplReduceFuncCalShape(input_shape, axis_value, &out_shape);
+  auto prim_name = primitive->name();
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+
+  int64_t dimension_value = -1;
+  dimension_value = GetValue<int64_t>(primitive->GetAttr(kAxis));
+
+  auto x_rank = SizeToLong(x_shape.size());
+  CheckAndConvertUtils::CheckInRange<int64_t>("ArgMin dimension", dimension_value, kIncludeLeft, {-x_rank, x_rank},
+                                              prim_name);
+  dimension_value = dimension_value < 0 ? dimension_value + x_rank : dimension_value;
+  std::vector<int64_t> out_shape;
+  for (size_t i = 0; i < x_shape.size(); ++i) {
+    if (SizeToLong(i) != dimension_value) {
+      (void)out_shape.emplace_back(x_shape[i]);
+    }
+  }
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
-TensorTypePtr ArgMinInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr ArgMinInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr &a) { return a == nullptr; })) {
     MS_LOG(EXCEPTION) << "For '" << prim->name()
                       << ", the input args used for infer shape and type is necessary, but missing it.";
   }
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kUInt8, kUInt16, kUInt32,
-                                         kUInt64,  kInt8,    kInt16,   kInt32, kInt64};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
-  const std::set<TypePtr> out_valid_types = {kInt32, kInt64};
-  ValuePtr out_type_value = prim->GetAttr(kOutputType);
-  TypePtr out_type_ptr = dyn_cast<Type>(out_type_value);
-  (void)CheckAndConvertUtils::CheckTypeValid("output_type", out_type_ptr, out_valid_types, prim->name());
-  return std::make_shared<TensorType>(out_type_ptr);
-}
+  const std::set<TypePtr> x_valid_types = {kFloat16, kFloat32, kFloat64, kInt8,   kInt16, kInt32,
+                                           kInt64,   kUInt8,   kUInt16,  kUInt32, kUInt64};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), x_valid_types, prim->name());
 
-MIND_API_OPERATOR_NAME_IMPL(ArgMin, kNameArgMin, BaseOperator);
-abstract::AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                      const std::vector<abstract::AbstractBasePtr> &input_args) {
+  auto dtype_attr = prim->GetAttr(kOutputType);
+  MS_EXCEPTION_IF_NULL(dtype_attr);
+  auto output_type = dtype_attr->cast<TypePtr>();
+  const std::set<TypePtr> valid_types = {kInt32, kInt64};
+  auto dtype_ret = CheckAndConvertUtils::CheckSubClass("dtype", output_type, valid_types, prim->name());
+  return dtype_ret;
+}
+}  // namespace
+
+AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t input_num = 1;
-  (void)CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kEqual, input_num,
-                                           primitive->name());
-  return abstract::MakeAbstract(ArgMinInferShape(primitive, input_args), ArgMinInferType(primitive, input_args));
+  auto types = ArgMinInferType(primitive, input_args);
+  auto shapes = ArgMinInferShape(primitive, input_args);
+  return abstract::MakeAbstract(shapes, types);
 }
 
-using Argmin = ArgMin;
-
-REGISTER_PRIMITIVE_EVAL_IMPL(Argmin, prim::kPrimArgMin, ArgMinInfer, nullptr, true);
+MIND_API_OPERATOR_IMPL(ArgMin, BaseOperator);
+REGISTER_PRIMITIVE_EVAL_IMPL(ArgMin, prim::kPrimArgMin, ArgMinInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,10 +33,10 @@ class MIND_API ArgMax : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ArgMax);
   /// \brief Constructor.
-  ArgMax() : BaseOperator(kNameArgMax) { InitIOName({"x"}, {"output"}); }
-  explicit ArgMax(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x"}, {"output"}); }
+  ArgMax() : BaseOperator(kNameArgMax) { InitIOName({"x", "dimension"}, {"y"}); }
+  explicit ArgMax(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x", "dimension"}, {"y"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Argmax for the inputs.
-  void Init(const int64_t axis = -1, const TypeId output_type = kNumberTypeInt32);
+  void Init();
   /// \brief Set axis.
   void set_axis(const int64_t axis);
   /// \brief Set output_type.
@@ -53,6 +53,7 @@ class MIND_API ArgMax : public BaseOperator {
 };
 abstract::AbstractBasePtr ArgMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<abstract::AbstractBasePtr> &input_args);
+using PrimArgMax = std::shared_ptr<ArgMax>;
 }  // namespace ops
 }  // namespace mindspore
 

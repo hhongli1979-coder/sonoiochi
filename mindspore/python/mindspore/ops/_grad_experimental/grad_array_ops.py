@@ -42,6 +42,8 @@ from ..operations.array_ops import SegmentMean
 from ..operations.array_ops import AffineGrid
 from ..operations.array_ops import Im2Col
 from ..operations.array_ops import Col2Im
+from ..operations.array_ops import Argmax
+from ..operations.array_ops import Argmin
 from .. import functional as F
 from .. import operations as P
 from .._utils.utils import is_shape_unknown
@@ -714,4 +716,19 @@ def get_bprop_segment_mean(self):
         scaled_grad = divide(dout, segment_sum(ones, segment_ids))
         return cast(gather(scaled_grad, segment_ids, 0), input_x_type), zeros_like(segment_ids)
 
+    return bprop
+
+@bprop_getters.register(Argmax)
+def get_bprop_arg_max(self):
+
+    def bprop(x, out, dout):
+        return zeros_like(x)
+    return bprop
+
+
+@bprop_getters.register(Argmin)
+def get_bprop_arg_min(self):
+
+    def bprop(x, out, dout):
+        return zeros_like(x)
     return bprop
