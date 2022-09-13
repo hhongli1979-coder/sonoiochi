@@ -86,6 +86,16 @@ int MatMulTensorRT::AddInnerOp(TensorRTContext *ctx) {
   return RET_OK;
 }
 
+bool MatMulTensorRT::HasConst() const {
+  for (size_t i = 0; i < 2u && i < in_tensors_.size(); i++) {
+    auto tensor = in_tensors_[i];
+    if (tensor.Data() != nullptr && tensor.IsConst()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 int MatMulTensorRT::PreprocessMatMulInputs(TensorRTContext *ctx, ITensorHelper *matmul_a, ITensorHelper *matmul_b) {
   if (!HasConst()) {
     *matmul_a = input(ctx, 0);
