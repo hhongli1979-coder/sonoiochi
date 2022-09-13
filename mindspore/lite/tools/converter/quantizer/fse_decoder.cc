@@ -93,7 +93,7 @@ int FSEDecoder::DeCompress(const SchemaTensorWrapper &src_tensor, Tensor *dst_te
     return RET_ERROR;
   }
   // 16bit for table_log
-  int table_log = *(reinterpret_cast<uint16_t *>(&data8[i]));
+  size_t table_log = *(reinterpret_cast<uint16_t *>(&data8[i]));
   i += sizeof(uint16_t);
   if (i > total_size) {
     MS_LOG(ERROR) << "index over total size"
