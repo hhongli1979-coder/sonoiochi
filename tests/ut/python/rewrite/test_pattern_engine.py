@@ -118,10 +118,10 @@ def test_one_to_one_pattern():
     assert len(new_conv.get_users()) == 1
     assert new_conv.get_users()[0] == relu1
     # check source code order
-    assert getattr(conv.get_handler(), "_next") == new_conv.get_handler()
-    assert getattr(new_conv.get_handler(), "_next") == relu1.get_handler()
-    assert getattr(relu1.get_handler(), "_prev") == new_conv.get_handler()
-    assert getattr(new_conv.get_handler(), "_prev") == conv.get_handler()
+    assert conv.get_handler().next == new_conv.get_handler()
+    assert new_conv.get_handler().next == relu1.get_handler()
+    assert relu1.get_handler().prev == new_conv.get_handler()
+    assert new_conv.get_handler().prev == conv.get_handler()
     # # check arg edge
     assert len(conv.get_targets()) == 1
     assert len(new_conv.get_args()) == 1
@@ -200,12 +200,12 @@ def test_one_to_multi_chain_pattern():
     assert len(new_conv2.get_users()) == 1
     assert new_conv2.get_users()[0] == relu1
     # check source code order
-    assert getattr(conv.get_handler(), "_next") == new_conv1.get_handler()
-    assert getattr(new_conv1.get_handler(), "_next") == new_conv2.get_handler()
-    assert getattr(new_conv2.get_handler(), "_next") == relu1.get_handler()
-    assert getattr(relu1.get_handler(), "_prev") == new_conv2.get_handler()
-    assert getattr(new_conv2.get_handler(), "_prev") == new_conv1.get_handler()
-    assert getattr(new_conv1.get_handler(), "_prev") == conv.get_handler()
+    assert conv.get_handler().next == new_conv1.get_handler()
+    assert new_conv1.get_handler().next == new_conv2.get_handler()
+    assert new_conv2.get_handler().next == relu1.get_handler()
+    assert relu1.get_handler().prev == new_conv2.get_handler()
+    assert new_conv2.get_handler().prev == new_conv1.get_handler()
+    assert new_conv1.get_handler().prev == conv.get_handler()
     # check arg edge
     assert len(conv.get_targets()) == 1
     assert len(new_conv1.get_args()) == 1
@@ -351,24 +351,24 @@ def test_tree_pattern():
     assert new_relu_1.get_users()[0] == new_add_1
     # check new_add_1 topological order
     assert len(new_add_1.get_inputs()) == 2
-    assert new_add_1.get_inputs()[0] == new_relu_1
-    assert new_add_1.get_inputs()[1] == new_relu
+    assert new_add_1.get_inputs()[0] == new_relu
+    assert new_add_1.get_inputs()[1] == new_relu_1
     assert len(new_add_1.get_users()) == 2
     assert new_add_1.get_users()[0] == relu1
     assert new_add_1.get_users()[1] == relu2
     # check source code order
-    assert getattr(conv1.get_handler(), "_next") == conv2.get_handler()
-    assert getattr(conv2.get_handler(), "_next") == new_add.get_handler()
-    assert getattr(new_add.get_handler(), "_next") == new_relu.get_handler()
-    assert getattr(new_relu.get_handler(), "_next") == new_relu_1.get_handler()
-    assert getattr(new_relu_1.get_handler(), "_next") == new_add_1.get_handler()
-    assert getattr(new_add_1.get_handler(), "_next") == relu1.get_handler()
-    assert getattr(relu1.get_handler(), "_prev") == new_add_1.get_handler()
-    assert getattr(new_add_1.get_handler(), "_prev") == new_relu_1.get_handler()
-    assert getattr(new_relu_1.get_handler(), "_prev") == new_relu.get_handler()
-    assert getattr(new_relu.get_handler(), "_prev") == new_add.get_handler()
-    assert getattr(new_add.get_handler(), "_prev") == conv2.get_handler()
-    assert getattr(conv2.get_handler(), "_prev") == conv1.get_handler()
+    assert conv1.get_handler().next == conv2.get_handler()
+    assert conv2.get_handler().next == new_add.get_handler()
+    assert new_add.get_handler().next == new_relu.get_handler()
+    assert new_relu.get_handler().next == new_relu_1.get_handler()
+    assert new_relu_1.get_handler().next == new_add_1.get_handler()
+    assert new_add_1.get_handler().next == relu1.get_handler()
+    assert relu1.get_handler().prev == new_add_1.get_handler()
+    assert new_add_1.get_handler().prev == new_relu_1.get_handler()
+    assert new_relu_1.get_handler().prev == new_relu.get_handler()
+    assert new_relu.get_handler().prev == new_add.get_handler()
+    assert new_add.get_handler().prev == conv2.get_handler()
+    assert conv2.get_handler().prev == conv1.get_handler()
     # check arg edge
     assert len(conv1.get_targets()) == 1
     assert len(conv2.get_targets()) == 1
@@ -385,8 +385,8 @@ def test_tree_pattern():
     assert len(new_relu.get_targets()) == 1
     assert len(new_relu_1.get_targets()) == 1
     assert len(new_add_1.get_args()) == 2
-    assert new_relu.get_targets()[0] == new_add_1.get_args()[1]
-    assert new_relu_1.get_targets()[0] == new_add_1.get_args()[0]
+    assert new_relu.get_targets()[0] == new_add_1.get_args()[0]
+    assert new_relu_1.get_targets()[0] == new_add_1.get_args()[1]
 
     assert len(new_add_1.get_targets()) == 1
     assert len(relu1.get_args()) == 1
@@ -535,12 +535,12 @@ def test_multi_input_to_multi_pattern_tree_pattern():
     assert len(relu.get_inputs()) == 1
     assert relu.get_inputs()[0] == new_add2
     # check source code order
-    assert getattr(inputz.get_handler(), "_next") == new_add1.get_handler()
-    assert getattr(new_add1.get_handler(), "_next") == new_add2.get_handler()
-    assert getattr(new_add2.get_handler(), "_next") == relu.get_handler()
-    assert getattr(relu.get_handler(), "_prev") == new_add2.get_handler()
-    assert getattr(new_add2.get_handler(), "_prev") == new_add1.get_handler()
-    assert getattr(new_add1.get_handler(), "_prev") == inputz.get_handler()
+    assert inputz.get_handler().next == new_add1.get_handler()
+    assert new_add1.get_handler().next == new_add2.get_handler()
+    assert new_add2.get_handler().next == relu.get_handler()
+    assert relu.get_handler().prev == new_add2.get_handler()
+    assert new_add2.get_handler().prev == new_add1.get_handler()
+    assert new_add1.get_handler().prev == inputz.get_handler()
     # check arg edge
     assert len(inputx.get_targets()) == 1
     assert len(inputy.get_targets()) == 1
@@ -643,12 +643,12 @@ def test_one_input_to_multi_pattern_tree_pattern():
     assert len(relu.get_inputs()) == 1
     assert relu.get_inputs()[0] == new_add2
     # check source code order
-    assert getattr(inputx.get_handler(), "_next") == new_add1.get_handler()
-    assert getattr(new_add1.get_handler(), "_next") == new_add2.get_handler()
-    assert getattr(new_add2.get_handler(), "_next") == relu.get_handler()
-    assert getattr(relu.get_handler(), "_prev") == new_add2.get_handler()
-    assert getattr(new_add2.get_handler(), "_prev") == new_add1.get_handler()
-    assert getattr(new_add1.get_handler(), "_prev") == inputx.get_handler()
+    assert inputx.get_handler().next == new_add1.get_handler()
+    assert new_add1.get_handler().next == new_add2.get_handler()
+    assert new_add2.get_handler().next == relu.get_handler()
+    assert relu.get_handler().prev == new_add2.get_handler()
+    assert new_add2.get_handler().prev == new_add1.get_handler()
+    assert new_add1.get_handler().prev == inputx.get_handler()
     # check arg edge
     assert len(inputx.get_targets()) == 1
     assert len(new_add1.get_args()) == 2

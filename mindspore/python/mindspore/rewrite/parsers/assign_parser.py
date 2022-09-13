@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Parse ast.Assign in construct function to node of SymbolTree."""
+from __future__ import absolute_import
 from typing import Union
 import ast
 import astunparse
@@ -394,7 +395,7 @@ class AssignParser(Parser):
         raise RuntimeError("For MindSpore Rewrite, only support Primitive or Cell operator or Primitive operator, got ",
                            type(op).__name__)
 
-    def process(self, stree: SymbolTree, node: ast.Assign):
+    def process(self, stree: SymbolTree, ast_node: ast.Assign):
         """
         Parse ast.Assign and create a node in symbol tree.
 
@@ -412,26 +413,26 @@ class AssignParser(Parser):
             RuntimeError: Unsupported node type in construct function.
         """
 
-        targets = node.targets
+        targets = ast_node.targets
         if len(targets) != 1:
             raise RuntimeError(
                 error_str(f"only support one target in assign now.", child_node=targets, father_node=node))
-        value = node.value
+        value = ast_node.value
         if isinstance(value, ast.Call):
-            node_ = self._convert_ast_call_to_node(value, node, stree)
+            node_ = self._convert_ast_call_to_node(value, ast_node, stree)
             stree.append_origin_field(node_)
         elif isinstance(value, ast.BinOp):
             if isinstance(value.op, ast.Add):
-                node_ = AssignParser._convert_ast_binop_to_node(value, node)
+                node_ = AssignParser._convert_ast_binop_to_node(value, ast_node)
                 stree.append_origin_field(node_)
             else:
-                logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
+                logger.info(f"ops-call({astunparse.unparse(ast_node)}) in assign will be supported in near feature, "
                             f"ignored as a python node now")
-                stree.try_append_python_node(node, node)
+                stree.try_append_python_node(ast_node, ast_node)
         elif isinstance(value, (ast.BoolOp, ast.Subscript)):
-            logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
+            logger.info(f"ops-call({astunparse.unparse(ast_node)}) in assign will be supported in near feature, "
                         f"ignored as a python node now")
-            stree.try_append_python_node(node, node)
+            stree.try_append_python_node(ast_node, ast_node)
         elif isinstance(value, (ast.Name, ast.Constant, ast.Attribute, ast.Num, ast.NameConstant, ast.Bytes, ast.Str)):
             if isinstance(value, ast.Name):
                 node_name = "name_assign"
@@ -439,26 +440,31 @@ class AssignParser(Parser):
                 node_name = "constant_assign"
             else:
                 node_name = "attribute_assign"
-            targets = AssignParser._get_targets(AssignParser._create_scopedvalue(node.targets[0]))
+            targets = AssignParser._get_targets(AssignParser._create_scopedvalue(ast_node.targets[0]))
             call_args = [AssignParser._create_scopedvalue(value)]
-            node_ = Node.create_call_pass_through_method(node, targets, call_args, {}, node_name)
+            node_ = Node.create_call_pass_through_method(ast_node, targets, call_args, {}, node_name)
             stree.append_origin_field(node_)
         elif isinstance(value, ast.Tuple):
-            targets = AssignParser._get_targets(AssignParser._create_scopedvalue(node.targets[0]))
+            targets = AssignParser._get_targets(AssignParser._create_scopedvalue(ast_node.targets[0]))
             args = []
             for elt in value.elts:
                 args.append(AssignParser._create_scopedvalue(elt))
-            node_ = Node.create_call_method(node, targets, ScopedValue.create_naming_value("tuple"), args, {}, "tuple")
+            node_ = Node.create_call_method(ast_node, targets,
+                                            ScopedValue.create_naming_value("tuple"), args, {}, "tuple")
             stree.append_origin_field(node_)
         elif isinstance(value, (ast.List, ast.Dict)):
             # add these as callmethod node if necessary
-            stree.try_append_python_node(node, node)
+            stree.try_append_python_node(ast_node, ast_node)
         else:
+<<<<<<< HEAD
             raise RuntimeError(
                 error_str(f"only support (ast.Call, ast.BinOp, ast.BoolOp, ast.Subscript, ast.Name, ast.Constant, "
                           f"ast.Attribute, ast.Num, ast.NameConstant, ast.Bytes, ast.Str, ast.Tuple, ast.List, ast.Dict"
                           f") as value of ast.assign, but got ast type '{type(value).__name__}'", child_node=value,
                           father_node=node))
+=======
+            raise RuntimeError(f"Unsupported statement({astunparse.unparse(ast_node)}) in construct function!")
+>>>>>>> 4e33087377... rewrite targets and arg name refactor
 
 
 g_assign_parser = reg_parser(AssignParser())

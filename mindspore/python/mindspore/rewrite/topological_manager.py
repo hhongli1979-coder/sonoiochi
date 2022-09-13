@@ -161,7 +161,7 @@ class TopoManager(Observable):
             for target in node.get_targets():
                 consumers = self._target_consumer.get(target)
                 if consumers is not None and consumers:
-                    raise RuntimeError("Only support erase isolated node: ", node.get_name(), target)
+                    raise RuntimeError("Only support erase isolated node: ", node.name, target)
                 self._erase_provider(target)
         if node.get_normalized_args() is not None:
             for arg in node.get_normalized_args().values():
@@ -195,9 +195,9 @@ class TopoManager(Observable):
         """
         print(f"{title}------------------------------------------------------------------------------------")
         for k, v in self._target_provider.items():
-            print(f"{v[0].get_name()} produces {k.value}")
+            print(f"{v[0].name} produces {k.value}")
         for k, v in self._target_consumer.items():
             print(f"{k.value} is consumed by: ")
             for ele in v:
-                print(ele[0].get_name())
+                print(ele[0].name)
         print(f"-----------------------------------------------------------------------------------------")
