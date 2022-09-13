@@ -1,0 +1,77 @@
+/**
+ * Copyright 2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "src/litert/delegate/tensorrt/op/quant_dtype_cast_tensorrt.h"
+#include <cuda_runtime.h>
+#include <numeric>
+#include <memory>
+#include <functional>
+#include "src/litert/delegate/tensorrt/op/quant_dtype_cast_plugin.h"
+
+namespace mindspore::lite {
+int QuantDTypeCastTensorRT::IsSupport(const schema::Primitive *primitive,
+                                      const std::vector<mindspore::MSTensor> &in_tensors,
+                                      const std::vector<mindspore::MSTensor> &out_tensors) {
+  if (!IsShapeKnown()) {
+    MS_LOG(ERROR) << "Unsupported input tensor unknown shape: " << op_name_;
+    return RET_ERROR;
+  }
+  if (in_tensors.size() != 1) {
+    MS_LOG(ERROR) << "invalid input tensor size: " << in_tensors.size();
+    return RET_ERROR;
+  }
+  if (out_tensors.size() != 1) {
+    MS_LOG(ERROR) << "invalid output tensor size: " << out_tensors.size();
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int QuantDTypeCastTensorRT::AddInnerOp(TensorRTContext *ctx) {
+  // perlayer
+  auto quant = inputs().at(0).QuantParams().at(0);
+  auto tensor = in_tensors_[0];
+  auto plugin = std::make_shared<QuantDTypeCastPlugin>(op_name_, quant.scale, quant.zero_point, tensor.Shape());
+
+  nvinfer1::Dims dims;
+  dims.nbDims = 1;
+  dims.d[0] = 1;
+  for (size_t i = 0; i < in_tensors_[0].Shape().size(); i++) {
+    dims.d[0] *= static_cast<int>(in_tensors_[0].Shape().at(i));
+  }
+  dims.d[0] /= sizeof(int32_t);
+  nvinfer1::IConstantLayer *constant_tensor;
+
+  nvinfer1::Weights weights{nvinfer1::DataType::kINT32, in_tensors_[0].MutableData(), dims.d[0]};
+  constant_tensor = ctx->network()->addConstant(dims, weights);
+  ctx->RegisterLayer(constant_tensor, tensor.Name());
+  auto tensor_ptr = constant_tensor->getOutput(0);
+  nvinfer1::ITensor *input_tensors[] = {tensor_ptr};
+  nvinfer1::IPluginV2Layer *quant_layer = ctx->network()->addPluginV2(input_tensors, 1, *plugin);
+
+  if (quant_layer == nullptr) {
+    MS_LOG(ERROR) << "create cast layer failed for: " << op_name_;
+    return RET_ERROR;
+  }
+
+  quant_layer->setName(op_name_.c_str());
+  nvinfer1::ITensor *quant_out = quant_layer->getOutput(0);
+  ctx->RegisterTensor(ITensorHelper{quant_out, Format::NHWC, true, true}, out_tensors_[0].Name());
+  this->layer_ = quant_layer;
+  return RET_OK;
+}
+REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_QuantDTypeCast, QuantDTypeCastTensorRT)
+}  // namespace mindspore::lite
