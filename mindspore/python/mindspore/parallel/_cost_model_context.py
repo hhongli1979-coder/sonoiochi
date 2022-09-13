@@ -487,20 +487,20 @@ class _CostModelContext:
         self._context_handle.reset_cost_model()
 
 
-_cost_model_context = None
+_COST_MODEL_CONTEXT = None
 
 
 def cost_model_context():
     """
-    Get the global _cost_model_context. If it is not created, create a new one.
+    Get the global _COST_MODEL_CONTEXT. If it is not created, create a new one.
 
     Returns:
         The global cost_model context.
     """
-    global _cost_model_context
-    if _cost_model_context is None:
-        _cost_model_context = _CostModelContext()
-    return _cost_model_context
+    global _COST_MODEL_CONTEXT
+    if _COST_MODEL_CONTEXT is None:
+        _COST_MODEL_CONTEXT = _CostModelContext()
+    return _COST_MODEL_CONTEXT
 
 
 set_cost_model_context_func_map = {

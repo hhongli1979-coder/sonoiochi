@@ -21,20 +21,20 @@ from mindspore._c_expression import PSContext
 from mindspore import context
 from mindspore import log as logger
 
-_ps_context = None
+_PS_CONTEXT = None
 
 
 def ps_context():
     """
-    Get the global _ps_context, if it is not created, create a new one.
+    Get the global _PS_CONTEXT, if it is not created, create a new one.
 
     Returns:
-        _ps_context, the global parameter server training mode context.
+        _PS_CONTEXT, the global parameter server training mode context.
     """
-    global _ps_context
-    if _ps_context is None:
-        _ps_context = PSContext.get_instance()
-    return _ps_context
+    global _PS_CONTEXT
+    if _PS_CONTEXT is None:
+        _PS_CONTEXT = PSContext.get_instance()
+    return _PS_CONTEXT
 
 
 def _need_reset_device_target_for_ps(target):
