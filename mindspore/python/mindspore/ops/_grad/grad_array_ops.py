@@ -515,9 +515,9 @@ def get_bprop_gather_v2(self):
         ind_shp = dyn_shape_op(indices)
         out_shp = dyn_shape_op(dout)
 
-        if dyn_rank(dout) == 0:
+        if F.rank(dout) == 0:
             dout = P.ExpandDims()(dout, -1)
-        if dyn_rank(indices) == 0:
+        if F.rank(indices) == 0:
             indices = P.ExpandDims()(indices, -1)
             out_shp = _dyn_regenerate_output_shape(x_shp, ind_shp, axis)
             dout = reshape(dout, out_shp)
@@ -532,8 +532,8 @@ def get_bprop_gather_v2(self):
 
     def bprop(x, indices, axis, out, dout):
         is_mutable, axis = convert_to_tensor(axis)
-        if is_shape_unknown(shape_op(x)) or is_shape_unknown(indices) or is_shape_unknown(axis) \
-            or is_shape_unknown(dout) or is_mutable:
+        if is_shape_unknown(shape_op(x)) or is_shape_unknown(shape_op(indices)) or \
+            is_shape_unknown(shape_op(dout)) or is_mutable:
             return _dyn_bprop_gather_v2(x, indices, axis, dout)
         orig_indices = indices
         if F.rank(dout) == 0:
