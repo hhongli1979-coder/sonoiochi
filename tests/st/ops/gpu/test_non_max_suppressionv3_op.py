@@ -46,7 +46,7 @@ def test_boxes_float32_scores_float32():
     max_output_size = Tensor(2, mindspore.int32)
     score_threshold = Tensor(0.05, mindspore.float32)
     iou_threshold = Tensor(0.7, mindspore.float32)
-    # expected_idx = np.array([0, 1])
+    expected_idx = np.array([0, 1])
     op = Net()
     sel_idx = op(boxes, scores, max_output_size, iou_threshold, score_threshold)
-    return sel_idx
+    assert np.array_equal(sel_idx.asnumpy(), expected_idx)
