@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -68,16 +68,18 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
   auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   auto x_shp = x_shape_map[kShape];
   auto y_shp = y_shape_map[kShape];
-  auto context = MsContext::GetInstance();
   constexpr size_t x_dim_limit = 3;
   constexpr size_t y_dim_limit = 2;
-  if ((!IsDynamic(x_shp)) && (!IsDynamic(x_shp))) {
-    if (x_shp.size() < x_dim_limit || y_shp.size() < y_dim_limit) {
-      MS_EXCEPTION(ValueError)
-        << "For '" << prim_name
-        << "', input 'x' must be greater or equal to 3, input 'y' must be greater or equal to 2. But got 'x': "
-        << x_shp.size() << ", 'y': " << y_shp.size() << ".";
-    }
+
+  if (IsDynamicRank(x_shp) || IsDynamicRank(y_shp) || IsDynamic(x_shp) || IsDynamic(y_shp)) {
+    ShapeVector ret_shape{UNKNOWN_RANK};
+    return std::make_shared<abstract::Shape>(ret_shape);
+  }
+  if (x_shp.size() < x_dim_limit || y_shp.size() < y_dim_limit) {
+    MS_EXCEPTION(ValueError)
+      << "For '" << prim_name
+      << "', input 'x' must be greater or equal to 3, input 'y' must be greater or equal to 2. But got 'x': "
+      << x_shp.size() << ", 'y': " << y_shp.size() << ".";
   }
 
   constexpr size_t offset = 2;
@@ -102,19 +104,13 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
   (void)primitive->AddAttr("transpose_x2", transpose_b_ptr);
   // Additional check for dynamic shape
   // Last infer will be real shape values
-  bool x_not_dyn =
-    std::all_of(x_shp.begin(), x_shp.end(), [](int64_t value) { return value != abstract::Shape::SHP_ANY; });
-  bool y_not_dyn =
-    std::all_of(y_shp.begin(), y_shp.end(), [](int64_t value) { return value != abstract::Shape::SHP_ANY; });
-  if (x_not_dyn && y_not_dyn) {
-    size_t x_offset = x_shp.size() - offset;
-    size_t y_offset = y_shp.size() - offset;
-    auto x_c = x_shp[x_offset + (transpose_a ? 0 : 1)];
-    auto y_r = y_shp[y_offset + (transpose_b ? 1 : 0)];
-    if (x_c != y_r) {
-      MS_LOG(EXCEPTION) << "For '" << prim_name << "',  x_col must be equal to y_row. But got x_col: " << x_c
-                        << ", y_row: " << y_r << ".";
-    }
+  size_t x_offset = x_shp.size() - offset;
+  size_t y_offset = y_shp.size() - offset;
+  auto x_c = x_shp[x_offset + (transpose_a ? 0 : 1)];
+  auto y_r = y_shp[y_offset + (transpose_b ? 1 : 0)];
+  if (x_c != y_r) {
+    MS_LOG(EXCEPTION) << "For '" << prim_name << "',  x_col must be equal to y_row. But got x_col: " << x_c
+                      << ", y_row: " << y_r << ".";
   }
 
   ShapeVector ret_shape;
