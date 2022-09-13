@@ -28,6 +28,7 @@
 #include "tools/converter/quantizer/cluster_quantization.h"
 #include "tools/converter/quantizer/mixed_bit_weight_quantization.h"
 #include "tools/converter/quantizer/fixed_bit_weight_quantization.h"
+#include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/common/node_util.h"
 #include "src/common/quant_utils.h"
 
@@ -258,6 +259,39 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
   return status;
 }
 
+int WeightQuantizer::InsertQuantDtypeNode(const FuncGraphPtr &func_graph) {
+  CHECK_NULL_RETURN(func_graph);
+  for (auto &cnode : func_graph->GetOrderedCnodes()) {
+    auto primitive = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
+    if (primitive == nullptr) {
+      MS_LOG(DEBUG) << cnode->fullname_with_scope() << " : primitive is nullptr";
+      continue;
+    }
+    // Support Share Weight Quant.
+    for (size_t i = kPrimOffset; i < cnode->size(); i++) {
+      auto inputNode = cnode->input(i);
+      if (inputNode->isa<Parameter>()) {
+        ParameterPtr param_node;
+        tensor::TensorPtr tensor_info;
+        GetLiteParameter(inputNode, &param_node, &tensor_info);
+        auto param = weight_quantized_tensors_.find(tensor_info);
+        if (param != weight_quantized_tensors_.end()) {
+          InsertQuantNodeManager manager;
+          auto ret =
+            manager.InsertWeightQuantNode(func_graph, cnode, i, kNumberTypeInt8, kNumberTypeFloat32,
+                                          GetPreferredDim(cnode, i, ConvertShapeVectorToInt32(tensor_info->shape_c())));
+          if (ret != RET_OK) {
+            MS_LOG(ERROR) << "Insert weight quant node failed.";
+            return ret;
+          }
+          continue;
+        }
+      }
+    }
+  }
+  return RET_OK;
+}
+
 int WeightQuantizer::MarkCnodeWeightQuantType(const CNodePtr &cnode) {
   MS_CHECK_TRUE_RET(cnode != nullptr, RET_NULL_PTR);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
@@ -341,6 +375,9 @@ int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Weight Quant failed.";
     return ret;
+  }
+  if (inference_dequant_) {
+    return InsertQuantDtypeNode(func_graph);
   }
   return MarkGraphWeightQuantType(func_graph);
 }
