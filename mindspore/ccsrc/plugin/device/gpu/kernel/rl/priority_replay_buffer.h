@@ -55,6 +55,8 @@ class PriorityReplayBuffer {
   // Update experience transitions priorities.
   bool UpdatePriorities(size_t *indices, float *priorities, const size_t &batch_size, cudaStream_t stream);
 
+  const std::vector<size_t> &schema() const { return schema_; }
+
  private:
   size_t GetStartIndex() const { return total_num_ - total_num_ % capacity_; }
   size_t GetLastRoundIndex() const {
@@ -127,7 +129,7 @@ bool PriorityReplayBuffer<Tree>::Push(const std::vector<AddressPtr> &transition,
   size_t idx = total_num_ % capacity_;
 
   // Copy transition to FIFO.
-  for (size_t i = 0; i < transition.size(); i++) {
+  for (size_t i = 0; i < schema_.size(); i++) {
     size_t offset = idx * schema_[i];
     CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemcpyAsync(fifo_replay_buffer_[i] + offset, transition[i]->addr, schema_[i],
                                                       cudaMemcpyDeviceToDevice, stream),
