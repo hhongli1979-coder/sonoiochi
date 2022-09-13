@@ -74,10 +74,22 @@ const std::vector<std::pair<KernelAttr, EmbeddingLookupPtrCreatorFunc>> kernel_a
    CreateEmbeddingLookupKernelPtr<double, int>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeFloat64),
+   CreateEmbeddingLookupKernelPtr<double, int>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat64)
      .AddInputAttr(kNumberTypeInt64)
      .AddInputAttr(kNumberTypeInt64)
      .AddOutputAttr(kNumberTypeFloat64),
    CreateEmbeddingLookupKernelPtr<double, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeFloat32),
+   CreateEmbeddingLookupKernelPtr<float, int>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat32)
      .AddInputAttr(kNumberTypeInt32)
