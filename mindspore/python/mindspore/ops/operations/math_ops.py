@@ -1095,6 +1095,7 @@ class ReduceProd(_Reduce):
     def __init__(self, keep_dims=False):
         """Initialize ReduceProd"""
         super(ReduceProd, self).__init__(keep_dims)
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class CumProd(Primitive):
