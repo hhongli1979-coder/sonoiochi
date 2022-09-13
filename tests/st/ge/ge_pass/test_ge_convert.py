@@ -12,8 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import pytest
 import numpy as np
-
+import ge_train_env  # pylint: disable=unused-import
 import mindspore as ms
 import mindspore.context as context
 import mindspore.nn as nn
@@ -25,6 +26,10 @@ from mindspore.common import dtype as mstype
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_convert_return():
     """
     Feature: convert ge graph
@@ -48,6 +53,10 @@ def test_convert_return():
     assert np.allclose(output.asnumpy(), expect)
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_convert_update_state():
     """
     Feature: convert ge graph
@@ -70,9 +79,13 @@ def test_convert_update_state():
     expect = Tensor(3, dtype=mstype.int32)
     net = Net(x)
     out = net(y)
-    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+    assert out == expect
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_convert_load():
     """
     Feature: convert ge graph
@@ -98,6 +111,10 @@ def test_convert_load():
     assert out == 3
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_convert_make_tuple():
     """
     Feature: convert ge graph
@@ -113,14 +130,18 @@ def test_convert_make_tuple():
         def construct(self, x, y):
             return self.add((x, y))
 
-    x = np.random.randn(1, 3, 3, 4).astype(np.float32)
-    y = np.random.randn(1, 3, 3, 4).astype(np.float32)
+    x = np.random.randn(1, 3, 3, 4).astype(np.float64)
+    y = np.random.randn(1, 3, 3, 4).astype(np.float64)
     add = Net()
     output = add(Tensor(x), Tensor(y))
     expect = np.add(x, y)
-    assert np.allclose(output.asnumpy(), expect)
+    assert np.allclose(output.asnumpy(), expect, rtol=1e-5, atol=1e-5)
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_convert_tuple_get_item():
     """
     Feature: convert ge graph
