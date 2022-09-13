@@ -3317,6 +3317,11 @@ class StridedSlice(PrimitiveWithInfer):
         validator.check_non_negative_int(shrink_axis_mask, 'shrink_axis_mask', self.name)
 
     def __infer__(self, x, begin, end, strides):
+        dyn_rank = -2
+        if dyn_rank in x['shape']:
+            return {'shape': (dyn_rank,),
+                    'dtype': x['dtype'],
+                    'value': None}
         begin_v, begin_len = self._check_and_get_value(begin, 'begin')
         end_v, end_len = self._check_and_get_value(end, 'end')
         strides_v, strides_len = self._check_and_get_value(strides, 'strides')
