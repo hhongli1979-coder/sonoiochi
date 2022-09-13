@@ -19,72 +19,59 @@
 
 #include <vector>
 #include <string>
+#include <map>
+#include <utility>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/bce_with_logits_loss_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
-class BCEWithLogitsLossKernelMod : public DeprecatedNativeGpuKernelMod {
+constexpr size_t kNumInputs = 4;
+constexpr size_t kNumOutputs = 1;
+constexpr size_t kInputIndex = 0;
+constexpr size_t kWeightIndex = 1;
+constexpr size_t kPosWeightIndex = 2;
+class BCEWithLogitsLossKernelMod : public NativeGpuKernelMod {
  public:
-  BCEWithLogitsLossKernelMod() { ResetResource(); }
+  BCEWithLogitsLossKernelMod() {}
   ~BCEWithLogitsLossKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    if (is_null_input_) {
-      return true;
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    kernel_name_ = base_operator->name();
+    if (inputs.size() != kNumInputs) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs must be 4, but got " << inputs.size();
+      return false;
     }
-    T *predict = GetDeviceAddress<T>(inputs, 0);
-    T *target = GetDeviceAddress<T>(inputs, 1);
-    T *weight = GetDeviceAddress<T>(inputs, 2);
-    T *pos_weight = GetDeviceAddress<T>(inputs, 3);
-    size_t *input_shape = GetDeviceAddress<size_t>(workspace, 0);
-    size_t *weight_shape = GetDeviceAddress<size_t>(workspace, 1);
-    size_t *pos_weight_shape = GetDeviceAddress<size_t>(workspace, 2);
-    T *shape_broadcasted = GetDeviceAddress<T>(workspace, 3);
-    T *output = GetDeviceAddress<T>(outputs, 0);
-    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                               cudaMemcpyAsync(input_shape, &input_shape_[0], input_shape_.size() * sizeof(size_t),
-                                               cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
-                               "cudaMemcpyAsync input_shape_ failed");
-    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                               cudaMemcpyAsync(weight_shape, &weight_shape_[0], weight_shape_.size() * sizeof(size_t),
-                                               cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
-                               "cudaMemcpyAsync weight_shape_ failed");
-    CHECK_CUDA_RET_WITH_EXCEPT(
-      kernel_node_,
-      cudaMemcpyAsync(pos_weight_shape, &pos_weight_shape_[0], pos_weight_shape_.size() * sizeof(size_t),
-                      cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
-      "cudaMemcpyAsync pos_weight_shape_ failed");
-    CalBCEWithLogitsLoss(input_size_, predict, target, input_shape, input_shape_.size(), weight, weight_shape,
-                         weight_need_broadcast_, pos_weight, pos_weight_shape, pos_weight_need_broadcast_,
-                         shape_broadcasted, output, reinterpret_cast<cudaStream_t>(stream_ptr));
+    if (outputs.size() != kNumOutputs) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << outputs.size();
+      return false;
+    }
+    auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+    if (!is_match) {
+      MS_LOG(EXCEPTION) << kernel_name_ << " does not support this kernel data type: " << kernel_attr;
+      return false;
+    }
+    execute_func_ = func_list_[index].second;
     return true;
   }
 
-  bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-    kernel_node_ = kernel_node;
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 4) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 4, but got " << input_num;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+    if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+      return ret;
     }
-    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-    if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
-    }
-    input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    weight_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
-    pos_weight_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
+    input_shape_ = inputs.at(kInputIndex)->GetShapeVector();
+    weight_shape_ = inputs.at(kWeightIndex)->GetShapeVector();
+    pos_weight_shape_ = inputs.at(kPosWeightIndex)->GetShapeVector();
     is_null_input_ = CHECK_SHAPE_NULL(input_shape_, kernel_name_, "logits") ||
                      CHECK_SHAPE_NULL(weight_shape_, kernel_name_, "weight") ||
                      CHECK_SHAPE_NULL(pos_weight_shape_, kernel_name_, "pos_weight");
-    if (is_null_input_ || AnfAlgo::IsShapesDynamic({input_shape_, weight_shape_, pos_weight_shape_})) {
-      InitSizeLists();
-      return true;
-    }
     if (input_shape_.size() < 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of logits cannot be less than 1, but got "
                         << input_shape_.size();
@@ -108,40 +95,11 @@ class BCEWithLogitsLossKernelMod : public DeprecatedNativeGpuKernelMod {
     // pos_weight shape
     pos_weight_size_ = SizeOf(pos_weight_shape_);
     pos_weight_need_broadcast_ = NeedBroadcast(&pos_weight_shape_, input_shape_);
-    InitSizeLists();
-    return true;
-  }
-
-  void ResetResource() noexcept override {
-    input_size_ = 1;
-    weight_size_ = 1;
-    pos_weight_size_ = 1;
-    weight_need_broadcast_ = false;
-    pos_weight_need_broadcast_ = false;
-    is_null_input_ = false;
-    kernel_name_ = "BCEWithLogitsLoss";
-    input_shape_.clear();
-    weight_shape_.clear();
-    pos_weight_shape_.clear();
-    input_size_list_.clear();
-    output_size_list_.clear();
-    workspace_size_list_.clear();
+    return KRET_OK;
   }
 
  protected:
-  void InitSizeLists() override {
-    input_size_list_.push_back(input_size_ * sizeof(T));
-    input_size_list_.push_back(input_size_ * sizeof(T));
-    input_size_list_.push_back(weight_size_ * sizeof(T));
-    input_size_list_.push_back(pos_weight_size_ * sizeof(T));
-    workspace_size_list_.push_back(input_shape_.size() * sizeof(size_t));
-    workspace_size_list_.push_back(weight_shape_.size() * sizeof(size_t));
-    workspace_size_list_.push_back(pos_weight_shape_.size() * sizeof(size_t));
-    // extra space for holding extra array shape of input, for broadcasted
-    // weight and pos_weight
-    workspace_size_list_.push_back(input_size_ * sizeof(T));
-    output_size_list_.push_back(input_size_ * sizeof(T));
-  }
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   bool NeedBroadcast(ShapeVector *shape, const ShapeVector &result_shape) {
@@ -159,6 +117,14 @@ class BCEWithLogitsLossKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     return false;
   }
+
+  template <typename T>
+  bool Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+               const std::vector<AddressPtr> &outputs, void *stream_ptr);
+  using ExecuteFunc = std::function<bool(BCEWithLogitsLossKernelMod *, const std::vector<AddressPtr> &,
+                                         const std::vector<AddressPtr> &, const std::vector<AddressPtr> &, void *)>;
+  ExecuteFunc execute_func_{nullptr};
+  static std::vector<std::pair<KernelAttr, ExecuteFunc>> func_list_;
 
   size_t input_size_;
   size_t weight_size_;
