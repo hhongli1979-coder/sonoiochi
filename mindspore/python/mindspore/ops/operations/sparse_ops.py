@@ -24,6 +24,54 @@ from .. import signature as sig
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 
 
+class SparseMatMul(Primitive):
+    """
+    Multiplies sparse matrix `sparse` by dense matrix `dense`.
+    The rank of sparse matrix and dense matrix must equal to `2`. The sparse matrix is formulated by `indices`,
+    `values` and `shape`.
+
+    Inputs:
+        - **indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
+          Support int32, int64, each element value should be a non-negative int number. The shape is :math:`(N, 2)`.
+        - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+          Support float32, float64, int8, int16, int32, int64, uint8, uint16, uint32, uint64.
+          The shape should be :math:`(N,)`.
+        - **shape** (Tensor) - A positive int tuple which specifies the shape of sparse tensor.
+          Support int64, should have 2 elements, represent sparse tensor shape is :math:`(Q, P)`.
+        - **dense** (Tensor) - A 2-D Dense Tensor, the dtype is same as `values`. The shape should be :math:`(P, M)`.
+
+    Outputs:
+        Tensor, the dtype is the same as `values`. The shape is `(Q, M)`.
+
+    Raises:
+        TypeError: If dtype of `indices`, dtype of `values` and dtype of `dense` don't meet the parameter
+                   description.
+        ValueError: If shape of `indices` and shape of `values` don't meet the parameter description.
+        RuntimeError: If `x1_shape`and shape of `x2` don't meet the parameter description.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> indices = Tensor([[0, 1], [1, 2]], dtype=mindspore.int32)
+        >>> values = Tensor([1, 2], dtype=mindspore.float32)
+        >>> sparse_shape = (3, 4)
+        >>> dense = Tensor([[1, 1], [2, 2], [3, 3], [4, 4]], dtype=mindspore.float32)
+        >>> sparse_matmul = ops.SparseMatMul()
+        >>> out = sparse_matmul(indices, values, sparse_shape, dense)
+        >>> print(out)
+        [[2. 2.]
+         [6. 6.]
+         [0. 0.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseMatMul"""
+        self.init_prim_io_names(inputs=['indices', 'values', 'shape', 'dense'], outputs=['output'])
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
 class SparseDenseCwiseAdd(Primitive):
     """
     The dense tensor is broadcast into the shape of SparseTensor, and then the corresponding
