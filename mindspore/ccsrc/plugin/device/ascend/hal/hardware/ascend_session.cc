@@ -44,7 +44,7 @@
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/optimizer/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
-#include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op/op_runtime_info.h"
 #include "include/common/utils/config_manager.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"

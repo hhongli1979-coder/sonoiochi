@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op/op_runtime_info.h"
 
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"

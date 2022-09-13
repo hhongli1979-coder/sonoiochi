@@ -14,14 +14,15 @@
  * limitations under the License.
  */
 
-#include "runtime/pynative/op_compiler.h"
+#include "runtime/pynative/op/op_compiler.h"
 
 #include <memory>
 #include <algorithm>
 #include <vector>
+#include "pybind_api/pybind_patch.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "runtime/pynative/op_executor.h"
-#include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op/op_async_queue.h"
+#include "runtime/pynative/op/op_runtime_info.h"
 #include "runtime/device/device_address_utils.h"
 
 namespace mindspore {
@@ -48,6 +49,28 @@ void CreateDeviceAddressWithoutWorkspace(const KernelGraphPtr &graph, const Devi
   DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
   DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
 }
+
+void CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpBuildTask>> &build_tasks) {
+  if (build_tasks.empty()) {
+    return;
+  }
+  std::vector<KernelGraphPtr> graphs;
+  for (const auto &task : build_tasks) {
+    MS_EXCEPTION_IF_NULL(task);
+    const auto &context = task->context();
+    MS_EXCEPTION_IF_NULL(context);
+    graphs.push_back(context->graph());
+  }
+  MS_EXCEPTION_IF_NULL(build_tasks[0]);
+  auto &task_context = build_tasks[0]->context();
+  MS_EXCEPTION_IF_NULL(task_context);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, task_context->is_pynative_infer());
+
+  auto device_context = task_context->device_context();
+  pynative::OpCompiler::BatchBuild(graphs, device_context);
+}
 }  // namespace
 
 OpCompiler::OpCompiler() { session_ = session::SessionFactory::Get().Create(kSessionBasic); }
@@ -64,7 +87,7 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   auto graph_info = op_run_info->base_op_run_info.graph_info;
   auto iter = op_compiler_infos_.find(graph_info);
   // Check if the graph cache exists.
-  auto &op_executor = runtime::OpExecutor::GetInstance();
+  auto &op_executor = runtime::OpAsyncQueue::GetInstance();
   if (iter != op_compiler_infos_.end() && op_executor.BuildQueueEmpty()) {
     const auto &op_compiler_info = iter->second;
     MS_EXCEPTION_IF_NULL(op_compiler_info);
@@ -159,6 +182,49 @@ void OpCompiler::SetGraphInputNodeToActualAbstract(const session::BackendOpRunIn
       SetActualShapeForTensor(op_run_info->base_op_run_info.op_name, input_tensors[i], graph_inputs[j]);
     }
     ++j;
+  }
+}
+
+void OpCompiler::BatchBuildCallback() {
+  auto &op_executor = runtime::OpAsyncQueue::GetInstance();
+  if (op_executor.BuildQueueEmpty()) {
+    return;
+  }
+
+  try {
+    MS_LOG(DEBUG) << "Start";
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+
+    CompileSingleOpGraphs(op_executor.GetOpBuildTasks());
+    op_executor.ClearOpBuildTasks();
+
+    ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
+    MS_LOG(DEBUG) << "End";
+  } catch (const py::type_error &ex) {
+    op_executor.Reset();
+    throw py::type_error(ex);
+  } catch (const py::value_error &ex) {
+    op_executor.Reset();
+    throw py::value_error(ex);
+  } catch (const py::index_error &ex) {
+    op_executor.Reset();
+    throw py::index_error(ex);
+  } catch (const py::name_error &ex) {
+    op_executor.Reset();
+    throw py::name_error(ex);
+  } catch (const std::exception &ex) {
+    op_executor.Reset();
+    throw(std::runtime_error(ex.what()));
+  } catch (...) {
+    op_executor.Reset();
+#ifndef _MSC_VER
+    std::string exName(abi::__cxa_current_exception_type()->name());
+    MS_LOG(EXCEPTION) << "Error occurred when execute task in queue. Exception name: " << exName;
+#else
+    MS_LOG(EXCEPTION) << "Error occurred when execute task in queue.";
+#endif
   }
 }
 

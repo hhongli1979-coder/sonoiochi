@@ -72,6 +72,9 @@ class BACKEND_EXPORT OpCompiler {
   // Set graph inputs abstract with actual shape in dynamic shape scenes
   void SetGraphInputNodeToActualAbstract(const session::BackendOpRunInfoPtr &op_run_info, const KernelGraphPtr &graph);
 
+  // Build all operators in the queue at once
+  static void BatchBuildCallback();
+
   // Clear anf resources before process exit.
   void ClearAllCache();
   void SetActualShapeForTensor(const string &op_name, const tensor::TensorPtr &tensor, const AnfNodePtr &node);

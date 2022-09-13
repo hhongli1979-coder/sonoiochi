@@ -29,18 +29,18 @@
 #include "include/common/utils/anfalgo.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
-#include "runtime/pynative/op_task.h"
+#include "runtime/pynative/op/op_task.h"
 #include "include/backend/visible.h"
 
 namespace mindspore::runtime {
-class BACKEND_EXPORT OpExecutor {
+class BACKEND_EXPORT OpAsyncQueue {
  public:
-  static OpExecutor &GetInstance();
+  static OpAsyncQueue &GetInstance();
 
   class ExecuteGuard {
    public:
-    ExecuteGuard() { OpExecutor::GetInstance().executing_ = true; }
-    ~ExecuteGuard() { OpExecutor::GetInstance().executing_ = false; }
+    ExecuteGuard() { OpAsyncQueue::GetInstance().executing_ = true; }
+    ~ExecuteGuard() { OpAsyncQueue::GetInstance().executing_ = false; }
   };
 
   // Register build callback function
@@ -76,9 +76,9 @@ class BACKEND_EXPORT OpExecutor {
   void WorkerJoin();
 
  private:
-  OpExecutor();
-  ~OpExecutor();
-  DISABLE_COPY_AND_ASSIGN(OpExecutor);
+  OpAsyncQueue();
+  ~OpAsyncQueue();
+  DISABLE_COPY_AND_ASSIGN(OpAsyncQueue);
 
   void WaitForBuild();
   void WaitForRun();

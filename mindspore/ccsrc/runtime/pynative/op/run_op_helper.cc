@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "runtime/pynative/run_op_helper.h"
+#include "runtime/pynative/op/run_op_helper.h"
 
 #include <string>
 #include <vector>
@@ -25,9 +25,8 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "include/common/utils/convert_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "runtime/pynative/op_runtime_info.h"
-#include "runtime/pynative/op_executor.h"
-#include "runtime/graph_scheduler/actor/actor_common.h"
+#include "runtime/pynative/op/op_runtime_info.h"
+#include "runtime/pynative/op/op_async_queue.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore::runtime {
@@ -100,7 +99,7 @@ void UpdateInputNodeDeviceAddress(const std::vector<AnfNodePtr> &input_nodes,
     if (tensor_address == nullptr) {
       input_tensor->set_device_address(node_address);
       input_tensor->set_sync_status(kNeedSyncHostToDeviceImmediately);
-      input_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
+      input_tensor->set_lazy_callback([]() { runtime::OpAsyncQueue::GetInstance().Wait(); });
       node_address->set_from_persistent_mem(input_tensor->is_parameter());
       node_address->SetNodeIndex(input_node, 0);
     }

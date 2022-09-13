@@ -34,8 +34,9 @@
 #include "backend/common/session/session_basic.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
-#include "runtime/pynative/op_task.h"
-#include "runtime/pynative/op_compiler.h"
+#include "runtime/pynative/op/op_task.h"
+#include "runtime/pynative/op/op_compiler.h"
+#include "runtime/pynative/op/op_runner.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
@@ -84,27 +85,6 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
   void SyncStream();
 
  private:
-  // CreateKernel, Transform and Schedule have not been finished when LazyBuild is enabled in PyNative mode.
-  void CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
-
-  // Get saved OpBuildTask in OpExecutor and build all the kernels together in PyNative mode.
-  void CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpBuildTask>> &build_tasks);
-
-  // In PyNative mode, the size of single op cache list will be increasing, which lead to memory cost increasing,
-  // so the latest single op cache should be erased when cache list size exceeds threshold value.
-  void EraseSingleOpCache(const GraphInfo &graph_info) const;
-
-  // Execute OpBuildTask and OpRunTask when the OpExecutor queue is full in PyNative mode.
-  void BatchBuildCallback();
-
-  // Run op or dispatch  build task and run task.
-  void RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
-                 const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
-
-  // Dispatch task and execute the task in another thread.
-  void DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, const OpCompilerInfoPtr &op_compiler_info,
-                      const session::BackendOpRunInfoPtr &op_run_info);
-
   void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                            const VectorRef &args, VectorRef *outputs) override;
   // Split complete kernel graph to single op graph in PyNative back
@@ -113,17 +93,11 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   void RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                         const VectorRef &args, VectorRef *outputs);
-  void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) const;
-
-  void ReleaseForwardOutput(const std::vector<TensorPtr> &input_tensors);
-
-  void OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> &context);
 
   // Cache output tensor ref count of kernels for back propagation graph in PyNative mode.
   std::map<GraphId, std::map<KernelWithIndex, size_t>> cnode_ref_counts_;
 
-  // Cache forward op output value node tensor ref count of kernels for back propagation graph in PyNative mode.
-  std::map<std::string, size_t> forward_op_output_tensor_id_;
+  pynative::OpRunner op_runner_;
 };
 using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 }  // namespace compile
