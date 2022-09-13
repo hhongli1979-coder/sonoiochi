@@ -154,8 +154,7 @@ class MSPhiloxRandom {
     (*key)[kIndex0] += kMSPhiloxW32A;
     (*key)[kIndex1] += kMSPhiloxW32B;
   }
-
- private:
+  
   ResType counter_;
   Key key_;
 };
