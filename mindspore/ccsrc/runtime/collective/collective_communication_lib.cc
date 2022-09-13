@@ -55,11 +55,39 @@ uint32_t CollectiveCommunicationLib::GetRankId(const std::string &group_name) {
   return group->GetGroupRank(global_rank_id_);
 }
 
+uint32_t CollectiveCommunicationLib::GetLocalRankId(const std::string &group_name) {
+  CHECK_RET(groups_.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  auto group = groups_[group_name];
+  CHECK_IF_NULL(group);
+  return group->GetGroupRank(global_rank_id_);
+}
+
+uint32_t CollectiveCommunicationLib::GetLocalGroupSize(const std::string &group_name) {
+  CHECK_RET(groups_.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  auto group = groups_[group_name];
+  CHECK_IF_NULL(group);
+  return group->group_size();
+}
+
 uint32_t CollectiveCommunicationLib::GetGroupSize(const std::string &group_name) {
   CHECK_RET(groups_.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
   auto group = groups_[group_name];
   CHECK_IF_NULL(group);
   return group->group_size();
+}
+
+uint32_t CollectiveCommunicationLib::GetWorldRankFromGroupRank(const std::string &group_name, uint32_t local_rank){
+  CHECK_RET(groups_.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  auto group = groups_[group_name];
+  CHECK_IF_NULL(group);
+  return group->GetGlobalRank(local_rank);
+}
+
+uint32_t CollectiveCommunicationLib::GetGroupRankFromWorldRank(uint32_t global_rank, const std::string &group_name){
+  CHECK_RET(groups_.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  auto group = groups_[group_name];
+  CHECK_IF_NULL(group);
+  return group->GetGroupRank(global_rank);
 }
 
 CommunicationGroupPtr CollectiveCommunicationLib::GetGroup(const std::string &group_name) {

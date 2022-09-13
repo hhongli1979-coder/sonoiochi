@@ -77,13 +77,7 @@ class AllGatherNet(nn.Cell):
     def __init__(self, input_channel, out_channel):
         super(AllGatherNet, self).__init__()
         self.dense = Dense(input_channel, out_channel)
-        if GlobalComm.BACKEND is Backend.HCCL:
-            self.allgather = AllGather(group=HCCL_WORLD_COMM_GROUP)
-        elif GlobalComm.BACKEND is Backend.NCCL:
-            self.allgather = AllGather(group=NCCL_WORLD_COMM_GROUP)
-        else:
-            self.allgather = AllGather()
-
+        self.allgather = AllGather()
         self.relu = ReLU()
 
     def construct(self, x):

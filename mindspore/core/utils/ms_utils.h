@@ -121,6 +121,8 @@ static inline bool UseMPI() {
   return false;
 }
 
+static inline bool host_distribute() { return !common::GetEnv("MS_ROLE").empty() || common::UseMPI(); }
+
 template <typename T>
 bool IsEqual(const T *a, const T *b) {
   if (a == b) {

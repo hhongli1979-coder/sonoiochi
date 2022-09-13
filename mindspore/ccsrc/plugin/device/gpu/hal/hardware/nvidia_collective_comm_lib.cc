@@ -21,13 +21,14 @@ namespace device {
 namespace gpu {
 NvidiaCollectiveCommLib::NvidiaCollectiveCommLib() { global_group_name_ = kNCCLGlobalGroupName; }
 
-bool NvidiaCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size) {
+bool NvidiaCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
   if (initialized_) {
     return false;
   }
 
   global_rank_id_ = global_rank;
   global_rank_size_ = global_rank_size;
+  local_rank_id_ = local_rank_id;
   initialized_ = true;
   finalized_ = false;
   return true;

@@ -143,12 +143,17 @@ bool CollectiveManager::Initialize() {
   device_type_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   MS_LOG(INFO) << "Start initializing collective communication for backend: " << device_type_ << "...";
 
-  if (device_type_ == kAscendDevice) {
-    MS_LOG(WARNING) << "The Ascend backend is not supported by CollectiveManager for now. So the collcetive "
-                       "communication lib will be replaced by library on host side.";
-    device_lib_supported_ = false;
+  if (!common::host_distribute()) {
+    if (!InitDeviceCommLib()) {
+      MS_LOG(ERROR) << "Failed to initialize device communication library.";
+      return false;
+    }
+    MS_LOG(INFO) << "End initializing collective communication for backend: " << device_type_;
+    inited_ = true;
+    finalized_ = false;
+    need_reinit_ = false;
+    return true;
   }
-
   // Step 1: Initialize host side collective communication.
   if (!InitHostCommlib()) {
     MS_LOG(ERROR) << "Failed to initialize host communication library.";
@@ -186,6 +191,14 @@ bool CollectiveManager::Initialize() {
 
 bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
                                                  const std::vector<uint32_t> &group_ranks) {
+  if (!common::host_distribute()) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    if (!device_comm_lib_instance_->CreateDeviceCommunicationGroup(group_name, group_ranks)) {
+      MS_LOG(ERROR) << "Failed to create device communication group " << group_name << " on device side.";
+      return false;
+    }
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   // Step 1: Create communication group on host side if.
@@ -240,12 +253,19 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   const int64_t kTimeToWait = 600;
   // Initialize communication group on the device side in thread with timeout limit.
   ret = ExecuteFuncInThread(init_device_comm_group_func, kTimeToWait);
-
   MS_LOG(INFO) << "End initialize communication group on the device side.";
   return ret;
 }
 
 bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name) {
+  if(!common::host_distribute()){
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    if (!device_comm_lib_instance_->DestroyDeviceCommunicationGroup(group_name)) {
+      MS_LOG(ERROR) << "Failed to destroy communication group of " << group_name << " on the device side.";
+      return false;
+    }
+  }
+
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
   if (!host_comm_lib_instance_->DestroyCommunicationGroup(group_name)) {
     MS_LOG(ERROR) << "Failed to destroy communication group of " << group_name << " on the host side.";
@@ -261,13 +281,57 @@ bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name)
 }
 
 uint32_t CollectiveManager::GetRankId(const std::string &group_name) {
+  if (!common::host_distribute()) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    return device_comm_lib_instance_->GetRankId(group_name);
+  }
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
   return host_comm_lib_instance_->GetRankId(group_name);
 }
 
 uint32_t CollectiveManager::GetGroupSize(const std::string &group_name) {
+  if (!common::host_distribute()) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    return device_comm_lib_instance_->GetGroupSize(group_name);
+  }
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
   return host_comm_lib_instance_->GetGroupSize(group_name);
+}
+
+uint32_t CollectiveManager::GetLocalRankId(const std::string &group_name) {
+  if (!common::host_distribute()) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    return device_comm_lib_instance_->GetLocalRankId(group_name);
+  }
+  MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
+  return host_comm_lib_instance_->GetLocalRankId(group_name);
+}
+
+uint32_t CollectiveManager::GetLocalGroupSize(const std::string &group_name) {
+  if (!common::host_distribute()) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    return device_comm_lib_instance_->GetGroupSize(group_name);
+  }
+  MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
+  return host_comm_lib_instance_->GetGroupSize(group_name);
+}
+
+uint32_t CollectiveManager::GetWorldRankFromGroupRank(const std::string &group_name, uint32_t local_rank) {
+  if (!common::host_distribute()) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    return device_comm_lib_instance_->GetWorldRankFromGroupRank(group_name, local_rank);
+  }
+  MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
+  return host_comm_lib_instance_->GetWorldRankFromGroupRank(group_name, local_rank);
+}
+
+uint32_t CollectiveManager::GetGroupRankFromWorldRank(uint32_t global_rank, const std::string &group_name) {
+  if (!common::host_distribute()) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    return device_comm_lib_instance_->GetGroupRankFromWorldRank(global_rank, group_name);
+  }
+  MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
+  return host_comm_lib_instance_->GetGroupRankFromWorldRank(global_rank, group_name);
 }
 
 bool CollectiveManager::Finalize() {
@@ -276,6 +340,12 @@ bool CollectiveManager::Finalize() {
   }
 
   std::function<bool()> finalize_func = [&, this]() {
+    if (!common::host_distribute()) {
+      MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+      if (!device_comm_lib_instance_->Finalize()) {
+        MS_LOG(WARNING) << "Failed to finalize device communication library.";
+      }
+    }
     MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
     if (!host_comm_lib_instance_->Finalize()) {
       MS_LOG(WARNING) << "Failed to finalize host communication library.";
@@ -372,7 +442,7 @@ bool CollectiveManager::InitDeviceCommLib() {
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
 
   MS_LOG(INFO) << "Start initializing communication library on device side...";
-  if (!device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_)) {
+  if (!device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, local_rank_id_)) {
     MS_LOG(ERROR) << "Failed to initialize communication library on device side.";
     return false;
   }
