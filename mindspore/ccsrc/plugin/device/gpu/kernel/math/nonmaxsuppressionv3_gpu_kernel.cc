@@ -79,6 +79,7 @@ bool NonMaxSuppressionV3GpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   if (!is_match) {
     return false;
   }
+  is_need_retrieve_output_shape_ = true;
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
   Resize(base_operator, inputs, outputs);
@@ -121,8 +122,6 @@ int NonMaxSuppressionV3GpuKernelMod::Resize(const BaseOperatorPtr &base_operator
 void NonMaxSuppressionV3GpuKernelMod::SyncData() {
   std::vector<int64_t> shape = outputs_[0]->GetShapeVector();
   auto dyn_out = helper_ptr_->GetOutputTensorInfo();
-  MS_EXCEPTION_IF_CHECK_FAIL(dyn_out.shapes.size() == 1 && dyn_out.shapes[0].size() == 1,
-                                  "NonMaxSuppressionV3 output info error.");
   shape[0] = dyn_out.shapes[0][0];
   outputs_[0]->SetShapeVector(std::vector<int64_t>(shape.begin(), shape.end()));
 }
