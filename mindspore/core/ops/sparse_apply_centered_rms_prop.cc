@@ -79,6 +79,23 @@ abstract::ShapePtr SparseApplyCenteredRMSPropInferShape(const PrimitivePtr &prim
                              << "', grad.shape[0] must be equal to indices.shape[0], but got grad_shape[0]: "
                              << grad_shape[0] << " indices_shape[0]: " << indices_shape[0] << ".";
   }
+
+  // The value range of indices must be less than the size of the first dimension of grad
+  auto input_indices = input_args[kInputIndex9];
+  MS_EXCEPTION_IF_NULL(input_indices);
+  auto indices_value = input_indices->BuildValue();
+  MS_EXCEPTION_IF_NULL(indices_value);
+  if (input_indices->isa<abstract::AbstractTensor>()) {
+    if (indices_value->isa<tensor::Tensor>()) {
+      auto indices_int = CheckAndConvertUtils::CheckTensorIntValue("indices", indices_value, primitive->name());
+      for (unsigned int i = 1; i < indices_shape[0]; i++) {
+        if (indices_int[i] >= grad_shape[0]) {
+          MS_EXCEPTION(ValueError) << primitive->name() << " the value range of indices is [0, " << (grad_shape[0] - 1)
+                                   << "], but it is actually " << indices_int;
+        }
+      }
+    }
+  }
   return std::make_shared<abstract::Shape>(var_shape);
 }
 

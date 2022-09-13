@@ -8891,21 +8891,21 @@ class SparseApplyCenteredRMSProp(Primitive):
 
     .. math::
         \begin{array}{l}
-            \text { mean_square }=\text { decay } * \text { mean_square }+(1-\text { decay }) *
-            \text { gradient }^{2} \\
-            \text { mean_grad }=\text { decay } * \text { mean_grad }+(1-\text { decay }) *
-            \text { gradient } \\
-            \text { Delta }=l r * \frac{\text { gradient }}{\sqrt{\text { mean_square }+
-            \text { epsilon-mean_grad }^{2}}} \\
+            \text { ms }=\text { rho } * \text { ms }+(1-\text { rho }) *
+            \text { mg }^{2} \\
+            \text { mg }=\text { rho } * \text { mg }+(1-\text { rho }) *
+            \text { mg } \\
+            \text { mom }=l r * \frac{\text { mg }}{\sqrt{\text { ms }+
+            \text { epsilon - mg }^{2}}} \\
             \text { ms }<-\text { rho } * \text { ms }_{t-1}+(1-\text { rho }) * \text { grad } * \text { grad } \\
             \text { mom }<-\text { momentum } * \text { mom }_{t-1}+\operatorname{lr} *
-            \frac{\text { grad }}{\sqrt{\text { ms+epsilon }}} \\
+            \frac{\text { grad }}{\sqrt{\text { ms + epsilon }}} \\
             \text { var }<-\text { var }-\text { mom }
         \end{array}
 
     .. warning::
-        In dense implementation of this algorithm, `mean_gradient`, `mean_square`, and `moment` will update
-        even if the `grad` is zero. But in this sparse implementation, `mean_gradient`, `mean_square`, and `moment`
+        In dense implementation of this algorithm, `mg`, `ms`, and `momentum` will update
+        even if the `grad` is zero. But in this sparse implementation, `mg`, `ms`, and `momentum`
         will not update in iterations during which the `grad` is zero.
 
     Args:
@@ -8913,12 +8913,11 @@ class SparseApplyCenteredRMSProp(Primitive):
                             Otherwise the behavior is undefined, but may exhibit less contention. Default: False.
 
     Inputs:
-        - **var** (Parameter) - Variable tensor to be updated. The data type must be int8, int16, int32, int64,
-          uint8, uint16, uint32, uint64, float16, float32 or float64.
-          The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **mg** (Parameter) - Mean gradients. Must have the same shape and dtype as `var`.
-        - **ms** (Parameter) - Mean square gradients. Must have the same shape and dtype as `var`.
-        - **mom** (Parameter) - Delta of `var`. Must have the same shape and dtype as `var`.
+        - **var** (Tensor) - The data type must be int8, int16, int32, int64, uint8, uint16, uint32, uint64, float16,
+          float32 or float64. The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
+        - **mg** (Tensor) - Mean gradients. Must have the same shape and dtype as `var`.
+        - **ms** (Tensor) - Mean square gradients. Must have the same shape and dtype as `var`.
+        - **mom** (Tensor) - Delta of `var`. Must have the same shape and dtype as `var`.
         - **lr** (Union[Number, Tensor]) - Learning rate. Must be a float number or a scalar tensor.
           Must have the same type as `var`.
         - **rho** (Union[Number, Tensor]) - Decay rate. Must be a float number or a scalar tensor.
@@ -8993,6 +8992,7 @@ class SparseApplyCenteredRMSProp(Primitive):
                                         'epsilon', 'grad', 'indices'],
                                 outputs=['var'])
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.set_const_input_indexes([9])
 
 
 class ApplyKerasMomentum(Primitive):
