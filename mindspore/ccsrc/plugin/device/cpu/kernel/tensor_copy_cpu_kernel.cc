@@ -18,36 +18,63 @@
 #include <algorithm>
 #include <functional>
 #include "kernel/common_utils.h"
+#include <complex>
+#include <map>
+#include <functional>
 
 namespace mindspore {
 namespace kernel {
-void TensorCopyCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-
-  auto input_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  auto input_shapes = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
-  auto output_shapes = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  if ((input_type != output_type) || (input_shapes != output_shapes)) {
-    MS_LOG(EXCEPTION) << "The input and output check invalid, kernel: " << kernel_node->fullname_with_scope();
-  }
-
-  auto copy_size = GetTypeByte(TypeIdToType(input_type));
-  copy_size = std::accumulate(input_shapes.begin(), input_shapes.end(), copy_size, std::multiplies<size_t>());
-
-  input_size_list_.push_back(copy_size);
-  output_size_list_.push_back(copy_size);
+namespace {
+  constexpr size_t ktInput = 0;
+  constexpr size_t ktOutput = 0;
+  using complex64 = std::complex<float>;
+  using complex128 = std::complex<double>;
 }
 
-bool TensorCopyCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+bool TensorCopyCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                  const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs){
+ MS_EXCEPTION_IF_NULL(base_operator);
+ kernel_name_ = base_operator->name();
+ auto input_shape = inputs[ktInput]->GetShapeVector();
+ auto output_shape = outputs[ktOutput]->GetShapeVector();
+ auto input_type = inputs[ktInput]->GetDtype();
+ auto output_type = inputs[ktOutput]->GetDtype();
+
+ auto copy_size = GetTypeByte(TypeIdToType(input_type));
+ copy_size = std::accumulate(input_shape.begin(), input_shape.end(), copy_size, std::multiplies<size_t>());
+
+ input_size_list_.push_back(copy_size);
+ output_size_list_.push_back(copy_size);
+
+ if ((input_type != output_type) || (input_shape != output_shape)) {
+    MS_LOG(ERROR) << "The input and output check invalid, kernel: " << kernel_name_;
+    return false;
+  }
+  return true;
+}
+
+int TensorCopyCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                    const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs,
+                                    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost){
+  int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  if (ret != 0) {
+    return ret;
+  }
+  return 0;
+}
+
+template <typename T, typename S>
+bool TensorCopyCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                     const std::vector<kernel::AddressPtr> & /* workspace */,
                                     const std::vector<kernel::AddressPtr> &outputs) {
-  auto input = GetDeviceAddress<void>(inputs, 0);
-  auto output = GetDeviceAddress<void>(outputs, 0);
+  auto input = GetDeviceAddress<T>(inputs, 0);
+  auto output = GetDeviceAddress<S>(outputs, 0);
 
   auto ret = memcpy_s(output, outputs[0]->size, input, inputs[0]->size);
   if (ret != EOK) {
-    MS_LOG(EXCEPTION) << "Output memcpy error: " << ret;
+    MS_LOG(ERROR) << "Output memcpy error: " << ret;
   }
   return true;
 }
