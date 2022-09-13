@@ -60,19 +60,6 @@ AbstractBasePtr TensorMoveInfer(const abstract::AnalysisEnginePtr &, const Primi
   auto infer_shape = TensorMoveInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-void TensorMove::Init(const int64_t axis, const std::string reduction) {
-  this->set_axis(axis);
-  this->set_reduction(reduction);
-}
-void TensorMove::set_axis(const int64_t axis) { (void)AddAttr(kAxis, api::MakeValue(axis)); }
-int64_t TensorMove::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
-void TensorMove::set_reduction(const std::string reduction) {
-  (void)this->AddAttr(kReduction, api::MakeValue(reduction));
-}
-std::string TensorMove::get_reduction() const {
-  auto value_ptr = GetAttr(kReduction);
-  return GetValue<std::string>(value_ptr);
-}
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorMove, prim::kPrimTensorMove, TensorMoveInfer,
                              nullptr, true);
 }  // namespace ops

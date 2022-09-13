@@ -35,20 +35,6 @@ class MIND_API TensorMove : public BaseOperator {
   TensorMove() : BaseOperator(kNameTensorMove) {
     InitIOName({"input"}, {"output"});
   }
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.TensorScatterElements for the inputs.
-  void Init(const int64_t axis = 0, const std::string reduction = "none");
-  /// \brief Set axis.
-  void set_axis(const int64_t axis);
-  /// \brief Get axis.
-  ///
-  /// \return axis.
-  int64_t get_axis() const;
-  /// \brief Set reduction.
-  void set_reduction(const std::string reduction);
-  /// \brief Get reduction.
-  ///
-  /// \return reduction.
-  std::string get_reduction() const;
 };
 abstract::AbstractBasePtr TensorMoveInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                      const std::vector<abstract::AbstractBasePtr> &input_args);
