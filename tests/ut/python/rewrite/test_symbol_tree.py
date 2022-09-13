@@ -105,44 +105,32 @@ def test_insert_node():
     """
     stree, _, relu1, relu2 = create_symbol_tree()
     construct_ast: ast.FunctionDef = getattr(stree, "_root_ast")
-    providers = getattr(getattr(stree, "_topo_mgr"), "_target_provider")
-    consumers = getattr(getattr(stree, "_topo_mgr"), "_target_consumer")
-    providers_len = len(providers)
-    consumers_len = len(consumers)
     assert get_symbol_tree_nodes_count(stree) == 7
     assert len(construct_ast.body) == 6
-    assert len(relu1.get_targets()) == 1
+    assert len(relu1.targets) == 1
     assert len(relu2.get_normalized_args().values()) == 1
-    assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
+    assert relu1.targets[0] == list(relu2.get_normalized_args().values())[0]
     input1 = 1
     node = Node.create_call_buildin_op(Add(), None, [ScopedValue.create_naming_value('x')],
-                                       ScopedValue.create_naming_value('new_conv'),
+                                       ScopedValue.create_naming_value('new_add'),
                                        [ScopedValue.create_naming_value('x'),
                                         ScopedValue.create_variable_value(input1)], {},
-                                       'new_conv')
+                                       'new_add')
     position = stree.before(relu2)
     node = stree.insert_node(position, node)
     # check nodes size
     assert get_symbol_tree_nodes_count(stree) == 8
     # check args
     assert len(relu2.get_normalized_args().values()) == 1
-    assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
+    assert relu1.targets[0] == list(relu2.get_normalized_args().values())[0]
     assert len(node.get_normalized_args().values()) == 2
     assert list(node.get_normalized_args().values())[0] == ScopedValue.create_naming_value('x')
     assert list(node.get_normalized_args().values())[1].type == ValueType.IntValue
-    # check provider
-    assert len(providers) == providers_len + 1
-    assert len(node.get_targets()) == 1
-    assert providers.get(node.get_targets()[0])[0] == node
-    assert providers.get(node.get_targets()[0])[1] == 0
-    # check consumer
-    assert len(consumers) == consumers_len + 1
-    assert consumers.get(list(node.get_normalized_args().values())[1]) is not None
     # check inputs
-    assert len(relu2.get_inputs()) == 1
-    assert relu2.get_inputs()[0] == relu1
-    assert len(node.get_inputs()) == 1
-    assert node.get_inputs()[0].get_node_type() == NodeType.Input
+    assert len(relu2.inputs) == 1
+    assert relu2.inputs[0] == relu1
+    assert len(node.inputs) == 2
+    assert node.inputs[0].node_type == NodeType.CallCell
     # check ast
     node_ast = node.get_ast()
     assert isinstance(node_ast, ast.Assign)
@@ -185,38 +173,38 @@ def test_set_node_arg():
     """
     stree, bn, relu1, relu2 = create_symbol_tree()
     assert get_symbol_tree_nodes_count(stree) == 7
-    assert len(bn.get_targets()) == 1
-    bn_output = bn.get_targets()[0]
+    assert len(bn.targets) == 1
+    bn_output = bn.targets[0]
     # check bn topological order
-    assert len(stree.get_node_users(bn)) == 1
-    assert stree.get_node_users(bn)[0][0] == relu1
+    assert len(bn.outputs) == 1
+    assert bn.outputs[0] == relu1
     # check relu1 topological order
-    assert len(stree.get_node_inputs(relu1)) == 1
-    assert stree.get_node_inputs(relu1)[0] == bn
-    assert len(stree.get_node_users(relu1)) == 1
-    assert stree.get_node_users(relu1)[0][0] == relu2
+    assert len(relu1.inputs) == 1
+    assert relu1.inputs[0] == bn
+    assert len(relu1.outputs) == 1
+    assert relu1.outputs[0] == relu2
     # check relu2 topological order
-    assert len(stree.get_node_inputs(relu2)) == 1
-    assert stree.get_node_inputs(relu2)[0] == relu1
+    assert len(relu2.inputs) == 1
+    assert relu2.inputs[0] == relu1
     # check relu1 and relu2 edge
-    assert len(relu1.get_targets()) == 1
+    assert len(relu1.targets) == 1
     assert len(relu2.get_normalized_args().values()) == 1
-    assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
+    assert relu1.targets[0] == list(relu2.get_normalized_args().values())[0]
 
-    stree.set_node_arg(relu2, 0, bn_output)
+    relu2.set_arg_by_node(0, bn, 0)
     # check bn topological order
-    assert len(stree.get_node_users(bn)) == 2
-    assert stree.get_node_users(bn)[0][0] == relu1
-    assert stree.get_node_users(bn)[1][0] == relu2
+    assert len(bn.outputs) == 2
+    assert bn.outputs[0] == relu1
+    assert bn.outputs[1] == relu2
     # check relu1 topological order
-    assert len(stree.get_node_inputs(relu1)) == 1
-    assert stree.get_node_inputs(relu1)[0] == bn
-    assert len(stree.get_node_users(relu1)) == 0
+    assert len(relu1.inputs) == 1
+    assert relu1.inputs[0] == bn
+    assert len(relu1.outputs) == 0
     # check relu2 topological order
-    assert len(stree.get_node_inputs(relu2)) == 1
-    assert stree.get_node_inputs(relu2)[0] == bn
+    assert len(relu2.inputs) == 1
+    assert relu2.inputs[0] == bn
     # check bn and relu2 edge
-    assert len(relu1.get_targets()) == 1
+    assert len(relu1.targets) == 1
     assert len(relu2.get_normalized_args().values()) == 1
     assert bn_output == list(relu2.get_normalized_args().values())[0]
     # check ast
@@ -237,38 +225,38 @@ def test_set_node_arg_by_node():
     """
     stree, bn, relu1, relu2 = create_symbol_tree()
     assert get_symbol_tree_nodes_count(stree) == 7
-    assert len(bn.get_targets()) == 1
-    bn_output = bn.get_targets()[0]
+    assert len(bn.targets) == 1
+    bn_output = bn.targets[0]
     # check bn topological order
-    assert len(stree.get_node_users(bn)) == 1
-    assert stree.get_node_users(bn)[0][0] == relu1
+    assert len(bn.outputs) == 1
+    assert bn.outputs[0] == relu1
     # check relu1 topological order
-    assert len(stree.get_node_inputs(relu1)) == 1
-    assert stree.get_node_inputs(relu1)[0] == bn
-    assert len(stree.get_node_users(relu1)) == 1
-    assert stree.get_node_users(relu1)[0][0] == relu2
+    assert len(relu1.inputs) == 1
+    assert relu1.inputs[0] == bn
+    assert len(relu1.outputs) == 1
+    assert relu1.outputs[0] == relu2
     # check relu2 topological order
-    assert len(stree.get_node_inputs(relu2)) == 1
-    assert stree.get_node_inputs(relu2)[0] == relu1
+    assert len(relu2.inputs) == 1
+    assert relu2.inputs[0] == relu1
     # check relu1 and relu2 edge
-    assert len(relu1.get_targets()) == 1
+    assert len(relu1.targets) == 1
     assert len(relu2.get_normalized_args().values()) == 1
-    assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
+    assert relu1.targets[0] == list(relu2.get_normalized_args().values())[0]
 
-    stree.set_node_arg_by_node(relu2, 0, bn)
+    relu2.set_arg_by_node(0, bn)
     # check bn topological order
-    assert len(stree.get_node_users(bn)) == 2
-    assert stree.get_node_users(bn)[0][0] == relu1
-    assert stree.get_node_users(bn)[1][0] == relu2
+    assert len(bn.outputs) == 2
+    assert bn.outputs[0] == relu1
+    assert bn.outputs[1] == relu2
     # check relu1 topological order
-    assert len(stree.get_node_inputs(relu1)) == 1
-    assert stree.get_node_inputs(relu1)[0] == bn
-    assert len(stree.get_node_users(relu1)) == 0
+    assert len(relu1.inputs) == 1
+    assert relu1.inputs[0] == bn
+    assert len(relu1.outputs) == 0
     # check relu2 topological order
-    assert len(stree.get_node_inputs(relu2)) == 1
-    assert stree.get_node_inputs(relu2)[0] == bn
+    assert len(relu2.inputs) == 1
+    assert relu2.inputs[0] == bn
     # check bn and relu2 edge
-    assert len(relu1.get_targets()) == 1
+    assert len(relu1.targets) == 1
     assert len(relu2.get_normalized_args().values()) == 1
     assert bn_output == list(relu2.get_normalized_args().values())[0]
     # check ast
@@ -283,29 +271,26 @@ def test_set_node_arg_by_node():
 
 def test_erase_succeed():
     """
-    Feature: Python api erase_node of SymbolTree of Rewrite.
-    Description: Call erase_node to erase a node from SymbolTree.
+    Feature: Python api erase of SymbolTree of Rewrite.
+    Description: Call erase to erase a node from SymbolTree.
     Expectation: Success.
     """
     stree, bn, relu1, relu2 = create_symbol_tree()
     construct_ast: ast.FunctionDef = getattr(stree, "_root_ast")
-    providers = getattr(getattr(stree, "_topo_mgr"), "_target_provider")
-    providers_len = len(providers)
     assert get_symbol_tree_nodes_count(stree) == 7
     assert len(construct_ast.body) == 6
 
-    stree.set_node_arg_by_node(relu2, 0, bn)
+    relu2.set_arg_by_node(0, bn)
     stree.erase_node(relu1)
 
     assert get_symbol_tree_nodes_count(stree) == 6
-    assert len(providers) == providers_len - 1
     assert len(construct_ast.body) == 5
 
 
 def test_erase_failed():
     """
-    Feature: Python api erase_node of SymbolTree of Rewrite.
-    Description: Call erase_node to erase a node from SymbolTree which is not isolated.
+    Feature: Python api erase of SymbolTree of Rewrite.
+    Description: Call erase to erase a node from SymbolTree which is not isolated.
     Expectation: Failure.
     """
     stree, _, relu1, _ = create_symbol_tree()
@@ -330,32 +315,32 @@ def test_replace_one_to_one():
 
     new_conv = Conv2d(16, 16, 5)
     new_conv_node = NodeApi.create_call_cell(new_conv, [ScopedValue.create_naming_value("new_conv")],
-                                             bn.get_targets()).get_handler()
-    new_conv_node = stree.replace(relu1, [new_conv_node])
+                                             bn.targets).get_handler()
+    new_conv_node = stree.replace_node(relu1, [new_conv_node])
     assert get_symbol_tree_nodes_count(stree) == 7
     # check ast
     assert len(construct_ast.body) == 6
     node_ast: ast.Assign = construct_ast.body[2]
     func_ast: ast.Attribute = node_ast.value.func
-    assert func_ast.attr == new_conv_node.get_name()
+    assert func_ast.attr == new_conv_node.name
     # check bn topological order
-    assert len(stree.get_node_users(bn)) == 1
-    assert stree.get_node_users(bn)[0][0] == new_conv_node
+    assert len(bn.outputs) == 1
+    assert bn.outputs[0] == new_conv_node
     # check new_conv_node topological order
-    assert len(stree.get_node_inputs(new_conv_node)) == 1
-    assert stree.get_node_inputs(new_conv_node)[0] == bn
-    assert len(stree.get_node_users(new_conv_node)) == 1
-    assert stree.get_node_users(new_conv_node)[0][0] == relu2
+    assert len(new_conv_node.inputs) == 1
+    assert new_conv_node.inputs[0] == bn
+    assert len(new_conv_node.outputs) == 1
+    assert new_conv_node.outputs[0] == relu2
     # check relu2 topological order
-    assert len(stree.get_node_inputs(relu2)) == 1
-    assert stree.get_node_inputs(relu2)[0] == new_conv_node
+    assert len(relu2.inputs) == 1
+    assert relu2.inputs[0] == new_conv_node
     # check arg edge
-    assert len(bn.get_targets()) == 1
+    assert len(bn.targets) == 1
     assert len(new_conv_node.get_normalized_args().values()) == 1
-    assert bn.get_targets()[0] == list(new_conv_node.get_normalized_args().values())[0]
-    assert len(new_conv_node.get_targets()) == 1
+    assert bn.targets[0] == list(new_conv_node.get_normalized_args().values())[0]
+    assert len(new_conv_node.targets) == 1
     assert len(relu2.get_normalized_args().values()) == 1
-    assert new_conv_node.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
+    assert new_conv_node.targets[0] == list(relu2.get_normalized_args().values())[0]
 
 
 def test_replace_one_to_one_with_same_arg_and_target():
@@ -372,7 +357,7 @@ def test_replace_one_to_one_with_same_arg_and_target():
     new_conv = Conv2d(16, 16, 5)
     new_conv_node = NodeApi.create_call_cell(new_conv, [ScopedValue.create_naming_value("x_2")],
                                              [ScopedValue.create_naming_value("x_2")], name="new_conv").get_handler()
-    stree.replace(relu1, [new_conv_node])
+    stree.replace_node(relu1, [new_conv_node])
     assert new_conv_node.get_args()[0].value == "x_2"
     assert get_symbol_tree_nodes_count(stree) == 7
     assert stree.get_node("new_conv")
@@ -390,10 +375,10 @@ def test_replace_one_to_multi():
     assert get_symbol_tree_nodes_count(stree) == 7
 
     new_conv_node = NodeApi.create_call_cell(Conv2d(16, 16, 5), [ScopedValue.create_naming_value("new_conv")],
-                                             bn.get_targets()).get_handler()
+                                             bn.targets).get_handler()
     new_relu_node = NodeApi.create_call_cell(ReLU(), [ScopedValue.create_naming_value("new_relu")],
-                                             new_conv_node.get_targets()).get_handler()
-    new_relu_node = stree.replace(relu1, [new_relu_node, new_conv_node])
+                                             new_conv_node.targets).get_handler()
+    new_relu_node = stree.replace_node(relu1, [new_conv_node, new_relu_node])
     new_conv_node = new_relu_node.get_inputs()[0]
 
     assert get_symbol_tree_nodes_count(stree) == 8
@@ -401,38 +386,38 @@ def test_replace_one_to_multi():
     assert len(construct_ast.body) == 7
     new_conv_ast: ast.Assign = construct_ast.body[2]
     new_conv_func_ast: ast.Attribute = new_conv_ast.value.func
-    assert new_conv_func_ast.attr == new_conv_node.get_name()
+    assert new_conv_func_ast.attr == new_conv_node.name
     new_relu_ast: ast.Assign = construct_ast.body[3]
     new_relu_func_ast: ast.Attribute = new_relu_ast.value.func
-    assert new_relu_func_ast.attr == new_relu_node.get_name()
+    assert new_relu_func_ast.attr == new_relu_node.name
     # check bn topological order
-    assert len(stree.get_node_users(bn)) == 1
-    assert stree.get_node_users(bn)[0][0] == new_conv_node
+    assert len(bn.outputs) == 1
+    assert bn.outputs[0] == new_conv_node
     # check new_conv_node topological order
-    assert len(stree.get_node_inputs(new_conv_node)) == 1
-    assert stree.get_node_inputs(new_conv_node)[0] == bn
-    assert len(stree.get_node_users(new_conv_node)) == 1
-    assert stree.get_node_users(new_conv_node)[0][0] == new_relu_node
+    assert len(new_conv_node.inputs) == 1
+    assert new_conv_node.inputs[0] == bn
+    assert len(new_conv_node.outputs) == 1
+    assert new_conv_node.outputs[0] == new_relu_node
     # check new_relu_node topological order
-    assert len(stree.get_node_inputs(new_relu_node)) == 1
-    assert stree.get_node_inputs(new_relu_node)[0] == new_conv_node
-    assert len(stree.get_node_users(new_relu_node)) == 1
-    assert stree.get_node_users(new_relu_node)[0][0] == relu2
+    assert len(new_relu_node.inputs) == 1
+    assert new_relu_node.inputs[0] == new_conv_node
+    assert len(new_relu_node.outputs) == 1
+    assert new_relu_node.outputs[0] == relu2
     # check relu2 topological order
-    assert len(stree.get_node_inputs(relu2)) == 1
-    assert stree.get_node_inputs(relu2)[0] == new_relu_node
+    assert len(relu2.inputs) == 1
+    assert relu2.inputs[0] == new_relu_node
     # check arg edge
-    assert len(bn.get_targets()) == 1
+    assert len(bn.targets) == 1
     assert len(new_conv_node.get_normalized_args().values()) == 1
-    assert bn.get_targets()[0] == list(new_conv_node.get_normalized_args().values())[0]
+    assert bn.targets[0] == list(new_conv_node.get_normalized_args().values())[0]
 
-    assert len(new_conv_node.get_targets()) == 1
+    assert len(new_conv_node.targets) == 1
     assert len(new_relu_node.get_normalized_args().values()) == 1
-    assert new_conv_node.get_targets()[0] == list(new_relu_node.get_normalized_args().values())[0]
+    assert new_conv_node.targets[0] == list(new_relu_node.get_normalized_args().values())[0]
 
-    assert len(new_relu_node.get_targets()) == 1
+    assert len(new_relu_node.targets) == 1
     assert len(relu2.get_normalized_args().values()) == 1
-    assert new_relu_node.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
+    assert new_relu_node.targets[0] == list(relu2.get_normalized_args().values())[0]
 
 
 def test_set_saved_file_name():
@@ -460,7 +445,7 @@ def test_save_network_to_file():
     Expectation: Success.
     """
     stree, bn, relu1, relu2 = create_symbol_tree()
-    stree.set_node_arg_by_node(relu2, 0, bn)
+    relu2.set_arg_by_node(0, bn)
     stree.erase_node(relu1)
 
     stree.set_saved_file_name("new_network.py")

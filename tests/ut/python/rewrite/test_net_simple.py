@@ -100,7 +100,7 @@ def add_my_cell_after_x_12(stree: SymbolTree):
             break
 
 
-def erase_node_x_11(stree: SymbolTree):
+def erase_node_fc3(stree: SymbolTree):
     return_node = None
     for node in stree.nodes():
         if node.get_targets() is None:
@@ -112,16 +112,16 @@ def erase_node_x_11(stree: SymbolTree):
         if targets is None:
             continue
         assert targets[0].type == ValueType.NamingValue
-        target = str(targets[0])
-        if target == "x_11":
-            stree.set_output(0, "x_10")
-            stree.erase_node(node)
+        if node.get_name() == "fc3":
+            for n in node.get_users():
+                n.set_arg_by_node(0, node.get_inputs()[0])
+            stree.erase(node)
             break
 
 
 def transform(stree: SymbolTree):
     add_conv_before_flatten(stree)
-    erase_node_x_11(stree)
+    erase_node_fc3(stree)
 
 
 def test_simple_net():

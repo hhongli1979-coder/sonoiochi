@@ -48,7 +48,7 @@ class SymbolTreeDumper:
         inputs = self._symbol_tree.get_inputs()
         self._dump_buffer += f"#Inputs num     : {len(inputs)}\n"
         for single_input in inputs:
-            targets = single_input.get_targets()
+            targets = single_input.targets
             if len(targets) != 1:
                 raise RuntimeError("Only support one output per node now")
             target: ScopedValue = targets[0]
@@ -71,7 +71,7 @@ class SymbolTreeDumper:
 
         node: Node = self._symbol_tree.get_head_node().get_next()
         while node is not None:
-            if node.get_node_type() is NodeType.Output:
+            if node.node_type is NodeType.Output:
                 self._dump_buffer += f"  Return(%{node_no}) \n"
                 self._dump_buffer += f"      : (null) \n"
                 self._dump_buffer += f"      # In file {inspect.getfile(type(self._symbol_tree.get_origin_network()))}"
@@ -80,7 +80,7 @@ class SymbolTreeDumper:
                 continue
 
             node_no += 1
-            self._dump_key2index[node.get_name()] = f"%{node_no}"
+            self._dump_key2index[node.name] = f"%{node_no}"
 
             targets = node.get_targets()
             if not targets:
@@ -112,7 +112,7 @@ class SymbolTreeDumper:
                         arg_str += f"{arg_name}, "
                 self._dump_buffer += f"({arg_str[:-2]})"
 
-            self._dump_buffer += f"{{instance name: {node.get_name()}}}"
+            self._dump_buffer += f"{{instance name: {node.name}}}"
 
             self._dump_buffer += f" attributes {{"
             attrs = node.get_attributes()
@@ -126,7 +126,7 @@ class SymbolTreeDumper:
             self._dump_buffer += f"}}\n"
 
             self._dump_buffer += f"      : (null) -> (null)\n"
-            cls_real_path = inspect.getfile(node.get_instance_type()) if node.get_instance() else None
+            cls_real_path = inspect.getfile(node.get_instance_type()) if node.instance else None
             self._dump_buffer += f"      # In file {cls_real_path}\n"
             self._dump_buffer += f"      # In file {inspect.getfile(type(self._symbol_tree.get_origin_network()))}\n"
 
