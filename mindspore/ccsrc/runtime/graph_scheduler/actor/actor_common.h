@@ -216,12 +216,12 @@ class ActorDispatcher {
   static bool is_memory_free_sync() { return is_memory_free_sync_; }
   static void set_is_memory_free_sync(bool is_memory_free_sync) { is_memory_free_sync_ = is_memory_free_sync; }
 
-  // The first five executions are for warm-up, the next five executions are statistics of multi thread execution time,
-  // and the next next five executions are statistics of single thread execution time. The first 30 step which do search
-  // if there are cpu kernels.
+  // The first 30 step which do search if there are cpu kernels. The 31-35 executions are statistics of multi thread
+  // execution time, and the next 36-45 executions are for warm-up for single thread, the 46-50 executions are
+  // statistics of single thread execution time.
   static constexpr size_t kMultiThreadExecutionCountBegin{31};
-  static constexpr size_t kMultiThreadExecutionCountEnd{40};
-  static constexpr size_t kSingleThreadExecutionCountBegin{41};
+  static constexpr size_t kMultiThreadExecutionCountEnd{35};
+  static constexpr size_t kSingleThreadExecutionCountBegin{46};
   static constexpr size_t kSingleThreadExecutionCountEnd{50};
   // The single thread execution constraint.
   static constexpr size_t kSingleThreadExecutionActorMaxNum{100};
