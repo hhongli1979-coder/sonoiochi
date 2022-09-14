@@ -243,7 +243,6 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
         target_link_options(_c_dataengine PRIVATE -Wl,--allow-multiple-definition)
     endif()
 else()
-    set(ICU_LIB mindspore::icuuc mindspore::icudata mindspore::icui18n)
     if(ENABLE_PYTHON)
         target_link_libraries(_c_dataengine PRIVATE mindspore::pybind11_module -ldl ${SECUREC_LIBRARY})
     else()
@@ -251,6 +250,8 @@ else()
     endif()
     target_link_libraries(_c_dataengine PUBLIC mindspore::sentencepiece)
 endif()
+
+set(ICU_LIB mindspore::icuuc mindspore::icudata mindspore::icui18n)
 
 target_link_libraries(_c_dataengine PUBLIC mindspore::jpeg_turbo mindspore::turbojpeg mindspore::opencv_core
                                           mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2

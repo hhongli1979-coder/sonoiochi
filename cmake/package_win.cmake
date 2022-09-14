@@ -57,6 +57,7 @@ set(opencv_LIBPATH ${opencv_LIBPATH}/../bin/)
 set(jpeg_turbo_LIBPATH ${jpeg_turbo_LIBPATH}/../bin/)
 set(sqlite_LIBPATH ${sqlite_LIBPATH}/../bin/)
 set(tinyxml2_LIBPATH ${tinyxml2_LIBPATH}/../bin/)
+set(icu4c_LIBPATH ${icu4c_LIBPATH}/../bin/)
 
 message("offline debugger does not support windows system temporarily")
 
@@ -96,7 +97,6 @@ if(USE_GLOG)
 endif()
 
 if(ENABLE_MINDDATA)
-  message("icu4c does not support windows system temporarily")
   install(
     TARGETS _c_dataengine _c_mindrecord
     DESTINATION ${INSTALL_BASE_DIR}
@@ -129,6 +129,16 @@ if(ENABLE_MINDDATA)
 
   install(
     FILES ${TINYXML2_LIB_LIST}
+    DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
+  )
+  file(GLOB_RECURSE ICU4C_LIB_LIST
+    ${icu4c_LIBPATH}/icudt*
+    ${icu4c_LIBPATH}/icuuc*
+    ${icu4c_LIBPATH}/icuin*
+  )
+  install(
+    FILES ${ICU4C_LIB_LIST}
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
   )
