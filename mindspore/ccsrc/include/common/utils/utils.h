@@ -665,7 +665,8 @@ constexpr auto kFlagIsDynamicStructure = "is_dynamic_structure";
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
 constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
 constexpr auto kFlagNeedRenormalize = "need_renormalize";
-
+constexpr auto kFlagEnableInputZeroCopyInGraph = "enable_input_zero_copy_in_graph";
+constexpr auto kFlagEnableOutputZeroCopyInGraph = "enable_output_zero_copy_in_graph";
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
 

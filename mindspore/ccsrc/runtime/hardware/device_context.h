@@ -170,9 +170,14 @@ class GraphExecutor {
                         std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
+  void set_input(KernelWithIndex node, DeviceAddress *addr) { inputs_map_[node] = addr; }
+  void set_output(KernelWithIndex node, DeviceAddress *addr) { outputs_map_[node] = addr; }
 
  protected:
   DeviceContext *device_context_{nullptr};
+  // Optimizing subgraph data copy
+  std::map<KernelWithIndex, DeviceAddress *> inputs_map_;
+  std::map<KernelWithIndex, DeviceAddress *> outputs_map_;
 
  private:
   template <class... Args>

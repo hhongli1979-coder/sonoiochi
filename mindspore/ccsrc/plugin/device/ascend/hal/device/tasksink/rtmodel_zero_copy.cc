@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/hal/device/tasksink/rtmodel_zero_copy.h"
 
 #include <vector>
-#include <map>
+#include <set>
 #include <algorithm>
 #include "runtime/rt.h"
 #include "external/acl/acl_rt.h"
@@ -76,7 +76,7 @@ bool CheckTaskValid(const CNodePtr &node, const std::vector<void *> &args_datas)
     MS_EXCEPTION_IF_NULL(node_address);
     if (node_address->addr != args_datas[i]) {
       MS_LOG(ERROR) << "Node " << node->UniqueName() << " addr " << node_address->addr << " not equal to addr of task "
-                    << args_datas[i];
+                    << args_datas[i] << " index:" << i;
       task_valid = false;
     }
   }
@@ -148,8 +148,8 @@ void *CNodeZeroCopyTask::GetAddressPtr() {
   return nullptr;
 }
 
-void *ParameterZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddressPtr> &inputs,
-                                                      const std::map<KernelWithIndex, DeviceAddressPtr> &) {
+void *ParameterZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddress *> &inputs,
+                                                      const std::map<KernelWithIndex, DeviceAddress *> &) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<Parameter>()) {
@@ -158,7 +158,7 @@ void *ParameterZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithI
   auto param = node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param);
   auto iter =
-    std::find_if(inputs.cbegin(), inputs.cend(), [&param](const std::pair<KernelWithIndex, DeviceAddressPtr> &item) {
+    std::find_if(inputs.cbegin(), inputs.cend(), [&param](const std::pair<KernelWithIndex, DeviceAddress *> &item) {
       return param == item.first.first && item.first.second == 0;
     });
   if (iter == inputs.cend()) {
@@ -170,8 +170,8 @@ void *ParameterZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithI
   return input_device_addr->GetMutablePtr();
 }
 
-void *ValueNodeZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddressPtr> &inputs,
-                                                      const std::map<KernelWithIndex, DeviceAddressPtr> &) {
+void *ValueNodeZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddress *> &inputs,
+                                                      const std::map<KernelWithIndex, DeviceAddress *> &) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<ValueNode>()) {
@@ -180,7 +180,7 @@ void *ValueNodeZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithI
   auto value_node = node->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(value_node);
   auto iter = std::find_if(inputs.cbegin(), inputs.cend(),
-                           [&value_node](const std::pair<KernelWithIndex, DeviceAddressPtr> &item) {
+                           [&value_node](const std::pair<KernelWithIndex, DeviceAddress *> &item) {
                              return value_node == item.first.first && item.first.second == 0;
                            });
   if (iter == inputs.cend()) {
@@ -192,8 +192,8 @@ void *ValueNodeZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithI
   return input_device_addr->GetMutablePtr();
 }
 
-void *CNodeZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddressPtr> &,
-                                                  const std::map<KernelWithIndex, DeviceAddressPtr> &outputs) {
+void *CNodeZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddress *> &,
+                                                  const std::map<KernelWithIndex, DeviceAddress *> &outputs) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -203,7 +203,7 @@ void *CNodeZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto iter =
-    std::find_if(outputs.cbegin(), outputs.cend(), [&](const std::pair<KernelWithIndex, DeviceAddressPtr> &item) {
+    std::find_if(outputs.cbegin(), outputs.cend(), [&](const std::pair<KernelWithIndex, DeviceAddress *> &item) {
       return item.first.first == cnode && item.first.second == CNodeZeroCopyTask::output_index_;
     });
   if (iter == outputs.cend()) {
@@ -215,11 +215,15 @@ void *CNodeZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex
   return output_device_addr->GetMutablePtr();
 }
 
-bool ZeroCopyTask::UpdateArgs(void *stream, const std::map<KernelWithIndex, DeviceAddressPtr> &inputs,
-                              const std::map<KernelWithIndex, DeviceAddressPtr> &outputs,
+bool ZeroCopyTask::UpdateArgs(void *stream, const std::map<KernelWithIndex, DeviceAddress *> &inputs,
+                              const std::map<KernelWithIndex, DeviceAddress *> &outputs,
                               bool get_addr_from_runtime /*= false*/) {
   if (get_addr_from_runtime) {
     device_ptr_ = GetAddressPtrFromRuntime(inputs, outputs);
+    if (device_ptr_ == nullptr) {
+      MS_LOG(ERROR) << "Failed to get device ptr for task:" << task_name_;
+      return true;
+    }
   } else {
     device_ptr_ = GetAddressPtr();
   }
@@ -245,15 +249,137 @@ bool ZeroCopyTask::UpdateArgs(void *stream, const std::map<KernelWithIndex, Devi
                << " success";
   return true;
 }
+namespace {
+size_t FetchInputNumByInputNode(const AnfNodePtr &node, const KernelWithIndex &input_with_index) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input_with_index.first);
+  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+  for (size_t i = 0; i < input_num; ++i) {
+    size_t input_index_in_graph = AnfAlgo::GetInputIndexInGraph(node, i);
+    const auto &node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_index_in_graph, true);
+    if (node_with_index == input_with_index) {
+      return i;
+    }
+  }
+  MS_LOG(EXCEPTION) << "Invalid input node:" << input_with_index.first->DebugString()
+                    << " index:" << input_with_index.second << " for node:" << node->DebugString();
+  return 0;
+}
 
-bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
-  if (!graph.has_flag(kFlagPyNativeRunInGraph) || !IsSubgraphSink()) {
-    MS_LOG(INFO) << "RtModelZeroCopy is not enabled";
+// If the output node is output of kernel graph or the input of output ref node, the output should be replaced.
+bool IsOutputZeroCopy(const KernelWithIndex &node, const std::vector<KernelWithIndex> &graph_outputs,
+                      const std::set<KernelWithIndex> &zero_copy_ref_nodes) {
+  return ((find(graph_outputs.begin(), graph_outputs.end(), node) != graph_outputs.end()) ||
+          (zero_copy_ref_nodes.find(node) != zero_copy_ref_nodes.end()));
+}
+}  // namespace
+
+bool RtModelZeroCopy::GenerateZeroCopyTaskForSubGraphSink(const session::KernelGraph &graph) {
+  if (!IsSubgraphSink() || !graph.has_flag(kFlagEnableInputZeroCopyInGraph)) {
     return true;
   }
-  if (IsSubgraphSink()) {
-    get_addr_from_runtime_ = true;
+  get_addr_from_runtime_ = true;
+  std::vector<ZeroCopyTaskPtr> zero_copy_tasks;
+  auto task_lists = ge::model_runner::ModelRunner::Instance().GetTaskList(graph.graph_id());
+  std::map<std::string, TaskPtr> op_name_to_task;
+  std::transform(task_lists.begin(), task_lists.end(), std::inserter(op_name_to_task, op_name_to_task.end()),
+                 [](const TaskPtr &task) { return std::make_pair(task->task_name(), task); });
+
+  const auto &nodes = graph.execution_order();
+  const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph.output());
+  const auto &ref_node_map = graph.GetRefMap();
+  std::set<KernelWithIndex> zero_copy_inputs;
+  std::set<KernelWithIndex> zero_copy_outputs;
+  std::set<KernelWithIndex> zero_copy_ref_nodes;
+  for (auto iter = nodes.rbegin(); iter != nodes.rend(); ++iter) {
+    const auto &node = *iter;
+    MS_EXCEPTION_IF_NULL(node);
+    if (NeedSkipZeroCopy(node)) {
+      continue;
+    }
+
+    MS_EXCEPTION_IF_NULL(node);
+    auto op_name = node->UniqueName();
+    auto task_iter = op_name_to_task.find(op_name);
+    if (task_iter == op_name_to_task.end()) {
+      MS_LOG(EXCEPTION) << "Cannot found task of op " << op_name;
+    }
+    auto task = task_iter->second;
+    MS_EXCEPTION_IF_NULL(task);
+
+    auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+    auto output_num = common::AnfAlgo::GetOutputTensorNum(node);
+    for (size_t i = 0; i < input_num; ++i) {
+      if (zero_copy_inputs.find(KernelWithIndex(node, i)) != zero_copy_inputs.end()) {
+        continue;
+      }
+
+      size_t input_index_in_graph = AnfAlgo::GetInputIndexInGraph(node, i);
+      const auto &input_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_index_in_graph, true);
+      const auto input = input_with_index.first;
+      MS_EXCEPTION_IF_NULL(input);
+      if (input->isa<Parameter>()) {
+        // 1. input parameter.
+        zero_copy_tasks.emplace_back(std::make_shared<tasksink::ParameterZeroCopyTask>(
+          input, task->Args(), i * sizeof(void *), task->task_name()));
+        zero_copy_inputs.emplace(node, i);
+      } else if (input->isa<CNode>()) {
+        // 2. input which is graph output.
+        if (find(output_with_indexs.begin(), output_with_indexs.end(), input_with_index) != output_with_indexs.end()) {
+          zero_copy_tasks.emplace_back(std::make_shared<tasksink::CNodeZeroCopyTask>(
+            input, input_with_index.second, task->Args(), i * sizeof(void *), task->task_name()));
+          zero_copy_inputs.emplace(node, i);
+        }
+      }
+    }
+
+    for (size_t i = 0; i < output_num; ++i) {
+      bool is_output_zero_copy = IsOutputZeroCopy(KernelWithIndex(node, i), output_with_indexs, zero_copy_ref_nodes);
+      if (is_output_zero_copy) {
+        // 3. Output of graph.
+        // 4. Output which is input of ref node.
+        zero_copy_tasks.emplace_back(std::make_shared<tasksink::CNodeZeroCopyTask>(
+          node, i, task->Args(), (input_num + i) * sizeof(void *), task->task_name()));
+        zero_copy_outputs.emplace(node, i);
+      }
+
+      const auto ref_iter = ref_node_map.find(KernelWithIndex(node, i));
+      if (ref_iter != ref_node_map.end() && ref_iter->second.first != nullptr) {
+        if (is_output_zero_copy && ref_iter->second.first->isa<CNode>()) {
+          // 5. Input of ref output node.
+          size_t input_index = FetchInputNumByInputNode(node, ref_iter->second);
+          zero_copy_tasks.emplace_back(
+            std::make_shared<tasksink::CNodeZeroCopyTask>(ref_iter->second.first, ref_iter->second.second, task->Args(),
+                                                          input_index * sizeof(void *), task->task_name()));
+          zero_copy_inputs.emplace(ref_iter->second.first, input_index);
+          zero_copy_ref_nodes.emplace(ref_iter->second);
+        } else if (ref_iter->second.first->isa<Parameter>()) {
+          // 6. Ref output of Parameter input.
+          zero_copy_tasks.emplace_back(std::make_shared<tasksink::ParameterZeroCopyTask>(
+            ref_iter->second.first, task->Args(), (input_num + i) * sizeof(void *), task->task_name()));
+          zero_copy_outputs.emplace(node, i);
+        }
+      }
+    }
   }
+
+  auto iter = graph_zero_copy_tasks_.try_emplace(graph.graph_id(), zero_copy_tasks);
+  if (!iter.second) {
+    MS_LOG(ERROR) << "Generate ZeroCopyTask failed, Duplicate graph id " << graph.graph_id();
+    return false;
+  }
+  return true;
+}
+
+bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
+  if (graph.has_flag(kFlagEnableInputZeroCopyInGraph) && IsSubgraphSink()) {
+    return GenerateZeroCopyTaskForSubGraphSink(graph);
+  }
+
+  if (!graph.has_flag(kFlagPyNativeRunInGraph)) {
+    return true;
+  }
+
   std::vector<ZeroCopyTaskPtr> zero_copy_tasks;
   auto task_lists = ge::model_runner::ModelRunner::Instance().GetTaskList(graph.graph_id());
   std::map<std::string, TaskPtr> op_name_to_task;
@@ -261,9 +387,6 @@ bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
                  [](const TaskPtr &task) { return std::make_pair(task->task_name(), task); });
 
   auto nodes = graph.execution_order();
-  // auto outputs_map = graph.graph_output_map();
-  auto outputs = graph.outputs();
-
   for (const auto &node : nodes) {
     if (NeedSkipZeroCopy(node)) {
       continue;
@@ -295,30 +418,6 @@ bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
                      << input->DebugString();
       }
     }
-
-    // For graph output, only for ascend + subgraph sink.
-    if (!IsSubgraphSink()) {
-      continue;
-    }
-    auto out_iter = std::find_if(outputs.begin(), outputs.end(), [&node](const auto &out_node) {
-      MS_EXCEPTION_IF_NULL(out_node);
-      return out_node->UniqueName() == node->UniqueName();
-    });
-    if (out_iter == outputs.end()) {
-      MS_LOG(DEBUG) << "Node: " << node->DebugString() << " is not a output of graph: " << graph.ToString();
-      continue;
-    }
-
-    if (!node->isa<CNode>()) {
-      MS_LOG(INFO) << "Node: " << node->DebugString() << " is not CNode, graph output should be cnode.";
-      continue;
-    }
-    auto output_num = common::AnfAlgo::GetOutputTensorNum(node);
-    for (size_t i = 0; i < output_num; ++i) {
-      zero_copy_tasks.emplace_back(std::make_shared<tasksink::CNodeZeroCopyTask>(
-        node, i, task->Args(), (input_num + i) * sizeof(void *), task->task_name()));
-      MS_LOG(INFO) << "Generate ZeroCopyTask for CNode " << node->fullname_with_scope() << ", output index: " << i;
-    }
   }
 
   auto iter = graph_zero_copy_tasks_.try_emplace(graph.graph_id(), zero_copy_tasks);
@@ -330,14 +429,15 @@ bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
 }
 
 bool RtModelZeroCopy::UpdateTaskArgs(const session::KernelGraph &graph, void *stream,
-                                     const std::map<KernelWithIndex, DeviceAddressPtr> &inputs /* = {}*/,
-                                     const std::map<KernelWithIndex, DeviceAddressPtr> &outputs /* = {}*/) const {
+                                     const std::map<KernelWithIndex, DeviceAddress *> &inputs /* = {}*/,
+                                     const std::map<KernelWithIndex, DeviceAddress *> &outputs /* = {}*/) const {
   // Add condition for Ascend + Graph mode.
-  if (!graph.has_flag(kFlagPyNativeRunInGraph) || !IsSubgraphSink()) {
-    MS_LOG(INFO) << "RtModelZeroCopy is not enabled, no need to update task args.";
+  if (!graph.has_flag(kFlagPyNativeRunInGraph) &&
+      (!graph.has_flag(kFlagEnableOutputZeroCopyInGraph) || !IsSubgraphSink())) {
+    MS_LOG(WARNING) << "RtModelZeroCopy is not enabled, no need to update task args.";
     return true;
   }
-
+  MS_LOG(WARNING) << "RtModelZeroCopy enabled, need to update task args.";
   auto iter = graph_zero_copy_tasks_.find(graph.graph_id());
   if (iter == graph_zero_copy_tasks_.end()) {
     MS_LOG(ERROR) << "No zero copy tasks found. graph id " << graph.graph_id();
@@ -352,7 +452,8 @@ bool RtModelZeroCopy::UpdateTaskArgs(const session::KernelGraph &graph, void *st
     return false;
   }
 
-  MS_LOG(INFO) << "Check rtMode valid " << ((rtStreamSynchronize(stream) == RT_ERROR_NONE) && CheckRtModelValid(graph));
+  MS_LOG(WARNING) << "Check rtMode valid "
+                  << ((rtStreamSynchronize(stream) == RT_ERROR_NONE) && CheckRtModelValid(graph));
   return true;
 }
 

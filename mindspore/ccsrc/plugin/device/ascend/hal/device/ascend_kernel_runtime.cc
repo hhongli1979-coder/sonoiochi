@@ -1035,8 +1035,8 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
 }
 
 bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph,
-                                  const std::map<KernelWithIndex, DeviceAddressPtr> &inputs_map /* = {}*/,
-                                  const std::map<KernelWithIndex, DeviceAddressPtr> &outputs_map /* = {}*/) {
+                                  const std::map<KernelWithIndex, DeviceAddress *> &inputs_map /* = {}*/,
+                                  const std::map<KernelWithIndex, DeviceAddress *> &outputs_map /* = {}*/) {
   current_graph_ = &graph;
   SetCurrentContext();
   if (graph.is_dynamic_shape()) {
