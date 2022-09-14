@@ -122,8 +122,14 @@ def get_bprop_conv3d(self):
         pad=self.pad, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
     )
     get_shape = P.Shape()
+    get_dyn_shape = P.TensorShape()
 
     def bprop(x, w, out, dout):
+        if is_shape_unknown(get_shape(x)) or is_shape_unknown(get_shape(w)):
+            dx = input_grad(w, dout, get_dyn_shape(x))
+            dw = filter_grad(x, dout, get_dyn_shape(w))
+            return dx, dw
+
         dx = input_grad(w, dout, get_shape(x))
         dw = filter_grad(x, dout, get_shape(w))
         return dx, dw
@@ -145,8 +151,14 @@ def get_bprop_conv3d_transpose(self):
         out_channel=self.in_channel, kernel_size=self.kernel_size, mode=self.mode, pad_mode="pad",
         pad=pad_list, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
     )
+    get_dyn_shape = P.TensorShape()
 
     def bprop(x, w, out, dout):
+        if is_shape_unknown(F.shape(w)):
+            dx = input_grad(dout, w)
+            dw = filter_grad(dout, x, get_dyn_shape(w))
+            return dx, dw
+
         dx = input_grad(dout, w)
         dw = filter_grad(dout, x, F.shape(w))
         return dx, dw
