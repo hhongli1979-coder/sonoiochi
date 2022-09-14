@@ -47,7 +47,7 @@ int SvdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
     return ret;
   }
   auto input_shape = inputs[kIndex0]->GetShapeVector();
-  if (IsDynamicRank(input_shape) || IsDynamic(input_shape)) {
+  if (IsDynamicRank(input_shape)) {
     return KRET_OK;
   }
   DestroyResource();

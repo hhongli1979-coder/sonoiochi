@@ -121,7 +121,7 @@ abstract::ShapePtr MatrixDiagV3InferShape(const PrimitivePtr &primitive,
   auto padding_value_rank = SizeToLong(padding_shape.size());
   constexpr int64_t number_one = 1;
   constexpr int64_t number_two = 2;
-  if (IsDynamicRank(x_shape) || IsDynamic(x_shape)) {
+  if (IsDynamicRank(x_shape)) {
     ShapeVector out_shape = {UNKNOWN_RANK};
     return std::make_shared<abstract::Shape>(out_shape);
   }

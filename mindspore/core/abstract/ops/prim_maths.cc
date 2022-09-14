@@ -244,7 +244,7 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   ShapeVector y_min_shape = y->shape()->min_shape();
   ShapeVector y_max_shape = y->shape()->max_shape();
 
-  if (IsDynamicRank(x_shp) || IsDynamicRank(y_shp) || IsDynamic(x_shp) || IsDynamic(y_shp)) {
+  if (IsDynamicRank(x_shp) || IsDynamicRank(y_shp)) {
     ShapeVector ret_shape{UNKNOWN_RANK};
     return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape));
   }
