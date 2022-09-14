@@ -28,7 +28,7 @@ from ..operations.math_ops import Real, Imag, Complex, Angle
 from ..operations.math_ops import ComplexAbs
 from ..operations.math_ops import Sinc
 from ..functional import broadcast_gradient_args
-from .._grad.grad_base import bprop_getters
+from .._grad.grad_base import bprop_getters, create_tensor_by_element
 from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
@@ -57,6 +57,7 @@ from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
 from ..operations.math_ops import TridiagonalMatMul
 from ..operations.math_ops import Logit
+from .._utils.utils import is_shape_unknown
 
 
 transpose = P.Transpose()
@@ -520,8 +521,17 @@ def get_bprop_matrix_determinant(self):
     inverse_op = P.MatrixInverse(adjoint=True)
     shape_op = P.Shape()
     reshape = P.Reshape()
+    concat = P.Concat(0)
+    dyn_shape_op = P.TensorShape()
 
     def bprop(x, out, dout):
+        if is_shape_unknown(shape_op(x)):
+            x_adj_inv = inverse_op(x)
+            out_shape = dyn_shape_op(out)
+            ones = create_tensor_by_element((1, 1))
+            multipliers = reshape(dout * out, concat((out_shape, ones)))
+            dx = multipliers * x_adj_inv
+            return (dx,)
         x_adj_inv = inverse_op(x)
         multipliers = reshape(dout * out, shape_op(out) + (1, 1))
         dx = multipliers * x_adj_inv
