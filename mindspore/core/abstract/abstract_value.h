@@ -181,17 +181,6 @@ class MS_CORE_API AbstractBase : public Base {
   virtual AbstractBasePtr Join(const AbstractBasePtr &other) { return shared_from_base<AbstractBase>(); }
   bool IsBroaden() const { return value_ == kAnyValue; }
 
-  /// \brief Write the abstract's string to the std::ostream.
-  ///
-  /// \param[in] os A std::ostream.
-  /// \param[in] a An abstract.
-  ///
-  /// \return A std::ostream.
-  friend std::ostream &operator<<(std::ostream &os, const std::shared_ptr<AbstractBase> &a) {
-    os << a->ToString();
-    return os;
-  }
-
   /// \brief Broaden abstract with constraints.
   ///
   /// \return A pointer to the broadened abstract.
