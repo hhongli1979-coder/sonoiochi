@@ -47,11 +47,6 @@ int ArithmeticCPUKernel::ReSize() {
 }
 
 int ArithmeticCPUKernel::Run() {
-  if (in_tensors_[FIRST_INPUT]->data_type() != in_tensors_[SECOND_INPUT]->data_type()) {
-    MS_LOG(ERROR) << "The dataTypes of input0 and input1 should be the same. input0: "
-                  << in_tensors_[FIRST_INPUT]->data_type() << " vs input1" << in_tensors_[SECOND_INPUT]->data_type();
-    return RET_ERROR;
-  }
   if (op_parameter_->is_train_session_) {
     in_data_size_ = static_cast<int>(lite::DataTypeSize(in_tensors_.front()->data_type()));
   }
