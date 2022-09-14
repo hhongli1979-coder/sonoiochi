@@ -55,6 +55,7 @@ from mindspore.ops.operations.math_ops import Orgqr
 from mindspore.ops.operations.math_ops import CompareAndBitpack
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
 from mindspore.ops.operations.math_ops import STFT
+from mindspore.ops.operations.math_ops import Lu
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import FillDiagonal
 from mindspore.ops.operations.array_ops import Im2Col
@@ -1431,6 +1432,11 @@ class BincountNet(nn.Cell):
 
 
 test_case_math_ops = [
+    ('Lu', {
+        'block': Lu(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+        'skip': ['backward']}),
     ('Betainc', {
         'block': Betainc(),
         'desc_inputs': [Tensor([1, 1, 1, 1], mstype.float32),
