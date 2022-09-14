@@ -32,6 +32,7 @@ from ...ops.primitive import constexpr
 from ...ops import composite as C
 from ...ops import functional as F
 from ...ops import operations as P
+from ...ops.operations.inner_ops import ScaleGrad
 from ...ops.operations.comm_ops import _VirtualDataset
 from ..cell import Cell
 from .grad_reducer import DistributedGradReducer
@@ -69,21 +70,6 @@ def _tensors_cast_datatype(datatype, param):
         Tensor, the parameter after operation.
     """
     return F.cast(param, datatype)
-
-
-_grad_scale = C.MultitypeFuncGraph("grad_scale")
-
-
-@_grad_scale.register("Tensor", "Tensor")
-def tensor_grad_scale(scale, grad):
-    return grad * F.cast(scale, F.dtype(grad))
-
-
-@_grad_scale.register("Tensor", "RowTensor")
-def tensor_grad_scale_row_tensor(scale, grad):
-    return RowTensor(grad.indices,
-                     grad.values * F.cast(scale, F.dtype(grad.values)),
-                     grad.dense_shape)
 
 
 class WithLossCell(Cell):
@@ -370,7 +356,7 @@ class TrainOneStepCell(Cell):
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
         self.reciprocal_sens = Tensor(1.0 / sens, mstype.float32)
-        self.hyper_map = C.HyperMap()
+        self.grad_op = ScaleGrad()
         self.reducer_flag = False
         self.grad_reducer = F.identity
         self.parallel_mode = _get_parallel_mode()
@@ -403,7 +389,7 @@ class TrainOneStepCell(Cell):
 
     @ms_function
     def scale_grads(self, grads):
-        return self.hyper_map(F.partial(_grad_scale, self.reciprocal_sens), grads)
+        return self.grad_op(grads, self.reciprocal_sens)
 
 
 class GetNextSingleOp(Cell):
