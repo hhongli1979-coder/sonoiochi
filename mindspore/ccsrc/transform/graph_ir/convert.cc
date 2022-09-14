@@ -1834,7 +1834,7 @@ std::vector<OutHandler> DfGraphConvertor::GetAllInputHandle(const CNodePtr &node
   return handles;
 }
 
-bool DfGraphConvertor::SkipMergeInput(const CNodePtr &node) const {
+bool DfGraphConvertor::IsMergeInput(const CNodePtr &node) const {
   auto manager = anf_graph_->manager();
   if (manager == nullptr) {
     auto new_manager = MakeManager({anf_graph_});
@@ -1850,40 +1850,43 @@ bool DfGraphConvertor::SkipMergeInput(const CNodePtr &node) const {
                                     }) != node_users.end());
 }
 
-void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
+void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &make_tuple_node) {
   MS_EXCEPTION_IF_NULL(adpt);
-  MS_EXCEPTION_IF_NULL(node);
-  MS_LOG(DEBUG) << "Set MakeTuple input handle: " << node->fullname_with_scope();
-  if (SkipMergeInput(node)) {
-    MS_LOG(INFO) << "Skip node " << node->fullname_with_scope() << ", not set input handle.";
+  MS_EXCEPTION_IF_NULL(make_tuple_node);
+  MS_LOG(DEBUG) << "Set MakeTuple input handle: " << make_tuple_node->fullname_with_scope();
+  // Skip MakeTuple make_tuple_node before Merge. Two branches(true/false) should not be merged before Merge, which will
+  // lead to assign stream error in GE.
+  if (IsMergeInput(make_tuple_node)) {
+    MS_LOG(INFO) << "Skip make_tuple_node " << make_tuple_node->fullname_with_scope() << ", not set input handle.";
     return;
   }
 
-  auto handles = GetAllInputHandle(node);
-  auto ret = adpt->setInput(Convert(node), 1, std::make_shared<std::vector<OutHandler>>(handles));
+  auto handles = GetAllInputHandle(make_tuple_node);
+  auto ret = adpt->setInput(Convert(make_tuple_node), 1, std::make_shared<std::vector<OutHandler>>(handles));
   if (ret != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Set node input handle failed, node:" << node->fullname_with_scope();
+    MS_LOG(EXCEPTION) << "Set make_tuple_node input handle failed, make_tuple_node:"
+                      << make_tuple_node->fullname_with_scope();
   }
 }
 
-void DfGraphConvertor::SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
+void DfGraphConvertor::SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &merge_node) {
   MS_EXCEPTION_IF_NULL(adpt);
-  MS_EXCEPTION_IF_NULL(node);
-  auto inputs = node->inputs();
+  MS_EXCEPTION_IF_NULL(merge_node);
+  auto inputs = merge_node->inputs();
   if (inputs.size() != kMergeInputSize) {
     MS_LOG(EXCEPTION) << "Merge input size should be " << kMergeInputSize << ", but is " << inputs.size()
-                      << ", node: " << node->fullname_with_scope();
+                      << ", node: " << merge_node->fullname_with_scope();
   }
   auto make_tuple = inputs[1];
   MS_EXCEPTION_IF_NULL(make_tuple);
   if (!IsPrimitiveCNode(make_tuple, prim::kPrimMakeTuple)) {
     MS_LOG(EXCEPTION) << "Merge input is not MakeTuple, but is " << make_tuple->fullname_with_scope()
-                      << ", node: " << node->fullname_with_scope();
+                      << ", node: " << merge_node->fullname_with_scope();
   }
   auto handles = GetAllInputHandle(make_tuple->cast<CNodePtr>());
-  auto ret = adpt->setInput(Convert(node), 1, std::make_shared<std::vector<OutHandler>>(handles));
+  auto ret = adpt->setInput(Convert(merge_node), 1, std::make_shared<std::vector<OutHandler>>(handles));
   if (ret != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Set node input handle failed, node:" << node->fullname_with_scope();
+    MS_LOG(EXCEPTION) << "Set node input handle failed, node:" << merge_node->fullname_with_scope();
   }
 }
 
@@ -2011,91 +2014,95 @@ std::string DfGraphConvertor::GetGNodeType(const ge::GNode &node) const {
   }
 }
 
-bool DfGraphConvertor::IsIdentityUsable(const ge::GNode &node) const {
+// 1) Identity or IdentityN is the input of Merge, not delete
+// 2) Identity or IdentityN is the subgraph(If) input, not delete
+// 3) Identity or IdentityN it the output, not delete
+// 4) Identity or IdentityN has multiple users, not delete
+bool DfGraphConvertor::IsIdentityRedundant(const ge::GNode &node) const {
   auto node_type = GetGNodeType(node);
   if (node_type != kTypeIdentityN && node_type != kTypeIdentity) {
-    // TODO(jiaorui): log level->debug
-    MS_LOG(INFO) << "Node is not Identity or IdentityN, but is " << node_type << ", node name: " << GetGNodeName(node);
-    return true;
+    MS_LOG(DEBUG) << "Node is not Identity or IdentityN, but is " << node_type << ", node name: " << GetGNodeName(node);
+    return false;
   }
 
   auto node_name = GetGNodeName(node);
   auto ret = std::find_if(graph_outputs_.begin(), graph_outputs_.end(),
                           [&node_name](const auto &output) { return output.first.GetName() == node_name; });
   if (ret != graph_outputs_.end()) {
-    return true;
+    return false;
   }
 
   for (size_t output_index = 0; output_index < node.GetOutputsSize(); output_index++) {
     auto output_nodes = node.GetOutDataNodesAndPortIndexs(output_index);
     if (output_nodes.size() != 1) {
-      return true;
+      return false;
     }
 
     auto output_node_type = GetGNodeType(*(output_nodes.begin()->first));
     if (output_node_type == kTypeMerge || output_node_type == kTypeIf) {
-      return true;
+      return false;
     }
   }
-  return false;
+  return true;
 }
 
-void DfGraphConvertor::RemoveIdentity(ge::GNode node) {
-  MS_LOG(INFO) << "Start Remove Identity or IdentityN, node: " << GetGNodeName(node);
-  auto node_type = GetGNodeType(node);
+void DfGraphConvertor::RemoveIdentity(ge::GNode identity_node) {
+  MS_LOG(INFO) << "Start Remove Identity or IdentityN, identity_node: " << GetGNodeName(identity_node);
+  auto node_type = GetGNodeType(identity_node);
   if (node_type != kTypeIdentity && node_type != kTypeIdentityN) {
-    MS_LOG(WARNING) << "Node is not Identity or IdentityN, but is " << node_type
-                    << ", node name: " << GetGNodeName(node);
+    MS_LOG(EXCEPTION) << "Node is not Identity or IdentityN, but is " << node_type
+                      << ", identity_node name: " << GetGNodeName(identity_node);
     return;
   }
-  if (node.GetInputsSize() != node.GetOutputsSize()) {
-    MS_LOG(WARNING) << "Node output size " << node.GetOutputsSize() << " is not equal to input size "
-                    << node.GetInputsSize() << ", node: " << GetGNodeName(node);
+  if (identity_node.GetInputsSize() != identity_node.GetOutputsSize()) {
+    MS_LOG(EXCEPTION) << "Node output size " << identity_node.GetOutputsSize() << " is not equal to input size "
+                      << identity_node.GetInputsSize() << ", identity_node: " << GetGNodeName(identity_node);
     return;
   }
 
   ::ge::graphStatus ret;
-  for (size_t output_index = 0; output_index < node.GetOutputsSize(); output_index++) {
-    auto output_nodes = node.GetOutDataNodesAndPortIndexs(output_index);
+  for (size_t output_index = 0; output_index < identity_node.GetOutputsSize(); output_index++) {
+    auto output_nodes = identity_node.GetOutDataNodesAndPortIndexs(output_index);
     if (output_nodes.size() != 1) {
       return;
     }
 
-    // 1. Set node data edge
+    // 1. Set identity_node data edge
     auto node_output = *(output_nodes.begin());
     auto input_index = output_index;
-    auto node_input = node.GetInDataNodesAndPortIndexs(input_index);
-    ret = df_graph_->RemoveEdge(node, output_index, *node_output.first, node_output.second);
+    auto node_input = identity_node.GetInDataNodesAndPortIndexs(input_index);
+    ret = df_graph_->RemoveEdge(identity_node, output_index, *node_output.first, node_output.second);
     if (ret != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(ERROR) << "Remove edge failed, src node: " << GetGNodeName(node) << ", index: " << output_index
-                    << ", dst node: " << GetGNodeName(*node_output.first) << ", index: " << node_output.second
-                    << ", ret: " << ret;
+      MS_LOG(EXCEPTION) << "Remove edge failed, src identity_node: " << GetGNodeName(identity_node)
+                        << ", index: " << output_index << ", dst identity_node: " << GetGNodeName(*node_output.first)
+                        << ", index: " << node_output.second << ", ret: " << ret;
       return;
     }
     ret = df_graph_->AddDataEdge(*node_input.first, node_input.second, *node_output.first, node_output.second);
     if (ret != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(ERROR) << "Add data edge failed, src node: " << GetGNodeName(*node_input.first) << ", index: "
-                    << ", dst node: " << GetGNodeName(*node_output.first) << ", index: " << node_output.second
-                    << ", ret: " << ret;
+      MS_LOG(EXCEPTION) << "Add data edge failed, src identity_node: " << GetGNodeName(*node_input.first) << ", index: "
+                        << ", dst identity_node: " << GetGNodeName(*node_output.first)
+                        << ", index: " << node_output.second << ", ret: " << ret;
       return;
     }
 
-    // 2. Set node control edge
-    auto node_control = node.GetInControlNodes();
+    // 2. Set identity_node control edge
+    auto node_control = identity_node.GetInControlNodes();
     for (const auto &item : node_control) {
       ret = df_graph_->AddControlEdge(*item, *node_output.first);
       if (ret != ::ge::GRAPH_SUCCESS) {
-        MS_LOG(ERROR) << "Add control edge failed, src node: " << GetGNodeName(*item)
-                      << ", dst node: " << GetGNodeName(*node_output.first) << ", ret: " << ret;
+        MS_LOG(EXCEPTION) << "Add control edge failed, src identity_node: " << GetGNodeName(*item)
+                          << ", dst identity_node: " << GetGNodeName(*node_output.first) << ", ret: " << ret;
         return;
       }
     }
   }
 
   // 3. Remove identity
-  ret = df_graph_->RemoveNode(node);
+  ret = df_graph_->RemoveNode(identity_node);
   if (ret != ::ge::GRAPH_SUCCESS) {
-    MS_LOG(ERROR) << "Remove node failed, node: " << GetGNodeName(node) << ", ret: " << ret;
+    MS_LOG(EXCEPTION) << "Remove identity_node failed, identity_node: " << GetGNodeName(identity_node)
+                      << ", ret: " << ret;
     return;
   }
 }
@@ -2105,7 +2112,7 @@ void DfGraphConvertor::IdentityOptimization() {
   MS_EXCEPTION_IF_NULL(df_graph_);
   auto all_nodes = df_graph_->GetAllNodes();
   for (const auto &node : all_nodes) {
-    if (!IsIdentityUsable(node)) {
+    if (IsIdentityRedundant(node)) {
       RemoveIdentity(node);
     }
   }

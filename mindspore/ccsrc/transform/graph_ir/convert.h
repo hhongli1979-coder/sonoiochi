@@ -205,9 +205,9 @@ class DfGraphConvertor {
 
   bool IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, size_t input_index) const;
   void SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &input, uint64_t input_index);
-  void SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &node);
-  void SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &node);
-  bool SkipMergeInput(const CNodePtr &node) const;
+  void SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &make_tuple_node);
+  void SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &merge_node);
+  bool IsMergeInput(const CNodePtr &node) const;
   std::vector<OutHandler> GetAllInputHandle(const CNodePtr &node);
   void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
   void SetGraphOutputs();
@@ -216,8 +216,8 @@ class DfGraphConvertor {
   void IdentityOptimization();
   std::string GetGNodeName(const ge::GNode &node) const;
   std::string GetGNodeType(const ge::GNode &node) const;
-  bool IsIdentityUsable(const ge::GNode &node) const;
-  void RemoveIdentity(ge::GNode node);
+  bool IsIdentityRedundant(const ge::GNode &node) const;
+  void RemoveIdentity(ge::GNode identity_node);
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   std::shared_ptr<DfGraph> df_graph_{nullptr};
