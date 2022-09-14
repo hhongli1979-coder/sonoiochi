@@ -3,12 +3,13 @@ import pytest
 import mindspore.nn as nn
 import mindspore.context as context
 from mindspore import Tensor
-from mindspore.ops import operations as P
+#from mindspore.ops import operations as P
 import mindspore.common.dtype as mstype  
+from mindspore.ops.operations.math_ops import Eig
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.eig = P.Eig()
+        self.eig = Eig()
 
     def construct(self, x):
         return self.eig(x)
