@@ -1,6 +1,12 @@
-set(LIB_ICU_COMMON icuuc)
-set(LIB_ICU_DATA icudata)
-set(LIB_ICU_I18N icui18n)
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    set(LIB_ICU_COMMON icuuc)
+    set(LIB_ICU_DATA icudt)
+    set(LIB_ICU_I18N icuin)
+else()
+    set(LIB_ICU_COMMON icuuc)
+    set(LIB_ICU_DATA icudata)
+    set(LIB_ICU_I18N icui18n)
+endif()
 
 if(ENABLE_GITEE_EULER)
     set(GIT_REPOSITORY "https://gitee.com/src-openeuler/icu.git")
@@ -13,16 +19,49 @@ if(ENABLE_GITEE_EULER)
     execute_process(COMMAND tar -xf ${ICU4C_TAR_SRC}/icu4c-69_1-src.tgz --strip-components 1 -C ${ICU4C_SRC})
 else()
 if(ENABLE_GITEE)
+    if(NOT MSVC)
     set(REQ_URL "https://gitee.com/mirrors/icu/repository/archive/release-69-1.tar.gz")
     set(MD5 "9f218f0eee9d49831e7e48fd136e689c")
+    else()
+        set(REQ_URL "https://gitee.com/mirrors/icu/repository/archive/release-71-1.tar.gz")
+        set(MD5 "e4e03a720977acf274c8d84919c83dd9")
+    endif()
 else()
+    if(NOT MSVC)
     set(REQ_URL "https://github.com/unicode-org/icu/archive/release-69-1.tar.gz")
     set(MD5 "135125f633864285d637db5c01e0388b")
+    else()
+        set(REQ_URL "https://github.com/unicode-org/icu/releases/download/release-71-1/icu4c-71_1-src.zip")
+        set(MD5 "646fb1584078306f0e28f64b5d8193ee")
+    endif()
 endif()
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
-    message("icu4c thirdparty do not support windows currently.")
+    if(NOT MSVC)
+        mindspore_add_pkg(icu4c
+            VER 69.1
+            LIBS ${LIB_ICU_COMMON} ${LIB_ICU_DATA} ${LIB_ICU_I18N}
+            HEAD_ONLY ./include
+            RELEASE on
+            URL ${REQ_URL}
+            MD5 ${MD5}
+            )
+    else()
+        mindspore_add_pkg(icu4c
+            VER 71.1
+            LIBS ${LIB_ICU_COMMON} ${LIB_ICU_DATA} ${LIB_ICU_I18N}
+            RELEASE on
+            URL ${REQ_URL}
+            MD5 ${MD5}
+            CONFIGURE_COMMAND "msbuild ./icu4c/source/allinone/allinone.sln /p:Configuration=Release /p:Platform=x64"
+            )
+    endif()
+    include_directories(${icu4c_INC})
+    add_library(mindspore::icuuc ALIAS icu4c::${LIB_ICU_COMMON})
+    add_library(mindspore::icudata ALIAS icu4c::${LIB_ICU_DATA})
+    add_library(mindspore::icui18n ALIAS icu4c::${LIB_ICU_I18N})
+    add_definitions(-D ENABLE_ICU4C)
 else()
     set(JSON_FILE "{ \n\
   \"strategy\": \"additive\",\n\

@@ -697,456 +697,454 @@ class WordpieceTokenizer(TextTensorOperation):
         return cde.WordpieceTokenizerOperation(self.vocab.c_vocab, self.suffix_indicator, self.max_bytes_per_token,
                                                self.unknown_token, self.with_offsets)
 
-
-if platform.system().lower() != 'windows':
-    DE_C_INTER_NORMALIZE_FORM = {
-        NormalizeForm.NONE: cde.NormalizeForm.DE_NORMALIZE_NONE,
-        NormalizeForm.NFC: cde.NormalizeForm.DE_NORMALIZE_NFC,
-        NormalizeForm.NFKC: cde.NormalizeForm.DE_NORMALIZE_NFKC,
-        NormalizeForm.NFD: cde.NormalizeForm.DE_NORMALIZE_NFD,
-        NormalizeForm.NFKD: cde.NormalizeForm.DE_NORMALIZE_NFKD
-    }
-
-
-    class BasicTokenizer(TextTensorOperation):
-        """
-        Tokenize the input UTF-8 encoded string by specific rules.
-
-        Note:
-            `BasicTokenizer` is not supported on Windows platform yet.
-
-        Args:
-            lower_case (bool, optional): Whether to perform lowercase processing on the text. If True, will fold the
-                text to lower case and strip accented characters. If False, will only perform normalization on the
-                text, with mode specified by `normalization_form`. Default: False.
-            keep_whitespace (bool, optional): If True, the whitespace will be kept in the output. Default: False.
-            normalization_form (NormalizeForm, optional):
-                `Unicode normalization forms <http://unicode.org/reports/tr15/>`_, only valid when `lower_case`
-                is False, can be NormalizeForm.NONE, NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD or
-                NormalizeForm.NFKD. Default: NormalizeForm.NONE.
-
-                - NormalizeForm.NONE, no normalization.
-                - NormalizeForm.NFC, Canonical Decomposition, followed by Canonical Composition.
-                - NormalizeForm.NFKC, Compatibility Decomposition, followed by Canonical Composition.
-                - NormalizeForm.NFD, Canonical Decomposition.
-                - NormalizeForm.NFKD, Compatibility Decomposition.
-
-            preserve_unused_token (bool, optional): Whether to preserve special tokens. If True, will not split special
-                tokens like '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]'. Default: True.
-            with_offsets (bool, optional): Whether to return the offsets of tokens. Default: False.
-
-        Raises:
-            TypeError: If `lower_case` is not of type bool.
-            TypeError: If `keep_whitespace` is not of type bool.
-            TypeError: If `normalization_form` is not of type :class:`mindspore.dataset.text.NormalizeForm`.
-            TypeError: If `preserve_unused_token` is not of type bool.
-            TypeError: If `with_offsets` is not of type bool.
-            RuntimeError: If dtype of input Tensor is not str.
-
-        Supported Platforms:
-            ``CPU``
-
-        Examples:
-            >>> from mindspore.dataset.text import NormalizeForm
-            >>>
-            >>> # If with_offsets=False, default output one column {["text", dtype=str]}
-            >>> tokenizer_op = text.BasicTokenizer(lower_case=False,
-            ...                                    keep_whitespace=False,
-            ...                                    normalization_form=NormalizeForm.NONE,
-            ...                                    preserve_unused_token=True,
-            ...                                    with_offsets=False)
-            >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
-            >>> # If with_offsets=True, then output three columns {["token", dtype=str],
-            >>> #                                                   ["offsets_start", dtype=uint32],
-            >>> #                                                   ["offsets_limit", dtype=uint32]}
-            >>> tokenizer_op = text.BasicTokenizer(lower_case=False,
-            ...                                    keep_whitespace=False,
-            ...                                    normalization_form=NormalizeForm.NONE,
-            ...                                    preserve_unused_token=True,
-            ...                                    with_offsets=True)
-            >>> text_file_dataset_1 = text_file_dataset_1.map(operations=tokenizer_op, input_columns=["text"],
-            ...                                               output_columns=["token", "offsets_start",
-            ...                                                               "offsets_limit"],
-            ...                                               column_order=["token", "offsets_start",
-            ...                                                             "offsets_limit"])
-        """
-
-        @check_basic_tokenizer
-        def __init__(self, lower_case=False, keep_whitespace=False, normalization_form=NormalizeForm.NONE,
-                     preserve_unused_token=True, with_offsets=False):
-            super().__init__()
-            if not isinstance(normalization_form, NormalizeForm):
-                raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
-
-            self.lower_case = lower_case
-            self.keep_whitespace = keep_whitespace
-            self.normalization_form = DE_C_INTER_NORMALIZE_FORM.get(normalization_form)
-            self.preserve_unused_token = preserve_unused_token
-            self.with_offsets = with_offsets
-
-        def parse(self):
-            return cde.BasicTokenizerOperation(self.lower_case, self.keep_whitespace, self.normalization_form,
-                                               self.preserve_unused_token, self.with_offsets)
-
-
-    class BertTokenizer(TextTensorOperation):
-        """
-        Tokenizer used for Bert text process.
-
-        Note:
-            `BertTokenizer` is not supported on Windows platform yet.
-
-        Args:
-            vocab (Vocab): Vocabulary used to look up words.
-            suffix_indicator (str, optional): Prefix flags used to indicate subword suffixes. Default: '##'.
-            max_bytes_per_token (int, optional): The maximum length of tokenization, words exceeding this length will
-                not be split. Default: 100.
-            unknown_token (str, optional): The output for unknown words. When set to an empty string, the corresponding
-                unknown word will be directly returned as the output. Otherwise, the set string will be returned as the
-                output. Default: '[UNK]'.
-            lower_case (bool, optional): Whether to perform lowercase processing on the text. If True, will fold the
-                text to lower case and strip accented characters. If False, will only perform normalization on the
-                text, with mode specified by `normalization_form`. Default: False.
-            keep_whitespace (bool, optional): If True, the whitespace will be kept in the output. Default: False.
-            normalization_form (NormalizeForm, optional):
-                `Unicode normalization forms <http://unicode.org/reports/tr15/>`_, only valid when `lower_case`
-                is False, can be NormalizeForm.NONE, NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD or
-                NormalizeForm.NFKD. Default: NormalizeForm.NONE.
-
-                - NormalizeForm.NONE, no normalization.
-                - NormalizeForm.NFC, Canonical Decomposition, followed by Canonical Composition.
-                - NormalizeForm.NFKC, Compatibility Decomposition, followed by Canonical Composition.
-                - NormalizeForm.NFD, Canonical Decomposition.
-                - NormalizeForm.NFKD, Compatibility Decomposition.
-
-            preserve_unused_token (bool, optional): Whether to preserve special tokens. If True, will not split special
-                tokens like '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]'. Default: True.
-            with_offsets (bool, optional): Whether to return the offsets of tokens. Default: False.
-
-        Raises:
-            TypeError: If `vocab` is not of type :class:`mindspore.dataset.text.Vocab`.
-            TypeError: If `suffix_indicator` is not of type str.
-            TypeError: If `max_bytes_per_token` is not of type int.
-            ValueError: If `max_bytes_per_token` is negative.
-            TypeError: If `unknown_token` is not of type str.
-            TypeError: If `lower_case` is not of type bool.
-            TypeError: If `keep_whitespace` is not of type bool.
-            TypeError: If `normalization_form` is not of type :class:`mindspore.dataset.text.NormalizeForm`.
-            TypeError: If `preserve_unused_token` is not of type bool.
-            TypeError: If `with_offsets` is not of type bool.
-
-        Supported Platforms:
-            ``CPU``
-
-        Examples:
-            >>> from mindspore.dataset.text import NormalizeForm
-            >>>
-            >>> # If with_offsets=False, default output one column {["text", dtype=str]}
-            >>> vocab_list = ["床", "前", "明", "月", "光", "疑", "是", "地", "上", "霜", "举", "头", "望", "低",
-            ...               "思", "故", "乡","繁", "體", "字", "嘿", "哈", "大", "笑", "嘻", "i", "am", "mak",
-            ...               "make", "small", "mistake", "##s", "during", "work", "##ing", "hour", "😀", "😃",
-            ...               "😄", "😁", "+", "/", "-", "=", "12", "28", "40", "16", " ", "I", "[CLS]", "[SEP]",
-            ...               "[UNK]", "[PAD]", "[MASK]", "[unused1]", "[unused10]"]
-            >>> vocab = text.Vocab.from_list(vocab_list)
-            >>> tokenizer_op = text.BertTokenizer(vocab=vocab, suffix_indicator='##', max_bytes_per_token=100,
-            ...                                   unknown_token='[UNK]', lower_case=False, keep_whitespace=False,
-            ...                                   normalization_form=NormalizeForm.NONE, preserve_unused_token=True,
-            ...                                   with_offsets=False)
-            >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
-            >>> # If with_offsets=True, then output three columns {["token", dtype=str],
-            >>> #                                                   ["offsets_start", dtype=uint32],
-            >>> #                                                   ["offsets_limit", dtype=uint32]}
-            >>> tokenizer_op = text.BertTokenizer(vocab=vocab, suffix_indicator='##', max_bytes_per_token=100,
-            ...                                   unknown_token='[UNK]', lower_case=False, keep_whitespace=False,
-            ...                                   normalization_form=NormalizeForm.NONE, preserve_unused_token=True,
-            ...                                   with_offsets=True)
-            >>> text_file_dataset_1 = text_file_dataset_1.map(operations=tokenizer_op, input_columns=["text"],
-            ...                                               output_columns=["token", "offsets_start",
-            ...                                                               "offsets_limit"],
-            ...                                               column_order=["token", "offsets_start",
-            ...                                                             "offsets_limit"])
-        """
-
-        @check_bert_tokenizer
-        def __init__(self, vocab, suffix_indicator='##', max_bytes_per_token=100, unknown_token='[UNK]',
-                     lower_case=False, keep_whitespace=False, normalization_form=NormalizeForm.NONE,
-                     preserve_unused_token=True, with_offsets=False):
-            super().__init__()
-            if not isinstance(normalization_form, NormalizeForm):
-                raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
-
-            self.vocab = vocab
-            self.suffix_indicator = suffix_indicator
-            self.max_bytes_per_token = max_bytes_per_token
-            self.unknown_token = unknown_token
-            self.lower_case = lower_case
-            self.keep_whitespace = keep_whitespace
-            self.normalization_form = DE_C_INTER_NORMALIZE_FORM.get(normalization_form)
-            self.preserve_unused_token = preserve_unused_token
-            self.with_offsets = with_offsets
-
-        def parse(self):
-            return cde.BertTokenizerOperation(self.vocab.c_vocab, self.suffix_indicator, self.max_bytes_per_token,
-                                              self.unknown_token, self.lower_case, self.keep_whitespace,
-                                              self.normalization_form, self.preserve_unused_token, self.with_offsets)
-
-
-    class CaseFold(TextTensorOperation):
-        """
-        Apply case fold operation on UTF-8 string tensor, which is aggressive that can convert more characters into
-        lower case than :func:`str.lower`. For supported normalization forms, please refer to
-        `ICU_Normalizer2 <https://unicode-org.github.io/icu-docs/apidoc/released/icu4c/classicu_1_1Normalizer2.html>`_ .
-
-        Note:
-            CaseFold is not supported on Windows platform yet.
-
-        Supported Platforms:
-            ``CPU``
-
-        Examples:
-            >>> case_op = text.CaseFold()
-            >>> text_file_dataset = text_file_dataset.map(operations=case_op)
-        """
-
-        def parse(self):
-            return cde.CaseFoldOperation()
-
-
-    class FilterWikipediaXML(TextTensorOperation):
-        """
-        Filter Wikipedia XML dumps to "clean" text consisting only of lowercase letters (a-z, converted from A-Z),
-        and spaces (never consecutive).
-
-        Note:
-            FilterWikipediaXML is not supported on Windows platform yet.
-
-        Supported Platforms:
-            ``CPU``
-
-        Examples:
-            >>> import mindspore.dataset.text.transforms as text
-            >>>
-            >>> replace_op = text.FilterWikipediaXML()
-            >>> text_file_dataset = text_file_dataset.map(operations=replace_op)
-        """
-
-        def parse(self):
-            return cde.FilterWikipediaXMLOperation()
-
-
-    class NormalizeUTF8(TextTensorOperation):
-        """
-        Apply normalize operation on UTF-8 string tensor.
-
-        Note:
-            NormalizeUTF8 is not supported on Windows platform yet.
-
-        Args:
-            normalize_form (NormalizeForm, optional): Valid values can be [NormalizeForm.NONE, NormalizeForm.NFC,
-                NormalizeForm.NFKC, NormalizeForm.NFD, NormalizeForm.NFKD] any of the four unicode
-                normalized forms(default=NormalizeForm.NFKC).
-                See http://unicode.org/reports/tr15/ for details.
-
-                - NormalizeForm.NONE, do nothing for input string tensor.
-                - NormalizeForm.NFC, normalize with Normalization Form C.
-                - NormalizeForm.NFKC, normalize with Normalization Form KC.
-                - NormalizeForm.NFD, normalize with Normalization Form D.
-                - NormalizeForm.NFKD, normalize with Normalization Form KD.
-
-        Raises:
-            TypeError: If `normalize_form` is not of type NormalizeForm.
-
-        Supported Platforms:
-            ``CPU``
-
-        Examples:
-            >>> from mindspore.dataset.text import NormalizeForm
-            >>> normalize_op = text.NormalizeUTF8(normalize_form=NormalizeForm.NFC)
-            >>> text_file_dataset = text_file_dataset.map(operations=normalize_op)
-        """
-
-        def __init__(self, normalize_form=NormalizeForm.NFKC):
-            super().__init__()
-            if not isinstance(normalize_form, NormalizeForm):
-                raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
-
-            normalize_form = replace_none(normalize_form, NormalizeForm.NFKC)
-            self.normalize_form = DE_C_INTER_NORMALIZE_FORM.get(normalize_form)
-
-        def parse(self):
-            return cde.NormalizeUTF8Operation(self.normalize_form)
-
-
-    class RegexReplace(TextTensorOperation):
-        """
-        Replace a part of UTF-8 string tensor with given text according to regular expressions.
-
-        See https://unicode-org.github.io/icu/userguide/strings/regexp.html for supported regex pattern.
-
-        Note:
-            RegexReplace is not supported on Windows platform yet.
-
-        Args:
-            pattern (str): the regex expression patterns.
-            replace (str): the string to replace matched element.
-            replace_all (bool, optional): If False, only replace first matched element;
-                if True, replace all matched elements (default=True).
-
-        Raises:
-            TypeError: If `pattern` is not of type string.
-            TypeError: If `replace` is not of type string.
-            TypeError: If `replace_all` is not of type bool.
-
-        Supported Platforms:
-            ``CPU``
-
-        Examples:
-            >>> pattern = 'Canada'
-            >>> replace = 'China'
-            >>> replace_op = text.RegexReplace(pattern, replace)
-            >>> text_file_dataset = text_file_dataset.map(operations=replace_op)
-        """
-
-        @check_regex_replace
-        def __init__(self, pattern, replace, replace_all=True):
-            super().__init__()
-            self.pattern = pattern
-            self.replace = replace
-            self.replace_all = replace_all
-
-        def parse(self):
-            return cde.RegexReplaceOperation(self.pattern, self.replace, self.replace_all)
-
-
-    class RegexTokenizer(TextTensorOperation):
-        """
-        Tokenize a scalar tensor of UTF-8 string by regex expression pattern.
-
-        See https://unicode-org.github.io/icu/userguide/strings/regexp.html for supported regex pattern.
-
-        Note:
-            RegexTokenizer is not supported on Windows platform yet.
-
-        Args:
-            delim_pattern (str): The pattern of regex delimiters.
-                The original string will be split by matched elements.
-            keep_delim_pattern (str, optional): The string matched by 'delim_pattern' can be kept as a token
-                if it can be matched by 'keep_delim_pattern'. The default value is an empty str
-                which means that delimiters will not be kept as an output token (default='').
-            with_offsets (bool, optional): Whether or not output offsets of tokens(default=False).
-
-        Raises:
-            TypeError: If `delim_pattern` is not of type string.
-            TypeError: If `keep_delim_pattern` is not of type string.
-            TypeError: If `with_offsets` is not of type bool.
-
-        Supported Platforms:
-            ``CPU``
-
-        Examples:
-            >>> # If with_offsets=False, default output is one column {["text", dtype=str]}
-            >>> delim_pattern = r"[ |,]"
-            >>> tokenizer_op = text.RegexTokenizer(delim_pattern, with_offsets=False)
-            >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
-            >>> # If with_offsets=True, then output three columns {["token", dtype=str],
-            >>> #                                                   ["offsets_start", dtype=uint32],
-            >>> #                                                   ["offsets_limit", dtype=uint32]}
-            >>> tokenizer_op = text.RegexTokenizer(delim_pattern, with_offsets=True)
-            >>> text_file_dataset_1 = text_file_dataset_1.map(operations=tokenizer_op, input_columns=["text"],
-            ...                                               output_columns=["token", "offsets_start",
-            ...                                                               "offsets_limit"],
-            ...                                               column_order=["token", "offsets_start",
-            ...                                                             "offsets_limit"])
-        """
-
-        @check_regex_tokenizer
-        def __init__(self, delim_pattern, keep_delim_pattern='', with_offsets=False):
-            super().__init__()
-            self.delim_pattern = delim_pattern
-            self.keep_delim_pattern = keep_delim_pattern
-            self.with_offsets = with_offsets
-
-        def parse(self):
-            return cde.RegexTokenizerOperation(self.delim_pattern, self.keep_delim_pattern, self.with_offsets)
-
-
-    class UnicodeScriptTokenizer(TextTensorOperation):
-        """
-        Tokenize a scalar tensor of UTF-8 string based on Unicode script boundaries.
-
-        Note:
-            UnicodeScriptTokenizer is not supported on Windows platform yet.
-
-        Args:
-            keep_whitespace (bool, optional): Whether or not emit whitespace tokens (default=False).
-            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
-
-        Raises:
-            TypeError: If `keep_whitespace` is not of type bool.
-            TypeError: If `with_offsets` is not of type bool.
-
-        Supported Platforms:
-            ``CPU``
-
-        Examples:
-            >>> # If with_offsets=False, default output one column {["text", dtype=str]}
-            >>> tokenizer_op = text.UnicodeScriptTokenizer(keep_whitespace=True, with_offsets=False)
-            >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
-            >>> # If with_offsets=True, then output three columns {["token", dtype=str],
-            >>> #                                                  ["offsets_start", dtype=uint32],
-            >>> #                                                  ["offsets_limit", dtype=uint32]}
-            >>> tokenizer_op = text.UnicodeScriptTokenizer(keep_whitespace=True, with_offsets=True)
-            >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op, input_columns=["text"],
-            ...                                           output_columns=["token", "offsets_start", "offsets_limit"],
-            ...                                           column_order=["token", "offsets_start", "offsets_limit"])
-
-        """
-
-        @check_unicode_script_tokenizer
-        def __init__(self, keep_whitespace=False, with_offsets=False):
-            super().__init__()
-            keep_whitespace = replace_none(keep_whitespace, False)
-            with_offsets = replace_none(with_offsets, False)
-            self.keep_whitespace = keep_whitespace
-            self.with_offsets = with_offsets
-
-        def parse(self):
-            return cde.UnicodeScriptTokenizerOperation(self.keep_whitespace, self.with_offsets)
-
-
-    class WhitespaceTokenizer(TextTensorOperation):
-        """
-        Tokenize a scalar tensor of UTF-8 string on ICU4C defined whitespaces, such as: ' ', '\\\\t', '\\\\r', '\\\\n'.
-
-        Note:
-            WhitespaceTokenizer is not supported on Windows platform yet.
-
-        Args:
-            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
-
-        Raises:
-            TypeError: If `with_offsets` is not of type bool.
-
-        Supported Platforms:
-            ``CPU``
-
-        Examples:
-            >>> # If with_offsets=False, default output one column {["text", dtype=str]}
-            >>> tokenizer_op = text.WhitespaceTokenizer(with_offsets=False)
-            >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
-            >>> # If with_offsets=True, then output three columns {["token", dtype=str],
-            >>> #                                                   ["offsets_start", dtype=uint32],
-            >>> #                                                   ["offsets_limit", dtype=uint32]}
-            >>> tokenizer_op = text.WhitespaceTokenizer(with_offsets=True)
-            >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op, input_columns=["text"],
-            ...                                           output_columns=["token", "offsets_start", "offsets_limit"],
-            ...                                           column_order=["token", "offsets_start", "offsets_limit"])
-        """
-
-        @check_with_offsets
-        def __init__(self, with_offsets=False):
-            super().__init__()
-            self.with_offsets = with_offsets
-
-        def parse(self):
-            return cde.WhitespaceTokenizerOperation(self.with_offsets)
+DE_C_INTER_NORMALIZE_FORM = {
+    NormalizeForm.NONE: cde.NormalizeForm.DE_NORMALIZE_NONE,
+    NormalizeForm.NFC: cde.NormalizeForm.DE_NORMALIZE_NFC,
+    NormalizeForm.NFKC: cde.NormalizeForm.DE_NORMALIZE_NFKC,
+    NormalizeForm.NFD: cde.NormalizeForm.DE_NORMALIZE_NFD,
+    NormalizeForm.NFKD: cde.NormalizeForm.DE_NORMALIZE_NFKD
+}
+
+
+class BasicTokenizer(TextTensorOperation):
+    """
+    Tokenize the input UTF-8 encoded string by specific rules.
+
+    Note:
+        `BasicTokenizer` is not supported on Windows platform yet.
+
+    Args:
+        lower_case (bool, optional): Whether to perform lowercase processing on the text. If True, will fold the
+            text to lower case and strip accented characters. If False, will only perform normalization on the
+            text, with mode specified by `normalization_form`. Default: False.
+        keep_whitespace (bool, optional): If True, the whitespace will be kept in the output. Default: False.
+        normalization_form (NormalizeForm, optional):
+            `Unicode normalization forms <http://unicode.org/reports/tr15/>`_, only valid when `lower_case`
+            is False, can be NormalizeForm.NONE, NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD or
+            NormalizeForm.NFKD. Default: NormalizeForm.NONE.
+
+            - NormalizeForm.NONE, no normalization.
+            - NormalizeForm.NFC, Canonical Decomposition, followed by Canonical Composition.
+            - NormalizeForm.NFKC, Compatibility Decomposition, followed by Canonical Composition.
+            - NormalizeForm.NFD, Canonical Decomposition.
+            - NormalizeForm.NFKD, Compatibility Decomposition.
+
+        preserve_unused_token (bool, optional): Whether to preserve special tokens. If True, will not split special
+            tokens like '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]'. Default: True.
+        with_offsets (bool, optional): Whether to return the offsets of tokens. Default: False.
+
+    Raises:
+        TypeError: If `lower_case` is not of type bool.
+        TypeError: If `keep_whitespace` is not of type bool.
+        TypeError: If `normalization_form` is not of type :class:`mindspore.dataset.text.NormalizeForm`.
+        TypeError: If `preserve_unused_token` is not of type bool.
+        TypeError: If `with_offsets` is not of type bool.
+        RuntimeError: If dtype of input Tensor is not str.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> from mindspore.dataset.text import NormalizeForm
+        >>>
+        >>> # If with_offsets=False, default output one column {["text", dtype=str]}
+        >>> tokenizer_op = text.BasicTokenizer(lower_case=False,
+        ...                                    keep_whitespace=False,
+        ...                                    normalization_form=NormalizeForm.NONE,
+        ...                                    preserve_unused_token=True,
+        ...                                    with_offsets=False)
+        >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
+        >>> # If with_offsets=True, then output three columns {["token", dtype=str],
+        >>> #                                                   ["offsets_start", dtype=uint32],
+        >>> #                                                   ["offsets_limit", dtype=uint32]}
+        >>> tokenizer_op = text.BasicTokenizer(lower_case=False,
+        ...                                    keep_whitespace=False,
+        ...                                    normalization_form=NormalizeForm.NONE,
+        ...                                    preserve_unused_token=True,
+        ...                                    with_offsets=True)
+        >>> text_file_dataset_1 = text_file_dataset_1.map(operations=tokenizer_op, input_columns=["text"],
+        ...                                               output_columns=["token", "offsets_start",
+        ...                                                               "offsets_limit"],
+        ...                                               column_order=["token", "offsets_start",
+        ...                                                             "offsets_limit"])
+    """
+
+    @check_basic_tokenizer
+    def __init__(self, lower_case=False, keep_whitespace=False, normalization_form=NormalizeForm.NONE,
+                    preserve_unused_token=True, with_offsets=False):
+        super().__init__()
+        if not isinstance(normalization_form, NormalizeForm):
+            raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
+
+        self.lower_case = lower_case
+        self.keep_whitespace = keep_whitespace
+        self.normalization_form = DE_C_INTER_NORMALIZE_FORM.get(normalization_form)
+        self.preserve_unused_token = preserve_unused_token
+        self.with_offsets = with_offsets
+
+    def parse(self):
+        return cde.BasicTokenizerOperation(self.lower_case, self.keep_whitespace, self.normalization_form,
+                                            self.preserve_unused_token, self.with_offsets)
+
+
+class BertTokenizer(TextTensorOperation):
+    """
+    Tokenizer used for Bert text process.
+
+    Note:
+        `BertTokenizer` is not supported on Windows platform yet.
+
+    Args:
+        vocab (Vocab): Vocabulary used to look up words.
+        suffix_indicator (str, optional): Prefix flags used to indicate subword suffixes. Default: '##'.
+        max_bytes_per_token (int, optional): The maximum length of tokenization, words exceeding this length will
+            not be split. Default: 100.
+        unknown_token (str, optional): The output for unknown words. When set to an empty string, the corresponding
+            unknown word will be directly returned as the output. Otherwise, the set string will be returned as the
+            output. Default: '[UNK]'.
+        lower_case (bool, optional): Whether to perform lowercase processing on the text. If True, will fold the
+            text to lower case and strip accented characters. If False, will only perform normalization on the
+            text, with mode specified by `normalization_form`. Default: False.
+        keep_whitespace (bool, optional): If True, the whitespace will be kept in the output. Default: False.
+        normalization_form (NormalizeForm, optional):
+            `Unicode normalization forms <http://unicode.org/reports/tr15/>`_, only valid when `lower_case`
+            is False, can be NormalizeForm.NONE, NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD or
+            NormalizeForm.NFKD. Default: NormalizeForm.NONE.
+
+            - NormalizeForm.NONE, no normalization.
+            - NormalizeForm.NFC, Canonical Decomposition, followed by Canonical Composition.
+            - NormalizeForm.NFKC, Compatibility Decomposition, followed by Canonical Composition.
+            - NormalizeForm.NFD, Canonical Decomposition.
+            - NormalizeForm.NFKD, Compatibility Decomposition.
+
+        preserve_unused_token (bool, optional): Whether to preserve special tokens. If True, will not split special
+            tokens like '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]'. Default: True.
+        with_offsets (bool, optional): Whether to return the offsets of tokens. Default: False.
+
+    Raises:
+        TypeError: If `vocab` is not of type :class:`mindspore.dataset.text.Vocab`.
+        TypeError: If `suffix_indicator` is not of type str.
+        TypeError: If `max_bytes_per_token` is not of type int.
+        ValueError: If `max_bytes_per_token` is negative.
+        TypeError: If `unknown_token` is not of type str.
+        TypeError: If `lower_case` is not of type bool.
+        TypeError: If `keep_whitespace` is not of type bool.
+        TypeError: If `normalization_form` is not of type :class:`mindspore.dataset.text.NormalizeForm`.
+        TypeError: If `preserve_unused_token` is not of type bool.
+        TypeError: If `with_offsets` is not of type bool.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> from mindspore.dataset.text import NormalizeForm
+        >>>
+        >>> # If with_offsets=False, default output one column {["text", dtype=str]}
+        >>> vocab_list = ["床", "前", "明", "月", "光", "疑", "是", "地", "上", "霜", "举", "头", "望", "低",
+        ...               "思", "故", "乡","繁", "體", "字", "嘿", "哈", "大", "笑", "嘻", "i", "am", "mak",
+        ...               "make", "small", "mistake", "##s", "during", "work", "##ing", "hour", "😀", "😃",
+        ...               "😄", "😁", "+", "/", "-", "=", "12", "28", "40", "16", " ", "I", "[CLS]", "[SEP]",
+        ...               "[UNK]", "[PAD]", "[MASK]", "[unused1]", "[unused10]"]
+        >>> vocab = text.Vocab.from_list(vocab_list)
+        >>> tokenizer_op = text.BertTokenizer(vocab=vocab, suffix_indicator='##', max_bytes_per_token=100,
+        ...                                   unknown_token='[UNK]', lower_case=False, keep_whitespace=False,
+        ...                                   normalization_form=NormalizeForm.NONE, preserve_unused_token=True,
+        ...                                   with_offsets=False)
+        >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
+        >>> # If with_offsets=True, then output three columns {["token", dtype=str],
+        >>> #                                                   ["offsets_start", dtype=uint32],
+        >>> #                                                   ["offsets_limit", dtype=uint32]}
+        >>> tokenizer_op = text.BertTokenizer(vocab=vocab, suffix_indicator='##', max_bytes_per_token=100,
+        ...                                   unknown_token='[UNK]', lower_case=False, keep_whitespace=False,
+        ...                                   normalization_form=NormalizeForm.NONE, preserve_unused_token=True,
+        ...                                   with_offsets=True)
+        >>> text_file_dataset_1 = text_file_dataset_1.map(operations=tokenizer_op, input_columns=["text"],
+        ...                                               output_columns=["token", "offsets_start",
+        ...                                                               "offsets_limit"],
+        ...                                               column_order=["token", "offsets_start",
+        ...                                                             "offsets_limit"])
+    """
+
+    @check_bert_tokenizer
+    def __init__(self, vocab, suffix_indicator='##', max_bytes_per_token=100, unknown_token='[UNK]',
+                    lower_case=False, keep_whitespace=False, normalization_form=NormalizeForm.NONE,
+                    preserve_unused_token=True, with_offsets=False):
+        super().__init__()
+        if not isinstance(normalization_form, NormalizeForm):
+            raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
+
+        self.vocab = vocab
+        self.suffix_indicator = suffix_indicator
+        self.max_bytes_per_token = max_bytes_per_token
+        self.unknown_token = unknown_token
+        self.lower_case = lower_case
+        self.keep_whitespace = keep_whitespace
+        self.normalization_form = DE_C_INTER_NORMALIZE_FORM.get(normalization_form)
+        self.preserve_unused_token = preserve_unused_token
+        self.with_offsets = with_offsets
+
+    def parse(self):
+        return cde.BertTokenizerOperation(self.vocab.c_vocab, self.suffix_indicator, self.max_bytes_per_token,
+                                            self.unknown_token, self.lower_case, self.keep_whitespace,
+                                            self.normalization_form, self.preserve_unused_token, self.with_offsets)
+
+
+class CaseFold(TextTensorOperation):
+    """
+    Apply case fold operation on UTF-8 string tensor, which is aggressive that can convert more characters into
+    lower case than :func:`str.lower`. For supported normalization forms, please refer to
+    `ICU_Normalizer2 <https://unicode-org.github.io/icu-docs/apidoc/released/icu4c/classicu_1_1Normalizer2.html>`_ .
+
+    Note:
+        CaseFold is not supported on Windows platform yet.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> case_op = text.CaseFold()
+        >>> text_file_dataset = text_file_dataset.map(operations=case_op)
+    """
+
+    def parse(self):
+        return cde.CaseFoldOperation()
+
+
+class FilterWikipediaXML(TextTensorOperation):
+    """
+    Filter Wikipedia XML dumps to "clean" text consisting only of lowercase letters (a-z, converted from A-Z),
+    and spaces (never consecutive).
+
+    Note:
+        FilterWikipediaXML is not supported on Windows platform yet.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> import mindspore.dataset.text.transforms as text
+        >>>
+        >>> replace_op = text.FilterWikipediaXML()
+        >>> text_file_dataset = text_file_dataset.map(operations=replace_op)
+    """
+
+    def parse(self):
+        return cde.FilterWikipediaXMLOperation()
+
+
+class NormalizeUTF8(TextTensorOperation):
+    """
+    Apply normalize operation on UTF-8 string tensor.
+
+    Note:
+        NormalizeUTF8 is not supported on Windows platform yet.
+
+    Args:
+        normalize_form (NormalizeForm, optional): Valid values can be [NormalizeForm.NONE, NormalizeForm.NFC,
+            NormalizeForm.NFKC, NormalizeForm.NFD, NormalizeForm.NFKD] any of the four unicode
+            normalized forms(default=NormalizeForm.NFKC).
+            See http://unicode.org/reports/tr15/ for details.
+
+            - NormalizeForm.NONE, do nothing for input string tensor.
+            - NormalizeForm.NFC, normalize with Normalization Form C.
+            - NormalizeForm.NFKC, normalize with Normalization Form KC.
+            - NormalizeForm.NFD, normalize with Normalization Form D.
+            - NormalizeForm.NFKD, normalize with Normalization Form KD.
+
+    Raises:
+        TypeError: If `normalize_form` is not of type NormalizeForm.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> from mindspore.dataset.text import NormalizeForm
+        >>> normalize_op = text.NormalizeUTF8(normalize_form=NormalizeForm.NFC)
+        >>> text_file_dataset = text_file_dataset.map(operations=normalize_op)
+    """
+
+    def __init__(self, normalize_form=NormalizeForm.NFKC):
+        super().__init__()
+        if not isinstance(normalize_form, NormalizeForm):
+            raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
+
+        normalize_form = replace_none(normalize_form, NormalizeForm.NFKC)
+        self.normalize_form = DE_C_INTER_NORMALIZE_FORM.get(normalize_form)
+
+    def parse(self):
+        return cde.NormalizeUTF8Operation(self.normalize_form)
+
+
+class RegexReplace(TextTensorOperation):
+    """
+    Replace a part of UTF-8 string tensor with given text according to regular expressions.
+
+    See https://unicode-org.github.io/icu/userguide/strings/regexp.html for supported regex pattern.
+
+    Note:
+        RegexReplace is not supported on Windows platform yet.
+
+    Args:
+        pattern (str): the regex expression patterns.
+        replace (str): the string to replace matched element.
+        replace_all (bool, optional): If False, only replace first matched element;
+            if True, replace all matched elements (default=True).
+
+    Raises:
+        TypeError: If `pattern` is not of type string.
+        TypeError: If `replace` is not of type string.
+        TypeError: If `replace_all` is not of type bool.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> pattern = 'Canada'
+        >>> replace = 'China'
+        >>> replace_op = text.RegexReplace(pattern, replace)
+        >>> text_file_dataset = text_file_dataset.map(operations=replace_op)
+    """
+
+    @check_regex_replace
+    def __init__(self, pattern, replace, replace_all=True):
+        super().__init__()
+        self.pattern = pattern
+        self.replace = replace
+        self.replace_all = replace_all
+
+    def parse(self):
+        return cde.RegexReplaceOperation(self.pattern, self.replace, self.replace_all)
+
+
+class RegexTokenizer(TextTensorOperation):
+    """
+    Tokenize a scalar tensor of UTF-8 string by regex expression pattern.
+
+    See https://unicode-org.github.io/icu/userguide/strings/regexp.html for supported regex pattern.
+
+    Note:
+        RegexTokenizer is not supported on Windows platform yet.
+
+    Args:
+        delim_pattern (str): The pattern of regex delimiters.
+            The original string will be split by matched elements.
+        keep_delim_pattern (str, optional): The string matched by 'delim_pattern' can be kept as a token
+            if it can be matched by 'keep_delim_pattern'. The default value is an empty str
+            which means that delimiters will not be kept as an output token (default='').
+        with_offsets (bool, optional): Whether or not output offsets of tokens(default=False).
+
+    Raises:
+        TypeError: If `delim_pattern` is not of type string.
+        TypeError: If `keep_delim_pattern` is not of type string.
+        TypeError: If `with_offsets` is not of type bool.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> # If with_offsets=False, default output is one column {["text", dtype=str]}
+        >>> delim_pattern = r"[ |,]"
+        >>> tokenizer_op = text.RegexTokenizer(delim_pattern, with_offsets=False)
+        >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
+        >>> # If with_offsets=True, then output three columns {["token", dtype=str],
+        >>> #                                                   ["offsets_start", dtype=uint32],
+        >>> #                                                   ["offsets_limit", dtype=uint32]}
+        >>> tokenizer_op = text.RegexTokenizer(delim_pattern, with_offsets=True)
+        >>> text_file_dataset_1 = text_file_dataset_1.map(operations=tokenizer_op, input_columns=["text"],
+        ...                                               output_columns=["token", "offsets_start",
+        ...                                                               "offsets_limit"],
+        ...                                               column_order=["token", "offsets_start",
+        ...                                                             "offsets_limit"])
+    """
+
+    @check_regex_tokenizer
+    def __init__(self, delim_pattern, keep_delim_pattern='', with_offsets=False):
+        super().__init__()
+        self.delim_pattern = delim_pattern
+        self.keep_delim_pattern = keep_delim_pattern
+        self.with_offsets = with_offsets
+
+    def parse(self):
+        return cde.RegexTokenizerOperation(self.delim_pattern, self.keep_delim_pattern, self.with_offsets)
+
+
+class UnicodeScriptTokenizer(TextTensorOperation):
+    """
+    Tokenize a scalar tensor of UTF-8 string based on Unicode script boundaries.
+
+    Note:
+        UnicodeScriptTokenizer is not supported on Windows platform yet.
+
+    Args:
+        keep_whitespace (bool, optional): Whether or not emit whitespace tokens (default=False).
+        with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
+
+    Raises:
+        TypeError: If `keep_whitespace` is not of type bool.
+        TypeError: If `with_offsets` is not of type bool.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> # If with_offsets=False, default output one column {["text", dtype=str]}
+        >>> tokenizer_op = text.UnicodeScriptTokenizer(keep_whitespace=True, with_offsets=False)
+        >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
+        >>> # If with_offsets=True, then output three columns {["token", dtype=str],
+        >>> #                                                  ["offsets_start", dtype=uint32],
+        >>> #                                                  ["offsets_limit", dtype=uint32]}
+        >>> tokenizer_op = text.UnicodeScriptTokenizer(keep_whitespace=True, with_offsets=True)
+        >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op, input_columns=["text"],
+        ...                                           output_columns=["token", "offsets_start", "offsets_limit"],
+        ...                                           column_order=["token", "offsets_start", "offsets_limit"])
+
+    """
+
+    @check_unicode_script_tokenizer
+    def __init__(self, keep_whitespace=False, with_offsets=False):
+        super().__init__()
+        keep_whitespace = replace_none(keep_whitespace, False)
+        with_offsets = replace_none(with_offsets, False)
+        self.keep_whitespace = keep_whitespace
+        self.with_offsets = with_offsets
+
+    def parse(self):
+        return cde.UnicodeScriptTokenizerOperation(self.keep_whitespace, self.with_offsets)
+
+
+class WhitespaceTokenizer(TextTensorOperation):
+    """
+    Tokenize a scalar tensor of UTF-8 string on ICU4C defined whitespaces, such as: ' ', '\\\\t', '\\\\r', '\\\\n'.
+
+    Note:
+        WhitespaceTokenizer is not supported on Windows platform yet.
+
+    Args:
+        with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
+
+    Raises:
+        TypeError: If `with_offsets` is not of type bool.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> # If with_offsets=False, default output one column {["text", dtype=str]}
+        >>> tokenizer_op = text.WhitespaceTokenizer(with_offsets=False)
+        >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
+        >>> # If with_offsets=True, then output three columns {["token", dtype=str],
+        >>> #                                                   ["offsets_start", dtype=uint32],
+        >>> #                                                   ["offsets_limit", dtype=uint32]}
+        >>> tokenizer_op = text.WhitespaceTokenizer(with_offsets=True)
+        >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op, input_columns=["text"],
+        ...                                           output_columns=["token", "offsets_start", "offsets_limit"],
+        ...                                           column_order=["token", "offsets_start", "offsets_limit"])
+    """
+
+    @check_with_offsets
+    def __init__(self, with_offsets=False):
+        super().__init__()
+        self.with_offsets = with_offsets
+
+    def parse(self):
+        return cde.WhitespaceTokenizerOperation(self.with_offsets)

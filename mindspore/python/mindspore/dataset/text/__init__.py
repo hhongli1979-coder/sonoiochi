@@ -71,7 +71,5 @@ from .transforms import JiebaTokenizer, Lookup, Ngram, PythonTokenizer, Sentence
     ToNumber, ToVectors, TruncateSequencePair, UnicodeCharTokenizer, WordpieceTokenizer
 from .utils import CharNGram, FastText, GloVe, JiebaMode, NormalizeForm, SentencePieceModel, SentencePieceVocab, \
     SPieceTokenizerLoadType, SPieceTokenizerOutType, Vectors, Vocab, to_bytes, to_str
-
-if platform.system().lower() != 'windows':
-    from .transforms import BasicTokenizer, BertTokenizer, CaseFold, FilterWikipediaXML, NormalizeUTF8, RegexReplace, \
-        RegexTokenizer, UnicodeScriptTokenizer, WhitespaceTokenizer
+from .transforms import BasicTokenizer, BertTokenizer, CaseFold, FilterWikipediaXML, NormalizeUTF8, RegexReplace, \
+    RegexTokenizer, UnicodeScriptTokenizer, WhitespaceTokenizer

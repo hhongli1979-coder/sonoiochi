@@ -234,7 +234,6 @@ class SentencePieceVocab {
 
 // Transform operations for text
 namespace text {
-#ifndef _WIN32
 /// \brief Tokenize a scalar tensor of UTF-8 string by specific rules.
 /// \note BasicTokenizer is not supported on the Windows platform yet.
 class DATASET_API BasicTokenizer final : public TensorTransform {
@@ -385,7 +384,6 @@ class FilterWikipediaXML final : public TensorTransform {
   /// \return Shared pointer to the TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 };
-#endif
 
 /// \brief Tokenize a Chinese string into words based on the dictionary.
 /// \note The integrity of the HMMSegment algorithm and MPSegment algorithm files must be confirmed.
@@ -604,7 +602,6 @@ class DATASET_API Ngram final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
-#ifndef _WIN32
 /// \brief Apply normalize operation to UTF-8 string tensors.
 class DATASET_API NormalizeUTF8 final : public TensorTransform {
  public:
@@ -718,8 +715,6 @@ class DATASET_API RegexTokenizer final : public TensorTransform {
   struct Data;
   std::shared_ptr<Data> data_;
 };
-#endif
-
 /// \brief Tokenize a scalar token or a 1-D token to tokens by sentencepiece.
 class DATASET_API SentencePieceTokenizer final : public TensorTransform {
  public:
@@ -967,7 +962,6 @@ class DATASET_API WordpieceTokenizer final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
-#ifndef _WIN32
 /// \brief Tokenize a scalar tensor of UTF-8 string on Unicode script boundaries.
 class DATASET_API UnicodeScriptTokenizer final : public TensorTransform {
  public:
@@ -1026,7 +1020,6 @@ class DATASET_API WhitespaceTokenizer final : public TensorTransform {
   struct Data;
   std::shared_ptr<Data> data_;
 };
-#endif
 }  // namespace text
 }  // namespace dataset
 }  // namespace mindspore

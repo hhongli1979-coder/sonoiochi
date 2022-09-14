@@ -56,8 +56,6 @@ constexpr char kWhitespaceTokenizerOperation[] = "WhitespaceTokenizer";
 constexpr char kWordpieceTokenizerOperation[] = "WordpieceTokenizer";
 
 /* ####################################### Derived TensorOperation classes ################################# */
-
-#ifndef _WIN32
 class BasicTokenizerOperation : public TensorOperation {
  public:
   BasicTokenizerOperation(bool lower_case, bool keep_whitespace, const NormalizeForm normalize_form,
@@ -131,7 +129,6 @@ class FilterWikipediaXMLOperation : public TensorOperation {
 
   std::string Name() const override { return kFilterWikipediaXMLOperation; }
 };
-#endif
 
 class JiebaTokenizerOperation : public TensorOperation {
  public:
@@ -198,7 +195,6 @@ class NgramOperation : public TensorOperation {
   std::string separator_;
 };
 
-#ifndef _WIN32
 class NormalizeUTF8Operation : public TensorOperation {
  public:
   explicit NormalizeUTF8Operation(NormalizeForm normalize_form);
@@ -250,7 +246,6 @@ class RegexTokenizerOperation : public TensorOperation {
   std::string keep_delim_pattern_;
   bool with_offsets_;
 };
-#endif
 
 class SentencePieceTokenizerOperation : public TensorOperation {
  public:
@@ -384,7 +379,6 @@ class WordpieceTokenizerOperation : public TensorOperation {
   bool with_offsets_;
 };
 
-#ifndef _WIN32
 class UnicodeScriptTokenizerOperation : public TensorOperation {
  public:
   explicit UnicodeScriptTokenizerOperation(bool keep_whitespace, bool with_offsets);
@@ -417,7 +411,6 @@ class WhitespaceTokenizerOperation : public TensorOperation {
  private:
   bool with_offsets_;
 };
-#endif
 }  // namespace text
 }  // namespace dataset
 }  // namespace mindspore

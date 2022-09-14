@@ -36,7 +36,6 @@ constexpr size_t kMaxLoggedRows = 10;
 // FUNCTIONS TO CREATE TEXT OPERATIONS
 // (In alphabetical order)
 
-#ifndef _WIN32
 // BasicTokenizer
 struct BasicTokenizer::Data {
   Data(bool lower_case, bool keep_whitespace, const NormalizeForm normalize_form, bool preserve_unused_token,
@@ -109,7 +108,6 @@ std::shared_ptr<TensorOperation> CaseFold::Parse() { return std::make_shared<Cas
 FilterWikipediaXML::FilterWikipediaXML() {}
 
 std::shared_ptr<TensorOperation> FilterWikipediaXML::Parse() { return std::make_shared<FilterWikipediaXMLOperation>(); }
-#endif
 
 // JiebaTokenizer
 struct JiebaTokenizer::Data {
@@ -264,7 +262,6 @@ std::shared_ptr<TensorOperation> Ngram::Parse() {
   return std::make_shared<NgramOperation>(data_->ngrams_, data_->left_pad_, data_->right_pad_, data_->separator_);
 }
 
-#ifndef _WIN32
 // NormalizeUTF8
 struct NormalizeUTF8::Data {
   explicit Data(NormalizeForm normalize_form) : normalize_form_(normalize_form) {}
@@ -312,8 +309,6 @@ std::shared_ptr<TensorOperation> RegexTokenizer::Parse() {
   return std::make_shared<RegexTokenizerOperation>(data_->delim_pattern_, data_->keep_delim_pattern_,
                                                    data_->with_offsets_);
 }
-#endif
-
 // SentencePieceTokenizer
 struct SentencePieceTokenizer::Data {
   Data(const std::shared_ptr<SentencePieceVocab> &vocab, SPieceTokenizerOutType out_type)
@@ -431,7 +426,6 @@ std::shared_ptr<TensorOperation> WordpieceTokenizer::Parse() {
     data_->vocab_, data_->suffix_indicator_, data_->max_bytes_per_token_, data_->unknown_token_, data_->with_offsets_);
 }
 
-#ifndef _WIN32
 // UnicodeScriptTokenizer
 struct UnicodeScriptTokenizer::Data {
   Data(bool keep_whitespace, bool with_offsets) : keep_whitespace_(keep_whitespace), with_offsets_(with_offsets) {}
@@ -457,7 +451,6 @@ WhitespaceTokenizer::WhitespaceTokenizer(bool with_offsets) : data_(std::make_sh
 std::shared_ptr<TensorOperation> WhitespaceTokenizer::Parse() {
   return std::make_shared<WhitespaceTokenizerOperation>(data_->with_offsets_);
 }
-#endif
 }  // namespace text
 }  // namespace dataset
 }  // namespace mindspore
