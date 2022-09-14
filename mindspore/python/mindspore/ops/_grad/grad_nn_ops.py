@@ -127,6 +127,7 @@ def get_bprop_conv2d(self):
         w_shape = get_shape(w)
         if is_shape_unknown(x_shape):
             x_shape = get_dyn_shape(x)
+        if is_shape_unknown(w_shape):
             w_shape = get_dyn_shape(w)
             w_shape = cast_type(w_shape, mstype.int32)
         dx = input_grad(dout, w, x_shape)
