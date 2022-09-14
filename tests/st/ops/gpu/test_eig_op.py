@@ -21,4 +21,4 @@ def test_eig_fp32():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     x = Tensor(np.arange(16).reshape((4,4)).astype(np.float32))
     net = Net()
-    output = net(x)
+    output1,output2 = net(x)
