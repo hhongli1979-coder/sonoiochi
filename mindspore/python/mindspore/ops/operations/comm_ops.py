@@ -406,7 +406,8 @@ class ReduceScatter(PrimitiveWithInfer):
 
     Raises:
         TypeError: If any of operation and group is not a string.
-        ValueError: If the first dimension of the input cannot be divided by the rank size.
+        ValueError: If the first dimension of the input cannot be divided by the rank size. Rank size refers to the
+            number of cards in the communication group.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
