@@ -37,6 +37,13 @@ int ArithmeticBaseRun(void *cdata, int task_id, float lhs_scale, float rhs_scale
 int ArithmeticBaseCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NOT_EQUAL_RETURN(in_tensors_.at(0)->format(), in_tensors_.at(1)->format());
+  if (in_tensors_.at(FIRST_INPUT)->data_type() != in_tensors_.at(SECOND_INPUT)->data_type() ||
+      in_tensors_.at(FIRST_INPUT)->data_type() != out_tensors_.front()->data_type()) {
+    MS_LOG(ERROR) << "The dataTypes of input0 and input1 should be the same. input0: "
+                  << in_tensors_[FIRST_INPUT]->data_type() << " vs input1: " << in_tensors_[SECOND_INPUT]->data_type();
+    return RET_ERROR;
+  }
   if (op_parameter_->quant_type_ != schema::QuantType_QUANT_NONE) {
     MS_LOG(ERROR) << "Quant type should be: " << schema::QuantType_QUANT_NONE
                   << " but got: " << op_parameter_->quant_type_;
