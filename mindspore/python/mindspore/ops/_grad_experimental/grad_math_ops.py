@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 from mindspore.common import dtype as mstype
 from mindspore.scipy.ops import SolveTriangular
 from mindspore.ops.operations.math_ops import Trace, Bernoulli, Renorm
+from mindspore.ops._utils.utils import is_shape_unknown
 from mindspore import nn
 import mindspore.numpy as mnp
 import numpy as np
@@ -60,6 +61,7 @@ from .._utils.utils import is_shape_unknown
 
 
 transpose = P.Transpose()
+dyn_shape_op = P.TensorShape()
 _conj = P.Conj()
 
 
@@ -913,7 +915,11 @@ def get_bprop_trace(self):
 
     def bprop(x, out, dout):
         shape = shape_op(x)
-        dx = input_grad(dout, cast(to_array(shape), mstype.int64))
+        if is_shape_unknown(shape):
+            shape = dyn_shape_op(shape)
+            dx = input_grad(dout, shape)
+        else:
+            dx = input_grad(dout, cast(to_array(shape), mstype.int64))
         return (dx,)
 
     return bprop
@@ -1052,7 +1058,7 @@ def get_bprop_tridiagonal_matmul(self):
         maindiag_grad = reduce_sum(rhs_conj * grad, -1)
         subdiag_grad = reduce_sum(_rightshift(rhs_conj) * grad, -1)
         rhs_grad = _rightshift(superdiag_conj * grad) + maindiag_conj * grad + \
-        _leftshift(subdiag_conj * grad)
+            _leftshift(subdiag_conj * grad)
         superdiag_grad = expand_dims(superdiag_grad, -2)
         maindiag_grad = expand_dims(maindiag_grad, -2)
         subdiag_grad = expand_dims(subdiag_grad, -2)
