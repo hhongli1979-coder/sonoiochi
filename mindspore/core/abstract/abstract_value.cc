@@ -461,6 +461,9 @@ std::string AbstractSequence::ToString() const {
       }
       auto flags = GetSequenceNodeElementsUseFlags(sequence_node);
       if (flags != nullptr) {
+#ifdef _MSC_VER
+        using mindspore::operator<<;
+#endif
         ss << ", elements_use_flags: {ptr: " << flags << ", value: " << (*flags) << "}";
       }
       if (i != sequence_nodes()->size() - 1) {
