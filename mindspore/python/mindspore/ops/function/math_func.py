@@ -2689,6 +2689,101 @@ def ge(x, y):
     return tensor_ge(x, y)
 
 
+def greater(x, y):
+    r"""
+    Compare the value of the input parameters :math:`x,y` element-wise, and the output result is a bool value.
+
+    .. math::
+
+        out_{i} =\begin{cases}
+            & \text{True,    if } x_{i}>y_{i} \\
+            & \text{False,   if } x_{i}<=y_{i}
+            \end{cases}
+
+    Note:
+        - Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+        - The inputs must be two tensors or one tensor and one scalar.
+        - When the inputs are two tensors, dtypes of them cannot be bool at the same time,
+          and the shapes of them can be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+        - Broadcasting is supported.
+        - If the input Tensor can be broadcast, the low dimension will be extended to the corresponding high dimension
+          in another input by copying the value of the dimension.
+
+    Args:
+        x (Union[Tensor, number.Number, bool]): The first input is a number.Number or
+            a bool or a tensor whose data type is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+        y (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
+            the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
+            When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
+
+    Raises:
+        TypeError: If neither `x` nor `y` is a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
+        >>> y = Tensor(np.array([1, 1, 4]), mindspore.int32)
+        >>> output = ops.greater(x, y)
+        >>> print(output)
+        [False  True False]
+    """
+    return tensor_gt(x, y)
+
+
+def greater_equal(x, y):
+    r"""
+    Computes the boolean value of :math:`x >= y` element-wise.
+
+    Note:
+        - Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+        - The inputs must be two tensors or one tensor and one scalar.
+        - When the inputs are two tensors, dtypes of them cannot be bool at the same time,
+          and the shapes of them can be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+        - Broadcasting is supported.
+        - If the input Tensor can be broadcast, the low dimension will be extended to the corresponding high dimension
+          in another input by copying the value of the dimension.
+
+    .. math::
+
+        out_{i} =\begin{cases}
+            & \text{True,    if } x_{i}>=y_{i} \\
+            & \text{False,   if } x_{i}<y_{i}
+            \end{cases}
+
+    Args:
+        x (Union[Tensor, Number, bool]): The first input is a number or
+            a bool or a tensor whose data type is number or bool.
+        y (Union[Tensor, Number, bool]): The second input is a number or
+            a bool when the first input is a tensor or a tensor whose data type is number or bool.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
+
+    Raises:
+        TypeError: If neither `x` nor `y` is a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
+        >>> y = Tensor(np.array([1, 1, 4]), mindspore.int32)
+        >>> output = ops.greater_equal(x, y)
+        >>> print(output)
+        [True True False]
+    """
+    return tensor_ge(x, y)
+
+
 def equal(x, y):
     r"""
     Computes the equivalence between two tensors element-wise.
