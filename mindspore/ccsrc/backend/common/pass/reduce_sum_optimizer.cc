@@ -17,6 +17,7 @@
 #include "backend/common/pass/reduce_sum_optimizer.h"
 #include <vector>
 #include "include/common/utils/anfalgo.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -168,7 +169,9 @@ const AnfNodePtr ReduceSumOptimizer::Process(const FuncGraphPtr &func_graph, con
   common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
   auto kernel_graph = func_graph->cast<std::shared_ptr<session::KernelGraph>>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (AnfUtils::IsDimUnknown(cnode) && IsNeedComputeRank(cnode)) {
+  auto ms_context = MsContext::GetInstance();
+  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && AnfUtils::IsDimUnknown(cnode) &&
+      IsNeedComputeRank(cnode)) {
     return InsertAssistNode(cnode, kernel_graph);
   }
   return NewAssistValueNode(cnode, kernel_graph);
