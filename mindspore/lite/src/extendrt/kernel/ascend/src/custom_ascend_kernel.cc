@@ -167,7 +167,7 @@ int CustomAscendKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     MS_LOG(ERROR) << "inputs size is less than one.";
     return lite::RET_ERROR;
   }
-  origin_data_ = inputs_;
+  original_data_ = inputs_;
   inputs_.assign(inputs.begin(), inputs.end() - 1);
   return lite::RET_OK;
 }

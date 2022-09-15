@@ -59,7 +59,8 @@ int DynShapeProcess::ProcDynamicInput(std::vector<KernelTensorPtr> *const origin
   return lite::RET_OK;
 }
 
-int CheckBatchSize(std::vector<KernelTensorPtr> *const original_datas, std::vector<KernelTensorPtr> *const inputs) {
+int DynShapeProcess::CheckBatchSize(std::vector<KernelTensorPtr> *const original_datas,
+                                    std::vector<KernelTensorPtr> *const inputs) {
   if (input_data_idx_ >= inputs->size()) {
     MS_LOG(ERROR) << " Input data index " << input_data_idx_ << " is larger than input size " << inputs->size();
     return lite::RET_ERROR;
@@ -81,7 +82,8 @@ int CheckBatchSize(std::vector<KernelTensorPtr> *const original_datas, std::vect
   return lite::RET_OK;
 }
 
-int CheckImageSize(std::vector<KernelTensorPtr> *const original_datas, std::vector<KernelTensorPtr> *const inputs) {
+int DynShapeProcess::CheckImageSize(std::vector<KernelTensorPtr> *const original_datas,
+                                    std::vector<KernelTensorPtr> *const inputs) {
   if (input_data_idx_ >= inputs->size() || input_data_idx_ >= acl_options_->input_format.size()) {
     MS_LOG(ERROR) << "Input data index " << input_data_idx_ << " is invalid, inputs size " << inputs->size()
                   << " input formats size " << acl_options_->input_format.size();
