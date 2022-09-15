@@ -1030,11 +1030,7 @@ def _gather_drop_negatives(params,
     select = P.Select()
 
     if zero_clipped_indices is None:
-        if is_shape_unknown(shape_op(ids)):
-            zero_ids = dyn_fill(ids.dtype, dyn_shape_op(ids), 0)
-        else:
-            zero_ids = zeros_like(ids)
-        zero_clipped_indices = maximum(ids, zero_ids)
+        zero_clipped_indices = maximum(ids, zeros_like(ids))
     gathered = gather(params, zero_clipped_indices, 0)
     zero_slice = zeros_like(gathered)
     if is_positive is None:
@@ -1053,7 +1049,6 @@ def _gather_drop_negatives(params,
                 is_positive_shape = P.Concat(-1)((is_positive_shape, padded_shape))
             is_positive = reshape(is_positive, is_positive_shape)
             is_positive = logical_and(is_positive, F.cast(fill_gathered, mstype.bool_))
-            zero_slice = dyn_fill(gathered.dtype, gathered_shape, 0)
         else:
             broadcastable_shape = is_positive_shape
             for _ in range(rank(gathered) - rank(is_positive)):
@@ -1088,13 +1083,7 @@ def get_bprop_unsorted_segment_sum(self):
     """Generate bprop for UnsortedSegmentSum"""
 
     def bprop(x, segment_ids, num_segments, out, dout):
-        segment_shape = shape_op(segment_ids)
-        if is_shape_unknown(segment_shape):
-            segment_shape = dyn_shape_op(segment_ids)
-            zeros_segment = dyn_fill(segment_ids.dtype, segment_shape, 0)
-        else:
-            zeros_segment = zeros_like(segment_ids)
-        return _gather_drop_negatives(dout, segment_ids, None, None)[0], zeros_segment, \
+        return _gather_drop_negatives(dout, segment_ids, None, None)[0], zeros_like(segment_ids), \
                zeros_like(num_segments)
 
     return bprop
