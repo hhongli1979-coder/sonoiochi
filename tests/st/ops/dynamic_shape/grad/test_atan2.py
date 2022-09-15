@@ -30,14 +30,14 @@ class Atan2Net(nn.Cell):
         return self.atan2(x, y)
 
 
-def test_dynamic_shape():
+def dynamic_shape():
     test_dynamic = TestDynamicGrad(Atan2Net())
     x = Tensor(np.array([0, 1]).astype(np.float32))
     y = Tensor(np.array([1, 1]).astype(np.float32))
     test_dynamic.test_dynamic_grad_net((x, y))
 
 
-def test_dynamic_rank():
+def dynamic_rank():
     test_dynamic = TestDynamicGrad(Atan2Net())
     x = Tensor(np.array([0, 1]).astype(np.float32))
     y = Tensor(np.array([1, 1]).astype(np.float32))
@@ -54,12 +54,12 @@ def test_dynamic_atan2_cpu():
     """
     # Graph mode
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    test_dynamic_shape()
-    test_dynamic_rank()
+    dynamic_shape()
+    dynamic_rank()
     # PyNative mode
     context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
-    test_dynamic_shape()
-    test_dynamic_rank()
+    dynamic_shape()
+    dynamic_rank()
 
 
 @pytest.mark.level1
@@ -72,12 +72,12 @@ def test_dynamic_atan2_gpu():
     """
     # Graph mode
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    test_dynamic_shape()
-    test_dynamic_rank()
+    dynamic_shape()
+    dynamic_rank()
     # PyNative mode
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
-    test_dynamic_shape()
-    test_dynamic_rank()
+    dynamic_shape()
+    dynamic_rank()
 
 
 @pytest.mark.level1
@@ -91,9 +91,9 @@ def test_dynamic_atan2_ascend():
     """
     # Graph mode
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    test_dynamic_shape()
-    test_dynamic_rank()
+    dynamic_shape()
+    dynamic_rank()
     # PyNative mode
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
-    test_dynamic_shape()
-    test_dynamic_rank()
+    dynamic_shape()
+    dynamic_rank()
