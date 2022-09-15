@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace kernel {
-  constexpr auto kTensorMove = "TensorMove";
+constexpr auto kTensorMove = "TensorMove";
 class TensorCopyCpuKernelMod : public NativeCpuKernelMod {
  public:
   TensorCopyCpuKernelMod() = default;
