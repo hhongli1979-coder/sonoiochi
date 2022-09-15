@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -44,3 +44,17 @@ def test_atan_grad():
     print(output)
     expect = dy / (1 + x * x)
     assert np.allclose(output.asnumpy(), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_atan_grad_cpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of AtanGrad.
+    Description: test the dynamic shape output of AtanGrad.
+    Expectation: correct output shape.
+    """
+
+    from tests.st.ops.cpu.test_arithmetic_self_op import arithmetic_self_grad_cpu_dynamic_shape_test
+    arithmetic_self_grad_cpu_dynamic_shape_test(NetAtanGrad())

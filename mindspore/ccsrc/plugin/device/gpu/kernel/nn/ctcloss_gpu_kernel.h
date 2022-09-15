@@ -21,11 +21,14 @@
 #include <vector>
 #include <string>
 #include <limits>
+#include <memory>
 #include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/ctcloss_impl.cuh"
+#include "ops/ctcloss.h"
+
 namespace mindspore {
 namespace kernel {
 constexpr size_t kPrevOutput0th = 0;
@@ -111,9 +114,11 @@ class CtcLossGpuKernelMod : public NativeGpuKernelMod {
     MS_EXCEPTION_IF_NULL(prim);
     kernel_name_ = prim->name();
 
-    preprocess_collapse_repeated_ = GetValue<bool>(prim->GetAttr("preprocess_collapse_repeated"));
-    ctc_merge_repeated_ = GetValue<bool>(prim->GetAttr("ctc_merge_repeated"));
-    ignore_longer_outputs_than_inputs_ = GetValue<bool>(prim->GetAttr("ignore_longer_outputs_than_inputs"));
+    auto prim_c = std::make_shared<ops::CTCLoss>(prim);
+    MS_EXCEPTION_IF_NULL(prim_c);
+    preprocess_collapse_repeated_ = prim_c->get_preprocess_collapse_repeated();
+    ctc_merge_repeated_ = prim_c->get_ctc_merge_repeated();
+    ignore_longer_outputs_than_inputs_ = prim_c->get_ignore_longer_outputs_than_inputs();
     InitResource();
     return true;
   }
@@ -167,38 +172,6 @@ class CtcLossGpuKernelMod : public NativeGpuKernelMod {
   void ResetResource() noexcept {
     input_size_list_.clear();
     output_size_list_.clear();
-    workspace_size_list_.clear();
-    label_indice_size_ = 0;
-    label_size_ = 0;
-    sequence_lengths_size_ = 0;
-    preprocess_collapse_repeated_ = false;
-    ctc_merge_repeated_ = true;
-    ignore_longer_outputs_than_inputs_ = false;
-    is_null_input_ = false;
-    kernel_name_ = "CTCLoss";
-    probs = nullptr;
-    label_indices = nullptr;
-    label_values = nullptr;
-    sequence_length = nullptr;
-    costs = nullptr;
-    grads = nullptr;
-    softmax_probs = nullptr;
-    cum_labels_length = nullptr;
-    label_squence_length = nullptr;
-    label_value_sp = nullptr;
-    label_value_pcr = nullptr;
-    prob_num = nullptr;
-    precum_labels_length = nullptr;
-    max_labels_length = nullptr;
-    numclass = 0;
-    batch = 0;
-    max_time = 0;
-    max_sequence = 0;
-    max_labels_length_host = 0;
-    batch_label = 0;
-    label_value_with_blank = nullptr;
-    log_alpha_b = nullptr;
-    log_beta_b = nullptr;
     workspace_size_list_.clear();
   }
 

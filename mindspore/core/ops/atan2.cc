@@ -31,11 +31,36 @@ abstract::ShapePtr Atan2InferShape(const PrimitivePtr &primitive, const std::vec
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
+  auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+  auto x_shape_ptr = x->shape();
+  auto y_shape_ptr = y->shape();
+  MS_EXCEPTION_IF_NULL(x_shape_ptr);
+  MS_EXCEPTION_IF_NULL(y_shape_ptr);
+  auto x_shape = x_shape_ptr->shape();
+  auto y_shape = y_shape_ptr->shape();
+  if (IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
   }
-  return BroadCastInferShape(prim_name, input_args);
+  if (x_shape.size() != y_shape.size()) {
+    MS_EXCEPTION(RuntimeError) << "Rank of x(" << x_shape.size() << ") and y(" << y_shape.size()
+                               << ") not equal, primitive name: " << prim_name << ".";
+  }
+  ShapeVector output_shape(x_shape.size());
+  for (size_t i = 0; i < x_shape.size(); i++) {
+    if (x_shape[i] != y_shape[i]) {
+      if (x_shape[i] == UNKNOWN_DIM || y_shape[i] == UNKNOWN_DIM) {
+        output_shape[i] = UNKNOWN_DIM;
+      } else {
+        MS_EXCEPTION(RuntimeError) << "The " << i << "th dim of x(" << x_shape[i] << ") and y(" << y_shape[i]
+                                   << ") not equal.";
+      }
+    } else {
+      output_shape[i] = x_shape[i];
+    }
+  }
+  return std::make_shared<abstract::Shape>(output_shape);
 }
 
 TypePtr Atan2InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

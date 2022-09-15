@@ -83,6 +83,7 @@ void AvgPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<in
 namespace {
 abstract::ShapePtr AvgPoolInferShape(const PrimitivePtr &primitive,
                                      const std::vector<abstract::AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto in_shape = shape_map[kShape];

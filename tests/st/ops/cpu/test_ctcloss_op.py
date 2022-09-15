@@ -37,6 +37,15 @@ class Net(nn.Cell):
         return x
 
 
+class SingleOpNet(nn.Cell):
+    def __init__(self):
+        super(SingleOpNet, self).__init__()
+        self.ops = P.CTCLoss()
+
+    def construct(self, probs, label_indices, label_values, seq_length):
+        return self.ops(probs, label_indices, label_values, seq_length)
+
+
 class GradData(nn.Cell):
     def __init__(self, network):
         super(GradData, self).__init__()
@@ -86,3 +95,31 @@ def test_ctcloss():
     grad = P.ReduceMean()(grad[0])
     expect_grad = [-5.9604646e-09]
     assert np.allclose(grad.asnumpy(), expect_grad, atol=1e-5)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_ctcloss_cpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of ctc_loss.
+    Description: test the dynamic shape output of ctc_loss.
+    Expectation: correct output shape.
+    """
+
+    input_dyn = Tensor(shape=[None, None, None], dtype=mstype.float32)
+    labels_indices_dyn = Tensor(shape=[None, None], dtype=mstype.int64)
+    labels_values_dyn = Tensor(shape=[None], dtype=mstype.int32)
+    sequence_length_dyn = Tensor(shape=[None], dtype=mstype.int32)
+    net = SingleOpNet()
+    net.set_inputs(input_dyn, labels_indices_dyn, labels_values_dyn, sequence_length_dyn)
+    probs = np.random.randn(8, 32, 16)
+    labels_indices = np.random.randint(1, 32, [16, 2])
+    labels_values = np.random.randint(1, 4, [16])
+    sequence_length = np.random.randint(5, 8, [32])
+    loss, grad = net(Tensor(probs, mstype.float32), Tensor(labels_indices, dtype=mstype.int64),
+                     Tensor(labels_values, dtype=mstype.int32), Tensor(sequence_length, dtype=mstype.int32))
+    expect_loss_shape = (32,)
+    expect_grad_shape = (8, 32, 16)
+    assert loss.asnumpy().shape == expect_loss_shape
+    assert grad.asnumpy().shape == expect_grad_shape

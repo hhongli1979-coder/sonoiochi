@@ -79,5 +79,19 @@ def test_asinh_forward_float32_tensor_api():
     test_asinh_forward_tensor_api(np.float32)
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_asinh_cpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of Asinh.
+    Description: test the dynamic shape output of Asinh.
+    Expectation: correct output shape.
+    """
+
+    from tests.st.ops.cpu.test_arithmetic_self_op import arithmetic_self_cpu_dynamic_shape_test
+    arithmetic_self_cpu_dynamic_shape_test(NetAsinh())
+
+
 if __name__ == '__main__':
     test_asinh_forward_float32_tensor_api()

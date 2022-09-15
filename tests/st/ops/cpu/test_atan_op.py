@@ -79,5 +79,19 @@ def test_atan_forward_float32_tensor_api():
     test_atan_forward_tensor_api(np.float32)
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_atan_cpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of Atan.
+    Description: test the dynamic shape output of Atan.
+    Expectation: correct output shape.
+    """
+
+    from tests.st.ops.cpu.test_arithmetic_self_op import arithmetic_self_cpu_dynamic_shape_test
+    arithmetic_self_cpu_dynamic_shape_test(NetAtan())
+
+
 if __name__ == '__main__':
     test_atan_forward_float32_tensor_api()
