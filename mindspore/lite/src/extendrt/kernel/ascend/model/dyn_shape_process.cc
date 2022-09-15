@@ -43,15 +43,15 @@ int DynShapeProcess::ProcDynamicInput(std::vector<KernelTensorPtr> *const origin
   }
   MS_CHECK_TRUE_MSG(original_datas != nullptr, lite::RET_ERROR, "Original Data is nullptr.");
   MS_CHECK_TRUE_MSG(inputs != nullptr, lite::RET_ERROR, "Inputs is nullptr.");
-  MS_CHECK_TRUE_MSG(*original_datas.size() == *inputs.size(), "The size of Original Data and Input is not equal.")
+  MS_CHECK_TRUE_MSG(*original_datas.size() == *inputs.size(), lite::RET_ERROR, "The size of Original Data and Input is not equal.")
   if (!acl_options_->batch_size.empty()) {
-    if (AddBatchSizeInput(inputs) != lite::RET_OK) {
+    if (AddBatchSizeInput(original_datas, inputs) != lite::RET_OK) {
       MS_LOG(ERROR) << "Add batch size input failed.";
       return lite::RET_ERROR;
     }
   }
   if (!acl_options_->image_size.empty()) {
-    if (AddImageSizeInput(inputs) != lite::RET_OK) {
+    if (AddImageSizeInput(original_datas, inputs) != lite::RET_OK) {
       MS_LOG(ERROR) << "Add Image size input failed.";
       return lite::RET_ERROR;
     }
@@ -68,11 +68,11 @@ int CheckBatchSize(std::vector<KernelTensorPtr> *const original_datas, std::vect
   auto cur_tensor = (*inputs)[input_data_idx_];
   std::vector<int64_t> original_shape = original_tensor->GetShapeVector();
   std::vector<int64_t> cur_shape = cur_tensor->GetShapeVector();
-  if (shape.empty() || original_shape.empty()) {
+  if (cur_shape.empty() || original_shape.empty()) {
     MS_LOG(ERROR) << "Shape is empty, input index = " << input_data_idx_;
     return lite::RET_ERROR;
   }
-  for (int64_t i = 1; i < cur_shape.size()) {
+  for (uint32_t i = 1; i < cur_shape.size(); ++i) {
     if (original_shape[i] != cur_shape[i]) {
       MS_LOG(ERROR) << "The data between origin and current is not same.";
       return lite::RET_ERROR;
@@ -92,7 +92,7 @@ int CheckImageSize(std::vector<KernelTensorPtr> *const original_datas, std::vect
   std::vector<int64_t> original_shape = original_tensor->GetShapeVector();
   std::vector<int64_t> cur_shape = cur_tensor->GetShapeVector();
   if (original_shape.size() != kInputDimNum) {
-    MS_LOG(ERROR) << "Shape size " << shape.size() << " is invalid, input index = " << input_data_idx_;
+    MS_LOG(ERROR) << "Shape size " << original_shape.size() << " is invalid, input index = " << input_data_idx_;
     return lite::RET_ERROR;
   }
   if (cur_shape.size() != kInputDimNum) {
@@ -102,12 +102,12 @@ int CheckImageSize(std::vector<KernelTensorPtr> *const original_datas, std::vect
   auto format = acl_options_->input_format[input_data_idx_];
   if (format == mindspore::Format::NHWC) {
     if (original_shape[kNHWCCIdx] != cur_shape[kNHWCCIdx] || original_shape[kNHWCNIdx] != cur_shape[kNHWCNIdx]) {
-      MS_LOG(ERROR) << "The data between origin and current is not same."
+      MS_LOG(ERROR) << "The data between origin and current is not same.";
       return lite::RET_ERROR;
     }
   } else {
     if (original_shape[kNCHWCIdx] != cur_shape[kNCHWCIdx] || original_shape[kNCHWNIdx] != cur_shape[kNCHWNIdx]) {
-      MS_LOG(ERROR) << "The data between origin and current is not same."
+      MS_LOG(ERROR) << "The data between origin and current is not same.";
       return lite::RET_ERROR;
     }
   }
