@@ -372,7 +372,8 @@ from .grad import (
     derivative,
     jvp,
     vjp,
-    linearize
+    linearize,
+    custom_vjp
 )
 from .debug_func import (
     print_,
