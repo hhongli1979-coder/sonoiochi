@@ -202,5 +202,191 @@ MS_REG_GPU_KERNEL_TWO(
 MS_REG_GPU_KERNEL_TWO(
   ReduceSum, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
   ArrayReduceGpuKernelMod, bool, int32_t)
+
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMean,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMean,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMean,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMean, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMean,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMean,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMean,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMean, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int32_t)
+
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAll,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAll,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAll,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAll, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAll,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAll,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAll,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAll, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int32_t)
+
+MS_REG_GPU_KERNEL_TWO(
+  ReduceProd,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceProd,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceProd,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceProd, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceProd,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceProd,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceProd,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceProd, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int32_t)
+
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAny,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAny,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAny,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAny, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAny,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAny,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAny,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceAny, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int32_t)
+
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMax,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMax,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMax,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMax, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMax,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMax,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMax,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMax, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int32_t)
+
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMin,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMin,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMin,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMin, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int64_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMin,
+  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+  ArrayReduceGpuKernelMod, double, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMin,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+  ArrayReduceGpuKernelMod, float, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMin,
+  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
+  ArrayReduceGpuKernelMod, half, int32_t)
+MS_REG_GPU_KERNEL_TWO(
+  ReduceMin, KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+  ArrayReduceGpuKernelMod, bool, int32_t)
 }  // namespace kernel
 }  // namespace mindspore
