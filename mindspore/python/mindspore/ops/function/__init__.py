@@ -296,6 +296,7 @@ from .nn_func import (
     kl_div,
     log_softmax,
     lrn,
+    layer_norm,
     mish,
     hardswish,
     softsign,
