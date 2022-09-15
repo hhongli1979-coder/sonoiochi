@@ -33,6 +33,7 @@ class InsertQuantNodeManager {
 
   ~InsertQuantNodeManager() = default;
 
+  // only support insert QuantDtypeCast node with Forward
   int InsertQuantDtypeCastNode(const FuncGraphPtr &graph, TypeId cast_dtype = kNumberTypeFloat32);
 
   int InsertDynamicQuantNode(const FuncGraphPtr &graph, const std::set<PrimitivePtr> &support_dynamic_quant_ops,
@@ -45,6 +46,9 @@ class InsertQuantNodeManager {
 
   int InsertBackwardCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype,
                              schema::QuantType curr_quant_type);
+
+  int InsertWeightQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index, TypeId src_dtype,
+                            TypeId dst_dtype, int axis);
 
  private:
   int InsertCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, size_t input_index, bool is_graph_input);
