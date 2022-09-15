@@ -43,7 +43,7 @@ int DynShapeProcess::ProcDynamicInput(std::vector<KernelTensorPtr> *const origin
   }
   MS_CHECK_TRUE_MSG(original_datas != nullptr, lite::RET_ERROR, "Original Data is nullptr.");
   MS_CHECK_TRUE_MSG(inputs != nullptr, lite::RET_ERROR, "Inputs is nullptr.");
-  MS_CHECK_TRUE_MSG(*original_datas.size() == *inputs.size(), lite::RET_ERROR, "The size of Original Data and Input is not equal.")
+  MS_CHECK_TRUE_MSG((*original_datas).size() == (*inputs).size(), lite::RET_ERROR, "The size of Original Data and Input is not equal.");
   if (!acl_options_->batch_size.empty()) {
     if (AddBatchSizeInput(original_datas, inputs) != lite::RET_OK) {
       MS_LOG(ERROR) << "Add batch size input failed.";
@@ -96,7 +96,7 @@ int CheckImageSize(std::vector<KernelTensorPtr> *const original_datas, std::vect
     return lite::RET_ERROR;
   }
   if (cur_shape.size() != kInputDimNum) {
-    MS_LOG(ERROR) << "Shape size " << shape.size() << " is invalid, input index = " << input_data_idx_;
+    MS_LOG(ERROR) << "Shape size " << cur_shape.size() << " is invalid, input index = " << input_data_idx_;
     return lite::RET_ERROR;
   }
   auto format = acl_options_->input_format[input_data_idx_];
