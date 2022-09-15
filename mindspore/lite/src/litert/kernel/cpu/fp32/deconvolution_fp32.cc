@@ -50,6 +50,14 @@ int DeConvolutionCPUKernel::ReSize() {
   CHECK_NOT_EQUAL_RETURN(conv_param_->kernel_h_, weight_tensor->Height());
   CHECK_NOT_EQUAL_RETURN(conv_param_->kernel_w_, weight_tensor->Width());
 
+  if (conv_param_->pad_mode_ == Pad_same) {
+    if ((conv_param_->stride_h_ == 1 && in_tensors_.front()->Height() != out_tensors_.front()->Height()) ||
+        (conv_param_->stride_w_ == 1 && in_tensors_.front()->Width() != out_tensors_.front()->Width())) {
+      MS_LOG(ERROR) << "pad mode is same, but in_tensor image don't same with out_tensor image!";
+      return RET_ERROR;
+    }
+  }
+
   ret = ConvolutionBaseCPUKernel::Prepare();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionBaseCPUKernel init error!";
