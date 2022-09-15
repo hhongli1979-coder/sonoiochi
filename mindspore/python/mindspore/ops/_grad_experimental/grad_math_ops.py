@@ -29,7 +29,7 @@ from ..operations.math_ops import Real, Imag, Complex, Angle
 from ..operations.math_ops import ComplexAbs
 from ..operations.math_ops import Sinc
 from ..functional import broadcast_gradient_args
-from .._grad.grad_base import bprop_getters, create_tensor_by_element
+from .._grad.grad_base import bprop_getters, create_tensor_by_element, dyn_rank
 from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
@@ -68,6 +68,11 @@ _conj = P.Conj()
 @constexpr
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
+    return perm
+
+
+def _dyn_generate_perm(x_dim):
+    perm = P.Range()(P.Cast()(0, x_dim.dtype), x_dim - 2, P.Cast()(1, x_dim.dtype))
     return perm
 
 
@@ -114,10 +119,20 @@ def get_bprop_cdist(self):
 
     def bprop(input_x, input_y, out, dout):
         dout_shape = F.shape(dout)
-        dout_dim = len(dout_shape)
-        dout_perm_part1 = _generate_perm(dout_dim)
-        dout_perm_part2 = (dout_dim - 1, dout_dim - 2)
-        dout_perm = dout_perm_part1 + dout_perm_part2
+        if is_shape_unknown(dout_shape):
+            dout_dim = dyn_rank(dout)
+            dout_perm_part2 = create_tensor_by_element(
+                (dout_dim - 1, dout_dim - 2))
+            if dout_dim <= 2:
+                dout_perm = dout_perm_part2
+            else:
+                dout_perm_part1 = _dyn_generate_perm(dout_dim)
+                dout_perm = P.Concat(0)(dout_perm_part1, dout_perm_part2)
+        else:
+            dout_dim = len(dout_shape)
+            dout_perm_part1 = _generate_perm(dout_dim)
+            dout_perm_part2 = (dout_dim - 1, dout_dim - 2)
+            dout_perm = dout_perm_part1 + dout_perm_part2
         out_perm = dout_perm
         dout_transpose = transpose(dout, dout_perm)
         out_transpose = transpose(out, out_perm)
