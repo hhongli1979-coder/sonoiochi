@@ -61,7 +61,7 @@ double Uint64ToDouble(uint32_t x0, uint32_t x1) {
   const uint64_t mantissa = (static_cast<uint64_t>(m_hi) << kBitShift32) | m_lo;
   const uint64_t val = (ex << kFp64ManLen) | mantissa;
   double d_result;
-  (void)memcpy_s(&d_result, sizeof(val), &val, sizeof(val));
+  (void)memcpy_s(&d_result, sizeof(val), const &val, sizeof(val));
   return d_result - 1.0;
 }
 
@@ -79,6 +79,14 @@ void BoxMullerDouble(uint32_t x0, uint32_t x1, uint32_t x2, uint32_t x3, double 
 #endif
   *data0 *= u2;
   *data1 *= u2;
+}
+
+int main(void) {
+  uint32_t x1, x2;
+  x1 = x2 = 12;
+  double y = Uint64ToDouble(x1, x2);
+  cout << y << endl;
+  return 0;
 }
 }  // namespace random
 }  // namespace kernel

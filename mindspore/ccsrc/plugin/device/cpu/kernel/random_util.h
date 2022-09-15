@@ -163,10 +163,10 @@ class GuardedPhiloxRandom {
  public:
   GuardedPhiloxRandom() : initialized_(false) {}
 
-  void Init(int64_t seed, int64_t seed2);
+  void Init(uint64_t seed, uint64_t seed2);
   void Init(random::MSPhiloxRandom::ResType counter, random::MSPhiloxRandom::Key key);
 
-  random::MSPhiloxRandom ReserveSamples128(int64_t samples);
+  random::MSPhiloxRandom ReserveSamples128(uint64_t samples);
 
   random::MSPhiloxRandom ReserveRandomOutputs(int64_t output_count, int multiplier) {
     int64_t conservative_sample_count = output_count * multiplier;
