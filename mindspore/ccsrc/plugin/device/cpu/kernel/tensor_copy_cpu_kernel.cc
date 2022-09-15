@@ -64,6 +64,28 @@ int TensorCopyCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
   return 0;
 }
 
+#define TENSOR_MOVE_CPU_REG(MS_T, MS_S, T, S)  \
+  KernelAttr().AddInputAttr(MS_T).AddOutputAttr(MS_T),     \
+    &TensorCopyCpuKernelMod::LaunchKernel<T, S>
+
+const std::vector<std::pair<KernelAttr, TensorCopyCpuKernelMod::KernelRunFunc>>
+  &TensorCopyCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, TensorCopyCpuKernelMod::KernelRunFunc>> func_list = {
+    {TENSOR_MOVE_CPU_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t, int64_t)},
+    {TENSOR_MOVE_CPU_REG(kNumberTypeInt32, kNumberTypeInt32, int32_t, int32_t)},
+    {TENSOR_MOVE_CPU_REG(kNumberTypeInt16, kNumberTypeInt16, uint16_t, int16_t)},
+    {TENSOR_MOVE_CPU_REG(kNumberTypeUInt32, kNumberTypeUInt32, uint32_t, uint32_t)},
+    {TENSOR_MOVE_CPU_REG(kNumberTypeUInt16, kNumberTypeUInt16, uint16_t, uint16_t)},
+    {TENSOR_MOVE_CPU_REG(kNumberTypeUInt8, kNumberTypeUInt8, uint8_t, uint8_t)},
+    {TENSOR_MOVE_CPU_REG(kNumberTypeUInt64, kNumberTypeUInt64, uint64_t, uint64_t)},
+    {TENSOR_MOVE_CPU_REG(kNumberTypeFloat32, kNumberTypeFloat32, float, float)},
+    {TENSOR_MOVE_CPU_REG(kNumberTypeFloat16, kNumberTypeFloat16, float, float)},
+    {TENSOR_MOVE_CPU_REG(kNumberTypeBool, kNumberTypeBool, bool, bool)},
+    };
+  return func_list;
+}
+
+
 template <typename T, typename S>
 bool TensorCopyCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                           const std::vector<kernel::AddressPtr> & /* workspace */,
