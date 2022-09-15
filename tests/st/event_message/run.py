@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-from mindspore import nn, Tensor
+from mindspore import nn, Tensor, context
 
 
 def run_cell():
@@ -21,6 +21,7 @@ def run_cell():
         def construct(self, x):
             return x + 1
 
+    context.set_context(mode=context.GRAPH_MODE)
     net = Net()
     a = Tensor([0])
     net(a)
