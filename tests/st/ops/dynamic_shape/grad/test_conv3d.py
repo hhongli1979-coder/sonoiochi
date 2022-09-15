@@ -71,7 +71,7 @@ def test_gpu_grad_dynamic_rank_1():
     grad_dyn_case(True)
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_gpu_grad_dynamic_shape_2():
@@ -84,7 +84,7 @@ def test_gpu_grad_dynamic_shape_2():
     grad_dyn_case(False)
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_gpu_grad_dynamic_rank_2():
@@ -97,7 +97,6 @@ def test_gpu_grad_dynamic_rank_2():
     grad_dyn_case(True)
 
 
-@pytest.mark.skip(reason="CPU无Conv3DBackpropFilter, Conv3DBackpropInput, kernel实现")
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -111,7 +110,6 @@ def test_cpu_grad_dynamic_shape():
     grad_dyn_case(False)
 
 
-@pytest.mark.skip(reason="CPU无Conv3DBackpropFilter, Conv3DBackpropInput, kernel实现")
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
