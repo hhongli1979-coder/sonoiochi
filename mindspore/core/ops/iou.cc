@@ -53,9 +53,9 @@ class IOUInfer : public abstract::OpInferBase {
         << "For 'BatchMatMul', input x, y must have the same dimension size and must be 2. But got x size = "
         << x_shp.size() << ", y size = " << y_shp.size() << ".";
     }
-    (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(x_shp[kCoordinatesIndex]), kEqual,
+    (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToUlong(x_shp[kCoordinatesIndex]), kEqual,
                                              kCoordinatesSize, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(y_shp[kCoordinatesIndex]), kEqual,
+    (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToUlong(y_shp[kCoordinatesIndex]), kEqual,
                                              kCoordinatesSize, prim_name);
     ShapeVector ret_shape;
     ret_shape.push_back(y_shp[0]);
