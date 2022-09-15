@@ -274,7 +274,7 @@ OutHandler OpAdapterImpl::getOutput(const OperatorPtr &op, int index) {
   return getNormalOutput(op, index);
 }
 
-std::vector<OutHandler> OpAdapterImpl::getOutputs(const OperatorPtr &op) {
+std::vector<OutHandler> OpAdapterImpl::getOutputs(const OperatorPtr &op) const {
   if (IsCustomOp(op)) {
     return getCustomOutputs(op);
   }
@@ -315,7 +315,7 @@ OutHandler OpAdapterImpl::getNormalOutput(const OperatorPtr &op, int index) {
   }
 }
 
-std::vector<OutHandler> OpAdapterImpl::getNormalOutputs(const OperatorPtr &op) {
+std::vector<OutHandler> OpAdapterImpl::getNormalOutputs(const OperatorPtr &op) const {
   MS_EXCEPTION_IF_NULL(op);
   if (!dyn_output_map_.empty() && !output_map_.empty()) {
     MS_LOG(ERROR) << "OpAdpator(" << op->GetName() << ") has both OUTPUT and DYN_OUTPUT is not supported!";
@@ -334,7 +334,7 @@ std::vector<OutHandler> OpAdapterImpl::getNormalOutputs(const OperatorPtr &op) {
   return handles;
 }
 
-std::vector<OutHandler> OpAdapterImpl::getCustomOutputs(const OperatorPtr &op) {
+std::vector<OutHandler> OpAdapterImpl::getCustomOutputs(const OperatorPtr &op) const {
   MS_EXCEPTION_IF_NULL(op);
   std::vector<OutHandler> handles;
   auto it = cus_output_map_->find(op->GetOpType());

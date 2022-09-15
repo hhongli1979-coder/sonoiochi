@@ -78,11 +78,11 @@ class OpAdapterImpl {
   int setInput(const OperatorPtr &op, int index, const OutHandler &handle);
   int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec);
   OutHandler getOutput(const OperatorPtr &op, int index);
-  std::vector<OutHandler> getOutputs(const OperatorPtr &op);
+  std::vector<OutHandler> getOutputs(const OperatorPtr &op) const;
   OutHandler getCustomOutput(const OperatorPtr &op, int index) const;
   OutHandler getNormalOutput(const OperatorPtr &op, int index);
-  std::vector<OutHandler> getNormalOutputs(const OperatorPtr &op);
-  std::vector<OutHandler> getCustomOutputs(const OperatorPtr &op);
+  std::vector<OutHandler> getNormalOutputs(const OperatorPtr &op) const;
+  std::vector<OutHandler> getCustomOutputs(const OperatorPtr &op) const;
   Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                 const std::string &format);
   size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op) const;

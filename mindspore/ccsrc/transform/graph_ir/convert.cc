@@ -1515,7 +1515,6 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
 }
 
 void DfGraphConvertor::SetGraphOutputs() {
-  MS_LOG(DEBUG) << "Set graph output: " << anf_graph_->ToString();
   if (cur_while_node_ == nullptr) {
     graph_outputs_.clear();
     auto ret_node = anf_graph_->get_return();
@@ -1523,7 +1522,7 @@ void DfGraphConvertor::SetGraphOutputs() {
     MS_EXCEPTION_IF_NULL(adpt);
     auto handles = adpt->getOutputs(Convert(ret_node));
     for (const auto &handle : handles) {
-      graph_outputs_.emplace_back(std::make_pair(*handle.op, handle.out));
+      (void)graph_outputs_.emplace_back(std::make_pair(*handle.op, handle.out));
     }
   }
 
@@ -1787,8 +1786,9 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input);
   auto handles = std::make_shared<std::vector<OutHandler>>();
-  if (tuple_out_handle_cache_.find(input.get()) != tuple_out_handle_cache_.end()) {
-    handles = tuple_out_handle_cache_[input.get()];
+  auto cache_ret = tuple_out_handle_cache_.find(input.get());
+  if (cache_ret != tuple_out_handle_cache_.end()) {
+    handles = cache_ret->second;
   } else if (IsWhileNode(input)) {
     // While node in subgraph does not convert.
     // Output handle of While node is inconsistent with MS.
