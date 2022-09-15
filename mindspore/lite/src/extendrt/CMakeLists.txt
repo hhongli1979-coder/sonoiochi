@@ -36,6 +36,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/session/graph_executor_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/backend.cc
         ${CCSRC_DIR}/backend/graph_compiler/segment_runner.cc
+        ${CCSRC_DIR}/backend/graph_compiler/transform.cc
+        ${CCSRC_DIR}/backend/common/session/kernel_graph_mgr.cc
+        ${CCSRC_DIR}/runtime/graph_scheduler/control_node_parser.cc
         ${CCSRC_DIR}/runtime/graph_scheduler/graph_compiler.cc
         ${CCSRC_DIR}/runtime/device/device_address_utils.cc
         )

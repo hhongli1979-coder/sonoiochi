@@ -258,13 +258,17 @@ class ControlNodeParser {
   void CreateDeviceTensorForRootGraphParameter(DeviceContext *const default_context);
   // In control flow, funcgraph will be cut into multiple kernel graphs for execution, and this relationship is recorded
   // in this map.
+  // mindspore::HashMap<FuncGraphPtr, std::vector<std::vector<KernelGraphPtr>>>
   FuncGraphToKernelGraphGroup func_graph_to_kernel_graph_groups_;
   // The kernel graph to which the front node belongs after the funcgraph is cut.
+  // mindspore::HashMap<AnfNodePtr, KernelGraphPtr>
   FrontNodeToKernelGraph front_node_to_kernel_graph_;
 
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
+  // std::map<KernelWithIndex, std::set<NodeWithIndexToContext, NodeWithContextCmp>>
   FrontToBackendNodeWithContext front_to_backend_parameters_;
   // Relationship between the front and backend of the executable kernel in all kernel graphs.
+  // std::map<KernelWithIndex, std::pair<KernelWithIndex, DeviceContext *>>
   FrontToBackendKernelWithContext front_to_backend_kernels_;
 
   // Relationship between formal parameters and real parameters.
