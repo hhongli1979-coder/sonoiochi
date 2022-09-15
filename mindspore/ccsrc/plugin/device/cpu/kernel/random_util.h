@@ -19,6 +19,7 @@
 
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include "Eigen/Core"
 
 using mutex = std::mutex;
