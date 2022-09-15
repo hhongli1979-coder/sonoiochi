@@ -16,10 +16,11 @@
 
 #include "plugin/device/cpu/kernel/topk_cpu_kernel.h"
 #include <algorithm>
+#include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "include/common/thread_pool.h"
 #include "ops/topk.h"
-#include <map>
+
 
 namespace mindspore {
 namespace kernel {
