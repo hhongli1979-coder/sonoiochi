@@ -39,26 +39,31 @@ bool ScatterNdCheckShape(const PrimitivePtr &prim, const AbstractBasePtrList &in
   if (out_shape.empty()) {
     MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', the input 'shape' can not be empty.";
   }
+
+  size_t n = 0;
+  bool is_last_negative = false;
   // the last dimension of indices_shape, use the same variable 'N' as document.
   if (indices_shape.back() == abstract::Shape::SHP_ANY) {
-    MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', the last dimension of 'indices' can not be dynamic.";
-  }
-  size_t n = LongToSize(indices_shape.back());
-  if (n > out_shape.size()) {
-    MS_EXCEPTION(ValueError) << "For '" << prim->name()
-                             << "', if the rank of output tensor is 'P' (length of the 'shape'), "
-                                "and the last dimension of 'indices' is "
-                             << "'N', the 'N' should be less than or equal to 'P', but got P = " << out_shape.size()
-                             << ", N = " << n;
-  }
-  // the rank of updates is Q-1+P-N
-  if (updates_shape.size() != indices_shape.size() - 1 + out_shape.size() - n) {
-    MS_EXCEPTION(ValueError) << "For '" << prim->name()
-                             << "', if the rank of 'indices' is 'Q', the rank of 'updates' is 'R', "
-                             << "the rank of output tensor is 'P' (length of the 'shape'), and the "
-                                "last dimension of 'indices' is 'N', "
-                             << "then 'R' should be equal to 'Q - 1 + P - N'. but got 'R' = " << updates_shape.size()
-                             << ", 'Q' = " << indices_shape.size() << ", 'P' = " << out_shape.size() << ", 'N' = " << n;
+    // MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', the last dimension of 'indices' can not be dynamic.";
+    is_last_negative = true;
+  } else {
+    n = LongToSize(indices_shape.back());
+    if (n > out_shape.size()) {
+      MS_EXCEPTION(ValueError) << "For '" << prim->name()
+                              << "', if the rank of output tensor is 'P' (length of the 'shape'), "
+                                  "and the last dimension of 'indices' is "
+                              << "'N', the 'N' should be less than or equal to 'P', but got P = " << out_shape.size()
+                              << ", N = " << n;
+    }
+    // the rank of updates is Q-1+P-N
+    if (updates_shape.size() != indices_shape.size() - 1 + out_shape.size() - n) {
+      MS_EXCEPTION(ValueError) << "For '" << prim->name()
+                              << "', if the rank of 'indices' is 'Q', the rank of 'updates' is 'R', "
+                              << "the rank of output tensor is 'P' (length of the 'shape'), and the "
+                                  "last dimension of 'indices' is 'N', "
+                              << "then 'R' should be equal to 'Q - 1 + P - N'. but got 'R' = " << updates_shape.size()
+                              << ", 'Q' = " << indices_shape.size() << ", 'P' = " << out_shape.size() << ", 'N' = " << n;
+    }
   }
 
   // updates.shape = indices.shape[:-1] + shape[indices.shape[-1]:]
@@ -72,13 +77,24 @@ bool ScatterNdCheckShape(const PrimitivePtr &prim, const AbstractBasePtrList &in
   }
   size_t si = n;
   size_t ui = indices_shape.size() - 1;
-  for (; si < out_shape.size(); ++si, ++ui) {
-    auto is_dyn = ((updates_shape[ui] == abstract::Shape::SHP_ANY) || (out_shape[si] == abstract::Shape::SHP_ANY));
-    if ((updates_shape[ui] != out_shape[si]) && (!is_dyn)) {
-      constrain = false;
-      break;
+  if (is_last_negative) {
+    for (ui = 0; ui < updates_shape.size(); ++ui) {
+      auto is_dyn = (updates_shape[ui] == abstract::Shape::SHP_ANY);
+      if (!is_dyn) {
+        constrain = false;
+        break;
+      }
+    }
+  } else {
+    for (; si < out_shape.size(); ++si, ++ui) {
+      auto is_dyn = ((updates_shape[ui] == abstract::Shape::SHP_ANY) || (out_shape[si] == abstract::Shape::SHP_ANY));
+      if ((updates_shape[ui] != out_shape[si]) && (!is_dyn)) {
+        constrain = false;
+        break;
+      }
     }
   }
+
   if (!constrain) {
     std::ostringstream buffer;
     buffer << "For '" << prim->name()
