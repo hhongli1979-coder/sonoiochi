@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 from mindspore.common import dtype as mstype
 from mindspore.scipy.ops import SolveTriangular
 from mindspore.ops.operations.math_ops import Trace, Bernoulli, Renorm
+from mindspore.ops._utils.utils import is_shape_unknown
 from mindspore import nn
 import mindspore.numpy as mnp
 import numpy as np
@@ -28,9 +29,10 @@ from ..operations.math_ops import Real, Imag, Complex, Angle
 from ..operations.math_ops import ComplexAbs
 from ..operations.math_ops import Sinc
 from ..functional import broadcast_gradient_args
-from .._grad.grad_base import bprop_getters
+from .._grad.grad_base import bprop_getters, create_tensor_by_element, dyn_rank, dyn_ones, dyn_fill
 from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ..composite.multitype_ops.ones_like_impl import ones_like
 from ..operations import _grad_ops as G
 from ..operations.math_ops import Igamma, Igammac, Cholesky
 from ..primitive import constexpr
@@ -56,15 +58,22 @@ from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
 from ..operations.math_ops import TridiagonalMatMul
 from ..operations.math_ops import Logit
+from .._utils.utils import is_shape_unknown
 
 
 transpose = P.Transpose()
+dyn_shape_op = P.TensorShape()
 _conj = P.Conj()
 
 
 @constexpr
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
+    return perm
+
+
+def _dyn_generate_perm(x_dim):
+    perm = P.Range()(P.Cast()(0, x_dim.dtype), x_dim - 2, P.Cast()(1, x_dim.dtype))
     return perm
 
 
@@ -111,10 +120,20 @@ def get_bprop_cdist(self):
 
     def bprop(input_x, input_y, out, dout):
         dout_shape = F.shape(dout)
-        dout_dim = len(dout_shape)
-        dout_perm_part1 = _generate_perm(dout_dim)
-        dout_perm_part2 = (dout_dim - 1, dout_dim - 2)
-        dout_perm = dout_perm_part1 + dout_perm_part2
+        if is_shape_unknown(dout_shape):
+            dout_dim = dyn_rank(dout)
+            dout_perm_part2 = create_tensor_by_element(
+                (dout_dim - 1, dout_dim - 2))
+            if dout_dim <= 2:
+                dout_perm = dout_perm_part2
+            else:
+                dout_perm_part1 = _dyn_generate_perm(dout_dim)
+                dout_perm = P.Concat(0)(dout_perm_part1, dout_perm_part2)
+        else:
+            dout_dim = len(dout_shape)
+            dout_perm_part1 = _generate_perm(dout_dim)
+            dout_perm_part2 = (dout_dim - 1, dout_dim - 2)
+            dout_perm = dout_perm_part1 + dout_perm_part2
         out_perm = dout_perm
         dout_transpose = transpose(dout, dout_perm)
         out_transpose = transpose(out, out_perm)
@@ -195,6 +214,15 @@ def get_bprop_reduce_std(self):
     sub_op = P.Sub()
     div_op = P.Div()
     add_op = P.Add()
+    dyn_shape = P.TensorShape()
+    prod = P.ReduceProd()
+    cast = P.Cast()
+
+    def dyn_size(x):
+        x_shape = dyn_shape(x)
+        x_shape = cast(x_shape, mstype.int8)
+        x_size = prod(x_shape)
+        return x_size
 
     def bprop(x, out, dout):
         std_d = dout[0]
@@ -221,6 +249,8 @@ def get_bprop_reduce_std(self):
         dx = mul_op(dx, std_d)
         dx = div_op(dx, std)
         num = size_op(x)
+        if is_shape_unknown(x):
+            num = dyn_size(x)
         for i, _ in enumerate(x.shape):
             if i not in axis:
                 num = num / x.shape[i]
@@ -485,8 +515,17 @@ def get_bprop_matrix_determinant(self):
     inverse_op = P.MatrixInverse(adjoint=True)
     shape_op = P.Shape()
     reshape = P.Reshape()
+    concat = P.Concat(0)
+    dyn_shape_op = P.TensorShape()
 
     def bprop(x, out, dout):
+        if is_shape_unknown(shape_op(x)):
+            x_adj_inv = inverse_op(x)
+            out_shape = dyn_shape_op(out)
+            ones = create_tensor_by_element((1, 1))
+            multipliers = reshape(dout * out, concat((out_shape, ones)))
+            dx = multipliers * x_adj_inv
+            return (dx,)
         x_adj_inv = inverse_op(x)
         multipliers = reshape(dout * out, shape_op(out) + (1, 1))
         dx = multipliers * x_adj_inv
@@ -903,7 +942,11 @@ def get_bprop_trace(self):
 
     def bprop(x, out, dout):
         shape = shape_op(x)
-        dx = input_grad(dout, cast(to_array(shape), mstype.int64))
+        if is_shape_unknown(shape):
+            shape = dyn_shape_op(shape)
+            dx = input_grad(dout, shape)
+        else:
+            dx = input_grad(dout, cast(to_array(shape), mstype.int64))
         return (dx,)
 
     return bprop
@@ -1042,7 +1085,7 @@ def get_bprop_tridiagonal_matmul(self):
         maindiag_grad = reduce_sum(rhs_conj * grad, -1)
         subdiag_grad = reduce_sum(_rightshift(rhs_conj) * grad, -1)
         rhs_grad = _rightshift(superdiag_conj * grad) + maindiag_conj * grad + \
-        _leftshift(subdiag_conj * grad)
+            _leftshift(subdiag_conj * grad)
         superdiag_grad = expand_dims(superdiag_grad, -2)
         maindiag_grad = expand_dims(maindiag_grad, -2)
         subdiag_grad = expand_dims(subdiag_grad, -2)
@@ -1105,6 +1148,7 @@ def get_bprop_cholesky_solve(self):
 def get_bprop_nextafter(self):
     """Grad definition for 'NextAfter' operation"""
     shape = P.Shape()
+    dyn_shape = P.TensorShape()
     ones = P.Ones()
     zeros = P.Zeros()
     dtype = P.DType()
@@ -1123,9 +1167,21 @@ def get_bprop_nextafter(self):
             dout = cast(dout, mstype.float32)
 
         s_x1 = shape(x1)
+        partial_x1 = ()
+        if is_shape_unknown(s_x1):
+            s_x1 = dyn_shape(x1)
+            partial_x1 = dyn_ones(s_x1, dtype(x1))
+        else:
+            partial_x1 = ones(s_x1, dtype(x1))
+
         s_x2 = shape(x2)
-        partial_x1 = ones(s_x1, dtype(x1))
-        partial_x2 = zeros(s_x2, dtype(x2))
+        partial_x2 = ()
+        if is_shape_unknown(s_x2):
+            s_x2 = dyn_shape(x2)
+            partial_x2 = dyn_fill(s_x2, dtype(x2), 0)
+        else:
+            partial_x2 = zeros(s_x2, dtype(x2))
+
         dx1 = reshape(partial_x1 * dout, s_x1)
         dx2 = reshape(partial_x2 * dout, s_x2)
         return cast(dx1, dtype(dout)), cast(dx2, dtype(dout))

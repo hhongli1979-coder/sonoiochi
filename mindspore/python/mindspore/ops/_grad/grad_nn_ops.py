@@ -18,7 +18,7 @@ import numpy as np
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.common import dtype as mstype
-from .grad_base import bprop_getters
+from .grad_base import bprop_getters, dyn_size, create_tensor_by_element, dyn_rank
 from .. import functional as F
 from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
@@ -27,6 +27,7 @@ from ..operations import _inner_ops as inner
 from ..operations import _rl_inner_ops as rl_ops
 from ... import context
 from .._utils.utils import range_op, get_1d_shape, is_shape_unknown
+from mindspore.common.tensor import Tensor
 
 
 @bprop_getters.register(P.BiasAdd)
@@ -61,6 +62,23 @@ def bias_add_gradgrad_helper(shape, bias_shape, data_format):
     return tuple(expanded_shape), tuple(tile_mults)
 
 
+def bias_add_gradgrad_helper_dynamic(shape, bias_shape, data_format):
+    """Helper function of BiasGradGrad to calculate expanded shape(dynamic version)."""
+    if data_format == "NCHW":
+        expanded_shape = P.Concat(0)((
+            P.OnesLike(shape[:1]),
+            bias_shape,
+            P.OnesLike(shape[2:]))
+        )
+        tile_mults = P.Concat(0)((shape[:1], [1], shape[2:]))
+    else:
+        expanded_shape = P.Concat(0)((
+            P.OnesLike(shape[:-1]),
+            bias_shape))
+        tile_mults = P.Concat(0)((shape[:-1], [1]))
+    return tuple(expanded_shape), tuple(tile_mults)
+
+
 @bprop_getters.register(G.BiasAddGrad)
 def get_bprop_bias_add_grad(self):
     """Grad definition for `BiasAddGrad` operation."""
@@ -70,10 +88,19 @@ def get_bprop_bias_add_grad(self):
     def bprop(dy, out, dout):
         reshape = P.Reshape()
         tile = P.Tile()
-
-        expanded_shape, tile_mults = bias_add_gradgrad_helper(dy.shape, dout.shape, data_format)
-        expanded_grad = reshape(dout, expanded_shape)
-        tiled_grad = tile(expanded_grad, tile_mults)
+        dyn_shape = P.TensorShape()
+        if is_shape_unknown(dy) or is_shape_unknown(dout):
+            dy_shape = dyn_shape(dy)
+            dout_shape = dyn_shape(dout)
+            expanded_shape, tile_mults = bias_add_gradgrad_helper_dynamic(dy_shape, dout_shape, data_format)
+            expanded_grad = reshape(dout, create_tensor_by_element(expanded_shape))
+            tiled_grad = tile(expanded_grad, create_tensor_by_element(tile_mults))
+        else:
+            dy_shape = dy.shape
+            dout_shape = dout.shape
+            expanded_shape, tile_mults = bias_add_gradgrad_helper(dy_shape, dout_shape, data_format)
+            expanded_grad = reshape(dout, expanded_shape)
+            tiled_grad = tile(expanded_grad, tile_mults)
         return (tiled_grad,)
 
     return bprop
@@ -122,8 +149,14 @@ def get_bprop_conv3d(self):
         pad=self.pad, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
     )
     get_shape = P.Shape()
+    get_dyn_shape = P.TensorShape()
 
     def bprop(x, w, out, dout):
+        if is_shape_unknown(get_shape(x)) or is_shape_unknown(get_shape(w)):
+            dx = input_grad(w, dout, get_dyn_shape(x))
+            dw = filter_grad(x, dout, get_dyn_shape(w))
+            return dx, dw
+
         dx = input_grad(w, dout, get_shape(x))
         dw = filter_grad(x, dout, get_shape(w))
         return dx, dw
@@ -145,8 +178,14 @@ def get_bprop_conv3d_transpose(self):
         out_channel=self.in_channel, kernel_size=self.kernel_size, mode=self.mode, pad_mode="pad",
         pad=pad_list, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
     )
+    get_dyn_shape = P.TensorShape()
 
     def bprop(x, w, out, dout):
+        if is_shape_unknown(F.shape(w)):
+            dx = input_grad(dout, w)
+            dw = filter_grad(dout, x, get_dyn_shape(w))
+            return dx, dw
+
         dx = input_grad(dout, w)
         dw = filter_grad(dout, x, F.shape(w))
         return dx, dw
@@ -628,6 +667,19 @@ def _get_transpose_axis(x_shp, axis):
     reverse_axis[rank - 1] = axis
     return tuple(reverse_axis)
 
+def _get_dyn_transpose_axis(x_shp, axis):
+    rank = dyn_rank(x_shp)
+    if axis < 0:
+        axis += rank
+    range_ops = P.Range()
+    start = Tensor(0, dtype=mstype.int64)
+    delta = Tensor(1, dtype=mstype.int64)
+    reverse_axis = range_ops(start, rank, delta)
+
+    reverse_axis[axis] = rank - 1
+    reverse_axis[rank - 1] = axis
+    return tuple(reverse_axis)
+
 
 @bprop_getters.register(P.Softmax)
 def get_bprop_softmax(self):
@@ -636,6 +688,7 @@ def get_bprop_softmax(self):
     sub = P.Sub()
     mul = P.Mul()
     get_shape = P.Shape()
+    get_dyn_shape = P.TensorShape()
     transpose = P.Transpose()
     axis = self.axis
     if not isinstance(axis, int):
@@ -647,7 +700,13 @@ def get_bprop_softmax(self):
         # In order to support the scenario where the `axis` is other values,
         # we transpose the data of the `axis` dimension to the last dimension for calculation,
         # and then transpose it back after the calculation.
-        reverse_axis = _get_transpose_axis(get_shape(x), axis)
+        shp = get_shape(x)
+        reverse_axis = ()
+        if is_shape_unknown(shp):
+            reverse_axis = _get_dyn_transpose_axis(x, axis)
+        else:
+            reverse_axis = _get_transpose_axis(shp, axis)
+
         out = transpose(out, reverse_axis)
         dout = transpose(dout, reverse_axis)
         dx = mul(out, sub(dout, sum_func(mul(out, dout), -1)))
@@ -928,10 +987,12 @@ def get_bprop_top_kv2(self):
     scatter = P.ScatterNd()
     expand_dims = P.ExpandDims()
     shape_op = P.Shape()
+    dyn_shape = P.TensorShape()
     reshape_op = P.Reshape()
     dtype = P.DType()
+    cast = P.Cast()
 
-    def bprop(input_x, k, out, dout):
+    def _bprop_static(input_x, k, out, dout):
         in_shape = shape_op(input_x)
         in_lastdim = in_shape[-1]
 
@@ -957,6 +1018,37 @@ def get_bprop_top_kv2(self):
                 in_shape_1d),
             in_shape)
         return out_grad, zeros_like(k)
+
+    def _bprop_dynshape(input_x, k, out, dout):
+        in_shape = dyn_shape(input_x)
+        in_lastdim = in_shape[-1]
+
+        indices = out[1]
+        ind_shape = dyn_shape(indices)
+        ind_lastdim = ind_shape[-1]
+
+        ind_2d = reshape_op(indices, create_tensor_by_element((-1, ind_lastdim)))
+        outerdim = dyn_shape(ind_2d)[0]
+
+        # [0, outterdim, 2*outerdim, ..., (k-1)*outerdim]
+        range_flatten_index = P.Range()(cast(0, mstype.int64), outerdim * in_lastdim, in_lastdim)
+
+        # expand_dims to (k, 1), then broadcast
+        ind = reshape_op(ind_2d + expand_dims(range_flatten_index, -1), create_tensor_by_element((-1,)))
+        in_shape_1d = expand_dims(dyn_size(input_x, mstype.int64), -1)
+
+        out_grad = reshape_op(
+            scatter(
+                expand_dims(ind, -1),
+                reshape_op(dout[0], create_tensor_by_element((-1,))),
+                in_shape_1d),
+            in_shape)
+        return out_grad, zeros_like(k)
+
+    def bprop(input_x, k, out, dout):
+        if is_shape_unknown(shape_op(input_x)):
+            return _bprop_dynshape(input_x, k, out, dout)
+        return _bprop_static(input_x, k, out, dout)
 
     return bprop
 
@@ -1151,6 +1243,7 @@ def get_bprop_sigmoid_crossentropy_with_logits(self):
 def get_bprop_pad(self):
     """Grad definition for `Pad` operation."""
     shape_op = P.Shape()
+    dyn_shape_op = P.TensorShape()
     paddings = self.paddings
 
     def bprop(x, out, dout):
@@ -1158,6 +1251,8 @@ def get_bprop_pad(self):
         for item in paddings:
             begin += (item[0],)
         shp = shape_op(x)
+        if is_shape_unknown(shp):
+            shp = dyn_shape_op(x)
         dx = P.Slice()(dout, begin, shp)
         return (dx,)
 
@@ -1239,7 +1334,7 @@ def get_bprop_binary_cross_entropy(self):
 
 
 @bprop_getters.register(P.BCEWithLogitsLoss)
-def get_bprop_ce_with_logits_loss(self):
+def get_bprop_bce_with_logits_loss(self):
     """Grad definition for `BCEWithLogitsLoss` operation."""
     reduction = self.reduction
     mul = P.Mul()
@@ -1249,6 +1344,7 @@ def get_bprop_ce_with_logits_loss(self):
     size = P.Size()
     neg = P.Neg()
     log = P.Log()
+    shape = P.Shape()
 
     def bprop(predict, target, weight, pos_weight, out, dout):
         sigmoid_input = sigmoid(predict)
@@ -1263,8 +1359,10 @@ def get_bprop_ce_with_logits_loss(self):
             dx = mul(dx, weight)
             grad_target = mul(grad_target, weight)
         if reduction == 'mean':
-            dx = dx / size(dx)
-            grad_target = grad_target / size(target)
+            dx_size = dyn_size(dx) if is_shape_unknown(shape(dx)) else size(dx)
+            target_size = dyn_size(target) if is_shape_unknown(shape(target)) else size(target)
+            dx = dx / dx_size
+            grad_target = grad_target / target_size
         return dx, grad_target, zeros_like(weight), zeros_like(pos_weight)
 
     return bprop
@@ -1414,7 +1512,7 @@ def get_bprop_conv2d_backprop_filter(self):
 
     def bprop(dy, x, filter_size, out, dout):
         x_shape = get_shape(x)
-        if -1 in x_shape:
+        if is_shape_unknown(x_shape):
             x_shape = get_dyn_shape(x)
         dw_dx = input_grad(dy, dout, x_shape)
         dw_dy = filter_grad(x, dout)
@@ -1427,11 +1525,16 @@ def get_bprop_conv2d_backprop_filter(self):
 def get_bprop_upsample_nearest_3d_grad(self):
     """Grad definition for `UpsampleNearest3D` operation."""
     get_shape = P.Shape()
+    get_dyn_shape = P.TensorShape()
     output_size = self.output_size
     scales = self.scales
 
     def bprop(input_x, out, dout):
-        input_grad = G.UpsampleNearest3DGrad(get_shape(input_x), output_size, scales)
+        shape = get_shape(input_x)
+        if is_shape_unknown(input_x):
+            shape = get_dyn_shape(input_x)
+        # TODO:UpsampleNearest3DGrad may not support dynamic in execl
+        input_grad = G.UpsampleNearest3DGrad(shape, output_size, scales)
         dx = input_grad(dout)
         return (dx,)
     return bprop
@@ -1441,12 +1544,17 @@ def get_bprop_upsample_nearest_3d_grad(self):
 def get_bprop_upsample_trilinear_3d_grad(self):
     """Grad definition for `UpsampleTrilinear3D` operation."""
     get_shape = P.Shape()
+    get_dyn_shape = P.TensorShape()
     output_size = self.output_size
     scales = self.scales
     align_corners = self.align_corners
 
     def bprop(input_x, out, dout):
-        input_grad = G.UpsampleTrilinear3DGrad(get_shape(input_x), output_size, scales, align_corners)
+        shape = get_shape(input_x)
+        if is_shape_unknown(input_x):
+            shape = get_dyn_shape(input_x)
+            # TODO:UpsampleTrilinear3DGrad may not support dynamic in execl
+        input_grad = G.UpsampleTrilinear3DGrad(shape, output_size, scales, align_corners)
         dx = input_grad(dout)
         return (dx,)
     return bprop

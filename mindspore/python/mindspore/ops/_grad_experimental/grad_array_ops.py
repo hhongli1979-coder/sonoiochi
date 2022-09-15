@@ -15,12 +15,14 @@
 
 """array_ops"""
 from mindspore import Tensor
+from mindspore.mindspore.python.mindspore.numpy.array_creations import ones_like
 from mindspore.ops.primitive import constexpr
 from ...common import dtype as mstype
 from ...numpy.array_ops import where
 from .._grad.grad_math_ops import binop_grad_common
-from .._grad.grad_base import bprop_getters
+from .._grad.grad_base import bprop_getters, dyn_rank, dyn_fill
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ..composite.multitype_ops.ones_like_impl import ones_like
 from ..operations.array_ops import Tril
 from ..operations.array_ops import MatrixDiagV3
 from ..operations.array_ops import MatrixDiagPartV3
@@ -377,11 +379,18 @@ def get_bprop_resize_nearest_neighbor_v2(self):
 
     def bprop(x, size, output, dout):
         x_shape = P.Shape()(x)
+        if is_shape_unknown(x_shape):
+            x_shape = P.TensorShape()(x)
         grad_in_size = x_shape[1:3]
         if data_format == 'NCHW':
             grad_in_size = x_shape[2:4]
-        dx = grad_op(dout, _create_tensor(grad_in_size, mstype.int32))
-        return dx, zeros_like(grad_in_size)
+
+        if is_shape_unknown(P.Shape()(x)):
+            dx = grad_op(dout, grad_in_size)
+            return dx, zeros_like(grad_in_size)
+        else:
+            dx = grad_op(dout, _create_tensor(grad_in_size, mstype.int32))
+            return dx, zeros_like(grad_in_size)
 
     return bprop
 
@@ -694,23 +703,41 @@ def get_bprop_expand(self):
 @bprop_getters.register(SegmentMean)
 def get_bprop_segment_mean(self):
     """Generate bprop for SegmentMean"""
+    # TODO:rank fix
     rank = P.Rank()
     shape = P.Shape()
+    dyn_shape = P.TensorShape()
     fill = P.Fill()
     divide = P.Div()
     segment_sum = SegmentSum()
     gather = P.Gather()
     cast = P.Cast()
+    concat = P.Concat()
+    expand_dims = P.ExpandDims()
+    ones_op = P.Ones()
+
+    def dyn_rank(tensor):
+        return dyn_shape(dyn_shape(tensor))
 
     def bprop(input_x, segment_ids, output, dout):
         input_x_type = F.dtype(input_x)
         input_x = cast(input_x, mstype.float32)
         dout = cast(dout, mstype.float32)
         dout_type = F.dtype(dout)
-        input_rank = rank(input_x)
-        ones_shape = shape(segment_ids)
-        ones_shape = ones_shape + (1,) * (input_rank - 1)
-        ones = fill(dout_type, ones_shape, 1)
+        shp = shape(input_x)
+
+        input_rank = ()
+        if is_shape_unknown(shp):
+            input_rank = rank(input_x)
+            ones_shape = shape(segment_ids)
+            ones_shape = ones_shape + (1,) * (input_rank - 1)
+            ones = fill(dout_type, ones_shape, 1)
+        else:
+            input_rank = dyn_rank(input_x)
+            ones_shape = dyn_shape(segment_ids)
+            shp = concat([ones_shape, ones_like(expand_dims(input_rank - 1, 0))])
+            ones = dyn_fill(dout_type, shp, 1)
+
         scaled_grad = divide(dout, segment_sum(ones, segment_ids))
         return cast(gather(scaled_grad, segment_ids, 0), input_x_type), zeros_like(segment_ids)
 
