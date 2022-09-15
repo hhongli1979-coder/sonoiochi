@@ -21,7 +21,6 @@
 #include "include/common/thread_pool.h"
 #include "ops/topk.h"
 
-
 namespace mindspore {
 namespace kernel {
 namespace {
