@@ -26,8 +26,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr TensorMoveInferShape(const PrimitivePtr &primitive,
-                                                   const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr TensorMoveInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto input_shape_ptr = input_args[kInputIndex0]->BuildShape();
   MS_EXCEPTION_IF_NULL(input_shape_ptr);
   if (input_shape_ptr->IsDynamic()) {
@@ -48,7 +47,7 @@ TypePtr TensorMoveInferType(const PrimitivePtr &primitive, const std::vector<Abs
 
 MIND_API_OPERATOR_IMPL(TensorMove, BaseOperator);
 AbstractBasePtr TensorMoveInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
