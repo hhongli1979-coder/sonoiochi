@@ -167,3 +167,25 @@ def test_mirror_pad_fwd_back_4d_int32_symm():
                                     [4, 6, 6, 4, 4],
                                     [4, 6, 6, 4, 4]]]], dtype=np.int32)
     np.testing.assert_array_equal(dx_value_expected, dx_value_obtained)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_mirror_pad_grad_dynamic_shape():
+    """
+    Feature: dynamic shape support of MirrorPadGrad.
+    Description: input Tensor with dynamic shape.
+    Expectation: output shape coincide with expect_shape.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    test_arr_in_dyn = Tensor(shape=[1, 1, None, 3], dtype=mindspore.float32)
+    test_arr_in = [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]]
+    test_arr_in = Tensor(test_arr_in, dtype=mindspore.float32)
+    dy_dyn = Tensor(shape=[1, None, None, 5], dtype=mindspore.float32)
+    dy = (np.ones((1, 1, 4, 5)) * 0.1).astype(np.float32)
+    expected_shape = (1, 1, 3, 3)
+    net = Grad(Net(((0, 0), (0, 0), (1, 0), (0, 2)), "REFLECT"))
+    net.set_inputs(test_arr_in_dyn, dy_dyn)
+    dx = net(test_arr_in, Tensor(dy))
+    assert dx[0].asnumpy().shape == expected_shape
