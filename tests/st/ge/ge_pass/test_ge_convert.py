@@ -13,17 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import pytest
-import numpy as np
-import ge_train_env  # pylint: disable=unused-import
-import mindspore as ms
-import mindspore.context as context
-import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore.ops import operations as P
-from mindspore.common.parameter import Parameter
-from mindspore.common import dtype as mstype
-
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+import ge_convert
 
 
 @pytest.mark.level0
@@ -36,21 +26,7 @@ def test_convert_return():
     Description: test Return node
     Expectation: success
     """
-
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.add = P.Add()
-
-        def construct(self, x_, y_):
-            return self.add(x_, y_)
-
-    x = np.ones([1, 3, 3, 4]).astype(np.float32)
-    y = np.ones([1, 3, 3, 4]).astype(np.float32)
-    add = Net()
-    output = add(Tensor(x), Tensor(y))
-    expect = np.add(x, y)
-    assert np.allclose(output.asnumpy(), expect)
+    ge_convert.test_convert_return()
 
 
 @pytest.mark.level0
@@ -63,23 +39,7 @@ def test_convert_update_state():
     Description: test UpdateState node
     Expectation: success
     """
-
-    class Net(nn.Cell):
-        def __init__(self, para):
-            super(Net, self).__init__()
-            self.para = Parameter(para, name="para")
-            self.assign_add = P.AssignAdd()
-
-        def construct(self, value):
-            self.assign_add(self.para, value)
-            return self.para
-
-    x = Tensor(1, dtype=mstype.int32)
-    y = Tensor(2, dtype=mstype.int32)
-    expect = Tensor(3, dtype=mstype.int32)
-    net = Net(x)
-    out = net(y)
-    assert out == expect
+    ge_convert.test_convert_update_state()
 
 
 @pytest.mark.level0
@@ -92,23 +52,7 @@ def test_convert_load():
     Description: test Load node
     Expectation: success
     """
-
-    class Net(nn.Cell):
-        def __init__(self):
-            super().__init__()
-            self.assign = P.Assign()
-            self.variable = Parameter(Tensor(0, ms.float32), name="global")
-
-        def construct(self, x):
-            out = self.variable + x
-            self.assign(self.variable, 1)
-            out = self.variable + out
-            return out
-
-    x = Tensor([2], ms.float32)
-    net = Net()
-    out = net(x)
-    assert out == 3
+    ge_convert.test_convert_load()
 
 
 @pytest.mark.level0
@@ -121,21 +65,7 @@ def test_convert_make_tuple():
     Description: test MakeTuple node
     Expectation: success
     """
-
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.add = P.AddN()
-
-        def construct(self, x, y):
-            return self.add((x, y))
-
-    x = np.random.randn(1, 3, 3, 4).astype(np.float64)
-    y = np.random.randn(1, 3, 3, 4).astype(np.float64)
-    add = Net()
-    output = add(Tensor(x), Tensor(y))
-    expect = np.add(x, y)
-    assert np.allclose(output.asnumpy(), expect, rtol=1e-5, atol=1e-5)
+    ge_convert.test_convert_make_tuple()
 
 
 @pytest.mark.level0
@@ -148,18 +78,4 @@ def test_convert_tuple_get_item():
     Description: test TupleGetItem node
     Expectation: success
     """
-
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.sort = P.Sort(axis=1)
-
-        def construct(self, x):
-            y = self.sort(x)
-            return y[0]
-
-    x = np.random.random((3, 3)).astype(np.float16)
-    net = Net()
-    output = net(Tensor(x, ms.float16))
-    expect = np.sort(x, axis=1)
-    assert np.allclose(output.asnumpy(), expect)
+    ge_convert.test_convert_tuple_get_item()
