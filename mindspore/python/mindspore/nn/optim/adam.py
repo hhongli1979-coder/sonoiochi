@@ -536,7 +536,7 @@ class Adam(Optimizer):
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
-        gradients = self.scale_grad(gradients)
+        # gradients = self.scale_grad(gradients)
         gradients = self._grad_sparse_indices_deduplicate(gradients)
         lr = self.get_lr()
 
@@ -974,7 +974,7 @@ class AdamOffload(Optimizer):
         moment2 = self.moment2
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
-        gradients = self.scale_grad(gradients)
+        # gradients = self.scale_grad(gradients)
         lr = self.get_lr()
 
         beta1_power = self.beta1_power * self.beta1

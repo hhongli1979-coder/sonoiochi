@@ -25,11 +25,14 @@ from mindspore.context import ParallelMode
 from mindspore._checkparam import Validator as validator
 from mindspore import ops, nn
 from ...common import dtype as mstype
+from ...common.api import ms_function
+from ...common.Tensor import Tensor
 from ...common.parameter import Parameter, ParameterTuple
 from ...ops.primitive import constexpr
 from ...ops import composite as C
 from ...ops import functional as F
 from ...ops import operations as P
+from ...ops.operations.inner_ops import ScaleGrad
 from ...ops.operations.comm_ops import _VirtualDataset
 from ..cell import Cell
 from .grad_reducer import DistributedGradReducer
@@ -352,10 +355,13 @@ class TrainOneStepCell(Cell):
         self.weights = self.optimizer.parameters
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
+        self.reciprocal_sens = Tensor(1.0 / sens, mstype.float32)
+        self.grad_op = ScaleGrad()
         self.reducer_flag = False
         self.grad_reducer = F.identity
         self.parallel_mode = _get_parallel_mode()
         self.reducer_flag = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL)
+        self.enable_tuple_broaden = True
         if self.reducer_flag:
             self.mean = _get_gradients_mean()
             self.degree = _get_device_num()
@@ -376,9 +382,14 @@ class TrainOneStepCell(Cell):
         loss = self.network(*inputs)
         sens = F.fill(loss.dtype, loss.shape, self.sens)
         grads = self.grad(self.network, self.weights)(*inputs, sens)
+        grads = self.scale_grads(grads)
         grads = self.grad_reducer(grads)
         loss = F.depend(loss, self.optimizer(grads))
         return loss
+
+    @ms_function
+    def scale_grads(self, grads):
+        return self.grad_op(grads, self.reciprocal_sens)
 
 
 class GetNextSingleOp(Cell):

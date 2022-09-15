@@ -587,7 +587,7 @@ class ThorGpu(Optimizer):
         params = self.params
         moments = self.moments
         gradients = self.flatten_gradients(gradients)
-        gradients = self.scale_grad(gradients)
+        # gradients = self.scale_grad(gradients)
         damping_step = self.gather(self.damping, self.cov_step, self.axis)
         damping_step = self.cast(damping_step, mstype.float32)
         new_grads = ()
@@ -1248,7 +1248,7 @@ class ThorAscend(Optimizer):
         params = self.params
         moments = self.moments
         gradients = self.flatten_gradients(gradients)
-        gradients = self.scale_grad(gradients)
+        # gradients = self.scale_grad(gradients)
         damping_step = self.gather(self.damping, self.cov_step, self.axis)
         damping_step = self.cast(damping_step, mstype.float32)
         if self.thor:

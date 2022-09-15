@@ -151,11 +151,8 @@ class Optimizer(Cell):
             raise TypeError("For 'Optimizer', all elements of the argument 'parameters' must be 'Parameter' or 'dict',"
                             " please check the 'parameters'.")
 
-        if isinstance(loss_scale, int):
-            loss_scale = float(loss_scale)
-        validator.check_value_type("loss_scale", loss_scale, [float], self.cls_name)
-        validator.check_positive_float(loss_scale, "loss_scale", self.cls_name)
-        self.loss_scale = loss_scale
+        if loss_scale != 1.0:
+            raise Exception("loss_scale has been deprecated")
         self.dynamic_weight_decay = False
         self.grad_centralization = False
 
@@ -225,8 +222,6 @@ class Optimizer(Cell):
         self.ps_parameters = tuple(ps_filter(x) for x in self._parameters)
         cache_filter = lambda x: x.cache_enable
         self.cache_enable = tuple(cache_filter(x) for x in self._parameters)
-        self.reciprocal_scale = Tensor(1.0 / self.loss_scale, mstype.float32)
-        self.need_scale = self.loss_scale != 1.0
         self.global_step_increase_tensor = Tensor(1, mstype.int32)
         self.param_length = len(self._parameters)
         self.map_ = C.Map()
@@ -411,25 +406,6 @@ class Optimizer(Cell):
 
         return gradients
 
-    def scale_grad(self, gradients):
-        """
-        Restore gradients for mixed precision.
-
-        User-defined optimizers based on :class:`mindspore.nn.Optimizer` can also call this interface to restore
-        gradients.
-
-        Args:
-            gradients (tuple[Tensor]): The gradients of network parameters, and have the same shape as the parameters.
-
-        Returns:
-            tuple[Tensor], The gradients after loss scale.
-
-        """
-        if self.need_scale:
-            gradients = self.map_(F.partial(_grad_scale, self.reciprocal_scale), gradients)
-
-        return gradients
-
     def _set_base_target(self, value):
         """
         If the input value is set to "CPU", the parameters will be updated on the host using the Fused
@@ -468,10 +444,8 @@ class Optimizer(Cell):
         if isinstance(weight_decay, (float, int)):
             weight_decay = float(weight_decay)
             validator.check_non_negative_float(weight_decay, "weight_decay", self.cls_name)
-            weight_decay = weight_decay * self.loss_scale
         elif isinstance(weight_decay, Cell):
             self.dynamic_weight_decay = True
-            weight_decay = _WrappedWeightDecay(weight_decay, self.loss_scale)
         else:
             raise TypeError("For 'Optimizer', the argument 'Weight_decay' must be int, "
                             "float or Cell.but got {}".format(type(weight_decay)))
@@ -843,7 +817,8 @@ def _tensor_apply_decay_with_sparse(weight_decay, if_apply, weight, gradient):
 def _tensor_apply_decay(weight_decay, if_apply, weight, gradient):
     """Get grad with weight_decay."""
     if if_apply:
-        return op_add((op_mul(weight, F.cast(weight_decay, F.dtype(weight))), gradient))
+        gradient = op_add((op_mul(gradient, F.cast(1.0 / weight_decay, F.dtype(gradient))), weight))
+        return op_mul(gradient, F.cast(weight_decay, F.dtype(gradient)))
     return gradient
 
 
@@ -880,28 +855,7 @@ def _tensor_apply_grad_centralization(if_apply, gradient):
     return gradient
 
 
-_grad_scale = C.MultitypeFuncGraph("grad_scale")
 _indices_deduplicate = C.MultitypeFuncGraph("indices_deduplicate")
-
-
-@_grad_scale.register("Number", "Tensor")
-def tensor_grad_scale(scale, grad):
-    """Get grad with scale."""
-    if scale == 1.0:
-        return grad
-    return op_mul(grad, F.cast(scale, F.dtype(grad)))
-
-
-@_grad_scale.register("Tensor", "Tensor")
-def tensor_grad_scale_with_tensor(scale, grad):
-    """Get grad with scale."""
-    return op_mul(grad, F.cast(scale, F.dtype(grad)))
-
-
-@_grad_scale.register("Tensor", "RowTensor")
-def tensor_grad_scale_with_sparse(scale, grad):
-    """Get grad with scale."""
-    return RowTensor(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
 
 
 @_indices_deduplicate.register("RowTensor")
@@ -955,14 +909,3 @@ class _IteratorLearningRate(LearningRateSchedule):
     def construct(self, global_step):
         return self.gather(self.learning_rate, global_step, 0)
 
-
-class _WrappedWeightDecay(Cell):
-    """Inner api, a combination of dynamic or non-dynamic weight decay"""
-
-    def __init__(self, weight_decay, loss_scale=1.0):
-        super(_WrappedWeightDecay, self).__init__()
-        self.weight_decay = weight_decay
-        self.loss_scale = Tensor(loss_scale, mstype.float32)
-
-    def construct(self, global_step):
-        return self.weight_decay(global_step) * self.loss_scale

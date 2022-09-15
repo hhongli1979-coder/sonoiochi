@@ -205,6 +205,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
             loss = self.network(*inputs)
             sens = F.fill(loss.dtype, loss.shape, self.sens)
             grads = self.grad(self.network, self.weights)(*inputs, sens)
+            grads = self.scale_grads(grads)
             grads = self.grad_reducer(grads)
             if self.use_grad_accumulation:
                 loss = self.gradient_accumulation_process(loss, grads, sens, *inputs)

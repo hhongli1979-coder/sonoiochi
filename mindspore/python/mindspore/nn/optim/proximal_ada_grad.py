@@ -204,7 +204,7 @@ class ProximalAdagrad(Optimizer):
         grads = self.flatten_gradients(grads)
         grads = self.decay_weight(grads)
         grads = self.gradients_centralization(grads)
-        grads = self.scale_grad(grads)
+        # grads = self.scale_grad(grads)
         grads = self._grad_sparse_indices_deduplicate(grads)
         lr = self.get_lr()
         if self.is_group_lr:
