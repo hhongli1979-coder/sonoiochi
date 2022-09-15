@@ -30,13 +30,13 @@ class MatrixDeterminantNet(nn.Cell):
         return self.matrix_determinant(x)
 
 
-def test_dynamic_shape():
+def dynamic_shape():
     test_dynamic = TestDynamicGrad(MatrixDeterminantNet())
     x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]).astype(np.float32))
     test_dynamic.test_dynamic_grad_net(x)
 
 
-def test_dynamic_rank():
+def dynamic_rank():
     test_dynamic = TestDynamicGrad(MatrixDeterminantNet())
     x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]).astype(np.float32))
     test_dynamic.test_dynamic_grad_net(x, True)
@@ -52,12 +52,12 @@ def test_dynamic_matrix_determinant_cpu():
     """
     # Graph mode
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    test_dynamic_shape()
-    test_dynamic_rank()
+    dynamic_shape()
+    dynamic_rank()
     # PyNative mode
     context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
-    test_dynamic_shape()
-    test_dynamic_rank()
+    dynamic_shape()
+    dynamic_rank()
 
 
 @pytest.mark.level1
@@ -70,9 +70,9 @@ def test_dynamic_matrix_determinant_gpu():
     """
     # Graph mode
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    test_dynamic_shape()
-    test_dynamic_rank()
+    dynamic_shape()
+    dynamic_rank()
     # PyNative mode
     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
-    test_dynamic_shape()
-    test_dynamic_rank()
+    dynamic_shape()
+    dynamic_rank()
