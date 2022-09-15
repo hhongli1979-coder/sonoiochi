@@ -99,7 +99,7 @@ void UniqueConsecutiveGpuKernelMod::InitUniqueConsecutiveAttrs(const BaseOperato
     is_flattend_ = true;
   } else {
     axis_ = GetValue<int64_t>(attr_axis);
-    auto input_shape = inputs[0]->GetDeviceShapeAdaptively();
+    auto input_shape = inputs[0]->GetShapeVector();
     int64_t dims = SizeToLong(input_shape.size());
     if (axis_ < -dims || axis_ >= dims) {
       MS_LOG(EXCEPTION) << "For '" << base_operator_->name() << "', the 'axis' must be in the range [-" << dims << ","
@@ -129,15 +129,14 @@ bool UniqueConsecutiveGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
     return false;
   }
   // Check if shape contains 0.
-  std::vector<size_t> shape =
-    std::vector<size_t>(inputs[0]->GetDeviceShapeAdaptively().begin(), inputs[0]->GetDeviceShapeAdaptively().end());
+  std::vector<size_t> shape = LongVecToSizeVec(inputs[0]->GetShapeVector());
   is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
   if (is_null_input_) {
     InitSizeLists();
     return true;
   }
 
-  input_shapes.emplace_back(inputs[0]->GetDeviceShapeAdaptively());
+  input_shapes.emplace_back(inputs[0]->GetShapeVector());
   helper_ptr_->set_return_idx(return_idx_);
   helper_ptr_->set_return_counts(return_counts_);
   helper_ptr_->set_is_flattend(is_flattend_);

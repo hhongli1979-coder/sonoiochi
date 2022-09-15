@@ -71,12 +71,9 @@ int GerCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
     return ret;
   }
 
-  input_shape_1_ = std::vector<size_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                       inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  input_shape_2_ = std::vector<size_t>(inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(),
-                                       inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
-  output_shape_ = std::vector<size_t>(outputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                      outputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
+  input_shape_1_ = LongVecToSizeVec(inputs.at(kIndex0)->GetShapeVector());
+  input_shape_2_ = LongVecToSizeVec(inputs.at(kIndex1)->GetShapeVector());
+  output_shape_ = LongVecToSizeVec(outputs.at(kIndex0)->GetShapeVector());
   auto in_shape_size_1 = input_shape_1_.size();
   auto in_shape_size_2 = input_shape_2_.size();
 

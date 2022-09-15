@@ -51,10 +51,8 @@ int InplaceUpdateGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     }
   }
   ResetResource();
-  std::vector<int64_t> input_shape_x = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                            inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  std::vector<int64_t> input_shape_v = std::vector<int64_t>(inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(),
-                                                            inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
+  std::vector<int64_t> input_shape_x = inputs.at(kIndex0)->GetShapeVector();
+  std::vector<int64_t> input_shape_v = inputs.at(kIndex1)->GetShapeVector();
   band_size_ = 1;
   for (size_t i = 1; i < input_shape_x.size(); ++i) {
     band_size_ *= input_shape_x[i];

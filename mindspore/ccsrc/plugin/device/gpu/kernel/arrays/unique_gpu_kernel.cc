@@ -65,15 +65,14 @@ bool UniqueGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
     MS_LOG(ERROR) << "Invalid inputs is empty.";
     return false;
   }
-  std::vector<size_t> shape =
-    std::vector<size_t>(inputs[0]->GetDeviceShapeAdaptively().begin(), inputs[0]->GetDeviceShapeAdaptively().end());
+  std::vector<size_t> shape = LongVecToSizeVec(inputs[0]->GetShapeVector());
   is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
   if (is_null_input_) {
     InitSizeLists();
     return true;
   }
 
-  input_shapes.emplace_back(inputs[0]->GetDeviceShapeAdaptively());
+  input_shapes.emplace_back(inputs[0]->GetShapeVector());
   helper_ptr_->CalMemSize(input_shapes, output_shapes);
   InitSizeLists();
   is_need_retrieve_output_shape_ = true;
@@ -114,7 +113,7 @@ void UniqueGpuKernelMod::SyncData() {
                                      "cudaStreamSynchronized failed");
   size_t output_num = outputs_.size();
   for (size_t i = 0; i < output_num; ++i) {
-    std::vector<int64_t> shape = outputs_[i]->GetShapeVector();
+    auto shape = outputs_[i]->GetShapeVector();
     if (i == 0) {
       auto dyn_out = helper_ptr_->GetOutputTensorInfo();
       MS_EXCEPTION_IF_CHECK_FAIL(dyn_out.shapes.size() == 1 && dyn_out.shapes[0].size() == 1,

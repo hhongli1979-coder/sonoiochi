@@ -193,7 +193,7 @@ int TransposeGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     return ret;
   }
 
-  input_shape_ = inputs[kAxisIndexZero]->GetDeviceShapeAdaptively();
+  input_shape_ = inputs[kAxisIndexZero]->GetShapeVector();
   shape_size_ = input_shape_.size();
   if (shape_size_ > TRANSPOSE_MAX_DIMENSION) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output cannot be greater than "

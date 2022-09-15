@@ -96,34 +96,12 @@ const std::unordered_map<FusionType, std::string> fusion_type_name_maps = {
   {FusionType::DROPOUT_DOMASKV3D, "DropOutDoMaskV3D"},
   {FusionType::UNKNOWN_FUSION_TYPE, ""}};
 
-abstract::BaseShapePtr GetValidShapeFromAbstract(const abstract::AbstractBasePtr &abs) {
-  // Other abstract class, such as AbstractCSRTensor and AbstractCOOTensor, is converted to AbstractTensor early time.
-  abstract::BaseShapePtr res_shape;
-  if (abs->isa<abstract::AbstractTensor>()) {
-    res_shape = abs->BuildShape();
-  } else if (abs->isa<abstract::AbstractScalar>()) {
-    res_shape = std::make_shared<abstract::Shape>(ShapeVector{});
-  } else {
-    MS_EXCEPTION(TypeError) << "The abstract must be a Scalar or Tensor, but got " << abs->ToString();
-  }
-  return res_shape;
-}
-
-KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract, const TypeId &real_type, size_t idx,
-                                   const ShapeVector &device_shape_adaptively, const std::string &format_str) {
-  auto tag_abstract = cur_abstract->Clone();
-  if (cur_abstract->isa<abstract::AbstractTuple>()) {
-    auto abs_tuple = cur_abstract->Clone()->cast<abstract::AbstractTuplePtr>();
-    MS_EXCEPTION_IF_NULL(abs_tuple);
-    auto abs_element = abs_tuple->elements();
-    MS_EXCEPTION_IF_CHECK_FAIL((idx < abs_element.size()), "Index is out of range.");
-    tag_abstract = abs_element.at(idx);
-  }
-
+KernelTensorPtr CreateKernelTensor(const TypeId &real_type, const ShapeVector &device_shape,
+                                   const std::string &format_str) {
+  abstract::BaseShapePtr abstract_shape_ptr = std::make_shared<abstract::Shape>(device_shape);
   TypePtr tag_type_ptr = TypeIdToType(real_type);
-  auto abstract_shape_ptr = GetValidShapeFromAbstract(tag_abstract);
   auto new_abstract = std::make_shared<abstract::AbstractTensor>(tag_type_ptr, abstract_shape_ptr);
-  TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_abstract, device_shape_adaptively};
+  TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_abstract};
   KernelTensorPtr res_tensor = std::make_shared<KernelTensor>();
   res_tensor->SetTensorInfo(tensor_info);
   return res_tensor;
@@ -1231,39 +1209,24 @@ KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode) {
   // Makeup input tensors.
   std::vector<KernelTensorPtr> input_tensors;
   auto real_input_types = AnfAlgo::GetAllInputDeviceTypes(cnode);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-    const auto &[prev_node, output_idx] = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
-    auto prev_abstract = prev_node->abstract();
     auto real_input_type = real_input_types[input_idx];
-    auto device_shape_adaptively = AnfAlgo::GetInputDeviceShapeAdaptively(cnode, input_idx);
+    auto device_shape = AnfAlgo::GetInputDeviceShape(cnode, input_idx);
     auto format_str = AnfAlgo::GetInputFormat(cnode, input_idx);
-    auto input_tensor =
-      CreateKernelTensor(prev_abstract, real_input_type, output_idx, device_shape_adaptively, format_str);
+    auto input_tensor = CreateKernelTensor(real_input_type, device_shape, format_str);
     input_tensors.push_back(input_tensor);
   }
 
   // Makeup output tensors.
   std::vector<KernelTensorPtr> output_tensors;
   auto real_output_types = AnfAlgo::GetAllOutputDeviceTypes(cnode);
-  auto cur_abstract = cnode->abstract();
-  if (cur_abstract->isa<abstract::AbstractTuple>()) {
-    auto abs_tuple = cur_abstract->Clone()->cast<abstract::AbstractTuplePtr>();
-    MS_EXCEPTION_IF_NULL(abs_tuple);
-    size_t output_num = abs_tuple->elements().size();
-    for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
-      auto real_output_type = real_output_types[output_idx];
-      auto device_shape_adaptively = AnfAlgo::GetOutputDeviceShapeAdaptively(cnode, output_idx);
-      auto format_str = AnfAlgo::GetOutputFormat(cnode, output_idx);
-      auto output_tensor =
-        CreateKernelTensor(cur_abstract, real_output_type, output_idx, device_shape_adaptively, format_str);
-      output_tensors.push_back(output_tensor);
-    }
-  } else {
-    auto real_output_type = real_output_types[0];
-    auto device_shape_adaptively = AnfAlgo::GetOutputDeviceShapeAdaptively(cnode, 0);
-    auto format_str = AnfAlgo::GetOutputFormat(cnode, 0);
-    auto output_tensor = CreateKernelTensor(cur_abstract, real_output_type, 0, device_shape_adaptively, format_str);
+  auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
+  for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
+    auto real_output_type = real_output_types[output_idx];
+    auto device_shape = AnfAlgo::GetOutputDeviceShape(cnode, output_idx);
+    auto format_str = AnfAlgo::GetOutputFormat(cnode, output_idx);
+    auto output_tensor = CreateKernelTensor(real_output_type, device_shape, format_str);
     output_tensors.push_back(output_tensor);
   }
 

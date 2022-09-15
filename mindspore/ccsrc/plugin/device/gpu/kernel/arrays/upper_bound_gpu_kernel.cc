@@ -39,10 +39,8 @@ bool UpperBoundGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
   kernel_func_ = func_list_[index].second;
   unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
   unit_out_size_ = abstract::TypeIdSize(kernel_attr.GetOutputAttr(kIndex0).first);
-  std::vector<int64_t> sorted_x_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                              inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  std::vector<int64_t> values_shape_ = std::vector<int64_t>(inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(),
-                                                            inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
+  std::vector<int64_t> sorted_x_shape_ = inputs.at(kIndex0)->GetShapeVector();
+  std::vector<int64_t> values_shape_ = inputs.at(kIndex1)->GetShapeVector();
   sorted_x_elements_ = std::accumulate(sorted_x_shape_.begin(), sorted_x_shape_.end(), 1, std::multiplies<int64_t>());
   values_elements_ = std::accumulate(values_shape_.begin(), values_shape_.end(), 1, std::multiplies<int64_t>());
   int64_t sorted_x_dims = sorted_x_shape_.size();
