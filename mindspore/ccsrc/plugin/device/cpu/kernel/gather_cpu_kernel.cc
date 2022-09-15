@@ -22,6 +22,7 @@
 #include "nnacl/gather_parameter.h"
 #include "nnacl/base/gather_base.h"
 #include "include/common/thread_pool.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -40,7 +41,16 @@ bool GatherCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
     is_dynamic_shape_ = true;
     MS_LOG(DEBUG) << " GatherCPUKernel running in Dynamic Mode.";
   } else if (input_num == kGatherInputsNum) {
-    axis_ = GetValue<int64_t>(base_operator->GetAttr("axis"));
+    ValuePtr axis_value = base_operator->GetPrim()->GetAttr("axis");
+    if (axis_value->isa<tensor::Tensor>()) {
+      auto axis_vec = CheckAndConvertUtils::CheckTensorIntValue("axis", axis_value, kernel_name_);
+      if (axis_vec.size() != 1) {
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', axis must be int, but get " << axis_vec;
+      }
+      axis_ = axis_vec[0];
+    } else {
+      axis_ = GetValue<int64_t>(axis_value);
+    }
     MS_LOG(DEBUG) << " GatherCPUKernel running in Normal Mode.";
   } else {
     MS_LOG(EXCEPTION) << "Argument number is " << input_num << ", but GatherCPUKernel needs 2.";
@@ -76,9 +86,7 @@ int GatherCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'input_params' should be "
                       << kGatherInputParamsMaxDim << "D or lower, but got " << input_shape_.size() << ".";
   }
-  auto it_x = std::find_if(input_shape_.begin(), input_shape_.end(), [](int64_t sh) { return sh <= 0; });
-  auto it_y = std::find_if(indices_shape_.begin(), indices_shape_.end(), [](int64_t sh) { return sh <= 0; });
-  if (it_x != input_shape_.end() || it_y != indices_shape_.end()) {
+  if (IsDynamic(input_shape_) || IsDynamic(indices_shape_) || IsDynamic(output_shape_)) {
     return KRET_UNKNOWN_SHAPE;
   }
   InitSizeLists();

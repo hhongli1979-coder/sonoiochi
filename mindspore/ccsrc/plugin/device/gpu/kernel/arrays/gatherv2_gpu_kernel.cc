@@ -16,6 +16,7 @@
 
 #include "plugin/device/gpu/kernel/arrays/gatherv2_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -34,8 +35,16 @@ bool GatherV2FwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
     is_dynamic_shape_ = true;
     MS_LOG(INFO) << " GatherGpuV2FwdKernel running in Dynamic Mode.";
   } else if (input_num == kStaticInputNum) {
-    axis_ = static_cast<int>(GetValue<int64_t>(base_operator->GetAttr("axis")));
-    MS_LOG(INFO) << " GatherGpuV2FwdKernel running in Normal Mode.";
+    ValuePtr axis_value = base_operator->GetPrim()->GetAttr("axis");
+    if (axis_value->isa<tensor::Tensor>()) {
+      auto axis_vec = CheckAndConvertUtils::CheckTensorIntValue("axis", axis_value, kernel_name_);
+      if (axis_vec.size() != 1) {
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', axis must be int, but get " << axis_vec;
+      }
+      axis_ = static_cast<int>(axis_vec[0]);
+    } else {
+      axis_ = static_cast<int>(GetValue<int64_t>(axis_value));
+    }
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2 or 3, but got " << input_num;
   }
@@ -63,9 +72,7 @@ int GatherV2FwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   input_shapes_ = inputs[kIndexZero]->GetShapeVector();
   indices_shapes_ = inputs[kIndexOne]->GetShapeVector();
   output_shapes_ = outputs[kIndexZero]->GetShapeVector();
-  auto it_x = std::find_if(input_shapes_.begin(), input_shapes_.end(), [](int64_t sh) { return sh <= 0; });
-  auto it_y = std::find_if(indices_shapes_.begin(), indices_shapes_.end(), [](int64_t sh) { return sh <= 0; });
-  if (it_x != input_shapes_.end() || it_y != indices_shapes_.end()) {
+  if (IsDynamic(input_shapes_) || IsDynamic(indices_shapes_) || IsDynamic(output_shapes_)) {
     return KRET_UNKNOWN_SHAPE;
   }
   is_null_input_ = CHECK_SHAPE_NULL(input_shapes_, kernel_name_, "input") ||
