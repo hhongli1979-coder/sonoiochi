@@ -205,7 +205,7 @@ template <typename T>
 int ReduceCpuKernelFunc<T>::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                    const std::vector<KernelTensorPtr> &,
                                    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  input_shape_ = inputs[0]->GetDeviceShapeAdaptively();
+  input_shape_ = inputs[0]->GetShapeVector();
   auto kernel_ptr = std::dynamic_pointer_cast<ops::Reduce>(base_operator);
   MS_EXCEPTION_IF_NULL(kernel_ptr);
   if (kernel_ptr->HasAttr(kAttrAxis)) {

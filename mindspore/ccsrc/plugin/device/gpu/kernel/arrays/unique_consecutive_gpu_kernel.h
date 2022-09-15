@@ -44,6 +44,8 @@ class UniqueConsecutiveGpuKernelMod : public NativeGpuKernelMod {
     const std::vector<KernelTensorPtr> &outputs,
     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
+  std::vector<KernelAttr> GetOpSupport() override;
+
  protected:
   void SyncData() override;
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
@@ -56,14 +58,11 @@ class UniqueConsecutiveGpuKernelMod : public NativeGpuKernelMod {
     workspace_size_list_.clear();
   }
 
- protected:
   void InitSizeLists() {
     input_size_list_ = helper_ptr_->GetInputSizeList();
     output_size_list_ = helper_ptr_->GetOutputSizeList();
     workspace_size_list_ = helper_ptr_->GetWorkSizeList();
   }
-
-  std::vector<KernelAttr> GetOpSupport() override;
   void InitUniqueConsecutiveAttrs(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs);
 
  private:

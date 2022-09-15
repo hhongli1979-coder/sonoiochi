@@ -99,7 +99,7 @@ void UniqueConsecutiveGpuKernelMod::InitUniqueConsecutiveAttrs(const BaseOperato
     is_flattend_ = true;
   } else {
     axis_ = GetValue<int64_t>(attr_axis);
-    auto input_shape = inputs[0]->GetDeviceShapeAdaptively();
+    auto input_shape = inputs[0]->GetShapeVector();
     int64_t dims = SizeToLong(input_shape.size());
     if (axis_ < -dims || axis_ >= dims) {
       MS_LOG(EXCEPTION) << "For '" << base_operator_->name() << "', the 'axis' must be in the range [-" << dims << ","
@@ -114,49 +114,19 @@ bool UniqueConsecutiveGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                                          const std::vector<KernelTensorPtr> &inputs,
                                          const std::vector<KernelTensorPtr> &outputs) {
   InitUniqueConsecutiveAttrs(base_operator, inputs);
-  // Initialize.
-  inputs_ = inputs;
-  outputs_ = outputs;
   auto [is_match, index] = MatchKernelAttr(GetKernelAttrFromTensors(inputs, outputs), GetOpSupport());
   if (!is_match) {
     return false;
   }
-  helper_ptr_ = kernel_attr[index].second(kernel_name_, device_id_);
-  std::vector<std::vector<int64_t>> input_shapes;
-  std::vector<std::vector<int64_t>> output_shapes;
-  if (inputs.empty()) {
-    MS_LOG(ERROR) << "Invalid inputs is empty.";
-    return false;
-  }
-  // Check if shape contains 0.
-  std::vector<size_t> shape =
-    std::vector<size_t>(inputs[0]->GetDeviceShapeAdaptively().begin(), inputs[0]->GetDeviceShapeAdaptively().end());
-  is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
-  if (is_null_input_) {
-    InitSizeLists();
-    return true;
-  }
 
-  input_shapes.emplace_back(inputs[0]->GetDeviceShapeAdaptively());
+  helper_ptr_ = kernel_attr[index].second(kernel_name_, device_id_);
+
   helper_ptr_->set_return_idx(return_idx_);
   helper_ptr_->set_return_counts(return_counts_);
   helper_ptr_->set_is_flattend(is_flattend_);
   helper_ptr_->set_axis(axis_);
-  helper_ptr_->CalMemSize(input_shapes, output_shapes);
-  InitSizeLists();
+
   is_need_retrieve_output_shape_ = true;
-  // Check if dynamic shape.
-  if (!is_input_dynamic_shape_.has_value()) {
-    bool is_input_dynamic_shape = false;
-    for (const auto &input : inputs) {
-      auto input_shape = input->GetShapeVector();
-      if (std::any_of(input_shape.begin(), input_shape.end(), [](int64_t dim) { return dim < 0; })) {
-        is_input_dynamic_shape = true;
-        break;
-      }
-    }
-    is_input_dynamic_shape_ = is_input_dynamic_shape;
-  }
   return true;
 }
 
@@ -164,17 +134,34 @@ int UniqueConsecutiveGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
                                           const std::vector<KernelTensorPtr> &inputs,
                                           const std::vector<KernelTensorPtr> &outputs,
                                           const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  if (is_input_dynamic_shape_.has_value() && is_input_dynamic_shape_.value()) {
-    DestroyResource();
-    ResetResource();
-    if (!Init(base_operator, inputs, outputs)) {
-      return KRET_RESIZE_FAILED;
-    }
-    return 0;
+  if (inputs.empty()) {
+    MS_LOG(ERROR) << "Invalid inputs is empty.";
+    return false;
   }
-  base_operator_ = base_operator;
+
+  if (std::any_of(inputs.cbegin(), inputs.cend(),
+                  [](const KernelTensorPtr &ptr) { return IsDynamic(ptr->GetShapeVector()); })) {
+    return static_cast<int>(KRET_UNKNOWN_SHAPE);
+  }
+
+  ResetResource();
   inputs_ = inputs;
   outputs_ = outputs;
+
+  // Check if shape contains 0.
+  std::vector<size_t> shape = LongVecToSizeVec(inputs[0]->GetShapeVector());
+  is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
+  if (is_null_input_) {
+    InitSizeLists();
+    return 0;
+  }
+
+  std::vector<std::vector<int64_t>> input_shapes;
+  input_shapes.emplace_back(inputs[0]->GetShapeVector());
+  std::vector<std::vector<int64_t>> output_shapes;
+  helper_ptr_->CalMemSize(input_shapes, output_shapes);
+  InitSizeLists();
+
   return 0;
 }
 

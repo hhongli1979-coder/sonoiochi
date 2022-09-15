@@ -64,8 +64,7 @@ int FillDiagonalGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
     }
   }
   ResetResource();
-  std::vector<int64_t> input_shape = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                          inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
+  std::vector<int64_t> input_shape = inputs.at(kIndex0)->GetShapeVector();
   matrix_row_ = input_shape[kInputDimIndex0];
   matrix_col_ = input_shape[kInputDimIndex1];
   int64_t min_size = std::min(matrix_row_, matrix_col_);

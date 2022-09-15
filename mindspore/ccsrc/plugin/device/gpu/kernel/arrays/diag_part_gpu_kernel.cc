@@ -56,8 +56,7 @@ int DiagPartGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
     }
   }
   ResetResource();
-  std::vector<int64_t> input_shape = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                          inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
+  std::vector<int64_t> input_shape = inputs.at(kIndex0)->GetShapeVector();
   int64_t input_dims = input_shape.size();
   int kNumberTwo = 2;
   output_dims = input_dims / kNumberTwo;

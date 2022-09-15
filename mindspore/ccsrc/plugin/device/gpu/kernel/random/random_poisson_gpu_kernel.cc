@@ -69,12 +69,9 @@ int RandomPoissonGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     }
   }
   ResetResource();
-  std::vector<int64_t> shape_shape = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                          inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  std::vector<int64_t> rate_shape = std::vector<int64_t>(inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(),
-                                                         inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
-  std::vector<int64_t> output_shape = std::vector<int64_t>(outputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                           outputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
+  std::vector<int64_t> shape_shape = inputs.at(kIndex0)->GetShapeVector();
+  std::vector<int64_t> rate_shape = inputs.at(kIndex1)->GetShapeVector();
+  std::vector<int64_t> output_shape = outputs.at(kIndex0)->GetShapeVector();
   int64_t shape_elements = std::accumulate(shape_shape.begin(), shape_shape.end(), 1, std::multiplies<int64_t>());
   rate_elements_ = std::accumulate(rate_shape.begin(), rate_shape.end(), 1, std::multiplies<int64_t>());
   output_elements_ = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());

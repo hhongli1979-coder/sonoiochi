@@ -183,10 +183,8 @@ struct KernelLaunchInfo {
 };
 struct TensorInfo {
   mindspore::Format format;
-  abstract::AbstractBasePtr abstract_base;       // Store data type and shape.
-  std::vector<int64_t> device_shape_adaptively;  // deprecated field for dynamic shape
+  abstract::AbstractBasePtr abstract_base;  // Store data type and shape.
 };
-using TensorInfoPtr = std::shared_ptr<TensorInfo>;
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
 
 class BACKEND_EXPORT KernelTensor {
@@ -218,10 +216,6 @@ class BACKEND_EXPORT KernelTensor {
   void SetBaseShape(const abstract::BaseShapePtr &base_shape);
   void SetAbstract(const abstract::AbstractBasePtr &base_abstract) { tensor_info_.abstract_base = base_abstract; }
   void SetTensorInfo(const TensorInfo &tensor_info) { tensor_info_ = tensor_info; }
-
-  // deprecated field for dynamic shape
-  const ShapeVector &GetDeviceShapeAdaptively() const;
-  void SetDeviceShapeAdaptively(const ShapeVector &device_shape_adaptively);
 
  private:
   TensorInfo tensor_info_;

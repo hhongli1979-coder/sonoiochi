@@ -81,12 +81,12 @@ int ApplyAdamWithAmsgradCpuKernelMod::Resize(const BaseOperatorPtr &base_operato
     return ret;
   }
 
-  std::vector<int64_t> var_shape = inputs[kIndexVar]->GetShapeVector();
-  std::vector<int64_t> m_shape = inputs[kIndexM]->GetShapeVector();
-  std::vector<int64_t> v_shape = inputs[kIndexV]->GetShapeVector();
-  std::vector<int64_t> vhat_shape = inputs[kIndexVhat]->GetShapeVector();
-  std::vector<int64_t> lr_shape = inputs[kIndexLr]->GetShapeVector();
-  std::vector<int64_t> grad_shape = inputs[kIndexGrad]->GetShapeVector();
+  auto var_shape = inputs[kIndexVar]->GetShapeVector();
+  auto m_shape = inputs[kIndexM]->GetShapeVector();
+  auto v_shape = inputs[kIndexV]->GetShapeVector();
+  auto vhat_shape = inputs[kIndexVhat]->GetShapeVector();
+  auto lr_shape = inputs[kIndexLr]->GetShapeVector();
+  auto grad_shape = inputs[kIndexGrad]->GetShapeVector();
 
   if (var_shape.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_

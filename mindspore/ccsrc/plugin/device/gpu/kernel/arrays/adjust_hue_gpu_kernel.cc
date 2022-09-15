@@ -64,8 +64,7 @@ bool AdjustHueGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
 int AdjustHueGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs,
                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  std::vector<size_t> shape = std::vector<size_t>(inputs[kIndex0]->GetDeviceShapeAdaptively().begin(),
-                                                  inputs[kIndex0]->GetDeviceShapeAdaptively().end());
+  auto shape = inputs[kIndex0]->GetShapeVector();
   is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
   if (!is_null_input_) {
     for (size_t i = 0; i < shape.size(); ++i) {
@@ -95,8 +94,7 @@ int AdjustHueGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
                   << shape[input_dims - 1] << ".";
     return false;
   }
-  std::vector<size_t> delta_shape = std::vector<size_t>(inputs[kIndex1]->GetDeviceShapeAdaptively().begin(),
-                                                        inputs[kIndex1]->GetDeviceShapeAdaptively().end());
+  auto delta_shape = inputs[kIndex1]->GetShapeVector();
   int64_t delta_dims = delta_shape.size();
   if (delta_dims != DETLA_DIMS) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the  dimension of 'dalta' should be equal to 0-D, but got "

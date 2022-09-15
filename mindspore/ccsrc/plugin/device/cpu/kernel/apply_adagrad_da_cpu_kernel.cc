@@ -78,9 +78,8 @@ int ApplyAdagradDACpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
     return ret;
   }
   CheckDType(inputs);
-  std::vector<int64_t> var_shape = inputs[kVarIndex]->GetShapeVector();
-  std::vector<int64_t> lr_shape = inputs[kLRIndex]->GetShapeVector();
-
+  auto var_shape = inputs[kVarIndex]->GetShapeVector();
+  auto lr_shape = inputs[kLRIndex]->GetShapeVector();
   if (batch_rank_ < 0 || lr_shape.size() != static_cast<size_t>(batch_rank_)) {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the shape size of 'lr' must be equal to 'batch_rank', "
