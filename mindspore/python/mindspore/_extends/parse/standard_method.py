@@ -2107,7 +2107,7 @@ def ms_len(data):
 
 def floor(x):
     """Implementation of `floor`."""
-    return x.__floor__()
+    return F.floor(x)
 
 
 def trunc(x):

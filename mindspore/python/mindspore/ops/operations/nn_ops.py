@@ -159,7 +159,8 @@ class Flatten(Primitive):
 
     @prim_attr_register
     def __init__(self):
-        pass
+        """Initialize Flatten."""
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class AdaptiveAvgPool3D(Primitive):

@@ -3711,17 +3711,6 @@ class Greater(PrimitiveWithCheck):
     def __init__(self):
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
-    def infer_value(self, x, y):
-        """
-        Infer value for Greater.
-        """
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.greater(x, y))
-            return Tensor(out)
-        return None
-
 
 class GreaterEqual(PrimitiveWithCheck):
     r"""
@@ -3745,14 +3734,6 @@ class GreaterEqual(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
-
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = np.array(np.greater_equal(x, y))
-            return Tensor(out)
-        return None
 
 
 class Lerp(Primitive):
