@@ -81,13 +81,6 @@ void BoxMullerDouble(uint32_t x0, uint32_t x1, uint32_t x2, uint32_t x3, double 
   *data1 *= u2;
 }
 
-int main(void) {
-  uint32_t x1, x2;
-  x1 = x2 = 12;
-  double y = Uint64ToDouble(x1, x2);
-  cout << y << endl;
-  return 0;
-}
 }  // namespace random
 }  // namespace kernel
 }  // namespace mindspore
