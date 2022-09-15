@@ -57,7 +57,7 @@ def test_dynamic_rank_cdist():
     Expectation: success.
     """
     context.set_context(mode=context.PYNATIVE_MODE)
-    test_dynamic = TestDynamicGrad(NetCdist())
+    test_dynamic = TestDynamicGrad(NetCdist(2.))
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
     test_dynamic.test_dynamic_grad_net([x1, x2], True)
