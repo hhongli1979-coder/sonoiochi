@@ -195,6 +195,15 @@ def get_bprop_reduce_std(self):
     sub_op = P.Sub()
     div_op = P.Div()
     add_op = P.Add()
+    dyn_shape = P.TensorShape()
+    prod = P.ReduceProd()
+    cast = P.Cast()
+
+    def dyn_size(x):
+        x_shape = dyn_shape(x)
+        x_shape = cast(x_shape, mstype.int8)
+        x_size = prod(x_shape)
+        return x_size
 
     def bprop(x, out, dout):
         std_d = dout[0]
@@ -221,6 +230,8 @@ def get_bprop_reduce_std(self):
         dx = mul_op(dx, std_d)
         dx = div_op(dx, std)
         num = size_op(x)
+        if is_shape_unknown(x):
+            num = dyn_size(x)
         for i, _ in enumerate(x.shape):
             if i not in axis:
                 num = num / x.shape[i]
@@ -1105,6 +1116,7 @@ def get_bprop_cholesky_solve(self):
 def get_bprop_nextafter(self):
     """Grad definition for 'NextAfter' operation"""
     shape = P.Shape()
+    dyn_shape = P.TensorShape()
     ones = P.Ones()
     zeros = P.Zeros()
     dtype = P.DType()
@@ -1123,8 +1135,15 @@ def get_bprop_nextafter(self):
             dout = cast(dout, mstype.float32)
 
         s_x1 = shape(x1)
-        s_x2 = shape(x2)
+        # TODO:ones not support dynamic
         partial_x1 = ones(s_x1, dtype(x1))
+        if is_shape_unknown(x1):
+            s_x1 = dyn_shape(x1)
+
+        s_x2 = shape(x2)
+        if is_shape_unknown(x2):
+            s_x2 = dyn_shape(x2)
+        # TODO:zeros not support dynamic
         partial_x2 = zeros(s_x2, dtype(x2))
         dx1 = reshape(partial_x1 * dout, s_x1)
         dx2 = reshape(partial_x2 * dout, s_x2)
