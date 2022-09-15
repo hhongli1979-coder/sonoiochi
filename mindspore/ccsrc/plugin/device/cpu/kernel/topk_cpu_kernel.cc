@@ -28,8 +28,7 @@ constexpr size_t kTopKOutputsNum = 2;
 }  // namespace
 
 template <typename T>
-void TopKCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                    const std::vector<AddressPtr> &workspaces,
+void TopKCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspaces,
                                     const std::vector<AddressPtr> &outputs) const {
   if (inputs.size() != 2 || outputs.size() != 2) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the operator must have 2 inputs and 2 outputs, but got "
@@ -90,8 +89,7 @@ void TopKCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   ParallelLaunch(tasks);
 }
 
-bool TopKCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
-                            const std::vector<KernelTensorPtr> &inputs,
+bool TopKCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                             const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
@@ -100,8 +98,7 @@ bool TopKCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   return true;
 }
 
-int TopKCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
-                             const std::vector<KernelTensorPtr> &inputs,
+int TopKCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                              const std::vector<KernelTensorPtr> &outputs,
                              const std::map<uint32_t, tensor::TensorPtr> &) {
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
@@ -159,8 +156,7 @@ std::vector<KernelAttr> TopKCpuKernelMod::GetOpSupport() {
                                                        .AddInputAttr(kNumberTypeInt32)
                                                        .AddInputAttr(kNumberTypeInt32)
                                                        .AddOutputAttr(kNumberTypeInt32)
-                                                       .AddOutputAttr(kNumberTypeInt32)
-                                                      };
+                                                       .AddOutputAttr(kNumberTypeInt32)};
   return kernel_attr_list;
 }
 
