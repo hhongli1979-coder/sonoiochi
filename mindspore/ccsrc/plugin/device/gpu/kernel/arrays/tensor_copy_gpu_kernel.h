@@ -44,15 +44,13 @@ class TensorCopyGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
-
- private:
-  void InitSizeLists();
-  template <typename T, typename S>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                    const std::vector<AddressPtr> &outputs, void *stream_ptr);
+              
+ protected:
   size_t copy_size_;
+  void InitSizeLists();
+
 };
-MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, TensorMove, TensorCopyGpuKernelMod);
+
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_TENSOR_COPY_GPU_KERNEL_H_
