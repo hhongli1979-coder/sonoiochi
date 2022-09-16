@@ -19,7 +19,7 @@ from mindspore.ops.primitive import constexpr
 from ...common import dtype as mstype
 from ...numpy.array_ops import where
 from .._grad.grad_math_ops import binop_grad_common
-from .._grad.grad_base import bprop_getters
+from .._grad.grad_base import bprop_getters, dyn_rank
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations.array_ops import Tril
 from ..operations.array_ops import MatrixDiagV3
@@ -142,10 +142,16 @@ def get_bprop_index_fill(self):
     def bprop(x, dim, indices, value, out, dout):
         zero_value = zeros_like(value)
         x_grad = index_fill(dout, dim, indices, zero_value)
-        if shape(x) == ():
-            value_grad = dout
+        if is_shape_unknown(shape(x)):
+            if dyn_rank(x) == 0:
+                value_grad = dout
+            else:
+                value_grad = gather(dout, indices, dim).sum()
         else:
-            value_grad = gather(dout, indices, dim).sum()
+            if shape(x) == ():
+                value_grad = dout
+            else:
+                value_grad = gather(dout, indices, dim).sum()
         result = (x_grad, zeros_like(dim), zeros_like(indices), value_grad)
         return result
 
