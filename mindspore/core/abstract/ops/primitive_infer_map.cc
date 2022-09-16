@@ -387,7 +387,6 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimTransData, R{InferImplTransData, nullptr, true}},
     {prim::kPrimTensorMove, R{InferImplTensorMove, nullptr, true}},
     {prim::kPrimLstm, R{ops::LstmInfer, nullptr, true}},
-    {prim::kPrimStack, R{ops::StackInfer, nullptr, true}},
     {prim::kPrimRpcRecv, R{ops::RpcRecvInfer, nullptr, true}},
     {prim::kPrimRpcSend, R{ops::RpcSendInfer, nullptr, true}},
     {prim::kPrimAdamApplyOne, R{InferImplAdamApplyOne, nullptr, true}},
