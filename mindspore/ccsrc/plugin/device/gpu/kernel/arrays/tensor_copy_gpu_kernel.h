@@ -44,6 +44,7 @@ class TensorCopyGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+              
  protected:
   size_t copy_size_;
   void InitSizeLists();
